@@ -7,7 +7,7 @@ description: "Factorisations told geometrically"
 
 Module `splinx.math.factor`
 
-A = P D P⁻¹ (change to the eigenbasis, stretch along the axes, change back)
+Factorisations told geometrically: A = P D P⁻¹ (change to the eigenbasis, stretch along the axes, change back)
 and A = U Σ Vᵀ (rotate, stretch, rotate), the equation written with its matrices and each factor played on a
 `LinearMap` from right to left, the factor acting lit.
 
@@ -21,13 +21,13 @@ for s in F.steps():                               # Vᵀ, then Σ, then U
 
 ### EigenDecomposition [#eigendecomposition-c]
 
-```python
-class sx.EigenDecomposition(L, A, x, y, size: float = 13.0, **kw)
-```
-
 A = P D P⁻¹ for a 2×2 matrix with two real eigenvalues: P's columns are the eigenvectors (scaled to read
 well), D the eigenvalues. Played: P⁻¹ (the eigenvectors go to the axes), D (stretch along the axes), P (back);
 the eigenvectors are drawn as they move (lilac).
+
+```python
+class sx.EigenDecomposition(L, A, x, y, size: float = 13.0, **kw)
+```
 
 <Example title="EigenDecomposition">
 
@@ -53,13 +53,13 @@ sx.Anim("math-factor-EigenDecomposition", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### Factorization [#factorization-c]
 
-```python
-class sx.Factorization(L: LinearMap, A, factors, x: float, y: float, size: float = 13.0, name: str = 'A', modes=None, show_a: bool = True)
-```
-
 `A = F₁ F₂ … Fₖ` written at (x, middle y) — A, then each factor as a `Matrix` with its name under it
 — and played on the `LinearMap` `L` from the right: `steps()` → one animation per factor
 (`L.apply(Fᵢ)` along the path `modes[i]`, that factor boxed). `factors`: [(name LaTeX, matrix)].
+
+```python
+class sx.Factorization(L: LinearMap, A, factors, x: float, y: float, size: float = 13.0, name: str = 'A', modes=None, show_a: bool = True)
+```
 
 <Example title="Factorization">
 
@@ -89,13 +89,13 @@ sx.Anim("math-factor-Factorization", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### SVD [#svd-c]
 
-```python
-class sx.SVD(L, A, x, y, size: float = 13.0, circle: bool = True, signed: bool = False, **kw)
-```
-
 A = U Σ Vᵀ (V a rotation; U a rotation too when det A &gt; 0): Vᵀ turns the right singular vectors onto the
 axes, Σ stretches along them, U turns the result into place. The unit circle and its image (an ellipse with
 semi-axes σ₁, σ₂) are drawn as the plane moves.
+
+```python
+class sx.SVD(L, A, x, y, size: float = 13.0, circle: bool = True, signed: bool = False, **kw)
+```
 
 When det A &lt; 0 a reflection has to go somewhere. `signed=False` (the default, the textbook SVD): Σ ≥ 0 and U
 is a reflection; its step (polar path) folds the plane across a line, which passes through a flat plane half

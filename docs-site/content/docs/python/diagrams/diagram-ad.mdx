@@ -7,7 +7,7 @@ description: "Reverse-mode automatic differentiation on numpy arrays, for the di
 
 Module `splinx.diagram.ad`
 
-constraints and objectives are
+Reverse-mode automatic differentiation on numpy arrays, for the diagram optimiser: constraints and objectives are
 ordinary formulas of shape parameters, and the energy's exact gradient comes back with one backward pass.
 
 ```python
@@ -22,11 +22,11 @@ max/min against a constant or another value, sum, dot, norm, indexing, stack and
 
 ### Var [#var-c]
 
+A value in the computation graph: `value` (an array) and how to pass a gradient to its parents.
+
 ```python
 class splinx.diagram.ad.Var(value, parents=())
 ```
-
-A value in the computation graph: `value` (an array) and how to pass a gradient to its parents.
 
 <Example title="Var">
 
@@ -55,11 +55,11 @@ with sx.doc("diagram-ad-Var", 360, 210):
 
 ### amin [#amin]
 
+The minimum along `axis` (its gradient goes to the smallest entry).
+
 ```python
 splinx.diagram.ad.amin(x, axis: int = -1) -> Var
 ```
-
-The minimum along `axis` (its gradient goes to the smallest entry).
 
 <Example title="amin">
 
@@ -129,11 +129,11 @@ with sx.doc("diagram-ad-atan2", 340, 200):
 
 ### concat [#concat]
 
+Vars (or arrays) joined along their first axis.
+
 ```python
 splinx.diagram.ad.concat(vs) -> Var
 ```
-
-Vars (or arrays) joined along their first axis.
 
 <Example title="concat">
 
@@ -166,11 +166,11 @@ with sx.doc("diagram-ad-concat", 350, 200):
 
 ### const [#const]
 
+`v` as a Var (constants carry no gradient).
+
 ```python
 splinx.diagram.ad.const(v) -> Var
 ```
-
-`v` as a Var (constants carry no gradient).
 
 <Example title="const">
 
@@ -295,11 +295,11 @@ with sx.doc("diagram-ad-exp", 360, 240):
 
 ### lift [#lift]
 
+`v` as a Var (constants carry no gradient).
+
 ```python
 splinx.diagram.ad.lift(v) -> Var
 ```
-
-`v` as a Var (constants carry no gradient).
 
 <Example title="lift">
 
@@ -359,11 +359,11 @@ with sx.doc("diagram-ad-log", 360, 240):
 
 ### matmul [#matmul]
 
+`a @ b` (matrix · matrix, matrix · vector, vector · matrix).
+
 ```python
 splinx.diagram.ad.matmul(a, b) -> Var
 ```
-
-`a @ b` (matrix · matrix, matrix · vector, vector · matrix).
 
 <Example title="matmul">
 
@@ -462,11 +462,11 @@ with sx.doc("diagram-ad-minimum", 360, 240):
 
 ### norm [#norm]
 
+Euclidean length along the last axis (smooth at 0: √(|v|² + eps)).
+
 ```python
 splinx.diagram.ad.norm(v, eps: float = 1e-12) -> Var
 ```
-
-Euclidean length along the last axis (smooth at 0: √(|v|² + eps)).
 
 <Example title="norm">
 
@@ -496,11 +496,11 @@ with sx.doc("diagram-ad-norm", 340, 200):
 
 ### relu [#relu]
 
+max(x, 0): a constraint's violation.
+
 ```python
 splinx.diagram.ad.relu(x) -> Var
 ```
-
-max(x, 0): a constraint's violation.
 
 <Example title="relu">
 
@@ -588,11 +588,11 @@ with sx.doc("diagram-ad-sqrt", 360, 240):
 
 ### stack [#stack]
 
+Vars (or numbers) of one shape stacked along a new first axis.
+
 ```python
 splinx.diagram.ad.stack(vs) -> Var
 ```
-
-Vars (or numbers) of one shape stacked along a new first axis.
 
 <Example title="stack">
 
@@ -628,11 +628,11 @@ with sx.doc("diagram-ad-stack", 340, 210):
 
 ### where_less [#where_less]
 
+`x` where `a < b` (values, compared without gradient), else `y`.
+
 ```python
 splinx.diagram.ad.where_less(a, b, x, y) -> Var
 ```
-
-`x` where `a < b` (values, compared without gradient), else `y`.
 
 <Example title="where_less">
 

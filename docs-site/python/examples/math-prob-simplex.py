@@ -127,7 +127,7 @@ with sx.doc("math-prob-simplex-barycentric", W, H):
     for k, col in enumerate([t.sky, t.violet, t.lilac]):
         a, b = V[(k + 1) % 3], V[(k + 2) % 3]
         sx.poly(np.array([x, a, b]), closed=True, fill=col, opacity=35, stroke=col, width=0.8)
-        m = (x + a + b) / 3
+        m = (x + a + b) / 3 + (16 if k == 2 else 0, 0)  # λ₃ nudged clear of the λ₂ face's corner
         sx.tex(r"$\lambda_%d = %.2f$" % (k + 1, lam[k]), float(m[0]), float(m[1]) + 4, 9, t.ink, "center")
         sx.tex(r"$v_%d$" % (k + 1), float(V[k, 0]) + (-12 if k == 0 else 12 if k == 1 else 0),
                float(V[k, 1]) + (-8 if k == 2 else 14), 10, col, "center")
@@ -203,17 +203,17 @@ import splinx.math as sm
 import splinx.math.prob as sp
 
 t = sm.math_theme()
-T = sp.Ternary(180, 155, 250, labels=("$e_1$", "$e_2$", "$e_3$"), grid=5)
+T = sp.Ternary(180, 171, 250, labels=("$e_1$", "$e_2$", "$e_3$"), grid=5)
 L = sp.simplex_lattice(5)  # every (i, j, k)/5 with i + j + k = 5
 
-W, H = 360, 260
+W, H = 360, 276
 with sx.doc("math-prob-simplex-simplex_lattice", W, H):
     sx.background(t.bg)
     T()
     T.points(L, r=3, color=t.sky)
     for p in L[[3, 7, 12, 16]]:
         x, y = T.pt(p)
-        sx.text("(%d, %d, %d)" % tuple(np.round(p * 5)), float(x) + 6, float(y) - 5, 8, t.soft)
+        sx.text("(%d, %d, %d)" % tuple(np.round(p * 5)), float(x) + 6, float(y) - 5, 8, t.soft, bg=t.bg)
     sx.text(f"{len(L)} lattice points of the 5-grid", 16, 22, 10, t.ink)
 
 # %% simplex_mesh
@@ -224,10 +224,10 @@ import splinx.math.prob as sp
 
 t = sm.math_theme()
 V, F = sp.simplex_mesh(6)  # 28 vertices, 36 triangles
-T = sp.Ternary(180, 155, 250, grid=0)
+T = sp.Ternary(180, 171, 250, grid=0)
 xy = T.pt(V)
 
-W, H = 360, 260
+W, H = 360, 276
 with sx.doc("math-prob-simplex-simplex_mesh", W, H):
     sx.background(t.bg)
     for k, f in enumerate(F):

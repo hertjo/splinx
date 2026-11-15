@@ -7,7 +7,7 @@ description: "Graphs (networks)"
 
 Module `splinx.cs.graphs`
 
-vertices and edges laid out in a box, drawn as dots, lines or arrows and labels.
+Graphs (networks): vertices and edges laid out in a box, drawn as dots, lines or arrows and labels.
 
 G = sx.Graph([1, 2, 3, 4], [(1, 2), (2, 3), (3, 1), (3, 4)], 20, 20, 200, 160, layout="spring")
 sx.add(G)                                              # all of it
@@ -19,10 +19,6 @@ sx.play(sx.Indicate(G.vertex(3)))                      # one vertex (G.edge(1, 2
 
 ### Graph [#graph-c]
 
-```python
-class sx.Graph(vertices, edges, x, y, w, h, layout='spring', r=7.0, fill='#3B5BDB', edge_color='#1F1F1F', width=1.2, labels=True, label_color='#FFFFFF', size=None, directed=False, margin=None, **kw)
-```
-
 A graph drawn in the box (x, y, w, h): `vertices` (any hashable labels), `edges` `[(u, v), …]`,
 `layout` (see `layout`), dots of radius `r` filled `fill` with LaTeX labels (`labels=False`:
 none; a dict: its own label per vertex), edges as lines (`directed=True`: arrows stopping at the dots).
@@ -31,13 +27,17 @@ vertices' points, `relayout` the same graph laid out anew (morph between them wi
 `sx.morph`: the vertices glide, every edge drawn between them, see `between`). Edges are always drawn
 under the vertices, labels over them (see `draw`).
 
+```python
+class sx.Graph(vertices, edges, x, y, w, h, layout='spring', r=7.0, fill='#3B5BDB', edge_color='#1F1F1F', width=1.2, labels=True, label_color='#FFFFFF', size=None, directed=False, margin=None, **kw)
+```
+
 <Example title="Graph">
 
 ```python
 from splinx import draw as sx
 
 V = list(range(1, 9))
-E = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7), (5, 8), (6, 8), (4, 7)]
+E = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7), (5, 8), (6, 8), (4, 8), (7, 8)]
 with sx.doc("cs-graphs-graph", 400, 180):
     G = sx.Graph(V, E, 10, 10, 180, 160, layout="spring", r=9)
     G.draw(fills={1: "#E8862A"})                       # edges, dots and labels
@@ -53,13 +53,13 @@ with sx.doc("cs-graphs-graph", 400, 180):
 
 ### layout [#layout]
 
-```python
-splinx.cs.graphs.layout(vertices, edges, kind='spring', root=None, seed=1, iterations=200, shells=None) -> dict
-```
-
 Positions (in arbitrary units, y down) for `vertices`: `"circular"`, `"spring"` (forces: edges pull,
 vertices push), `"tree"` (levels from `root`, default the first vertex), `"grid"`, `"shell"`
 (concentric circles of the vertex lists in `shells`) or `"random"`; or a dict `{vertex: (x, y)}`.
+
+```python
+splinx.cs.graphs.layout(vertices, edges, kind='spring', root=None, seed=1, iterations=200, shells=None) -> dict
+```
 
 <Example title="layout">
 

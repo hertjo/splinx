@@ -13,14 +13,14 @@ sx.play(sx.Flow(P, f), duration=4, ease="linear")   # streaks running along them
 
 ### Flow [#flow-c]
 
-```python
-class sx.Flow(P, f, density: float = 1.0, color: str = '#3B5BDB', width: float = 1.6, length: float = 0.3, cycles: float = 2.0, lines: bool = False, ease=None)
-```
-
 Streaks run along the stream lines of `f` (see `streamlines`) over plot `P`: each a `length`
 share of its line, fading towards its tail, passing `cycles` times over the play (every line starts at its
 own moment, so the field looks alive). `lines=True` also draws the lines faintly underneath. Nothing stays
 afterwards; play it with `ease="linear"` for an even flow.
+
+```python
+class sx.Flow(P, f, density: float = 1.0, color: str = '#3B5BDB', width: float = 1.6, length: float = 0.3, cycles: float = 2.0, lines: bool = False, ease=None)
+```
 
 <Example title="Flow">
 
@@ -43,16 +43,16 @@ sx.Anim("physics-flows-flow", 320, 190, fps=24).mp4()
 
 ### streamlines [#streamlines]
 
-```python
-splinx.physics.flows.streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: float = 0.004, max_steps: int = 2000, seed_offset: float = 0.5)
-```
-
 Stream lines of the field `f(x, y) → (u, v)` over plot `P`'s window (data coordinates), as polylines
 in pt: seeded on a grid and traced both ways (second-order steps of `step` × the window's size), each stops
 where it runs into another (cells of about 1 / (30 × density) of the window), leaves the window or where the
 field vanishes. Lines shorter than `min_length` × the window's size are dropped. Deterministic: the lines of
 a field are traced once and kept (a scene redrawing them every frame doesn't trace them again; a field that
 changes, or another one with the same code, is told apart by its values on a 48 × 48 grid).
+
+```python
+splinx.physics.flows.streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: float = 0.004, max_steps: int = 2000, seed_offset: float = 0.5)
+```
 
 <Example title="streamlines">
 
@@ -76,13 +76,13 @@ with sx.doc("physics-flows-streamlines", 340, 210):
 
 ### vector_field [#vector_field]
 
-```python
-sx.vector_field(P, f, n: int = 15, col: str = '#3B5BDB', scale=None)
-```
-
 Arrows of the field `f(x, y) → (u, v)` (numpy arrays in and out) on an `n` × `n` grid over plot `P`,
 scaled so the longest is about a cell long (`scale`: your own, as `quiver` takes);
 returns the scale, so frames can share it.
+
+```python
+sx.vector_field(P, f, n: int = 15, col: str = '#3B5BDB', scale=None)
+```
 
 <Example title="vector_field">
 

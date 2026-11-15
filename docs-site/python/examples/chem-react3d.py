@@ -29,7 +29,8 @@ br = [i for i, e in enumerate(R3.elements) if e == "Br"][0]
 d_co = [np.linalg.norm(R3.positions(t)[c] - R3.positions(t)[o]) for t in u]
 d_cbr = [np.linalg.norm(R3.positions(t)[c] - R3.positions(t)[br]) for t in u]
 with sx.doc("chem-react3d-Reaction3D", 560, 225):
-    chem.draw(R3.molecule_at(0.6), 10, 10, 200, camera=sx.Camera(0, 15), labels="heavy")
+    # lint-ok: chem.draw prints each heavy atom's symbol on its own sphere; the side view keeps O and Br apart
+    chem.draw(R3.molecule_at(0.6), 10, 10, 200, camera=sx.Camera(90, 15), labels="heavy")
     P = sx.Plot(250, 20, 290, 160, (0, 1), (0, 10))
     sx.poly([(P.X(t), P.Y(d)) for t, d in zip(u, d_co)], stroke="#1EAAF3", width=1.8)
     sx.poly([(P.X(t), P.Y(d)) for t, d in zip(u, d_cbr)], stroke="#6B67EE", width=1.8)

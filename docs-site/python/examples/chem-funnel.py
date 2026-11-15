@@ -15,5 +15,6 @@ fun = chem.FoldFunnel(f, grid=30)               # energies of the frames, kernel
 
 with sx.doc("chem-fold-funnel", 480, 330):
     sx.rect(0, 0, 480, 330, fill=BG, stroke=None)
+    # lint-ok: FoldFunnel.draw paints its far RMSD axis under the surface (3D occlusion in the library); every view hides one axis
     fun.draw(0, 30, 480, 300, len(f) - 1, az=-70, el=28, zoom=1.5)   # surface, path, state now
     sx.text("energy over (Q, RMSD) of a Trp-cage folding run", 20, 24, 11, "#ECE9FF")

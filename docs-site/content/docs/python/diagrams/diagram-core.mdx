@@ -7,7 +7,7 @@ description: "sx.Penrose"
 
 Module `splinx.diagram.core`
 
-Penrose-style diagrams in Splinx. Say what is there and how it relates; the optimiser finds where
+`sx.Penrose`: Penrose-style diagrams in Splinx. Say what is there and how it relates; the optimiser finds where
 everything goes.
 
 ```python
@@ -28,11 +28,11 @@ shape stays on the canvas, and free sizes stay positive. The names are Penrose's
 
 ### Penrose [#penrose-c]
 
+A diagram on a `W` × `H` canvas at (`x`, `y`) of the page: shapes, constraints, objectives.
+
 ```python
 class sx.Penrose(W: float, H: float, x: float = 0.0, y: float = 0.0, padding: float = 8.0, seed: int = 0)
 ```
-
-A diagram on a `W` × `H` canvas at (`x`, `y`) of the page: shapes, constraints, objectives.
 
 <Example title="Penrose">
 
@@ -68,12 +68,12 @@ with sx.doc("diagram-core-Penrose", 360, 240):
 
 ### Solution [#solution-c]
 
+A solved layout: the free parameters `x`, the largest constraint violation left (pt), its seed, and the
+optimiser's path (`history`, the parameters after each step).
+
 ```python
 class splinx.diagram.core.Solution(x, violation, seed, history)
 ```
-
-A solved layout: the free parameters `x`, the largest constraint violation left (pt), its seed, and the
-optimiser's path (`history`, the parameters after each step).
 
 <Example title="Solution">
 

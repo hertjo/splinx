@@ -7,19 +7,19 @@ description: "Chart helpers around Plot"
 
 Module `splinx.plot.charts`
 
-tick values, colour bars and broken (cut) y axes.
+Chart helpers around `Plot`: tick values, colour bars and broken (cut) y axes.
 
 The per-plot chart methods (`Plot.bars`, `Plot.quiver`, `Plot.cells`) live on `Plot` itself.
 
 ### Broken [#broken-c]
 
-```python
-class sx.Broken(x0, y0, w, h, xlim, ylims, gap=6.0, ratios=None)
-```
-
 A plot with a cut y axis: one `Plot` per y range in `ylims` (bottom range first),
 stacked in the box (x0, y0, w, h) with `gap` pt between them and break marks on the axis. Heights follow
 `ratios` (default: the length of each range).
+
+```python
+class sx.Broken(x0, y0, w, h, xlim, ylims, gap=6.0, ratios=None)
+```
 
 Drawing methods (`line`, `lines`, `dots`, `bars`, `steps`, `text`…) draw into every part, each
 clipped to its range; `B.parts[k]` is one part. `B.frame(xt, yt, …)` draws the axes, with y ticks
@@ -45,14 +45,14 @@ with sx.doc("plot-charts-broken", 320, 220):
 
 ### colorbar [#colorbar]
 
-```python
-sx.colorbar(x, y, w, h, lo, hi, stops=None, ticks='auto', label=None, size=6.0, n=96)
-```
-
 A colour bar for `cmap(…, lo, hi, stops)` in the box (x, y, w, h): vertical when h &gt; w (high values at
 the top, ticks on the right), horizontal otherwise (ticks below). Drawn as `n` vector slices. `ticks`:
 "auto", a list of (value, label), or None. `label` goes above a vertical bar, to the right of a
 horizontal one.
+
+```python
+sx.colorbar(x, y, w, h, lo, hi, stops=None, ticks='auto', label=None, size=6.0, n=96)
+```
 
 <Example title="colorbar">
 
@@ -75,12 +75,12 @@ with sx.doc("plot-charts-colorbar", 300, 220):
 
 ### nice_ticks [#nice_ticks]
 
+About 'n' round tick values in [a, b] (steps of 1, 2, 2.5 or 5 × 10^k) as '[(value, "$label$")]'.
+'fmt': a format string or a function of the value returning LaTeX.
+
 ```python
 sx.nice_ticks(a: float, b: float, n: int = 5, fmt=None) -> list
 ```
-
-About `n` round tick values in [a, b] (steps of 1, 2, 2.5 or 5 × 10^k) as `[(value, "$label$")]`.
-`fmt`: a format string or a function of the value returning LaTeX.
 
 <Example title="nice_ticks">
 

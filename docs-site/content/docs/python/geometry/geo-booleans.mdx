@@ -21,13 +21,13 @@ into the other, `sx.Write` / `sx.Create` trace them, an inset magnifies them.
 
 ### Boolean [#boolean-c]
 
-```python
-class sx.Boolean(op: str, objs, look: dict)
-```
-
 The result of a boolean operation as a drawing function: calling it draws it (worked out by the engine's
 Pathfinder for what the operands draw then, cached by content). `look`: `fill=`, `stroke=`, `width=`…;
 none given: the first operand's look. `d` its path data, `drawing` a Drawing, `bbox`.
+
+```python
+class sx.Boolean(op: str, objs, look: dict)
+```
 
 <Example title="Boolean">
 
@@ -52,12 +52,12 @@ with sx.doc("geo-booleans-Boolean", 260, 200):
 
 ### boolean [#boolean]
 
+The path data of `op` (`"union"`, `"intersection"`, `"difference"`: the first minus the rest,
+`"exclusion"`) over drawings (each drawing's shapes taken together).
+
 ```python
 splinx.geo.booleans.boolean(op: str, *objs) -> str
 ```
-
-The path data of `op` (`"union"`, `"intersection"`, `"difference"`: the first minus the rest,
-`"exclusion"`) over drawings (each drawing's shapes taken together).
 
 <Example title="boolean">
 
@@ -82,11 +82,11 @@ with sx.doc("geo-booleans-boolean", 260, 180):
 
 ### difference [#difference]
 
+The first drawing with the others taken away, as a drawing function.
+
 ```python
 sx.difference(*objs, **look) -> Boolean
 ```
-
-The first drawing with the others taken away, as a drawing function.
 
 <Example title="difference">
 
@@ -109,11 +109,11 @@ with sx.doc("geo-booleans-difference", 280, 170):
 
 ### Difference [#difference-c]
 
+The first drawing with the others taken away, as a drawing function.
+
 ```python
 sx.Difference(*objs, **look) -> Boolean
 ```
-
-The first drawing with the others taken away, as a drawing function.
 
 <Example title="Difference">
 
@@ -136,11 +136,11 @@ with sx.doc("geo-booleans-Difference-alias", 260, 170):
 
 ### exclusion [#exclusion]
 
+Where an odd number of the drawings overlap, as a drawing function.
+
 ```python
 sx.exclusion(*objs, **look) -> Boolean
 ```
-
-Where an odd number of the drawings overlap, as a drawing function.
 
 <Example title="exclusion">
 
@@ -163,11 +163,11 @@ with sx.doc("geo-booleans-exclusion", 280, 170):
 
 ### Exclusion [#exclusion-c]
 
+Where an odd number of the drawings overlap, as a drawing function.
+
 ```python
 sx.Exclusion(*objs, **look) -> Boolean
 ```
-
-Where an odd number of the drawings overlap, as a drawing function.
 
 <Example title="Exclusion">
 
@@ -190,11 +190,11 @@ with sx.doc("geo-booleans-Exclusion-alias", 260, 170):
 
 ### intersection [#intersection]
 
+What the drawings have in common, as a drawing function.
+
 ```python
 sx.intersection(*objs, **look) -> Boolean
 ```
-
-What the drawings have in common, as a drawing function.
 
 <Example title="intersection">
 
@@ -217,11 +217,11 @@ with sx.doc("geo-booleans-intersection", 280, 170):
 
 ### Intersection [#intersection-c]
 
+What the drawings have in common, as a drawing function.
+
 ```python
 sx.Intersection(*objs, **look) -> Boolean
 ```
-
-What the drawings have in common, as a drawing function.
 
 <Example title="Intersection">
 
@@ -244,11 +244,11 @@ with sx.doc("geo-booleans-Intersection-alias", 260, 170):
 
 ### union [#union]
 
+The union of drawings (look: `fill=`, `stroke=`…; default the first one's), as a drawing function.
+
 ```python
 sx.union(*objs, **look) -> Boolean
 ```
-
-The union of drawings (look: `fill=`, `stroke=`…; default the first one's), as a drawing function.
 
 <Example title="union">
 
@@ -271,11 +271,11 @@ with sx.doc("geo-booleans-union", 280, 170):
 
 ### Union [#union-c]
 
+The union of drawings (look: `fill=`, `stroke=`…; default the first one's), as a drawing function.
+
 ```python
 sx.Union(*objs, **look) -> Boolean
 ```
-
-The union of drawings (look: `fill=`, `stroke=`…; default the first one's), as a drawing function.
 
 <Example title="Union">
 

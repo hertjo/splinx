@@ -13,14 +13,14 @@ sx.add(T.grid, *T.cells())                                   # lines, then every
 
 ### Table [#table-c]
 
-```python
-class sx.Table(rows, x, y, size=9.0, col_labels=None, row_labels=None, pad=6.0, lines='inner', color='#1F1F1F', line_color='#6B6878', width=0.6, fmt='{:g}', header_color=None, font=None, weight='regular')
-```
-
 A table of `rows` (numbers formatted with `fmt`, or LaTeX) with its top-left at (x, y): columns as wide
 as their widest entry, rows as tall as the tallest, `pad` pt around each. `col_labels` / `row_labels`
 head the columns / rows; `lines` is `"inner"` (between cells, the default), `"all"` (a box too),
 `"header"` (only under the column labels and right of the row labels) or `"none"`.
+
+```python
+class sx.Table(rows, x, y, size=9.0, col_labels=None, row_labels=None, pad=6.0, lines='inner', color='#1F1F1F', line_color='#6B6878', width=0.6, fmt='{:g}', header_color=None, font=None, weight='regular')
+```
 
 `T.grid` draws the lines, `T.cell(i, j)` one entry (0-based, data; -1 the label row / column),
 `T.cells()` every entry and label, `T.row(i)` / `T.column(j)` a line of them, `T.box(i, j)`,
@@ -50,11 +50,11 @@ with sx.doc("plot-tables-table", 260, 150):
 
 ### entry [#entry]
 
+The glyphs of entry (i, j) (0-based) of a drawing made with `matrix`, as a Drawing.
+
 ```python
 sx.entry(obj, i: int, j: int)
 ```
-
-The glyphs of entry (i, j) (0-based) of a drawing made with `matrix`, as a Drawing.
 
 <Example title="entry">
 
@@ -74,14 +74,14 @@ with sx.doc("plot-tables-entry", 240, 110):
 
 ### matrix [#matrix]
 
-```python
-sx.matrix(rows, x, y, size=12.0, brackets='[', color='#1F1F1F', anchor='left', valign='middle', fmt='{:g}', colors=None) -> float
-```
-
 A matrix of `rows` (numbers, formatted with `fmt`, or LaTeX) at (x, y), in `brackets` `"["`,
 `"("`, `"|"`, `"||"`, `"{"` or `""`. Each entry is tagged `m{i}_{j}`: `entry` gives its
 glyphs, and a `Transform` between two matrices pairs entries by position.
 Returns the width.
+
+```python
+sx.matrix(rows, x, y, size=12.0, brackets='[', color='#1F1F1F', anchor='left', valign='middle', fmt='{:g}', colors=None) -> float
+```
 
 <Example title="matrix">
 

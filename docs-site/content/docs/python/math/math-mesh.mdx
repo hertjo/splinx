@@ -7,7 +7,7 @@ description: "Discrete differential geometry on triangle meshes"
 
 Module `splinx.math.mesh`
 
-Gaussian curvature as the angle defect, mean curvature from the
+Discrete differential geometry on triangle meshes: Gaussian curvature as the angle defect, mean curvature from the
 cotangent Laplacian, principal curvatures and directions, Gauss–Bonnet, and developability: how far each vertex is
 from flattening without stretching, and a flow that bends a mesh towards a piecewise developable one.
 
@@ -30,11 +30,11 @@ vertex's face normals.
 
 ### Papercraft [#papercraft-c]
 
+A mesh cut into pieces that each flatten with little stretch (see `papercraft`).
+
 ```python
 class sx.Papercraft(V, F, labels, pieces, seams, sheet, sheet_size)
 ```
-
-A mesh cut into pieces that each flatten with little stretch (see `papercraft`).
 
 `labels` per face; `pieces`: per piece a dict with `faces` (indices into F), `verts` (indices into V),
 `F` (the faces in local vertex numbers), `uv` (its flat layout, centred on its bounding box, long side along x), `stretch`
@@ -86,12 +86,12 @@ with sx.doc("mesh-papercraft-class", 300, 260):
 
 ### Unfolding [#unfolding-c]
 
+A mesh unfolded like paper, one hinge at a time (see `unfold`): every face turns about the edge it
+shares with its parent in a spanning tree of the faces until it lies in the root face's plane.
+
 ```python
 class sx.Unfolding(V, F, root: int, parent, hinge, depth, angle, order, wave: float)
 ```
-
-A mesh unfolded like paper, one hinge at a time (see `unfold`): every face turns about the edge it
-shares with its parent in a spanning tree of the faces until it lies in the root face's plane.
 
 `U.at(t)` → (3m, 3) points of the faces (each face its own three corners, in `U.faces` order: draw with
 `U.F`), from folded (t = 0, the mesh as given) to flat (t = 1). `wave` (0…1): how much the hinges take turns,
@@ -133,12 +133,12 @@ with sx.doc("mesh-unfolding", 440, 200):
 
 ### Unroll [#unroll-c]
 
+A piece of surface rolling flat onto its pattern without tearing (see `unroll`). `U.at(t)` → (n, 3)
+vertex positions from the surface (t = 0) to the flat pattern (t = 1), drawn with the mesh's own faces.
+
 ```python
 class sx.Unroll(V, F, Q, R, c0, c1)
 ```
-
-A piece of surface rolling flat onto its pattern without tearing (see `unroll`). `U.at(t)` → (n, 3)
-vertex positions from the surface (t = 0) to the flat pattern (t = 1), drawn with the mesh's own faces.
 
 <Example title="Unroll">
 
@@ -169,12 +169,12 @@ with sx.doc("mesh-unroll-class", 440, 180):
 
 ### angle_defect [#angle_defect]
 
+2π minus the angles round each vertex (π minus them on the boundary, its turning angle): the discrete
+Gaussian curvature concentrated at the vertex. Zero at a vertex whose star could be flattened.
+
 ```python
 sx.angle_defect(V, F) -> np.ndarray
 ```
-
-2π minus the angles round each vertex (π minus them on the boundary, its turning angle): the discrete
-Gaussian curvature concentrated at the vertex. Zero at a vertex whose star could be flattened.
 
 <Example title="angle_defect">
 
@@ -219,12 +219,12 @@ with sx.doc("mesh-angle-defect", 300, 260):
 
 ### curvature_colors [#curvature_colors]
 
+RGB (n, 3) floats for signed values: violet for negative, a pale middle at 0, sky for positive, saturating at
+`scale` (default the 95th percentile of |values|).
+
 ```python
 sx.curvature_colors(values, scale: float | None = None, stops=None) -> np.ndarray
 ```
-
-RGB (n, 3) floats for signed values: violet for negative, a pale middle at 0, sky for positive, saturating at
-`scale` (default the 95th percentile of |values|).
 
 <Example title="curvature_colors">
 
@@ -254,13 +254,13 @@ with sx.doc("mesh-curvature-colors", 360, 120):
 
 ### developability [#developability]
 
-```python
-sx.developability(V, F) -> np.ndarray
-```
-
 How far each vertex is from developable: the smallest eigenvalue of Σ θ N Nᵀ over its triangles (θ the
 triangle's angle at the vertex, N its normal). Zero when the normals round the vertex lie on one great circle:
 its star bends like paper (a flat vertex, or one on a single straight crease).
+
+```python
+sx.developability(V, F) -> np.ndarray
+```
 
 <Example title="developability">
 
@@ -292,14 +292,14 @@ with sx.doc("mesh-developability", 320, 230):
 
 ### developable_flow [#developable_flow]
 
-```python
-sx.developable_flow(V, F, iterations: int = 300, step: float | None = None, keep: int = 20, fixed=None)
-```
-
 Bend the mesh towards a piecewise developable one by gradient descent on Σ developability (normals and
 covariance eigenvectors differentiated, the angle weights held for each step), each step moving the vertices at
 most `step` (default 0.2 % of the size). Returns `keep` + 1 snapshots of V (the first the input). `fixed`:
 vertex indices that stay put.
+
+```python
+sx.developable_flow(V, F, iterations: int = 300, step: float | None = None, keep: int = 20, fixed=None)
+```
 
 <Example title="developable_flow">
 
@@ -346,15 +346,15 @@ with sx.doc("mesh-developable-flow", 440, 180):
 
 ### draw_mesh [#draw_mesh]
 
-```python
-sx.draw_mesh(S, V, F, values=None, colors=None, R=None, shade: float = 0.55, light=(0.35, -0.4, 0.85), name: str = 'mesh', scale: float | None = None, place: bool = True, material: str | dict | None = None)
-```
-
 A triangle mesh in the 3D scene `S`, rasterised in one pass into its z-buffer: coloured by per-vertex
 `values` (signed: `curvature_colors`) or `colors` (n, 3) 0–255 (default the theme's lilac), shaded by
 the angle to `light`, rotated by `R`; or, with `material` ("matte", "plastic", "ceramic", "metal", "glass",
 "paper", "glow": see `Scene3D.lit`), by lights that move with the camera, with highlights and rims. `place`:
 put the image on the page (otherwise `S.place` later, after more surfaces).
+
+```python
+sx.draw_mesh(S, V, F, values=None, colors=None, R=None, shade: float = 0.55, light=(0.35, -0.4, 0.85), name: str = 'mesh', scale: float | None = None, place: bool = True, material: str | dict | None = None)
+```
 
 <Example title="draw_mesh">
 
@@ -501,12 +501,12 @@ with sx.doc("mesh-face-normals", 300, 260):
 
 ### flatten_patch [#flatten_patch]
 
+A flat layout (n, 2) of a disc-like piece of mesh: a least-squares conformal map, then `arap` rounds of
+as-rigid-as-possible relaxation so lengths, not just angles, are nearly kept: the pattern to cut from a sheet.
+
 ```python
 sx.flatten_patch(V, F, arap: int = 8) -> np.ndarray
 ```
-
-A flat layout (n, 2) of a disc-like piece of mesh: a least-squares conformal map, then `arap` rounds of
-as-rigid-as-possible relaxation so lengths, not just angles, are nearly kept: the pattern to cut from a sheet.
 
 <Example title="flatten_patch">
 
@@ -543,12 +543,12 @@ with sx.doc("mesh-flatten-patch", 420, 220):
 
 ### gauss_bonnet [#gauss_bonnet]
 
+`(Σ angle defects, 2πχ)`: equal for any triangle mesh (the boundary's turning angles included), however
+it is bent: the discrete Gauss–Bonnet theorem.
+
 ```python
 sx.gauss_bonnet(V, F)
 ```
-
-`(Σ angle defects, 2πχ)`: equal for any triangle mesh (the boundary's turning angles included), however
-it is bent: the discrete Gauss–Bonnet theorem.
 
 <Example title="gauss_bonnet">
 
@@ -595,11 +595,11 @@ with sx.doc("mesh-gauss-bonnet", 420, 190):
 
 ### gaussian_curvature [#gaussian_curvature]
 
+K at each vertex: its angle defect over its area (0 on the boundary, where the defect is turning).
+
 ```python
 sx.gaussian_curvature(V, F) -> np.ndarray
 ```
-
-K at each vertex: its angle defect over its area (0 on the boundary, where the defect is turning).
 
 <Example title="gaussian_curvature">
 
@@ -637,12 +637,12 @@ with sx.doc("mesh-gaussian-curvature", 320, 230):
 
 ### load_mesh [#load_mesh]
 
+A triangle mesh `(V (n, 3), F (m, 3))` from an OBJ or ASCII PLY file; polygons are fanned into triangles and
+vertices no face uses are dropped. `normalize`: centred and scaled to fit the cube [−1, 1]³.
+
 ```python
 sx.load_mesh(path: str, normalize: bool = True)
 ```
-
-A triangle mesh `(V (n, 3), F (m, 3))` from an OBJ or ASCII PLY file; polygons are fanned into triangles and
-vertices no face uses are dropped. `normalize`: centred and scaled to fit the cube [−1, 1]³.
 
 <Example title="load_mesh">
 
@@ -683,14 +683,14 @@ with sx.doc("mesh-load-mesh", 320, 220):
 
 ### match_shape [#match_shape]
 
-```python
-sx.match_shape(VA, VB, center=None, bins: int = 96) -> np.ndarray
-```
-
 The shape of `VB` (any points: another mesh's vertices) carried onto the vertices of `VA`: each vertex of
 A moved along its direction from `center` (default A's centroid) to B's outermost surface in that direction.
 `(1 − t)·VA + t·match_shape(VA, VB)` then morphs A into B with A's triangles. Suits star-shaped shapes (a
 bunny, a head, a blob, a sphere); a shape with holes through it comes out filled.
+
+```python
+sx.match_shape(VA, VB, center=None, bins: int = 96) -> np.ndarray
+```
 
 <Example title="match_shape">
 
@@ -736,12 +736,12 @@ with sx.doc("mesh-match-shape", 440, 170):
 
 ### mean_curvature [#mean_curvature]
 
+H at each vertex from the cotangent Laplacian: Δx = −2H n, positive where the surface is convex (outward
+normals), 0 on the boundary.
+
 ```python
 sx.mean_curvature(V, F) -> np.ndarray
 ```
-
-H at each vertex from the cotangent Laplacian: Δx = −2H n, positive where the surface is convex (outward
-normals), 0 on the boundary.
 
 <Example title="mean_curvature">
 
@@ -784,15 +784,15 @@ with sx.doc("mesh-mean-curvature", 300, 260):
 
 ### papercraft [#papercraft]
 
-```python
-sx.papercraft(V, F, pieces: int = 36, tolerance: float = 0.1, min_faces: int = 120, arap: int = 8, gap: float = 0.03, aspect: float = 1.1, seed: int = 0) -> Papercraft
-```
-
 Cut a mesh into pieces you could cut from paper and glue back together: `segment_mesh` into about
 `pieces` patches (cuts along creases: run `developable_flow` first for fewer, cleaner ones), each
 flattened (`flatten_patch`); a piece that is not a disc, or stretches more than `tolerance` (95th
 percentile of `patch_stretch`), is split in two by its normals and tried again (down to `min_faces`). The
 flat pieces are packed into a sheet `aspect` × as wide as tall, `gap` apart (model units).
+
+```python
+sx.papercraft(V, F, pieces: int = 36, tolerance: float = 0.1, min_faces: int = 120, arap: int = 8, gap: float = 0.03, aspect: float = 1.1, seed: int = 0) -> Papercraft
+```
 
 <Example title="papercraft">
 
@@ -840,12 +840,12 @@ with sx.doc("mesh-papercraft", 360, 300):
 
 ### patch_stretch [#patch_stretch]
 
+Per face, how much the flat layout `U` changes its area: |log(flat area / surface area)| (0.05 ≈ 5 %);
+inf for a face the layout turns over.
+
 ```python
 sx.patch_stretch(V, F, U) -> np.ndarray
 ```
-
-Per face, how much the flat layout `U` changes its area: |log(flat area / surface area)| (0.05 ≈ 5 %);
-inf for a face the layout turns over.
 
 <Example title="patch_stretch">
 
@@ -879,11 +879,11 @@ with sx.doc("mesh-patch-stretch", 420, 220):
 
 ### principal_curvatures [#principal_curvatures]
 
+κ₁ ≥ κ₂ at each vertex: H ± √(H² − K) (the root clamped at 0).
+
 ```python
 sx.principal_curvatures(V, F)
 ```
-
-κ₁ ≥ κ₂ at each vertex: H ± √(H² − K) (the root clamped at 0).
 
 <Example title="principal_curvatures">
 
@@ -929,12 +929,12 @@ with sx.doc("mesh-principal-curvatures", 360, 220):
 
 ### principal_directions [#principal_directions]
 
+Unit principal directions (d₁ for κ₁, d₂ for κ₂) at each vertex, from a least-squares quadric
+z = a x² + b x y + c y² fitted to the vertex's neighbours in its tangent frame.
+
 ```python
 sx.principal_directions(V, F)
 ```
-
-Unit principal directions (d₁ for κ₁, d₂ for κ₂) at each vertex, from a least-squares quadric
-z = a x² + b x y + c y² fitted to the vertex's neighbours in its tangent frame.
 
 <Example title="principal_directions">
 
@@ -976,13 +976,13 @@ with sx.doc("mesh-principal-directions", 320, 230):
 
 ### segment_mesh [#segment_mesh]
 
-```python
-sx.segment_mesh(V, F, pieces: int = 36, weight: float = 0.5, smooth: int = 12, seed: int = 0) -> np.ndarray
-```
-
 A label per face cutting the mesh into about `pieces` connected patches of similar normal (the cuts fall
 along creases): k-means on smoothed face normals and `weight` × position, cut lines straightened, small
 islands merged into their neighbours.
+
+```python
+sx.segment_mesh(V, F, pieces: int = 36, weight: float = 0.5, smooth: int = 12, seed: int = 0) -> np.ndarray
+```
 
 <Example title="segment_mesh">
 
@@ -1028,12 +1028,12 @@ with sx.doc("mesh-segment-mesh", 300, 260):
 
 ### smooth_values [#smooth_values]
 
+`values` per vertex averaged with their neighbours `iterations` times: for showing a curvature field of a
+scanned (noisy) mesh without speckle; the geometry itself is left as it is.
+
 ```python
 sx.smooth_values(V, F, values, iterations: int = 4) -> np.ndarray
 ```
-
-`values` per vertex averaged with their neighbours `iterations` times: for showing a curvature field of a
-scanned (noisy) mesh without speckle; the geometry itself is left as it is.
 
 <Example title="smooth_values">
 
@@ -1079,13 +1079,13 @@ with sx.doc("mesh-smooth-values", 420, 220):
 
 ### smoothing_flow [#smoothing_flow]
 
-```python
-sx.smoothing_flow(V, F, iterations: int = 200, keep: int = 20, lam: float = 0.5, mu: float = -0.53)
-```
-
 Relax a mesh towards a smooth blob without shrinking it (Taubin's λ|μ smoothing: a shrinking step, then an
 inflating one, of the neighbour averages): `keep` + 1 snapshots of V, the first the input. A bunny's fur
 goes first, then its ears; many iterations make it round.
+
+```python
+sx.smoothing_flow(V, F, iterations: int = 200, keep: int = 20, lam: float = 0.5, mu: float = -0.53)
+```
 
 <Example title="smoothing_flow">
 
@@ -1131,24 +1131,24 @@ with sx.doc("mesh-smoothing-flow", 440, 170):
 
 ### stanford_bunny [#stanford_bunny]
 
+The Stanford bunny (35 947 vertices, 69 451 triangles, open at the bottom: χ = −3), y up as scanned:
+downloaded once into the cache. From the Stanford 3D Scanning Repository.
+
 ```python
 sx.stanford_bunny(normalize: bool = True)
 ```
 
-The Stanford bunny (35 947 vertices, 69 451 triangles, open at the bottom: χ = −3), y up as scanned:
-downloaded once into the cache. From the Stanford 3D Scanning Repository.
-
 ### unfold [#unfold]
-
-```python
-sx.unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding
-```
 
 Unfold the mesh `V`, `F` (a piece of paper, a polyhedron, a papercraft piece) by hinges: a breadth-first
 spanning tree of its faces from `root` (default the face nearest the middle) keeps each face attached to one
 neighbour, and every face turns about that shared edge until it is flat. Exact for a polyhedron's net and for any
 developable piece; a curved piece unfolds too (each face stays rigid, so slight gaps or overlaps show what
 stretching would have to absorb). `wave`: how much the hinges take turns, from the root out.
+
+```python
+sx.unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding
+```
 
 <Example title="unfold">
 
@@ -1185,15 +1185,15 @@ with sx.doc("mesh-unfold", 360, 260):
 
 ### unroll [#unroll]
 
-```python
-sx.unroll(V, F, uv, frame=None) -> Unroll
-```
-
 Roll the surface piece `V`, `F` flat onto its 2D pattern `uv` (n, 2: e.g. `flatten_patch`, or a
 papercraft piece's `uv`) in one smooth motion with no gaps: every face turns rigidly from where it lies to
 where it lies on the pattern, all at once, and the faces sharing a vertex agree on it (their average). The
 pattern lies in the plane fitted to the piece (`frame`: a 3×3 rotation whose first two columns span the
 plane, and the pattern's centre goes to the piece's centroid) unless given. `U.Q`: the pattern in space.
+
+```python
+sx.unroll(V, F, uv, frame=None) -> Unroll
+```
 
 <Example title="unroll">
 
@@ -1227,11 +1227,11 @@ with sx.doc("mesh-unroll", 390, 170):
 
 ### vertex_areas [#vertex_areas]
 
+A third of the area of each triangle round a vertex (barycentric areas).
+
 ```python
 sx.vertex_areas(V, F) -> np.ndarray
 ```
-
-A third of the area of each triangle round a vertex (barycentric areas).
 
 <Example title="vertex_areas">
 
@@ -1276,11 +1276,11 @@ with sx.doc("mesh-vertex-areas", 300, 260):
 
 ### vertex_normals [#vertex_normals]
 
+Angle-weighted vertex normals (unit).
+
 ```python
 sx.vertex_normals(V, F) -> np.ndarray
 ```
-
-Angle-weighted vertex normals (unit).
 
 <Example title="vertex_normals">
 

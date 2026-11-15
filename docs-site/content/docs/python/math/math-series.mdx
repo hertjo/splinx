@@ -7,7 +7,7 @@ description: "Series"
 
 Module `splinx.math.series`
 
-partial sums hopping along a number line, the geometric series as nested squares, and power series
+Series: partial sums hopping along a number line, the geometric series as nested squares, and power series
 with their discs of convergence in the complex plane.
 
 ```python
@@ -22,16 +22,16 @@ D = sm.PowerSeriesDisc(Q, f, series=ts)              # with the domain colouring
 
 ### GeometricSquares [#geometricsquares-c]
 
-```python
-class sx.GeometricSquares(x: float, y: float, size: float, ratio: float = 0.5, n: float = 0, readout=True, labels: bool = True, font: float = 10.0)
-```
-
 The geometric series in a square of side `size` at (x, y) (top left), as a drawing function.
 `ratio=0.5`: 1/2 + 1/4 + 1/8 + … — each piece half of what is left, cut in turn from the left, top, right
 and bottom, spiralling in until the square is full (the sum is 1). `ratio=0.25`: each term splits what is
 left into quarters and colours three of them (sky, violet, lilac), going on in the fourth: every colour gets
 1/4 + 1/16 + … = 1/3. Pieces are labelled while there is room; a readout of S_n below (each colour's share
 for 0.25; `readout`: True, (x, y) or False).
+
+```python
+class sx.GeometricSquares(x: float, y: float, size: float, ratio: float = 0.5, n: float = 0, readout=True, labels: bool = True, font: float = 10.0)
+```
 
 `gs.n` is a Value: `gs.to(n)` animates it, each new piece growing out of the edge it is cut from.
 
@@ -54,15 +54,15 @@ with sx.doc("math-series-GeometricSquares", 480, 270):
 
 ### PartialSums [#partialsums-c]
 
-```python
-class sx.PartialSums(L, terms, start: int = 1, count: int = 200, limit: float | None = None, limit_label=None, n: float = 0, line: bool = True, readout=True, size: float = 10.0, hop: float = 36.0)
-```
-
 The partial sums S_n = Σ_\{k=start\}^\{start+n−1\} a_k hopping along the number line `L` (an
 `NumberLine`), as a drawing function: each term an arc from S_\{k−1\} to S_k (sky when
 it moves forwards, above the line; violet backwards, below), the arcs flattening as the terms shrink, a dot at
 S_n, the earlier sums as small ticks, the `limit` (when given) ticked in lilac with `limit_label`, and a
 readout of S_n (`readout`: True above the line's left end, (x, y) or False). `line`: draw L too.
+
+```python
+class sx.PartialSums(L, terms, start: int = 1, count: int = 200, limit: float | None = None, limit_label=None, n: float = 0, line: bool = True, readout=True, size: float = 10.0, hop: float = 36.0)
+```
 
 `terms`: a function of k (k = start, start + 1, …) or a sequence. `ps.n` is a Value (fractional while a
 hop is under way): `ps.to(n)` animates it; `ps.S` the partial sums S_0 = 0, S_1, …
@@ -77,10 +77,10 @@ import splinx.math as sm
 t = sm.math_theme()
 with sx.doc("math-series-PartialSums", 480, 220):
     sx.background(t.bg)
-    L1 = sx.NumberLine(40, 80, 400, (0, 1.0), step=0.25, col=t.soft, size=8)
-    L2 = sx.NumberLine(40, 180, 400, (0, 1.0), step=0.25, col=t.soft, size=8)
-    sm.PartialSums(L1, lambda k: 0.5 ** k, limit=1, n=8)()                       # 1/2 + 1/4 + … creeping up to 1
-    sm.PartialSums(L2, lambda k: (-1) ** (k + 1) / k, limit=np.log(2), limit_label=r"$\ln 2$", n=12)()   # swinging round ln 2
+    L1 = sx.NumberLine(40, 80, 400, (0, 1.0), step=0.25, numbers=[0, 0.25, 0.5, 0.75], col=t.soft, size=8)
+    L2 = sx.NumberLine(40, 180, 400, (0, 1.0), step=0.25, numbers=[0, 0.25, 0.5, 1], col=t.soft, size=8)
+    sm.PartialSums(L1, lambda k: 0.5 ** k, limit=1, limit_label=r"$1$", n=8)()   # 1/2 + 1/4 + … creeping up to 1
+    sm.PartialSums(L2, lambda k: (-1) ** (k + 1) / k, limit=np.log(2), limit_label=r"$\ln 2$", n=12, hop=16)()   # swinging round ln 2
 ```
 
 <Shot name="py/math-series-partialsums-c" small alt="The figure the example draws with PartialSums" />
@@ -89,14 +89,14 @@ with sx.doc("math-series-PartialSums", 480, 220):
 
 ### PowerSeriesDisc [#powerseriesdisc-c]
 
-```python
-class sx.PowerSeriesDisc(Q, f=None, a: float = 0.0, R: float | None = None, poles=(), series=None, domain=None, label: bool = True, size: float = 9.0, stops=None, modulus=None, base: float | None = None, line_width: float | None = None, strength: float | None = None, phase_lines: int | None = None, brightness: float | None = None, colouring=None)
-```
-
 The disc of convergence |z − a| &lt; R of a power series in the complex plane `Q` (a Plot: real part along x,
 imaginary up), as a drawing function: the axes, the disc (sky, faint) with its circle dashed (lilac), the real
 interval (a − R, a + R) lit (the one a TaylorSeries shades), the `poles` ringed (lilac) and the radius to the
 nearest one dashed with its length. `R`: default the distance to the nearest pole, else from f's coefficients.
+
+```python
+class sx.PowerSeriesDisc(Q, f=None, a: float = 0.0, R: float | None = None, poles=(), series=None, domain=None, label: bool = True, size: float = 9.0, stops=None, modulus=None, base: float | None = None, line_width: float | None = None, strength: float | None = None, phase_lines: int | None = None, brightness: float | None = None, colouring=None)
+```
 
 `domain`: paint the domain colouring of f underneath (True), or of the partial sum of `series` (a
 `TaylorSeries`, following its order: inside the disc it settles to f's colours, outside it swirls).

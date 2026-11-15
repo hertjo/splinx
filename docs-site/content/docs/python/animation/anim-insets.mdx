@@ -7,7 +7,7 @@ description: "A magnifying inset (picture in picture, a zoomed view)"
 
 Module `splinx.anim.insets`
 
-part of the picture shown enlarged, live, in a window.
+A magnifying inset (picture in picture, a zoomed view): part of the picture shown enlarged, live, in a window.
 
 ```python
 z = sx.inset((100, 60, 140, 90), (220, 20, 140, 105))      # region (x0, y0, x1, y1) → window (x, y, w, h)
@@ -23,15 +23,15 @@ clear both boxes. `region` may also be a function returning the box (it follows 
 
 ### Inset [#inset-c]
 
-```python
-class splinx.anim.insets.Inset(region, window, color='#1EAAF3', fill=None, width=1.2, lines=True, shown: bool = True)
-```
-
 A magnifying inset: the content of `region` `(x0, y0, x1, y1)` drawn again, scaled to fit the window
 `(x, y, w, h)` (keeping proportions, centred) and cut to it; a frame in `color` around the window (on
 `fill`: default the sequence's background, else the night blue), the region outlined, and the corners
 joined by the lines that clear both boxes (`lines=False`: none). `shown=False`: hidden until
 `show` grows it out of the region.
+
+```python
+class splinx.anim.insets.Inset(region, window, color='#1EAAF3', fill=None, width=1.2, lines=True, shown: bool = True)
+```
 
 Animatable: `move` (the region's centre), `zoom` (magnification), `region_to`,
 `window_to`, `show` / `hide`; each returns an animation for `sx.play`, and they combine.
@@ -61,12 +61,12 @@ sx.Anim("inset-class", 300, 170, fps=12).mp4()
 
 ### clip_polygon [#clip_polygon]
 
+The polygon `P` (n, 2) cut to the box (Sutherland–Hodgman, each edge of the box for all points at once),
+or an empty array.
+
 ```python
 splinx.anim.insets.clip_polygon(P, x0, y0, x1, y1)
 ```
-
-The polygon `P` (n, 2) cut to the box (Sutherland–Hodgman, each edge of the box for all points at once),
-or an empty array.
 
 <Example title="clip_polygon">
 

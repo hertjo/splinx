@@ -14,7 +14,7 @@ with sx.doc("manifold-flat-exp", 360, 220):
     x = np.linspace(-1, 3, 400)
     sx.polyline(P.P(x, mf.flat_exp(x)), stroke=t.pos, width=1.8)
     sx.tex(r"$f(t) = e^{-1/t}$ for $t > 0$, $0$ for $t \le 0$", 185, 205, 10, t.ink, "center")
-    sx.text("flat at 0: every derivative vanishes", 120, 40, 9, t.soft)
+    sx.text("flat at 0: every derivative vanishes", 120, 40, 9, t.soft, bg=t.bg)
 
 # %% smooth_step
 import numpy as np

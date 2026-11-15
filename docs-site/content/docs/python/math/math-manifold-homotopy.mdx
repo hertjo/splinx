@@ -7,7 +7,7 @@ description: "Homotopies and primitives"
 
 Module `splinx.math.manifold.homotopy`
 
-the ribbon a loop sweeps when it is deformed (∫_\{γ₁\}α − ∫_\{γ₀\}α = ∫_ribbon dα), the
+Homotopies and primitives: the ribbon a loop sweeps when it is deformed (∫_\{γ₁\}α − ∫_\{γ₀\}α = ∫_ribbon dα), the
 potential of a closed 1-form on a star-shaped set built by integrating along rays, and the cube lemma's three
 stages (column integrals, a correction that balances every column, the antiderivative).
 
@@ -20,12 +20,12 @@ cube = mf.CubeLemma(P, f); sx.add(cube); sx.play(cube.to(1)); …          # f, 
 
 ### CubeLemma [#cubelemma-c]
 
+The cube lemma in the unit square for f with ∫ f = 0, compactly supported in (0, 1)², shown on the plot
+`P` (window [0, 1]²) as a raster in `pos` / `neg` with these stages (`stage`, a Value; `to`):
+
 ```python
 class sx.CubeLemma(P, f, n: int = 120, e=None, bar_height: float = 26.0, vmax=None)
 ```
-
-The cube lemma in the unit square for f with ∫ f = 0, compactly supported in (0, 1)², shown on the plot
-`P` (window [0, 1]²) as a raster in `pos` / `neg` with these stages (`stage`, a Value; `to`):
 
 0 → 1: f, and the column integrals g(x) = ∫ f(x, y) dy growing as bars under the square;
 1 → 2: f morphs into h = f − g(x)·e(y) (e a bump with ∫ e = 1): every column now integrates to 0;
@@ -58,15 +58,15 @@ sx.Anim("manifold-cube-lemma", 300, 240, fps=20).mp4()
 
 ### SweptRibbon [#sweptribbon-c]
 
-```python
-class sx.SweptRibbon(P, H, alpha, ns: int = 160, nt: int = 40, classes: int = 4, width: float = 1.8)
-```
-
 A homotopy of loops H(s, t) (s ∈ [0, 1) round the loop, t ∈ [0, 1] the deformation) on the plot `P`, as a
 drawing function: the region swept between γ₀ = H(·, 0) and γ_t (`t`, a Value; `sweep`) as strips tinted by
 dα (`pos` / `neg`, opacity by size, and by the sign of the sweep's orientation), γ₀ faint, γ_t in ink with an
 arrow. `difference()` = ∫_\{γ_t\}α − ∫_\{γ₀\}α; `swept()` = ∫∫ dα(∂_tH, ∂_sH) ds dt over [0, 1) × [0, t]: they agree
 (the homotopy formula for a 1-form, i.e. Stokes on the ribbon).
+
+```python
+class sx.SweptRibbon(P, H, alpha, ns: int = 160, nt: int = 40, classes: int = 4, width: float = 1.8)
+```
 
 <Example title="SweptRibbon">
 
@@ -102,11 +102,11 @@ sx.Anim("manifold-swept-ribbon", 360, 240, fps=20).mp4()
 
 ### loop_integral [#loop_integral]
 
+∫ α along the closed polyline `pts` (n, 2) (the last point joined to the first; midpoint rule).
+
 ```python
 sx.loop_integral(alpha, pts) -> float
 ```
-
-∫ α along the closed polyline `pts` (n, 2) (the last point joined to the first; midpoint rule).
 
 <Example title="loop_integral">
 
@@ -139,12 +139,12 @@ with sx.doc("manifold-loop-integral", 360, 240):
 
 ### ray_potential [#ray_potential]
 
+The potential of a closed 1-form on a star-shaped set: f(x) = ∫₀¹ α_\{c + s(x − c)\}(x − c) ds (midpoint rule
+with `n` nodes), with f(c) = 0 and df = α wherever α is closed.
+
 ```python
 sx.ray_potential(alpha, X, Y, centre=(0.0, 0.0), n: int = 64) -> np.ndarray
 ```
-
-The potential of a closed 1-form on a star-shaped set: f(x) = ∫₀¹ α_\{c + s(x − c)\}(x − c) ds (midpoint rule
-with `n` nodes), with f(c) = 0 and df = α wherever α is closed.
 
 <Example title="ray_potential">
 

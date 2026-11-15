@@ -7,7 +7,7 @@ description: "Dynamic geometry"
 
 Module `splinx.math.construct`
 
-a construction whose free points can move (numbers, `sx.Value`s or functions of time) while
+Dynamic geometry: a construction whose free points can move (numbers, `sx.Value`s or functions of time) while
 everything built from them follows, as in a geometry program, for animated constructions and proofs.
 
 ```python
@@ -28,14 +28,14 @@ the whole figure along; an object whose construction fails (two lines that don't
 
 ### Construction [#construction-c]
 
-```python
-class sx.Construction(P=None, scale: float = 1.0)
-```
-
 A dynamic construction on plot `P` (data coordinates, y up; None: page points, y down). `scale`: the
 size of points, lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself
 when called (pass it to `sx.add`, `sx.Create`, `sx.FadeIn`…) and has `value()`; objects take `label`
 (math text) and style keywords (`col`, `w`, `dash`, `glow`, `fill`, `r`, `size`…).
+
+```python
+class sx.Construction(P=None, scale: float = 1.0)
+```
 
 <Example title="Construction">
 

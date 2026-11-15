@@ -52,7 +52,8 @@ with sx.doc("chem-transition", 420, 220):
         v = np.log([c.speed(s) for s in t])
         sx.polyline(np.c_[40 + 340 * t / 6, 120 - 25 * v], stroke=col, width=1.6)
         j = int(np.argmin(v))
-        sx.text(f"{label}: slowest {np.exp(v[j]):.2f}×", 40 + 340 * t[j] / 6, 136 - 25 * v[j], 9, col, "center")
+        dy = -6 if label == "found" else 14  # found: above its curve, by hand: below its curve
+        sx.text(f"{label}: slowest {np.exp(v[j]):.2f}×", 40 + 340 * t[j] / 6, 120 - 25 * v[j] + dy, 9, col, "center")
     sx.line(40, 120, 380, 120, stroke="#6C6A8E", width=0.5)
     sx.text("1×", 34, 123, 8, "#6C6A8E", "right")
     sx.text("speed (log) ↑", 40, 60, 9, "#6C6A8E")
@@ -82,6 +83,6 @@ with sx.doc("chem-fold-clock", 420, 240):
     sx.polyline(np.c_[X, Y], stroke="#3B5BDB", width=1.8)
     for s in [1.0, clock.at(ts.peak), 5.5]:
         sx.dot(40 + 340 * s / 6, 200 - 160 * clock.frame(s) / (len(f) - 1), 3, "#E8590C")
-        sx.text(clock.label(s), 44 + 340 * s / 6, 214 - 160 * clock.frame(s) / (len(f) - 1), 9, "#E8590C")
+        sx.text(clock.label(s), 36 + 340 * s / 6, 194 - 160 * clock.frame(s) / (len(f) - 1), 9, "#E8590C", "right")
     sx.text("time (s) →", 380, 222, 9, "#6C6A8E", "right")
     sx.text("frame ↑", 36, 40, 9, "#6C6A8E", "right")

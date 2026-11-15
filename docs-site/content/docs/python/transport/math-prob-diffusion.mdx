@@ -7,7 +7,7 @@ description: "Diffusion models with exact marginals"
 
 Module `splinx.math.prob.diffusion`
 
-data a Gaussian mixture, so every noised law is a Gaussian mixture too and
+Diffusion models with exact marginals: data a Gaussian mixture, so every noised law is a Gaussian mixture too and
 its score and probability-flow velocity are exact.
 
 ```python
@@ -25,12 +25,12 @@ dx = (f x − g² ∇log p_t) dt + g dW̄ and the probability-flow ODE dx/dt = f
 
 ### DensityEvolution [#densityevolution-c]
 
+The marginal density p_t of a `Diffusion` as bands on the plot `P` at the Value `t` (colour scale
+fixed at `vmax`, default the data's peak).
+
 ```python
 class sx.DensityEvolution(P, D: Diffusion, t, levels: int = 7, n: int = 72, vmax=None, opacity=None)
 ```
-
-The marginal density p_t of a `Diffusion` as bands on the plot `P` at the Value `t` (colour scale
-fixed at `vmax`, default the data's peak).
 
 <Example title="DensityEvolution">
 
@@ -56,14 +56,14 @@ sx.Anim("math-prob-diffusion-DensityEvolution", 260, 260, fps=20).mp4()
 
 ### Diffusion [#diffusion-c]
 
-```python
-class sx.Diffusion(data, schedule: Schedule | None = None, kde: float = 0.06, t_min: float = 0.001)
-```
-
 A diffusion model whose data law is the GMM `data` (a `Cloud` becomes a GMM with a Gaussian of std
 `kde` on every atom) and whose noise follows `schedule` (default VP linear). Exact: `marginal(t)` is the
 GMM of x_t = α x₀ + σ ε; `score`, `pf_velocity`, `drift` (of the reverse SDE) evaluate from it.
 `t_min` keeps evaluations off t = 0 where a narrow mixture's score is huge.
+
+```python
+class sx.Diffusion(data, schedule: Schedule | None = None, kde: float = 0.06, t_min: float = 0.001)
+```
 
 <Example title="Diffusion">
 
@@ -88,14 +88,14 @@ with sx.doc("math-prob-diffusion-Diffusion", 480, 175):
 
 ### ForwardNoising [#forwardnoising-c]
 
-```python
-class sx.ForwardNoising(P, D: Diffusion, n: int = 1500, seed=0, bands: bool = True, levels: int = 8, vmax=None, r: float = 1.0, color=None, t: float = 0.0, grid: int = 80)
-```
-
 The forward process drawn on the plot `P`: `n` coherent particles x_t = α(t) x₀ + σ(t) ε with fixed
 draws (x₀ from the data, ε standard normal) — exactly distributed as the marginal — over its density bands
 (`bands`; colour scale fixed at the data's peak unless `vmax`). `t` (a Value, 0 = data … 1 = noise):
 `fw.to(1)` noises.
+
+```python
+class sx.ForwardNoising(P, D: Diffusion, n: int = 1500, seed=0, bands: bool = True, levels: int = 8, vmax=None, r: float = 1.0, color=None, t: float = 0.0, grid: int = 80)
+```
 
 <Example title="ForwardNoising">
 
@@ -121,12 +121,12 @@ with sx.doc("math-prob-diffusion-ForwardNoising", 480, 175):
 
 ### ProbabilityFlow [#probabilityflow-c]
 
+Generation by the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t (exact score, Heun), from the same draws
+of p₁ as a `ReverseSDE` with the same `seed`: deterministic, smooth paths with the same marginals.
+
 ```python
 class sx.ProbabilityFlow(P, D: Diffusion, n: int = 800, seed=0, steps: int = 250, r: float = 1.0, color=None, trail: float = 0.0, trails_n: int = 120)
 ```
-
-Generation by the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t (exact score, Heun), from the same draws
-of p₁ as a `ReverseSDE` with the same `seed`: deterministic, smooth paths with the same marginals.
 
 <Example title="ProbabilityFlow">
 
@@ -151,14 +151,14 @@ with sx.doc("math-prob-diffusion-ProbabilityFlow", 260, 260):
 
 ### ReverseSDE [#reversesde-c]
 
-```python
-class sx.ReverseSDE(P, D: Diffusion, n: int = 800, seed=0, steps: int = 250, r: float = 1.0, color=None, trail: float = 0.0, trails_n: int = 120, noise_seed=None)
-```
-
 Generation by the reverse SDE dx = (f x − g² ∇log p_t) dt + g dW̄ with the exact score, from `n` draws of
 p₁ (`seed`; the same draws as a `ProbabilityFlow` with that seed), Euler–Maruyama on a grid from t = 1
 down to t_min (`steps` steps, denser near the data). Time: t runs 1 → t_min (the diffusion's own clock); draw
 it (particles, `trail` = the fraction of the grid shown as trails for the first `trails_n` paths).
+
+```python
+class sx.ReverseSDE(P, D: Diffusion, n: int = 800, seed=0, steps: int = 250, r: float = 1.0, color=None, trail: float = 0.0, trails_n: int = 120, noise_seed=None)
+```
 
 <Example title="ReverseSDE">
 
@@ -183,13 +183,13 @@ with sx.doc("math-prob-diffusion-ReverseSDE", 260, 260):
 
 ### ScoreField [#scorefield-c]
 
-```python
-class sx.ScoreField(P, D: Diffusion, t=1.0, n: int = 17, cap=None, width: float = 0.7, colors=None, opacity: float = 80)
-```
-
 The score ∇log p_t of a `Diffusion` as arrows on an `n` × `n` grid over the plot `P`, lengths
 compressed by tanh (huge near the modes at small t) and split into three colour classes by length (soft,
 violet, sky); `t` a Value or a number (diffusion time).
+
+```python
+class sx.ScoreField(P, D: Diffusion, t=1.0, n: int = 17, cap=None, width: float = 0.7, colors=None, opacity: float = 80)
+```
 
 <Example title="ScoreField">
 
@@ -215,12 +215,12 @@ with sx.doc("math-prob-diffusion-ScoreField", 480, 250):
 
 ### mode_masses [#mode_masses]
 
+The fraction of the points X (n, d) nearest to each of `centers` (k, d) (e.g. the modes of the data):
+how a sampler splits its mass between modes.
+
 ```python
 sx.mode_masses(X, centers) -> np.ndarray
 ```
-
-The fraction of the points X (n, d) nearest to each of `centers` (k, d) (e.g. the modes of the data):
-how a sampler splits its mass between modes.
 
 <Example title="mode_masses">
 

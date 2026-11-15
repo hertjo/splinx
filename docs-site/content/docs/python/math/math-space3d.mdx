@@ -7,7 +7,7 @@ description: "Linear maps of space"
 
 Module `splinx.math.space3d`
 
-a lattice, the unit cube turning into a parallelepiped (filled sky for det &gt; 0, violet for
+Linear maps of space: a lattice, the unit cube turning into a parallelepiped (filled sky for det &gt; 0, violet for
 det &lt; 0), î ĵ k̂ and the determinant, all as vector paths through an orthographic camera (no z-buffer image).
 
 ```python
@@ -19,14 +19,14 @@ sx.play(S.turn(az=30), duration=2)                 # move the camera
 
 ### LinearSpace3D [#linearspace3d-c]
 
-```python
-class sx.LinearSpace3D(x, y, w, h, M=None, az: float = -55.0, el: float = 22.0, n: int = 2, scale=None, mode: str = 'auto', lattice: bool = True, cube: bool = True, basis: bool = True, det=True, eigen: bool = False, axes: bool = True, size: float = 11.0, labels: bool = True)
-```
-
 Space under a 3×3 matrix in the panel (x, y, w, h), as a drawing function: a lattice of lines through the
 integer points of [−n, n]³ (`n`; three paths, one per direction, clipped to the panel), the unit cube's image
 (back faces, then î ĵ k̂ in sky / violet / lilac, then front faces; filled sky when det &gt; 0, violet when det &lt; 0),
 faint axes, and a `det` readout (True: top left, or a point). `eigen=True`: real eigenlines glow.
+
+```python
+class sx.LinearSpace3D(x, y, w, h, M=None, az: float = -55.0, el: float = 22.0, n: int = 2, scale=None, mode: str = 'auto', lattice: bool = True, cube: bool = True, basis: bool = True, det=True, eigen: bool = False, axes: bool = True, size: float = 11.0, labels: bool = True)
+```
 
 `M`: a matrix (then `S.to` / `S.apply` / `S.reset` animate it along a `MatrixPath`), a Value or a
 function. The camera (azimuth, elevation in degrees, as `Camera`) is `S.camera`, a Value

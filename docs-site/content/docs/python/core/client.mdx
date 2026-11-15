@@ -25,11 +25,11 @@ call raises `SplinxError` naming the command, its params and the line of *your* 
 
 ### Pending [#pending-c]
 
+A queued call. `.result` (or `.id`) sends the queue if it hasn't gone yet.
+
 ```python
 class sx.Pending(session: "'Session'", method: str, params: dict, origin: str)
 ```
-
-A queued call. `.result` (or `.id`) sends the queue if it hasn't gone yet.
 
 <Example title="Pending">
 
@@ -52,11 +52,11 @@ with sx.doc("client-pending", 320, 130):
 
 ### Session [#session-c]
 
+One engine: a headless `splinx-cli serve` process (default) or a running desktop app (`connect`).
+
 ```python
 class sx.Session(cli: str | None = None, max_batch_bytes: int = 3000000, doc: int | str | None = None)
 ```
-
-One engine: a headless `splinx-cli serve` process (default) or a running desktop app (`connect`).
 
 <Example title="Session">
 
@@ -82,11 +82,11 @@ with Session() as s:                                    # a headless engine of i
 
 ### SplinxError [#splinxerror-c]
 
+A request the engine refused or failed, with the command, its params and where it was issued.
+
 ```python
 class sx.SplinxError(…)
 ```
-
-A request the engine refused or failed, with the command, its params and where it was issued.
 
 <Example title="SplinxError">
 
@@ -112,12 +112,12 @@ with sx.doc("client-splinx-error", 340, 110):
 
 ### find_cli [#find_cli]
 
+The `splinx-cli` binary: `$SPLINX_CLI`, then `splinx-cli` on the PATH, then this repository's
+`target/release` or `target/debug` build (the package lives in `clients/python` of the repo).
+
 ```python
 sx.find_cli() -> str
 ```
-
-The `splinx-cli` binary: `$SPLINX_CLI`, then `splinx-cli` on the PATH, then this repository's
-`target/release` or `target/debug` build (the package lives in `clients/python` of the repo).
 
 <Example title="find_cli">
 
@@ -138,12 +138,12 @@ with sx.doc("client-find-cli", 360, 90):
 
 ### source_of [#source_of]
 
+Objects created inside the block record `src` (a `source` result) instead of the line that
+creates them: a drawing captured earlier and drawn later keeps the line that drew it first.
+
 ```python
 splinx.client.source_of(src: dict | None)
 ```
-
-Objects created inside the block record `src` (a `source` result) instead of the line that
-creates them: a drawing captured earlier and drawn later keeps the line that drew it first.
 
 <Example title="source_of">
 

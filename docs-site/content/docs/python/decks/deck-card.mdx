@@ -7,19 +7,19 @@ description: "A compact swatch card of a deck palette (900 \u00d7 260), readable
 
 Module `splinx.deck.card`
 
-a
+A compact swatch card of a deck palette (900 × 260), readable at chat size, in the palette's own colours: a
 rectangle per role with its name, hex and RGB, the brand (or palette) name, and the sources in small print. PNG
 (Pillow) or SVG (plain text, no dependencies).
 
 ### card [#card]
 
-```python
-splinx.deck.card.card(p, path: str, fmt: str | None = None, scale: int = 2) -> str
-```
-
 Write palette `p`'s swatch card to `path` as `fmt` ("png" or "svg"; default from the extension). The
 card is 900 × 260 units: an SVG of that size, a PNG of `scale` pixels per unit (default 2, sharp on
 high-resolution screens).
+
+```python
+splinx.deck.card.card(p, path: str, fmt: str | None = None, scale: int = 2) -> str
+```
 
 <Example title="card">
 

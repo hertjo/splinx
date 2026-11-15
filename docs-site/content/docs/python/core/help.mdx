@@ -9,12 +9,12 @@ Module `splinx.help`
 
 ### HelpMiss [#helpmiss-c]
 
+A help topic that names nothing (`resolve`): the message, and for tools where the lookup stopped
+(`at`), the name missing there (`missing`), the names there (`names`) and the packs that have it.
+
 ```python
 class splinx.help.HelpMiss(message: str, at: str, missing: str, names: list, packs: list)
 ```
-
-A help topic that names nothing (`resolve`): the message, and for tools where the lookup stopped
-(`at`), the name missing there (`missing`), the names there (`names`) and the packs that have it.
 
 <Example title="HelpMiss">
 
@@ -39,13 +39,13 @@ with sx.doc("help-help-miss", 360, 110):
 
 ### help [#help]
 
-```python
-sx.help(obj=None) -> str
-```
-
 Print the core API sheet (with the list of packs), a pack's sheet (`sx.help("anim")`; `"all"`: every
 sheet), or one object's signature and docstring (an object, or its name: `sx.help("FoldFunnel")` finds it in
 whichever pack has it, see `resolve`); return the text.
+
+```python
+sx.help(obj=None) -> str
+```
 
 <Example title="help">
 
@@ -72,11 +72,11 @@ with sx.doc("help-help", 360, 220):
 
 ### packs_with [#packs_with]
 
+The packs (`"chem"`, `"math.prob"` …) that have a public `name`.
+
 ```python
 splinx.help.packs_with(name: str) -> list
 ```
-
-The packs (`"chem"`, `"math.prob"` …) that have a public `name`.
 
 <Example title="packs_with">
 
@@ -97,15 +97,15 @@ with sx.doc("help-packs-with", 320, 30 + 24 * len(names)):
 
 ### resolve [#resolve]
 
-```python
-splinx.help.resolve(topic: str)
-```
-
 The object a help topic names, found wherever it lives: `"FoldFunnel"` (a pack's name, not on sx),
 `"sx.Plot.heat"`, `"sm.domain_color"`, `"chem.FoldFunnel.draw"`, `"splinx.math.prob.sinkhorn"`.
 The first part is looked up on sx, then as a module or alias, then among every pack's public names; the
 rest are attributes. Raises LookupError (a `HelpMiss`) saying where the lookup stopped, the closest
 names there and the packs that have the missing name.
+
+```python
+splinx.help.resolve(topic: str)
+```
 
 <Example title="resolve">
 

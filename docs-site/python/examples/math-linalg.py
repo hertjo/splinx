@@ -19,6 +19,7 @@ with sx.doc("math-linalg-LinearMap", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
     # the bent grid over a faint copy of the original, î (sky), ĵ (violet), the unit cell and det
+    # lint-ok: î, ĵ and det are drawn by LinearMap itself on the full-window grid it bends; the grid running under them is the design
     sm.LinearMap(P, [[2, 1], [0.5, 1.2]])()
 
 # %% MatrixPath
@@ -29,18 +30,18 @@ import splinx.math as sm
 t = sm.math_theme()
 th = np.radians(150)
 R = [[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]
-with sx.doc("math-linalg-MatrixPath", 480, 270):
+with sx.doc("math-linalg-MatrixPath", 480, 296):
     sx.background(t.bg)
     for k, mode in enumerate(("linear", "auto")):
         path = sm.MatrixPath(R, mode=mode)          # called with t in [0, 1]
-        P = sx.Plot(20 + 230 * k, 20, 210, 210, (-1.3, 1.3), (-1.3, 1.3))
+        P = sx.Plot(20 + 230 * k, 46, 210, 210, (-1.3, 1.3), (-1.3, 1.3))
         sq = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)
         for s in np.linspace(0, 1, 9):
             M = path(s)
             q = sq @ np.asarray(M).T
             sx.poly([(P.X(x), P.Y(y)) for x, y in q], closed=True, fill=t.sky, opacity=10 + 60 * s, stroke=t.sky, width=0.6)
-        sx.text(f'mode="{mode}"', P.x0 + 105, 252, 10, t.soft, anchor="center")
-    sx.text("a 150° turn: the straight blend shrinks the square, auto turns it rigidly", 240, 14, 9, t.soft, anchor="center")
+        sx.text(f'mode="{mode}"', P.x0 + 105, 284, 10, t.soft, anchor="center")
+    sx.text("a 150° turn: the straight blend shrinks the square, auto turns it rigidly", 240, 18, 9, t.soft, anchor="center")
 
 # %% eigen2
 import numpy as np
@@ -57,7 +58,7 @@ with sx.doc("math-linalg-eigen2-lines", 480, 270):
     for lam, v in zip(e.values, e.vectors):
         a, b = -6 * np.asarray(v), 6 * np.asarray(v)
         sx.line(P.X(a[0]), P.Y(a[1]), P.X(b[0]), P.Y(b[1]), stroke=t.lilac, width=1.6)
-        sx.text(f"λ = {lam:g}", P.X(2.2 * v[0]) + 6, P.Y(2.2 * v[1]) - 6, 11, t.lilac)
+        sx.text(f"λ = {lam:g}", P.X(2.2 * v[0]) + 6, P.Y(2.2 * v[1]) - 6, 11, t.lilac, bg=t.bg)
     sx.text(f"kind: {e.kind}", 14, 24, 11, t.ink, bg=t.bg)
 
 # %% Eigen2

@@ -7,7 +7,7 @@ description: "Geometry processing on triangle meshes"
 
 Module `splinx.math.gp`
 
-the operators of discrete differential geometry and the algorithms built
+Geometry processing on triangle meshes: the operators of discrete differential geometry and the algorithms built
 on them, computed (not just drawn): the cotan Laplacian and mass, gradient and divergence, sparse solves and
 eigenmodes, heat-method geodesic distance and more.
 
@@ -23,13 +23,13 @@ only speed does. Conventions as in Crane's notes: L = ½ Σ (cot α + cot β) on
 
 ### DirectionField [#directionfield-c]
 
-```python
-class splinx.math.gp.DirectionField(V, F, n, z, frames, energy)
-```
-
 A smooth field of n-directions (n = 1 vectors, 2 lines, 4 crosses) on a mesh, one per vertex: `angle` in the
 vertex's tangent frame, `vectors` (n_vertices × n × 3) its directions in space, `energy` (the eigenvalue),
 `surface` the vertices it was solved on (a smoothed copy when asked for).
+
+```python
+class splinx.math.gp.DirectionField(V, F, n, z, frames, energy)
+```
 
 <Example title="DirectionField">
 
@@ -80,13 +80,13 @@ with sx.doc("gp-direction-field-class", 300, 260):
 
 ### HeatMethod [#heatmethod-c]
 
-```python
-class splinx.math.gp.HeatMethod(V, F, t: float | None = None)
-```
-
 Geodesic distance by the heat method (Crane, Weischedel & Wardetzky 2013): diffuse heat from the source for a
 short time t, take the direction it flows (the normalised gradient, reversed), and find the function whose
 gradient fits those directions best (a Poisson problem). Factor once (`prepare`), query many sources.
+
+```python
+class splinx.math.gp.HeatMethod(V, F, t: float | None = None)
+```
 
 <Example title="HeatMethod">
 
@@ -138,11 +138,11 @@ with sx.doc("gp-heat-method-class", 420, 230):
 
 ### Sparse [#sparse-c]
 
+A sparse n × n matrix in coordinate form, duplicates summed: `rows`, `cols`, `vals`.
+
 ```python
 class splinx.math.gp.Sparse(n, rows, cols, vals)
 ```
-
-A sparse n × n matrix in coordinate form, duplicates summed: `rows`, `cols`, `vals`.
 
 <Example title="Sparse">
 
@@ -180,11 +180,11 @@ with sx.doc("gp-sparse", 420, 210):
 
 ### angle_distortion [#angle_distortion]
 
+Per triangle, the largest change of an angle (radians) from the surface to its flattening: 0 is conformal.
+
 ```python
 splinx.math.gp.angle_distortion(V, F, uv) -> np.ndarray
 ```
-
-Per triangle, the largest change of an angle (radians) from the surface to its flattening: 0 is conformal.
 
 <Example title="angle_distortion">
 
@@ -219,7 +219,7 @@ naive = gp.angle_distortion(V, F, gp.sphere_coordinates(V))     # longitude / la
 with sx.doc("gp-angle-distortion", 380, 220):
     sx.background(t.bg)
     P = sx.Plot(40, 15, 310, 160, (0, 60), (0, 0.5))
-    P.frame(xt=[(a, f"{a}°") for a in (0, 15, 30, 45, 60)], yt=[(0, "0"), (0.25, "25%"), (0.5, "50%")], col=t.soft)
+    P.frame(xt=[(a, f"${a}^\\circ$") for a in (0, 15, 30, 45, 60)], yt=[(0, "0"), (0.25, "25%"), (0.5, "50%")], col=t.soft)
     bins = np.linspace(0, 60, 31)
     for vals, col, lab, y in ((np.degrees(naive), t.violet, "longitude, latitude", 30), (np.degrees(conf), t.sky,
                               "conformal flattening", 48)):
@@ -228,7 +228,7 @@ with sx.doc("gp-angle-distortion", 380, 220):
         for a, b, v in zip(bins[:-1], bins[1:], h):
             sx.rect(float(P.X(a)) + 0.5, float(P.Y(v)), float(P.X(b) - P.X(a)) - 1, float(P.Y(0) - P.Y(v)), fill=col,
                     stroke=None, opacity=70)
-        sx.text(f"{lab}: median {np.median(vals):.1f}°", 200, y, 9, col)
+        sx.text(f"{lab}: median {np.median(vals):.1f}°", 200, y, 9, col, bg=t.bg)
     sx.text("largest angle change per triangle", 195, 212, 9, t.soft, anchor="center")
 ```
 
@@ -238,11 +238,11 @@ with sx.doc("gp-angle-distortion", 380, 220):
 
 ### checkerboard [#checkerboard]
 
+Per-point colours (n, 3) of a checkerboard on (longitude, latitude): `cells` squares round and up.
+
 ```python
 splinx.math.gp.checkerboard(uv, cells=(16, 8), colors=((236, 233, 255), (59, 57, 144))) -> np.ndarray
 ```
-
-Per-point colours (n, 3) of a checkerboard on (longitude, latitude): `cells` squares round and up.
 
 <Example title="checkerboard">
 
@@ -287,12 +287,12 @@ with sx.doc("gp-checkerboard", 300, 260):
 
 ### conformal_flatten [#conformal_flatten]
 
+The whole closed genus-0 surface onto the plane, angles kept: conformalized mean curvature flow to a sphere,
+then a stereographic projection from the point farthest from where the surface crowds. (n, 2).
+
 ```python
 splinx.math.gp.conformal_flatten(V, F, steps: int = 24, snaps=None)
 ```
-
-The whole closed genus-0 surface onto the plane, angles kept: conformalized mean curvature flow to a sphere,
-then a stereographic projection from the point farthest from where the surface crowds. (n, 2).
 
 <Example title="conformal_flatten">
 
@@ -346,16 +346,16 @@ with sx.doc("gp-conformal-flatten", 420, 230):
 
 ### direction_field [#direction_field]
 
-```python
-splinx.math.gp.direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField
-```
-
 The smoothest field of n-directions on the surface (Knöppel, Crane, Pinkall & Schröder 2013, "Globally
 Optimal Direction Fields"): the eigenvector of the smallest eigenvalue of the connection Laplacian, whose
 off-diagonal entries carry the discrete parallel transport e^\{i n ρ_ij\} across each edge. Complex Hermitian,
 solved as its real symmetric double. `smooth_steps`: work on a lightly smoothed copy (`smooth`; for
 noisy scans, whose bumps otherwise seed spurious singularities); the directions are then laid on the given
 surface's tangent planes.
+
+```python
+splinx.math.gp.direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField
+```
 
 <Example title="direction_field">
 
@@ -404,12 +404,12 @@ with sx.doc("gp-direction-field", 300, 260):
 
 ### divergence [#divergence]
 
+The integrated divergence at each vertex of a face vector field X (m × 3):
+½ Σ_faces (cot θ₁ ⟨e₁, X⟩ + cot θ₂ ⟨e₂, X⟩), e₁, e₂ the face's edges leaving the vertex.
+
 ```python
 splinx.math.gp.divergence(V, F, X) -> np.ndarray
 ```
-
-The integrated divergence at each vertex of a face vector field X (m × 3):
-½ Σ_faces (cot θ₁ ⟨e₁, X⟩ + cot θ₂ ⟨e₂, X⟩), e₁, e₂ the face's edges leaving the vertex.
 
 <Example title="divergence">
 
@@ -459,11 +459,11 @@ with sx.doc("gp-divergence", 300, 260):
 
 ### edge_length [#edge_length]
 
+The mean edge length.
+
 ```python
 splinx.math.gp.edge_length(V, F) -> float
 ```
-
-The mean edge length.
 
 <Example title="edge_length">
 
@@ -505,12 +505,12 @@ with sx.doc("gp-edge-length", 420, 190):
 
 ### eigenmodes [#eigenmodes]
 
+The k smallest eigenpairs of L φ = λ M φ (manifold harmonics): λ ascending (λ₀ ≈ 0, the constant) and φ (n × k),
+M-orthonormal. Native shift-invert Lanczos; a dense solve for small meshes without the helper.
+
 ```python
 splinx.math.gp.eigenmodes(V, F, k: int = 32, L: Sparse | None = None, M=None)
 ```
-
-The k smallest eigenpairs of L φ = λ M φ (manifold harmonics): λ ascending (λ₀ ≈ 0, the constant) and φ (n × k),
-M-orthonormal. Native shift-invert Lanczos; a dense solve for small meshes without the helper.
 
 <Example title="eigenmodes">
 
@@ -550,12 +550,12 @@ with sx.doc("gp-eigenmodes", 440, 170):
 
 ### fill_holes [#fill_holes]
 
+The mesh with every hole closed: each boundary loop fanned to a new vertex at its centroid, the new triangles
+turning the same way as their neighbours. Returns (V, F, n) with the first n vertices the originals.
+
 ```python
 splinx.math.gp.fill_holes(V, F)
 ```
-
-The mesh with every hole closed: each boundary loop fanned to a new vertex at its centroid, the new triangles
-turning the same way as their neighbours. Returns (V, F, n) with the first n vertices the originals.
 
 <Example title="fill_holes">
 
@@ -608,12 +608,12 @@ with sx.doc("gp-fill-holes", 420, 210):
 
 ### fit_sphere [#fit_sphere]
 
+The sphere through points (least squares, |x|² = 2 c·x + d): its centre and radius. Not the points' mean,
+which leans towards where they crowd.
+
 ```python
 splinx.math.gp.fit_sphere(X)
 ```
-
-The sphere through points (least squares, |x|² = 2 c·x + d): its centre and radius. Not the points' mean,
-which leans towards where they crowd.
 
 <Example title="fit_sphere">
 
@@ -648,11 +648,11 @@ with sx.doc("gp-fit-sphere", 320, 250):
 
 ### geodesic_distance [#geodesic_distance]
 
+Distance along the surface from the source vertex (or vertices) to every vertex: the heat method.
+
 ```python
 splinx.math.gp.geodesic_distance(V, F, source=0, t: float | None = None) -> np.ndarray
 ```
-
-Distance along the surface from the source vertex (or vertices) to every vertex: the heat method.
 
 <Example title="geodesic_distance">
 
@@ -695,12 +695,12 @@ with sx.doc("gp-geodesic-distance", 320, 230):
 
 ### geodesic_path [#geodesic_path]
 
+The path from `start` down the distance to its source: steepest descent over the mesh's edges, then smoothed
+(each point pulled to its neighbours' midpoint and back onto the nearest vertex's tangent plane), as points (k, 3).
+
 ```python
 splinx.math.gp.geodesic_path(V, F, distance, start: int, smooth: int = 12, nbrs=None) -> np.ndarray
 ```
-
-The path from `start` down the distance to its source: steepest descent over the mesh's edges, then smoothed
-(each point pulled to its neighbours' midpoint and back onto the nearest vertex's tangent plane), as points (k, 3).
 
 <Example title="geodesic_path">
 
@@ -744,11 +744,11 @@ with sx.doc("gp-geodesic-path", 320, 230):
 
 ### gradient [#gradient]
 
+The gradient of a vertex function u, constant on each face (m × 3): (1 / 2A) Σ u_i (N × e_i).
+
 ```python
 splinx.math.gp.gradient(V, F, u) -> np.ndarray
 ```
-
-The gradient of a vertex function u, constant on each face (m × 3): (1 / 2A) Σ u_i (N × e_i).
 
 <Example title="gradient">
 
@@ -835,11 +835,11 @@ with sx.doc("gp-heat-method", 320, 230):
 
 ### laplacian [#laplacian]
 
+The cotan Laplacian, positive semidefinite: L_ij = −½ (cot α_ij + cot β_ij), L_ii = −Σ_j L_ij.
+
 ```python
 splinx.math.gp.laplacian(V, F) -> Sparse
 ```
-
-The cotan Laplacian, positive semidefinite: L_ij = −½ (cot α_ij + cot β_ij), L_ii = −Σ_j L_ij.
 
 <Example title="laplacian">
 
@@ -885,12 +885,12 @@ with sx.doc("gp-laplacian", 300, 260):
 
 ### locate [#locate]
 
+Points P (k, 3) on (or by) the surface, each pinned to one of its nearest vertex `near`'s triangles: returns
+(triangle, barycentric (k, 3)). `on_surface` puts them back on any shape with the same triangles.
+
 ```python
 splinx.math.gp.locate(V, F, P, near, VF=None)
 ```
-
-Points P (k, 3) on (or by) the surface, each pinned to one of its nearest vertex `near`'s triangles: returns
-(triangle, barycentric (k, 3)). `on_surface` puts them back on any shape with the same triangles.
 
 <Example title="locate">
 
@@ -943,11 +943,11 @@ with sx.doc("gp-locate", 300, 260):
 
 ### mass [#mass]
 
+Lumped (barycentric) vertex areas: a third of each incident triangle's area.
+
 ```python
 splinx.math.gp.mass(V, F) -> np.ndarray
 ```
-
-Lumped (barycentric) vertex areas: a third of each incident triangle's area.
 
 <Example title="mass">
 
@@ -986,14 +986,14 @@ with sx.doc("gp-mass", 320, 230):
 
 ### mean_curvature_flow [#mean_curvature_flow]
 
-```python
-splinx.math.gp.mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal: bool = True, keep: int | None = None)
-```
-
 Mean curvature flow, implicit: each step (M_t + h L) V' = M_t V. `conformal` (Kazhdan, Solomon & Ben-Chen
 2012): L stays the first shape's, only the mass follows, so the flow doesn't pinch and a genus-0 surface relaxes
 to a round sphere, mapped to it conformally. Each step is centred and rescaled to the first surface area. Returns
 the snapshots (steps + 1 of them, the first the input; `keep`: that many, evenly spaced).
+
+```python
+splinx.math.gp.mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal: bool = True, keep: int | None = None)
+```
 
 <Example title="mean_curvature_flow">
 
@@ -1040,11 +1040,11 @@ with sx.doc("gp-mean-curvature-flow", 440, 170):
 
 ### neighbours [#neighbours]
 
+Each vertex's neighbours (by an edge).
+
 ```python
 splinx.math.gp.neighbours(F, n: int) -> list
 ```
-
-Each vertex's neighbours (by an edge).
 
 <Example title="neighbours">
 
@@ -1089,12 +1089,12 @@ with sx.doc("gp-neighbours", 320, 230):
 
 ### on_surface [#on_surface]
 
+Pinned points (`locate`) on the shape X (same triangles, any positions: a flow's snapshot, a
+flattening …).
+
 ```python
 splinx.math.gp.on_surface(X, F, anchor)
 ```
-
-Pinned points (`locate`) on the shape X (same triangles, any positions: a flow's snapshot, a
-flattening …).
 
 <Example title="on_surface">
 
@@ -1145,12 +1145,12 @@ with sx.doc("gp-on-surface", 420, 190):
 
 ### singularities [#singularities]
 
+The field's singular triangles and their indices (multiples of 1/n): the turning of the field round each
+triangle, transported, over 2π. Their sum is the Euler characteristic (Poincaré–Hopf).
+
 ```python
 splinx.math.gp.singularities(field: DirectionField)
 ```
-
-The field's singular triangles and their indices (multiples of 1/n): the turning of the field round each
-triangle, transported, over 2π. Their sum is the Euler characteristic (Poincaré–Hopf).
 
 <Example title="singularities">
 
@@ -1201,12 +1201,12 @@ with sx.doc("gp-singularities", 300, 260):
 
 ### smooth [#smooth]
 
+The surface lightly smoothed (implicit steps (M + h L) V' = M V, the connectivity kept): scans' fine noise
+gone, the shape kept. `h` defaults to a few edge lengths squared.
+
 ```python
 splinx.math.gp.smooth(V, F, steps: int = 3, h: float | None = None) -> np.ndarray
 ```
-
-The surface lightly smoothed (implicit steps (M + h L) V' = M V, the connectivity kept): scans' fine noise
-gone, the shape kept. `h` defaults to a few edge lengths squared.
 
 <Example title="smooth">
 
@@ -1253,11 +1253,11 @@ with sx.doc("gp-smooth", 420, 220):
 
 ### solve [#solve]
 
+x with A x = b, A sparse symmetric positive definite; b (n,) or (n, k).
+
 ```python
 splinx.math.gp.solve(A: Sparse, b)
 ```
-
-x with A x = b, A sparse symmetric positive definite; b (n,) or (n, k).
 
 <Example title="solve">
 
@@ -1299,11 +1299,11 @@ with sx.doc("gp-solve", 320, 230):
 
 ### sphere_coordinates [#sphere_coordinates]
 
+Points on (about) a sphere as (longitude, latitude) in radians, about its centre.
+
 ```python
 splinx.math.gp.sphere_coordinates(X) -> np.ndarray
 ```
-
-Points on (about) a sphere as (longitude, latitude) in radians, about its centre.
 
 <Example title="sphere_coordinates">
 
@@ -1352,12 +1352,12 @@ with sx.doc("gp-sphere-coordinates", 360, 220):
 
 ### stereographic [#stereographic]
 
+Points on (about) a sphere projected to the plane from the `pole` (a unit direction; default the point
+farthest from where the points crowd), conformally: (n, 2), the sphere's unit radius as unit length.
+
 ```python
 splinx.math.gp.stereographic(X, pole=None) -> np.ndarray
 ```
-
-Points on (about) a sphere projected to the plane from the `pole` (a unit direction; default the point
-farthest from where the points crowd), conformally: (n, 2), the sphere's unit radius as unit length.
 
 <Example title="stereographic">
 
@@ -1403,14 +1403,14 @@ with sx.doc("gp-stereographic", 300, 260):
 
 ### streamlines [#streamlines]
 
-```python
-splinx.math.gp.streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, step: float | None = None, seed: int = 0, anchors: bool = False) -> list
-```
-
 Curves traced along the field from `count` seeds spread by area (each both ways): each step moves along the
 nearest vertex's direction closest to the heading (n &gt; 1: any of its n), then back onto that vertex's tangent
 plane. A curve stops where the field turns sharply (at singularities). Returns arrays (k, 3); `anchors`: also
 each curve's points pinned to the triangles (`locate`), to carry it along as the surface moves.
+
+```python
+splinx.math.gp.streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, step: float | None = None, seed: int = 0, anchors: bool = False) -> list
+```
 
 <Example title="streamlines">
 
@@ -1450,11 +1450,11 @@ with sx.doc("gp-streamlines", 320, 230):
 
 ### tangent_frames [#tangent_frames]
 
+Per vertex an orthonormal tangent frame (e1, e2) and the normal N, e1 along the first edge out of it.
+
 ```python
 splinx.math.gp.tangent_frames(V, F)
 ```
-
-Per vertex an orthonormal tangent frame (e1, e2) and the normal N, e1 along the first edge out of it.
 
 <Example title="tangent_frames">
 

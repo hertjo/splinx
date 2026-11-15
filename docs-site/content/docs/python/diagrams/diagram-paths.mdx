@@ -7,7 +7,7 @@ description: "Paths for diagrams, as Penrose builds them"
 
 Module `splinx.diagram.paths`
 
-lines, quadratic and cubic Bézier curves (with their smooth joins),
+Paths for diagrams, as Penrose builds them: lines, quadratic and cubic Bézier curves (with their smooth joins),
 SVG elliptical arcs and closing, in one or more pieces, all differentiable (see `splinx.diagram.ad`), so a
 path made from other shapes' points deforms with them and constraints can read it. Curves are sampled into points.
 
@@ -18,12 +18,12 @@ They work in Penrose's coordinates (y up); arcs follow SVG's flags as Penrose dr
 
 ### PathBuilder [#pathbuilder-c]
 
+`moveTo`, `lineTo`, `quadraticCurveTo`, `quadraticCurveJoin`, `bezierCurveTo`, `cubicCurveJoin`,
+`arcTo` and `closePath`, as Penrose's, giving a `PathData`.
+
 ```python
 class splinx.diagram.paths.PathBuilder()
 ```
-
-`moveTo`, `lineTo`, `quadraticCurveTo`, `quadraticCurveJoin`, `bezierCurveTo`, `cubicCurveJoin`,
-`arcTo` and `closePath`, as Penrose's, giving a `PathData`.
 
 <Example title="PathBuilder">
 
@@ -55,11 +55,11 @@ with sx.doc("diagram-paths-PathBuilder", 340, 220):
 
 ### PathData [#pathdata-c]
 
+A path: pieces, each (points n × 2 as a Var, closed).
+
 ```python
 class splinx.diagram.paths.PathData(pieces)
 ```
-
-A path: pieces, each (points n × 2 as a Var, closed).
 
 <Example title="PathData">
 
@@ -98,11 +98,11 @@ with sx.doc("diagram-paths-PathData", 320, 220):
 
 ### Seg [#seg-c]
 
+A line segment's ends (as Penrose's helpers read Line shapes).
+
 ```python
 class splinx.diagram.paths.Seg(start, end)
 ```
-
-A line segment's ends (as Penrose's helpers read Line shapes).
 
 <Example title="Seg">
 

@@ -7,7 +7,7 @@ description: "Bridges"
 
 Module `splinx.math.prob.bridge`
 
-Brownian bridges, the Schrödinger bridge between two point clouds (entropic optimal transport with a
+Bridges: Brownian bridges, the Schrödinger bridge between two point clouds (entropic optimal transport with a
 Brownian reference, which tightens into the OT plan and McCann's straight paths as σ → 0), and a toy of
 image-to-image Schrödinger bridges (I2SB) with an exact posterior.
 
@@ -27,15 +27,15 @@ pairs.
 
 ### I2SBToy [#i2sbtoy-c]
 
-```python
-class sx.I2SBToy(clean: GMM, tau: float = 0.5, sigma: float = 0.25)
-```
-
 A toy of image-to-image Schrödinger bridges (I2SB): clean data from the GMM `clean`, observations degraded
 by noise, y = x + τ ε. The bridge between a clean x₀ (t = 0) and its observation y (t = 1) is a Brownian bridge
 of diffusion `sigma` (I2SB with a constant schedule); restoring an observation means sampling x₀ from the
 posterior p(x₀ | y) — here exact (a GMM: each component's Gaussian posterior, weighted by w_k N(y; μ_k,
 Σ_k + τ² I)), where I2SB trains a network — and running the bridge back from y.
+
+```python
+class sx.I2SBToy(clean: GMM, tau: float = 0.5, sigma: float = 0.25)
+```
 
 <Example title="I2SBToy">
 
@@ -69,15 +69,15 @@ with sx.doc("math-prob-bridge-I2SBToy", 260, 270):
 
 ### SchrodingerBridge [#schrodingerbridge-c]
 
-```python
-class sx.SchrodingerBridge(mu, nu, sigma_max: float = 1.0, sigma_min: float = 0.03, stages: int = 30)
-```
-
 The Schrödinger bridge between clouds `mu` and `nu` for a Brownian reference of diffusion σ, for σ from
 `sigma_max` down to `sigma_min` (log spaced, `stages`): the static plans are Sinkhorn plans for |x − y|²
 with ε = 2σ² (precomputed with `SinkhornAnneal`; frames interpolate), the dynamics Brownian bridges
 between the pairs. `s` (a Value): 0 = σ_max … 1 = σ_min; `sb.to(1)` sweeps σ down, the plan tightening to
 the OT plan and the bridges to straight lines (the McCann interpolation). Time t: μ at 0, ν at 1.
+
+```python
+class sx.SchrodingerBridge(mu, nu, sigma_max: float = 1.0, sigma_min: float = 0.03, stages: int = 30)
+```
 
 <Example title="SchrodingerBridge">
 
@@ -107,13 +107,13 @@ with sx.doc("math-prob-bridge-SchrodingerBridge", 480, 200):
 
 ### brownian_bridge [#brownian_bridge]
 
-```python
-sx.brownian_bridge(a, b, ts, sigma: float = 1.0, seed: int = 0, key='bridge') -> np.ndarray
-```
-
 Brownian bridges from `a` (n, d) at t = 0 to `b` (n, d) at t = 1 on the grid `ts` ⊂ [0, 1]:
 X_t = (1 − t) a + t b + σ (W_t − t W₁) — mean on the straight line, variance σ² t (1 − t) per coordinate.
 Seeded: the same draws for any σ, so changing σ moves the paths continuously.
+
+```python
+sx.brownian_bridge(a, b, ts, sigma: float = 1.0, seed: int = 0, key='bridge') -> np.ndarray
+```
 
 <Example title="brownian_bridge">
 
@@ -145,11 +145,11 @@ with sx.doc("math-prob-bridge-brownian_bridge", 480, 230):
 
 ### path_length [#path_length]
 
+Mean length of paths (T, n, d).
+
 ```python
 sx.path_length(paths) -> float
 ```
-
-Mean length of paths (T, n, d).
 
 <Example title="path_length">
 

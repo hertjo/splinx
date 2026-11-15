@@ -540,3 +540,7 @@ EXAMPLES = {
         ("select.none", {}),
         ("object.slice.select", {"slices": ["$slice"]})], picture=False),
 }
+
+# Looked at: the copy flows round the circle, so the text frame's box overlapping the circle is the point.
+for _k in ("object.textWrap.make", "object.textWrap.options", "object.textWrap.release"):
+    EXAMPLES[_k]["lint_ok"] = "the copy flows round the circle: the text frame's box overlaps it by design"

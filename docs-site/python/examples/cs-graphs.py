@@ -4,7 +4,7 @@
 from splinx import draw as sx
 
 V = list(range(1, 9))
-E = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7), (5, 8), (6, 8), (4, 7)]
+E = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7), (5, 8), (6, 8), (4, 8), (7, 8)]
 with sx.doc("cs-graphs-graph", 400, 180):
     G = sx.Graph(V, E, 10, 10, 180, 160, layout="spring", r=9)
     G.draw(fills={1: "#E8862A"})                       # edges, dots and labels

@@ -7,7 +7,7 @@ description: "Run an animation script without the app"
 
 Module `splinx.headless`
 
-`python -m splinx render …` / `python -m splinx profile …`.
+Run an animation script without the app: `python -m splinx render …` / `python -m splinx profile …`.
 
 ```sh
 python -m splinx render script.py --frames 1,120,240 --out stills/      # chosen frames as PNGs
@@ -18,9 +18,9 @@ python -m splinx export script.py --format mov --out clip.mov           # ProRes
 python -m splinx slides script.py --html --pdf --beamer deck/figs       # a presentation (sx.slide marks)
 ```
 
-The script runs as it is, in a process of its own on a headless engine (`$SPLINX_PORT` / `$SPLINX_LIVE` are
-dropped, so it never draws into a running app): its `Anim.preview()` (which `mp4()`, `gif()`, `frames()` …
-call first) renders the chosen frames instead, through the export mode of `splinx.anim.export`, and its own
+The script runs as it is, in a process of its own on a headless engine ('$SPLINX_PORT`` / ``$SPLINX_LIVE' are
+dropped, so it never draws into a running app): its 'Anim.preview()' (which 'mp4()', 'gif()', 'frames()' …
+call first) renders the chosen frames instead, through the export mode of 'splinx.anim.export', and its own
 exports write nothing.
 
 ### main [#main]
@@ -55,12 +55,12 @@ with sx.doc("headless-main", 640, 640 * im.shape[0] / im.shape[1]):
 
 ### run_script [#run_script]
 
+Run `script` (with `args`) headless in export mode `spec`; returns the export's `done` report. The
+script's own output is echoed (`echo`), the progress lines are not.
+
 ```python
 splinx.headless.run_script(script: str, spec: dict, args: list | None = None, echo: bool = True) -> dict
 ```
-
-Run `script` (with `args`) headless in export mode `spec`; returns the export's `done` report. The
-script's own output is echoed (`echo`), the progress lines are not.
 
 <Example title="run_script">
 

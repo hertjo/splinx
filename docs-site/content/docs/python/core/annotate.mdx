@@ -7,7 +7,7 @@ description: "Annotations for explainers"
 
 Module `splinx.annotate`
 
-braces with labels, boxes around things, and parts of LaTeX labels.
+Annotations for explainers: braces with labels, boxes around things, and parts of LaTeX labels.
 
 ```python
 eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 80, 28, anchor="center", colors={"c^2": "#0500b5"})
@@ -21,19 +21,19 @@ by capturing it, nothing drawn).
 
 ### Brace [#brace-c]
 
-```python
-class sx.Brace(target, side: str = 'bottom', label: str | None = None, text: str | None = None, size: float = 9.0, color: str | None = None, gap: float = 2.5, depth: float | None = None, width: float = 0.9, label_gap: float = 3.0, label_color: str | None = None, font: str | None = None, style: str = 'taper')
-```
-
 A curly brace along one `side` of a target (`"bottom"`, `"top"`, `"left"`, `"right"`), `gap` pt
 from it, `depth` pt deep (default from its length), its tip pointing away, as a drawing function (measured when
 drawn, so it follows a target that moves). `label`: LaTeX beyond the tip, or `text`: plain text (`font=`);
 `label_color` (default `color`). `style="taper"` (default): a filled brace, `width` pt thick at its
 thickest; `"line"`: a stroke `width` pt wide.
 
-`B()` draws both, `B.brace` / `B.label` one of them (the same functions each time, so they can be
-animated and removed: `sx.play(sx.Create(B.brace)); sx.play(sx.Write(B.label))`), `tip` where it
-points, `with_label` a copy with another label (`sx.Transform(B.label, B.with_label("$y$").label)`).
+```python
+class sx.Brace(target, side: str = 'bottom', label: str | None = None, text: str | None = None, size: float = 9.0, color: str | None = None, gap: float = 2.5, depth: float | None = None, width: float = 0.9, label_gap: float = 3.0, label_color: str | None = None, font: str | None = None, style: str = 'taper')
+```
+
+'B()' draws both, 'B.brace' / 'B.label' one of them (the same functions each time, so they can be
+animated and removed: 'sx.play(sx.Create(B.brace)); sx.play(sx.Write(B.label))'), 'tip' where it
+points, 'with_label' a copy with another label ('sx.Transform(B.label, B.with_label("$y$").label)').
 
 <Example title="Brace">
 
@@ -56,13 +56,13 @@ with sx.doc("annotate-brace-class", 320, 150):
 
 ### BraceBetweenPoints [#bracebetweenpoints-c]
 
-```python
-class sx.BraceBetweenPoints(a, b, label: str | None = None, direction=None, **kw)
-```
-
 A curly brace from point `a` to point `b` (any direction), its tip pointing to `direction` (a vector;
 default: to the right of a → b on the page, so left to right points down), with a `label` / `text` as
 `Brace`. `a` and `b` may be functions returning points (it follows them).
+
+```python
+class sx.BraceBetweenPoints(a, b, label: str | None = None, direction=None, **kw)
+```
 
 <Example title="BraceBetweenPoints">
 
@@ -84,11 +84,11 @@ with sx.doc("annotate-brace-points", 320, 180):
 
 ### backdrop [#backdrop]
 
+A filled box behind a target (draw it first), so it reads over busy art.
+
 ```python
 sx.backdrop(target, pad: float = 3.0, color: str = '#FFFFFF', opacity: float = 85.0, radius: float = 2.0)
 ```
-
-A filled box behind a target (draw it first), so it reads over busy art.
 
 <Example title="backdrop">
 
@@ -102,6 +102,7 @@ with sx.doc("annotate-backdrop", 320, 150):
         sx.poly(np.c_[x, 75 + 50 * np.sin(x / 20 + k)], stroke="#3B5BDB", width=0.8)
     label = lambda: sx.tex(r"$y = \sin(x/20 + k)$", 160, 80, 18, anchor="center")
     sx.backdrop(label, pad=5)                        # first, so it sits behind the label
+    # lint-ok: the curves run under the backdrop, which hides them behind the label
     label()
 ```
 
@@ -111,11 +112,11 @@ with sx.doc("annotate-backdrop", 320, 150):
 
 ### bbox [#bbox]
 
+The box `(x0, y0, x1, y1)` of a target (see the module docs).
+
 ```python
 splinx.annotate.bbox(target) -> tuple
 ```
-
-The box `(x0, y0, x1, y1)` of a target (see the module docs).
 
 <Example title="bbox">
 
@@ -138,12 +139,12 @@ with sx.doc("annotate-bbox", 320, 150):
 
 ### brace [#brace]
 
+A curly brace along one `side` of a target, drawn now (see `Brace`); `label` (LaTeX) or `text`
+beyond the tip. Returns the tip (x, y).
+
 ```python
 sx.brace(target, side: str = 'bottom', label: str | None = None, size: float = 9.0, color: str = '#1F1F1F', gap: float = 2.5, depth: float | None = None, width: float = 0.9, label_gap: float = 3.0, text: str | None = None, style: str = 'taper') -> tuple
 ```
-
-A curly brace along one `side` of a target, drawn now (see `Brace`); `label` (LaTeX) or `text`
-beyond the tip. Returns the tip (x, y).
 
 <Example title="brace">
 
@@ -154,8 +155,8 @@ with sx.doc("annotate-brace", 320, 140):
     bars = lambda: [sx.rect(40 + 30 * i, 40, 22, 40, fill="#3B5BDB", stroke=None) for i in range(5)]
     bars()
     sx.brace(bars, "bottom", r"$n = 5$")
-    sx.brace((190, 40, 290, 80), "left", text="a box", gap=4)
-    sx.rect(190, 40, 100, 40, fill="#DDEFFA", stroke="#3B5BDB")
+    sx.brace((225, 40, 310, 80), "left", text="a box", gap=4)
+    sx.rect(225, 40, 85, 40, fill="#DDEFFA", stroke="#3B5BDB")
 ```
 
 <Shot name="py/annotate-brace" small alt="The figure the example draws with brace" />
@@ -164,11 +165,11 @@ with sx.doc("annotate-brace", 320, 140):
 
 ### cross [#cross]
 
+A cross over a target (struck out).
+
 ```python
 sx.cross(target, color: str = '#D64545', width: float = 1.8, pad: float = 2.0)
 ```
-
-A cross over a target (struck out).
 
 <Example title="cross">
 
@@ -178,7 +179,7 @@ from splinx import draw as sx
 with sx.doc("annotate-cross", 320, 110):
     wrong = lambda: sx.tex(r"$(a+b)^2 = a^2 + b^2$", 30, 60, 18)
     wrong()
-    sx.cross(wrong)
+    sx.cross(wrong)                                  # lint-ok: striking the label out is the point
     sx.tex(r"$a^2 + 2ab + b^2$", 195, 60, 16, color="#2E9E5B")
 ```
 
@@ -188,16 +189,16 @@ with sx.doc("annotate-cross", 320, 110):
 
 ### link [#link]
 
-```python
-sx.link(eq, part_name: str, target, amount: float = 1.0, color: str = '#1EAAF3', connector: bool = True, bend: float = 30.0, glow: bool = True, dots: float = 2.2)
-```
-
 Light up the term `part_name` of the equation `eq` (a `colors={part: …}` part or `\morphid` tag of an
 `sx.tex` label) together with `target`, the thing it stands for, in `color`, joined by a curved
 connector: the reader sees which symbol is which part of the picture. `target`: a drawing (function or
 Drawing; recoloured and glowing), a box (x0, y0, x1, y1; outlined) or `(S, points)` (points of a Scene3D,
 the visible ones glowing). `amount` 0…1 brings it in (an `sx.Value` read each frame animates it); draw
 after `eq` and the picture.
+
+```python
+sx.link(eq, part_name: str, target, amount: float = 1.0, color: str = '#1EAAF3', connector: bool = True, bend: float = 30.0, glow: bool = True, dots: float = 2.2)
+```
 
 <Example title="link">
 
@@ -211,6 +212,7 @@ with sx.doc("annotate-link", 340, 150):
     radius()
     eq()
     sx.link(eq, "r", radius, color="#1EAAF3")       # the term and the segment it names, lit together
+    # lint-ok: the connector starts at the linked term, inside the equation's box
 ```
 
 <Shot name="py/annotate-link" small alt="The figure the example draws with link" />
@@ -219,12 +221,12 @@ with sx.doc("annotate-link", 340, 150):
 
 ### part [#part]
 
+The glyphs of a LaTeX label that carry `name`: a `\morphid{name}{…}` tag or a part given in
+`sx.tex(..., colors={name: …})`. An empty Drawing when there are none.
+
 ```python
 sx.part(obj, name) -> Drawing
 ```
-
-The glyphs of a LaTeX label that carry `name`: a `\morphid{name}{…}` tag or a part given in
-`sx.tex(..., colors={name: …})`. An empty Drawing when there are none.
 
 <Example title="part">
 
@@ -238,6 +240,7 @@ with sx.doc("annotate-part", 320, 130):
     fb = sx.part(eq, "f(b)")                         # the glyphs of one tagged part, as a Drawing
     x0, y0, x1, y1 = fb.bbox()
     sx.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, fill=None, stroke="#3B5BDB", width=0.8)
+    # lint-ok: the outline around the measured part sits on the equation on purpose
     sx.text(f"part 'f(b)': {x1 - x0:.1f} × {y1 - y0:.1f} pt", 160, 115, 9, anchor="center", color="#6C6A8E")
 ```
 
@@ -247,11 +250,11 @@ with sx.doc("annotate-part", 320, 130):
 
 ### surround [#surround]
 
+A rounded box `pad` pt around a target (a highlight).
+
 ```python
 sx.surround(target, pad: float = 3.0, color: str = '#1EAAF3', width: float = 1.2, radius: float = 3.0, fill: str | None = None, opacity: float | None = None)
 ```
-
-A rounded box `pad` pt around a target (a highlight).
 
 <Example title="surround">
 
@@ -261,7 +264,7 @@ from splinx import draw as sx
 eq = lambda: sx.tex(r"$E = mc^2$", 160, 70, 26, anchor="center", colors={"mc^2": "#16143C"})
 with sx.doc("annotate-surround", 320, 130):
     eq()
-    sx.surround(sx.part(eq, "mc^2"), pad=4)
+    sx.surround(sx.part(eq, "mc^2"), pad=4)           # lint-ok: a highlight drawn around part of the label
     sx.surround(eq, pad=12, color="#9AA0B5", width=0.8, radius=8)
 ```
 
@@ -271,11 +274,11 @@ with sx.doc("annotate-surround", 320, 130):
 
 ### underline [#underline]
 
+A line `gap` pt under a target, reaching `over` pt past its ends.
+
 ```python
 sx.underline(target, gap: float = 2.0, color: str = '#1EAAF3', width: float = 1.4, over: float = 1.0)
 ```
-
-A line `gap` pt under a target, reaching `over` pt past its ends.
 
 <Example title="underline">
 

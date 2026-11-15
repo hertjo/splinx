@@ -10,7 +10,7 @@ nodes = {"Ak": (70, 50, r"$A^k$"), "Bk": (180, 50, r"$B^k$"), "Ck": (290, 50, r"
          "Ak1": (70, 150, r"$A^{k+1}$"), "Bk1": (180, 150, r"$B^{k+1}$"), "Ck1": (290, 150, r"$C^{k+1}$")}
 arrows = [("Ak", "Bk", r"$i$"), ("Bk", "Ck", r"$j$"), ("Ak1", "Bk1", r"$i$"), ("Bk1", "Ck1", r"$j$"),
           ("Ak", "Ak1", r"$d$"), ("Bk", "Bk1", r"$d$"), ("Ck", "Ck1", r"$d$")]
-D = mf.Diagram(nodes, arrows, size=14)
+D = mf.Diagram(nodes, arrows, size=14, gap=24)   # gap: room round each node, wide enough for A^{k+1}
 with sx.doc("manifold-diagram", 360, 200):
     sx.background(t.bg)
     D()   # a drawing function: call it on a page, or sx.add(D) in an animation

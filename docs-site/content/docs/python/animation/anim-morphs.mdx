@@ -7,7 +7,7 @@ description: "Shape morphs"
 
 Module `splinx.anim.morphs`
 
-drawings captured as cubic Bézier paths, put in correspondence, and interpolated.
+Shape morphs: drawings captured as cubic Bézier paths, put in correspondence, and interpolated.
 
 ```python
 square = lambda: sx.rect(40, 40, 80, 80, fill="#0500b5", stroke=None)
@@ -27,11 +27,11 @@ point. The in-between shape blends the two outlines about their centres while th
 
 ### Drawing [#drawing-c]
 
+Captured items; calling it draws them again (so it can stand wherever a drawing function can).
+
 ```python
 class sx.Drawing(items=None)
 ```
-
-Captured items; calling it draws them again (so it can stand wherever a drawing function can).
 
 <Example title="Drawing">
 
@@ -55,11 +55,11 @@ with sx.doc("drawing", 330, 110):
 
 ### Item [#item-c]
 
+One drawn shape: subpaths `[(segments, closed)]` and its look (fill, stroke, width, dash, cap, opacity).
+
 ```python
 class splinx.anim.morphs.Item(subs, look, key=None, meta=None, src=None)
 ```
-
-One drawn shape: subpaths `[(segments, closed)]` and its look (fill, stroke, width, dash, cap, opacity).
 
 <Example title="Item">
 
@@ -85,11 +85,11 @@ with sx.doc("item", 300, 140):
 
 ### Morph [#morph-c]
 
+The correspondence between two drawings, computed once; `items` gives the in-between at s.
+
 ```python
 class splinx.anim.morphs.Morph(a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False, guard: bool = False)
 ```
-
-The correspondence between two drawings, computed once; `items` gives the in-between at s.
 
 Shapes drawn inside `with sx.key(name):` pair with the shapes of the same key in the other drawing (in
 drawing order), the others with each other in drawing order. LaTeX glyphs pair by glyph instead (see
@@ -125,13 +125,13 @@ with sx.doc("morph-strip", 420, 130):
 
 ### capture [#capture]
 
-```python
-sx.capture(obj, hints=None) -> Drawing
-```
-
 What a drawing function draws, as a `Drawing` (nothing is sent to the engine). A Drawing is
 returned as it is. `hints`: `[(latex part, tag)]`: in LaTeX labels, those parts are tagged as if written
 `\morphid{tag}{part}`.
+
+```python
+sx.capture(obj, hints=None) -> Drawing
+```
 
 <Example title="capture">
 
@@ -159,12 +159,12 @@ with sx.doc("capture", 330, 110):
 
 ### key [#key]
 
+Shapes drawn inside the block carry this key: a morph pairs them with the shapes of the same key in the
+other drawing. Keys nest (`"a/b"`). Outside a capture it does nothing.
+
 ```python
 sx.key(name)
 ```
-
-Shapes drawn inside the block carry this key: a morph pairs them with the shapes of the same key in the
-other drawing. Keys nest (`"a/b"`). Outside a capture it does nothing.
 
 <Example title="key">
 
@@ -199,12 +199,12 @@ sx.Anim("key", 300, 160, fps=12).mp4()
 
 ### lerp_color [#lerp_color]
 
+The colour a fraction t from a to b, mixed in OKLab (perceptually even: no muddy middle, steady
+lightness). Hex colours; anything else switches half way.
+
 ```python
 sx.lerp_color(a: str, b: str, t: float) -> str
 ```
-
-The colour a fraction t from a to b, mixed in OKLab (perceptually even: no muddy middle, steady
-lightness). Hex colours; anything else switches half way.
 
 <Example title="lerp_color">
 
@@ -224,13 +224,13 @@ with sx.doc("lerp-color", 320, 90):
 
 ### morph [#morph]
 
-```python
-sx.morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False)
-```
-
 Draw the in-between of two drawings (functions or `Drawing`) at t (0: a, 1: b); see
 `Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap.
 Two layouts of one graph (`Graph`) morph by their vertices: each edge stays on its two.
+
+```python
+sx.morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False)
+```
 
 <Example title="morph">
 
@@ -254,12 +254,12 @@ sx.Anim("morph", 300, 160, scene=scene, duration=2.0, fps=12).mp4()
 
 ### parse_path [#parse_path]
 
+SVG path data → `[(segments, closed)]`, segments an (n, 4, 2) array of cubic Bézier control points.
+Lines and quadratic curves become cubics; arcs become lines (the drawing API doesn't emit them).
+
 ```python
 splinx.anim.morphs.parse_path(d: str) -> list
 ```
-
-SVG path data → `[(segments, closed)]`, segments an (n, 4, 2) array of cubic Bézier control points.
-Lines and quadratic curves become cubics; arcs become lines (the drawing API doesn't emit them).
 
 <Example title="parse_path">
 
@@ -278,7 +278,7 @@ with sx.doc("parse-path", 300, 140):
         sx.circle(*s[0], 3, fill="#E8862A", stroke=None)
         sx.circle(*s[1], 2, fill="#9FD3F5", stroke=None)
         sx.circle(*s[2], 2, fill="#9FD3F5", stroke=None)
-    sx.text(f"{len(segs)} cubic segments", 150, 132, 10, "#6C6A8E", anchor="center")
+    sx.text(f"{len(segs)} cubic segments", 290, 20, 10, "#6C6A8E", anchor="right")
 ```
 
 <Shot name="py/anim-morphs-parse_path" small alt="The figure the example draws with parse_path" />
@@ -287,11 +287,11 @@ with sx.doc("parse-path", 300, 140):
 
 ### partial [#partial]
 
+The first fraction p (0..1) of a curve by arc length, as segments (the last one split).
+
 ```python
 splinx.anim.morphs.partial(segs, p: float) -> np.ndarray
 ```
-
-The first fraction p (0..1) of a curve by arc length, as segments (the last one split).
 
 <Example title="partial">
 
@@ -316,12 +316,12 @@ with sx.doc("partial", 470, 110):
 
 ### path_d [#path_d]
 
+`[(segments, closed)]` → path data (absolute M / C / Z). One format string per segment count, so a
+subpath is formatted in one step (this runs for every shape of every frame of a morph).
+
 ```python
 splinx.anim.morphs.path_d(subs, digits: int = 2) -> str
 ```
-
-`[(segments, closed)]` → path data (absolute M / C / Z). One format string per segment count, so a
-subpath is formatted in one step (this runs for every shape of every frame of a morph).
 
 <Example title="path_d">
 
@@ -347,11 +347,11 @@ with sx.doc("path-d", 300, 160):
 
 ### resample [#resample]
 
+The same curve as `m` segments (m ≥ the number it has), split so they have about equal arc length.
+
 ```python
 splinx.anim.morphs.resample(segs, m: int) -> np.ndarray
 ```
-
-The same curve as `m` segments (m ≥ the number it has), split so they have about equal arc length.
 
 <Example title="resample">
 

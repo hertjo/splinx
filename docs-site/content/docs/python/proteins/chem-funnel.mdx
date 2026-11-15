@@ -27,10 +27,6 @@ path where the surface is in front of them.
 
 ### FoldFunnel [#foldfunnel-c]
 
-```python
-class splinx.chem.funnel.FoldFunnel(f, grid: int = 40, bandwidth: float = 0.07, smooth: float = 2.0, rmsd_max: float | None = None, trim: float = 0.0, zlim=None)
-```
-
 The energy surface of a folding over (Q, RMSD) (see the module). `grid`: cells per axis; `bandwidth`:
 the kernel's width as a share of each axis's range; `smooth`: frames of smoothing for the path.
 `Q`, `R` (grid, grid) the grid, `E` its heights (ε), `support` (grid, grid) 0–1 how much of the height
@@ -38,6 +34,10 @@ comes from sampled frames (cells below `trim` are left out: the surface covers w
 faded margin; `zlim` (lo, hi): heights clipped into it, e.g. (0, the frames' highest) for a free energy
 whose fit would run below its minimum where nothing was sampled); `path` (F, 3) the run's (Q, RMSD, E on the
 surface) per frame.
+
+```python
+class splinx.chem.funnel.FoldFunnel(f, grid: int = 40, bandwidth: float = 0.07, smooth: float = 2.0, rmsd_max: float | None = None, trim: float = 0.0, zlim=None)
+```
 
 <Example title="FoldFunnel">
 
@@ -55,6 +55,7 @@ fun = chem.FoldFunnel(f, grid=30)               # energies of the frames, kernel
 
 with sx.doc("chem-fold-funnel", 480, 330):
     sx.rect(0, 0, 480, 330, fill=BG, stroke=None)
+    # lint-ok: FoldFunnel.draw paints its far RMSD axis under the surface (3D occlusion in the library); every view hides one axis
     fun.draw(0, 30, 480, 300, len(f) - 1, az=-70, el=28, zoom=1.5)   # surface, path, state now
     sx.text("energy over (Q, RMSD) of a Trp-cage folding run", 20, 24, 11, "#ECE9FF")
 ```

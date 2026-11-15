@@ -16,10 +16,13 @@ with sx.doc("math-prob-dbtm-HierarchicalCode", 480, 270):
     X()
     V, _ = X.pt(np.array([code.vertex(w) for w in words]))   # each word is a vertex of Δ² × Δ²
     c = V.mean(0)
-    for w, v in zip(words, V):
+    for w, v in zip(words, V):        # beside its vertex, away from the centre, on a backing where it meets an edge
         d = (v - c) / (np.linalg.norm(v - c) or 1)
-        sx.text(f"{w} {code.code(w)}", float(v[0] + 20 * d[0]), float(v[1] + 16 * d[1] + 3), 6.5, t.soft,
-                anchor="center")
+        anchor = "left" if d[0] > 0.6 else "right" if d[0] < -0.6 else "center"
+        anchor = {"current": "left", "model": "center", "network": "center"}.get(w, anchor)  # clear of the faces
+        x = v[0] + {"left": 7, "right": -7, "center": 0}[anchor]
+        y = v[1] + 2.5 if anchor != "center" else v[1] + 13 if d[1] > 0 else v[1] - 6
+        sx.text(f"{w} {code.code(w)}", float(x), float(y), 6.5, t.soft, anchor=anchor, bg=t.bg)
 
 # %% DBTMField
 import numpy as np

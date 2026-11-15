@@ -21,6 +21,7 @@ from splinx import draw as sx
 
 water = chem.example("water")
 with sx.doc("chem-structures-Atom", 420, 170):
+    # lint-ok: each atom symbol is printed on its own sphere; the check sees the neighbouring sphere's box
     chem.draw(water, 10, 10, 150, labels="all", camera=sx.Camera(-90, 10))
     for k, a in enumerate(water.atoms):  # each an Atom(index, element, xyz)
         x, y, z = a.xyz
@@ -73,6 +74,7 @@ END
 """
 m = chem.read_pdb(PDB)  # no CONECT records: bonds come from distances
 with sx.doc("chem-structures-read_pdb", 380, 170):
+    # lint-ok: each atom symbol is printed on its own sphere; the check sees the neighbouring sphere's box
     chem.draw(m, 10, 10, 150, labels="all", camera=sx.Camera(-90, 40))
     sx.text(f"read_pdb: {m.formula()}", 180, 60, 11, color="#16143C")
     sx.text(f"{len(m)} atoms, {len(m.bonds)} bonds inferred", 180, 80, 10, color="#6C6A8E")

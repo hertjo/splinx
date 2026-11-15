@@ -86,7 +86,7 @@ with sx.doc("math-prob-ot-wasserstein", W, H):
     sx.line(P.X(0), P.Y(0), P.X(3.2), P.Y(3.2), stroke=t.soft, width=0.8, dash=[4, 3])
     sx.dots(np.c_[P.X(shifts), P.Y(ws)], 3.2, t.sky)
     sx.tex(r"shift $s$", P.x0 + P.w - 30, P.Y(0) + 22, 10, t.soft)
-    sx.tex(r"$W_2(\mu, \mu + s e_1) = s$", P.x0 + 12, P.y0 + 12, 11, t.ink)
+    sx.tex(r"$W_2(\mu, \mu + s e_1) = s$", P.x0 + 12, P.y0 + 24, 11, t.ink)
 
 # %% wp_1d
 import numpy as np

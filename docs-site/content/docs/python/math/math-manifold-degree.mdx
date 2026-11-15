@@ -7,7 +7,7 @@ description: "The degree of a map of the circle and the signed count of preimage
 
 Module `splinx.math.manifold.degree`
 
-a bump form ω near q downstairs, its
+The degree of a map of the circle and the signed count of preimages: a bump form ω near q downstairs, its
 pullback f*ω upstairs as bumps at the preimages, in `pos` where f preserves orientation and `neg` where it
 reverses it; ∫ f*ω = deg f · ∫ ω.
 
@@ -20,15 +20,15 @@ sp = mf.SignedPreimages(cx, cy, r, f, q=1.0); sx.add(sp); sx.play(sp.pull(1)); s
 
 ### SignedPreimages [#signedpreimages-c]
 
-```python
-class sx.SignedPreimages(cx, cy, r, f, q: float = 0.8, width: float = 0.35, gap: float | None = None, h: float = 26.0, n: int = 1440, horizontal: bool = False)
-```
-
 Two circles of radius `r`: the target (centre (cx, cy + gap/2)) carrying a bump 1-form ω of half-width
 `width` at q (a Value; `move`), drawn as a band of height ∝ ω around the circle, and the source (centre
 (cx, cy − gap/2)) carrying f*ω: a band of height ∝ ω(f(θ))·|f′(θ)| at each preimage, `pos` where f′ &gt; 0 and
 `neg` where f′ &lt; 0. `amount` (a Value; `pull`) grows the upstairs bands. `signed_integral()` = ∫ f*ω and
 `integral()` = ∫ ω.
+
+```python
+class sx.SignedPreimages(cx, cy, r, f, q: float = 0.8, width: float = 0.35, gap: float | None = None, h: float = 26.0, n: int = 1440, horizontal: bool = False)
+```
 
 <Example title="SignedPreimages">
 
@@ -56,11 +56,11 @@ sx.Anim("manifold-signed-preimages", 400, 230, fps=20).mp4()
 
 ### circle_degree [#circle_degree]
 
+(f(2π) − f(0)) / 2π for a lift f of a circle map (angles → angles, continuous), rounded.
+
 ```python
 sx.circle_degree(f, n: int = 4000) -> int
 ```
-
-(f(2π) − f(0)) / 2π for a lift f of a circle map (angles → angles, continuous), rounded.
 
 <Example title="circle_degree">
 
@@ -92,11 +92,11 @@ with sx.doc("manifold-circle-degree", 380, 230):
 
 ### preimages [#preimages]
 
+The angles θ ∈ [0, 2π) with f(θ) ≡ q (mod 2π), each with the sign of f′(θ).
+
 ```python
 sx.preimages(f, q: float, n: int = 6000)
 ```
-
-The angles θ ∈ [0, 2π) with f(θ) ≡ q (mod 2π), each with the sign of f′(θ).
 
 <Example title="preimages">
 

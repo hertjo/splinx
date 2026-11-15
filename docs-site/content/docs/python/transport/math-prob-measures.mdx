@@ -7,7 +7,7 @@ description: "Measures"
 
 Module `splinx.math.prob.measures`
 
-weighted point clouds and Gaussian mixtures with exact densities, scores and samples.
+Measures: weighted point clouds and Gaussian mixtures with exact densities, scores and samples.
 
 ```python
 c = sp.Cloud(points, weights=None)          # n atoms in R^d, weights normalised to 1
@@ -24,11 +24,11 @@ independent N(0, cov) noise, of a·x), which is what diffusion marginals are mad
 
 ### Cloud [#cloud-c]
 
+A discrete measure: `n` atoms `x` (n, d) with weights `w` (n,) summing to 1 (uniform by default).
+
 ```python
 class sx.Cloud(points, weights=None)
 ```
-
-A discrete measure: `n` atoms `x` (n, d) with weights `w` (n,) summing to 1 (uniform by default).
 
 <Example title="Cloud">
 
@@ -56,12 +56,12 @@ with sx.doc("math-prob-measures-Cloud", 480, 150):
 
 ### GMM [#gmm-c]
 
+A Gaussian mixture Σ_k w_k N(μ_k, Σ_k) in R^d. `covs`: one number (σ² for all), K numbers (σ_k²·I) or K
+d × d matrices. Exact pdf, log-pdf, score ∇ log p, samples; closed under affine maps and added Gaussian noise.
+
 ```python
 class sx.GMM(weights, means, covs=1.0)
 ```
-
-A Gaussian mixture Σ_k w_k N(μ_k, Σ_k) in R^d. `covs`: one number (σ² for all), K numbers (σ_k²·I) or K
-d × d matrices. Exact pdf, log-pdf, score ∇ log p, samples; closed under affine maps and added Gaussian noise.
 
 <Example title="GMM">
 

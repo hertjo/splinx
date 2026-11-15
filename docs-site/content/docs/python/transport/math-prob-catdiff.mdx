@@ -7,7 +7,7 @@ description: "Diffusion on categories, seen on the simplex"
 
 Module `splinx.math.prob.catdiff`
 
-the Wright–Fisher diffusion (whose stationary law is Dirichlet),
+Diffusion on categories, seen on the simplex: the Wright–Fisher diffusion (whose stationary law is Dirichlet),
 the Dirichlet flow-matching path, and continuous-time Markov chains that corrupt a category (uniform or absorbing
 into a mask state).
 
@@ -24,14 +24,14 @@ corrupt data forward in t (t = 0 data, t → ∞ uniform or all masked).
 
 ### CategoricalCTMC [#categoricalctmc-c]
 
-```python
-class sx.CategoricalCTMC(K: int = 3, kind: str = 'uniform', rate: float = 1.0)
-```
-
 A continuous-time Markov chain corrupting one of K categories at `rate` β: `"uniform"` — jumps to a
 uniformly random category, Q = β (11ᵀ/K − I); `"absorbing"` — jumps once into an extra mask state (index K),
 Q = β (e_mask 1ᵀ − I) on the K + 1 states. Distributions over the states are points of a simplex (Δ^\{K−1\}, or
 Δ^K with the mask as its last vertex). Time runs forward from the data.
+
+```python
+class sx.CategoricalCTMC(K: int = 3, kind: str = 'uniform', rate: float = 1.0)
+```
 
 <Example title="CategoricalCTMC">
 
@@ -67,13 +67,13 @@ with sx.doc("math-prob-catdiff-CategoricalCTMC", 480, 220):
 
 ### DirichletPath [#dirichletpath-c]
 
-```python
-class sx.DirichletPath(K: int = 3, weights=None)
-```
-
 The Dirichlet probability path of Dirichlet flow matching on Δ^\{K−1\}: conditionally on the category i,
 x_t ~ Dir(1 + t e_i) (all ones but 1 + t at i); the marginal is Σ_i π_i Dir(1 + t e_i). At t = 0 it is
 uniform, and it concentrates on the vertices as t grows.
+
+```python
+class sx.DirichletPath(K: int = 3, weights=None)
+```
 
 <Example title="DirichletPath">
 
@@ -101,13 +101,13 @@ with sx.doc("math-prob-catdiff-DirichletPath", 480, 200):
 
 ### WrightFisher [#wrightfisher-c]
 
-```python
-class sx.WrightFisher(alpha, x0, ts, seed: int = 0)
-```
-
 The K-type Wright–Fisher diffusion with mutation: dX = ½ (α − |α| X) dt + B(X) dW, B Bᵀ = diag(X) − X Xᵀ
 (B = diag √X − X √Xᵀ), whose stationary law is Dir(α). Paths from `x0` (n, K) on the grid `ts` (Euler–
 Maruyama, seeded; a step that leaves the simplex is reflected back). `at(t)`: the states at time t.
+
+```python
+class sx.WrightFisher(alpha, x0, ts, seed: int = 0)
+```
 
 <Example title="WrightFisher">
 

@@ -7,7 +7,7 @@ description: "Where an animation's frame time goes"
 
 Module `splinx.anim.profiler`
 
-`a.profile()`, `sx.profile("script.py")`, `python -m splinx profile`.
+Where an animation's frame time goes: `a.profile()`, `sx.profile("script.py")`, `python -m splinx profile`.
 
 ```python
 p = sx.Anim("wave", 300, 160, scene).profile(count=60)   # or sx.profile("wave.py", count=60)
@@ -23,11 +23,11 @@ document, `requests` its round trips. Nothing of this runs unless asked for: the
 
 ### Profile [#profile-c]
 
+Per-frame timings of an animation (see the module docs); `str()` is the summary table.
+
 ```python
 class sx.Profile(data: dict)
 ```
-
-Per-frame timings of an animation (see the module docs); `str()` is the summary table.
 
 <Example title="Profile">
 
@@ -58,13 +58,13 @@ with sx.doc("profile-table", 340, 150):
 
 ### profile [#profile]
 
-```python
-sx.profile(target, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True, name: str | None = None, args: list | None = None) -> Profile
-```
-
 Time an animation's frames: `target` is an `Anim`, or the path of a script
 (run as it is, headless, by `python -m splinx profile`; `name` picks its Anim, `args` its arguments).
 See the module docs for what the columns mean.
+
+```python
+sx.profile(target, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True, name: str | None = None, args: list | None = None) -> Profile
+```
 
 <Example title="profile">
 
@@ -80,7 +80,7 @@ def scene(t):
 
 p = sx.profile(sx.Anim("dots", 300, 160, scene=scene, duration=1, fps=12), count=6)   # time 6 frames
 print(p)
-with sx.doc("profile", 340, 170):
+with sx.doc("profile", 400, 170):
     sx.text("time per frame, split", 20, 20, 12, "#16143C")
     top = max(f["total"] for f in p.frames)
     for i, f in enumerate(p.frames):
@@ -93,8 +93,8 @@ with sx.doc("profile", 340, 170):
         sx.text(f"{f['shapes']}", x + 15, base + 14, 8, "#6C6A8E", anchor="center")
     sx.text("shapes per frame", 170, 166, 8, "#6C6A8E", anchor="center")
     for k, (part, col) in enumerate((("python", "#3B5BDB"), ("engine", "#9FD3F5"), ("raster", "#E8862A"))):
-        sx.rect(250, 36 + 14 * k, 8, 8, fill=col, stroke=None)
-        sx.text(part, 262, 44 + 14 * k, 9, "#16143C")
+        sx.rect(326, 40 + 14 * k, 8, 8, fill=col, stroke=None)      # the legend, right of the bars
+        sx.text(part, 338, 48 + 14 * k, 9, "#16143C")
 ```
 
 <Shot name="py/anim-profiler-profile" small alt="The figure the example draws with profile" />

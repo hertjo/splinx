@@ -7,7 +7,7 @@ description: "The cartoon of a protein (the textbook picture of its fold)"
 
 Module `splinx.chem.cartoon`
 
-the backbone as a smooth spline through the Cα atoms,
+The cartoon of a protein (the textbook picture of its fold): the backbone as a smooth spline through the Cα atoms,
 helices as flat ribbons, strands as broad arrows pointing from N to C, everything else as a thin tube::
 
 ```python
@@ -35,10 +35,6 @@ triangle. Fewer spline samples are used when the protein is small on screen.
 
 ### ProteinItem [#proteinitem-c]
 
-```python
-class splinx.chem.cartoon.ProteinItem(p, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color='ss', helix='ribbon', detail='auto', highlight=None, highlight_color='#ECE9FF')
-```
-
 A `Protein` in a `World` (`world.add(p)`): its cartoon, depth-sorted
 with the atoms of its ligands and side chains (`ligand_items`, `stick_items`: World items that follow it).
 Change `at`, `turn` (about `pivot`), `scale`, `opacity` per frame like an item; `upto`: the cartoon
@@ -47,6 +43,10 @@ RGB per residue; `detail` "auto" (fewer samples when small on screen) or "full";
 (0–1, default 1): how far the highlighted residues have turned to the highlight colour (from the colours they
 had under it) and how much of their highlighted side chains is there; set it per frame to fade or pulse a
 highlight (it writes those residues' entries of `colors`).
+
+```python
+class splinx.chem.cartoon.ProteinItem(p, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color='ss', helix='ribbon', detail='auto', highlight=None, highlight_color='#ECE9FF')
+```
 
 <Example title="ProteinItem">
 
@@ -79,14 +79,14 @@ with sx.doc("chem-protein-item", 560, 300):
 
 ### cartoon_colors [#cartoon_colors]
 
-```python
-splinx.chem.cartoon.cartoon_colors(p, color='ss') -> np.ndarray
-```
-
 (n_residues, 3) RGB of the residues: `color` "ss" (helix blue, strand lavender, coil pale; a dict
 \{"H": …, "E": …, "C": …\} overrides), "chain", "rainbow" (N → C, blues to violet, over each chain), one
 colour for all, "hydropathy" (Kyte–Doolittle: polar residues sky, hydrophobic ones violet, blended in
 between), or a function of the residue index (`p.res_num[k]`, `p.ss[k]` …) giving a colour.
+
+```python
+splinx.chem.cartoon.cartoon_colors(p, color='ss') -> np.ndarray
+```
 
 <Example title="cartoon_colors">
 
@@ -118,12 +118,12 @@ with sx.doc("chem-cartoon-colors", 600, 260):
 
 ### hydropathy_colors [#hydropathy_colors]
 
+(n, 3) RGB for Kyte–Doolittle hydropathies `h`: −2 and below `polar`, +2 and above `hydrophobic`,
+blended (OKLab) in between.
+
 ```python
 splinx.chem.cartoon.hydropathy_colors(h, polar: str = '#1EAAF3', hydrophobic: str = '#6B67EE') -> np.ndarray
 ```
-
-(n, 3) RGB for Kyte–Doolittle hydropathies `h`: −2 and below `polar`, +2 and above `hydrophobic`,
-blended (OKLab) in between.
 
 <Example title="hydropathy_colors">
 

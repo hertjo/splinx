@@ -7,7 +7,7 @@ description: "Optimal transport"
 
 Module `splinx.math.prob.ot`
 
-exact plans with dual certificates, entropic plans (log-domain Sinkhorn with ε-scaling),
+Optimal transport: exact plans with dual certificates, entropic plans (log-domain Sinkhorn with ε-scaling),
 Wasserstein distances, the exact 1D formula and the Gaussian closed forms.
 
 ```python
@@ -26,14 +26,14 @@ problem), otherwise the network simplex (exact up to a size cap; above it use `s
 
 ### OTPlan [#otplan-c]
 
-```python
-class sx.OTPlan(P, C, a, b, u=None, v=None, X=None, Y=None, eps: float = 0.0, method: str = 'exact', history=None, p: float = 2)
-```
-
 A transport plan `P` (n × m) between weights `a` and `b` with costs `C`: `cost` = ⟨P, C⟩, dual
 potentials `u`, `v` (exact: u_i + v_j ≤ C_ij, equal on the support; Sinkhorn: the entropic potentials
 f, g), the points `X`, `Y` when it came from clouds, `eps` (0 for exact) and `history` (Sinkhorn's
 annealing: dicts with eps, P, cost, err).
+
+```python
+class sx.OTPlan(P, C, a, b, u=None, v=None, X=None, Y=None, eps: float = 0.0, method: str = 'exact', history=None, p: float = 2)
+```
 
 <Example title="OTPlan">
 
@@ -70,12 +70,12 @@ with sx.doc("math-prob-ot-OTPlan", W, H):
 
 ### brenier_gaussian [#brenier_gaussian]
 
+The optimal (Brenier) map from N(m1, S1) to N(m2, S2) (S1 invertible) as (A, b): T(x) = A x + b with
+A = S1^-½ (S1^½ S2 S1^½)^½ S1^-½ symmetric positive definite.
+
 ```python
 sx.brenier_gaussian(m1, S1, m2, S2)
 ```
-
-The optimal (Brenier) map from N(m1, S1) to N(m2, S2) (S1 invertible) as (A, b): T(x) = A x + b with
-A = S1^-½ (S1^½ S2 S1^½)^½ S1^-½ symmetric positive definite.
 
 <Example title="brenier_gaussian">
 
@@ -114,11 +114,11 @@ with sx.doc("math-prob-ot-brenier_gaussian", W, H):
 
 ### c_transform [#c_transform]
 
+φ^c(y_j) = min_i (C_ij − φ_i): the best dual partner of `phi` (n,) for the costs `C` (n × m).
+
 ```python
 sx.c_transform(phi, C) -> np.ndarray
 ```
-
-φ^c(y_j) = min_i (C_ij − φ_i): the best dual partner of `phi` (n,) for the costs `C` (n × m).
 
 <Example title="c_transform">
 
@@ -155,11 +155,11 @@ with sx.doc("math-prob-ot-c_transform", W, H):
 
 ### cost_matrix [#cost_matrix]
 
+|x_i − y_j|^p for points X (n, d), Y (m, d) (p = 2: squared Euclidean distances, computed exactly).
+
 ```python
 sx.cost_matrix(X, Y, p: float = 2) -> np.ndarray
 ```
-
-|x_i − y_j|^p for points X (n, d), Y (m, d) (p = 2: squared Euclidean distances, computed exactly).
 
 <Example title="cost_matrix">
 
@@ -193,12 +193,12 @@ with sx.doc("math-prob-ot-cost_matrix", W, H):
 
 ### gaussian_geodesic [#gaussian_geodesic]
 
+The W_2 geodesic (McCann interpolation) between N(m1, S1) and N(m2, S2) at time t ∈ [0, 1]: (m_t, S_t) with
+m_t = (1 − t) m1 + t m2, S_t = A_t S1 A_t, A_t = (1 − t) I + t A (A from `brenier_gaussian`).
+
 ```python
 sx.gaussian_geodesic(m1, S1, m2, S2, t: float)
 ```
-
-The W_2 geodesic (McCann interpolation) between N(m1, S1) and N(m2, S2) at time t ∈ [0, 1]: (m_t, S_t) with
-m_t = (1 − t) m1 + t m2, S_t = A_t S1 A_t, A_t = (1 − t) I + t A (A from `brenier_gaussian`).
 
 <Example title="gaussian_geodesic">
 
@@ -231,14 +231,14 @@ with sx.doc("math-prob-ot-gaussian_geodesic", W, H):
 
 ### ot_exact [#ot_exact]
 
-```python
-sx.ot_exact(mu, nu, C=None, p: float = 2, max_cells: int = 40000) -> OTPlan
-```
-
 The exact optimal plan between `mu` and `nu` (Clouds or (n, d) point arrays, cost |x − y|^p; or weight
 vectors with your own cost matrix `C`), with dual potentials certifying it. Uniform clouds of equal size go
 to the assignment problem (a permutation, n = 500 in ~0.2 s), the rest to the network simplex (up to
 `max_cells` = n·m).
+
+```python
+sx.ot_exact(mu, nu, C=None, p: float = 2, max_cells: int = 40000) -> OTPlan
+```
 
 <Example title="ot_exact">
 
@@ -268,10 +268,6 @@ with sx.doc("math-prob-ot-ot_exact", W, H):
 
 ### sinkhorn [#sinkhorn]
 
-```python
-sx.sinkhorn(mu, nu, eps=None, C=None, p: float = 2, scaling: float = 0.5, eps0=None, tol: float = 1e-09, max_iter: int = 5000, history: bool = False, init=None) -> OTPlan
-```
-
 The entropic plan P_ε = argmin ⟨P, C⟩ − ε H(P) between `mu` and `nu` (as `ot_exact`), by Sinkhorn
 iterations in the log domain (stable for small ε) with ε-scaling: ε runs from `eps0` (default max C) down
 to `eps` (default 0.01·max C) by the factor `scaling`, each stage warm-started from the last. The plan is
@@ -279,6 +275,10 @@ P_ij = a_i b_j exp((f_i + g_j − C_ij)/ε); `plan.u, plan.v` are f, g (they ten
 ε → 0). `history=True` keeps every stage (eps, P, cost, err, f, g): an annealing to animate. `tol`: the
 marginal error |P1 − a|₁ at the final ε. `init`: potentials (f, g) to start from (a warm start; then `eps0`
 defaults to `eps`).
+
+```python
+sx.sinkhorn(mu, nu, eps=None, C=None, p: float = 2, scaling: float = 0.5, eps0=None, tol: float = 1e-09, max_iter: int = 5000, history: bool = False, init=None) -> OTPlan
+```
 
 <Example title="sinkhorn">
 
@@ -311,11 +311,11 @@ with sx.doc("math-prob-ot-sinkhorn", W, H):
 
 ### sqrtm_psd [#sqrtm_psd]
 
+The symmetric square root of a positive semi-definite matrix.
+
 ```python
 sx.sqrtm_psd(S) -> np.ndarray
 ```
-
-The symmetric square root of a positive semi-definite matrix.
 
 <Example title="sqrtm_psd">
 
@@ -349,11 +349,11 @@ with sx.doc("math-prob-ot-sqrtm_psd", W, H):
 
 ### w2_gaussian [#w2_gaussian]
 
+W_2 between N(m1, S1) and N(m2, S2): (|m1 − m2|² + tr(S1 + S2 − 2 (S2^½ S1 S2^½)^½))^½.
+
 ```python
 sx.w2_gaussian(m1, S1, m2, S2) -> float
 ```
-
-W_2 between N(m1, S1) and N(m2, S2): (|m1 − m2|² + tr(S1 + S2 − 2 (S2^½ S1 S2^½)^½))^½.
 
 <Example title="w2_gaussian">
 
@@ -393,11 +393,11 @@ with sx.doc("math-prob-ot-w2_gaussian", W, H):
 
 ### wasserstein [#wasserstein]
 
+W_p between `mu` and `nu` (exact; `ot_exact`), = (min ⟨P, |x − y|^p⟩)^(1/p).
+
 ```python
 sx.wasserstein(mu, nu, p: float = 2, C=None) -> float
 ```
-
-W_p between `mu` and `nu` (exact; `ot_exact`), = (min ⟨P, |x − y|^p⟩)^(1/p).
 
 <Example title="wasserstein">
 
@@ -420,7 +420,7 @@ with sx.doc("math-prob-ot-wasserstein", W, H):
     sx.line(P.X(0), P.Y(0), P.X(3.2), P.Y(3.2), stroke=t.soft, width=0.8, dash=[4, 3])
     sx.dots(np.c_[P.X(shifts), P.Y(ws)], 3.2, t.sky)
     sx.tex(r"shift $s$", P.x0 + P.w - 30, P.Y(0) + 22, 10, t.soft)
-    sx.tex(r"$W_2(\mu, \mu + s e_1) = s$", P.x0 + 12, P.y0 + 12, 11, t.ink)
+    sx.tex(r"$W_2(\mu, \mu + s e_1) = s$", P.x0 + 12, P.y0 + 24, 11, t.ink)
 ```
 
 <Shot name="py/math-prob-ot-wasserstein" small alt="The figure the example draws with wasserstein" />
@@ -429,12 +429,12 @@ with sx.doc("math-prob-ot-wasserstein", W, H):
 
 ### wp_1d [#wp_1d]
 
+W_p between 1D measures (atoms `x` with weights `a`, `y` with `b`; uniform by default), exactly:
+(∫₀¹ |F⁻¹(s) − G⁻¹(s)|^p ds)^(1/p) from the quantile functions.
+
 ```python
 sx.wp_1d(x, y, p: float = 1, a=None, b=None) -> float
 ```
-
-W_p between 1D measures (atoms `x` with weights `a`, `y` with `b`; uniform by default), exactly:
-(∫₀¹ |F⁻¹(s) − G⁻¹(s)|^p ds)^(1/p) from the quantile functions.
 
 <Example title="wp_1d">
 

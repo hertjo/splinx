@@ -104,3 +104,19 @@ def test_frames_report_each_distinct_issue_once_with_its_frames(capsys):
     assert [k for k, ms in sorted(issues.items()) if ms] == [3, 4, 5]
     out = capsys.readouterr().out
     assert "check f: 1 issue" in out and "[frames 3-5]" in out, out
+
+
+def test_a_label_partly_over_a_shape():
+    def draw():
+        sx.rect(100, 40, 40, 60, fill="#3B5BDB", stroke=None)   # a bar
+        sx.text("legend", 85, 50, 10)                          # half over it
+    msgs = report(draw)
+    assert kinds(msgs) == ["covered"], msgs
+
+
+def test_a_label_inside_its_box_or_over_a_backdrop_is_fine():
+    def draw():
+        sx.rect(0, 0, 200, 100, fill="#F5F5FA", stroke=None)   # backdrop
+        sx.rect(40, 30, 120, 40, fill="#DDEFFA", stroke=None)  # a box
+        sx.text("label", 80, 55, 10)                           # its label, inside
+    assert report(draw) == []

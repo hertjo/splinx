@@ -7,7 +7,7 @@ description: "The math pack's look"
 
 Module `splinx.math.theme`
 
-colour roles on the dark lecture palette, and a cyclic phase colour loop.
+The math pack's look: colour roles on the dark lecture palette, and a cyclic phase colour loop.
 
 ```python
 sm.math_theme()                       # the current roles (a Theme): bg, ink, soft, sky, violet, lilac, …
@@ -21,12 +21,12 @@ Sky marks positive orientation (det &gt; 0, î), violet negative (det &lt; 0, ĵ
 
 ### Theme [#theme-c]
 
+Colour roles of the math pack (hex). `pos` / `neg`: positive / negative orientation and sign;
+`i` / `j` / `k`: the basis vectors; `eigen`: eigenlines; `grid` / `major` / `axis`: the plane.
+
 ```python
 class sx.Theme(bg: str = '#08072A', ink: str = '#ECE9FF', soft: str = '#9C9AE8', sky: str = '#1EAAF3', violet: str = '#6B67EE', lilac: str = '#C9C6FF', deep: str = '#1B3F8F', grid: str = '#22205A', major: str = '#3B3990', axis: str = '#9C9AE8', ghost: str = '#2A2866', pos: str = '#1EAAF3', neg: str = '#6B67EE', i: str = '#1EAAF3', j: str = '#6B67EE', k: str = '#C9C6FF', eigen: str = '#1EAAF3', panel: str = '#110F3A') -> None
 ```
-
-Colour roles of the math pack (hex). `pos` / `neg`: positive / negative orientation and sign;
-`i` / `j` / `k`: the basis vectors; `eigen`: eigenlines; `grid` / `major` / `axis`: the plane.
 
 <Example title="Theme">
 
@@ -40,6 +40,7 @@ t = sm.math_theme(light)                # set it: everything drawn after uses th
 with sx.doc("math-theme-Theme", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
+    # lint-ok: î, ĵ and det are drawn by LinearMap itself on the full-window grid it bends; the grid running under them is the design
     sm.LinearMap(P, [[1.5, 0.5], [0.3, 1.1]])()
 sm.math_theme(sm.Theme())               # back to the dark lecture palette
 ```
@@ -50,12 +51,12 @@ sm.math_theme(sm.Theme())               # back to the dark lecture palette
 
 ### density_colors [#density_colors]
 
+Hex colours of values `v` in [0, 1] (clipped) on `density_lut`: 0 the background, 1 the densest.
+One number gives one hex string, an array a list (flattened).
+
 ```python
 sx.density_colors(v, n: int = 256)
 ```
-
-Hex colours of values `v` in [0, 1] (clipped) on `density_lut`: 0 the background, 1 the densest.
-One number gives one hex string, an array a list (flattened).
 
 <Example title="density_colors">
 
@@ -81,13 +82,13 @@ with sx.doc("math-theme-density_colors", 480, 140):
 
 ### density_lut [#density_lut]
 
-```python
-sx.density_lut(n: int = 256, stops=None) -> np.ndarray
-```
-
 `n` RGB colours (uint8, n×3) from the background up through deep → violet → sky → lilac, mixed in OKLab at
 an even perceptual speed: entry 0 is the background (no mass), entry n − 1 the densest. For densities, iso-bands
 and rasters (`splinx.math.prob`).
+
+```python
+sx.density_lut(n: int = 256, stops=None) -> np.ndarray
+```
 
 <Example title="density_lut">
 
@@ -114,12 +115,12 @@ with sx.doc("math-theme-density_lut", 480, 200):
 
 ### math_theme [#math_theme]
 
+The current `Theme`. With `roles` (`bg="#fff"`, `sky=…`) or a whole `theme`: set it (for
+everything drawn after) and return it; `math_theme(DARK)`-like resets use `sm.Theme()`.
+
 ```python
 sx.math_theme(theme: Theme | None = None, **roles) -> Theme
 ```
-
-The current `Theme`. With `roles` (`bg="#fff"`, `sky=…`) or a whole `theme`: set it (for
-everything drawn after) and return it; `math_theme(DARK)`-like resets use `sm.Theme()`.
 
 <Example title="math_theme">
 
@@ -144,12 +145,12 @@ with sx.doc("math-theme-math_theme", 480, 200):
 
 ### phase_colors [#phase_colors]
 
+Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky,
+arg 0 sky (−π and π the same colour). One number gives one hex string, an array a list (flattened).
+
 ```python
 sx.phase_colors(phase, n: int = 256)
 ```
-
-Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky,
-arg 0 sky (−π and π the same colour). One number gives one hex string, an array a list (flattened).
 
 <Example title="phase_colors">
 

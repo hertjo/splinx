@@ -7,7 +7,7 @@ description: "Calculus"
 
 Module `splinx.math.calculus`
 
-function plots with clean cuts at poles and jumps, derivatives, secants turning into tangents, and
+Calculus: function plots with clean cuts at poles and jumps, derivatives, secants turning into tangents, and
 limits told with ε and δ.
 
 ```python
@@ -38,14 +38,14 @@ Richardson step (error O(h⁶)).
 
 ### Accumulation [#accumulation-c]
 
-```python
-class sx.Accumulation(P, f, a: float = 0.0, x: float | None = None, panel=None, F0: float = 0.0, curve=True, readout=True, size: float = 10.0, cells: int = 1024, tangent: float = 26.0)
-```
-
 The fundamental theorem of calculus, as a drawing function: the signed area under y = f(x) from `a` to x on
 the plot `P` (sky above the axis, violet below), a line up to the graph at x, and in the second plot `panel`
 the accumulated area F(x) = `F0` + ∫_a^x f traced from a to x, with its tangent at x (lilac) of slope f(x):
 F′ = f. Readout of F(x) (`readout`: True under the panel, (x, y) or False).
+
+```python
+class sx.Accumulation(P, f, a: float = 0.0, x: float | None = None, panel=None, F0: float = 0.0, curve=True, readout=True, size: float = 10.0, cells: int = 1024, tangent: float = 26.0)
+```
 
 `acc.x` is a Value: `acc.sweep(x)` animates it. `acc.F(x)`: F at any points (arrays too), exact to
 rounding: a precomputed table of cell integrals (8-point Gauss) plus the integral over the last part cell.
@@ -75,15 +75,15 @@ with sx.doc("math-calculus-Accumulation", 480, 240):
 
 ### Darboux [#darboux-c]
 
-```python
-class sx.Darboux(P, f, a: float, b: float, n: int = 2, curve=True, readout=True, size: float = 10.0, which: str = 'both', samples: int = 48)
-```
-
 Lower and upper Darboux sums of f over [a, b] on the plot `P`, as a drawing function: the upper rectangles
 (violet, sup on each cell) behind the lower ones (sky, inf), so what is left of the violet is U − L; the graph
 on top, and a readout of L and U (`readout`: True for the top left, (x, y) or False). The rectangles are
 `riemann`'s, keyed by the first partition's cell they lie in (`"lower3"`, …), so a
 `Transform` between two of them splits each cell into its parts.
+
+```python
+class sx.Darboux(P, f, a: float, b: float, n: int = 2, curve=True, readout=True, size: float = 10.0, which: str = 'both', samples: int = 48)
+```
 
 `D.refine(times=1)`: an animation in which every cell splits in two (`times` times over), each half's
 height gliding from the whole cell's to its own; L rises and U falls.
@@ -113,15 +113,15 @@ sx.Anim("math-calculus-Darboux", 420, 240, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### EpsilonDelta [#epsilondelta-c]
 
-```python
-class sx.EpsilonDelta(P, f, a: float, L: float | None = None, eps: float = 0.5, delta_max: float | None = None, curve=True, readout=True, size: float = 10.0, labels: bool = True)
-```
-
 lim_\{x→a\} f(x) = L told with bands, as a drawing function on the plot `P`: the ε band L ± ε (sky, across
 the window), the δ band a ± δ (violet, full height) with δ = δ(ε) the largest that keeps the graph over the
 punctured δ band inside the ε band (`epsilon_delta`), that piece of the graph lit (sky), the point (a, L)
 (a ring when f(a) ≠ L or is undefined), labels and a readout of ε and δ (`readout`: True for the top left,
 (x, y) or False). When no δ works (a jump, or L not the limit) the δ band collapses and the readout says "no δ".
+
+```python
+class sx.EpsilonDelta(P, f, a: float, L: float | None = None, eps: float = 0.5, delta_max: float | None = None, curve=True, readout=True, size: float = 10.0, labels: bool = True)
+```
 
 `ed.eps` is a Value: `ed.shrink(eps)` animates it. `ed.lens(window)`: a zoomed view (an inset) that
 follows the bands in as ε shrinks, the graph redrawn crisply at its scale. `L`: default the limit of f at a
@@ -149,14 +149,14 @@ with sx.doc("math-calculus-EpsilonDelta", 420, 240):
 
 ### Tangent [#tangent-c]
 
-```python
-class sx.Tangent(P, f, x: float = 0.0, h: float = 1.0, curve=True, readout=True, size: float = 10.0, legs: bool = True, width: float = 1.6)
-```
-
 The secant of y = f(x) through x and x + h on the plot `P`, as a drawing function: the line across the
 window (violet while it is a secant, turning sky as h → 0), the run Δx and rise Δy (dashed), the two points,
 and a slope readout (`readout`: True for the top left of the window, (x, y) or False). At h = 0 it is the
 tangent, its slope `derivative`. `curve`: also draw y = f(x) (True: ink; a colour; False: not).
+
+```python
+class sx.Tangent(P, f, x: float = 0.0, h: float = 1.0, curve=True, readout=True, size: float = 10.0, legs: bool = True, width: float = 1.6)
+```
 
 `tg.x` and `tg.h` are Values: `tg.approach(0)` shrinks h, `tg.move(x)` slides the point; both are
 animations. `tg.slope()` is the slope now.
@@ -186,13 +186,13 @@ sx.Anim("math-calculus-Tangent", 420, 240, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### TaylorSeries [#taylorseries-c]
 
-```python
-class sx.TaylorSeries(P, f, a: float = 0.0, order: float = 0, n_max: int = 40, R: float | None = None, poles=None, curve=True, interval: bool = True, readout=True, size: float = 10.0, width: float = 2.0)
-```
-
 Taylor polynomials T_n of f at `a` against f on the plot `P`, as a drawing function: f (ink), T_n (sky),
 the interval of convergence (a − R, a + R) shaded with its ends dashed (lilac), a dot at (a, f(a)) and the order
 as a readout (`readout`: True for the top left, (x, y) or False).
+
+```python
+class sx.TaylorSeries(P, f, a: float = 0.0, order: float = 0, n_max: int = 40, R: float | None = None, poles=None, curve=True, interval: bool = True, readout=True, size: float = 10.0, width: float = 2.0)
+```
 
 `ts.order` is a Value: `ts.to(n)` changes the order, the new terms joining one after another (their
 coefficients lerp in, so T moves smoothly from one order to the next). `R`: the radius (default: from
@@ -221,15 +221,15 @@ with sx.doc("math-calculus-TaylorSeries", 420, 240):
 
 ### convergence_radius [#convergence_radius]
 
-```python
-sx.convergence_radius(f=None, a: float = 0.0, coeffs=None, poles=None, n: int = 60) -> float
-```
-
 The radius of convergence of the Taylor series at `a`: the distance to the nearest of `poles` when given
 (complex numbers), else from the coefficients (`coeffs`, or `taylor_coeffs` of f to order `n`) by
 Cauchy–Hadamard: 1/R = lim sup |a_k|^\{1/k\}, read off the slope of log |a_k| (its upper envelope, so zero
 coefficients don't matter) over the second half; `inf` when the coefficients fall faster than geometrically
 (an entire function).
+
+```python
+sx.convergence_radius(f=None, a: float = 0.0, coeffs=None, poles=None, n: int = 60) -> float
+```
 
 <Example title="convergence_radius">
 
@@ -258,13 +258,13 @@ with sx.doc("math-calculus-convergence_radius", 420, 240):
 
 ### darboux [#darboux]
 
-```python
-sx.darboux(f, a: float, b: float, n: int, samples: int = 48) -> tuple
-```
-
 (lower, upper): the Darboux sums of f over n equal cells of [a, b] (inf and sup of f on each cell, found by
 sampling and a finer look round the extremes). lower ≤ ∫ ≤ upper, and they meet as n grows when f is
 integrable.
+
+```python
+sx.darboux(f, a: float, b: float, n: int, samples: int = 48) -> tuple
+```
 
 <Example title="darboux">
 
@@ -296,11 +296,11 @@ with sx.doc("math-calculus-darboux", 420, 240):
 
 ### derivative [#derivative]
 
+f′(x) (`n=2`: f″(x)) for numbers or arrays `x`; `f` takes numpy arrays.
+
 ```python
 sx.derivative(f, x, n: int = 1, method: str = 'auto', h: float | None = None)
 ```
-
-f′(x) (`n=2`: f″(x)) for numbers or arrays `x`; `f` takes numpy arrays.
 
 `method`: "complex" (Im f(x + ih)/h, exact to rounding for analytic f taking complex numbers), "richardson"
 (5-point stencil + one Richardson step, any smooth f) or "auto": the complex step when f takes complex numbers
@@ -324,7 +324,7 @@ with sx.doc("math-calculus-derivative", 420, 240):
     sm.fplot(P, lambda x: sm.derivative(f, x, n=2), color=t.violet, width=1.2)   # f''
     sx.tex(r"$f$", P.X(1.35), P.Y(1.95), 11, t.ink, anchor="center")
     sx.tex(r"$f'$", P.X(0.5), P.Y(2.2), 11, t.sky, anchor="center")
-    sx.tex(r"$f''$", P.X(1.05), P.Y(-2.2), 11, t.violet, anchor="center")
+    sx.tex(r"$f''$", P.X(1.75), P.Y(-2.0), 11, t.violet, anchor="center")
     sx.text(f"f'(0) = {sm.derivative(f, 0.0):.6f}", 28, 36, 10, t.soft)
 ```
 
@@ -334,14 +334,14 @@ with sx.doc("math-calculus-derivative", 420, 240):
 
 ### epsilon_delta [#epsilon_delta]
 
-```python
-sx.epsilon_delta(f, a: float, eps: float, L: float | None = None, delta_max: float = 1.0, levels: int = 14, n: int = 256) -> float
-```
-
 The largest δ ≤ `delta_max` with |f(x) − L| &lt; ε for every 0 &lt; |x − a| &lt; δ (`L` default: the limit of f
 at a, see `limit_of`). Found by scanning outward from a on both sides and zooming into the
 first violation (`n` samples, `levels` zooms); 0.0 when there is none (a jump wider than 2ε, or L not the
 limit): "no δ".
+
+```python
+sx.epsilon_delta(f, a: float, eps: float, L: float | None = None, delta_max: float = 1.0, levels: int = 14, n: int = 256) -> float
+```
 
 <Example title="epsilon_delta">
 
@@ -371,13 +371,13 @@ with sx.doc("math-calculus-epsilon_delta", 420, 240):
 
 ### fplot [#fplot]
 
-```python
-sx.fplot(P, f, a: float | None = None, b: float | None = None, color: str | None = None, width: float = 1.4, tol: float = 0.25, dash=None, opacity=None, clip: bool = True) -> list
-```
-
 y = f(x) on `P` (a `Plot`) from `a` to `b` (default: the window), sampled
 adaptively (`tol` pt off the true curve at most), cut at poles and jumps, clipped to the window; one path.
 `f` takes numpy arrays. Returns the drawn runs in pt.
+
+```python
+sx.fplot(P, f, a: float | None = None, b: float | None = None, color: str | None = None, width: float = 1.4, tol: float = 0.25, dash=None, opacity=None, clip: bool = True) -> list
+```
 
 <Example title="fplot">
 
@@ -405,13 +405,13 @@ with sx.doc("math-calculus-fplot", 420, 240):
 
 ### integrate [#integrate]
 
-```python
-sm.integrate(f, a: float, b: float, tol: float = 1e-12, max_depth: int = 50) -> float
-```
-
 ∫_a^b f(x) dx (f takes numpy arrays): adaptive Gauss–Legendre, every interval at once in numpy, each split
 in two until its 20-point and 10-point rules agree to `tol` (relative to the whole). Smooth integrands take
 one level; kinks and steps are found by splitting.
+
+```python
+sm.integrate(f, a: float, b: float, tol: float = 1e-12, max_depth: int = 50) -> float
+```
 
 <Example title="integrate">
 
@@ -439,15 +439,15 @@ with sx.doc("math-calculus-integrate", 420, 240):
 
 ### taylor_coeffs [#taylor_coeffs]
 
-```python
-sx.taylor_coeffs(f, a: float = 0.0, n: int = 10, N: int = 256, real: bool = True) -> np.ndarray
-```
-
 The Taylor coefficients a_0 … a_n of f at `a` (f(x) = Σ a_k (x − a)^k), exact to rounding for functions
 analytic near a that take complex numbers: the Cauchy integral a_k = (1/2πi) ∮ f(z)/(z − a)^\{k+1\} dz on
 circles of several radii by FFT (circles reaching a singularity are rejected: negative powers show), each a_k
 from the circle with the smallest rounding error. Otherwise a Chebyshev interpolant on [a − ½, a + ½] turned into
 powers. `real`: real coefficients (drop the imaginary parts) when f is real on the real line.
+
+```python
+sx.taylor_coeffs(f, a: float = 0.0, n: int = 10, N: int = 256, real: bool = True) -> np.ndarray
+```
 
 <Example title="taylor_coeffs">
 

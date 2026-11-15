@@ -7,7 +7,7 @@ description: "Keep the result of a slow computation between runs of a script"
 
 Module `splinx.compute_cache`
 
-a simulation, a flow, a mesh cut into pieces.
+Keep the result of a slow computation between runs of a script: a simulation, a flow, a mesh cut into pieces.
 
 ```python
 @sx.cached
@@ -27,12 +27,12 @@ off. `setup.compute(...)` always recomputes (and stores); `setup.key(...)` names
 
 ### cached [#cached]
 
+Decorator: keep `fn`'s results on disk between runs, keyed by its code, its arguments and the splinx version
+(see the module docs). `name`: the entry's prefix (default the function's name).
+
 ```python
 sx.cached(fn=None, *, name: str | None = None)
 ```
-
-Decorator: keep `fn`'s results on disk between runs, keyed by its code, its arguments and the splinx version
-(see the module docs). `name`: the entry's prefix (default the function's name).
 
 <Example title="cached">
 

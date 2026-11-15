@@ -209,7 +209,7 @@ for i, s in enumerate(shapes):
     for t in shapes[:i]:
         D.ensure("disjoint", s, t, 24)
 D.solve()
-with sx.doc("diagram-shapes-Shape", 360, 200):
+with sx.doc("diagram-shapes-Shape", 360, 218):          # room below the layout for the labels
     D()
     for s in shapes:
         x0, y0, x1, y1 = s.bbox_v().value

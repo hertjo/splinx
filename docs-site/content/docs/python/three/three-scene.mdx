@@ -29,11 +29,11 @@ For an animation, build the scene from a camera: `Scene3D(W, H, camera=orbit(t),
 
 ### Camera [#camera-c]
 
+Where the scene is seen from: azimuth and elevation (degrees), zoom, and a shift of the picture (pt).
+
 ```python
 class sx.Camera(az: float = -60.0, el: float = 25.0, zoom: float = 1.0, shift: tuple = (0.0, 0.0)) -> None
 ```
-
-Where the scene is seen from: azimuth and elevation (degrees), zoom, and a shift of the picture (pt).
 
 <Example title="Camera">
 
@@ -59,11 +59,11 @@ with sx.doc("three-scene-camera", 460, 165):
 
 ### Scene3D [#scene3d-c]
 
+A W×H panel at (ox, oy) of the document showing the box `((x0, x1), (y0, y1), (z0, z1))`.
+
 ```python
 class sx.Scene3D(W, H, az=-60.0, el=25.0, box=((0, 1), (0, 1), (0, 1)), aspect=(1.0, 1.0, 0.6), res=None, margin=12, zoom=1.0, shift=(0, 0), ox=0, oy=0, camera: Camera | None = None, fit='box')
 ```
-
-A W×H panel at (ox, oy) of the document showing the box `((x0, x1), (y0, y1), (z0, z1))`.
 
 `aspect`: the drawn proportions of the box; `res`: z-buffer pixels per pt; `margin`: pt kept free around
 the box; `camera` (a `Camera`) overrides az / el / zoom / shift; `fit`: "box" fills the panel at this
@@ -94,11 +94,11 @@ with sx.doc("three-scene-scene3d", 320, 230):
 
 ### camera_path [#camera_path]
 
+The camera at time t on a smooth path through key cameras `[(t0, Camera), (t1, Camera), …]`.
+
 ```python
 sx.camera_path(keys, t: float, monotone: bool = False) -> Camera
 ```
-
-The camera at time t on a smooth path through key cameras `[(t0, Camera), (t1, Camera), …]`.
 
 The path passes through every key, with continuous velocity in between and zero velocity at the first and last
 key (it eases in and out). Two equal keys in a row hold the camera still between them (each value equal on
@@ -124,7 +124,7 @@ with sx.doc("three-scene-camera-path", 340, 200):
     for t, c in keys:
         P.dots([t], [c.az], r=3, col="#3B5BDB")
         P.dots([t], [c.el], r=3, col="#E8862A")
-    sx.legend([("azimuth", "#3B5BDB", "line"), ("elevation", "#E8862A", "line")], 230, 150)
+    sx.legend([("azimuth", "#3B5BDB", "line"), ("elevation", "#E8862A", "line")], 200, 10, row=True)
 ```
 
 <Shot name="py/three-scene-camera_path" small alt="The figure the example draws with camera_path" />
@@ -133,12 +133,12 @@ with sx.doc("three-scene-camera-path", 340, 200):
 
 ### orbit [#orbit]
 
+A camera turning `turns` times around the z axis as t goes 0 → 1, starting at `az0`. `bob`: the
+elevation swings by ± bob degrees once per turn. Loops seamlessly for whole `turns`.
+
 ```python
 sx.orbit(t: float, az0: float = -60.0, turns: float = 1.0, el: float = 25.0, bob: float = 0.0, zoom: float = 1.0) -> Camera
 ```
-
-A camera turning `turns` times around the z axis as t goes 0 → 1, starting at `az0`. `bob`: the
-elevation swings by ± bob degrees once per turn. Loops seamlessly for whole `turns`.
 
 <Example title="orbit">
 

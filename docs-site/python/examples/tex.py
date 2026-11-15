@@ -70,7 +70,7 @@ with sx.doc("tex-tag-parts", 340, 140):
     eq = lambda: sx.tex(tagged, 170, 85, 26, anchor="center")
     eq()
     sx.surround(sx.part(eq, "hyp"), pad=3, color="#E8862A")
-    sx.surround(sx.part(eq, "leg"), pad=3)
+    sx.surround(sx.part(eq, "leg"), pad=3)    # lint-ok: highlights drawn around tagged parts of the label
 
 # %% strip_morphid
 from splinx import draw as sx

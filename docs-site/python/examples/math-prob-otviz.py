@@ -153,7 +153,8 @@ with sx.doc("math-prob-otviz-ellipse_points", W, H):
     for r, col in [(1, t.sky), (2, t.violet), (3, t.lilac)]:
         E = sp.ellipse_points(m, S, r)
         sx.poly(np.c_[P.X(E[:, 0]), P.Y(E[:, 1])], stroke=col, width=1.4, fill=None)
-        sx.tex(r"$%d\sigma$" % r, float(P.X(E[10, 0])) + 4, float(P.Y(E[10, 1])), 9, col)
+        k = np.argmax(E[:, 0] - E[:, 1])  # the label just outside the ring, at its lower right
+        sx.tex(r"$%d\sigma$" % r, float(P.X(E[k, 0])) + 3, float(P.Y(E[k, 1])) + 3, 9, col, valign="top", bg=t.bg)
 
 # %% mass_classes
 import numpy as np

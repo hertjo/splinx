@@ -23,13 +23,13 @@ molecule of a scheme turns in place (`rxn.unfold()`).
 
 ### Unfold [#unfold-c]
 
-```python
-class sx.Unfold(mol: Molecule, x: float, y: float, size: float, style: str = 'ball-and-stick', camera: Camera | None = None, start: str = 'skeletal', reverse: bool = False, ink: str | None = None, color='element', scale: float = 1.0, highlight=None, highlight_color: str = '#9C9AE8', label_size: float | None = None, res: float = 3.0, ease=None, label: str | None = None, _drawn: dict | None = None)
-```
-
 `sx.play(chem.Unfold(m, x, y, size))`: the 2D drawing of `m` (`start`: "skeletal" or "structural")
 turns into the 3D molecule (`style`: "ball-and-stick", "sticks" or "spacefill") seen from `camera`
 (default az -90°, el 50°: the drawing tilted back). `reverse=True`: 3D → 2D.
+
+```python
+class sx.Unfold(mol: Molecule, x: float, y: float, size: float, style: str = 'ball-and-stick', camera: Camera | None = None, start: str = 'skeletal', reverse: bool = False, ink: str | None = None, color='element', scale: float = 1.0, highlight=None, highlight_color: str = '#9C9AE8', label_size: float | None = None, res: float = 3.0, ease=None, label: str | None = None, _drawn: dict | None = None)
+```
 
 `U.flat` draws the 2D drawing and `U.figure(camera=None)` the 3D molecule, with the same placement: add
 `U.flat` to hold the drawing before (the play takes it over); `U.orbit(turns=1)` is a `Camera3D` turning
@@ -58,13 +58,13 @@ sx.Anim("chem-unfold-Unfold", 240, 240, fps=20).mp4()
 
 ### align2d [#align2d]
 
-```python
-splinx.chem.unfold.align2d(mol: Molecule, mirror: bool = True) -> Molecule
-```
-
 A copy of `mol` turned so its heavy atoms lie as close as possible to its 2D drawing in the xy plane:
 `coords` the turned conformer, `coords2d` the drawing (`layout2d`, mirrored if that fits
 better unless `mirror=False`, with its wedge flags), both in Å and centred on the heavy atoms.
+
+```python
+splinx.chem.unfold.align2d(mol: Molecule, mirror: bool = True) -> Molecule
+```
 
 <Example title="align2d">
 
@@ -96,11 +96,11 @@ with sx.doc("chem-unfold-align2d", 420, 220):
 
 ### to_2d [#to_2d]
 
+`Unfold(mol, x, y, size, reverse=True, **kw)`: the 3D molecule folds flat into its 2D drawing.
+
 ```python
 splinx.chem.unfold.to_2d(mol: Molecule, x: float, y: float, size: float, **kw) -> Unfold
 ```
-
-`Unfold(mol, x, y, size, reverse=True, **kw)`: the 3D molecule folds flat into its 2D drawing.
 
 <Example title="to_2d">
 
@@ -120,11 +120,11 @@ sx.Anim("chem-unfold-to_2d", 240, 240, fps=20).mp4()
 
 ### to_3d [#to_3d]
 
+`Unfold(mol, x, y, size, **kw)`: the 2D drawing becomes the 3D molecule.
+
 ```python
 splinx.chem.unfold.to_3d(mol: Molecule, x: float, y: float, size: float, **kw) -> Unfold
 ```
-
-`Unfold(mol, x, y, size, **kw)`: the 2D drawing becomes the 3D molecule.
 
 <Example title="to_3d">
 

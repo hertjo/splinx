@@ -147,7 +147,16 @@ ROLE = re.compile(r":(?:func|class|data|meth|attr|mod):`~?([^`]+)`")
 MODROLE = re.compile(r":mod:`~?([^`]+)`")
 
 
+MATH = re.compile(r"(\$\$.+?\$\$|\$[^$\n]+?\$)", re.S)
+
+
 def prose_md(text: str) -> str:
+    """Prose as MDX: maths ($…$, $$…$$) kept for KaTeX, the rest through `_prose_md`."""
+    parts = MATH.split(text)
+    return "".join(p if i % 2 else _prose_md(p) for i, p in enumerate(parts))
+
+
+def _prose_md(text: str) -> str:
     """Prose as MDX: reST roles and double backticks to inline code, braces and angle brackets escaped outside it."""
     text = MODROLE.sub(lambda m: f"`{m.group(1)}`", text)
     text = ROLE.sub(lambda m: f"`{m.group(1).split('.')[-1]}`", text).replace("``", "`")
@@ -221,8 +230,24 @@ def title(mod) -> str:
             }.get(last, last.replace("_", " ").capitalize())
 
 
+def plain_math(s: str) -> str:
+    """$\\rho_i$ → ρ_i style text, for places without KaTeX (page descriptions)."""
+    def one(m):
+        t = m.group(0).strip("$")
+        for a, b in (("\\le", "≤"), ("\\ge", "≥"), ("\\to", "→"), ("\\cdot", "·"), ("\\infty", "∞"), ("\\in", "∈")):
+            t = t.replace(a, b)
+        t = re.sub(r"\\([a-zA-Z]+)", lambda g: GREEK.get(g.group(1), g.group(1)), t)
+        return t.replace("{", "").replace("}", "")
+    return MATH.sub(one, s)
+
+
+GREEK = {k: v for k, v in zip(
+    "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega".split(),
+    "α β γ δ ε ζ η θ ι κ λ μ ν ξ π ρ σ τ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω".split())}
+
+
 def first_sentence(doc: str) -> str:
-    doc = " ".join((doc or "").strip().split())
+    doc = plain_math(" ".join((doc or "").strip().split()))
     m = re.match(r"(.+?[.:])(\s|$)", doc)
     s = (m.group(1) if m else doc)[:200].rstrip(":")
     return ROLE.sub(lambda m: m.group(1).split(".")[-1], s).replace("``", "")
@@ -249,8 +274,17 @@ def load_cells() -> dict[str, dict[str, str]]:
     return out
 
 
-PRELUDE = """import os as _os, splinx.draw as _sx
+PRELUDE = """import os as _os, contextlib as _cl, splinx.draw as _sx, splinx.check as _ck
 _sx.OUT = _os.environ["SX_EXAMPLE_OUT"]
+_doc = _sx.doc
+@_cl.contextmanager
+def _checked(*a, **k):
+    with _doc(*a, **k) as d:
+        yield d
+        for _m in _ck.report(lines=True):
+            if _m.split(":")[0] in ("overlap", "off-canvas", "crossed", "covered"):
+                print("SXCHECK", _m, flush=True)
+_sx.doc = _checked
 """
 
 
@@ -268,7 +302,9 @@ def run_cell(code: str, timeout: int = 600) -> dict:
         return {"ok": False, "error": " | ".join(err[-3:])[:500]}
     files = sorted((f for f in out.rglob("*") if f.is_file()), key=lambda f: f.stat().st_mtime)
     pick = lambda exts: next((f for f in reversed(files) if f.suffix.lower() in exts), None)  # noqa: E731
-    return {"ok": True, "video": pick({".mp4"}), "pdf": pick({".pdf"}), "image": pick({".png", ".webp", ".jpg"}),
+    # a cell whose flagged layout was looked at and is right says why: "# lint-ok: <reason>"
+    issues = [] if "# lint-ok:" in code else [l[8:] for l in p.stdout.splitlines() if l.startswith("SXCHECK ")]
+    return {"ok": True, "issues": issues, "video": pick({".mp4"}), "pdf": pick({".pdf"}), "image": pick({".png", ".webp", ".jpg"}),
             "stdout": p.stdout.strip()[-400:], "dir": out}
 
 
@@ -300,17 +336,21 @@ def page(mod, items, cells, results) -> str:
     head, _, tail = doc.partition("\n\n")
     m = re.match(r"(.+?[.:])(\s|$)", head, re.S)
     head_rest = head[m.end():].strip() if m else ""
-    rest = (head_rest + "\n\n" + tail) if head_rest else tail
+    # an opening that goes on after its first sentence is shown whole, as the page's lead
+    rest = (head + "\n\n" + tail) if head_rest else tail
     if rest.strip():
         lines.append(doc_md(rest.strip("\n")) + "\n")
     for name, obj in sorted(items, key=lambda x: (not inspect.isclass(x[1]), x[0].lower())):
         call = call_name(mod.__name__, name, obj)
         kind = "class" if inspect.isclass(obj) else ""
         lines.append(f"### {name} [#{safe(name)}]\n")
+        d = inspect.getdoc(obj) or ""
+        lead, _, more = d.partition("\n\n")
+        if lead.strip():
+            lines.append(doc_md(lead) + "\n")
         lines.append("```python\n" + (f"{kind} " if kind else "") + call + signature(obj) + "\n```\n")
-        d = inspect.getdoc(obj)
-        if d:
-            lines.append(doc_md(d) + "\n")
+        if more.strip():
+            lines.append(doc_md(more) + "\n")
         code, res = cells.get(name), results.get(f"{mod.__name__}.{name}")
         if code and res and res.get("ok"):
             lines.append(f"<Example title={json.dumps(res.get('title') or name)}>\n")
@@ -335,6 +375,8 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--try", dest="try_", help="run the examples of these modules (slugs or names, comma separated)")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--pages", action="store_true", help="write the pages from the stored example results, running nothing")
+    ap.add_argument("--lint", action="store_true", help="with --try or alone: run the cells and list layout clashes only")
     a = ap.parse_args()
     os.environ.setdefault("SPLINX_CLI", str(REPO / "target" / "release" / "splinx-cli"))
     mods = modules()
@@ -353,12 +395,25 @@ def main():
             api[name] = items
     cells = load_cells()
 
-    jobs = [(m, n, c) for m, cs in cells.items() for n, c in cs.items()]
+    jobs = [] if a.pages else [(m, n, c) for m, cs in cells.items() for n, c in cs.items()]
     if a.try_:
         want = {("splinx." + x.replace("-", ".")) if not x.startswith("splinx.") else x for x in a.try_.split(",")}
         jobs = [j for j in jobs if j[0] in want]
     old = json.loads((DATA / "python-examples.json").read_text()) if (DATA / "python-examples.json").exists() else {}
     results = {} if a.try_ else dict(old)
+    if a.lint:
+        n = 0
+        with cf.ThreadPoolExecutor(a.jobs) as ex:
+            futs = {ex.submit(run_cell, c): (m, nm) for m, nm, c in jobs}
+            for f in cf.as_completed(futs):
+                m, nm = futs[f]
+                r = f.result()
+                shutil.rmtree(r.get("dir", ""), ignore_errors=True) if r.get("dir") else None
+                for msg in r.get("issues", []) if r["ok"] else [f"FAIL {r['error']}"]:
+                    print(f"{m}.{nm}: {msg}", flush=True)
+                    n += 1
+        print(f"{n} issues in {len(jobs)} cells")
+        sys.exit(0)
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         futs = {ex.submit(run_cell, c): (m, n, c) for m, n, c in jobs}
         for f in cf.as_completed(futs):
@@ -382,6 +437,8 @@ def main():
                 media = "shot"
             shutil.rmtree(r["dir"], ignore_errors=True)
             results[key] = {"ok": True, "media": media}
+            if r["issues"]:
+                results[key]["issues"] = r["issues"]
             if a.try_:
                 print(f"  ok   {key}  media={media}")
     if a.try_:
@@ -421,10 +478,14 @@ def main():
     pending = {l.strip() for l in PENDING.read_text().splitlines() if l.strip() and not l.startswith("#")} if PENDING.exists() else set()
     missing = sorted(f"{m}.{n}" for m, its in api.items() for n, _ in its if f"{m}.{n}" not in have and f"{m}.{n}" not in pending)
     failing = sorted(k for k, v in results.items() if not v["ok"])
+    clashing = sorted(k for k, v in results.items() if v.get("issues"))
     print(f"{covered}/{total} public names have a working example; {len(failing)} failing; {len(missing)} missing beyond pending.txt")
-    if a.check and (failing or missing):
+    print(f"{len(clashing)} examples with layout clashes")
+    if a.check and (failing or missing or clashing):
         for k in failing:
             print("  FAIL", k, results[k]["error"])
+        for k in clashing:
+            print("  CLASH", k, "; ".join(results[k]["issues"]))
         sys.exit(1)
 
 

@@ -7,7 +7,7 @@ description: "Penrose's three languages, compiled onto Penrose"
 
 Module `splinx.diagram.lang`
 
-a **Domain** (what kinds of things
+Penrose's three languages, compiled onto `Penrose`: a **Domain** (what kinds of things
 there are and how they may relate), a **Substance** (the things of one diagram and the facts about them) and a
 **Style** (how each kind of thing and each fact is drawn), so a Penrose trio draws in Splinx.
 
@@ -19,8 +19,8 @@ sx.add(D)
 **Domain**: `type Set`, `type Vector <: Point` (subtypes), `predicate Subset(Set s1, Set s2)`,
 `function Intersection(Set a, Set b) -> Set`, `constructor`s, comments `--` and `//`.
 
-**Substance**: `Set A, B, C`, `Subset(B, A)`, `C := Intersection(A, B)`, `Label A $A$` (LaTeX) or
-`Label A "A"`, `AutoLabel All` (each name its label).
+**Substance**: 'Set A, B, C', 'Subset(B, A)', 'C := Intersection(A, B)', 'Label A $A$' (LaTeX) or
+'Label A "A"', 'AutoLabel All' (each name its label).
 
 **Style**: an optional `canvas { width = 800  height = 700 }` and blocks
 
@@ -66,11 +66,11 @@ arrowhead style; `concat` joins lists (an extension).
 
 ### PenroseError [#penroseerror-c]
 
+A Domain, Substance or Style program that can't be read or compiled, with the line it is on.
+
 ```python
 class sx.PenroseError(…)
 ```
-
-A Domain, Substance or Style program that can't be read or compiled, with the line it is on.
 
 <Example title="PenroseError">
 
@@ -100,13 +100,13 @@ with sx.doc("diagram-lang-PenroseError", 970, 440):
 
 ### bundled [#bundled]
 
-```python
-splinx.diagram.lang.bundled(name: str) -> tuple
-```
-
 The Domain and Style text of a bundled domain (`DOMAINS`: sets, graphs, linear (algebra), geometry, and for
 discrete differential geometry simplicial (complexes), trianglemesh (corners, circumcentres, dual edges) and
 exterior (vectors and 2-vectors)).
+
+```python
+splinx.diagram.lang.bundled(name: str) -> tuple
+```
 
 <Example title="bundled">
 
@@ -158,7 +158,7 @@ pos = {"Shape": (110, 40), "Circle": (50, 120), "Square": (170, 120), "Point": (
 with sx.doc("diagram-lang-parse_domain", 360, 220):
     for t, sup in dom.types.items():
         if sup:
-            sx.arrow(pos[t], (pos[sup][0], pos[sup][1] + 14), col="#6C6A8E", w=1)
+            sx.arrow((pos[t][0], pos[t][1] - 14), (pos[sup][0], pos[sup][1] + 14), col="#6C6A8E", w=1)
     for t, (x, y) in pos.items():
         sx.rect(x - 38, y - 13, 76, 26, radius=6, fill="#EEF2FF", stroke="#3B5BDB")
         sx.text(t, x, y, 11, "#16143C", anchor="center", valign="middle")
@@ -231,8 +231,8 @@ with sx.doc("diagram-lang-parse_substance", 360, 250):
     for pred, (a, b) in sub.facts:
         u = (pos[b] - pos[a]) / np.linalg.norm(pos[b] - pos[a])
         sx.arrow(pos[a] + 18 * u, pos[b] - 18 * u, col=colors[pred], w=1.4)
-        m = (pos[a] + pos[b]) / 2 + [-u[1] * 10, u[0] * 10]
-        sx.text(pred, *m, 9, colors[pred], anchor="center")
+        m = (pos[a] + pos[b]) / 2
+        sx.text(pred, *m, 9, colors[pred], anchor="center", valign="middle", bg="#FFFFFF")
     for n in names:
         sx.circle(*pos[n], 15, fill="#F5F5FA", stroke="#16143C")
         sx.tex(sub.labels[n][0], *pos[n], 13, "#16143C", anchor="center", valign="middle")
@@ -245,10 +245,6 @@ with sx.doc("diagram-lang-parse_substance", 360, 250):
 
 ### penrose [#penrose]
 
-```python
-sx.penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0, solve: bool = True, params: dict | None = None, base: str | None = None, theme: str = 'dark')
-```
-
 Compile a Penrose trio (the programs' text) into a `Penrose`, solved unless
 `solve=False`. Its size is the Style's canvas, placed at (`x`, `y`) of the page. `domain` may name a bundled
 domain (`DOMAINS`) instead: then only the Substance is needed (`style` defaults to the bundled one).
@@ -256,6 +252,10 @@ domain (`DOMAINS`) instead: then only the Substance is needed (`style` defaults 
 `D.params` later (an angle, a time) and drawing follows without solving again (a camera turning). `base`: the
 folder an Image's `href` is read from (default: the working folder). `theme="light"`: the bundled styles'
 colours for a white page (navy ink, deeper accents) instead of a dark one.
+
+```python
+sx.penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0, solve: bool = True, params: dict | None = None, base: str | None = None, theme: str = 'dark')
+```
 
 <Example title="penrose">
 

@@ -7,7 +7,7 @@ description: "Curvature and the Gauss map"
 
 Module `splinx.math.manifold.gauss`
 
-the Gaussian curvature of a parametrised surface (K = det dν, the area ratio of the
+Curvature and the Gauss map: the Gaussian curvature of a parametrised surface (K = det dν, the area ratio of the
 Gauss map), its total ∫K dA, patches of a surface with their normal images on the unit sphere, and the discrete
 curvature of a triangle mesh (angle defects, whose sum is 2πχ exactly).
 
@@ -20,12 +20,12 @@ defect = mf.angle_defects(V, F); defect.sum() == 2π·mf.euler_characteristic(V,
 
 ### angle_defects [#angle_defects]
 
+The discrete Gaussian curvature of a closed triangle mesh: 2π minus the angles at each vertex (vertices
+`V` (n, 3), faces `F` (m, 3)). Their sum is 2πχ for every closed mesh (discrete Gauss–Bonnet).
+
 ```python
 sx.angle_defects(V, F) -> np.ndarray
 ```
-
-The discrete Gaussian curvature of a closed triangle mesh: 2π minus the angles at each vertex (vertices
-`V` (n, 3), faces `F` (m, 3)). Their sum is 2πχ for every closed mesh (discrete Gauss–Bonnet).
 
 <Example title="angle_defects">
 
@@ -71,11 +71,11 @@ with sx.doc("manifold-angle-defects", 300, 250):
 
 ### euler_characteristic [#euler_characteristic]
 
+V − E + F of a triangle mesh (edges counted once).
+
 ```python
 sx.euler_characteristic(V, F) -> int
 ```
-
-V − E + F of a triangle mesh (edges counted once).
 
 <Example title="euler_characteristic">
 
@@ -117,13 +117,13 @@ with sx.doc("manifold-euler-characteristic", 320, 230):
 
 ### gauss_curvature [#gauss_curvature]
 
-```python
-sx.gauss_curvature(s, U, V, h: float = 0.0001) -> np.ndarray
-```
-
 The Gaussian curvature of the parametrised surface `s` (a `ParamSurface`) at (U, V):
 (LN − M²)/(EG − F²) with the second fundamental form L = f_uu·n, M = f_uv·n, N = f_vv·n. Independent of the
 normal's sign, and equal to det dν, the factor by which the Gauss map ν stretches area.
+
+```python
+sx.gauss_curvature(s, U, V, h: float = 0.0001) -> np.ndarray
+```
 
 <Example title="gauss_curvature">
 
@@ -151,13 +151,13 @@ with sx.doc("manifold-gauss-curvature", 320, 230):
 
 ### normal_patch [#normal_patch]
 
-```python
-sx.normal_patch(s, u0: float, v0: float, du: float, dv: float, n: int = 12)
-```
-
 A patch of `s` around (u0, v0) of parameter size du × dv, as a grid of points (n, n, 3), and its image under
 the Gauss map (the unit normals, (n, n, 3)). The image's area over the patch's area tends to |K|; it is traced
 the other way round where K &lt; 0.
+
+```python
+sx.normal_patch(s, u0: float, v0: float, du: float, dv: float, n: int = 12)
+```
 
 <Example title="normal_patch">
 
@@ -194,11 +194,11 @@ with sx.doc("manifold-normal-patch", 420, 220):
 
 ### total_curvature [#total_curvature]
 
+∫ K dA over the parameter rectangle (midpoint rule).
+
 ```python
 sx.total_curvature(s, nu: int = 400, nv: int = 200) -> float
 ```
-
-∫ K dA over the parameter rectangle (midpoint rule).
 
 <Example title="total_curvature">
 

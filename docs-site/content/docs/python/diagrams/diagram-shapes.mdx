@@ -7,7 +7,7 @@ description: "Diagram shapes"
 
 Module `splinx.diagram.shapes`
 
-circles, rectangles, ellipses, lines, arrows, polygons, text and LaTeX, whose parameters may be
+Diagram shapes: circles, rectangles, ellipses, lines, arrows, polygons, text and LaTeX, whose parameters may be
 fixed numbers, free (`"?"`: the optimiser chooses them) or formulas of other shapes' parameters (a function of no
 arguments, read each time the energy is computed). Every shape answers the questions constraints ask: its centre and
 size, its bounding box, its signed distance at points (negative inside) and points along its boundary.
@@ -16,12 +16,12 @@ Coordinates are the page's: points, y down.
 
 ### Arrow [#arrow-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Arrow(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Arrow">
 
@@ -49,12 +49,12 @@ with sx.doc("diagram-shapes-Arrow", 320, 220):
 
 ### Circle [#circle-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Circle(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Circle">
 
@@ -81,12 +81,12 @@ with sx.doc("diagram-shapes-Circle", 320, 240):
 
 ### Ellipse [#ellipse-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Ellipse(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Ellipse">
 
@@ -115,11 +115,11 @@ with sx.doc("diagram-shapes-Ellipse", 320, 200):
 
 ### Equation [#equation-c]
 
+LaTeX centred at `center`.
+
 ```python
 class splinx.diagram.shapes.Equation(diagram, name: str, params: dict, style: dict)
 ```
-
-LaTeX centred at `center`.
 
 <Example title="Equation">
 
@@ -150,11 +150,11 @@ with sx.doc("diagram-shapes-Equation", 320, 220):
 
 ### FreeInit [#freeinit-c]
 
+A free parameter that starts at this value (Penrose's `?[init]`).
+
 ```python
 class splinx.diagram.shapes.FreeInit(x=0, /)
 ```
-
-A free parameter that starts at this value (Penrose's `?[init]`).
 
 <Example title="FreeInit">
 
@@ -181,13 +181,13 @@ with sx.doc("diagram-shapes-FreeInit", 300, 200):
 
 ### Group [#group-c]
 
-```python
-class splinx.diagram.shapes.Group(diagram, name: str, params: dict, style: dict)
-```
-
 Shapes drawn together (in their order), optionally clipped to another shape (`clip`): filled ones cut
 exactly (the engine's boolean intersection), lines and open paths cut where they leave it. Its members, and its
 clip, aren't drawn on their own.
+
+```python
+class splinx.diagram.shapes.Group(diagram, name: str, params: dict, style: dict)
+```
 
 <Example title="Group">
 
@@ -214,11 +214,11 @@ with sx.doc("diagram-shapes-Group", 320, 200):
 
 ### Image [#image-c]
 
+A picture (`href`: an SVG, PNG or JPEG file) stretched over its box.
+
 ```python
 class splinx.diagram.shapes.Image(diagram, name: str, params: dict, style: dict)
 ```
-
-A picture (`href`: an SVG, PNG or JPEG file) stretched over its box.
 
 <Example title="Image">
 
@@ -250,12 +250,12 @@ with sx.doc("diagram-shapes-Image", 300, 200):
 
 ### Line [#line-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Line(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Line">
 
@@ -282,13 +282,13 @@ with sx.doc("diagram-shapes-Line", 300, 220):
 
 ### Path [#path-c]
 
-```python
-class splinx.diagram.shapes.Path(diagram, name: str, params: dict, style: dict)
-```
-
 A path: a polyline through points (`closed`: a polygon), each point fixed, free or computed from other
 shapes, so it deforms with them, or curves in pieces (a `PathData`: arcs, Béziers,
 ticks). Constraints see its segments.
+
+```python
+class splinx.diagram.shapes.Path(diagram, name: str, params: dict, style: dict)
+```
 
 <Example title="Path">
 
@@ -314,11 +314,11 @@ with sx.doc("diagram-shapes-Path", 320, 220):
 
 ### Polygon [#polygon-c]
 
+A polygon of fixed shape (`points` about its centre, (n, 2)) placed at `center`, scaled by `scale`.
+
 ```python
 class splinx.diagram.shapes.Polygon(diagram, name: str, params: dict, style: dict)
 ```
-
-A polygon of fixed shape (`points` about its centre, (n, 2)) placed at `center`, scaled by `scale`.
 
 <Example title="Polygon">
 
@@ -347,12 +347,12 @@ with sx.doc("diagram-shapes-Polygon", 320, 200):
 
 ### Rect [#rect-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Rect(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Rect">
 
@@ -384,12 +384,12 @@ with sx.doc("diagram-shapes-Rect", 420, 120):
 
 ### Shape [#shape-c]
 
+A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
+`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
+
 ```python
 class splinx.diagram.shapes.Shape(diagram, name: str, params: dict, style: dict)
 ```
-
-A shape of a diagram. `params`: name → number, tuple, `"?"` (free) or a function returning a value;
-`style`: how it is drawn (`fill`, `stroke`, `stroke_width`, `opacity`, `glow`, `dash`…).
 
 <Example title="Shape">
 
@@ -405,7 +405,7 @@ for i, s in enumerate(shapes):
     for t in shapes[:i]:
         D.ensure("disjoint", s, t, 24)
 D.solve()
-with sx.doc("diagram-shapes-Shape", 360, 200):
+with sx.doc("diagram-shapes-Shape", 360, 218):          # room below the layout for the labels
     D()
     for s in shapes:
         x0, y0, x1, y1 = s.bbox_v().value
@@ -423,11 +423,11 @@ with sx.doc("diagram-shapes-Shape", 360, 200):
 
 ### Text [#text-c]
 
+Plain text centred at `center`; its box (measured once) is what constraints see.
+
 ```python
 class splinx.diagram.shapes.Text(diagram, name: str, params: dict, style: dict)
 ```
-
-Plain text centred at `center`; its box (measured once) is what constraints see.
 
 <Example title="Text">
 
@@ -456,11 +456,11 @@ with sx.doc("diagram-shapes-Text", 320, 200):
 
 ### is_point [#is_point]
 
+Whether parameter `key` is a point (two numbers): centre, ends, a path's points p0, p1…
+
 ```python
 splinx.diagram.shapes.is_point(key: str) -> bool
 ```
-
-Whether parameter `key` is a point (two numbers): centre, ends, a path's points p0, p1…
 
 <Example title="is_point">
 

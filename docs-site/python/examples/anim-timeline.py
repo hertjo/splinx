@@ -763,8 +763,8 @@ with sx.doc("squish", 340, 180):
     P.frame(xt=[(0, "$0$"), (0.3, "$0.3$"), (0.7, "$0.7$"), (1, "$1$")], yt=[(0, "$0$"), (1, "$1$")], xl="$u$")
     P.line(u, [sx.ease("smooth")(x) for x in u], "#C9CCDA", 1.4, dash=[3, 2])
     P.line(u, [f(x) for x in u], "#3B5BDB", 2)
-    sx.text("smooth", 100, 120, 10, "#6C6A8E")
-    sx.text("squish(smooth, 0.3, 0.7)", 62, 50, 10, "#3B5BDB")
+    sx.text("smooth", 100, 120, 10, "#6C6A8E", bg="#FFFFFF")
+    sx.text("squish(smooth, 0.3, 0.7)", 62, 50, 10, "#3B5BDB", bg="#FFFFFF")
 
 # %% audio_duration
 import wave

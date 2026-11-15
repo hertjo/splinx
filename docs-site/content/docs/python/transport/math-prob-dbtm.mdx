@@ -7,7 +7,7 @@ description: "Discrete Beckmann transport on products of simplices, after J."
 
 Module `splinx.math.prob.dbtm`
 
-Herter, "Discrete Beckmann Transport on Products of
+Discrete Beckmann transport on products of simplices, after J. Herter, "Discrete Beckmann Transport on Products of
 Simplices: Convergence, Sharp Commitment and a Schedule Rule" (cited below as [H]); the model exactly as there.
 
 ```python
@@ -43,15 +43,15 @@ coordinates so the map is the blockwise argmax [H, Thm. 4.9], and with a_c &gt; 
 
 ### CoarseToFine [#coarsetofine-c]
 
-```python
-class sx.CoarseToFine(X, field: DBTMField, n: int = 60, seed=0, ds: float = 0.004, s_max: float = 3.0, tol: float = 0.05, r: float = 1.9, trails: float = 0.18)
-```
-
 Prior particles moved by the exact field on a `ProductSimplex` view `X` (sizes (3, 2) or (3, 3)):
 `n` draws x₀ ~ N(0, Σ), projected onto the affine hull and integrated once with re-projection after every
 step as in [H, App. G] (`flow`), then replayed: `s` is the flow time (a Value; `view.run(1.4)`). A particle is soft while undecided, violet
 once its cluster block is within `tol` of a vertex (it has entered its cluster's word triangle) and sky once
 its word block is too. `trails`: the last stretch of each path. `readout(x, y)`: resolved counts per level.
+
+```python
+class sx.CoarseToFine(X, field: DBTMField, n: int = 60, seed=0, ds: float = 0.004, s_max: float = 3.0, tol: float = 0.05, r: float = 1.9, trails: float = 0.18)
+```
 
 <Example title="CoarseToFine">
 
@@ -76,14 +76,14 @@ sx.Anim("math-prob-dbtm-CoarseToFine", 480, 270, fps=15).mp4(scale=1.3)
 
 ### CommitmentPlot [#commitmentplot-c]
 
-```python
-class sx.CommitmentPlot(P, field: DBTMField, n_t: int = 49, draws: int = 600, seed=0, t=None)
-```
-
 The posterior entropy H(x₁⁽ᵏ⁾ | I_t) / log v_k of each level against interpolation time t on the plot `P`
 (x: t ∈ [0, 1], y: [0, 1]), Monte Carlo as in [H, Fig. 1 bottom], with the commitment times t*_k of
 [H, Thm. 4.5] as dotted verticals: level 1 (coarse) violet, the last (fine) sky. `t` (a Value or None): a
 cursor.
+
+```python
+class sx.CommitmentPlot(P, field: DBTMField, n_t: int = 49, draws: int = 600, seed=0, t=None)
+```
 
 <Example title="CommitmentPlot">
 
@@ -110,16 +110,16 @@ with sx.doc("math-prob-dbtm-CommitmentPlot", 480, 240):
 
 ### DBTMField [#dbtmfield-c]
 
-```python
-class sx.DBTMField(sizes=(3, 3), a=(5.0, 1.0), sigma=0.55, weights=None, ts: int = 200)
-```
-
 The exact autonomous field of discrete Beckmann transport on Δ^\{v₁−1\} × … × Δ^\{v_K−1\} [H, Prop. 3.3], one
 block per level (one token; several positions are more blocks). `a`: the schedule exponents a_k
 (α_k(t) = (1 − t)^\{a_k\}); `sigma`: the prior scales σ_k (one number for all); `weights`: the data weights
 π_j over all code tuples in lexicographic order (default uniform: product-uniform data), or a
 `HierarchicalCode` (uniform over its words, unused tuples weight 0). `ts`: the t-grid points on
 [0, 0.995] [H, App. G]. Defaults a = (5, 1), σ = 0.55: the figures of [H].
+
+```python
+class sx.DBTMField(sizes=(3, 3), a=(5.0, 1.0), sigma=0.55, weights=None, ts: int = 200)
+```
 
 <Example title="DBTMField">
 
@@ -150,13 +150,13 @@ with sx.doc("math-prob-dbtm-DBTMField", 480, 270):
 
 ### HierarchicalCode [#hierarchicalcode-c]
 
-```python
-class sx.HierarchicalCode(sizes, words=None)
-```
-
 A hierarchical code [H, Def. 3.1]: an injective map γ from a vocabulary to tuples (c⁽¹⁾, …, c⁽ᴷ⁾) ∈ Π [v_k],
 level 1 the coarsest. `sizes` (v₁, …, v_K); `words`: names in code order (word i gets the i-th tuple in
 lexicographic order; default the tuples themselves). `vertex(w)` is the stacked one-hot vector of word w.
+
+```python
+class sx.HierarchicalCode(sizes, words=None)
+```
 
 <Example title="HierarchicalCode">
 
@@ -176,10 +176,13 @@ with sx.doc("math-prob-dbtm-HierarchicalCode", 480, 270):
     X()
     V, _ = X.pt(np.array([code.vertex(w) for w in words]))   # each word is a vertex of Δ² × Δ²
     c = V.mean(0)
-    for w, v in zip(words, V):
+    for w, v in zip(words, V):        # beside its vertex, away from the centre, on a backing where it meets an edge
         d = (v - c) / (np.linalg.norm(v - c) or 1)
-        sx.text(f"{w} {code.code(w)}", float(v[0] + 20 * d[0]), float(v[1] + 16 * d[1] + 3), 6.5, t.soft,
-                anchor="center")
+        anchor = "left" if d[0] > 0.6 else "right" if d[0] < -0.6 else "center"
+        anchor = {"current": "left", "model": "center", "network": "center"}.get(w, anchor)  # clear of the faces
+        x = v[0] + {"left": 7, "right": -7, "center": 0}[anchor]
+        y = v[1] + 2.5 if anchor != "center" else v[1] + 13 if d[1] > 0 else v[1] - 6
+        sx.text(f"{w} {code.code(w)}", float(x), float(y), 6.5, t.soft, anchor=anchor, bg=t.bg)
 ```
 
 <Shot name="py/math-prob-dbtm-hierarchicalcode-c" small alt="The figure the example draws with HierarchicalCode" />

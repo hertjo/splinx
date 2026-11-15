@@ -7,7 +7,7 @@ description: "Molecular-dynamics trajectory files, read and written in pure nump
 
 Module `splinx.chem.mdfiles`
 
-DCD (CHARMM, NAMD, OpenMM, X-PLOR; either
+Molecular-dynamics trajectory files, read and written in pure numpy: DCD (CHARMM, NAMD, OpenMM, X-PLOR; either
 byte order, unit cells, fixed atoms), XTC (GROMACS, compressed) and TRR (GROMACS, full precision)::
 
 ```python
@@ -36,13 +36,13 @@ GRO file of the same atoms in the same order (`protein` reads them).
 
 ### DCDFile [#dcdfile-c]
 
-```python
-class splinx.chem.mdfiles.DCDFile(path)
-```
-
 A DCD file (CHARMM, NAMD, OpenMM, X-PLOR), memory-mapped: either byte order, 4- or 8-byte record markers,
 unit cells (`cells`), fixed atoms (`fixed`: their indices; their positions are frame 0's in every frame).
 `title`, `delta` (ps per step), `istart` / `nsavc` (the first step, steps between frames).
+
+```python
+class splinx.chem.mdfiles.DCDFile(path)
+```
 
 <Example title="DCDFile">
 
@@ -87,12 +87,12 @@ t.close()
 
 ### TrajectoryFile [#trajectoryfile-c]
 
+A trajectory file opened for reading (see the module): `natoms`, `len()` frames, `times` (F,) ps,
+`cells` (F, 6) or None, `read` (i) one frame, `frames` many. Close it (or use `with`).
+
 ```python
 class splinx.chem.mdfiles.TrajectoryFile()
 ```
-
-A trajectory file opened for reading (see the module): `natoms`, `len()` frames, `times` (F,) ps,
-`cells` (F, 6) or None, `read` (i) one frame, `frames` many. Close it (or use `with`).
 
 <Example title="TrajectoryFile">
 
@@ -138,12 +138,12 @@ with sx.doc("chem-trajectory-file", 520, 240):
 
 ### TRRFile [#trrfile-c]
 
+A GROMACS TRR file (single or double precision), memory-mapped; frames without positions (velocities or
+forces only) are left out. `steps`, `times` (ps), `boxes` (F, 3, 3) Å, `cells`, `double`.
+
 ```python
 class splinx.chem.mdfiles.TRRFile(path)
 ```
-
-A GROMACS TRR file (single or double precision), memory-mapped; frames without positions (velocities or
-forces only) are left out. `steps`, `times` (ps), `boxes` (F, 3, 3) Å, `cells`, `double`.
 
 <Example title="TRRFile">
 
@@ -187,14 +187,14 @@ with chem.TRRFile("turn.trr") as t:                    # full precision, memory-
 
 ### XTCFile [#xtcfile-c]
 
-```python
-class splinx.chem.mdfiles.XTCFile(path, engine: str = 'auto', cache_mb: float = 256.0)
-```
-
 A GROMACS XTC file: indexed on opening (the offset, step, time and box of every frame), frames decompressed
 when asked for and kept (`cache_mb`, default 256 MB of decoded frames). `engine`: "auto" (`mdtraj` or
 `MDAnalysis` when installed, else Python), "python", "mdtraj" or "mdanalysis"; `engine_used` says which.
 `steps` (F,), `times` (F,) ps, `cells` (F, 6) from the boxes, `boxes` (F, 3, 3) Å, `precision`.
+
+```python
+class splinx.chem.mdfiles.XTCFile(path, engine: str = 'auto', cache_mb: float = 256.0)
+```
 
 <Example title="XTCFile">
 
@@ -240,12 +240,12 @@ with sx.doc("chem-xtc-file", 300, 240):
 
 ### box_vectors [#box_vectors]
 
+(…, 3, 3) box vectors (rows, Å) from cells (…, 6) a, b, c (Å), α, β, γ (°), as GROMACS orients them (a
+along x, b in the xy plane).
+
 ```python
 splinx.chem.mdfiles.box_vectors(cells) -> np.ndarray
 ```
-
-(…, 3, 3) box vectors (rows, Å) from cells (…, 6) a, b, c (Å), α, β, γ (°), as GROMACS orients them (a
-along x, b in the xy plane).
 
 <Example title="box_vectors">
 
@@ -275,14 +275,14 @@ with sx.doc("chem-box-vectors", 600, 200):
 
 ### load_topology [#load_topology]
 
-```python
-splinx.chem.mdfiles.load_topology(source, natoms: int | None = None)
-```
-
 (Protein, keep) of a topology: `source` a PDB / mmCIF / GRO path (or its text), a PDB ID or a
 `Protein`; `keep` (the protein's atoms, n) the index of each among the file's atoms (the
 same unless the file has alternate locations). With `natoms` (the trajectory's), the file must have exactly
 that many atoms: a trajectory holds the topology's atoms in the topology's order.
+
+```python
+splinx.chem.mdfiles.load_topology(source, natoms: int | None = None)
+```
 
 <Example title="load_topology">
 
@@ -308,12 +308,12 @@ with sx.doc("chem-load-topology", 320, 320):
 
 ### open_trajectory [#open_trajectory]
 
+A `DCDFile`, `XTCFile` or `TRRFile` for `path` (`format` "dcd", "xtc" or "trr":
+else from the extension, else from the first bytes); `engine`: the XTC decoder (see `XTCFile`).
+
 ```python
 splinx.chem.mdfiles.open_trajectory(path, format: str | None = None, engine: str = 'auto') -> TrajectoryFile
 ```
-
-A `DCDFile`, `XTCFile` or `TRRFile` for `path` (`format` "dcd", "xtc" or "trr":
-else from the extension, else from the first bytes); `engine`: the XTC decoder (see `XTCFile`).
 
 <Example title="open_trajectory">
 
@@ -357,14 +357,14 @@ with chem.open_trajectory("run.xtc") as t:          # the format from the extens
 
 ### unwrap [#unwrap]
 
-```python
-splinx.chem.mdfiles.unwrap(X, boxes) -> np.ndarray
-```
-
 Frames X (F, m, 3) (or one frame (m, 3)) with each atom moved by whole box vectors to the image nearest the
 atom before it: a chain split across the periodic boundary made whole again, provided consecutive atoms are
 closer than half a box (atoms of a molecule in file order). `boxes` (F, 3, 3) or (3, 3) rows; zero boxes are
 left alone.
+
+```python
+splinx.chem.mdfiles.unwrap(X, boxes) -> np.ndarray
+```
 
 <Example title="unwrap">
 
@@ -403,14 +403,14 @@ with sx.doc("chem-unwrap", 660, 220):
 
 ### write_dcd [#write_dcd]
 
-```python
-splinx.chem.mdfiles.write_dcd(path, frames, cells=None, fixed=None, endian: str = '<', marker: int = 4, timestep: float = 1.0, istart: int = 0, nsavc: int = 1, title: str = 'splinx')
-```
-
 Write frames (F, n, 3) Å as a CHARMM-style DCD file: `cells` (F, 6) a, b, c, α, β, γ (unit cells, angles
 in °), `fixed` atom indices (written once, in frame 0; their positions in later frames are ignored),
 `endian` "&lt;" or "&gt;", `marker` 4 or 8 bytes, `timestep` ps per MD step, `istart` / `nsavc` the first
 step and steps between frames.
+
+```python
+splinx.chem.mdfiles.write_dcd(path, frames, cells=None, fixed=None, endian: str = '<', marker: int = 4, timestep: float = 1.0, istart: int = 0, nsavc: int = 1, title: str = 'splinx')
+```
 
 <Example title="write_dcd">
 
@@ -454,11 +454,11 @@ with sx.doc("chem-write-dcd", 300, 240):
 
 ### write_trr [#write_trr]
 
+Write frames (F, n, 3) Å as a GROMACS TRR file (positions and boxes; `double`: 8-byte reals).
+
 ```python
 splinx.chem.mdfiles.write_trr(path, frames, times=None, steps=None, boxes=None, double: bool = False, timestep: float = 1.0)
 ```
-
-Write frames (F, n, 3) Å as a GROMACS TRR file (positions and boxes; `double`: 8-byte reals).
 
 <Example title="write_trr">
 
@@ -504,12 +504,12 @@ with sx.doc("chem-write-trr", 300, 240):
 
 ### write_xtc [#write_xtc]
 
+Write frames (F, n, 3) Å as a GROMACS XTC file (compressed to 1 / `precision` nm: 0.01 Å at the
+default): `times` (F,) ps (default `timestep` × frame), `steps`, `boxes` (F, 3, 3) or (F, 3) Å.
+
 ```python
 splinx.chem.mdfiles.write_xtc(path, frames, times=None, steps=None, boxes=None, precision: float = 1000.0, timestep: float = 1.0)
 ```
-
-Write frames (F, n, 3) Å as a GROMACS XTC file (compressed to 1 / `precision` nm: 0.01 Å at the
-default): `times` (F,) ps (default `timestep` × frame), `steps`, `boxes` (F, 3, 3) or (F, 3) Å.
 
 <Example title="write_xtc">
 

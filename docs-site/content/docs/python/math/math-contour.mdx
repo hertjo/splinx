@@ -7,7 +7,7 @@ description: "Contour integrals"
 
 Module `splinx.math.contour`
 
-numbers (the trapezoid rule on closed curves, exponentially accurate for analytic integrands),
+Contour integrals: numbers (the trapezoid rule on closed curves, exponentially accurate for analytic integrands),
 residues and winding numbers, and an animation that traces the integral as the contour is walked.
 
 ```python
@@ -25,15 +25,15 @@ curve the trapezoid rule with n even steps converges exponentially for analytic 
 
 ### ContourIntegral [#contourintegral-c]
 
-```python
-class sx.ContourIntegral(P, f, contour, panel=None, poles=(), residues=None, family: bool = False, n: int = 600, color: str | None = None, readout=True, size: float = 10.0, lam: float = 0.0)
-```
-
 ∮ f dz traced on screen, as a drawing function: the contour on the plot `P` (faint, the walked part bright,
 a dot where the walk is), the poles `poles` ringed (lilac, filled when inside), and in the panel `panel`
 (a second plot: the plane of values) the partial integral I(s) = ∫₀^s f(γ) γ′ dt drawn from 0 as the walk goes,
 ending at 2πi Σ Res (ringed in advance when `poles` and their residues are known), with a readout of I
 (`readout`: True, below the panel; or (x, y); False: none).
+
+```python
+class sx.ContourIntegral(P, f, contour, panel=None, poles=(), residues=None, family: bool = False, n: int = 600, color: str | None = None, readout=True, size: float = 10.0, lam: float = 0.0)
+```
 
 `contour` is γ(t) or a family γ(t, λ) (`family=True`); `C.trace()` walks it (s 0 → 1), `C.deform(λ)`
 moves λ: the end value stays put while no pole is crossed and jumps by 2πi·Res when the contour sweeps over
@@ -66,11 +66,11 @@ sx.Anim("math-contour-ContourIntegral", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### circle_contour [#circle_contour]
 
+γ(t) = c + r·e^\{2πi·turns·t\} (counter-clockwise; `turns` &lt; 0: clockwise), with γ.d.
+
 ```python
 sx.circle_contour(c=0j, r: float = 1.0, turns: int = 1)
 ```
-
-γ(t) = c + r·e^\{2πi·turns·t\} (counter-clockwise; `turns` &lt; 0: clockwise), with γ.d.
 
 <Example title="circle_contour">
 
@@ -99,13 +99,13 @@ with sx.doc("math-contour-circle_contour", 480, 270):
 
 ### contour_integral [#contour_integral]
 
-```python
-sx.contour_integral(f, gamma, n: int = 256, closed: bool | None = None) -> complex
-```
-
 ∮ f(z) dz along `gamma` (see the module docs). Closed: the trapezoid rule on n even steps (exponential
 convergence); open: Gauss–Legendre with n nodes. `gamma` may also be a polyline (complex array): the exact
 integral of f along its straight pieces by Gauss–Legendre on each.
+
+```python
+sx.contour_integral(f, gamma, n: int = 256, closed: bool | None = None) -> complex
+```
 
 <Example title="contour_integral">
 
@@ -135,11 +135,11 @@ with sx.doc("math-contour-contour_integral", 480, 270):
 
 ### ellipse_contour [#ellipse_contour]
 
+γ(t) = c + e^\{i·angle\}(a cos 2πt + i b sin 2πt) (counter-clockwise), with γ.d.
+
 ```python
 sx.ellipse_contour(c=0j, a: float = 1.0, b: float = 0.6, angle: float = 0.0)
 ```
-
-γ(t) = c + e^\{i·angle\}(a cos 2πt + i b sin 2πt) (counter-clockwise), with γ.d.
 
 <Example title="ellipse_contour">
 
@@ -168,12 +168,12 @@ with sx.doc("math-contour-ellipse_contour", 480, 270):
 
 ### residue [#residue]
 
+Res(f, z0) = (1/2πi) ∮ f dz round a small circle |z − z0| = r (default 0.25·max(1, |z0|)), by the
+trapezoid rule; r must leave every other singularity outside (an essential singularity is fine).
+
 ```python
 sx.residue(f, z0, r: float | None = None, n: int = 128) -> complex
 ```
-
-Res(f, z0) = (1/2πi) ∮ f dz round a small circle |z − z0| = r (default 0.25·max(1, |z0|)), by the
-trapezoid rule; r must leave every other singularity outside (an essential singularity is fine).
 
 <Example title="residue">
 
@@ -202,13 +202,13 @@ with sx.doc("math-contour-residue", 480, 270):
 
 ### winding_number [#winding_number]
 
-```python
-sx.winding_number(gamma, z0, n: int = 512)
-```
-
 How many times the closed curve `gamma` (a function of t or a polyline, closed or not: the last point
 joins the first) winds counter-clockwise round each point `z0`: the angle swept, summed exactly piece by
 piece (an int; an array for an array of points).
+
+```python
+sx.winding_number(gamma, z0, n: int = 512)
+```
 
 <Example title="winding_number">
 

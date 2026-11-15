@@ -134,7 +134,7 @@ with sx.doc("deck-color-oklab", 360, 260):
     sx.text("+b", cx + 4, cy - 104, 9, color="#6B6878")
     for c, (L, A, B) in zip(cols, labs):
         sx.circle(cx + s * A, cy - s * B, 11, fill=c, stroke="#16143C", width=0.6)
-        sx.text(f"L {L:.2f}", cx + s * A + 14, cy - s * B + 4, 8, color="#6B6878")
+        sx.text(f"L {L:.2f}", cx + s * A + 14, cy - s * B + 4, 8, color="#6B6878", bg="#FFFFFF")
 
 # %% oklab_rgb
 import numpy as np
@@ -157,18 +157,23 @@ import math
 from splinx import draw as sx
 from splinx.deck.color import oklch
 
+import numpy as np
+
 # OKLCh: hue as the angle, chroma as the distance from the centre
 cols = ["#B94700", "#0E7A6D", "#5753D8", "#A51C30", "#F6D58A", "#1EAAF3", "#2F9E44", "#E39AF0"]
 cx, cy, s = 170, 130, 600
 with sx.doc("deck-color-oklch", 340, 260):
+    a = np.linspace(0, 2 * np.pi, 97)
     for r in (0.05, 0.1, 0.15, 0.2):
-        sx.circle(cx, cy, s * r, stroke="#E4E2EA", width=0.6)
+        sx.poly(np.c_[cx + s * r * np.cos(a), cy + s * r * np.sin(a)], stroke="#E4E2EA", width=0.6)
     for c in cols:
         L, C, h = oklch(c)
         x, y = cx + s * C * math.cos(math.radians(h)), cy - s * C * math.sin(math.radians(h))
         sx.line(cx, cy, x, y, stroke="#D9D6E0", width=0.6)
         sx.circle(x, y, 10, fill=c, stroke="#16143C", width=0.6)
-        sx.text(f"{h:.0f}°", x + 13, y + 4, 8, color="#6B6878")
+        left = math.cos(math.radians(h)) < 0           # the label on the outer side, clear of the spoke
+        sx.text(f"{h:.0f}°", x - 13 if left else x + 13, y + 4, 8, color="#6B6878", anchor="right" if left else "left",
+                bg="#FFFFFF")
 
 # %% oklch_hex
 from splinx import draw as sx

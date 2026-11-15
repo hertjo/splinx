@@ -49,7 +49,7 @@ import splinx.math as sm
 
 t = sm.math_theme()
 f = lambda z: z**2 - 0.5
-with sx.doc("math-domain-phase_sectors", 480, 270):
+with sx.doc("math-domain-phase_sectors", 480, 292):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, (-2.0, 2.0), (-1.125, 1.125))
     sectors = sm.phase_sectors(P, f, n=6)            # per sector: (data points, triangle faces)
@@ -58,7 +58,7 @@ with sx.doc("math-domain-phase_sectors", 480, 270):
         tris = [[(P.X(pts[i][0]), P.Y(pts[i][1])) for i in face] for face in faces]
         if tris:
             sx.multi(tris, closed=True, fill=cols[k], stroke=cols[k], width=0.3)
-    sx.text("6 phase sectors of z² − 1/2, drawn from their triangles", 14, 258, 10, t.ink, bg=t.bg)
+    sx.text("6 phase sectors of z² − 1/2, drawn from their triangles", 240, 285, 10, t.soft, anchor="center")
 
 # %% phase_net
 from splinx import draw as sx
@@ -83,5 +83,6 @@ with sx.doc("math-domain-colouring", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(10, 25, 220, 220, (-1.6, 1.6), (-1.6, 1.6))
     sm.domain_color(P, f, colouring=look)
+    # lint-ok: the 0 / ∞ pole marks are drawn by the sphere itself, right where its net and phase lines meet
     sm.SphereMap(250, 15, 220, 240, f, net=False, colouring=look, grid=False)()
     sx.text("the same colouring in the plane and on the sphere", 240, 262, 9, t.soft, anchor="center")

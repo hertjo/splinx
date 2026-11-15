@@ -7,7 +7,7 @@ description: "Pictures of Stokes' theorem"
 
 Module `splinx.math.manifold.stokes`
 
-a region cut into curvilinear cells whose circulations cancel on shared edges,
+Pictures of Stokes' theorem: a region cut into curvilinear cells whose circulations cancel on shared edges,
 boundaries traced with the outward-normal-first orientation, columns collapsing an integral of a derivative onto
 the boundary of a half-plane, and the planimeter's swept area.
 
@@ -27,16 +27,16 @@ with `periodic_v`); it should preserve orientation, so cells are traced counter-
 
 ### CellCirculation [#cellcirculation-c]
 
-```python
-class sx.CellCirculation(P, region, u_range=(0.0, 1.0), v_range=(0.0, 6.283185307179586), nu: int = 6, nv: int = 22, periodic_v: bool = True, curl=None, sub: int = 10, inset: float = 0.24, classes: int = 5, head: float = 4.0, loop_color: str | None = None, boundary_width: float = 2.0, vmax=None)
-```
-
 The region `region(u, v)` over [u0, u1] × [v0, v1] cut into nu × nv cells (images of parameter rectangles),
 as a drawing function on the plot `P`. Each cell is tinted by `curl(x, y)` at its centre (`pos` / `neg`,
 opacity by size; None: untinted) and carries its own counter-clockwise loop: at first inset in the cell, then
 (`grow`) widened to the cell's edges, so that neighbours run along each shared edge in opposite directions;
 `cancel` fades the inner edges out and leaves the boundary, which thickens. `sub`: points per cell side.
 Cells around a degenerate edge (the centre of polar coordinates) get no loop.
+
+```python
+class sx.CellCirculation(P, region, u_range=(0.0, 1.0), v_range=(0.0, 6.283185307179586), nu: int = 6, nv: int = 22, periodic_v: bool = True, curl=None, sub: int = 10, inset: float = 0.24, classes: int = 5, head: float = 4.0, loop_color: str | None = None, boundary_width: float = 2.0, vmax=None)
+```
 
 <Example title="CellCirculation">
 
@@ -73,15 +73,15 @@ sx.Anim("manifold-cell-circulation", 400, 240, fps=20).mp4()
 
 ### ColumnCollapse [#columncollapse-c]
 
-```python
-class sx.ColumnCollapse(P, f, x_edge: float = 0.0, n: int = 160, rows: int = 14, profile_scale: float | None = None, vmax: float | None = None)
-```
-
 Stokes on the half-plane H² = \{x ≤ x_edge\} for ω = f dy: dω = ∂ₓf dx∧dy. f (compactly supported in the
 plot's window) is shown as a heat raster; as `s` (a Value; `sweep`) runs 0 → 1 a line sweeps each row
 from the left to the edge, accumulating ∫ ∂ₓf dx = f(x, y) along it, and the accumulated values pile up as a
 profile against the edge: at s = 1 it is f(x_edge, y), the boundary integrand. `rows`: how many rows are
 traced.
+
+```python
+class sx.ColumnCollapse(P, f, x_edge: float = 0.0, n: int = 160, rows: int = 14, profile_scale: float | None = None, vmax: float | None = None)
+```
 
 <Example title="ColumnCollapse">
 
@@ -108,14 +108,14 @@ sx.Anim("manifold-column-collapse", 340, 220, fps=20).mp4()
 
 ### Planimeter [#planimeter-c]
 
-```python
-class sx.Planimeter(P, curve, origin=(0.0, 0.0), opacity: float = 30, width: float = 1.6)
-```
-
 The area inside a closed curve (`curve` (n, 2), data units) as ½∮(x dy − y dx): as `s` (a Value;
 `trace`) goes 0 → 1, a point runs round the curve and the triangles (origin, p_k, p_k+1) it sweeps fill in,
 `pos` where it turns counter-clockwise about the origin and `neg` where clockwise; `area()` is the signed
 sum so far, which ends at the enclosed area.
+
+```python
+class sx.Planimeter(P, curve, origin=(0.0, 0.0), opacity: float = 30, width: float = 1.6)
+```
 
 <Example title="Planimeter">
 
@@ -144,11 +144,11 @@ sx.Anim("manifold-planimeter", 400, 240, fps=20).mp4()
 
 ### line_integral [#line_integral]
 
+∫ α along the polyline `pts` (n, 2) (midpoint rule on each segment); α(x, y) → (a, b).
+
 ```python
 sx.line_integral(alpha, pts) -> float
 ```
-
-∫ α along the polyline `pts` (n, 2) (midpoint rule on each segment); α(x, y) → (a, b).
 
 <Example title="line_integral">
 
@@ -182,14 +182,14 @@ with sx.doc("manifold-line-integral", 360, 230):
 
 ### oriented_boundary [#oriented_boundary]
 
-```python
-sx.oriented_boundary(P, curves, arrows: int = 5, normals: bool = True, color: str | None = None, normal_color: str | None = None, width: float = 1.8, normal_length: float = 0.35, head: float = 7.0)
-```
-
 Closed curves (lists of (n, 2) points in data units), each traced in the direction given — outer
 boundaries counter-clockwise, holes clockwise for the outward-normal-first orientation — with `arrows`
 arrowheads along each and (`normals`) the outward normals n at the same places: n points to the right of the
 direction of travel, so (n, tangent) is positively oriented. Returns the outward normals at the arrow points.
+
+```python
+sx.oriented_boundary(P, curves, arrows: int = 5, normals: bool = True, color: str | None = None, normal_color: str | None = None, width: float = 1.8, normal_length: float = 0.35, head: float = 7.0)
+```
 
 <Example title="oriented_boundary">
 
