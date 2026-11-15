@@ -14,3 +14,27 @@ description: "The eyedropper.* commands: what each takes and returns, where it i
 ```
 
 Eyedropper Options, kept in the preferences: what appearance.copyFrom picks up from the clicked object and applies (only attributes in both trees are copied; every fill and stroke attribute copies the whole appearance stack); \{\} reads them → the options
+
+<Example title="Pick up fill colour only">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "eyedropper.setOptions",
+    sampleSize=3,
+    pickUp=dict(appearance=dict(transparency=False, fill=dict(color=True), stroke=False), character=False, paragraph=False),
+)
+```
+
+Returns:
+
+```json
+{"sampleSize": 3, "pickUp": {"appearance": {"transparency": false, "fill": {"color": true, "transparency": true, "overprint": true}, "stroke": {"color": false, "transparency": false, "overprint": false, "weight": false, "cap": false, "join": false, "miter": false, "dash": false}}, "character": false, "paragraph": false}, "apply": {"appearance": {"transparency": true, "fill": {"color": true, "transparency": true, "overprint": true}, "stroke": {"color": true, "transparency": true, "overprint": true, "weight": true, "cap": true, "join": true, "miter": true, "dash": true}}, "character": true, "par …
+```
+
+</Example>

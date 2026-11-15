@@ -15,6 +15,32 @@ description: "The artboard.* commands: what each takes and returns, where it is 
 
 turn each selected object's bounds into a new artboard (the objects are removed) → \{artboards\}
 
+<Example title="Turn a rectangle into an artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("artboard.convertToArtboards")
+```
+
+Returns:
+
+```json
+{"artboards": 1}
+```
+
+</Example>
+
 ### Delete Artboard [#artboard-delete]
 
 `artboard.delete`
@@ -22,6 +48,21 @@ turn each selected object's bounds into a new artboard (the objects are removed)
 ```text
 {index}
 ```
+
+<Example title="Delete the second artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("artboard.new", name="Spare", width=200, height=200)
+s.ex("artboard.delete", index=1)
+```
+
+</Example>
 
 ### Duplicate Artboard [#artboard-duplicate]
 
@@ -33,6 +74,31 @@ turn each selected object's bounds into a new artboard (the objects are removed)
 
 copy placed right of the last artboard
 
+<Example title="Duplicate an artboard with its art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("artboard.duplicate", index=0)
+```
+
+Returns:
+
+```json
+{"index": 1}
+```
+
+</Example>
+
 ### Artboard Finish [#artboard-finish]
 
 `artboard.finish`
@@ -43,6 +109,44 @@ copy placed right of the last artboard
 
 the finish pass on an artboard's pixels: grading (exposure in stops; contrast, saturation, temperature, tint −1…1), a filmic tone curve, bloom (0…1+, from parts brighter than bloomThreshold 0…1), chromatic aberration, vignette and film grain (0…1). Keys given change, the others stay; all neutral removes it. Returns \{finish\} of the first artboard changed.
 
+<Example title="A vignette and film grain">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#F2EBDD", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("artboard.finish", index=0, vignette=0.8, grain=0.4)
+```
+
+<Shot name="ref/artboard-finish" small alt="The result of artboard.finish" />
+
+Returns:
+
+```json
+{"finish": {"exposure": 0.0, "contrast": 0.0, "saturation": 0.0, "temperature": 0.0, "tint": 0.0, "tone": "none", "bloom": 0.0, "bloomThreshold": 0.75, "bloomRadius": 18.0, "aberration": 0.0, "vignette": 0.8, "vignetteSoftness": 0.5, "grain": 0.4, "grainSize": 1.0, "grainSeed": 0}}
+```
+
+</Example>
+
 ### Fit to Artwork Bounds [#artboard-fitToArt]
 
 `artboard.fitToArt` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Artboards</Ui><Ui>Fit to Artwork Bounds</Ui></Click>
@@ -51,6 +155,27 @@ the finish pass on an artboard's pixels: grading (exposure in stops; contrast, s
 {index?}
 ```
 
+<Example title="Fit the artboard to the art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("artboard.fitToArt", index=0)
+```
+
+<Shot name="ref/artboard-fitToArt" small alt="The result of artboard.fitToArt" />
+
+</Example>
+
 ### Fit to Selected Art [#artboard-fitToSelection]
 
 `artboard.fitToSelection` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Artboards</Ui><Ui>Fit to Selected Art</Ui></Click>
@@ -58,6 +183,28 @@ the finish pass on an artboard's pixels: grading (exposure in stops; contrast, s
 ```text
 {index?}
 ```
+
+<Example title="Fit the artboard to the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("artboard.fitToSelection", index=0)
+```
+
+<Shot name="ref/artboard-fitToSelection" small alt="The result of artboard.fitToSelection" />
+
+</Example>
 
 ### Move Artboard [#artboard-move]
 
@@ -69,6 +216,33 @@ the finish pass on an artboard's pixels: grading (exposure in stops; contrast, s
 
 move an artboard (and the unlocked art fully inside it); `copy` (Alt-drag) leaves them and moves copies → \{index, moved: the art moved or the copies\}
 
+<Example title="Move an artboard, leaving the art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("artboard.move", index=0, dx=120, dy=0, moveArt=False)
+```
+
+<Shot name="ref/artboard-move" small alt="The result of artboard.move" />
+
+Returns:
+
+```json
+{"index": 0, "moved": []}
+```
+
+</Example>
+
 ### New Artboard [#artboard-new]
 
 `artboard.new`
@@ -78,6 +252,26 @@ move an artboard (and the unlocked art fully inside it); `copy` (Alt-drag) leave
 ```
 
 (default: right of the last)
+
+<Example title="Add a square artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("artboard.new", name="Icon", width=200, height=200)
+```
+
+Returns:
+
+```json
+{"index": 1}
+```
+
+</Example>
 
 ### Rearrange All Artboards… [#artboard-rearrange]
 
@@ -89,6 +283,23 @@ move an artboard (and the unlocked art fully inside it); `copy` (Alt-drag) leave
 
 lay artboards out in a grid
 
+<Example title="Lay four artboards out in two columns">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("artboard.duplicate", index=0)
+s.ex("artboard.duplicate", index=0)
+s.ex("artboard.duplicate", index=0)
+s.ex("artboard.rearrange", columns=2, spacing=40)
+```
+
+</Example>
+
 ### Move Artboard Up/Down [#artboard-reorder]
 
 `artboard.reorder`
@@ -99,6 +310,21 @@ lay artboards out in a grid
 
 change an artboard's number
 
+<Example title="Make the second artboard the first">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("artboard.new", name="Cover", width=200, height=200)
+s.ex("artboard.reorder", index=1, to=0)
+```
+
+</Example>
+
 ### Artboard Options… [#artboard-setProps]
 
 `artboard.setProps`
@@ -106,3 +332,24 @@ change an artboard's number
 ```text
 {index, name?, x?, y?, width?, height?}
 ```
+
+<Example title="Rename and crop an artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("artboard.setProps", index=0, name="Figure", x=20, y=30, width=260, height=120)
+```
+
+<Shot name="ref/artboard-setProps" small alt="The result of artboard.setProps" />
+
+</Example>

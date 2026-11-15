@@ -15,6 +15,38 @@ description: "The graph.* commands: what each takes and returns, where it is in 
 
 → \{id\}
 
+<Example title="Quarterly sales as columns">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "graph.create",
+    type="column",
+    x=20,
+    y=20,
+    width=230,
+    height=160,
+    series=["2025", "2026"],
+    categories=["Q1", "Q2", "Q3", "Q4"],
+    rows=[[12, 15], [18, 21], [16, 24], [22, 29]],
+)
+```
+
+<Shot name="ref/graph-create" small alt="The result of graph.create" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Data… [#graph-setData]
 
 `graph.setData` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Graph</Ui><Ui>Data…</Ui></Click>
@@ -25,6 +57,39 @@ description: "The graph.* commands: what each takes and returns, where it is in 
 
 replace the graph's data; no data → the current \{csv, series, categories, rows\}
 
+<Example title="New data from CSV">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a column graph of quarterly sales for two years
+s.ex("file.new", width=320, height=200)
+chart = s.ex(
+    "graph.create",
+    type="column",
+    x=20,
+    y=20,
+    width=230,
+    height=160,
+    series=["2025", "2026"],
+    categories=["Q1", "Q2", "Q3", "Q4"],
+    rows=[[12, 15], [18, 21], [16, 24], [22, 29]],
+)["id"]
+
+s.ex("graph.setData", id=chart, csv=",North,South\nJan,8,5\nFeb,11,7\nMar,14,12\nApr,13,16")
+```
+
+<Shot name="ref/graph-setData" small alt="The result of graph.setData" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Type… [#graph-setType]
 
 `graph.setType` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Graph</Ui><Ui>Type…</Ui></Click>
@@ -34,3 +99,36 @@ replace the graph's data; no data → the current \{csv, series, categories, row
 ```
 
 change the graph type and options; no options → the current ones
+
+<Example title="The same data as a line graph">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a column graph of quarterly sales for two years
+s.ex("file.new", width=320, height=200)
+chart = s.ex(
+    "graph.create",
+    type="column",
+    x=20,
+    y=20,
+    width=230,
+    height=160,
+    series=["2025", "2026"],
+    categories=["Q1", "Q2", "Q3", "Q4"],
+    rows=[[12, 15], [18, 21], [16, 24], [22, 29]],
+)["id"]
+
+s.ex("graph.setType", id=chart, type="line", markPoints=True, legend=True)
+```
+
+<Shot name="ref/graph-setType" small alt="The result of graph.setType" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>

@@ -13,6 +13,28 @@ description: "The document.* commands: what each takes and returns, where it is 
 {index}
 ```
 
+<Example title="Switch back to the first document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.new", name="Notes", width=320, height=200)
+s.ex("document.activate", index=0)
+```
+
+<Shot name="ref/document-activate" small alt="The result of document.activate" />
+
+</Example>
+
 ### DXF Info [#document-dxfInfo]
 
 `document.dxfInfo`
@@ -22,6 +44,32 @@ description: "The document.* commands: what each takes and returns, where it is 
 ```
 
 or \{name?, dataBase64\} what a DXF drawing holds → \{version (2018, R12…), units (its drawing unit: Millimeters, Inches, Unitless…), layouts: ["Model", paper layouts…], layers: [name…], unit, scale (the default ratio: 1 unit = scale drawing units, the drawing at 1:1)\}; a binary DXF or a DWG answers an error saying to save it as ASCII DXF
+
+<Example title="What a DXF drawing holds">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportDxf", path="/tmp/sx-docs-shapes.dxf")
+s.ex("document.dxfInfo", path="/tmp/sx-docs-shapes.dxf")
+```
+
+Returns:
+
+```json
+{"version": "2018", "units": "Millimeters", "layouts": ["Model", "Layout1"], "layers": ["0", "Layer 1"], "unit": "Millimeters", "scale": 1.0}
+```
+
+</Example>
 
 ### Export Document [#document-export]
 
@@ -33,6 +81,31 @@ or \{name?, dataBase64\} what a DXF drawing holds → \{version (2018, R12…), 
 
 → \{path, format, bytes, warnings, files?: [path…] (several), linked?: [path…] (linked images, image maps)\}; no path → \{dataBase64, format, bytes, warnings, files?: [\{name, dataBase64\}], linked?: [\{name, dataBase64\}]\}. Never changes the document's path
 
+<Example title="Export a JPEG on white">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.export", path="/tmp/sx-docs-shapes.jpg", scale=2, quality=90)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.jpg", "bytes": 17910, "format": "jpg", "warnings": []}
+```
+
+</Example>
+
 ### Export DXF [#document-exportDxf]
 
 `document.exportDxf`
@@ -42,6 +115,31 @@ or \{name?, dataBase64\} what a DXF drawing holds → \{version (2018, R12…), 
 ```
 
 → \{path, bytes, warnings, files?, linked?: [image files]\}; no path → \{dataBase64, …, linked?: [\{name, dataBase64\}]\}. Layers become DXF layers (hidden: off; locked; non-printing: not plotted); paths become polylines and splines, fills solid hatches. Same as document.export \{format: dxf\}
+
+<Example title="Export a DXF drawing in millimetres">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportDxf", path="/tmp/sx-docs-shapes.dxf", unit="mm")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.dxf", "bytes": 8027, "format": "dxf", "warnings": []}
+```
+
+</Example>
 
 ### Export EPS [#document-exportEps]
 
@@ -53,6 +151,31 @@ or \{name?, dataBase64\} what a DXF drawing holds → \{version (2018, R12…), 
 
 → \{path, bytes, warnings, files?\}; no path → \{dataBase64, …\}. Transparency is flattened with the preset (EPS has none); the native document rides along in comments, for reopening the file as it was. Same as document.export \{format: eps\}
 
+<Example title="Export an EPS file without a preview">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportEps", path="/tmp/sx-docs-shapes.eps", previewFormat="none")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.eps", "bytes": 6187, "format": "eps", "warnings": []}
+```
+
+</Example>
+
 ### Save for Office Documents… [#document-exportForOffice]
 
 `document.exportForOffice` · <Click><Ui kind="menu">File</Ui><Ui>Save for Office Documents…</Ui></Click>
@@ -62,6 +185,31 @@ or \{name?, dataBase64\} what a DXF drawing holds → \{version (2018, R12…), 
 ```
 
 the artboard as a PNG for office documents and slides → \{path, bytes, width, height\} (pixels); no path → \{dataBase64, bytes, width, height\}
+
+<Example title="A 300 ppi PNG for slides">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportForOffice", path="/tmp/sx-docs-slide.png", ppi=300)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-slide.png", "bytes": 18556, "width": 1333, "height": 833}
+```
+
+</Example>
 
 ### Export for Screens [#document-exportForScreens]
 
@@ -73,6 +221,36 @@ the artboard as a PNG for office documents and slides → \{path, bytes, width, 
 
 one file per artboard and format (a PDF holds its artboard alone; artboards with the same name, in any case, get -2, -3…; an unnamed one is Artboard-N) → \{files: [path…]\}; no folder → \{files: [\{name, dataBase64\}]\} (names include sub-folders: 2x/Icon@2x.png). The params (but zip and assets) are remembered in the document (document.exportSettings; not an undo step)
 
+<Example title="Export the artboard as PNG and SVG">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "document.exportForScreens",
+    folder="/tmp",
+    prefix="sx-docs-",
+    formats=[dict(format="png", scale=2), dict(format="svg")],
+)
+```
+
+Returns:
+
+```json
+{"files": ["/tmp/sx-docs-Artboard-1@2x.png", "/tmp/sx-docs-Artboard-1.svg"]}
+```
+
+</Example>
+
 ### Save for Web [#document-exportForWeb]
 
 `document.exportForWeb`
@@ -82,6 +260,31 @@ one file per artboard and format (a PDF holds its artboard alone; artboards with
 ```
 
 → \{path, files: [path…], bytes (total), width, height\}; no path → \{files: [\{name, dataBase64\}], bytes, width, height\} (names such as page.html, images/page_01.gif). A single image without HTML is written at path itself
+
+<Example title="Save a 32-colour GIF for the web">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportForWeb", path="/tmp/sx-docs-shapes.gif", format="gif", colors=32)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.gif", "files": ["/tmp/sx-docs-shapes.gif"], "bytes": 1552, "width": 320, "height": 200}
+```
+
+</Example>
 
 ### Save for Web Preview [#document-exportForWeb-preview]
 
@@ -93,6 +296,31 @@ one file per artboard and format (a PDF holds its artboard alone; artboards with
 
 what Save writes for the whole image (or one slice) → \{format, width, height, bytes (exactly the file's size), seconds (to download at kbps), kbps, colors?: [\{color: "#rrggbb", source: "#rrggbb" (the colour the reduction made, as colorTable lists it), transparent, locked, webShifted, webSafe\}] (gif/png8: the colour table in file order), mappedToTransparent?: ["#rrggbb"…], slices: images an export writes, dataBase64?\}
 
+<Example title="How large a JPEG would be">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportForWeb.preview", format="jpg", quality=70)
+```
+
+Returns:
+
+```json
+{"format": "jpg", "width": 320, "height": 200, "bytes": 2928, "seconds": 0.4138515901060071, "kbps": 56.6, "slices": 1}
+```
+
+</Example>
+
 ### Export PDF [#document-exportPdf]
 
 `document.exportPdf`
@@ -102,6 +330,31 @@ what Save writes for the whole image (or one slice) → \{format, width, height,
 ```
 
 → \{path, bytes, warnings\}; no path → \{dataBase64, bytes, warnings\}. The options apply over the preset (null keeps its value); options accepted but not applied yet come back as warnings; a standard with a PDF version it doesn't allow and a password with a standard are refused, and so is a PDF/X file that would still break its standard (transparency the flattener left, RGB in pdfX1a, a font not embedded) or a PDF 1.3 file with transparency left. document.export \{format: pdf\} takes the same options
+
+<Example title="Export a PDF/X-4 file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportPdf", path="/tmp/sx-docs-shapes.pdf", standard="pdfX4")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.pdf", "bytes": 123353, "warnings": []}
+```
+
+</Example>
 
 ### Export Selection… [#document-exportSelection]
 
@@ -113,6 +366,32 @@ what Save writes for the whole image (or one slice) → \{format, width, height,
 
 the selected objects cropped to their bounds (template layers left out) → \{path, format, bytes, warnings, bounds\} (no path → \{dataBase64, format, bytes, warnings, bounds\}); warnings say what the format approximated or left out, as for document.export
 
+<Example title="Export only the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("document.exportSelection", path="/tmp/sx-docs-circle.png", scale=2)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-circle.png", "bytes": 4709, "format": "png", "warnings": [], "bounds": [179.5, 49.5, 81.0, 81.0]}
+```
+
+</Example>
+
 ### Export for Screens Settings [#document-exportSettings]
 
 `document.exportSettings`
@@ -122,6 +401,37 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 ```
 
 → \{settings\}: the document.exportForScreens params the document last exported with (\{\} when never; saved with the document, the dialog reopens on them)
+
+<Example title="The settings of the last export for screens">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "document.exportForScreens",
+    folder="/tmp",
+    prefix="sx-docs-",
+    formats=[dict(format="png", scale=2)],
+)
+s.ex("document.exportSettings")
+```
+
+Returns:
+
+```json
+{"settings": {"folder": "/tmp", "prefix": "sx-docs-", "formats": [{"format": "png", "scale": 2}]}}
+```
+
+</Example>
 
 ### File Formats [#document-formats]
 
@@ -133,6 +443,26 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 
 → \{formats: [\{id, label, extensions, mime, read, write, raster, options: \{name: \{type, default, description\}\}\}], readable: [id…], writable: [id…], openExtensions: [ext…], unsupported: [\{id, label, extensions, hint\}] (formats asked for that can be neither opened nor written, such as DWG and PICT, with what to use instead)\}
 
+<Example title="The formats Splinx reads and writes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("document.formats")
+```
+
+Returns:
+
+```json
+{"formats": [{"id": "splinx", "label": "Splinx", "extensions": ["splinx"], "mime": "application/json", "read": true, "write": true, "raster": false, "options": {"compress": {"type": "boolean", "default": false, "description": "gzip the file: smaller, not readable as text (saves default to Preferences → File Handling → Use Compression)"}, "version": {"type": "integer", "default": 3, "description": "the format version to write: 3 (current), or 2 or 1 for older Splinx versions (not compressed; newer features they don't know are lost there)"}, "preview": {"type": "boolean", "default": false, "desc …
+```
+
+</Example>
+
 ### Document Info [#document-info]
 
 `document.info`
@@ -142,6 +472,31 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 ```
 
 → \{document, objects: \{paths, compoundPaths, groups, …\}, fonts, images, swatches, graphicStyleNames (with selectionOnly: the styles the selected objects are linked to), …, sections: [\{id, title, rows: [[label, value]]\}] (the panel's categories; fontDetails: each font's file and whether its licence lets it be embedded)\}
+
+<Example title="What the document holds">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.info", category="objects")
+```
+
+Returns:
+
+```json
+{"document": {"title": "Untitled-1", "colorMode": "RGB", "units": "Points", "artboards": [{"name": "Artboard 1", "width": 320.0, "height": 200.0}], "rasterEffectsPpi": 72.0, "name": "Untitled-1"}, "objects": {"paths": 2}, "fonts": [], "images": {}, "symbols": [], "spotColors": [], "swatches": 51, "graphicStyles": 4, "graphicStyleNames": ["Default Graphic Style", "Black Outline", "Heavy Ink", "Sunshine"], "characterStyles": 0, "paragraphStyles": 0, "patterns": 0, "patternNames": [], "sections": [{"id": "objects", "title": "Objects", "rows": [["Paths", "2"]]}]}
+```
+
+</Example>
 
 ### Inspect Document [#document-inspect]
 
@@ -153,6 +508,31 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 
 → layer tree, artboards, selection, history
 
+<Example title="The layers, artboards and selection">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.inspect")
+```
+
+Returns:
+
+```json
+{"title": "Untitled-1", "path": null, "dirty": true, "revision": 6, "units": "Points", "colorMode": "Rgb", "artboards": [{"name": "Artboard 1", "x": 0.0, "y": 0.0, "width": 320.0, "height": 200.0}], "layers": [{"id": 1, "name": "Layer 1", "kind": "Layer", "visible": true, "locked": false, "bounds": {"x": 40.0, "y": 50.0, "width": 220.0, "height": 80.0}, "color": "#4f80ff", "template": false, "printable": true, "preview": true, "dimImages": null, "clip": false, "children": [{"id": 3, "name": "<Ellipse>", "kind": "Ellipse", "visible": true, "locked": false, "bounds": {"x": 180.0, "y": 50.0, "wid …
+```
+
+</Example>
+
 ### Document JSON [#document-json]
 
 `document.json`
@@ -162,6 +542,31 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 ```
 
 → complete document model
+
+<Example title="The whole document model">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.json")
+```
+
+Returns:
+
+```json
+{"version": 1, "title": "Untitled-1", "units": "Points", "color_mode": "Rgb", "artboards": [{"id": 1, "name": "Artboard 1", "rect": {"x0": 0.0, "y0": 0.0, "x1": 320.0, "y1": 200.0}, "show_center_mark": false, "show_cross_hairs": false}], "layers": [{"id": 1, "name": "Layer 1", "kind": {"type": "layer", "color": {"Preset": 0}, "template": false, "printable": true, "children": [{"id": 2, "appearance": {"items": [{"kind": "fill", "paint": {"type": "solid", "color": {"model": "rgb", "r": 0.23137255012989044, "g": 0.35686275362968445, "b": 0.8588235378265381}}}, {"kind": "stroke", "paint": {"type": …
+```
+
+</Example>
 
 ### List Documents [#document-list]
 
@@ -173,6 +578,32 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 
 → [\{index, doc, name, title, active, dirty, path, width, height\}] the open documents: doc is the id a control request's `doc` names it by (stable while it is open; also in file.new and document.open results), name is the document's own name (file.new's name), title what its tab shows, width × height its first artboard in pt
 
+<Example title="The open documents">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.new", name="Notes", width=595, height=842)
+s.ex("document.list")
+```
+
+Returns:
+
+```json
+[{"index": 0, "doc": 1, "name": "Untitled-1", "title": "Untitled-1", "active": false, "dirty": true, "path": null, "width": 320.0, "height": 200.0}, {"index": 1, "doc": 2, "name": "Notes", "title": "Notes", "active": true, "dirty": false, "path": null, "width": 595.0, "height": 842.0}]
+```
+
+</Example>
+
 ### Mark as Unmodified [#document-markSaved]
 
 `document.markSaved`
@@ -182,6 +613,25 @@ the selected objects cropped to their bounds (template layers left out) → \{pa
 ```
 
 record the active document as having no unsaved changes (closing or quitting doesn't ask about it, Data Recovery keeps no copy of it) until it is edited again; the Python package's live mode marks the figures it redraws, which its script and PDF already keep
+
+<Example title="Mark a document as having no unsaved changes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.markSaved")
+```
+
+</Example>
 
 ### Inspect Object [#document-node]
 
@@ -193,6 +643,31 @@ record the active document as having no unsaved changes (closing or quitting doe
 
 → one object
 
+<Example title="One object, in short">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.node", id=circle, summary=True)
+```
+
+Returns:
+
+```json
+{"id": 3, "name": "<Ellipse>", "kind": "Ellipse", "visible": true, "locked": false, "bounds": {"x": 180.0, "y": 50.0, "width": 80.0, "height": 80.0}, "fill": "#1eaaf3", "stroke": "#000000", "strokeWidth": 1.0, "strokeOptions": {"cap": "butt", "join": "miter", "miterLimit": 10.0, "align": "center", "dash": null, "dashOffset": 0.0, "alignDashes": false, "startArrow": null, "endArrow": null, "arrowAlign": "extend", "profile": "uniform", "widthPoints": null, "gradientMode": "within"}, "anchors": 4, "closed": true}
+```
+
+</Example>
+
 ### Objects of Source Line [#document-objectsOf]
 
 `document.objectsOf`
@@ -202,6 +677,31 @@ record the active document as having no unsaved changes (closing or quitting doe
 ```
 
 → \{ids, count\} the objects whose source has `line` in its call chain (it drew them or called the code that did), outermost first; `run` limits them to one run of the Script panel, `file` to a module the script imports (default: the script itself)
+
+<Example title="The objects a script line drew">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.objectsOf", line=4)
+```
+
+Returns:
+
+```json
+{"count": 0, "ids": []}
+```
+
+</Example>
 
 ### Open Document [#document-open]
 
@@ -213,6 +713,34 @@ record the active document as having no unsaved changes (closing or quitting doe
 
 or \{name, dataBase64\}, PDF/.ai: pages?: "2-3, 5" (1-based, default all; one artboard each) | page?: n, cropTo?: bounding|art|crop (default)|trim|bleed|media (the box each artboard gets; bounding: the art's bounds), password? (encrypted PDFs; see document.pdfInfo), textAs?: text (default: point type per line, in the file's fonts by name; missing ones are listed in warnings) | outlines (glyph paths), layers?: true (default: optional content groups become layers with their visibility, print state and lock — art that is off comes in as a hidden layer; other art goes to a layer per page) | false (one layer per page, without the art that is off; Save then asks for a name), colorMode?: rgb|cmyk (the mode the document opens in, its colours converted as file.documentColorMode does; default: the file's — a PDF keeps CMYK, Gray and spot inks (spot swatches at a tint) and opens in CMYK when painted mostly in CMYK), DXF: dxf?: \{layout?: "Model" (default) | a paper layout's name (document.dxfInfo lists them), unit?, scale? (the ratio: 1 unit of the art = scale drawing units; default: the drawing at 1:1 in its own unit), fit?: false (scale to fit an artboard of fitTo?: [612, 792], turned to the art's orientation), scaleLineweights?: false (lineweights scale with the art), center?: true (false: the drawing's origin on the artboard's bottom-left corner; fitted art's bottom-left corner), mergeLayers?: false (all art on one layer)\} → \{index, doc (its id, for a control request's `doc`), title, format, warnings, restored, missingLinks, modifiedLinks, updatedLinks: [\{name, path, ids\}]\}; any readable format (see document.formats): .splinx, .svg/.svgz, .pdf/.ai, .ait, ASCII .dxf (each DXF layer with art a layer; blocks symbols; what can't come in is listed in warnings), PNG/JPEG/GIF/WebP/TIFF/BMP (an image opens as a document of its pixel size), .emf/.wmf (one artboard, the picture's frame; records Splinx doesn't read are skipped with one warning), .eps and PostScript .ai (one artboard, the bounding box: an EPS file Splinx wrote restores the document it carries, restored: true; other files are read by a PostScript interpreter — paths, colours and spot inks, clips, gradients, images, type in the fonts named — and come in as their TIFF preview, with a warning, when their PostScript can't be read). A PDF/.ai/.ait or SVG saved with Preserve Editing restores the native document it carries (restored: true; a PDF only when no pages are picked), unless the file was changed elsewhere since or the data can't be read: then its artwork is imported and the first warning says why. Templates (native templates, .ait) open as a new untitled document; a restored .ai keeps its path (Save writes .ai again). Linked images are read from their files (looked for at their path, then relative to the document): missing ones show their saved preview (links.relink), modified ones are read again only with Preferences › Update Links: Automatically (else links.update). An SVG's &lt;image&gt; files (relative links from the SVG's folder) stay linked, SVG files become art, missing ones a placeholder in their box (a warning and missingLinks)
 
+<Example title="Open a PDF from its bytes, as outlines">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+pdf = s.ex("document.serialize", format="pdf", preserveEditing=False)["dataBase64"]
+s.ex("document.open", name="figure.pdf", dataBase64=pdf, textAs="outlines")
+```
+
+<Shot name="ref/document-open" small alt="The result of document.open" />
+
+Returns:
+
+```json
+{"index": 1, "doc": 2, "title": "figure.pdf", "format": "pdf", "warnings": [], "restored": false, "missingLinks": [], "modifiedLinks": [], "updatedLinks": []}
+```
+
+</Example>
+
 ### PDF Info [#document-pdfInfo]
 
 `document.pdfInfo`
@@ -222,6 +750,32 @@ or \{name, dataBase64\}, PDF/.ai: pages?: "2-3, 5" (1-based, default all; one ar
 ```
 
 or \{name?, dataBase64\}, password?, thumbnail?: page (1-based), thumbnailSize?: 160 (px, longest side), cropTo?: crop (the thumbnail's box) → \{pages, needsPassword, wrongPassword?, pageInfo: [\{width, height (pt, as shown), rotation, boxes: \{media, crop, bleed, trim, art: [x0, y0, x1, y1] (PDF space, pt)\}\}], thumbnail?: PNG dataBase64\}; an encrypted PDF without its password → \{pages: 0, needsPassword: true\}
+
+<Example title="The pages of a PDF">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.exportPdf", path="/tmp/sx-docs-shapes.pdf")
+s.ex("document.pdfInfo", path="/tmp/sx-docs-shapes.pdf")
+```
+
+Returns:
+
+```json
+{"pages": 1, "needsPassword": false, "pageInfo": [{"width": 320.0, "height": 200.0, "rotation": 0, "boxes": {"art": [0.0, 0.0, 320.0, 200.0], "crop": [0.0, 0.0, 320.0, 200.0], "trim": [0.0, 0.0, 320.0, 200.0], "bleed": [0.0, 0.0, 320.0, 200.0], "media": [0.0, 0.0, 320.0, 200.0]}}]}
+```
+
+</Example>
 
 ### PDF Settings [#document-pdfSettings]
 
@@ -233,6 +787,26 @@ or \{name?, dataBase64\}, password?, thumbnail?: page (1-based), thumbnailSize?:
 
 → \{settings (the preset with the options applied), presets: [name…], changed: [\{option: "compression.compressText", value\}] (what differs from the preset), warnings\}; includeDocument also exports the active document in memory and adds its warnings (knockout groups approximated, effects left out…)
 
+<Example title="The settings a PDF export would use">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("document.pdfSettings", preset="Splinx Default", compatibility="1.4")
+```
+
+Returns:
+
+```json
+{"settings": {"standard": "none", "compatibility": "1.4", "preserveEditing": true, "thumbnails": false, "fastWebView": false, "viewAfterSaving": false, "createLayers": false, "includeNonPrinting": false, "compression": {"color": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression": "auto", "quality": "maximum"}, "gray": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression": "auto", "quality": "maximum"}, "mono": {"downsample": "none", "ppi": 1200.0, "abovePpi": 1800.0, "compression": "zip"}, "compressText": true}, "marks": {"trim": false, "registration": false, …
+```
+
+</Example>
+
 ### Document Raster Effects Settings… [#document-rasterEffectsSettings]
 
 `document.rasterEffectsSettings` · <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>
@@ -242,6 +816,26 @@ or \{name?, dataBase64\}, password?, thumbnail?: page (1-based), thumbnailSize?:
 ```
 
 how raster effects (shadows, glows, blurs, feathers) become images in PDF export and Expand Appearance, and the defaults of object.rasterize; one undo step; always → the settings
+
+<Example title="Raster effects at 300 ppi on white">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("document.rasterEffectsSettings", resolution="high", background="white")
+```
+
+Returns:
+
+```json
+{"resolution": 300.0, "colorModel": "rgb", "background": "white", "antiAlias": true, "clippingMask": false, "addAround": 0.0, "preserveSpotColors": true}
+```
+
+</Example>
 
 ### Save Document [#document-save]
 
@@ -253,6 +847,31 @@ how raster effects (shadows, glows, blurs, feathers) become images in PDF export
 
 → \{path, format, bytes, warnings, files?: [path…] (the file and its artboards' files), linked?: [path…] (images an SVG links to)\}. Save writes one artboard, except a .ai file: a PDF-compatible file of every artboard carrying the native document (preserveEditing always on; PDF options flat or in options), which document.open restores exactly; separateArtboards writes more files, one per artboard. Without a path it writes the document's own file in its own format: a document opened from or saved as SVG/PDF saves as that again (warnings name what the format loses). No path known (never saved, converted from an older version, restored by Data Recovery, or another format) → \{dataBase64, format, name, folder?, warnings\} and the document stays modified
 
+<Example title="Save a compressed document with a preview">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.save", path="/tmp/sx-docs-shapes.splinx", compress=True, preview=True)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.splinx", "bytes": 4615, "format": "splinx", "warnings": []}
+```
+
+</Example>
+
 ### Serialize Document [#document-serialize]
 
 `document.serialize`
@@ -262,6 +881,31 @@ how raster effects (shadows, glows, blurs, feathers) become images in PDF export
 ```
 
 → \{text, warnings\} for svg (plus dataBase64, the file, when its encoding isn't UTF-8), else \{dataBase64, warnings\}; an SVG of several artboards also gives files: [\{name, text\}], linked images linked: [\{name, dataBase64\}]
+
+<Example title="The document as SVG text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.serialize", format="svg")
+```
+
+Returns:
+
+```json
+{"text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"320\" height=\"200\" viewBox=\"0 0 320 200\">\n  <title>Untitled-1</title>\n  <g id=\"Layer_1\" data-name=\"Layer 1\">\n    <path d=\"M40 50 L140 50 L140 120 L40 120 Z\" fill=\"#3b5bdb\" stroke=\"#000000\" stroke-miterlimit=\"10\"/>\n    <path d=\"M180 90 C180 67.909 197.909 50 220 50 C242.091 50 260 67.909 260 90 C260 112.091 242.091 130 220 130 C197.909 130 180 112.091 180 90 Z\" fill=\"#1eaaf3\" stroke=\"#000000\" stroke-miterlimit=\"10\"/>\n   …
+```
+
+</Example>
 
 ### Units [#document-setUnits]
 
@@ -273,6 +917,20 @@ how raster effects (shadows, glows, blurs, feathers) become images in PDF export
 
 the document's units: every length the UI shows and reads (General)
 
+<Example title="Work in millimetres">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("document.setUnits", units="Millimeters")
+```
+
+</Example>
+
 ### Document Setup [#document-setup]
 
 `document.setup`
@@ -282,6 +940,27 @@ the document's units: every length the UI shows and reads (General)
 ```
 
 change the document setup in one undo step; no params → the current setup
+
+<Example title="A 9 pt bleed and a dark transparency grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("document.setup", bleed=9, gridColors="Dark")
+s.ex("document.setup")
+```
+
+Returns:
+
+```json
+{"units": "Points", "bleed": [9.0, 9.0, 9.0, 9.0], "outlineImages": false, "highlightSubstitutedFonts": true, "highlightSubstitutedGlyphs": false, "gridSize": "medium", "gridColors": ["#666666", "#4d4d4d"], "gridColorsName": "Dark", "simulatePaper": false, "flattenerPreset": "Medium Resolution", "discardWhiteOverprint": true, "language": "English: USA", "quotes": {"double": "“”", "single": "‘’"}, "typographersQuotes": true, "superscript": {"size": 58.3, "position": 33.3}, "subscript": {"size": 58.3, "position": 33.3}, "smallCapsSize": 70.0, "exportText": "editable", "backgroundContents": "tran …
+```
+
+</Example>
 
 ### Source Line Counts [#document-sourceLines]
 
@@ -293,6 +972,31 @@ change the document setup in one undo step; no params → the current setup
 
 → \{lines: [[line, objects]…]\} how many objects each script line drew (an object counts for every line of its call chain)
 
+<Example title="How many objects each script line drew">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.sourceLines")
+```
+
+Returns:
+
+```json
+{"lines": []}
+```
+
+</Example>
+
 ### Source of Object [#document-sourceOf]
 
 `document.sourceOf`
@@ -302,3 +1006,22 @@ change the document setup in one undo step; no params → the current setup
 ```
 
 → \{id, line, lines, file, run\} where a script drew the object (its own source, else that of the first object inside it with one, else that of the closest container around it with one), or null. Sources come with create requests (`source` next to `command` and `params`) and are never saved
+
+<Example title="Where a script drew an object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("document.sourceOf", id=rect)
+```
+
+</Example>

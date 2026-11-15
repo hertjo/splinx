@@ -15,6 +15,27 @@ description: "The webExport.* commands: what each takes and returns, where it is
 
 delete a saved preset (built-in ones stay) → \{deleted: name\}
 
+<Example title="Delete a saved preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("webExport.presets.save", name="PNG-8, 16 colours", format="png8", colors=16)
+s.ex("webExport.presets.delete", name="PNG-8, 16 colours")
+```
+
+Returns:
+
+```json
+{"deleted": "PNG-8, 16 colours"}
+```
+
+</Example>
+
 ### Save for Web Presets [#webExport-presets-list]
 
 `webExport.presets.list`
@@ -24,6 +45,26 @@ delete a saved preset (built-in ones stay) → \{deleted: name\}
 ```
 
 → \{presets: [\{name, builtIn, settings\}]\} the built-in presets, then the saved ones; any name works as `preset` in document.exportForWeb
+
+<Example title="The Save for Web presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("webExport.presets.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "GIF, 128 colours", "builtIn": true, "settings": {"format": "gif", "reduction": "selective", "colors": 128, "dither": "diffusion", "ditherAmount": 100, "transparency": true, "matte": "white", "interlaced": false, "webSnap": 0, "lossy": 0, "colorTable": {"locked": [], "transparent": [], "webShift": [], "sort": "none"}, "quality": 60, "progressive": false, "optimized": true, "embedProfile": false, "width": null, "height": null, "percent": null, "antiAlias": "art", "clipToArtboard": true, "artboard": null, "convertToSrgb": true, "metadata": "copyright", "slices": "all", "out …
+```
+
+</Example>
 
 ### Save Save for Web Preset [#webExport-presets-save]
 
@@ -35,6 +76,32 @@ delete a saved preset (built-in ones stay) → \{deleted: name\}
 
 create or change a saved preset (built-in ones can't change) → \{name, settings, created\}
 
+<Example title="Save a 16-colour PNG preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "webExport.presets.save",
+    name="PNG-8, 16 colours",
+    format="png8",
+    colors=16,
+    dither="none",
+)
+```
+
+Returns:
+
+```json
+{"name": "PNG-8, 16 colours", "settings": {"format": "png8", "reduction": "selective", "colors": 16, "dither": "none", "ditherAmount": 100, "transparency": true, "matte": "white", "interlaced": false, "webSnap": 0, "lossy": 0, "colorTable": {"locked": [], "transparent": [], "webShift": [], "sort": "none"}, "quality": 60, "progressive": false, "optimized": true, "embedProfile": false, "width": null, "height": null, "percent": null, "antiAlias": "art", "clipToArtboard": true, "artboard": null, "convertToSrgb": true, "metadata": "copyright", "slices": "all", "output": "images"}, "created": true}
+```
+
+</Example>
+
 ### Save for Web Settings [#webExport-settings]
 
 `webExport.settings`
@@ -44,3 +111,23 @@ create or change a saved preset (built-in ones can't change) → \{name, setting
 ```
 
 remember settings for the Save for Web dialog (it opens on them): the keys given change the remembered ones, a preset replaces them, reset goes back to the defaults; \{\} reads them → \{settings\}
+
+<Example title="Remember JPEG at quality 80">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("webExport.settings", format="jpg", quality=80, progressive=True)
+```
+
+Returns:
+
+```json
+{"settings": {"format": "jpg", "reduction": "selective", "colors": 128, "dither": "diffusion", "ditherAmount": 100, "transparency": true, "matte": "white", "interlaced": false, "webSnap": 0, "lossy": 0, "colorTable": {"locked": [], "transparent": [], "webShift": [], "sort": "none"}, "quality": 80, "progressive": true, "optimized": true, "embedProfile": false, "width": null, "height": null, "percent": null, "antiAlias": "art", "clipToArtboard": true, "artboard": null, "convertToSrgb": true, "metadata": "copyright", "slices": "all", "output": "images"}}
+```
+
+</Example>

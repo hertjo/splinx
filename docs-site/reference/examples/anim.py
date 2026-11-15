@@ -1,0 +1,39 @@
+"""Examples for the anim.* commands. The picture shows the rest pose; the results show the keys."""
+
+FIXTURES = {
+    "anim-ball": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("ball", "shape.ellipse", {"x": 40, "y": 80, "width": 40, "height": 40}),
+        (None, "paint.setFill", {"color": "#1EAAF3"}),
+        (None, "anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 0, "value": 0}),
+        (None, "anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 2, "value": 200}),
+    ],
+}
+FIXTURE_NOTES = {"anim-ball": "a document with a ball keyed to move 200 pt right over two seconds"}
+
+EXAMPLES = {
+    "anim.setKey": {"title": "Key a fade-in", "picture": False, "calls": [
+        ("ball", "shape.ellipse", {"x": 140, "y": 80, "width": 40, "height": 40}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "opacity", "t": 0, "value": 0}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "opacity", "t": 1, "value": 1, "ease": "out"})]},
+    "anim.removeKey": {"title": "Remove the last key", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.removeKey", {"ids": ["$ball"], "prop": "x", "t": 2})]},
+    "anim.moveKey": {"title": "Make the move take three seconds", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.moveKey", {"ids": ["$ball"], "prop": "x", "from": 2, "to": 3})]},
+    "anim.setEase": {"title": "Ease the start of a move", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setEase", {"ids": ["$ball"], "prop": "x", "t": 0, "ease": "cubic-bezier(0.4,0,0.2,1)"})]},
+    "anim.settings": {"title": "A four-second loop at 30 fps", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.settings", {"duration": 4, "fps": 30, "loop": True})]},
+    "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.clear", {"ids": ["$ball"]})]},
+    "anim.followPath": {"title": "Move a dot along a curve", "calls": [
+        ("route", "shape.arc", {"x1": 40, "y1": 160, "x2": 280, "y2": 40,
+                                "appearance": {"stroke": "#ADB5BD", "width": 1.5, "fill": None}}),
+        ("dot", "shape.ellipse", {"x": 30, "y": 150, "width": 20, "height": 20}),
+        ("paint.setFill", {"color": "#E8590C"}),
+        ("anim.followPath", {"ids": ["$dot"], "path": "$route", "from": 0, "to": 2})]},
+    "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.list", {})]},
+    "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.valueAt", {"id": "$ball", "prop": "x", "t": 1})]},
+}

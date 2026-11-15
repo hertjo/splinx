@@ -15,6 +15,38 @@ description: "The perspective.* commands: what each takes and returns, where it 
 
 project the objects onto the plane
 
+<Example title="Put a flat star on the right plane">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+star = s.ex(
+    "shape.star",
+    cx=200,
+    cy=100,
+    radius1=40,
+    radius2=18,
+    points=5,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[star], plane="right")
+```
+
+<Shot name="ref/perspective-attach" small alt="The result of perspective.attach" />
+
+Returns:
+
+```json
+{"ids": [2], "plane": "right"}
+```
+
+</Example>
+
 ### Draw in Perspective [#perspective-draw]
 
 `perspective.draw`
@@ -24,6 +56,29 @@ project the objects onto the plane
 ```
 
 run a shape command and attach the result to the plane (snapping its corners to gridlines within a quarter cell)
+
+<Example title="Draw a rectangle straight onto the left plane">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.call("engine.execute", {"command": "perspective.draw", "params": dict(command="shape.rectangle", params=dict(x=60, y=60, width=120, height=90, appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2)), plane="left")})
+```
+
+<Shot name="ref/perspective-draw" small alt="The result of perspective.draw" />
+
+Returns:
+
+```json
+{"id": 2, "plane": "left"}
+```
+
+</Example>
 
 ### Edit Text [#perspective-editText]
 
@@ -35,6 +90,33 @@ run a shape command and attach the result to the plane (snapping its corners to 
 
 Object › Perspective › Edit Text: show type in perspective flat where it is drawn, in isolation mode, to edit it (text.* commands, the Type tool); exiting isolation (object.exitIsolation, Esc) projects it again → \{id\}
 
+<Example title="Edit type that sits in perspective">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+sign = s.ex("text.create", x=100, y=100, text="OPEN", size=28)["id"]
+s.ex("perspective.attach", ids=[sign], plane="left")
+s.ex("perspective.editText", id=sign)
+s.ex("text.setText", id=sign, text="CLOSED")
+s.ex("object.exitIsolation")
+```
+
+<Shot name="ref/perspective-editText" small alt="The result of perspective.editText" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Define Perspective Grid [#perspective-grid-define]
 
 `perspective.grid.define`
@@ -44,6 +126,47 @@ Object › Perspective › Edit Text: show type in perspective flat where it is 
 ```
 
 lengths are real-world lengths in `units` at `scale`; missing fields keep the grid's (see perspective.grid.get define). Only what changes changes: a new type, angle or distance moves the vanishing points around the station point. One undo step → the new define fields
+
+<Example title="A wider viewing angle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.define", angle=30)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+```
+
+<Shot name="ref/perspective-grid-define" small alt="The result of perspective.grid.define" />
+
+Returns:
+
+```json
+{"name": "", "kind": 2, "units": "points", "scale": [1.0, 1.0], "gridline": 11.0, "angle": 30.0, "distance": 153.60000000000002, "horizonHeight": 72.0, "thirdVp": [5.684341886080802e-14, 216.0], "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0}
+```
+
+</Example>
 
 ### Perspective Grid [#perspective-grid-get]
 
@@ -55,6 +178,27 @@ lengths are real-world lengths in `units` at `scale`; missing fields keep the gr
 
 → \{grid: the model (as perspective.grid.set takes it), define: the Define Grid fields (as perspective.grid.define takes them), station: \{x, y, distance\} (the viewer: centre of vision on the horizon, distance to the picture plane, pt), defined: false while the document uses the default grid\}
 
+<Example title="Read the grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.get")
+```
+
+Returns:
+
+```json
+{"grid": {"kind": 2, "origin": [160.0, 156.0], "horizon": 84.0, "vpLeft": 6.399999999999949, "vpRight": 313.6, "vpVertical": [160.0, -132.0], "distance": 153.60000000000002, "cell": 11.0, "extent": 192.0, "height": 124.80000000000001, "visible": true, "plane": "left", "name": "[2P-Normal View]", "angle": 45.0, "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0, "snap": true}, "define": {"name": "[2P-Normal View]", "kind": 2, "units": "points", "scale": [1.0, 1.0], "gridline": 11.0, "angle": 45.0, "distance": 153.60000000000002, "horizonHeight": 72.0, "th …
+```
+
+</Example>
+
 ### Lock Grid [#perspective-grid-lock]
 
 `perspective.grid.lock` · <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Lock Grid</Ui></Click>
@@ -64,6 +208,27 @@ lengths are real-world lengths in `units` at `scale`; missing fields keep the gr
 ```
 
 (no param toggles) View › Perspective Grid › Lock Grid: the grid's widgets can't be dragged (the Plane Switching Widget still works). View state: not an undo step → \{on\}
+
+<Example title="Lock the grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.lock", on=True)
+```
+
+Returns:
+
+```json
+{"on": true}
+```
+
+</Example>
 
 ### Lock Station Point [#perspective-grid-lockStation]
 
@@ -75,6 +240,27 @@ lengths are real-world lengths in `units` at `scale`; missing fields keep the gr
 
 (no param toggles) dragging one vanishing point moves the other around the station point (the viewing angle turns, the viewer stays). View state: not an undo step → \{on\}
 
+<Example title="Lock the station point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.lockStation", on=True)
+```
+
+Returns:
+
+```json
+{"on": true}
+```
+
+</Example>
+
 ### Perspective Grid Preset [#perspective-grid-preset]
 
 `perspective.grid.preset` · <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui kind="menu">One Point Perspective</Ui><Ui>[1P-Normal View]</Ui></Click>
@@ -84,6 +270,46 @@ lengths are real-world lengths in `units` at `scale`; missing fields keep the gr
 ```
 
 reset the grid to the preset fitted to the first artboard (and show it; attached objects stay attached)
+
+<Example title="A three-point grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("perspective.grid.preset", kind=3)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=90,
+    y=60,
+    width=70,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=60,
+    width=70,
+    height=80,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+```
+
+<Shot name="ref/perspective-grid-preset" small alt="The result of perspective.grid.preset" />
+
+Returns:
+
+```json
+{"kind": 3, "origin": [160.0, 156.0], "horizon": 84.0, "vpLeft": 6.399999999999949, "vpRight": 313.6, "vpVertical": [160.0, -132.0], "distance": 153.60000000000002, "cell": 11.0, "extent": 192.0, "height": 124.80000000000001, "visible": true, "plane": "left", "name": "[3P-Normal View]", "angle": 45.0, "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0, "snap": true}
+```
+
+</Example>
 
 ### Show Rulers [#perspective-grid-rulers]
 
@@ -95,6 +321,27 @@ reset the grid to the preset fitted to the first artboard (and show it; attached
 
 (no param toggles) a ruler up the line where the planes meet, in the grid's units at its scale. View state: not an undo step → \{on\}
 
+<Example title="Show the grid's rulers">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.rulers", on=True)
+```
+
+Returns:
+
+```json
+{"on": true}
+```
+
+</Example>
+
 ### Define Perspective Grid [#perspective-grid-set]
 
 `perspective.grid.set`
@@ -104,6 +351,47 @@ reset the grid to the preset fitted to the first artboard (and show it; attached
 ```
 
 merge into the document's grid. Objects in perspective stay where they are, as in the reference app; with reproject they move with the grid (each keeps its place on its plane)
+
+<Example title="Raise the horizon, then draw on the grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.set", horizon=60)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+```
+
+<Shot name="ref/perspective-grid-set" small alt="The result of perspective.grid.set" />
+
+Returns:
+
+```json
+{"kind": 2, "origin": [160.0, 156.0], "horizon": 60.0, "vpLeft": 6.399999999999949, "vpRight": 313.6, "vpVertical": [160.0, -132.0], "distance": 153.60000000000002, "cell": 11.0, "extent": 192.0, "height": 124.80000000000001, "visible": true, "plane": "left", "name": "[2P-Normal View]", "angle": 45.0, "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0, "snap": true}
+```
+
+</Example>
 
 ### Show Perspective Grid [#perspective-grid-show]
 
@@ -115,6 +403,27 @@ merge into the document's grid. Objects in perspective stay where they are, as i
 
 (no param toggles). View state: not an undo step
 
+<Example title="Hide the grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.show", visible=False)
+```
+
+Returns:
+
+```json
+{"visible": false}
+```
+
+</Example>
+
 ### Snap to Grid [#perspective-grid-snap]
 
 `perspective.grid.snap` · <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Snap to Grid</Ui></Click>
@@ -124,6 +433,27 @@ merge into the document's grid. Objects in perspective stay where they are, as i
 ```
 
 (no param toggles) art drawn or moved in perspective lands on gridlines within a quarter cell (on by default). View state: not an undo step → \{on\}
+
+<Example title="Turn grid snapping off">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.grid.snap", on=False)
+```
+
+Returns:
+
+```json
+{"on": false}
+```
+
+</Example>
 
 ### Move in Perspective [#perspective-move]
 
@@ -135,6 +465,55 @@ merge into the document's grid. Objects in perspective stay where they are, as i
 
 slide objects within their plane (unattached objects attach to `plane`/the active plane first); snapping lands the nearer edge of the objects' joint bounds on a gridline within a quarter cell; Transform Again repeats it
 
+<Example title="Slide a copy along its plane">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "perspective.move",
+    ids=[rightWall],
+    from=[190, 100],
+    to=[240, 100],
+    copy=True,
+    snap=False,
+)
+```
+
+<Shot name="ref/perspective-move" small alt="The result of perspective.move" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Nudge in Perspective [#perspective-nudge]
 
 `perspective.nudge`
@@ -144,6 +523,49 @@ slide objects within their plane (unattached objects attach to `plane`/the activ
 ```
 
 move the selection in perspective by the keyboard increment, as the arrow keys do with the Perspective Selection tool → \{ids\}
+
+<Example title="Nudge a copy ten steps right">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rightWall])
+s.ex("perspective.nudge", dx=1, dy=0, big=True, copy=True)
+```
+
+<Shot name="ref/perspective-nudge" small alt="The result of perspective.nudge" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
 
 ### Move Plane to Match Object [#perspective-plane-matchObject]
 
@@ -155,6 +577,46 @@ move the selection in perspective by the keyboard increment, as the arrow keys d
 
 move the plane the object is attached to onto the object and make it the active plane → \{plane, offset\}
 
+<Example title="Move the plane onto an object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex("perspective.plane.matchObject", id=rightWall)
+```
+
+Returns:
+
+```json
+{"plane": "right", "offset": 0.0}
+```
+
+</Example>
+
 ### Move Plane [#perspective-plane-move]
 
 `perspective.plane.move`
@@ -164,6 +626,48 @@ move the plane the object is attached to onto the object and make it the active 
 ```
 
 → \{plane, offset, ids\}
+
+<Example title="Move the right plane with its art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex("perspective.plane.move", plane="right", by=40, objects="move")
+```
+
+<Shot name="ref/perspective-plane-move" small alt="The result of perspective.plane.move" />
+
+Returns:
+
+```json
+{"plane": "right", "offset": 40.0, "ids": [3]}
+```
+
+</Example>
 
 ### Active Perspective Plane [#perspective-plane-set]
 
@@ -175,6 +679,27 @@ move the plane the object is attached to onto the object and make it the active 
 
 Plane Switching widget. View state: not an undo step
 
+<Example title="Make the ground plane active">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.plane.set", plane="ground")
+```
+
+Returns:
+
+```json
+{"plane": "ground"}
+```
+
+</Example>
+
 ### Delete Perspective Grid Preset [#perspective-presets-delete]
 
 `perspective.presets.delete`
@@ -184,6 +709,28 @@ Plane Switching widget. View state: not an undo step
 ```
 
 delete a saved preset (built-in ones stay) → \{deleted: name\}
+
+<Example title="Delete a saved preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.presets.save", name="Street corner")
+s.ex("perspective.presets.delete", name="Street corner")
+```
+
+Returns:
+
+```json
+{"deleted": "Street corner"}
+```
+
+</Example>
 
 ### Export Perspective Grid Presets [#perspective-presets-export]
 
@@ -195,6 +742,32 @@ delete a saved preset (built-in ones stay) → \{deleted: name\}
 
 write the presets as a .sxperspective file (JSON) → \{path, count\}; without path → \{data: the file's text, count\}
 
+<Example title="Export saved presets to a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.presets.save", name="Street corner")
+s.ex(
+    "perspective.presets.export",
+    names=["Street corner"],
+    path="/tmp/sx-docs/perspective/presets.sxperspective",
+)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs/perspective/presets.sxperspective", "count": 1}
+```
+
+</Example>
+
 ### Import Perspective Grid Presets [#perspective-presets-import]
 
 `perspective.presets.import`
@@ -204,6 +777,33 @@ write the presets as a .sxperspective file (JSON) → \{path, count\}; without p
 ```
 
 add the presets of a .sxperspective file (as perspective.presets.export writes) to the saved ones → \{imported: [names]\}
+
+<Example title="Import presets from a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.presets.save", name="Street corner")
+s.ex(
+    "perspective.presets.export",
+    names=["Street corner"],
+    path="/tmp/sx-docs/perspective/presets.sxperspective",
+)
+s.ex("perspective.presets.import", path="/tmp/sx-docs/perspective/presets.sxperspective")
+```
+
+Returns:
+
+```json
+{"imported": ["Street corner 2"]}
+```
+
+</Example>
 
 ### Perspective Grid Presets [#perspective-presets-list]
 
@@ -215,6 +815,27 @@ add the presets of a .sxperspective file (as perspective.presets.export writes) 
 
 → \{presets: [\{builtIn, name, kind, …the perspective.grid.define fields\}]\} the built-in views (fitted to the first artboard, protected) first, then the saved presets
 
+<Example title="The grid presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.presets.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "[1P-Normal View]", "kind": 1, "units": "points", "scale": [1.0, 1.0], "gridline": 11.0, "angle": 45.0, "distance": 160.0, "horizonHeight": 72.0, "thirdVp": [-80.0, 216.0], "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0, "builtIn": true}, {"name": "[1P-Low View]", "kind": 1, "units": "points", "scale": [1.0, 1.0], "gridline": 11.0, "angle": 45.0, "distance": 160.0, "horizonHeight": 24.0, "thirdVp": [-80.0, 72.0], "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0, "builtIn": true}, {"name" …
+```
+
+</Example>
+
 ### Save Perspective Grid Preset [#perspective-presets-save]
 
 `perspective.presets.save`
@@ -224,6 +845,27 @@ add the presets of a .sxperspective file (as perspective.presets.export writes) 
 ```
 
 create or change a saved preset (Save Grid as Preset: just `name`); built-in ones are protected → \{name, created, definition\}
+
+<Example title="Save the grid as a preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new document with the two-point perspective grid
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+
+s.ex("perspective.presets.save", name="Street corner", angle=40)
+```
+
+Returns:
+
+```json
+{"name": "Street corner", "created": true, "definition": {"name": "Street corner", "kind": 2, "units": "points", "scale": [1.0, 1.0], "gridline": 11.0, "angle": 40.0, "distance": 153.60000000000002, "horizonHeight": 72.0, "thirdVp": [0.0, 216.0], "leftColor": "#3366ff", "rightColor": "#ff8c1a", "groundColor": "#2eb84a", "opacity": 50.0}}
+```
+
+</Example>
 
 ### Release with Perspective [#perspective-release]
 
@@ -235,6 +877,40 @@ create or change a saved preset (Save Grid as Preset: just `name`); built-in one
 
 detach from the grid (geometry unchanged)
 
+<Example title="Detach art from the grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex("perspective.release", ids=[leftWall])
+```
+
+</Example>
+
 ### Transform in Perspective [#perspective-transform]
 
 `perspective.transform`
@@ -245,6 +921,48 @@ detach from the grid (geometry unchanged)
 
 transform objects within their own planes (Perspective Selection tool handles; unattached objects attach to `plane`/the active plane first); Transform Again repeats it → \{ids\}
 
+<Example title="Scale art within its plane">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a two-point grid and a square drawn on its left and right planes
+s.ex("file.new", width=320, height=200)
+s.ex("perspective.grid.preset", kind=2)
+leftWall = s.ex(
+    "shape.rectangle",
+    x=100,
+    y=76,
+    width=60,
+    height=80,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[leftWall], plane="left")
+rightWall = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=71,
+    width=60,
+    height=55,
+    appearance=dict(fill="#A5D8FF", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("perspective.attach", ids=[rightWall], plane="right")
+s.ex("select.set", ids=[])
+
+s.ex("perspective.transform", ids=[rightWall], matrix=[1, 0, 0, 1.6, 0, 0])
+```
+
+<Shot name="ref/perspective-transform" small alt="The result of perspective.transform" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Perspective Grid Options [#perspective-widget-options]
 
 `perspective.widget.options`
@@ -254,3 +972,20 @@ transform objects within their own planes (Perspective Selection tool handles; u
 ```
 
 the Plane Switching Widget: shown or not, and the corner of the document window it stays in (kept with the preferences; no params reads them) → \{show, position\}
+
+<Example title="Move the plane widget to the top right">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("perspective.widget.options", show=True, position="topRight")
+```
+
+Returns:
+
+```json
+{"show": true, "position": "topRight"}
+```
+
+</Example>

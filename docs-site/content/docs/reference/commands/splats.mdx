@@ -15,6 +15,35 @@ description: "The splats.* commands: what each takes and returns, where it is in
 
 place the scene as ONE group (named "Gaussian Splats &lt;file&gt;"): vector splats are ellipse paths (3σ) named "Splat N" with an elliptical radial-gradient fill whose stops follow exp(−r²/2) in the splat's colour and opacity, no stroke, back to front; the soft render is an embedded image. One undo step; selects the group → \{ids, name, splats, visible, vector, image, width, height, camera: \{target, azimuth, elevation, distance, fov, orthographic, up\}, ms\}
 
+<Example title="A splat scene as soft render and vector ellipses">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document; spiral.ply holds a small splat scene (400 splats)
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "splats.import",
+    path="/tmp/sx-docs/splats/spiral.ply",
+    camera=dict(elevation=35, azimuth=20),
+    maxVector=400,
+    resolution=96,
+    crop="none",
+)
+```
+
+<Shot name="ref/splats-import" small alt="The result of splats.import" />
+
+Returns:
+
+```json
+{"ids": [404], "name": "Gaussian Splats spiral.ply", "splats": 400, "visible": 400, "vector": 400, "image": true, "width": 320.0, "height": 200.0, "camera": {"target": [0.0022222660190300073, 0.1093631497566883, -0.12440819875860187], "azimuth": 20.0, "elevation": 35.0, "distance": 1.8397703613977283, "fov": 50.0, "orthographic": false, "up": [0.0, -1.0, 0.0]}, "ms": 2}
+```
+
+</Example>
+
 ### Gaussian Splat Info [#splats-info]
 
 `splats.info`
@@ -24,3 +53,20 @@ place the scene as ONE group (named "Gaussian Splats &lt;file&gt;"): vector spla
 ```
 
 what a Gaussian splat file holds → \{format, splats, bounds: \{min, max\}, robustBounds: \{min, max\} (1st–99th percentile of the centres of splats ≥ 10% opaque), attributes: [name…], groups: [\{prefix, channels\}] (numbered attribute families such as f_lang_0..17, usable as colour: \{pca: prefix\}), opacity: \{mean\}\}
+
+<Example title="What a splat file holds">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("splats.info", path="/tmp/sx-docs/splats/spiral.ply")
+```
+
+Returns:
+
+```json
+{"format": "ply", "splats": 400, "bounds": {"min": [-0.8840600252151489, -0.30000001192092896, -0.9421399831771851], "max": [0.9971399903297424, 0.2985000014305115, 0.8258299827575684]}, "robustBounds": {"min": [-0.8792600035667419, -0.2939999997615814, -0.9358599781990051], "max": [0.9638599753379822, 0.29249998927116394, 0.8219699859619141]}, "attributes": [], "groups": [], "opacity": {"mean": 0.9525741338729858}}
+```
+
+</Example>

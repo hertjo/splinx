@@ -15,6 +15,41 @@ description: "The view.* commands: what each takes and returns, where it is in t
 
 (no param cycles; inside needs one selected path)
 
+<Example title="Draw behind the existing art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.drawMode", mode="behind")
+s.ex(
+    "shape.ellipse",
+    x=100,
+    y=20,
+    width=120,
+    height=120,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+```
+
+<Shot name="ref/view-drawMode" small alt="The result of view.drawMode" />
+
+Returns:
+
+```json
+{"mode": "behind"}
+```
+
+</Example>
+
 ### Clear Guides [#view-guides-clear]
 
 `view.guides.clear` · <Click><Ui kind="menu">View</Ui><Ui kind="menu">Guides</Ui><Ui>Clear Guides</Ui></Click>
@@ -24,6 +59,34 @@ description: "The view.* commands: what each takes and returns, where it is in t
 ```
 
 delete all ruler guides and guide paths → \{count\}
+
+<Example title="Delete every guide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("guide.add", vertical=True, pos=160)
+s.ex("select.set", ids=[rect])
+s.ex("view.guides.make")
+s.ex("view.guides.clear")
+```
+
+Returns:
+
+```json
+{"count": 2}
+```
+
+</Example>
 
 ### Lock Guides [#view-guides-lock]
 
@@ -35,6 +98,27 @@ delete all ruler guides and guide paths → \{count\}
 
 toggle (or set) the session's guide lock → \{locked\}
 
+<Example title="Lock the guides">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("guide.add", vertical=True, pos=160)
+s.ex("view.guides.lock", locked=True)
+```
+
+Returns:
+
+```json
+{"locked": true}
+```
+
+</Example>
+
 ### Make Guides [#view-guides-make]
 
 `view.guides.make` · <Click><Ui kind="menu">View</Ui><Ui kind="menu">Guides</Ui><Ui>Make Guides</Ui></Click> · <Kbd>{"⌘5"}</Kbd>
@@ -44,6 +128,32 @@ toggle (or set) the session's guide lock → \{locked\}
 ```
 
 turn the selected paths into guides → \{count\}
+
+<Example title="Turn a path into a guide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("view.guides.make")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
 
 ### Release Guides [#view-guides-release]
 
@@ -55,6 +165,36 @@ turn the selected paths into guides → \{count\}
 
 turn the selected guides (or, with none selected, all guide paths) back into paths → \{count\}
 
+<Example title="Turn guides back into paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("view.guides.make")
+s.ex("select.none")
+s.ex("view.guides.release")
+```
+
+<Shot name="ref/view-guides-release" small alt="The result of view.guides.release" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Overprint Preview [#view-overprintPreview]
 
 `view.overprintPreview` · <Click><Ui kind="menu">View</Ui><Ui>Overprint Preview</Ui></Click> · <Kbd>{"⌘⌥⇧Y"}</Kbd>
@@ -64,6 +204,31 @@ turn the selected guides (or, with none selected, all guide paths) back into pat
 ```
 
 → proof state
+
+<Example title="Turn Overprint Preview on">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.overprintPreview", on=True)
+```
+
+Returns:
+
+```json
+{"target": "workingCmyk", "intent": "relative", "simulatePaper": false, "proofColors": false, "overprintPreview": true, "separations": null}
+```
+
+</Example>
 
 ### Show Print Tiling [#view-printTiling]
 
@@ -75,6 +240,26 @@ turn the selected guides (or, with none selected, all guide paths) back into pat
 
 show the pages of the document's print settings on the canvas (each document has its own setting; the Print Tiling tool shows them too) → \{on\}
 
+<Example title="Show the print tiling">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("view.printTiling", on=True)
+```
+
+Returns:
+
+```json
+{"on": true}
+```
+
+</Example>
+
 ### Proof Colors [#view-proofColors]
 
 `view.proofColors` · <Click><Ui kind="menu">View</Ui><Ui>Proof Colors</Ui></Click>
@@ -84,6 +269,31 @@ show the pages of the document's print settings on the canvas (each document has
 ```
 
 → proof state
+
+<Example title="Turn Proof Colors on">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.proofColors", on=True)
+```
+
+Returns:
+
+```json
+{"target": "workingCmyk", "intent": "relative", "simulatePaper": false, "proofColors": true, "overprintPreview": false, "separations": null}
+```
+
+</Example>
 
 ### Proof Setup [#view-proofSetup]
 
@@ -95,6 +305,31 @@ show the pages of the document's print settings on the canvas (each document has
 
 → proof state
 
+<Example title="Proof for deuteranopia">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.proofSetup", target="deuteranopia", proof=True)
+```
+
+Returns:
+
+```json
+{"target": "deuteranopia", "intent": "relative", "simulatePaper": false, "proofColors": true, "overprintPreview": false, "separations": null}
+```
+
+</Example>
+
 ### Edit Views… [#view-saved-edit]
 
 `view.saved.edit` · <Click><Ui kind="menu">View</Ui><Ui>Edit Views…</Ui></Click>
@@ -104,6 +339,32 @@ show the pages of the document's print settings on the canvas (each document has
 ```
 
 rename or delete a saved view; no params → \{views\}
+
+<Example title="Rename a saved view">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.saved.new", name="Detail", center=[220, 90], zoom=3)
+s.ex("view.saved.edit", name="Detail", newName="Circle detail")
+```
+
+Returns:
+
+```json
+{"name": "Circle detail"}
+```
+
+</Example>
 
 ### Saved Views [#view-saved-list]
 
@@ -115,6 +376,33 @@ rename or delete a saved view; no params → \{views\}
 
 → \{views: [\{name, center, zoom, rotation\}]\}
 
+<Example title="List the saved views">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.saved.new", name="Overview", center=[160, 100], zoom=1)
+s.ex("view.saved.new", name="Circle detail", center=[220, 90], zoom=3)
+s.ex("view.saved.list")
+```
+
+Returns:
+
+```json
+{"views": [{"name": "Overview", "center": {"x": 160.0, "y": 100.0}, "zoom": 1.0, "rotation": 0.0}, {"name": "Circle detail", "center": {"x": 220.0, "y": 90.0}, "zoom": 3.0, "rotation": 0.0}]}
+```
+
+</Example>
+
 ### New View… [#view-saved-new]
 
 `view.saved.new` · <Click><Ui kind="menu">View</Ui><Ui>New View…</Ui></Click>
@@ -124,6 +412,31 @@ rename or delete a saved view; no params → \{views\}
 ```
 
 save a view (the app fills in the current one) → \{name, index\}
+
+<Example title="Save a zoomed view">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.saved.new", name="Circle detail", center=[220, 90], zoom=3)
+```
+
+Returns:
+
+```json
+{"name": "Circle detail", "index": 0}
+```
+
+</Example>
 
 ### Separations Preview [#view-separationsPreview]
 
@@ -135,6 +448,31 @@ save a view (the app fills in the current one) → \{name, index\}
 
 Separations Preview: show the chosen plates (one plate = greyscale ink coverage) → \{on, plates: [\{name, spot, visible, rgb\}]\}
 
+<Example title="Preview only the cyan plate">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("view.separationsPreview", on=True, only="Cyan")
+```
+
+Returns:
+
+```json
+{"on": true, "plates": [{"name": "Cyan", "spot": false, "visible": true, "rgb": [0.0, 0.6452921032905579, 0.9461889863014221]}, {"name": "Magenta", "spot": false, "visible": false, "rgb": [0.9221689701080322, 0.04168621450662613, 0.5343440175056458]}, {"name": "Yellow", "spot": false, "visible": false, "rgb": [1.0, 0.9533849358558655, 0.0]}, {"name": "Black", "spot": false, "visible": false, "rgb": [0.20355457067489624, 0.1987244188785553, 0.20198404788970947]}]}
+```
+
+</Example>
+
 ### Hide Slices [#view-slices-hide]
 
 `view.slices.hide` · <Click><Ui kind="menu">View</Ui><Ui>Hide Slices</Ui></Click>
@@ -144,6 +482,32 @@ Separations Preview: show the chosen plates (one plate = greyscale ink coverage)
 ```
 
 toggle (or set) whether the canvas hides the slices (session view state) → \{hidden\}
+
+<Example title="Hide the slices">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("object.slice.create", x=30, y=40, width=120, height=90)
+s.ex("view.slices.hide", hidden=True)
+```
+
+Returns:
+
+```json
+{"hidden": true}
+```
+
+</Example>
 
 ### Lock Slices [#view-slices-lock]
 
@@ -155,6 +519,32 @@ toggle (or set) whether the canvas hides the slices (session view state) → \{h
 
 toggle (or set) the slice lock: locked slices can't be selected or edited with the Slice Selection tool → \{locked\}
 
+<Example title="Lock the slices">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("object.slice.create", x=30, y=40, width=120, height=90)
+s.ex("view.slices.lock", locked=True)
+```
+
+Returns:
+
+```json
+{"locked": true}
+```
+
+</Example>
+
 ### Show Transparency Grid [#view-transparencyGrid]
 
 `view.transparencyGrid` · <Click><Ui kind="menu">View</Ui><Ui>Show Transparency Grid</Ui></Click> · <Kbd>{"⌘⇧D"}</Kbd>
@@ -164,3 +554,23 @@ toggle (or set) the slice lock: locked slices can't be selected or edited with t
 ```
 
 show the transparency grid behind the active document's artboards (each document has its own setting) → \{on\}
+
+<Example title="Show the transparency grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("view.transparencyGrid", on=True)
+```
+
+Returns:
+
+```json
+{"on": true}
+```
+
+</Example>

@@ -15,6 +15,27 @@ description: "The guide.* commands: what each takes and returns, where it is in 
 
 → \{index\}
 
+<Example title="Add a vertical and a horizontal guide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("guide.add", vertical=True, pos=160)
+s.ex("guide.add", vertical=False, pos=100)
+```
+
+Returns:
+
+```json
+{"index": 1}
+```
+
+</Example>
+
 ### Move Guide [#guide-move]
 
 `guide.move`
@@ -23,6 +44,21 @@ description: "The guide.* commands: what each takes and returns, where it is in 
 {index, pos: pt}
 ```
 
+<Example title="Move a guide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("guide.add", vertical=True, pos=160)
+s.ex("guide.move", index=0, pos=40)
+```
+
+</Example>
+
 ### Remove Guide [#guide-remove]
 
 `guide.remove`
@@ -30,3 +66,19 @@ description: "The guide.* commands: what each takes and returns, where it is in 
 ```text
 {index}
 ```
+
+<Example title="Remove a guide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("guide.add", vertical=True, pos=160)
+s.ex("guide.add", vertical=False, pos=100)
+s.ex("guide.remove", index=0)
+```
+
+</Example>

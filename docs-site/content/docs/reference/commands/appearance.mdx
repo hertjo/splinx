@@ -11,6 +11,37 @@ description: "The appearance.* commands: what each takes and returns, where it i
 
 same as effect.apply (an alias): \{effect: id, params?: \{…\}, item?: appearance item index|null, ids?, target?\} → \{ids, index, item\}
 
+<Example title="A flag warp">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=2),
+)
+s.ex("appearance.addEffect", effect="warp.flag", params=dict(bend=35))
+```
+
+<Shot name="ref/appearance-addEffect" small alt="The result of appearance.addEffect" />
+
+Returns:
+
+```json
+{"ids": [2], "index": 0, "item": null}
+```
+
+</Example>
+
 ### Add New Fill [#appearance-addFill]
 
 `appearance.addFill`
@@ -20,6 +51,36 @@ same as effect.apply (an alias): \{effect: id, params?: \{…\}, item?: appearan
 ```
 
 add a fill on top of each selected object's own stack (a copy of its top fill; type without one: its characters' fill; else the default fill)
+
+<Example title="A gradient fill over a solid one">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("appearance.addFill")
+s.ex(
+    "appearance.setItem",
+    index=2,
+    gradient=dict(kind="linear", angle=90, stops=[dict(offset=0, color="#FFFFFF", opacity=0), dict(offset=1, color="#FFFFFF", opacity=0.8)]),
+)
+```
+
+<Shot name="ref/appearance-addFill" small alt="The result of appearance.addFill" />
+
+</Example>
 
 ### Add New Stroke [#appearance-addStroke]
 
@@ -31,6 +92,32 @@ add a fill on top of each selected object's own stack (a copy of its top fill; t
 
 add a stroke on top of each selected object's own stack (a copy of its top stroke, else the default stroke)
 
+<Example title="A second stroke on top">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+```
+
+<Shot name="ref/appearance-addStroke" small alt="The result of appearance.addStroke" />
+
+</Example>
+
 ### Clear Appearance [#appearance-clear]
 
 `appearance.clear`
@@ -40,6 +127,43 @@ add a stroke on top of each selected object's own stack (a copy of its top strok
 ```
 
 leave each object one empty fill and stroke (None; a group none of its own) and reset its opacity and blend mode
+
+<Example title="Clear the right card">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+left = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=50,
+    width=120,
+    height=100,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=6),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+right = s.ex(
+    "shape.rectangle",
+    x=170,
+    y=50,
+    width=120,
+    height=100,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=6),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("appearance.clear", ids=[right])
+s.ex("paint.setStroke", color="#ADB5BD")
+```
+
+<Shot name="ref/appearance-clear" small alt="The result of appearance.clear" />
+
+</Example>
 
 ### Eyedropper [#appearance-copyFrom]
 
@@ -51,6 +175,38 @@ leave each object one empty fill and stroke (None; a group none of its own) and 
 
 copy the attributes both picked up and applied (by default the whole appearance stack, opacity and blend mode, and from type to type the character and paragraph attributes) from `source` to ids (default: the selection), the fill, stroke and weight also to the paint defaults; `reverse` (Alt-click) copies from the first selected object (or ids) onto `source` instead; `append` (Shift+Alt-click) adds the source's fills, strokes and effects on top of each target's stack; placed gradients land at the same place relative to each target's bounds (defaults: fitted to new art) → \{ids\}
 
+<Example title="Copy the rectangle's look to the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.setStroke", color="#E8590C")
+s.ex("stroke.set", weight=5)
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("select.set", ids=[circle])
+s.ex("appearance.copyFrom", source=rect)
+```
+
+<Shot name="ref/appearance-copyFrom" small alt="The result of appearance.copyFrom" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Duplicate Item [#appearance-duplicateItem]
 
 `appearance.duplicateItem`
@@ -60,6 +216,32 @@ copy the attributes both picked up and applied (by default the whole appearance 
 ```
 
 copy fills/strokes with their effects
+
+<Example title="An offset copy of the stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.ellipse",
+    x=90,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=6),
+)
+s.ex("appearance.duplicateItem", index=1)
+s.ex("appearance.setItem", index=2, color="#FAB005")
+s.ex("effect.apply", effect="distort.transform", params=dict(moveH=16, moveV=10), item=2)
+```
+
+<Shot name="ref/appearance-duplicateItem" small alt="The result of appearance.duplicateItem" />
+
+</Example>
 
 ### Reorder Appearance Item [#appearance-moveItem]
 
@@ -71,6 +253,39 @@ copy fills/strokes with their effects
 
 move fill/stroke `from` to paint-order index `to`; on a group, layer or type the Contents (Characters) row stays between the same items (a moved item landing next to it keeps its side) unless `contents` says how many items paint below it afterwards. from "contents": move that row so `to` items paint below the members (characters) and the rest above → \{index: where the item landed | contents: the row's slot\}
 
+<Example title="Move the fill above the strokes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("appearance.moveItem", from=0, to=2)
+```
+
+<Shot name="ref/appearance-moveItem" small alt="The result of appearance.moveItem" />
+
+Returns:
+
+```json
+{"index": 2}
+```
+
+</Example>
+
 ### New Art Appearance [#appearance-newArt]
 
 `appearance.newArt`
@@ -80,6 +295,26 @@ move fill/stroke `from` to paint-order index `to`; on a group, layer or type the
 ```
 
 what the next object drawn gets → \{basic: New Art Has Basic Appearance, appearance: \{items, effects\} (the model's JSON; placed gradients relative to the unit box), opacity: 0..100, blend, graphicStyle: the style it is linked to or null, inherited: taken from the last selection\}
+
+<Example title="What the next object gets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("appearance.newArt")
+```
+
+Returns:
+
+```json
+{"basic": true, "appearance": {"items": [{"kind": "fill", "paint": {"type": "solid", "color": {"model": "rgb", "r": 1.0, "g": 1.0, "b": 1.0}}}, {"kind": "stroke", "paint": {"type": "solid", "color": {"model": "rgb", "r": 0.0, "g": 0.0, "b": 0.0}}, "width": 1.0}]}, "opacity": 100.0, "blend": "Normal", "graphicStyle": null, "inherited": false}
+```
+
+</Example>
 
 ### Reduce to Basic Appearance [#appearance-reduceToBasic]
 
@@ -91,6 +326,34 @@ what the next object drawn gets → \{basic: New Art Has Basic Appearance, appea
 
 keep only the topmost visible fill and stroke, without their own opacity, blend mode or effects (a group keeps no rows it lacked), and drop the object's effects
 
+<Example title="Back to one fill and one stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("appearance.reduceToBasic")
+```
+
+<Shot name="ref/appearance-reduceToBasic" small alt="The result of appearance.reduceToBasic" />
+
+</Example>
+
 ### Remove Item [#appearance-removeItem]
 
 `appearance.removeItem`
@@ -100,6 +363,33 @@ keep only the topmost visible fill and stroke, without their own opacity, blend 
 ```
 
 remove those fills/strokes from each target object's own stack
+
+<Example title="Remove the thin stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("appearance.removeItem", index=2)
+```
+
+<Shot name="ref/appearance-removeItem" small alt="The result of appearance.removeItem" />
+
+</Example>
 
 ### Select Appearance Item [#appearance-setActiveItem]
 
@@ -111,6 +401,40 @@ remove those fills/strokes from each target object's own stack
 
 make that fill/stroke row the target of the paint.setFill/setStroke, stroke.set/setAdvanced, paint.editGradient/setGradientGeom, transparency.set and effect.* calls that omit `item` (a fill row brings the Fill proxy forward, a stroke row the Stroke proxy); null or any selection change clears it → \{index\}
 
+<Example title="Target the inner stroke, then recolour it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("appearance.setActiveItem", index=2)
+s.ex("paint.setStroke", color="#E64980")
+```
+
+<Shot name="ref/appearance-setActiveItem" small alt="The result of appearance.setActiveItem" />
+
+Returns:
+
+```json
+{"index": 2}
+```
+
+</Example>
+
 ### Appearance Item [#appearance-setItem]
 
 `appearance.setItem`
@@ -120,6 +444,33 @@ make that fill/stroke row the target of the paint.setFill/setStroke, stroke.set/
 ```
 
 edit one fill/stroke of each target object's own appearance stack
+
+<Example title="Recolour the inner stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("appearance.setItem", index=2, color="#FAB005", weight=4)
+```
+
+<Shot name="ref/appearance-setItem" small alt="The result of appearance.setItem" />
+
+</Example>
 
 ### New Art Has Basic Appearance [#appearance-setNewArtBasic]
 
@@ -131,6 +482,40 @@ edit one fill/stroke of each target object's own appearance stack
 
 the Appearance panel option (the preference newArtBasic, on by default): on, new art takes one fill and stroke (with the Stroke panel's options); off, the whole appearance of the last selected object (every fill, stroke and effect, opacity and blend mode) → \{on\}
 
+<Example title="New art takes the whole appearance">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=30,
+    y=50,
+    width=110,
+    height=100,
+    radius=12,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=10),
+)
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+s.ex("appearance.setNewArtBasic", on=False)
+s.ex("shape.ellipse", x=180, y=50, width=100, height=100)
+```
+
+<Shot name="ref/appearance-setNewArtBasic" small alt="The result of appearance.setNewArtBasic" />
+
+Returns:
+
+```json
+{"on": false}
+```
+
+</Example>
+
 ### Show All Hidden Attributes [#appearance-showAllHidden]
 
 `appearance.showAllHidden`
@@ -140,6 +525,40 @@ the Appearance panel option (the preference newArtBasic, on by default): on, new
 ```
 
 make every hidden fill, stroke and effect (the object's and each item's) of each selected object visible again; errors when nothing is hidden → \{ids\}
+
+<Example title="Show a hidden stroke again">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card with a pale fill and two strokes, a thick blue one under a thin white one
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
+
+s.ex("appearance.setItem", index=2, visible=False)
+s.ex("appearance.showAllHidden")
+```
+
+<Shot name="ref/appearance-showAllHidden" small alt="The result of appearance.showAllHidden" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Target Contents [#appearance-targetContents]
 
@@ -151,6 +570,36 @@ make every hidden fill, stroke and effect (the object's and each item's) of each
 
 select the members of the selected groups and layers (or `ids`), as double-clicking the Appearance panel's Contents row does: the panel then lists, and appearance edits change, their own appearance; errors when none has members → \{ids\}
 
+<Example title="A shadow on each member of a group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("object.group")
+s.ex("appearance.targetContents")
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+```
+
+<Shot name="ref/appearance-targetContents" small alt="The result of appearance.targetContents" />
+
+Returns:
+
+```json
+{"ids": [2, 3]}
+```
+
+</Example>
+
 ### Move Appearance [#appearance-transfer]
 
 `appearance.transfer`
@@ -160,3 +609,34 @@ select the members of the selected groups and layers (or `ids`), as double-click
 ```
 
 give `target` (a layer, group or object) the appearance (fills, strokes, effects) and transparency (opacity, blend mode, isolation, knockout) of `source`, as dragging a target circle onto another in the Layers panel does; the source is left with a cleared appearance (as appearance.clear) unless `copy` (Alt-drag). Opacity masks stay; placed gradients keep their place relative to each object's bounds → \{source, target\}
+
+<Example title="Copy one object's appearance to another">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.setStroke", color="#FAB005")
+s.ex("stroke.set", weight=6)
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("appearance.transfer", source=rect, target=circle, copy=True)
+```
+
+<Shot name="ref/appearance-transfer" small alt="The result of appearance.transfer" />
+
+Returns:
+
+```json
+{"source": 2, "target": 3}
+```
+
+</Example>

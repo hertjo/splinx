@@ -15,6 +15,27 @@ description: "The path.* commands: what each takes and returns, where it is in t
 
 append to the end of the last open subpath
 
+<Example title="Add an anchor to the end of an open path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50), dict(x=200, y=150)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.appendAnchor", id=line, x=280, y=50)
+```
+
+<Shot name="ref/path-appendAnchor" small alt="The result of path.appendAnchor" />
+
+</Example>
+
 ### Average… [#path-average]
 
 `path.average` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Average…</Ui></Click> · <Kbd>{"⌘⌥J"}</Kbd>
@@ -22,6 +43,28 @@ append to the end of the last open subpath
 ```text
 {axis?: "horizontal"|"vertical"|"both"}
 ```
+
+<Example title="Average four anchors onto one line">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50), dict(x=200, y=150), dict(x=280, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.anchors", id=line, anchors=[[0, 0], [0, 1], [0, 2], [0, 3]], mode="set")
+s.ex("path.average", axis="horizontal")
+```
+
+<Shot name="ref/path-average" small alt="The result of path.average" />
+
+</Example>
 
 ### Blob Brush [#path-blob]
 
@@ -33,6 +76,28 @@ append to the end of the last open subpath
 
 filled brush shape, merged with touching same-colour blobs → \{id\}
 
+<Example title="A blob brush stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("path.blob", points=[[50, 140], [100, 70], [160, 120], [220, 60], [270, 110]], size=20)
+```
+
+<Shot name="ref/path-blob" small alt="The result of path.blob" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Close Path [#path-close]
 
 `path.close`
@@ -40,6 +105,27 @@ filled brush shape, merged with touching same-colour blobs → \{id\}
 ```text
 {id, in?: [x,y] (handle into the first anchor), independent?: bool}
 ```
+
+<Example title="Close an open path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50), dict(x=200, y=150)],
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("path.close", id=line)
+```
+
+<Shot name="ref/path-close" small alt="The result of path.close" />
+
+</Example>
 
 ### Convert Anchor Point [#path-convertAnchor]
 
@@ -51,6 +137,28 @@ filled brush shape, merged with touching same-colour blobs → \{id\}
 
 (smooth with x/y: out handle there, in handle mirrored)
 
+<Example title="Make one corner smooth">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+tri = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=250, y=170), dict(x=70, y=170)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("path.convertAnchor", id=tri, subpath=0, anchor=0, to="smooth", x=230, y=30)
+```
+
+<Shot name="ref/path-convertAnchor" small alt="The result of path.convertAnchor" />
+
+</Example>
+
 ### Convert Anchor Points [#path-convertAnchors]
 
 `path.convertAnchors`
@@ -60,6 +168,30 @@ filled brush shape, merged with touching same-colour blobs → \{id\}
 ```
 
 (Control bar convert buttons)
+
+<Example title="Make every anchor of a hexagon smooth">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[hex])
+s.ex("select.object.directionHandles")
+s.ex("path.convertAnchors", to="smooth")
+```
+
+<Shot name="ref/path-convertAnchors" small alt="The result of path.convertAnchors" />
+
+</Example>
 
 ### Create Path [#path-create]
 
@@ -71,6 +203,33 @@ filled brush shape, merged with touching same-colour blobs → \{id\}
 
 → \{id\}
 
+<Example title="A curved closed path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.create",
+    anchors=[dict(x=60, y=150), dict(x=160, y=40, in=[100, 40], out=[220, 40]), dict(x=260, y=150)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+```
+
+<Shot name="ref/path-create" small alt="The result of path.create" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Curvature [#path-curvature]
 
 `path.curvature`
@@ -81,6 +240,31 @@ filled brush shape, merged with touching same-colour blobs → \{id\}
 
 create (or with id: replace) a path curving through the points → \{id\}
 
+<Example title="A path curving through four points">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.curvature",
+    points=[dict(x=40, y=150), dict(x=120, y=50), dict(x=200, y=150), dict(x=280, y=50)],
+)
+```
+
+<Shot name="ref/path-curvature" small alt="The result of path.curvature" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Cut Path at Selected Anchor Points [#path-cutAtAnchors]
 
 `path.cutAtAnchors`
@@ -88,6 +272,27 @@ create (or with id: replace) a path curving through the points → \{id\}
 ```text
 {}
 ```
+
+<Example title="Cut a path at a selected anchor">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.anchors", id=hex, anchors=[[0, 0]], mode="set")
+s.ex("path.cutAtAnchors")
+```
+
+</Example>
 
 ### Delete Anchor Points [#path-deleteAnchors]
 
@@ -99,6 +304,29 @@ create (or with id: replace) a path curving through the points → \{id\}
 
 delete the direct-selected anchors and their segments, opening closed paths there (the Delete key)
 
+<Example title="Delete one anchor, opening the path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.anchors", id=hex, anchors=[[0, 0]], mode="set")
+s.ex("path.deleteAnchors")
+```
+
+<Shot name="ref/path-deleteAnchors" small alt="The result of path.deleteAnchors" />
+
+</Example>
+
 ### Eraser [#path-eraseRegion]
 
 `path.eraseRegion`
@@ -108,6 +336,33 @@ delete the direct-selected anchors and their segments, opening closed paths ther
 ```
 
 erase a round-brush stroke from paths (selected, or all) → \{ids\}
+
+<Example title="Erase a stroke across the shapes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("path.eraseRegion", points=[[30, 90], [100, 80], [180, 95], [270, 85]], size=14)
+```
+
+<Shot name="ref/path-eraseRegion" small alt="The result of path.eraseRegion" />
+
+Returns:
+
+```json
+{"ids": [2, 4, 3, 5]}
+```
+
+</Example>
 
 ### Path Eraser [#path-eraseSegments]
 
@@ -119,6 +374,34 @@ erase a round-brush stroke from paths (selected, or all) → \{ids\}
 
 erase the parts of selected paths under the drag → \{ids\}
 
+<Example title="Erase the middle of a path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=100), dict(x=280, y=100)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.set", ids=[line])
+s.ex("path.eraseSegments", points=[[140, 90], [180, 110]], width=12)
+```
+
+<Shot name="ref/path-eraseSegments" small alt="The result of path.eraseSegments" />
+
+Returns:
+
+```json
+{"ids": [2, 3]}
+```
+
+</Example>
+
 ### Pencil [#path-freehand]
 
 `path.freehand`
@@ -129,6 +412,31 @@ erase the parts of selected paths under the drag → \{ids\}
 
 fit a freehand stroke → \{id\}
 
+<Example title="A freehand pencil stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.freehand",
+    points=[[40, 120], [70, 80], [100, 70], [130, 100], [160, 130], [190, 130], [220, 100], [250, 70], [280, 80]],
+)
+```
+
+<Shot name="ref/path-freehand" small alt="The result of path.freehand" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Add Anchor Point [#path-insertAnchor]
 
 `path.insertAnchor`
@@ -136,6 +444,31 @@ fit a freehand stroke → \{id\}
 ```text
 {id, subpath, segment, t: 0..1}
 ```
+
+<Example title="Add an anchor halfway along a segment">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.insertAnchor", id=line, subpath=0, segment=0, t=0.5)
+```
+
+Returns:
+
+```json
+{"anchor": 1}
+```
+
+</Example>
 
 ### Join [#path-join]
 
@@ -147,6 +480,33 @@ fit a freehand stroke → \{id\}
 
 join two open paths' nearest endpoints, or close a single open path
 
+<Example title="Join two open paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+a = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+b = s.ex(
+    "path.create",
+    anchors=[dict(x=200, y=150), dict(x=280, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.set", ids=[a, b])
+s.ex("path.join")
+```
+
+<Shot name="ref/path-join" small alt="The result of path.join" />
+
+</Example>
+
 ### Join [#path-joinScrub]
 
 `path.joinScrub`
@@ -156,6 +516,39 @@ join two open paths' nearest endpoints, or close a single open path
 ```
 
 join the open-path endpoints scrubbed over → \{id\}
+
+<Example title="Join two endpoints by scrubbing over them">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+a = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=150, y=60)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+b = s.ex(
+    "path.create",
+    anchors=[dict(x=170, y=60), dict(x=280, y=150)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.set", ids=[a, b])
+s.ex("path.joinScrub", points=[[140, 70], [160, 55], [180, 70]], tolerance=15)
+```
+
+<Shot name="ref/path-joinScrub" small alt="The result of path.joinScrub" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
 
 ### Knife [#path-knife]
 
@@ -167,6 +560,33 @@ join the open-path endpoints scrubbed over → \{id\}
 
 cut closed shapes (selected, or all when nothing is selected) along the polyline → \{ids\}
 
+<Example title="Cut the rectangle in two">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("path.knife", points=[[60, 30], [120, 140]])
+```
+
+<Shot name="ref/path-knife" small alt="The result of path.knife" />
+
+Returns:
+
+```json
+{"ids": [2, 4]}
+```
+
+</Example>
+
 ### Line Cut [#path-lineCut]
 
 `path.lineCut`
@@ -176,6 +596,34 @@ cut closed shapes (selected, or all when nothing is selected) along the polyline
 ```
 
 split the selected paths and compound paths along the line through both points, extended across the art: filled shapes become their pieces on each side (holes kept), open paths split where they cross; as one undo step → \{ids, removed: 0\}
+
+<Example title="Split both shapes along a line">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("path.lineCut", from=[20, 40], to=[300, 140])
+```
+
+<Shot name="ref/path-lineCut" small alt="The result of path.lineCut" />
+
+Returns:
+
+```json
+{"ids": [2, 4, 3, 5], "removed": 0}
+```
+
+</Example>
 
 ### Mirror & Cut [#path-mirrorCut]
 
@@ -187,6 +635,35 @@ split the selected paths and compound paths along the line through both points, 
 
 cut the selected paths and compound paths at the axis, reflect the kept half across it and join both halves into one closed shape (open paths are joined where they meet the axis); art wholly on the other side is deleted, as one undo step → \{ids, removed\}
 
+<Example title="Mirror the left half of a shape">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+p = s.ex(
+    "path.create",
+    anchors=[dict(x=80, y=40), dict(x=240, y=70), dict(x=220, y=170), dict(x=100, y=150)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[p])
+s.ex("path.mirrorCut", axis="vertical", from=[160, 100], keep="left")
+```
+
+<Shot name="ref/path-mirrorCut" small alt="The result of path.mirrorCut" />
+
+Returns:
+
+```json
+{"ids": [2], "removed": 0}
+```
+
+</Example>
+
 ### Move Anchors [#path-moveAnchors]
 
 `path.moveAnchors`
@@ -196,6 +673,29 @@ cut the selected paths and compound paths at the axis, reflect the kept half acr
 ```
 
 move direct-selected anchors (whole paths if fully selected)
+
+<Example title="Move one selected anchor">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.anchors", id=hex, anchors=[[0, 0]], mode="set")
+s.ex("path.moveAnchors", dx=0, dy=40)
+```
+
+<Shot name="ref/path-moveAnchors" small alt="The result of path.moveAnchors" />
+
+</Example>
 
 ### Rectangle Cut [#path-rectCut]
 
@@ -207,6 +707,34 @@ move direct-selected anchors (whole paths if fully selected)
 
 or \{from: [x,y], to: [x,y]\} (opposite corners) crop the selected paths and compound paths to the rectangle as real geometry (not a clipping mask): filled shapes are intersected with it, open paths keep their parts inside, art wholly outside is deleted; as one undo step → \{ids, removed\}
 
+<Example title="Crop the circle to a rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("path.rectCut", rect=[180, 50, 50, 80])
+```
+
+<Shot name="ref/path-rectCut" small alt="The result of path.rectCut" />
+
+Returns:
+
+```json
+{"ids": [3], "removed": 0}
+```
+
+</Example>
+
 ### Delete Anchor Point [#path-removeAnchor]
 
 `path.removeAnchor`
@@ -216,6 +744,34 @@ or \{from: [x,y], to: [x,y]\} (opposite corners) crop the selected paths and com
 ```
 
 remove one anchor, re-fitting the curve
+
+<Example title="Remove one anchor of a hexagon">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("path.removeAnchor", id=hex, subpath=0, anchor=0)
+```
+
+<Shot name="ref/path-removeAnchor" small alt="The result of path.removeAnchor" />
+
+Returns:
+
+```json
+{"removedObject": false}
+```
+
+</Example>
 
 ### Remove Anchor Points [#path-removeAnchors]
 
@@ -227,6 +783,35 @@ remove one anchor, re-fitting the curve
 
 remove the direct-selected anchors without opening their paths, refitting the curve round each → \{removedObjects\}
 
+<Example title="Remove two selected anchors">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+hex = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.anchors", id=hex, anchors=[[0, 0], [0, 3]], mode="set")
+s.ex("path.removeAnchors")
+```
+
+<Shot name="ref/path-removeAnchors" small alt="The result of path.removeAnchors" />
+
+Returns:
+
+```json
+{"removedObjects": 0}
+```
+
+</Example>
+
 ### Reshape [#path-reshape]
 
 `path.reshape`
@@ -236,6 +821,27 @@ remove the direct-selected anchors without opening their paths, refitting the cu
 ```
 
 Reshape tool: grab the path at (x, y) (adding an anchor there unless one is within tol) and drag it by (dx, dy); nearby anchors follow with a smooth falloff over radius (default: half the subpath's size)
+
+<Example title="Drag the middle of a straight path upwards">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=140), dict(x=280, y=140)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.reshape", id=line, x=160, y=140, dx=0, dy=-90, radius=120)
+```
+
+<Shot name="ref/path-reshape" small alt="The result of path.reshape" />
+
+</Example>
 
 ### Reshape Segment [#path-reshapeSegment]
 
@@ -247,6 +853,27 @@ Reshape tool: grab the path at (x, y) (adding an anchor there unless one is with
 
 bend a segment so the point at t moves by (dx, dy)
 
+<Example title="Bend a straight segment">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=140), dict(x=280, y=140)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.reshapeSegment", id=line, subpath=0, segment=0, t=0.5, dx=0, dy=-90)
+```
+
+<Shot name="ref/path-reshapeSegment" small alt="The result of path.reshapeSegment" />
+
+</Example>
+
 ### Reverse Path Direction [#path-reverse]
 
 `path.reverse` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Reverse Path Direction</Ui></Click>
@@ -256,6 +883,31 @@ bend a segment so the point at t moves by (dx, dy)
 ```
 
 the paths in ids or the selection (groups and compound paths: the paths inside), as one undo step → \{changed: paths\}
+
+<Example title="Reverse the direction of a path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("path.reverse", ids=[rect])
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
 
 ### Set Anchors [#path-setAnchors]
 
@@ -267,6 +919,32 @@ the paths in ids or the selection (groups and compound paths: the paths inside),
 
 replace a path's geometry
 
+<Example title="Replace a path's geometry with a triangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+p = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=30), dict(x=220, y=65), dict(x=220, y=135), dict(x=160, y=170), dict(x=100, y=135), dict(x=100, y=65)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex(
+    "path.setAnchors",
+    id=p,
+    subpaths=[dict(anchors=[dict(x=160, y=30), dict(x=250, y=170), dict(x=70, y=170)], closed=True)],
+)
+```
+
+<Shot name="ref/path-setAnchors" small alt="The result of path.setAnchors" />
+
+</Example>
+
 ### Fill Rule [#path-setFillRule]
 
 `path.setFillRule`
@@ -277,6 +955,34 @@ replace a path's geometry
 
 the fill rule of the paths and compound paths in ids or the selection (groups: those inside), as one undo step → \{changed\}
 
+<Example title="Even-odd fill leaves the centre of a star empty">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+star = s.ex(
+    "path.create",
+    anchors=[dict(x=160, y=20), dict(x=207, y=165), dict(x=84, y=75), dict(x=236, y=75), dict(x=113, y=165)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("path.setFillRule", rule="evenOdd", ids=[star])
+```
+
+<Shot name="ref/path-setFillRule" small alt="The result of path.setFillRule" />
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Move Direction Handle [#path-setHandle]
 
 `path.setHandle`
@@ -284,6 +990,27 @@ the fill rule of the paths and compound paths in ids or the selection (groups: t
 ```text
 {id, subpath, anchor, which: "in"|"out", x, y, independent?: bool}
 ```
+
+<Example title="Pull out a direction handle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=160, y=60), dict(x=280, y=150)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.setHandle", id=line, subpath=0, anchor=1, which="out", x=240, y=20)
+```
+
+<Shot name="ref/path-setHandle" small alt="The result of path.setHandle" />
+
+</Example>
 
 ### Smooth [#path-smoothRegion]
 
@@ -295,6 +1022,39 @@ the fill rule of the paths and compound paths in ids or the selection (groups: t
 
 smooth selected paths near the drag → \{ids, before, after\}
 
+<Example title="Smooth a zigzag">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+zz = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=100), dict(x=70, y=70), dict(x=100, y=130), dict(x=130, y=70), dict(x=160, y=130), dict(x=190, y=70), dict(x=220, y=130), dict(x=250, y=70), dict(x=280, y=100)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("select.set", ids=[zz])
+s.ex(
+    "path.smoothRegion",
+    points=[[40, 100], [160, 100], [280, 100]],
+    radius=40,
+    fidelity=30,
+)
+```
+
+<Shot name="ref/path-smoothRegion" small alt="The result of path.smoothRegion" />
+
+Returns:
+
+```json
+{"ids": [2], "before": 9, "after": 7}
+```
+
+</Example>
+
 ### Split Path [#path-split]
 
 `path.split`
@@ -304,3 +1064,28 @@ smooth selected paths near the drag → \{ids, before, after\}
 ```
 
 or \{id, subpath, anchor\}: closed paths open there, open paths become two → \{ids\}
+
+<Example title="Split an open path in two">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=150), dict(x=120, y=50), dict(x=200, y=150), dict(x=280, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.split", id=line, subpath=0, anchor=2)
+```
+
+Returns:
+
+```json
+{"ids": [2, 3]}
+```
+
+</Example>

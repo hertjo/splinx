@@ -15,6 +15,31 @@ description: "The threeD.* commands: what each takes and returns, where it is in
 
 give the 3D solids and planes a material preset in one undo step: its material options (material, roughness, opacity, subsurface, emission, dispersion, surface detail; the ones it doesn't set back to their defaults) and its fill colour where the preset has one; a selected scene's solids all take it → \{ids, preset\}
 
+<Example title="A block in polished gold">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+s.ex("threeD.applyMaterial", preset="gold", ids=[block])
+```
+
+<Shot name="ref/threeD-applyMaterial" small alt="The result of threeD.applyMaterial" />
+
+Returns:
+
+```json
+{"ids": [2], "preset": "gold"}
+```
+
+</Example>
+
 ### 3D Boolean [#threeD-boolean]
 
 `threeD.boolean`
@@ -24,6 +49,33 @@ give the 3D solids and planes a material preset in one undo step: its material o
 ```
 
 combine 3D solids into one, live: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour. Several solids (Extrude, Revolve, Inflate, models) are grouped into a 3D scene that combines them; a selected scene takes the boolean, "none" turns it off. One undo step; the solids stay editable and the result follows them → \{id (the scene), op\}
+
+<Example title="Drill a round hole through a block">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+block = s.ex("shape.rectangle", x=100, y=70, width=120, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=40))
+drill = s.ex("shape.ellipse", x=135, y=85, width=50, height=50)["id"]
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=80, offsetZ=20))
+s.ex("threeD.boolean", op="subtract", ids=[block, drill])
+```
+
+<Shot name="ref/threeD-boolean" small alt="The result of threeD.boolean" />
+
+Returns:
+
+```json
+{"id": 4, "op": "subtract"}
+```
+
+</Example>
 
 ### Export 3D [#threeD-export]
 
@@ -35,6 +87,29 @@ combine 3D solids into one, live: union merges them, subtract cuts the others ou
 
 write the selected 3D solids and scenes (their solids at the ray tracer's detail, colours and materials: metal, roughness, glass and water transmitting with their index of refraction, glow as emission; a scene's flat art as thin sheets; melted water is left out) as one 3D file for other apps, centred on the origin, +Y up → with path: \{path, format, files: [path…] (OBJ also writes &lt;stem&gt;.mtl beside it), solids, triangles\}; without: \{format, dataBase64, mtl? (OBJ's material library, text), solids, triangles\}
 
+<Example title="Write a solid as a glTF file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+s.ex("threeD.export", path="/tmp/sx-docs/threeD/block.glb", ids=[block])
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs/threeD/block.glb", "format": "glb", "files": ["/tmp/sx-docs/threeD/block.glb"], "solids": 1, "triangles": 12}
+```
+
+</Example>
+
 ### 3D Material Presets [#threeD-materialPresets]
 
 `threeD.materialPresets`
@@ -44,3 +119,20 @@ write the selected 3D solids and scenes (their solids at the ray tracer's detail
 ```
 
 → \{presets: [\{id, name, group (Metal, Glass, Plastic, Natural, Light), color (#RRGGBB, or null: the object keeps its colour), params (the 3D effect options it sets)\}]\}
+
+<Example title="The material presets">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("threeD.materialPresets")
+```
+
+Returns:
+
+```json
+{"presets": [{"id": "chrome", "name": "Chrome", "group": "Metal", "color": "#E8ECF4", "params": {"material": "metal", "roughness": 4}}, {"id": "gold", "name": "Polished Gold", "group": "Metal", "color": "#E2B04A", "params": {"material": "metal", "roughness": 10}}, {"id": "brushed-steel", "name": "Brushed Steel", "group": "Metal", "color": "#C9CDD4", "params": {"material": "metal", "roughness": 26, "detail": {"pattern": "brushed", "scale": 5, "bump": 30, "roughness": 20}}}, {"id": "hammered-copper", "name": "Hammered Copper", "group": "Metal", "color": "#D98A5A", "params": {"material": "metal", …
+```
+
+</Example>

@@ -124,6 +124,12 @@ def var_key(var: str) -> tuple[str, str]:
 
 
 def call_src(var, cmd, params) -> str:
+    if "command" in params:  # clashes with s.ex's own first argument: the raw call
+        line = f's.call("engine.execute", {{"command": {json.dumps(cmd)}, "params": {py(params)}}})'
+        if var:
+            name, key = var_key(var)
+            line = f'{name} = {line}[{json.dumps(key)}]'
+        return line
     args = ", ".join([json.dumps(cmd)] + [f"{k}={py(x)}" if k.isidentifier() else f"**{{{json.dumps(k)}: {py(x)}}}" for k, x in params.items()])
     line = f's.ex({args})'
     if len(line) + (len(var) + 10 if var else 0) > 92:
@@ -156,6 +162,12 @@ def load_examples() -> dict[str, dict]:
         spec = importlib.util.spec_from_file_location(f"ex_{f.stem}", f)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        for k, v in getattr(mod, "FIXTURES", {}).items():
+            if k in FIXTURES:
+                raise SystemExit(f"{f.name}: fixture {k} exists already (name file fixtures after their area: '{f.stem}-…')")
+            FIXTURES[k] = v
+            if getattr(mod, "FIXTURE_NOTES", {}).get(k):
+                FIXTURE_NOTES[k] = mod.FIXTURE_NOTES[k]
         for k, v in mod.EXAMPLES.items():
             if k in out:
                 raise SystemExit(f"{f.name}: {k} has an example already")
@@ -169,13 +181,13 @@ def run_example(cli: str, cid: str, ex: dict) -> dict:
     env: dict = {}
     try:
         for var, cmd, params in FIXTURES[ex.get("fixture", "blank")]:
-            r = s.ex(cmd, **resolve(params, env))
+            r = s.call("engine.execute", {"command": cmd, "params": resolve(params, env)})
             if var:
                 env[var] = r["id"]
         result = None
         for step in ex["calls"]:
             var, cmd, params = (step if len(step) == 3 else (None, *step))
-            r = s.ex(cmd, **resolve(params, env))
+            r = s.call("engine.execute", {"command": cmd, "params": resolve(params, env)})
             if var:
                 name, key = var_key(var)
                 env[name] = r[key]
@@ -190,6 +202,10 @@ def run_example(cli: str, cid: str, ex: dict) -> dict:
                 pic = base64.b64decode(e["dataBase64"])
             except Exception:  # no document: nothing to show
                 pic = None
+        support = os.environ.get("SPLINX_SUPPORT_DIR", "")
+        if support and result is not None:
+            # where the reader's own files go, not the scratch folder the example ran in
+            result = json.loads(json.dumps(result).replace(support, "~/Library/Application Support/Splinx"))
         return {"ok": True, "result": result, "picture": pic}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e).split(" failed at ")[-1][:400]}
@@ -311,6 +327,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--only", help="run the examples of these areas only (comma separated)")
+    ap.add_argument("--try", dest="try_", help="run the examples of these areas, print each result, write nothing")
     a = ap.parse_args()
     cli = os.environ.get("SPLINX_CLI") or str(REPO / "target" / "release" / "splinx-cli")
     # examples that save (templates, inserts, preferences) write into a scratch support folder, never the reader's
@@ -332,6 +349,28 @@ def main():
             menus[e["command"]] = e
 
     examples = load_examples()
+    if a.try_:
+        areas = set(a.try_.split(","))
+        ok = bad = 0
+        for cid, ex in sorted(examples.items()):
+            if cid.split(".")[0] not in areas:
+                continue
+            r = run_example(cli, cid, ex)
+            if r["ok"]:
+                ok += 1
+                res = json.dumps(r["result"], ensure_ascii=False)[:160]
+                print(f"  ok   {cid}  picture={'yes' if r['picture'] else 'no'}  → {res}")
+                if r["picture"] and os.environ.get("SX_TRY_PICTURES"):
+                    d = Path(os.environ["SX_TRY_PICTURES"])
+                    d.mkdir(parents=True, exist_ok=True)
+                    (d / f"{anchor(cid)}.webp").write_bytes(webp(r["picture"]))
+            else:
+                bad += 1
+                print(f"  FAIL {cid}: {r['error']}")
+        ids = {c["id"] for c in cmds if c["id"].split(".")[0] in areas}
+        missing = sorted(ids - set(examples))
+        print(f"{ok} ok, {bad} failing, {len(missing)} without an example" + (": " + ", ".join(missing) if missing else ""))
+        sys.exit(1 if bad else 0)
     only = set(a.only.split(",")) if a.only else None
     old = json.loads((DATA / "examples.json").read_text()) if (DATA / "examples.json").exists() else {}
     results, failures = {}, []

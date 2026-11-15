@@ -15,6 +15,31 @@ description: "The attributes.* commands: what each takes and returns, where it i
 
 → \{ids, overprintFill, overprintStroke, showCenter, imageMap: "none"|"rectangle"|"polygon", url, note, fillRule: "nonZero"|"evenOdd" (of the paths and compound paths in them), reversed (their subpaths run counter-clockwise on screen: Reverse Path Direction On), recentUrls: [newest first]\} the Attributes panel's values for `ids` or the selection, overprint aimed as object.setOverprint aims; a value is null where they differ (or nothing has a fill, stroke or path)
 
+<Example title="The Attributes panel's values for a shape">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("attributes.info", ids=[rect])
+```
+
+Returns:
+
+```json
+{"ids": [2], "overprintFill": false, "overprintStroke": false, "showCenter": true, "imageMap": "none", "url": "", "note": "", "fillRule": "nonZero", "reversed": false, "recentUrls": []}
+```
+
+</Example>
+
 ### Attributes [#attributes-set]
 
 `attributes.set`
@@ -24,3 +49,34 @@ description: "The attributes.* commands: what each takes and returns, where it i
 ```
 
 set the Attributes panel's values on ids or the selection, as one undo step; a URL given joins the recent URLs (attributes.info) → \{changed: objects\}
+
+<Example title="Give a shape a link and a note">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "attributes.set",
+    ids=[rect],
+    url="https://example.com",
+    note="Step one",
+    showCenter=True,
+)
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>

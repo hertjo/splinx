@@ -15,6 +15,26 @@ description: "The prefs.* commands: what each takes and returns, where it is in 
 
 → the value of one preference (or preference group: eyedropper), or \{prefs: \{…all…\}\}
 
+<Example title="Read one preference">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("prefs.get", key="unitsGeneral")
+```
+
+Returns:
+
+```json
+"points"
+```
+
+</Example>
+
 ### List Preferences [#prefs-list]
 
 `prefs.list`
@@ -24,6 +44,26 @@ description: "The prefs.* commands: what each takes and returns, where it is in 
 ```
 
 → [\{key, category, section, label, kind, value, …\}] every preference
+
+<Example title="Every preference">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("prefs.list")
+```
+
+Returns:
+
+```json
+[{"key": "keyboardIncrement", "category": "General", "section": "", "label": "Keyboard Increment", "value": 1.0, "kind": "number", "min": 0.001, "max": 1296.0, "unit": "pt", "measure": "general"}, {"key": "constrainAngle", "category": "General", "section": "", "label": "Constrain Angle", "value": 0.0, "kind": "number", "min": -360.0, "max": 360.0, "unit": "°"}, {"key": "cornerRadius", "category": "General", "section": "", "label": "Corner Radius", "value": 12.0, "kind": "number", "min": 0.0, "max": 1296.0, "unit": "pt", "measure": "general"}, {"key": "pasteOffset", "category": "General", "sect …
+```
+
+</Example>
 
 ### Reset Preferences [#prefs-reset]
 
@@ -35,6 +75,27 @@ description: "The prefs.* commands: what each takes and returns, where it is in 
 
 reset one category (or everything) to defaults
 
+<Example title="Go back to the default preferences">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("prefs.set", key="unitsGeneral", value="Millimeters")
+s.ex("prefs.reset")
+```
+
+Returns:
+
+```json
+{"prefs": {"keyboardIncrement": 1.0, "constrainAngle": 0.0, "cornerRadius": 12.0, "disableAutoAddDelete": false, "usePreciseCursors": false, "showToolTips": true, "antiAliasedArtwork": true, "selectSameTintPercent": false, "showHomeScreen": true, "usePreviewBounds": false, "displayPrintSize": false, "doubleClickToIsolate": true, "transformPatternTiles": false, "scaleCorners": false, "scaleStrokes": false, "zoomWithMouseWheel": false, "pasteOffset": 10.0, "selectionTolerance": 3.0, "objectSelectionByPathOnly": false, "snapToPointTolerance": 2.0, "ctrlClickSelectsBehind": true, "zoomToSelection" …
+```
+
+</Example>
+
 ### Set Preference [#prefs-set]
 
 `prefs.set`
@@ -44,3 +105,23 @@ reset one category (or everything) to defaults
 ```
 
 or \{values: \{key: value, …\}\} set preferences (validated; see prefs.list; lengths in pt or strings with a unit; unitsGeneral also sets the active document's units, one undo step; the eyedropper group takes a partial object, as eyedropper.setOptions)
+
+<Example title="Use millimetres everywhere">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("prefs.set", key="unitsGeneral", value="Millimeters")
+```
+
+Returns:
+
+```json
+{"unitsGeneral": "millimeters"}
+```
+
+</Example>

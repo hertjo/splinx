@@ -15,6 +15,37 @@ description: "The effect.* commands: what each takes and returns, where it is in
 
 append a live effect to each selected object's appearance (a group's or layer's apply to its members as one piece: one combined shadow; a Pathfinder effect, which combines a group's contents, groups several loose selected objects first, in the same undo step) → \{ids, index, item, grouped?\}
 
+<Example title="A drop shadow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
+```
+
+<Shot name="ref/effect-apply" small alt="The result of effect.apply" />
+
+Returns:
+
+```json
+{"ids": [2], "index": 0, "item": null}
+```
+
+</Example>
+
 ### Duplicate Effect [#effect-duplicate]
 
 `effect.duplicate`
@@ -24,6 +55,38 @@ append a live effect to each selected object's appearance (a group's or layer's 
 ```
 
 insert a copy of the effect right after it → \{ids\}
+
+<Example title="Twist twice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.star",
+    cx=160,
+    cy=100,
+    radius1=80,
+    radius2=40,
+    points=6,
+    appearance=dict(fill="#FAB005", stroke="#E8590C", width=2),
+)
+s.ex("effect.apply", effect="distort.twist", params=dict(angle=25))
+s.ex("effect.duplicate", index=0)
+```
+
+<Shot name="ref/effect-duplicate" small alt="The result of effect.duplicate" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Expand Appearance [#effect-expandAppearance]
 
@@ -35,6 +98,37 @@ insert a copy of the effect right after it → \{ids\}
 
 turn each object's appearance into objects: every fill and stroke becomes an object of its own (strokes outlined, brushed strokes their brush art) grouped in paint order under the object's id and transparency, geometry effects are baked, raster effects become an embedded image (shadows and outer glows below the art; blur, feather and inner glow replace it), type with effects or fills of its own is outlined; Crop Marks become a group of the object and its marks; a group's or layer's own fills and strokes become objects among its members, which are expanded too. Hidden fills, strokes and effects are dropped. Enabled when a selected or targeted object's appearance isn't basic (`ids` then pick which objects) → \{ids\}
 
+<Example title="Turn a roughened outline into paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.ellipse",
+    x=90,
+    y=30,
+    width=140,
+    height=140,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)
+s.ex("effect.apply", effect="distort.roughen", params=dict(size=4, detail=8))
+s.ex("effect.expandAppearance")
+```
+
+<Shot name="ref/effect-expandAppearance" small alt="The result of effect.expandAppearance" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Effects [#effect-list]
 
 `effect.list`
@@ -44,6 +138,36 @@ turn each object's appearance into objects: every fill and stroke becomes an obj
 ```
 
 → \{catalog: [\{id, label, menu, params, defaults, raster, lengths: \{always, absolute (while relative is false)\} (distance params Scale Strokes & Effects scales)\}] (installed effect plug-ins last: id plugin.&lt;plug-in id&gt;, menu Effect › Plug-ins), applied: [\{id, effects, items: [\{index, kind: fill|stroke, effects\}]\}], activeItem\} for the selection
+
+<Example title="The effects, and those applied">
+
+```python
+from splinx import Session
+
+s = Session()
+# a sky card with a drop shadow, selected
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
+
+s.ex("effect.list")
+```
+
+Returns:
+
+```json
+{"catalog": [{"id": "convertToShape.rectangle", "label": "Rectangle…", "menu": ["Effect", "Convert to Shape"], "params": "{relative: bool (true), extraW: pt (18), extraH: pt (18), width: pt (absolute, 100), height: pt (absolute, 100)}", "defaults": {"relative": true, "extraW": 18.0, "extraH": 18.0, "width": 100.0, "height": 100.0}, "raster": false, "lengths": {"always": ["extraW", "extraH", "width", "height"], "absolute": []}}, {"id": "convertToShape.roundedRectangle", "label": "Rounded Rectangle…", "menu": ["Effect", "Convert to Shape"], "params": "{relative: bool (true), extraW: pt (18), ext …
+```
+
+</Example>
 
 ### Move Effect [#effect-move]
 
@@ -55,6 +179,39 @@ turn each object's appearance into objects: every fill and stroke becomes an obj
 
 reorder an effect or move it between the object and its fills/strokes, as one undo step → \{ids, index, item\}
 
+<Example title="Put the shadow after the warp">
+
+```python
+from splinx import Session
+
+s = Session()
+# a sky card with a drop shadow, selected
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
+
+s.ex("effect.apply", effect="warp.arc", params=dict(bend=40))
+s.ex("effect.move", from=0, to=1)
+```
+
+<Shot name="ref/effect-move" small alt="The result of effect.move" />
+
+Returns:
+
+```json
+{"ids": [2], "index": 1, "item": null}
+```
+
+</Example>
+
 ### Remove Effect [#effect-remove]
 
 `effect.remove`
@@ -65,6 +222,39 @@ reorder an effect or move it between the object and its fills/strokes, as one un
 
 → \{ids\}
 
+<Example title="Remove the shadow, keep the roughening">
+
+```python
+from splinx import Session
+
+s = Session()
+# a sky card with a drop shadow, selected
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
+
+s.ex("effect.apply", effect="distort.roughen", params=dict(size=3, detail=12))
+s.ex("effect.remove", index=0)
+```
+
+<Shot name="ref/effect-remove" small alt="The result of effect.remove" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Effect Options [#effect-setParams]
 
 `effect.setParams`
@@ -74,3 +264,35 @@ reorder an effect or move it between the object and its fills/strokes, as one un
 ```
 
 → \{ids\}
+
+<Example title="Move the shadow and make it softer">
+
+```python
+from splinx import Session
+
+s = Session()
+# a sky card with a drop shadow, selected
+s.ex("file.new", width=320, height=200)
+card = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=45,
+    width=180,
+    height=110,
+    radius=12,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=8, y=8, blur=6, opacity=60))
+
+s.ex("effect.setParams", index=0, params=dict(x=-12, y=14, blur=12, color="#3B5BDB"))
+```
+
+<Shot name="ref/effect-setParams" small alt="The result of effect.setParams" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>

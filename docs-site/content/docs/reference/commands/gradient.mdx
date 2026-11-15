@@ -14,3 +14,31 @@ description: "The gradient.* commands: what each takes and returns, where it is 
 ```
 
 select a stop of the gradient behind the active proxy (the first selected object's, else the default paint): the stop the Gradient tool's annotator, the Gradient and Color panels and Delete/arrow keys act on → \{index\}
+
+<Example title="Select the middle stop, then recolour it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("shape.rectangle", x=30, y=50, width=260, height=100, appearance=dict(stroke=None))
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="linear", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=0.5, color="#FFFFFF"), dict(offset=1, color="#3B5BDB")]),
+)
+s.ex("gradient.selectStop", index=1)
+s.ex("paint.sampleColor", color="#FAB005", stop=1)
+```
+
+<Shot name="ref/gradient-selectStop" small alt="The result of gradient.selectStop" />
+
+Returns:
+
+```json
+{"index": 1}
+```
+
+</Example>

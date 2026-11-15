@@ -15,6 +15,32 @@ description: "The template.* commands: what each takes and returns, where it is 
 
 remove one of your saved templates → \{path\}
 
+<Example title="Remove one of your templates">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+saved = s.ex("template.save", name="Two shapes")["path"]
+s.ex("template.delete", path=saved)
+```
+
+Returns:
+
+```json
+{"path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate"}
+```
+
+</Example>
+
 ### Templates [#template-list]
 
 `template.list`
@@ -24,6 +50,26 @@ remove one of your saved templates → \{path\}
 ```
 
 → \{templates: [\{id, name, size, animated, duration?\}], looks: [\{id, name, colors\}], mine: [\{name, path, modified (unix s)\}] (the ones saved with template.save, newest first)\} the starting figures template.new opens
+
+<Example title="The starting figures and looks">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("template.list")
+```
+
+Returns:
+
+```json
+{"templates": [{"id": "fourier", "name": "Fourier series", "size": "16 : 9 · 10 s", "animated": true, "duration": 10.0}, {"id": "results", "name": "Results plot", "size": "241 × 180", "animated": false, "duration": null}, {"id": "two-panel", "name": "Two panels", "size": "506 × 200", "animated": false, "duration": null}, {"id": "pipeline", "name": "Pipeline", "size": "397 × 200", "animated": false, "duration": null}, {"id": "network", "name": "Network", "size": "241 × 180", "animated": false, "duration": null}, {"id": "descent", "name": "Gradient descent", "size": "16 : 9 · 8 s", "animated": t …
+```
+
+</Example>
 
 ### New from Template [#template-new]
 
@@ -35,6 +81,25 @@ remove one of your saved templates → \{path\}
 
 or \{path: one of template.list's mine\} a new document with a figure laid out on it in that Look (results plot, two panels, pipeline, network, slide, poster, bar chart, attention map, surface, derivation, timeline, molecule; animated: fourier, descent, circle-sine), every part editable, the animations keyframed; a saved template opens as a new untitled copy → \{template, look\} or \{path, index\}
 
+<Example title="A results plot">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("template.new", template="results")
+```
+
+<Shot name="ref/template-new" small alt="The result of template.new" />
+
+Returns:
+
+```json
+{"template": "results", "look": "splinx"}
+```
+
+</Example>
+
 ### Save to My Templates [#template-save]
 
 `template.save` · <Click><Ui kind="menu">File</Ui><Ui>Save to My Templates…</Ui></Click>
@@ -44,3 +109,28 @@ or \{path: one of template.list's mine\} a new document with a figure laid out o
 ```
 
 the active document saved as one of your templates (in the Splinx support folder's Templates; a template of the same name is replaced): it shows on the Home screen with the built-in ones and opens as a new untitled copy (template.new \{path\}) → \{name, path\}
+
+<Example title="Keep a document as your template">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("template.save", name="Two shapes")
+```
+
+Returns:
+
+```json
+{"name": "Two shapes", "path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate"}
+```
+
+</Example>

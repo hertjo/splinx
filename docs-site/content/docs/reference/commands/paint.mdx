@@ -15,6 +15,34 @@ description: "The paint.* commands: what each takes and returns, where it is in 
 
 replace the active proxy's colours by their complements ((highest + lowest) − each component, over RGB or CMY; grey unchanged) keeping each colour's model; honours the Appearance panel's active item as paint.invert does; with nothing selected, the default → \{changed\}
 
+<Example title="Complement the fills">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("paint.complement", stroke=False)
+```
+
+<Shot name="ref/paint-complement" small alt="The result of paint.complement" />
+
+Returns:
+
+```json
+{"changed": 2}
+```
+
+</Example>
+
 ### Default Fill and Stroke [#paint-default]
 
 `paint.default` · <Kbd>{"D"}</Kbd>
@@ -24,6 +52,28 @@ replace the active proxy's colours by their complements ((highest + lowest) − 
 ```
 
 white fill and 1 pt black stroke for the selection and the defaults; type gets black fill and no stroke
+
+<Example title="Back to white fill, black stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("paint.default")
+```
+
+<Shot name="ref/paint-default" small alt="The result of paint.default" />
+
+</Example>
 
 ### Gradient [#paint-editGradient]
 
@@ -35,6 +85,39 @@ white fill and 1 pt black stroke for the selection and the defaults; type gets b
 
 edit the gradient in place (keeps its placement); solid/none paints become the default gradient
 
+<Example title="Recolour and turn a gradient">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue, pink and amber linear gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="linear", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=0.5, color="#E64980"), dict(offset=1, color="#FAB005")]),
+)
+
+s.ex("select.set", ids=[rect])
+s.ex(
+    "paint.editGradient",
+    stops=[dict(offset=0, color="#0B7285"), dict(offset=1, color="#C3FAE8")],
+    angle=90,
+)
+```
+
+<Shot name="ref/paint-editGradient" small alt="The result of paint.editGradient" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Add Freeform Line [#paint-freeform-addLine]
 
 `paint.freeform.addLine`
@@ -44,6 +127,43 @@ edit the gradient in place (keeps its placement); solid/none paints become the d
 ```
 
 join points with a smooth line through them, in order → \{line\}
+
+<Example title="Join three points with a line">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+p1 = s.ex("paint.freeform.addPoint", at=[70, 130], color="#FAB005")["index"]
+p2 = s.ex("paint.freeform.addPoint", at=[160, 70], color="#E64980", line=False)["index"]
+p3 = s.ex(
+    "paint.freeform.addPoint",
+    at=[250, 130],
+    color="#FAB005",
+    line=False,
+)["index"]
+s.ex("paint.freeform.addLine", points=[p1, p2, p3])
+```
+
+<Shot name="ref/paint-freeform-addLine" small alt="The result of paint.freeform.addLine" />
+
+Returns:
+
+```json
+{"line": 0}
+```
+
+</Example>
 
 ### Add Freeform Point [#paint-freeform-addPoint]
 
@@ -55,6 +175,35 @@ join points with a smooth line through them, in order → \{line\}
 
 add a point to the freeform gradient (an unplaced one keeps its automatic points first) and select it → \{index\}
 
+<Example title="Add a warm point to a freeform gradient">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.freeform.addPoint", at=[220, 100], color="#FAB005", spread=0.2)
+```
+
+<Shot name="ref/paint-freeform-addPoint" small alt="The result of paint.freeform.addPoint" />
+
+Returns:
+
+```json
+{"index": 8}
+```
+
+</Example>
+
 ### Delete Freeform Point [#paint-freeform-deletePoint]
 
 `paint.freeform.deletePoint`
@@ -64,6 +213,37 @@ add a point to the freeform gradient (an unplaced one keeps its automatic points
 ```
 
 remove a point (never the last one); lines through it close up around it and lines left with one point go → \{index\}
+
+<Example title="Delete a point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.freeform.addPoint", at=[100, 100], color="#FAB005")
+s.ex("paint.freeform.addPoint", at=[220, 100], color="#E64980")
+s.ex("paint.freeform.deletePoint")
+```
+
+<Shot name="ref/paint-freeform-deletePoint" small alt="The result of paint.freeform.deletePoint" />
+
+Returns:
+
+```json
+{"index": 9}
+```
+
+</Example>
 
 ### Freeform Gradient [#paint-freeform-get]
 
@@ -75,6 +255,33 @@ remove a point (never the last one); lines through it close up around it and lin
 
 the freeform gradient behind the proxy of the first selected object → \{mode: points|lines, points: [\{at: [x,y] (document coordinates), color, opacity, spread\}], lines: [[index, …]], selected: index|null\}
 
+<Example title="Read a freeform gradient">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.freeform.get")
+```
+
+Returns:
+
+```json
+{"points": [{"at": [62.5, 75.0], "color": [0.23137255012989044, 0.35686275362968445, 0.8588235378265381], "opacity": 1.0, "spread": 0.0}, {"at": [127.5, 75.0], "color": [0.32212886214256287, 0.43977591395378113, 0.8761904835700989], "opacity": 1.0, "spread": 0.0}, {"at": [192.5, 75.0], "color": [0.4128851890563965, 0.5226891040802002, 0.8935574293136597], "opacity": 1.0, "spread": 0.0}, {"at": [257.5, 75.0], "color": [0.5036414861679077, 0.6056022644042969, 0.9109243750572205], "opacity": 1.0, "spread": 0.0}, {"at": [257.5, 125.0], "color": [0.594397783279419, 0.6885154247283936, 0.92829132080 …
+```
+
+</Example>
+
 ### Select Freeform Point [#paint-freeform-selectPoint]
 
 `paint.freeform.selectPoint`
@@ -84,6 +291,38 @@ the freeform gradient behind the proxy of the first selected object → \{mode: 
 ```
 
 select a point of the freeform gradient behind the active proxy (the first selected object's): the point the Gradient tool, the Gradient and Color panels and Delete act on → \{index\}
+
+<Example title="Select a point, then recolour it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+p = s.ex("paint.freeform.addPoint", at=[90, 100], color="#FAB005")["index"]
+s.ex("paint.freeform.addPoint", at=[230, 100], color="#E64980", line=False)
+s.ex("paint.freeform.selectPoint", index=p)
+s.ex("paint.freeform.setPoint", color="#12B886")
+```
+
+<Shot name="ref/paint-freeform-selectPoint" small alt="The result of paint.freeform.selectPoint" />
+
+Returns:
+
+```json
+{"index": 8}
+```
+
+</Example>
 
 ### Edit Freeform Point [#paint-freeform-setPoint]
 
@@ -95,6 +334,36 @@ select a point of the freeform gradient behind the active proxy (the first selec
 
 move or recolour a point of the freeform gradient → \{index\}
 
+<Example title="Move and recolour a point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.freeform.addPoint", at=[160, 100], color="#FAB005")
+s.ex("paint.freeform.setPoint", at=[240, 120], color="#E64980", spread=0.3)
+```
+
+<Shot name="ref/paint-freeform-setPoint" small alt="The result of paint.freeform.setPoint" />
+
+Returns:
+
+```json
+{"index": 8}
+```
+
+</Example>
+
 ### Split Freeform Line [#paint-freeform-splitLine]
 
 `paint.freeform.splitLine`
@@ -104,6 +373,44 @@ move or recolour a point of the freeform gradient → \{index\}
 ```
 
 add a point on a line there (colour, opacity and spread between the segment's ends) and select it → \{index\}
+
+<Example title="Add a point on a line">
+
+```python
+from splinx import Session
+
+s = Session()
+# a wide rectangle with a blue freeform gradient
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="freeform", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=1, color="#DDEFFA")]),
+)
+
+s.ex("select.set", ids=[rect])
+p1 = s.ex("paint.freeform.addPoint", at=[70, 100], color="#FAB005")["index"]
+p2 = s.ex(
+    "paint.freeform.addPoint",
+    at=[250, 100],
+    color="#E64980",
+    line=False,
+)["index"]
+l = s.ex("paint.freeform.addLine", points=[p1, p2])["line"]
+s.ex("paint.freeform.splitLine", line=l, segment=0, t=0.5)
+s.ex("paint.freeform.setPoint", color="#3B5BDB")
+```
+
+<Shot name="ref/paint-freeform-splitLine" small alt="The result of paint.freeform.splitLine" />
+
+Returns:
+
+```json
+{"index": 10}
+```
+
+</Example>
 
 ### Invert [#paint-invert]
 
@@ -115,6 +422,34 @@ add a point on a line there (colour, opacity and spread between the segment's en
 
 invert the active proxy's colours of the selection (or ids; groups recolour their contents) keeping each colour's model, as edit.colors.invert does; the Appearance panel's active fill/stroke item (appearance.setActiveItem) is inverted instead when it is of that kind and no ids are given; with nothing selected, invert the default → \{changed\}
 
+<Example title="Invert the fills">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("paint.invert", stroke=False)
+```
+
+<Shot name="ref/paint-invert" small alt="The result of paint.invert" />
+
+Returns:
+
+```json
+{"changed": 2}
+```
+
+</Example>
+
 ### Apply Last Color [#paint-lastColor]
 
 `paint.lastColor` · <Kbd>{","}</Kbd>
@@ -124,6 +459,30 @@ invert the active proxy's colours of the selection (or ids; groups recolour thei
 ```
 
 apply the last solid colour used (paint.recent lastColor) to the active proxy of the selection and the default
+
+<Example title="Reuse the last colour">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.setFill", color="#E64980")
+s.ex("select.set", ids=[circle])
+s.ex("paint.lastColor", stroke=False)
+```
+
+<Shot name="ref/paint-lastColor" small alt="The result of paint.lastColor" />
+
+</Example>
 
 ### Apply Last Gradient [#paint-lastGradient]
 
@@ -135,6 +494,33 @@ apply the last solid colour used (paint.recent lastColor) to the active proxy of
 
 apply the last gradient used (paint.recent lastGradient), fitted to each object, to the active proxy of the selection and the default
 
+<Example title="Reuse the last gradient">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="linear", stops=[dict(offset=0, color="#3B5BDB"), dict(offset=0.5, color="#E64980"), dict(offset=1, color="#FAB005")]),
+)
+s.ex("select.set", ids=[circle])
+s.ex("paint.lastGradient", stroke=False)
+```
+
+<Shot name="ref/paint-lastGradient" small alt="The result of paint.lastGradient" />
+
+</Example>
+
 ### None [#paint-none]
 
 `paint.none` · <Kbd>{"/"}</Kbd>
@@ -144,6 +530,31 @@ apply the last gradient used (paint.recent lastGradient), fitted to each object,
 ```
 
 set the active proxy (fill or stroke) to None
+
+<Example title="Remove the fill, keep the stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.ellipse",
+    x=90,
+    y=30,
+    width=140,
+    height=140,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=6),
+)
+s.ex("paint.toggleActive", fill=True)
+s.ex("paint.none")
+```
+
+<Shot name="ref/paint-none" small alt="The result of paint.none" />
+
+</Example>
 
 ### Fill and Stroke [#paint-proxies]
 
@@ -155,6 +566,32 @@ set the active proxy (fill or stroke) to None
 
 → \{fill, stroke: the paints the Fill/Stroke proxies show (the Appearance panel's active item for the proxy of its kind, else the first selected object's, a group's first painted object's, type: its first run's; else the defaults for new art), fillActive, fillMixed, strokeMixed: the selected objects' (or a selected group's contents') fills (strokes) differ, shown as a "?" proxy\}
 
+<Example title="What the Fill and Stroke proxies show">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.proxies")
+```
+
+Returns:
+
+```json
+{"fill": {"type": "solid", "color": {"model": "rgb", "r": 0.23137255012989044, "g": 0.35686275362968445, "b": 0.8588235378265381}}, "stroke": {"type": "solid", "color": {"model": "rgb", "r": 0.0, "g": 0.0, "b": 0.0}}, "fillActive": true, "fillMixed": false, "strokeMixed": false}
+```
+
+</Example>
+
 ### Recent Colors [#paint-recent]
 
 `paint.recent`
@@ -164,6 +601,31 @@ set the active proxy (fill or stroke) to None
 ```
 
 → \{colors: [\{hex, color\}] newest first (fed by every paint command and the eyedropper), lastColor: \{hex, color\}, lastGradient: gradient paint\}
+
+<Example title="The recent colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("paint.recent")
+```
+
+Returns:
+
+```json
+{"colors": [{"hex": "#1eaaf3", "color": {"model": "rgb", "r": 0.11764705926179886, "g": 0.6666666865348816, "b": 0.9529411792755127}}, {"hex": "#3b5bdb", "color": {"model": "rgb", "r": 0.23137255012989044, "g": 0.35686275362968445, "b": 0.8588235378265381}}], "lastColor": {"hex": "#1eaaf3", "color": {"model": "rgb", "r": 0.11764705926179886, "g": 0.6666666865348816, "b": 0.9529411792755127}}, "lastGradient": {"gradient": {"kind": "Linear", "stops": [{"offset": 0.0, "color": {"model": "rgb", "r": 1.0, "g": 1.0, "b": 1.0}, "opacity": 1.0, "midpoint": 0.5}, {"offset": 1.0, "color": {"model": "rgb …
+```
+
+</Example>
 
 ### Sample Color [#paint-sampleColor]
 
@@ -175,6 +637,28 @@ set the active proxy (fill or stroke) to None
 
 sample a colour into the active fill/stroke (and the selection); with `stop`, recolour that stop of the gradient behind the proxy instead (paint.editGradient)
 
+<Example title="Sample a colour into the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("paint.sampleColor", color="#E8590C")
+```
+
+<Shot name="ref/paint-sampleColor" small alt="The result of paint.sampleColor" />
+
+</Example>
+
 ### Fill [#paint-setFill]
 
 `paint.setFill`
@@ -184,6 +668,23 @@ sample a colour into the active fill/stroke (and the selection); with `stop`, re
 ```
 
 sets the selection's fill and the default (new art fits a gradient to itself)
+
+<Example title="Fill a rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("shape.rectangle", x=60, y=50, width=200, height=100)
+s.ex("paint.setFill", color="#F08C00")
+```
+
+<Shot name="ref/paint-setFill" small alt="The result of paint.setFill" />
+
+</Example>
 
 ### Gradient Vector [#paint-setGradientGeom]
 
@@ -195,11 +696,62 @@ sets the selection's fill and the default (new art fits a gradient to itself)
 
 set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)
 
+<Example title="An off-centre radial gradient">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+rect = s.ex("shape.rectangle", x=30, y=50, width=260, height=100)["id"]
+s.ex("paint.setStroke", none=True)
+s.ex(
+    "paint.setFill",
+    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFF3BF"), dict(offset=1, color="#E8590C")]),
+)
+s.ex("paint.setGradientGeom", start=[90, 80], end=[290, 150], focal=[80, 75])
+```
+
+<Shot name="ref/paint-setGradientGeom" small alt="The result of paint.setGradientGeom" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Stroke [#paint-setStroke]
 
 `paint.setStroke`
 
 same as paint.setFill, for the stroke (item?: the stroke item to set)
+
+<Example title="A thick orange stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("paint.setStroke", color="#E8590C")
+s.ex("stroke.set", weight=6)
+```
+
+<Shot name="ref/paint-setStroke" small alt="The result of paint.setStroke" />
+
+</Example>
 
 ### Swap Fill and Stroke [#paint-swap]
 
@@ -211,6 +763,30 @@ same as paint.setFill, for the stroke (item?: the stroke item to set)
 
 swap the fill and stroke of the selection (type too) and of the defaults
 
+<Example title="Swap fill and stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=200,
+    height=100,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=6),
+)
+s.ex("paint.swap")
+```
+
+<Shot name="ref/paint-swap" small alt="The result of paint.swap" />
+
+</Example>
+
 ### Toggle Fill/Stroke Focus [#paint-toggleActive]
 
 `paint.toggleActive` · <Kbd>{"X"}</Kbd>
@@ -220,3 +796,23 @@ swap the fill and stroke of the selection (type too) and of the defaults
 ```
 
 → \{fillActive\}
+
+<Example title="Bring the stroke proxy forward">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("paint.toggleActive", fill=False)
+```
+
+Returns:
+
+```json
+{"fillActive": false}
+```
+
+</Example>

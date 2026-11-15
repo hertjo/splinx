@@ -15,6 +15,27 @@ description: "The plugin.* commands: what each takes and returns, where it is in
 
 → plugin.list's entry plus \{manifest, defaults, lastError (a live effect's last failure, null)\}
 
+<Example title="A plug-in's parameters and defaults">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.info", id="org.splinx.example.desaturate")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "manifest": {"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "description": "Moves the colours of the select …
+```
+
+</Example>
+
 ### Install Plug-in [#plugin-install]
 
 `plugin.install`
@@ -24,6 +45,26 @@ description: "The plugin.* commands: what each takes and returns, where it is in
 ```
 
 validate and install a WebAssembly plug-in for this session → its plugin.list entry
+
+<Example title="Install a WebAssembly plug-in">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm"}
+```
+
+</Example>
 
 ### List Plug-ins [#plugin-list]
 
@@ -35,6 +76,27 @@ validate and install a WebAssembly plug-in for this session → its plugin.list 
 
 → \{plugins: [\{id, name, version, kind: "filter"|"effect", author, description, params (doc), paramsSchema, effect? (the effect id of a live effect: plugin.&lt;id&gt;), size, source\}], folder: the Additional Plug-ins Folder load report \{folder, loaded, failed: [\{file, error\}]\} | null\}
 
+<Example title="The installed plug-ins">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.list")
+```
+
+Returns:
+
+```json
+{"plugins": [{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm"}], "folder": null}
+```
+
+</Example>
+
 ### Reload Plug-ins [#plugin-reload]
 
 `plugin.reload` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Plug-ins</Ui><Ui>Reload Plug-ins</Ui></Click>
@@ -44,6 +106,26 @@ validate and install a WebAssembly plug-in for this session → its plugin.list 
 ```
 
 install every *.wasm in it (desktop; a bad module is reported and skipped) → \{folder, loaded: [id], failed: [\{file, error\}]\}
+
+<Example title="Install every plug-in in a folder">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.reload", path="../crates/plugins/tests/fixtures")
+```
+
+Returns:
+
+```json
+{"folder": "../crates/plugins/tests/fixtures", "loaded": ["org.splinx.example.desaturate"], "failed": []}
+```
+
+</Example>
 
 ### Remove Plug-in [#plugin-remove]
 
@@ -55,6 +137,27 @@ install every *.wasm in it (desktop; a bad module is reported and skipped) → \
 
 uninstall a plug-in (its live effects then leave the geometry as it is) → \{removed\}
 
+<Example title="Uninstall a plug-in">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.remove", id="org.splinx.example.desaturate")
+```
+
+Returns:
+
+```json
+{"removed": "org.splinx.example.desaturate"}
+```
+
+</Example>
+
 ### Run Plug-in [#plugin-run]
 
 `plugin.run`
@@ -64,3 +167,31 @@ uninstall a plug-in (its live effects then leave the geometry as it is) → \{re
 ```
 
 run an object filter on the selected paths and compound paths (inside selected groups and layers too; hidden, locked, guide and clipping paths are left out): it may change, delete or add objects, as one undo step; the result is selected. With nothing selected it gets no objects (generators add theirs to the current layer) → \{plugin, ids\}
+
+<Example title="Desaturate the rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.run", id="org.splinx.example.desaturate", params=dict(amount=100), ids=[rect])
+```
+
+<Shot name="ref/plugin-run" small alt="The result of plugin.run" />
+
+Returns:
+
+```json
+{"plugin": "org.splinx.example.desaturate", "ids": [2]}
+```
+
+</Example>

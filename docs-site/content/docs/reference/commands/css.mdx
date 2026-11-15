@@ -15,6 +15,31 @@ description: "The css.* commands: what each takes and returns, where it is in th
 
 write the CSS (css.selection, or css.generate for all) to path and, with rasterize, each picture its rules refer to next to it (PNG of the object's visual bounds, 1 px per point) → \{path, bytes, rules: n, images: [path…], warnings\}; no path → \{data: the CSS, name: &lt;document&gt;.css, rules, images: [\{name, dataBase64\}], warnings\}
 
+<Example title="Write the document's CSS to a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("css.export", path="/tmp/sx-docs-shapes.css", scope="all")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.css", "bytes": 230, "rules": 2, "images": [], "warnings": []}
+```
+
+</Example>
+
 ### Generate CSS [#css-generate]
 
 `css.generate`
@@ -25,6 +50,31 @@ write the CSS (css.selection, or css.generate for all) to path and, with rasteri
 
 css.selection of every object in the document
 
+<Example title="CSS for the whole document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("css.generate")
+```
+
+Returns:
+
+```json
+{"css": ".rectangle {\n  width: 100px;\n  height: 70px;\n  background-color: #3b5bdb;\n  border: 1px solid #000000;\n}\n\n.ellipse {\n  width: 80px;\n  height: 80px;\n  background-color: #1eaaf3;\n  border: 1px solid #000000;\n  border-radius: 50%;\n}", "rules": [{"id": 2, "selector": ".rectangle", "css": ".rectangle {\n  width: 100px;\n  height: 70px;\n  background-color: #3b5bdb;\n  border: 1px solid #000000;\n}"}, {"id": 3, "selector": ".ellipse", "css": ".ellipse {\n  width: 80px;\n  height: 80px;\n  background-color: #1eaaf3;\n  border: 1px solid #000000;\n  border-radius: 50%;\n}"}], "sk …
+```
+
+</Example>
+
 ### CSS Properties [#css-selection]
 
 `css.selection`
@@ -34,3 +84,29 @@ css.selection of every object in the document
 ```
 
 the CSS web pages style the objects with, one rule per object back to front (layers and plain groups stand for what they hold): a rectangle's or ellipse's fill as background-color or linear-/radial-gradient(), stroke as border, corners as border-radius; type's font, color, spacing and alignment; opacity, mix-blend-mode, shadows and glows (box-shadow, text-shadow), blur (filter) → \{css, rules: [\{id, selector, css, unsupported?: why CSS can't describe the art exactly (without rasterize it is written as its box), image?: the PNG it refers to\}], skipped: n unnamed objects left out, warnings\}
+
+<Example title="CSS for the selected circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("css.selection", position=True)
+```
+
+Returns:
+
+```json
+{"css": ".ellipse {\n  position: absolute;\n  left: 180px;\n  top: 50px;\n  width: 80px;\n  height: 80px;\n  background-color: #1eaaf3;\n  border: 1px solid #000000;\n  border-radius: 50%;\n}", "rules": [{"id": 3, "selector": ".ellipse", "css": ".ellipse {\n  position: absolute;\n  left: 180px;\n  top: 50px;\n  width: 80px;\n  height: 80px;\n  background-color: #1eaaf3;\n  border: 1px solid #000000;\n  border-radius: 50%;\n}"}], "skipped": 0, "warnings": []}
+```
+
+</Example>

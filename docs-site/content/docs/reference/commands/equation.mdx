@@ -15,6 +15,36 @@ description: "The equation.* commands: what each takes and returns, where it is 
 
 a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = the source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0) → \{id, bounds\}
 
+<Example title="The Gaussian integral">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "equation.create",
+    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+    color="#1F2A44",
+)
+```
+
+<Shot name="ref/equation-create" small alt="The result of equation.create" />
+
+Returns:
+
+```json
+{"id": 2, "bounds": {"x": 63.55380135999999, "y": 108.53454344000001, "width": 194.21402399413873, "height": 55.75092095999999}}
+```
+
+</Example>
+
 ### Edit Equation [#equation-edit]
 
 `equation.edit`
@@ -24,6 +54,41 @@ a live equation with its anchor point at (x, y), typeset with LaTeX; outlines = 
 ```
 
 change an equation (the selected one by default): new source typesets again with the preamble the equation has; size and anchor move its outlines; one undo step. No changes → equation.inspect
+
+<Example title="Change the source and colour">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex(
+    "equation.edit",
+    id=eq,
+    latex=\displaystyle\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}$,
+    color="#3B5BDB",
+)
+```
+
+<Shot name="ref/equation-edit" small alt="The result of equation.edit" />
+
+Returns:
+
+```json
+{"id": 2, "latex": "$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$", "size": 24.0, "shownSize": 24.0, "color": "#3b5bdb", "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 93.98655712, "y": 102.62375, "width": 129.92934298264896, "height": 65.32108392}}
+```
+
+</Example>
 
 ### Inspect Equation [#equation-inspect]
 
@@ -35,6 +100,34 @@ change an equation (the selected one by default): new source typesets again with
 
 an equation (the selected one by default) → \{id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble, anchorPoint, bounds\}
 
+<Example title="Read an equation's source and size">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex("equation.inspect", id=eq)
+```
+
+Returns:
+
+```json
+{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0, "shownSize": 24.0, "color": "#000000", "anchor": "center", "valign": "baseline", "preamble": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\n\\usepackage{xcolor}\n\\begin{document}\n", "usesDocumentPreamble": true, "anchorPoint": [160.0, 110.0], "bounds": {"x": 63.55380135999999, "y": 108.53454344000001, "width": 194.21402399413873, "height": 55.75092095999999}}
+```
+
+</Example>
+
 ### List Equations [#equation-list]
 
 `equation.list`
@@ -45,6 +138,35 @@ an equation (the selected one by default) → \{id, latex, size, shownSize, colo
 
 every equation in the document → [\{id, latex, size\}]
 
+<Example title="Every equation in the document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex("equation.create", latex=E = mc^2$, x=160, y=170, size=18, anchor="center")
+s.ex("equation.list")
+```
+
+Returns:
+
+```json
+[{"id": 2, "latex": "$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$", "size": 24.0}, {"id": 3, "latex": "$E = mc^2$", "size": 18.0}]
+```
+
+</Example>
+
 ### Equation Settings [#equation-preamble]
 
 `equation.preamble` · <Click><Ui kind="menu">Type</Ui><Ui>Equation Settings…</Ui></Click>
@@ -54,3 +176,33 @@ every equation in the document → [\{id, latex, size\}]
 ```
 
 set the document's equation font and preamble and typeset every equation in the document again (one undo step; nothing changes when one fails). No params → the current settings → \{font, preamble, head, fonts: [\{id, label\}], equations\}
+
+<Example title="Set every equation in Euler">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the Gaussian integral typeset in 24 pt, selected
+s.ex("file.new", width=320, height=200)
+eq = s.ex(
+    "equation.create",
+    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    x=160,
+    y=110,
+    size=24,
+    anchor="center",
+)["id"]
+
+s.ex("equation.preamble", font="euler")
+```
+
+<Shot name="ref/equation-preamble" small alt="The result of equation.preamble" />
+
+Returns:
+
+```json
+{"font": "euler", "preamble": "", "head": "\\documentclass[border=0pt]{standalone}\n\\usepackage[T1]{fontenc}\n\\usepackage{lmodern}\\usepackage{amsmath,amssymb,graphicx}\\usepackage{eulervm}\n\\usepackage{xcolor}\n\\begin{document}\n", "fonts": [{"id": "latinModern", "label": "Latin Modern"}, {"id": "computerModern", "label": "Computer Modern"}, {"id": "libertinus", "label": "Libertinus"}, {"id": "stix", "label": "STIX Two"}, {"id": "times", "label": "Times (newtx)"}, {"id": "palatino", "label": "Palatino (newpx)"}, {"id": "euler", "label": "Euler maths"}], "equations": 1}
+```
+
+</Example>

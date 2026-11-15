@@ -15,6 +15,34 @@ description: "The graphicStyle.* commands: what each takes and returns, where it
 
 copy library styles into the document's Graphic Styles as one undo step (with the apply). A style the document already has (same name and look) isn't added again; a name taken by another style gets a number ("Halo 2"). The patterns they paint with come along (a name taken by another pattern or swatch gets a number) → \{library, added: [names in the document], existing: [names already there], applied?: name\}
 
+<Example title="Apply a library style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("graphicStyle.addFromLibrary", library="shadows-glows", name="Neon Tube", apply=True)
+```
+
+<Shot name="ref/graphicStyle-addFromLibrary" small alt="The result of graphicStyle.addFromLibrary" />
+
+Returns:
+
+```json
+{"library": "shadows-glows", "added": ["Neon Tube"], "existing": [], "applied": "Neon Tube"}
+```
+
+</Example>
+
 ### Apply Graphic Style [#graphicStyle-apply]
 
 `graphicStyle.apply`
@@ -24,6 +52,28 @@ copy library styles into the document's Graphic Styles as one undo step (with th
 ```
 
 give the objects (default: the selection; a group or layer itself, its fills and strokes painting its members and its effects applying to them as one piece; target contents: the objects inside instead) the style's appearance, opacity, blend mode, isolate and knockout, and link them to it (placed gradients land at the same place relative to each object's bounds); add: true (Alt-click) adds its fills, strokes and effects on top of the existing appearance instead and unlinks. With nothing selected (and no ids) the next object drawn takes the style instead (see appearance.newArt) → \{newArt: true\}
+
+<Example title="Apply a style to two shapes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("graphicStyle.apply", name="Sunshine")
+```
+
+<Shot name="ref/graphicStyle-apply" small alt="The result of graphicStyle.apply" />
+
+</Example>
 
 ### Break Link to Graphic Style [#graphicStyle-breakLink]
 
@@ -35,6 +85,48 @@ give the objects (default: the selection; a group or layer itself, its fills and
 
 unlink the objects (default: the selection) from their graphic style; they keep their look
 
+<Example title="Unlink the circle, then redefine the style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("graphicStyle.apply", name="Card")
+s.ex("graphicStyle.breakLink")
+s.ex("select.set", ids=[rect])
+s.ex("paint.setFill", color="#FFE8CC")
+s.ex("paint.setStroke", color="#E8590C")
+s.ex("graphicStyle.redefine", name="Card", id=rect)
+```
+
+<Shot name="ref/graphicStyle-breakLink" small alt="The result of graphicStyle.breakLink" />
+
+</Example>
+
 ### Delete Graphic Style [#graphicStyle-delete]
 
 `graphicStyle.delete`
@@ -44,6 +136,40 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 ```
 
 | \{names: [name…]\} delete styles; their objects keep their look but are unlinked
+
+<Example title="Delete a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.delete", name="Card")
+```
+
+</Example>
 
 ### Duplicate Graphic Style [#graphicStyle-duplicate]
 
@@ -55,6 +181,46 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 
 → \{name\}
 
+<Example title="Duplicate a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.duplicate", name="Card")
+```
+
+Returns:
+
+```json
+{"name": "Card copy"}
+```
+
+</Example>
+
 ### Graphic Style Libraries [#graphicStyle-libraries]
 
 `graphicStyle.libraries`
@@ -64,6 +230,26 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 ```
 
 → \{libraries: [\{id, name, category: "builtIn"|"user" (User Defined: the .sxstyles files in the user library folder, rescanned now)|"loaded" (graphicStyle.loadLibrary), count, path?\}], userFolder\} every graphic style library the library panel opens, in menu order
+
+<Example title="The graphic style libraries">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("graphicStyle.libraries")
+```
+
+Returns:
+
+```json
+{"libraries": [{"id": "shadows-glows", "name": "Shadows and Glows", "category": "builtIn", "count": 9, "path": null}, {"id": "outlines-rules", "name": "Outlines and Rules", "category": "builtIn", "count": 10, "path": null}, {"id": "hand-drawn", "name": "Hand-Drawn", "category": "builtIn", "count": 8, "path": null}, {"id": "gradient-finishes", "name": "Gradient Finishes", "category": "builtIn", "count": 8, "path": null}, {"id": "shape-effects", "name": "Shape Effects", "category": "builtIn", "count": 9, "path": null}, {"id": "blends-transparency", "name": "Blends and Transparency", "category":  …
+```
+
+</Example>
 
 ### Graphic Style Library [#graphicStyle-library]
 
@@ -75,6 +261,26 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 
 → \{id, name, category, styles: [\{name, fill, stroke, strokeWidth, fills, strokes, effects: [effect id…], opacity, blend, isolate, knockout\}] (as graphicStyle.list)\}
 
+<Example title="The styles in one library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("graphicStyle.library", library="shadows-glows")
+```
+
+Returns:
+
+```json
+{"id": "shadows-glows", "name": "Shadows and Glows", "category": "builtIn", "styles": [{"name": "Soft Shadow", "fill": "#f4f1ea", "stroke": "None", "strokeWidth": 0.0, "fills": 1, "strokes": 0, "effects": ["stylize.dropShadow"], "opacity": 100.0, "blend": "Normal", "isolate": false, "knockout": "neutral"}, {"name": "Hard Shadow", "fill": "#ffd166", "stroke": "#1d1b2a", "strokeWidth": 2.0, "fills": 1, "strokes": 1, "effects": ["stylize.dropShadow"], "opacity": 100.0, "blend": "Normal", "isolate": false, "knockout": "neutral"}, {"name": "Lifted Card", "fill": "#ffffff", "stroke": "#d9d9e3", "str …
+```
+
+</Example>
+
 ### List Graphic Styles [#graphicStyle-list]
 
 `graphicStyle.list`
@@ -84,6 +290,46 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 ```
 
 → \{styles: [\{id, name, fill, stroke, strokeWidth, fills, strokes, effects: [effect id…], opacity: 0..100, blend, isolate, knockout: "on"|"off"|"neutral", linked: [object ids]\}], selected: the style the first selected object is linked to, or null, overrideCharColor\}
+
+<Example title="The document's styles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.list")
+```
+
+Returns:
+
+```json
+{"styles": [{"name": "Default Graphic Style", "fill": "#ffffff", "stroke": "#000000", "strokeWidth": 1.0, "fills": 1, "strokes": 1, "effects": [], "opacity": 100.0, "blend": "Normal", "isolate": false, "knockout": "neutral", "id": 1, "linked": []}, {"name": "Black Outline", "fill": "None", "stroke": "#000000", "strokeWidth": 1.0, "fills": 1, "strokes": 1, "effects": [], "opacity": 100.0, "blend": "Normal", "isolate": false, "knockout": "neutral", "id": 2, "linked": []}, {"name": "Heavy Ink", "fill": "#1b1464", "stroke": "#000000", "strokeWidth": 4.0, "fills": 1, "strokes": 1, "effects": [], "o …
+```
+
+</Example>
 
 ### Other Library… [#graphicStyle-loadLibrary]
 
@@ -95,6 +341,52 @@ unlink the objects (default: the selection) from their graphic style; they keep 
 
 load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → \{library: id, name, count\}
 
+<Example title="Load a style library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex(
+    "graphicStyle.saveLibrary",
+    path="/tmp/sx-docs/card.sxstyles",
+    names=["Card"],
+    name="Cards",
+)
+s.ex("graphicStyle.loadLibrary", path="/tmp/sx-docs/card.sxstyles")
+```
+
+Returns:
+
+```json
+{"library": "loaded//tmp/sx-docs/card.sxstyles", "name": "Cards", "count": 1}
+```
+
+</Example>
+
 ### Merge Graphic Styles [#graphicStyle-merge]
 
 `graphicStyle.merge`
@@ -104,6 +396,50 @@ load a .sxstyles library, or the graphic styles of any document Splinx opens (se
 ```
 
 add a style combining the styles' fills, strokes and effects (each style's on top of the ones before it) with the first one's opacity, blend mode, isolate and knockout → \{name\}
+
+<Example title="Merge two styles into one">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.merge", names=["Card", "Sunshine"], name="Sunny card")
+s.ex("select.set", ids=[circle])
+s.ex("graphicStyle.apply", name="Sunny card")
+```
+
+<Shot name="ref/graphicStyle-merge" small alt="The result of graphicStyle.merge" />
+
+Returns:
+
+```json
+{"name": "Sunny card"}
+```
+
+</Example>
 
 ### Move Graphic Style [#graphicStyle-move]
 
@@ -115,6 +451,41 @@ add a style combining the styles' fills, strokes and effects (each style's on to
 
 move the style to position `to` of the list (0 = first, clamped), as dragging it in the Graphic Styles panel does
 
+<Example title="Move a style to the top">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.move", name="Card", to=0)
+s.ex("graphicStyle.list")
+```
+
+</Example>
+
 ### New Graphic Style [#graphicStyle-new]
 
 `graphicStyle.new`
@@ -124,6 +495,40 @@ move the style to position `to` of the list (0 = first, clamped), as dragging it
 ```
 
 a style from object `id` or the first selected object: its appearance, opacity, blend mode, isolate and knockout (a group without fills or strokes of its own lends its topmost object's, type its characters'; placed gradients are kept relative to its bounds); links the object. Names are made unique → \{name\}
+
+<Example title="Save a look, then use it on another shape">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+card = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+s.ex("shape.ellipse", x=180, y=50, width=80, height=80)
+s.ex("graphicStyle.apply", name="Card")
+```
+
+<Shot name="ref/graphicStyle-new" small alt="The result of graphicStyle.new" />
+
+Returns:
+
+```json
+{"name": "Card"}
+```
+
+</Example>
 
 ### Redefine Graphic Style [#graphicStyle-redefine]
 
@@ -135,6 +540,53 @@ a style from object `id` or the first selected object: its appearance, opacity, 
 
 replace the style (default: the one the object was last linked to) with the look of object `id` or the first selected object; the objects still linked to it update, and that object becomes linked → \{name\}
 
+<Example title="Redefine a style: every linked object follows">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("graphicStyle.apply", name="Card")
+s.ex("select.set", ids=[rect])
+s.ex("paint.setFill", color="#FFE8CC")
+s.ex("paint.setStroke", color="#E8590C")
+s.ex("graphicStyle.redefine", name="Card", id=rect)
+```
+
+<Shot name="ref/graphicStyle-redefine" small alt="The result of graphicStyle.redefine" />
+
+Returns:
+
+```json
+{"name": "Card"}
+```
+
+</Example>
+
 ### Rename Graphic Style [#graphicStyle-rename]
 
 `graphicStyle.rename`
@@ -144,6 +596,46 @@ replace the style (default: the one the object was last linked to) with the look
 ```
 
 (Graphic Style Options; names are unique and linked objects stay linked) → \{name\}
+
+<Example title="Rename a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.rename", name="Card", to="Raised card")
+```
+
+Returns:
+
+```json
+{"name": "Raised card"}
+```
+
+</Example>
 
 ### Save Graphic Style Library… [#graphicStyle-saveLibrary]
 
@@ -155,6 +647,51 @@ replace the style (default: the one the object was last linked to) with the look
 
 save the document's graphic styles as a .sxstyles library (JSON: the styles, unlinked from swatches, and the patterns they paint with) → \{path, count, library?: id when saved to the user folder\}; without path or user → \{data: the file's text, count\}
 
+<Example title="Save a style as a library file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex(
+    "graphicStyle.saveLibrary",
+    path="/tmp/sx-docs/card.sxstyles",
+    names=["Card"],
+    name="Cards",
+)
+```
+
+Returns:
+
+```json
+{"count": 1, "path": "/tmp/sx-docs/card.sxstyles"}
+```
+
+</Example>
+
 ### Graphic Styles Options [#graphicStyle-setOptions]
 
 `graphicStyle.setOptions`
@@ -164,6 +701,26 @@ save the document's graphic styles as a .sxstyles library (JSON: the styles, unl
 ```
 
 Override Character Color (the preference `overrideCharColor`, on by default): applying a style to type replaces its characters' fill and stroke with the style's fills and strokes → \{overrideCharColor\}
+
+<Example title="Keep the characters' own colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("graphicStyle.setOptions", overrideCharColor=False)
+```
+
+Returns:
+
+```json
+{"overrideCharColor": false}
+```
+
+</Example>
 
 ### Sort by Name [#graphicStyle-sortByName]
 
@@ -175,6 +732,41 @@ Override Character Color (the preference `overrideCharColor`, on by default): ap
 
 sort the styles by name (the Default Graphic Style stays first)
 
+<Example title="Sort the styles by name">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.sortByName")
+s.ex("graphicStyle.list")
+```
+
+</Example>
+
 ### Select All Unused [#graphicStyle-unused]
 
 `graphicStyle.unused`
@@ -184,3 +776,43 @@ sort the styles by name (the Default Graphic Style stays first)
 ```
 
 → \{names: [the styles no object is linked to]\} (the panel selects them)
+
+<Example title="Styles no object uses">
+
+```python
+from splinx import Session
+
+s = Session()
+# a card saved as the graphic style “Card” and a plain sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=50,
+    width=100,
+    height=70,
+    radius=10,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=4),
+)["id"]
+s.ex("effect.apply", effect="stylize.dropShadow", params=dict(x=6, y=6, blur=6, opacity=55))
+s.ex("graphicStyle.new", name="Card")
+circle = s.ex(
+    "shape.ellipse",
+    x=180,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("graphicStyle.unused")
+```
+
+Returns:
+
+```json
+{"names": ["Default Graphic Style", "Black Outline", "Heavy Ink", "Sunshine"]}
+```
+
+</Example>

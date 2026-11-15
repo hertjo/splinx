@@ -15,6 +15,27 @@ description: "The print.* commands: what each takes and returns, where it is in 
 
 delete a saved preset ([Default] stays) → \{deleted: name\}
 
+<Example title="Delete a saved print preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("print.presets.save", name="A3 proof", settings=dict(media="a3"))
+s.ex("print.presets.delete", name="A3 proof")
+```
+
+Returns:
+
+```json
+{"deleted": "A3 proof"}
+```
+
+</Example>
+
 ### Export Print Presets [#print-presets-export]
 
 `print.presets.export`
@@ -24,6 +45,27 @@ delete a saved preset ([Default] stays) → \{deleted: name\}
 ```
 
 write the presets as a .sxprintpresets file (JSON) → \{path, count\}; without path → \{data: the file's text, count\}
+
+<Example title="Write the saved presets to a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("print.presets.save", name="A3 proof", settings=dict(media="a3"))
+s.ex("print.presets.export", path="/tmp/sx-docs.sxprintpresets")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs.sxprintpresets", "count": 1}
+```
+
+</Example>
 
 ### Import Print Presets [#print-presets-import]
 
@@ -35,6 +77,29 @@ write the presets as a .sxprintpresets file (JSON) → \{path, count\}; without 
 
 add the presets of a .sxprintpresets file (as print.presets.export writes) to the saved ones → \{imported: [names]\}
 
+<Example title="Add the presets of a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("print.presets.save", name="A3 proof", settings=dict(media="a3"))
+s.ex("print.presets.export", path="/tmp/sx-docs.sxprintpresets")
+s.ex("print.presets.delete", name="A3 proof")
+s.ex("print.presets.import", path="/tmp/sx-docs.sxprintpresets")
+```
+
+Returns:
+
+```json
+{"imported": ["A3 proof"]}
+```
+
+</Example>
+
 ### Print Presets [#print-presets-list]
 
 `print.presets.list`
@@ -44,6 +109,26 @@ add the presets of a .sxprintpresets file (as print.presets.export writes) to th
 ```
 
 → \{presets: [\{name, builtIn, settings (as print.setup's), changed: [\{option, value\}] (how it differs from [Default])\}]\} [Default] (the default print settings, protected) first, then the saved presets
+
+<Example title="The print presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("print.presets.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "[Default]", "builtIn": true, "settings": {"copies": 1, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "letter", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin": "center", "x": 0.0, "y": 0.0}, "scaling": "none", "scale": {"width": 100.0, "height": 100.0}, "overlap": 0.0, "tileRange": "", "margin": 0.0, "marks": {"trim": false, "registration": false, "colorBars": false, "pageInfo": false, "kind": "roman", "weight": …
+```
+
+</Example>
 
 ### Save Print Preset [#print-presets-save]
 
@@ -55,6 +140,30 @@ add the presets of a .sxprintpresets file (as print.presets.export writes) to th
 
 create or change a saved preset ([Default] is protected) → \{name, created, settings\}
 
+<Example title="Save a preset for A3 proofs">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "print.presets.save",
+    name="A3 proof",
+    settings=dict(media="a3", scaling="fit", marks=dict(trim=True, colorBars=True)),
+)
+```
+
+Returns:
+
+```json
+{"name": "A3 proof", "created": true, "settings": {"copies": 1, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a3", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin": "center", "x": 0.0, "y": 0.0}, "scaling": "fit", "scale": {"width": 100.0, "height": 100.0}, "overlap": 0.0, "tileRange": "", "margin": 0.0, "marks": {"trim": true, "registration": false, "colorBars": true, "pageInfo": false, "kind": "roman", "weight": 0.25, "offset": 6.0} …
+```
+
+</Example>
+
 ### Print Preview [#print-preview]
 
 `print.preview`
@@ -64,6 +173,31 @@ create or change a saved preset ([Default] is protected) → \{name, created, se
 ```
 
 → \{pages (copies included), sheets: [\{artboard (0-based; null with artboards ignored), tile? (1-based), ink? (separations), width, height (pt, the page), orientation, scale: [width %, height %], transform: [a, b, c, d, e, f] (document space → the page, pt, y down), area: [x0, y0, x1, y1] (the document region the page prints), trim: [x0, y0, x1, y1] (the artboard on the page)\}] (one copy, in order), tiles: [\{artboard, columns, rows, printed: [1-based tiles], tiles: [[x0, y0, x1, y1]…] (document space)\}], inks: [\{name, spot, print, frequency, angle\}] (separations), warnings (art larger than the imageable area, options not applied yet…), settings\} without printing
+
+<Example title="How the pages fall on the paper">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("print.preview", settings=dict(media="a5", copies=2))
+```
+
+Returns:
+
+```json
+{"pages": 2, "sheets": [{"artboard": 0, "width": 595.2755905511812, "height": 419.52755905511816, "orientation": "landscape", "scale": [100.0, 100.0], "transform": [1.0, 0.0, 0.0, 1.0, 137.63779527559058, 109.76377952755908], "area": [0.0, 0.0, 320.0, 200.0], "trim": [137.63779527559058, 109.76377952755908, 457.6377952755906, 309.7637795275591]}], "tiles": [], "inks": [], "warnings": [], "settings": {"copies": 2, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a5", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true,  …
+```
+
+</Example>
 
 ### Print Setup [#print-setup]
 
@@ -75,6 +209,34 @@ create or change a saved preset ([Default] is protected) → \{name, created, se
 
 store the print settings with the document, over the ones it has (null keeps a value), as one undo step; no settings → \{settings\} (the current ones, defaults if never set up)
 
+<Example title="Print on A4 landscape, scaled to fit">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "print.setup",
+    settings=dict(media="a4", orientation="landscape", autoRotate=False, scaling="fit", marks=dict(trim=True)),
+)
+```
+
+Returns:
+
+```json
+{"settings": {"copies": 1, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a4", "width": 612.0, "height": 792.0, "orientation": "landscape", "autoRotate": false, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin": "center", "x": 0.0, "y": 0.0}, "scaling": "fit", "scale": {"width": 100.0, "height": 100.0}, "overlap": 0.0, "tileRange": "", "margin": 0.0, "marks": {"trim": true, "registration": false, "colorBars": false, "pageInfo": false, "kind": "roman", "weight": 0.25, "offset": 6.0}, "bleed": {"useDocument": true, " …
+```
+
+</Example>
+
 ### Print Tiling Pages [#print-tiling]
 
 `print.tiling`
@@ -85,6 +247,27 @@ store the print settings with the document, over the ones it has (null keeps a v
 
 the pages as View → Show Print Tiling draws them, from print.preview's layout → \{tileOrigin, pages: [\{artboard (0-based; null with artboards ignored), number (1-based tile across then down, or page), printed (tiles outside tileRange don't), page: [x0, y0, x1, y1] (the paper's edge), imageable: [x0, y0, x1, y1] (inside the unprintable margin)\}] (document space; every tile when tiling, else each page once)\}
 
+<Example title="A large poster tiled over A4 pages">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.new", width=1200, height=800)
+s.ex("print.tiling", settings=dict(media="a4", scaling="tileImageable"))
+```
+
+Returns:
+
+```json
+{"tileOrigin": {"placed": false, "x": 0.0, "y": 0.0}, "pages": [{"artboard": 0, "number": 1, "printed": true, "page": [0.0, 0.0, 841.8897637795276, 595.2755905511812], "imageable": [0.0, 0.0, 841.8897637795276, 595.2755905511812]}, {"artboard": 0, "number": 2, "printed": true, "page": [841.8897637795276, 0.0, 1683.7795275590552, 595.2755905511812], "imageable": [841.8897637795276, 0.0, 1683.7795275590552, 595.2755905511812]}, {"artboard": 0, "number": 3, "printed": true, "page": [0.0, 595.2755905511812, 841.8897637795276, 1190.5511811023623], "imageable": [0.0, 595.2755905511812, 841.889763779 …
+```
+
+</Example>
+
 ### Print Tiling [#print-tiling-set]
 
 `print.tiling.set`
@@ -94,3 +277,28 @@ the pages as View → Show Print Tiling draws them, from print.preview's layout 
 ```
 
 | \{reset: true\} place the printed pages as the Print Tiling tool does, saved with the print settings (tileOrigin: \{placed, x, y\}, from the artboard's top-left corner; it replaces the placement, and tiles start there), as one undo step; reset → the placement places them again → \{tileOrigin\}
+
+<Example title="Start the printed page at a point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("print.tiling.set", origin=[20, 20])
+```
+
+Returns:
+
+```json
+{"tileOrigin": {"placed": true, "x": 20.0, "y": 20.0}}
+```
+
+</Example>

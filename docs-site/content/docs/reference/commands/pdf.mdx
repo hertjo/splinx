@@ -15,6 +15,27 @@ description: "The pdf.* commands: what each takes and returns, where it is in th
 
 delete a saved preset (built-in ones stay) → \{deleted: name\}
 
+<Example title="Delete a saved PDF preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("pdf.preset.save", name="Small web PDF")
+s.ex("pdf.preset.delete", name="Small web PDF")
+```
+
+Returns:
+
+```json
+{"deleted": "Small web PDF"}
+```
+
+</Example>
+
 ### Export PDF Presets [#pdf-preset-export]
 
 `pdf.preset.export`
@@ -24,6 +45,27 @@ delete a saved preset (built-in ones stay) → \{deleted: name\}
 ```
 
 write the presets as a .sxpdfpresets file (JSON) → \{path, count\}; without path → \{data: the file's text, count\}
+
+<Example title="Write the saved presets to a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("pdf.preset.save", name="Small web PDF", compatibility="1.4")
+s.ex("pdf.preset.export", path="/tmp/sx-docs.sxpdfpresets")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs.sxpdfpresets", "count": 1}
+```
+
+</Example>
 
 ### Import PDF Presets [#pdf-preset-import]
 
@@ -35,6 +77,29 @@ write the presets as a .sxpdfpresets file (JSON) → \{path, count\}; without pa
 
 add the presets of a .sxpdfpresets file (as pdf.preset.export writes) to the saved ones → \{imported: [names]\}
 
+<Example title="Add the presets of a file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("pdf.preset.save", name="Small web PDF", compatibility="1.4")
+s.ex("pdf.preset.export", path="/tmp/sx-docs.sxpdfpresets")
+s.ex("pdf.preset.delete", name="Small web PDF")
+s.ex("pdf.preset.import", path="/tmp/sx-docs.sxpdfpresets")
+```
+
+Returns:
+
+```json
+{"imported": ["Small web PDF"]}
+```
+
+</Example>
+
 ### PDF Presets [#pdf-preset-list]
 
 `pdf.preset.list`
@@ -45,6 +110,26 @@ add the presets of a .sxpdfpresets file (as pdf.preset.export writes) to the sav
 
 → \{presets: [\{name, builtIn, supported (the writer produces its standard), description, settings (as document.pdfSettings)\}]\} the built-in presets (Splinx Default first), then the saved ones; any of these names works as `preset` wherever PDF options are taken
 
+<Example title="The PDF presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("pdf.preset.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "Splinx Default", "builtIn": true, "supported": true, "description": "Keeps the document editable: Splinx reopens the PDF with nothing lost. For files you'll edit again.", "settings": {"standard": "none", "compatibility": "1.7", "preserveEditing": true, "thumbnails": false, "fastWebView": false, "viewAfterSaving": false, "createLayers": false, "includeNonPrinting": false, "compression": {"color": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression": "auto", "quality": "maximum"}, "gray": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression …
+```
+
+</Example>
+
 ### Save PDF Preset [#pdf-preset-save]
 
 `pdf.preset.save`
@@ -54,3 +139,29 @@ add the presets of a .sxpdfpresets file (as pdf.preset.export writes) to the sav
 ```
 
 create or change a saved preset (built-in presets are read-only; passwords are never stored) → \{name, created, settings\}
+
+<Example title="Save a preset for small PDFs">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "pdf.preset.save",
+    name="Small web PDF",
+    preset="Splinx Default",
+    compatibility="1.4",
+    description="Version 1.4 for older readers",
+)
+```
+
+Returns:
+
+```json
+{"name": "Small web PDF", "created": true, "settings": {"standard": "none", "compatibility": "1.4", "preserveEditing": true, "thumbnails": false, "fastWebView": false, "viewAfterSaving": false, "createLayers": false, "includeNonPrinting": false, "compression": {"color": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression": "auto", "quality": "maximum"}, "gray": {"downsample": "none", "ppi": 300.0, "abovePpi": 450.0, "compression": "auto", "quality": "maximum"}, "mono": {"downsample": "none", "ppi": 1200.0, "abovePpi": 1800.0, "compression": "zip"}, "compressText": true}, "mark …
+```
+
+</Example>

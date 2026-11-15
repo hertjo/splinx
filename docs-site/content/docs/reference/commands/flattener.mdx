@@ -15,6 +15,27 @@ description: "The flattener.* commands: what each takes and returns, where it is
 
 delete a saved preset (built-in ones stay) → \{deleted: name\}
 
+<Example title="Delete a saved preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("flattener.presets.save", name="Half raster", balance=50)
+s.ex("flattener.presets.delete", name="Half raster")
+```
+
+Returns:
+
+```json
+{"deleted": "Half raster"}
+```
+
+</Example>
+
 ### Export Transparency Flattener Presets [#flattener-presets-export]
 
 `flattener.presets.export`
@@ -24,6 +45,26 @@ delete a saved preset (built-in ones stay) → \{deleted: name\}
 ```
 
 write the presets as a .sxflattener file (JSON) → \{path, count\}; without path → \{data: the file's text, count\}
+
+<Example title="Export a preset as text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("flattener.presets.export", names=["High Resolution"])
+```
+
+Returns:
+
+```json
+{"data": "{\n  \"format\": \"sxflattener\",\n  \"presets\": [\n    {\n      \"name\": \"High Resolution\",\n      \"options\": {\n        \"balance\": 100.0,\n        \"lineArtPpi\": 1200.0,\n        \"gradientPpi\": 300.0,\n        \"textToOutlines\": false,\n        \"strokesToOutlines\": false,\n        \"clipComplexRegions\": true,\n        \"antiAlias\": false,\n        \"preserveAlpha\": false,\n        \"preserveOverprints\": true\n      }\n    }\n  ]\n}", "count": 1}
+```
+
+</Example>
 
 ### Import Transparency Flattener Presets [#flattener-presets-import]
 
@@ -35,6 +76,28 @@ write the presets as a .sxflattener file (JSON) → \{path, count\}; without pat
 
 add the presets of a .sxflattener file (as flattener.presets.export writes) to the saved ones → \{imported: [names]\}
 
+<Example title="Import presets from exported text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("flattener.presets.save", name="Half raster", balance=50)
+text = s.ex("flattener.presets.export", names=["Half raster"])["data"]
+s.ex("flattener.presets.import", data=text, replace=True)
+```
+
+Returns:
+
+```json
+{"imported": ["Half raster"]}
+```
+
+</Example>
+
 ### Transparency Flattener Presets [#flattener-presets-list]
 
 `flattener.presets.list`
@@ -44,6 +107,26 @@ add the presets of a .sxflattener file (as flattener.presets.export writes) to t
 ```
 
 → \{presets: [\{name, builtIn, options\}]\} the built-in presets (High, Medium and Low Resolution), then the saved ones; any of these names works as `preset` wherever flattener options are taken
+
+<Example title="The flattener presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("flattener.presets.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "High Resolution", "builtIn": true, "options": {"balance": 100.0, "lineArtPpi": 1200.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": true, "antiAlias": false, "preserveAlpha": false, "preserveOverprints": true}}, {"name": "Medium Resolution", "builtIn": true, "options": {"balance": 75.0, "lineArtPpi": 300.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": false, "antiAlias": true, "preserveAlpha": false, "preserveOverprints": true}}, {"name": "Low Resolution", "builtIn": t …
+```
+
+</Example>
 
 ### Save Transparency Flattener Preset [#flattener-presets-save]
 
@@ -55,6 +138,26 @@ add the presets of a .sxflattener file (as flattener.presets.export writes) to t
 
 create or change a saved preset (built-in ones can't change) → \{name, options, created\}
 
+<Example title="Save a preset with a lower balance">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("flattener.presets.save", name="Half raster", preset="High Resolution", balance=50)
+```
+
+Returns:
+
+```json
+{"name": "Half raster", "options": {"balance": 50.0, "lineArtPpi": 1200.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": true, "antiAlias": false, "preserveAlpha": false, "preserveOverprints": true}, "created": true}
+```
+
+</Example>
+
 ### Flattener Preview [#flattener-preview]
 
 `flattener.preview`
@@ -64,3 +167,29 @@ create or change a saved preset (built-in ones can't change) → \{name, options
 ```
 
 what flattening would do, without changing anything → \{highlight, regions: [\{bounds: \{x, y, width, height\}, id?\}] (the highlighted objects, or areas), counts: \{transparentObjects, allAffected, expandedPatterns, outlinedStrokes, outlinedText, rasterizedRegions, allRasterized, vectorRegions\}, options\}
+
+<Example title="What flattening would change">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("transparency.set", ids=[circle], opacity=60)
+s.ex("flattener.preview", highlight="transparentObjects")
+```
+
+Returns:
+
+```json
+{"highlight": "transparentObjects", "regions": [{"id": 3, "bounds": {"x": 179.5, "y": 49.5, "width": 81.0, "height": 81.0}}], "counts": {"transparentObjects": 1, "allAffected": 1, "expandedPatterns": 0, "outlinedStrokes": 1, "outlinedText": 0, "rasterizedRegions": 0, "allRasterized": 0, "vectorRegions": 3}, "options": {"balance": 75.0, "lineArtPpi": 300.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": false, "antiAlias": true, "preserveAlpha": false, "preserveOverprints": true}}
+```
+
+</Example>

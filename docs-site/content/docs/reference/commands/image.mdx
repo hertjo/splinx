@@ -14,3 +14,34 @@ description: "The image.* commands: what each takes and returns, where it is in 
 ```
 
 an image object (default: the one selected) → \{id, name, linked, link, colorMode: RGB|Grayscale|CMYK, pixelWidth, pixelHeight, ppi: [x, y] at its placed size, width, height\}
+
+<Example title="The size and resolution of an image">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with an embedded image (a circle rasterized at 72 ppi)
+s.ex("file.new", width=320, height=200)
+circle = s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[circle])
+img = s.ex("object.rasterize", ppi=72)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("image.info", id=img)
+```
+
+Returns:
+
+```json
+{"id": 3, "name": "<Image>", "linked": false, "link": null, "colorMode": "RGB", "pixelWidth": 120, "pixelHeight": 120, "ppi": [72.0, 72.0], "width": 120.0, "height": 120.0}
+```
+
+</Example>
