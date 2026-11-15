@@ -1621,6 +1621,9 @@ fn gizmo_frame(centre: egui::Pos2, wanted: f32, view: egui::Rect) -> (egui::Pos2
     (c, ring)
 }
 
+/// The task bar's inner margin (pt).
+const TASK_BAR_MARGIN: f32 = 5.0;
+
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
     if app.timeline.playing() {
@@ -1635,8 +1638,15 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let first = st.selection.objects.first().and_then(|id| st.doc.node(*id)).cloned();
     let fill = first.as_ref().map(|f| f.appearance.fill_paint()).unwrap_or_default();
     let anchor = xf.to_screen(Point::new(b.center().x, b.y1));
-    let est_w = 190.0 + items.iter().map(|it| it.label.len() as f32 * 7.2 + 44.0).sum::<f32>();
-    let x = (anchor.x - est_w / 2.0).clamp(xf.rect.left() + 8.0, (xf.rect.right() - est_w - 8.0).max(xf.rect.left() + 8.0));
+    // Its width, measured as it is drawn: labelled buttons, or icons alone when those don't fit the canvas.
+    let font = egui::FontId::proportional(12.5);
+    let label_w = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), t.text).size().x;
+    let fixed = 2.0 * TASK_BAR_MARGIN + 9.0 + 26.0 + 30.0 + 30.0 + 2.0 * (items.len() + 4) as f32;
+    let full = fixed + items.iter().map(|it| label_w(tl!(it.label)) + 40.0).sum::<f32>() + label_w(tl!("Ask")) + 40.0;
+    let room = xf.rect.width() - 16.0;
+    let compact = full > room;
+    let width = if compact { fixed + 36.0 * (items.len() + 1) as f32 } else { full };
+    let x = (anchor.x - width / 2.0).clamp(xf.rect.left() + 8.0, (xf.rect.right() - width - 8.0).max(xf.rect.left() + 8.0));
     // Under the selection, but above the tool dock when it floats at the canvas's bottom.
     let y = (anchor.y + 28.0).min(xf.rect.bottom() - 56.0 - crate::toolbar::dock_reserve(app));
     let mut run: Option<(String, Value)> = None;
@@ -1646,14 +1656,15 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
             .fill(t.panel)
             .stroke(Stroke::new(1.0, t.border))
             .corner_radius(CornerRadius::same(12))
-            .inner_margin(egui::Margin::same(5))
+            .inner_margin(egui::Margin::same(TASK_BAR_MARGIN as i8))
             .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 70 } else { 22 }) })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for it in &items {
-                        let galley = ui.painter().layout_no_wrap(it.label.to_string(), egui::FontId::proportional(12.5), t.text_strong);
-                        let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 40.0, 30.0), Sense::click());
+                        let galley = ui.painter().layout_no_wrap(tl!(it.label).to_string(), font.clone(), t.text_strong);
+                        let w = if compact { 36.0 } else { galley.size().x + 40.0 };
+                        let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
                         if it.on {
                             ui.painter().rect_filled(r, CornerRadius::same(8), t.tool_active);
                         } else if resp.hovered() {
@@ -1661,17 +1672,23 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
                         }
                         let ink = if it.on { t.accent_strong } else { t.icon };
                         crate::icons::paint(ui, it.icon, egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), ink);
-                        ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if it.on { t.accent_strong } else { t.text_strong });
-                        if resp.on_hover_text(it.hint).clicked() {
+                        if !compact {
+                            ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if it.on { t.accent_strong } else { t.text_strong });
+                        }
+                        let hint = if compact { format!("{}: {}", tl!(it.label), it.hint) } else { it.hint.to_string() };
+                        if resp.on_hover_text(hint).clicked() {
                             run = Some((it.command.to_string(), it.params.clone()));
                         }
                     }
                     // Ask: the selection goes to the assistant, ready for a question
-                    let galley = ui.painter().layout_no_wrap(tl!("Ask").to_string(), egui::FontId::proportional(12.5), t.accent_strong);
-                    let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 40.0, 30.0), Sense::click());
+                    let galley = ui.painter().layout_no_wrap(tl!("Ask").to_string(), font.clone(), t.accent_strong);
+                    let w = if compact { 36.0 } else { galley.size().x + 40.0 };
+                    let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
                     ui.painter().rect_filled(r, CornerRadius::same(8), if resp.hovered() { t.tool_active } else { t.hover });
                     crate::icons::paint(ui, "dt-assistant", egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), t.accent_strong);
-                    ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.accent_strong);
+                    if !compact {
+                        ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.accent_strong);
+                    }
                     if resp.on_hover_text(tl!("Ask the assistant about the selection")).clicked() {
                         ask = true;
                     }

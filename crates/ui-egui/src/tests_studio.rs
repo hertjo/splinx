@@ -142,6 +142,25 @@ fn the_task_bar_keeps_above_the_dock() {
 }
 
 #[test]
+fn the_task_bar_stays_inside_the_canvas() {
+    let mut w = Window::new();
+    // Text (the widest set of actions) at the canvas's right edge.
+    w.app.run("text.create", json!({"x": 390, "y": 150, "text": "Label"})).unwrap();
+    w.app.run("view.setZoom", json!({"zoom": 300, "center": [300, 150]})).unwrap();
+    for panel in [false, true] {
+        // With the assistant and the Script panel open the canvas is narrower than the labelled bar: it shows icons alone.
+        w.app.run("agent.panel", json!({"on": panel})).ok();
+        if panel {
+            w.app.run("script.new", json!({"discard": true})).ok();
+        }
+        w.settle();
+        let bar = w.ctx.memory(|m| m.area_rect(egui::Id::new("task-bar"))).expect("the task bar shows");
+        let canvas = w.app.canvas_rect.unwrap();
+        assert!(canvas.contains_rect(bar), "the task bar {bar:?} stays inside the canvas {canvas:?} (assistant open: {panel})");
+    }
+}
+
+#[test]
 fn classic_shows_the_tool_column_and_the_panel_icons() {
     let mut w = Window::new();
     w.app.run("window.workspace", json!({"name": "Classic"})).unwrap();
