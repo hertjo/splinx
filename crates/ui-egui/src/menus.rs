@@ -1281,6 +1281,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         }
         "file.recentFiles" => Ok(json!(io::recent_files(app))),
         "file.place" => crate::place::run(app, p),
+        "file.importTikz" => crate::place::import_tikz(app, p),
         "file.place.queue" => crate::place::queue(app, p),
         "file.export.svg" if p.as_object().is_none_or(|o| o.is_empty()) => {
             crate::dialogs::svg_options::open(app, crate::dialogs::svg_options::Mode::Export, None);
@@ -2301,6 +2302,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 ),
                 Sep,
                 c("Place…", "file.place"),
+                c("Import TikZ…", "file.importTikz"),
                 Sep,
                 sub(
                     "Export",

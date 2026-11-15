@@ -61,29 +61,42 @@ impl SplinxApp {
     /// Before a paste: what another app put on the system clipboard replaces the internal
     /// clipboard (centred in the view). What we published ourselves keeps the lossless internal
     /// copy. An error means nothing should be pasted.
-    pub(crate) fn adopt_system_clipboard(&mut self) -> Result<(), String> {
+    ///
+    /// Text holding a TikZ figure opens Import TikZ with it instead (its answer is returned: there
+    /// is nothing to paste).
+    pub(crate) fn adopt_system_clipboard(&mut self) -> Result<Option<Value>, String> {
         let event_text = self.clipboard_in.take();
         let center = self.view().map(|v| [v.center.x, v.center.y]);
+        let tikz = self.session.tikz.available() && !self.session.tool_wants_text();
         let (cmd, params) = match self.services.system_clipboard.as_mut() {
             Some(cb) => {
                 if cb.holds_ours() {
-                    return Ok(());
+                    return Ok(None);
                 }
-                let Some(f) = cb.read(&PASTE_ORDER) else { return Ok(()) };
+                let Some(f) = cb.read(&PASTE_ORDER) else { return Ok(None) };
+                if tikz && f.mime == TEXT {
+                    let text = String::from_utf8_lossy(&f.data).into_owned();
+                    if crate::tikz::is_tikz(&text) {
+                        return Ok(Some(crate::dialogs::import_tikz::open(self, Some(text))));
+                    }
+                }
                 import_command(&f, center)
             }
             // Text only: SVG markup is art, other text is left alone.
             None => {
                 let text = event_text.or_else(|| self.services.clipboard_read.as_mut().and_then(|f| f()));
-                let Some(text) = text.filter(|t| looks_like_svg(t)) else { return Ok(()) };
+                if tikz && let Some(t) = text.as_deref().filter(|t| crate::tikz::is_tikz(t)) {
+                    return Ok(Some(crate::dialogs::import_tikz::open(self, Some(t.to_string()))));
+                }
+                let Some(text) = text.filter(|t| looks_like_svg(t)) else { return Ok(None) };
                 if self.clipboard_published.as_deref() == Some(text.as_str()) {
-                    return Ok(());
+                    return Ok(None);
                 }
                 self.clipboard_published = Some(text.clone());
                 ("clipboard.importSvg", json!({ "svg": text, "center": center }))
             }
         };
-        self.session.execute(cmd, &params).map(drop).map_err(|e| {
+        self.session.execute(cmd, &params).map(|_| None).map_err(|e| {
             self.clipboard_published = None;
             format!("Couldn't paste from the clipboard: {e}")
         })

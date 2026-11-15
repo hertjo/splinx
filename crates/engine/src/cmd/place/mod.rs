@@ -24,6 +24,7 @@
 
 mod adopt;
 mod text;
+pub mod tikz;
 
 use std::sync::Arc;
 
@@ -48,6 +49,7 @@ const TEXT_FRAME: Rect = Rect::new(0.0, 0.0, 468.0, 648.0);
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
+        tikz::spec(),
         cmd!(
             "file.place",
             "Place…",
@@ -319,12 +321,12 @@ fn transformed(mut node: Node, m: Affine) -> Node {
 // ---------- file.place ----------
 
 /// `[x, y, width, height]` with a positive size.
-fn rect_param(p: &Value) -> Result<Option<Rect>> {
+fn rect_param(p: &Value, cmd: &str) -> Result<Option<Rect>> {
     let Some(v) = p.get("rect") else { return Ok(None) };
     let n: Vec<f64> = v.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
     match n[..] {
         [x, y, w, h] if w > 0.0 && h > 0.0 => Ok(Some(Rect::new(x, y, x + w, y + h))),
-        _ => Err(bad(PLACE, "rect must be [x, y, width, height] with a positive width and height")),
+        _ => Err(bad(cmd, "rect must be [x, y, width, height] with a positive width and height")),
     }
 }
 
@@ -401,6 +403,16 @@ fn is_splat_capture(p: &Value) -> bool {
 }
 
 fn place(s: &mut Session, p: &Value) -> Result<Value> {
+    // A TikZ file (.tikz, .tex) is compiled with LaTeX and placed as File › Import TikZ places it.
+    if tikz::is_tikz_file(p) {
+        let mut q = serde_json::Map::new();
+        for k in ["path", "name", "dataBase64", "at", "rect"] {
+            if let Some(v) = p.get(k) {
+                q.insert(k.into(), v.clone());
+            }
+        }
+        return s.execute(tikz::IMPORT, &Value::Object(q));
+    }
     // A splat capture is placed as a live splat scene (orbit it with the canvas's puck and the 3D panel), not as a
     // mesh: the same file through File › Place as through splats.import.
     if is_splat_capture(p) {
@@ -411,7 +423,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
                 q.insert(k.into(), v.clone());
             }
         }
-        if let Some(r) = rect_param(p)? {
+        if let Some(r) = rect_param(p, PLACE)? {
             q.insert("width".into(), json!(r.width()));
             q.insert("height".into(), json!(r.height()));
             q.insert("at".into(), json!([r.center().x, r.center().y]));
@@ -423,7 +435,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let replace = bool_or(p, "replace", false);
     let template = bool_or(p, "template", false);
     let at = point_param(p, "at");
-    let rect = rect_param(p)?;
+    let rect = rect_param(p, PLACE)?;
     let stretch = bool_or(p, "stretch", false);
     if stretch && rect.is_none() {
         return Err(bad(PLACE, "stretch fills rect: give rect [x, y, width, height]"));

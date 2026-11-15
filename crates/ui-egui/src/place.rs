@@ -74,6 +74,10 @@ fn engine(app: &mut SplinxApp, id: &str, p: &Value) -> Result<Value, String> {
 /// asks for them first); with `paths`, the Place dialog for them; with neither, pick the files
 /// first.
 pub fn run(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    // A TikZ file is compiled with LaTeX in the background first.
+    if tikz_file(p) {
+        return import_tikz(app, p);
+    }
     if p.get("text").is_none() && crate::dialogs::text_import::is_text(p) {
         return Ok(crate::dialogs::text_import::open(app, p));
     }
@@ -107,6 +111,43 @@ pub fn run(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         p["at"] = json!([v.center.x, v.center.y]);
     }
     engine(app, "file.place", &p)
+}
+
+/// Is `p` a TikZ file (`.tikz`, `.tex`) to place?
+fn tikz_file(p: &Value) -> bool {
+    let name = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).unwrap_or_default();
+    p.get("code").is_none() && fileio::TIKZ_EXTS.contains(&fileio::extension(name).as_str())
+}
+
+/// File › Import TikZ… (`file.importTikz`, also File › Place of a TikZ file): without code or a
+/// file, the Import TikZ dialog; else the figure placed centred in the view (unless `at` or `rect`
+/// say otherwise), once compiled. Control requests wait for LaTeX before they get here
+/// ([`crate::tikz::request_needs`]); the menu's are compiled in the background and placed when ready.
+pub fn import_tikz(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    if ["code", "path", "dataBase64"].iter().all(|k| p.get(k).is_none_or(Value::is_null)) {
+        return Ok(crate::dialogs::import_tikz::open(app, None));
+    }
+    let mut params = p.clone();
+    let id = if p.get("code").is_some() || !tikz_file(p) { "file.importTikz" } else { "file.place" };
+    if ["at", "rect"].iter().all(|k| p.get(k).is_none())
+        && let Some(v) = app.view()
+    {
+        params["at"] = json!([v.center.x, v.center.y]);
+    }
+    let src = splinx_engine::tikz::source_of(&params)?;
+    let compiler = app.session.tikz.clone();
+    if compiler.cached(&src).is_some_and(|r| r.is_ok() || matches!(r, Err(splinx_engine::tikz::TikzFailure::Latex(_)))) {
+        return engine(app, id, &params);
+    }
+    let Some(doc) = app.session.active().map(|d| d.uid) else { return Err("no active document".into()) };
+    let ctx = app.equations.ctx.clone().unwrap_or_default();
+    if !app.tikz.jobs.submit(&compiler, &ctx, src, false) {
+        // Nothing compiles in the background (the web): the engine says why.
+        return engine(app, id, &params);
+    }
+    app.tikz.place = Some((doc, params));
+    app.status(tl!("Compiling the TikZ figure…"));
+    Ok(json!({ "compiling": true }))
 }
 
 /// Pick files to place: the Place dialog opens with them (on the web once they arrive).
@@ -159,6 +200,9 @@ fn source(app: &SplinxApp, file: &Value) -> Option<Value> {
 /// why it can't be placed.
 fn summary(app: &mut SplinxApp, file: &Value, units: splinx_doc::Unit) -> String {
     let Some(p) = source(app, file) else { return "not found".into() };
+    if tikz_file(&p) {
+        return tl!("TikZ figure, compiled with LaTeX").into();
+    }
     let i = match app.session.execute("file.place.info", &p) {
         Ok(i) => i,
         Err(e) => return e.to_string(),

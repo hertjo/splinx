@@ -687,6 +687,30 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
 - Saved in `.splinx` files (the node's `equation`, the document's `tex`); older files open with the default settings.
   SVG export writes the outlines with the source in `data-latex`; PDF writes the outlines.
 
+## TikZ figures
+
+`file.importTikz` compiles TikZ code with tectonic and places the figure as one group of editable paths (named
+`TikZ figure`) at its natural size, 1 TikZ pt to 1 pt. The PDF LaTeX makes is read by the PDF importer, so fills,
+strokes, dashes, line widths, caps and joins, colours, opacity, arrow tips, clipping and shadings come through; text
+comes in as glyph outlines, one path named `Text` per label. Compiled figures are cached as `tikz-<hash>.pdf` in the
+`tex` cache folder. Like equations, the desktop app compiles in the background: a request that needs a figure waits
+until it is compiled, then runs.
+
+- `file.importTikz {code | path | name+dataBase64, preamble?, libraries?: [name…], at?: [x, y], anchor?: center|topLeft,
+  rect?: [x, y, w, h], width?, scale?: 1, name?}` → `{id, ids, name, width, height, bounds, paths, warnings}`. `code`
+  is a `tikzpicture` or `tikzcd` environment, bare TikZ commands (put in a picture) or a whole document (used as it
+  is). Otherwise it is wrapped in `\documentclass[tikz,border=0pt]{standalone}` with amsmath, amssymb, the common
+  TikZ libraries, and pgfplots (compat 1.18) or tikz-cd when the code uses them; `\usepackage` and `\usetikzlibrary`
+  lines before the picture move to the preamble, and `preamble` adds lines of its own. `rect` fits the figure inside
+  (aspect kept), `width` scales it to that width, `at` places its centre (or its top-left corner with
+  `anchor: "topLeft"`). A LaTeX error names the line of the code: `LaTeX can't compile the TikZ figure: line 3:
+  Undefined control sequence (\drwa (0,0) circle (1);)` (`preamble line N` for the preamble). Without tectonic:
+  `LaTeX isn't installed: TikZ figures need tectonic. …`.
+- `file.place` of a `.tikz` or `.tex` file runs `file.importTikz` on it.
+- In the app: File › Import TikZ… (dialog `importTikz`, fields `code` and `preamble`) has a monospace code box, a
+  preamble box, Preview (⌘↩) and Place, which puts the figure at the centre of the view; pasting text that holds a
+  `tikzpicture` opens the dialog with it. Python: `sx.tikz(code, x, y, w=None, preamble=None)`.
+
 ## Drawing from scripts: appearance on create
 
 Every create command (`shape.rectangle`, `shape.ellipse`, `shape.polygon`, `shape.star`, `shape.line`,
