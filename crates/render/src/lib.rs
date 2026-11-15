@@ -1662,6 +1662,8 @@ mod tests_knockout;
 #[cfg(test)]
 mod tests_layeropts;
 #[cfg(test)]
+mod tests_mesh;
+#[cfg(test)]
 mod tests_objectfx;
 #[cfg(test)]
 mod tests_setup;
