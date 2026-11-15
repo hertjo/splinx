@@ -446,7 +446,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             // an agent moved the pointer to, painting it would show two cursors. There the system cursor of
             // the same kind is shown instead.
             let focused = ui.input(|i| i.focused);
-            let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none() && focused && !app.pointer_synthetic;
+            let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none() && focused && !app.pointer_synthetic && !app.filming;
             match ui.input(|i| i.pointer.hover_pos()) {
                 Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => egui::CursorIcon::None,
                 _ => cursor_icon(c),

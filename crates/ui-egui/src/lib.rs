@@ -88,9 +88,13 @@ mod tests_distortkeys;
 #[cfg(test)]
 mod tests_docsetup;
 #[cfg(test)]
+mod tests_film;
+#[cfg(test)]
 mod tests_font_menu;
 #[cfg(test)]
 mod tests_fonts;
+#[cfg(test)]
+mod tests_gallery;
 #[cfg(test)]
 mod tests_home;
 #[cfg(test)]
@@ -131,10 +135,6 @@ mod tests_saveext;
 mod tests_slices;
 #[cfg(test)]
 mod tests_studio;
-#[cfg(test)]
-mod tests_gallery;
-#[cfg(test)]
-mod tests_film;
 #[cfg(test)]
 mod tests_svg;
 #[cfg(test)]
@@ -367,6 +367,9 @@ pub struct SplinxApp {
     /// The pointer's position came from synthetic input (an agent or script moving it over the
     /// control channel), not the mouse: the canvas then doesn't paint its own cursor there.
     pub pointer_synthetic: bool,
+    /// Filming a docs clip: the app never paints a cursor of its own (the film overlay draws the only one),
+    /// whatever input arrives. Unlike [`Self::pointer_synthetic`], real pointer events don't clear it.
+    pub filming: bool,
     styled: bool,
     fonts_ready: bool,
     /// Installed fonts added to the UI's for characters its own fonts lack (CJK names…).
@@ -479,6 +482,7 @@ impl SplinxApp {
             text_selected: false,
             injected: vec![],
             pointer_synthetic: false,
+            filming: false,
             styled: false,
             fonts_ready: false,
             ui_fonts: Default::default(),

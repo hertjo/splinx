@@ -29,6 +29,31 @@ struct Film {
     fps: f64,
 }
 
+/// The wgpu renderer without the test harness's own pointer: the harness paints a small triangle at the hover
+/// position on every render, which showed in the clips as a second pointer under the one film.py draws.
+struct NoCursor(egui_kittest::wgpu::WgpuTestRenderer);
+
+impl egui_kittest::TestRenderer for NoCursor {
+    fn handle_delta(&mut self, delta: &mut egui::TexturesDelta) {
+        self.0.handle_delta(delta);
+    }
+
+    fn render(&mut self, ctx: &egui::Context, output: &egui::FullOutput) -> Result<image::RgbaImage, String> {
+        let mut output = output.clone();
+        // the harness pushes its pointer last: a white triangle with a black hairline, its first corner at the pointer
+        let hover = ctx.input(|i| i.pointer.hover_pos());
+        if let (Some(last), Some(p)) = (output.shapes.last(), hover)
+            && let egui::Shape::Path(path) = &last.shape
+            && path.points.len() == 3
+            && path.points[0] == p
+            && path.fill == egui::Color32::WHITE
+        {
+            output.shapes.pop();
+        }
+        self.0.render(ctx, &output)
+    }
+}
+
 type H<'a> = egui_kittest::Harness<'a, SplinxApp>;
 
 impl Film {
@@ -168,25 +193,30 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     // the pointer is scripted: the app paints no cursor of its own (film.py draws one steady pointer; two would
     // flicker as the app's changed shape from frame to frame)
     app.pointer_synthetic = true;
+    app.filming = true;
     for step in scene["setup"].as_array().into_iter().flatten() {
         app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
     }
     let mut styled = false;
-    let mut h = egui_kittest::Harness::builder().with_size(size).with_pixels_per_point(2.0).wgpu().build_ui_state(
-        move |ui, app: &mut SplinxApp| {
-            let ctx = ui.ctx().clone();
-            if !styled {
-                crate::theme::install_fonts(&ctx);
-                egui_extras::install_image_loaders(&ctx);
-                styled = true;
-                return;
-            }
-            crate::theme::apply(&ctx, dark);
-            app.logic(ui.ctx());
-            app.ui(ui);
-        },
-        app,
-    );
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(size)
+        .with_pixels_per_point(2.0)
+        .renderer(NoCursor(egui_kittest::wgpu::WgpuTestRenderer::new()))
+        .build_ui_state(
+            move |ui, app: &mut SplinxApp| {
+                let ctx = ui.ctx().clone();
+                if !styled {
+                    crate::theme::install_fonts(&ctx);
+                    egui_extras::install_image_loaders(&ctx);
+                    styled = true;
+                    return;
+                }
+                crate::theme::apply(&ctx, dark);
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
     h.run_steps(10);
     let start =
         scene["start"].as_array().map_or(pos2(size.x * 0.62, size.y * 0.55), |a| pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
