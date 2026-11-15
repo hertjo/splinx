@@ -617,8 +617,11 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 })
                 .collect();
             let account = app.ui.agent.account();
-            // the latest entry, an answer, with the agent idle: its suggestions show
-            let suggest_at = rt.entries.len().checked_sub(1).filter(|&i| rt.busy.is_none() && matches!(rt.entries.get(i), Some(Entry::Agent { .. })));
+            // the latest entry, an answer (or the changes card after it), with the agent idle: its suggestions show
+            let (suggest_at, suggestions) = match view::suggestions(&rt.entries) {
+                Some((i, steps)) if rt.busy.is_none() => (Some(i), steps),
+                _ => (None, vec![]),
+            };
             let live = rt.busy.is_some();
             // the pictures turns made: found again only when the chat changes
             let sig = {
@@ -635,6 +638,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             }
             let mut env = md_view::Env {
                 suggest_at,
+                suggestions: &suggestions,
                 live,
                 media: &rt.media.1,
                 actions: &mut actions,
@@ -1240,6 +1244,42 @@ mod tests {
             }
         }
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
+    /// A turn that changed the document ends with its changes card: the answer's suggested next
+    /// steps show under the card.
+    #[test]
+    fn suggestions_show_under_the_changes_card() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        app.agent.push(Entry::User { text: "Make the line orange".into(), chips: vec![] });
+        app.agent.push(Entry::Agent { text: "Done: the line is orange.\n\n<!-- next: Add error bars | Export as PDF -->".into() });
+        app.agent.push(Entry::Changes { id: 1, docs: vec!["Untitled-1".into()], undone: false });
+        let mut texts = vec![];
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, f32)>) {
+                match s {
+                    egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos.y)),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            texts.clear();
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        let y = |label: &str| texts.iter().find(|(t, _)| t == label).map(|(_, y)| *y);
+        let chip = y("Add error bars").expect("the suggestions show");
+        let card = y("Compare").expect("the changes card shows");
+        assert!(chip > card, "under the card: {chip} vs {card}");
     }
 
     /// An answer's text is selected by dragging across it, and Copy (⌘C, or Edit › Copy) copies that text rather
