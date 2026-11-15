@@ -125,6 +125,39 @@ pub fn layout(db: &FontDb, t: &TextObject) -> TextLayout {
 
 /// Lay out a text object with explicit options (area type rows/columns, inset, first baseline,
 /// composer, OpenType features).
+/// Underline and strikethrough as part of the glyphs: a bar along each decorated glyph's advance, below the
+/// baseline or through the middle of lowercase letters, so drawing, export and Create Outlines all show it. The
+/// bar winds the way the glyph's own contours do, so filling the two together leaves no holes.
+fn decorate(glyphs: &mut [PositionedGlyph], runs: &[splinx_doc::TextRun]) {
+    for g in glyphs.iter_mut() {
+        let Some(st) = runs.get(g.run).map(|r| &r.style) else { continue };
+        if !(st.underline || st.strikethrough) || g.advance <= 0.0 {
+            continue;
+        }
+        let size = st.size;
+        let thick = (size * 0.06).max(0.25);
+        let d = Vec2::new(g.angle.cos(), g.angle.sin());
+        let n = Vec2::new(-d.y, d.x); // towards the descenders (text space is y down)
+        let clockwise = g.outline.area() >= 0.0;
+        let mut bar = |offset: f64| {
+            let a = g.origin + n * (offset - thick / 2.0);
+            let pts = [a, a + d * g.advance, a + d * g.advance + n * thick, a + n * thick];
+            let order: [usize; 4] = if clockwise { [0, 1, 2, 3] } else { [0, 3, 2, 1] };
+            g.outline.move_to(pts[order[0]]);
+            for &i in &order[1..] {
+                g.outline.line_to(pts[i]);
+            }
+            g.outline.close_path();
+        };
+        if st.underline {
+            bar(size * 0.12);
+        }
+        if st.strikethrough {
+            bar(-size * 0.28);
+        }
+    }
+}
+
 pub fn layout_with(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLayout {
     let text = t.plain_text();
     let mut runs = Vec::with_capacity(t.runs.len());
@@ -180,6 +213,7 @@ pub fn layout_with(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLay
         }
         TextKind::OnPath { path, start } => on_path(&mut cx, &paras, &t.para, &path.to_bezpath(), *start, path.is_closed(), t.path_effect),
     }
+    decorate(&mut cx.out.glyphs, &t.runs);
     if vertical && !is_on_path {
         // Glyph origins, outlines and transforms to text space (lines stay in line space).
         for g in &mut cx.out.glyphs {
