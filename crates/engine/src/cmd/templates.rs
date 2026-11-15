@@ -1436,7 +1436,7 @@ pub fn my_templates_dir() -> Option<std::path::PathBuf> {
 #[cfg(test)]
 thread_local! {
     /// A test's own templates folder (commands run on the test's thread).
-    static TEST_DIR: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+    pub(crate) static TEST_DIR: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Your saved templates: (name, path, modified in unix seconds), newest first.
@@ -1461,7 +1461,7 @@ pub fn mine() -> Vec<(String, String, u64)> {
 }
 
 /// A name made safe for a file name on every system (no separators or reserved characters).
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     let s: String = name
         .trim()
         .chars()

@@ -1657,7 +1657,12 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
             .stroke(Stroke::new(1.0, t.border))
             .corner_radius(CornerRadius::same(12))
             .inner_margin(egui::Margin::same(TASK_BAR_MARGIN as i8))
-            .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 70 } else { 22 }) })
+            .shadow(egui::epaint::Shadow {
+                offset: [0, 6],
+                blur: 20,
+                spread: 0,
+                color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 70 } else { 22 }),
+            })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
@@ -1673,7 +1678,11 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
                         let ink = if it.on { t.accent_strong } else { t.icon };
                         crate::icons::paint(ui, it.icon, egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), ink);
                         if !compact {
-                            ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if it.on { t.accent_strong } else { t.text_strong });
+                            ui.painter().galley(
+                                pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0),
+                                galley,
+                                if it.on { t.accent_strong } else { t.text_strong },
+                            );
                         }
                         let hint = if compact { format!("{}: {}", tl!(it.label), it.hint) } else { it.hint.to_string() };
                         if resp.on_hover_text(hint).clicked() {

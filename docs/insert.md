@@ -23,6 +23,18 @@ loose and selected, so each box can be moved on its own and its connectors follo
 |---|---|
 | `insert.list {}` | the items: `[{id, name, category, keywords}]` |
 | `insert.item {item, x?, y?}` | puts one with its centre at (x, y) (the first artboard's centre) → `{ids, item}` |
+| `insert.save {name}` | keeps the selection as one of your own pieces → `{name, path, objects}` |
+| `insert.mine {}` | your pieces, newest first: `[{name, path, modified}]` |
+| `insert.item {path, x?, y?}` | places one of yours, at the size it was saved → `{ids, path}` |
+| `insert.delete {path}` | removes one of yours |
+
+### Your own pieces
+
+Select a styled legend, an annotation block or any group of objects and press **Save selection to Yours** at the
+top of the Insert gallery, then name it. It is kept in the Splinx support folder (`Templates/Inserts/<name>.splinx`)
+with the images, symbols, swatches and styles it uses, shows first in the gallery under **Yours**, and places as
+an editable copy at the centre of the view, in one undo step. Right-click a piece to delete it. Saving and placing
+leave the clipboard as it was.
 
 ## Templates
 
