@@ -99,7 +99,7 @@ pub fn specs() -> Vec<CommandSpec> {
 /// Selectable objects: children of visible, unlocked layers (or of the isolation container).
 /// The objects Select All takes: those of the isolated container, else of every layer (looking
 /// through sublayers, which are not objects).
-fn selectable(d: &Document, iso: Option<NodeId>) -> Vec<NodeId> {
+pub(crate) fn selectable(d: &Document, iso: Option<NodeId>) -> Vec<NodeId> {
     match iso.and_then(|i| d.node(i)) {
         Some(c) => c.layer_art(true),
         None => d.selectable_art(),
