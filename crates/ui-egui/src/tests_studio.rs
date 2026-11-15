@@ -15,6 +15,8 @@ struct Window {
     app: SplinxApp,
     ctx: egui::Context,
     time: f64,
+    /// The text the last frame drew, with where.
+    texts: Vec<(String, Rect)>,
 }
 
 impl Window {
@@ -25,21 +27,37 @@ impl Window {
         app.run("select.none", json!({})).unwrap();
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
-        let mut w = Self { app, ctx, time: 0.0 };
+        let mut w = Self { app, ctx, time: 0.0, texts: vec![] };
         w.settle();
         w
     }
 
     fn frame(&mut self, events: Vec<Event>) {
         self.time += 0.05;
-        let input =
+        let mut input =
             egui::RawInput { time: Some(self.time), events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SCREEN)), ..Default::default() };
+        // what agents and scripts send (ui.click, ui.key) goes in as the host passes it
+        self.app.raw_input_hook(&mut input);
         let app = &mut self.app;
         let mut out = self.ctx.run_ui(input, |ui| {
             app.logic(ui.ctx());
             app.ui(ui);
         });
         out.textures_delta.clear();
+        fn walk(s: &egui::Shape, v: &mut Vec<(String, Rect)>) {
+            match s {
+                egui::Shape::Text(t) => v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+                egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        self.texts.clear();
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut self.texts));
+    }
+
+    /// Where the last frame drew `text`.
+    fn text(&self, text: &str) -> Pos2 {
+        self.texts.iter().find(|(t, _)| t == text).map(|(_, r)| r.center()).unwrap_or_else(|| panic!("{text:?} isn't drawn"))
     }
 
     fn settle(&mut self) {
@@ -158,6 +176,51 @@ fn the_task_bar_stays_inside_the_canvas() {
         let canvas = w.app.canvas_rect.unwrap();
         assert!(canvas.contains_rect(bar), "the task bar {bar:?} stays inside the canvas {canvas:?} (assistant open: {panel})");
     }
+}
+
+#[test]
+fn closing_compare_then_clicking_undo_undoes_without_comparing_again() {
+    let mut w = Window::new();
+    crate::agent::changes::begin(&mut w.app);
+    w.app.run("shape.ellipse", json!({"x": 100, "y": 100, "width": 60, "height": 60})).unwrap();
+    crate::agent::changes::finish(&mut w.app);
+    w.app.run("agent.panel", json!({"on": true})).unwrap();
+    w.settle();
+    w.click(w.text("Compare"));
+    assert!(w.app.agent.changes.compare.is_some(), "Compare opens the comparison");
+    // A click outside the picture closes it; the next click is on the card's Undo.
+    w.click(egui::pos2(30.0, SCREEN.y - 30.0));
+    assert!(w.app.agent.changes.compare.is_none(), "a click outside closes it");
+    w.click(w.text("Undo"));
+    assert!(w.app.agent.changes.compare.is_none(), "Undo doesn't open the comparison again");
+    assert!(matches!(w.app.agent.entries.last(), Some(crate::agent::Entry::Changes { undone: true, .. })), "Undo undid the turn");
+    // Esc closes it too, with the pointer still where Compare was clicked.
+    w.click(w.text("Redo"));
+    w.click(w.text("Compare"));
+    assert!(w.app.agent.changes.compare.is_some());
+    let esc = |pressed| Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+    w.frame(vec![esc(true)]);
+    w.frame(vec![esc(false)]);
+    w.settle();
+    assert!(w.app.agent.changes.compare.is_none(), "Esc closes it");
+    w.click(w.text("Undo"));
+    assert!(w.app.agent.changes.compare.is_none(), "Undo after Esc doesn't open the comparison again");
+    assert!(matches!(w.app.agent.entries.last(), Some(crate::agent::Entry::Changes { undone: true, .. })), "Undo undid the turn");
+    // As an agent drives it, with the message field holding the keyboard: ui.key Escape, then ui.click on Undo.
+    w.click(w.text("Redo"));
+    w.click(w.text("Compare"));
+    assert!(w.app.agent.changes.compare.is_some());
+    w.app.agent.focus_input = true;
+    w.settle();
+    crate::tests_synthetic::control(&mut w.app, &w.ctx.clone(), "ui.key", json!({"key": "Escape"}));
+    w.settle();
+    assert!(w.app.agent.changes.compare.is_none(), "Esc closes it while the message field has the keyboard");
+    let undo = w.text("Undo");
+    crate::tests_synthetic::control(&mut w.app, &w.ctx.clone(), "ui.click", json!({"x": undo.x, "y": undo.y}));
+    w.settle();
+    w.settle();
+    assert!(w.app.agent.changes.compare.is_none(), "a scripted Undo doesn't open the comparison again");
+    assert!(matches!(w.app.agent.entries.last(), Some(crate::agent::Entry::Changes { undone: true, .. })), "the scripted Undo undid the turn");
 }
 
 #[test]
