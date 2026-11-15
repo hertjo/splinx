@@ -28,6 +28,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["ellipse"],
             &["polygon"],
             &["shaper"],
+            &["columnGraph", "stackedColumnGraph", "barGraph", "stackedBarGraph", "lineGraph", "areaGraph", "scatterGraph", "pieGraph", "radarGraph"],
         ],
     ),
     (
@@ -37,7 +38,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["eraser", "scissors", "knife", "mirrorCut", "lineCut", "rectCut"],
             &["paintbrush", "blobBrush"],
             &["pen", "addAnchor", "deleteAnchor", "anchorPoint"],
-            &["curvature"],
+            &["curvature", "connector"],
         ],
     ),
     (
@@ -46,10 +47,12 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["width", "warp", "twirl", "pucker", "bloat", "scallop", "crystallize", "wrinkle"],
             &["rotate", "reflect", "scale", "shear", "reshape", "freeTransform", "puppetWarp"],
             &["shapeBuilder", "livePaintBucket", "livePaintSelection", "blend"],
+            &["perspectiveGrid", "perspectiveSelection"],
+            &["symbolSprayer", "symbolShifter", "symbolScruncher", "symbolSizer", "symbolSpinner", "symbolStainer", "symbolScreener", "symbolStyler"],
         ],
     ),
     ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType"]]),
-    ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"]]),
+    ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"], &["artboard", "slice", "sliceSelection"]]),
     ("Color", &[&["gradient", "mesh"], &["eyedropper", "measure"]]),
 ];
 
@@ -594,6 +597,29 @@ pub(crate) mod tests {
     fn the_unimplemented_touch_type_tool_is_hidden() {
         assert!(BASIC.iter().all(|(_, slots)| slots.iter().all(|s| !s.contains(&"touchType"))));
         assert_eq!(splinx_tools::tool_info("touchType").and_then(|t| t.shortcut), None);
+    }
+
+    /// Every tool that works can be found in the default toolbar (in a slot or its flyout).
+    #[test]
+    fn the_default_toolbar_reaches_every_working_tool() {
+        let shown: Vec<&str> = BASIC.iter().flat_map(|(_, slots)| slots.iter().flat_map(|s| s.iter().copied())).collect();
+        for id in [
+            "artboard",
+            "connector",
+            "perspectiveGrid",
+            "perspectiveSelection",
+            "symbolSprayer",
+            "symbolStyler",
+            "columnGraph",
+            "pieGraph",
+            "slice",
+            "sliceSelection",
+        ] {
+            assert!(shown.contains(&id), "{id} is in the toolbar");
+        }
+        for id in &shown {
+            assert!(splinx_tools::tool_info(id).is_some(), "{id} is a tool");
+        }
     }
 
     /// One headless frame of the toolbar; returns the tool buttons' rects, top to bottom.
