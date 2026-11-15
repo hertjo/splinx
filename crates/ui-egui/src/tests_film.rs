@@ -165,6 +165,9 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     let size =
         scene["size"].as_array().map_or(egui::vec2(1000.0, 640.0), |a| egui::vec2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
     let mut app = SplinxApp::new(Session::new(), Default::default());
+    // the pointer is scripted: the app paints no cursor of its own (film.py draws one steady pointer; two would
+    // flicker as the app's changed shape from frame to frame)
+    app.pointer_synthetic = true;
     for step in scene["setup"].as_array().into_iter().flatten() {
         app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
     }
