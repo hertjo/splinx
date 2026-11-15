@@ -171,7 +171,8 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let inst = has_instances_selected(app);
     let name = json!({"name": sel});
     let items: [(&str, bool, &str, Value); 9] = [
-        (tl!("New Symbol…"), has_sel, "symbol.new", json!({})),
+        // asks for the name first
+        (tl!("New Symbol…"), has_sel, "ui.paramDialog", json!({"command": "symbol.new", "label": "New Symbol", "params": {"name": "New Symbol"}})),
         (tl!("Redefine Symbol"), has_sel && sel.is_some(), "symbol.update", name.clone()),
         (tl!("Duplicate Symbol"), sel.is_some(), "symbol.duplicate", name.clone()),
         (tl!("Delete Symbol"), sel.is_some(), "symbol.delete", name.clone()),
@@ -244,5 +245,29 @@ mod tests {
         frame(&ctx, &mut app, vec![egui::Event::PointerMoved(tile + vec2(40.0, 40.0))]);
         frame(&ctx, &mut app, vec![egui::Event::PointerMoved(tile + vec2(80.0, 80.0))]);
         assert_eq!(egui::DragAndDrop::payload::<PanelDrag>(&ctx).as_deref(), Some(&PanelDrag::Symbol(names[0].clone())));
+    }
+
+    /// New Symbol… asks for a name first, then makes the symbol under it; the Object menu has
+    /// Expand Gradient Mesh.
+    #[test]
+    fn new_symbol_asks_for_a_name_and_mesh_menu_gaps_are_filled() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
+        let mut h = Harness::builder().with_size(vec2(300.0, 400.0)).build_ui_state(|ui, app: &mut SplinxApp| menu(app, ui), app);
+        h.run();
+        h.get_by_label("   New Symbol…").click();
+        h.run();
+        let app = h.state_mut();
+        let d = app.ui.dialog.take().expect("a dialog opened");
+        assert_eq!((d.kind.as_str(), d.fields["__command"].as_str()), ("command", Some("symbol.new")));
+        assert_eq!(d.fields["name"], json!("New Symbol"));
+        assert!(symbols(app).is_empty(), "nothing made before OK");
+        app.run("symbol.new", json!({"name": "Star"})).unwrap();
+        assert_eq!(symbols(app), vec!["Star".to_string()]);
+        let object = crate::menus::menu_tree().into_iter().find(|(t, _)| *t == "Object").unwrap().1;
+        assert!(object.iter().any(|i| matches!(i, crate::menus::Item::Cmd("Expand Gradient Mesh", "object.mesh.expand", _))));
     }
 }

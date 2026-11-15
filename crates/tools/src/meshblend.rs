@@ -239,6 +239,9 @@ impl Tool for MeshTool {
     fn busy(&self) -> bool {
         self.edit.dragging()
     }
+    fn focused_mesh_point(&self) -> Option<(NodeId, usize)> {
+        self.edit.focused()
+    }
     fn deactivate(&mut self, _cx: &ToolContext) -> Vec<Action> {
         self.edit.unfocus();
         self.edit.release().unwrap_or_default()

@@ -361,6 +361,25 @@ fn set_paint(s: &mut Session, p: &Value, fill: bool) -> Result<Value> {
         return Err(bad(cmd, "`tint` goes with a global or spot `swatch`"));
     }
     let paint = paint_from(s, p)?.ok_or_else(|| bad(cmd, "give color, none, swatch or gradient"))?;
+    // A mesh point focused with the Mesh tool takes a new fill colour (no explicit targets).
+    if fill
+        && p.get("ids").is_none()
+        && p.get("item").is_none()
+        && let Some(color) = paint.color()
+        && let Some((id, index)) = s.tool_mesh_point()
+        && s.doc()?.doc.node(id).is_some_and(|n| matches!(&n.kind, NodeKind::Mesh(m) if index < m.points.len()))
+    {
+        s.paint.fill = unplaced(&paint);
+        s.fill_active = true;
+        s.edit("Mesh Point Color", |d, _| {
+            if let Some(NodeKind::Mesh(m)) = d.node_mut(id).map(|n| &mut n.kind) {
+                m.points[index].color = color;
+            }
+            Ok(())
+        })?;
+        s.remember_paint(&paint);
+        return ok();
+    }
     apply_paint(s, p, paint, fill)
 }
 
