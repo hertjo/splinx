@@ -101,7 +101,7 @@ s.ex("document.export", path="/tmp/sx-docs-shapes.jpg", scale=2, quality=90)
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.jpg", "bytes": 17910, "format": "jpg", "warnings": []}
+{"path": "/tmp/sx-docs-shapes.jpg", "bytes": "…", "format": "jpg", "warnings": []}
 ```
 
 </Example>
@@ -136,7 +136,7 @@ s.ex("document.exportDxf", path="/tmp/sx-docs-shapes.dxf", unit="mm")
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.dxf", "bytes": 8027, "format": "dxf", "warnings": []}
+{"path": "/tmp/sx-docs-shapes.dxf", "bytes": "…", "format": "dxf", "warnings": []}
 ```
 
 </Example>
@@ -171,7 +171,7 @@ s.ex("document.exportEps", path="/tmp/sx-docs-shapes.eps", previewFormat="none")
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.eps", "bytes": 6187, "format": "eps", "warnings": []}
+{"path": "/tmp/sx-docs-shapes.eps", "bytes": "…", "format": "eps", "warnings": []}
 ```
 
 </Example>
@@ -206,7 +206,7 @@ s.ex("document.exportForOffice", path="/tmp/sx-docs-slide.png", ppi=300)
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-slide.png", "bytes": 18556, "width": 1333, "height": 833}
+{"path": "/tmp/sx-docs-slide.png", "bytes": "…", "width": 1333, "height": 833}
 ```
 
 </Example>
@@ -281,7 +281,7 @@ s.ex("document.exportForWeb", path="/tmp/sx-docs-shapes.gif", format="gif", colo
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.gif", "files": ["/tmp/sx-docs-shapes.gif"], "bytes": 1552, "width": 320, "height": 200}
+{"path": "/tmp/sx-docs-shapes.gif", "files": ["/tmp/sx-docs-shapes.gif"], "bytes": "…", "width": 320, "height": 200}
 ```
 
 </Example>
@@ -316,7 +316,7 @@ s.ex("document.exportForWeb.preview", format="jpg", quality=70)
 Returns:
 
 ```json
-{"format": "jpg", "width": 320, "height": 200, "bytes": 2928, "seconds": 0.4138515901060071, "kbps": 56.6, "slices": 1}
+{"format": "jpg", "width": 320, "height": 200, "bytes": "…", "seconds": 0.4139, "kbps": 56.6, "slices": 1}
 ```
 
 </Example>
@@ -351,7 +351,7 @@ s.ex("document.exportPdf", path="/tmp/sx-docs-shapes.pdf", standard="pdfX4")
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.pdf", "bytes": 123353, "warnings": []}
+{"path": "/tmp/sx-docs-shapes.pdf", "bytes": "…", "warnings": []}
 ```
 
 </Example>
@@ -387,7 +387,7 @@ s.ex("document.exportSelection", path="/tmp/sx-docs-circle.png", scale=2)
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-circle.png", "bytes": 4709, "format": "png", "warnings": [], "bounds": [179.5, 49.5, 81.0, 81.0]}
+{"path": "/tmp/sx-docs-circle.png", "bytes": "…", "format": "png", "warnings": [], "bounds": [179.5, 49.5, 81.0, 81.0]}
 ```
 
 </Example>
@@ -563,7 +563,7 @@ s.ex("document.json")
 Returns:
 
 ```json
-{"version": 1, "title": "Untitled-1", "units": "Points", "color_mode": "Rgb", "artboards": [{"id": 1, "name": "Artboard 1", "rect": {"x0": 0.0, "y0": 0.0, "x1": 320.0, "y1": 200.0}, "show_center_mark": false, "show_cross_hairs": false}], "layers": [{"id": 1, "name": "Layer 1", "kind": {"type": "layer", "color": {"Preset": 0}, "template": false, "printable": true, "children": [{"id": 2, "appearance": {"items": [{"kind": "fill", "paint": {"type": "solid", "color": {"model": "rgb", "r": 0.23137255012989044, "g": 0.35686275362968445, "b": 0.8588235378265381}}}, {"kind": "stroke", "paint": {"type": …
+{"version": 1, "title": "Untitled-1", "units": "Points", "color_mode": "Rgb", "artboards": [{"id": 1, "name": "Artboard 1", "rect": {"x0": 0.0, "y0": 0.0, "x1": 320.0, "y1": 200.0}, "show_center_mark": false, "show_cross_hairs": false}], "layers": [{"id": 1, "name": "Layer 1", "kind": {"type": "layer", "color": {"Preset": 0}, "template": false, "printable": true, "children": [{"id": 2, "appearance": {"items": [{"kind": "fill", "paint": {"type": "solid", "color": {"model": "rgb", "r": 0.2314, "g": 0.3569, "b": 0.8588}}}, {"kind": "stroke", "paint": {"type": "solid", "color": {"model": "rgb", "r …
 ```
 
 </Example>
@@ -867,7 +867,7 @@ s.ex("document.save", path="/tmp/sx-docs-shapes.splinx", compress=True, preview=
 Returns:
 
 ```json
-{"path": "/tmp/sx-docs-shapes.splinx", "bytes": 4615, "format": "splinx", "warnings": []}
+{"path": "/tmp/sx-docs-shapes.splinx", "bytes": "…", "format": "splinx", "warnings": []}
 ```
 
 </Example>

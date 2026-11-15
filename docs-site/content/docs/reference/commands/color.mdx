@@ -30,7 +30,7 @@ s.ex("color.convert", color="#1EAAF3", to="cmyk")
 Returns:
 
 ```json
-{"model": "cmyk", "values": [0.6747747659683228, 0.12095153331756592, 0.0, 0.0], "hex": "#1eaaf3", "lab": [65.387939453125, -16.316801071166992, -47.116600036621094], "outOfGamut": true, "deltaE": 2.9474096298217773}
+{"model": "cmyk", "values": [0.6748, 0.121, 0.0, 0.0], "hex": "#1eaaf3", "lab": [65.3879, -16.3168, -47.1166], "outOfGamut": true, "deltaE": 2.9474}
 ```
 
 </Example>
@@ -60,7 +60,7 @@ s.ex("color.gamutCheck", colors=["#00FF00", "#3B5BDB", "#F08C00"])
 Returns:
 
 ```json
-{"checked": 3, "outOfGamut": [{"hex": "#00ff00", "deltaE": 19.205482482910156, "count": 1}, {"hex": "#3b5bdb", "deltaE": 11.873770713806152, "count": 1}]}
+{"checked": 3, "outOfGamut": [{"hex": "#00ff00", "deltaE": 19.2055, "count": 1}, {"hex": "#3b5bdb", "deltaE": 11.8738, "count": 1}]}
 ```
 
 </Example>
@@ -131,7 +131,7 @@ s.ex("color.plates")
 Returns:
 
 ```json
-{"on": false, "plates": [{"name": "Cyan", "spot": false, "visible": true, "rgb": [0.0, 0.6452921032905579, 0.9461889863014221]}, {"name": "Magenta", "spot": false, "visible": true, "rgb": [0.9221689701080322, 0.04168621450662613, 0.5343440175056458]}, {"name": "Yellow", "spot": false, "visible": true, "rgb": [1.0, 0.9533849358558655, 0.0]}, {"name": "Black", "spot": false, "visible": true, "rgb": [0.20355457067489624, 0.1987244188785553, 0.20198404788970947]}, {"name": "Brand spot", "spot": true, "visible": true, "rgb": [0.11644645780324936, 0.36208730936050415, 0.663262128829956]}]}
+{"on": false, "plates": [{"name": "Cyan", "spot": false, "visible": true, "rgb": [0.0, 0.6453, 0.9462]}, {"name": "Magenta", "spot": false, "visible": true, "rgb": [0.9222, 0.0417, 0.5343]}, {"name": "Yellow", "spot": false, "visible": true, "rgb": [1.0, 0.9534, 0.0]}, {"name": "Black", "spot": false, "visible": true, "rgb": [0.2036, 0.1987, 0.202]}, {"name": "Brand spot", "spot": true, "visible": true, "rgb": [0.1164, 0.3621, 0.6633]}]}
 ```
 
 </Example>

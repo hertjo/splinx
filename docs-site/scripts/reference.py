@@ -175,6 +175,25 @@ def load_examples() -> dict[str, dict]:
     return out
 
 
+VOLATILE = re.compile(r"(date|time|modified|created|bytes)$", re.I)
+
+
+def stable(v, key=""):
+    """A result as the page shows it: the same on every run (times, sizes of files that embed a date, generated
+    keys and float noise from parallel sums left out or rounded)."""
+    if VOLATILE.search(key) and v is not None:
+        return "…"
+    if isinstance(v, dict):
+        return {k: stable(x, k) for k, x in v.items()}
+    if isinstance(v, list):
+        return [stable(x, key) for x in v]
+    if isinstance(v, float):
+        return round(v, 4)
+    if isinstance(v, str) and re.fullmatch(r"img[0-9a-f]{16}", v):
+        return "img…"
+    return v
+
+
 def run_example(cli: str, cid: str, ex: dict) -> dict:
     """Run one example in a fresh engine → {ok, result | error, picture (png bytes) | None}."""
     s = Session(cli=cli)
@@ -206,7 +225,7 @@ def run_example(cli: str, cid: str, ex: dict) -> dict:
         if support and result is not None:
             # where the reader's own files go, not the scratch folder the example ran in
             result = json.loads(json.dumps(result).replace(support, "~/Library/Application Support/Splinx"))
-        return {"ok": True, "result": result, "picture": pic}
+        return {"ok": True, "result": stable(result), "picture": pic}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e).split(" failed at ")[-1][:400]}
     finally:
