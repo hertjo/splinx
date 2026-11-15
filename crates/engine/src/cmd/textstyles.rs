@@ -66,7 +66,7 @@ macro_rules! style_cmds {
                 concat!($p, ".apply"),
                 concat!("Apply ", $what, " Style"),
                 &[],
-                "{name, clearOverrides?, ids?|id + start?/end? (a Type tool range)} → {count}",
+                "{name, clearOverrides?, ids?|id + start?/end? (character styles: a Type tool range; paragraph styles apply to whole text objects)} → {count}",
                 |s, p| apply(s, p, $kind),
                 true,
             ),
@@ -236,10 +236,34 @@ fn name_param<'a>(p: &'a Value, kind: Kind, verb: &str) -> Result<&'a str> {
     str_param(p, "name").ok_or_else(|| bad(&kind.cmd(verb), "missing `name`"))
 }
 
+/// `allCaps` → `all_caps`: attribute names as the rest of the API writes them, for the style's own names.
+fn snake(k: &str) -> String {
+    let mut out = String::with_capacity(k.len() + 4);
+    for c in k.chars() {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn attrs_param(p: &Value, kind: Kind, verb: &str) -> Result<Option<Map<String, Value>>> {
     match p.get("attrs") {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Object(m)) => {
+        Some(Value::Object(given)) => {
+            // camelCase names (allCaps, spaceAfter) as well as the style's own (all_caps, space_after)
+            let known = match kind {
+                Kind::Char => to_attrs(&CharStyle::default()),
+                Kind::Para => to_attrs(&ParaStyle::default()),
+            };
+            let m: Map<String, Value> = given
+                .iter()
+                .map(|(k, v)| (if known.contains_key(k) { k.clone() } else { snake(k) }, v.clone()))
+                .collect();
+            let m = &m;
             // Validate against the attribute set, and store values in their canonical serialized
             // form (so comparing a style with its text's attributes is exact).
             let c = kind.cmd(verb);
@@ -294,6 +318,9 @@ fn apply(s: &mut Session, p: &Value, kind: Kind) -> Result<Value> {
     let normal = kind.attrs(d, kind.normal()).unwrap_or_default();
     let clear = bool_or(p, "clearOverrides", false);
     let style_name = (name != kind.normal()).then(|| name.clone());
+    if kind == Kind::Para && (p.get("start").is_some() || p.get("end").is_some()) {
+        return Err(bad(&c, "paragraph styles apply to whole text objects; start/end pick characters for a character style"));
+    }
     // A Type tool range (character styles only) or whole text objects.
     let range = id_param(p, "id").filter(|_| kind == Kind::Char && (p.get("start").is_some() || p.get("end").is_some()));
     let ids = match range.or_else(|| id_param(p, "id")) {
@@ -521,6 +548,13 @@ mod tests {
     fn paragraph_styles_and_survive_save() {
         let (mut s, id) = session_with_text("Body");
         s.execute("paraStyle.new", &json!({"name": "Centered", "attrs": {"justify": "Center", "space_after": 6.0}})).unwrap();
+        // the API's camelCase names work too, stored under the style's own
+        s.execute("paraStyle.new", &json!({"name": "Spaced", "attrs": {"spaceAfter": 12.0}})).unwrap();
+        s.execute("charStyle.new", &json!({"name": "Caps", "attrs": {"allCaps": true}})).unwrap();
+        let caps = s.execute("charStyle.list", &json!({})).unwrap()["styles"].as_array().unwrap().iter().find(|x| x["name"] == "Caps").cloned().unwrap();
+        assert_eq!(caps["attrs"]["all_caps"], true);
+        // a range only means something for characters
+        assert!(s.execute("paraStyle.apply", &json!({"name": "Centered", "start": 0, "end": 3})).is_err());
         s.execute("paraStyle.apply", &json!({"name": "Centered"})).unwrap();
         let para = |s: &Session| match &s.doc().unwrap().doc.node(NodeId(id)).unwrap().kind {
             NodeKind::Text(t) => t.para.clone(),
