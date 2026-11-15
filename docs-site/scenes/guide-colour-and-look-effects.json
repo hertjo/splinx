@@ -36,19 +36,12 @@
    "wait": 0.4
   },
   {
-   "click": "Effect"
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "move": "Distort & Transform"
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "click": "Roughen…"
+   "run": [
+    "effect.dialog",
+    {
+     "effect": "distort.roughen"
+    }
+   ]
   },
   {
    "wait": 0.8

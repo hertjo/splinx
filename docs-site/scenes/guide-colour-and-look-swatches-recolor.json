@@ -62,34 +62,34 @@
    "wait": 0.4
   },
   {
-   "click": "Edit"
+   "run": [
+    "ui.recolorDialog",
+    {
+     "colors": [
+      "#7048E8",
+      "#3B5BDB",
+      "#F2B705"
+     ]
+    }
+   ]
   },
   {
-   "wait": 0.3
-  },
-  {
-   "move": "Edit Colors"
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "click": "Recolor Artwork…"
-  },
-  {
-   "wait": 1.0
-  },
-  {
-   "click": "Randomly change color order"
-  },
-  {
-   "wait": 1.0
+   "wait": 2.2
   },
   {
    "click": "OK"
   },
   {
-   "wait": 0.8
+   "wait": 0.4
+  },
+  {
+   "move": [
+    480,
+    600
+   ]
+  },
+  {
+   "wait": 1.4
   }
  ]
 }

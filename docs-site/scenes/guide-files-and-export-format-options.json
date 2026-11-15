@@ -36,19 +36,10 @@
    "wait": 0.4
   },
   {
-   "click": "File"
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "move": "Export"
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "click": "Export As SVG…"
+   "run": [
+    "file.export.svg",
+    {}
+   ]
   },
   {
    "wait": 0.8
