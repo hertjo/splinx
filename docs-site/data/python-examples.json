@@ -71,11 +71,23 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.speech.engine": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.engines": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.speech.narrator": {
   "media": "shot",
   "ok": true
  },
  "splinx.anim.speech.speak": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.voices": {
   "media": "shot",
   "ok": true
  },

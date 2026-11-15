@@ -347,19 +347,19 @@ def music(path, seconds, sr=48000):
 # ================================================================ the timeline
 sx.background(BG)
 sx.finish("film", bloom=0.45, bloom_threshold=0.8, bloom_radius=12, grain=0.04, vignette=0.32)
-sx.narrator(voice="Daniel", rate=190)      # a macOS voice; elsewhere leave voice out
+sx.narrator(voice="af_heart", rate=150)    # the neural voice (splinx[voice]), at a calm pace
 vo = sx.voiceover
 
 sx.slide("opening")
 span["open"] = (0.0, 30.0)                 # set to the scene's real length below, once it is laid out
 sx.add(opening)
-with vo(text="Every point in this cloud is an unstable nucleus.") as d:
+with vo(text="Every one of these points is an unstable nucleus.") as d:
     sx.play(cloud_in.to(1), duration=d, label="cloud")
 span["decay"] = here()
 sx.sound(geiger("geiger.wav"), volume=0.35)
-with vo(text="Any one of them could decay in the next instant, or last for thousands of years."):
+with vo(text="Any one of them might decay in the next instant, or hold on for thousands of years."):
     sx.play(sx.FadeIn(counter, shift=(0, 6)), duration=1.0, label="decays begin")
-with vo(text="No one can predict which. Yet together, they keep perfect time."):
+with vo(text="There's no way to know which. And yet, taken together, they keep perfect time."):
     sx.wait(0.1)
 sx.play(sx.FadeIn(title, shift=(0, 10)), sx.Grow(rule), sx.FadeIn(subtitle), cloud_in.to(0.55),
         duration=1.6, label="title")
@@ -368,35 +368,35 @@ span["open"] = (0.0, here() + 1.2)
 sx.play(sx.FadeOut(title), sx.FadeOut(rule), sx.FadeOut(subtitle), sx.FadeOut(counter), duration=0.8, label="clear")
 
 sx.slide("one nucleus")
-with vo(text="Follow one nucleus.") as d:
+with vo(text="Let's follow just one.") as d:
     sx.play(pick.to(1), duration=0.6, label="pick one")
     sx.play(push.to(1), duration=max(d - 0.6, 1.8), label="push in")
 sx.remove(opening)
 sx.add(stack, lifelines)
-with vo(text="In every tick, it has the same small chance of decaying, no matter how old it is.") as d:
+with vo(text="In any short moment, it has the same small chance of decaying, however long it has already lasted.") as d:
     sx.play(sx.FadeIn(chance), sx.FadeIn(arrow_t), duration=1.0, label="the chance")
     sx.play(h1.to(LIFE[500] + 0.4), duration=max(2.5, d - 1.0), ease="linear", label="one lifetime")
-with vo(text="Run it again, and it decays at a different moment.") as d:
+with vo(text="Run it again, and it goes at a completely different time.") as d:
     sx.play(others.to(1), duration=0.5, label="four more")
     sx.play(h2.to(5), duration=max(d - 0.5, 2.6), ease="linear", label="their lifetimes")
-with vo(text="Now take a thousand, and stack their lifetimes from longest to shortest.") as d:
+with vo(text="Now take a thousand of them, and stack their lifetimes, longest to shortest.") as d:
     sx.play(zoom.to(1), sx.FadeOut(chance), sx.FadeOut(arrow_t), duration=2.4, label="pull out")
     sx.play(order.to(1), duration=max(2.4, d - 2.4), label="sort")
-with vo(text="The edge of the stack is the number still alive: a smooth, predictable curve."):
+with vo(text="The edge of that stack is how many are still left. And it's a smooth, predictable curve."):
     sx.play(sx.FadeIn(axes), sx.FadeIn(name_time), duration=0.8, label="axes")
     sx.add(law)
     sx.play(reveal.to(1), duration=2.2, label="the curve")
 
 sx.slide("the law")
-with vo(text="A fixed chance per nucleus makes the decay rate proportional to the number left."):
+with vo(text="Because each nucleus has a fixed chance, the rate of decay is proportional to how many are left."):
     sx.play(shrink.to(1), stack_op.to(0.3), sx.Write(rate), duration=1.8, label="rate")
-with vo(text="That gives an exponential."):
+with vo(text="Solve that, and you get an exponential."):
     sx.play(sx.TransformMatchingTex(rate, expo), duration=1.4, label="exponential")
-with vo(text="Half remain when lambda times t equals the natural log of two. That time is the half-life."):
+with vo(text="Half of them remain when lambda times t equals the natural log of two. We call that time the half-life."):
     sx.play(sx.Write(half[0]), duration=1.2, label="half remain")
     sx.play(sx.TransformMatchingTex(half[0], half[1]), duration=1.2, label="take logs")
     sx.play(sx.TransformMatchingTex(half[1], half[2]), duration=1.2, label="half-life")
-with vo(text="So the law can also be written in halvings."):
+with vo(text="Which means we can write the same law in halvings."):
     sx.play(sx.TransformMatchingTex(expo, halving), duration=1.5, label="halvings")
 
 sx.slide("halving")
@@ -404,7 +404,8 @@ sx.play(shrink.to(0), stack_op.to(0), sx.FadeOut(half[2]), lx.to(745), ly.to(176
         sx.FadeOut(name_time), sx.FadeIn(name_hl), duration=1.4, label="the curve again")
 sx.remove(stack)
 sx.add(halvings)
-for k, line in enumerate(["One half-life leaves a half.", "Two leave a quarter.", "Three, an eighth."], 1):
+halves = ["After one half-life, half are left.", "After two, a quarter.", "After three, an eighth."]
+for k, line in enumerate(halves, 1):
     P = sx.Plot(*FULL, (0, 5), (0, 1000))
     with vo(text=line) as d:
         first = [marks[0].to(1)] if k == 1 else []    # the camera glides to each halving
@@ -413,7 +414,7 @@ for k, line in enumerate(["One half-life leaves a half.", "Two leave a quarter."
 sx.play(sx.CameraMove(center="canvas", zoom=1), duration=1.2, label="back")
 
 sx.slide("log scale")
-with vo(text="On a log scale, the curve becomes a straight line, falling with slope minus lambda."):
+with vo(text="Put it on a log scale, and the curve straightens into a line, with a slope of minus lambda."):
     sx.play(sx.FadeIn(counts), sx.FadeOut(halving), duration=0.8, label="the counts")
     sx.play(logv.to(1), duration=2.6, label="log scale")
     sx.play(sx.Write(log_law), sx.FadeIn(slope), duration=1.2, label="slope")
@@ -422,14 +423,14 @@ sx.wait(0.6, label="look")
 sx.slide("carbon-14")
 sx.play(*[sx.FadeOut(f) for f in (lifelines, halvings, axes, name_hl, law, counts, log_law, slope)],
         duration=0.7, label="clear")
-with vo(text="Carbon-14 has a half-life of 5,730 years."):
+with vo(text="Carbon-14, for example, has a half-life of 5,730 years."):
     sx.play(sx.FadeIn(c14, shift=(0, 6)), sx.FadeIn(c14_axes), duration=1.0, label="carbon-14")
     sx.add(c14_curve, reading)
     sx.play(drawn.to(1), duration=1.6, label="its curve")
-with vo(text="A bone that keeps 30 percent of its carbon-14"):
+with vo(text="So if a bone still holds 30 percent of its carbon-14,"):
     sx.play(sx.Write(dating[0]), across.to(1), duration=1.6, label="30 percent")
     sx.play(sx.TransformMatchingTex(dating[0], dating[1]), duration=1.2, label="solve for t")
-with vo(text="died about ten thousand years ago."):
+with vo(text="it died about ten thousand years ago."):
     sx.play(sx.TransformMatchingTex(dating[1], dating[2]), down.to(1), duration=1.4, label="the numbers")
     sx.play(sx.FadeIn(age, shift=(0, 6)), duration=0.8, label="the age")
 sx.wait(0.5, label="read")
@@ -437,7 +438,7 @@ sx.wait(0.5, label="read")
 sx.slide("close")
 sx.play(*[sx.FadeOut(f) for f in (c14, c14_axes, c14_curve, reading, dating[2], age)], duration=0.7, label="clear")
 span["close"] = here()
-with vo(text="Random for one nucleus. A law for many."):
+with vo(text="Random for a single nucleus. A law for many."):
     sx.play(sx.FadeIn(again), sx.FadeIn(card, shift=(0, 8)), duration=1.4, label="card")
     sx.play(sx.FadeIn(card_eqs), duration=1.0, label="the two equations")
 sx.wait(1.6, label="hold")

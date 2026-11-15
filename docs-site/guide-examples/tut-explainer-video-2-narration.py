@@ -82,27 +82,28 @@ slope = lambda: sx.tex(r"slope $-\lambda$", plot().X(2.5) + 8, Y(plot(), 1000 / 
 
 sx.background(BG)
 sx.finish("film", bloom=0.45, bloom_threshold=0.8, bloom_radius=12, grain=0.04, vignette=0.32)
-sx.narrator(voice="Daniel", rate=190)                 # a macOS voice; elsewhere leave voice out
+sx.narrator(voice="af_heart", rate=150)               # the neural voice (splinx[voice]), at a calm pace
 vo = sx.voiceover
 
 sx.slide("the law")
 sx.add(axes, law)
 sx.play(reveal.to(1), duration=1.6, label="the curve")
-with vo(text="A fixed chance per nucleus makes the decay rate proportional to the number left."):
+with vo(text="Because each nucleus has a fixed chance, the rate of decay is proportional to how many are left."):
     sx.play(shrink.to(1), sx.Write(rate), duration=1.8, label="rate")
-with vo(text="That gives an exponential."):
+with vo(text="Solve that, and you get an exponential."):
     sx.play(sx.TransformMatchingTex(rate, expo), duration=1.4, label="exponential")
-with vo(text="Half remain when lambda times t equals the natural log of two. That time is the half-life."):
+with vo(text="Half of them remain when lambda times t equals the natural log of two. We call that time the half-life."):
     sx.play(sx.Write(half[0]), duration=1.2, label="half remain")
     sx.play(sx.TransformMatchingTex(half[0], half[1]), duration=1.2, label="take logs")
     sx.play(sx.TransformMatchingTex(half[1], half[2]), duration=1.2, label="half-life")
-with vo(text="So the law can also be written in halvings."):
+with vo(text="Which means we can write the same law in halvings."):
     sx.play(sx.TransformMatchingTex(expo, halving), duration=1.5, label="halvings")
 
 sx.slide("halving")
 sx.play(shrink.to(0), sx.FadeOut(half[2]), lx.to(745), ly.to(176), ls.to(24), duration=1.4, label="the curve again")
 sx.add(halvings)
-for k, line in enumerate(["One half-life leaves a half.", "Two leave a quarter.", "Three, an eighth."], 1):
+halves = ["After one half-life, half are left.", "After two, a quarter.", "After three, an eighth."]
+for k, line in enumerate(halves, 1):
     P = sx.Plot(*FULL, (0, 5), (0, 1000))
     with vo(text=line) as d:                          # the camera glides to each halving
         sx.play(*([marks[0].to(1)] if k == 1 else []), sx.CameraMove(center=(P.X(k), P.Y(1000 / 2 ** k)), zoom=1.7),
@@ -110,7 +111,7 @@ for k, line in enumerate(["One half-life leaves a half.", "Two leave a quarter."
 sx.play(sx.CameraMove(center="canvas", zoom=1), duration=1.2, label="back")
 
 sx.slide("log scale")
-with vo(text="On a log scale, the curve becomes a straight line, falling with slope minus lambda."):
+with vo(text="Put it on a log scale, and the curve straightens into a line, with a slope of minus lambda."):
     sx.play(sx.FadeOut(halving), duration=0.6, label="clear")
     sx.play(logv.to(1), duration=2.6, label="log scale")
     sx.play(sx.Write(log_law), sx.FadeIn(slope), duration=1.2, label="slope")

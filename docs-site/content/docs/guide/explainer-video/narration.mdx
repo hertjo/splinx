@@ -1,18 +1,18 @@
 ---
 title: "Narration"
-description: "Write the narration line by line around the animation it accompanies, time it with a draft voice, then swap in your own recordings without retiming anything."
+description: "Write the narration line by line around the animation it accompanies, have it spoken by a natural offline voice, or swap in your own recordings without retiming anything."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 Narration in Splinx is part of the script. Each sentence is a `with sx.voiceover(...)` block around the animation
 that goes with it, so words and pictures stay together when you rewrite either. Until you record, the computer's
-own voice reads the lines: you hear the pacing and see the timing at once, and when the recordings arrive every
-beat moves to fit them.
+own voice reads the lines: you hear the pacing and see the timing at once. With the neural voice installed the
+narration is good enough to publish as it is; when your own recordings arrive, every beat moves to fit them.
 
-<PyExample file="explainer-video-narration" title="Three lines, three beats, a draft voice" />
+<PyExample file="explainer-video-narration" title="Three lines, three beats, a computer voice" />
 
-The video carries the draft voice as its audio track. The Script panel's playback strip shows the same timing
+The video carries the spoken lines as its audio track. The Script panel's playback strip shows the same timing
 silently: the frames advance with the narration's length.
 
 ## Write a script per scene
@@ -40,20 +40,50 @@ Run it in the Script panel (<Kbd>⌘↩</Kbd>) and play or scrub the strip, then
 If an animation inside a block is shorter than its sentence, the picture holds until the sentence ends; if it is
 longer, the next sentence waits for it. Nothing needs timing by hand.
 
-## The draft voice
+## The computer's voice
 
-Without a file, `sx.voiceover` speaks `text` with the computer's own voice: macOS's system voices, Windows'
-speech synthesizer, `espeak-ng` or `espeak` elsewhere. Each line is made once and kept in a cache by its text,
-voice and rate, so running the script again costs nothing.
+Without a file, `sx.voiceover` speaks `text` with a voice that runs on your computer. Two kinds are available:
+
+| Engine | Sound | Install |
+| --- | --- | --- |
+| `"kokoro"`, the neural voice | natural, close to a person reading | `pip install "splinx[voice]"`; the model (about 350 MB) downloads once on first use |
+| the system's voice (`"say"`, `"sapi"`, `"espeak-ng"`, `"espeak"`) | clear but mechanical, good for timing drafts | built into macOS and Windows; on Linux install `espeak-ng` |
+
+The default is the best engine installed: the neural voice when its package is there, otherwise the system's.
+Both run offline on macOS, Windows and Linux. No text leaves your computer, and no account or key is needed.
+Each line is made once and kept in a cache by its engine, text, voice and rate, so running the script again
+costs nothing.
 
 ```python
-sx.narrator(rate=165)                   # every draft line from here on, in words per minute
+sx.narrator(voice="af_heart", rate=150)  # the neural voice, at a calm pace in words per minute
 d = sx.audio_duration(sx.speak("A circle of radius r."))   # one line as an audio file, and its length
 ```
 
-`sx.narrator` sets the voice (a name the system knows; `say -v '?'` lists them on macOS) and the rate (about 180 words a minute by default) for
-the lines after it; `voice=` and `rate=` on a single `voiceover` override them for one line. Use the draft to fix
-the pacing: a beat that feels rushed at the draft rate will feel rushed when you record it.
+<Steps>
+<Step>
+Install the neural voice: `pip install "splinx[voice]"` into the Python environment that runs your scripts.
+</Step>
+<Step>
+Run any script with `sx.voiceover(text=…)`. The first line prints a short note while the model downloads into
+the Splinx cache folder; after that, lines are made in about a second each.
+</Step>
+<Step>
+Choose a voice with `sx.narrator(voice=…)`. The name's first letter sets the language and accent (`a` American
+English, `b` British English, also `e` Spanish, `f` French, `i` Italian, `p` Brazilian Portuguese, `h` Hindi,
+`j` Japanese, `z` Mandarin), the second `f` or `m`. Good English voices are `af_heart` (the default),
+`am_michael`, `bf_emma` and `bm_george`; `splinx.anim.speech.voices()` lists all 54.
+</Step>
+</Steps>
+
+`sx.narrator` sets the voice, the rate and, if needed, the engine for the lines after it; `voice=` and `rate=` on a
+single `voiceover` override them for one line. A neural voice name such as `bm_george` picks the neural engine,
+any other name the system's (`say -v '?'` lists the macOS voices), and `engine="system"` or `engine="neural"`
+chooses one explicitly. The rate is in words per minute: 150 to 165 suits a calm explainer, and the voices speak
+at about 150 to 190 when it is left out. Pacing you fix with the computer's voice carries over: a beat that feels
+rushed here will feel rushed when you record it.
+
+The neural voice is the Kokoro-82M model, released under the Apache 2.0 license, which allows commercial use of
+the audio it makes.
 
 ## Record or import your voice
 
@@ -102,17 +132,18 @@ last exactly as long as the sentence.
 
 <Figure file="bg-voiceover-clock" caption="Two narration blocks that start at the same time. Above, the animation ends first and the picture holds until the line has been spoken; below, the animation runs longer and the narration ends first. In both the clock moves on at the later of the two ends." />
 
-### Draft voice and speaking rate
+### The computer's voice and speaking rate
 
-Until a line is recorded, the computer's own voice speaks it, at a rate $r$ in words per minute (about 180 by
-default; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
+Until a line is recorded, the computer's voice speaks it, at a rate $r$ in words per minute (about 150 to 190 by
+default, depending on the voice; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
 
 $$
 d \approx \frac{60\, w}{r}\ \text{s},
 $$
 
-so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. The draft is only for timing:
-replace it with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
+so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. Numbers and short words shift
+this a little: "5,730" is five spoken words. Whatever the voice, you can
+replace a line with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
 because the clock is computed from the audio, not written by hand.
 
 ### Trade-offs
@@ -120,8 +151,10 @@ because the clock is computed from the audio, not written by hand.
 - **Speech decides the timing.** Because the clock waits for each line, the length of a video follows from its
   recordings. That is what makes re-recording painless, but a beat cannot be shortened without shortening its
   sentence or splitting it.
-- **Draft lengths are estimates.** The system voice speaks at its own pace, so a real recording usually comes out
-  longer or shorter; the animation adapts, but holds that looked right with the draft may need another look.
+- **Computer-voice lengths are estimates.** The voice speaks at its own pace, so a real recording usually comes
+  out longer or shorter; the animation adapts, but holds that looked right before may need another look.
+- **Neural or system voice.** The neural voice sounds far more natural but needs a one-time download and about a
+  second of processor time per line; the system's voice is instant and always there, which suits quick drafts.
 
 </Background>
 

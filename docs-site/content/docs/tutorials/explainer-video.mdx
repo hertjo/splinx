@@ -1,11 +1,11 @@
 ---
 title: "A narrated explainer on half-life"
-description: "A 75-second explainer video from one Python script: a 3D opening with a keyed camera path, a derivation morphed term by term, a log-scale morph, narration timed by a draft voice, burnt-in captions, a music bed and a Geiger counter mixed into the soundtrack."
+description: "A 95-second explainer video from one Python script: a 3D opening with a keyed camera path, a derivation morphed term by term, a log-scale morph, narration in a natural offline voice, burnt-in captions, a music bed and a Geiger counter mixed into the soundtrack."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
-This project makes a 75-second video on why radioactive decay follows an exponential law. It opens on a cloud of
+This project makes a 95-second video on why radioactive decay follows an exponential law. It opens on a cloud of
 1500 nuclei in 3D that decay at random while the camera circles them, follows one nucleus through its life, stacks
 a thousand lifetimes into the decay curve, derives $N(t) = N_0\,e^{-\lambda t}$ and the half-life
 $T_{1/2} = \ln 2/\lambda$ beside that curve, turns the curve into a straight line on a log scale, and dates a bone
@@ -61,10 +61,15 @@ shrinks with ticks at a half, a quarter and an eighth, so the halvings can be se
 
 ## The law, narrated
 
-The mathematical core is written next, with the draft voice. With `with sx.voiceover(text=…) as d:` around a beat,
-`d` is the length of the spoken sentence in seconds, and the computer's own voice reads it until the lines are
-recorded. `sx.narrator(voice="Daniel", rate=190)` picks a macOS voice and its speed in words a minute; leave the
-voice out on other systems.
+The mathematical core is written next, with the computer's voice. With `with sx.voiceover(text=…) as d:` around a
+beat, `d` is the length of the spoken sentence in seconds, and the computer reads the line aloud, offline.
+`sx.narrator(voice="af_heart", rate=150)` picks the neural voice, which sounds close to a person reading, and a calm
+pace in words a minute. It needs `pip install "splinx[voice]"` once; without it, the system's own voice reads the
+lines instead, and the timing works the same (see [Narration](/docs/guide/explainer-video/narration#the-computers-voice)).
+
+The lines are written the way a person would say them: short and long sentences mixed, contractions where they
+come naturally ("There's no way to know which"), and a thought split across two beats where the picture changes
+halfway ("So if a bone still holds 30 percent of its carbon-14," then "it died about ten thousand years ago").
 
 <PyExample file="tut-explainer-video-2-narration" title="The derivation, the halvings and the log scale, with three narrated beats each" alt="An exponential curve is drawn on dark axes, slides to the left half, and beside it dN/dt = −λN turns into N(t) = N0 e^(−λt); below, N0 e^(−λT½) = ½ N0 turns into λT½ = ln 2 and then T½ = ln 2/λ, and the exponential turns into N(t) = N0 2^(−t/T½). The curve returns full width, the camera glides to the points N0/2, N0/4 and N0/8 with amber guides and halving bars, then the y axis turns logarithmic and the curve straightens into a line labelled slope −λ, with ln N = ln N0 − λt" />
 
@@ -104,7 +109,7 @@ element reads the same function, nothing can drift out of register during the mo
 
 ## The whole video
 
-The finished script has seven scenes, about 75 seconds in all:
+The finished script has seven scenes, about 95 seconds in all:
 
 | Scene | What it shows | Techniques |
 |---|---|---|
@@ -166,9 +171,10 @@ Every sound is placed on the timeline and mixed into the MP4's single audio trac
 
 Both files are made with numpy and the standard `wave` module, so the script needs no audio files. The mix is a
 plain sum, so the levels are set by hand: in the rendered video the bed alone measures about $-32$ dB on average,
-the narration with the bed about $-21.5$ dB, and the loudest peak $-3.5$ dBFS, below full scale, so nothing clips.
-A recorded voice replaces the draft one line at a time, `sx.voiceover("vo/07.m4a", "Now take a thousand, …")`, and
-the video retimes to it.
+the narration with the bed about $-24.5$ dB, so the voice sits some 8 dB above the music, and the loudest peak
+$-5.3$ dBFS, below full scale, so nothing clips.
+A recorded voice can replace the computer's one line at a time, `sx.voiceover("vo/07.m4a", "Now take a thousand, …")`,
+and the video retimes to it.
 
 ## Captions and export
 

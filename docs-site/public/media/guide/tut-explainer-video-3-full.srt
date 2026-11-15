@@ -1,103 +1,121 @@
 1
-00:00:00,000 --> 00:00:02,698
-Every point in this cloud
+00:00:00,000 --> 00:00:03,392
+Every one of these points
 is an unstable nucleus.
 
 2
-00:00:02,698 --> 00:00:06,962
-Any one of them could decay in the next
-instant, or last for thousands of years.
+00:00:03,392 --> 00:00:06,664
+Any one of them might
+decay in the next instant,
 
 3
-00:00:06,962 --> 00:00:10,913
-No one can predict which. Yet
-together, they keep perfect time.
+00:00:06,664 --> 00:00:08,981
+or hold on for thousands of years.
 
 4
-00:00:14,313 --> 00:00:15,636
-Follow one nucleus.
+00:00:08,981 --> 00:00:14,080
+There's no way to know which. And yet,
+taken together, they keep perfect time.
 
 5
-00:00:16,713 --> 00:00:19,212
-In every tick, it has
-the same small chance
+00:00:17,480 --> 00:00:19,123
+Let's follow just one.
 
 6
-00:00:19,212 --> 00:00:21,361
-of decaying, no matter how old it is.
+00:00:19,880 --> 00:00:23,350
+In any short moment, it
+has the same small chance
 
 7
-00:00:21,361 --> 00:00:23,988
-Run it again, and it decays
-at a different moment.
+00:00:23,350 --> 00:00:26,749
+of decaying, however long
+it has already lasted.
 
 8
-00:00:24,461 --> 00:00:28,377
-Now take a thousand, and stack their
-lifetimes from longest to shortest.
+00:00:26,749 --> 00:00:30,461
+Run it again, and it goes at
+a completely different time.
 
 9
-00:00:29,261 --> 00:00:33,289
-The edge of the stack is the number
-still alive: a smooth, predictable curve.
+00:00:30,461 --> 00:00:35,645
+Now take a thousand of them, and stack
+their lifetimes, longest to shortest.
 
 10
-00:00:33,289 --> 00:00:37,403
-A fixed chance per nucleus makes the decay
-rate proportional to the number left.
+00:00:35,645 --> 00:00:38,526
+The edge of that stack
+is how many are still
 
 11
-00:00:37,403 --> 00:00:38,841
-That gives an exponential.
+00:00:38,526 --> 00:00:41,341
+left. And it's a smooth,
+predictable curve.
 
 12
-00:00:38,841 --> 00:00:41,845
-Half remain when lambda
-times t equals the natural
+00:00:41,341 --> 00:00:44,697
+Because each nucleus has
+a fixed chance, the rate
 
 13
-00:00:41,845 --> 00:00:44,188
-log of two. That time is the half-life.
+00:00:44,697 --> 00:00:47,848
+of decay is proportional
+to how many are left.
 
 14
-00:00:44,188 --> 00:00:46,581
-So the law can also be
-written in halvings.
+00:00:47,848 --> 00:00:50,344
+Solve that, and you get an exponential.
 
 15
-00:00:47,981 --> 00:00:49,679
-One half-life leaves a half.
+00:00:50,344 --> 00:00:54,565
+Half of them remain when lambda
+times t equals the natural
 
 16
-00:00:49,679 --> 00:00:50,643
-Two leave a quarter.
+00:00:54,565 --> 00:00:57,768
+log of two. We call
+that time the half-life.
 
 17
-00:00:51,079 --> 00:00:52,320
-Three, an eighth.
+00:00:57,768 --> 00:01:00,840
+Which means we can write
+the same law in halvings.
 
 18
-00:00:53,679 --> 00:00:56,261
-On a log scale, the
-curve becomes a straight
+00:01:02,240 --> 00:01:04,779
+After one half-life, half are left.
 
 19
-00:00:56,261 --> 00:00:58,490
-line, falling with slope minus lambda.
+00:01:04,779 --> 00:01:06,443
+After two, a quarter.
 
 20
-00:00:59,790 --> 00:01:03,918
-Carbon-14 has a half-life of 5,730 years.
+00:01:06,443 --> 00:01:08,000
+After three, an eighth.
 
 21
-00:01:03,918 --> 00:01:06,825
-A bone that keeps 30
-percent of its carbon-14
+00:01:09,200 --> 00:01:12,374
+Put it on a log scale,
+and the curve straightens
 
 22
-00:01:06,825 --> 00:01:08,825
-died about ten thousand years ago.
+00:01:12,374 --> 00:01:15,152
+into a line, with a slope of minus lambda.
 
 23
-00:01:10,225 --> 00:01:12,840
-Random for one nucleus. A law for many.
+00:01:16,452 --> 00:01:22,553
+Carbon-14, for example, has
+a half-life of 5,730 years.
+
+24
+00:01:22,553 --> 00:01:26,415
+So if a bone still holds 30
+percent of its carbon-14,
+
+25
+00:01:26,415 --> 00:01:28,889
+it died about ten thousand years ago.
+
+26
+00:01:30,089 --> 00:01:33,503
+Random for a single
+nucleus. A law for many.
