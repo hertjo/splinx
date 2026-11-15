@@ -302,17 +302,25 @@ def link(eq, part_name: str, target, amount: float = 1.0, color: str = "#1EAAF3"
             a, out = np.array([eb[2] + pad, ty]), np.array([1.0, 0.0])
         else:
             a, out = np.array([eb[0] - pad, ty]), np.array([-1.0, 0.0])
-        # stop a clear gap outside the target (a thin target, a line, gets room on every side too)
+        # stop a clear gap outside the target, arriving square to it from the side the connector set off towards:
+        # leaving upwards, it bridges over and comes down onto the target's top (a segment's middle, a box's top);
+        # leaving sideways, it comes in level to the target's near side
         lo, hi = np.array(box[:2]) - gap, np.array(box[2:]) + gap
-        v = a - b
-        n = float(np.linalg.norm(v)) or 1.0
-        u = v / n
-        with np.errstate(divide="ignore"):
-            t = np.min(np.where(np.abs(u) > 1e-9, np.maximum((lo - b) / np.where(u == 0, 1, u), (hi - b) / np.where(u == 0, 1, u)), np.inf))
-        end = b + u * min(t, 0.85 * n)
-        # bend so the curve sets off in the direction it leaves the equation (positive bends to the left of travel)
-        d = end - a
-        left = np.array([d[1], -d[0]])
-        sign = 1.0 if float(left @ out) >= 0 else -1.0
-        _draw.arrow(a, a + (end - a) * k, color, 1.2, head=5, bend=sign * abs(bend), glow=glow or None)
+        if out[1] != 0:
+            end = np.array([b[0], lo[1] if out[1] < 0 else hi[1]])
+            into = -out
+        else:
+            end = np.array([lo[0] if out[0] > 0 else hi[0], b[1]])
+            into = out
+        # a cubic that sets off the way it leaves the equation and comes in square to the target (the bend sets how
+        # far the handles reach); drawn up to `amount`, its arrowhead at the end
+        L = float(np.linalg.norm(end - a)) * (0.25 + min(abs(bend), 90.0) / 180.0)
+        P = np.array([a, a + out * L, end - into * L, end])
+        tt = np.linspace(0.0, k, max(int(48 * k), 2))[:, None]
+        curve = ((1 - tt) ** 3) * P[0] + 3 * ((1 - tt) ** 2) * tt * P[1] + 3 * (1 - tt) * tt ** 2 * P[2] + tt ** 3 * P[3]
+        tip = curve[-1]
+        heading = 3 * (1 - k) ** 2 * (P[1] - P[0]) + 6 * (1 - k) * k * (P[2] - P[1]) + 3 * k ** 2 * (P[3] - P[2])
+        heading = heading / (float(np.linalg.norm(heading)) or 1.0)
+        _draw.poly(curve[:-1], stroke=color, width=1.2, fill=None, glow={"color": color, "size": 4} if glow else None)
+        _draw.arrow(tip - heading * 6.0, tip, color, 1.2, head=5)
     return box
