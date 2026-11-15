@@ -376,6 +376,19 @@ pub fn open_options(app: &mut SplinxApp, tool: &str) -> Result<serde_json::Value
         "printTiling" => app.run("print.tiling.set", json!({ "reset": true })),
         // The Liquify tools: their Tool Options (the Global Brush Dimensions and the tool's own).
         _ if splinx_tools::settings::LIQUIFY.contains(&tool) => crate::dialogs::liquify::open(app, tool),
+        // The Symbolism tools: their shared brush (Diameter, Intensity, Symbol Set Density).
+        _ if splinx_tools::settings::SYMBOLISM.contains(&tool) => {
+            let o = app.session.tool_options_of(tool);
+            let mut fields = serde_json::Map::new();
+            fields.insert("__command".into(), json!("tool.setOption"));
+            fields.insert("__label".into(), json!("Symbolism Tools Options"));
+            fields.insert("__tool".into(), json!(tool));
+            for k in ["diameter", "intensity", "density"] {
+                fields.insert(k.into(), o.get(k).cloned().unwrap_or(json!(0)));
+            }
+            app.ui.dialog = Some(crate::state::Dialog { kind: "command".into(), fields });
+            Ok(json!({ "dialog": "command" }))
+        }
         _ if splinx_tools::tool_info(tool).is_none() => Err(format!("unknown tool `{tool}`")),
         _ => Err(format!("the {tool} tool has no options")),
     }
@@ -557,6 +570,24 @@ pub(crate) mod tests {
     use splinx_engine::Session;
 
     use super::*;
+
+    /// Double-clicking a Symbolism tool opens its options (the brush the eight tools share); OK
+    /// sets them.
+    #[test]
+    fn symbolism_tools_have_options() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", serde_json::json!({})).unwrap();
+        app.run("tool.options", serde_json::json!({"tool": "symbolSizer"})).unwrap();
+        let d = app.ui.dialog.as_mut().expect("Symbolism Tools Options");
+        assert_eq!((d.str("__command"), d.str("__tool")), ("tool.setOption".to_string(), "symbolSizer".to_string()));
+        assert!(d.fields["diameter"].as_f64().unwrap() > 0.0);
+        d.fields.insert("diameter".into(), serde_json::json!(120));
+        d.fields.insert("intensity".into(), serde_json::json!(3));
+        crate::dialogs::confirm(&mut app).unwrap();
+        assert!(app.ui.dialog.is_none());
+        let o = app.session.tool_options_of("symbolSprayer");
+        assert_eq!((o["diameter"].as_f64(), o["intensity"].as_f64()), (Some(120.0), Some(3.0)), "shared by the Symbolism tools");
+    }
 
     /// One headless frame of the toolbar; returns the tool buttons' rects, top to bottom.
     fn frame(app: &mut SplinxApp, ctx: &egui::Context, time: f64, events: Vec<Event>) -> Vec<egui::Rect> {
