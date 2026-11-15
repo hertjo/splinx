@@ -380,6 +380,8 @@ fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
         let anim = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
         for (id, c) in &centers {
             // the object's centre goes to the path's start, then along it
+            // rotation is unwrapped: each key within half a turn of the last, so a full orbit never blends the long way round
+            let mut turn = 0.0;
             for k in 0..=n {
                 let f = k as f64 / n as f64;
                 let (pt, heading) = along(&route, f * total);
@@ -389,7 +391,8 @@ fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
                 anim.track_mut(*id, &Prop::Y).set(t, AnimValue::Number(off.y), Some(Ease::Linear));
                 keys += 2;
                 if orient {
-                    anim.track_mut(*id, &Prop::Rotation).set(t, AnimValue::Number(splinx_geom::normalize_deg(heading - heading0)), Some(Ease::Linear));
+                    turn += splinx_geom::normalize_deg(heading - heading0 - turn);
+                    anim.track_mut(*id, &Prop::Rotation).set(t, AnimValue::Number(turn), Some(Ease::Linear));
                     keys += 1;
                 }
             }
@@ -492,6 +495,23 @@ mod tests {
         let rot = s.execute("anim.valueAt", &json!({"id": id, "prop": "rotation", "t": 3})).unwrap().as_f64().unwrap();
         assert!((rot + 90.0).abs() < 1e-6, "{rot}");
         assert!(s.execute("anim.followPath", &json!({"ids": [id], "path": id})).is_err(), "not a path");
+    }
+
+    #[test]
+    fn a_full_orbit_turns_smoothly_without_spinning() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        // a closed circle around (100, 100): the heading turns a full 360°
+        let path = s.execute("shape.ellipse", &json!({"x": 20, "y": 20, "width": 160, "height": 160})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.followPath", &json!({"ids": [id], "path": path, "from": 0, "to": 4, "orient": true, "keys": 48})).unwrap();
+        let l = s.execute("anim.list", &json!({"ids": [id]})).unwrap();
+        let rot = l["tracks"].as_array().unwrap().iter().find(|t| t["prop"] == "rotation").unwrap();
+        let v: Vec<f64> = rot["keys"].as_array().unwrap().iter().map(|k| k["value"].as_f64().unwrap()).collect();
+        for w in v.windows(2) {
+            assert!((w[1] - w[0]).abs() < 180.0, "jump {} → {}", w[0], w[1]);
+        }
+        let span = v.last().unwrap() - v.first().unwrap();
+        assert!((span.abs() - 360.0).abs() < 30.0, "a full turn in total: {span}");
     }
 
     #[test]
