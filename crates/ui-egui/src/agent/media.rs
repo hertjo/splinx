@@ -136,7 +136,8 @@ pub fn gallery(ui: &mut Ui, pics: &[String]) -> (Option<String>, Option<String>)
                     continue;
                 }
             }
-            if resp.on_hover_text(p.as_str()).clicked() {
+            // the file's name, not where it is (agents write to temporary folders)
+            if resp.on_hover_text(super::attach::name_of(p)).clicked() {
                 open = Some(p.clone());
             }
         }
@@ -169,6 +170,32 @@ pub fn place(app: &mut crate::SplinxApp, path: &str) -> Result<serde_json::Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picture's tooltip names the file, without the (temporary) folder it is in.
+    #[test]
+    fn a_pictures_tooltip_is_its_file_name() {
+        use egui_kittest::kittest::Queryable;
+        let path = "/var/folders/xy/T/Agent Workspace/run-1/fig.png".to_string();
+        let pics = vec![path.clone()];
+        let mut fonts = false;
+        let mut h = egui_kittest::Harness::new_ui(|ui| {
+            if !fonts {
+                // the UI fonts take effect from the next frame
+                crate::theme::install_fonts(ui.ctx());
+                fonts = true;
+                return;
+            }
+            gallery(ui, &pics);
+        });
+        h.run_steps(2);
+        h.hover_at(egui::pos2(60.0, 60.0));
+        for _ in 0..12 {
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(60));
+        }
+        assert!(h.query_by_label("fig.png").is_some(), "the name shows");
+        assert!(h.query_by_label(&path).is_none(), "the folder doesn't");
+    }
 
     #[test]
     fn a_turns_pictures_are_the_ones_it_wrote_or_named() {
