@@ -115,4 +115,4 @@ with sx.doc("bg-rt-bvh", 640, 236):
     sx.line(o[0], o[1], end[0], end[1], stroke=INK, width=1.3)  # lint-ok: the ray crosses the boxes it opens
     sx.circle(end[0], end[1], 3, fill=INK, stroke=None)
     sx.circle(o[0], o[1], 3, fill=INK, stroke=None)
-    sx.text(f"{len(tested)} of {len(tris)} triangles tested", 590, 222, 13, DIM, anchor="right")
+    sx.text(f"{len(tested)} of {len(tris)} triangles tested", 590, 222, 15, DIM, anchor="right")

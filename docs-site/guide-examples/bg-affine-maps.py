@@ -21,7 +21,7 @@ def panel(ox, oy, M, top, bottom):
     sx.dot(ox, oy, 2.4, col=INK)
     mid = ox + U / 2 * (1 if a > 0 else -1)
     sx.tex(top, mid, 136, 14, INK, anchor="center")
-    sx.tex(bottom, mid, 160, 13, DIM, anchor="center")
+    sx.tex(bottom, mid, 160, 14, DIM, anchor="center")
 
 with sx.doc("bg-affine-maps", 680, 176):
     th = math.radians(30)

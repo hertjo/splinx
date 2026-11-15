@@ -9,7 +9,7 @@ from splinx.math.sampling import sample_function
 INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
 XL, YL = (-4.5, 4.5), (-4, 4)
 
-with sx.doc("bg-adaptive-sampling", 660, 280):
+with sx.doc("bg-adaptive-sampling", 660, 288):
     for i, name in enumerate(["even samples, joined straight", "adaptive, cut at the poles"]):
         P = sx.Plot(30 + 320 * i, 16, 280, 170, XL, YL)
         sx.rect(P.x0, P.y0, P.w, P.h, fill=None, stroke=DIM, width=0.6)
@@ -34,5 +34,5 @@ with sx.doc("bg-adaptive-sampling", 660, 280):
                 hgt = 28 * c / 40
                 sx.rect(float(P.X(a)), base - hgt, float(P.X(b) - P.X(a)), hgt, fill=DIM, stroke="#FFFFFF", width=0.3)
         sx.line(P.x0, base, P.x0 + P.w, base, stroke=DIM, width=0.6)
-        sx.text(name, P.x0 + P.w / 2, base + 22, 13, INK, anchor="center")
-        sx.text(f"{len(xs)} samples", P.x0 + P.w / 2, base + 42, 13, DIM, anchor="center")
+        sx.text(name, P.x0 + P.w / 2, base + 24, 15, INK, anchor="center")
+        sx.text(f"{len(xs)} samples", P.x0 + P.w / 2, base + 46, 15, DIM, anchor="center")

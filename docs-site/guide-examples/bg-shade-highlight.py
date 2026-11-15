@@ -32,5 +32,5 @@ with sx.doc("bg-shade-highlight", 640, 230):
         img, s = ball(size)
         cx = 110 + 210 * k
         sx.image(img, cx - 70, 14, 140, 140, name=f"ball{k}", smooth=True)
-        sx.text(f"Highlight Size {round(size * 100)} %", cx, 180, 13, INK, anchor="center")
-        sx.tex(f"$s = {s:.0f}$", cx, 204, 13, DIM, anchor="center")
+        sx.text(f"Highlight Size {round(size * 100)} %", cx, 180, 15, INK, anchor="center")
+        sx.tex(f"$s = {s:.0f}$", cx, 204, 15, DIM, anchor="center")

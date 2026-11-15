@@ -55,12 +55,12 @@ def panel(ox, oy, ls, title):
             sx.dot(X(s0[0]), Y(s0[1]), 2.2, col=ORANGE)
     for (cx, cy), q in charges:
         sx.dot(X(cx), Y(cy), 5, col=INK)
-    sx.text(title, ox + p.w / 2, oy + p.h + 22, 13, INK, anchor="center")
+    sx.text(title, ox + p.w / 2, oy + p.h + 24, 16, INK, anchor="center")
 
 with sx.doc("bg-streamline-cells", 660, 290):
     panel(20, 10, lines[:7], "the first 7 lines")
     panel(340, 10, lines, f"all {len(lines)} lines")
-    sx.dot(150, 270, 2.4, col=ORANGE)
-    sx.text("seed: centre of a free cell", 160, 274, 13, DIM)
-    sx.rect(370, 264, 9, 9, fill="#DCE3F8", stroke=None)
-    sx.text("cell taken by a line", 385, 274, 13, DIM)
+    sx.dot(100, 270, 2.6, col=ORANGE)
+    sx.text("seed: centre of a free cell", 110, 275, 16, DIM)
+    sx.rect(370, 263, 11, 11, fill="#DCE3F8", stroke=None)
+    sx.text("cell taken by a line", 388, 275, 16, DIM)

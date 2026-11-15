@@ -18,7 +18,7 @@ x0, y0, S = 70, 50, 3.0
 X = lambda i: x0 + S * (i + 0.5)
 Y = lambda j: y0 + S * (j + 0.5)
 
-with sx.doc("bg-hbond-map", 660, 326):
+with sx.doc("bg-hbond-map", 660, 336):
     sx.rect(x0, y0, S * R, S * R, fill=None, stroke=INK, width=0.8)
     sx.line(x0, y0, x0 + S * R, y0 + S * R, stroke="#E1E3EC", width=0.8)
     for k in range(R):
@@ -28,20 +28,21 @@ with sx.doc("bg-hbond-map", 660, 326):
         c = COL[ss[i]] if ss[i] == ss[j] else "#9094A8"
         sx.dot(X(i), Y(j), 1.9, col=c)
     for v in (1, 25, 50, 76):
-        sx.tex(f"${v}$", X(v - 1), y0 + S * R + 16, 13, INK, anchor="center")
-        sx.tex(f"${v}$", x0 - 18, Y(v - 1), 13, INK, anchor="right", valign="middle")
-    sx.tex(r"acceptor C=O, residue $i$", x0 + S * R / 2, y0 + S * R + 38, 13, DIM, anchor="center")
-    sx.tex(r"donor N--H, $j$", 8, y0 - 26, 13, DIM)
+        sx.tex(f"${v}$", X(v - 1), y0 + S * R + 19, 16, INK, anchor="center")
+        sx.tex(f"${v}$", x0 - 18, Y(v - 1), 16, INK, anchor="right", valign="middle")
+    sx.tex(r"acceptor C=O, residue $i$", x0 + S * R / 2, y0 + S * R + 44, 16, DIM, anchor="center")
+    sx.tex(r"donor N--H, $j$", 8, y0 - 26, 16, DIM)
 
-    lx = 368
-    for k, (name, col, words) in enumerate((
-            ("alpha helix", ORANGE, "bonds from i to i + 4, beside the diagonal"),
-            ("3-10 helix", "#F2A36F", "bonds from i to i + 3"),
-            ("beta strands", BLUE, "ladders across the diagonal (antiparallel)"),
-            (None, None, "or along its direction (parallel)"),
-            ("other bonds", "#9094A8", "loops, turns, between elements"))):
-        y = 72 + 46 * k - (24 if k >= 3 else 0)
-        if name:
-            sx.rect(lx, y - 9, 10, 10, fill=col, stroke=None)
-            sx.text(name, lx + 18, y, 13, INK)
-        sx.text(words, lx + 18, y + 18, 12, DIM)
+    lx = 352
+    rows = [("alpha helix", ORANGE, ["i to i + 4, beside the diagonal"]),
+            ("3-10 helix", "#F2A36F", ["i to i + 3"]),
+            ("beta strands", BLUE, ["antiparallel: across the diagonal", "parallel: along its direction"]),
+            ("other bonds", "#9094A8", ["loops, turns, between elements"])]
+    y = 74
+    for name, col, words in rows:
+        sx.rect(lx, y - 11, 11, 11, fill=col, stroke=None)
+        sx.text(name, lx + 19, y, 16, INK)
+        for w in words:
+            y += 21
+            sx.text(w, lx + 19, y, 15.5, DIM)
+        y += 34

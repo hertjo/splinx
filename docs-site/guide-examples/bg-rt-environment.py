@@ -39,5 +39,5 @@ with sx.doc("bg-rt-environment", 640, 214):
         hits = int(np.sum((np.floor(u * w) == SUN[0]) & (np.floor(v * h) == SUN[1])))
         for uu, vv in zip(u, v):
             sx.circle(x0 + uu * PW, y0 + vv * PH, 1.6, fill=ORANGE, stroke=None)
-        sx.text(name, x0 + PW / 2, y0 + PH + 22, 13, INK, anchor="center")
-        sx.text(f"{hits} of {n} find the sun", x0 + PW / 2, y0 + PH + 42, 13, DIM, anchor="center")
+        sx.text(name, x0 + PW / 2, y0 + PH + 22, 15, INK, anchor="center")
+        sx.text(f"{hits} of {n} find the sun", x0 + PW / 2, y0 + PH + 42, 15, DIM, anchor="center")

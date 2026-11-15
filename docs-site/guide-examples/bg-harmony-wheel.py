@@ -35,5 +35,5 @@ with sx.doc("bg-harmony-wheel", 680, 230):
             r = 9 if j == 0 else 7
             sx.poly([pt(c[0], c[1], r, a) for a in range(0, 360, 15)], closed=True, fill=col, stroke=INK, width=1.4)
         sx.dot(cx, cy, 2.2, col=INK)
-        sx.text(name, cx, 186, 13, INK, anchor="center")
-        sx.text(" · ".join(f"{t}°" for t in turns[1:]), cx, 206, 13, DIM, anchor="center")
+        sx.text(name, cx, 186, 14, INK, anchor="center")
+        sx.text(" · ".join(f"{t}°" for t in turns[1:]), cx, 206, 14, DIM, anchor="center")

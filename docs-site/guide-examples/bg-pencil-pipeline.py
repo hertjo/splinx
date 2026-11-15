@@ -63,18 +63,18 @@ with sx.doc("bg-pencil-pipeline", 640, 370):
     o = [np.array(p, float) + (8, 8) for p in panels]
     for p in raw:
         sx.dot(*(p + o[0]), 1.2, INK)
-    sx.text(f"1. raw samples: {len(raw)}", o[0][0] + 150, o[0][1] + 168, 13, DIM, anchor="center")
+    sx.text(f"1. {len(raw)} raw samples", o[0][0] + 150, o[0][1] + 168, 16, DIM, anchor="center")
     for i, p in enumerate(kept):
         if corner[i]:
             q = p + o[1]
             sx.rect(q[0] - 3.5, q[1] - 3.5, 7, 7, fill=ORANGE, stroke=None)
         else:
             sx.dot(*(p + o[1]), 1.4, INK)
-    sx.text(f"2. kept: {n}, corners: {sum(corner)}", o[1][0] + 150, o[1][1] + 168, 13, DIM, anchor="center")
+    sx.text(f"2. kept: {n}, corners: {sum(corner)}", o[1][0] + 150, o[1][1] + 168, 16, DIM, anchor="center")
     sx.poly(spline + o[2], stroke=BLUE, width=1.4, fill=None)
-    sx.text(f"3. spline through them: {n} anchors", o[2][0] + 150, o[2][1] + 168, 13, DIM, anchor="center")
+    sx.text(f"3. spline: {n} anchors", o[2][0] + 150, o[2][1] + 168, 16, DIM, anchor="center")
     sx.poly(raw + o[3], stroke="#D5D8E5", width=2.6, fill=None)
     sx.poly(fit + o[3], stroke=BLUE, width=1.6, fill=None)
     for p in A:
         sx.dot(p["p"][0] + o[3][0], p["p"][1] + o[3][1], 2.8, ORANGE)
-    sx.text(f"4. fitted within 1.5 pt: {len(A)} anchors", o[3][0] + 150, o[3][1] + 168, 13, DIM, anchor="center")
+    sx.text(f"4. fitted: {len(A)} anchors", o[3][0] + 150, o[3][1] + 168, 16, DIM, anchor="center")

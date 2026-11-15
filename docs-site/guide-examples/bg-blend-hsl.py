@@ -38,4 +38,4 @@ with sx.doc("bg-blend-hsl", 660, 150):
         x = 14 + i * 130
         arr = (np.clip(img, 0, 1) * 255).astype(np.uint8)
         sx.image(arr, x, 14, W, H, name=f"hsl{i}", smooth=True)
-        sx.text(name, x + W / 2, 14 + H + 24, 13, INK if i else DIM, anchor="center")
+        sx.text(name, x + W / 2, 14 + H + 26, 15, INK if i else DIM, anchor="center")

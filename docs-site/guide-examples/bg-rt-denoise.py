@@ -50,7 +50,7 @@ with sx.doc("bg-rt-denoise", 640, 316):
         for k in range(5):
             i = 80 + (k - 2) * (1 << p)
             sx.circle(X(i), y, 2.0 + 2.0 * KERNEL[k] / KERNEL.max(), fill=BLUE if k != 2 else INK, stroke=None)
-    sx.text("taps of passes 1 to 5", X(W - 1), 22 + 17 * 4 + 22, 13, DIM, anchor="right")
+    sx.text("taps of passes 1 to 5", X(W - 1), 22 + 17 * 4 + 22, 15, DIM, anchor="right")
     # the row
     sx.line(X(80), 132, X(80), 296, stroke="#C9CCD8", width=0.8, dash=[2, 2])
     for i in x:
@@ -64,4 +64,4 @@ with sx.doc("bg-rt-denoise", 640, 316):
             sx.circle(X(W - 1) + 25, y, 2.2, fill=col, stroke=None)
         else:
             sx.line(X(W - 1) + 16, y, X(W - 1) + 34, y, stroke=col, width=0.9 if i == 1 else 1.8, dash=[3, 2] if i == 1 else None)
-        sx.text(label, X(W - 1) + 40, y, 13, INK, valign="middle")
+        sx.text(label, X(W - 1) + 40, y, 15, INK, valign="middle")

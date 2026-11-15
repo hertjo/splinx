@@ -12,19 +12,19 @@ cost = 0.4 + 0.6 / (1 + np.exp(-(k - 28) / 2.5)) + 0.08 * np.sin(k * 1.7) ** 2
 ks = list(range(1, N + 1))
 inter = [ks[i::WK] for i in range(WK)]
 block = [ks[i * N // WK:(i + 1) * N // WK] for i in range(WK)]
-X0, BW, UT = 110, 11, 22          # page x, bar width per frame, pt per unit of time
+X0, BW, UT = 140, 10.5, 22          # page x, bar width per frame, pt per unit of time
 
 with sx.doc("bg-worker-frames", 680, 330):
     for f in ks:
         h = 50 * cost[f - 1]
         sx.rect(X0 + BW * (f - 1), 70 - h, BW - 1.5, h, fill="#C9CCDA", stroke=None)
     sx.line(X0, 70, X0 + BW * N, 70, stroke=INK, width=0.9)
-    sx.text("cost per frame", X0 - 12, 50, 13, INK, anchor="right", valign="middle")
-    sx.text("frame 1", X0, 88, 13, DIM)
-    sx.text(f"frame {N}", X0 + BW * N, 88, 13, DIM, anchor="right")
+    sx.text("cost per frame", X0 - 12, 50, 16, INK, anchor="right", valign="middle")
+    sx.text("frame 1", X0, 88, 16, DIM)
+    sx.text(f"frame {N}", X0 + BW * N, 88, 16, DIM, anchor="right")
     for r, (name, plan) in enumerate((("interleaved", inter), ("in blocks", block))):
         y0 = 130 + 100 * r
-        sx.text(name, X0 - 12, y0 + 34, 13, INK, anchor="right", valign="middle")
+        sx.text(name, X0 - 12, y0 + 34, 16, INK, anchor="right", valign="middle")
         ends = []
         for i, fs in enumerate(plan):
             y, x = y0 + 17 * i, X0
@@ -35,4 +35,4 @@ with sx.doc("bg-worker-frames", 680, 330):
             ends.append(x)
         end = max(ends)
         sx.line(end, y0 - 6, end, y0 + 72, stroke=INK, width=1.1, dash=[3, 2])
-        sx.text("done", end + 6, y0 + 4, 13, INK)
+        sx.text("done", end + 6, y0 + 4, 16, INK)

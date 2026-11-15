@@ -6,7 +6,7 @@ from splinx import draw as sx
 # on the table: direct light outside the shadow, and inside it the photons, gathered with the cone filter.
 INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
 ETA = 1.5
-C, R, FLOOR = np.array([250.0, 70.0]), 40.0, 150.0
+C, R, FLOOR = np.array([270.0, 80.0]), 48.0, 176.0
 th = np.radians(25)
 d0 = np.array([np.sin(th), np.cos(th)])  # y down
 
@@ -47,7 +47,7 @@ paths = [p for p in paths if p is not None]
 land = np.array([p[3][0] for p in paths])
 # irradiance on the table: photons gathered with a cone filter of radius r, normalised (3 / (pi r^2) in 3D; in 2D 1/r)
 r = 3.0
-xs = np.linspace(60, 600, 541)
+xs = np.linspace(16, 624, 609)
 per = (2 * R * 0.999 / 4000) * np.cos(th)  # the light each photon carries, per unit of table length when spread evenly
 E = np.array([np.sum(np.clip(1 - np.abs(land - x) / r, 0, None)) for x in xs]) * per / r
 # direct light: blocked in the ball's shadow
@@ -56,18 +56,17 @@ direct = np.where((xs > sh[0]) & (xs < sh[1]), 0.0, np.cos(th))
 total = direct + E
 
 top = max(total)
-print("peak", top)
-with sx.doc("bg-rt-caustic", 640, 330):
+with sx.doc("bg-rt-caustic", 640, 370):
     sx.poly([tuple(C + R * np.array([np.cos(a), np.sin(a)])) for a in np.linspace(0, 2 * np.pi, 97)], closed=True,
             fill="#EEF1FB", stroke=BLUE, width=1.2)
     for k, (o, p, q, f) in enumerate(paths[80::170]):
         for a, b2 in ((o, p), (p, q), (q, f)):
             sx.line(a[0], a[1], b2[0], b2[1], stroke=ORANGE, width=0.7)  # lint-ok: the rays cross the ball
-    sx.line(60, FLOOR, 600, FLOOR, stroke=INK, width=1.2)
-    base, scale = 314, 140 / top
-    sx.line(60, base, 600, base, stroke="#C9CCD8", width=0.8)
+    sx.line(16, FLOOR, 624, FLOOR, stroke=INK, width=1.2)
+    base, scale = 350, 150 / top
+    sx.line(16, base, 624, base, stroke="#C9CCD8", width=0.8)
     sx.poly([(x, base - scale * e) for x, e in zip(xs, total)], stroke=INK, width=1.4)
     peak = xs[np.argmax(total)]
-    sx.text("caustic", peak + 12, base - 130, 13, ORANGE)
-    sx.text("shadow", sh[1] + 8, base - 8, 13, DIM)
-    sx.text("direct light", 600, base - scale * np.cos(th) - 8, 13, DIM, anchor="right")
+    sx.text("caustic", peak + 12, base - 130, 15, ORANGE)
+    sx.text("shadow", sh[1] + 8, base - 8, 15, DIM)
+    sx.text("direct light", 624, base - scale * np.cos(th) - 8, 15, DIM, anchor="right")

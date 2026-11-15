@@ -66,4 +66,4 @@ with sx.doc("bg-dash-fit", 640, 330):
                 sx.poly(seg, stroke=BLUE, width=4, cap="butt")
             for p in shape[:-1]:
                 sx.dot(p[0], p[1], 2.4, col=ORANGE)
-        sx.text(label, 110, oy + 138, 13, DIM)
+        sx.text(label, 110, oy + 140, 16, DIM)

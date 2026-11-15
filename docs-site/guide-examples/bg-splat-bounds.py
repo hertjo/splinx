@@ -36,4 +36,4 @@ with sx.doc("bg-splat-bounds", 640, 260):
                                            (ORANGE, [4, 2], "kept by the crop")]):
         y, x = 238, 60 + 190 * i
         sx.line(x, y, x + 22, y, stroke=col, width=1.5, dash=dash)
-        sx.text(label, x + 30, y, 13, INK, valign="middle")
+        sx.text(label, x + 30, y, 15, INK, valign="middle")

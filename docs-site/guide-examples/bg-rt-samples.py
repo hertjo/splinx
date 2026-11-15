@@ -22,4 +22,4 @@ with sx.doc("bg-rt-samples", 640, 150):
                                        (16, False, "16 samples"), (128, False, "128 samples")]):
         x0 = 6 + 126 * k
         scene(x0, n, d)
-        sx.text(label, x0 + 60, 140, 13, INK, anchor="center")
+        sx.text(label, x0 + 60, 140, 15, INK, anchor="center")

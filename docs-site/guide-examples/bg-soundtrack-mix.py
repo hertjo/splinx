@@ -28,7 +28,7 @@ def music(dur):
 
 CLIPS = [("narration 1", speech(3.0), 0.0, 1.0, ORANGE), ("narration 2", speech(2.6), 4.2, 1.0, ORANGE),
          ("sound", click(0.6), 2.4, 1.0, BLUE), ("music", music(9.0), 0.0, 0.3, DIM)]
-X0, U, RH = 100, 62, 22                        # page x of 0 s, pt per second, half height of a row
+X0, U, RH = 110, 60, 22                        # page x of 0 s, pt per second, half height of a row
 X = lambda t: X0 + U * t
 
 
@@ -44,9 +44,9 @@ with sx.doc("bg-soundtrack-mix", 680, 346):
         y = 30 + 50 * r
         sx.line(X(0), y, X(LEN), y, stroke="#E3E5EE", width=0.8)
         wave(y, x, vol, col, start)
-        sx.text(name, X0 - 14, y, 13, INK, anchor="right", valign="middle")
+        sx.text(name, X0 - 14, y, 16, INK, anchor="right", valign="middle")
         if vol != 1:
-            sx.tex(f"$g = {vol:g}$", X(LEN) + 8, y + 4, 13, DIM)
+            sx.tex(f"$g = {vol:g}$", X(LEN) + 8, y + 4, 16, DIM)
         n0 = int(round(start * RATE))
         k = min(x.size, mix.size - n0)
         mix[n0:n0 + k] += vol * x[:k]
@@ -55,10 +55,10 @@ with sx.doc("bg-soundtrack-mix", 680, 346):
         sx.line(X(0), y - RH * lv, X(LEN), y - RH * lv, stroke=DIM, width=0.7, dash=[2, 2])
     sx.line(X(0), y, X(LEN), y, stroke="#E3E5EE", width=0.8)
     wave(y, mix, 1.0, INK)
-    sx.text("mix", X0 - 14, y, 13, INK, anchor="right", valign="middle")
-    sx.tex("$\\pm 1$", X(LEN) + 8, y - RH + 4, 13, DIM)
+    sx.text("mix", X0 - 14, y, 16, INK, anchor="right", valign="middle")
+    sx.tex("$\\pm 1$", X(LEN) + 8, y - RH + 4, 16, DIM)
     sx.line(X(0), 314, X(LEN), 314, stroke=INK, width=0.9)
     for s in range(0, int(LEN) + 1, 2):
         sx.line(X(s), 314, X(s), 318, stroke=INK, width=0.9)
-    sx.text("0 s", X(0), 336, 13, DIM, anchor="center")
-    sx.text("animation's end", X(LEN), 336, 13, DIM, anchor="center")
+    sx.text("0 s", X(0), 336, 16, DIM, anchor="center")
+    sx.text("animation's end", X(LEN), 336, 16, DIM, anchor="center")

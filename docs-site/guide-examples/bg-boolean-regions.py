@@ -12,7 +12,7 @@ with sx.doc("bg-boolean-regions", 680, 200):
     sx.circle(x + GAP / 2, 90, R, fill=None, stroke=ORANGE, width=1.4)
     sx.tex("$a$", x - GAP / 2 - 14, 90, 14, BLUE, anchor="center", valign="middle")
     sx.tex("$b$", x + GAP / 2 + 14, 90, 14, ORANGE, anchor="center", valign="middle")
-    sx.text("the two shapes", x, 172, 13, DIM, anchor="center")
+    sx.text("the two shapes", x, 172, 14, DIM, anchor="center")
     ops = [(sx.union, r"$a \lor b$", "unite"), (sx.intersection, r"$a \land b$", "intersect"),
            (sx.difference, r"$a \land \lnot b$", "minus front"), (sx.exclusion, r"$a \oplus b$", "exclude")]
     for x, (op, formula, name) in zip(cols[1:], ops):
@@ -22,4 +22,4 @@ with sx.doc("bg-boolean-regions", 680, 200):
         sx.circle(x - GAP / 2, 90, R, fill=None, stroke=DIM, width=0.8, dash=[2, 2])
         sx.circle(x + GAP / 2, 90, R, fill=None, stroke=DIM, width=0.8, dash=[2, 2])
         sx.tex(formula, x, 150, 14, INK, anchor="center")
-        sx.text(name, x, 172, 13, DIM, anchor="center")
+        sx.text(name, x, 172, 14, DIM, anchor="center")

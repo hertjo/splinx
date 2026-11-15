@@ -30,7 +30,7 @@ cell = 30
 
 with sx.doc("bg-persp-grid", W, Hh):
     sx.line(10, horizon, W - 10, horizon, stroke=DIM, width=0.8)
-    sx.text("horizon", 0.22 * W, horizon - 8, 13, DIM, anchor="center")
+    sx.text("horizon", 0.22 * W, horizon - 8, 15, DIM, anchor="center")
     for H, col, eu, ev, op in planes:
         for u in np.arange(0, eu + 1e-9, cell):
             sx.line(*P(H, u, 0), *P(H, u, ev), stroke=col, width=0.8, opacity=op)  # lint-ok: grid lines meet at the planes' edges
@@ -38,6 +38,6 @@ with sx.doc("bg-persp-grid", W, Hh):
             sx.line(*P(H, 0, v), *P(H, eu, v), stroke=col, width=0.8, opacity=op)  # lint-ok: grid lines meet at the planes' edges
     for x, name in ((vl0, r"$\mathrm{VP}_L$"), (vr0, r"$\mathrm{VP}_R$")):
         sx.circle(x, horizon, 3.2, fill=INK, stroke=None)
-        sx.tex(name, x, horizon - 12, 13, INK, anchor="center")
+        sx.tex(name, x, horizon - 12, 15, INK, anchor="center")
     sx.circle(ox, ground, 3.2, fill=INK, stroke=None)
-    sx.tex(r"$O$", ox + 8, ground + 16, 13, INK)
+    sx.tex(r"$O$", ox + 8, ground + 16, 15, INK)

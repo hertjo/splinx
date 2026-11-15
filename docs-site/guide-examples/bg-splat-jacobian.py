@@ -38,7 +38,7 @@ with sx.doc("bg-splat-jacobian", 640, 250):
         sx.poly([(E[0] + x * U + SIG * U * np.cos(a), E[1] - U + SIG * U * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 48)],
                 closed=True, fill="#FDF0E7", stroke=ORANGE, width=1.2)
     sx.poly([(E[0] - 6, E[1] + 8), (E[0] + 6, E[1] + 8), (E[0], E[1])], closed=True, fill=INK, stroke=None)
-    sx.text("from above", E[0], 234, 13, DIM, anchor="center")
+    sx.text("from above", E[0], 234, 15, DIM, anchor="center")
     # the image
     x0, y0 = 320, 40
     sx.rect(x0, y0, Wpx, Hpx, fill="#FAFAFC", stroke=INK, width=1.0)
@@ -46,4 +46,4 @@ with sx.doc("bg-splat-jacobian", 640, 250):
         C = cov(x)
         sx.poly(ellipse(x0 + Wpx / 2 + f * x, y0 + Hpx / 2, C), closed=True, fill="#FDF0E7", stroke=ORANGE, width=1.2)  # lint-ok: footprints may run past the frame
         sx.circle(x0 + Wpx / 2 + f * x, y0 + Hpx / 2, 1.8, fill=INK, stroke=None)
-    sx.text("on the image", x0 + Wpx / 2, 234, 13, DIM, anchor="center")
+    sx.text("on the image", x0 + Wpx / 2, 234, 15, DIM, anchor="center")

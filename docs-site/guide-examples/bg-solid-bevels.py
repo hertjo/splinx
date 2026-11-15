@@ -24,4 +24,4 @@ with sx.doc("bg-solid-bevels", 640, 214):
         for p in prof:
             sx.circle(x0 + S * p[0], y0 - S * p[1], 2.2, fill=ORANGE, stroke=None)
         sx.rect(x0, y0 - S, S, S, fill=None, stroke="#C9CCD8", width=0.7, dash=[2, 2])  # lint-ok: the bevel's box
-        sx.text(name, x0 + S / 2, y0 + 52, 13, INK, anchor="center")
+        sx.text(name, x0 + S / 2, y0 + 52, 15, INK, anchor="center")

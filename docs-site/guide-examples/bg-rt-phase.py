@@ -16,7 +16,7 @@ cx, cy, R = 300, 110, 92
 
 with sx.doc("bg-rt-phase", 640, 220):
     sx.arrow((40, cy), (cx - R - 8, cy), col=INK, w=1.2)
-    sx.text("light arrives", 40, cy - 10, 13, DIM)
+    sx.text("light arrives", 40, cy - 10, 15, DIM)
     for g, col in gs:
         p = hg(np.cos(a), g)
         r = R * p / p.max()
@@ -25,4 +25,4 @@ with sx.doc("bg-rt-phase", 640, 220):
     for i, (g, col) in enumerate(gs):
         y = 66 + 30 * i
         sx.line(470, y, 492, y, stroke=col, width=1.6)
-        sx.tex(f"$g = {g:g}$", 502, y, 13, INK, valign="middle")
+        sx.tex(f"$g = {g:g}$", 502, y, 15, INK, valign="middle")

@@ -18,4 +18,4 @@ with sx.doc("bg-blend-curves", 680, 150):
         sx.line(X(0), Y(0), X(1), Y(1), stroke=DIM, width=0.8, dash=[3, 2])
         sx.line(X(0), Y(b), X(1), Y(b), stroke=ORANGE, width=0.9, dash=[1, 2])
         sx.poly([(X(k / 100), Y(B(k / 100))) for k in range(101)], stroke=BLUE, width=1.6)
-        sx.text(name, x0 + S / 2, y0 + S + 26, 13, INK, anchor="center")
+        sx.text(name, x0 + S / 2, y0 + S + 26, 14, INK, anchor="center")

@@ -57,9 +57,9 @@ for key, close, label in (("geometry", False, "same geometry: recoloured"), ("sh
                 new_left.remove(j)
                 break
 
-with sx.doc("bg-run-diff", 700, 290):
+with sx.doc("bg-run-diff", 700, 326):
     for dx, title in ((20, "previous run"), (330, "this run, as the canvas marks it")):
-        sx.text(title, dx + 10, 18, 13, DIM, valign="middle")
+        sx.text(title, dx + 10, 14, 16, DIM, valign="middle")
     for o in before:
         sx.poly([(x + 20, y + 20) for x, y in o["pts"]], closed=True, fill=o["fill"], stroke=None)
     for j, o in enumerate(after):
@@ -81,7 +81,7 @@ with sx.doc("bg-run-diff", 700, 290):
     have = {n for n, _ in notes}
     for k, (label, col) in enumerate([l for l in legend if l[0] in have]):
         b = next(bb for n, bb in notes if n == label)
-        x, y = 20 + 330 * 0 + 10 + (k % 3) * 220, 240 + (k // 3) * 22
-        sx.text(f"{k + 1}  {label}", x, y, 13, col, valign="middle")
+        x, y = 30 + (k % 2) * 330, 246 + (k // 2) * 26
+        sx.text(f"{k + 1}  {label}", x, y, 16, col, valign="middle")
         cx, cy = (b[0] + b[2]) / 2 + 330, b[1] + 20 - 10 if label != "added" else b[1] + 6
-        sx.text(str(k + 1), cx, cy, 13, col, anchor="center", valign="middle")
+        sx.text(str(k + 1), cx, cy - 2, 16, col, anchor="center", valign="middle")

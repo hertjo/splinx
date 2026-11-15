@@ -184,7 +184,7 @@ $[0, 1]$ pulls the channels towards the luminance until they fit, so the luminan
 $\operatorname{SetSat}(c, s)$ stretches the channels so that the smallest becomes 0 and the largest $s$, the middle
 one keeping its proportion.
 
-<Figure file="bg-blend-hsl" caption="A solid orange source over a backdrop running from blue to cream across and from dark to light downwards, in the four modes. Color keeps the backdrop's lightness and takes the orange's hue and saturation, so the shading survives; Luminosity keeps the backdrop's colour at the orange's lightness. Saturation shows the weak spot of these modes: where the backdrop is nearly grey, its hue is barely defined and full saturation turns it into a vivid, arbitrary colour." />
+<Figure file="bg-blend-hsl" caption="A solid orange source over a backdrop running from blue to cream across and from dark to light downwards, in the four modes. Color keeps the backdrop's lightness and takes the orange's hue and saturation, so the shading survives; Luminosity keeps the backdrop's colour at the orange's lightness. Saturation shows the weak spot of these modes. The magenta-to-red strip at its right edge is what the formula gives, not a rendering fault: there the backdrop turns from a bluish to a warm near-grey, so its barely defined hue swings through magenta to red, and the orange's full saturation makes that swing vivid." />
 
 Opacity then mixes. With source opacity $\alpha_s$ and backdrop opacity $\alpha_b$, the result has opacity
 $\alpha_o = \alpha_s + \alpha_b (1 - \alpha_s)$ and colour

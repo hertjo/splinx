@@ -18,5 +18,5 @@ with sx.doc("bg-solid-revolve", 640, 210):
         sag = R * np.cos(mid)
         sx.line(cx + sag * np.cos(mid), cy - sag * np.sin(mid), cx + R * np.cos(mid), cy - R * np.sin(mid), stroke=ORANGE, width=2.4)  # lint-ok: the gap between polygon and circle
         sx.circle(cx, cy, 2, fill=INK, stroke=None)
-        sx.tex(f"$n = {n}$", cx, cy + R + 26, 13, INK, anchor="center")
-        sx.text(f"{100 * (1 - np.cos(np.pi / n)):.2g} %", cx, cy + R + 48, 13, DIM, anchor="center")
+        sx.tex(f"$n = {n}$", cx, cy + R + 26, 15, INK, anchor="center")
+        sx.text(f"{100 * (1 - np.cos(np.pi / n)):.2g} %", cx, cy + R + 48, 15, DIM, anchor="center")

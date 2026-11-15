@@ -38,4 +38,4 @@ with sx.doc("bg-mesh-coons", 680, 260):
             sx.poly([tuple(S(t, g) + o) for t in ts], stroke=col, width=0.7, opacity=60)
         for side in (T, Bm, L, R):
             sx.poly([tuple(side(t) + o) for t in ts], stroke=INK, width=1.6)
-        sx.text(label, o[0] + 85, 238, 13, DIM, anchor="center")
+        sx.text(label, o[0] + 85, 238, 14, DIM, anchor="center")

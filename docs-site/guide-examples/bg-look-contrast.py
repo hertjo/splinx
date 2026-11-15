@@ -30,19 +30,19 @@ def grey(h):
     k = round(255 * v)
     return f"#{k:02X}{k:02X}{k:02X}"
 
-RH, X0, SW = 52, 92, 62
-with sx.doc("bg-look-contrast", 660, 300):
+RH, X0, SW = 56, 92, 62
+with sx.doc("bg-look-contrast", 660, 318):
     for j, role in enumerate(ROLES):
-        sx.text(role, X0 + 10 + SW * j + 20, 18, 12, DIM, anchor="center")
-    sx.text("accents in grey", 530, 18, 12, DIM, anchor="center")
+        sx.text(role, X0 + 10 + SW * j + 20, 18, 15.5, DIM, anchor="center")
+    sx.text("accents in grey", 530, 18, 15.5, DIM, anchor="center")
     for i, (name, page, cols) in enumerate(LOOKS):
         y = 30 + RH * i
-        sx.text(name, X0 - 12, y + 26, 13, INK, anchor="right")
+        sx.text(name, X0 - 12, y + 30, 16, INK, anchor="right")
         sx.rect(X0, y, SW * 5 + 20, RH - 6, radius=3, fill=page, stroke="#D8DBE6", width=0.6)
         on_page = "#FFFFFF" if page != "#FFFFFF" else INK
         for j, c in enumerate(cols):
             x = X0 + 10 + SW * j
             sx.rect(x, y + 7, 40, 14, radius=2, fill=c, stroke=None)
-            sx.text("%.1f" % contrast(c, page), x + 20, y + 38, 12, on_page, anchor="center")
+            sx.text("%.1f" % contrast(c, page), x + 20, y + 42, 15.5, on_page, anchor="center")
         for j, c in enumerate(cols[1:4]):
-            sx.rect(470 + 42 * j, y + 7, 36, 30, radius=2, fill=grey(c), stroke="#D8DBE6", width=0.5)
+            sx.rect(470 + 42 * j, y + 7, 36, 34, radius=2, fill=grey(c), stroke="#D8DBE6", width=0.5)

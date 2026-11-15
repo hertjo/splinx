@@ -18,7 +18,7 @@ RK = 4 * np.pi / (3 * np.sqrt(3))
 hexagon = [(RK * np.cos(np.radians(30 + 60 * k)), RK * np.sin(np.radians(30 + 60 * k))) for k in range(6)]
 STOPS = [(0, "#FFFFFF"), (0.5, "#9DB0EE"), (1, "#22337F")]
 
-with sx.doc("bg-graphene-zone", 660, 300):
+with sx.doc("bg-graphene-zone", 660, 304):
     p = sx.Plot(150, 14, 340, 266, xlim=(-XL, XL), ylim=(-YL, YL))
     p.heat(f(KX, KY), 0, 3, STOPS)
     for lv in (0.5, 1.5, 2.0, 2.5):
@@ -30,11 +30,11 @@ with sx.doc("bg-graphene-zone", 660, 300):
     M = (float(p.X(2 * np.pi / 3)), float(p.Y(0)))
     for (x, y), lab in ((G, r"$\Gamma$"), (K, "$K$"), (M, "$M$")):
         sx.dot(x, y, 2.6, col=INK)
-    sx.tex(r"$\Gamma$", G[0] - 6, G[1] - 6, 13, "#FFFFFF", anchor="right")
-    sx.tex("$K$", K[0] + 8, K[1] + 4, 13, INK, valign="middle", bg="#FFFFFF")
-    sx.tex("$M$", M[0] + 7, M[1] + 4, 13, INK, valign="middle", bg="#FFFFFF")
+    sx.tex(r"$\Gamma$", G[0] - 6, G[1] - 6, 17, "#FFFFFF", anchor="right")
+    sx.tex("$K$", K[0] + 8, K[1] + 4, 17, INK, valign="middle", bg="#FFFFFF")
+    sx.tex("$M$", M[0] + 7, M[1] + 4, 17, INK, valign="middle", bg="#FFFFFF")
     sx.colorbar(512, 40, 8, 200, 0, 3, STOPS, ticks=[(0, "$0$"), (1, "$1$"), (2, "$2$"), (3, "$3$")],
-                size=12)
-    sx.tex(r"$|f(\mathbf k)|$", 512, 24, 13, INK)
-    sx.tex(r"$k_x$", 490, 296, 13, DIM, anchor="right")
-    sx.tex(r"$k_y$", 140, 26, 13, DIM, anchor="right")
+                size=16)
+    sx.tex(r"$|f(\mathbf k)|$", 512, 24, 16, INK)
+    sx.tex(r"$k_x$", 490, 298, 16, DIM, anchor="right")
+    sx.tex(r"$k_y$", 140, 28, 16, DIM, anchor="right")

@@ -135,13 +135,13 @@ def draw_panel(px, pos, title, crossings):
     for v, (vx, vy) in pos.items():
         if v < n:
             sx.rect(vx - BW / 2, vy - BH / 2, BW, BH, radius=3, fill="#EEF1FB", stroke=BLUE, width=1.0)
-            sx.text(NAMES[v], vx, vy + 4.5, 13, INK, anchor="center")
+            sx.text(NAMES[v], vx, vy + 5.5, 16, INK, anchor="center")
         else:
             sx.poly([(vx + 3.2 * c, vy + 3.2 * s) for c, s in
                      [(1, 0), (0.71, 0.71), (0, 1), (-0.71, 0.71), (-1, 0), (-0.71, -0.71), (0, -1), (0.71, -0.71)]],
                     closed=True, fill="#FDF0E7", stroke=ORANGE, width=1.0)
-    sx.text(title, px, 254, 13, INK, anchor="center")
-    sx.text(f"{crossings} crossings", px, 272, 13, DIM, anchor="center")
+    sx.text(title, px, 258, 16, INK, anchor="center")
+    sx.text(f"{crossings} crossings", px, 280, 16, DIM, anchor="center")
 
 Y0 = 28
 def slots(order_layers, cx):
@@ -152,7 +152,7 @@ def slots(order_layers, cx):
             pos[v] = (cx + (i - (k - 1) / 2) * 46, Y0 + l * 64)
     return pos
 
-with sx.doc("bg-layered-steps", 660, 282):
+with sx.doc("bg-layered-steps", 660, 290):
     draw_panel(110, slots(st["initial"][0], 110), "layers, first order", st["initial"][1])
     draw_panel(330, slots(st["ordered"][0], 330), "after barycentre sweeps", st["ordered"][1])
     xs = [x[v] for v in range(len(x))]

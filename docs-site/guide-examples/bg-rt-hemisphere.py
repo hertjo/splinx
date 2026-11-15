@@ -47,5 +47,5 @@ with sx.doc("bg-rt-hemisphere", 640, 196):
         if k == 2:
             sx.arrow((cx + R * wo[0] * 1.05, cy - R * wo[2] * 1.05), (cx + 4 * wo[0], cy - 4 * wo[2]), col=INK, w=1.2)
             sx.line(cx, cy, cx + R * 1.05 * np.sin(th), cy - R * 1.05 * np.cos(th), stroke=INK, width=0.8, dash=[2, 2])  # lint-ok: the mirror direction runs through the lobe
-        sx.text(name, cx, cy + 30, 13, INK, anchor="center")
-        sx.tex(formula, cx, cy + 52, 13, DIM, anchor="center")
+        sx.text(name, cx, cy + 30, 15, INK, anchor="center")
+        sx.tex(formula, cx, cy + 52, 15, DIM, anchor="center")

@@ -64,6 +64,6 @@ with sx.doc("bg-solid-csg", 640, 226):
                 kept = ins == keep
                 sx.line(p0[0], p0[1], p1[0], p1[1], stroke=col if kept else "#B9BDCC", width=2.2 if kept else 1.0,
                         dash=None if kept else [1.5, 2.5])
-        sx.text(name, cx + 10, 188, 13, INK, anchor="center")
-    sx.text("A", 30, 34, 13, BLUE)
-    sx.text("B", 172, 34, 13, ORANGE)
+        sx.text(name, cx + 10, 188, 15, INK, anchor="center")
+    sx.text("A", 30, 34, 15, BLUE)
+    sx.text("B", 172, 34, 15, ORANGE)
