@@ -471,3 +471,25 @@ fn justified_japanese_lines_spread_between_characters() {
     assert!(solid(at) && solid(at + 1), "A–B–C set solid");
     assert!(g[at].origin.x - g[at - 1].origin.x > a + 0.1, "二–A takes its share");
 }
+
+#[test]
+fn underline_and_strikethrough_are_drawn_with_the_glyphs() {
+    use kurbo::Shape;
+    let plain = layout(db(), &point("ace", style(20.0)));
+    let mut st = style(20.0);
+    st.underline = true;
+    let under = layout(db(), &point("ace", st.clone()));
+    let baseline = plain.lines[0].baseline;
+    // lowercase without descenders: plain ink ends at the baseline, the underline goes below it
+    assert!(plain.to_bezpath().bounding_box().y1 <= baseline + 0.5, "{:?}", plain.to_bezpath().bounding_box());
+    let b = under.to_bezpath().bounding_box();
+    assert!(b.y1 > baseline + 20.0 * 0.12, "the underline is below the baseline: {b:?}");
+    assert!((b.x1 - plain.lines[0].x1).abs() < 1.0, "and runs the width of the word: {b:?}");
+    // strikethrough adds ink across the letters' middle, and both fill without holes (more area, not less)
+    st.underline = false;
+    st.strikethrough = true;
+    let strike = layout(db(), &point("ace", st));
+    let area = |l: &crate::TextLayout| l.glyphs.iter().map(|g| g.outline.area().abs()).sum::<f64>();
+    assert!(area(&strike) > area(&plain), "{} vs {}", area(&strike), area(&plain));
+    assert!(area(&under) > area(&plain) + 0.9 * 20.0 * 0.06 * plain.lines[0].x1.abs().max(1.0) * 0.5);
+}
