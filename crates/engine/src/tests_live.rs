@@ -468,6 +468,29 @@ fn mesh_of(s: &Session, id: NodeId) -> splinx_doc::GradientMesh {
 }
 
 #[test]
+fn a_new_fill_colour_recolours_the_mesh_point_the_mesh_tool_focused() {
+    use splinx_tools::{PointerEvent, PointerKind};
+    let mut s = session();
+    let a = rect(&mut s, 0.0, 0.0, 100.0, 100.0);
+    fill(&mut s, a, "#0000ff");
+    sel(&mut s, &[a]);
+    s.execute("object.mesh.create", &json!({"rows": 2, "cols": 2})).unwrap();
+    s.select_tool("mesh", crate::ViewInfo::default()).unwrap();
+    let v = crate::ViewInfo::default();
+    // click the mesh's centre point (row 1, column 1: index 4)
+    s.pointer(&PointerEvent::new(PointerKind::Down, 50.0, 50.0), v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Up, 50.0, 50.0), v).unwrap();
+    assert_eq!(s.tool_mesh_point(), Some((a, 4)));
+    s.execute("paint.setFill", &json!({"color": "#ff0000"})).unwrap();
+    let m = mesh_of(&s, a);
+    assert_eq!(m.points[4].color.to_hex(), "#ff0000");
+    assert!(m.points.iter().enumerate().all(|(i, p)| i == 4 || p.color.to_hex() == "#0000ff"), "only the focused point");
+    // one undo step
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(mesh_of(&s, a).points[4].color.to_hex(), "#0000ff");
+}
+
+#[test]
 fn mesh_create_flat() {
     let mut s = session();
     let a = rect(&mut s, 0.0, 0.0, 100.0, 100.0);

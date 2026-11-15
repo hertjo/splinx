@@ -2424,6 +2424,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Crop Image", "object.cropImage"),
                 c("Rasterize…", "object.rasterize"),
                 cp("Create Gradient Mesh…", "object.mesh.create", json!({"rows": 4, "cols": 4, "appearance": "flat", "highlight": 100})),
+                c("Expand Gradient Mesh", "object.mesh.expand"),
                 cp(
                     "Create Object Mosaic…",
                     "object.createObjectMosaic",

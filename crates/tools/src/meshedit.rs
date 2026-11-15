@@ -86,6 +86,11 @@ impl MeshEdit {
         self.drag.is_some()
     }
 
+    /// The focused point: (mesh, index).
+    pub fn focused(&self) -> Option<(NodeId, usize)> {
+        self.focus
+    }
+
     /// Forget the focused point.
     pub fn unfocus(&mut self) {
         self.focus = None;
