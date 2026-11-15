@@ -7,7 +7,7 @@ description: "Charts, atlases and transition maps"
 
 Module `splinx.math.manifold.charts`
 
-stereographic charts of the sphere, angle charts of the circle, a pair of
+Charts, atlases and transition maps: stereographic charts of the sphere, angle charts of the circle, a pair of
 chart windows moving a point and a small cell in step, and bars that add chart-local integrals.
 
 ```python
@@ -25,13 +25,13 @@ back; `contains` says which points lie in the chart's domain.
 
 ### Atlas [#atlas-c]
 
-```python
-class sx.Atlas(charts)
-```
-
 Charts of one manifold. `transition(a, b)` is φ_b∘φ_a⁻¹ as a map (x, y) → (u, v) (NaN outside the
 overlap); `det(a, b, X, Y)` its Jacobian determinant; `overlap(a, b, x)` which coordinates of chart a lie
 in chart b's domain.
+
+```python
+class sx.Atlas(charts)
+```
 
 <Example title="Atlas">
 
@@ -68,12 +68,12 @@ with sx.doc("manifold-atlas", 420, 240):
 
 ### Chart [#chart-c]
 
+A chart: `phi` (manifold points → coordinates (…, 2)), `inv` (coordinates → points), `contains`
+(points → bool), a `name` and a `color` (None: the theme's).
+
 ```python
 class sx.Chart(phi: object, inv: object, contains: object, name: str = 'φ', color: str | None = None, meta: dict = <factory>) -> None
 ```
-
-A chart: `phi` (manifold points → coordinates (…, 2)), `inv` (coordinates → points), `contains`
-(points → bool), a `name` and a `color` (None: the theme's).
 
 <Example title="Chart">
 
@@ -118,10 +118,6 @@ with sx.doc("manifold-chart", 420, 230):
 
 ### ChartPair [#chartpair-c]
 
-```python
-class sx.ChartPair(PA, PB, atlas: Atlas, a: int = 0, b: int = 1, point=(0.8, 0.3), cell: float = 0.3, radius: float = 2.0, step: float = 0.5, n: int = 400, width: float = 0.6, colors=None, tint: float = 9, grids: bool = True)
-```
-
 Two chart windows (plots `PA`, `PB`) of the charts `a` and `b` of `atlas`, as a drawing function:
 each shows its own coordinate grid (straight, in its chart's colour) on the disc of `radius` and the other
 chart's grid bent into it by the transition map (in the other colour), the overlap tinted. A point (`point`,
@@ -129,6 +125,10 @@ a Value in chart-a coordinates; `move`) with a small square cell of side `cell` 
 filled `pos` (a positively oriented square), and its image under φ_b∘φ_a⁻¹ in B, filled by the sign of the
 transition's Jacobian (`pos` / `neg`).
 `cp.det()`: that determinant now.
+
+```python
+class sx.ChartPair(PA, PB, atlas: Atlas, a: int = 0, b: int = 1, point=(0.8, 0.3), cell: float = 0.3, radius: float = 2.0, step: float = 0.5, n: int = 400, width: float = 0.6, colors=None, tint: float = 9, grids: bool = True)
+```
 
 <Example title="ChartPair">
 
@@ -157,14 +157,14 @@ sx.Anim("manifold-chart-pair", 430, 236, fps=20).mp4()
 
 ### IntegralBars [#integralbars-c]
 
-```python
-class sx.IntegralBars(x, y, w, h, values, colors=None, vmax: float | None = None, gap: float = 0.35, labels=None, size: float = 9.0, total_label: str | None = None)
-```
-
 Chart-local integrals as bars in the box (x, y, w, h) pt: bar i (`values[i]`, in `colors[i]`) fills
 while `progress` (a Value; `fill(to)`) runs from i to i + 1; `merge` (a Value; `stack(1)`) slides the
 bars into one stacked column on the right whose height is the sum. `vmax`: the value of a full-height bar
 (default: the sum). Negative values hang below the baseline.
+
+```python
+class sx.IntegralBars(x, y, w, h, values, colors=None, vmax: float | None = None, gap: float = 0.35, labels=None, size: float = 9.0, total_label: str | None = None)
+```
 
 <Example title="IntegralBars">
 
@@ -190,12 +190,12 @@ sx.Anim("manifold-integral-bars", 360, 200, fps=20).mp4()
 
 ### angle_chart [#angle_chart]
 
+An angle chart of the circle: points are angles θ (radians); coordinates (θ − centre wrapped into
+(−π, π], 0); the domain is the open arc of half-width `half_width` about `centre`.
+
 ```python
 sx.angle_chart(centre: float, half_width: float, name: str | None = None, color: str | None = None) -> Chart
 ```
-
-An angle chart of the circle: points are angles θ (radians); coordinates (θ − centre wrapped into
-(−π, π], 0); the domain is the open arc of half-width `half_width` about `centre`.
 
 <Example title="angle_chart">
 
@@ -236,12 +236,12 @@ with sx.doc("manifold-angle-chart", 420, 230):
 
 ### chart_grid_3d [#chart_grid_3d]
 
+A chart's coordinate grid on the disc of `radius` drawn on the manifold in the Scene3D `S` (call after
+the surface is placed, so hidden parts are cut): every line mapped by `chart.inv`.
+
 ```python
 sx.chart_grid_3d(S, chart: Chart, radius: float = 2.0, step: float = 0.5, color: str | None = None, width: float = 0.7, n: int = 240, hidden: bool = True)
 ```
-
-A chart's coordinate grid on the disc of `radius` drawn on the manifold in the Scene3D `S` (call after
-the surface is placed, so hidden parts are cut): every line mapped by `chart.inv`.
 
 <Example title="chart_grid_3d">
 
@@ -270,14 +270,14 @@ with sx.doc("manifold-chart-grid-3d", 300, 260):
 
 ### stereographic [#stereographic]
 
-```python
-sx.stereographic(pole: int = 1, flip: bool = False, name: str | None = None, color: str | None = None, margin: float = 1e-09) -> Chart
-```
-
 The stereographic chart of S² from the north (`pole` = +1) or south (−1) pole onto the plane z = 0:
 x = (p₁, p₂) / (1 − pole·p₃). Its domain is the sphere minus that pole. `flip`: compose with (x, y) ↦ (x, −y),
 which makes the north and south charts an oriented atlas (alone, their transition x/|x|² reverses
 orientation).
+
+```python
+sx.stereographic(pole: int = 1, flip: bool = False, name: str | None = None, color: str | None = None, margin: float = 1e-09) -> Chart
+```
 
 <Example title="stereographic">
 
@@ -309,7 +309,7 @@ with sx.doc("manifold-stereographic", 420, 250):
         x = N.phi(p)
         P.line(x[:, 0], x[:, 1], col=t.soft, w=0.5, decimate=False)
     S.dots([0], [0], [1], r=3, col=t.ink)
-    sx.text("north pole: sent to infinity", 100, 222, 9, t.soft, anchor="center")
+    sx.text("north pole: sent to infinity", 100, 236, 9, t.soft, anchor="center")
     sx.tex(r"$\varphi_N(p) = \dfrac{(p_1, p_2)}{1 - p_3}$", 315, 228, 10, t.ink, "center")
 ```
 

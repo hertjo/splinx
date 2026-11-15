@@ -7,7 +7,7 @@ description: "Timed sequences"
 
 Module `splinx.anim.timeline`
 
-easing functions, and a timeline of animations played one after another.
+Timed sequences: easing functions, and a timeline of animations played one after another.
 
 ```python
 s1 = lambda: sx.circle(60, 80, 20, fill="#0500b5", stroke=None)
@@ -34,12 +34,12 @@ The module-level `play`, `wait`, `add` and `remove` build the default sequence
 
 ### Animate [#animate-c]
 
+Any drawing as a function of progress: `Animate(lambda u: draw(u))` draws `draw(u)` with u eased from 0
+to 1 over the play. `persist` (default) keeps `draw(1)` on screen afterwards.
+
 ```python
 class sx.Animate(fn, persist: bool = True, label: str | None = None, ease=None)
 ```
-
-Any drawing as a function of progress: `Animate(lambda u: draw(u))` draws `draw(u)` with u eased from 0
-to 1 over the play. `persist` (default) keeps `draw(1)` on screen afterwards.
 
 <Example title="Animate">
 
@@ -66,12 +66,12 @@ sx.Anim("animate", 300, 160, fps=12).mp4()
 
 ### Animation [#animation-c]
 
+One animation inside `play`. Subclasses set what they take off the screen while they run
+(`bind`) and draw themselves at eased progress `u` (`draw`).
+
 ```python
 class splinx.anim.timeline.Animation()
 ```
-
-One animation inside `play`. Subclasses set what they take off the screen while they run
-(`bind`) and draw themselves at eased progress `u` (`draw`).
 
 <Example title="Animation">
 
@@ -103,12 +103,12 @@ sx.Anim("animation", 300, 160, fps=12).mp4()
 
 ### ApplyComplex [#applycomplex-c]
 
+`obj` under a complex function: the point x + iy goes to `f(z)` (numpy arrays of complex numbers), in
+`P`'s data coordinates.
+
 ```python
 class sx.ApplyComplex(obj, f, P, step: float = 3.0, ease=None)
 ```
-
-`obj` under a complex function: the point x + iy goes to `f(z)` (numpy arrays of complex numbers), in
-`P`'s data coordinates.
 
 <Example title="ApplyComplex">
 
@@ -139,12 +139,12 @@ sx.Anim("applycomplex", 300, 160, fps=12).mp4()
 
 ### ApplyMatrix [#applymatrix-c]
 
+`obj` under the 2×2 (or 2×3, with a shift) matrix `M`, about `origin` (default (0, 0) of `P`'s data,
+else the drawing's centre): every point slides from where it is to where the matrix takes it.
+
 ```python
 class sx.ApplyMatrix(obj, M, P=None, origin=None, step: float = 3.0, ease=None)
 ```
-
-`obj` under the 2×2 (or 2×3, with a shift) matrix `M`, about `origin` (default (0, 0) of `P`'s data,
-else the drawing's centre): every point slides from where it is to where the matrix takes it.
 
 <Example title="ApplyMatrix">
 
@@ -177,11 +177,11 @@ sx.Anim("applymatrix", 300, 160, fps=12).mp4()
 
 ### Blink [#blink-c]
 
+`obj` blinks `n` times: it fades out and back in, and is as it was afterwards.
+
 ```python
 class sx.Blink(obj, n: int = 2, ease=None)
 ```
-
-`obj` blinks `n` times: it fades out and back in, and is as it was afterwards.
 
 <Example title="Blink">
 
@@ -202,12 +202,12 @@ sx.Anim("blink", 300, 160, fps=12).mp4()
 
 ### Broadcast [#broadcast-c]
 
+Rings spread out from `target` (a point, or a drawing's centre), `n` of them one after another, each
+growing from nothing to `radius` while it fades.
+
 ```python
 class sx.Broadcast(target, color: str = '#3B5BDB', n: int = 4, radius: float = 60.0, width: float = 1.5, ease=None)
 ```
-
-Rings spread out from `target` (a point, or a drawing's centre), `n` of them one after another, each
-growing from nothing to `radius` while it fades.
 
 <Example title="Broadcast">
 
@@ -226,15 +226,15 @@ sx.Anim("broadcast", 300, 160, fps=12).mp4()
 
 ### Camera3D [#camera3d-c]
 
-```python
-class sx.Camera3D(draw, path, ease=None, label: str | None = None)
-```
-
 A 3D figure seen from a moving camera: `draw(camera)` draws it (a `Scene3D` built
 with `camera=camera`), and `path` gives the camera over the play: key cameras `[(u, sx.Camera(…)), …]`
 with u in [0, 1] (passed through smoothly, see `camera_path`) or a function u ↦ Camera
 (e.g. `lambda u: sx.orbit(u)`). The last camera's picture stays on screen, and a later Camera3D of the
 same `draw` replaces it. It draws directly (placed images included), unless the 2D view has moved.
+
+```python
+class sx.Camera3D(draw, path, ease=None, label: str | None = None)
+```
 
 <Example title="Camera3D">
 
@@ -260,14 +260,14 @@ sx.Anim("camera3d", 300, 160, fps=12).mp4()
 
 ### CameraMove [#cameramove-c]
 
-```python
-class sx.CameraMove(center=None, zoom: float | None = None, rotation: float | None = None, ease=None)
-```
-
 The view moves: `center` (a point of the drawing, shown at the canvas centre), `zoom` (magnification)
 and `rotation` (degrees the picture turns clockwise on screen), each kept as it was when not
 given; `center="canvas"`: back to the canvas centre. The zoom changes geometrically, so zooming in by 4 takes
 as long for each doubling.
+
+```python
+class sx.CameraMove(center=None, zoom: float | None = None, rotation: float | None = None, ease=None)
+```
 
 <Example title="CameraMove">
 
@@ -288,12 +288,12 @@ sx.Anim("cameramove", 300, 160, fps=12).mp4()
 
 ### Chain [#chain-c]
 
+Animations one after another inside one play (`weights`: their shares of its length, equal by
+default); each starts from what the previous left. Nestable.
+
 ```python
 class sx.Chain(*anims, weights=None, ease=None, label: str | None = None)
 ```
-
-Animations one after another inside one play (`weights`: their shares of its length, equal by
-default); each starts from what the previous left. Nestable.
 
 <Example title="Chain">
 
@@ -313,13 +313,13 @@ sx.Anim("chain", 300, 160, fps=12).mp4()
 
 ### ChangeSpeed [#changespeed-c]
 
-```python
-class sx.ChangeSpeed(anim, speeds: dict, ease=None)
-```
-
 `anim` played at changing speed within its play: `speeds` maps points of the play (0..1) to relative
 speeds, joined linearly (`{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}` slows down through the middle). The animation
 still runs from its start to its end over the play.
+
+```python
+class sx.ChangeSpeed(anim, speeds: dict, ease=None)
+```
 
 <Example title="ChangeSpeed">
 
@@ -340,12 +340,12 @@ sx.Anim("changespeed", 300, 160, fps=12).mp4()
 
 ### Circumscribe [#circumscribe-c]
 
+A box (`shape="circle"`: an ellipse) traced around `obj` (`pad` pt out, in `color`), then fading
+away: a highlight that leaves nothing behind.
+
 ```python
 class sx.Circumscribe(obj, color: str = '#1EAAF3', pad: float = 4.0, width: float = 1.6, radius: float = 3.0, shape: str = 'box', ease=None)
 ```
-
-A box (`shape="circle"`: an ellipse) traced around `obj` (`pad` pt out, in `color`), then fading
-away: a highlight that leaves nothing behind.
 
 <Example title="Circumscribe">
 
@@ -365,13 +365,13 @@ sx.Anim("circumscribe", 300, 160, fps=12).mp4()
 
 ### Create [#create-c]
 
-```python
-class sx.Create(obj, lag: float = 0.0, ease=None)
-```
-
 `obj` is drawn along its outlines: every outline grows from its start to its end, filled as it goes,
 all shapes together (`lag` &gt; 0: shape after shape, each starting that fraction of its own time after the
 previous). It stays afterwards.
+
+```python
+class sx.Create(obj, lag: float = 0.0, ease=None)
+```
 
 <Example title="Create">
 
@@ -394,11 +394,11 @@ sx.Anim("create", 300, 160, fps=12).mp4()
 
 ### CrossFade [#crossfade-c]
 
+`a` fades out while `b` fades in (no morph): for drawings too different to morph well.
+
 ```python
 class sx.CrossFade(a, b, ease=None)
 ```
-
-`a` fades out while `b` fades in (no morph): for drawings too different to morph well.
 
 <Example title="CrossFade">
 
@@ -420,13 +420,13 @@ sx.Anim("crossfade", 300, 160, fps=12).mp4()
 
 ### Cycle [#cycle-c]
 
-```python
-class sx.Cycle(*objs, arc: float = 90.0, ease=None, label: str | None = None)
-```
-
 Each drawing moves to where the next one is (the last to where the first is), their centres travelling
 on arcs turning `arc` degrees, so they pass each other; they stay in their new places. `sx.Swap(a, b)` is
 the case of two.
+
+```python
+class sx.Cycle(*objs, arc: float = 90.0, ease=None, label: str | None = None)
+```
 
 <Example title="Cycle">
 
@@ -448,13 +448,13 @@ sx.Anim("cycle", 300, 160, fps=12).mp4()
 
 ### FadeIn [#fadein-c]
 
-```python
-class sx.FadeIn(obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None)
-```
-
 `obj` appears: its opacity goes 0 → full while it moves in by `shift` (it starts `shift` away from
 where it ends) and grows from `scale` × its size. `lag` &gt; 0: shape after shape (each glyph of a label in
 turn), each moving and growing about its own centre.
+
+```python
+class sx.FadeIn(obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None)
+```
 
 <Example title="FadeIn">
 
@@ -475,12 +475,12 @@ sx.Anim("fadein", 300, 160, fps=12).mp4()
 
 ### FadeOut [#fadeout-c]
 
+`obj` disappears: its opacity goes to 0 while it moves by `shift` and shrinks to `scale` × its
+size; it is off the screen afterwards.
+
 ```python
 class sx.FadeOut(obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None)
 ```
-
-`obj` disappears: its opacity goes to 0 while it moves by `shift` and shrinks to `scale` × its
-size; it is off the screen afterwards.
 
 <Example title="FadeOut">
 
@@ -502,12 +502,12 @@ sx.Anim("fadeout", 300, 160, fps=12).mp4()
 
 ### Flash [#flash-c]
 
+A burst of `n` short rays from `target` (a point, or a drawing's centre) out to `radius`: each ray
+shoots out and vanishes at its far end; nothing stays.
+
 ```python
 class sx.Flash(target, color: str = '#1EAAF3', n: int = 12, radius: float = 24.0, width: float = 2.0, ease=None)
 ```
-
-A burst of `n` short rays from `target` (a point, or a drawing's centre) out to `radius`: each ray
-shoots out and vanishes at its far end; nothing stays.
 
 <Example title="Flash">
 
@@ -528,12 +528,12 @@ sx.Anim("flash", 300, 160, fps=12).mp4()
 
 ### FocusOn [#focuson-c]
 
+A spotlight closes in on `target` (a point, or a drawing's centre): a translucent disc shrinks onto it
+from `radius` and vanishes; nothing stays.
+
 ```python
 class sx.FocusOn(target, color: str = '#6B6878', radius: float = 220.0, opacity: float = 30.0, ease=None)
 ```
-
-A spotlight closes in on `target` (a point, or a drawing's centre): a translucent disc shrinks onto it
-from `radius` and vanishes; nothing stays.
 
 <Example title="FocusOn">
 
@@ -554,13 +554,13 @@ sx.Anim("focuson", 300, 160, fps=12).mp4()
 
 ### Grow [#grow-c]
 
-```python
-class sx.Grow(obj, about='center', angle: float = 0.0, ease=None)
-```
-
 `obj` grows out of a point to its full size (opacity stays full): `about="center"` (default), an edge
 or corner of its box (`"left"`, `"bottom"`, `"top right"`…), `"start"` (where its first outline
 begins) or a point `(x, y)`. `angle`: it also turns, from that many degrees to none. It stays.
+
+```python
+class sx.Grow(obj, about='center', angle: float = 0.0, ease=None)
+```
 
 <Example title="Grow">
 
@@ -580,11 +580,11 @@ sx.Anim("grow", 300, 160, fps=12).mp4()
 
 ### GrowArrow [#growarrow-c]
 
+An arrow (or any line) grows out of its tail: `Grow` about where its first outline begins.
+
 ```python
 class sx.GrowArrow(obj, ease=None)
 ```
-
-An arrow (or any line) grows out of its tail: `Grow` about where its first outline begins.
 
 <Example title="GrowArrow">
 
@@ -604,12 +604,12 @@ sx.Anim("growarrow", 300, 160, fps=12).mp4()
 
 ### Homotopy [#homotopy-c]
 
+`obj` moved by a homotopy `h(x, y, t) → (x', y')` (numpy arrays; t from 0 to 1 over the play, eased;
+`h(x, y, 0)` should be the identity), in `P`'s data coordinates or pt. Its last state stays.
+
 ```python
 class sx.Homotopy(obj, h, P=None, step: float = 3.0, ease=None)
 ```
-
-`obj` moved by a homotopy `h(x, y, t) → (x', y')` (numpy arrays; t from 0 to 1 over the play, eased;
-`h(x, y, 0)` should be the identity), in `P`'s data coordinates or pt. Its last state stays.
 
 <Example title="Homotopy">
 
@@ -632,11 +632,11 @@ sx.Anim("homotopy", 300, 160, fps=12).mp4()
 
 ### Indicate [#indicate-c]
 
+A brief highlight: `obj` swells to `scale` × its size and takes on `color`, then goes back.
+
 ```python
 class sx.Indicate(obj, scale: float = 1.2, color: str = '#1EAAF3', ease=None)
 ```
-
-A brief highlight: `obj` swells to `scale` × its size and takes on `color`, then goes back.
 
 <Example title="Indicate">
 
@@ -657,12 +657,12 @@ sx.Anim("indicate", 300, 160, fps=12).mp4()
 
 ### Lagged [#lagged-c]
 
+`Together` with a stagger (`lag` 0.25 by default): a wave of animations, one after another
+overlapping.
+
 ```python
 class sx.Lagged(*anims, lag: float = 0.25, ease=None, label: str | None = None)
 ```
-
-`Together` with a stagger (`lag` 0.25 by default): a wave of animations, one after another
-overlapping.
 
 <Example title="Lagged">
 
@@ -682,13 +682,13 @@ sx.Anim("lagged", 300, 160, fps=12).mp4()
 
 ### MoveAlongPath [#movealongpath-c]
 
-```python
-class sx.MoveAlongPath(obj, path, rotate: bool = False, ease=None)
-```
-
 `obj` travels so that its centre follows `path` (points, a function u ↦ (x, y), or a drawing function
 whose first outline is the track) at even speed along its length, and stays at its end. `rotate=True` turns
 it with the path's direction.
+
+```python
+class sx.MoveAlongPath(obj, path, rotate: bool = False, ease=None)
+```
 
 <Example title="MoveAlongPath">
 
@@ -712,13 +712,13 @@ sx.Anim("movealongpath", 300, 160, fps=12).mp4()
 
 ### MoveTo [#moveto-c]
 
-```python
-class sx.MoveTo(obj, to=None, by=None, arc: float = 0.0, anchor: str = 'center', ease=None)
-```
-
 `obj` moves so that its centre (or the point `anchor` of its box: `"center"`, `"left"`, `"top
 left"`…) lands on `to`, along a straight line or an arc turning `arc` degrees; it stays there.
 `by=(dx, dy)` instead of `to` moves it by that much.
+
+```python
+class sx.MoveTo(obj, to=None, by=None, arc: float = 0.0, anchor: str = 'center', ease=None)
+```
 
 <Example title="MoveTo">
 
@@ -739,12 +739,12 @@ sx.Anim("moveto", 300, 160, fps=12).mp4()
 
 ### PassingFlash [#passingflash-c]
 
+A stretch of light runs along `obj`'s outlines (`length`: its share of each outline) in `color`;
+`obj` itself stays as it is.
+
 ```python
 class sx.PassingFlash(obj, color: str = '#1EAAF3', width: float = 3.0, length: float = 0.25, ease=None)
 ```
-
-A stretch of light runs along `obj`'s outlines (`length`: its share of each outline) in `color`;
-`obj` itself stays as it is.
 
 <Example title="PassingFlash">
 
@@ -766,12 +766,12 @@ sx.Anim("passingflash", 300, 160, fps=12).mp4()
 
 ### PlotArea [#plotarea-c]
 
+The area between `lo` and `hi` over `xs` (`P.area`) filling in: `how="sweep"` from left to
+right, `"rise"` up from `lo`.
+
 ```python
 class sx.PlotArea(P, xs, lo, hi, col='#0500b5', op=35, how: str = 'sweep', ease=None)
 ```
-
-The area between `lo` and `hi` over `xs` (`P.area`) filling in: `how="sweep"` from left to
-right, `"rise"` up from `lo`.
 
 <Example title="PlotArea">
 
@@ -795,12 +795,12 @@ sx.Anim("plotarea", 300, 160, fps=12).mp4()
 
 ### PlotLine [#plotline-c]
 
+A graph drawn from left to right: `P.line(xs, ys, col, w, dash)` of a `Plot`
+revealed up to x = xs[0] + u (xs[-1] − xs[0]); it stays drawn.
+
 ```python
 class sx.PlotLine(P, xs, ys, col='#1F1F1F', w: float = 1.0, dash=None, ease=None)
 ```
-
-A graph drawn from left to right: `P.line(xs, ys, col, w, dash)` of a `Plot`
-revealed up to x = xs[0] + u (xs[-1] − xs[0]); it stays drawn.
 
 <Example title="PlotLine">
 
@@ -822,13 +822,13 @@ sx.Anim("plotline", 300, 160, fps=12).mp4()
 
 ### Riemann [#riemann-c]
 
-```python
-class sx.Riemann(P, f, a, b, ns=(2, 4, 8, 16), rule: str = 'left', col='#0500b5', op=35, value=None, ease=None)
-```
-
 Riemann sums refining: the rectangles of `P.riemann(f, a, b, n)` rise from the axis for `ns[0]`, then
 each splits into the rectangles of the next `n` in `ns` (one morph per step, equal shares of the play).
 The last ones stay. `value`: an `Value` set to the sum shown (for a label that counts along).
+
+```python
+class sx.Riemann(P, f, a, b, ns=(2, 4, 8, 16), rule: str = 'left', col='#0500b5', op=35, value=None, ease=None)
+```
 
 <Example title="Riemann">
 
@@ -851,13 +851,13 @@ sx.Anim("riemann", 300, 160, fps=12).mp4()
 
 ### Rotate [#rotate-c]
 
-```python
-class sx.Rotate(obj, angle: float = 90.0, about='center', ease=None)
-```
-
 `obj` turns by `angle` degrees (clockwise on the page; negative: anticlockwise) about its centre, a
 point of its box (`"left"`, `"top right"`…) or a point `(x, y)`, and stays turned. Several turns
 (`angle=720`) with `ease="linear"` spin it at an even speed.
+
+```python
+class sx.Rotate(obj, angle: float = 90.0, about='center', ease=None)
+```
 
 <Example title="Rotate">
 
@@ -885,12 +885,12 @@ sx.Anim("rotate", 300, 160, fps=12).mp4()
 
 ### Scale [#scale-c]
 
+`obj` grows or shrinks to `k` × its size about its centre (or `about`) and stays so (stroke widths
+scale along).
+
 ```python
 class sx.Scale(obj, k: float = 1.5, about='center', ease=None)
 ```
-
-`obj` grows or shrinks to `k` × its size about its centre (or `about`) and stays so (stroke widths
-scale along).
 
 <Example title="Scale">
 
@@ -911,12 +911,12 @@ sx.Anim("scale", 300, 160, fps=12).mp4()
 
 ### Sequence [#sequence-c]
 
+Animations in time order. Call it with `t` in [0, 1] (as `Anim` does) to draw the
+moment `t × duration`; `at` takes seconds.
+
 ```python
 class sx.Sequence()
 ```
-
-Animations in time order. Call it with `t` in [0, 1] (as `Anim` does) to draw the
-moment `t × duration`; `at` takes seconds.
 
 <Example title="Sequence">
 
@@ -938,12 +938,12 @@ sx.Anim("own-sequence", 300, 160, scene=seq, fps=12).mp4()  # scene=seq: this on
 
 ### Shrink [#shrink-c]
 
+`Grow` backwards: `obj` shrinks into a point (its centre by default, or `about`), turning by
+`angle` degrees on the way, and is off the screen afterwards.
+
 ```python
 class sx.Shrink(obj, about='center', angle: float = 0.0, ease=None)
 ```
-
-`Grow` backwards: `obj` shrinks into a point (its centre by default, or `about`), turning by
-`angle` degrees on the way, and is off the screen afterwards.
 
 <Example title="Shrink">
 
@@ -965,12 +965,12 @@ sx.Anim("shrink", 300, 160, fps=12).mp4()
 
 ### SpinIn [#spinin-c]
 
+`obj` spins in out of nothing: it grows from its centre while turning `angle` degrees (default half a
+turn) into place.
+
 ```python
 class sx.SpinIn(obj, angle: float = 180.0, about='center', ease=None)
 ```
-
-`obj` spins in out of nothing: it grows from its centre while turning `angle` degrees (default half a
-turn) into place.
 
 <Example title="SpinIn">
 
@@ -989,11 +989,11 @@ sx.Anim("spinin", 300, 160, fps=12).mp4()
 
 ### Swap [#swap-c]
 
+`a` and `b` trade places, passing each other on arcs (`arc` degrees).
+
 ```python
 class sx.Swap(a, b, arc: float = 90.0, ease=None, label: str | None = None)
 ```
-
-`a` and `b` trade places, passing each other on arcs (`arc` degrees).
 
 <Example title="Swap">
 
@@ -1016,12 +1016,12 @@ sx.Anim("swap", 300, 160, fps=12).mp4()
 
 ### Together [#together-c]
 
+Animations run side by side inside one play, each over the whole of it, or staggered: `lag` (0..1)
+starts each that fraction of its own length after the previous (all end together). Nestable.
+
 ```python
 class sx.Together(*anims, lag: float = 0.0, ease=None, label: str | None = None)
 ```
-
-Animations run side by side inside one play, each over the whole of it, or staggered: `lag` (0..1)
-starts each that fraction of its own length after the previous (all end together). Nestable.
 
 <Example title="Together">
 
@@ -1041,13 +1041,13 @@ sx.Anim("together", 300, 160, fps=12).mp4()
 
 ### TracedPath [#tracedpath-c]
 
-```python
-class sx.TracedPath(point, color: str = '#0500b5', width: float = 1.2, fade: float | None = None, persist: bool = True, dt: float = 0.016666666666666666, ease=None)
-```
-
 A trail behind a moving point: `point()` (reading `Value` s, say) is followed from the start of the
 play to the moment shown, as a line in `color`; `fade`: how many seconds of trail stay (None: all). It
 stays drawn after the play (`persist=False`: it goes).
+
+```python
+class sx.TracedPath(point, color: str = '#0500b5', width: float = 1.2, fade: float | None = None, persist: bool = True, dt: float = 0.016666666666666666, ease=None)
+```
 
 <Example title="TracedPath">
 
@@ -1068,10 +1068,6 @@ sx.Anim("tracedpath", 300, 160, fps=12).mp4()
 
 ### Transform [#transform-c]
 
-```python
-class sx.Transform(a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, copy: bool = False, ease=None, force: bool = False)
-```
-
 `a` turns into `b` (drawing functions or captured drawings): shapes are put in correspondence and
 interpolated (see `splinx.morph`). When `a` is on screen it is replaced; `b` stays afterwards.
 `arc`: degrees the shapes' centres turn on their way (0: straight; one way moving right, the other moving
@@ -1080,6 +1076,10 @@ part, `"*"` for the rest. `unmatched`: what shapes without a
 partner do, `"fade"`, `"scale"` or `"morph"` (see `Morph`). LaTeX labels morph
 glyph by glyph; `match={"part of a": "part of b"}` pairs the glyphs of those LaTeX parts. `copy=True`: `a`
 stays where it is and a copy of it turns into `b` (a term carried down to the next line of a derivation).
+
+```python
+class sx.Transform(a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, copy: bool = False, ease=None, force: bool = False)
+```
 
 Two equations that share little (under half their glyphs carry over in order: a model and its estimator, a
 question and its answer) are different statements, not one rewritten: the morph then shows `b` replacing `a`
@@ -1107,14 +1107,14 @@ sx.Anim("transform", 300, 160, fps=12).mp4()
 
 ### TransformMatchingShapes [#transformmatchingshapes-c]
 
-```python
-class sx.TransformMatchingShapes(a, b, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None)
-```
-
 A drawing turns into another by matching shapes: every shape of `a` finds the shape of `b` with the
 same outline (up to position and size), whatever order they were drawn in, and flies there on an arc that
 grows with the distance (`arc="auto"`); shapes only one side has fade (`unmatched="scale"`: shrink /
 grow). Works on any drawing: glyphs of LaTeX or plain text, shapes, icons.
+
+```python
+class sx.TransformMatchingShapes(a, b, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None)
+```
 
 <Example title="TransformMatchingShapes">
 
@@ -1149,16 +1149,16 @@ sx.Anim("transformmatchingshapes", 300, 160, fps=12).mp4()
 
 ### TransformMatchingTex [#transformmatchingtex-c]
 
-```python
-class sx.TransformMatchingTex(a, b, key_map: dict | None = None, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None, force: bool = False)
-```
-
 An equation (LaTeX or `text`) turns into another by its matching parts: glyphs both
 have fly to their new places, each on an arc that grows with how far it goes (`arc="auto"`; a number or
 `{part: degrees}` as in `Transform`), and what only one side has fades out / in
 (`unmatched="scale"`: shrinks / grows too). `key_map={"part of a": "part of b"}` pairs those parts even
 where they differ (`a` turning into `b`); the extra glyphs of a longer part fly into (out of) the other
 side's, fading. Matched glyphs keep the order of `b`, above what fades, so nothing flickers in front.
+
+```python
+class sx.TransformMatchingTex(a, b, key_map: dict | None = None, unmatched: str = 'fade', arc='auto', copy: bool = False, ease=None, force: bool = False)
+```
 
 <Example title="TransformMatchingTex">
 
@@ -1180,14 +1180,14 @@ sx.Anim("transformmatchingtex", 300, 160, fps=12).mp4()
 
 ### Type [#type-c]
 
-```python
-class sx.Type(obj, cursor: bool = True, color: str | None = None, line: bool = True, ease=None)
-```
-
 `obj` is typed: its shapes (a label's glyphs, a code block's characters) appear one at a time in drawing
 order behind a caret on the line being typed (`cursor=False`: none), which goes away at the end. Shapes far
 bigger than a glyph (a code block's panel) are there from the start, with a faint band on the line being
 typed (`line=False`: none). It stays.
+
+```python
+class sx.Type(obj, cursor: bool = True, color: str | None = None, line: bool = True, ease=None)
+```
 
 <Example title="Type">
 
@@ -1206,12 +1206,12 @@ sx.Anim("type", 300, 160, fps=12).mp4()
 
 ### Uncreate [#uncreate-c]
 
+`Create` backwards: every outline shrinks back to its start (`lag`: the last shape first); `obj` is
+off the screen afterwards.
+
 ```python
 class sx.Uncreate(obj, lag: float = 0.0, ease=None)
 ```
-
-`Create` backwards: every outline shrinks back to its start (`lag`: the last shape first); `obj` is
-off the screen afterwards.
 
 <Example title="Uncreate">
 
@@ -1235,12 +1235,12 @@ sx.Anim("uncreate", 300, 160, fps=12).mp4()
 
 ### Unwrite [#unwrite-c]
 
+`Write` backwards, the last shape first: the fills fade, the outlines are untraced; `obj` is off
+the screen afterwards.
+
 ```python
 class sx.Unwrite(obj, lag: float | None = None, width: float | None = None, ease=None)
 ```
-
-`Write` backwards, the last shape first: the fills fade, the outlines are untraced; `obj` is off
-the screen afterwards.
 
 <Example title="Unwrite">
 
@@ -1261,13 +1261,13 @@ sx.Anim("unwrite", 300, 160, fps=12).mp4()
 
 ### Value [#value-c]
 
-```python
-class sx.Value(initial=0.0)
-```
-
 A number (or a point, an array) that animations change and drawings read: `x = sx.Value(0)`;
 `sx.play(x.to(3))` moves it, eased, over the play; a drawing function on screen reads `x()` and so is
 redrawn from it every frame (a point on a curve, a tangent, a label with `decimal`).
+
+```python
+class sx.Value(initial=0.0)
+```
 
 <Example title="Value">
 
@@ -1289,11 +1289,11 @@ sx.Anim("value", 300, 160, fps=12).mp4()
 
 ### ValueTo [#valueto-c]
 
+`to`: the value goes from what it is when the animation starts to `target`.
+
 ```python
 class splinx.anim.timeline.ValueTo(v: Value, target, ease=None, relative: bool = False)
 ```
-
-`to`: the value goes from what it is when the animation starts to `target`.
 
 <Example title="ValueTo">
 
@@ -1314,13 +1314,13 @@ sx.Anim("valueto", 300, 160, fps=12).mp4()
 
 ### ValueTracker [#valuetracker-c]
 
-```python
-class sx.ValueTracker(initial=0.0)
-```
-
 A number (or a point, an array) that animations change and drawings read: `x = sx.Value(0)`;
 `sx.play(x.to(3))` moves it, eased, over the play; a drawing function on screen reads `x()` and so is
 redrawn from it every frame (a point on a curve, a tangent, a label with `decimal`).
+
+```python
+class sx.ValueTracker(initial=0.0)
+```
 
 <Example title="ValueTracker">
 
@@ -1341,14 +1341,14 @@ sx.Anim("valuetracker", 300, 160, fps=12).mp4()
 
 ### Warp [#warp-c]
 
-```python
-class sx.Warp(obj, fn, P=None, step: float = 3.0, ease=None)
-```
-
 `obj` bent by a point map: every point p goes to `fn(p)`, each moving on a straight line as the play runs
 (curves are first split into short segments so they bend smoothly). `fn(x, y) → (x', y')` takes numpy arrays.
 With `P` (a `Plot`) the map works in its data coordinates (y up), else in pt. The bent
 drawing stays. See also `ApplyMatrix`, `ApplyComplex` and `Homotopy`.
+
+```python
+class sx.Warp(obj, fn, P=None, step: float = 3.0, ease=None)
+```
 
 <Example title="Warp">
 
@@ -1377,13 +1377,13 @@ sx.Anim("warp", 300, 160, fps=12).mp4()
 
 ### Wave [#wave-c]
 
-```python
-class sx.Wave(obj, amplitude: float = 6.0, width: float = 0.35, ease=None)
-```
-
 A ripple through `obj`: a hump travels across it from left to right, lifting each shape by up to
 `amplitude` pt as it passes (`amplitude` &lt; 0: down); `width`: the hump's width as a fraction of the
 drawing's. Nothing changes afterwards.
+
+```python
+class sx.Wave(obj, amplitude: float = 6.0, width: float = 0.35, ease=None)
+```
 
 <Example title="Wave">
 
@@ -1403,12 +1403,12 @@ sx.Anim("wave", 300, 160, fps=12).mp4()
 
 ### Wiggle [#wiggle-c]
 
+`obj` wiggles in place: it turns back and forth (`angle` degrees, `n` times) while swelling to
+`scale` × its size, then settles as it was.
+
 ```python
 class sx.Wiggle(obj, angle: float = 8.0, scale: float = 1.1, n: int = 4, ease=None)
 ```
-
-`obj` wiggles in place: it turns back and forth (`angle` degrees, `n` times) while swelling to
-`scale` × its size, then settles as it was.
 
 <Example title="Wiggle">
 
@@ -1428,14 +1428,14 @@ sx.Anim("wiggle", 300, 160, fps=12).mp4()
 
 ### Write [#write-c]
 
-```python
-class sx.Write(obj, lag: float | None = None, width: float | None = None, ease=None)
-```
-
 `obj` is drawn as if by hand, shape after shape: each outline is traced along its length (in its stroke,
 or for a filled shape in its fill colour, `width` pt wide: default from its size), then its fill fades in
 and the tracing line fades out. `lag`: how far each shape starts after the previous, as a fraction of its
 own time (default: about a fifth, less for many shapes).
+
+```python
+class sx.Write(obj, lag: float | None = None, width: float | None = None, ease=None)
+```
 
 <Example title="Write">
 
@@ -1454,11 +1454,11 @@ sx.Anim("write", 300, 160, fps=12).mp4()
 
 ### add [#add]
 
+`add` on the default sequence.
+
 ```python
 sx.add(*objs, z: float = 0.0) -> Sequence
 ```
-
-`add` on the default sequence.
 
 <Example title="add">
 
@@ -1481,11 +1481,11 @@ sx.Anim("add", 300, 160, fps=12).mp4()
 
 ### audio_duration [#audio_duration]
 
+The length of the audio file `path` in seconds (read with ffprobe; remembered per file and change).
+
 ```python
 sx.audio_duration(path: str) -> float
 ```
-
-The length of the audio file `path` in seconds (read with ffprobe; remembered per file and change).
 
 <Example title="audio_duration">
 
@@ -1514,12 +1514,12 @@ with sx.doc("audio-duration", 320, 140):
 
 ### background [#background]
 
+A backdrop of `color` under everything in the default sequence (see `background`); called
+while a still figure is drawn (`sx.single`, `sx.doc`), under everything in that figure.
+
 ```python
 sx.background(color: str)
 ```
-
-A backdrop of `color` under everything in the default sequence (see `background`); called
-while a still figure is drawn (`sx.single`, `sx.doc`), under everything in that figure.
 
 <Example title="background">
 
@@ -1539,11 +1539,11 @@ sx.Anim("background", 300, 160, fps=12).mp4(bg="#16143C")
 
 ### camera [#camera]
 
+`camera` on the default sequence.
+
 ```python
 sx.camera(center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0, ease='smooth', label: str | None = None) -> Sequence
 ```
-
-`camera` on the default sequence.
 
 <Example title="camera">
 
@@ -1563,12 +1563,12 @@ sx.Anim("camera", 300, 160, fps=12).mp4()
 
 ### camera_matrix [#camera_matrix]
 
+The 2×3 affine showing `center` at the middle of a W×H canvas, magnified `zoom` times, turned
+`rotation` degrees clockwise.
+
 ```python
 splinx.anim.timeline.camera_matrix(center, zoom, rotation, W, H)
 ```
-
-The 2×3 affine showing `center` at the middle of a W×H canvas, magnified `zoom` times, turned
-`rotation` degrees clockwise.
 
 <Example title="camera_matrix">
 
@@ -1595,13 +1595,13 @@ with sx.doc("camera-matrix", 300, 180):
 
 ### decimal [#decimal]
 
+A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
+typeset once each and set side by side, and 'prefix' / 'suffix' (LaTeX, e.g. 'r"$x = $"') once per
+label. 'digits' after the point; 'sign': a + for positive numbers. Returns the width.
+
 ```python
 sx.decimal(value, x, y, size, digits: int = 2, color: str = '#1F1F1F', anchor: str = 'left', prefix: str = '', suffix: str = '', sign: bool = False) -> float
 ```
-
-A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
-typeset once each and set side by side, and `prefix` / `suffix` (LaTeX, e.g. `r"$x = $"`) once per
-label. `digits` after the point; `sign`: a + for positive numbers. Returns the width.
 
 <Example title="decimal">
 
@@ -1622,11 +1622,11 @@ sx.Anim("decimal", 300, 160, fps=12).mp4()
 
 ### ease [#ease]
 
+An easing function u ↦ value for u in [0, 1] (u is clamped): a name from `EASINGS` or a function.
+
 ```python
 sx.ease(e='smooth')
 ```
-
-An easing function u ↦ value for u in [0, 1] (u is clamped): a name from `EASINGS` or a function.
 
 <Example title="ease">
 
@@ -1653,11 +1653,11 @@ with sx.doc("easings", 420, 210):
 
 ### inset [#inset]
 
+A magnifying inset in the default sequence (see `inset`).
+
 ```python
 sx.inset(region, window, **kw)
 ```
-
-A magnifying inset in the default sequence (see `inset`).
 
 <Example title="inset">
 
@@ -1682,11 +1682,11 @@ sx.Anim("inset", 300, 170, fps=12).mp4()
 
 ### narrator [#narrator]
 
+The computer's voice for `sx.voiceover(text=…)` drafts from now on (see `splinx.anim.speech`).
+
 ```python
 sx.narrator(voice: str | None = None, rate: float | None = None)
 ```
-
-The computer's voice for `sx.voiceover(text=…)` drafts from now on (see `splinx.anim.speech`).
 
 <Example title="narrator">
 
@@ -1714,11 +1714,11 @@ with sx.doc("narrator", 340, 150):
 
 ### next_slide [#next_slide]
 
+`slide` on the default sequence: a new slide begins now.
+
 ```python
 sx.next_slide(label: str | None = None, loop: bool = False) -> Sequence
 ```
-
-`slide` on the default sequence: a new slide begins now.
 
 <Example title="next_slide">
 
@@ -1739,11 +1739,11 @@ sx.Anim("next-slide", 300, 160, fps=12).mp4()
 
 ### play [#play]
 
+`play` on the default sequence.
+
 ```python
 sx.play(*anims, duration: float = 1.0, ease='smooth', lag: float = 0.0, label: str | None = None) -> Sequence
 ```
-
-`play` on the default sequence.
 
 <Example title="play">
 
@@ -1763,11 +1763,11 @@ sx.Anim("play", 300, 160, fps=12).mp4()
 
 ### remove [#remove]
 
+`remove` on the default sequence.
+
 ```python
 sx.remove(*objs) -> Sequence
 ```
-
-`remove` on the default sequence.
 
 <Example title="remove">
 
@@ -1789,12 +1789,12 @@ sx.Anim("remove", 300, 160, fps=12).mp4()
 
 ### sequence [#sequence]
 
+The default sequence that `play`, `wait`, `add` and `remove` build (`reset=True`:
+start a new one).
+
 ```python
 sx.sequence(reset: bool = False) -> Sequence
 ```
-
-The default sequence that `play`, `wait`, `add` and `remove` build (`reset=True`:
-start a new one).
 
 <Example title="sequence">
 
@@ -1816,11 +1816,11 @@ sx.Anim("sequence", 300, 160, fps=12).mp4()
 
 ### slide [#slide]
 
+`slide` on the default sequence: a new slide begins now.
+
 ```python
 sx.slide(label: str | None = None, loop: bool = False) -> Sequence
 ```
-
-`slide` on the default sequence: a new slide begins now.
 
 <Example title="slide">
 
@@ -1845,11 +1845,11 @@ anim.mp4()
 
 ### sound [#sound]
 
+`sound` on the default sequence.
+
 ```python
 sx.sound(path: str, volume: float = 1.0, offset: float = 0.0) -> Sequence
 ```
-
-`sound` on the default sequence.
 
 <Example title="sound">
 
@@ -1878,11 +1878,11 @@ sx.Anim("sound", 300, 160, fps=12).mp4()
 
 ### speak [#speak]
 
+An audio file of `text` in the computer's voice (cached; see `splinx.anim.speech`).
+
 ```python
 sx.speak(text: str, voice: str | None = None, rate: float | None = None) -> str
 ```
-
-An audio file of `text` in the computer's voice (cached; see `splinx.anim.speech`).
 
 <Example title="speak">
 
@@ -1905,11 +1905,11 @@ sx.Anim("speak", 300, 160, fps=12).mp4()
 
 ### squish [#squish]
 
+The easing `f` run between progress `a` and `b` only: 0 before `a`, 1 after `b`.
+
 ```python
 sx.squish(f, a: float, b: float)
 ```
-
-The easing `f` run between progress `a` and `b` only: 0 before `a`, 1 after `b`.
 
 <Example title="squish">
 
@@ -1924,8 +1924,8 @@ with sx.doc("squish", 340, 180):
     P.frame(xt=[(0, "$0$"), (0.3, "$0.3$"), (0.7, "$0.7$"), (1, "$1$")], yt=[(0, "$0$"), (1, "$1$")], xl="$u$")
     P.line(u, [sx.ease("smooth")(x) for x in u], "#C9CCDA", 1.4, dash=[3, 2])
     P.line(u, [f(x) for x in u], "#3B5BDB", 2)
-    sx.text("smooth", 100, 120, 10, "#6C6A8E")
-    sx.text("squish(smooth, 0.3, 0.7)", 62, 50, 10, "#3B5BDB")
+    sx.text("smooth", 100, 120, 10, "#6C6A8E", bg="#FFFFFF")
+    sx.text("squish(smooth, 0.3, 0.7)", 62, 50, 10, "#3B5BDB", bg="#FFFFFF")
 ```
 
 <Shot name="py/anim-timeline-squish" small alt="The figure the example draws with squish" />
@@ -1934,12 +1934,12 @@ with sx.doc("squish", 340, 180):
 
 ### view [#view]
 
+Draw the block through a camera: `center` shown at the middle of the canvas, magnified `zoom` times,
+turned `rotation` degrees clockwise (for scenes written as a function of t).
+
 ```python
 sx.view(center=None, zoom: float = 1.0, rotation: float = 0.0)
 ```
-
-Draw the block through a camera: `center` shown at the middle of the canvas, magnified `zoom` times,
-turned `rotation` degrees clockwise (for scenes written as a function of t).
 
 <Example title="view">
 
@@ -1965,11 +1965,11 @@ sx.Anim("view", 300, 160, scene=scene, duration=2.4, fps=12).mp4()
 
 ### voiceover [#voiceover]
 
+`voiceover` on the default sequence.
+
 ```python
 sx.voiceover(path: str | None = None, text: str | None = None, volume: float = 1.0, voice: str | None = None, rate: float | None = None)
 ```
-
-`voiceover` on the default sequence.
 
 <Example title="voiceover">
 
@@ -1988,11 +1988,11 @@ sx.Anim("voiceover", 300, 160, fps=12, captions=True).mp4()   # sound and the ca
 
 ### wait [#wait]
 
+`wait` on the default sequence.
+
 ```python
 sx.wait(seconds: float = 1.0, label: str | None = None) -> Sequence
 ```
-
-`wait` on the default sequence.
 
 <Example title="wait">
 

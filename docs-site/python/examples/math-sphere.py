@@ -34,6 +34,7 @@ t = sm.math_theme()
 with sx.doc("math-sphere-SphereMap", 480, 270):
     sx.background(t.bg)
     # z² with its net: the colour loop runs twice round 0 (front) and twice round ∞ (back)
+    # lint-ok: the 0 / ∞ pole marks are drawn by the sphere itself, right where its net and phase lines meet
     sm.SphereMap(0, 0, 240, 270, lambda z: z**2, az=-60, el=-40)()
     sm.SphereMap(240, 0, 240, 270, lambda z: z**2, az=-60, el=50)()
     sx.text("round 0", 120, 258, 10, t.soft, anchor="center")
@@ -100,6 +101,7 @@ t = sm.math_theme()
 R = sm.RiemannSphere(0, 0, 480, 270, az=-60, el=24, grid=True)
 with sx.doc("math-sphere-stereo_inv", 480, 270):
     sx.background(t.bg)
+    # lint-ok: the 0 / ∞ pole marks are drawn by the sphere itself, right where its net and phase lines meet
     R()
     # a square grid of plane points lifted onto the sphere
     xs = np.linspace(-1.5, 1.5, 13)

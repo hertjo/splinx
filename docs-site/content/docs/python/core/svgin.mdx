@@ -7,7 +7,7 @@ description: "Vector art from SVG files as drawings"
 
 Module `splinx.svgin`
 
-read by the engine's SVG import on a headless engine of the package's
+Vector art from SVG files as drawings: read by the engine's SVG import on a headless engine of the package's
 own (the same as for booleans), its shapes kept as paths with their fill, stroke, width and opacity (a gradient as its first colour; clipping
 masks and effects are not kept).
 
@@ -18,12 +18,12 @@ sx.play(sx.Write(logo))
 
 ### svg [#svg]
 
+A drawing function of the SVG `source` (a file path or SVG text) with its top-left corner at (x, y),
+scaled to `w` × `h` pt (one of them: keeping its proportions; neither: its own size in pt).
+
 ```python
 sx.svg(source: str, x: float = 0.0, y: float = 0.0, w: float | None = None, h: float | None = None)
 ```
-
-A drawing function of the SVG `source` (a file path or SVG text) with its top-left corner at (x, y),
-scaled to `w` × `h` pt (one of them: keeping its proportions; neither: its own size in pt).
 
 <Example title="svg">
 

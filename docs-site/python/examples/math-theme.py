@@ -24,6 +24,7 @@ t = sm.math_theme(light)                # set it: everything drawn after uses th
 with sx.doc("math-theme-Theme", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
+    # lint-ok: î, ĵ and det are drawn by LinearMap itself on the full-window grid it bends; the grid running under them is the design
     sm.LinearMap(P, [[1.5, 0.5], [0.3, 1.1]])()
 sm.math_theme(sm.Theme())               # back to the dark lecture palette
 

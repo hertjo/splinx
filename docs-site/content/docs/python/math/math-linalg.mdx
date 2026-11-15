@@ -7,7 +7,7 @@ description: "Linear algebra in the plane"
 
 Module `splinx.math.linalg`
 
-grids that bend under a matrix without ever showing holes, matrix paths that never
+Linear algebra in the plane: grids that bend under a matrix without ever showing holes, matrix paths that never
 collapse when they don't have to, and a linear map with its basis vectors, unit cell and determinant.
 
 ```python
@@ -25,14 +25,14 @@ so a matrix that shrinks the plane brings more lines in instead of leaving the w
 
 ### ChangeOfBasis [#changeofbasis-c]
 
-```python
-class sx.ChangeOfBasis(L, A, B, eq=None, size: float = 13.0, mode: str = 'auto')
-```
-
 A map `A` seen in the basis given by the columns of `B`: B⁻¹AB, played on a `LinearMap` `L`.
 Drawing it shows the basis b₁, b₂ (lilac) with its grid (faint), fading in with `cb.show()`; `cb.steps()` →
 three animations: B (from b-coordinates to ours), A, then B⁻¹ (back), the acting factor lit in the equation at
 `eq` (x, middle y). After them the map is `cb.matrix` = B⁻¹AB.
+
+```python
+class sx.ChangeOfBasis(L, A, B, eq=None, size: float = 13.0, mode: str = 'auto')
+```
 
 <Example title="ChangeOfBasis">
 
@@ -59,15 +59,15 @@ sx.Anim("math-linalg-ChangeOfBasis", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### Eigen2 [#eigen2-c]
 
-```python
-class sx.Eigen2(kind: str, values: tuple, vectors: np.ndarray, r: float = 0.0, theta: float = 0.0) -> None
-```
-
 What `eigen2` finds. `kind`: `"distinct"` (two real eigenvalues, two eigenlines), `"defective"`
 (one repeated eigenvalue, one eigenline: a shear), `"scalar"` (M = λI: every line), `"complex"` (λ = r·e^\{±iθ\},
 no real eigenline: a rotation-scaling). `values`: (λ1, λ2), complex for `"complex"`; `vectors`: unit
 eigenvectors (n×2, one per eigenline; empty for complex, the basis for scalar); `r`, `theta`: modulus and
 angle of the complex pair (0 otherwise).
+
+```python
+class sx.Eigen2(kind: str, values: tuple, vectors: np.ndarray, r: float = 0.0, theta: float = 0.0) -> None
+```
 
 <Example title="Eigen2">
 
@@ -100,14 +100,14 @@ with sx.doc("math-linalg-Eigen2-kinds", 480, 270):
 
 ### EigenProbe [#eigenprobe-c]
 
-```python
-class sx.EigenProbe(L, M=None, n: int = 24, r: float = 1.0, ring: bool = True, width: float = 1.3, head: float = 5.5, tol_deg: float = 1.5, fade_deg: float = 12.0)
-```
-
 A ring of `n` unit vectors v (faint) and their images M v under a `LinearMap` `L` (or a matrix
 source on a Plot: `EigenProbe(P, M=…)`), as a drawing function. An image that stays on the line of its v
 (an eigenvector: M v = λ v) glows sky when λ &gt; 0 and violet when λ &lt; 0; the rest are soft. `r`: the ring's
 radius in data units; `ring`: draw the vs too.
+
+```python
+class sx.EigenProbe(L, M=None, n: int = 24, r: float = 1.0, ring: bool = True, width: float = 1.3, head: float = 5.5, tol_deg: float = 1.5, fade_deg: float = 12.0)
+```
 
 <Example title="EigenProbe">
 
@@ -130,13 +130,13 @@ with sx.doc("math-linalg-EigenProbe", 480, 270):
 
 ### LinearMap [#linearmap-c]
 
-```python
-class sx.LinearMap(P, M=None, mode: str = 'auto', ghost: bool = True, basis: bool = True, cell: bool = True, det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0, plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False, eigen_labels: bool = True, readout=None)
-```
-
 The plane of `P` under a matrix, as a drawing function: the bent grid (`LinearPlane`), a faint copy
 of the grid it came from (`ghost`), the images of î (sky) and ĵ (violet), the image of the unit cell filled sky
 when det &gt; 0 and violet when det &lt; 0 (`cell`), and a `det` readout (True: top left of the window, or a point).
+
+```python
+class sx.LinearMap(P, M=None, mode: str = 'auto', ghost: bool = True, basis: bool = True, cell: bool = True, det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0, plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False, eigen_labels: bool = True, readout=None)
+```
 
 `M` drives it: a matrix (then `L.to(A)` / `L.apply(A)` / `L.reset()` are animations moving it along a
 `MatrixPath`), a `Value`, or a Matrix of the pack (the map follows its entries as
@@ -153,6 +153,7 @@ with sx.doc("math-linalg-LinearMap", 480, 270):
     sx.background(t.bg)
     P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
     # the bent grid over a faint copy of the original, î (sky), ĵ (violet), the unit cell and det
+    # lint-ok: î, ĵ and det are drawn by LinearMap itself on the full-window grid it bends; the grid running under them is the design
     sm.LinearMap(P, [[2, 1], [0.5, 1.2]])()
 ```
 
@@ -162,10 +163,6 @@ with sx.doc("math-linalg-LinearMap", 480, 270):
 
 ### LinearPlane [#linearplane-c]
 
-```python
-class sx.LinearPlane(P, M=None, step: float = 1.0, minor: int = 2, width: float = 0.9, minor_width: float = 0.5, axes: bool = True, color: str | None = None, minor_color: str | None = None, axis_color: str | None = None, cap: int = 240, opacity=None, origin=(0.0, 0.0), min_gap: float = 6.0, fade: bool = True)
-```
-
 A grid of the plane of `P` (a `Plot`) seen through the matrix `M` (an array, a
 Value, a Matrix or a function giving one; default the identity), as a drawing function. Lines every `step`
 (major) with `minor` subdivisions, and the two axes; each class one path, clipped to the window. The lines
@@ -174,6 +171,10 @@ images crowd closer than `min_gap` pt (a nearly singular matrix) its minor lines
 two, and it never has more than `cap` lines. Lines on their way out fade with the spacing (`fade=True`)
 instead of vanishing in steps: the next finer level is drawn with an opacity rising from 0 where it would go to
 1 where it becomes the level kept, so the density changes smoothly as the matrix nears singular.
+
+```python
+class sx.LinearPlane(P, M=None, step: float = 1.0, minor: int = 2, width: float = 0.9, minor_width: float = 0.5, axes: bool = True, color: str | None = None, minor_color: str | None = None, axis_color: str | None = None, cap: int = 240, opacity=None, origin=(0.0, 0.0), min_gap: float = 6.0, fade: bool = True)
+```
 
 <Example title="LinearPlane">
 
@@ -194,11 +195,11 @@ with sx.doc("math-linalg-LinearPlane", 480, 270):
 
 ### MatrixPath [#matrixpath-c]
 
+A path of matrices from `start` (default the identity) to `M`, called with t in [0, 1].
+
 ```python
 class sx.MatrixPath(M, mode: str = 'auto', start=None)
 ```
-
-A path of matrices from `start` (default the identity) to `M`, called with t in [0, 1].
 
 `mode`: `"linear"` ((1 − t)·start + t·M: every eigenvector shared by start and M stays put),
 `"polar"` (M = R S: the rotation turns by angle while the stretch S blends; never singular when both ends have
@@ -221,18 +222,18 @@ import splinx.math as sm
 t = sm.math_theme()
 th = np.radians(150)
 R = [[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]
-with sx.doc("math-linalg-MatrixPath", 480, 270):
+with sx.doc("math-linalg-MatrixPath", 480, 296):
     sx.background(t.bg)
     for k, mode in enumerate(("linear", "auto")):
         path = sm.MatrixPath(R, mode=mode)          # called with t in [0, 1]
-        P = sx.Plot(20 + 230 * k, 20, 210, 210, (-1.3, 1.3), (-1.3, 1.3))
+        P = sx.Plot(20 + 230 * k, 46, 210, 210, (-1.3, 1.3), (-1.3, 1.3))
         sq = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)
         for s in np.linspace(0, 1, 9):
             M = path(s)
             q = sq @ np.asarray(M).T
             sx.poly([(P.X(x), P.Y(y)) for x, y in q], closed=True, fill=t.sky, opacity=10 + 60 * s, stroke=t.sky, width=0.6)
-        sx.text(f'mode="{mode}"', P.x0 + 105, 252, 10, t.soft, anchor="center")
-    sx.text("a 150° turn: the straight blend shrinks the square, auto turns it rigidly", 240, 14, 9, t.soft, anchor="center")
+        sx.text(f'mode="{mode}"', P.x0 + 105, 284, 10, t.soft, anchor="center")
+    sx.text("a 150° turn: the straight blend shrinks the square, auto turns it rigidly", 240, 18, 9, t.soft, anchor="center")
 ```
 
 <Shot name="py/math-linalg-matrixpath-c" small alt="The figure the example draws with MatrixPath" />
@@ -241,14 +242,14 @@ with sx.doc("math-linalg-MatrixPath", 480, 270):
 
 ### MatVec [#matvec-c]
 
-```python
-class sx.MatVec(L, v, A=None, eq=None, size: float = 13.0, width: float = 2.4)
-```
-
 A·v built column by column on a `LinearMap` `L`: A v = v₁·a₁ + v₂·a₂. The columns a₁ (sky) and a₂
 (violet) appear, a₁ stretches to v₁·a₁, a copy of a₂ slides to its tip and stretches to v₂·a₂ (tip to tail), and
 A v (lilac) grows from the origin. `A`: default the map's matrix as it is drawn; `eq`: (x, middle y) of the
 equation written alongside (None: none). `mv.steps()` → the four animations, to play one by one.
+
+```python
+class sx.MatVec(L, v, A=None, eq=None, size: float = 13.0, width: float = 2.4)
+```
 
 <Example title="MatVec">
 
@@ -275,12 +276,12 @@ sx.Anim("math-linalg-MatVec", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### eigen2 [#eigen2]
 
+Eigenvalues and eigenlines of a 2×2 matrix, classified (see `Eigen2`) from the characteristic
+polynomial λ² − tr·λ + det with a tolerance relative to the matrix's size.
+
 ```python
 sx.eigen2(M, tol: float = 1e-09) -> Eigen2
 ```
-
-Eigenvalues and eigenlines of a 2×2 matrix, classified (see `Eigen2`) from the characteristic
-polynomial λ² − tr·λ + det with a tolerance relative to the matrix's size.
 
 <Example title="eigen2">
 
@@ -299,7 +300,7 @@ with sx.doc("math-linalg-eigen2-lines", 480, 270):
     for lam, v in zip(e.values, e.vectors):
         a, b = -6 * np.asarray(v), 6 * np.asarray(v)
         sx.line(P.X(a[0]), P.Y(a[1]), P.X(b[0]), P.Y(b[1]), stroke=t.lilac, width=1.6)
-        sx.text(f"λ = {lam:g}", P.X(2.2 * v[0]) + 6, P.Y(2.2 * v[1]) - 6, 11, t.lilac)
+        sx.text(f"λ = {lam:g}", P.X(2.2 * v[0]) + 6, P.Y(2.2 * v[1]) - 6, 11, t.lilac, bg=t.bg)
     sx.text(f"kind: {e.kind}", 14, 24, 11, t.ink, bg=t.bg)
 ```
 

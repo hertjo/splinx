@@ -7,7 +7,7 @@ description: "Deck palettes"
 
 Module `splinx.deck.palettes`
 
-the colour roles of a slide deck, derived in OKLab and checked for contrast.
+Deck palettes: the colour roles of a slide deck, derived in OKLab and checked for contrast.
 
 ```python
 p = sx.deck.palette()                          # the default palette (dark, Splinx's lecture colours)
@@ -26,14 +26,14 @@ header's title text), and `figure`: a list of series colours for plots, starting
 
 ### DeckPalette [#deckpalette-c]
 
-```python
-class splinx.deck.palettes.DeckPalette(bg: str, ink: str, muted: str, hair: str, main: str, title: str, accent: str, band: str, header: str, figure: list = <factory>, theme: str = 'light', name: str = '', source: str = 'custom', swatches: list = <factory>, notes: list = <factory>, accents: list = <factory>, grid: str = '', brand: str = '', sources: list = <factory>, brand_colors: list = <factory>) -> None
-```
-
 The colour roles of a deck (see the module doc). `theme` is `"light"` or `"dark"`; `source` says
 where it came from (`"default"`, `"named"`, `"main"`, `"logo"`, `"custom"`); `swatches` are the
 logo colours it was inferred from as (hex, weight); `notes` lists what was adjusted to pass the contrast
 checks.
+
+```python
+class splinx.deck.palettes.DeckPalette(bg: str, ink: str, muted: str, hair: str, main: str, title: str, accent: str, band: str, header: str, figure: list = <factory>, theme: str = 'light', name: str = '', source: str = 'custom', swatches: list = <factory>, notes: list = <factory>, accents: list = <factory>, grid: str = '', brand: str = '', sources: list = <factory>, brand_colors: list = <factory>) -> None
+```
 
 <Example title="DeckPalette">
 
@@ -70,13 +70,13 @@ with sx.doc("deck-palettes-deckpalette", 520, 230):
 
 ### derive [#derive]
 
-```python
-splinx.deck.palettes.derive(main: str, theme: str = 'light', accent: str | None = None, title: str | None = None, header: str | None = None, bg: str | None = None, ink: str | None = None, fix: bool = True, name: str = '', source: str = 'main') -> DeckPalette
-```
-
 A whole palette from one colour, in OKLCh around its hue: neutrals tinted towards it, a dark title, a split
 complementary accent (light) or an analogous one (dark), a header band of 20 % main. With `fix` the text
 roles are lightened or darkened (hue kept) until they pass WCAG contrast; `notes` lists the changes.
+
+```python
+splinx.deck.palettes.derive(main: str, theme: str = 'light', accent: str | None = None, title: str | None = None, header: str | None = None, bg: str | None = None, ink: str | None = None, fix: bool = True, name: str = '', source: str = 'main') -> DeckPalette
+```
 
 <Example title="derive">
 
@@ -104,11 +104,11 @@ with sx.doc("deck-palettes-derive", 500, 300):
 
 ### infer [#infer]
 
+A palette inferred from logo images, else from `main`, else the default.
+
 ```python
 splinx.deck.palettes.infer(logos=None, main: str | None = None, theme: str | None = None, **roles) -> DeckPalette
 ```
-
-A palette inferred from logo images, else from `main`, else the default.
 
 The logos' dominant colours (`logo_colors`) are scored by weight × chroma: the strongest chromatic
 colour becomes `main`; a second chromatic colour at least 35° of hue away becomes `accent` (else the
@@ -149,13 +149,13 @@ with sx.doc("deck-palettes-infer", 480, 200):
 
 ### logo_colors [#logo_colors]
 
-```python
-splinx.deck.palettes.logo_colors(logos, k: int = 6) -> list
-```
-
 The dominant colours of logo images as `[(hex, weight), …]`, heaviest first: the opaque pixels of all
 the logos clustered by weighted k-means in OKLab. White and near-white (the paper behind a logo) is left
 out; clusters under 2 % are dropped.
+
+```python
+splinx.deck.palettes.logo_colors(logos, k: int = 6) -> list
+```
 
 <Example title="logo_colors">
 
@@ -188,11 +188,11 @@ with sx.doc("deck-palettes-logo-colors", 460, 190):
 
 ### named [#named]
 
+A copy of a named palette (`sx.deck.PALETTES`).
+
 ```python
 splinx.deck.palettes.named(name: str) -> DeckPalette
 ```
-
-A copy of a named palette (`sx.deck.PALETTES`).
 
 <Example title="named">
 
@@ -217,11 +217,11 @@ with sx.doc("deck-palettes-named", 480, 330):
 
 ### palette [#palette]
 
+A deck palette.
+
 ```python
 splinx.deck.palettes.palette(spec=None, *, main: str | None = None, theme: str | None = None, logos=None, accent: str | None = None, title: str | None = None, header: str | None = None, bg: str | None = None, ink: str | None = None, fix: bool = True) -> DeckPalette
 ```
-
-A deck palette.
 
 `spec`: None (derive from `main`, else the default palette `"splinx"`; `theme="light"` without main
 gives `"lilac"`), a name from `PALETTES`, `"infer"` (from `logos`, else `main`, else the default),

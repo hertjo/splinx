@@ -7,6 +7,8 @@ messages, which cost far less to read than a rendered image:
 * ``overlap``: two labels overlap;
 * ``off-canvas``: a label (or image) runs past the edge of the canvas;
 * ``crossed``: a stroked line or curve passes through a label;
+* ``covered``: a label lies partly over a filled shape or an image (a label fully inside one is on purpose: a box's
+  label; one fully over it is its backdrop);
 * ``tiny``: a label is smaller than ``min_pt`` at the size the figure is shown (``scale``);
 * ``empty``: nothing was drawn.
 
@@ -146,6 +148,23 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
                 if any(_seg_hits_box(np.asarray(P, float), inner) for P in ln.pieces):
                     out.append(f"crossed: text {_short(t.label)} is crossed by a line ({t.origin}; line {ln.origin})")
                     break
+    for t in texts:
+        x0, y0, x1, y1 = t.box
+        area = max(x1 - x0, 0.0) * max(y1 - y0, 0.0)
+        if area <= 0:
+            continue
+        for sh in _items:
+            if sh.kind not in ("shape", "image"):
+                continue
+            ix = min(x1, sh.box[2]) - max(x0, sh.box[0])
+            iy = min(y1, sh.box[3]) - max(y0, sh.box[1])
+            if ix <= tol or iy <= tol:
+                continue
+            frac = ix * iy / area
+            if 0.08 < frac < 0.92:
+                what = "an image" if sh.kind == "image" else "a shape"
+                out.append(f"covered: text {_short(t.label)} lies partly over {what} ({t.origin}; {sh.origin})")
+                break
     small = sorted({(t.size * scale, t.label, t.origin) for t in texts if t.size * scale < min_pt})
     if len(small) == 1:
         shown, label, origin = small[0]

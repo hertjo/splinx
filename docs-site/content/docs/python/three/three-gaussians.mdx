@@ -7,7 +7,7 @@ description: "Gaussian splats"
 
 Module `splinx.three.gaussians`
 
-anisotropic 2D Gaussians drawn as vector contour stacks or as a soft raster.
+Gaussian splats: anisotropic 2D Gaussians drawn as vector contour stacks or as a soft raster.
 
 A splat is a mean `m` (pt, document coordinates), a covariance `Σ` (pt², 2×2), a colour and a peak opacity
 `a`. Its alpha at a point `p` is `a · exp(-½ dᵀ Σ⁻¹ d)` with `d = p - m`, cut at `extent` standard
@@ -30,13 +30,13 @@ elliptical `<radialGradient>` (browsers apply its `gradientTransform`).
 
 ### covariances [#covariances]
 
-```python
-splinx.three.gaussians.covariances(covs, n: int) -> np.ndarray
-```
-
 `(n, 2, 2)` covariances from a scalar sigma, `(n,)` sigmas, `(n, 3)` rows `(sx, sy, rho)` or
 `(n, 2, 2)` matrices (one 2×2 or one `(sx, sy, rho)` is used for every splat; a length-n vector is read
 as sigmas).
+
+```python
+splinx.three.gaussians.covariances(covs, n: int) -> np.ndarray
+```
 
 <Example title="covariances">
 
@@ -63,12 +63,12 @@ with sx.doc("three-gaussians-covariances", 380, 120):
 
 ### ellipse_path [#ellipse_path]
 
+The closed path `d` of the ellipse `{c + r M u : |u| = 1}` (four cubic Béziers, exact under the
+affine map).
+
 ```python
 splinx.three.gaussians.ellipse_path(cx, cy, M, r=1.0) -> str
 ```
-
-The closed path `d` of the ellipse `{c + r M u : |u| = 1}` (four cubic Béziers, exact under the
-affine map).
 
 <Example title="ellipse_path">
 
@@ -92,11 +92,11 @@ with sx.doc("three-gaussians-ellipse-path", 260, 160):
 
 ### levels [#levels]
 
+The contour style's `[(radius, layer_opacity), …]` from the outside in (radii in σ, opacities 0..1).
+
 ```python
 splinx.three.gaussians.levels(opacity: float = 0.8, levels: int = 7, extent: float = 3.0, inner: float = 0.35) -> list[tuple]
 ```
-
-The contour style's `[(radius, layer_opacity), …]` from the outside in (radii in σ, opacities 0..1).
 
 Radii sit at evenly spaced densities between `exp(-extent²/2)` and `exp(-inner²/2)` (iso-density
 contours), so the rings are narrow where the density changes fast. Filling ellipse k with opacity `o_k`, in
@@ -124,11 +124,11 @@ with sx.doc("three-gaussians-levels", 340, 180):
 
 ### rasterize [#rasterize]
 
+Composite splats back to front into a straight-alpha RGBA float image (colour 0..255, alpha 0..1).
+
 ```python
 splinx.three.gaussians.rasterize(means, covs, colors, opacity=0.8, extent=3.0, res=3.0, order=None, box=None, depth=None, zbuf=None, eps=0.012)
 ```
-
-Composite splats back to front into a straight-alpha RGBA float image (colour 0..255, alpha 0..1).
 
 `box = (x0, y0, x1, y1)` (pt) is the image's extent, default the splats' bounding box (pixel-aligned);
 pixel (i, j) covers `[x0 + j/res, x0 + (j+1)/res] × [y0 + i/res, …]`. With `zbuf` (an array on the same pixel
@@ -161,11 +161,11 @@ with sx.doc("three-gaussians-rasterize", 320, 180):
 
 ### splats [#splats]
 
+2D Gaussian splats in pt (document coordinates).
+
 ```python
 sx.splats(means, covs, colors, opacity=0.8, style='contours', levels=7, extent=3.0, outline=None, order=None, res=3.0, outline_width=0.5, inner=0.35, name='splats')
 ```
-
-2D Gaussian splats in pt (document coordinates).
 
 `means` (n, 2); `covs` a sigma, (n,) sigmas, (n, 3) rows `(sx, sy, rho)` or (n, 2, 2); `colors` one or
 n hex strings, or (n, 3) RGB; `opacity` the peak alpha, 0..1, scalar or (n,).
@@ -202,14 +202,14 @@ with sx.doc("three-gaussians-splats", 320, 200):
 
 ### svg_splat [#svg_splat]
 
-```python
-splinx.three.gaussians.svg_splat(cx, cy, cov, color, opacity=0.8, id='splat', extent=3.0, stops=9) -> str
-```
-
 One splat as raw SVG: a `<radialGradient>` whose `gradientTransform` maps the unit circle to the 1σ
 ellipse of `cov` (a sigma, `(sx, sy, rho)` or a 2×2), with `stops` stops sampled from
 `opacity · exp(-r²/2)` out to `extent` σ (the last at 0), and a `<rect>` over the splat filled with it.
 Browsers render elliptical gradients exactly; paste it into a page or a hand-written SVG / SMIL layer.
+
+```python
+splinx.three.gaussians.svg_splat(cx, cy, cov, color, opacity=0.8, id='splat', extent=3.0, stops=9) -> str
+```
 
 <Example title="svg_splat">
 

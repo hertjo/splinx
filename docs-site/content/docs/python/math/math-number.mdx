@@ -7,7 +7,7 @@ description: "Number theory"
 
 Module `splinx.math.number`
 
-primes and the spirals they make (Ulam's square spiral, Sacks's parabolic one, the polar spiral of
+Number theory: primes and the spirals they make (Ulam's square spiral, Sacks's parabolic one, the polar spiral of
 (p, p) in polar coordinates), modular times-table circles, the Riemann zeta function on the critical line and its
 zeros, Gaussian primes and Euclid's algorithm as squares.
 
@@ -22,13 +22,13 @@ sq = sm.euclid_squares(21, 13)                       # the squares Euclid's algo
 
 ### euclid_squares [#euclid_squares]
 
-```python
-sx.euclid_squares(a: int, b: int) -> list[tuple[float, float, float]]
-```
-
 The squares (x, y, side) Euclid's algorithm cuts from an a × b rectangle (origin at a corner, y up): the
 largest squares first, then the leftover rectangle the same way, until it divides evenly (the last side is
 gcd(a, b)).
+
+```python
+sx.euclid_squares(a: int, b: int) -> list[tuple[float, float, float]]
+```
 
 <Example title="euclid_squares">
 
@@ -57,12 +57,12 @@ with sx.doc("math-number-euclid_squares", 480, 270):
 
 ### gaussian_primes [#gaussian_primes]
 
+The Gaussian primes a + bi with |a + bi| ≤ `radius`, as (a, b) rows: a² + b² prime, or one of a, b zero and
+the other ±p with p a prime ≡ 3 (mod 4).
+
 ```python
 sx.gaussian_primes(radius: float) -> np.ndarray
 ```
-
-The Gaussian primes a + bi with |a + bi| ≤ `radius`, as (a, b) rows: a² + b² prime, or one of a, b zero and
-the other ±p with p a prime ≡ 3 (mod 4).
 
 <Example title="gaussian_primes">
 
@@ -88,11 +88,11 @@ with sx.doc("math-number-gaussian_primes", 480, 270):
 
 ### hardy_z [#hardy_z]
 
+Hardy's Z(t) = e^(iθ(t)) ζ(1/2 + it): real, and zero exactly where ζ is zero on the critical line.
+
 ```python
 sx.hardy_z(t) -> np.ndarray
 ```
-
-Hardy's Z(t) = e^(iθ(t)) ζ(1/2 + it): real, and zero exactly where ζ is zero on the critical line.
 
 <Example title="hardy_z">
 
@@ -118,11 +118,11 @@ with sx.doc("math-number-hardy_z", 480, 270):
 
 ### is_prime [#is_prime]
 
+Whether `n` (an int or an array of ints) is prime.
+
 ```python
 sx.is_prime(n) -> np.ndarray | bool
 ```
-
-Whether `n` (an int or an array of ints) is prime.
 
 <Example title="is_prime">
 
@@ -148,12 +148,12 @@ with sx.doc("math-number-is_prime", 480, 270):
 
 ### polar_spiral [#polar_spiral]
 
+Positions (x, y) of each value v at radius v and angle v radians: for the primes, spiral arms close in and
+straighten into rays as the view widens (44 rays: 2π is close to 44/7).
+
 ```python
 sx.polar_spiral(values) -> np.ndarray
 ```
-
-Positions (x, y) of each value v at radius v and angle v radians: for the primes, spiral arms close in and
-straighten into rays as the view widens (44 rays: 2π is close to 44/7).
 
 <Example title="polar_spiral">
 
@@ -178,11 +178,11 @@ with sx.doc("math-number-polar_spiral", 480, 270):
 
 ### primes [#primes]
 
+The primes up to `n` (inclusive), by a sieve of Eratosthenes on the odd numbers.
+
 ```python
 sx.primes(n: int) -> np.ndarray
 ```
-
-The primes up to `n` (inclusive), by a sieve of Eratosthenes on the odd numbers.
 
 <Example title="primes">
 
@@ -210,11 +210,11 @@ with sx.doc("math-number-primes", 480, 270):
 
 ### riemann_siegel_theta [#riemann_siegel_theta]
 
+θ(t) = arg Γ(1/4 + it/2) − (t/2) log π, by its asymptotic series (good for t ≳ 2).
+
 ```python
 sx.riemann_siegel_theta(t) -> np.ndarray
 ```
-
-θ(t) = arg Γ(1/4 + it/2) − (t/2) log π, by its asymptotic series (good for t ≳ 2).
 
 <Example title="riemann_siegel_theta">
 
@@ -241,12 +241,12 @@ with sx.doc("math-number-riemann_siegel_theta", 480, 270):
 
 ### sacks [#sacks]
 
+Positions (x, y) of the numbers 1 … n (or of the given numbers) on Sacks's spiral: k at radius √k and angle
+2π√k, so the squares line up on one ray and primes trace curves.
+
 ```python
 sx.sacks(n) -> np.ndarray
 ```
-
-Positions (x, y) of the numbers 1 … n (or of the given numbers) on Sacks's spiral: k at radius √k and angle
-2π√k, so the squares line up on one ray and primes trace curves.
 
 <Example title="sacks">
 
@@ -273,12 +273,12 @@ with sx.doc("math-number-sacks", 480, 270):
 
 ### times_table [#times_table]
 
+The chords of the times table k modulo N on the unit circle: point i joined to point k·i (k may be a float:
+a continuous morph between tables). Returns (N, 2, 2) segments; k = 2 draws a cardioid, k = 3 a nephroid.
+
 ```python
 sx.times_table(N: int, k: float) -> np.ndarray
 ```
-
-The chords of the times table k modulo N on the unit circle: point i joined to point k·i (k may be a float:
-a continuous morph between tables). Returns (N, 2, 2) segments; k = 2 draws a cardioid, k = 3 a nephroid.
 
 <Example title="times_table">
 
@@ -302,12 +302,12 @@ with sx.doc("math-number-times_table", 480, 270):
 
 ### ulam [#ulam]
 
+Positions (x, y), y up, of the numbers 1 … n (or of the given numbers) on Ulam's square spiral: 1 at the
+origin, then right, up, left, down in growing rings. Primes gather on diagonals.
+
 ```python
 sx.ulam(n) -> np.ndarray
 ```
-
-Positions (x, y), y up, of the numbers 1 … n (or of the given numbers) on Ulam's square spiral: 1 at the
-origin, then right, up, left, down in growing rings. Primes gather on diagonals.
 
 <Example title="ulam">
 
@@ -333,13 +333,13 @@ with sx.doc("math-number-ulam", 480, 270):
 
 ### zeta [#zeta]
 
-```python
-sx.zeta(s, terms: int | None = None) -> np.ndarray
-```
-
 The Riemann zeta function at complex `s` (a number or an array), by Euler–Maclaurin summation: the first N
 terms, the integral tail and 12 Bernoulli corrections, N growing with |Im s|; ζ(1−s) by the functional equation
 for Re s &lt; 0. Accurate to about 1e-10 for |Im s| up to a few hundred.
+
+```python
+sx.zeta(s, terms: int | None = None) -> np.ndarray
+```
 
 <Example title="zeta">
 
@@ -366,12 +366,12 @@ with sx.doc("math-number-zeta", 480, 270):
 
 ### zeta_zeros [#zeta_zeros]
 
+The imaginary parts of the first `n` zeros of ζ on the critical line (14.1347…, 21.0220…, …), from the sign
+changes of `hardy_z` refined by bisection (to about 1e-9).
+
 ```python
 sx.zeta_zeros(n: int = 20, t_max: float | None = None) -> np.ndarray
 ```
-
-The imaginary parts of the first `n` zeros of ζ on the critical line (14.1347…, 21.0220…, …), from the sign
-changes of `hardy_z` refined by bisection (to about 1e-9).
 
 <Example title="zeta_zeros">
 

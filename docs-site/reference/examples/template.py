@@ -3,7 +3,7 @@
 EXAMPLES = {
     "template.list": {"title": "The starting figures and looks", "picture": False, "calls": [
         ("template.list", {})]},
-    "template.new": {"title": "A results plot", "fixture": "none", "calls": [
+    "template.new": {"lint_ok": "the legend sits clear of the curves; only the confidence band's bounding box reaches under it", "title": "A results plot", "fixture": "none", "calls": [
         ("template.new", {"template": "results"})]},
     "template.save": {"title": "Keep a document as your template", "fixture": "shapes", "picture": False, "calls": [
         ("template.save", {"name": "Two shapes"})]},

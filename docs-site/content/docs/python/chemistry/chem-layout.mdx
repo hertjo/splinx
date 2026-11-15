@@ -18,11 +18,11 @@ Module `splinx.chem.layout`
 
 ### better [#better]
 
+Whether a redrawn layout has fewer problems than the one it would replace.
+
 ```python
 splinx.chem.layout.better(new: dict, old: dict) -> bool
 ```
-
-Whether a redrawn layout has fewer problems than the one it would replace.
 
 <Example title="better">
 
@@ -111,14 +111,14 @@ with sx.doc("chem-layout-bond_length", 420, 220):
 
 ### crossings [#crossings]
 
-```python
-splinx.chem.layout.crossings(P, bonds, skip=None, near: float = 0.0)
-```
-
 Bonds crossing on the page: pairs (K, 2) of bond indices that share no atom and whose segments (P (N, 2))
 intersect, with where along each (t (K, 2), 0 at the bond's first atom). `near` &gt; 0: also pairs passing within
 that distance (the lines of a double bond), with t at their closest approach. `skip`: atoms (bool (N,)) whose
 bonds don't count.
+
+```python
+splinx.chem.layout.crossings(P, bonds, skip=None, near: float = 0.0)
+```
 
 <Example title="crossings">
 
@@ -165,13 +165,13 @@ with sx.doc("chem-layout-crossings", 420, 220):
 
 ### fit_to_drawing [#fit_to_drawing]
 
-```python
-splinx.chem.layout.fit_to_drawing(coords, L, use, mirror: bool = True)
-```
-
 The conformer turned (a rotation: its chirality stays) to lie as close as possible to the drawing L laid in
 the plane, the drawing mirrored (y → -y) if that fits better (`mirror=False`: never, the drawing stays as
 drawn): (turned coords, the drawing as (N, 3) at z = 0, -1 if mirrored else 1). Kabsch.
+
+```python
+splinx.chem.layout.fit_to_drawing(coords, L, use, mirror: bool = True)
+```
 
 <Example title="fit_to_drawing">
 
@@ -218,12 +218,12 @@ with sx.doc("chem-layout-fit_to_drawing", 460, 230):
 
 ### is_bad [#is_bad]
 
+A drawing to redo: atoms on top of each other, rings overlapping, or many crossings. A crossing or two and
+one bridge over a ring are how textbooks draw bridged molecules (morphine, artemisinin): those stay.
+
 ```python
 splinx.chem.layout.is_bad(problems: dict) -> bool
 ```
-
-A drawing to redo: atoms on top of each other, rings overlapping, or many crossings. A crossing or two and
-one bridge over a ring are how textbooks draw bridged molecules (morphine, artemisinin): those stay.
 
 <Example title="is_bad">
 
@@ -267,12 +267,12 @@ with sx.doc("chem-layout-is_bad", 600, 230):
 
 ### layout_problems [#layout_problems]
 
+What's wrong with a 2D drawing P (N, 2), heavy atoms only: `close` pairs of atoms nearer than 0.4 bond
+lengths, `inside` atoms inside a ring they aren't on (overlapping rings), `crossings` of bonds.
+
 ```python
 splinx.chem.layout.layout_problems(P, bonds, heavy) -> dict
 ```
-
-What's wrong with a 2D drawing P (N, 2), heavy atoms only: `close` pairs of atoms nearer than 0.4 bond
-lengths, `inside` atoms inside a ring they aren't on (overlapping rings), `crossings` of bonds.
 
 <Example title="layout_problems">
 
@@ -363,16 +363,16 @@ with sx.doc("chem-layout-neighbours", 420, 220):
 
 ### relaxed_layout [#relaxed_layout]
 
-```python
-splinx.chem.layout.relaxed_layout(coords, bonds, heavy, iters: int = 300, anchor: float = 0.02, repel: float = 0.3) -> np.ndarray
-```
-
 A 2D drawing (N, 2) from a 3D conformer: projected onto the heavy atoms' best plane (looking down a helix's
 axis), then relaxed towards textbook geometry — each small ring a regular polygon, every bond the median bond
 length, neighbours 120° apart (90° around four) in the order the projection shows them — with atoms that land on
 top of each other pushed apart (closer than `repel` bond lengths), every atom pulled a little (`anchor`) back
 towards its projection so the drawing keeps the conformer's shape. Nothing is mirrored or flipped over, so rings stacked in 3D stay stacked in the
 same order. Centred on the heavy atoms, in Å.
+
+```python
+splinx.chem.layout.relaxed_layout(coords, bonds, heavy, iters: int = 300, anchor: float = 0.02, repel: float = 0.3) -> np.ndarray
+```
 
 <Example title="relaxed_layout">
 
@@ -414,11 +414,11 @@ with sx.doc("chem-layout-relaxed_layout", 460, 230):
 
 ### ring_through [#ring_through]
 
+The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None.
+
 ```python
 splinx.chem.layout.ring_through(nb, i, j, heavy, longest=8)
 ```
-
-The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None.
 
 <Example title="ring_through">
 
@@ -463,11 +463,11 @@ with sx.doc("chem-layout-ring_through", 420, 220):
 
 ### small_rings [#small_rings]
 
+The smallest ring through each heavy bond (each ring once), as atom index arrays in ring order.
+
 ```python
 splinx.chem.layout.small_rings(nb, bonds, heavy, longest=8) -> list
 ```
-
-The smallest ring through each heavy bond (each ring once), as atom index arrays in ring order.
 
 <Example title="small_rings">
 
@@ -514,15 +514,15 @@ with sx.doc("chem-layout-small_rings", 420, 220):
 
 ### stereo_bonds [#stereo_bonds]
 
-```python
-splinx.chem.layout.stereo_bonds(elements, bonds, orders, P2, P3=None, flags=None) -> list
-```
-
 Wedges for a drawing P2 (N, 2): (bond index, narrow-end atom, 1 solid | 6 hashed). `flags` (B,): a
 record's wedge flags (1 / 6, narrow end the bond's first atom; negative: its second) — those bonds are kept,
 their kind recomputed from the conformer P3 when there is one. Without flags: one wedge per stereocentre from
 P3's chirality, the wide end at a substituent (a chain atom, else a hydrogen, which is then written out, else
 a ring atom).
+
+```python
+splinx.chem.layout.stereo_bonds(elements, bonds, orders, P2, P3=None, flags=None) -> list
+```
 
 <Example title="stereo_bonds">
 
@@ -566,12 +566,12 @@ with sx.doc("chem-layout-stereo_bonds", 480, 240):
 
 ### stereocentres [#stereocentres]
 
+Tetrahedral stereocentres: sp3 C, Si, P or N with four neighbours told apart by constitution (three, plus
+an implicit hydrogen, when the molecule has no explicit hydrogens).
+
 ```python
 splinx.chem.layout.stereocentres(elements, bonds, orders) -> list
 ```
-
-Tetrahedral stereocentres: sp3 C, Si, P or N with four neighbours told apart by constitution (three, plus
-an implicit hydrogen, when the molecule has no explicit hydrogens).
 
 <Example title="stereocentres">
 

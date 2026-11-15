@@ -7,7 +7,7 @@ description: "sx.deck.new(dir, \u2026)"
 
 Module `splinx.deck.generator`
 
-a ready-to-build lecture deck.
+`sx.deck.new(dir, …)`: a ready-to-build lecture deck.
 
 ```python
 sx.deck.new("talk", title="Flow Matching", presenter="Ada Lovelace", affiliation="The Lab",
@@ -22,12 +22,12 @@ engine is available), `logos/` (the logos, SVG converted to PDF), a `Makefile`, 
 
 ### new [#new]
 
+Create a deck in `dir`; every option and its default is in `sx.deck.OPTIONS` (and the module doc).
+Returns a summary: the deck's folder, its files, the palette, the logos and whether the sample was rendered.
+
 ```python
 splinx.deck.generator.new(dir: str, **opts) -> dict
 ```
-
-Create a deck in `dir`; every option and its default is in `sx.deck.OPTIONS` (and the module doc).
-Returns a summary: the deck's folder, its files, the palette, the logos and whether the sample was rendered.
 
 <Example title="new">
 

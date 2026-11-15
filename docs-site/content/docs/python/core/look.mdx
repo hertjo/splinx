@@ -7,7 +7,7 @@ description: "The finish pass on the frame's pixels, as a colourist and composit
 
 Module `splinx.look`
 
-grading, a filmic tone curve,
+The finish pass on the frame's pixels, as a colourist and compositor would add: grading, a filmic tone curve,
 bloom, chromatic aberration, vignette and film grain. The app applies it after drawing, on the canvas at any zoom and
 in every export (so a video looks as the canvas does); lengths are in points.
 
@@ -26,13 +26,13 @@ grain_seed. `artboard`: which one (0-based, or "all"). `sx.finish(None)` removes
 
 ### finish [#finish]
 
-```python
-sx.finish(preset: str | None = 'neutral', *, artboard=0, **settings)
-```
-
 The finish pass from a preset (`FINISH_PRESETS`: film, glow, dream, noir, teal_orange, lens, neutral) with
 `settings` over it (see the module docs); `None` removes it. At the top of a script: on every frame; in a
 drawing function: this frame.
+
+```python
+sx.finish(preset: str | None = 'neutral', *, artboard=0, **settings)
+```
 
 <Example title="finish">
 

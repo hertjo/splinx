@@ -7,7 +7,7 @@ description: "Lines and dots in a World's space, depth-sorted with its molecules
 
 Module `splinx.chem.marks`
 
-dashed
+Lines and dots in a `World`'s space, depth-sorted with its molecules and cartoons: dashed
 hydrogen bonds, contact lines, glowing atoms, particles. A layer is filled anew each frame::
 
 ```python
@@ -25,13 +25,13 @@ other in that order share one compound shape per colour and opacity, so a frame 
 
 ### Marks [#marks-c]
 
-```python
-class splinx.chem.marks.Marks(follow=None, opacity: float = 1.0)
-```
-
 A layer of lines and dots in a World (see the module): fill it with `lines` and `dots` each frame
 (`clear` first). `follow`: an item (a molecule's, a protein's or a folding's) whose own coordinates the
 marks are given in (moved, turned and faded with it); `opacity` the layer's.
+
+```python
+class splinx.chem.marks.Marks(follow=None, opacity: float = 1.0)
+```
 
 <Example title="Marks">
 

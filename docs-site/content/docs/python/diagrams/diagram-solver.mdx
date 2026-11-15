@@ -7,7 +7,7 @@ description: "The optimiser"
 
 Module `splinx.diagram.solver`
 
-Penrose's strategy of constraints as penalties with a growing weight, each stage minimised by L-BFGS
+The optimiser: Penrose's strategy of constraints as penalties with a growing weight, each stage minimised by L-BFGS
 with exact gradients (see `splinx.diagram.ad`).
 
 ```python
@@ -19,12 +19,12 @@ weight stops helping (the violation no longer falls); each stage starts where th
 
 ### lbfgs [#lbfgs]
 
+Minimise `f` (x → (value, gradient)) from `x0` by limited-memory BFGS with a backtracking line search.
+`history`: a list that receives a copy of x after each step.
+
 ```python
 splinx.diagram.solver.lbfgs(f, x0: np.ndarray, iterations: int = 300, memory: int = 10, gtol: float = 1e-06, history=None)
 ```
-
-Minimise `f` (x → (value, gradient)) from `x0` by limited-memory BFGS with a backtracking line search.
-`history`: a list that receives a copy of x after each step.
 
 <Example title="lbfgs">
 
@@ -66,13 +66,13 @@ with sx.doc("diagram-solver-lbfgs", 360, 240):
 
 ### solve [#solve]
 
-```python
-splinx.diagram.solver.solve(energy, violation, x0: np.ndarray, tol: float = 0.25, mu0: float = 1.0, mu_max: float = 10000000.0, iterations: int = 300, history=None, state: dict | None = None)
-```
-
 Minimise `energy(x, μ)` (→ value, gradient) from `x0`, raising μ until `violation(x)` (the largest
 constraint violation, in points) is under `tol`. Returns (x, the final violation); `state` (a dict) receives
 the last weight `mu`, to start a following stage there.
+
+```python
+splinx.diagram.solver.solve(energy, violation, x0: np.ndarray, tol: float = 0.25, mu0: float = 1.0, mu_max: float = 10000000.0, iterations: int = 300, history=None, state: dict | None = None)
+```
 
 <Example title="solve">
 

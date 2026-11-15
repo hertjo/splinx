@@ -7,7 +7,7 @@ description: "All-atom molecular dynamics played with the folding visuals"
 
 Module `splinx.chem.dynamics`
 
-a simulation's trajectory file (DCD, XTC, TRR) with
+All-atom molecular dynamics played with the folding visuals: a simulation's trajectory file (DCD, XTC, TRR) with
 its topology becomes an `MD`, usable wherever a `fold` result is::
 
 ```python
@@ -47,10 +47,6 @@ options: a second run starts at once.
 
 ### MD [#md-c]
 
-```python
-class sx.MD(topology, trajectory, reference=None, stride: int = 1, start: int = 0, stop=None, chain: str | None = None, align: str = 'ca', onto: str = 'smooth', steady: int = 3, energy=None, engine: str = 'auto', cache: bool = True, unwrap: bool = True)
-```
-
 An all-atom MD trajectory with its observables (see the module): everything a
 `Folding` has (`protein`: the reference structure, `native` its Cα, `ca` (F, n, 3)
 aligned, `q`, `rmsd`, `rg`, `energy`, `contacts`, `formed`, `ss`, `native_ss`, `folded`,
@@ -59,6 +55,10 @@ aligned, `q`, `rmsd`, `rg`, `energy`, `contacts`, `formed`, `ss`, `native_ss`, `
 `frame_index` (F,) the file's frames used, `backbone` \{"N", "CA", "C", "O"\}: (F, n, 3) aligned (None
 without a backbone), `q_atoms` (F,) Best–Hummer–Eaton Q, `time` in ns (`time_unit`), and `atoms`
 for any atoms of any frame, aligned.
+
+```python
+class sx.MD(topology, trajectory, reference=None, stride: int = 1, start: int = 0, stop=None, chain: str | None = None, align: str = 'ca', onto: str = 'smooth', steady: int = 3, energy=None, engine: str = 'auto', cache: bool = True, unwrap: bool = True)
+```
 
 <Example title="MD">
 
@@ -101,10 +101,6 @@ with sx.doc("chem-md-class", 460, 220):
 
 ### md [#md]
 
-```python
-sx.md(topology, trajectory, reference=None, stride: int = 1, start: int = 0, stop=None, chain: str | None = None, align: str = 'ca', onto: str = 'smooth', steady: int = 3, energy=None, engine: str = 'auto', cache: bool = True, unwrap: bool = True) -> MD
-```
-
 An `MD` (see the module): `topology` a PDB / mmCIF / GRO file (or a PDB ID or a Protein) of the
 trajectory's atoms in its order; `trajectory` a DCD / XTC / TRR path (or an open file); `reference` the
 native structure Q and RMSD are measured against: None (the topology's), "first", "last", a frame index, or a
@@ -114,6 +110,10 @@ structure (path, PDB ID, Protein) with the same residues; every `stride`-th fram
 H-bond change must hold; `energy` per frame (else a free energy over Q and RMSD); `engine` the XTC
 decoder; `cache` the per-frame results on disk; `unwrap`: molecules split across the periodic boundary
 made whole (from the file's boxes; a no-op for a processed trajectory).
+
+```python
+sx.md(topology, trajectory, reference=None, stride: int = 1, start: int = 0, stop=None, chain: str | None = None, align: str = 'ca', onto: str = 'smooth', steady: int = 3, energy=None, engine: str = 'auto', cache: bool = True, unwrap: bool = True) -> MD
+```
 
 <Example title="md">
 

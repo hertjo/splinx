@@ -7,7 +7,7 @@ description: "Reactions"
 
 Module `splinx.chem.reactions`
 
-schemes drawn the textbook way — reactants, plus signs, the reaction arrow with its conditions above
+Reactions: schemes drawn the textbook way — reactants, plus signs, the reaction arrow with its conditions above
 and below, products — in one bond length and one ink::
 
 ```python
@@ -22,13 +22,13 @@ an equilibrium) and `"=>"` (⇒, a retrosynthetic step).
 
 ### Reaction [#reaction-c]
 
-```python
-class sx.Reaction(reactants, products, above=None, below=None, arrow='->', mapping=None, name='')
-```
-
 Reactants turning into products. `rxn.draw(x, y, width)` draws the scheme; `rxn.reactant(i)` /
 `rxn.product(i)` are its molecules as placed (for curly arrows); `rxn.before` / `rxn.after` draw the
 reactants alone and the whole scheme (fixed functions, for `sx.add`).
+
+```python
+class sx.Reaction(reactants, products, above=None, below=None, arrow='->', mapping=None, name='')
+```
 
 <Example title="Reaction">
 
@@ -40,6 +40,7 @@ rxn = chem.Reaction([chem.example("hydroxide"), chem.example("bromomethane")],
                     [chem.example("methanol"), chem.example("bromide")], above="H₂O", name="SN2")
 ch = rxn.changes()  # the bonds the atom mapping says break and form
 with sx.doc("chem-reactions-Reaction", 560, 200):
+    # lint-ok: the lone-pair dots the chem library draws touch their atom's symbol box, as textbooks draw them
     rxn.place(20, 20, 520, lone_pairs=True)
     rxn.draw()
     m = rxn.reactant(1)  # bromomethane as placed: its atoms' page positions
@@ -56,14 +57,14 @@ with sx.doc("chem-reactions-Reaction", 560, 200):
 
 ### reaction [#reaction]
 
-```python
-sx.reaction(reactants, products=None, above: str | None = None, below: str | None = None, arrow: str = '->', mapping: dict | None = None, name: str = '') -> "'Reaction'"
-```
-
 A reaction: `reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")` with molecules or names, or
 `reaction("butadiene + ethylene -> cyclohexene")`. `arrow`: "-&gt;", "&lt;=&gt;" (equilibrium) or "=&gt;"
 (retrosynthetic); in a string the arrow written decides. `mapping`: atoms paired by hand for the animation
 (see `animate`).
+
+```python
+sx.reaction(reactants, products=None, above: str | None = None, below: str | None = None, arrow: str = '->', mapping: dict | None = None, name: str = '') -> "'Reaction'"
+```
 
 <Example title="reaction">
 

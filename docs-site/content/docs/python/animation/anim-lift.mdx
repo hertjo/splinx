@@ -7,7 +7,7 @@ description: "Crossing dimensions"
 
 Module `splinx.anim.lift`
 
-a flat drawing tilting up into 3D (and back), and one picture dissolving into another.
+Crossing dimensions: a flat drawing tilting up into 3D (and back), and one picture dissolving into another.
 
 ```python
 sx.lift(diagram, t, tilt=58, turn=-28, heights=lambda x, y: 0.3 * f(x, y))   # t = 0: exactly the flat drawing
@@ -22,14 +22,14 @@ sweeps from 0 to 1: noise, a wipe, a radial opening or blocky pixels, with a sof
 
 ### dissolve [#dissolve]
 
-```python
-sx.dissolve(a, b, t: float, x: float, y: float, w: float, h: float, style: str = 'noise', softness: float = 0.08, angle: float = 0.0, cell: float | None = None, seed: int = 0)
-```
-
 Draw image `a` turning into image `b` (uint8 arrays, RGB or RGBA; `a` is resized to `b`'s size when they
 differ) at `t` (0…1) in the box `x`, `y`, `w`, `h`. `style`: "noise" (blotches), "wipe" (a straight
 edge at `angle` degrees), "radial" (opening from the middle) or "pixels" (blocks); `softness`: the edge's
 width as a share of the sweep; `cell`: the size of noise blotches or blocks in pixels.
+
+```python
+sx.dissolve(a, b, t: float, x: float, y: float, w: float, h: float, style: str = 'noise', softness: float = 0.08, angle: float = 0.0, cell: float | None = None, seed: int = 0)
+```
 
 <Example title="dissolve">
 
@@ -60,12 +60,12 @@ sx.Anim("dissolve", 300, 160, scene=scene, duration=2.5, fps=12).mp4()
 
 ### lift [#lift]
 
+Draw `drawing` lifted into 3D by `t` (0…1): see the module docs. `center`: the point the plane turns
+about (default the drawing's centre); `zoom`: scale at t = 1; `perspective`: how strong (0: none).
+
 ```python
 sx.lift(drawing, t: float, tilt: float = 58.0, turn: float = -28.0, heights=None, center=None, zoom: float = 1.0, perspective: float = 0.25)
 ```
-
-Draw `drawing` lifted into 3D by `t` (0…1): see the module docs. `center`: the point the plane turns
-about (default the drawing's centre); `zoom`: scale at t = 1; `perspective`: how strong (0: none).
 
 <Example title="lift">
 

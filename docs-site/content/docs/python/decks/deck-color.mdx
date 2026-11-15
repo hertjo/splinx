@@ -7,19 +7,19 @@ description: "Colour arithmetic for deck palettes"
 
 Module `splinx.deck.color`
 
-hex ↔ sRGB ↔ OKLab / OKLCh, WCAG contrast, and xcolor-style mixes.
+Colour arithmetic for deck palettes: hex ↔ sRGB ↔ OKLab / OKLCh, WCAG contrast, and xcolor-style mixes.
 
 Everything works on plain floats (sRGB in 0..1) so it has no dependency beyond numpy, and the same numbers come
 out on every platform.
 
 ### contrast [#contrast]
 
+WCAG 2 contrast ratio of two hex colours (1 … 21). Body text wants ≥ 4.5, large or bold text and
+non-text marks ≥ 3.
+
 ```python
 splinx.deck.color.contrast(a: str, b: str) -> float
 ```
-
-WCAG 2 contrast ratio of two hex colours (1 … 21). Body text wants ≥ 4.5, large or bold text and
-non-text marks ≥ 3.
 
 <Example title="contrast">
 
@@ -142,11 +142,11 @@ with sx.doc("deck-color-is-hex", 360, 210):
 
 ### luminance [#luminance]
 
+WCAG 2 relative luminance of a hex colour.
+
 ```python
 splinx.deck.color.luminance(s: str) -> float
 ```
-
-WCAG 2 relative luminance of a hex colour.
 
 <Example title="luminance">
 
@@ -172,12 +172,12 @@ with sx.doc("deck-color-luminance", 420, 220):
 
 ### mix [#mix]
 
+`t` of `a` and `1 - t` of `b`: `space="srgb"` mixes the gamma-encoded values like xcolor's
+`a!t!b` (t in 0..1, so `mix(main, "#FFFFFF", 0.2)` is `main!20!white`); `"oklab"` mixes perceptually.
+
 ```python
 splinx.deck.color.mix(a: str, b: str, t: float, space: str = 'srgb') -> str
 ```
-
-`t` of `a` and `1 - t` of `b`: `space="srgb"` mixes the gamma-encoded values like xcolor's
-`a!t!b` (t in 0..1, so `mix(main, "#FFFFFF", 0.2)` is `main!20!white`); `"oklab"` mixes perceptually.
 
 <Example title="mix">
 
@@ -203,11 +203,11 @@ with sx.doc("deck-color-mix", 420, 160):
 
 ### normalize_hex [#normalize_hex]
 
+`"#abc"`, `"aabbcc"` or `"#AABBCC"` → `"#AABBCC"`; anything else raises ValueError.
+
 ```python
 splinx.deck.color.normalize_hex(s: str) -> str
 ```
-
-`"#abc"`, `"aabbcc"` or `"#AABBCC"` → `"#AABBCC"`; anything else raises ValueError.
 
 <Example title="normalize_hex">
 
@@ -233,11 +233,11 @@ with sx.doc("deck-color-normalize-hex", 360, 170):
 
 ### oklab [#oklab]
 
+sRGB (…, 3) in 0..1 → OKLab (…, 3): L in 0..1, a and b about ±0.4. Works on one colour or an array.
+
 ```python
 splinx.deck.color.oklab(rgb)
 ```
-
-sRGB (…, 3) in 0..1 → OKLab (…, 3): L in 0..1, a and b about ±0.4. Works on one colour or an array.
 
 <Example title="oklab">
 
@@ -257,7 +257,7 @@ with sx.doc("deck-color-oklab", 360, 260):
     sx.text("+b", cx + 4, cy - 104, 9, color="#6B6878")
     for c, (L, A, B) in zip(cols, labs):
         sx.circle(cx + s * A, cy - s * B, 11, fill=c, stroke="#16143C", width=0.6)
-        sx.text(f"L {L:.2f}", cx + s * A + 14, cy - s * B + 4, 8, color="#6B6878")
+        sx.text(f"L {L:.2f}", cx + s * A + 14, cy - s * B + 4, 8, color="#6B6878", bg="#FFFFFF")
 ```
 
 <Shot name="py/deck-color-oklab" small alt="The figure the example draws with oklab" />
@@ -266,11 +266,11 @@ with sx.doc("deck-color-oklab", 360, 260):
 
 ### oklab_rgb [#oklab_rgb]
 
+OKLab → sRGB in 0..1 (clipped to the gamut).
+
 ```python
 splinx.deck.color.oklab_rgb(lab)
 ```
-
-OKLab → sRGB in 0..1 (clipped to the gamut).
 
 <Example title="oklab_rgb">
 
@@ -297,11 +297,11 @@ with sx.doc("deck-color-oklab-rgb", 420, 200):
 
 ### oklch [#oklch]
 
+A hex colour as OKLCh: (L, C, h in degrees).
+
 ```python
 splinx.deck.color.oklch(s: str) -> tuple
 ```
-
-A hex colour as OKLCh: (L, C, h in degrees).
 
 <Example title="oklch">
 
@@ -310,18 +310,23 @@ import math
 from splinx import draw as sx
 from splinx.deck.color import oklch
 
+import numpy as np
+
 # OKLCh: hue as the angle, chroma as the distance from the centre
 cols = ["#B94700", "#0E7A6D", "#5753D8", "#A51C30", "#F6D58A", "#1EAAF3", "#2F9E44", "#E39AF0"]
 cx, cy, s = 170, 130, 600
 with sx.doc("deck-color-oklch", 340, 260):
+    a = np.linspace(0, 2 * np.pi, 97)
     for r in (0.05, 0.1, 0.15, 0.2):
-        sx.circle(cx, cy, s * r, stroke="#E4E2EA", width=0.6)
+        sx.poly(np.c_[cx + s * r * np.cos(a), cy + s * r * np.sin(a)], stroke="#E4E2EA", width=0.6)
     for c in cols:
         L, C, h = oklch(c)
         x, y = cx + s * C * math.cos(math.radians(h)), cy - s * C * math.sin(math.radians(h))
         sx.line(cx, cy, x, y, stroke="#D9D6E0", width=0.6)
         sx.circle(x, y, 10, fill=c, stroke="#16143C", width=0.6)
-        sx.text(f"{h:.0f}°", x + 13, y + 4, 8, color="#6B6878")
+        left = math.cos(math.radians(h)) < 0           # the label on the outer side, clear of the spoke
+        sx.text(f"{h:.0f}°", x - 13 if left else x + 13, y + 4, 8, color="#6B6878", anchor="right" if left else "left",
+                bg="#FFFFFF")
 ```
 
 <Shot name="py/deck-color-oklch" small alt="The figure the example draws with oklch" />
@@ -330,11 +335,11 @@ with sx.doc("deck-color-oklch", 340, 260):
 
 ### oklch_hex [#oklch_hex]
 
+OKLCh → hex. Out-of-gamut colours keep their lightness and hue and lose chroma until they fit.
+
 ```python
 splinx.deck.color.oklch_hex(L: float, C: float, h: float) -> str
 ```
-
-OKLCh → hex. Out-of-gamut colours keep their lightness and hue and lose chroma until they fit.
 
 <Example title="oklch_hex">
 

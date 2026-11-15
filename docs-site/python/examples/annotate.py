@@ -30,8 +30,8 @@ with sx.doc("annotate-brace", 320, 140):
     bars = lambda: [sx.rect(40 + 30 * i, 40, 22, 40, fill="#3B5BDB", stroke=None) for i in range(5)]
     bars()
     sx.brace(bars, "bottom", r"$n = 5$")
-    sx.brace((190, 40, 290, 80), "left", text="a box", gap=4)
-    sx.rect(190, 40, 100, 40, fill="#DDEFFA", stroke="#3B5BDB")
+    sx.brace((225, 40, 310, 80), "left", text="a box", gap=4)
+    sx.rect(225, 40, 85, 40, fill="#DDEFFA", stroke="#3B5BDB")
 
 # %% surround
 from splinx import draw as sx
@@ -39,7 +39,7 @@ from splinx import draw as sx
 eq = lambda: sx.tex(r"$E = mc^2$", 160, 70, 26, anchor="center", colors={"mc^2": "#16143C"})
 with sx.doc("annotate-surround", 320, 130):
     eq()
-    sx.surround(sx.part(eq, "mc^2"), pad=4)
+    sx.surround(sx.part(eq, "mc^2"), pad=4)           # lint-ok: a highlight drawn around part of the label
     sx.surround(eq, pad=12, color="#9AA0B5", width=0.8, radius=8)
 
 # %% part
@@ -52,6 +52,7 @@ with sx.doc("annotate-part", 320, 130):
     fb = sx.part(eq, "f(b)")                         # the glyphs of one tagged part, as a Drawing
     x0, y0, x1, y1 = fb.bbox()
     sx.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, fill=None, stroke="#3B5BDB", width=0.8)
+    # lint-ok: the outline around the measured part sits on the equation on purpose
     sx.text(f"part 'f(b)': {x1 - x0:.1f} × {y1 - y0:.1f} pt", 160, 115, 9, anchor="center", color="#6C6A8E")
 
 # %% bbox
@@ -80,7 +81,7 @@ from splinx import draw as sx
 with sx.doc("annotate-cross", 320, 110):
     wrong = lambda: sx.tex(r"$(a+b)^2 = a^2 + b^2$", 30, 60, 18)
     wrong()
-    sx.cross(wrong)
+    sx.cross(wrong)                                  # lint-ok: striking the label out is the point
     sx.tex(r"$a^2 + 2ab + b^2$", 195, 60, 16, color="#2E9E5B")
 
 # %% backdrop
@@ -93,6 +94,7 @@ with sx.doc("annotate-backdrop", 320, 150):
         sx.poly(np.c_[x, 75 + 50 * np.sin(x / 20 + k)], stroke="#3B5BDB", width=0.8)
     label = lambda: sx.tex(r"$y = \sin(x/20 + k)$", 160, 80, 18, anchor="center")
     sx.backdrop(label, pad=5)                        # first, so it sits behind the label
+    # lint-ok: the curves run under the backdrop, which hides them behind the label
     label()
 
 # %% link
@@ -105,3 +107,4 @@ with sx.doc("annotate-link", 340, 150):
     radius()
     eq()
     sx.link(eq, "r", radius, color="#1EAAF3")       # the term and the segment it names, lit together
+    # lint-ok: the connector starts at the linked term, inside the equation's box

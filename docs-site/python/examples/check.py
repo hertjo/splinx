@@ -10,6 +10,8 @@ with sx.doc("check-report", 340, 170):
     sx.text("tiny", 250, 40, 3)
     sx.text("off the edge", 290, 70, 12)
     msgs = check.report(min_pt=4.5)              # geometry tests on what was drawn, no rendering
+    # lint-ok: the clashes above are drawn on purpose, to show the report listing them
+    sx.text("check.report() finds:", 20, 86, 8, color="#6C6A8E")
     for i, m in enumerate(msgs):
         sx.text(m.split(" (")[0], 20, 100 + 15 * i, 8, color="#C0392B", maxw=310)
 

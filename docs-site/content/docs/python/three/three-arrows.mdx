@@ -7,7 +7,7 @@ description: "3D arrows for Scene3D"
 
 Module `splinx.three.arrows`
 
-a round shaft and a cone tip, shaded, in true depth.
+3D arrows for `Scene3D`: a round shaft and a cone tip, shaded, in true depth.
 
 Sizes are in pt on the page (a shaft `width` pt thick, a tip `tip` pt long), whatever the box's units and
 aspect, so arrows of a field look alike. Two ways to draw them:
@@ -28,14 +28,14 @@ S.place()
 
 ### arrows [#arrows]
 
-```python
-splinx.three.arrows.arrows(S, starts, ends=None, vectors=None, color='#1EAAF3', width=1.6, tip=7.0, tip_width=5.0, render='image', n=16, hidden=True, eps=0.012, stroke=None)
-```
-
 Arrows from `starts` (n, 3) to `ends` (or along `vectors`), in data units. `color`: one hex colour
 or one per arrow. `width`: shaft thickness, `tip` / `tip_width`: the cone's length and base diameter,
 all in pt (an arrow too short for its tip keeps its proportions). `render="image"` (before `place()`) or
 `"vector"` (after it; see the module docs). `n`: segments around the shaft and cone.
+
+```python
+splinx.three.arrows.arrows(S, starts, ends=None, vectors=None, color='#1EAAF3', width=1.6, tip=7.0, tip_width=5.0, render='image', n=16, hidden=True, eps=0.012, stroke=None)
+```
 
 <Example title="arrows">
 
@@ -61,14 +61,14 @@ with sx.doc("three-arrows-arrows", 300, 240):
 
 ### field [#field]
 
-```python
-splinx.three.arrows.field(S, f, n=5, scale=None, stops=None, color=None, **kw)
-```
-
 Arrows of a vector field `f(X, Y, Z) → (U, V, W)` (numpy in and out) on an n × n × n grid filling the box
 (`n` may be a triple). `scale`: data length per unit of the field (default: the longest arrow spans 0.9 of a
 grid step). Colours by length along `stops` (default `sx.SEQ`) unless `color` is given. Other keywords as
 `arrows`. Returns the scale used.
+
+```python
+splinx.three.arrows.field(S, f, n=5, scale=None, stops=None, color=None, **kw)
+```
 
 <Example title="field">
 

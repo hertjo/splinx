@@ -7,7 +7,7 @@ description: "Slide decks"
 
 Module `splinx.deck`
 
-palettes, a Beamer theme, a deck generator and a build pipeline.
+Slide decks: palettes, a Beamer theme, a deck generator and a build pipeline.
 
 ```python
 from splinx import draw as sx
@@ -28,11 +28,11 @@ See the package README's "Decks" section.
 
 ### install_theme [#install_theme]
 
+Copy the Beamer theme into `dir` (a deck's folder) so the deck builds without Splinx; returns the copy.
+
 ```python
 splinx.deck.install_theme(dir: str) -> str
 ```
-
-Copy the Beamer theme into `dir` (a deck's folder) so the deck builds without Splinx; returns the copy.
 
 <Example title="install_theme">
 
@@ -65,11 +65,11 @@ print(sx.deck.build("hello", only="pdf", quiet=True))   # hello/build/hello.pdf,
 
 ### preview [#preview]
 
+A printable swatch sheet of palette `p` (anything `palette` takes) as PNG or PDF.
+
 ```python
 splinx.deck.preview(p, path: str, title: str | None = None) -> str
 ```
-
-A printable swatch sheet of palette `p` (anything `palette` takes) as PNG or PDF.
 
 <Example title="preview">
 
@@ -86,11 +86,11 @@ sx.deck.preview("forest", "forest-palette.png", title="Deck palette: forest")
 
 ### theme_file [#theme_file]
 
+The path of the Beamer theme (`beamerthemesplinx.sty`) inside the package.
+
 ```python
 splinx.deck.theme_file() -> str
 ```
-
-The path of the Beamer theme (`beamerthemesplinx.sty`) inside the package.
 
 <Example title="theme_file">
 

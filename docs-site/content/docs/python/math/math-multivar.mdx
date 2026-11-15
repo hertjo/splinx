@@ -7,7 +7,7 @@ description: "Functions of two variables"
 
 Module `splinx.math.multivar`
 
-level sets, gradient fields, gradient and Langevin flows, and surfaces with their
+Functions of two variables: level sets, gradient fields, gradient and Langevin flows, and surfaces with their
 contours lifted and projected.
 
 ```python
@@ -26,15 +26,15 @@ dynamics dX = s(X) dt + √(2T) dW) and only looked up per frame, so hundreds of
 
 ### GradientFlow [#gradientflow-c]
 
-```python
-class sx.GradientFlow(P, f=None, starts=None, field=None, mode: str = 'descent', noise: float = 0.0, dt: float = 0.02, duration: float = 10.0, trail: float = 0.6, seed: int = 0, color: str | None = None, trail_color: str | None = None, r: float = 2.2, width: float = 1.0, keep_inside: bool = True)
-```
-
 Particles following a flow on the plot `P`, as a drawing function: each a dot (sky) with a fading trail
 of its last `trail` time units (violet; 0: none). The field is −∇f (`mode="descent"`), +∇f
 (`"ascent"`), or `field(x, y) → (u, v)` as given (a velocity …; an object with `score(X)`, as
 `sm.prob.GMM`, gives its score ∇log p). `noise` &gt; 0 turns it into Langevin dynamics at that temperature
 (see `flow_paths`): with `field=gmm` and noise 1 the particles spread into the distribution and stay.
+
+```python
+class sx.GradientFlow(P, f=None, starts=None, field=None, mode: str = 'descent', noise: float = 0.0, dt: float = 0.02, duration: float = 10.0, trail: float = 0.6, seed: int = 0, color: str | None = None, trail_color: str | None = None, r: float = 2.2, width: float = 1.0, keep_inside: bool = True)
+```
 
 The paths are computed once (`dt`, up to `duration`); `fl.time` is a Value: `fl.run(T)` lets T time
 units pass. `fl.positions(time)`: where the particles are; `fl.paths`: all of it.
@@ -64,15 +64,15 @@ sx.Anim("math-multivar-GradientFlow", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
 
 ### flow_paths [#flow_paths]
 
-```python
-sx.flow_paths(field, starts, dt: float = 0.02, steps: int = 200, noise: float = 0.0, seed: int = 0, box=None) -> np.ndarray
-```
-
 Positions (steps + 1, n, 2) of particles from `starts` (n, 2) moving in `field(x, y) → (u, v)`:
 (or anything with a `score(X)` method, as `sm.prob.GMM`) x′ = field(x) by classic Runge–Kutta when
 `noise` = 0; else Langevin dynamics dX = field(X) dt + √(2·noise) dW
 (Euler–Maruyama; with field = ∇log p and noise = 1 the particles sample p). `box` ((x0, x1), (y0, y1)):
 particles that leave it stop there. `seed`: the noise's random generator.
+
+```python
+sx.flow_paths(field, starts, dt: float = 0.02, steps: int = 200, noise: float = 0.0, seed: int = 0, box=None) -> np.ndarray
+```
 
 <Example title="flow_paths">
 
@@ -103,12 +103,12 @@ with sx.doc("math-multivar-flow_paths", 480, 270):
 
 ### gradient [#gradient]
 
+∇f at the points (X, Y) (arrays): the complex step on each variable when f takes complex numbers, else
+central differences. Returns (fx, fy).
+
 ```python
 sx.gradient(f, X, Y, h: float | None = None)
 ```
-
-∇f at the points (X, Y) (arrays): the complex step on each variable when f takes complex numbers, else
-central differences. Returns (fx, fy).
 
 <Example title="gradient">
 
@@ -134,13 +134,13 @@ with sx.doc("math-multivar-gradient", 480, 270):
 
 ### gradient_field [#gradient_field]
 
-```python
-sx.gradient_field(P, f=None, field=None, n: int = 16, length: float | None = None, color: str | None = None, width: float = 1.0, head: float = 3.6, scale: str = 'sqrt', opacity=None) -> tuple
-```
-
 Arrows of ∇f (or of `field(x, y) → (u, v)`, or an object's `score`) on an n-wide grid over the plot `P`: one path of shafts
 and one of heads. `length`: the longest arrow in pt (default 85 % of the spacing); `scale`: "sqrt"
 (length ∝ √|v|, so weak arrows still show), "linear" or "unit" (all the same length). Returns (X, Y, U, V).
+
+```python
+sx.gradient_field(P, f=None, field=None, n: int = 16, length: float | None = None, color: str | None = None, width: float = 1.0, head: float = 3.6, scale: str = 'sqrt', opacity=None) -> tuple
+```
 
 <Example title="gradient_field">
 
@@ -163,11 +163,11 @@ with sx.doc("math-multivar-gradient_field", 480, 270):
 
 ### level_colors [#level_colors]
 
+Colours for the levels, low → high: violet → sky (OKLab), or `low` → `high`.
+
 ```python
 sx.level_colors(levels, low: str | None = None, high: str | None = None) -> list
 ```
-
-Colours for the levels, low → high: violet → sky (OKLab), or `low` → `high`.
 
 <Example title="level_colors">
 
@@ -192,15 +192,15 @@ with sx.doc("math-multivar-level_colors", 480, 270):
 
 ### level_sets [#level_sets]
 
-```python
-sx.level_sets(P, f, levels=12, n: int = 160, colors=None, width: float = 1.0, opacity=None, groups: int = 5, cache: bool = True) -> list
-```
-
 The level sets f(x, y) = c on the plot `P` (f takes numpy arrays), by marching squares on an n-wide grid
 over the window, clipped. `levels`: a count (at even quantiles of f on the window, so they spread evenly by
 area) or the values. Coloured violet (low) → sky (high), or `colors` (one colour, or one per level); drawn
 as at most `groups` paths (levels binned by colour). Cached by (f, window, n, levels). Returns
 `[(c, [polylines in data units]), …]`.
+
+```python
+sx.level_sets(P, f, levels=12, n: int = 160, colors=None, width: float = 1.0, opacity=None, groups: int = 5, cache: bool = True) -> list
+```
 
 <Example title="level_sets">
 
@@ -222,12 +222,12 @@ with sx.doc("math-multivar-level_sets", 480, 270):
 
 ### planar [#planar]
 
+A function of points `g(X)` (X of shape (…, 2), as `sm.prob.GMM.logpdf` / `.pdf` / `.score`) as a
+function of (x, y): scalar results stay arrays, vector results (…, 2) become (u, v).
+
 ```python
 sx.planar(g)
 ```
-
-A function of points `g(X)` (X of shape (…, 2), as `sm.prob.GMM.logpdf` / `.pdf` / `.score`) as a
-function of (x, y): scalar results stay arrays, vector results (…, 2) become (u, v).
 
 <Example title="planar">
 
@@ -252,10 +252,6 @@ with sx.doc("math-multivar-planar", 480, 270):
 
 ### surface_with_levels [#surface_with_levels]
 
-```python
-sx.surface_with_levels(S, f, levels=10, n: int = 64, stops=None, floor: bool = True, on_surface: bool = True, width: float = 0.9, place: bool = True, contour_n: int = 120, color: str | None = None, cache: bool = True) -> list
-```
-
 z = f(x, y) in the `Scene3D` `S` over its box's x and y ranges: the surface
 shaded and coloured by height (violet low → sky → lilac high, or `stops`), the level sets f = c lifted onto
 it (ink, or `color`; hidden parts cut) and projected onto the floor (z = the box's bottom, soft; drawn under
@@ -263,6 +259,10 @@ the surface, so give the box room below f to see them). `place`: put the surface
 floor lines are drawn and you call `S.place()`, then the lifted lines are drawn anyway on top). The
 rendering is cached by (f, camera, panel, levels), so a still surface costs a lookup per frame. Returns the
 levels `[(c, polylines in data units), …]`.
+
+```python
+sx.surface_with_levels(S, f, levels=10, n: int = 64, stops=None, floor: bool = True, on_surface: bool = True, width: float = 0.9, place: bool = True, contour_n: int = 120, color: str | None = None, cache: bool = True) -> list
+```
 
 <Example title="surface_with_levels">
 

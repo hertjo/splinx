@@ -57,7 +57,7 @@ with sx.doc("math-curves-osculating_circle", 480, 270):
         sx.line(P.X(p[0]), P.Y(p[1]), P.X(c[0]), P.Y(c[1]), stroke=col, width=0.8, dash=[3, 2])
         sx.dot(P.X(p[0]), P.Y(p[1]), 2.6, col=col)
         sx.dot(P.X(c[0]), P.Y(c[1]), 2.0, col=col)
-        sx.text(f"r = {r:.3f}", P.X(c[0]) + 6, P.Y(c[1]) + 14, 9, col)
+        sx.text(f"r = {r:.3f}", P.X(c[0]), P.Y(c[1]) + 16, 9, col, anchor="center")   # under the centre, inside the circle
 
 # %% evolute
 import numpy as np

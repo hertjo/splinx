@@ -72,7 +72,7 @@ pos = {"Shape": (110, 40), "Circle": (50, 120), "Square": (170, 120), "Point": (
 with sx.doc("diagram-lang-parse_domain", 360, 220):
     for t, sup in dom.types.items():
         if sup:
-            sx.arrow(pos[t], (pos[sup][0], pos[sup][1] + 14), col="#6C6A8E", w=1)
+            sx.arrow((pos[t][0], pos[t][1] - 14), (pos[sup][0], pos[sup][1] + 14), col="#6C6A8E", w=1)
     for t, (x, y) in pos.items():
         sx.rect(x - 38, y - 13, 76, 26, radius=6, fill="#EEF2FF", stroke="#3B5BDB")
         sx.text(t, x, y, 11, "#16143C", anchor="center", valign="middle")
@@ -99,8 +99,8 @@ with sx.doc("diagram-lang-parse_substance", 360, 250):
     for pred, (a, b) in sub.facts:
         u = (pos[b] - pos[a]) / np.linalg.norm(pos[b] - pos[a])
         sx.arrow(pos[a] + 18 * u, pos[b] - 18 * u, col=colors[pred], w=1.4)
-        m = (pos[a] + pos[b]) / 2 + [-u[1] * 10, u[0] * 10]
-        sx.text(pred, *m, 9, colors[pred], anchor="center")
+        m = (pos[a] + pos[b]) / 2
+        sx.text(pred, *m, 9, colors[pred], anchor="center", valign="middle", bg="#FFFFFF")
     for n in names:
         sx.circle(*pos[n], 15, fill="#F5F5FA", stroke="#16143C")
         sx.tex(sub.labels[n][0], *pos[n], 13, "#16143C", anchor="center", valign="middle")

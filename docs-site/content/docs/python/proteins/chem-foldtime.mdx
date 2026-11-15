@@ -7,7 +7,7 @@ description: "Time for a folding trajectory (fold)"
 
 Module `splinx.chem.foldtime`
 
-where its transition state is, and a clock that
+Time for a folding trajectory (`fold`): where its transition state is, and a clock that
 fast-forwards the long wait on the plateau and slows down through the transition::
 
 ```python
@@ -26,14 +26,14 @@ trajectory plays in `duration` s: frames advance smoothly, without jerks.
 
 ### FoldClock [#foldclock-c]
 
-```python
-class splinx.chem.foldtime.FoldClock(f, duration: float, start: float = 0.0, fast: float = 8.0, slow: float = 0.25, ramp: float = 10.0, pad: float | None = None, transition: Transition | None = None, plateau=None)
-```
-
 A time remap for playing a folding (see the module): `duration` s from `start` s; `fast` the speed on
 the plateau, `slow` through the transition (`pad`: frames on either side slowed too, default half its
 length), `ramp` frames over which the speed changes (a Gaussian in log speed). `transition` is the
 `Transition`; `speeds` (F,) the speed per frame; `times` (F,) when each frame plays (s).
+
+```python
+class splinx.chem.foldtime.FoldClock(f, duration: float, start: float = 0.0, fast: float = 8.0, slow: float = 0.25, ramp: float = 10.0, pad: float | None = None, transition: Transition | None = None, plateau=None)
+```
 
 <Example title="FoldClock">
 
@@ -61,7 +61,7 @@ with sx.doc("chem-fold-clock", 420, 240):
     sx.polyline(np.c_[X, Y], stroke="#3B5BDB", width=1.8)
     for s in [1.0, clock.at(ts.peak), 5.5]:
         sx.dot(40 + 340 * s / 6, 200 - 160 * clock.frame(s) / (len(f) - 1), 3, "#E8590C")
-        sx.text(clock.label(s), 44 + 340 * s / 6, 214 - 160 * clock.frame(s) / (len(f) - 1), 9, "#E8590C")
+        sx.text(clock.label(s), 36 + 340 * s / 6, 194 - 160 * clock.frame(s) / (len(f) - 1), 9, "#E8590C", "right")
     sx.text("time (s) →", 380, 222, 9, "#6C6A8E", "right")
     sx.text("frame ↑", 36, 40, 9, "#6C6A8E", "right")
 ```
@@ -72,13 +72,13 @@ with sx.doc("chem-fold-clock", 420, 240):
 
 ### Transition [#transition-c]
 
-```python
-class splinx.chem.foldtime.Transition(start: int, peak: int, end: int, plateau: float, final: float, plateau_start: int) -> None
-```
-
 The folding transition of a trajectory in frames: `start` (Q leaves its plateau), `peak` (halfway:
 the transition state), `end` (90 % of the way to folded: lock-in); `plateau` and `final` the Q levels
 before and after; `plateau_start` the frame from which Q has waited near the plateau level.
+
+```python
+class splinx.chem.foldtime.Transition(start: int, peak: int, end: int, plateau: float, final: float, plateau_start: int) -> None
+```
 
 <Example title="Transition">
 
@@ -106,7 +106,8 @@ with sx.doc("chem-transition", 420, 220):
         v = np.log([c.speed(s) for s in t])
         sx.polyline(np.c_[40 + 340 * t / 6, 120 - 25 * v], stroke=col, width=1.6)
         j = int(np.argmin(v))
-        sx.text(f"{label}: slowest {np.exp(v[j]):.2f}×", 40 + 340 * t[j] / 6, 136 - 25 * v[j], 9, col, "center")
+        dy = -6 if label == "found" else 14  # found: above its curve, by hand: below its curve
+        sx.text(f"{label}: slowest {np.exp(v[j]):.2f}×", 40 + 340 * t[j] / 6, 120 - 25 * v[j] + dy, 9, col, "center")
     sx.line(40, 120, 380, 120, stroke="#6C6A8E", width=0.5)
     sx.text("1×", 34, 123, 8, "#6C6A8E", "right")
     sx.text("speed (log) ↑", 40, 60, 9, "#6C6A8E")
@@ -119,11 +120,11 @@ with sx.doc("chem-transition", 420, 220):
 
 ### fold_transition [#fold_transition]
 
+The transition of `f` (see the module), from its Q smoothed over `smooth` frames.
+
 ```python
 splinx.chem.foldtime.fold_transition(f, smooth: float = 3.0) -> Transition
 ```
-
-The transition of `f` (see the module), from its Q smoothed over `smooth` frames.
 
 <Example title="fold_transition">
 

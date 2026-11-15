@@ -7,7 +7,7 @@ description: "Script parameters"
 
 Module `splinx.params`
 
-values a figure reads that the app's Script panel turns into controls.
+Script parameters: values a figure reads that the app's Script panel turns into controls.
 
 ```python
 k = sx.slider("k", 0, 1, default=0.5)        # a number slider from 0 to 1
@@ -37,11 +37,11 @@ dropdown: `options`, a list of strings) or `color` (`"#rrggbb"`).
 
 ### checkbox [#checkbox]
 
+A checkbox the Script panel can toggle: `True` or `False`.
+
 ```python
 sx.checkbox(name: str, default: bool = False, label: str | None = None) -> bool
 ```
-
-A checkbox the Script panel can toggle: `True` or `False`.
 
 <Example title="checkbox">
 
@@ -63,11 +63,11 @@ with sx.doc("params-checkbox", 240, 160):
 
 ### color [#color]
 
+A colour the Script panel can change (a colour well): `'#rrggbb'`.
+
 ```python
 sx.color(name: str, default: str = '#3b5bdb', label: str | None = None) -> str
 ```
-
-A colour the Script panel can change (a colour well): `'#rrggbb'`.
 
 <Example title="color">
 
@@ -87,12 +87,12 @@ with sx.doc("params-color", 240, 120):
 
 ### param [#param]
 
+A value the Script panel can change: returns `default`, or the value `$SPLINX_PARAMS` (or
+`set_overrides`) gives `name`.
+
 ```python
 sx.param(name: str, default, lo=None, hi=None, step=None, kind: str | None = None, options=None, label: str | None = None)
 ```
-
-A value the Script panel can change: returns `default`, or the value `$SPLINX_PARAMS` (or
-`set_overrides`) gives `name`.
 
 The kind follows `default`: a bool is a toggle, an int an int slider, a float a number slider, a list (or
 `options=[…]`) a dropdown, `kind="color"` a colour well (`color`). Sliders run from `lo` to `hi`
@@ -122,11 +122,11 @@ with sx.doc("params-param", 320, 150):
 
 ### params [#params]
 
+The parameters declared so far, as the app is told about them.
+
 ```python
 splinx.params.params() -> list[dict]
 ```
-
-The parameters declared so far, as the app is told about them.
 
 <Example title="params">
 
@@ -152,12 +152,12 @@ with sx.doc("params-params", 340, 30 + 22 * len(declared)):
 
 ### set_overrides [#set_overrides]
 
+Use these values instead of the defaults (`None`: read `$SPLINX_PARAMS` again). Forgets the declared
+parameters, as a fresh run would.
+
 ```python
 splinx.params.set_overrides(values: dict | None)
 ```
-
-Use these values instead of the defaults (`None`: read `$SPLINX_PARAMS` again). Forgets the declared
-parameters, as a fresh run would.
 
 <Example title="set_overrides">
 
@@ -180,13 +180,13 @@ with sx.doc("params-set-overrides", 320, 90):
 
 ### slider [#slider]
 
-```python
-sx.slider(name: str, lo, hi, default=None, step=None, label: str | None = None)
-```
-
 A slider from `lo` to `hi` the Script panel can drag: returns `default` (`lo` when not given), or the
 value an override gives it. A number slider, or an int slider when `step` is an int (`step=1`) and `lo`,
 `hi` and `default` are ints too.
+
+```python
+sx.slider(name: str, lo, hi, default=None, step=None, label: str | None = None)
+```
 
 <Example title="slider">
 

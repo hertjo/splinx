@@ -7,7 +7,7 @@ description: "A folding trajectory (fold) drawn as a cartoon that forms while it
 
 Module `splinx.chem.foldview`
 
-in a
+A folding trajectory (`fold`) drawn as a cartoon that forms while it plays: in a
 `World`, `world.add(f)` places a `FoldItem`::
 
 ```python
@@ -43,15 +43,15 @@ as it is made (`ContactLines`), by the same pulse (`contact_flash`) as the cells
 
 ### BurialGlow [#burialglow-c]
 
-```python
-class splinx.chem.foldview.BurialGlow(world, item, color: str = '#C9C6FF', radius: float = 0.85, opacity: float = 1.0, burial: float = 10.0, blend: float = 3.0)
-```
-
 Hydrophobic residues glowing softly as they are buried while a `FoldItem` plays (`world.add(f,
 glow=True)`: `item.glow`). Each residue's buriedness per frame (`buried` (F, n), 0–1) is its neighbour
 count (`burial`, `radius` Å) between the coil's typical count and a core residue's, smoothed
 over `blend` frames; its glow is that times its hydrophobicity (`weight` (n,): Kyte–Doolittle from +0.5
 up, full from +2.5; polar residues none). Set `opacity`, `color`, `radius` (Å) between frames.
+
+```python
+class splinx.chem.foldview.BurialGlow(world, item, color: str = '#C9C6FF', radius: float = 0.85, opacity: float = 1.0, burial: float = 10.0, blend: float = 3.0)
+```
 
 <Example title="BurialGlow">
 
@@ -93,15 +93,15 @@ with sx.doc("chem-burial-glow", 440, 250):
 
 ### ContactLines [#contactlines-c]
 
-```python
-class splinx.chem.foldview.ContactLines(world, item, color: str = '#1EAAF3', flash_color: str = '#ECE9FF', width: float = 0.09, opacity: float = 0.7, blend: float = 2.0, tau: float = 8.0, only=None)
-```
-
 The native contacts of a `FoldItem` as thin lines between their Cα (`world.add(f, contacts=True)`:
 `item.contacts`): each fades in while the contact is formed (`contacts_held`, smoothed over
 `blend` frames) and flashes brighter and wider as it is made (`contact_flash` (`tau`), the
 pulse `contact_map` flashes its cells by with `flash=True`). Set `opacity`, `color`,
 `flash_color`, `width` (Å) between frames; `only`: indices of the contacts drawn (None: all).
+
+```python
+class splinx.chem.foldview.ContactLines(world, item, color: str = '#1EAAF3', flash_color: str = '#ECE9FF', width: float = 0.09, opacity: float = 0.7, blend: float = 2.0, tau: float = 8.0, only=None)
+```
 
 <Example title="ContactLines">
 
@@ -143,16 +143,16 @@ with sx.doc("chem-contact-lines", 600, 250):
 
 ### FoldItem [#folditem-c]
 
-```python
-class splinx.chem.foldview.FoldItem(f, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color='ss', helix='ribbon', detail='auto', smooth: float = 1.0, blend: float = 3.0)
-```
-
 A `Folding` in a `World` (`world.add(f)`), drawn as a cartoon that
 forms as it plays (see the module): `show` (u) sets it to u in [0, 1] (the first frame to the last;
 `it.u`, `it.frame` the fractional frame). `color` "ss" (blended with the elements as they form), "rainbow",
 "chain", a colour or f(residue); `smooth`: Gaussian σ over frames of the positions; `blend`: frames over
 which elements form. `at`, `turn`, `scale`, `opacity` as a `ProteinItem`; `upto`
 grows it along the chain.
+
+```python
+class splinx.chem.foldview.FoldItem(f, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color='ss', helix='ribbon', detail='auto', smooth: float = 1.0, blend: float = 3.0)
+```
 
 <Example title="FoldItem">
 
@@ -197,10 +197,6 @@ with sx.doc("chem-fold-item", 600, 240):
 
 ### HBondMarks [#hbondmarks-c]
 
-```python
-class splinx.chem.foldview.HBondMarks(world, item, color: str = '#C9C6FF', flash_color: str = '#ECE9FF', width: float = 0.14, dash=(0.42, 0.3), opacity: float = 0.9, inset: float = 0.9, blend: float = 2.0, tau: float = 7.0, tol: float = 1.0, kinds: str = 'HET')
-```
-
 The backbone hydrogen bonds of a `FoldItem` as dashed lines that fade in as each forms and flash
 as they snap in (`world.add(f, hbonds=True)`: `item.hbonds`; or `HBondMarks(world, item)`). Helix bonds
 run between the Cα of residues i and i + 3 … 5, moved `inset` Å in towards the helix axis (where the bond
@@ -209,6 +205,10 @@ lies, inside the coil); sheet and turn bonds between the Cα across, drawn betwe
 which bonds) between frames. `bonds` is the `FoldHBonds`; `strength` (F, m) how far
 each is faded in per frame (smoothed over `blend` frames), `flash` (F, m) the snap's pulse (`tau`
 frames).
+
+```python
+class splinx.chem.foldview.HBondMarks(world, item, color: str = '#C9C6FF', flash_color: str = '#ECE9FF', width: float = 0.14, dash=(0.42, 0.3), opacity: float = 0.9, inset: float = 0.9, blend: float = 2.0, tau: float = 7.0, tol: float = 1.0, kinds: str = 'HET')
+```
 
 <Example title="HBondMarks">
 
@@ -250,14 +250,14 @@ with sx.doc("chem-hbond-marks", 600, 250):
 
 ### LockInGlow [#lockinglow-c]
 
-```python
-class splinx.chem.foldview.LockInGlow(world, item, frame: float | None = None, color: str = '#ECE9FF', strength: float = 0.45, tau: float = 14.0, rise: float = 2.5, opacity: float = 1.0, halo: str = '#C9C6FF')
-```
-
 A brief glow as a `FoldItem` locks into its native fold (`world.add(f, lockin=True)`:
 `item.lockin`): at frame `frame` (default the end of the transition, `fold_transition`)
 the cartoon's colours flash towards `color` (`strength`) and a soft halo blooms over every Cα, up within
 `rise` frames and fading over `tau`. `pulse` (F,) is the glow per frame; set `opacity` between frames.
+
+```python
+class splinx.chem.foldview.LockInGlow(world, item, frame: float | None = None, color: str = '#ECE9FF', strength: float = 0.45, tau: float = 14.0, rise: float = 2.5, opacity: float = 1.0, halo: str = '#C9C6FF')
+```
 
 <Example title="LockInGlow">
 
@@ -300,15 +300,15 @@ with sx.doc("chem-lock-in-glow", 600, 250):
 
 ### MDAtoms [#mdatoms-c]
 
-```python
-class splinx.chem.foldview.MDAtoms(world, item, sticks=None, ligands=False, atom_color='palette', smooth: float = 1.0, width: float = 1.3)
-```
-
 An all-atom trajectory's side chains and ligands following its cartoon (`world.add(md, sticks=…,
 ligands=…)`; `item.md_atoms`): every residue's side chain (from its Cα) and every ligand a World item of its
 own (depth-sorted with the cartoon), their aligned coordinates read once for the frames and played by the same
 smoothing and cubic as the cartoon, so each side chain stays on its Cα. `items` the World items, `atoms`
 the topology's atom indices of each.
+
+```python
+class splinx.chem.foldview.MDAtoms(world, item, sticks=None, ligands=False, atom_color='palette', smooth: float = 1.0, width: float = 1.3)
+```
 
 <Example title="MDAtoms">
 
@@ -348,13 +348,13 @@ with sx.doc("chem-md-atoms", 360, 320):
 
 ### NativeGhost [#nativeghost-c]
 
-```python
-class splinx.chem.foldview.NativeGhost(f, color='#9C9AE8', opacity=0.18, helix='ribbon', detail='auto')
-```
-
 The native structure of a folding drawn as a faint cartoon over it (`world.add(f, ghost=0.18)`:
 `item.ghost`), built from the native Cα trace the same way, so it matches the folded cartoon exactly; it moves
 with the folding's item. Change `opacity` per frame (e.g. fade it out as the chain arrives).
+
+```python
+class splinx.chem.foldview.NativeGhost(f, color='#9C9AE8', opacity=0.18, helix='ribbon', detail='auto')
+```
 
 <Example title="NativeGhost">
 
@@ -396,10 +396,6 @@ with sx.doc("chem-native-ghost", 600, 250):
 
 ### WaterCloud [#watercloud-c]
 
-```python
-class splinx.chem.foldview.WaterCloud(world, item, n: int = 260, color: str = '#1EAAF3', size: float = 0.32, opacity: float = 0.5, reach: float = 6.5, seed: int = 7, bins: int = 6)
-```
-
 A faint cloud of water particles around a `FoldItem` that its chain pushes out of the core as it
 collapses (`world.add(f, water=True)`: `item.water`). An illustration, not solvent: `n` points start
 spread through a ball around the coil (none on the chain) and are pushed away from the Cα within `reach` Å
@@ -407,6 +403,10 @@ frame by frame (no pull back: the space the chain takes stays dry), kept within 
 (`seed`); worked out once over the trajectory (`points` (F, n, 3), around each frame's centre). Points
 being pushed brighten a little. Drawn as small dots in a few depth slabs (`bins`): a few shapes a frame.
 Set `opacity`, `color`, `size` (Å) between frames.
+
+```python
+class splinx.chem.foldview.WaterCloud(world, item, n: int = 260, color: str = '#1EAAF3', size: float = 0.32, opacity: float = 0.5, reach: float = 6.5, seed: int = 7, bins: int = 6)
+```
 
 <Example title="WaterCloud">
 
@@ -430,8 +430,8 @@ def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of th
     return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
 
 
-with sx.doc("chem-water-cloud", 440, 250):
-    sx.rect(0, 0, 440, 250, fill=BG, stroke=None)
+with sx.doc("chem-water-cloud", 440, 262):
+    sx.rect(0, 0, 440, 262, fill=BG, stroke=None)
     sx.text("Water pushed out of the core as the chain collapses (illustrative)", 20, 22, 11, INK)
     pw = 440 / 2
     for j, (k, label) in enumerate(zip([0, 59], ["frame 0", "frame 59"])):
@@ -439,7 +439,7 @@ with sx.doc("chem-water-cloud", 440, 250):
         item = world.add(f, water=dict(n=220, opacity=0.6))
         item.show(k / (len(f) - 1))
         world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
-        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+        sx.text(label, pw * j + pw / 2, 250, 10, INK, "center")  # below the panel, clear of the water
 ```
 
 <Shot name="py/chem-foldview-watercloud-c" small alt="The figure the example draws with WaterCloud" />
@@ -448,13 +448,13 @@ with sx.doc("chem-water-cloud", 440, 250):
 
 ### nucleus_colors [#nucleus_colors]
 
-```python
-splinx.chem.foldview.nucleus_colors(f, stops=('#8FD3FA', '#1EAAF3', '#6B67EE', '#2E2B86'), **kw) -> np.ndarray
-```
-
 (n, 3) RGB of each residue by when it settled (`settled`, `**kw` its options): the earliest
 the first of `stops` (bright sky), the latest the last (deep violet), in between through the others, by time
 (`nucleus_range`: residues settling after the fold locked in, or never, count as the latest).
+
+```python
+splinx.chem.foldview.nucleus_colors(f, stops=('#8FD3FA', '#1EAAF3', '#6B67EE', '#2E2B86'), **kw) -> np.ndarray
+```
 
 <Example title="nucleus_colors">
 
@@ -501,12 +501,12 @@ with sx.doc("chem-nucleus-colors", 320, 260):
 
 ### nucleus_reveal [#nucleus_reveal]
 
+(n,) 0–1 per residue: how far it has turned to its nucleus colour at u (0 → 1) when the residues reveal in
+the order they settled, each over `spread` of the way (smoothly).
+
 ```python
 splinx.chem.foldview.nucleus_reveal(f, u: float, spread: float = 0.25, **kw) -> np.ndarray
 ```
-
-(n,) 0–1 per residue: how far it has turned to its nucleus colour at u (0 → 1) when the residues reveal in
-the order they settled, each over `spread` of the way (smoothly).
 
 <Example title="nucleus_reveal">
 

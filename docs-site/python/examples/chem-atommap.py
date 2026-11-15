@@ -19,8 +19,8 @@ with sx.doc("chem-atommap-atom_map", 560, 200):
             continue
         k += 1
         for x, y in (rxn.reactant(ri).xy(ra), rxn.product(pi).xy(pa)):
-            sx.circle(x, y, 7.5, fill="#1EAAF3")
-            sx.text(str(k), x, y + 3.3, 9, anchor="center", color="#FFFFFF")
+            sx.circle(x, y, 8, fill="#1EAAF3")
+            sx.text(str(k), x, y + 3.3, 9, anchor="center", color="#FFFFFF", bg="#1EAAF3")
 
 # %% changes
 import numpy as np
@@ -62,7 +62,7 @@ with sx.doc("chem-atommap-Graph", 420, 220):
         sx.line(X[a], Y[a], X[b], Y[b], stroke="#16143C", width=1.2 * order)
     for i in range(G.n):
         sx.circle(X[i], Y[i], 12, fill=cols[G.names[i][0]])
-        sx.text(G.el[i], X[i], Y[i] + 4, 11, anchor="center", color="#FFFFFF")
+        sx.text(G.el[i], X[i], Y[i] + 4, 11, anchor="center", color="#FFFFFF", bg=cols[G.names[i][0]])
     sx.text(f"G.n = {G.n} atoms, {len(G.bonds)} bonds", 250, 70, 10, color="#16143C")
     sx.text("blue: molecule 0 (hydroxide)", 250, 95, 9.5, color=cols[0])
     sx.text("violet: molecule 1 (bromomethane)", 250, 115, 9.5, color=cols[1])

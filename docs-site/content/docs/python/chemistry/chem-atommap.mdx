@@ -7,7 +7,7 @@ description: "Atom mapping"
 
 Module `splinx.chem.atommap`
 
-which atom of the reactants becomes which atom of the products.
+Atom mapping: which atom of the reactants becomes which atom of the products.
 
 Atoms pair up by element along the bond graphs (a greedy common-substructure growth from every seed pair, the
 mapping that changes the fewest bonds kept, then improved by swapping atoms of one element while that changes
@@ -18,11 +18,11 @@ Atoms are named `(molecule index, atom index)` on their side.
 
 ### Graph [#graph-c]
 
+The molecules of one side as one graph: atoms numbered through, `names[i]` = (molecule, atom).
+
 ```python
 class splinx.chem.atommap.Graph(mols)
 ```
-
-The molecules of one side as one graph: atoms numbered through, `names[i]` = (molecule, atom).
 
 <Example title="Graph">
 
@@ -43,7 +43,7 @@ with sx.doc("chem-atommap-Graph", 420, 220):
         sx.line(X[a], Y[a], X[b], Y[b], stroke="#16143C", width=1.2 * order)
     for i in range(G.n):
         sx.circle(X[i], Y[i], 12, fill=cols[G.names[i][0]])
-        sx.text(G.el[i], X[i], Y[i] + 4, 11, anchor="center", color="#FFFFFF")
+        sx.text(G.el[i], X[i], Y[i] + 4, 11, anchor="center", color="#FFFFFF", bg=cols[G.names[i][0]])
     sx.text(f"G.n = {G.n} atoms, {len(G.bonds)} bonds", 250, 70, 10, color="#16143C")
     sx.text("blue: molecule 0 (hydroxide)", 250, 95, 9.5, color=cols[0])
     sx.text("violet: molecule 1 (bromomethane)", 250, 115, 9.5, color=cols[1])
@@ -55,12 +55,12 @@ with sx.doc("chem-atommap-Graph", 420, 220):
 
 ### atom_map [#atom_map]
 
+\{(reactant, atom): (product, atom)\} pairing atoms of the same element so that the fewest bonds change.
+`fixed`: pairs given by hand, kept.
+
 ```python
 splinx.chem.atommap.atom_map(reactants, products, fixed: dict | None = None, seeds: int = 48) -> dict
 ```
-
-\{(reactant, atom): (product, atom)\} pairing atoms of the same element so that the fewest bonds change.
-`fixed`: pairs given by hand, kept.
 
 <Example title="atom_map">
 
@@ -83,8 +83,8 @@ with sx.doc("chem-atommap-atom_map", 560, 200):
             continue
         k += 1
         for x, y in (rxn.reactant(ri).xy(ra), rxn.product(pi).xy(pa)):
-            sx.circle(x, y, 7.5, fill="#1EAAF3")
-            sx.text(str(k), x, y + 3.3, 9, anchor="center", color="#FFFFFF")
+            sx.circle(x, y, 8, fill="#1EAAF3")
+            sx.text(str(k), x, y + 3.3, 9, anchor="center", color="#FFFFFF", bg="#1EAAF3")
 ```
 
 <Shot name="py/chem-atommap-atom_map" small alt="The figure the example draws with atom_map" />
@@ -93,12 +93,12 @@ with sx.doc("chem-atommap-atom_map", 560, 200):
 
 ### changes [#changes]
 
+The bonds a mapping changes: `broken` [(reactant atom, reactant atom)], `formed` [(product atom,
+product atom)], `order` [((reactant atom, reactant atom), old order, new order)].
+
 ```python
 splinx.chem.atommap.changes(reactants, products, mapping: dict) -> dict
 ```
-
-The bonds a mapping changes: `broken` [(reactant atom, reactant atom)], `formed` [(product atom,
-product atom)], `order` [((reactant atom, reactant atom), old order, new order)].
 
 <Example title="changes">
 
@@ -132,12 +132,12 @@ with sx.doc("chem-atommap-changes", 560, 160):
 
 ### cost [#cost]
 
+How many bond changes mapping m (reactant atom → product atom) implies: broken and formed bonds count
+`BROKEN`, order changes their difference.
+
 ```python
 splinx.chem.atommap.cost(R: Graph, P: Graph, m: dict) -> float
 ```
-
-How many bond changes mapping m (reactant atom → product atom) implies: broken and formed bonds count
-`BROKEN`, order changes their difference.
 
 <Example title="cost">
 

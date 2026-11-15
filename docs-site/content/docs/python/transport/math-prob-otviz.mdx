@@ -7,7 +7,7 @@ description: "Transport plans, drawn"
 
 Module `splinx.math.prob.otviz`
 
-coupling lines, McCann's displacement interpolation, the plan as a matrix, Sinkhorn's
+Transport plans, drawn: coupling lines, McCann's displacement interpolation, the plan as a matrix, Sinkhorn's
 annealing, Kantorovich potentials, 1D quantile functions and the Gaussian Brenier map.
 
 ```python
@@ -29,14 +29,14 @@ atoms, a permutation exactly n.
 
 ### CouplingLines [#couplinglines-c]
 
-```python
-class sx.CouplingLines(P, plan, color=None, width: float = 0.6, classes: int = 6, opacity=(22, 85), progress: float = 1.0, max_lines: int | None = None, tol: float = 1e-09)
-```
-
 The lines x_i → y_j of a plan's atoms on the plot `P` (`P=None`: points already in pt), drawn in up to
 `classes` opacity classes by mass (log-binned; one path each, lightest first). `progress` (a Value, 0 … 1)
 is how far each line runs from its source; `shown` scales the opacity. `color`: default soft.
 `max_lines`: only the heaviest atoms.
+
+```python
+class sx.CouplingLines(P, plan, color=None, width: float = 0.6, classes: int = 6, opacity=(22, 85), progress: float = 1.0, max_lines: int | None = None, tol: float = 1e-09)
+```
 
 <Example title="CouplingLines">
 
@@ -66,16 +66,16 @@ with sx.doc("math-prob-otviz-CouplingLines", W, H):
 
 ### CouplingMatrix [#couplingmatrix-c]
 
-```python
-class sx.CouplingMatrix(plan, x: float, y: float, w: float, h: float, levels: int = 10, gamma: float = 0.55, rows=None, cols=None, marginals: bool = True, frame: bool = True, vmax=None)
-```
-
 A transport plan as a matrix of cells in the box (x, y, w, h): row i (source atom, top to bottom) and column
 j (target atom), coloured on the density ramp by P_ij / max P (`gamma` shapes the ramp), quantised into
 `levels` colours; cells of a level and above merge into runs along each row and are painted nested (lowest
 first), so a 64 × 64 plan is `levels` paths with no seams. `plan`: an OTPlan, an array, or a function
 returning one (a live plan, e.g. `anneal.P`). `rows` / `cols`: orders to show the atoms in.
 `marginals`: the source weights as bars on the left (sky) and the target weights on top (violet).
+
+```python
+class sx.CouplingMatrix(plan, x: float, y: float, w: float, h: float, levels: int = 10, gamma: float = 0.55, rows=None, cols=None, marginals: bool = True, frame: bool = True, vmax=None)
+```
 
 <Example title="CouplingMatrix">
 
@@ -106,14 +106,14 @@ with sx.doc("math-prob-otviz-CouplingMatrix", W, H):
 
 ### GaussianBrenier [#gaussianbrenier-c]
 
-```python
-class sx.GaussianBrenier(P, m1, S1, m2, S2, n: int = 400, seed=0, map=None, t: float = 0.0, r: float = 1.3, ellipses: bool = True)
-```
-
 The optimal transport map between two 2D Gaussians N(m1, S1) → N(m2, S2), shown on the plot `P`: the
 1σ and 2σ ellipses of both (sky, violet), `n` samples moved by the Brenier map T(x) = A x + b (A symmetric
 positive definite) along McCann's interpolation x_t = (1 − t) x + t T(x), and the 2σ ellipse of the law of x_t
 (lilac, dashed: for the Brenier map N(m_t, S_t) on the W₂ geodesic). Time convention: t = 0 the source, 1 the target; `t` is a Value (`gb.to(1)`).
+
+```python
+class sx.GaussianBrenier(P, m1, S1, m2, S2, n: int = 400, seed=0, map=None, t: float = 0.0, r: float = 1.3, ellipses: bool = True)
+```
 
 `map=(M, c)`: move the samples by another affine map x ↦ M x + c that also pushes the source onto the target
 (a rotation in it, say) to compare costs: `gb.cost()` is E|T(x) − x|² of the map in use (closed form) and
@@ -147,16 +147,16 @@ with sx.doc("math-prob-otviz-GaussianBrenier", W, H):
 
 ### KantorovichPotentials [#kantorovichpotentials-c]
 
-```python
-class sx.KantorovichPotentials(P, source, parabolas: int = 12, gaps: int = 24, center: bool = True)
-```
-
 Kantorovich duality on a line, for 1D measures and the cost (x − y)²: the source potential f (sky dots and
 curve over the atoms x_i, on the plot `P`) and, for a spread of target atoms y_j, the parabola
 x ↦ (x − y_j)² − g_j (violet, faint). Feasible potentials keep f under every parabola; an optimal pair touches it
 exactly on the support of the plan. The gaps C_ij − f_i − g_j on the plan's heaviest atoms are drawn as lilac
 bars: they close as Sinkhorn's ε → 0. `source`: a `SinkhornAnneal` (live) or a fixed OTPlan from 1D
 points. Potentials are only defined up to (f + c, g − c): `center=True` shifts f to mean 0 (weighted).
+
+```python
+class sx.KantorovichPotentials(P, source, parabolas: int = 12, gaps: int = 24, center: bool = True)
+```
 
 <Example title="KantorovichPotentials">
 
@@ -186,15 +186,15 @@ with sx.doc("math-prob-otviz-KantorovichPotentials", W, H):
 
 ### McCann [#mccann-c]
 
-```python
-class sx.McCann(P, plan, t: float = 0.0, colors=None, r: float = 1.6, sized: bool = True, paths=False, opacity: float = 100, tol: float = 1e-09)
-```
-
 McCann's displacement interpolation of a plan on the plot `P`: each atom (i, j, m) of the plan at
 (1 − t) x_i + t y_j, coloured from `colors[0]` (the source, default sky) to `colors[1]` (the target,
 default violet) mixed in OKLab. Time convention: t = 0 is the source measure, t = 1 the target; `t` is a
 Value (`mc.to(1)` animates it). Atoms are drawn as particles of radius `r` (scaled by √(mass / mean mass)
 in up to 4 size classes when the masses differ, `sized=True`). `paths`: also the straight segments, faint.
+
+```python
+class sx.McCann(P, plan, t: float = 0.0, colors=None, r: float = 1.6, sized: bool = True, paths=False, opacity: float = 100, tol: float = 1e-09)
+```
 
 <Example title="McCann">
 
@@ -223,15 +223,15 @@ with sx.doc("math-prob-otviz-McCann", W, H):
 
 ### QuantileView [#quantileview-c]
 
-```python
-class sx.QuantileView(P, x, y, a=None, b=None, p: float = 1, shade: bool = True, t: float = 0.0)
-```
-
 Optimal transport on a line, seen through quantile functions: F⁻¹ (sky) and G⁻¹ (violet) of two 1D measures
 as step curves over s ∈ [0, 1] on the plot `P` (x: s, y: the value), the region between them shaded — for
 p = 1 its area is W₁ (`p`: the readout shows W_p, the area of |F⁻¹ − G⁻¹|^p being W_p^p). `t` (a Value)
 moves a lilac curve (1 − t) F⁻¹ + t G⁻¹: the displacement interpolation, which in 1D is the quantile mix
 (t = 0 the first measure, 1 the second).
+
+```python
+class sx.QuantileView(P, x, y, a=None, b=None, p: float = 1, shade: bool = True, t: float = 0.0)
+```
 
 <Example title="QuantileView">
 
@@ -261,16 +261,16 @@ with sx.doc("math-prob-otviz-QuantileView", W, H):
 
 ### SinkhornAnneal [#sinkhornanneal-c]
 
-```python
-class sx.SinkhornAnneal(mu, nu, eps_hi=None, eps_lo=None, stages: int = 36, p: float = 2, C=None)
-```
-
 Sinkhorn's ε-annealing, precomputed: entropic plans between `mu` and `nu` at `stages` values of ε
 spaced evenly in log ε from `eps_hi` (default max C) down to `eps_lo` (default 1e-3·max C), each warm
 started from the last, plus the exact plan (the limit ε → 0). `s` (a Value, 0 … 1) walks the schedule: frames
 only interpolate (log P between neighbouring stages). Read `A.P()`, `A.eps()`, `A.cost()`, `A.f()`,
 `A.g()`; `A.exact` is the exact plan. `A.to(1)` anneals; draw with `CouplingMatrix` (`A.P`),
 `lines` and `KantorovichPotentials`.
+
+```python
+class sx.SinkhornAnneal(mu, nu, eps_hi=None, eps_lo=None, stages: int = 36, p: float = 2, C=None)
+```
 
 <Example title="SinkhornAnneal">
 
@@ -303,11 +303,11 @@ with sx.doc("math-prob-otviz-SinkhornAnneal", W, H):
 
 ### ellipse_points [#ellipse_points]
 
+The ellipse \{x : (x − m)ᵀ S⁻¹ (x − m) = r²\} of a 2D Gaussian, as n points (closed).
+
 ```python
 sx.ellipse_points(m, S, r: float = 1.0, n: int = 96) -> np.ndarray
 ```
-
-The ellipse \{x : (x − m)ᵀ S⁻¹ (x − m) = r²\} of a 2D Gaussian, as n points (closed).
 
 <Example title="ellipse_points">
 
@@ -329,7 +329,8 @@ with sx.doc("math-prob-otviz-ellipse_points", W, H):
     for r, col in [(1, t.sky), (2, t.violet), (3, t.lilac)]:
         E = sp.ellipse_points(m, S, r)
         sx.poly(np.c_[P.X(E[:, 0]), P.Y(E[:, 1])], stroke=col, width=1.4, fill=None)
-        sx.tex(r"$%d\sigma$" % r, float(P.X(E[10, 0])) + 4, float(P.Y(E[10, 1])), 9, col)
+        k = np.argmax(E[:, 0] - E[:, 1])  # the label just outside the ring, at its lower right
+        sx.tex(r"$%d\sigma$" % r, float(P.X(E[k, 0])) + 3, float(P.Y(E[k, 1])) + 3, 9, col, valign="top", bg=t.bg)
 ```
 
 <Shot name="py/math-prob-otviz-ellipse_points" small alt="The figure the example draws with ellipse_points" />
@@ -338,11 +339,11 @@ with sx.doc("math-prob-otviz-ellipse_points", W, H):
 
 ### mass_classes [#mass_classes]
 
+Class 0 … k−1 of each mass, binned evenly in log mass between the smallest and the largest (all equal: 0).
+
 ```python
 sx.mass_classes(m, k: int = 6) -> np.ndarray
 ```
-
-Class 0 … k−1 of each mass, binned evenly in log mass between the smallest and the largest (all equal: 0).
 
 <Example title="mass_classes">
 

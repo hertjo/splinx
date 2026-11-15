@@ -7,7 +7,7 @@ description: "Molecular surfaces and volumetric data"
 
 Module `splinx.chem.surfaces`
 
-the van der Waals and solvent-accessible surfaces, the promolecular
+Molecular surfaces and volumetric data: the van der Waals and solvent-accessible surfaces, the promolecular
 electron density and its isosurfaces, and Gaussian .cube files (densities, orbitals)::
 
 ```python
@@ -32,12 +32,12 @@ isosurface lies close to the van der Waals surface.
 
 ### Surface [#surface-c]
 
+Closed meshes around (or of) a molecule: `parts` [`Part`], `molecule` (or None), `kind`
+("vdw", "sas", "density", "orbital", "cube"), `level`. `s.mesh` is the first part's mesh.
+
 ```python
 class splinx.chem.surfaces.Surface(parts, molecule: Molecule | None = None, kind: str = '', level: float | None = None)
 ```
-
-Closed meshes around (or of) a molecule: `parts` [`Part`], `molecule` (or None), `kind`
-("vdw", "sas", "density", "orbital", "cube"), `level`. `s.mesh` is the first part's mesh.
 
 <Example title="Surface">
 
@@ -61,12 +61,12 @@ with sx.doc("chem-surfaces-Surface", 420, 200):
 
 ### Volume [#volume-c]
 
+A scalar field on a grid with its molecule: `grid` (a `Grid`, coordinates in Å; values as
+the file gives them, e.g. e/bohr³ or an orbital's amplitude in bohr^-3/2), `molecule`, `comment`.
+
 ```python
 class splinx.chem.surfaces.Volume(grid: Grid, molecule: Molecule | None = None, comment: str = '')
 ```
-
-A scalar field on a grid with its molecule: `grid` (a `Grid`, coordinates in Å; values as
-the file gives them, e.g. e/bohr³ or an orbital's amplitude in bohr^-3/2), `molecule`, `comment`.
 
 <Example title="Volume">
 
@@ -96,13 +96,13 @@ with sx.doc("chem-surfaces-Volume", 420, 200):
 
 ### cube [#cube]
 
-```python
-splinx.chem.surfaces.cube(path: str) -> Volume
-```
-
 Read a Gaussian .cube file: the grid (in Å; the file's bohr, or Å when its voxel counts are negative), its
 atoms as a molecule and its first data set (the first orbital of a multi-orbital file). Axes must be along
 x, y and z.
+
+```python
+splinx.chem.surfaces.cube(path: str) -> Volume
+```
 
 <Example title="cube">
 
@@ -129,12 +129,12 @@ with sx.doc("chem-surfaces-cube", 420, 200):
 
 ### density [#density]
 
+The promolecular electron density (e/bohr³) on a grid (Å) around `mol`: free atoms' Slater-type shells
+summed (see the module).
+
 ```python
 splinx.chem.surfaces.density(mol: Molecule, spacing: float = 0.3, pad: float = 4.0) -> Grid
 ```
-
-The promolecular electron density (e/bohr³) on a grid (Å) around `mol`: free atoms' Slater-type shells
-summed (see the module).
 
 <Example title="density">
 
@@ -172,14 +172,14 @@ with sx.doc("chem-surfaces-density", 480, 260):
 
 ### surface [#surface]
 
-```python
-splinx.chem.surfaces.surface(mol: Molecule, kind: str = 'vdw', probe: float = 1.4, level: float | None = None, resolution: float = 0.3, blob: float = 5.0, smooth: int = 4) -> Surface
-```
-
 The molecular surface of `mol`: `kind` "vdw" (van der Waals: smooth Gaussian blobs at matched level 1),
 "sas" (solvent accessible: radii + `probe` Å) or "density" (promolecular density at `level` e/bohr³, default
 0.002). `resolution`: grid spacing (Å); `blob`: κ of the Gaussian blobs (larger: closer to hard spheres);
 `smooth`: mesh smoothing iterations. → `Surface` (one part per closed piece).
+
+```python
+splinx.chem.surfaces.surface(mol: Molecule, kind: str = 'vdw', probe: float = 1.4, level: float | None = None, resolution: float = 0.3, blob: float = 5.0, smooth: int = 4) -> Surface
+```
 
 <Example title="surface">
 
@@ -203,11 +203,11 @@ with sx.doc("chem-surfaces-surface", 540, 200):
 
 ### write_cube [#write_cube]
 
+Write `grid` (Å) and `molecule` as a Gaussian .cube file (bohr); returns the path.
+
 ```python
 splinx.chem.surfaces.write_cube(path: str, grid: Grid, molecule: Molecule | None = None, comment: str = 'splinx') -> str
 ```
-
-Write `grid` (Å) and `molecule` as a Gaussian .cube file (bohr); returns the path.
 
 <Example title="write_cube">
 

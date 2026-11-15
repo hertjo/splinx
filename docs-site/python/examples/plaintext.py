@@ -17,7 +17,7 @@ with sx.doc("plaintext-textbox", 320, 120):
     s, size, x, y = "Typography", 30, 30, 70
     b = sx.textbox(s, size, weight="bold")     # w, h, ascent, descent in pt
     sx.rect(x, y - b["ascent"], b["w"], b["h"], fill="#DDEFFA", stroke=None)
-    sx.line(x - 8, y, x + b["w"] + 8, y, color="#E8862A", width=0.8, dash=[3, 2])
+    sx.line(x - 8, y, x + b["w"] + 8, y, color="#E8862A", width=0.8, dash=[3, 2])  # lint-ok: shows the baseline
     sx.text(s, x, y, size, weight="bold")
     sx.text(f"w {b['w']:.1f}  ascent {b['ascent']:.1f}  descent {b['descent']:.1f}", 30, 108, 9, color="#6C6A8E")
 

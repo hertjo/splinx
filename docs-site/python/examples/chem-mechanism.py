@@ -11,6 +11,7 @@ a, h = rxn.reactant(0), rxn.reactant(1)
 arrows = [chem.curly(h.lone_pair(0), a.atom(7)),                  # lone pair → the proton
           chem.curly(a.bond(0, 7), a.atom(0), color="#1EAAF3")]   # O–H bond → its oxygen
 with sx.doc("chem-mechanism-curly", 600, 150):
+    # lint-ok: the lone-pair dots the chem library draws touch their atom's symbol box, as textbooks draw them
     rxn.place(20, 30, 560, lone_pairs=[a.atom(0), h.atom(0)], hydrogens=[a.atom(7), h.atom(1)], plus=False)
     rxn.draw()
     for c in arrows:
@@ -24,6 +25,7 @@ sn2 = chem.textbook("sn2").place(20, 20, 560)
 c = sn2.reaction.reactant(1)                  # bromomethane as placed
 arrow = chem.Curly(c.bond(1, 0), c.atom(0))   # the C–Br bond's pair moves onto bromine
 with sx.doc("chem-mechanism-Curly", 300, 150):
+    # lint-ok: the lone-pair dots the chem library draws touch their atom's symbol box, as textbooks draw them
     sn2.reaction.draw(show=("reactants",))
     arrow.draw()
     P = arrow.points()                        # its Bézier control points (pt)

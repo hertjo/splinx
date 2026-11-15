@@ -7,7 +7,7 @@ description: "python -m splinx deck build DIR"
 
 Module `splinx.deck.builder`
 
-the PDF, the handout, the web deck and its offline HTML.
+`python -m splinx deck build DIR`: the PDF, the handout, the web deck and its offline HTML.
 
 ```python
 sx.deck.build("talk")                         # everything deck.json asks for, into talk/build/
@@ -34,14 +34,14 @@ pikepdf. A missing tool skips that output with a message instead of failing the 
 
 ### animate_pdf [#animate_pdf]
 
-```python
-splinx.deck.builder.animate_pdf(src: str, pagemap: str, animfile: str, out: str) -> dict
-```
-
 The presentation PDF made to play its animations: every animation waits on its first page for a click, its
 middle pages get a display duration of 1/fps (the frame's `\animfps`, else 0.65 s), the last page holds; the
 file opens full screen. Honoured in presentation mode by Acrobat Reader, Skim, Okular and pdfpc; other viewers
 show every frame as a page. Lossless: no image is resampled.
+
+```python
+splinx.deck.builder.animate_pdf(src: str, pagemap: str, animfile: str, out: str) -> dict
+```
 
 <Example title="animate_pdf">
 
@@ -97,14 +97,14 @@ with sx.doc("deck-builder-animate-pdf", 560, 120):
 
 ### build [#build]
 
-```python
-splinx.deck.builder.build(dir: str, only=None, out: str | None = None, workers: int | None = None, animated_pdf: bool = False, offline: bool | None = None, max_mb: float | None = None, video_height: int = 2160, fonts: dict | None = None, quiet: bool = False) -> dict
-```
-
 Build the deck in `dir` (see the module doc). `only`: one of / a list of `"pdf"`, `"handout"`,
 `"web"`, `"animated"` (default: the PDF, plus handout and web as `deck.json` asks). `out`: the output
 folder (default `dir/build`). `workers`: rasterising threads for the videos (default half the CPUs, at
 most 8). Returns \{output: path\} (and `"skipped"`: \{output: reason\}).
+
+```python
+splinx.deck.builder.build(dir: str, only=None, out: str | None = None, workers: int | None = None, animated_pdf: bool = False, offline: bool | None = None, max_mb: float | None = None, video_height: int = 2160, fonts: dict | None = None, quiet: bool = False) -> dict
+```
 
 <Example title="build">
 
@@ -180,12 +180,12 @@ with sx.doc("deck-builder-main", 560, 180):
 
 ### variant [#variant]
 
+Write `<job>-handout.tex` (Beamer's handout option), `<job>-web.tex` (`\webdensemode` before the
+preamble) or `<job>-web-handout.tex` next to `main`; returns its file name.
+
 ```python
 splinx.deck.builder.variant(deck: str, main: str, kind: str) -> str
 ```
-
-Write `<job>-handout.tex` (Beamer's handout option), `<job>-web.tex` (`\webdensemode` before the
-preamble) or `<job>-web-handout.tex` next to `main`; returns its file name.
 
 <Example title="variant">
 

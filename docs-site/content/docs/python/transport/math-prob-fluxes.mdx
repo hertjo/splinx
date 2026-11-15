@@ -7,7 +7,7 @@ description: "Beckmann fluxes on graphs, drawn"
 
 Module `splinx.math.prob.fluxes`
 
-edge widths by flux, chevrons for its direction, sources and sinks, mass
+Beckmann fluxes on graphs, drawn: edge widths by flux, chevrons for its direction, sources and sinks, mass
 packets travelling the routes.
 
 ```python
@@ -22,14 +22,14 @@ sx.add(packets); sx.play(packets.run(2), duration=6, ease="linear")
 
 ### BeckmannFlow [#beckmannflow-c]
 
-```python
-class sx.BeckmannFlow(P, res, classes: int = 6, max_width: float = 6.0, color=None, nodes: bool = True, graph: bool = True, chevrons: bool = True, node_scale: float = 9.0, tol: float = 1e-09)
-```
-
 A Beckmann flux on the plot `P`: the graph's edges faint, the edges carrying flux with width ∝ |J| (up to
 `max_width` pt; ≤ `classes` width classes, one path each) and a chevron at each one's middle pointing along
 the flow; sources (μ − ν &gt; 0) as sky discs and sinks as violet discs, area ∝ |μ − ν|. `shown` (a Value 0 … 1)
 grows the widths in; `color`: the flux (default lilac).
+
+```python
+class sx.BeckmannFlow(P, res, classes: int = 6, max_width: float = 6.0, color=None, nodes: bool = True, graph: bool = True, chevrons: bool = True, node_scale: float = 9.0, tol: float = 1e-09)
+```
 
 <Example title="BeckmannFlow">
 
@@ -66,14 +66,14 @@ with sx.doc("math-prob-fluxes-BeckmannFlow", W, H):
 
 ### MassPackets [#masspackets-c]
 
-```python
-class sx.MassPackets(P, res, per_route: int = 3, max_routes: int = 60, r: float = 2.4, color=None, phase: float = 0.0)
-```
-
 Packets of mass travelling the routes of a Beckmann solution on the plot `P`: `per_route` packets per
 route (the heaviest `max_routes` routes), evenly spaced and moving at a common speed in length units per
 unit of `phase` (a Value; `packets.run(k)` advances it k loops), each a dot of area ∝ the route's mass. A
 packet reaching its sink starts again at its source.
+
+```python
+class sx.MassPackets(P, res, per_route: int = 3, max_routes: int = 60, r: float = 2.4, color=None, phase: float = 0.0)
+```
 
 <Example title="MassPackets">
 

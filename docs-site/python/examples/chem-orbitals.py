@@ -34,6 +34,7 @@ with sx.doc("chem-orbitals-huckel", 520, 260):
     for k, mo in enumerate(h.mos):
         y = 215 - 55 * k  # lowest energy at the bottom
         mo.surface().draw(150, y - 28, 56, camera=sx.Camera(-90, 60), molecule=False)
+        # lint-ok: electron arrows sit on their level line, the standard MO-diagram notation
         sx.line(40, y, 120, y, stroke="#ECE9FF", width=1.5)
         for e in range(mo.occupation):
             sx.text("↑" if e == 0 else "↓", 72 + 14 * e, y + 5, 12, anchor="center", color="#1EAAF3")

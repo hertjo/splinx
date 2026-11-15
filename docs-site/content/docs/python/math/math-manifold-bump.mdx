@@ -7,7 +7,7 @@ description: "Smooth bump functions and partitions of unity"
 
 Module `splinx.math.manifold.bump`
 
-the function e^(−1/t) that is flat at 0, the smooth step, radial
+Smooth bump functions and partitions of unity: the function e^(−1/t) that is flat at 0, the smooth step, radial
 bumps, and partitions of unity subordinate to covers of an interval, the circle, the plane or the sphere.
 
 ```python
@@ -28,14 +28,14 @@ still cover) by ρ_i = ψ_i / Σ_j ψ_j.
 
 ### BumpBuild [#bumpbuild-c]
 
-```python
-class sx.BumpBuild(P, n: int = 400, width: float = 1.6)
-```
-
 The construction of the smooth step in the plot `P` (t on the x axis), as a drawing function driven by
 `stage` (a Value; `b.to(s)`): 0 → 1 draws f(t) = e^(−1/t) from left to right; 1 → 2 brings in its mirror
 f(1 − t) (dashed); 2 → 3 morphs f into the step g = f / (f(t) + f(1 − t)). Colours: f `pos`, mirror
 `soft`, step `ink`.
+
+```python
+class sx.BumpBuild(P, n: int = 400, width: float = 1.6)
+```
 
 <Example title="BumpBuild">
 
@@ -64,12 +64,12 @@ sx.Anim("manifold-bump-build", 340, 190, fps=20).mp4()
 
 ### PartitionOfUnity [#partitionofunity-c]
 
+Raw bumps ψ_1 … ψ_k (`raw(x) → (n, k)`, each ≥ 0, ψ_i supported in the cover's i-th set) and the partition
+ρ_i = ψ_i / Σψ_j. Points where every ψ vanishes are not covered: there `weights` gives NaN.
+
 ```python
 class sx.PartitionOfUnity(raw, k: int, supports=None, kind: str = 'custom')
 ```
-
-Raw bumps ψ_1 … ψ_k (`raw(x) → (n, k)`, each ≥ 0, ψ_i supported in the cover's i-th set) and the partition
-ρ_i = ψ_i / Σψ_j. Points where every ψ vanishes are not covered: there `weights` gives NaN.
 
 Constructors: `interval` (centres and half-widths on R), `circle` (k equal arcs of S¹ or given
 centres, angles in radians), `plane` (discs), `sphere` (geodesic caps; points (n, 3)). `supports`
@@ -110,15 +110,15 @@ with sx.doc("manifold-partition-of-unity", 400, 240):
 
 ### StackedBumps [#stackedbumps-c]
 
-```python
-class sx.StackedBumps(cx, cy, r, pu, colors=None, h: float | None = None, n: int = 360, arcs: bool = True, base: bool = True, opacity: float = 85, gap: float = 6.0)
-```
-
 A partition of unity on the circle (`pu` from `circle`) drawn around the circle of
 radius `r` at (cx, cy) pt: band i stacked outwards from the circle with thickness `h` · (its weight), in
 `colors[i]`. `amp` (a Value, `rise`) scales the raw bumps from 0; `norm` (a Value, `normalise`) goes
 from the raw bumps (scaled to peak 1) to the partition ρ_i, whose stack is the full ring of thickness h — the
 dashed outer circle marks Σ = 1. `arcs`: each set U_i as a thin arc outside, in its colour.
+
+```python
+class sx.StackedBumps(cx, cy, r, pu, colors=None, h: float | None = None, n: int = 360, arcs: bool = True, base: bool = True, opacity: float = 85, gap: float = 6.0)
+```
 
 <Example title="StackedBumps">
 
@@ -144,11 +144,11 @@ sx.Anim("manifold-stacked-bumps", 320, 224, fps=20).mp4()
 
 ### flat_exp [#flat_exp]
 
+e^(−1/t) for t &gt; 0 and 0 for t ≤ 0: C^∞ on R, with every derivative 0 at t = 0.
+
 ```python
 sx.flat_exp(t)
 ```
-
-e^(−1/t) for t &gt; 0 and 0 for t ≤ 0: C^∞ on R, with every derivative 0 at t = 0.
 
 <Example title="flat_exp">
 
@@ -166,7 +166,7 @@ with sx.doc("manifold-flat-exp", 360, 220):
     x = np.linspace(-1, 3, 400)
     sx.polyline(P.P(x, mf.flat_exp(x)), stroke=t.pos, width=1.8)
     sx.tex(r"$f(t) = e^{-1/t}$ for $t > 0$, $0$ for $t \le 0$", 185, 205, 10, t.ink, "center")
-    sx.text("flat at 0: every derivative vanishes", 120, 40, 9, t.soft)
+    sx.text("flat at 0: every derivative vanishes", 120, 40, 9, t.soft, bg=t.bg)
 ```
 
 <Shot name="py/math-manifold-bump-flat_exp" small alt="The figure the example draws with flat_exp" />
@@ -175,11 +175,11 @@ with sx.doc("manifold-flat-exp", 360, 220):
 
 ### radial_bump [#radial_bump]
 
+A smooth function of the radius: 1 for r ≤ r0, 0 for r ≥ r1 (0 &lt; r0 &lt; r1).
+
 ```python
 sx.radial_bump(r, r0: float, r1: float)
 ```
-
-A smooth function of the radius: 1 for r ≤ r0, 0 for r ≥ r1 (0 &lt; r0 &lt; r1).
 
 <Example title="radial_bump">
 
@@ -215,11 +215,11 @@ with sx.doc("manifold-radial-bump", 360, 220):
 
 ### smooth_step [#smooth_step]
 
+f(t) / (f(t) + f(1 − t)) with f = `flat_exp`: 0 for t ≤ 0, 1 for t ≥ 1, smooth and increasing.
+
 ```python
 sx.smooth_step(t)
 ```
-
-f(t) / (f(t) + f(1 − t)) with f = `flat_exp`: 0 for t ≤ 0, 1 for t ≥ 1, smooth and increasing.
 
 <Example title="smooth_step">
 
@@ -247,11 +247,11 @@ with sx.doc("manifold-smooth-step", 360, 220):
 
 ### standard_bump [#standard_bump]
 
+exp(1 − 1/(1 − s²)) for |s| &lt; 1, 0 otherwise: the classic bump, 1 at s = 0, support [−1, 1].
+
 ```python
 sx.standard_bump(s)
 ```
-
-exp(1 − 1/(1 − s²)) for |s| &lt; 1, 0 otherwise: the classic bump, 1 at s = 0, support [−1, 1].
 
 <Example title="standard_bump">
 

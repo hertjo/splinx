@@ -17,11 +17,11 @@ letters, hydrogens on carbon hidden) and the 3D molecule (u = 1): the static sty
 
 ### draw [#draw]
 
+Draw `mol` in the square (x, y, size, size), centred and fitted at every angle.
+
 ```python
 splinx.chem.render.draw(mol: Molecule, x: float, y: float, size: float, style: str = 'ball-and-stick', camera=None, highlight=None, labels=None, color='element', scale: float = 1.0, extent: float | None = None, center=None, render: str = 'vector', highlight_color: str = '#9C9AE8', label_size: float | None = None, ink: str | None = None, res: float = 3.0)
 ```
-
-Draw `mol` in the square (x, y, size, size), centred and fitted at every angle.
 
 `style`: "ball-and-stick", "spacefill", "sticks" or "wireframe" (3D, seen from `camera`: an
 `sx.Camera`, e.g. `sx.orbit(t)`; default az -60°, el 20°), or "skeletal" / "structural" (the 2D drawing,

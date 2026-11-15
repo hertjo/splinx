@@ -21,8 +21,11 @@ with sx.doc("math-prob-graphs-TransportGraph", W, H):
     sx.multi([Z[[a, b]] for a, b in G.edges], stroke=t.major, width=1.2, fill=None)
     sx.poly(Z[route], stroke=t.sky, width=3, fill=None)
     sx.dots(Z, 4, t.ink)
-    for v, (x, y) in enumerate(Z):
-        sx.text(str(v), float(x) + 7, float(y) - 6, 9, t.soft)
+    for v, z in enumerate(Z):  # each number on the side facing away from its edges
+        nb = [b if a == v else a for a, b in G.edges if v in (a, b)]
+        out = sum((z - Z[w]) / np.linalg.norm(z - Z[w]) for w in nb)
+        x, y = z + 12 * out / np.linalg.norm(out)
+        sx.text(str(v), float(x), float(y), 9, t.soft, anchor="center", valign="middle")
     sx.tex(r"shortest path $0 \to 7$: length $%.2f$" % d, 40, 250, 10, t.sky)
 
 # %% grid_graph
@@ -189,5 +192,5 @@ with sx.doc("math-prob-graphs-divergence", W, H):
     for v, (x, y) in enumerate(Z):
         col = t.sky if div[v] > 0 else t.violet if div[v] < 0 else t.panel
         sx.circle(float(x), float(y), 11, fill=col, stroke=t.soft, width=0.8)
-        sx.text("%+g" % div[v] if div[v] else "0", float(x), float(y) + 3.5, 9, t.ink, anchor="center")
+        sx.text("%+g" % div[v] if div[v] else "0", float(x), float(y) + 3.5, 9, t.ink, anchor="center", bg=col)
     sx.text("divergence (out − in) at every node", 40, 24, 10, t.ink)

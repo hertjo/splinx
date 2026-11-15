@@ -7,7 +7,7 @@ description: "Many molecules in one 3D space, seen through a moving eye"
 
 Module `splinx.chem.world`
 
-a crowd of molecules at different depths, faded into
+Many molecules in one 3D space, seen through a moving eye: a crowd of molecules at different depths, faded into
 the background with distance (fog), a star field of tiny atoms and a floor grid, drawn back to front across all
 molecules, the eye orthographic or in perspective (a fly-through)::
 
@@ -30,13 +30,13 @@ its molecules become the world's first items and the eye it returns sees them ex
 
 ### Eye [#eye-c]
 
-```python
-class sx.Eye(target: tuple = (0.0, 0.0, 0.0), az: float = -90.0, el: float = 30.0, scale: float = 20.0, distance: float | None = None, shift: tuple = (0.0, 0.0)) -> None
-```
-
 Where a `World` is seen from: looking at `target` (Å) from azimuth `az` and elevation `el`
 (degrees, as `Camera`), `scale` pt per Å at the target, from `distance` Å away (None:
 orthographic, everything at the target's scale), the picture moved by `shift` (pt).
+
+```python
+class sx.Eye(target: tuple = (0.0, 0.0, 0.0), az: float = -90.0, el: float = 30.0, scale: float = 20.0, distance: float | None = None, shift: tuple = (0.0, 0.0)) -> None
+```
 
 <Example title="Eye">
 
@@ -62,13 +62,13 @@ with sx.doc("chem-world-Eye", 540, 200):
 
 ### World [#world-c]
 
-```python
-class sx.World(background: str = '#08072A', fog=(8.0, 70.0), haze: float = 0.85, near: float = 3.0)
-```
-
 Molecules in one space (see the module). `background`: what the fog fades to (the page's colour);
 `fog`: (start, end) Å behind the eye's target where molecules begin to fade and are faded by `haze`
 (0–1); `near`: Å in front of the eye within which atoms fade out (perspective eyes).
+
+```python
+class sx.World(background: str = '#08072A', fog=(8.0, 70.0), haze: float = 0.85, near: float = 3.0)
+```
 
 <Example title="World">
 
@@ -94,15 +94,15 @@ with sx.doc("chem-world-World", 480, 270):
 
 ### eye_path [#eye_path]
 
-```python
-sx.eye_path(keys, u: float, monotone: bool = False) -> Eye
-```
-
 The eye at u on a smooth path through key eyes `[(u0, Eye), (u1, Eye), …]`: through every key with
 continuous velocity, easing in at the first and out at the last. Two equal keys in a row hold the eye exactly
 (and any value equal on both sides of a key holds on its own); `monotone`: no value overshoots a key either.
 The perspective blends through 1 / distance, so an orthographic eye (`distance=None`) turns smoothly into a
 perspective one.
+
+```python
+sx.eye_path(keys, u: float, monotone: bool = False) -> Eye
+```
 
 <Example title="eye_path">
 
@@ -130,11 +130,11 @@ with sx.doc("chem-world-eye_path", 600, 150):
 
 ### turn [#turn]
 
+The rotation (3×3) by `degrees` about `axis` (right-handed).
+
 ```python
 splinx.chem.world.turn(axis=(0.0, 0.0, 1.0), degrees: float = 0.0) -> np.ndarray
 ```
-
-The rotation (3×3) by `degrees` about `axis` (right-handed).
 
 <Example title="turn">
 

@@ -7,7 +7,7 @@ description: "A built web deck as one self-contained HTML file"
 
 Module `splinx.deck.offline`
 
-the viewer, offline, in any browser.
+A built web deck as one self-contained HTML file: the viewer, offline, in any browser.
 
 ```python
 from splinx.deck.offline import offline_html
@@ -52,11 +52,11 @@ with sx.doc("deck-offline-cache-dir", 460, 90):
 
 ### offline_html [#offline_html]
 
+Write the deck built in `src` (a folder with `manifest.json`, its SVGs and videos) as one HTML file.
+
 ```python
 splinx.deck.offline.offline_html(src: str, out: str, palette=None, fonts: dict | None = None, max_mb: float | None = None, language: str = 'en', quiet: bool = False) -> str
 ```
-
-Write the deck built in `src` (a folder with `manifest.json`, its SVGs and videos) as one HTML file.
 
 <Example title="offline_html">
 

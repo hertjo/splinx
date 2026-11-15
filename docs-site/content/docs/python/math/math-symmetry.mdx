@@ -7,7 +7,7 @@ description: "Groups and symmetry"
 
 Module `splinx.math.symmetry`
 
-the dihedral groups as the symmetries of regular polygons (elements, composition, the Cayley
+Groups and symmetry: the dihedral groups as the symmetries of regular polygons (elements, composition, the Cayley
 table, partial motions for animation), Cayley graphs, the five Platonic solids with their rotation axes, drawn shaded
 in a 3D scene, and wallpaper patterns: one motif repeated by a plane symmetry group.
 
@@ -23,12 +23,12 @@ tiles = sm.wallpaper("p4m", motif, (6, 4))   # copies of the motif's points unde
 
 ### Dihedral [#dihedral-c]
 
+The dihedral group of order 2n: the symmetries of a regular n-gon. Elements 0 … n−1 are the rotations rᵏ (by
+360k/n degrees), n … 2n−1 the reflections s rᵏ (s the reflection in the x axis, applied after rᵏ).
+
 ```python
 class sx.Dihedral(n: int)
 ```
-
-The dihedral group of order 2n: the symmetries of a regular n-gon. Elements 0 … n−1 are the rotations rᵏ (by
-360k/n degrees), n … 2n−1 the reflections s rᵏ (s the reflection in the x axis, applied after rᵏ).
 
 <Example title="Dihedral">
 
@@ -68,13 +68,13 @@ with sx.doc("math-symmetry-Dihedral", 480, 270):
 
 ### cayley_graph [#cayley_graph]
 
-```python
-sx.cayley_graph(group: Dihedral, generators=('r', 's'), radius: float = 1.0)
-```
-
 The Cayley graph of a dihedral group for these generators (names): `(nodes, edges)`, nodes (order, 2)
 positions (the rotations on an outer circle, the reflections on an inner one, so rᵏ and s rᵏ face each other),
 edges a list of (from, to, generator).
+
+```python
+sx.cayley_graph(group: Dihedral, generators=('r', 's'), radius: float = 1.0)
+```
 
 <Example title="cayley_graph">
 
@@ -95,7 +95,8 @@ with sx.doc("math-symmetry-cayley_graph", 480, 270):
         if name == "r":
             sx.arrow(p + (q - p) * 0.2, p + (q - p) * 0.8, col=t.sky, w=1.3)
         elif g < h:
-            sx.line(*p, *q, stroke=t.lilac, width=1.1)
+            u = (q - p) / np.hypot(*(q - p))
+            sx.line(*(p + 12 * u), *(q - 12 * u), stroke=t.lilac, width=1.1)   # from rim to rim
     for g, p in enumerate(pos):
         sx.circle(*p, 12, fill=t.panel, stroke=t.sky if g < D.n else t.violet, width=1.2)
         sx.tex(f"${D.tex_names[g]}$", p[0], p[1] + 4, 9, t.ink, anchor="center")
@@ -110,13 +111,13 @@ with sx.doc("math-symmetry-cayley_graph", 480, 270):
 
 ### draw_polyhedron [#draw_polyhedron]
 
-```python
-sx.draw_polyhedron(S, V, F, R=None, center=(0, 0, 0), size: float = 1.0, col: str | None = None, edge: str | None = None, w: float = 1.2, light=(0.35, -0.45, 0.82), opacity: float = 96, glow=None)
-```
-
 Draw a polyhedron (vertices `V`, faces `F`) in the 3D scene `S`: rotated by `R`, scaled by `size`
 about `center`, faces back to front (painter's order), shaded by their angle to `light` in `col`, edges in
 `edge`.
+
+```python
+sx.draw_polyhedron(S, V, F, R=None, center=(0, 0, 0), size: float = 1.0, col: str | None = None, edge: str | None = None, w: float = 1.2, light=(0.35, -0.45, 0.82), opacity: float = 96, glow=None)
+```
 
 <Example title="draw_polyhedron">
 
@@ -143,11 +144,11 @@ with sx.doc("math-symmetry-draw_polyhedron", 480, 200):
 
 ### rotate_about [#rotate_about]
 
+The 3 × 3 rotation by `angle` (radians) about `axis` (Rodrigues).
+
 ```python
 sx.rotate_about(axis, angle: float) -> np.ndarray
 ```
-
-The 3 × 3 rotation by `angle` (radians) about `axis` (Rodrigues).
 
 <Example title="rotate_about">
 
@@ -176,12 +177,12 @@ with sx.doc("math-symmetry-rotate_about", 480, 270):
 
 ### rotation_axes [#rotation_axes]
 
+The rotation axes of a Platonic solid: `{k: [unit axes]}` for its k-fold axes (through vertices, face centres
+and edge midpoints; each axis once).
+
 ```python
 sx.rotation_axes(name: str) -> dict
 ```
-
-The rotation axes of a Platonic solid: `{k: [unit axes]}` for its k-fold axes (through vertices, face centres
-and edge midpoints; each axis once).
 
 <Example title="rotation_axes">
 
@@ -212,13 +213,13 @@ with sx.doc("math-symmetry-rotation_axes", 480, 270):
 
 ### wallpaper [#wallpaper]
 
-```python
-sx.wallpaper(group: str, motif, cells=(5, 4)) -> list[np.ndarray]
-```
-
 The copies of `motif` (an (m, 2) polygon in cell units, around the origin) under the wallpaper `group`
 over a patch of `cells` lattice cells: a list of (m, 2) arrays (the point group's images of the motif, then
 their translates). Reflections reverse a copy's orientation, so a chiral motif shows which copies are mirrored.
+
+```python
+sx.wallpaper(group: str, motif, cells=(5, 4)) -> list[np.ndarray]
+```
 
 <Example title="wallpaper">
 

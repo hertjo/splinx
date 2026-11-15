@@ -7,16 +7,16 @@ description: "A printable swatch sheet of a deck palette"
 
 Module `splinx.deck.sheet`
 
-the roles with their hex values, the figure colours, the logo colours
+A printable swatch sheet of a deck palette: the roles with their hex values, the figure colours, the logo colours
 it was inferred from, a miniature slide, and the contrast checks. PNG, or PDF by the extension (Pillow only).
 
 ### preview [#preview]
 
+Draw the sheet of palette `p` to `path` (`.png` or `.pdf`) and return the path.
+
 ```python
 splinx.deck.sheet.preview(p, path: str, title: str | None = None, scale: float = 1.0) -> str
 ```
-
-Draw the sheet of palette `p` to `path` (`.png` or `.pdf`) and return the path.
 
 <Example title="preview">
 

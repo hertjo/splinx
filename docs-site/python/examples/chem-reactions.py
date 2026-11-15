@@ -19,6 +19,7 @@ rxn = chem.Reaction([chem.example("hydroxide"), chem.example("bromomethane")],
                     [chem.example("methanol"), chem.example("bromide")], above="H₂O", name="SN2")
 ch = rxn.changes()  # the bonds the atom mapping says break and form
 with sx.doc("chem-reactions-Reaction", 560, 200):
+    # lint-ok: the lone-pair dots the chem library draws touch their atom's symbol box, as textbooks draw them
     rxn.place(20, 20, 520, lone_pairs=True)
     rxn.draw()
     m = rxn.reactant(1)  # bromomethane as placed: its atoms' page positions

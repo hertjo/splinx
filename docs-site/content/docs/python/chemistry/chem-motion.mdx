@@ -7,7 +7,7 @@ description: "A reaction scheme animated the way a lecture animates it"
 
 Module `splinx.chem.motion`
 
-the reaction happens in place, then the product
+A reaction scheme animated the way a lecture animates it: the reaction happens in place, then the product
 moves to its side of the arrow.
 
 1. **In place.** The reactants slide together where they are drawn (each along a small arc) while the bonds that
@@ -26,11 +26,11 @@ first frame is the reactants' drawing and the last the whole scheme.
 
 ### ReactionMorph [#reactionmorph-c]
 
+`sx.play(rxn.animate())`: see `animate`.
+
 ```python
 class splinx.chem.motion.ReactionMorph(rxn, keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None, label: str | None = None, lane: str | None = None, ts: bool = False)
 ```
-
-`sx.play(rxn.animate())`: see `animate`.
 
 <Example title="ReactionMorph">
 

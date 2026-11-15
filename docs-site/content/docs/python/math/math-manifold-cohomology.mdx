@@ -7,7 +7,7 @@ description: "Pictures for cohomology"
 
 Module `splinx.math.manifold.cohomology`
 
-commutative diagrams and exact sequences whose nodes and arrows light up, a token that
+Pictures for cohomology: commutative diagrams and exact sequences whose nodes and arrows light up, a token that
 rides a diagram chase, and integration along the fibre of M × R.
 
 ```python
@@ -20,14 +20,14 @@ fib = mf.FibreIntegral(P, w(x, t), e(t)); sx.add(fib); sx.play(fib.to(1)); sx.pl
 
 ### Diagram [#diagram-c]
 
-```python
-class sx.Diagram(nodes: dict, arrows=(), size: float = 12.0, gap: float = 13.0, colors=None, arrow_size: float = 9.0, curve: dict | None = None)
-```
-
 Nodes `{key: (x, y, label)}` (pt, LaTeX) and arrows `[(from, to, label)]` (label may be None or "") as a
 drawing function. Every node and arrow has a glow Value in `D.glow` (keys: node keys and `"a>b"`):
 `light(key)` / `dim(key)` animate it; lit items are drawn in `pos` and bold. `gap`: the space arrows
 leave around nodes (pt). `colors`: per key, the colour when lit.
+
+```python
+class sx.Diagram(nodes: dict, arrows=(), size: float = 12.0, gap: float = 13.0, colors=None, arrow_size: float = 9.0, curve: dict | None = None)
+```
 
 <Example title="Diagram">
 
@@ -41,7 +41,7 @@ nodes = {"Ak": (70, 50, r"$A^k$"), "Bk": (180, 50, r"$B^k$"), "Ck": (290, 50, r"
          "Ak1": (70, 150, r"$A^{k+1}$"), "Bk1": (180, 150, r"$B^{k+1}$"), "Ck1": (290, 150, r"$C^{k+1}$")}
 arrows = [("Ak", "Bk", r"$i$"), ("Bk", "Ck", r"$j$"), ("Ak1", "Bk1", r"$i$"), ("Bk1", "Ck1", r"$j$"),
           ("Ak", "Ak1", r"$d$"), ("Bk", "Bk1", r"$d$"), ("Ck", "Ck1", r"$d$")]
-D = mf.Diagram(nodes, arrows, size=14)
+D = mf.Diagram(nodes, arrows, size=14, gap=24)   # gap: room round each node, wide enough for A^{k+1}
 with sx.doc("manifold-diagram", 360, 200):
     sx.background(t.bg)
     D()   # a drawing function: call it on a page, or sx.add(D) in an animation
@@ -54,13 +54,13 @@ with sx.doc("manifold-diagram", 360, 200):
 
 ### DiagramToken [#diagramtoken-c]
 
-```python
-class sx.DiagramToken(diagram: Diagram, path, labels=None, r: float = 4.0, label_size: float = 10.0, offset=(10.0, -10.0))
-```
-
 A dot riding a diagram chase: it sits on `path[0]` and `go(k)` moves it (smoothly, along straight
 lines) to `path[k]`; `labels[i]` is shown next to it while it is at (or past) node i — the element of that
 group it stands for. Trail: the visited segments stay drawn in `pos`.
+
+```python
+class sx.DiagramToken(diagram: Diagram, path, labels=None, r: float = 4.0, label_size: float = 10.0, offset=(10.0, -10.0))
+```
 
 <Example title="DiagramToken">
 
@@ -91,15 +91,15 @@ sx.Anim("manifold-diagram-token", 360, 200, fps=20).mp4()
 
 ### FibreIntegral [#fibreintegral-c]
 
-```python
-class sx.FibreIntegral(P, w, e=None, n: int = 120, profile_height: float = 30.0)
-```
-
 Integration along the fibre of M × R → M for a compactly supported top form w(x, t) dx∧dt on a strip
 (plot `P`: x horizontal over M, t vertical over R): `stage` (a Value; `to`) 0 → 1 squeezes the blob onto
 the base line as the profile π_*w(x) = ∫ w(x, t) dt (drawn as a curve under the strip); 1 → 2 spreads that
 profile back up along the fixed bump e(t) (∫ e = 1), giving e_*π_*w; the difference w − e_*π_*w has zero
 integral on every fibre, so it is d of something compactly supported.
+
+```python
+class sx.FibreIntegral(P, w, e=None, n: int = 120, profile_height: float = 30.0)
+```
 
 <Example title="FibreIntegral">
 

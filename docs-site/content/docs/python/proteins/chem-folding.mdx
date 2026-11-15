@@ -7,7 +7,7 @@ description: "Protein folding as a structure-based (G\u014d) model"
 
 Module `splinx.chem.folding`
 
-a chain of Cα beads that folds from a random coil into a known
+Protein folding as a structure-based (Gō) model: a chain of Cα beads that folds from a random coil into a known
 native structure, simulated offline in numpy in seconds::
 
 ```python
@@ -41,14 +41,14 @@ folded, the one with the median folding time is kept, from the coil to a stretch
 
 ### FoldHBonds [#foldhbonds-c]
 
-```python
-class splinx.chem.folding.FoldHBonds(pairs, kind, d0, formed)
-```
-
 The backbone hydrogen bonds of a folding's native structure and which of them are made per frame
 (`f.hbonds()`): `pairs` (m, 2) residues i &lt; j of the segment (a pair bonded both ways, as across an
 antiparallel sheet, once), `kind` (m,) "H" (within a helix, i → i + 3 … 5), "E" (across strands) or "T"
 (turns, caps), `d0` (m,) the native Cα–Cα distances (Å), `formed` (F, m).
+
+```python
+class splinx.chem.folding.FoldHBonds(pairs, kind, d0, formed)
+```
 
 The bonds are found in the native structure's own atoms as DSSP finds them (the N–H … O=C electrostatic energy
 below −0.5 kcal/mol; residues three or more apart). A folding trajectory has only Cα positions, so whether a
@@ -92,16 +92,16 @@ with sx.doc("chem-fold-hbonds", W, H):
 
 ### Folding [#folding-c]
 
-```python
-class sx.Folding(protein, native, ca, time, energy, contacts, folded, T, params)
-```
-
 A folding trajectory (see the module): `protein` (the native `Protein`), `native`
 (n, 3) its Cα, `ca` (F, n, 3) per frame aligned onto it (frames continuous: no rotation jumps while the chain
 is a coil), `time` (F,) in τ, `q`, `rmsd`, `rg`, `energy` (F,), `contacts` (k, 2) native residue
 pairs and `formed` (F, k), `ss` (F, n) secondary structure from the Cα trace per frame (with hysteresis:
 no flicker), `native_ss` that of the native Cα trace, `folded` the frame from which it stays folded, `T`
 the temperature (ε / k_B), `params` everything the run depended on.
+
+```python
+class sx.Folding(protein, native, ca, time, energy, contacts, folded, T, params)
+```
 
 <Example title="Folding">
 
@@ -142,10 +142,6 @@ with sx.doc("chem-folding", W, H):
 
 ### fold [#fold]
 
-```python
-sx.fold(source, frames: int = 400, temperature: float | None = None, seed: int = 1, replicas: int = 8, steps: int | None = None, dt: float = 0.01, gamma: float = 0.5, tail: float = 0.25, cache: bool = True, chain: str | None = None) -> Folding
-```
-
 Fold a protein from a random coil into its native structure with the Cα structure-based model (see the
 module); returns a `Folding`. `source`: a `Protein`, a PDB ID or a file (the first
 chain, or `chain`; its first unbroken segment). `frames`: how many frames to keep, evenly in time from the
@@ -153,6 +149,10 @@ coil to `tail` × the folding time after the chain has folded. `temperature` (ε
 estimate of the folding temperature from the contacts per residue): lower folds faster and more directly;
 `replicas` run at once (the one with the median folding time is kept); `steps` per chunk (default 2500 per
 residue; up to six chunks run until a replica folds) of `dt` τ with friction `gamma`. Cached (`cache=False`: always run).
+
+```python
+sx.fold(source, frames: int = 400, temperature: float | None = None, seed: int = 1, replicas: int = 8, steps: int | None = None, dt: float = 0.01, gamma: float = 0.5, tail: float = 0.25, cache: bool = True, chain: str | None = None) -> Folding
+```
 
 <Example title="fold">
 

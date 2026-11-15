@@ -7,7 +7,7 @@ description: "Placing drawings relative to each other"
 
 Module `splinx.layout`
 
-groups, rows and columns, beside, aligned, at an edge.
+Placing drawings relative to each other: groups, rows and columns, beside, aligned, at an edge.
 
 ```python
 title = lambda: sx.tex(r"$f(x) = x^2$", 0, 0, 20)
@@ -25,12 +25,12 @@ the app, a LaTeX label placed this way is not a live equation).
 
 ### align_to [#align_to]
 
+`obj` moved across so that its `edge` (`"left"`, `"right"`, `"top"`, `"bottom"`, or
+`"center x"` / `"center y"`) lines up with the same edge of `target`.
+
 ```python
 sx.align_to(obj, target, edge: str = 'left')
 ```
-
-`obj` moved across so that its `edge` (`"left"`, `"right"`, `"top"`, `"bottom"`, or
-`"center x"` / `"center y"`) lines up with the same edge of `target`.
 
 <Example title="align_to">
 
@@ -52,13 +52,13 @@ with sx.doc("layout-align-to", 320, 140):
 
 ### arrange [#arrange]
 
-```python
-sx.arrange(*objs, direction: str = 'right', buff: float = 8.0, align: str = 'center', at=None)
-```
-
 `objs` in a row (`direction="right"`/`"left"`) or a column (`"below"`/`"above"`), `buff` pt
 apart, lined up by `align` (see `next_to`); the first stays where it is unless `at=(x, y)` puts the
 centre of the whole there. Returns the placed drawing functions, in order.
+
+```python
+sx.arrange(*objs, direction: str = 'right', buff: float = 8.0, align: str = 'center', at=None)
+```
 
 <Example title="arrange">
 
@@ -80,12 +80,12 @@ with sx.doc("layout-arrange", 320, 150):
 
 ### grid [#grid]
 
+`objs` in a grid of `cols` columns, each centred in a cell as big as the biggest drawing (or `cell=(w,
+h)`), `buff` pt between cells; the grid's top-left at the first drawing's, or its centre at `at`.
+
 ```python
 sx.grid(objs, cols: int, buff: float = 8.0, at=None, cell=None)
 ```
-
-`objs` in a grid of `cols` columns, each centred in a cell as big as the biggest drawing (or `cell=(w,
-h)`), `buff` pt between cells; the grid's top-left at the first drawing's, or its centre at `at`.
 
 <Example title="grid">
 
@@ -105,11 +105,11 @@ with sx.doc("layout-grid", 320, 140):
 
 ### group [#group]
 
+One drawing function that draws all of `objs` in order (animate or place them together).
+
 ```python
 sx.group(*objs)
 ```
-
-One drawing function that draws all of `objs` in order (animate or place them together).
 
 <Example title="group">
 
@@ -131,12 +131,12 @@ with sx.doc("layout-group", 320, 130):
 
 ### move_to [#move_to]
 
+`obj` moved so that its centre (or the point `anchor` of its box: `"left"`, `"top right"`…) is
+at `point`; `point` may be another drawing (its centre).
+
 ```python
 sx.move_to(obj, point, anchor: str = 'center')
 ```
-
-`obj` moved so that its centre (or the point `anchor` of its box: `"left"`, `"top right"`…) is
-at `point`; `point` may be another drawing (its centre).
 
 <Example title="move_to">
 
@@ -158,13 +158,13 @@ with sx.doc("layout-move-to", 320, 140):
 
 ### next_to [#next_to]
 
-```python
-sx.next_to(obj, target, direction: str = 'right', buff: float = 6.0, align: str = 'center')
-```
-
 `obj` beside `target` (a drawing, a Drawing or a box `(x0, y0, x1, y1)`): `direction` `"right"`,
 `"left"`, `"above"` or `"below"`, `buff` pt apart; `align` lines up their `"center"`s or, across
 the direction, their `"top"`/`"bottom"` (left/right) or `"left"`/`"right"` (above/below) edges.
+
+```python
+sx.next_to(obj, target, direction: str = 'right', buff: float = 6.0, align: str = 'center')
+```
 
 <Example title="next_to">
 
@@ -185,11 +185,11 @@ with sx.doc("layout-next-to", 320, 140):
 
 ### rotate [#rotate]
 
+`obj` turned `angle` degrees (clockwise on the page) about its centre, a point of its box or a point.
+
 ```python
 sx.rotate(obj, angle: float, about: str | tuple = 'center')
 ```
-
-`obj` turned `angle` degrees (clockwise on the page) about its centre, a point of its box or a point.
 
 <Example title="rotate">
 
@@ -209,11 +209,11 @@ with sx.doc("layout-rotate", 320, 160):
 
 ### scale [#scale]
 
+`obj` scaled `k` times about its centre, a point of its box (`"top left"`…) or a point.
+
 ```python
 sx.scale(obj, k: float, about: str | tuple = 'center')
 ```
-
-`obj` scaled `k` times about its centre, a point of its box (`"top left"`…) or a point.
 
 <Example title="scale">
 
@@ -234,11 +234,11 @@ with sx.doc("layout-scale", 320, 130):
 
 ### shift [#shift]
 
+`obj` moved by `(dx, dy)` pt.
+
 ```python
 sx.shift(obj, dx: float = 0.0, dy: float = 0.0)
 ```
-
-`obj` moved by `(dx, dy)` pt.
 
 <Example title="shift">
 
@@ -257,12 +257,12 @@ with sx.doc("layout-shift", 320, 130):
 
 ### to_edge [#to_edge]
 
+`obj` moved to an edge or corner of the canvas (`"top"`, `"left"`, `"bottom right"`…), `buff` pt
+in; `canvas=(W, H)` (default: the figure being drawn).
+
 ```python
 sx.to_edge(obj, edge: str = 'top', buff: float = 10.0, canvas=None)
 ```
-
-`obj` moved to an edge or corner of the canvas (`"top"`, `"left"`, `"bottom right"`…), `buff` pt
-in; `canvas=(W, H)` (default: the figure being drawn).
 
 <Example title="to_edge">
 

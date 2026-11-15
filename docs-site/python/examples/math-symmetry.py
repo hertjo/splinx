@@ -46,7 +46,8 @@ with sx.doc("math-symmetry-cayley_graph", 480, 270):
         if name == "r":
             sx.arrow(p + (q - p) * 0.2, p + (q - p) * 0.8, col=t.sky, w=1.3)
         elif g < h:
-            sx.line(*p, *q, stroke=t.lilac, width=1.1)
+            u = (q - p) / np.hypot(*(q - p))
+            sx.line(*(p + 12 * u), *(q - 12 * u), stroke=t.lilac, width=1.1)   # from rim to rim
     for g, p in enumerate(pos):
         sx.circle(*p, 12, fill=t.panel, stroke=t.sky if g < D.n else t.violet, width=1.2)
         sx.tex(f"${D.tex_names[g]}$", p[0], p[1] + 4, 9, t.ink, anchor="center")

@@ -119,7 +119,7 @@ with sx.doc("parse-path", 300, 140):
         sx.circle(*s[0], 3, fill="#E8862A", stroke=None)
         sx.circle(*s[1], 2, fill="#9FD3F5", stroke=None)
         sx.circle(*s[2], 2, fill="#9FD3F5", stroke=None)
-    sx.text(f"{len(segs)} cubic segments", 150, 132, 10, "#6C6A8E", anchor="center")
+    sx.text(f"{len(segs)} cubic segments", 290, 20, 10, "#6C6A8E", anchor="right")
 
 # %% path_d
 import numpy as np

@@ -62,7 +62,7 @@ with sx.doc("manifold-stereographic", 420, 250):
         x = N.phi(p)
         P.line(x[:, 0], x[:, 1], col=t.soft, w=0.5, decimate=False)
     S.dots([0], [0], [1], r=3, col=t.ink)
-    sx.text("north pole: sent to infinity", 100, 222, 9, t.soft, anchor="center")
+    sx.text("north pole: sent to infinity", 100, 236, 9, t.soft, anchor="center")
     sx.tex(r"$\varphi_N(p) = \dfrac{(p_1, p_2)}{1 - p_3}$", 315, 228, 10, t.ink, "center")
 
 # %% angle_chart

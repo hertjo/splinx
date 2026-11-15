@@ -7,7 +7,7 @@ description: "Moser's trick on the flat torus T\u00b2 = R\u00b2/Z\u00b2"
 
 Module `splinx.math.manifold.moser`
 
-two area forms ω₀ = dx∧dy and ω₁ = f dx∧dy with the same total
+Moser's trick on the flat torus T² = R²/Z²: two area forms ω₀ = dx∧dy and ω₁ = f dx∧dy with the same total
 area are joined by ω_t = (1 − t)ω₀ + tω₁; with dτ = ω₁ − ω₀ and the vector fields X_t defined by ι_\{X_t\}ω_t = −τ,
 the flow ψ_t satisfies ψ_t*ω_t = ω₀. Concretely τ = ∂ₓφ dy − ∂ᵧφ dx with Δφ = f − 1 (solved by FFT), and
 X_t = −∇φ / ((1 − t) + t f).
@@ -21,13 +21,13 @@ view = mf.MoserView(P, m, k=10); sx.add(view); sx.play(view.run(1))
 
 ### MoserFlow [#moserflow-c]
 
-```python
-class sx.MoserFlow(f, n: int = 64, steps: int = 60)
-```
-
 Moser's isotopy on the flat torus for the density `f` (a function of (x, y) arrays, periodic on [0, 1)²,
 positive). It is normalised to mean 1. `n`: the FFT grid. `X(x, y, t)`: the Moser vector field;
 `positions(P0, t)`: the flow ψ_t; `density(x, y, t)` = (1 − t) + t f.
+
+```python
+class sx.MoserFlow(f, n: int = 64, steps: int = 60)
+```
 
 <Example title="MoserFlow">
 
@@ -65,13 +65,13 @@ with sx.doc("manifold-moser-flow", 380, 230):
 
 ### MoserView [#moserview-c]
 
-```python
-class sx.MoserView(P, flow: MoserFlow, k: int = 10, sub: int = 10, raster: int = 128, tiles: bool = True, width: float = 0.8)
-```
-
 Moser's flow on the plot `P` (window [0, 1]²): the density f as a raster (or ω_t with `live_density`),
 and a k×k grid of equal ω₀-squares carried by ψ_t (`time`, a Value; `run`) — crowding where f is large, every
 image cell holding the same ω₁-mass at t = 1. `tiles`: fill the cells alternately for a checkerboard.
+
+```python
+class sx.MoserView(P, flow: MoserFlow, k: int = 10, sub: int = 10, raster: int = 128, tiles: bool = True, width: float = 0.8)
+```
 
 <Example title="MoserView">
 

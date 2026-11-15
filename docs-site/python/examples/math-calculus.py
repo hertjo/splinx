@@ -33,7 +33,7 @@ with sx.doc("math-calculus-derivative", 420, 240):
     sm.fplot(P, lambda x: sm.derivative(f, x, n=2), color=t.violet, width=1.2)   # f''
     sx.tex(r"$f$", P.X(1.35), P.Y(1.95), 11, t.ink, anchor="center")
     sx.tex(r"$f'$", P.X(0.5), P.Y(2.2), 11, t.sky, anchor="center")
-    sx.tex(r"$f''$", P.X(1.05), P.Y(-2.2), 11, t.violet, anchor="center")
+    sx.tex(r"$f''$", P.X(1.75), P.Y(-2.0), 11, t.violet, anchor="center")
     sx.text(f"f'(0) = {sm.derivative(f, 0.0):.6f}", 28, 36, 10, t.soft)
 
 # %% Tangent

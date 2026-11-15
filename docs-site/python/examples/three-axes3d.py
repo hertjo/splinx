@@ -11,4 +11,4 @@ with sx.doc("three-axes3d-threedaxes", 320, 260):
     S.sphere((0, 0, 0), 1.0, color="#3B5BDB", n=28)
     S.place()
     S.axes(planes="xy", size=7)                         # ticks, numbers, names and the xy grid
-    S.lines([(1.6 * np.cos(4 * T), 1.6 * np.sin(4 * T), T)], "#E8862A", 1.2)   # a helix, cut where hidden
+    S.lines([(1.6 * np.cos(4 * T + 0.5), 1.6 * np.sin(4 * T + 0.5), T)], "#E8862A", 1.2)   # a helix, cut where hidden

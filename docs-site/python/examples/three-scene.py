@@ -61,4 +61,4 @@ with sx.doc("three-scene-camera-path", 340, 200):
     for t, c in keys:
         P.dots([t], [c.az], r=3, col="#3B5BDB")
         P.dots([t], [c.el], r=3, col="#E8862A")
-    sx.legend([("azimuth", "#3B5BDB", "line"), ("elevation", "#E8862A", "line")], 230, 150)
+    sx.legend([("azimuth", "#3B5BDB", "line"), ("elevation", "#E8862A", "line")], 200, 10, row=True)

@@ -7,7 +7,7 @@ description: "Dynamics, chaos and fractals"
 
 Module `splinx.math.dynamics`
 
-escape-time fractals (the Mandelbrot set and Julia sets) with smooth colouring and
+Dynamics, chaos and fractals: escape-time fractals (the Mandelbrot set and Julia sets) with smooth colouring and
 deep zooms, the logistic map's cobweb and bifurcation diagram, strange attractors integrated for many particles at
 once, and iterated function systems.
 
@@ -29,13 +29,13 @@ doubles hold about 13 digits, so zooms stop below a width of about 1e-12.
 
 ### Cobweb [#cobweb-c]
 
-```python
-class sx.Cobweb(P, f, x0: float, steps: int = 40)
-```
-
 The cobweb plot of x ↦ f(x) from `x0` on plot `P`: the graph, the diagonal y = x and the staircase
 (x₀, x₀) → (x₀, x₁) → (x₁, x₁) → … `draw(upto)` shows `upto` steps (a float reveals the next one partway,
 for animations); `orbit` is x₀, x₁, …
+
+```python
+class sx.Cobweb(P, f, x0: float, steps: int = 40)
+```
 
 <Example title="Cobweb">
 
@@ -58,13 +58,13 @@ with sx.doc("math-dynamics-Cobweb", 480, 270):
 
 ### attractor_trails [#attractor_trails]
 
-```python
-sx.attractor_trails(S, path, upto: int | None = None, length: int = 400, colors=None, w: float = 1.4, glow=True, pieces: int = 6, head: float | None = 3.0)
-```
-
 Trails of `path` ((steps + 1, n, 3) from `trajectories`) in the 3D scene `S`: each particle's last
 `length` steps up to step `upto` (default the end), fading towards the tail in `pieces` parts, with a dot
 of radius `head` at its head. `colors`: one per particle (default the theme's sky, lilac, violet in turn).
+
+```python
+sx.attractor_trails(S, path, upto: int | None = None, length: int = 400, colors=None, w: float = 1.4, glow=True, pieces: int = 6, head: float | None = 3.0)
+```
 
 <Example title="attractor_trails">
 
@@ -89,11 +89,11 @@ with sx.doc("math-dynamics-attractor_trails", 480, 270):
 
 ### bifurcation [#bifurcation]
 
+Draw `bifurcation_rgb` over `P`'s window as one image.
+
 ```python
 sx.bifurcation(P, f=None, name: str = 'bifurcation', **options)
 ```
-
-Draw `bifurcation_rgb` over `P`'s window as one image.
 
 <Example title="bifurcation">
 
@@ -115,14 +115,14 @@ with sx.doc("math-dynamics-bifurcation", 480, 270):
 
 ### bifurcation_rgb [#bifurcation_rgb]
 
-```python
-sx.bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = 'auto', gamma: float = 0.5, stops=None) -> np.ndarray
-```
-
 The bifurcation diagram over `P`'s window as RGB uint8: for each column's parameter r (x axis), where the
 orbit of x ↦ f(r, x) settles (y axis), as a density (bg → deep → violet → sky → lilac, `gamma` brightens the
 faint parts). `f(r, x)` defaults to the logistic map; every column is iterated at once, `seeds` orbits
 each, `transient` steps dropped and `keep` steps counted.
+
+```python
+sx.bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = 'auto', gamma: float = 0.5, stops=None) -> np.ndarray
+```
 
 <Example title="bifurcation_rgb">
 
@@ -147,12 +147,12 @@ with sx.doc("math-dynamics-bifurcation_rgb", 480, 270):
 
 ### complex_window [#complex_window]
 
+`(xlim, ylim)` of the complex window `width` wide around `center` with this width : height `aspect`
+(`sx.Plot(x0, y0, w, h, *sm.complex_window(c, width, w / h))`).
+
 ```python
 sx.complex_window(center: complex, width: float, aspect: float = 1.7777777777777777) -> tuple[tuple[float, float], tuple[float, float]]
 ```
-
-`(xlim, ylim)` of the complex window `width` wide around `center` with this width : height `aspect`
-(`sx.Plot(x0, y0, w, h, *sm.complex_window(c, width, w / h))`).
 
 <Example title="complex_window">
 
@@ -179,14 +179,14 @@ with sx.doc("math-dynamics-complex_window", 480, 270):
 
 ### escape_time [#escape_time]
 
-```python
-sx.escape_time(z0, c, iters: int = 200, bailout: float = 1000.0, interior_check: bool = False) -> np.ndarray
-```
-
 Smooth escape counts of z ↦ z² + c from `z0` (arrays broadcast together): `k + 1 − log₂ log |z|` at the
 first k where |z| passes `bailout`, NaN for points that stay bounded for `iters` steps. Only the points
 still bounded are iterated; `interior_check` skips the Mandelbrot set's main cardioid and period-2 bulb (for
 z0 = 0), where most of the time would otherwise go.
+
+```python
+sx.escape_time(z0, c, iters: int = 200, bailout: float = 1000.0, interior_check: bool = False) -> np.ndarray
+```
 
 <Example title="escape_time">
 
@@ -214,11 +214,11 @@ with sx.doc("math-dynamics-escape_time", 480, 270):
 
 ### fractal [#fractal]
 
+Draw `fractal_rgb` over `P`'s window as one image (quick enough for every frame of a zoom).
+
 ```python
 sx.fractal(P, kind: str = 'mandelbrot', c: complex = (-0.8+0.156j), name: str = 'fractal', **options)
 ```
-
-Draw `fractal_rgb` over `P`'s window as one image (quick enough for every frame of a zoom).
 
 <Example title="fractal">
 
@@ -239,16 +239,16 @@ with sx.doc("math-dynamics-fractal", 480, 270):
 
 ### fractal_rgb [#fractal_rgb]
 
-```python
-sx.fractal_rgb(P, kind: str = 'mandelbrot', c: complex = (-0.8+0.156j), iters: int | str = 'auto', res: float | str = 'auto', coloring: str = 'glow', cycle: float | None = None, stops=None, inside: str | None = None) -> np.ndarray
-```
-
 The fractal over `P`'s window as RGB uint8 (rows top to bottom), `res` pixels per pt ("auto": 1 while
 previewing, the render's scale for a file). `kind`: "mandelbrot" (c = each point, z₀ = 0) or "julia" (z₀ = each
 point, this `c`). `coloring`: "glow" (dark far out, brightening towards the set's edge through deep → violet
 → sky → lilac, measured from the frame's own fastest escape so deep zooms stay dark), "density" (the same ramp
 on the raw counts) or "bands" (the count around the theme's loop, `cycle` counts per turn); `inside`: the
 set's colour (default the background).
+
+```python
+sx.fractal_rgb(P, kind: str = 'mandelbrot', c: complex = (-0.8+0.156j), iters: int | str = 'auto', res: float | str = 'auto', coloring: str = 'glow', cycle: float | None = None, stops=None, inside: str | None = None) -> np.ndarray
+```
 
 <Example title="fractal_rgb">
 
@@ -275,13 +275,13 @@ with sx.doc("math-dynamics-fractal_rgb", 480, 270):
 
 ### ifs [#ifs]
 
-```python
-sx.ifs(system, n: int = 100000, seed: int = 0, skip: int = 20) -> np.ndarray
-```
-
 `n` points of an iterated function system's attractor by the chaos game (`system` a name of `IFS`
 or `(maps, probabilities)`), the first `skip` dropped; (n, 2), y up. Many orbits run side by side, so even a
 million points take a moment.
+
+```python
+sx.ifs(system, n: int = 100000, seed: int = 0, skip: int = 20) -> np.ndarray
+```
 
 <Example title="ifs">
 
@@ -307,11 +307,11 @@ with sx.doc("math-dynamics-ifs", 480, 270):
 
 ### logistic [#logistic]
 
+The logistic map x ↦ r x (1 − x) for parameter `r`.
+
 ```python
 sx.logistic(r)
 ```
-
-The logistic map x ↦ r x (1 − x) for parameter `r`.
 
 <Example title="logistic">
 
@@ -341,13 +341,13 @@ with sx.doc("math-dynamics-logistic", 480, 270):
 
 ### trajectories [#trajectories]
 
-```python
-sx.trajectories(system, starts=None, dt: float = 0.005, steps: int = 4000, **params) -> np.ndarray
-```
-
 Trajectories of dX/dt = F(X) by fourth-order Runge–Kutta, every particle at once: `system` a name of
 `SYSTEMS` or a function of (..., 3) arrays; `starts` (n, 3) (default: the system's typical start, one
 particle); `params` go to F (`rho=…` for Lorenz: `r=…`). Returns (steps + 1, n, 3).
+
+```python
+sx.trajectories(system, starts=None, dt: float = 0.005, steps: int = 4000, **params) -> np.ndarray
+```
 
 <Example title="trajectories">
 
@@ -376,12 +376,12 @@ with sx.doc("math-dynamics-trajectories", 480, 270):
 
 ### zoom_width [#zoom_width]
 
+The width at `u` in [0, 1] of a zoom from width `w0` to `w1`: exponential, so every second magnifies by
+the same factor (a linear width would rush the start and crawl at the end).
+
 ```python
 sx.zoom_width(w0: float, w1: float, u: float) -> float
 ```
-
-The width at `u` in [0, 1] of a zoom from width `w0` to `w1`: exponential, so every second magnifies by
-the same factor (a linear width would rush the start and crawl at the end).
 
 <Example title="zoom_width">
 

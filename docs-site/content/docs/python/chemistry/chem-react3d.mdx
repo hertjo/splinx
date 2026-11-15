@@ -7,7 +7,7 @@ description: "A reaction in 3D"
 
 Module `splinx.chem.react3d`
 
-the reactants' atoms moving into the product's, atom for atom, as a function of u in [0, 1]::
+A reaction in 3D: the reactants' atoms moving into the product's, atom for atom, as a function of u in [0, 1]::
 
 ```python
 r = chem.reaction3d(rxn)                 # a chem.reaction, or reaction3d([diene, dienophile], [adduct])
@@ -26,14 +26,14 @@ geometry while bonds formed grow in, bonds broken thin away and double bonds sli
 
 ### Reaction3D [#reaction3d-c]
 
-```python
-class sx.Reaction3D(reactants, products, mapping: dict | None = None, apart: float = 7.0, contact: float = 2.3, twist: float = 35.0, meet: float = 0.5, done: float = 0.8)
-```
-
 Reactants becoming products in 3D (see the module). `molecule`: every atom (the products' atoms first, in
 order, then reactant atoms that no product keeps) with every bond that exists at some u, at the product's
 geometry; `elements`; `reactant[i]`: which reactant atom i comes from (-1: none); `changes`: the bonds
 formed, broken and changed in order as (atom, atom, order before, order after).
+
+```python
+class sx.Reaction3D(reactants, products, mapping: dict | None = None, apart: float = 7.0, contact: float = 2.3, twist: float = 35.0, meet: float = 0.5, done: float = 0.8)
+```
 
 <Example title="Reaction3D">
 
@@ -53,7 +53,8 @@ br = [i for i, e in enumerate(R3.elements) if e == "Br"][0]
 d_co = [np.linalg.norm(R3.positions(t)[c] - R3.positions(t)[o]) for t in u]
 d_cbr = [np.linalg.norm(R3.positions(t)[c] - R3.positions(t)[br]) for t in u]
 with sx.doc("chem-react3d-Reaction3D", 560, 225):
-    chem.draw(R3.molecule_at(0.6), 10, 10, 200, camera=sx.Camera(0, 15), labels="heavy")
+    # lint-ok: chem.draw prints each heavy atom's symbol on its own sphere; the side view keeps O and Br apart
+    chem.draw(R3.molecule_at(0.6), 10, 10, 200, camera=sx.Camera(90, 15), labels="heavy")
     P = sx.Plot(250, 20, 290, 160, (0, 1), (0, 10))
     sx.poly([(P.X(t), P.Y(d)) for t, d in zip(u, d_co)], stroke="#1EAAF3", width=1.8)
     sx.poly([(P.X(t), P.Y(d)) for t, d in zip(u, d_cbr)], stroke="#6B67EE", width=1.8)
@@ -75,14 +76,14 @@ with sx.doc("chem-react3d-Reaction3D", 560, 225):
 
 ### reaction3d [#reaction3d]
 
-```python
-sx.reaction3d(reactants, products=None, mapping: dict | None = None, apart: float = 7.0, contact: float = 2.3, twist: float = 35.0, meet: float = 0.5, done: float = 0.8) -> Reaction3D
-```
-
 The reaction in 3D (see the module): `reactants` a `reaction>` (its atom
 mapping is used) or a list of molecules with `products`; `apart`: Å further apart than in the product at
 u = 0; `contact`: Å the forming bonds are long when the atoms start to move (`meet`); `done`: u at which
 the product is complete; `twist`: degrees the reactants turn into place on the way in.
+
+```python
+sx.reaction3d(reactants, products=None, mapping: dict | None = None, apart: float = 7.0, contact: float = 2.3, twist: float = 35.0, meet: float = 0.5, done: float = 0.8) -> Reaction3D
+```
 
 <Example title="reaction3d">
 

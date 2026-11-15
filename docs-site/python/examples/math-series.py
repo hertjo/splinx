@@ -8,10 +8,10 @@ import splinx.math as sm
 t = sm.math_theme()
 with sx.doc("math-series-PartialSums", 480, 220):
     sx.background(t.bg)
-    L1 = sx.NumberLine(40, 80, 400, (0, 1.0), step=0.25, col=t.soft, size=8)
-    L2 = sx.NumberLine(40, 180, 400, (0, 1.0), step=0.25, col=t.soft, size=8)
-    sm.PartialSums(L1, lambda k: 0.5 ** k, limit=1, n=8)()                       # 1/2 + 1/4 + … creeping up to 1
-    sm.PartialSums(L2, lambda k: (-1) ** (k + 1) / k, limit=np.log(2), limit_label=r"$\ln 2$", n=12)()   # swinging round ln 2
+    L1 = sx.NumberLine(40, 80, 400, (0, 1.0), step=0.25, numbers=[0, 0.25, 0.5, 0.75], col=t.soft, size=8)
+    L2 = sx.NumberLine(40, 180, 400, (0, 1.0), step=0.25, numbers=[0, 0.25, 0.5, 1], col=t.soft, size=8)
+    sm.PartialSums(L1, lambda k: 0.5 ** k, limit=1, limit_label=r"$1$", n=8)()   # 1/2 + 1/4 + … creeping up to 1
+    sm.PartialSums(L2, lambda k: (-1) ** (k + 1) / k, limit=np.log(2), limit_label=r"$\ln 2$", n=12, hop=16)()   # swinging round ln 2
 
 # %% GeometricSquares
 from splinx import draw as sx

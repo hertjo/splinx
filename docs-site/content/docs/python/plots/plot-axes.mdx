@@ -14,14 +14,14 @@ P.implicit(lambda x, y: x**2 + y**2 - 1)              # the curve f(x, y) = 0
 
 ### NumberLine [#numberline-c]
 
-```python
-class sx.NumberLine(x0, y, length, span, step=1.0, numbers=True, tip=False, size=None, col='#1F1F1F', w=1.0, tick=4.0, vertical=False, fmt=None)
-```
-
 A number line from `a` to `b` (`span=(a, b)`), drawn from (x0, y) `length` pt long, horizontal (or
 upwards with `vertical=True`): ticks every `step` (`0`: none), numbers under them (`numbers`: True,
 False or a list of values; `fmt` turns a value into LaTeX), an arrow tip at the far end with `tip=True`.
 Callable: `sx.add(L)` shows it; `n2p` maps a number to its point, `p2n` back.
+
+```python
+class sx.NumberLine(x0, y, length, span, step=1.0, numbers=True, tip=False, size=None, col='#1F1F1F', w=1.0, tick=4.0, vertical=False, fmt=None)
+```
 
 <Example title="NumberLine">
 
@@ -44,12 +44,12 @@ with sx.doc("plot-axes-numberline", 340, 120):
 
 ### contour_lines [#contour_lines]
 
+Polylines (in data coordinates) where the sampled field `F[i, j]` (`i` along `ys`, `j` along
+`xs`) crosses `level`: marching squares, the segments joined into curves.
+
 ```python
 splinx.plot.axes.contour_lines(F, xs, ys, level=0.0)
 ```
-
-Polylines (in data coordinates) where the sampled field `F[i, j]` (`i` along `ys`, `j` along
-`xs`) crosses `level`: marching squares, the segments joined into curves.
 
 <Example title="contour_lines">
 
@@ -78,12 +78,12 @@ with sx.doc("plot-axes-contour-lines", 240, 240):
 
 ### implicit [#implicit]
 
+The curve `f(x, y) = level` in plot `P` (`f` takes numpy arrays), sampled on an `n` × `n` grid
+over the window.
+
 ```python
 splinx.plot.axes.implicit(P, f, level=0.0, col='#1F1F1F', w=1.2, n=160, dash=None)
 ```
-
-The curve `f(x, y) = level` in plot `P` (`f` takes numpy arrays), sampled on an `n` × `n` grid
-over the window.
 
 <Example title="implicit">
 
@@ -105,12 +105,12 @@ with sx.doc("plot-axes-implicit", 300, 262):
 
 ### polar [#polar]
 
+A polar grid about the data origin of plot `P`: `rings` circles out to `rmax` (default: the window's
+half-width), `spokes` rays; `labels`: the angle of each ray in degrees (`"pi"`: in multiples of π).
+
 ```python
 splinx.plot.axes.polar(P, rings=4, spokes=12, rmax=None, col='#9AA0B5', w=0.6, labels=False, size=None, density=120)
 ```
-
-A polar grid about the data origin of plot `P`: `rings` circles out to `rmax` (default: the window's
-half-width), `spokes` rays; `labels`: the angle of each ray in degrees (`"pi"`: in multiples of π).
 
 <Example title="polar">
 

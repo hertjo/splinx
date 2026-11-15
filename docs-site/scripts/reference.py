@@ -194,6 +194,43 @@ def stable(v, key=""):
     return v
 
 
+def clashes(doc: dict, tol: float = 0.5) -> list[str]:
+    """Layout clashes in an inspected document: labels overlapping, a label partly over a filled shape (one fully
+    inside is a box's label, one fully over it its backdrop), a label past the page's edge."""
+    texts, shapes = [], []
+
+    def walk(nodes):
+        for n in nodes:
+            if not n.get("visible", True):
+                continue
+            b = n.get("bounds")
+            if b and n.get("kind") == "Type":
+                texts.append((n.get("name", "")[:24], (b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"])))
+            elif b and n.get("kind") not in ("Layer", "Group") and n.get("fill") not in (None, "None"):
+                shapes.append((b["x"], b["y"], b["x"] + b["width"], b["y"] + b["height"]))
+            walk(n.get("children") or [])
+    walk(doc.get("layers") or [])
+    out = []
+    inter = lambda a, b: (min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1]))  # noqa: E731
+    for i, (na, a) in enumerate(texts):
+        for nb, b in texts[i + 1:]:
+            ix, iy = inter(a, b)
+            if ix > tol and iy > tol:
+                out.append(f"overlap: {na!r} and {nb!r}")
+        area = max(a[2] - a[0], 0) * max(a[3] - a[1], 0)
+        for sh in shapes:
+            ix, iy = inter(a, sh)
+            if area > 0 and ix > tol and iy > tol and 0.08 < ix * iy / area < 0.92:
+                out.append(f"covered: {na!r} lies partly over a shape")
+                break
+    for ab in (doc.get("artboards") or [])[:1]:
+        page = (ab["x"], ab["y"], ab["x"] + ab["width"], ab["y"] + ab["height"])
+        for na, a in texts:
+            if a[0] < page[0] - tol or a[1] < page[1] - tol or a[2] > page[2] + tol or a[3] > page[3] + tol:
+                out.append(f"off-page: {na!r}")
+    return out
+
+
 def run_example(cli: str, cid: str, ex: dict) -> dict:
     """Run one example in a fresh engine → {ok, result | error, picture (png bytes) | None}."""
     s = Session(cli=cli)
@@ -214,6 +251,13 @@ def run_example(cli: str, cid: str, ex: dict) -> dict:
                 result = r
         if not any((st if len(st) == 3 else (None, *st))[1] == cid for st in ex["calls"]):
             return {"ok": False, "error": f"the example never calls {cid}"}
+        issues = []
+        # an example whose flagged layout was looked at and is right says why (`lint_ok`)
+        if ex.get("picture", True) and not ex.get("lint_ok"):
+            try:
+                issues = clashes(s.ex("document.inspect"))
+            except Exception:  # noqa: BLE001 (no document)
+                pass
         pic = None
         if ex.get("picture", True):
             try:
@@ -225,7 +269,7 @@ def run_example(cli: str, cid: str, ex: dict) -> dict:
         if support and result is not None:
             # where the reader's own files go, not the scratch folder the example ran in
             result = json.loads(json.dumps(result).replace(support, "~/Library/Application Support/Splinx"))
-        return {"ok": True, "result": stable(result), "picture": pic}
+        return {"ok": True, "result": stable(result), "picture": pic, "issues": issues}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e).split(" failed at ")[-1][:400]}
     finally:
@@ -346,6 +390,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--only", help="run the examples of these areas only (comma separated)")
+    ap.add_argument("--lint", action="store_true", help="run every example and list layout clashes in its picture")
     ap.add_argument("--try", dest="try_", help="run the examples of these areas, print each result, write nothing")
     a = ap.parse_args()
     cli = os.environ.get("SPLINX_CLI") or str(REPO / "target" / "release" / "splinx-cli")
@@ -368,6 +413,15 @@ def main():
             menus[e["command"]] = e
 
     examples = load_examples()
+    if a.lint:
+        n = 0
+        for cid, ex in sorted(examples.items()):
+            r = run_example(cli, cid, ex)
+            for m in (r.get("issues") or []) if r["ok"] else [f"FAIL {r['error']}"]:
+                print(f"{cid}: {m}")
+                n += 1
+        print(f"{n} issues in {len(examples)} examples")
+        sys.exit(0)
     if a.try_:
         areas = set(a.try_.split(","))
         ok = bad = 0
@@ -410,6 +464,8 @@ def main():
             if not f.exists() or f.read_bytes() != data:
                 f.write_bytes(data)
         results[cid] = {"ok": True, "result": r["result"], "picture": bool(pic)}
+        if r.get("issues"):
+            failures.append((cid, "layout: " + "; ".join(r["issues"])))
     (DATA / "examples.json").write_text(json.dumps(results, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
 
     # pages

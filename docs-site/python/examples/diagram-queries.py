@@ -18,16 +18,17 @@ with sx.doc("diagram-queries-Geom", 340, 260):
     sx.circle(90, 80, 45, fill="#EEF2FF", stroke="#3B5BDB", width=1.4)
     sx.rect(190, 40, 110, 70, fill="#EEF2FF", stroke="#3B5BDB", width=1.4)
     sx.poly(shapes[2].P.value, closed=True, fill="#EEF2FF", stroke="#3B5BDB", width=1.4)
-    for g in shapes:
+    for g, side in zip(shapes, [-1, 1, 1]):          # each distance on the side of its line away from the ray
         q = queries.closest_point(g, p).value
         d = float(queries.signed_distance(g, p).value)
         sx.line(*p, *q, stroke="#6C6A8E", width=0.9, dash=[4, 3])
         sx.circle(*q, 3, fill="#6C6A8E")
-        m = (p + q) / 2
-        sx.text(f"{d:.0f}", m[0] + 6, m[1] - 4, 10, "#6C6A8E")
+        v = (q - p) / np.linalg.norm(q - p)
+        m = (p + q) / 2 + side * 11 * np.array([-v[1], v[0]])
+        sx.text(f"{d:.0f}", *m, 10, "#6C6A8E", anchor="center", valign="middle")
     hit, normal = queries.ray_hit(Geom("group", items=shapes), p, ray)
     h, n = hit.value, normal.value
     sx.arrow(p, h, col="#E8590C", w=1.4)
     sx.arrow(h, h + 28 * n, col="#0CA678", w=1.4)
-    sx.text("normal", *(h + 28 * n + [6, 0]), 10, "#0CA678")
+    sx.text("normal", *(h + 28 * n + [-12, -11]), 10, "#0CA678")
     sx.circle(*p, 4.5, fill="#16143C")

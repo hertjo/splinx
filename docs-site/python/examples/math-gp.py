@@ -707,7 +707,7 @@ naive = gp.angle_distortion(V, F, gp.sphere_coordinates(V))     # longitude / la
 with sx.doc("gp-angle-distortion", 380, 220):
     sx.background(t.bg)
     P = sx.Plot(40, 15, 310, 160, (0, 60), (0, 0.5))
-    P.frame(xt=[(a, f"{a}°") for a in (0, 15, 30, 45, 60)], yt=[(0, "0"), (0.25, "25%"), (0.5, "50%")], col=t.soft)
+    P.frame(xt=[(a, f"${a}^\\circ$") for a in (0, 15, 30, 45, 60)], yt=[(0, "0"), (0.25, "25%"), (0.5, "50%")], col=t.soft)
     bins = np.linspace(0, 60, 31)
     for vals, col, lab, y in ((np.degrees(naive), t.violet, "longitude, latitude", 30), (np.degrees(conf), t.sky,
                               "conformal flattening", 48)):
@@ -716,7 +716,7 @@ with sx.doc("gp-angle-distortion", 380, 220):
         for a, b, v in zip(bins[:-1], bins[1:], h):
             sx.rect(float(P.X(a)) + 0.5, float(P.Y(v)), float(P.X(b) - P.X(a)) - 1, float(P.Y(0) - P.Y(v)), fill=col,
                     stroke=None, opacity=70)
-        sx.text(f"{lab}: median {np.median(vals):.1f}°", 200, y, 9, col)
+        sx.text(f"{lab}: median {np.median(vals):.1f}°", 200, y, 9, col, bg=t.bg)
     sx.text("largest angle change per triangle", 195, 212, 9, t.soft, anchor="center")
 
 # %% tangent_frames

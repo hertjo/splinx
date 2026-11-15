@@ -7,7 +7,7 @@ description: "Orbitals"
 
 Module `splinx.chem.orbitals`
 
-hydrogen-like atomic orbitals and simple Hückel π molecular orbitals, as fields on a grid whose
+Orbitals: hydrogen-like atomic orbitals and simple Hückel π molecular orbitals, as fields on a grid whose
 isosurfaces are the lobes (+ in #1EAAF3, − in #9C9AE8 when drawn)::
 
 ```python
@@ -33,13 +33,13 @@ normal of the π system and add them with the Hückel coefficients.
 
 ### AtomicOrbital [#atomicorbital-c]
 
-```python
-class splinx.chem.orbitals.AtomicOrbital(n, l, m, Z=1.0, name='', center=(0.0, 0.0, 0.0), points: int = 64, fraction: float = 0.9)
-```
-
 A hydrogen-like orbital on a grid: `n`, `l`, `m`, `Z`, `name`, `volume` (a
 `Volume`: grid in Å, ψ in bohr^-3/2, the nucleus as its molecule), `level` (|ψ| enclosing
 `fraction` of ψ²). `o(P)` evaluates ψ exactly at points P (n, 3) Å.
+
+```python
+class splinx.chem.orbitals.AtomicOrbital(n, l, m, Z=1.0, name='', center=(0.0, 0.0, 0.0), points: int = 64, fraction: float = 0.9)
+```
 
 <Example title="AtomicOrbital">
 
@@ -62,13 +62,13 @@ with sx.doc("chem-orbitals-AtomicOrbital", 420, 200):
 
 ### Huckel [#huckel-c]
 
-```python
-class splinx.chem.orbitals.Huckel(mol: Molecule, atoms=None, params: dict | None = None, charge: int | None = None, spacing: float = 0.2, pad: float = 3.5)
-```
-
 The Hückel π system of a molecule (see the module): `atoms` (molecule indices), `kinds`, `H` (in units
 of β, α = 0), `mos` (lowest energy first), `electrons`, `homo` / `lumo`, `energies` (x of E = α +
 xβ), `normals` (each p orbital's axis), `pi_bonds` (pairs of positions in `atoms`).
+
+```python
+class splinx.chem.orbitals.Huckel(mol: Molecule, atoms=None, params: dict | None = None, charge: int | None = None, spacing: float = 0.2, pad: float = 3.5)
+```
 
 <Example title="Huckel">
 
@@ -92,14 +92,14 @@ with sx.doc("chem-orbitals-Huckel", 520, 200):
 
 ### MolecularOrbital [#molecularorbital-c]
 
-```python
-class splinx.chem.orbitals.MolecularOrbital(owner: "'Huckel'", index: int, x: float, c, occupation: int)
-```
-
 One Hückel π orbital: `x` (E = α + xβ; β &lt; 0, so a larger x is lower in energy), `coefficients` on
 `atoms` (orthonormal), `occupation` (0, 1, 2), `index` (0: the lowest), `nodes` (sign changes along the
 π bonds). `mo.surface(level=None)`: its ± lobes; `mo.flipped()`: the same orbital, the opposite sign (the
 overall sign of an orbital is a convention).
+
+```python
+class splinx.chem.orbitals.MolecularOrbital(owner: "'Huckel'", index: int, x: float, c, occupation: int)
+```
 
 <Example title="MolecularOrbital">
 
@@ -127,14 +127,14 @@ with sx.doc("chem-orbitals-MolecularOrbital", 460, 210):
 
 ### huckel [#huckel]
 
-```python
-splinx.chem.orbitals.huckel(mol: Molecule, atoms=None, params: dict | None = None, charge: int | None = None, spacing: float = 0.2, pad: float = 3.5) -> Huckel
-```
-
 The Hückel π orbitals of `mol` (see the module for the model and its parameters): `atoms`: the π atoms
 (default: found from the bond orders), `params`: \{kind: (h, k, electrons)\} overrides ("C", "N=", "N:", "O=",
 "O:", "S:"), `charge`: the π system's (default the molecule's), `spacing` / `pad`: the orbitals' grid
 (Å). → `Huckel` (`h.mos`, `h.homo`, `h.lumo`).
+
+```python
+splinx.chem.orbitals.huckel(mol: Molecule, atoms=None, params: dict | None = None, charge: int | None = None, spacing: float = 0.2, pad: float = 3.5) -> Huckel
+```
 
 <Example title="huckel">
 
@@ -148,6 +148,7 @@ with sx.doc("chem-orbitals-huckel", 520, 260):
     for k, mo in enumerate(h.mos):
         y = 215 - 55 * k  # lowest energy at the bottom
         mo.surface().draw(150, y - 28, 56, camera=sx.Camera(-90, 60), molecule=False)
+        # lint-ok: electron arrows sit on their level line, the standard MO-diagram notation
         sx.line(40, y, 120, y, stroke="#ECE9FF", width=1.5)
         for e in range(mo.occupation):
             sx.text("↑" if e == 0 else "↓", 72 + 14 * e, y + 5, 12, anchor="center", color="#1EAAF3")
@@ -161,14 +162,14 @@ with sx.doc("chem-orbitals-huckel", 520, 260):
 
 ### orbital [#orbital]
 
-```python
-splinx.chem.orbitals.orbital(name, l: int | None = None, m: int | None = None, Z: float = 1.0, center=(0.0, 0.0, 0.0), points: int = 64, fraction: float = 0.9) -> AtomicOrbital
-```
-
 A hydrogen-like real orbital: `orbital("2p_z")`, `orbital("3d_x2-y2")`, `orbital("3d_z2")` or
 `orbital(n, l, m)` (real harmonics: m &gt; 0 the cos(mφ) ones, m &lt; 0 the sin, p_x = (1, 1), p_y = (1, −1),
 d_xy = (2, −2)), for nuclear charge `Z`, centred at `center` (Å), sampled on `points`³ samples over the
 box holding 99.95 % of it. `fraction`: what its default surface encloses of ψ².
+
+```python
+splinx.chem.orbitals.orbital(name, l: int | None = None, m: int | None = None, Z: float = 1.0, center=(0.0, 0.0, 0.0), points: int = 64, fraction: float = 0.9) -> AtomicOrbital
+```
 
 <Example title="orbital">
 

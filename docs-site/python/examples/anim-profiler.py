@@ -13,7 +13,7 @@ def scene(t):
 
 p = sx.profile(sx.Anim("dots", 300, 160, scene=scene, duration=1, fps=12), count=6)   # time 6 frames
 print(p)
-with sx.doc("profile", 340, 170):
+with sx.doc("profile", 400, 170):
     sx.text("time per frame, split", 20, 20, 12, "#16143C")
     top = max(f["total"] for f in p.frames)
     for i, f in enumerate(p.frames):
@@ -26,8 +26,8 @@ with sx.doc("profile", 340, 170):
         sx.text(f"{f['shapes']}", x + 15, base + 14, 8, "#6C6A8E", anchor="center")
     sx.text("shapes per frame", 170, 166, 8, "#6C6A8E", anchor="center")
     for k, (part, col) in enumerate((("python", "#3B5BDB"), ("engine", "#9FD3F5"), ("raster", "#E8862A"))):
-        sx.rect(250, 36 + 14 * k, 8, 8, fill=col, stroke=None)
-        sx.text(part, 262, 44 + 14 * k, 9, "#16143C")
+        sx.rect(326, 40 + 14 * k, 8, 8, fill=col, stroke=None)      # the legend, right of the bars
+        sx.text(part, 338, 48 + 14 * k, 9, "#16143C")
 
 # %% Profile
 from splinx import draw as sx

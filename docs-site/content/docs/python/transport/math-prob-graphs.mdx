@@ -7,7 +7,7 @@ description: "Transport on graphs"
 
 Module `splinx.math.prob.graphs`
 
-Beckmann's problem (1952) — the cheapest flux J on the edges with divergence μ − ν — which on a
+Transport on graphs: Beckmann's problem (1952) — the cheapest flux J on the edges with divergence μ − ν — which on a
 graph with edge lengths equals the Wasserstein-1 distance for the shortest-path metric.
 
 ```python
@@ -25,14 +25,14 @@ atom of the plan routed along a shortest path (no cancellation is possible at th
 
 ### BeckmannResult [#beckmannresult-c]
 
-```python
-class sx.BeckmannResult(G, mu, nu, J, plan, routes, W1, phi, method, eps=0.0)
-```
-
 Beckmann's problem solved on a graph: `J` (E,) the flux, `cost` = Σ w|J|, `W1` the Wasserstein-1
 distance for the shortest-path metric (exact; equal to `cost` for the exact method, below it for the entropic
 flux), `plan` (V × V masses routed), `routes` [(i, j, mass, nodes)], `phi` (V,) a 1-Lipschitz potential
 with Σ φ (μ − ν) = W₁ (the certificate), `mu`, `nu`, `method`.
+
+```python
+class sx.BeckmannResult(G, mu, nu, J, plan, routes, W1, phi, method, eps=0.0)
+```
 
 <Example title="BeckmannResult">
 
@@ -71,12 +71,12 @@ with sx.doc("math-prob-graphs-BeckmannResult", W, H):
 
 ### TransportGraph [#transportgraph-c]
 
+An undirected graph with node positions `pos` (V, 2), edges `edges` (E, 2) (each with a direction for
+the sign of the flux, a → b) and positive lengths `w` (default: Euclidean lengths of the drawn edges).
+
 ```python
 class sx.TransportGraph(pos, edges, w=None, labels=None)
 ```
-
-An undirected graph with node positions `pos` (V, 2), edges `edges` (E, 2) (each with a direction for
-the sign of the flux, a → b) and positive lengths `w` (default: Euclidean lengths of the drawn edges).
 
 <Example title="TransportGraph">
 
@@ -101,8 +101,11 @@ with sx.doc("math-prob-graphs-TransportGraph", W, H):
     sx.multi([Z[[a, b]] for a, b in G.edges], stroke=t.major, width=1.2, fill=None)
     sx.poly(Z[route], stroke=t.sky, width=3, fill=None)
     sx.dots(Z, 4, t.ink)
-    for v, (x, y) in enumerate(Z):
-        sx.text(str(v), float(x) + 7, float(y) - 6, 9, t.soft)
+    for v, z in enumerate(Z):  # each number on the side facing away from its edges
+        nb = [b if a == v else a for a, b in G.edges if v in (a, b)]
+        out = sum((z - Z[w]) / np.linalg.norm(z - Z[w]) for w in nb)
+        x, y = z + 12 * out / np.linalg.norm(out)
+        sx.text(str(v), float(x), float(y), 9, t.soft, anchor="center", valign="middle")
     sx.tex(r"shortest path $0 \to 7$: length $%.2f$" % d, 40, 250, 10, t.sky)
 ```
 
@@ -112,14 +115,14 @@ with sx.doc("math-prob-graphs-TransportGraph", W, H):
 
 ### beckmann [#beckmann]
 
-```python
-sx.beckmann(G: TransportGraph, mu, nu, method: str = 'exact', eps=None) -> BeckmannResult
-```
-
 The cheapest flux J with divergence μ − ν on the graph `G` (`mu`, `nu`: node masses, same total):
 exact — min Σ w|J| = W₁ for the shortest-path metric, the optimal node plan routed along shortest paths;
 "entropic" — the Sinkhorn plan for that metric (`eps`, default 5% of the diameter) routed the same way (an
 admissible flux that spreads the mass, cost ≥ W₁).
+
+```python
+sx.beckmann(G: TransportGraph, mu, nu, method: str = 'exact', eps=None) -> BeckmannResult
+```
 
 <Example title="beckmann">
 
@@ -154,12 +157,12 @@ with sx.doc("math-prob-graphs-beckmann", W, H):
 
 ### complete_graph [#complete_graph]
 
+The complete graph K_k (the 1-skeleton of the simplex Δ^\{k−1\}) with its nodes on a circle; every edge of
+length `w` (the simplex's vertices are all equally far apart), not the drawn length.
+
 ```python
 sx.complete_graph(k: int, radius: float = 1.0, center=(0.0, 0.0), phase: float = 1.5707963267948966, w=1.0) -> TransportGraph
 ```
-
-The complete graph K_k (the 1-skeleton of the simplex Δ^\{k−1\}) with its nodes on a circle; every edge of
-length `w` (the simplex's vertices are all equally far apart), not the drawn length.
 
 <Example title="complete_graph">
 
@@ -189,11 +192,11 @@ with sx.doc("math-prob-graphs-complete_graph", W, H):
 
 ### divergence [#divergence]
 
+(B J)_v = out-flow − in-flow at every node, for a flux J (E,) along the edges' directions.
+
 ```python
 sx.divergence(G: TransportGraph, J) -> np.ndarray
 ```
-
-(B J)_v = out-flow − in-flow at every node, for a flux J (E,) along the edges' directions.
 
 <Example title="divergence">
 
@@ -226,7 +229,7 @@ with sx.doc("math-prob-graphs-divergence", W, H):
     for v, (x, y) in enumerate(Z):
         col = t.sky if div[v] > 0 else t.violet if div[v] < 0 else t.panel
         sx.circle(float(x), float(y), 11, fill=col, stroke=t.soft, width=0.8)
-        sx.text("%+g" % div[v] if div[v] else "0", float(x), float(y) + 3.5, 9, t.ink, anchor="center")
+        sx.text("%+g" % div[v] if div[v] else "0", float(x), float(y) + 3.5, 9, t.ink, anchor="center", bg=col)
     sx.text("divergence (out − in) at every node", 40, 24, 10, t.ink)
 ```
 
@@ -236,11 +239,11 @@ with sx.doc("math-prob-graphs-divergence", W, H):
 
 ### grid_graph [#grid_graph]
 
+An nx × ny grid of nodes (node i·nx + j at (origin + spacing·(j, i))), edges right and up.
+
 ```python
 sx.grid_graph(nx: int, ny: int, spacing: float = 1.0, origin=(0.0, 0.0)) -> TransportGraph
 ```
-
-An nx × ny grid of nodes (node i·nx + j at (origin + spacing·(j, i))), edges right and up.
 
 <Example title="grid_graph">
 
@@ -271,12 +274,12 @@ with sx.doc("math-prob-graphs-grid_graph", W, H):
 
 ### knn_graph [#knn_graph]
 
+Each node joined to its `k` nearest neighbours (symmetrised; Euclidean lengths): an irregular network whose
+shortest paths are unique in general, so routed fluxes look like river networks.
+
 ```python
 sx.knn_graph(pos, k: int = 5) -> TransportGraph
 ```
-
-Each node joined to its `k` nearest neighbours (symmetrised; Euclidean lengths): an irregular network whose
-shortest paths are unique in general, so routed fluxes look like river networks.
 
 <Example title="knn_graph">
 
@@ -306,11 +309,11 @@ with sx.doc("math-prob-graphs-knn_graph", W, H):
 
 ### path_graph [#path_graph]
 
+n nodes on a line, consecutive ones joined.
+
 ```python
 sx.path_graph(n: int, spacing: float = 1.0, origin=(0.0, 0.0)) -> TransportGraph
 ```
-
-n nodes on a line, consecutive ones joined.
 
 <Example title="path_graph">
 

@@ -182,7 +182,7 @@ with sx.doc("texbox", 320, 120):
     b = sx.texbox(s, 18)                 # measure first: w, h, ascent, descent
     x, y = 160 - b["w"] / 2, 75
     sx.rect(x, y - b["ascent"], b["w"], b["h"], fill="#DDEFFA", stroke="#3B5BDB", width=0.6)
-    sx.line(x - 10, y, x + b["w"] + 10, y, color="#E8862A", width=0.8, dash=[3, 2])
+    sx.line(x - 10, y, x + b["w"] + 10, y, color="#E8862A", width=0.8, dash=[3, 2])  # lint-ok: shows the baseline
     sx.tex(s, x, y, 18)
     sx.text(f"w = {b['w']:.1f} pt, h = {b['h']:.1f} pt (dashed: the baseline)", 160, 108, 8, anchor="center", color="#6C6A8E")
 
@@ -263,6 +263,8 @@ with sx.doc("check", 340, 170):
     sx.text("overlapping", 30, 75, 12)
     sx.text("labels", 90, 78, 12)
     msgs = sx.check()                     # what the layout check finds, without rendering
+    # lint-ok: the clashes above are drawn on purpose, to show the check reporting them
+    sx.text("sx.check() finds:", 20, 96, 8, color="#6C6A8E")
     for i, m in enumerate(msgs):
         sx.text(m.split(" (")[0], 20, 110 + 16 * i, 8, color="#C0392B", maxw=300)
 

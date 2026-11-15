@@ -7,7 +7,7 @@ description: "Draft narration"
 
 Module `splinx.anim.speech`
 
-text spoken by the computer's own voice into an audio file, so an explainer can be timed and
+Draft narration: text spoken by the computer's own voice into an audio file, so an explainer can be timed and
 heard before its lines are recorded. `sx.voiceover(text="…")` without a file speaks the text this way; swap in a
 recording later (`sx.voiceover("vo/01.m4a", "…")`) and the animation follows its timing.
 
@@ -16,12 +16,12 @@ or `espeak`. Each line is made once and kept in the cache (by its text, voice an
 
 ### narrator [#narrator]
 
+The voice (a name the system knows: `say -v '?'` on macOS) and speaking rate (words a minute, about 180
+by default) of draft narration from now on; None: the system's default.
+
 ```python
 splinx.anim.speech.narrator(voice: str | None = None, rate: float | None = None)
 ```
-
-The voice (a name the system knows: `say -v '?'` on macOS) and speaking rate (words a minute, about 180
-by default) of draft narration from now on; None: the system's default.
 
 <Example title="narrator">
 
@@ -48,12 +48,12 @@ with sx.doc("narration-timing", 380, 130):
 
 ### speak [#speak]
 
+An audio file of `text` spoken by the system's voice (`voice` and `rate` default to
+`narrator`'s); made once, then taken from the cache.
+
 ```python
 splinx.anim.speech.speak(text: str, voice: str | None = None, rate: float | None = None) -> str
 ```
-
-An audio file of `text` spoken by the system's voice (`voice` and `rate` default to
-`narrator`'s); made once, then taken from the cache.
 
 <Example title="speak">
 

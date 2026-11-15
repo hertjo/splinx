@@ -7,7 +7,7 @@ description: "Proteins"
 
 Module `splinx.chem.proteins`
 
-structures from the Protein Data Bank by their ID (RCSB, mmCIF, else PDB; cached on disk) or from a
+Proteins: structures from the Protein Data Bank by their ID (RCSB, mmCIF, else PDB; cached on disk) or from a
 file, read in pure numpy — chains, residues, atoms, ligands and waters, secondary structure — and selected with a
 small language::
 
@@ -35,12 +35,12 @@ HIS+LYS`, `name CA`, `element N`, `protein`, `ligand`, `water`, `nucleic`, `back
 
 ### Ligand [#ligand-c]
 
+A hetero group that is neither a polymer residue nor water: `name` (residue name), `chain`,
+`number`, `atoms` (indices into the protein's atoms) and `molecule` (its atoms, bonds by distance).
+
 ```python
 class splinx.chem.proteins.Ligand(name: str, chain: str, number: int, atoms: np.ndarray, molecule: Molecule)
 ```
-
-A hetero group that is neither a polymer residue nor water: `name` (residue name), `chain`,
-`number`, `atoms` (indices into the protein's atoms) and `molecule` (its atoms, bonds by distance).
 
 <Example title="Ligand">
 
@@ -70,10 +70,6 @@ with sx.doc("chem-ligand", 560, 300):
 
 ### Protein [#protein-c]
 
-```python
-class sx.Protein(atoms: dict, ss_records=(), info=None, name: str = '')
-```
-
 A macromolecular structure (see the module). Atoms: `elements`, `coords` (n, 3) Å, `names`, `resn`,
 `chain` and `resi` per atom (author numbering), `hetero`, `bfactor`. Polymer residues (the chain's amino
 acids, in order): `len(p)`, `res_chain`, `res_num`, `res_icode`, `res_name`, `res_atoms` (slices
@@ -81,6 +77,10 @@ into the atoms), `ca` (n_res, 3) and `ss` (one letter each: H, G, E or C), `segm
 without a break). `ligands` [`Ligand`] (`ADDITIVES` such as sulfate or glycerol among them, not
 drawn unless asked for), `waters` and `nucleic` (atom indices: DNA / RNA is read, not drawn as a cartoon),
 `title`, `id`.
+
+```python
+class sx.Protein(atoms: dict, ss_records=(), info=None, name: str = '')
+```
 
 <Example title="Protein">
 
@@ -101,6 +101,7 @@ COL = {"H": "#1EAAF3", "G": "#1EAAF3", "E": "#9C9AE8", "C": "#3A3870"}
 
 with sx.doc("chem-protein-class", 420, 400):
     sx.rect(0, 0, 420, 400, fill="#08072A", stroke=None)
+    # lint-ok: the Lys48 label sits on the dark ground beside its sticks, inside the cartoon's bounding box only
     p.draw(50, 30, 320, highlight=[lys48], highlight_sticks=True, labels=[lys48])
     sx.text("secondary structure per residue (p.ss)", 20, 362, 9, "#9C9AE8")
     w = 380 / len(p)
@@ -115,13 +116,13 @@ with sx.doc("chem-protein-class", 420, 400):
 
 ### protein [#protein]
 
-```python
-sx.protein(source: str, model: int = 1, refresh: bool = False, name: str | None = None) -> Protein
-```
-
 A `Protein` from a PDB ID (`"1UBQ"`: RCSB's mmCIF, else its PDB file, kept in
 `chem/pdb` in the cache folder, see `splinx.storage`; `refresh`: fetch again) or a file (`.cif`, `.mmcif`, `.pdb`, `.ent`,
 `.gro`, gzipped or not) or the text of one. `model`: which model of a multi-model (NMR) file.
+
+```python
+sx.protein(source: str, model: int = 1, refresh: bool = False, name: str | None = None) -> Protein
+```
 
 <Example title="protein">
 
@@ -147,11 +148,11 @@ with sx.doc("chem-protein", 360, 360):
 
 ### read_structure [#read_structure]
 
+(atoms, secondary-structure records, info) of an mmCIF, PDB or GRO file (a path, its text, or gzipped).
+
 ```python
 splinx.chem.proteins.read_structure(source, model: int = 1)
 ```
-
-(atoms, secondary-structure records, info) of an mmCIF, PDB or GRO file (a path, its text, or gzipped).
 
 <Example title="read_structure">
 

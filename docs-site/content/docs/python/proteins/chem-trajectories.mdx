@@ -7,7 +7,7 @@ description: "Molecular trajectories"
 
 Module `splinx.chem.trajectories`
 
-many frames of one molecule (molecular dynamics, a scan, conformers, a vibration), read
+Molecular trajectories: many frames of one molecule (molecular dynamics, a scan, conformers, a vibration), read
 from a multi-frame XYZ, a multi-model PDB, a multi-conformer SDF or an MD file (DCD, XTC, TRR, with a topology: see
 `splinx.chem.mdfiles`), or given as molecules or an array, and played
 smoothly as a function of u in [0, 1]::
@@ -31,14 +31,14 @@ trajectory aliases. `loop=True`: the last frame runs back into the first (a vibr
 
 ### Trajectory [#trajectory-c]
 
-```python
-class sx.Trajectory(elements, frames, bonds=None, orders=None, name: str = '', comments=None, align=False, smooth: float = 0.0, loop: bool = False, interp: str = 'cubic', ease='linear')
-```
-
 Frames of one molecule (see the module): `elements`, `frames` (F, n, 3) Å after `align` / `smooth`
 (`raw`: as read), `bonds` / `orders` (frame 0's), `molecule` (frame 0 as a Molecule), `comments` (one
 per frame, e.g. an XYZ file's), `len(tr)` frames. `interp`: "cubic" (Catmull–Rom: through every frame with
 a continuous velocity) or "linear"; `loop`: the last frame runs back into the first.
+
+```python
+class sx.Trajectory(elements, frames, bonds=None, orders=None, name: str = '', comments=None, align=False, smooth: float = 0.0, loop: bool = False, interp: str = 'cubic', ease='linear')
+```
 
 Played (`sx.play(tr, duration=…)`) it draws itself where `place` put it (default: the square (20, 20,
 300)), from the first frame to the last, linearly in time (`tr.ease`: its own easing, default "linear");
@@ -71,10 +71,6 @@ with sx.doc("chem-trajectory-class", 520, 150):
 
 ### trajectory [#trajectory]
 
-```python
-sx.trajectory(source, elements=None, bonds=None, orders=None, align=False, smooth: float = 0.0, loop: bool = False, interp: str = 'cubic', name: str | None = None, topology=None, stride: int = 1, select: str | None = None, start: int = 0, stop: int | None = None) -> Trajectory
-```
-
 A `Trajectory` (see the module) from `source`: a path or the text of a multi-frame XYZ, a
 multi-model PDB (MODEL / ENDMDL; CONECT bonds) or a multi-record SDF (its bonds and orders), a list of
 Molecules with the same atoms, or an array (F, n, 3) of frames with `elements`; or an MD trajectory file
@@ -85,6 +81,10 @@ frames, only the atoms `select` (a `select>` query, e.g.
 "heavy", "all" or atom indices, at least 3): every frame turned onto frame 0 (Kabsch) over those atoms;
 `smooth`: Gaussian σ in frames; `loop`: the last frame runs back into the first; `interp`: "cubic" or
 "linear".
+
+```python
+sx.trajectory(source, elements=None, bonds=None, orders=None, align=False, smooth: float = 0.0, loop: bool = False, interp: str = 'cubic', name: str | None = None, topology=None, stride: int = 1, select: str | None = None, start: int = 0, stop: int | None = None) -> Trajectory
+```
 
 <Example title="trajectory">
 

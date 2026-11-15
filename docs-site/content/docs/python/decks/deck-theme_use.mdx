@@ -7,7 +7,7 @@ description: "sx.deck.use(palette)"
 
 Module `splinx.deck.theme_use`
 
-figures and animations drawn after it match the deck.
+`sx.deck.use(palette)`: figures and animations drawn after it match the deck.
 
 It sets the drawing defaults (`sx.INK`, `sx.MUTED`, `sx.HAIR` and the default stroke, the defaults of the
 primitives and plot methods that take a colour), the math pack's colour roles (`sm.math_theme`: background, ink,
@@ -44,12 +44,12 @@ with sx.doc("deck-theme-current", 380, 140):
 
 ### use [#use]
 
+Make the drawing defaults follow deck palette `p` (a `DeckPalette`, or anything
+`palette` takes, with its keyword arguments).
+
 ```python
 splinx.deck.theme_use.use(p=None, **kw) -> _Handle
 ```
-
-Make the drawing defaults follow deck palette `p` (a `DeckPalette`, or anything
-`palette` takes, with its keyword arguments).
 
 <Example title="use">
 

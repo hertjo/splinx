@@ -180,8 +180,8 @@ def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of th
     return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
 
 
-with sx.doc("chem-water-cloud", 440, 250):
-    sx.rect(0, 0, 440, 250, fill=BG, stroke=None)
+with sx.doc("chem-water-cloud", 440, 262):
+    sx.rect(0, 0, 440, 262, fill=BG, stroke=None)
     sx.text("Water pushed out of the core as the chain collapses (illustrative)", 20, 22, 11, INK)
     pw = 440 / 2
     for j, (k, label) in enumerate(zip([0, 59], ["frame 0", "frame 59"])):
@@ -189,7 +189,7 @@ with sx.doc("chem-water-cloud", 440, 250):
         item = world.add(f, water=dict(n=220, opacity=0.6))
         item.show(k / (len(f) - 1))
         world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
-        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+        sx.text(label, pw * j + pw / 2, 250, 10, INK, "center")  # below the panel, clear of the water
 
 # %% LockInGlow
 from pathlib import Path

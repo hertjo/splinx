@@ -7,7 +7,7 @@ description: "Differential forms in the plane"
 
 Module `splinx.math.manifold.forms`
 
-oriented areas, covector fields, 2-forms as tiles, pullbacks and circulations.
+Differential forms in the plane: oriented areas, covector fields, 2-forms as tiles, pullbacks and circulations.
 
 ```python
 mf.oriented_parallelogram(P, v, w)          # filled pos (det > 0) or neg (det < 0); returns det[v w]
@@ -27,13 +27,13 @@ roles; scaffolding uses `soft` and `grid`. Strokes and tiles are grouped into a 
 
 ### CirculationSquare [#circulationsquare-c]
 
-```python
-class sx.CirculationSquare(P, alpha, c, h: float = 1.0, width: float = 1.4, head: float = 6.0)
-```
-
 A square of side `h` (a Value) centred at `c`, traced counter-clockwise with arrows on its sides, as a
 drawing function; filled faintly by the sign of ∮α. `sq.shrink(to)` changes the side; `sq.ratio()` is
 ∮α / h² now, which tends to dα(e₁, e₂) at c (`sq.limit`).
+
+```python
+class sx.CirculationSquare(P, alpha, c, h: float = 1.0, width: float = 1.4, head: float = 6.0)
+```
 
 <Example title="CirculationSquare">
 
@@ -63,15 +63,15 @@ sx.Anim("manifold-circulation-square", 360, 240, fps=20).mp4()
 
 ### FormTiles [#formtiles-c]
 
-```python
-class sx.FormTiles(P, f, n: int = 22, gap: float = 0.16, vmax: float | None = None, classes: int = 5, F=None, sub: int = 3, max_opacity: float = 85, min_opacity: float = 10)
-```
-
 The 2-form f dx∧dy as small square tiles on the plot `P` (n across the wider side, `gap` between them as a
 fraction of a cell): `pos` where f &gt; 0, `neg` where f &lt; 0, opacity in `classes` steps of |f| / `vmax`.
 With `F` (a map (x, y) → (u, v)) the tiles are carried along H_s = (1 − s)·id + s·F as `s` (a Value) goes
 0 → 1 (`tiles.to(1)`), keeping their values: the pushforward picture. `clip` drops tiles leaving the plot.
 At most 2·classes compound paths.
+
+```python
+class sx.FormTiles(P, f, n: int = 22, gap: float = 0.16, vmax: float | None = None, classes: int = 5, F=None, sub: int = 3, max_opacity: float = 85, min_opacity: float = 10)
+```
 
 <Example title="FormTiles">
 
@@ -96,14 +96,14 @@ with sx.doc("manifold-form-tiles", 300, 250):
 
 ### PullbackGrid [#pullbackgrid-c]
 
-```python
-class sx.PullbackGrid(P, F, n: int = 12, sub: int = 6, cells: bool = True, fold: bool = True, lines: bool = True, classes: int = 4, vmax: float | None = None, fold_n: int = 64, line_color: str | None = None, width: float = 0.6, window=None)
-```
-
 A square grid on the plot `P` carried by H_s = (1 − s)·id + s·F as `s` (a Value) goes 0 → 1
 (`g.to(1)`), as a drawing function: the bent grid lines (`n` cells across the wider side, clipped to the
 plot), each cell filled by the sign of det DH_s (`pos` / `neg`, opacity growing with |det|), and the fold
 curve det DH_s = 0 in ink. `g.det(x, y)`: det DH_s at source points now.
+
+```python
+class sx.PullbackGrid(P, F, n: int = 12, sub: int = 6, cells: bool = True, fold: bool = True, lines: bool = True, classes: int = 4, vmax: float | None = None, fold_n: int = 64, line_color: str | None = None, width: float = 0.6, window=None)
+```
 
 <Example title="PullbackGrid">
 
@@ -130,15 +130,15 @@ sx.Anim("manifold-pullback-grid", 320, 240, fps=20).mp4()
 
 ### SignedFan [#signedfan-c]
 
-```python
-class sx.SignedFan(P, v=(2.0, 0.5), r: float = 1.4, theta0: float = 0.4, origin=(0.0, 0.0), ghosts: int = 16, labels=('$v$', '$w$'), size: float = 11.0, width: float = 1.3, arc: float = 0.45)
-```
-
 A fixed vector `v` and a vector `w` of length `r` at angle `theta` (a Value, radians, measured from
 v) turning about `origin`, as a drawing function: the current parallelogram (filled by the sign of
 det[v w]), faint ghosts of the parallelograms passed since `theta0` (`ghosts` per full turn), the arc from v
 to w and labels. `fan.sweep(to)` turns w; `fan.area()` is det[v w] now; `fan.graph(P2)` draws the signed
 area against the angle in a second plot.
+
+```python
+class sx.SignedFan(P, v=(2.0, 0.5), r: float = 1.4, theta0: float = 0.4, origin=(0.0, 0.0), ghosts: int = 16, labels=('$v$', '$w$'), size: float = 11.0, width: float = 1.3, arc: float = 0.45)
+```
 
 <Example title="SignedFan">
 
@@ -165,11 +165,11 @@ sx.Anim("manifold-signed-fan", 420, 240, fps=20).mp4()
 
 ### circulation [#circulation]
 
+∮ α around the square of side `h` centred at `c`, counter-clockwise (midpoint rule, n per side).
+
 ```python
 sx.circulation(alpha, c, h: float, n: int = 64) -> float
 ```
-
-∮ α around the square of side `h` centred at `c`, counter-clockwise (midpoint rule, n per side).
 
 <Example title="circulation">
 
@@ -201,14 +201,14 @@ with sx.doc("manifold-circulation", 360, 220):
 
 ### covector_strokes [#covector_strokes]
 
-```python
-sx.covector_strokes(P, alpha, n: int = 13, k: int = 3, length: float = 0.55, color: str | None = None, width: float = 0.7, opacity: float = 85, vmax: float | None = None, ticks: bool = False)
-```
-
 A 1-form α(x, y) → (a, b) on the plot `P` as level strokes: in each of n×n cells (n across the wider
 side), up to `k` short parallel strokes along ker α (perpendicular to (a, b)), as many as |α| / `vmax`
 asks for: a stack of hyperplanes, dense where α is large. `ticks`: a small mark on the side α increases
 towards. One compound path.
+
+```python
+sx.covector_strokes(P, alpha, n: int = 13, k: int = 3, length: float = 0.55, color: str | None = None, width: float = 0.7, opacity: float = 85, vmax: float | None = None, ticks: bool = False)
+```
 
 <Example title="covector_strokes">
 
@@ -235,11 +235,11 @@ with sx.doc("manifold-covector-strokes", 420, 220):
 
 ### curl2 [#curl2]
 
+dα = (∂ₓb − ∂ᵧa) dx∧dy for the 1-form α = a dx + b dy, α(x, y) → (a, b); returns ∂ₓb − ∂ᵧa.
+
 ```python
 sx.curl2(alpha, X, Y, h: float = 1e-05) -> np.ndarray
 ```
-
-dα = (∂ₓb − ∂ᵧa) dx∧dy for the 1-form α = a dx + b dy, α(x, y) → (a, b); returns ∂ₓb − ∂ᵧa.
 
 <Example title="curl2">
 
@@ -275,12 +275,12 @@ with sx.doc("manifold-curl2", 300, 250):
 
 ### jacobian [#jacobian]
 
+The Jacobian of F(x, y) → (u, v) at the points (X, Y) by central differences: (∂u/∂x, ∂u/∂y, ∂v/∂x,
+∂v/∂y), each shaped like X.
+
 ```python
 sx.jacobian(F, X, Y, h: float = 1e-05)
 ```
-
-The Jacobian of F(x, y) → (u, v) at the points (X, Y) by central differences: (∂u/∂x, ∂u/∂y, ∂v/∂x,
-∂v/∂y), each shaped like X.
 
 <Example title="jacobian">
 
@@ -321,11 +321,11 @@ with sx.doc("manifold-jacobian", 420, 220):
 
 ### jacobian_det [#jacobian_det]
 
+det DF at the points (X, Y): the factor by which F*(dx∧dy) = det DF · dx∧dy.
+
 ```python
 sx.jacobian_det(F, X, Y, h: float = 1e-05) -> np.ndarray
 ```
-
-det DF at the points (X, Y): the factor by which F*(dx∧dy) = det DF · dx∧dy.
 
 <Example title="jacobian_det">
 
@@ -359,13 +359,13 @@ with sx.doc("manifold-jacobian-det", 300, 250):
 
 ### oriented_parallelogram [#oriented_parallelogram]
 
-```python
-sx.oriented_parallelogram(P, v, w, origin=(0.0, 0.0), opacity: float = 22, width: float = 1.1, arrows: bool = True, color: str | None = None, v_color: str | None = None, head: float = 6.0) -> float
-```
-
 The parallelogram on `v` and `w` at `origin`, filled in `pos` when det[v w] &gt; 0 and `neg` when
 &lt; 0 (`color` overrides), with its outline and (`arrows`) the two vectors: v in ink (`v_color`), w in the
 sign's colour. Returns det[v w].
+
+```python
+sx.oriented_parallelogram(P, v, w, origin=(0.0, 0.0), opacity: float = 22, width: float = 1.1, arrows: bool = True, color: str | None = None, v_color: str | None = None, head: float = 6.0) -> float
+```
 
 <Example title="oriented_parallelogram">
 
@@ -391,11 +391,11 @@ with sx.doc("manifold-oriented-parallelogram", 300, 240):
 
 ### signed_area [#signed_area]
 
+det[v w] = v¹w² − v²w¹: dx∧dy(v, w), the oriented area of the parallelogram on v and w.
+
 ```python
 sx.signed_area(v, w) -> float
 ```
-
-det[v w] = v¹w² − v²w¹: dx∧dy(v, w), the oriented area of the parallelogram on v and w.
 
 <Example title="signed_area">
 

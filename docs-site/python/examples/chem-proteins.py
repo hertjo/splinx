@@ -33,6 +33,7 @@ COL = {"H": "#1EAAF3", "G": "#1EAAF3", "E": "#9C9AE8", "C": "#3A3870"}
 
 with sx.doc("chem-protein-class", 420, 400):
     sx.rect(0, 0, 420, 400, fill="#08072A", stroke=None)
+    # lint-ok: the Lys48 label sits on the dark ground beside its sticks, inside the cartoon's bounding box only
     p.draw(50, 30, 320, highlight=[lys48], highlight_sticks=True, labels=[lys48])
     sx.text("secondary structure per residue (p.ss)", 20, 362, 9, "#9C9AE8")
     w = 380 / len(p)
