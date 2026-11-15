@@ -150,9 +150,30 @@ pub fn always(_: &Session) -> std::result::Result<(), String> {
 pub fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document open".into())
 }
+/// What [`has_selection`] says when nothing is selected.
+pub const NOTHING_SELECTED: &str = "nothing selected";
+
 pub fn has_selection(s: &Session) -> std::result::Result<(), String> {
     let st = s.active().ok_or("no document open")?;
-    if st.selection.is_empty() { Err("nothing selected".into()) } else { Ok(()) }
+    if st.selection.is_empty() { Err(NOTHING_SELECTED.into()) } else { Ok(()) }
+}
+
+/// Does a call name the objects it acts on (`ids` or `id`, documented by the command)? Then the selection
+/// doesn't have to hold them: agents and scripts address objects directly.
+pub fn names_its_targets(spec: &CommandSpec, p: &Value) -> bool {
+    let takes = |k: &str| {
+        spec.params.contains(&format!("{{{k}?"))
+            || spec.params.contains(&format!("{k}?:"))
+            || spec.params.contains(&format!("{k}?,"))
+            || spec.params.contains(&format!("{k}?}}"))
+            || spec.params.contains(&format!("|{k}?"))
+    };
+    let given = |k: &str| match p.get(k) {
+        Some(Value::Array(v)) => !v.is_empty(),
+        Some(Value::Number(_)) => true,
+        _ => false,
+    };
+    (takes("ids") && given("ids")) || (takes("id") && given("id"))
 }
 pub fn has_anchors(s: &Session) -> std::result::Result<(), String> {
     let st = s.active().ok_or("no document open")?;

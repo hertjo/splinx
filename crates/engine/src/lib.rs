@@ -1214,7 +1214,11 @@ impl Session {
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
         let spec = find_command(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         if let Err(why) = (spec.enabled)(self) {
-            return Err(EngineError::Disabled(id.to_string(), why));
+            // Acting on the selection, but told which objects: those, without selecting them first.
+            let addressed = why == cmd::NOTHING_SELECTED && cmd::names_its_targets(spec, params);
+            if !addressed {
+                return Err(EngineError::Disabled(id.to_string(), why));
+            }
         }
         // Only top-level commands are journaled (commands that call other commands would otherwise
         // be recorded twice and replay differently).
