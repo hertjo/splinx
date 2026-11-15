@@ -1,0 +1,17 @@
+{
+  "title": "AI agent",
+  "pages": [
+    "setup",
+    "asking",
+    "point-and-ask",
+    "plan-card",
+    "changes",
+    "suggestions-and-slash",
+    "pictures",
+    "context-and-voice",
+    "prompts"
+  ],
+  "icon": "Sparkles",
+  "root": true,
+  "description": "Ask for figures, edit with words."
+}

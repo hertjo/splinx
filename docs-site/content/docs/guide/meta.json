@@ -1,0 +1,20 @@
+{
+  "title": "Guide",
+  "pages": [
+    "drawing",
+    "arranging",
+    "colour-and-look",
+    "text",
+    "science-figures",
+    "images",
+    "3d",
+    "animation",
+    "explainer-video",
+    "decks",
+    "files-and-export",
+    "workspace"
+  ],
+  "icon": "BookOpen",
+  "root": true,
+  "description": "Every module, from drawing to video."
+}

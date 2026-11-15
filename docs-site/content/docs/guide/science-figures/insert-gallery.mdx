@@ -1,0 +1,141 @@
+---
+title: The Insert gallery
+description: Ready-made, editable pieces for figures (labels, arrows, braces, scale bars, legends, diagrams) and your own pieces, saved from a selection.
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The **Insert** tab holds building blocks that every figure needs. A click puts one at the centre of the view, sized
+for your document, made of ordinary objects you can edit like anything you drew. Next to them sit **your own
+pieces**: save a styled legend or an annotation block once, and use it in every figure after.
+
+<Shot name="insert-gallery-yours" alt="The Insert tab with a saved legend under Yours, above the Annotate pieces" caption="The Insert tab: your own pieces first, then the built-in ones by category." />
+
+## The built-in pieces
+
+| Category | Pieces |
+|---|---|
+| Annotate | label, arrow, labelled arrow, callout, brace, highlight box, numbered marker, scale bar |
+| Math | axes, function plot, vector, angle, coordinate grid |
+| Layout | two panels (a)(b), four panels (a)–(d), title and subtitle, legend, colour bar, table |
+| Diagram | box, three-step flow, decision, cycle, tree, neural network |
+
+Single pieces arrive **grouped**, so they move as one; double-click to edit inside. Panel grids and diagrams arrive
+**loose and selected**, so each box moves on its own and its connectors follow.
+
+<Steps>
+<Step>
+Open the **Insert** tab in the panel dock (or search for it in the command palette, <Kbd>⇧⌘/</Kbd>).
+</Step>
+<Step>
+Type in the search field to filter: `brace`, `axes`, `legend`, `flow`. The search matches names, categories and
+related words (`microscopy` finds the scale bar).
+</Step>
+<Step>
+Click a piece. It lands at the centre of the view, selected, in one undo step.
+</Step>
+</Steps>
+
+<Example title="A brace and a scale bar from Python">
+
+```python
+from splinx import Session
+
+s = Session()                                   # a headless engine
+s.ex("file.new", width=400, height=300)
+s.ex("insert.item", item="brace", x=200, y=120)
+s.ex("insert.item", item="scale-bar", x=330, y=270)
+print(s.ex("insert.list")[:3])                  # [{id, name, category, keywords}, …]
+```
+
+`insert.list` returns every piece; `insert.item` places one, with its centre at `x`, `y` (the first artboard's
+centre if you leave them out). Pieces that fill an area (panels, axes, plots, grids) also take `width` and `height`.
+
+</Example>
+
+## Your own pieces
+
+Anything you select can become a piece of your own: a legend in your lab's colours, an annotation block, a
+recurring diagram.
+
+<Steps>
+<Step>
+Select the objects and press **Save selection to Yours** at the top of the Insert tab.
+</Step>
+<Step>
+Name it and press <Kbd>↩</Kbd>.
+</Step>
+</Steps>
+
+<Shot name="insert-gallery-naming" alt="The name field and Save button above the gallery, with a legend selected on the canvas" caption="Naming a selected legend before saving it." />
+
+It shows first in the gallery under **Yours**. A click places an editable copy at the centre of the view, at the
+size it was saved; right-click a piece to delete it. The piece keeps the images, symbols, swatches and styles it
+uses, and saving or placing never touches your clipboard.
+
+<Shot name="insert-gallery-placed" alt="The saved legend placed into a new document, selected" caption="The legend, placed into another document." />
+
+<Example title="Save a selection, place it elsewhere">
+
+```python
+s.ex("select.set", ids=legend_ids)
+saved = s.ex("insert.save", name="Lab legend")   # {name, path, objects}
+
+s.ex("file.new", width=500, height=500)
+mine = s.ex("insert.mine")                       # [{name, path, modified}], newest first
+s.ex("insert.item", path=mine[0]["path"], x=250, y=100)
+```
+
+</Example>
+
+Your pieces live in the Splinx support folder, in `Templates/Inserts`, one `.splinx` file each, so you can back
+them up or share them like any document.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `insert.list {}` | the built-in pieces: `[{id, name, category, keywords}]` |
+| `insert.item {item, x?, y?, width?, height?}` | places a built-in piece → `{ids, item}` |
+| `insert.save {name}` | keeps the selection as one of your pieces → `{name, path, objects}` |
+| `insert.mine {}` | your pieces, newest first: `[{name, path, modified}]` |
+| `insert.item {path, x?, y?}` | places one of yours, at its saved size → `{ids, path}` |
+| `insert.delete {path}` | removes one of yours |
+
+<HowItWorks>
+
+## How it works
+
+### Pieces that fit the document
+
+A label in a poster and a label in a two-column paper figure should not be the same size. Every document has a
+**label size** $u$ (in points, set in the document's settings), and each piece is drawn in units of it: a box is a
+few $u$ wide, its text is $u$ tall, and its lines are
+
+$$
+w = \max(0.11\,u,\; 0.5\ \text{pt})
+$$
+
+wide. The factor $0.11$ keeps a stroke about as heavy as the strokes of the letters next to it; the floor of half
+a point keeps hairlines visible in print. Change the label size and every piece you insert afterwards matches it.
+
+### Landing in the middle
+
+A piece is drawn around its own origin, then moved so the centre of its bounding box $c$ lands on the point you
+asked for, $p$ (the centre of the view when you click):
+
+$$
+\Delta = p - c, \qquad \text{every part moves by } \Delta .
+$$
+
+All of that happens inside one transaction, which is why one undo removes the whole piece.
+
+### Your pieces are copy and paste, kept on disk
+
+Saving a selection is a **copy** whose clipboard is written into a small document of its own, with a page fitted
+around the art and a margin. Placing it reads that document, copies everything in it and **pastes in place** into
+yours, then moves it by $\Delta$ as above. Because it reuses copy and paste, everything copy and paste already
+carries comes along: images, symbols, patterns, swatches, graphic and text styles. Your own clipboard is set
+aside before and put back after, so it is never changed.
+
+</HowItWorks>

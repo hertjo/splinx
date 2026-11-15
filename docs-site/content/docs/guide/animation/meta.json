@@ -1,0 +1,10 @@
+{
+  "title": "Animation",
+  "pages": [
+    "timeline",
+    "motion",
+    "scripted-animation",
+    "export-video"
+  ],
+  "icon": "Clapperboard"
+}

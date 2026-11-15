@@ -1,0 +1,13 @@
+{
+  "title": "Under the hood",
+  "pages": [
+    "architecture",
+    "rendering",
+    "performance",
+    "development",
+    "releasing"
+  ],
+  "icon": "Cpu",
+  "root": true,
+  "description": "Architecture, rendering, performance."
+}
