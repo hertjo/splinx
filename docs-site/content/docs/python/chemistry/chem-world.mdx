@@ -22,7 +22,7 @@ with fewer, grouped shapes (level of detail), so a crowd of a hundred molecules 
 `World.from_unfold(U)` continues exactly the last picture of an unfolding (`rxn.unfold()`, `U.figure()`):
 its molecules become the world's first items and the eye it returns sees them exactly as the unfolding left them.
 
-### Eye [#eye]
+### Eye [#eye-c]
 
 ```python
 class sx.Eye(target: 'tuple' = (0.0, 0.0, 0.0), az: 'float' = -90.0, el: 'float' = 30.0, scale: 'float' = 20.0, distance: 'float | None' = None, shift: 'tuple' = (0.0, 0.0)) -> None
@@ -32,7 +32,29 @@ Where a `World` is seen from: looking at `target` (Å) from azimuth `az` and ele
 (degrees, as `Camera`), `scale` pt per Å at the target, from `distance` Å away (None:
 orthographic, everything at the target's scale), the picture moved by `shift` (pt).
 
-### World [#world]
+<Example title="Eye">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+world = chem.World(background="#08072A")
+world.add(chem.example("caffeine"))
+eyes = [("from above", chem.Eye(az=-90, el=80, scale=13)),
+        ("from the side", chem.Eye(az=0, el=5, scale=13)),
+        ("close, perspective", chem.Eye(az=-60, el=35, scale=15, distance=10))]
+with sx.doc("chem-world-Eye", 540, 200):
+    sx.rect(0, 0, 540, 200, fill="#08072A")
+    for i, (label, eye) in enumerate(eyes):
+        world.draw(10 + 177 * i, 0, 170, 180, eye)
+        sx.text(label, 95 + 177 * i, 190, 9.5, anchor="center", color="#ECE9FF")
+```
+
+<Shot name="py/chem-world-eye-c" small alt="The figure the example draws with Eye" />
+
+</Example>
+
+### World [#world-c]
 
 ```python
 class sx.World(background: 'str' = '#08072A', fog=(8.0, 70.0), haze: 'float' = 0.85, near: 'float' = 3.0)
@@ -41,6 +63,28 @@ class sx.World(background: 'str' = '#08072A', fog=(8.0, 70.0), haze: 'float' = 0
 Molecules in one space (see the module). `background`: what the fog fades to (the page's colour);
 `fog`: (start, end) Å behind the eye's target where molecules begin to fade and are faded by `haze`
 (0–1); `near`: Å in front of the eye within which atoms fade out (perspective eyes).
+
+<Example title="World">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+# several molecules in one space, depth-sorted and fading into the background with distance
+world = chem.World(background="#08072A", fog=(4, 30))
+world.add(chem.example("caffeine"), at=(0, 0, 0))
+world.add(chem.example("benzene"), at=(9, 6, 2), turn=chem.turn((1, 0, 0), 50))
+world.add(chem.example("water"), at=(-8, 9, 3))
+world.add(chem.example("ethyl acetate"), at=(-4, 20, -2))
+world.add(chem.example("acetic acid"), at=(12, 22, 0))
+with sx.doc("chem-world-World", 480, 270):
+    sx.rect(0, 0, 480, 270, fill="#08072A")
+    world.draw(0, 0, 480, 270, chem.Eye((1, 9, 0), az=-100, el=25, scale=15, distance=40))
+```
+
+<Shot name="py/chem-world-world-c" small alt="The figure the example draws with World" />
+
+</Example>
 
 ### eye_path [#eye_path]
 
@@ -54,6 +98,30 @@ continuous velocity, easing in at the first and out at the last. Two equal keys 
 The perspective blends through 1 / distance, so an orthographic eye (`distance=None`) turns smoothly into a
 perspective one.
 
+<Example title="eye_path">
+
+```python
+import numpy as np
+
+from splinx import chem
+from splinx import draw as sx
+
+world = chem.World(background="#08072A")
+world.add(chem.example("caffeine"))
+keys = [(0.0, chem.Eye(az=-90, el=80, scale=8)), (0.5, chem.Eye(az=0, el=20, scale=11)),
+        (1.0, chem.Eye(az=90, el=10, scale=9))]
+us = np.linspace(0, 1, 5)
+with sx.doc("chem-world-eye_path", 600, 150):
+    sx.rect(0, 0, 600, 150, fill="#08072A")
+    for i, u in enumerate(us):  # the eye at five points of a smooth path through the three keys
+        world.draw(120 * i, 0, 120, 125, chem.eye_path(keys, u))
+        sx.text(f"u = {u:.2f}", 60 + 120 * i, 140, 9.5, anchor="center", color="#ECE9FF")
+```
+
+<Shot name="py/chem-world-eye_path" small alt="The figure the example draws with eye_path" />
+
+</Example>
+
 ### turn [#turn]
 
 ```python
@@ -61,3 +129,24 @@ splinx.chem.world.turn(axis=(0.0, 0.0, 1.0), degrees: 'float' = 0.0) -> 'np.ndar
 ```
 
 The rotation (3×3) by `degrees` about `axis` (right-handed).
+
+<Example title="turn">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+world = chem.World(background="#08072A")
+m = chem.example("acetic acid")
+for k in range(6):  # the same molecule turned 0°, 60°, … about the z axis
+    world.add(m, at=(6 * k, 0, 0), turn=chem.turn((0, 0, 1), 60 * k))
+with sx.doc("chem-world-turn", 600, 140):
+    sx.rect(0, 0, 600, 140, fill="#08072A")
+    world.draw(0, 0, 600, 125, chem.Eye((15, 0, 0), az=-90, el=60, scale=18))
+    for k in range(6):
+        sx.text(f"{60 * k}°", 300 + 18 * (6 * k - 15), 132, 9.5, anchor="center", color="#ECE9FF")
+```
+
+<Shot name="py/chem-world-turn" small alt="The figure the example draws with turn" />
+
+</Example>

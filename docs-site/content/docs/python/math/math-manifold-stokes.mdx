@@ -19,7 +19,7 @@ cells = mf.CellCirculation(P, region, (0, 1), (0, 2 * np.pi), nu=6, nv=22, perio
 `region(u, v) → (x, y)` maps a parameter rectangle onto the region (polar coordinates for a disc-like region,
 with `periodic_v`); it should preserve orientation, so cells are traced counter-clockwise.
 
-### CellCirculation [#cellcirculation]
+### CellCirculation [#cellcirculation-c]
 
 ```python
 class sx.CellCirculation(P, region, u_range=(0.0, 1.0), v_range=(0.0, 6.283185307179586), nu: 'int' = 6, nv: 'int' = 22, periodic_v: 'bool' = True, curl=None, sub: 'int' = 10, inset: 'float' = 0.24, classes: 'int' = 5, head: 'float' = 4.0, loop_color: 'str | None' = None, boundary_width: 'float' = 2.0, vmax=None)
@@ -32,7 +32,40 @@ opacity by size; None: untinted) and carries its own counter-clockwise loop: at 
 `cancel` fades the inner edges out and leaves the boundary, which thickens. `sub`: points per cell side.
 Cells around a degenerate edge (the centre of polar coordinates) get no loop.
 
-### ColumnCollapse [#columncollapse]
+<Example title="CellCirculation">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.manifold as mf
+
+t = sm.math_theme()
+P = sx.Plot(10, 5, 230, 230, (-1.5, 1.5), (-1.5, 1.5))
+
+
+def blob(u, v):
+    r = u * (1 + 0.17 * np.cos(3 * v + 0.4) + 0.09 * np.sin(2 * v))
+    return r * np.cos(v), r * np.sin(v)
+
+
+alpha = lambda x, y: (-y * np.cos(x), x + np.sin(2 * y) * x * x)  # noqa: E731
+cells = mf.CellCirculation(P, blob, nu=4, nv=14, curl=lambda x, y: mf.curl2(alpha, x, y))
+per_cell, boundary = cells.circulations(alpha)
+note = lambda: sx.tex(rf"$\sum$ cells $= {per_cell.sum():.3f}$, $\oint_{{\partial M}} = {boundary:.3f}$", 250, 120, 9, t.ink)  # noqa: E731
+sx.background(t.bg)
+sx.add(cells, note)
+sx.play(cells.grow(1), duration=1.2, ease="in_out")
+sx.play(cells.cancel(1), duration=1.2, ease="in_out")
+sx.wait(0.3)
+sx.Anim("manifold-cell-circulation", 400, 240, fps=20).mp4()
+```
+
+<Clip name="py/math-manifold-stokes-cellcirculation-c" />
+
+</Example>
+
+### ColumnCollapse [#columncollapse-c]
 
 ```python
 class sx.ColumnCollapse(P, f, x_edge: 'float' = 0.0, n: 'int' = 160, rows: 'int' = 14, profile_scale: 'float | None' = None, vmax: 'float | None' = None)
@@ -44,7 +77,30 @@ from the left to the edge, accumulating ∫ ∂ₓf dx = f(x, y) along it, and t
 profile against the edge: at s = 1 it is f(x_edge, y), the boundary integrand. `rows`: how many rows are
 traced.
 
-### Planimeter [#planimeter]
+<Example title="ColumnCollapse">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.manifold as mf
+
+t = sm.math_theme()
+P = sx.Plot(20, 10, 300, 200, (-3.0, 1.0), (-1.5, 1.5))
+f = lambda x, y: np.exp(-((x + 0.6) ** 2 / 0.8 + y * y / 0.5)) * np.cos(2 * y)  # noqa: E731
+col = mf.ColumnCollapse(P, f, x_edge=0.0, rows=12)
+sx.background(t.bg)
+sx.add(col)
+sx.play(col.sweep(1), duration=2.4, ease="in_out")
+sx.wait(0.3)
+sx.Anim("manifold-column-collapse", 340, 220, fps=20).mp4()
+```
+
+<Clip name="py/math-manifold-stokes-columncollapse-c" />
+
+</Example>
+
+### Planimeter [#planimeter-c]
 
 ```python
 class sx.Planimeter(P, curve, origin=(0.0, 0.0), opacity: 'float' = 30, width: 'float' = 1.6)
@@ -55,6 +111,31 @@ The area inside a closed curve (`curve` (n, 2), data units) as ½∮(x dy − y 
 `pos` where it turns counter-clockwise about the origin and `neg` where clockwise; `area()` is the signed
 sum so far, which ends at the enclosed area.
 
+<Example title="Planimeter">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.manifold as mf
+
+t = sm.math_theme()
+P = sx.Plot(10, 10, 220, 220, (-1.5, 1.5), (-1.5, 1.5))
+th = np.linspace(0, 2 * np.pi, 300)
+r = 1 + 0.17 * np.cos(3 * th + 0.4) + 0.09 * np.sin(2 * th)
+pl = mf.Planimeter(P, np.c_[r * np.cos(th), r * np.sin(th)], origin=(0.9, -0.9))
+readout = lambda: sx.tex(rf"$\tfrac12\oint x\,dy-y\,dx = {pl.area():.3f}$", 240, 120, 10, t.ink)  # noqa: E731
+sx.background(t.bg)
+sx.add(pl, readout)
+sx.play(pl.trace(1), duration=2.5)
+sx.wait(0.3)
+sx.Anim("manifold-planimeter", 400, 240, fps=20).mp4()
+```
+
+<Clip name="py/math-manifold-stokes-planimeter-c" />
+
+</Example>
+
 ### line_integral [#line_integral]
 
 ```python
@@ -62,6 +143,36 @@ sx.line_integral(alpha, pts) -> 'float'
 ```
 
 ∫ α along the polyline `pts` (n, 2) (midpoint rule on each segment); α(x, y) → (a, b).
+
+<Example title="line_integral">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.manifold as mf
+
+t = sm.math_theme()
+alpha = lambda x, y: (2 * x * y, x * x)  # noqa: E731   exact: d(x²y), so only the end points count
+s = np.linspace(0, 1, 200)
+paths = [(np.c_[-1 + 2 * s, -0.6 + 1.6 * s], t.sky),
+         (np.c_[-1 + 2 * s, -0.6 + 1.6 * s + 0.5 * np.sin(np.pi * s)], t.violet),
+         (np.c_[-1 + 2 * s ** 2, -0.6 + 1.6 * s - 0.7 * np.sin(2 * np.pi * s)], t.lilac)]
+with sx.doc("manifold-line-integral", 360, 230):
+    sx.background(t.bg)
+    P = sx.Plot(20, 10, 220, 190, (-1.3, 1.3), (-1.2, 1.55))
+    mf.covector_strokes(P, alpha, n=11, k=3, color=t.soft, opacity=60)
+    for k, (L, col) in enumerate(paths):
+        P.line(L[:, 0], L[:, 1], col=col, w=1.6, decimate=False)
+        sx.tex(rf"$\int\alpha = {mf.line_integral(alpha, L):.4f}$", 255, 70 + 30 * k, 10, col)
+    for x, y in ((-1, -0.6), (1, 1.0)):
+        sx.dot(float(P.X(x)), float(P.Y(y)), 3, t.ink)
+    sx.tex(r"$\alpha = d(x^2 y)$: the same for every path", 180, 222, 10, t.ink, "center")
+```
+
+<Shot name="py/math-manifold-stokes-line_integral" small alt="The figure the example draws with line_integral" />
+
+</Example>
 
 ### oriented_boundary [#oriented_boundary]
 
@@ -73,3 +184,29 @@ Closed curves (lists of (n, 2) points in data units), each traced in the directi
 boundaries counter-clockwise, holes clockwise for the outward-normal-first orientation — with `arrows`
 arrowheads along each and (`normals`) the outward normals n at the same places: n points to the right of the
 direction of travel, so (n, tangent) is positively oriented. Returns the outward normals at the arrow points.
+
+<Example title="oriented_boundary">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.manifold as mf
+
+t = sm.math_theme()
+th = np.linspace(0, 2 * np.pi, 300, endpoint=False)
+outer = np.c_[1.3 * np.cos(th) * (1 + 0.12 * np.cos(3 * th)), 1.0 * np.sin(th) * (1 + 0.12 * np.cos(3 * th))]
+hole = np.c_[0.5 * np.cos(-th) + 0.15, 0.42 * np.sin(-th)]     # clockwise
+with sx.doc("manifold-oriented-boundary", 320, 240):
+    sx.background(t.bg)
+    P = sx.Plot(15, 10, 290, 210, (-1.9, 1.9), (-1.38, 1.38))
+    sx.poly(P.P(*outer.T), True, fill=t.deep, stroke=None)
+    sx.poly(P.P(*hole.T), True, fill=t.bg, stroke=None)
+    mf.oriented_boundary(P, [outer, hole], arrows=6, normal_length=0.25)
+    sx.text("outer boundary anticlockwise, hole clockwise; normals point out of the region", 160, 232, 8.5, t.soft,
+            anchor="center")
+```
+
+<Shot name="py/math-manifold-stokes-oriented_boundary" small alt="The figure the example draws with oriented_boundary" />
+
+</Example>

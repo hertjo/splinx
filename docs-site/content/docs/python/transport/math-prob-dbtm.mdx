@@ -34,7 +34,7 @@ crosses the same thresholds at flow time ς*_k = −ln(1 − t*_k) [H, Cor. 4.8]
 coordinates so the map is the blockwise argmax [H, Thm. 4.9], and with a_c &gt; a_f resolves the coarse block first
 [H, Cor. 4.13].
 
-### CoarseToFine [#coarsetofine]
+### CoarseToFine [#coarsetofine-c]
 
 ```python
 class sx.CoarseToFine(X, field: 'DBTMField', n: 'int' = 60, seed=0, ds: 'float' = 0.004, s_max: 'float' = 3.0, tol: 'float' = 0.05, r: 'float' = 1.9, trails: 'float' = 0.18)
@@ -46,7 +46,28 @@ step as in [H, App. G] (`flow`), then replayed: `s` is the flow time (a Value; `
 once its cluster block is within `tol` of a vertex (it has entered its cluster's word triangle) and sky once
 its word block is too. `trails`: the last stretch of each path. `readout(x, y)`: resolved counts per level.
 
-### CommitmentPlot [#commitmentplot]
+<Example title="CoarseToFine">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55, ts=80)
+X = sp.ProductSimplex((3, 3), 200, 140, 100)
+view = sp.CoarseToFine(X, F, n=40, seed=1, ds=0.01)   # prior particles on the exact flow
+sx.background(t.bg)
+sx.add(X, view, view.readout(370, 120))               # soft → violet (cluster) → sky (word)
+sx.play(view.run(0.8), duration=3.0, ease="linear")   # partway: some resolved, some not
+sx.Anim("math-prob-dbtm-CoarseToFine", 480, 270, fps=15).mp4(scale=1.3)
+```
+
+<Clip name="py/math-prob-dbtm-coarsetofine-c" />
+
+</Example>
+
+### CommitmentPlot [#commitmentplot-c]
 
 ```python
 class sx.CommitmentPlot(P, field: 'DBTMField', n_t: 'int' = 49, draws: 'int' = 600, seed=0, t=None)
@@ -57,7 +78,30 @@ The posterior entropy H(x₁⁽ᵏ⁾ | I_t) / log v_k of each level against int
 [H, Thm. 4.5] as dotted verticals: level 1 (coarse) violet, the last (fine) sky. `t` (a Value or None): a
 cursor.
 
-### DBTMField [#dbtmfield]
+<Example title="CommitmentPlot">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55, ts=80)
+P = sx.Plot(50, 25, 360, 180, (0, 1), (0, 1))
+with sx.doc("math-prob-dbtm-CommitmentPlot", 480, 240):
+    sx.background(t.bg)
+    sp.CommitmentPlot(P, F, n_t=41, draws=300)()     # entropy per level, commitment times dotted
+    sx.text("t", P.x0 + P.w + 6, P.y0 + P.h + 3, 9, t.soft)
+    sx.text("H / log v", P.x0, P.y0 - 8, 9, t.soft)
+    sx.text("cluster", P.x0 + 4, P.y0 + P.h + 18, 9, t.violet)
+    sx.text("word", P.x0 + 60, P.y0 + P.h + 18, 9, t.sky)
+```
+
+<Shot name="py/math-prob-dbtm-commitmentplot-c" small alt="The figure the example draws with CommitmentPlot" />
+
+</Example>
+
+### DBTMField [#dbtmfield-c]
 
 ```python
 class sx.DBTMField(sizes=(3, 3), a=(5.0, 1.0), sigma=0.55, weights=None, ts: 'int' = 200)
@@ -70,7 +114,34 @@ block per level (one token; several positions are more blocks). `a`: the schedul
 `HierarchicalCode` (uniform over its words, unused tuples weight 0). `ts`: the t-grid points on
 [0, 0.995] [H, App. G]. Defaults a = (5, 1), σ = 0.55: the figures of [H].
 
-### HierarchicalCode [#hierarchicalcode]
+<Example title="DBTMField">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+F = sp.DBTMField((3, 2), a=(5, 1), sigma=0.55, ts=80)        # the exact field on the prism Δ² × Δ¹
+X = sp.ProductSimplex((3, 2), 240, 140, 95)
+starts = np.c_[sp.Dirichlet([1, 1, 1]).sample(14, seed=1), sp.Dirichlet([1, 1]).sample(14, seed=2)]
+with sx.doc("math-prob-dbtm-DBTMField", 480, 270):
+    sx.background(t.bg)
+    X()
+    for x0 in starts:
+        Q, _ = X.pt(F.streamline(x0, h=0.02, n=400))          # a streamline of b, stopped at a vertex
+        sx.poly(Q, stroke=t.sky, width=0.8, fill=None, opacity=80)
+    sp.particles(None, X.pt(starts)[0], r=1.6, color=t.lilac, clip=False)
+    sx.text("streamlines of b from points inside the prism", 16, 24, 9, t.soft)
+```
+
+<Shot name="py/math-prob-dbtm-dbtmfield-c" small alt="The figure the example draws with DBTMField" />
+
+</Example>
+
+### HierarchicalCode [#hierarchicalcode-c]
 
 ```python
 class sx.HierarchicalCode(sizes, words=None)
@@ -79,3 +150,31 @@ class sx.HierarchicalCode(sizes, words=None)
 A hierarchical code [H, Def. 3.1]: an injective map γ from a vocabulary to tuples (c⁽¹⁾, …, c⁽ᴷ⁾) ∈ Π [v_k],
 level 1 the coarsest. `sizes` (v₁, …, v_K); `words`: names in code order (word i gets the i-th tuple in
 lexicographic order; default the tuples themselves). `vertex(w)` is the stacked one-hot vector of word w.
+
+<Example title="HierarchicalCode">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+words = ["flow", "stream", "current", "map", "chart", "atlas", "model", "network", "graph"]
+code = sp.HierarchicalCode((3, 3), words)          # word ↦ (cluster, word in cluster)
+X = sp.ProductSimplex((3, 3), 240, 135, 100)
+with sx.doc("math-prob-dbtm-HierarchicalCode", 480, 270):
+    sx.background(t.bg)
+    X()
+    V, _ = X.pt(np.array([code.vertex(w) for w in words]))   # each word is a vertex of Δ² × Δ²
+    c = V.mean(0)
+    for w, v in zip(words, V):
+        d = (v - c) / (np.linalg.norm(v - c) or 1)
+        sx.text(f"{w} {code.code(w)}", float(v[0] + 20 * d[0]), float(v[1] + 16 * d[1] + 3), 6.5, t.soft,
+                anchor="center")
+```
+
+<Shot name="py/math-prob-dbtm-hierarchicalcode-c" small alt="The figure the example draws with HierarchicalCode" />
+
+</Example>

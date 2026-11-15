@@ -18,7 +18,7 @@ Time convention (diffusion's own): t = 0 the data, t = 1 the noise. Forward SDE 
 dx = (f x − g² ∇log p_t) dt + g dW̄ and the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t carry p₁ back to p₀
 (Song et al., 2021); with the exact score both reproduce the marginals.
 
-### DensityEvolution [#densityevolution]
+### DensityEvolution [#densityevolution-c]
 
 ```python
 class sx.DensityEvolution(P, D: 'Diffusion', t, levels: 'int' = 7, n: 'int' = 72, vmax=None, opacity=None)
@@ -27,7 +27,29 @@ class sx.DensityEvolution(P, D: 'Diffusion', t, levels: 'int' = 7, n: 'int' = 72
 The marginal density p_t of a `Diffusion` as bands on the plot `P` at the Value `t` (colour scale
 fixed at `vmax`, default the data's peak).
 
-### Diffusion [#diffusion]
+<Example title="DensityEvolution">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.GMM.lattice(2, spacing=2.2, std=0.25))
+clock = sx.Value(0.0)
+P = sx.Plot(15, 15, 230, 230, (-3, 3), (-3, 3))
+view = sp.DensityEvolution(P, D, clock, levels=7)    # redrawn from clock() every frame
+sx.background(t.bg)
+sx.add(view, lambda: sx.decimal(clock(), 22, 32, 11, 2, t.ink, prefix=r"$t = $"))
+sx.play(clock.to(0.6), duration=2.4, ease="in_out")
+sx.Anim("math-prob-diffusion-DensityEvolution", 260, 260, fps=20).mp4()
+```
+
+<Clip name="py/math-prob-diffusion-densityevolution-c" />
+
+</Example>
+
+### Diffusion [#diffusion-c]
 
 ```python
 class sx.Diffusion(data, schedule: 'Schedule | None' = None, kde: 'float' = 0.06, t_min: 'float' = 0.001)
@@ -38,7 +60,28 @@ A diffusion model whose data law is the GMM `data` (a `Cloud` becomes a GMM with
 GMM of x_t = α x₀ + σ ε; `score`, `pf_velocity`, `drift` (of the reverse SDE) evaluate from it.
 `t_min` keeps evaluations off t = 0 where a narrow mixture's score is huge.
 
-### ForwardNoising [#forwardnoising]
+<Example title="Diffusion">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.GMM.ring(6, radius=2.0, std=0.2), sp.Schedule.vp_linear())
+with sx.doc("math-prob-diffusion-Diffusion", 480, 175):
+    sx.background(t.bg)
+    for i, s in enumerate([0.0, 0.08, 0.2, 1.0]):
+        P = sx.Plot(8 + 118 * i, 30, 110, 110, (-3, 3), (-3, 3))
+        sp.density(P, D.marginal(s), levels=7, n=64)             # the exact noised law, a GMM again
+        sx.tex(r"$p_{%g}$" % s, P.x0 + 55, 18, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-prob-diffusion-diffusion-c" small alt="The figure the example draws with Diffusion" />
+
+</Example>
+
+### ForwardNoising [#forwardnoising-c]
 
 ```python
 class sx.ForwardNoising(P, D: 'Diffusion', n: 'int' = 1500, seed=0, bands: 'bool' = True, levels: 'int' = 8, vmax=None, r: 'float' = 1.0, color=None, t: 'float' = 0.0, grid: 'int' = 80)
@@ -49,7 +92,29 @@ draws (x₀ from the data, ε standard normal) — exactly distributed as the ma
 (`bands`; colour scale fixed at the data's peak unless `vmax`). `t` (a Value, 0 = data … 1 = noise):
 `fw.to(1)` noises.
 
-### ProbabilityFlow [#probabilityflow]
+<Example title="ForwardNoising">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.Cloud.moons(120, noise=0.05, seed=1), sp.Schedule.vp_linear(), kde=0.08)
+with sx.doc("math-prob-diffusion-ForwardNoising", 480, 175):
+    sx.background(t.bg)
+    for i, s in enumerate([0.0, 0.1, 0.25, 1.0]):
+        P = sx.Plot(8 + 118 * i, 30, 110, 110, (-3, 3), (-3, 3))
+        fw = sp.ForwardNoising(P, D, n=700, seed=2, grid=56, t=s, r=0.8)   # particles x_t = α x₀ + σ ε
+        fw()
+        sx.tex(r"$t = %g$" % s, P.x0 + 55, 18, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-prob-diffusion-forwardnoising-c" small alt="The figure the example draws with ForwardNoising" />
+
+</Example>
+
+### ProbabilityFlow [#probabilityflow-c]
 
 ```python
 class sx.ProbabilityFlow(P, D: 'Diffusion', n: 'int' = 800, seed=0, steps: 'int' = 250, r: 'float' = 1.0, color=None, trail: 'float' = 0.0, trails_n: 'int' = 120)
@@ -58,7 +123,28 @@ class sx.ProbabilityFlow(P, D: 'Diffusion', n: 'int' = 800, seed=0, steps: 'int'
 Generation by the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t (exact score, Heun), from the same draws
 of p₁ as a `ReverseSDE` with the same `seed`: deterministic, smooth paths with the same marginals.
 
-### ReverseSDE [#reversesde]
+<Example title="ProbabilityFlow">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.GMM.ring(6, radius=2.0, std=0.2))
+with sx.doc("math-prob-diffusion-ProbabilityFlow", 260, 260):
+    sx.background(t.bg)
+    P = sx.Plot(15, 15, 230, 230, (-3, 3), (-3, 3))
+    ode = sp.ProbabilityFlow(P, D, n=500, seed=1, steps=120, trail=1.0, trails_n=60)
+    ode.t._now = ode.ts[-1]          # deterministic paths from the same draws of p₁
+    ode()
+```
+
+<Shot name="py/math-prob-diffusion-probabilityflow-c" small alt="The figure the example draws with ProbabilityFlow" />
+
+</Example>
+
+### ReverseSDE [#reversesde-c]
 
 ```python
 class sx.ReverseSDE(P, D: 'Diffusion', n: 'int' = 800, seed=0, steps: 'int' = 250, r: 'float' = 1.0, color=None, trail: 'float' = 0.0, trails_n: 'int' = 120, noise_seed=None)
@@ -69,7 +155,28 @@ p₁ (`seed`; the same draws as a `ProbabilityFlow` with that seed), Euler–Mar
 down to t_min (`steps` steps, denser near the data). Time: t runs 1 → t_min (the diffusion's own clock); draw
 it (particles, `trail` = the fraction of the grid shown as trails for the first `trails_n` paths).
 
-### ScoreField [#scorefield]
+<Example title="ReverseSDE">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.GMM.ring(6, radius=2.0, std=0.2))
+with sx.doc("math-prob-diffusion-ReverseSDE", 260, 260):
+    sx.background(t.bg)
+    P = sx.Plot(15, 15, 230, 230, (-3, 3), (-3, 3))
+    sde = sp.ReverseSDE(P, D, n=500, seed=1, steps=150, trail=0.4, trails_n=15)
+    sde.t._now = sde.ts[-1]          # the end of generation: t = t_min (in a video, sx.play(sde.run()))
+    sde()
+```
+
+<Shot name="py/math-prob-diffusion-reversesde-c" small alt="The figure the example draws with ReverseSDE" />
+
+</Example>
+
+### ScoreField [#scorefield-c]
 
 ```python
 class sx.ScoreField(P, D: 'Diffusion', t=1.0, n: 'int' = 17, cap=None, width: 'float' = 0.7, colors=None, opacity: 'float' = 80)
@@ -79,6 +186,28 @@ The score ∇log p_t of a `Diffusion` as arrows on an `n` × `n` grid over the p
 compressed by tanh (huge near the modes at small t) and split into three colour classes by length (soft,
 violet, sky); `t` a Value or a number (diffusion time).
 
+<Example title="ScoreField">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+D = sp.Diffusion(sp.GMM.ring(4, radius=1.8, std=0.25))
+with sx.doc("math-prob-diffusion-ScoreField", 480, 250):
+    sx.background(t.bg)
+    for i, s in enumerate([0.05, 0.4]):
+        P = sx.Plot(10 + 250 * i, 30, 210, 210, (-3, 3), (-3, 3))
+        sp.density(P, D.marginal(s), levels=6, n=64, opacity=60)
+        sp.ScoreField(P, D, t=s, n=15)()                       # ∇ log p_t as arrows
+        sx.tex(r"$\nabla \log p_t,\ t = %g$" % s, P.x0 + 4, 18, 10, t.soft)
+```
+
+<Shot name="py/math-prob-diffusion-scorefield-c" small alt="The figure the example draws with ScoreField" />
+
+</Example>
+
 ### mode_masses [#mode_masses]
 
 ```python
@@ -87,3 +216,33 @@ sx.mode_masses(X, centers) -> 'np.ndarray'
 
 The fraction of the points X (n, d) nearest to each of `centers` (k, d) (e.g. the modes of the data):
 how a sampler splits its mass between modes.
+
+<Example title="mode_masses">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+data = sp.GMM([0.5, 0.3, 0.2], [[-1.6, 0.0], [1.6, 0.0], [0.0, 1.8]], 0.05)
+D = sp.Diffusion(data)
+with sx.doc("math-prob-diffusion-mode_masses", 480, 240):
+    sx.background(t.bg)
+    P = sx.Plot(10, 20, 210, 210, (-3, 3), (-3, 3))
+    gen = sp.ProbabilityFlow(P, D, n=600, seed=2, steps=120)
+    m = sp.mode_masses(gen.end(), data.mu)          # how the samples split between the three modes
+    sp.particles(P, gen.end(), r=1.0, color=t.lilac)
+    B = sx.Plot(290, 30, 170, 170, (-0.6, 2.6), (0, 0.6))
+    B.bars([0, 1, 2], data.w, width=0.35, col=t.violet, labels=False)
+    B.bars(np.arange(3) + 0.38, m, width=0.35, col=t.sky, fmt="{:.2f}")
+    B.frame(xt=[(0.2, "left"), (1.2, "right"), (2.2, "top")], yt="auto")
+    sx.text("data weight", 300, 222, 8, t.violet)
+    sx.text("sampled mass", 380, 222, 8, t.sky)
+```
+
+<Shot name="py/math-prob-diffusion-mode_masses" small alt="The figure the example draws with mode_masses" />
+
+</Example>

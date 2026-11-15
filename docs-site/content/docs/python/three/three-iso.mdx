@@ -19,7 +19,7 @@ level set stays inside the grid; `closed=True` (the default) pads the grid so it
 the vertices (Taubin, no shrinking) and puts them back on the level, and normals come from the field's gradient, so
 the surface shades smoothly at any resolution.
 
-### Grid [#grid]
+### Grid [#grid-c]
 
 ```python
 class sx.Grid(values, origin=(0.0, 0.0, 0.0), spacing=1.0)
@@ -29,7 +29,31 @@ A scalar field sampled on a regular grid: `values` (nx, ny, nz), the sample (i, 
 (i, j, k) × spacing`. Callable: `g(P)` interpolates at points P (n, 3) (trilinear; outside the grid, the
 nearest edge's values).
 
-### Mesh [#mesh]
+<Example title="Grid">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+# a gyroid sampled on a grid, then cut at two levels
+g = sx.Grid.of(lambda X, Y, Z: np.sin(X) * np.cos(Y) + np.sin(Y) * np.cos(Z) + np.sin(Z) * np.cos(X),
+               (-np.pi, -np.pi, -np.pi), (np.pi, np.pi, np.pi), spacing=0.15)
+with sx.doc("three-iso-grid", 420, 200):
+    for k, level in enumerate([0.0, 0.8]):
+        m = g.isosurface(level)
+        S = sx.Scene3D(200, 180, az=-50, el=25, box=((-3.2, 3.2),) * 3, aspect=(1, 1, 1), ox=10 + 205 * k)
+        sm.draw_mesh(S, m.V, m.F, material="ceramic", place=False)
+        S.place(f"gyroid{k}")
+        sx.text(f"level {level:g}", 110 + 205 * k, 194, 9, "#6C6A8E", anchor="center")
+    sx.text(f"value at the origin: {g(np.zeros((1, 3)))[0]:.2f}", 210, 12, 8, "#6C6A8E", anchor="center")
+```
+
+<Shot name="py/three-iso-grid-c" small alt="The figure the example draws with Grid" />
+
+</Example>
+
+### Mesh [#mesh-c]
 
 ```python
 class sx.Mesh(V, F, N=None, grid: "'Grid | None'" = None, level: 'float | None' = None, sign: 'float' = 1.0)
@@ -38,6 +62,31 @@ class sx.Mesh(V, F, N=None, grid: "'Grid | None'" = None, level: 'float | None' 
 A triangle mesh: `V` (n, 3) vertices, `F` (m, 3) triangles (counter-clockwise seen from outside), `N`
 (n, 3) unit normals (outward). `grid` / `level`: the field it was cut from, when it was (normals and
 smoothing then use the field).
+
+<Example title="Mesh">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+# an octahedron, built by hand
+V = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+F = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+m = sx.Mesh(V, F)
+
+with sx.doc("three-iso-mesh", 300, 220):
+    S = sx.Scene3D(200, 200, az=-50, el=20, box=((-1.1, 1.1),) * 3, aspect=(1, 1, 1))
+    sm.draw_mesh(S, m.V, m.F, material="plastic", place=False)
+    S.place()
+    for i, s in enumerate([f"area {m.area():.3f}", f"volume {m.volume():.3f}", f"watertight {m.is_watertight()}",
+                           f"{len(m.edges())} edges"]):
+        sx.text(s, 205, 80 + 16 * i, 9, "#16143C")
+```
+
+<Shot name="py/three-iso-mesh-c" small alt="The figure the example draws with Mesh" />
+
+</Example>
 
 ### isosurface [#isosurface]
 
@@ -49,3 +98,29 @@ The level set `field == level` as a `Mesh`, `field` a `Grid` or an array (nx, ny
 `origin` and `spacing`. `inside`: "above" (the field is larger inside, as a density) or "below" (as a
 distance); the triangles face outward. `smooth`: Taubin iterations, then back onto the level (0: the raw
 marching-tetrahedra mesh); `closed`: pad the grid so surfaces cut by its edge close there.
+
+<Example title="isosurface">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+# three metaballs: the level set of a sum of blobs
+x = np.linspace(-2, 2, 48)
+X, Y, Z = np.meshgrid(x, x, x, indexing="ij")
+blobs = [(-0.7, 0, 0), (0.7, 0.2, 0), (0, -0.4, 0.8)]
+F = sum(np.exp(-2.2 * ((X - a) ** 2 + (Y - b) ** 2 + (Z - c) ** 2)) for a, b, c in blobs)
+mesh = sx.isosurface(F, 0.45, origin=(-2, -2, -2), spacing=x[1] - x[0])   # a Mesh
+
+with sx.doc("three-iso-isosurface", 300, 240):
+    S = sx.Scene3D(300, 240, az=-55, el=25, box=((-1.5, 1.5), (-1.5, 1.5), (-0.8, 1.6)), aspect=(1, 1, 0.8))
+    S.floor()
+    sm.draw_mesh(S, mesh.V, mesh.F, material="plastic", place=False)
+    S.place()
+    sx.text(f"{len(mesh.F)} triangles", 10, 232, 8, "#6C6A8E")
+```
+
+<Shot name="py/three-iso-isosurface" small alt="The figure the example draws with isosurface" />
+
+</Example>

@@ -9,7 +9,7 @@ description: "Chart helpers around Plot"
 
 The per-plot chart methods (`Plot.bars`, `Plot.quiver`, `Plot.cells`) live on `Plot` itself.
 
-### Broken [#broken]
+### Broken [#broken-c]
 
 ```python
 class sx.Broken(x0, y0, w, h, xlim, ylims, gap=6.0, ratios=None)
@@ -23,6 +23,24 @@ Drawing methods (`line`, `lines`, `dots`, `bars`, `steps`, `text`…) draw into 
 clipped to its range; `B.parts[k]` is one part. `B.frame(xt, yt, …)` draws the axes, with y ticks
 placed in the part whose range holds them.
 
+<Example title="Broken">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("plot-charts-broken", 320, 220):
+    # two y ranges, bottom first: the small bars and the one outlier both stay readable
+    B = sx.Broken(40, 20, 240, 170, (0, 6), [(0, 12), (90, 100)], ratios=[2, 1])
+    vals = [4, 7, 9, 96, 6]
+    B.bars(np.arange(1, 6), vals, col="#3B5BDB", width=0.6)
+    B.frame(xt=[(i, f"${i}$") for i in range(1, 6)], yt="auto", xl="group", yl="count")
+```
+
+<Shot name="py/plot-charts-broken-c" small alt="The figure the example draws with Broken" />
+
+</Example>
+
 ### colorbar [#colorbar]
 
 ```python
@@ -34,6 +52,25 @@ the top, ticks on the right), horizontal otherwise (ticks below). Drawn as `n` v
 "auto", a list of (value, label), or None. `label` goes above a vertical bar, to the right of a
 horizontal one.
 
+<Example title="colorbar">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("plot-charts-colorbar", 300, 220):
+    P = sx.Plot(20, 20, 180, 180, (-2, 2), (-2, 2))
+    xs = np.linspace(-2, 2, 60)
+    X, Y = np.meshgrid(xs, xs[::-1])
+    Z = np.exp(-(X**2 + Y**2) / 1.5)
+    P.heat(Z, 0, 1)                                     # values 0…1 on the default sequential scale
+    sx.colorbar(220, 20, 14, 180, 0, 1, label="density")  # the matching colour bar
+```
+
+<Shot name="py/plot-charts-colorbar" small alt="The figure the example draws with colorbar" />
+
+</Example>
+
 ### nice_ticks [#nice_ticks]
 
 ```python
@@ -42,3 +79,24 @@ sx.nice_ticks(a: 'float', b: 'float', n: 'int' = 5, fmt=None) -> 'list'
 
 About `n` round tick values in [a, b] (steps of 1, 2, 2.5 or 5 × 10^k) as `[(value, "$label$")]`.
 `fmt`: a format string or a function of the value returning LaTeX.
+
+<Example title="nice_ticks">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("plot-charts-nice-ticks", 340, 150):
+    for row, (a, b) in enumerate([(0, 1), (-3.7, 12.2), (1200, 4860)]):
+        y = 30 + row * 45
+        ticks = sx.nice_ticks(a, b, n=5)                  # [(value, "$label$")] at round steps
+        sx.line(20, y, 320, y, stroke="#16143C", width=0.8)
+        for v, lab in ticks:
+            x = 20 + (v - a) / (b - a) * 300
+            sx.line(x, y - 3, x, y + 3, stroke="#16143C", width=0.8)
+            sx.tex(lab, x, y + 6, 8, anchor="center", valign="top")
+        sx.text(f"[{a:g}, {b:g}]", 20, y - 8, 8, "#6C6A8E")
+```
+
+<Shot name="py/plot-charts-nice_ticks" small alt="The figure the example draws with nice_ticks" />
+
+</Example>

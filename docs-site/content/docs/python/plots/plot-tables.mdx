@@ -11,7 +11,7 @@ M = lambda: sx.matrix([[1, 2], [3, 4]], 60, 80, 14)          # a LaTeX matrix; s
 T = sx.Table([[1, 2.5], [3, 4]], 150, 40, col_labels=["$a$", "$b$"], row_labels=["first", "second"])
 sx.add(T.grid, *T.cells())                                   # lines, then every entry (each one animatable)
 
-### Table [#table]
+### Table [#table-c]
 
 ```python
 class sx.Table(rows, x, y, size=9.0, col_labels=None, row_labels=None, pad=6.0, lines='inner', color='#1F1F1F', line_color='#6B6878', width=0.6, fmt='{:g}', header_color=None, font=None, weight='regular')
@@ -29,6 +29,25 @@ head the columns / rows; `lines` is `"inner"` (between cells, the default), `"al
 table itself is callable (all of it). `font=`: entries in a plain font (`text`) instead
 of LaTeX.
 
+<Example title="Table">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("plot-tables-table", 260, 150):
+    T = sx.Table([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]], 40, 20, size=11,
+                 col_labels=["$a$", "$b$", "$c$"], row_labels=["1", "2", "3", "4"], lines="header",
+                 header_color="#3B5BDB")
+    T.highlight_row(1, color="#E8862A", opacity=25)()   # a plate behind row 1
+    T()                                                 # the table itself
+    T.outline(2, 2, color="#3B5BDB")()                  # a box around one cell
+    sx.tex(r"$a^2 + b^2 = c^2$", 200, 75, 10, anchor="center")
+```
+
+<Shot name="py/plot-tables-table-c" small alt="The figure the example draws with Table" />
+
+</Example>
+
 ### entry [#entry]
 
 ```python
@@ -36,6 +55,22 @@ sx.entry(obj, i: 'int', j: 'int')
 ```
 
 The glyphs of entry (i, j) (0-based) of a drawing made with `matrix`, as a Drawing.
+
+<Example title="entry">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("plot-tables-entry", 240, 110):
+    M = lambda: sx.matrix([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], 30, 55, 13)
+    M()
+    sx.surround(sx.entry(M, 1, 1), color="#E8862A")   # entry (1, 1) picked out
+    sx.text("sx.entry(M, 1, 1)", 140, 58, 10, "#E8862A")
+```
+
+<Shot name="py/plot-tables-entry" small alt="The figure the example draws with entry" />
+
+</Example>
 
 ### matrix [#matrix]
 
@@ -47,3 +82,19 @@ A matrix of `rows` (numbers, formatted with `fmt`, or LaTeX) at (x, y), in `brac
 `"("`, `"|"`, `"||"`, `"{"` or `""`. Each entry is tagged `m{i}_{j}`: `entry` gives its
 glyphs, and a `Transform` between two matrices pairs entries by position.
 Returns the width.
+
+<Example title="matrix">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("plot-tables-matrix", 300, 100):
+    sx.matrix([[1, 2], [3, 4]], 20, 50, 13)
+    sx.matrix([[5, 6], [7, 8]], 80, 50, 13, brackets="(")
+    sx.tex(r"$=$", 145, 50, 13, anchor="center", valign="middle")
+    sx.matrix([[19, 22], [43, 50]], 165, 50, 13, colors={"19": "#3B5BDB", "22": "#3B5BDB"})
+```
+
+<Shot name="py/plot-tables-matrix" small alt="The figure the example draws with matrix" />
+
+</Example>

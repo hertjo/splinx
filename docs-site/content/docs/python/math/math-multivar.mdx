@@ -19,7 +19,7 @@ sm.level_sets(P, f, levels=12)               # f(x, y) = c for 12 values, colour
 The flows are precomputed once (`flow_paths`: rk4 for a deterministic field, Euler–Maruyama for Langevin
 dynamics dX = s(X) dt + √(2T) dW) and only looked up per frame, so hundreds of particles stay cheap.
 
-### GradientFlow [#gradientflow]
+### GradientFlow [#gradientflow-c]
 
 ```python
 class sx.GradientFlow(P, f=None, starts=None, field=None, mode: 'str' = 'descent', noise: 'float' = 0.0, dt: 'float' = 0.02, duration: 'float' = 10.0, trail: 'float' = 0.6, seed: 'int' = 0, color: 'str | None' = None, trail_color: 'str | None' = None, r: 'float' = 2.2, width: 'float' = 1.0, keep_inside: 'bool' = True)
@@ -34,6 +34,29 @@ of its last `trail` time units (violet; 0: none). The field is −∇f (`mode="d
 The paths are computed once (`dt`, up to `duration`); `fl.time` is a Value: `fl.run(T)` lets T time
 units pass. `fl.positions(time)`: where the particles are; `fl.paths`: all of it.
 
+<Example title="GradientFlow">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+W, H = 480, 270
+P = sx.Plot(0, 0, W, H, (-3.2, 3.2), (-1.8, 1.8))
+f = lambda x, y: 0.25 * (x**2 - 2.2) ** 2 + 0.9 * y**2 + 0.25 * x
+fl = sm.GradientFlow(P, f, starts=np.random.default_rng(2).uniform([-3, -1.7], [3, 1.7], (40, 2)),
+                     duration=4.0, trail=1.2)   # particles running downhill with fading trails
+sx.background(t.bg)
+sx.add(lambda: sm.level_sets(P, f, levels=12, width=0.8, opacity=60), fl)
+sx.play(fl.run(4.0), duration=2.8)
+sx.Anim("math-multivar-GradientFlow", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
+```
+
+<Clip name="py/math-multivar-gradientflow-c" />
+
+</Example>
+
 ### flow_paths [#flow_paths]
 
 ```python
@@ -46,6 +69,33 @@ Positions (steps + 1, n, 2) of particles from `starts` (n, 2) moving in `field(x
 (Euler–Maruyama; with field = ∇log p and noise = 1 the particles sample p). `box` ((x0, x1), (y0, y1)):
 particles that leave it stop there. `seed`: the noise's random generator.
 
+<Example title="flow_paths">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+f = lambda x, y: 0.25 * (x**2 - 2.2) ** 2 + 0.9 * y**2 + 0.25 * x
+grad = lambda x, y: sm.gradient(f, x, y)
+field = lambda x, y: tuple(-g for g in grad(x, y))                   # steepest descent
+starts = np.random.default_rng(1).uniform([-3, -1.7], [3, 1.7], (30, 2))
+paths = sm.flow_paths(field, starts, dt=0.03, steps=200)              # (201, 30, 2)
+with sx.doc("math-multivar-flow_paths", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    sm.level_sets(P, f, levels=12, width=0.7, opacity=50)
+    for i in range(paths.shape[1]):
+        P.line(paths[:, i, 0], paths[:, i, 1], col=t.sky, w=1.0)
+    P.dots(starts[:, 0], starts[:, 1], r=1.6, col=t.lilac)
+    P.dots(paths[-1, :, 0], paths[-1, :, 1], r=2.4, col=t.ink)
+```
+
+<Shot name="py/math-multivar-flow_paths" small alt="The figure the example draws with flow_paths" />
+
+</Example>
+
 ### gradient [#gradient]
 
 ```python
@@ -54,6 +104,28 @@ sx.gradient(f, X, Y, h: 'float | None' = None)
 
 ∇f at the points (X, Y) (arrays): the complex step on each variable when f takes complex numbers, else
 central differences. Returns (fx, fy).
+
+<Example title="gradient">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+f = lambda x, y: np.sin(x) * np.cos(y)
+with sx.doc("math-multivar-gradient", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    sm.level_sets(P, f, levels=12, width=0.8)
+    X, Y = np.meshgrid(np.linspace(-2.8, 2.8, 15), np.linspace(-1.5, 1.5, 8))
+    fx, fy = sm.gradient(f, X, Y)            # ∇f at the grid points (complex step when f allows it)
+    P.quiver(X, Y, fx, fy, col=t.ink, w=0.8)
+```
+
+<Shot name="py/math-multivar-gradient" small alt="The figure the example draws with gradient" />
+
+</Example>
 
 ### gradient_field [#gradient_field]
 
@@ -65,6 +137,25 @@ Arrows of ∇f (or of `field(x, y) → (u, v)`, or an object's `score`) on an n-
 and one of heads. `length`: the longest arrow in pt (default 85 % of the spacing); `scale`: "sqrt"
 (length ∝ √|v|, so weak arrows still show), "linear" or "unit" (all the same length). Returns (X, Y, U, V).
 
+<Example title="gradient_field">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+f = lambda x, y: 0.25 * (x**2 - 2.2) ** 2 + 0.9 * y**2 + 0.25 * x
+with sx.doc("math-multivar-gradient_field", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    sm.level_sets(P, f, levels=12, width=0.8, opacity=60)
+    sm.gradient_field(P, f, n=20)            # arrows of ∇f, length ∝ √|∇f|
+```
+
+<Shot name="py/math-multivar-gradient_field" small alt="The figure the example draws with gradient_field" />
+
+</Example>
+
 ### level_colors [#level_colors]
 
 ```python
@@ -72,6 +163,27 @@ sx.level_colors(levels, low: 'str | None' = None, high: 'str | None' = None) -> 
 ```
 
 Colours for the levels, low → high: violet → sky (OKLab), or `low` → `high`.
+
+<Example title="level_colors">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+cols = sm.level_colors(range(9), low=t.deep, high=t.lilac)      # one colour per level, low → high
+with sx.doc("math-multivar-level_colors", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    f = lambda x, y: x**2 + 2 * y**2 + 0.3 * x * y
+    sm.level_sets(P, f, levels=[0.1 + 0.6 * k for k in range(9)], colors=cols, width=1.4)
+    for k, c in enumerate(cols):
+        sx.rect(20 + 16 * k, 236, 14, 14, fill=c)
+```
+
+<Shot name="py/math-multivar-level_colors" small alt="The figure the example draws with level_colors" />
+
+</Example>
 
 ### level_sets [#level_sets]
 
@@ -85,6 +197,24 @@ area) or the values. Coloured violet (low) → sky (high), or `colors` (one colo
 as at most `groups` paths (levels binned by colour). Cached by (f, window, n, levels). Returns
 `[(c, [polylines in data units]), …]`.
 
+<Example title="level_sets">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+f = lambda x, y: 0.25 * (x**2 - 2.2) ** 2 + 0.9 * y**2 + 0.25 * x     # a double well
+with sx.doc("math-multivar-level_sets", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    sm.level_sets(P, f, levels=14, width=1.1)       # violet (low) → sky (high)
+```
+
+<Shot name="py/math-multivar-level_sets" small alt="The figure the example draws with level_sets" />
+
+</Example>
+
 ### planar [#planar]
 
 ```python
@@ -93,6 +223,27 @@ sx.planar(g)
 
 A function of points `g(X)` (X of shape (…, 2), as `sm.prob.GMM.logpdf` / `.pdf` / `.score`) as a
 function of (x, y): scalar results stay arrays, vector results (…, 2) become (u, v).
+
+<Example title="planar">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+g = lambda X: np.exp(-0.5 * np.sum((X - [0.8, 0.2]) ** 2, axis=-1)) + np.exp(-np.sum((X + [1.2, 0.3]) ** 2, axis=-1))
+f = sm.planar(g)                       # a function of points (…, 2) as a function of (x, y)
+with sx.doc("math-multivar-planar", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-3.2, 3.2), (-1.8, 1.8))
+    sm.level_sets(P, f, levels=10, width=1.0)
+    sm.gradient_field(P, f, n=18, opacity=70)
+```
+
+<Shot name="py/math-multivar-planar" small alt="The figure the example draws with planar" />
+
+</Example>
 
 ### surface_with_levels [#surface_with_levels]
 
@@ -107,3 +258,22 @@ the surface, so give the box room below f to see them). `place`: put the surface
 floor lines are drawn and you call `S.place()`, then the lifted lines are drawn anyway on top). The
 rendering is cached by (f, camera, panel, levels), so a still surface costs a lookup per frame. Returns the
 levels `[(c, polylines in data units), …]`.
+
+<Example title="surface_with_levels">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+f = lambda x, y: np.exp(-((x - 0.8) ** 2 + y**2)) + 0.7 * np.exp(-((x + 1.1) ** 2 + 2 * (y - 0.5) ** 2))
+with sx.doc("math-multivar-surface_with_levels", 480, 270):
+    sx.background(t.bg)
+    S = sx.Scene3D(480, 270, az=-58, el=30, box=((-3, 3), (-2.5, 2.5), (-0.4, 1.1)), aspect=(1, 0.85, 0.5))
+    sm.surface_with_levels(S, f, levels=8, n=56)     # coloured by height, levels lifted and on the floor
+```
+
+<Shot name="py/math-multivar-surface_with_levels" small alt="The figure the example draws with surface_with_levels" />
+
+</Example>

@@ -15,7 +15,7 @@ sm.math_theme()                       # the current roles (a Theme): bg, ink, so
 Sky marks positive orientation (det &gt; 0, î), violet negative (det &lt; 0, ĵ), and in the phase loop the positive reals
 (arg 0), the loop running sky → lilac → violet → deep counter-clockwise. No orange, no red.
 
-### Theme [#theme]
+### Theme [#theme-c]
 
 ```python
 class sx.Theme(bg: 'str' = '#08072A', ink: 'str' = '#ECE9FF', soft: 'str' = '#9C9AE8', sky: 'str' = '#1EAAF3', violet: 'str' = '#6B67EE', lilac: 'str' = '#C9C6FF', deep: 'str' = '#1B3F8F', grid: 'str' = '#22205A', major: 'str' = '#3B3990', axis: 'str' = '#9C9AE8', ghost: 'str' = '#2A2866', pos: 'str' = '#1EAAF3', neg: 'str' = '#6B67EE', i: 'str' = '#1EAAF3', j: 'str' = '#6B67EE', k: 'str' = '#C9C6FF', eigen: 'str' = '#1EAAF3', panel: 'str' = '#110F3A') -> None
@@ -23,6 +23,26 @@ class sx.Theme(bg: 'str' = '#08072A', ink: 'str' = '#ECE9FF', soft: 'str' = '#9C
 
 Colour roles of the math pack (hex). `pos` / `neg`: positive / negative orientation and sign;
 `i` / `j` / `k`: the basis vectors; `eigen`: eigenlines; `grid` / `major` / `axis`: the plane.
+
+<Example title="Theme">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+light = sm.Theme(bg="#FFFFFF", ink="#1F1F1F", soft="#6C6A8E", grid="#E4E3F5", major="#C9C6FF", panel="#F5F5FA")
+t = sm.math_theme(light)                # set it: everything drawn after uses these roles
+with sx.doc("math-theme-Theme", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
+    sm.LinearMap(P, [[1.5, 0.5], [0.3, 1.1]])()
+sm.math_theme(sm.Theme())               # back to the dark lecture palette
+```
+
+<Shot name="py/math-theme-theme-c" small alt="The figure the example draws with Theme" />
+
+</Example>
 
 ### density_colors [#density_colors]
 
@@ -32,6 +52,28 @@ sx.density_colors(v, n: 'int' = 256)
 
 Hex colours of values `v` in [0, 1] (clipped) on `density_lut`: 0 the background, 1 the densest.
 One number gives one hex string, an array a list (flattened).
+
+<Example title="density_colors">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+v = np.linspace(0, 1, 11)
+cols = sm.density_colors(v)              # hex colours for values in [0, 1]
+with sx.doc("math-theme-density_colors", 480, 140):
+    sx.background(t.bg)
+    for k, (val, c) in enumerate(zip(v, cols)):
+        sx.circle(30 + 42 * k, 60, 16, fill=c, stroke=t.ghost, width=0.6)
+        sx.text(f"{val:.1f}", 30 + 42 * k, 98, 9, t.soft, anchor="center")
+        sx.text(c, 30 + 42 * k, 114, 6.5, t.soft, anchor="center")
+```
+
+<Shot name="py/math-theme-density_colors" small alt="The figure the example draws with density_colors" />
+
+</Example>
 
 ### density_lut [#density_lut]
 
@@ -43,6 +85,29 @@ sx.density_lut(n: 'int' = 256, stops=None) -> 'np.ndarray'
 an even perceptual speed: entry 0 is the background (no mass), entry n − 1 the densest. For densities, iso-bands
 and rasters (`splinx.math.prob`).
 
+<Example title="density_lut">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+lut = sm.density_lut(256)                # n × 3 uint8, from the background to the densest
+with sx.doc("math-theme-density_lut", 480, 200):
+    sx.background(t.bg)
+    sx.image(np.repeat(lut[None, :, :], 24, axis=0), 20, 30, 440, 40, "lut")
+    x, y = np.meshgrid(np.linspace(-3, 3, 220), np.linspace(-1.2, 1.2, 60))
+    d = np.exp(-((x - 1) ** 2 + y**2)) + 0.7 * np.exp(-((x + 1.3) ** 2 + 2 * y**2))
+    img = lut[np.clip((d / d.max() * 255).astype(int), 0, 255)]
+    sx.image(img, 20, 90, 440, 100, "density")
+    sx.text("density_lut(256)", 20, 22, 9, t.soft)
+```
+
+<Shot name="py/math-theme-density_lut" small alt="The figure the example draws with density_lut" />
+
+</Example>
+
 ### math_theme [#math_theme]
 
 ```python
@@ -52,6 +117,27 @@ sx.math_theme(theme: 'Theme | None' = None, **roles) -> 'Theme'
 The current `Theme`. With `roles` (`bg="#fff"`, `sky=…`) or a whole `theme`: set it (for
 everything drawn after) and return it; `math_theme(DARK)`-like resets use `sm.Theme()`.
 
+<Example title="math_theme">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()                     # the current colour roles
+roles = ["bg", "panel", "ink", "soft", "sky", "violet", "lilac", "deep", "grid", "major", "ghost"]
+with sx.doc("math-theme-math_theme", 480, 200):
+    sx.background(t.bg)
+    for k, r in enumerate(roles):
+        x, y = 20 + 112 * (k % 4), 24 + 58 * (k // 4)
+        sx.rect(x, y, 30, 30, radius=4, fill=getattr(t, r), stroke=t.soft, width=0.5)
+        sx.text(r, x + 38, y + 13, 10, t.ink)
+        sx.text(getattr(t, r), x + 38, y + 27, 8, t.soft)
+```
+
+<Shot name="py/math-theme-math_theme" small alt="The figure the example draws with math_theme" />
+
+</Example>
+
 ### phase_colors [#phase_colors]
 
 ```python
@@ -60,3 +146,28 @@ sx.phase_colors(phase, n: 'int' = 256)
 
 Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky,
 arg 0 sky (−π and π the same colour). One number gives one hex string, an array a list (flattened).
+
+<Example title="phase_colors">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-theme-phase_colors", 480, 270):
+    sx.background(t.bg)
+    n = 72
+    cols = sm.phase_colors(np.linspace(-np.pi, np.pi, n, endpoint=False))   # the cyclic loop
+    for k, c in enumerate(cols):
+        a0, a1 = -np.pi + 2 * np.pi * k / n, -np.pi + 2 * np.pi * (k + 1.05) / n
+        pts = [(240 + 110 * np.cos(a), 135 - 110 * np.sin(a)) for a in np.linspace(a0, a1, 4)]
+        pts += [(240 + 60 * np.cos(a), 135 - 60 * np.sin(a)) for a in np.linspace(a1, a0, 4)]
+        sx.poly(pts, closed=True, fill=c, stroke=None)
+    for a, lab in ((0, "arg 0"), (np.pi / 2, "π/2"), (np.pi, "±π"), (-np.pi / 2, "−π/2")):
+        sx.text(lab, 240 + 128 * np.cos(a), 139 - 124 * np.sin(a), 10, t.ink, anchor="center")
+```
+
+<Shot name="py/math-theme-phase_colors" small alt="The figure the example draws with phase_colors" />
+
+</Example>

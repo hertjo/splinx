@@ -38,7 +38,7 @@ either static (the same in every frame: stored once), interpolable (the same pat
 numbers change: stored as numbers per key frame, and the player interpolates between key frames, so playback is as
 smooth as the display) or stepped (stored per frame). Fills, strokes, widths, dashes and opacity are kept.
 
-### Anim [#anim]
+### Anim [#anim-c]
 
 ```python
 class sx.Anim(name: 'str', W: 'float', H: 'float', scene=None, duration: 'float | None' = None, fps: 'int' = 30, out: 'str | None' = None, loop: 'bool | None' = None, slides: 'list | None' = None, audio=None, captions=False, motion_blur: 'float' = 0.0, blur_samples: 'int' = 8)
@@ -62,3 +62,26 @@ carry them as a subtitle track a player can turn on, and `srt` / `vtt` write the
 `motion_blur`: the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter):
 exported frames (video, GIF, PNG frames) average `blur_samples` moments over it, so fast moves smear as on
 film. The app's timeline shows the frames sharp (it keeps one moment per frame).
+
+<Example title="Anim">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+
+def scene(t):                                               # an animation is a scene of t in [0, 1] ...
+    a = 2 * np.pi * t
+    sx.circle(150, 80, 50, fill=None, stroke="#C9CCDA", width=1.5)
+    sx.circle(150 + 50 * np.cos(a), 80 + 50 * np.sin(a), 8, fill="#3B5BDB", stroke=None)
+
+
+anim = sx.Anim("orbit", 300, 160, scene=scene, duration=2.0, fps=12)
+print(anim.n_frames(), "frames")
+anim.gif(scale=0.5)                                         # ... exported as GIF, WebP, PNG frames, a web player ...
+anim.mp4()                                                  # ... or an H.264 MP4 (2x the size in pt)
+```
+
+<Clip name="py/anim-export-anim-c" />
+
+</Example>

@@ -33,6 +33,28 @@ or one per arrow. `width`: shaft thickness, `tip` / `tip_width`: the cone's leng
 all in pt (an arrow too short for its tip keeps its proportions). `render="image"` (before `place()`) or
 `"vector"` (after it; see the module docs). `n`: segments around the shaft and cone.
 
+<Example title="arrows">
+
+```python
+import numpy as np
+from splinx import draw as sx
+from splinx.three.arrows import arrows
+
+with sx.doc("three-arrows-arrows", 300, 240):
+    S = sx.Scene3D(300, 240, az=-55, el=22, box=((-1.5, 1.5), (-1.5, 1.5), (-1.5, 1.5)), aspect=(1, 1, 1))
+    S.floor()
+    S.sphere((0, 0, 0), 0.6, color="#C9C6FF", n=28)
+    a = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+    starts = np.c_[0.6 * np.cos(a), 0.6 * np.sin(a), np.zeros(8)]
+    arrows(S, starts, vectors=starts * 1.3, color="#3B5BDB", width=1.6, tip=7)   # outward normals
+    arrows(S, [(0, 0, 0.6)], ends=[(0, 0, 1.5)], color="#E8862A", width=2, tip=8)
+    S.place()
+```
+
+<Shot name="py/three-arrows-arrows" small alt="The figure the example draws with arrows" />
+
+</Example>
+
 ### field [#field]
 
 ```python
@@ -43,3 +65,22 @@ Arrows of a vector field `f(X, Y, Z) â†’ (U, V, W)` (numpy in and out) on an n Ã
 (`n` may be a triple). `scale`: data length per unit of the field (default: the longest arrow spans 0.9 of a
 grid step). Colours by length along `stops` (default `sx.SEQ`) unless `color` is given. Other keywords as
 `arrows`. Returns the scale used.
+
+<Example title="field">
+
+```python
+import numpy as np
+from splinx import draw as sx
+from splinx.three.arrows import field
+
+with sx.doc("three-arrows-field", 300, 240):
+    S = sx.Scene3D(300, 240, az=-60, el=24, box=((-2, 2), (-2, 2), (-2, 2)), aspect=(1, 1, 1))
+    S.floor()
+    s = field(S, lambda X, Y, Z: (-Y, X, 0.4 * Z), n=4, stops=[(0, "#9C9AE8"), (1, "#3B5BDB")])   # a swirl
+    S.place()
+    sx.text(f"scale {s:.2f}", 10, 232, 8, "#6C6A8E")
+```
+
+<Shot name="py/three-arrows-field" small alt="The figure the example draws with field" />
+
+</Example>

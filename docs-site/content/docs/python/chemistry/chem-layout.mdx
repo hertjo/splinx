@@ -24,11 +24,90 @@ splinx.chem.layout.better(new: 'dict', old: 'dict') -> 'bool'
 
 Whether a redrawn layout has fewer problems than the one it would replace.
 
+<Example title="better">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+old = layout.layout_problems(hexa.coords[:, 1:], hexa.bonds, heavy)
+P = layout.relaxed_layout(hexa.coords, hexa.bonds, heavy)
+new = layout.layout_problems(P, hexa.bonds, heavy)
+keep = layout.better(new, old)  # take the redrawn layout only if it has fewer problems
+with sx.doc("chem-layout-better", 460, 240):
+    sketch(hexa.coords[:, 1:], hexa.bonds, heavy, 10, 10, 200, color="#9C9AE8")
+    sketch(P, hexa.bonds, heavy, 240, 10, 200)
+    sx.text(f"old: {sum(old.values())} problems", 110, 220, 10, anchor="center", color="#6C6A8E")
+    sx.text(f"new: {sum(new.values())} problems", 340, 220, 10, anchor="center", color="#16143C")
+    sx.text(f"better(new, old) = {keep}", 230, 236, 10, anchor="center", color="#1EAAF3")
+```
+
+<Shot name="py/chem-layout-better" small alt="The figure the example draws with better" />
+
+</Example>
+
 ### bond_length [#bond_length]
 
 ```python
 splinx.chem.layout.bond_length(P, bonds, heavy) -> 'float'
 ```
+
+<Example title="bond_length">
+
+```python
+import numpy as np
+
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.example("caffeine")
+heavy = np.array([e != "H" for e in m.elements])
+P = m.layout2d()
+b = layout.bond_length(P, m.bonds, heavy)  # the median heavy-atom bond length of a drawing
+with sx.doc("chem-layout-bond_length", 420, 220):
+    page = sketch(P, m.bonds, heavy, 10, 10, 200)
+    i, j = next((i, j) for i, j in m.bonds if heavy[i] and heavy[j])
+    sx.line(*page(P[i]), *page(P[j]), stroke="#1EAAF3", width=4)
+    sx.text(f"median bond length: {b:.3f}", 230, 100, 10, color="#16143C")
+    sx.text("(the drawing's own units; blue: one bond)", 230, 120, 9.5, color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-bond_length" small alt="The figure the example draws with bond_length" />
+
+</Example>
 
 ### crossings [#crossings]
 
@@ -41,6 +120,49 @@ intersect, with where along each (t (K, 2), 0 at the bond's first atom). `near` 
 that distance (the lines of a double bond), with t at their closest approach. `skip`: atoms (bool (N,)) whose
 bonds don't count.
 
+<Example title="crossings">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+P = hexa.coords[:, 1:]  # the helix seen side on: a flat projection that overlaps itself
+pairs, t = layout.crossings(P, hexa.bonds[heavy[hexa.bonds].all(1)])
+hb = hexa.bonds[heavy[hexa.bonds].all(1)]
+with sx.doc("chem-layout-crossings", 420, 220):
+    page = sketch(P, hexa.bonds, heavy, 10, 10, 200)
+    for (a, b), (ta, _) in zip(pairs, t):
+        i, j = hb[a]
+        p = P[i] + ta * (P[j] - P[i])
+        sx.circle(*page(p), 6, stroke="#1EAAF3", width=1.8)
+    sx.text(f"{len(pairs)} bond crossings (circled)", 230, 100, 10, color="#1EAAF3")
+    sx.text("hexahelicene projected side on", 230, 120, 9.5, color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-crossings" small alt="The figure the example draws with crossings" />
+
+</Example>
+
 ### fit_to_drawing [#fit_to_drawing]
 
 ```python
@@ -51,6 +173,49 @@ The conformer turned (a rotation: its chirality stays) to lie as close as possib
 the plane, the drawing mirrored (y → -y) if that fits better (`mirror=False`: never, the drawing stays as
 drawn): (turned coords, the drawing as (N, 3) at z = 0, -1 if mirrored else 1). Kabsch.
 
+<Example title="fit_to_drawing">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "endo-adduct.sdf")  # test data
+heavy = np.array([e != "H" for e in m.elements])
+L = m.layout2d()
+turned, drawn, mirrored = layout.fit_to_drawing(m.coords, L, heavy)  # the conformer turned onto the drawing
+with sx.doc("chem-layout-fit_to_drawing", 460, 230):
+    page = sketch(drawn[:, :2], m.bonds, heavy, 10, 10, 210, color="#C9C6FF")
+    for i, j in m.bonds:
+        if heavy[i] and heavy[j]:
+            sx.line(*page(turned[i, :2]), *page(turned[j, :2]), stroke="#1EAAF3", width=1.4)
+    sx.text("lavender: the drawing", 240, 90, 10, color="#6B67EE")
+    sx.text("blue: the turned conformer, from above", 240, 110, 10, color="#1EAAF3")
+    sx.text(f"y-scale of the drawing: {mirrored:+.0f} ({'mirrored' if mirrored < 0 else 'as drawn'})", 240, 130,
+            9.5, color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-fit_to_drawing" small alt="The figure the example draws with fit_to_drawing" />
+
+</Example>
+
 ### is_bad [#is_bad]
 
 ```python
@@ -59,6 +224,46 @@ splinx.chem.layout.is_bad(problems: 'dict') -> 'bool'
 
 A drawing to redo: atoms on top of each other, rings overlapping, or many crossings. A crossing or two and
 one bridge over a ring are how textbooks draw bridged molecules (morphine, artemisinin): those stay.
+
+<Example title="is_bad">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+views = [(hexa.coords[:, 1:], "side on"), (hexa.coords[:, [0, 2]], "edge on"), (hexa.layout2d(), "layout2d()")]
+with sx.doc("chem-layout-is_bad", 600, 230):
+    for k, (P, title) in enumerate(views):
+        bad = layout.is_bad(layout.layout_problems(P, hexa.bonds, heavy))
+        sketch(P, hexa.bonds, heavy, 10 + 195 * k, 10, 180, color="#9C9AE8" if bad else "#16143C")
+        sx.text(title, 100 + 195 * k, 200, 10, anchor="center", color="#16143C")
+        sx.text("bad: redraw" if bad else "fine", 100 + 195 * k, 218, 10, anchor="center",
+                color="#6B67EE" if bad else "#1EAAF3")
+```
+
+<Shot name="py/chem-layout-is_bad" small alt="The figure the example draws with is_bad" />
+
+</Example>
 
 ### layout_problems [#layout_problems]
 
@@ -69,11 +274,92 @@ splinx.chem.layout.layout_problems(P, bonds, heavy) -> 'dict'
 What's wrong with a 2D drawing P (N, 2), heavy atoms only: `close` pairs of atoms nearer than 0.4 bond
 lengths, `inside` atoms inside a ring they aren't on (overlapping rings), `crossings` of bonds.
 
+<Example title="layout_problems">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+side = hexa.coords[:, 1:]
+drawn = hexa.layout2d()
+with sx.doc("chem-layout-layout_problems", 460, 250):
+    for k, (P, title) in enumerate([(side, "projected side on"), (drawn, "layout2d()")]):
+        sketch(P, hexa.bonds, heavy, 10 + 230 * k, 10, 200)
+        pr = layout.layout_problems(P, hexa.bonds, heavy)
+        sx.text(title, 110 + 230 * k, 216, 10, anchor="center", color="#16143C")
+        sx.text(f"close {pr['close']}  ·  inside {pr['inside']}  ·  crossings {pr['crossings']}", 110 + 230 * k,
+                234, 9, anchor="center", color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-layout_problems" small alt="The figure the example draws with layout_problems" />
+
+</Example>
+
 ### neighbours [#neighbours]
 
 ```python
 splinx.chem.layout.neighbours(n: 'int', bonds) -> 'list'
 ```
+
+<Example title="neighbours">
+
+```python
+import numpy as np
+
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.example("caffeine")
+heavy = np.array([e != "H" for e in m.elements])
+nb = layout.neighbours(len(m), m.bonds)  # per atom, the atoms bonded to it
+P = m.layout2d()
+i = int(np.flatnonzero(np.array(m.elements) == "N")[0])
+with sx.doc("chem-layout-neighbours", 420, 220):
+    page = sketch(P, m.bonds, heavy, 10, 10, 200)
+    for j in nb[i]:
+        if heavy[j]:
+            sx.circle(*page(P[j]), 6, fill="#1EAAF3")
+    sx.circle(*page(P[i]), 7, fill="#6B67EE")
+    sx.text(f"neighbours of atom {i} ({m.elements[i]}):", 230, 90, 10, color="#6B67EE")
+    sx.text(", ".join(f"{j} ({m.elements[j]})" for j in nb[i]), 230, 110, 10, color="#1EAAF3")
+```
+
+<Shot name="py/chem-layout-neighbours" small alt="The figure the example draws with neighbours" />
+
+</Example>
 
 ### relaxed_layout [#relaxed_layout]
 
@@ -88,6 +374,44 @@ top of each other pushed apart (closer than `repel` bond lengths), every atom pu
 towards its projection so the drawing keeps the conformer's shape. Nothing is mirrored or flipped over, so rings stacked in 3D stay stacked in the
 same order. Centred on the heavy atoms, in Å.
 
+<Example title="relaxed_layout">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+P = layout.relaxed_layout(hexa.coords, hexa.bonds, heavy)  # projected, then relaxed to textbook geometry
+with sx.doc("chem-layout-relaxed_layout", 460, 230):
+    chem.draw(hexa, 10, 10, 200, camera=sx.Camera(-60, 30))
+    sketch(P, hexa.bonds, heavy, 240, 10, 200)
+    sx.text("the 3D conformer", 110, 220, 10, anchor="center", color="#6C6A8E")
+    sx.text("relaxed_layout: regular rings", 340, 220, 10, anchor="center", color="#16143C")
+```
+
+<Shot name="py/chem-layout-relaxed_layout" small alt="The figure the example draws with relaxed_layout" />
+
+</Example>
+
 ### ring_through [#ring_through]
 
 ```python
@@ -96,6 +420,47 @@ splinx.chem.layout.ring_through(nb, i, j, heavy, longest=8)
 
 The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None.
 
+<Example title="ring_through">
+
+```python
+import numpy as np
+
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.example("caffeine")
+heavy = np.array([e != "H" for e in m.elements])
+nb = layout.neighbours(len(m), m.bonds)
+P = m.layout2d()
+# the bond shared by caffeine's two rings: the smallest ring through it is the five-membered one
+shared = next((i, j) for i, j in m.bonds if heavy[i] and heavy[j] and
+              sum(i in r and j in r for r in layout.small_rings(nb, m.bonds, heavy)) == 2)
+ring = layout.ring_through(nb, *shared, heavy)
+with sx.doc("chem-layout-ring_through", 420, 220):
+    page = sketch(P, m.bonds, heavy, 10, 10, 200)
+    sx.poly([page(P[k]) for k in ring], closed=True, fill="#C9C6FF", stroke="#6B67EE", width=1.5, opacity=70)
+    sx.line(*page(P[shared[0]]), *page(P[shared[1]]), stroke="#1EAAF3", width=4)
+    sx.text(f"bond {shared[0]}–{shared[1]} (blue)", 230, 90, 10, color="#1EAAF3")
+    sx.text(f"smallest ring through it: {len(ring)} atoms", 230, 110, 10, color="#6B67EE")
+```
+
+<Shot name="py/chem-layout-ring_through" small alt="The figure the example draws with ring_through" />
+
+</Example>
+
 ### small_rings [#small_rings]
 
 ```python
@@ -103,6 +468,49 @@ splinx.chem.layout.small_rings(nb, bonds, heavy, longest=8) -> 'list'
 ```
 
 The smallest ring through each heavy bond (each ring once), as atom index arrays in ring order.
+
+<Example title="small_rings">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+hexa = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "hexahelicene.sdf")  # test data, 3D
+heavy = np.array([e != "H" for e in hexa.elements])
+nb = layout.neighbours(len(hexa), hexa.bonds)
+rings = layout.small_rings(nb, hexa.bonds, heavy)
+P = hexa.layout2d()
+fills = ["#DDEFFA", "#9FD3F5", "#1EAAF3", "#6B67EE", "#9C9AE8", "#C9C6FF"]
+with sx.doc("chem-layout-small_rings", 420, 220):
+    page = sketch(P, hexa.bonds, heavy, 10, 10, 200)
+    for k, ring in enumerate(rings):
+        sx.poly([page(P[a]) for a in ring], closed=True, fill=fills[k % len(fills)], opacity=80)
+    sketch(P, hexa.bonds, heavy, 10, 10, 200)
+    sx.text(f"hexahelicene: {len(rings)} smallest rings", 230, 100, 10, color="#16143C")
+    sx.text("sizes " + ", ".join(str(len(r)) for r in rings), 230, 120, 10, color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-small_rings" small alt="The figure the example draws with small_rings" />
+
+</Example>
 
 ### stereo_bonds [#stereo_bonds]
 
@@ -116,6 +524,46 @@ their kind recomputed from the conformer P3 when there is one. Without flags: on
 P3's chirality, the wide end at a substituent (a chain atom, else a hydrogen, which is then written out, else
 a ring atom).
 
+<Example title="stereo_bonds">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "endo-adduct.sdf")  # test data
+wedges = layout.stereo_bonds(m.elements, m.bonds, m.orders, m.layout2d(), m.coords)
+d = chem.drawing(m, 10, 10, 220)  # its wedges and hashes come from this function
+with sx.doc("chem-layout-stereo_bonds", 480, 240):
+    d.draw()
+    for k, (bond, narrow, kind) in enumerate(wedges):
+        sx.circle(*d.positions[narrow], 5, fill="#1EAAF3")
+        sx.text(f"bond {bond}: {'solid' if kind == 1 else 'hashed'} wedge, narrow at atom {narrow}", 250,
+                90 + 18 * k, 9.5, color="#16143C")
+    sx.text("dots: the narrow ends", 250, 90 + 18 * len(wedges) + 6, 9, color="#1EAAF3")
+```
+
+<Shot name="py/chem-layout-stereo_bonds" small alt="The figure the example draws with stereo_bonds" />
+
+</Example>
+
 ### stereocentres [#stereocentres]
 
 ```python
@@ -124,3 +572,42 @@ splinx.chem.layout.stereocentres(elements, bonds, orders) -> 'list'
 
 Tetrahedral stereocentres: sp3 C, Si, P or N with four neighbours told apart by constitution (three, plus
 an implicit hydrogen, when the molecule has no explicit hydrogens).
+
+<Example title="stereocentres">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem import layout
+
+
+def sketch(P, bonds, keep, x, y, size, color="#16143C"):
+    """The bonds between kept atoms of a 2D layout P, fitted into the square (x, y, size); returns the page map."""
+    Q = P[keep]
+    c, r = (Q.max(0) + Q.min(0)) / 2, max(np.ptp(Q, 0).max() / 2, 1e-9)
+    page = lambda p: (x + size / 2 + (p[0] - c[0]) / r * size * 0.45, y + size / 2 - (p[1] - c[1]) / r * size * 0.45)
+    for i, j in bonds:
+        if keep[i] and keep[j]:
+            sx.line(*page(P[i]), *page(P[j]), stroke=color, width=1.2)
+    return page
+
+
+m = chem.read_sdf(Path(splinx.__file__).parents[1] / "tests" / "data" / "endo-adduct.sdf")  # test data
+centres = layout.stereocentres(m.elements, m.bonds, m.orders)
+d = chem.drawing(m, 10, 10, 220)
+with sx.doc("chem-layout-stereocentres", 460, 240):
+    d.draw()
+    for i in centres:
+        sx.circle(*d.positions[i], 9, stroke="#1EAAF3", width=1.6)
+    sx.text(f"{len(centres)} stereocentres (circled)", 250, 110, 10, color="#1EAAF3")
+    sx.text("the endo Diels–Alder adduct", 250, 130, 9.5, color="#6C6A8E")
+```
+
+<Shot name="py/chem-layout-stereocentres" small alt="The figure the example draws with stereocentres" />
+
+</Example>

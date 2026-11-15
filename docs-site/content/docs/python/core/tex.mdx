@@ -13,13 +13,34 @@ same id) and the name of the `\morphid{name}{…}` around it, if any (transition
 disk (`$SPLINX_TEX_CACHE`, default `tex` in the cache folder, see `storage`) by preamble, size and source. Change the
 preamble with `set_preamble` (fonts, colours, macros).
 
-### LatexError [#latexerror]
+### LatexError [#latexerror-c]
 
 ```python
 class splinx.tex.LatexError(…)
 ```
 
 A label LaTeX couldn't typeset: the label and the first error line of the log.
+
+<Example title="LatexError">
+
+```python
+from splinx import draw as sx
+from splinx.tex import LatexError, render
+
+try:
+    render(r"$\frac{1}{$")                        # an unbalanced brace
+    msg = "typeset"
+except LatexError as e:
+    msg = str(e)
+with sx.doc("tex-latex-error", 340, 100):
+    sx.rect(10, 20, 320, 60, radius=6, fill="#FDECEA", stroke="#C0392B", width=0.8)
+    sx.text("LatexError", 22, 42, 11, color="#C0392B", weight="semibold")
+    sx.text(msg, 22, 62, 8, maxw=296)
+```
+
+<Shot name="py/tex-latexerror-c" small alt="The figure the example draws with LatexError" />
+
+</Example>
 
 ### escape [#escape]
 
@@ -31,11 +52,50 @@ Escape the characters that silently break a one-line label: `%` (starts a commen
 the label off) and `#` (a macro parameter), unless already escaped. `&` is left alone: it's valid in
 `array`/`aligned`.
 
+<Example title="escape">
+
+```python
+from splinx import draw as sx
+from splinx.tex import escape
+
+raw = r"\text{50% off, item #3}"
+with sx.doc("tex-escape", 320, 110):
+    sx.text("source: " + raw, 20, 30, 10, color="#6C6A8E")
+    sx.text("escape(): " + escape(raw), 20, 50, 10, color="#6C6A8E")
+    sx.tex(escape(raw), 20, 88, 16)              # without escaping, % would cut the label off
+```
+
+<Shot name="py/tex-escape" small alt="The figure the example draws with escape" />
+
+</Example>
+
 ### render [#render]
 
 ```python
 sx.render(tex: 'str', size: 'float' = 10.0) -> 'dict'
 ```
+
+<Example title="render">
+
+```python
+import numpy as np
+from splinx import draw as sx
+from splinx.tex import render, xform
+
+t = render(r"$e^{i\pi} + 1 = 0$", 10.0)          # one path per glyph, in pt at size 10
+k = 4.0                                           # draw it 4× larger, each glyph in its own colour
+colors = ["#3B5BDB", "#E8862A", "#2E9E5B", "#C0392B", "#7A3EB1", "#16143C", "#1EAAF3"]
+with sx.doc("tex-render", 280, 110):
+    for i, (d, _) in enumerate(t["paths"]):
+        sx.session().queue("path.create", d=xform(d, k, 0, 0, k, 40, 30), closed=True,
+                           appearance={"fill": colors[i % len(colors)], "stroke": None})
+    sx.text(f"{len(t['paths'])} glyphs, {t['width']:.1f} × {t['height']:.1f} pt at size 10", 140, 95, 9,
+            anchor="center", color="#6C6A8E")
+```
+
+<Shot name="py/tex-render" small alt="The figure the example draws with render" />
+
+</Example>
 
 ### set_preamble [#set_preamble]
 
@@ -44,6 +104,22 @@ splinx.tex.set_preamble(preamble: 'str')
 ```
 
 Use this LaTeX preamble (up to and including `\begin{document}`) for every later render.
+
+<Example title="set_preamble">
+
+```python
+from splinx import draw as sx
+from splinx.tex import PREAMBLE, set_preamble
+
+macros = r"\newcommand{\R}{\mathbb{R}}\newcommand{\norm}[1]{\lVert #1 \rVert}" + "\n"
+set_preamble(PREAMBLE.replace(r"\begin{document}", macros + r"\begin{document}"))
+with sx.doc("tex-set-preamble", 320, 90):
+    sx.tex(r"$\norm{x}^2 = \sum_i x_i^2, \quad x \in \R^n$", 160, 50, 18, anchor="center")
+```
+
+<Shot name="py/tex-set_preamble" small alt="The figure the example draws with set_preamble" />
+
+</Example>
 
 ### strip_morphid [#strip_morphid]
 
@@ -54,6 +130,23 @@ splinx.tex.strip_morphid(tex: 'str') -> 'str'
 The LaTeX without its `\morphid{name}{…}` tags (their bodies kept, in braces unless they start with an
 operator).
 
+<Example title="strip_morphid">
+
+```python
+from splinx import draw as sx
+from splinx.tex import strip_morphid
+
+src = r"$\morphid{lhs}{x^2} \morphid{op}{= 4}$"
+with sx.doc("tex-strip-morphid", 320, 100):
+    sx.text(src, 20, 30, 9, color="#6C6A8E")
+    sx.text(strip_morphid(src), 20, 50, 9, color="#3B5BDB")
+    sx.tex(strip_morphid(src), 20, 85, 18)
+```
+
+<Shot name="py/tex-strip_morphid" small alt="The figure the example draws with strip_morphid" />
+
+</Example>
+
 ### tag_parts [#tag_parts]
 
 ```python
@@ -63,6 +156,26 @@ splinx.tex.tag_parts(tex: 'str', parts) -> 'str'
 Every occurrence of each LaTeX part wrapped in `\morphid{tag}{part}`; `parts`: `[(part, tag)]`.
 Longer parts first, and a part inside one already wrapped is left alone.
 
+<Example title="tag_parts">
+
+```python
+from splinx import draw as sx
+from splinx.tex import tag_parts
+
+src = r"$a^2 + b^2 = c^2$"
+tagged = tag_parts(src, [("a^2", "leg"), ("c^2", "hyp")])
+with sx.doc("tex-tag-parts", 340, 140):
+    sx.text(tagged, 20, 30, 8, color="#6C6A8E", maxw=300)
+    eq = lambda: sx.tex(tagged, 170, 85, 26, anchor="center")
+    eq()
+    sx.surround(sx.part(eq, "hyp"), pad=3, color="#E8862A")
+    sx.surround(sx.part(eq, "leg"), pad=3)
+```
+
+<Shot name="py/tex-tag_parts" small alt="The figure the example draws with tag_parts" />
+
+</Example>
+
 ### xform [#xform]
 
 ```python
@@ -70,3 +183,21 @@ sx.xform(d: 'str', a, b, c, dd, e, f) -> 'str'
 ```
 
 Apply the affine [a c e; b d f] to absolute M/L/C/Z path data.
+
+<Example title="xform">
+
+```python
+from splinx import draw as sx
+from splinx.tex import render, xform
+
+t = render(r"$\sum_n a_n$", 10.0)
+d = " ".join(p for p, _ in t["paths"])
+with sx.doc("tex-xform", 420, 110):
+    for i, (a, b, c, dd) in enumerate(((3, 0, 0, 3), (3, 0, -0.6, 3), (3, 0.5, 0, 3))):   # plain, slanted, sheared
+        sx.session().queue("path.create", d=xform(d, a, b, c, dd, 20 + 135 * i + (20 if c else 0), 30), closed=True,
+                           appearance={"fill": "#3B5BDB", "stroke": None})
+```
+
+<Shot name="py/tex-xform" small alt="The figure the example draws with xform" />
+
+</Example>

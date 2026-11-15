@@ -36,7 +36,7 @@ none).
 as it is made (`ContactLines`), by the same pulse (`contact_flash`) as the cells of
 `contact_map` with `flash=True`: a contact's line and its cell flash together.
 
-### BurialGlow [#burialglow]
+### BurialGlow [#burialglow-c]
 
 ```python
 class splinx.chem.foldview.BurialGlow(world, item, color: 'str' = '#C9C6FF', radius: 'float' = 0.85, opacity: 'float' = 1.0, burial: 'float' = 10.0, blend: 'float' = 3.0)
@@ -48,7 +48,45 @@ count (`burial`, `radius` Å) between the coil's typical count and a core residu
 over `blend` frames; its glow is that times its hydrophobicity (`weight` (n,): Kyte–Doolittle from +0.5
 up, full from +2.5; polar residues none). Set `opacity`, `color`, `radius` (Å) between frames.
 
-### ContactLines [#contactlines]
+<Example title="BurialGlow">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+
+with sx.doc("chem-burial-glow", 440, 250):
+    sx.rect(0, 0, 440, 250, fill=BG, stroke=None)
+    sx.text("Hydrophobic residues glowing as the chain buries them", 20, 22, 11, INK)
+    pw = 440 / 2
+    for j, (k, label) in enumerate(zip([0, 59], ["frame 0: exposed", "frame 59: buried"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, glow=dict(opacity=1.0), color="hydropathy")
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-burialglow-c" small alt="The figure the example draws with BurialGlow" />
+
+</Example>
+
+### ContactLines [#contactlines-c]
 
 ```python
 class splinx.chem.foldview.ContactLines(world, item, color: 'str' = '#1EAAF3', flash_color: 'str' = '#ECE9FF', width: 'float' = 0.09, opacity: 'float' = 0.7, blend: 'float' = 2.0, tau: 'float' = 8.0, only=None)
@@ -60,7 +98,45 @@ The native contacts of a `FoldItem` as thin lines between their Cα (`world.add(
 pulse `contact_map` flashes its cells by with `flash=True`). Set `opacity`, `color`,
 `flash_color`, `width` (Å) between frames; `only`: indices of the contacts drawn (None: all).
 
-### FoldItem [#folditem]
+<Example title="ContactLines">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+
+with sx.doc("chem-contact-lines", 600, 250):
+    sx.rect(0, 0, 600, 250, fill=BG, stroke=None)
+    sx.text("Native contacts lighting up as they form", 20, 22, 11, INK)
+    pw = 600 / 3
+    for j, (k, label) in enumerate(zip([5, 30, 59], ["frame 5", "frame 30", "frame 59"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, contacts=dict(width=0.12, opacity=0.9), opacity=0.6)
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-contactlines-c" small alt="The figure the example draws with ContactLines" />
+
+</Example>
+
+### FoldItem [#folditem-c]
 
 ```python
 class splinx.chem.foldview.FoldItem(f, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color='ss', helix='ribbon', detail='auto', smooth: 'float' = 1.0, blend: 'float' = 3.0)
@@ -73,7 +149,48 @@ forms as it plays (see the module): `show` (u) sets it to u in [0, 1] (the first
 which elements form. `at`, `turn`, `scale`, `opacity` as a `ProteinItem`; `upto`
 grows it along the chain.
 
-### HBondMarks [#hbondmarks]
+<Example title="FoldItem">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+world = chem.World(background=BG, fog=(1e6, 2e6))
+items = []
+for j, u in enumerate([0.0, 0.5, 1.0]):
+    it = chem.FoldItem(f, at=(-26 + 26 * j, 0, 0), color="ss")   # what world.add(f) makes
+    world.proteins.append(it)
+    it.show(u)                                                   # u in [0, 1]: first frame to last
+    items.append(it)
+
+
+with sx.doc("chem-fold-item", 600, 240):
+    sx.rect(0, 0, 600, 240, fill=BG, stroke=None)
+    world.draw(0, 20, 600, 200, chem.Eye(tuple(f.native.mean(0)), -90, 15, 7.0))
+    for j, it in enumerate(items):
+        sx.text(f"show({it.u:.1f}): frame {it.frame:.0f}", 120 + 180 * j, 228, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-folditem-c" small alt="The figure the example draws with FoldItem" />
+
+</Example>
+
+### HBondMarks [#hbondmarks-c]
 
 ```python
 class splinx.chem.foldview.HBondMarks(world, item, color: 'str' = '#C9C6FF', flash_color: 'str' = '#ECE9FF', width: 'float' = 0.14, dash=(0.42, 0.3), opacity: 'float' = 0.9, inset: 'float' = 0.9, blend: 'float' = 2.0, tau: 'float' = 7.0, tol: 'float' = 1.0, kinds: 'str' = 'HET')
@@ -88,7 +205,45 @@ which bonds) between frames. `bonds` is the `FoldHBonds`; `strength` (F, m) how 
 each is faded in per frame (smoothed over `blend` frames), `flash` (F, m) the snap's pulse (`tau`
 frames).
 
-### LockInGlow [#lockinglow]
+<Example title="HBondMarks">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+
+with sx.doc("chem-hbond-marks", 600, 250):
+    sx.rect(0, 0, 600, 250, fill=BG, stroke=None)
+    sx.text("Backbone hydrogen bonds snapping in as the helix forms", 20, 22, 11, INK)
+    pw = 600 / 3
+    for j, (k, label) in enumerate(zip([20, 40, 59], ["frame 20", "frame 40", "frame 59"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, hbonds=dict(width=0.2, opacity=1.0))
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-hbondmarks-c" small alt="The figure the example draws with HBondMarks" />
+
+</Example>
+
+### LockInGlow [#lockinglow-c]
 
 ```python
 class splinx.chem.foldview.LockInGlow(world, item, frame: 'float | None' = None, color: 'str' = '#ECE9FF', strength: 'float' = 0.45, tau: 'float' = 14.0, rise: 'float' = 2.5, opacity: 'float' = 1.0, halo: 'str' = '#C9C6FF')
@@ -99,7 +254,46 @@ A brief glow as a `FoldItem` locks into its native fold (`world.add(f, lockin=Tr
 the cartoon's colours flash towards `color` (`strength`) and a soft halo blooms over every Cα, up within
 `rise` frames and fading over `tau`. `pulse` (F,) is the glow per frame; set `opacity` between frames.
 
-### MDAtoms [#mdatoms]
+<Example title="LockInGlow">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+ts = chem.fold_transition(f)                     # the glow peaks at the end of the transition
+
+
+with sx.doc("chem-lock-in-glow", 600, 250):
+    sx.rect(0, 0, 600, 250, fill=BG, stroke=None)
+    sx.text("A brief glow as the fold locks in", 20, 22, 11, INK)
+    pw = 600 / 3
+    for j, (k, label) in enumerate(zip([ts.start, ts.end, 59], ["before", "lock-in", "after"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, lockin=dict(strength=0.8))
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-lockinglow-c" small alt="The figure the example draws with LockInGlow" />
+
+</Example>
+
+### MDAtoms [#mdatoms-c]
 
 ```python
 class splinx.chem.foldview.MDAtoms(world, item, sticks=None, ligands=False, atom_color='palette', smooth: 'float' = 1.0, width: 'float' = 1.3)
@@ -111,7 +305,43 @@ own (depth-sorted with the cartoon), their aligned coordinates read once for the
 smoothing and cubic as the cartoon, so each side chain stays on its Cα. `items` the World items, `atoms`
 the topology's atom indices of each.
 
-### NativeGhost [#nativeghost]
+<Example title="MDAtoms">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+top = str(DATA / "1l2y.pdb.gz")
+p = chem.protein(top)
+# a stand-in all-atom trajectory: every residue moved with its Cα along a short Gō folding run
+f = chem.fold(p, frames=40)
+X = np.repeat(p.coords[None].astype(np.float32), len(f), 0)
+for r, atoms in enumerate(p.res_atoms):
+    X[:, atoms] += (f.ca[:, r] - f.native[r])[:, None]
+chem.write_dcd("run.dcd", X)
+md = chem.md(top, "run.dcd")
+
+world = chem.World(background="#08072A", fog=(1e6, 2e6))
+item = world.add(md, sticks=True)          # item.md_atoms: an MDAtoms, every side chain following the cartoon
+item.show(1.0)
+X = item.frames[-1]
+with sx.doc("chem-md-atoms", 360, 320):
+    sx.rect(0, 0, 360, 320, fill="#08072A", stroke=None)
+    world.draw(0, 30, 360, 290, chem.Eye(tuple(X.mean(0)), -90, 15, 15.0))
+    sx.text(f"side chains as sticks: {len(item.md_atoms.items)} items", 20, 22, 11, "#ECE9FF")
+```
+
+<Shot name="py/chem-foldview-mdatoms-c" small alt="The figure the example draws with MDAtoms" />
+
+</Example>
+
+### NativeGhost [#nativeghost-c]
 
 ```python
 class splinx.chem.foldview.NativeGhost(f, color='#9C9AE8', opacity=0.18, helix='ribbon', detail='auto')
@@ -121,7 +351,45 @@ The native structure of a folding drawn as a faint cartoon over it (`world.add(f
 `item.ghost`), built from the native Cα trace the same way, so it matches the folded cartoon exactly; it moves
 with the folding's item. Change `opacity` per frame (e.g. fade it out as the chain arrives).
 
-### WaterCloud [#watercloud]
+<Example title="NativeGhost">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+
+with sx.doc("chem-native-ghost", 600, 250):
+    sx.rect(0, 0, 600, 250, fill=BG, stroke=None)
+    sx.text("The native fold as a faint ghost over the folding chain", 20, 22, 11, INK)
+    pw = 600 / 3
+    for j, (k, label) in enumerate(zip([10, 30, 59], ["frame 10", "frame 30", "frame 59"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, ghost=0.3)
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-nativeghost-c" small alt="The figure the example draws with NativeGhost" />
+
+</Example>
+
+### WaterCloud [#watercloud-c]
 
 ```python
 class splinx.chem.foldview.WaterCloud(world, item, n: 'int' = 260, color: 'str' = '#1EAAF3', size: 'float' = 0.32, opacity: 'float' = 0.5, reach: 'float' = 6.5, seed: 'int' = 7, bins: 'int' = 6)
@@ -135,6 +403,44 @@ frame by frame (no pull back: the space the chain takes stays dry), kept within 
 being pushed brighten a little. Drawn as small dots in a few depth slabs (`bins`): a few shapes a frame.
 Set `opacity`, `color`, `size` (Å) between frames.
 
+<Example title="WaterCloud">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+
+
+with sx.doc("chem-water-cloud", 440, 250):
+    sx.rect(0, 0, 440, 250, fill=BG, stroke=None)
+    sx.text("Water pushed out of the core as the chain collapses (illustrative)", 20, 22, 11, INK)
+    pw = 440 / 2
+    for j, (k, label) in enumerate(zip([0, 59], ["frame 0", "frame 59"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f, water=dict(n=220, opacity=0.6))
+        item.show(k / (len(f) - 1))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-watercloud-c" small alt="The figure the example draws with WaterCloud" />
+
+</Example>
+
 ### nucleus_colors [#nucleus_colors]
 
 ```python
@@ -145,6 +451,49 @@ splinx.chem.foldview.nucleus_colors(f, stops=('#8FD3FA', '#1EAAF3', '#6B67EE', '
 the first of `stops` (bright sky), the latest the last (deep violet), in between through the others, by time
 (`nucleus_range`: residues settling after the fold locked in, or never, count as the latest).
 
+<Example title="nucleus_colors">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+heat = chem.nucleus_colors(f)                   # (residues, 3) RGB: early settlers sky, late ones violet
+
+
+with sx.doc("chem-nucleus-colors", 320, 260):
+    sx.rect(0, 0, 320, 260, fill=BG, stroke=None)
+    sx.text("Each residue coloured by when it settled into place", 20, 22, 11, INK)
+    pw = 320 / 1
+    for j, (k, label) in enumerate(zip([59], ["first settled: sky  ·  last: violet"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f)
+        item.show(k / (len(f) - 1))
+        item.overlay = (heat, np.ones(len(heat)))
+        world.draw(pw * j, 30, pw, 210, eye(item, k, min(pw, 210)))
+        sx.text(label, pw * j + pw / 2, 248, 10, INK, "center")
+    w = 280 / len(heat)
+    for i, c in enumerate(heat):
+        sx.rect(20 + i * w, 36, w, 8, fill="#%02X%02X%02X" % tuple(int(v) for v in c), stroke=None)
+```
+
+<Shot name="py/chem-foldview-nucleus_colors" small alt="The figure the example draws with nucleus_colors" />
+
+</Example>
+
 ### nucleus_reveal [#nucleus_reveal]
 
 ```python
@@ -153,3 +502,43 @@ splinx.chem.foldview.nucleus_reveal(f, u: 'float', spread: 'float' = 0.25, **kw)
 
 (n,) 0–1 per residue: how far it has turned to its nucleus colour at u (0 → 1) when the residues reveal in
 the order they settled, each over `spread` of the way (smoothly).
+
+<Example title="nucleus_reveal">
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+f = chem.fold(chem.protein(str(DATA / "1l2y.pdb.gz")), frames=60)
+BG, INK = "#08072A", "#ECE9FF"
+
+
+def eye(item, k, size):  # look at the chain in frame k, fitted to a panel of this size
+    X = item.frames[int(k)]
+    r = float(np.percentile(np.linalg.norm(X - X.mean(0), axis=1), 95))
+    return chem.Eye(tuple(X.mean(0)), -90, 15, size / (2 * r + 6))
+heat = chem.nucleus_colors(f)
+
+
+with sx.doc("chem-nucleus-reveal", 600, 250):
+    sx.rect(0, 0, 600, 250, fill=BG, stroke=None)
+    sx.text("Residues taking their nucleus colour in the order they settled", 20, 22, 11, INK)
+    pw = 600 / 3
+    for j, (k, label) in enumerate(zip([59, 59, 59], ["u = 0.3", "u = 0.6", "u = 1.0"])):
+        world = chem.World(background=BG, fog=(1e6, 2e6))
+        item = world.add(f)
+        item.show(k / (len(f) - 1))
+        item.overlay = (heat, chem.nucleus_reveal(f, [0.3, 0.6, 1.0][j]))
+        world.draw(pw * j, 30, pw, 200, eye(item, k, min(pw, 200)))
+        sx.text(label, pw * j + pw / 2, 238, 10, INK, "center")
+```
+
+<Shot name="py/chem-foldview-nucleus_reveal" small alt="The figure the example draws with nucleus_reveal" />
+
+</Example>

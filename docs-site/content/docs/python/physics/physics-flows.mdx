@@ -11,7 +11,7 @@ f = lambda x, y: (-y, x)                         # numpy arrays in, two arrays o
 P.streamlines(f, density=1.2)                    # evenly spaced lines following the field
 sx.play(sx.Flow(P, f), duration=4, ease="linear")   # streaks running along them
 
-### Flow [#flow]
+### Flow [#flow-c]
 
 ```python
 class sx.Flow(P, f, density: 'float' = 1.0, color: 'str' = '#3B5BDB', width: 'float' = 1.6, length: 'float' = 0.3, cycles: 'float' = 2.0, lines: 'bool' = False, ease=None)
@@ -21,6 +21,25 @@ Streaks run along the stream lines of `f` (see `streamlines`) over plot `P`: eac
 share of its line, fading towards its tail, passing `cycles` times over the play (every line starts at its
 own moment, so the field looks alive). `lines=True` also draws the lines faintly underneath. Nothing stays
 afterwards; play it with `ease="linear"` for an even flow.
+
+<Example title="Flow">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+P = sx.Plot(10, 10, 300, 170, (-3, 3), (-1.7, 1.7))
+f = lambda x, y: (y, -np.sin(x) - 0.25 * y)
+
+sx.add(lambda: P.frame(grid=False, box=True))
+sx.add(lambda: P.streamlines(f, density=1.1, col="#C9CCDA", w=0.6))
+sx.play(sx.Flow(P, f, density=1.1, color="#3B5BDB", cycles=1.5, length=0.35), duration=2.5, ease="linear")
+sx.Anim("physics-flows-flow", 320, 190, fps=24).mp4()
+```
+
+<Clip name="py/physics-flows-flow-c" />
+
+</Example>
 
 ### streamlines [#streamlines]
 
@@ -35,6 +54,26 @@ field vanishes. Lines shorter than `min_length` × the window's size are dropped
 a field are traced once and kept (a scene redrawing them every frame doesn't trace them again; a field that
 changes, or another one with the same code, is told apart by its values on a 48 × 48 grid).
 
+<Example title="streamlines">
+
+```python
+import numpy as np
+from splinx import draw as sx
+from splinx.physics.flows import streamlines
+
+f = lambda x, y: (y, -np.sin(x) - 0.25 * y)          # a damped pendulum's phase plane
+
+with sx.doc("physics-flows-streamlines", 340, 210):
+    P = sx.Plot(30, 10, 300, 180, (-3, 3), (-1.8, 1.8))
+    P.frame(xt="auto", yt="auto", xl=r"$\theta$", yl=r"$\dot\theta$", grid=False)
+    lines = streamlines(P, f, density=1.2)            # evenly spaced polylines, in pt
+    sx.multi(lines, stroke="#3B5BDB", width=0.8)
+```
+
+<Shot name="py/physics-flows-streamlines" small alt="The figure the example draws with streamlines" />
+
+</Example>
+
 ### vector_field [#vector_field]
 
 ```python
@@ -44,3 +83,21 @@ sx.vector_field(P, f, n: 'int' = 15, col: 'str' = '#3B5BDB', scale=None)
 Arrows of the field `f(x, y) → (u, v)` (numpy arrays in and out) on an `n` × `n` grid over plot `P`,
 scaled so the longest is about a cell long (`scale`: your own, as `quiver` takes);
 returns the scale, so frames can share it.
+
+<Example title="vector_field">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("physics-flows-vector-field", 240, 240):
+    P = sx.Plot(20, 20, 200, 200, (-2, 2), (-2, 2))
+    P.frame(grid=False, box=True)
+    sx.vector_field(P, lambda x, y: (x - y - x * (x**2 + y**2) / 3, x + y - y * (x**2 + y**2) / 3), n=14)
+    t = np.linspace(0, 2 * np.pi, 200)
+    P.line(np.sqrt(3) * np.cos(t), np.sqrt(3) * np.sin(t), "#E8862A", 1.4)   # the limit cycle r = √3
+```
+
+<Shot name="py/physics-flows-vector_field" small alt="The figure the example draws with vector_field" />
+
+</Example>

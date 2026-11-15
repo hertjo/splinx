@@ -24,6 +24,31 @@ The squares (x, y, side) Euclid's algorithm cuts from an a × b rectangle (origi
 largest squares first, then the leftover rectangle the same way, until it divides evenly (the last side is
 gcd(a, b)).
 
+<Example title="euclid_squares">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+a, b = 34, 21
+sq = sm.euclid_squares(a, b)              # gcd(34, 21) = 1: the Fibonacci squares
+with sx.doc("math-number-euclid_squares", 480, 270):
+    sx.background(t.bg)
+    s = 7.0
+    x0, y0 = 120, 20 + b * s                  # y up: flip to page coordinates
+    cols = [t.sky, t.violet, t.lilac, t.deep]
+    for k, (x, y, side) in enumerate(sq):
+        sx.rect(x0 + x * s, y0 - (y + side) * s, side * s, side * s, fill=cols[k % 4], stroke=t.bg, width=1)
+        if side * s > 14:
+            sx.text(f"{side:g}", x0 + (x + side / 2) * s, y0 - (y + side / 2) * s + 4, 10, t.bg, anchor="center")
+    sx.text(f"{a} × {b}: squares of side " + ", ".join(f"{q[2]:g}" for q in sq), 240, 190, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-number-euclid_squares" small alt="The figure the example draws with euclid_squares" />
+
+</Example>
+
 ### gaussian_primes [#gaussian_primes]
 
 ```python
@@ -33,6 +58,28 @@ sx.gaussian_primes(radius: 'float') -> 'np.ndarray'
 The Gaussian primes a + bi with |a + bi| ≤ `radius`, as (a, b) rows: a² + b² prime, or one of a, b zero and
 the other ±p with p a prime ≡ 3 (mod 4).
 
+<Example title="gaussian_primes">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+g = sm.gaussian_primes(30)                # (a, b) with a + bi prime in Z[i]
+with sx.doc("math-number-gaussian_primes", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(110, 5, 260, 260, (-31, 31), (-31, 31))
+    sx.multi([[(P.X(-31), P.Y(0)), (P.X(31), P.Y(0))], [(P.X(0), P.Y(-31)), (P.X(0), P.Y(31))]], stroke=t.major, width=0.6)
+    for a, b in g:
+        s = 260 / 62 * 0.8
+        sx.rect(P.X(a) - s / 2, P.Y(b) - s / 2, s, s, fill=t.sky)
+    sx.text(f"{len(g)} Gaussian primes, |z| ≤ 30", 20, 30, 10, t.soft)
+```
+
+<Shot name="py/math-number-gaussian_primes" small alt="The figure the example draws with gaussian_primes" />
+
+</Example>
+
 ### hardy_z [#hardy_z]
 
 ```python
@@ -41,6 +88,28 @@ sx.hardy_z(t) -> 'np.ndarray'
 
 Hardy's Z(t) = e^(iθ(t)) ζ(1/2 + it): real, and zero exactly where ζ is zero on the critical line.
 
+<Example title="hardy_z">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+tt = np.linspace(3, 50, 1500)    # the θ series behind it is asymptotic: start past t ≈ 2
+Z = sm.hardy_z(tt)                        # real; zero exactly at the zeros of ζ on the critical line
+with sx.doc("math-number-hardy_z", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(30, 20, 430, 210, (0, 50), (-4, 4))
+    sx.line(P.X(0), P.Y(0), P.X(50), P.Y(0), stroke=t.major, width=0.8)
+    P.line(tt, np.clip(Z, -4, 4), col=t.sky, w=1.4)
+    sx.tex(r"$Z(t)$", 40, 40, 12, t.ink)
+```
+
+<Shot name="py/math-number-hardy_z" small alt="The figure the example draws with hardy_z" />
+
+</Example>
+
 ### is_prime [#is_prime]
 
 ```python
@@ -48,6 +117,28 @@ sx.is_prime(n) -> 'np.ndarray | bool'
 ```
 
 Whether `n` (an int or an array of ints) is prime.
+
+<Example title="is_prime">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+n = np.arange(1, 201)
+mask = sm.is_prime(n)
+with sx.doc("math-number-is_prime", 480, 270):
+    sx.background(t.bg)
+    for k, (v, pr) in enumerate(zip(n, mask)):      # 1 … 200, primes lit
+        x, y = 30 + 21 * (k % 20), 26 + 23 * (k // 20)
+        sx.rect(x, y, 19, 19, radius=3, fill=t.sky if pr else t.panel)
+        sx.text(str(v), x + 9.5, y + 13, 7.5, t.bg if pr else t.soft, anchor="center")
+```
+
+<Shot name="py/math-number-is_prime" small alt="The figure the example draws with is_prime" />
+
+</Example>
 
 ### polar_spiral [#polar_spiral]
 
@@ -58,6 +149,27 @@ sx.polar_spiral(values) -> 'np.ndarray'
 Positions (x, y) of each value v at radius v and angle v radians: for the primes, spiral arms close in and
 straighten into rays as the view widens (44 rays: 2π is close to 44/7).
 
+<Example title="polar_spiral">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-number-polar_spiral", 480, 270):
+    sx.background(t.bg)
+    for k, n in enumerate((1000, 60_000)):
+        xy = sm.polar_spiral(sm.primes(n))      # each prime p at radius p, angle p
+        P = sx.Plot(20 + 240 * k, 15, 200, 200, (-n, n), (-n, n))
+        P.dots(xy[:, 0], xy[:, 1], r=0.7 if k else 1.2, col=t.sky)
+        sx.text(f"primes up to {n:,}", P.x0 + 100, 250, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-number-polar_spiral" small alt="The figure the example draws with polar_spiral" />
+
+</Example>
+
 ### primes [#primes]
 
 ```python
@@ -66,6 +178,30 @@ sx.primes(n: 'int') -> 'np.ndarray'
 
 The primes up to `n` (inclusive), by a sieve of Eratosthenes on the odd numbers.
 
+<Example title="primes">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+p = sm.primes(10_000)                  # a sieve
+with sx.doc("math-number-primes", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(40, 20, 420, 210, (0, 10_000), (0, 1300))
+    n = np.arange(2, 10_001)
+    P.line(p, np.arange(1, len(p) + 1), col=t.sky, w=1.6)             # π(x)
+    P.line(n, n / np.log(n), col=t.violet, w=1.0, dash=[4, 3])         # x / ln x
+    sx.tex(r"$\pi(x)$", P.X(7600), P.Y(1080), 11, t.sky)
+    sx.tex(r"$x/\ln x$", P.X(8200), P.Y(780), 11, t.violet)
+    sx.text(f"{len(p)} primes up to 10 000", 40, 254, 10, t.soft)
+```
+
+<Shot name="py/math-number-primes" small alt="The figure the example draws with primes" />
+
+</Example>
+
 ### riemann_siegel_theta [#riemann_siegel_theta]
 
 ```python
@@ -73,6 +209,29 @@ sx.riemann_siegel_theta(t) -> 'np.ndarray'
 ```
 
 θ(t) = arg Γ(1/4 + it/2) − (t/2) log π, by its asymptotic series (good for t ≳ 2).
+
+<Example title="riemann_siegel_theta">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+tt = np.linspace(2, 60, 500)
+th = sm.riemann_siegel_theta(tt)
+with sx.doc("math-number-riemann_siegel_theta", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(40, 20, 420, 210, (0, 60), (-4, 40))
+    sx.line(P.X(0), P.Y(0), P.X(60), P.Y(0), stroke=t.major, width=0.8)
+    P.line(tt, th, col=t.sky, w=1.6)
+    sx.tex(r"$\theta(t) = \arg\Gamma(\tfrac14 + \tfrac{it}{2}) - \tfrac{t}{2}\log\pi$", 50, 40, 11, t.ink)
+    sx.text("θ(60) = %.4f" % th[-1], 400, 250, 10, t.soft, anchor="right")
+```
+
+<Shot name="py/math-number-riemann_siegel_theta" small alt="The figure the example draws with riemann_siegel_theta" />
+
+</Example>
 
 ### sacks [#sacks]
 
@@ -83,6 +242,29 @@ sx.sacks(n) -> 'np.ndarray'
 Positions (x, y) of the numbers 1 … n (or of the given numbers) on Sacks's spiral: k at radius √k and angle
 2π√k, so the squares line up on one ray and primes trace curves.
 
+<Example title="sacks">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+N = 8000
+xy = sm.sacks(N)
+pr = sm.is_prime(np.arange(1, N + 1))
+with sx.doc("math-number-sacks", 480, 270):
+    sx.background(t.bg)
+    r = np.sqrt(N)
+    P = sx.Plot(110, 5, 260, 260, (-r, r), (-r, r))
+    P.dots(xy[:, 0], xy[:, 1], r=0.5, col=t.ghost)
+    P.dots(xy[pr, 0], xy[pr, 1], r=0.9, col=t.sky)      # the primes trace curves
+```
+
+<Shot name="py/math-number-sacks" small alt="The figure the example draws with sacks" />
+
+</Example>
+
 ### times_table [#times_table]
 
 ```python
@@ -92,6 +274,26 @@ sx.times_table(N: 'int', k: 'float') -> 'np.ndarray'
 The chords of the times table k modulo N on the unit circle: point i joined to point k·i (k may be a float:
 a continuous morph between tables). Returns (N, 2, 2) segments; k = 2 draws a cardioid, k = 3 a nephroid.
 
+<Example title="times_table">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-number-times_table", 480, 270):
+    sx.background(t.bg)
+    for k, mult in enumerate((2, 3, 34)):
+        segs = sm.times_table(200, mult)       # chords i → k·i mod 200 on the unit circle
+        P = sx.Plot(15 + 155 * k, 30, 140, 140, (-1.05, 1.05), (-1.05, 1.05))
+        sx.multi([[(P.X(a[0]), P.Y(a[1])), (P.X(b[0]), P.Y(b[1]))] for a, b in segs], stroke=t.sky, width=0.3)
+        sx.text(f"× {mult} mod 200", P.x0 + 70, 200, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-number-times_table" small alt="The figure the example draws with times_table" />
+
+</Example>
+
 ### ulam [#ulam]
 
 ```python
@@ -100,6 +302,28 @@ sx.ulam(n) -> 'np.ndarray'
 
 Positions (x, y), y up, of the numbers 1 … n (or of the given numbers) on Ulam's square spiral: 1 at the
 origin, then right, up, left, down in growing rings. Primes gather on diagonals.
+
+<Example title="ulam">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+N = 101 ** 2
+xy = sm.ulam(N)
+pr = sm.is_prime(np.arange(1, N + 1))
+with sx.doc("math-number-ulam", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(110, 5, 260, 260, (-51, 51), (-51, 51))
+    P.dots(xy[pr, 0], xy[pr, 1], r=0.9, col=t.sky)     # primes gather on diagonals
+    sx.text(f"1 … {N:,}", 20, 30, 11, t.soft)
+```
+
+<Shot name="py/math-number-ulam" small alt="The figure the example draws with ulam" />
+
+</Example>
 
 ### zeta [#zeta]
 
@@ -111,6 +335,29 @@ The Riemann zeta function at complex `s` (a number or an array), by Euler–Macl
 terms, the integral tail and 12 Bernoulli corrections, N growing with |Im s|; ζ(1−s) by the functional equation
 for Re s &lt; 0. Accurate to about 1e-10 for |Im s| up to a few hundred.
 
+<Example title="zeta">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+tt = np.linspace(0, 40, 1600)
+w = sm.zeta(0.5 + 1j * tt)                 # ζ on the critical line: it loops through 0 at each zero
+with sx.doc("math-number-zeta", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(110, 10, 260, 250, (-1.6, 3.6), (-2.5, 2.5))
+    sx.multi([[(P.X(-1.6), P.Y(0)), (P.X(3.6), P.Y(0))], [(P.X(0), P.Y(-2.5)), (P.X(0), P.Y(2.5))]], stroke=t.major, width=0.8)
+    P.line(w.real, w.imag, col=t.sky, w=1.0)
+    sx.dot(P.X(0), P.Y(0), 2.5, col=t.lilac)
+    sx.tex(r"$\zeta(\tfrac12 + it),\ 0 \le t \le 40$", 14, 30, 11, t.ink)
+```
+
+<Shot name="py/math-number-zeta" small alt="The figure the example draws with zeta" />
+
+</Example>
+
 ### zeta_zeros [#zeta_zeros]
 
 ```python
@@ -119,3 +366,28 @@ sx.zeta_zeros(n: 'int' = 20, t_max: 'float | None' = None) -> 'np.ndarray'
 
 The imaginary parts of the first `n` zeros of ζ on the critical line (14.1347…, 21.0220…, …), from the sign
 changes of `hardy_z` refined by bisection (to about 1e-9).
+
+<Example title="zeta_zeros">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+z = sm.zeta_zeros(10)                      # 14.1347…, 21.0220…, …
+with sx.doc("math-number-zeta_zeros", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(30, 30, 430, 140, (0, 52), (-4, 4))
+    tt = np.linspace(3, 52, 1200)
+    sx.line(P.X(0), P.Y(0), P.X(52), P.Y(0), stroke=t.major, width=0.8)
+    P.line(tt, np.clip(sm.hardy_z(tt), -4, 4), col=t.violet, w=1.0)
+    for k, g in enumerate(z):
+        sx.dot(P.X(g), P.Y(0), 3, col=t.sky)
+        sx.text(f"{g:.4f}", 30 + 86 * (k % 5), 205 + 20 * (k // 5), 10, t.lilac)
+    sx.text("the first ten zeros on the critical line", 30, 20, 10, t.soft)
+```
+
+<Shot name="py/math-number-zeta_zeros" small alt="The figure the example draws with zeta_zeros" />
+
+</Example>

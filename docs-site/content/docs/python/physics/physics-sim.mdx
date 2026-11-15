@@ -21,7 +21,7 @@ gas = sx.Gas(n=300, box=(60, 80, 420, 380), radius=4, speed=120).run(10)
 Units are points and seconds, y down (as the page). `draw(t)` takes seconds from the start of the simulation and
 interpolates between the stored frames.
 
-### Boids [#boids]
+### Boids [#boids-c]
 
 ```python
 class sx.Boids(n: 'int' = 100, box=(0.0, 0.0, 960.0, 540.0), speed: 'float' = 160.0, sight: 'float' = 60.0, separation: 'float' = 1.5, alignment: 'float' = 1.0, cohesion: 'float' = 0.8, seed: 'int' = 0)
@@ -31,7 +31,22 @@ class sx.Boids(n: 'int' = 100, box=(0.0, 0.0, 960.0, 540.0), speed: 'float' = 16
 match their heading (`alignment`) and steer towards their centre (`cohesion`), within `sight` points,
 at speeds up to `speed`; the box wraps round.
 
-### Cloth [#cloth]
+<Example title="Boids">
+
+```python
+from splinx import draw as sx
+
+flock = sx.Boids(70, box=(0, 0, 320, 200), speed=90, sight=45, cohesion=1.2, seed=3).run(8.0)
+with sx.doc("physics-sim-boids", 320, 200):
+    sx.rect(0, 0, 320, 200, fill="#08072A", stroke=None)
+    flock.draw(8.0, size=5)                            # after 8 s the birds fly in groups
+```
+
+<Shot name="py/physics-sim-boids-c" small alt="The figure the example draws with Boids" />
+
+</Example>
+
+### Cloth [#cloth-c]
 
 ```python
 class sx.Cloth(nx: 'int' = 20, ny: 'int' = 15, size=(300.0, 220.0), origin=(0.0, 0.0, 0.0), pinned='top', gravity: 'float' = 400.0, damping: 'float' = 0.01, iterations: 'int' = 12)
@@ -41,7 +56,28 @@ A sheet of `nx` × `ny` particles joined by springs (structural, shear and bendi
 with its top-left at `origin` (x, y, z: z towards the viewer), integrated by Verlet with `iterations`
 constraint passes a step; `pinned`: "top", "corners", "left" or a list of (i, j) grid points held still.
 
-### DoublePendulum [#doublependulum]
+<Example title="Cloth">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+# a 20 × 15 sheet pinned along its top edge, blown towards the viewer
+cloth = sx.Cloth(20, 15, size=(200, 150), origin=(0, 0, 0), pinned="top").run(2.0, wind=(40, 0, 260))
+X, Y, Z = cloth.grid(2.0)                              # (X, Y, Z) grids, y down
+with sx.doc("physics-sim-cloth", 320, 240):
+    S = sx.Scene3D(320, 240, camera=sx.Camera(-35, 18, 1.0), box=((-20, 220), (-60, 220), (-170, 10)),
+                   aspect=(1, 1, 0.8), fit="box")
+    S.surface(X, Z, -Y, colors=np.full(X.shape + (3,), [201, 198, 255], float), material="paper")
+    S.place("cloth")
+    S.mesh(X, Z, -Y, every=(2, 2), col="#6B67EE", w=0.4)   # its threads, hidden where the sheet covers them
+```
+
+<Shot name="py/physics-sim-cloth-c" small alt="The figure the example draws with Cloth" />
+
+</Example>
+
+### DoublePendulum [#doublependulum-c]
 
 ```python
 class sx.DoublePendulum(theta=(2.0, 2.2), omega=(0.0, 0.0), lengths=(100.0, 100.0), masses=(1.0, 1.0), pivot=(480.0, 200.0), g: 'float' = 980.0)
@@ -50,7 +86,22 @@ class sx.DoublePendulum(theta=(2.0, 2.2), omega=(0.0, 0.0), lengths=(100.0, 100.
 Two rods (`lengths` pt, `masses`) hanging from `pivot`, started at angles `theta` (radians from
 straight down) with `omega` angular speeds: chaos from a simple machine. RK4.
 
-### Gas [#gas]
+<Example title="DoublePendulum">
+
+```python
+from splinx import draw as sx
+
+pend = sx.DoublePendulum(theta=(2.2, 2.6), lengths=(55, 55), pivot=(150, 120)).run(5.0)
+with sx.doc("physics-sim-double-pendulum", 300, 240):
+    sx.rect(0, 0, 300, 240, fill="#08072A", stroke=None)
+    pend.draw(5.0, trail=5.0)                          # the rods now, the lower bob's last 5 s
+```
+
+<Shot name="py/physics-sim-doublependulum-c" small alt="The figure the example draws with DoublePendulum" />
+
+</Example>
+
+### Gas [#gas-c]
 
 ```python
 class sx.Gas(n: 'int' = 200, box=(0.0, 0.0, 400.0, 300.0), radius: 'float' = 4.0, speed: 'float' = 100.0, gravity: 'float' = 0.0, seed: 'int' = 0)
@@ -60,7 +111,32 @@ class sx.Gas(n: 'int' = 200, box=(0.0, 0.0, 400.0, 300.0), radius: 'float' = 4.0
 (pt/s) in random directions, colliding elastically with each other and the walls: an ideal gas whose speeds
 settle into the Maxwell–Boltzmann distribution. `gravity` (pt/s², down) makes it an atmosphere.
 
-### Liquid2D [#liquid2d]
+<Example title="Gas">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+gas = sx.Gas(n=160, box=(15, 15, 170, 170), radius=3, speed=100, seed=2).run(3.0)
+with sx.doc("physics-sim-gas", 340, 200):
+    sx.rect(0, 0, 340, 200, fill="#08072A", stroke=None)
+    gas.draw(3.0)                                      # coloured by speed
+    v = gas.speeds(3.0)
+    hist, _ = np.histogram(v, bins=12, range=(0, 300), density=True)
+    bx, by, bw, bh, top = 205, 40, 120, 130, 0.012
+    for k, h in enumerate(hist):
+        sx.rect(bx + k * bw / 12, by + bh - h * bh / top, bw / 12 - 1, h * bh / top, fill="#6B67EE", stroke=None)
+    vs = np.linspace(0, 300, 80)
+    sx.poly(np.c_[bx + vs / 300 * bw, by + bh - sx.Gas.maxwell(vs, gas.temperature(3.0)) * bh / top],
+            stroke="#1EAAF3", width=1.6)               # the Maxwell–Boltzmann speed density
+    sx.text("speeds after 3 s", bx, by + bh + 16, 9, "#C9C6FF")
+```
+
+<Shot name="py/physics-sim-gas-c" small alt="The figure the example draws with Gas" />
+
+</Example>
+
+### Liquid2D [#liquid2d-c]
 
 ```python
 class sx.Liquid2D(rects=(), polygons=(), box=(0.0, 0.0, 600.0, 400.0), spacing: 'float' = 6.0, dyes=None, gravity: 'float' = 900.0, mixing: 'float' = 0.6, shelf=None)
@@ -72,7 +148,24 @@ native code: the parts `rects` [(x, y, w, h), …] (and `polygons` [n × 2 point
 open at the top); `shelf` = (x0, x1, y) a ledge to pour off. `mixing`: how fast colours blend where they meet.
 Needs the native helper (`splinx-cli`).
 
-### NBody [#nbody]
+<Example title="Liquid2D">
+
+```python
+from splinx import draw as sx
+
+water = sx.Liquid2D(rects=[(20, 20, 50, 60), (80, 20, 50, 60)], box=(10, 10, 260, 170), spacing=5,
+                    dyes=["#1EAAF3", "#6B67EE"], shelf=(10, 140, 90)).run(1.5)
+with sx.doc("physics-sim-liquid2d", 280, 190):
+    sx.rect(0, 0, 280, 190, fill="#08072A", stroke=None)
+    sx.line(10, 90, 140, 90, stroke="#C9C6FF", width=2)    # the ledge
+    water.draw(1.5)                                    # two dyed liquids poured off the ledge
+```
+
+<Shot name="py/physics-sim-liquid2d-c" small alt="The figure the example draws with Liquid2D" />
+
+</Example>
+
+### NBody [#nbody-c]
 
 ```python
 class sx.NBody(positions, velocities, masses, softening: 'float' = 4.0)
@@ -81,7 +174,25 @@ class sx.NBody(positions, velocities, masses, softening: 'float' = 4.0)
 Bodies at `positions` with `velocities` and `masses` attracting each other (G = 1 in these units, a
 `softening` length keeps close passes finite), integrated by leapfrog (energy stays put over long runs).
 
-### Particles [#particles]
+<Example title="NBody">
+
+```python
+from splinx import draw as sx
+
+# a heavy star and two planets on near-circular orbits (G = 1)
+bodies = sx.NBody([[150, 110], [150, 60], [150, 185]], [[0, 0], [63, 0], [-51.6, 0]],
+                  masses=[200000, 20, 30], softening=2).run(6.0)
+with sx.doc("physics-sim-nbody", 300, 220):
+    sx.rect(0, 0, 300, 220, fill="#08072A", stroke=None)
+    bodies.draw(6.0, trail=6.0)                        # each body with its path behind it
+    sx.text(f"energy {bodies.energy(0):.1f} → {bodies.energy(6.0):.1f}", 12, 210, 9, "#C9C6FF")
+```
+
+<Shot name="py/physics-sim-nbody-c" small alt="The figure the example draws with NBody" />
+
+</Example>
+
+### Particles [#particles-c]
 
 ```python
 class sx.Particles(emit=(0.0, 0.0), rate: 'float' = 200.0, velocity=((0.0, -200.0), 50.0), gravity=(0.0, 300.0), drag: 'float' = 0.0, life: 'float' = 2.0, field=None, floor: 'float | None' = None, bounce: 'float' = 0.4, limit: 'int' = 20000, seed: 'int' = 0)
@@ -92,3 +203,20 @@ particles a second with `velocity` (a mean (vx, vy) and a spread in pt/s, or a f
 velocities given n), pulled by `gravity`, slowed by `drag` (per second) and pushed by `field` (a function
 (positions (n, 2), velocities, t) → accelerations), each living `life` seconds. `floor` (a y): they bounce
 off it, keeping `bounce` of their speed. At most `limit` alive at once.
+
+<Example title="Particles">
+
+```python
+from splinx import draw as sx
+
+fountain = sx.Particles(emit=(150, 170), rate=160, velocity=((0, -230), 25), gravity=(0, 260), life=1.8,
+                        floor=172, bounce=0.35, seed=1).run(2.5)
+with sx.doc("physics-sim-particles", 300, 190):
+    sx.rect(0, 0, 300, 190, fill="#08072A", stroke=None)
+    sx.line(20, 172, 280, 172, stroke="#6B67EE", width=1)
+    fountain.draw(2.5, r=1.8, trail=0.08)              # the state at t = 2.5 s
+```
+
+<Shot name="py/physics-sim-particles-c" small alt="The figure the example draws with Particles" />
+
+</Example>
