@@ -9,7 +9,7 @@
     "plugins",
     "recipes"
   ],
-  "icon": "Code",
+  "icon": "code",
   "root": true,
   "description": "Python, scripts, MCP and plugins."
 }

@@ -18,7 +18,11 @@ Every section and every Guide module has an overview (`index.mdx`) and a page pe
 - **An example for every feature:** `<Example title="…">` around the code and its result.
 - **Screenshots and clips:** `<Shot name="…" alt="…" />` and `<Clip name="…" />` read `public/media/<name>.png|webp|mp4`
   (and `<name>-dark.*` for the dark theme). Until a scene is filmed they show its name in a placeholder frame.
-- **How it works:** the end of a module, for the curious. Put the `## How it works` heading inside
-  `<HowItWorks>`, explain from intuition up, then the maths (`$…$`, `$$…$$`).
-- `<Steps>`/`<Step>`, `<Tabs>`/`<Tab>`, `<Cards>`/`<Card>`, `<Kbd>⌘Z</Kbd>`; `<Planned>` lists what a page still
-  being written will cover.
+- **Background:** the end of a module: the methods and maths underneath, explained step by step. Put the
+  `## Background` heading inside `<Background>` (maths as `$…$`, `$$…$$`).
+- **Click paths:** every UI step in order with the app's own labels and icons:
+  `<Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>`. Kinds: button, menu, tab,
+  panel, tool, field, option, key, canvas. Icons are the names in `assets/icons`.
+- **Wording:** plain and professional; no slogans or taglines.
+- `<Steps>`/`<Step>`, `<Tabs>`/`<Tab>`, `<Cards>`/`<Card>`, `<Kbd>⌘Z</Kbd>`; `<Planned>` lists what a page not yet
+  written will cover.

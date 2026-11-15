@@ -14,7 +14,7 @@
     "files-and-export",
     "workspace"
   ],
-  "icon": "BookOpen",
+  "icon": "file-text",
   "root": true,
   "description": "Every module, from drawing to video."
 }

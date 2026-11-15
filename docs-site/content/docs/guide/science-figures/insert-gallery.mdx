@@ -25,14 +25,16 @@ Single pieces arrive **grouped**, so they move as one; double-click to edit insi
 
 <Steps>
 <Step>
-Open the **Insert** tab in the panel dock (or search for it in the command palette, <Kbd>⇧⌘/</Kbd>).
+Open the gallery: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui></Click> in the panel dock, or
+<Click><Ui kind="key">⇧⌘/</Ui><Ui kind="field">Insert</Ui><Ui kind="key">↩</Ui></Click> from the command palette.
 </Step>
 <Step>
 Type in the search field to filter: `brace`, `axes`, `legend`, `flow`. The search matches names, categories and
 related words (`microscopy` finds the scale bar).
 </Step>
 <Step>
-Click a piece. It lands at the centre of the view, selected, in one undo step.
+Click a piece: <Click><Ui kind="option">Brace</Ui></Click>. It is placed at the centre of the view, selected, as one
+undo step.
 </Step>
 </Steps>
 
@@ -60,10 +62,10 @@ recurring diagram.
 
 <Steps>
 <Step>
-Select the objects and press **Save selection to Yours** at the top of the Insert tab.
+Select the objects: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">⇧-click each object</Ui></Click>
 </Step>
 <Step>
-Name it and press <Kbd>↩</Kbd>.
+Save them: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui icon="plus">Save selection to Yours</Ui><Ui kind="field">Lab legend</Ui><Ui kind="key">↩</Ui></Click>
 </Step>
 </Steps>
 
@@ -102,13 +104,13 @@ them up or share them like any document.
 | `insert.item {path, x?, y?}` | places one of yours, at its saved size → `{ids, path}` |
 | `insert.delete {path}` | removes one of yours |
 
-<HowItWorks>
+<Background>
 
-## How it works
+## Background
 
 ### Pieces that fit the document
 
-A label in a poster and a label in a two-column paper figure should not be the same size. Every document has a
+A label on a poster and a label in a two-column paper figure need different sizes. Every document has a
 **label size** $u$ (in points, set in the document's settings), and each piece is drawn in units of it: a box is a
 few $u$ wide, its text is $u$ tall, and its lines are
 
@@ -138,4 +140,4 @@ yours, then moves it by $\Delta$ as above. Because it reuses copy and paste, eve
 carries comes along: images, symbols, patterns, swatches, graphic and text styles. Your own clipboard is set
 aside before and put back after, so it is never changed.
 
-</HowItWorks>
+</Background>
