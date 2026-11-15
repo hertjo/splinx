@@ -220,7 +220,11 @@ class Pending:
     @property
     def id(self):
         r = self.result
-        return r.get("id") if isinstance(r, dict) else None
+        if not isinstance(r, dict):
+            return None
+        # a call that makes several objects (an image placed, a paste) answers with their ``ids``: the first
+        ids = r.get("ids")
+        return r.get("id", ids[0] if isinstance(ids, list) and ids else None)
 
     def __repr__(self):
         return f"<Pending {self.method} {'done' if self.done else 'queued'}>"
