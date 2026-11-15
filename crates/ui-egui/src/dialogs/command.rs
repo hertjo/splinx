@@ -27,6 +27,7 @@ fn lengths(command: &str) -> &'static [&'static str] {
         "perspective.grid.set" => &["cell", "distance"],
         "object.repeat.options" => &["radius", "hSpacing", "vSpacing"],
         "text.areaOptions" => &["width", "height", "gutter", "inset", "firstBaselineMin"],
+        "tool.setOption" => &["diameter"],
         _ => &[],
     }
 }
@@ -36,6 +37,10 @@ fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let cmd = d.str("__command");
     let params = form::params(d);
     app.ui.dialog = None;
+    // A tool's options (`__tool`): set as its values.
+    if cmd == "tool.setOption" {
+        return app.run(&cmd, serde_json::json!({"tool": d.str("__tool"), "values": params}));
+    }
     // A tool's click-to-size shape (Flare) goes on the active perspective plane while the grid shows.
     let at = |x: &str, y: &str| Some(splinx_geom::Point::new(params.get(x)?.as_f64()?, params.get(y)?.as_f64()?));
     if let Some((c, p)) = at("cx", "cy").or_else(|| at("x", "y")).and_then(|pt| splinx_engine::perspective_click(&app.session, &cmd, &params, pt)) {
