@@ -345,6 +345,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     // Artboard edges and names.
     let active_ab = 0;
+    let tool_names = artboard_tool_names(app);
     for (i, ab) in doc.artboards.iter().enumerate() {
         let r = xf.rect_to_screen(ab.rect);
         let c = if i == active_ab { Color32::from_gray(0) } else { Color32::from_gray(120) };
@@ -353,14 +354,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         if doc.setup.has_bleed() {
             painter.add(Shape::closed_line(xf.quad(doc.setup.bleed_rect(ab.rect)), Stroke::new(1.0, t.bleed)));
         }
-        if app.session.tool_id() == "artboard" || doc.artboards.len() > 1 {
-            painter.text(
-                r.left_top() - vec2(0.0, 4.0),
-                egui::Align2::LEFT_BOTTOM,
-                format!("{:02} - {}", i + 1, ab.name),
-                egui::FontId::proportional(11.0),
-                t.text_dim,
-            );
+        let label = format!("{:02} - {}", i + 1, ab.name);
+        // The Artboard tool names the board it works on itself (in its colour): not twice.
+        if (app.session.tool_id() == "artboard" || doc.artboards.len() > 1) && !tool_names.contains(&label) {
+            painter.text(r.left_top() - vec2(0.0, 4.0), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(11.0), t.text_dim);
         }
     }
     if app.ui.view.guides {
@@ -1358,6 +1355,22 @@ fn ime_output(app: &mut SplinxApp, ctx: &egui::Context, xf: &Xf) {
     });
 }
 
+/// The artboard names the Artboard tool's overlays show (none for the other tools).
+fn artboard_tool_names(app: &mut SplinxApp) -> Vec<String> {
+    if app.session.tool_id() != "artboard" {
+        return vec![];
+    }
+    let view = app.view_info();
+    app.session
+        .overlays(view)
+        .into_iter()
+        .filter_map(|o| match o {
+            Overlay::Label { text, .. } if names_an_artboard(&text) => Some(text),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Is overlay label `text` the Artboard tool's "01 - <artboard name>"? It holds a name, so it is
 /// shown as it is; the tools' other labels ("anchor", "path", Puppet Warp's warning) are ours.
 fn names_an_artboard(text: &str) -> bool {
@@ -1909,6 +1922,34 @@ mod tests {
     fn artboard_labels_name_the_artboard() {
         assert!(names_an_artboard("01 - Layers") && names_an_artboard("12 - Artboard 12 - copy"));
         assert!(!names_an_artboard("anchor") && !names_an_artboard("1 - x") && !names_an_artboard("Off the mesh - move closer"));
+    }
+
+    /// With the Artboard tool, the board it works on is named once (the tool's blue label), the
+    /// other boards by the canvas.
+    #[test]
+    fn the_artboard_tool_names_each_board_once() {
+        fn texts(s: &Shape, out: &mut Vec<String>) {
+            match s {
+                Shape::Text(t) => out.push(t.galley.text().to_string()),
+                Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        app.run("tool.select", json!({"tool": "artboard"})).unwrap();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut shown = vec![];
+        for _ in 0..3 {
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(&mut app, ui));
+            out.textures_delta.clear();
+            shown.clear();
+            out.shapes.iter().for_each(|c| texts(&c.shape, &mut shown));
+        }
+        let name = format!("01 - {}", app.session.doc().unwrap().doc.artboards[0].name);
+        assert_eq!(shown.iter().filter(|t| **t == name).count(), 1, "{shown:?}");
     }
 
     fn middle(pos: Pos2, pressed: bool) -> egui::Event {
