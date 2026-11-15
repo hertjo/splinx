@@ -394,6 +394,35 @@ pub fn adjust(n: &Node, outer: Option<&ColorMap>, images: &mut ImageHook<'_>) ->
     m
 }
 
+/// Is there a visible colour adjustment on `n` or anything inside it?
+pub fn adjusts_inside(n: &Node) -> bool {
+    has_adjustment(n) || n.children().is_some_and(|ch| ch.iter().any(|c| adjusts_inside(c)))
+}
+
+/// `n` with the symbol instances inside it replaced by groups of their symbols' art (`art_of`
+/// names it), so an adjustment on a group recolours them as it does the other members (an
+/// instance only names its art: its colours aren't its own). `None` when there are none.
+pub fn inline_symbols(n: &Node, art_of: &dyn Fn(&str) -> Option<Arc<Node>>) -> Option<Node> {
+    let ch = n.children()?;
+    let mut out: Option<Node> = None;
+    for (i, c) in ch.iter().enumerate() {
+        let new = match &c.kind {
+            NodeKind::SymbolInstance { symbol, xf } => art_of(symbol).map(|art| {
+                let mut a = (*art).clone();
+                a.transform(*xf, false);
+                Node { kind: NodeKind::Group { children: vec![Arc::new(a)], clip: false }, ..(**c).clone() }
+            }),
+            _ => inline_symbols(c, art_of),
+        };
+        if let Some(new) = new
+            && let Some(slot) = out.get_or_insert_with(|| n.clone()).children_mut().and_then(|ch| ch.get_mut(i))
+        {
+            *slot = Arc::new(new);
+        }
+    }
+    out
+}
+
 /// [`adjust`] for export and Expand Appearance: recoloured embedded images become new images in
 /// `d` (named by their content), and a symbol instance stands for its symbol's art.
 pub fn adjust_in_document(d: &mut Document, n: &Node) -> Option<Node> {
@@ -412,7 +441,10 @@ pub fn adjust_in_document(d: &mut Document, n: &Node) -> Option<Node> {
         d.images.entry(k.clone()).or_insert(blob);
         Some(k)
     };
-    adjust(src, None, &mut hook)
+    let symbols: Vec<(String, Arc<Node>)> = d.symbols.iter().map(|s| (s.name.clone(), s.art.clone())).collect();
+    let art_of = |name: &str| symbols.iter().find(|(n, _)| n == name).map(|(_, a)| a.clone());
+    let inlined = inline_symbols(src, &art_of);
+    adjust(inlined.as_ref().unwrap_or(src), None, &mut hook)
 }
 
 #[cfg(test)]

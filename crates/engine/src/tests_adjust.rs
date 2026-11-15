@@ -133,3 +133,33 @@ fn adjustments_survive_the_native_file() {
     assert_eq!(e.id, "adjust.curves");
     assert_eq!(e.params["points"], "0,0 64,32 255,255");
 }
+
+/// An adjustment on a group recolours every member, a symbol instance too (its symbol's art), on
+/// the canvas and in exports.
+#[test]
+fn an_adjustment_on_a_group_recolours_its_symbol_instances() {
+    let mut s = session();
+    let a = red_rect(&mut s);
+    let b = red_rect(&mut s);
+    s.execute("object.move", &json!({"dx": 100, "dy": 0})).unwrap();
+    s.execute("symbol.new", &json!({"name": "Red"})).unwrap();
+    let inst = s.doc().unwrap().selection.objects[0];
+    assert_ne!(inst, b, "replaced by an instance");
+    s.execute("select.set", &json!({"ids": [a.0, inst.0]})).unwrap();
+    s.execute("object.group", &json!({})).unwrap();
+    // the canvas's renderer has drawn the group before (its caches are warm)
+    let mut r = splinx_render::Renderer::new();
+    let view = splinx_geom::Affine::IDENTITY;
+    r.render(&s.doc().unwrap().doc, 200, 100, view, &Default::default());
+    s.execute("effect.apply", &json!({"effect": "adjust.hueSaturation", "params": {"hue": 120}})).unwrap();
+    let img = r.render(&s.doc().unwrap().doc, 200, 100, view, &Default::default());
+    assert_eq!((img.pixel(50, 50), img.pixel(150, 50)), ([0, 255, 0, 255], [0, 255, 0, 255]), "both members drawn green");
+    let svg = s.execute("document.export", &json!({"format": "svg"})).unwrap();
+    let svg = String::from_utf8(splinx_format::base64_decode(svg["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
+    assert!(!svg.contains("#ff0000"), "both exported green: {svg}");
+    // the symbol itself keeps its colours
+    let red = s.doc().unwrap().doc.symbols[0].art.clone();
+    let mut fills = vec![];
+    red.walk(&mut |n: &splinx_doc::Node| fills.extend(n.appearance.fill_paint().color().map(|c| c.to_hex())));
+    assert_eq!(fills, ["#ff0000"]);
+}

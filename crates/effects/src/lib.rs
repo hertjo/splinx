@@ -53,7 +53,10 @@ use serde_json::{Map, Value, json};
 use splinx_doc::{AppearanceItem, Effect, Node, NodeKind, StrokeLayer};
 use splinx_geom::{BezPath, FillRule, PathData, Rect};
 
-pub use adjust::{ADJUSTMENTS, ColorMap, ImageHook, adjust, adjust_in_document, color_map, curve_at, curve_points, has_adjustment, is_adjustment};
+pub use adjust::{
+    ADJUSTMENTS, ColorMap, ImageHook, adjust, adjust_in_document, adjusts_inside, color_map, curve_at, curve_points, has_adjustment, inline_symbols,
+    is_adjustment,
+};
 pub use bake::{StrokeArt, bake_appearance, bake_document, expand_art, expand_leaf, fresh_ids, needs_bake};
 pub use clip::clip_outline;
 pub use group::{
