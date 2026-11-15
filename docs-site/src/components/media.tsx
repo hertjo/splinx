@@ -1,9 +1,23 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ReactNode } from 'react';
 import { AutoVideo } from './auto-video';
 
 /** Does `public/media/<file>` exist (media are filmed by the capture tool, `docs/scenes`)? */
 const has = (file: string) => existsSync(join(process.cwd(), 'public', 'media', file));
+
+/**
+ * Does `public/media/<file>` have an audio track? `data/media-audio.json` lists the clips that do (written by
+ * `scripts/media_audio.py` with ffprobe); a clip it doesn't know yet is left to the browser to tell.
+ */
+export function hasSound(file: string): boolean | undefined {
+  try {
+    const d = JSON.parse(readFileSync(join(process.cwd(), 'data', 'media-audio.json'), 'utf8')) as { checked: string[]; sound: string[] };
+    return d.sound.includes(file) ? true : d.checked.includes(file) ? false : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** What a page will show once its scene is filmed: the scene's name, framed like the media it stands for. */
 function Pending({ kind, name, caption }: { kind: 'clip' | 'shot'; name: string; caption?: string }) {
@@ -18,15 +32,30 @@ function Pending({ kind, name, caption }: { kind: 'clip' | 'shot'; name: string;
   );
 }
 
-/** A short looping clip of Splinx (`<name>.mp4`, `<name>-dark.mp4`, posters `.webp`), muted, paused off-screen. */
+/**
+ * A short looping clip of Splinx (`<name>.mp4`, `<name>-dark.mp4`, posters `.webp`), paused off-screen; it starts
+ * muted, and a clip with sound gets a button to unmute it.
+ */
 export function Clip({ name, caption, alt }: { name: string; caption?: string; alt?: string }) {
   if (!has(`${name}.mp4`)) return <Pending kind="clip" name={name} caption={caption} />;
   const dark = has(`${name}-dark.mp4`);
   return (
     <figure className="sx-media not-prose">
-      <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt ?? caption ?? name} className={dark ? 'sx-light' : ''} />
-      {dark && <AutoVideo src={`/media/${name}-dark.mp4`} poster={has(`${name}-dark.webp`) ? `/media/${name}-dark.webp` : undefined} label={alt ?? caption ?? name} className="sx-dark" />}
+      <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt ?? caption ?? name} className={dark ? 'sx-light' : ''} sound={hasSound(`${name}.mp4`)} />
+      {dark && <AutoVideo src={`/media/${name}-dark.mp4`} poster={has(`${name}-dark.webp`) ? `/media/${name}-dark.webp` : undefined} label={alt ?? caption ?? name} className="sx-dark" sound={hasSound(`${name}-dark.mp4`)} />}
       {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  );
+}
+
+/** The home page's lead animation (`<name>.mp4`, poster `<name>.webp`): full width, muted, looping, with a caption
+ * that may hold links. A reader who prefers less motion sees the poster. */
+export function Hero({ name, alt, children }: { name: string; alt: string; children?: ReactNode }) {
+  if (!has(`${name}.mp4`)) return <Pending kind="clip" name={name} />;
+  return (
+    <figure className="sx-media sx-hero not-prose">
+      <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt} sound={hasSound(`${name}.mp4`)} />
+      {children && <figcaption>{children}</figcaption>}
     </figure>
   );
 }

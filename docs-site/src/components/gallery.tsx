@@ -31,7 +31,7 @@ export function Tile({ name, href, title, children, alt, wide = false, whole = f
     <a className={`sx-tile${wide ? ' sx-tile-wide' : ''}${whole ? ' sx-tile-whole' : ''}`} href={href}>
       <span className="sx-tile-frame" style={bg ? { background: bg } : undefined}>
         {video ? (
-          <AutoVideo src={`/media/${name}.mp4`} poster={file ? `/media/${file}` : undefined} label={alt ?? title} />
+          <AutoVideo src={`/media/${name}.mp4`} poster={file ? `/media/${file}` : undefined} label={alt ?? title} sound={false} />
         ) : file ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/media/${file}`} alt={alt ?? title} loading="lazy" />

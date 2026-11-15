@@ -80,7 +80,24 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-media { margin: 1.75rem 0; }
 .sx-media img, .sx-media video, .sx-pending { width: 100%; border-radius: 12px; border: 1px solid var(--sx-line); background: var(--sx-paper); box-shadow: 0 1px 2px rgb(22 20 60 / 0.04), 0 12px 32px -12px rgb(22 20 60 / 0.18); }
 .sx-media figcaption { margin-top: 0.6rem; font-size: 0.84rem; color: var(--sx-dim); text-align: center; }
+.sx-hero { margin: 1.25rem 0 2rem; }
+.sx-hero video { aspect-ratio: 16 / 9; background: #080a12; border-color: #1c2030; }
+.sx-hero figcaption a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--sx-accent) 40%, transparent); }
+.sx-hero figcaption code { font-size: 0.8rem; }
 .sx-dark { display: none; }
+/* a video and, when it has sound, its unmute button: quiet until hovered, and kept while the sound is on */
+.sx-video { position: relative; display: block; }
+.sx-video video { display: block; }
+.sx-video.sx-dark { display: none; }
+.sx-sound { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border-radius: 999px; color: #fff; background: rgb(11 10 31 / 0.5); border: 1px solid rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer; opacity: 0;
+  transition: opacity 0.2s ease, background-color 0.2s ease; }
+.sx-video:hover .sx-sound, .sx-sound:focus-visible, .sx-sound[data-on] { opacity: 1; }
+.sx-sound:hover { background: rgb(11 10 31 / 0.72); }
+.sx-sound:focus-visible { outline: 2px solid var(--sx-accent); outline-offset: 2px; }
+@media (hover: none) { .sx-sound { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .sx-sound { transition: none; } }
 .dark .sx-light { display: none; }
 .dark .sx-dark { display: block; }
 .sx-pending { aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; color: var(--sx-dim);
@@ -165,6 +182,7 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-tile:hover { border-color: color-mix(in srgb, var(--sx-accent) 45%, var(--sx-line)); box-shadow: 0 10px 28px -14px rgb(22 20 60 / 0.3); }
 .sx-tile-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; overflow: hidden; padding: 0.7rem; background: #fff; border-bottom: 1px solid var(--sx-line); }
 .sx-tile-frame img, .sx-tile-frame video { width: 100%; height: 100%; object-fit: contain; }
+.sx-tile-frame .sx-video { width: 100%; height: 100%; }
 .sx-gallery-showcase { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.1rem; }
 .sx-gallery-showcase .sx-tile-frame { aspect-ratio: 16 / 10; padding: 0; }
 .sx-gallery-showcase .sx-tile-frame :is(img, video) { object-fit: cover; }

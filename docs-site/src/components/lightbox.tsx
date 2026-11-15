@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SOUND_EVENT } from './auto-video';
 
-type Item = { kind: 'img'; src: string; alt: string } | { kind: 'video'; src: string; poster?: string; alt: string };
+type Item = { kind: 'img'; src: string; alt: string } | { kind: 'video'; src: string; poster?: string; alt: string; at: number };
 
 /** Areas whose pictures and clips open large on a click (a tile that links somewhere keeps its link). */
 const AREAS = '.sx-media, .sx-fig, .sx-example, .sx-pyexample, .sx-gallery';
@@ -30,7 +31,9 @@ export function Lightbox() {
       const m = shown(el);
       e.preventDefault();
       if (m instanceof HTMLVideoElement) {
-        setItem({ kind: 'video', src: m.currentSrc || m.src, poster: m.poster || undefined, alt: m.getAttribute('aria-label') ?? '' });
+        // the page's videos fall silent: the enlarged one plays with sound, from the same moment
+        window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: null }));
+        setItem({ kind: 'video', src: m.currentSrc || m.src, poster: m.poster || undefined, alt: m.getAttribute('aria-label') ?? '', at: m.currentTime });
       } else if (m instanceof HTMLImageElement) {
         setItem({ kind: 'img', src: m.currentSrc || m.src, alt: m.alt });
       }
@@ -56,7 +59,8 @@ export function Lightbox() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.src} alt={item.alt} />
       ) : (
-        <video src={item.src} poster={item.poster} autoPlay loop playsInline controls onClick={(e) => e.stopPropagation()} />
+        <video src={item.src} poster={item.poster} autoPlay loop playsInline controls onClick={(e) => e.stopPropagation()}
+          onLoadedMetadata={(e) => { e.currentTarget.currentTime = item.at; }} />
       )}
       <button type="button" className="sx-lightbox-close" aria-label="Close" onClick={() => setItem(null)}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
