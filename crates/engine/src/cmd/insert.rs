@@ -24,11 +24,157 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert",
             [],
             None,
-            "{item: id (insert.list), x?, y?: where its centre goes (the first artboard's centre), width?, height?: the size to fill (panel grids, axes, plots, grids)} a ready-made, editable building block (label, arrow, callout, brace, scale bar, axes, plot, panel grid, legend, colour bar, flowchart, tree, network, …) sized from the document's label size; one undo step; selects it → {ids, item}",
+            "{item: id (insert.list), x?, y?: where its centre goes (the first artboard's centre), width?, height?: the size to fill (panel grids, axes, plots, grids)} a ready-made, editable building block (label, arrow, callout, brace, scale bar, axes, plot, panel grid, legend, colour bar, flowchart, tree, network, …) sized from the document's label size; or {path: one of insert.mine, x?, y?} one of your own, at the size it was saved; one undo step; selects it → {ids, item} or {ids, path}",
             has_doc,
             item
         ),
+        cmd!(
+            query "insert.mine",
+            "My Inserts",
+            [],
+            None,
+            "{} → [{name, path, modified (unix s)}] your own building blocks (saved with insert.save), newest first; insert.item {path} places one",
+            always,
+            list_mine
+        ),
+        cmd!(
+            "insert.save",
+            "Save Selection to Insert Gallery",
+            ["Object"],
+            None,
+            "{name: text} the selected objects saved as one of your own building blocks (in the Splinx support folder's Templates/Inserts; one of the same name is replaced), with the images, symbols, swatches and styles they use; it shows first in the Insert gallery and places as a new, editable copy at the size it was saved (insert.item {path}); the clipboard is left as it was → {name, path, objects}",
+            has_selection,
+            save_mine
+        ),
+        cmd!(
+            "insert.delete",
+            "Delete My Insert",
+            [],
+            None,
+            "{path: one of insert.mine} remove one of your own building blocks → {path}",
+            always,
+            delete_mine
+        ),
     ]
+}
+
+/// Where your own building blocks live (beside your templates).
+pub fn my_inserts_dir() -> Option<std::path::PathBuf> {
+    super::templates::my_templates_dir().map(|d| d.join("Inserts"))
+}
+
+/// Your own building blocks: (name, path, modified in unix seconds), newest first.
+pub fn mine() -> Vec<(String, String, u64)> {
+    let Some(dir) = my_inserts_dir() else { return vec![] };
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut out: Vec<(String, String, u64)> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "splinx"))
+        .map(|p| {
+            let modified = std::fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            (p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), p.to_string_lossy().to_string(), modified)
+        })
+        .collect();
+    out.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+    out
+}
+
+fn list_mine(_s: &mut Session, _p: &Value) -> Result<Value> {
+    Ok(json!(mine().into_iter().map(|(name, path, modified)| json!({"name": name, "path": path, "modified": modified})).collect::<Vec<_>>()))
+}
+
+/// `path` when it is one of your building blocks (a file in the inserts folder), else an error.
+fn my_insert(c: &str, path: &str) -> Result<std::path::PathBuf> {
+    let dir = my_inserts_dir().ok_or_else(|| bad(c, "no inserts folder"))?;
+    let p = std::path::PathBuf::from(path);
+    match (p.canonicalize(), dir.canonicalize()) {
+        (Ok(p), Ok(d)) if p.starts_with(&d) && p.extension().is_some_and(|x| x == "splinx") => Ok(p),
+        _ => Err(bad(c, format!("`{path}` is not one of your inserts (insert.mine)"))),
+    }
+}
+
+/// A session holding only what `s`'s clipboard would paste: the copied objects in a page fitted round them.
+/// `s`'s clipboard is left as it was.
+fn selection_alone(s: &mut Session) -> Result<Session> {
+    let keep = s.clipboard.clone();
+    let copied = s.execute("edit.copy", &json!({}));
+    let clip = std::mem::replace(&mut s.clipboard, keep);
+    copied?;
+    let st = s.doc()?;
+    let b = st.doc.bounds_of(&st.selection.in_paint_order(&st.doc), false).ok_or_else(|| bad("insert.save", "the selection has no size"))?;
+    let label = st.doc.label_size;
+    let mut t = Session::new();
+    let pad = 8.0;
+    t.execute("file.new", &json!({"width": (b.width() + 2.0 * pad).max(1.0), "height": (b.height() + 2.0 * pad).max(1.0)}))?;
+    t.edit("Label Size", |d, _| {
+        d.label_size = label;
+        Ok(())
+    })?;
+    t.clipboard = clip;
+    t.execute("edit.pasteInPlace", &json!({}))?;
+    // its corner at the page's, a margin in
+    let board = t.doc()?.doc.artboards.first().map(|a| a.rect).unwrap_or_default();
+    t.execute("object.move", &json!({"dx": board.x0 + pad - b.x0, "dy": board.y0 + pad - b.y0}))?;
+    t.execute("select.set", &json!({"ids": []}))?;
+    Ok(t)
+}
+
+fn save_mine(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "insert.save";
+    let name =
+        p.get("name").and_then(Value::as_str).map(super::templates::file_name).filter(|n| !n.is_empty()).ok_or_else(|| bad(C, "pass a name"))?;
+    let dir = my_inserts_dir().ok_or_else(|| bad(C, "no support folder to keep inserts in"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| bad(C, format!("can't make {}: {e}", dir.display())))?;
+    let mut t = selection_alone(s)?;
+    let objects = t.doc()?.doc.layers.iter().map(|l| l.children().map_or(0, |c| c.len())).sum::<usize>();
+    let path = dir.join(format!("{name}.splinx")).to_string_lossy().to_string();
+    t.execute("document.export", &json!({"path": path, "format": "splinx"}))?;
+    Ok(json!({"name": name, "path": path, "objects": objects}))
+}
+
+fn delete_mine(_s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "insert.delete";
+    let path = p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "pass path"))?;
+    let file = my_insert(C, path)?;
+    std::fs::remove_file(&file).map_err(|e| bad(C, format!("can't delete: {e}")))?;
+    Ok(json!({"path": path}))
+}
+
+/// One of your own building blocks placed with its centre at `at`, in one undo step, selected.
+fn item_mine(s: &mut Session, path: &str, at: Point) -> Result<Value> {
+    const C: &str = "insert.item";
+    let file = my_insert(C, path)?;
+    let mut t = Session::new();
+    t.execute("document.open", &json!({"path": file.to_string_lossy()}))?;
+    t.execute("select.all", &json!({}))?;
+    t.execute("edit.copy", &json!({}))?;
+    let name = file.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let keep = std::mem::replace(&mut s.clipboard, std::mem::take(&mut t.clipboard));
+    let opened = s.begin_transaction(&format!("Insert {name}"));
+    let mode = std::mem::take(&mut s.draw_mode);
+    let placed = (|| -> Result<Vec<u64>> {
+        s.execute("edit.pasteInPlace", &json!({}))?;
+        let st = s.doc()?;
+        let sel = st.selection.in_paint_order(&st.doc);
+        let b = st.doc.bounds_of(&sel, false).ok_or_else(|| bad(C, "it has nothing in it"))?;
+        let ids: Vec<u64> = sel.iter().map(|i| i.0).collect();
+        let c = b.center();
+        s.execute("object.move", &json!({"dx": at.x - c.x, "dy": at.y - c.y}))?;
+        s.execute("select.set", &json!({"ids": ids}))?;
+        Ok(ids)
+    })();
+    s.draw_mode = mode;
+    s.clipboard = keep;
+    if opened {
+        s.end_transaction();
+    }
+    let ids = placed?;
+    Ok(json!({"ids": ids, "path": path}))
 }
 
 /// One building block: its id, name, category and search words.
@@ -600,6 +746,11 @@ fn list(_s: &mut Session, _p: &Value) -> Result<Value> {
 
 fn item(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "insert.item";
+    if let Some(path) = p.get("path").and_then(Value::as_str) {
+        let centre = s.doc()?.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default();
+        let at = Point::new(p.get("x").and_then(Value::as_f64).unwrap_or(centre.x), p.get("y").and_then(Value::as_f64).unwrap_or(centre.y));
+        return item_mine(s, path, at);
+    }
     let id = p.get("item").and_then(Value::as_str).ok_or_else(|| bad(C, "pass item (an id from insert.list)"))?;
     let it = find(id).ok_or_else(|| bad(C, format!("no item `{id}`; insert.list has them")))?;
     let st = s.doc()?;
@@ -645,6 +796,54 @@ fn item(s: &mut Session, p: &Value) -> Result<Value> {
             }
             Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod mine_tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    #[test]
+    fn a_selection_saved_as_your_insert_places_as_an_editable_copy_and_leaves_the_clipboard() {
+        let dir = std::env::temp_dir().join(format!("sx-my-inserts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::cmd::templates::TEST_DIR.with(|d| *d.borrow_mut() = Some(dir.clone()));
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        let a = s.execute("shape.rectangle", &json!({"x": 20, "y": 30, "width": 40, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("shape.ellipse", &json!({"x": 70, "y": 30, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("shape.ellipse", &json!({"x": 300, "y": 200, "width": 10, "height": 10})).unwrap();
+        // something on the clipboard already: saving and placing leave it
+        s.execute("select.set", &json!({"ids": [b]})).unwrap();
+        s.execute("edit.copy", &json!({})).unwrap();
+        let clip = s.clipboard.clone();
+        s.execute("select.set", &json!({"ids": [a, b]})).unwrap();
+        let saved = s.execute("insert.save", &json!({"name": "Key / v1"})).unwrap();
+        assert_eq!((saved["name"].as_str(), saved["objects"].as_u64()), (Some("Key - v1"), Some(2)));
+        assert_eq!(s.clipboard, clip);
+        let mine = s.execute("insert.mine", &json!({})).unwrap();
+        assert_eq!(mine.as_array().unwrap().len(), 1);
+        let path = mine[0]["path"].as_str().unwrap().to_string();
+        // placed into another document, centred where asked, at its size, one undo step
+        s.execute("file.new", &json!({"width": 500, "height": 500})).unwrap();
+        let placed = s.execute("insert.item", &json!({"path": path, "x": 250, "y": 100})).unwrap();
+        let ids = placed["ids"].as_array().unwrap().len();
+        assert_eq!(ids, 2);
+        let st = s.doc().unwrap();
+        let bounds = st.doc.bounds_of(&st.selection.in_paint_order(&st.doc), false).unwrap();
+        assert!((bounds.center().x - 250.0).abs() < 1e-6 && (bounds.center().y - 100.0).abs() < 1e-6, "{bounds:?}");
+        assert!((bounds.width() - 70.0).abs() < 1e-6 && (bounds.height() - 20.0).abs() < 1e-6, "{bounds:?}");
+        assert_eq!(s.clipboard, clip);
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert!(s.doc().unwrap().doc.layers.iter().all(|l| l.children().is_none_or(|c| c.is_empty())), "one undo removes it");
+        // only your inserts can be placed or deleted by path
+        assert!(s.execute("insert.item", &json!({"path": "/etc/hosts"})).is_err());
+        assert!(s.execute("insert.delete", &json!({"path": "/etc/hosts"})).is_err());
+        s.execute("insert.delete", &json!({"path": path})).unwrap();
+        assert!(s.execute("insert.mine", &json!({})).unwrap().as_array().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

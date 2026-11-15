@@ -11,7 +11,8 @@ use crate::menus::{Item, click_target, invoke, menu_tree};
 use crate::state::ICON_PANELS;
 
 /// Commands whose "…" item doesn't open a dialog of its own (a file chooser, a panel, a mode).
-const SKIP: &[&str] = &["file.open", "file.place", "file.saveAs", "file.saveACopy", "file.export", "file.import", "window.panel", "app.quit", "file.close"];
+const SKIP: &[&str] =
+    &["file.open", "file.place", "file.saveAs", "file.saveACopy", "file.export", "file.import", "window.panel", "app.quit", "file.close"];
 
 fn app() -> SplinxApp {
     let mut app = SplinxApp::new(Session::new(), Default::default());
@@ -94,5 +95,74 @@ fn render_every_surface() {
                 }
             }
         }
+    }
+}
+
+/// Your own pieces in the Insert gallery, through the panel: Save selection, name it, Enter; it shows under Yours
+/// and places into another document. Ignored (writes to the support folder, renders on the GPU); run with a scratch
+/// folder: `SPLINX_SUPPORT_DIR=$(mktemp -d) SX_UI_OUT=dir cargo test -p splinx-ui-egui --lib your_pieces -- --ignored`.
+#[test]
+#[ignore]
+fn your_pieces_save_from_the_insert_gallery_and_place() {
+    use egui_kittest::kittest::Queryable;
+    let support = std::env::var("SPLINX_SUPPORT_DIR").expect("a scratch SPLINX_SUPPORT_DIR (this writes to it)");
+    assert!(support.contains("tmp") || support.contains("var/folders"), "{support}: use a scratch folder");
+    let dir = std::env::var("SX_UI_OUT").unwrap_or_else(|_| "/tmp/sx-ui".into());
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut a = SplinxApp::new(Session::new(), Default::default());
+    a.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    // a small legend: two swatches and their labels
+    let mut ids = vec![];
+    for (i, (c, l)) in [("#3B5BDB", "Ours"), ("#E8590C", "Baseline")].iter().enumerate() {
+        let y = 60.0 + i as f64 * 22.0;
+        let r = a.run("shape.rectangle", json!({"x": 60, "y": y, "width": 14, "height": 14})).unwrap();
+        a.run("paint.setFill", json!({"color": c})).unwrap();
+        ids.push(r["id"].clone());
+        let t = a.run("text.create", json!({"x": 82, "y": y + 11.0, "text": l})).unwrap();
+        ids.push(t["id"].clone());
+    }
+    a.run("select.set", json!({"ids": ids})).unwrap();
+    a.run("window.panel", json!({"panel": "libraries"})).unwrap();
+    let mut styled = false;
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 720.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
+        move |ui, app: &mut SplinxApp| {
+            let ctx = ui.ctx().clone();
+            if !styled {
+                crate::theme::install_fonts(&ctx);
+                styled = true;
+                return;
+            }
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        a,
+    );
+    h.run_steps(4);
+    h.get_by_label_contains("Save selection to Yours").click();
+    h.run_steps(3);
+    if let Ok(img) = h.render() {
+        let _ = img.save(format!("{dir}/insert-naming.png"));
+    }
+    h.event(egui::Event::Text("Legend".into()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(6);
+    let mine = splinx_engine::cmd::insert::mine();
+    assert_eq!(mine.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["Legend"], "saved from the panel");
+    assert!(h.state().ui.status.contains("Saved Legend"), "{}", h.state().ui.status);
+    h.state_mut().run("select.none", json!({})).unwrap();
+    h.run_steps(6);
+    if let Ok(img) = h.render() {
+        let _ = img.save(format!("{dir}/insert-yours.png"));
+    }
+    // placed into a new document
+    h.state_mut().run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    h.run_steps(4);
+    crate::panels::insert::insert_mine(h.state_mut(), &mine[0].1);
+    let n = h.state().session.doc().unwrap().selection.objects.len();
+    assert_eq!(n, 4, "the legend's four objects, selected");
+    h.run_steps(6);
+    if let Ok(img) = h.render() {
+        let _ = img.save(format!("{dir}/insert-placed.png"));
     }
 }
