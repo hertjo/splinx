@@ -367,6 +367,27 @@ fn grid_repeat_and_options() {
     assert_eq!(spec.expand().len(), 8);
 }
 
+/// Double-clicking a repeat with the Selection tool isolates it: its source art can be selected
+/// and edited, and the instances follow.
+#[test]
+fn double_clicking_a_repeat_edits_its_source_art() {
+    use splinx_tools::{PointerEvent, PointerKind};
+    let mut s = session();
+    let r = rect(&mut s, 0.0, 0.0, 10.0, 10.0);
+    sel(&mut s, &[r]);
+    let id = id_of(&s.execute("object.repeat.grid", &json!({"hSpacing": 5, "vSpacing": 5})).unwrap());
+    let v = crate::ViewInfo::default();
+    s.select_tool("selection", v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::DoubleClick, 5.0, 5.0), v).unwrap();
+    assert_eq!(s.doc().unwrap().isolation, Some(id));
+    for kind in [PointerKind::Down, PointerKind::Up] {
+        s.pointer(&PointerEvent::new(kind, 5.0, 5.0), v).unwrap();
+    }
+    assert_eq!(s.doc().unwrap().selection.objects, vec![r], "the source art");
+    s.execute("object.move", &json!({"dx": 0, "dy": 20})).unwrap();
+    assert_eq!(node(&s, id).geometric_bounds(), Some(Rect::new(0.0, 20.0, 40.0, 60.0)), "the instances follow");
+}
+
 #[test]
 fn mirror_repeat_reflects() {
     let mut s = session();

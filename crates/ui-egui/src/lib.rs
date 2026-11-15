@@ -88,9 +88,13 @@ mod tests_distortkeys;
 #[cfg(test)]
 mod tests_docsetup;
 #[cfg(test)]
+mod tests_film;
+#[cfg(test)]
 mod tests_font_menu;
 #[cfg(test)]
 mod tests_fonts;
+#[cfg(test)]
+mod tests_gallery;
 #[cfg(test)]
 mod tests_home;
 #[cfg(test)]
@@ -131,10 +135,6 @@ mod tests_saveext;
 mod tests_slices;
 #[cfg(test)]
 mod tests_studio;
-#[cfg(test)]
-mod tests_gallery;
-#[cfg(test)]
-mod tests_film;
 #[cfg(test)]
 mod tests_svg;
 #[cfg(test)]
@@ -316,6 +316,9 @@ pub struct CacheKey {
     pub refine: u64,
     /// The Timeline's frame shown (its playhead time's bits; 0 at rest): playing draws every frame anew.
     pub anim: u64,
+    /// View › Pixel Preview: the page area (x0, y0, x1, y1, whole points) rendered at 1 pixel per
+    /// point and shown with its pixels enlarged.
+    pub pixel: Option<[i64; 4]>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -367,6 +370,9 @@ pub struct SplinxApp {
     /// The pointer's position came from synthetic input (an agent or script moving it over the
     /// control channel), not the mouse: the canvas then doesn't paint its own cursor there.
     pub pointer_synthetic: bool,
+    /// Filming a docs clip: the app never paints a cursor of its own (the film overlay draws the only one),
+    /// whatever input arrives. Unlike [`Self::pointer_synthetic`], real pointer events don't clear it.
+    pub filming: bool,
     styled: bool,
     fonts_ready: bool,
     /// Installed fonts added to the UI's for characters its own fonts lack (CJK names…).
@@ -479,6 +485,7 @@ impl SplinxApp {
             text_selected: false,
             injected: vec![],
             pointer_synthetic: false,
+            filming: false,
             styled: false,
             fonts_ready: false,
             ui_fonts: Default::default(),
@@ -600,6 +607,22 @@ impl SplinxApp {
         // Native files carry the view they reopen at.
         if fileio::SaveMode::of(id).is_some() {
             io::remember_view(self);
+        }
+        // Type › Insert … Character while typing: at the Type tool's caret (as the Glyphs panel
+        // inserts), not at the end of the selected objects
+        if id == "type.insert"
+            && params.get("ids").is_none()
+            && self.session.tool_wants_text()
+            && let Some(text) = match (params.get("char").and_then(Value::as_str), params.get("text").and_then(Value::as_str)) {
+                (Some(c), _) => splinx_engine::cmd::special_char(c),
+                (None, t) => t,
+            }
+        {
+            let text = text.to_string();
+            let v = self.view_info();
+            let r = self.session.tool_text(&text, v).map(|_| serde_json::json!({"typed": text})).map_err(|e| e.to_string());
+            self.sync_views();
+            return r;
         }
         // text selected in a label (the agent's chat): Copy (from the menu too) copies that text
         if id == "edit.copy" && self.text_selected {

@@ -47,11 +47,12 @@ impl TexKey {
         Self { head: head.into(), latex: latex.into() }
     }
 
-    /// The complete LaTeX document.
+    /// The complete LaTeX document. It writes the box's height and depth to the log ([`BOX_LINE`]):
+    /// the baseline, which the glyphs alone don't give (an equation may start with a fraction).
     pub fn source(&self) -> String {
         let k = TYPESET_SIZE;
         format!(
-            "{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n\\scalebox{{{PAGE_SCALE:.0}}}{{{}}}\n\\end{{document}}\n",
+            "{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n\\sbox0{{\\scalebox{{{PAGE_SCALE:.0}}}{{{}}}}}\\immediate\\write-1{{{BOX_LINE} \\the\\ht0,\\the\\dp0}}\\usebox0\n\\end{{document}}\n",
             with_graphicx(&self.head),
             k * 1.2,
             escape(&self.latex)
@@ -242,6 +243,23 @@ pub fn first_error(log: &str) -> String {
     lines.iter().rev().find(|l| !l.trim().is_empty()).map_or_else(|| "unknown error".into(), |l| l.trim().to_string())
 }
 
+/// The log line the document writes: `splinx-box <height>pt,<depth>pt` (the page's box).
+pub const BOX_LINE: &str = "splinx-box";
+
+/// The baseline (the box's height, in SVG units: PDF points) from a LaTeX log's [`BOX_LINE`].
+pub fn baseline_from_log(log: &str) -> Option<f64> {
+    let line = log.lines().find_map(|l| l.trim().strip_prefix(BOX_LINE))?;
+    let ht: f64 = line.trim().split(',').next()?.strip_suffix("pt")?.parse().ok()?;
+    // TeX points (1/72.27 in) → PDF points (1/72 in)
+    Some(ht * 72.0 / 72.27).filter(|b| b.is_finite())
+}
+
+/// The page's SVG with its baseline recorded on the root (`data-baseline`), read by [`parse_svg`]
+/// and by the figure package.
+pub fn with_baseline(svg: &str, baseline: f64) -> String {
+    svg.replacen("<svg ", &format!("<svg data-baseline=\"{baseline:.4}\" "), 1)
+}
+
 /// Numbers in an attribute (`matrix(1, 0, 0, -1, 2, 3)`, `0 0 20 10`).
 fn numbers(s: &str) -> Vec<f64> {
     s.split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E')))
@@ -255,7 +273,9 @@ const MAX_ITEMS: usize = 200_000;
 
 /// pdftocairo's SVG of a typeset page → its outlines and box (the figure package's reader):
 /// glyphs are `<g id="glyph…"><path d/></g>` in `<defs>`, placed by `<use xlink:href x y>`; rules
-/// are paths, filled or (fraction bars) stroked, which become filled rectangles.
+/// are paths, filled or (fraction bars) stroked, which become filled rectangles. The baseline is
+/// the one TeX reported (`data-baseline`, [`with_baseline`]); pages without it fall back to the
+/// first glyph's.
 pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
     let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
     let doc = roxmltree::Document::parse_with_options(svg, opts).map_err(|e| format!("unreadable typeset SVG: {e}"))?;
@@ -320,7 +340,8 @@ pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
         let kids: Vec<_> = node.children().filter(|c| c.is_element()).collect();
         stack.extend(kids.into_iter().rev());
     }
-    let baseline = baselines.first().copied().filter(|b| b.is_finite()).unwrap_or(h);
+    let reported = root.attribute("data-baseline").and_then(|v| v.parse::<f64>().ok()).filter(|b| b.is_finite());
+    let baseline = reported.or_else(|| baselines.first().copied().filter(|b| b.is_finite())).unwrap_or(h);
     Ok(Typeset { path: out, bx: EqBox { width: w, height: h, baseline } })
 }
 
@@ -413,8 +434,9 @@ impl TexRunner for TectonicRunner {
         let name = key.cache_name();
         let svg = self.cache.join(format!("{name}.svg"));
         // An entry that isn't a whole page (a writer that crashed, a full disk, a cache from before
-        // entries were published atomically) is typeset again and replaced.
+        // entries were published atomically) or that lacks TeX's baseline is typeset again and replaced.
         if let Some((s, meta)) = read_entry(&svg)
+            && s.contains("data-baseline=")
             && parse_svg(&s).is_ok()
         {
             // Recently used, for the size cap's eviction (no extra lookup; a write at most once a day).
@@ -433,14 +455,16 @@ impl TexRunner for TectonicRunner {
         let tex = self.cache.join(format!("{stem}.tex"));
         let pdf = self.cache.join(format!("{stem}.pdf"));
         let tmp = self.cache.join(format!("{stem}.svg"));
+        let log = self.cache.join(format!("{stem}.log"));
         let cleanup = || {
             // Leftovers only cost disk space: ignore failures.
             let _ = std::fs::remove_file(&tex);
             let _ = std::fs::remove_file(&pdf);
             let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(&log);
         };
         std::fs::write(&tex, key.source()).map_err(tool)?;
-        let out = Command::new(&tectonic).args(["-X", "compile"]).arg(&tex).current_dir(&self.cache).env("PATH", &path).output();
+        let out = Command::new(&tectonic).args(["-X", "compile", "--keep-logs"]).arg(&tex).current_dir(&self.cache).env("PATH", &path).output();
         let out = match out {
             Ok(o) => o,
             Err(e) => {
@@ -461,7 +485,17 @@ impl TexRunner for TectonicRunner {
                 Err(e) => format!("couldn't run pdftocairo: {e}"),
             }));
         }
-        let s = std::fs::read_to_string(&tmp).map_err(tool);
+        let s = std::fs::read_to_string(&tmp).map_err(tool).map(|s| {
+            // TeX's baseline goes into the page, so cache hits have it too.
+            match std::fs::read_to_string(&log).ok().as_deref().and_then(baseline_from_log) {
+                Some(b) => {
+                    let s = with_baseline(&s, b);
+                    let _ = std::fs::write(&tmp, &s);
+                    s
+                }
+                None => s,
+            }
+        });
         // Keep a whole page for next time (and for the figure package), published with one rename in
         // the cache folder so readers in other processes see all of it or nothing. A failed rename
         // (Windows, while another process reads the entry) only loses that.
@@ -519,7 +553,7 @@ pub(crate) mod tests {
         let runner = TectonicRunner { cache: dir.clone() };
         let keys: Vec<TexKey> = (0..40).map(|i| TexKey::new("\\documentclass{standalone}\\begin{document}", format!("x^{i}"))).collect();
         for k in &keys {
-            let svg = FakeRunner::new().svg(k).ok().unwrap();
+            let svg = with_baseline(&FakeRunner::new().svg(k).ok().unwrap(), 7.0);
             std::fs::write(dir.join(format!("{}.svg", k.cache_name())), svg).unwrap();
         }
         let mut t: Vec<f64> = vec![];
@@ -548,7 +582,9 @@ pub(crate) mod tests {
         // hashlib.sha1(f"{PREAMBLE}|10.0|x10|$x$".encode()).hexdigest()[:16] in clients/python.
         let k = TexKey::new(splinx_doc::equation::default_head(), "$x$");
         assert_eq!(k.cache_name(), sha1_hex(format!("{}|10.0|x10|$x$", k.head).as_bytes())[..16]);
-        assert!(k.source().ends_with("\\fontsize{10.0}{12.00}\\selectfont\n\\scalebox{10}{$x$}\n\\end{document}\n"));
+        assert!(k.source().ends_with(
+            "\\fontsize{10.0}{12.00}\\selectfont\n\\sbox0{\\scalebox{10}{$x$}}\\immediate\\write-1{splinx-box \\the\\ht0,\\the\\dp0}\\usebox0\n\\end{document}\n"
+        ));
         let bare = TexKey::new("\\documentclass{standalone}\n\\begin{document}\n", "$x$");
         assert!(bare.source().starts_with("\\documentclass{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n"));
     }
@@ -590,6 +626,27 @@ pub(crate) mod tests {
         assert_eq!(t.path.elements().iter().filter(|e| matches!(e, splinx_geom::PathEl::MoveTo(_))).count(), 4);
         assert!(parse_svg("<svg/>").is_err());
         assert!(parse_svg("not xml").is_err());
+    }
+
+    /// The baseline is TeX's (from the log, kept on the page), not the first glyph's: a fraction
+    /// at the start puts its numerator first, far above the baseline.
+    #[test]
+    fn the_baseline_is_the_one_tex_reported() {
+        let log = "(./x.tex\nLaTeX2e <2023>\nsplinx-box 84.48318pt,34.4841pt\n)\n";
+        let b = baseline_from_log(log).unwrap();
+        assert!((b - 84.167).abs() < 1e-3, "{b}");
+        assert_eq!(baseline_from_log("no box here"), None);
+        // \frac{1}{2}x: the numerator's 1 comes first, at y ≈ 44.76; the x sits on the baseline.
+        let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="120.56pt" height="118.52pt" viewBox="0 0 120.56 118.52">
+<defs><g><g id="glyph-0-0"><path d="M 0 0 L 2 0 L 2 -5 Z"/></g></g></defs>
+<g fill="rgb(0%, 0%, 0%)"><use xlink:href="#glyph-0-0" x="11.93" y="44.757435"/><use xlink:href="#glyph-0-0" x="11.93" y="118.041737"/>
+<use xlink:href="#glyph-0-0" x="63.39" y="83.825212"/></g>
+</svg>"##;
+        assert!((parse_svg(svg).unwrap().bx.baseline - 44.757435).abs() < 1e-9, "without TeX's baseline: the first glyph's");
+        let t = parse_svg(&with_baseline(svg, b)).unwrap();
+        assert!((t.bx.baseline - b).abs() < 1e-3, "{:?}", t.bx);
+        assert!((t.bx.baseline - 83.825212).abs() < 0.5, "on the x: {:?}", t.bx);
     }
 
     #[test]
@@ -654,6 +711,12 @@ pub(crate) mod tests {
             }
             splinx_geom::Shape::bounding_box(&first).width()
         };
+        // The baseline doesn't depend on what comes first (a fraction's numerator is far above it).
+        let base = |latex: &str| ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), latex)).unwrap().bx.baseline;
+        let (b1, b2) = (base("$\\frac{1}{2}x$"), base("$x\\frac{1}{2}$"));
+        assert!((b1 - b2).abs() < 0.2, "{b1} vs {b2}");
+        let (b3, b4) = (base("$\\sqrt{x}y$"), base("$y\\sqrt{x}$"));
+        assert!((b3 - b4).abs() < 0.2, "{b3} vs {b4}");
         let (a1, a2) = (width_of_first("$a+b$"), width_of_first("$a^2+2ab+b^2$"));
         assert!((a1 - a2).abs() < 0.02, "{a1} vs {a2}");
         let e = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), "$\\frac{1}{$")).unwrap_err();

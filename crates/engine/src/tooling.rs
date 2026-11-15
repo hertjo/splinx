@@ -224,6 +224,11 @@ impl Session {
         self.apply_actions(acts)
     }
 
+    /// The mesh point the active tool has focused (see `Tool::focused_mesh_point`).
+    pub fn tool_mesh_point(&self) -> Option<(splinx_doc::NodeId, usize)> {
+        self.tool.focused_mesh_point()
+    }
+
     pub fn tool_wants_text(&self) -> bool {
         self.tool.wants_text()
     }

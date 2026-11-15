@@ -28,6 +28,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["ellipse"],
             &["polygon"],
             &["shaper"],
+            &["columnGraph", "stackedColumnGraph", "barGraph", "stackedBarGraph", "lineGraph", "areaGraph", "scatterGraph", "pieGraph", "radarGraph"],
         ],
     ),
     (
@@ -37,7 +38,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["eraser", "scissors", "knife", "mirrorCut", "lineCut", "rectCut"],
             &["paintbrush", "blobBrush"],
             &["pen", "addAnchor", "deleteAnchor", "anchorPoint"],
-            &["curvature"],
+            &["curvature", "connector"],
         ],
     ),
     (
@@ -46,10 +47,12 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["width", "warp", "twirl", "pucker", "bloat", "scallop", "crystallize", "wrinkle"],
             &["rotate", "reflect", "scale", "shear", "reshape", "freeTransform", "puppetWarp"],
             &["shapeBuilder", "livePaintBucket", "livePaintSelection", "blend"],
+            &["perspectiveGrid", "perspectiveSelection"],
+            &["symbolSprayer", "symbolShifter", "symbolScruncher", "symbolSizer", "symbolSpinner", "symbolStainer", "symbolScreener", "symbolStyler"],
         ],
     ),
-    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType", "touchType"]]),
-    ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"]]),
+    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType"]]),
+    ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"], &["artboard", "slice", "sliceSelection"]]),
     ("Color", &[&["gradient", "mesh"], &["eyedropper", "measure"]]),
 ];
 
@@ -376,6 +379,19 @@ pub fn open_options(app: &mut SplinxApp, tool: &str) -> Result<serde_json::Value
         "printTiling" => app.run("print.tiling.set", json!({ "reset": true })),
         // The Liquify tools: their Tool Options (the Global Brush Dimensions and the tool's own).
         _ if splinx_tools::settings::LIQUIFY.contains(&tool) => crate::dialogs::liquify::open(app, tool),
+        // The Symbolism tools: their shared brush (Diameter, Intensity, Symbol Set Density).
+        _ if splinx_tools::settings::SYMBOLISM.contains(&tool) => {
+            let o = app.session.tool_options_of(tool);
+            let mut fields = serde_json::Map::new();
+            fields.insert("__command".into(), json!("tool.setOption"));
+            fields.insert("__label".into(), json!("Symbolism Tools Options"));
+            fields.insert("__tool".into(), json!(tool));
+            for k in ["diameter", "intensity", "density"] {
+                fields.insert(k.into(), o.get(k).cloned().unwrap_or(json!(0)));
+            }
+            app.ui.dialog = Some(crate::state::Dialog { kind: "command".into(), fields });
+            Ok(json!({ "dialog": "command" }))
+        }
         _ if splinx_tools::tool_info(tool).is_none() => Err(format!("unknown tool `{tool}`")),
         _ => Err(format!("the {tool} tool has no options")),
     }
@@ -557,6 +573,54 @@ pub(crate) mod tests {
     use splinx_engine::Session;
 
     use super::*;
+
+    /// Double-clicking a Symbolism tool opens its options (the brush the eight tools share); OK
+    /// sets them.
+    #[test]
+    fn symbolism_tools_have_options() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", serde_json::json!({})).unwrap();
+        app.run("tool.options", serde_json::json!({"tool": "symbolSizer"})).unwrap();
+        let d = app.ui.dialog.as_mut().expect("Symbolism Tools Options");
+        assert_eq!((d.str("__command"), d.str("__tool")), ("tool.setOption".to_string(), "symbolSizer".to_string()));
+        assert!(d.fields["diameter"].as_f64().unwrap() > 0.0);
+        d.fields.insert("diameter".into(), serde_json::json!(120));
+        d.fields.insert("intensity".into(), serde_json::json!(3));
+        crate::dialogs::confirm(&mut app).unwrap();
+        assert!(app.ui.dialog.is_none());
+        let o = app.session.tool_options_of("symbolSprayer");
+        assert_eq!((o["diameter"].as_f64(), o["intensity"].as_f64()), (Some(120.0), Some(3.0)), "shared by the Symbolism tools");
+    }
+
+    /// The Touch Type tool isn't implemented: it is neither in the toolbar nor on a shortcut.
+    #[test]
+    fn the_unimplemented_touch_type_tool_is_hidden() {
+        assert!(BASIC.iter().all(|(_, slots)| slots.iter().all(|s| !s.contains(&"touchType"))));
+        assert_eq!(splinx_tools::tool_info("touchType").and_then(|t| t.shortcut), None);
+    }
+
+    /// Every tool that works can be found in the default toolbar (in a slot or its flyout).
+    #[test]
+    fn the_default_toolbar_reaches_every_working_tool() {
+        let shown: Vec<&str> = BASIC.iter().flat_map(|(_, slots)| slots.iter().flat_map(|s| s.iter().copied())).collect();
+        for id in [
+            "artboard",
+            "connector",
+            "perspectiveGrid",
+            "perspectiveSelection",
+            "symbolSprayer",
+            "symbolStyler",
+            "columnGraph",
+            "pieGraph",
+            "slice",
+            "sliceSelection",
+        ] {
+            assert!(shown.contains(&id), "{id} is in the toolbar");
+        }
+        for id in &shown {
+            assert!(splinx_tools::tool_info(id).is_some(), "{id} is a tool");
+        }
+    }
 
     /// One headless frame of the toolbar; returns the tool buttons' rects, top to bottom.
     fn frame(app: &mut SplinxApp, ctx: &egui::Context, time: f64, events: Vec<Event>) -> Vec<egui::Rect> {

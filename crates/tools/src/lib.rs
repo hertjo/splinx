@@ -408,6 +408,11 @@ pub trait Tool: Send {
         None
     }
     fn notify(&mut self, _cx: &ToolContext, _what: &str) {}
+    /// The mesh point the tool has focused (the Mesh tool's last clicked point): a new fill colour
+    /// recolours it.
+    fn focused_mesh_point(&self) -> Option<(NodeId, usize)> {
+        None
+    }
     /// Called when the user switches away (finish pending work).
     fn deactivate(&mut self, _cx: &ToolContext) -> Vec<Action> {
         vec![]

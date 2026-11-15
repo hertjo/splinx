@@ -146,3 +146,11 @@ def test_the_template_pages_are_identical(tmp_path, theme):
     for box in ((0, 0, W, int(0.16 * H)), (0, int(0.93 * H), int(0.8 * W), H)):   # header band; footer text
         assert ImageChops.difference(rf.crop(box), of.crop(box)).getbbox() is None, box
     assert ImageChops.difference(rf, of).getbbox() is not None, "the content differs"
+
+
+def test_text_with_inline_maths_is_kept_as_latex():
+    from splinx.deck.generator import _tex_escape
+    assert _tex_escape("a rate of order $1/N$") == "a rate of order $1/N$"     # maths without a backslash
+    assert _tex_escape(r"$b_n = 4/(n\pi)$") == r"$b_n = 4/(n\pi)$"
+    assert _tex_escape("costs 5$ & more") == r"costs 5\$ \& more"            # a lone dollar is text
+    assert _tex_escape("50% of x_1") == r"50\% of x\_1"

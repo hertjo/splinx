@@ -158,7 +158,7 @@ def test_hits_never_scan_the_folder(tmp_path, monkeypatch):
     cache.mkdir()
     monkeypatch.setattr(tex, "CACHE", cache)
     key = tex._cache_key("$x$", 10)
-    (cache / f"{key}.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>')
+    (cache / f"{key}.svg").write_text('<svg data-baseline="8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>')
     for _ in range(100):
         tex._MEMO.clear()
         assert tex._svg_root("$x$", 10) is not None

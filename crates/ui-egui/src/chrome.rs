@@ -433,15 +433,15 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                 let nab = app.session.active().map(|d| d.doc.artboards.len()).unwrap_or(0);
                 let cur = app.view().map_or(0, |v| v.artboard).min(nab.saturating_sub(1));
                 let mut go = None;
-                for (icon, to) in [("chevrons-left", "first"), ("chevron-left", "previous")] {
-                    if widgets::icon_button_enabled(ui, icon, "", false, cur > 0, 18.0).clicked() {
+                for (icon, to, tip) in [("chevrons-left", "first", "First Artboard"), ("chevron-left", "previous", "Previous Artboard")] {
+                    if widgets::icon_button_enabled(ui, icon, tip, false, cur > 0, 18.0).clicked() {
                         go = Some(to);
                     }
                 }
                 let number = if nab > 0 { (cur + 1).to_string() } else { "–".into() };
                 ui.label(egui::RichText::new(number).size(text).color(if quiet { t.text_dim } else { t.text }));
-                for (icon, to) in [("chevron-right", "next"), ("chevrons-right", "last")] {
-                    if widgets::icon_button_enabled(ui, icon, "", false, cur + 1 < nab, 18.0).clicked() {
+                for (icon, to, tip) in [("chevron-right", "next", "Next Artboard"), ("chevrons-right", "last", "Last Artboard")] {
+                    if widgets::icon_button_enabled(ui, icon, tip, false, cur + 1 < nab, 18.0).clicked() {
                         go = Some(to);
                     }
                 }
@@ -859,6 +859,32 @@ mod tests {
             ctx.viewport(|vp| vp.prev_pass.widgets.layers().flat_map(|(_, w)| w.iter()).filter(|w| w.rect.size() == size).map(|w| w.rect).collect());
         r.sort_by(|a, b| a.left().total_cmp(&b.left()));
         r
+    }
+
+    #[test]
+    fn the_artboard_navigator_buttons_have_tooltips() {
+        let mut app = crate::SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("artboard.new", json!({})).unwrap();
+        app.run("artboard.new", json!({})).unwrap();
+        app.run("view.goToArtboard", json!({"index": 1})).unwrap();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let buttons = navigator(&mut app, &ctx, vec![]);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 300.0));
+        let mut time = 0.0;
+        for (r, tip) in buttons.iter().zip(["First Artboard", "Previous Artboard", "Next Artboard", "Last Artboard"]) {
+            let mut text = String::new();
+            for k in 0..20 {
+                time += 0.1;
+                let events = if k == 0 { vec![egui::Event::PointerMoved(r.center())] } else { vec![] };
+                let input = egui::RawInput { screen_rect: Some(screen), events, time: Some(time), ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| super::status_bar(&mut app, ui));
+                out.textures_delta.clear();
+                text = crate::tests_labels::shapes_text(&out);
+            }
+            assert!(text.contains(tip), "{tip}: {text}");
+        }
     }
 
     #[test]

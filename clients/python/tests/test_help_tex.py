@@ -102,3 +102,12 @@ def test_labels_typeset_at_once_by_several_workers(tmp_path, monkeypatch):
         widths = list(pool.map(lambda _: tex._svg(label, 10.0).read_text().count("<path"), range(6)))
     assert len(set(widths)) == 1 and widths[0] > 0, widths
     assert sorted(p.suffix for p in tmp_path.iterdir()) == [".svg"], "no half-written or scratch files left"
+
+
+def test_the_baseline_comes_from_the_log():
+    from splinx import tex
+    log = "(./x.tex\nLaTeX2e <2023>\nsplinx-box 84.48318pt,34.4841pt\n)\n"
+    assert tex._baseline_from_log(log) == pytest.approx(84.167, abs=1e-3)
+    assert tex._baseline_from_log("nothing") is None
+    svg = tex._with_baseline('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>', 8.5)
+    assert '<svg data-baseline="8.5000" xmlns=' in svg

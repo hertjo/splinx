@@ -395,6 +395,8 @@ pub(super) fn humanize(k: &str) -> String {
         "Dy" => "Vertical".into(),
         "Sx" => "Horizontal %".into(),
         "Sy" => "Vertical %".into(),
+        "Cols" => "Columns:".into(),
+        "By Column" => "Arrange by Column:".into(),
         "Radius1" => "Radius 1".into(),
         "Radius2" => "Radius 2".into(),
         "Include Cmy Blacks" => "Include Blacks with CMY:".into(),
@@ -582,5 +584,15 @@ mod choice_tests {
         let specs = splinx_engine::cmd::command_specs();
         let doc = |id: &str| specs.iter().find(|s| s.id == id).map(|s| s.params).unwrap_or_default();
         assert!(spec_choices(doc("object.reflect"), "axis").is_some_and(|o| o.len() >= 2), "{}", doc("object.reflect"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn labels_spell_words_out() {
+        // Create Gradient Mesh's `cols`
+        assert_eq!(super::humanize("cols"), "Columns:");
+        assert_eq!(super::humanize("miterLimit"), "Miter Limit:");
     }
 }

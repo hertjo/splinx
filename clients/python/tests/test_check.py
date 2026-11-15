@@ -138,3 +138,18 @@ def test_a_backdrop_hides_the_lines_and_shapes_drawn_before_it():
         key()
         sx.poly(np.c_[x, 37 + 0 * x], stroke="#CCCCCC", fill=None)                  # drawn after: on top
     assert kinds(report(over)) == ["crossed"]
+
+
+def test_a_label_among_scattered_dots_is_judged_by_the_dots_it_touches():
+    """A scatter used to be one box for the check, so any label inside the box round all its dots was 'covered'."""
+    def draw():
+        sx.dots(np.array([[20.0, 20.0], [100.0, 80.0]]), r=2)
+        sx.tex("between the dots", 70, 50, 7)          # reaches past the box round the dots, touches none
+
+    assert report(draw) == []
+
+    def touching():
+        sx.dots(np.array([[20.0, 20.0], [64.0, 47.0]]), r=4)
+        sx.tex("on a dot", 60, 50, 7)
+
+    assert kinds(report(touching)) == ["covered"]

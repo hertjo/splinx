@@ -148,3 +148,35 @@ fn input_sent_before_the_first_drawn_frame_waits_for_it() {
     ctx.run_ui(raw, |ui| app.ui(ui)).textures_delta.clear();
     assert_eq!(app.synthetic, vec![press], "kept for the first frame that draws");
 }
+
+/// While a docs clip is filmed the app paints no cursor of its own, even in frames where the scripted pointer
+/// arrives as real input (which clears `pointer_synthetic`): the film overlay draws the only pointer, so the clip
+/// shows one steady arrow instead of two that flicker.
+#[test]
+fn filming_paints_no_app_cursor_even_after_real_pointer_input() {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let icon = |app: &mut SplinxApp, ctx: &egui::Context| {
+        let mut last = egui::CursorIcon::Default;
+        for _ in 0..3 {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
+                events: vec![egui::Event::PointerMoved(egui::pos2(400.0, 300.0))],
+                ..Default::default()
+            };
+            raw.focused = true;
+            app.raw_input_hook(&mut raw);
+            let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
+            out.textures_delta.clear();
+            last = out.platform_output.cursor_icon;
+        }
+        last
+    };
+    // the user's own mouse over the canvas: the app paints its cursor (and hides the system one)
+    assert_eq!(icon(&mut app, &ctx), egui::CursorIcon::None, "painted cursor for a real mouse");
+    // filming: real pointer events arrive, but no cursor is painted (the system icon stands in, unseen in renders)
+    app.filming = true;
+    assert_ne!(icon(&mut app, &ctx), egui::CursorIcon::None, "no painted cursor while filming");
+}

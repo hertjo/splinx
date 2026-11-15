@@ -472,6 +472,12 @@ impl Renderer {
     /// decoded images under a key naming the adjustment.
     fn adjusted_art(&mut self, doc: &splinx_doc::Document, mut art: Node, outer: Option<&effects::ColorMap>) -> Node {
         art.appearance.effects.retain(|e| !effects::is_adjustment(&e.id));
+        // Symbol instances inside are recoloured as their art.
+        if (outer.is_some() || effects::adjusts_inside(&art))
+            && let Some(inlined) = effects::inline_symbols(&art, &|name| doc.symbols.iter().find(|s| s.name == name).map(|s| s.art.clone()))
+        {
+            art = inlined;
+        }
         let mut wanted: Vec<(String, String, effects::ColorMap)> = vec![];
         let adjusted = effects::adjust(&art, outer, &mut |key, map| {
             let mut h = std::hash::DefaultHasher::new();

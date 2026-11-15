@@ -740,11 +740,21 @@ def poly(P, closed=False, **look) -> Pending | None:
     return session().queue("path.create", d=_d(P, closed), closed=closed, appearance=ap)
 
 
+def _finite_pieces(P):
+    """The runs of finite points of a polyline ``P`` (n×2): a NaN or an infinite point ends a run."""
+    good = np.isfinite(P).all(1) if P.ndim == 2 else np.zeros(len(P), bool)
+    if good.all():
+        return [P]
+    cuts = np.flatnonzero(np.diff(np.r_[0, good.astype(int), 0]))
+    return [P[a:b] for a, b in zip(cuts[::2], cuts[1::2])]
+
+
 def multi(paths, closed=False, **look) -> Pending | None:
     """Draw several paths as one compound path with a single look.
 
-    Each path is an array of shape ``(n, 2)``; paths of fewer than two points are skipped."""
-    paths = [np.asarray(P, float) for P in paths if len(P) > 1]
+    Each path is an array of shape ``(n, 2)``; a path is split where a point is not finite (NaN or infinite),
+    and pieces of fewer than two points are skipped."""
+    paths = [q for P in paths if len(P) > 1 for q in _finite_pieces(np.asarray(P, float)) if len(q) > 1]
     if paths:
         ap = _look(**look)
         _record_paths(paths, ap)
@@ -790,6 +800,7 @@ def circle(x, y, r, **look) -> Pending:
     return session().queue("shape.ellipse", x=x - r, y=y - r, width=2 * r, height=2 * r, appearance=_look(**look))
 
 
+_CHECK_DOTS = 5000   # dots() records up to this many dots one by one for the layout check
 _DOT = ("M%.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f "
         "C%.2f,%.2f %.2f,%.2f %.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f Z")
 
@@ -808,7 +819,14 @@ def dots(P, r=1.6, col=INK, opacity=None):
     ap = {"fill": col, "stroke": None}
     if opacity is not None:
         ap["opacity"] = opacity
-    _check.add(_check.Item("shape", (P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r), _origin()))
+    # for the layout check each dot is its own shape, so a label among the dots is judged by the dots it touches,
+    # not by the box round all of them; a very large scatter is one box
+    origin = _origin()
+    if len(P) <= _CHECK_DOTS:
+        for a, b in zip(x.tolist(), y.tolist()):
+            _check.add(_check.Item("shape", (a - r, b - r, a + r, b + r), origin))
+    else:
+        _check.add(_check.Item("shape", (x.min() - r, y.min() - r, x.max() + r, y.max() + r), origin))
     for i in range(0, len(segs), 400):
         session().queue("path.create", d=" ".join(segs[i:i + 400]), closed=True, appearance=ap)
 

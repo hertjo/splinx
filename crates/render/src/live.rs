@@ -7,7 +7,8 @@
 //! envelope around an instance of it). Gradient meshes are tessellated into many small solid-colour quads (vello
 //! has no mesh shading), with the density chosen from the on-screen patch size; each quad is
 //! grown by half a device pixel along its edges so neighbours overlap and no antialiasing seams
-//! show.
+//! show. Translucent meshes draw their quads into a layer of their own with Copy compositing, so
+//! the overlaps replace rather than blend twice (a grid of hairlines otherwise).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -175,6 +176,11 @@ impl Renderer {
         ctx.set_fill_rule(peniko::Fill::NonZero);
         let grow = f.px * 0.5;
         let alpha = self.alpha;
+        let translucent = alpha < 1.0 || quads.iter().any(|q| q.opacity < 1.0);
+        if translucent {
+            ctx.push_layer(None, None, None, None, None);
+            ctx.set_blend_mode(peniko::BlendMode::new(peniko::Mix::Normal, peniko::Compose::Copy));
+        }
         for q in quads.iter() {
             if q.opacity <= 0.0 {
                 continue;
@@ -198,6 +204,10 @@ impl Renderer {
             bp.close_path();
             ctx.set_paint(f.ink.color(&q.color, q.opacity * alpha));
             ctx.fill_path(&bp);
+        }
+        if translucent {
+            ctx.set_blend_mode(peniko::BlendMode::default());
+            ctx.pop_layer();
         }
     }
 

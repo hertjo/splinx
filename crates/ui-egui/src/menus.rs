@@ -1420,10 +1420,17 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             Ok(json!(app.ui.screen_mode))
         }
         "view.screenMode" => {
+            let before = app.ui.screen_mode;
             app.ui.screen_mode = match p.get("mode").and_then(Value::as_u64) {
                 Some(m) => m.min(3) as u8,
                 None => (app.ui.screen_mode + 1) % 3,
             };
+            // The full-screen modes take the whole screen (the window goes full screen); Normal
+            // gives it back.
+            let full = |m: u8| matches!(m, 1 | 2);
+            if full(before) != full(app.ui.screen_mode) {
+                app.pending_fullscreen = Some(full(app.ui.screen_mode));
+            }
             Ok(json!(app.ui.screen_mode))
         }
         "view.rotateReset" => {
@@ -1507,7 +1514,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             }
             None => Err("brightness must be system|light|dark".into()),
         },
-        "window.newWindow" => Err("multiple windows land with M11.5".into()),
+        "window.newWindow" => Err("New Window isn't supported yet: each document opens as a tab in this window".into()),
         "window.nextDocument" | "window.previousDocument" => {
             let n = app.session.documents().len();
             if n == 0 {
@@ -2343,7 +2350,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Clear", "edit.clear"),
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
-                cp("Find Next", "edit.findNext", json!({"find": ""})),
+                c("Find Next", "edit.findNext"),
                 sub("Spelling", vec![todo("Auto Spell Check"), todos("Check Spelling…", "Cmd+I"), todo("Edit Custom Dictionary…")]),
                 Sep,
                 sub(
@@ -2424,6 +2431,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Crop Image", "object.cropImage"),
                 c("Rasterize…", "object.rasterize"),
                 cp("Create Gradient Mesh…", "object.mesh.create", json!({"rows": 4, "cols": 4, "appearance": "flat", "highlight": 100})),
+                c("Expand Gradient Mesh", "object.mesh.expand"),
                 cp(
                     "Create Object Mosaic…",
                     "object.createObjectMosaic",
@@ -2485,6 +2493,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Mirror", "object.repeat.mirror"),
                         Sep,
                         c("Release", "object.repeat.release"),
+                        c("Expand", "object.repeat.expand"),
                         c("Options…", "object.repeat.options"),
                     ],
                 ),
@@ -2573,7 +2582,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     "Artboards",
                     vec![
                         c("Convert to Artboards", "artboard.convertToArtboards"),
-                        cp("Rearrange All Artboards…", "artboard.rearrange", json!({"columns": 2, "spacing": 20, "moveArtwork": true})),
+                        cp("Rearrange All Artboards…", "artboard.rearrange", rearrange_defaults()),
                         Sep,
                         c("Fit to Artwork Bounds", "artboard.fitToArt"),
                         c("Fit to Selected Art", "artboard.fitToSelection"),
@@ -2822,7 +2831,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
         (
             "Window",
             vec![
-                c("New Window", "window.newWindow"),
+                // Not supported yet: shown disabled, with a tooltip, rather than failing.
+                todo("New Window"),
                 c("Next Document", "window.nextDocument"),
                 c("Previous Document", "window.previousDocument"),
                 sub("Arrange", vec![todo("Cascade"), todo("Tile"), todo("Float in Window"), todo("Consolidate All Windows")]),
@@ -3223,6 +3233,17 @@ pub fn click_target(label: &str, id: &str, p: &Value) -> (String, Value) {
         return ("ui.paramDialog".into(), json!({"command": id, "label": label.trim_end_matches('…'), "params": p}));
     }
     (id.to_string(), if p.is_null() { json!({}) } else { p.clone() })
+}
+
+/// Rearrange All Artboards' defaults (Object › Artboards and the Artboards panel's menu): two
+/// columns 20 pt apart, filled row by row, the artwork moving with its artboard.
+fn rearrange_defaults() -> Value {
+    json!({"columns": 2, "spacing": 20, "byColumn": false, "moveArtwork": true})
+}
+
+/// `ui.paramDialog` params opening Rearrange All Artboards.
+pub(crate) fn rearrange_params() -> Value {
+    json!({"command": "artboard.rearrange", "label": "Rearrange All Artboards", "params": rearrange_defaults()})
 }
 
 /// The dialog (kind, fields) the menu item of command `id` opens, as the reference app's does.

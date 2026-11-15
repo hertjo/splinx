@@ -536,6 +536,20 @@ mod tests {
         assert!(!active(&app), "F5 leaves too");
     }
 
+    /// The full-screen screen modes put the window in full screen; Normal takes it out again.
+    #[test]
+    fn full_screen_modes_make_the_window_full_screen() {
+        let mut app = app();
+        app.run("view.screenMode", json!({"mode": 1})).unwrap();
+        assert_eq!(app.pending_fullscreen.take(), Some(true), "Full Screen Mode with Menu Bar");
+        app.run("view.screenMode", json!({"mode": 2})).unwrap();
+        assert_eq!(app.pending_fullscreen.take(), None, "already full screen");
+        app.run("view.screenMode", json!({})).unwrap();
+        assert_eq!((app.ui.screen_mode, app.pending_fullscreen.take()), (0, Some(false)), "cycling back to Normal");
+        app.run("view.screenMode", json!({})).unwrap();
+        assert_eq!(app.pending_fullscreen, Some(true), "F cycles into full screen too");
+    }
+
     #[test]
     fn the_control_channel_drives_it() {
         let mut app = talk();
