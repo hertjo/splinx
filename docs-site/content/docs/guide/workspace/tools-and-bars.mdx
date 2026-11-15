@@ -1,0 +1,280 @@
+---
+title: "Tools and bars"
+description: "Choosing tools from the dock or the tool column, their options, the contextual task bar, the canvas context menu, the keys that act on the canvas, the status bar, the Control bar and the document tabs."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The parts around the canvas each have their own clicks and keys: a tool button opens a flyout on a long press, the
+task bar under a selection changes with what is selected, a right-click on the canvas lists what applies there,
+and the status bar's zoom and artboard number are menus. This page describes each of them, so that the guide's
+other pages can simply name a tool or a button. [A tour of the window](/docs/get-started/tour) shows where the
+parts are.
+
+<Clip name="guide-workspace-tools-and-bars" caption="The task bar of one rectangle (Offset Path, Simplify), of two shapes (Connect, Group, Align, Unite) and of the group they make (Ungroup, Isolate)." />
+
+## Choosing a tool
+
+In Studio the tools sit in the **tool dock** at the bottom of the canvas; in Classic they stand in a column at the
+left, under the headings Select, Shapes, Draw, Modify, Type, Navigate and Color. Both show the same buttons, and a
+button behaves the same in either place:
+
+| To | Do this on a tool button |
+|---|---|
+| choose the tool shown | click it |
+| see the other tools of its group | press and hold it, or right-click it: the flyout lists them with their keys |
+| take the next tool of the group | <Kbd>⌥</Kbd>-click it; each click moves on by one |
+| open the tool's options | double-click it (see [Tool options](#tool-options)) |
+
+A small triangle in a button's corner marks a group. The button then shows the tool of the group you used last.
+Resting the pointer on a button shows the tool's name and key. Single keys choose tools from anywhere on the canvas;
+[Keyboard shortcuts](/docs/guide/workspace/shortcuts) lists them and changes them.
+
+In the tool column, <Click><Ui icon="chevrons-right">Toggle single/double column</Ui></Click> at its top switches
+between one and two columns of buttons; a window too short for one column gets two by itself.
+<Click><Ui kind="menu">Window</Ui><Ui>Toolbars</Ui><Ui>Advanced</Ui></Click> replaces the grouped buttons with one
+button per tool group of the full set.
+
+### Every tool in one list
+
+<Click><Ui icon="ellipsis">Edit Toolbar</Ui></Click>, at the end of the dock or under the tool column, opens
+**All Tools**: every tool as a button, grouped as in the full set. Click one to choose it; the list closes.
+
+## Under the tools
+
+The end of the dock, and the foot of the tool column, hold the colours of the next object and the drawing mode.
+
+- **The fill/stroke proxy**: two squares, the fill and the stroke. Click the one behind to bring it forward
+  (<Kbd>X</Kbd>), click the curved arrow to swap them (<Kbd>⇧X</Kbd>) and the small pair to reset them to a white
+  fill and a black stroke (<Kbd>D</Kbd>). [Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke) explains
+  them.
+- **Color, Gradient, None** (in the tool column): three small chips that give the square in front the last solid
+  colour you used (<Kbd>,</Kbd>), the last gradient (<Kbd>.</Kbd>) or no paint (<Kbd>/</Kbd>).
+- **Drawing mode** (in the tool column): <Click><Ui icon="sx-draw-normal">Draw Normal (Shift+D)</Ui></Click> puts
+  new objects on top, as usual; <Ui icon="sx-draw-behind">Draw Behind</Ui> puts them behind the selected object;
+  <Ui icon="sx-draw-inside">Draw Inside</Ui> puts them inside the selected object, clipped to its shape. A click, or
+  <Kbd>⇧D</Kbd>, moves on to the next mode, and the button shows the mode in effect.
+- <Click><Ui icon="sx-screen-mode">Change Screen Mode (F)</Ui></Click> (in the tool column) moves on to the next
+  screen mode; [Viewing](/docs/guide/workspace/viewing) describes the modes.
+
+## Tool options
+
+Double-clicking a tool's button opens what sets that tool up. Tools not in this table have no options of their own
+beyond what their pages describe.
+
+| Tool | Double-click opens |
+|---|---|
+| <Ui kind="tool" icon="dt-rotate">Rotate Tool</Ui>, <Ui kind="tool" icon="dt-reflect">Reflect Tool</Ui>, <Ui kind="tool" icon="dt-scale">Scale Tool</Ui>, <Ui kind="tool" icon="dt-shear">Shear Tool</Ui> | the tool's Object › Transform dialog, for exact values on the selection ([Transforming](/docs/guide/arranging/transforming#exact-values)) |
+| <Ui kind="tool" icon="dt-warp">Warp Tool</Ui> and the other Liquify tools | the tool's **Tool Options**: the brush size and the tool's own settings ([Reshaping and liquifying](/docs/guide/arranging/transforming#reshaping-and-liquifying)) |
+| <Ui kind="tool" icon="dt-gradient">Gradient Tool</Ui> | the Gradient panel ([Gradients](/docs/guide/colour-and-look/gradients)) |
+| <Ui kind="tool" icon="dt-eyedropper">Eyedropper Tool</Ui> | **Eyedropper Options**: which attributes the eyedropper picks up and applies |
+| <Ui kind="tool" icon="dt-blend">Blend Tool</Ui> | **Blend Options**: the spacing and orientation of blends ([Blends and repeats](/docs/guide/drawing/blends-and-repeats)) |
+| <Ui kind="tool" icon="dt-perspective">Perspective Grid Tool</Ui> | the perspective grid's options ([Perspective](/docs/guide/3d/perspective)) |
+| <Ui kind="tool" icon="dt-print-tiling">Print Tiling Tool</Ui> | nothing to fill in: the print pages go back where the print setup puts them ([Printing](/docs/guide/files-and-export/print#scaling-and-tiling)) |
+| <Ui kind="tool" icon="dt-hand">Hand Tool</Ui> | nothing to fill in: the artboard is fitted in the window |
+| <Ui kind="tool" icon="dt-zoom">Zoom Tool</Ui> | nothing to fill in: the view goes to 100 % |
+
+The shape tools take their sizes from a click instead: click the canvas with the
+<Ui kind="tool" icon="dt-rect">Rectangle Tool</Ui>, the <Ui kind="tool" icon="dt-star">Star Tool</Ui> or another
+shape tool and its size dialog opens ([Shapes](/docs/guide/drawing/shapes#exact-sizes)).
+
+### Options in the Control bar
+
+Two tools put their options in the [Control bar](#the-control-bar):
+
+- <Ui kind="tool" icon="dt-mirror-cut">Mirror & Cut Tool</Ui>: <Ui kind="field">Axis:</Ui> is **Free** (along
+  your drag), **Vertical** or **Horizontal**; <Ui kind="field">Keep:</Ui> says which side stays and is reflected,
+  **Left**, **Right**, **Top** or **Bottom**.
+- <Ui kind="tool" icon="dt-puppet">Puppet Warp Tool</Ui>: <Ui kind="field">Expand:</Ui> is how far the mesh
+  reaches past the art, <Ui kind="option">Show Mesh</Ui> draws the mesh, and
+  <Click><Ui>Select All Pins</Ui></Click> selects every pin, to move or delete them together.
+
+Options set this way last when you switch tools and are kept with the preferences.
+
+## Measuring
+
+The <Ui kind="tool" icon="dt-measure">Measure Tool</Ui> reads distances without changing the document, to check a
+gap between two panels or the length of a scale bar.
+
+<Steps>
+<Step>
+Choose it from the flyout of the <Ui kind="tool" icon="dt-eyedropper">Eyedropper Tool</Ui> (the Color group), or
+from the command palette: <Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui><Ui kind="option" icon="dt-measure">Measure Tool</Ui></Click>.
+</Step>
+<Step>
+Drag from the first point to the second: <Click><Ui kind="canvas">drag</Ui></Click>. Hold <Kbd>⇧</Kbd> to keep the
+line at a multiple of 45°.
+</Step>
+</Steps>
+
+The line stays on the canvas, labelled with its length $d$, its angle $\theta$ (counter-clockwise from the
+horizontal) and its horizontal and vertical extents $\Delta x$ and $\Delta y$, in the document's units, until the
+next drag. The length is $d = \sqrt{\Delta x^2 + \Delta y^2}$.
+
+## Every tool and where it is described
+
+| Group | Tools |
+|---|---|
+| Select | [Selection, Direct Selection, Group Selection, Lasso, Magic Wand](/docs/guide/arranging/selecting#the-selection-tools) |
+| Shapes | [Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line Segment, Arc, Spiral, Rectangular Grid, Polar Grid, Shaper](/docs/guide/drawing/shapes); [Flare](/docs/guide/drawing/shapes#flares) |
+| Draw | [Pen, Add Anchor Point, Delete Anchor Point, Anchor Point, Curvature](/docs/guide/drawing/pen-and-curves); [Pencil, Smooth, Path Eraser, Join, Paintbrush, Blob Brush](/docs/guide/drawing/pencil-and-brushes); [Eraser, Scissors, Knife, Line Cut, Rectangle Cut, Mirror & Cut](/docs/guide/drawing/paths#cutting) |
+| Modify | [Width](/docs/guide/drawing/paths#width-profiles); [Rotate, Reflect, Scale, Shear, Free Transform, Puppet Warp](/docs/guide/arranging/transforming#by-dragging); [Reshape, Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle](/docs/guide/arranging/transforming#reshaping-and-liquifying); [Shape Builder, Live Paint Bucket, Live Paint Selection](/docs/guide/drawing/combining-shapes); [Blend](/docs/guide/drawing/blends-and-repeats) |
+| Type | [Type, Type on a Path](/docs/guide/text/type); [Area Type, Vertical Type, Vertical Area Type, Vertical Type on a Path, Touch Type](/docs/guide/text/type#area-and-vertical-type-tools) |
+| Navigate | [Hand, Zoom, Rotate View](/docs/guide/workspace/viewing); [Print Tiling](/docs/guide/files-and-export/print#scaling-and-tiling) |
+| Color | [Gradient](/docs/guide/colour-and-look/gradients#on-the-canvas), [Mesh](/docs/guide/colour-and-look/gradient-mesh#the-mesh-tool), [Eyedropper](/docs/guide/colour-and-look/fill-and-stroke), [Measure](#measuring) |
+| Other | [Artboard](/docs/guide/arranging/artboards), [Connector](/docs/guide/science-figures/diagrams#join-objects-with-connectors), [Perspective Grid, Perspective Selection](/docs/guide/3d/perspective), [Symbol Sprayer and the symbolism tools](/docs/guide/drawing/symbols#spraying-symbols), [the graph tools](/docs/guide/science-figures/plots#draw-a-graph), [Slice, Slice Selection](/docs/guide/files-and-export/export#slices) |
+
+## The contextual task bar
+
+When something is selected with a selection tool, the task bar floats under it with the steps that kind of object
+usually needs next. Its buttons depend on the selection:
+
+| Selected | Buttons |
+|---|---|
+| anchor points (Direct Selection) | <Ui icon="sx-pen-delete">Remove Anchor Points</Ui>, then the buttons for the object |
+| two objects | <Ui icon="dt-connector">Connect</Ui> (a [connector](/docs/guide/science-figures/diagrams#join-objects-with-connectors) between them), <Ui icon="group">Group</Ui>, <Ui icon="sx-al-hcenter">Align</Ui> (the Align panel), <Ui icon="squares-unite">Unite</Ui> |
+| three or more objects | <Ui icon="dt-layout">Auto-layout</Ui> ([by their connectors](/docs/guide/arranging/align-and-distribute#auto-layout)), <Ui icon="group">Group</Ui>, <Ui icon="sx-al-hcenter">Align</Ui>, <Ui icon="squares-unite">Unite</Ui> |
+| a connector | its route, <Ui icon="dt-line">Straight</Ui>, <Ui icon="dt-connector">Elbow</Ui> or <Ui icon="dt-curvature">Curved</Ui> (the current one is highlighted), and <Ui icon="dt-type">Add Label</Ui> while it has none |
+| an equation | <Ui icon="dt-equation">Edit Equation</Ui> ([its LaTeX](/docs/guide/text/equations)), <Ui icon="dt-type">Label Size</Ui> |
+| a graph | <Ui icon="dt-chart">Data…</Ui>, <Ui icon="dt-chart">Type…</Ui> ([Plots](/docs/guide/science-figures/plots#change-the-data-or-the-chart-type)) |
+| a group | <Ui icon="ungroup">Ungroup</Ui>, <Ui icon="square-dashed">Isolate</Ui> ([isolation mode](/docs/guide/arranging/selecting#isolation-mode)) |
+| text | <Ui icon="dt-type">Label Size</Ui> (the document's [label size](/docs/guide/workspace/preferences#label-size)), <Ui icon="type">Create Outlines</Ui> |
+| an image | <Ui icon="slice">Crop</Ui> ([cropping](/docs/guide/images/masks)), <Ui icon="dt-image">Image Trace</Ui> |
+| an open path | <Ui icon="sx-arrow-tip">Add Arrow</Ui> (an arrowhead at its end; <Ui icon="dt-line">No Arrow</Ui> removes it), <Ui icon="spline">Simplify</Ui> |
+| a closed shape | <Ui icon="square-dashed">Offset Path</Ui>, <Ui icon="spline">Simplify</Ui> ([Paths](/docs/guide/drawing/paths)) |
+
+Every bar then ends with the same buttons:
+
+- <Click><Ui icon="copy">Duplicate</Ui></Click> (<Kbd>⌘D</Kbd>) copies the selection.
+- <Click><Ui icon="dt-assistant">Ask</Ui></Click> opens the [Agent panel](/docs/agent) with the selection attached,
+  ready for a question about it.
+- The fill chip shows the fill of the first selected object; a click opens the Swatches panel for the fill.
+- <Click><Ui icon="lock">Lock (⌘2)</Ui></Click> locks the selection.
+- <Click><Ui icon="ellipsis">Hide Contextual Task Bar</Ui></Click> hides the bar. Bring it back with
+  <Click><Ui kind="menu">Window</Ui><Ui>Contextual Task Bar</Ui></Click>.
+
+When the canvas is too narrow for the labels, the buttons show their icons alone; resting the pointer on one names
+it. The bar hides while an animation plays and while a tool other than a selection tool is active.
+
+## The canvas context menu
+
+A right-click on the canvas opens a menu of what applies there. Commands that cannot run at that moment are left out
+rather than shown greyed, so the menu stays short.
+
+<Steps>
+<Step>
+Right-click an empty part of the canvas, with nothing selected: <Click><Ui kind="canvas">right-click</Ui></Click>. The
+menu has **Undo** and **Redo**, **Paste**, **Zoom In**, **Zoom Out**, **Fit Artboard in Window**, **Show Rulers**,
+**Show Grid**, **Hide Guides**, **Lock Guides** and **Select All**.
+</Step>
+<Step>
+Right-click a selected object instead. The menu then holds **Cut**, **Copy** and **Paste**, and what suits the
+selection: **Isolate Selected Group**, **Group**, **Ungroup**, **Join** and **Average…** for paths,
+**Remove Anchor Points**, **Make Clipping Mask** or **Release Clipping Mask**, **Make Compound Path** or
+**Release Compound Path**, and **Make Guides**.
+</Step>
+<Step>
+At its end are the submenus **Transform** (Transform Again, Move…, Rotate…, Reflect…, Scale…, Shear…, Transform
+Each…, Reset Bounding Box), **Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back, Send to Current
+Layer) and **Select** (Next Object Above, Next Object Below, Deselect), then **Export Selection…** and, for an
+object a script drew, **Show Source Line**, which shows the script line that drew it in the
+[Script panel](/docs/automate/script-panel).
+</Step>
+</Steps>
+
+In isolation mode the menu starts with **Exit Isolation Mode**. Each item does what the menu bar's item of the same
+name does; [Layers](/docs/guide/arranging/layers), [Selecting](/docs/guide/arranging/selecting) and
+[Transforming](/docs/guide/arranging/transforming) explain them.
+
+## Keys on the canvas
+
+Besides the shortcuts of tools and commands, some keys act directly on the selection or on the tool in use.
+
+| Key | Does |
+|---|---|
+| <Kbd>←</Kbd> <Kbd>→</Kbd> <Kbd>↑</Kbd> <Kbd>↓</Kbd> | move the selection by the **Keyboard Increment** (set in the Inspector with nothing selected) |
+| <Kbd>⇧</Kbd> with an arrow | move it ten times as far |
+| <Kbd>⌥</Kbd> with an arrow | move a copy and keep the original |
+| <Kbd>⌫</Kbd> or <Kbd>Delete</Kbd> | delete the selection |
+| <Kbd>↩</Kbd> | finish the path being drawn; with a transform tool, open its dialog |
+| <Kbd>Esc</Kbd> | stop drawing or editing text; with nothing in progress, leave pattern editing or isolation mode |
+| <Kbd>⌘</Kbd> held | with any drawing tool, a drag uses the selection tool you used last, and the drawing tool returns when you let go |
+| <Kbd>Tab</Kbd> | hide all panels, and show them again |
+
+While you drag out a shape, the arrow keys change it before you let go:
+
+| Tool | <Kbd>↑</Kbd> or <Kbd>↓</Kbd> | <Kbd>→</Kbd> or <Kbd>←</Kbd> |
+|---|---|---|
+| Polygon | one side more or fewer | |
+| Star | one point more or fewer | |
+| Rounded Rectangle | a larger or smaller corner radius | |
+| Spiral | one segment more or fewer | |
+| Rectangular Grid | one row more or fewer | one column more or fewer |
+| Polar Grid | one concentric divider more or fewer | one radial divider more or fewer |
+| Flare | one ray more or fewer | |
+
+Panning and zooming with <Kbd>Space</Kbd>, the scroll wheel and a trackpad are described in
+[Viewing](/docs/guide/workspace/viewing).
+
+## The status bar
+
+The bar along the bottom of the window reports on the view and the tool, from left to right:
+
+- **Zoom**: the zoom level. Click it for a list of zoom levels, with **Fit on Screen** (the artboard in the window)
+  and **Fit All** (every artboard) at the end.
+- **View rotation**: the angle the view is turned by, with a list from −90° to 180°. Rotating the view never
+  rotates the art. In the quiet status bar it shows only while the view is rotated.
+- **Artboards**: <Ui icon="chevrons-left">First</Ui>, <Ui icon="chevron-left">Previous</Ui>, the number of the
+  artboard shown, <Ui icon="chevron-right">Next</Ui> and <Ui icon="chevrons-right">Last</Ui> bring an artboard into
+  view.
+- **Tool**: the active tool and, in the quiet status bar, what its clicks and drags do with which keys ("Drag to
+  draw, Shift+Drag to constrain proportions, …"). Tools without such a hint point to the command palette instead.
+- **Position**: the pointer's position in the document, in the document's units.
+- **Messages**: what a command reports, such as why something could not be done. A message clears itself after
+  eight seconds; resting the pointer on a long one shows all of it.
+
+Classic shows the full status bar, with the tool hint in a bar of its own under it, marked with a question mark.
+<Click><Ui kind="menu">Window</Ui><Ui>Quiet Status Bar</Ui></Click> switches between the two looks. In the Deck
+view the status bar shows the slide instead ("Slide 3 of 12").
+
+## The Control bar
+
+The Control bar is a row of settings for the selection under the menus. Essentials Classic shows it, and
+<Click><Ui kind="menu">Window</Ui><Ui>Control</Ui></Click> switches it on in any workspace. From left to right:
+
+- the kind of object selected ("Rectangle", "Group", "Linked File", "Anchor Point"); with anchors selected,
+  <Ui icon="sx-pen-delete">Remove Anchor Points</Ui> beside it;
+- the options of the active tool, as described [above](#options-in-the-control-bar), and those of a placed image
+  or an envelope while one is selected;
+- the fill and stroke chips; <Ui kind="field">Stroke:</Ui> (click the word for the stroke options under it), the
+  stroke weight and the width profile;
+- <Ui kind="field">Opacity:</Ui> (click the word for the Transparency panel) and, with something selected,
+  <Ui kind="field">Style:</Ui> with the selection's graphic style (click the chip to apply another);
+- with nothing selected, <Click><Ui>Document Setup</Ui></Click> and <Click><Ui>Preferences</Ui></Click>; with
+  something selected, the six align buttons (a single object aligns to the artboard) and
+  <Ui kind="field">X:</Ui>, <Ui kind="field">Y:</Ui>, <Ui kind="field">W:</Ui> and <Ui kind="field">H:</Ui> of the
+  selection's centre and size, with the link between W and H that keeps the proportions.
+
+## Document tabs
+
+Each open document has a tab under the top bar. In Classic a tab reads like `Figure 2* @ 150 % (RGB/Preview)`: the
+name, a star while there are unsaved changes, the zoom, the colour mode and whether the view shows Preview or
+Outline. In Studio the tabs are slimmer and show only the name, and they appear only once a second document (or a
+deck) is open.
+
+- Click a tab to make its document the current one. The Deck view has a tab of its own.
+- Click its <Ui icon="x">×</Ui>, or middle-click the tab, to close the document; unsaved changes are asked about
+  first.
+- When the tabs do not all fit, scroll the strip sideways (the wheel or a sideways swipe over it), or click the
+  chevrons at its ends; the button at its right end lists every open document to pick from.
+
+While you work inside a group (isolation mode), a bar under the tabs shows the path into it, for example
+`Layer 1 › Group`, and <Ui icon="chevron-left">Back</Ui> at its left leaves. While a pattern is edited, the same bar
+shows the pattern's name, with **Save a Copy**, **Done** and **Cancel** at its right.
+
+## See also
+
+- [A tour of the window](/docs/get-started/tour), [Studio and Classic](/docs/guide/workspace/studio-and-classic),
+  [Viewing](/docs/guide/workspace/viewing), [Keyboard shortcuts](/docs/guide/workspace/shortcuts).
+- Command reference: [tool](/docs/reference/commands/tool) (`tool.select`, `tool.options`, `tool.setOption`),
+  [view](/docs/reference/commands/view).

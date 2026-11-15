@@ -1,0 +1,214 @@
+---
+title: "Viewing the canvas"
+description: "Zoom, fit and rotate the view; switch between preview and outline; hide the interface for a clean view; show or hide edges, artboards and guides; proof colours for print and for colour-blind readers."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The View menu changes how the canvas shows a document, never the document itself: how close you are, whether
+objects are drawn with their paint or as thin outlines, which helpers (edges, bounding boxes, the transparency grid)
+are drawn on top, how much of the interface surrounds the canvas, and whether colours are simulated for a printing
+press or for readers with a colour-vision deficiency. None of these settings is saved in the file or exported, and
+none is an undo step.
+
+<Clip name="guide-workspace-viewing" caption="Zoom in, fit the artboard, switch to Outline and back, then turn on a colour-blindness proof." />
+
+## Zoom, fit and rotate
+
+Zooming changes how large the artwork appears on screen; exports are unaffected.
+
+| Command | Shortcut | What it does |
+|---|---|---|
+| <Click><Ui kind="menu">View</Ui><Ui>Zoom In</Ui></Click> | <Kbd>⌘=</Kbd> | the next larger zoom step, centred on the view |
+| <Click><Ui kind="menu">View</Ui><Ui>Zoom Out</Ui></Click> | <Kbd>⌘-</Kbd> | the next smaller zoom step |
+| <Click><Ui kind="menu">View</Ui><Ui>Fit Artboard in Window</Ui></Click> | <Kbd>⌘0</Kbd> | the current artboard fills the canvas, with a margin |
+| <Click><Ui kind="menu">View</Ui><Ui>Fit All in Window</Ui></Click> | <Kbd>⌥⌘0</Kbd> | every artboard and every object, pasteboard art included |
+| <Click><Ui kind="menu">View</Ui><Ui>Actual Size</Ui></Click> | <Kbd>⌘1</Kbd> | 100 %: one point of the document is one point on screen, centred on the artboard |
+| <Click><Ui kind="menu">View</Ui><Ui>Reset Rotate View</Ui></Click> | <Kbd>⇧⌘1</Kbd> | turns a rotated view upright again |
+
+When the tool dock floats over the bottom of the canvas, the fit commands leave room for it. Holding
+<Kbd>Space</Kbd> and dragging moves the view; the <Ui icon="dt-hand">Hand Tool</Ui>, <Ui icon="dt-zoom">Zoom Tool</Ui>
+and <Ui icon="dt-rotate-view">Rotate View Tool</Ui> do the same with the mouse, and the Navigator panel
+(<Click><Ui kind="menu">Window</Ui><Ui>Navigator</Ui></Click>) shows the whole artboard with the visible part
+framed. Rotating the view turns only the screen image, so you can draw along a slanted edge; the artboard itself
+stays upright.
+
+### Moving around with the mouse and keys
+
+The view can be moved, zoomed and turned without the menus, which keeps your hands on the drawing.
+
+| To | Do |
+|---|---|
+| move the view | scroll, swipe with two fingers, drag with the middle mouse button, or hold <Kbd>Space</Kbd> and drag, whatever the tool |
+| zoom around the pointer | pinch on a trackpad, or scroll with <Kbd>⌘</Kbd> or <Kbd>⌥</Kbd> held |
+| zoom into an area | hold <Kbd>⌘</Kbd><Kbd>Space</Kbd> and drag a frame around it; a click zooms in one step, and with <Kbd>⌥</Kbd> as well, out |
+| choose a zoom level or a rotation | click the zoom or the angle in the [status bar](/docs/guide/workspace/tools-and-bars#the-status-bar) |
+
+The three navigation tools do the same with plain clicks and drags. They are in the Navigate group of the tools:
+
+- <Ui kind="tool" icon="dt-hand">Hand Tool</Ui> (<Kbd>H</Kbd>): drag to move the view. Double-clicking its button
+  fits the artboard in the window.
+- <Ui kind="tool" icon="dt-zoom">Zoom Tool</Ui> (<Kbd>Z</Kbd>): click to zoom in one step around the point,
+  <Kbd>⌥</Kbd>-click to zoom out, drag a frame to fill the window with it. Double-clicking its button shows the
+  artwork at 100 %.
+- <Ui kind="tool" icon="dt-rotate-view">Rotate View Tool</Ui> (<Kbd>⇧H</Kbd>): drag around the centre of the
+  canvas to turn the view; hold <Kbd>⇧</Kbd> to turn in steps of 15°.
+  <Click><Ui kind="menu">View</Ui><Ui>Reset Rotate View</Ui></Click> turns it back.
+
+### Saved views
+
+A saved view remembers the zoom, the centre and the rotation of the canvas under a name, so that you can jump back
+to one panel of a large figure or poster.
+<Click><Ui kind="menu">View</Ui><Ui>New View…</Ui></Click> asks for a **Name** (View 1, View 2 and so on by default)
+and stores the current view with the document. Saved views are listed at the bottom of the **View** menu; choosing
+one restores it. <Click><Ui kind="menu">View</Ui><Ui>Edit Views…</Ui></Click> picks a view by **Name**, then renames
+it with **New Name** or removes it with **Delete**.
+
+## Preview and outline
+
+These four switches change how the objects themselves are drawn.
+
+- <Click><Ui kind="menu">View</Ui><Ui>Outline</Ui></Click> (<Kbd>⌘Y</Kbd>) draws every path as a thin line with no
+  fill, stroke weight or effect. Use it to find a path hidden under another, to see stray points, or to click a
+  shape that is covered. Clicking selects by the outline only, not by the area inside. The same item, now named
+  **Preview**, switches back.
+- <Click><Ui kind="menu">View</Ui><Ui>Overprint Preview</Ui></Click> (<Kbd>⌥⇧⌘Y</Kbd>) shows how inks set to
+  overprint mix on press; see [Print](/docs/guide/files-and-export/print#separations-and-the-flattener).
+- <Click><Ui kind="menu">View</Ui><Ui>Pixel Preview</Ui></Click> (<Kbd>⌥⌘Y</Kbd>) is the mode a document made with
+  a screen preset starts in. It is meant to show the art as it rasterises at 72 pixels per inch; the canvas does
+  not yet draw differently while it is on.
+- <Click><Ui kind="menu">View</Ui><Ui>Trim View</Ui></Click> hides everything outside the artboards, so the canvas
+  shows what an export will hold: art hanging over an edge is cut at the edge, and pasteboard art disappears.
+
+## Screen modes and presentation
+
+A screen mode decides how much of the interface stays around the canvas.
+
+- <Click><Ui kind="menu">View</Ui><Ui>Screen Mode</Ui><Ui>Normal Screen Mode</Ui></Click>: everything shown.
+- <Ui>Full Screen Mode with Menu Bar</Ui>: currently the same as normal.
+- <Ui>Full Screen Mode</Ui>: hides the top bar (menus, search field, workspace switcher) and the control bar; the
+  tools, panels and status bar stay.
+
+<Kbd>F</Kbd> steps through the three modes and back to normal; it is the way back from Full Screen Mode, whose menus
+are hidden.
+
+<Click><Ui kind="menu">View</Ui><Ui>Presentation Mode</Ui></Click> (<Kbd>⇧F</Kbd>) leaves only the canvas: no tools,
+panels, rulers, tabs, status bar or task bar. Use it to show a figure on a projector or to look at it without
+distractions; press <Kbd>⇧F</Kbd> again to return. To play an animation or a deck full screen, use
+<Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click> (<Kbd>F5</Kbd>) instead; see
+[Presenting](/docs/guide/decks/presenting).
+
+## What the canvas shows
+
+The helpers drawn over the art can each be hidden. Every item below is a switch; its label changes to **Show …**
+while the helper is hidden.
+
+| Command | Shortcut | What it hides or shows |
+|---|---|---|
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Edges</Ui></Click> | <Kbd>⌘H</Kbd> | the highlight of the selected paths and their anchor points; the selection stays active |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Artboards</Ui></Click> | <Kbd>⇧⌘H</Kbd> | the artboard's white page and outline, so the art floats on the pasteboard |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Bounding Box</Ui></Click> | <Kbd>⇧⌘B</Kbd> | the box with eight handles around a selection; without it the Selection tool only moves |
+| <Click><Ui kind="menu">View</Ui><Ui>Show Transparency Grid</Ui></Click> | <Kbd>⇧⌘D</Kbd> | a grey checkerboard behind the artboards, so transparent and white areas can be told apart |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads</Ui></Click> | <Kbd>⇧⌘Y</Kbd> | the lines between [threaded text frames](/docs/guide/text/type#thread-text-between-frames) |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Gradient Annotator</Ui></Click> | <Kbd>⌥⌘G</Kbd> | the [gradient bar](/docs/guide/colour-and-look/gradients#on-the-canvas) drawn over a selected gradient |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Corner Widget</Ui></Click> | | the round [live-corner handles](/docs/guide/drawing/shapes#live-corners-and-sizes) inside a shape's corners |
+| <Click><Ui kind="menu">View</Ui><Ui>Show Print Tiling</Ui></Click> | | the printed pages over the artboards; see [Print](/docs/guide/files-and-export/print#scaling-and-tiling) |
+| <Click><Ui kind="menu">View</Ui><Ui>Hide Slices</Ui></Click> | | the web slices; <Ui>Lock Slices</Ui> keeps them from being selected; see [Export](/docs/guide/files-and-export/export#assets-slices-and-css) |
+
+The transparency grid is set per document; the other switches apply to every open document. Rulers, guides, the
+grid and snapping are in the same menu and are described in
+[Artboards, rulers and guides](/docs/guide/arranging/artboards#rulers-and-guides).
+
+## Proofing colours
+
+A proof simulates on screen how the colours will look somewhere else: printed with CMYK inks, on another kind of
+screen, or to a reader with a colour-vision deficiency. Roughly one man in twelve has a red–green deficiency, so a
+plot that tells its curves apart by red and green alone loses them for part of its readers; the colour-blindness
+proofs show the problem while there is still time to change a colour or add a marker.
+
+<Steps>
+<Step>
+Choose what to simulate: <Click><Ui kind="menu">View</Ui><Ui>Proof Setup</Ui></Click> and one of
+- <Ui>Working CMYK</Ui>: the CMYK profile of the colour settings (the press the document will print on);
+- <Ui>Legacy Macintosh RGB (Gamma 1.8)</Ui>: an older screen with a flatter tone curve, so midtones look lighter;
+- <Ui>Internet Standard RGB (sRGB)</Ui> and <Ui>Monitor RGB</Ui>: the screen as it is, with no simulation;
+- <Ui>Color blindness – Protanopia-type</Ui>: without working long-wavelength (red) cones;
+- <Ui>Color blindness – Deuteranopia-type</Ui>: without working medium-wavelength (green) cones, the most common
+  form.
+</Step>
+<Step>
+Choosing a setup also turns <Click><Ui kind="menu">View</Ui><Ui>Proof Colors</Ui></Click> on. The canvas is drawn
+through the simulation until you choose <Ui>Proof Colors</Ui> again to switch it off. The document's colours do not
+change.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">View</Ui><Ui>Proof Setup</Ui><Ui>Customize…</Ui></Click> opens the Separations Preview panel,
+where a particular CMYK profile, the rendering intent and paper simulation are chosen, and single ink plates can be
+viewed.
+
+## Windows and documents
+
+Each open document has a tab in the strip under the top bar.
+<Click><Ui kind="menu">Window</Ui><Ui>Next Document</Ui></Click> (<Kbd>⌥⌘→</Kbd>) and
+<Click><Ui kind="menu">Window</Ui><Ui>Previous Document</Ui></Click> (<Kbd>⌥⌘←</Kbd>) move between them, wrapping
+around at the ends. Each document keeps its own zoom, scroll position and rotation. <Ui>New Window</Ui>, a second
+window on the same document, is listed in the Window menu but not available yet.
+
+## Background
+
+<Background>
+
+Proof Colors does not alter the document: after the canvas is drawn, every pixel is passed through a conversion from
+the screen's colours to the simulated device and back. This section describes that conversion for the
+colour-vision proofs.
+
+### Simulating a colour-vision deficiency
+
+A pixel's sRGB values $(R', G', B')$ are first decoded to linear light, undoing the screen's tone curve:
+
+$$
+C = \begin{cases} C'/12.92, & C' \le 0.04045,\\[2pt] \left(\dfrac{C' + 0.055}{1.055}\right)^{2.4}, & \text{otherwise,} \end{cases}
+\qquad C \in \{R, G, B\}.
+$$
+
+A dichromat sees colours that match on the two cone types they still have. The simulation therefore maps every
+linear colour to the colour a viewer with full vision would perceive as matching, by a fixed $3 \times 3$ matrix
+$M$:
+
+$$
+\begin{pmatrix} R_s \\ G_s \\ B_s \end{pmatrix} = M \begin{pmatrix} R \\ G \\ B \end{pmatrix}.
+$$
+
+Splinx uses the matrices of Machado, Oliveira and Fernandes (2009) at full severity. For deuteranopia
+
+$$
+M_{\text{deut}} = \begin{pmatrix} 0.367 & 0.861 & -0.228 \\ 0.280 & 0.673 & 0.047 \\ -0.012 & 0.043 & 0.969 \end{pmatrix},
+$$
+
+so a pure red $(1, 0, 0)$ becomes $(0.37, 0.28, 0)$ in linear light, a dull olive, and a pure green
+$(0, 1, 0)$ becomes $(0.86, 0.67, 0.04)$, a brighter olive: the two differ in lightness but hardly in hue. Each row
+of $M$ sums to about $1$, so white, black and greys are left unchanged. The results are clipped to $[0, 1]$ and
+encoded back to sRGB.
+
+The conversion is evaluated once on a $17 \times 17 \times 17$ grid of colours, and the canvas pixels are looked up
+in that table with interpolation, so proofing costs little while you work.
+
+### Trade-offs
+
+- **Dichromacy only.** The proofs simulate the complete absence of one cone type. Most people with a colour-vision
+  deficiency have a milder, anomalous form, and see more colour than the proof shows; a figure that reads well in
+  the proof reads well for them too.
+- **No tritanopia.** The rare blue–yellow deficiency is not simulated.
+- **Lightness is the safe cue.** Colours that differ in lightness, as the perceptual scales in the swatch libraries
+  do, stay distinguishable under every simulation.
+
+</Background>
+
+## See also
+
+- [Artboards, rulers and guides](/docs/guide/arranging/artboards)
+- [Print](/docs/guide/files-and-export/print)
+- [Studio and Classic](/docs/guide/workspace/studio-and-classic)
+- [Checking a figure](/docs/guide/science-figures/checking-a-figure)
+- Commands: [view](/docs/reference/commands/view)

@@ -2,6 +2,9 @@
   "title": "Workspace",
   "pages": [
     "studio-and-classic",
+    "tools-and-bars",
+    "panels",
+    "viewing",
     "command-palette",
     "shortcuts",
     "preferences"

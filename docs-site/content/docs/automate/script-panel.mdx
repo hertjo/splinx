@@ -31,7 +31,10 @@ Run it: <Click><Ui icon="play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>). The figure 
 
 <Click><Ui>Live</Ui></Click> runs the script on every save and whenever typing pauses for a moment.
 <Click><Ui icon="stop">Stop</Ui></Click> ends a run that takes too long. The file name in the toolbar has a dot
-while the script has unsaved changes; <Kbd>⌘S</Kbd> with the editor focused, or the save icon, saves it.
+while the script has unsaved changes; <Kbd>⌘S</Kbd> with the editor focused, or the save icon, saves it. The same
+commands are in <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui></Click> for use from the menus or the command
+palette: <Ui>Run Script</Ui> (<Kbd>⌘↩</Kbd>), <Ui>Stop Script</Ui>, <Ui>Live Run</Ui> (a switch, ticked while on)
+and <Ui>Save Script</Ui>, which asks for a file name the first time.
 
 **Output**, under the editor, shows what the script prints. Errors name the script's lines (`failed at fig.py:12`,
 a traceback, a layout report from `sx.check`), and each name is a link that puts the editor on that line; the gutter
@@ -182,5 +185,8 @@ at most 500,000 objects per document.
   parameters, and the [MCP tools](/docs/reference/mcp-tools) `script_run`, `script_status` and `timeline_control`
   use them.
 - Python: [parameters](/docs/python/core/params), [the layout check](/docs/python/core/check),
-  [the client](/docs/python/core/client), [timeline](/docs/python/animation/anim-timeline).
+  [the client](/docs/python/core/client), [timeline](/docs/python/animation/anim-timeline),
+  [`sx.help()`](/docs/python/core/help) (the drawing API on one screen),
+  [the compute cache](/docs/python/core/compute_cache) (keeping a slow simulation's result between runs) and
+  [scratch folders](/docs/python/core/scratch) (frames, contact sheets and profiles).
 - [Control protocol](/docs/automate/control-protocol), which the panel's runs speak.

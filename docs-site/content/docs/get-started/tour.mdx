@@ -24,6 +24,17 @@ From left to right:
 | workspace name | **Switch workspace**: Studio, Classic and the others, and your own |
 | theme button | **Theme**: follows the system, or light, or dark; each click moves to the next |
 
+On Windows and Linux the top bar is also the window's title bar: drag an empty part of it to move the window,
+double-click it to maximize the window or restore it, and use **Minimize**, **Maximize** and **Close** at its right
+end; the window's edges resize it. On macOS the system's own title bar does this.
+
+The first two menus hold the app's own commands. The **Splinx** menu has
+<Click><Ui kind="menu">Splinx</Ui><Ui>About Splinx</Ui></Click> (the version and the graphics adapter in use, worth
+quoting in a bug report), <Ui>Settings…</Ui> (<Kbd>⌘K</Kbd>, the [preferences](/docs/guide/workspace/preferences)),
+<Ui>Theme</Ui> (System, Light or Dark, as the theme button) and <Ui>Quit Splinx</Ui> (<Kbd>⌘Q</Kbd>). The **Help**
+menu has <Click><Ui kind="menu">Help</Ui><Ui>Search Commands…</Ui></Click>, the command palette, and About Splinx
+again.
+
 With more than one document open, a strip of tabs under the top bar shows them all;
 <Click><Ui kind="menu">Window</Ui><Ui>Next Document</Ui></Click> (<Kbd>⌥⌘→</Kbd>) and **Previous Document**
 (<Kbd>⌥⌘←</Kbd>) move between them.
@@ -47,8 +58,9 @@ the dock: <Kbd>V</Kbd> Selection, <Kbd>A</Kbd> Direct Selection, <Kbd>P</Kbd> Pe
 When something is selected, the **contextual task bar** appears beside it with the next likely steps for that
 kind of object: for text **Label Size**, **Create Outlines** and **Duplicate**; for several shapes
 **Auto-layout**, **Group**, **Align** and **Unite**; for a group **Ungroup** and **Isolate**. Every bar ends with
-**Ask** (the agent, about the selection), the fill, a lock and a menu. Hide it with
-<Click><Ui kind="menu">Window</Ui><Ui>Contextual Task Bar</Ui></Click>.
+**Ask** (the agent, about the selection), the fill, a lock and a button that hides the bar; bring it back with
+<Click><Ui kind="menu">Window</Ui><Ui>Contextual Task Bar</Ui></Click>. [Tools and bars](/docs/guide/workspace/tools-and-bars)
+describes the tool buttons, the task bar for every kind of selection and the canvas context menu.
 
 ## The panel dock
 
@@ -76,12 +88,15 @@ timeline and output ([The Script panel](/docs/automate/script-panel)).
 </Steps>
 
 Every other panel (Swatches, Gradient, Align, Character, 3D and Materials, …) opens from the **Window** menu or
-the command palette and floats over the canvas.
+the command palette and floats over the canvas. [Panels](/docs/guide/workspace/panels) explains how panels open, dock and fold
+away, and what their menus hold.
 
 ## The status bar
 
 Along the bottom: the zoom, the artboard navigation (first, previous, the artboard's number, next, last), the
-current tool with what its clicks and drags do, and the pointer's position in the document.
+current tool with what its clicks and drags do, and the pointer's position in the document. The zoom and the
+view's rotation are menus; [The status bar](/docs/guide/workspace/tools-and-bars#the-status-bar) describes each
+part.
 
 ## The command palette
 

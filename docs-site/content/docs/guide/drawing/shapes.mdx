@@ -34,6 +34,12 @@ The <Ui kind="tool" icon="dt-polygon">Polygon Tool</Ui> has a button of its own 
 <Ui kind="tool" icon="dt-shaper">Shaper Tool</Ui> (<Kbd>⇧N</Kbd>) turns a rough gesture into the shape it resembles:
 a scribbled circle becomes an ellipse, a rough box a rectangle.
 
+Keys change a shape while you are still dragging it out. Hold <Kbd>Space</Kbd> to move the shape being drawn
+instead of resizing it, and let go of Space to go on resizing. <Kbd>↑</Kbd> and <Kbd>↓</Kbd> add or remove a
+polygon's side, a star's point, a spiral's segment or a grid's row, or enlarge and shrink a rounded rectangle's
+corners; <Kbd>→</Kbd> and <Kbd>←</Kbd> add or remove a grid's column
+([Keys on the canvas](/docs/guide/workspace/tools-and-bars#keys-on-the-canvas) lists them all).
+
 ## Exact sizes
 
 A click instead of a drag opens the tool's size dialog, with the shape placed at the point you clicked.
@@ -64,7 +70,35 @@ switched off with <Click><Ui kind="menu">View</Ui><Ui>Hide Corner Widget</Ui></C
 
 Changing <Ui kind="field">W:</Ui> or <Ui kind="field">H:</Ui> keeps the corners round instead of stretching them.
 <Click><Ui kind="menu">Object</Ui><Ui>Shape</Ui><Ui>Expand Shape</Ui></Click> turns a live shape into a plain path when
-you want to edit its anchors directly.
+you want to edit its anchors directly. The other way round,
+<Click><Ui kind="menu">Object</Ui><Ui>Shape</Ui><Ui>Convert to Shape</Ui></Click> makes the selected paths that are
+rectangles (at any angle) or upright ellipses into live shapes again, with their sizes and corner radius editable:
+useful for shapes imported from a PDF or SVG, which arrive as plain paths.
+
+## Flares
+
+A flare is a lens flare drawn as vector art: a bright centre, a halo, rays and a row of rings along a line. It marks
+a light source in an optics diagram or a bright spot in an illustration.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-flare">Flare Tool</Ui></Click> from the flyout of the Rectangle tool's button.
+</Step>
+<Step>
+Drag from the centre outwards: <Click><Ui kind="canvas">drag</Ui></Click>. The drag sets the centre and the size of
+the halo; <Kbd>↑</Kbd> and <Kbd>↓</Kbd> add or remove rays while you drag.
+</Step>
+<Step>
+Click where the rings should end: <Click><Ui kind="canvas">click</Ui></Click>. The rings are spread along the line
+from the centre to that point. Switching to another tool before this click keeps the flare with its default
+rings.
+</Step>
+</Steps>
+
+A click without dragging opens **Flare Tool Options** instead, with the flare placed at that point: the diameter,
+opacity, brightness, growth and fuzziness of the halo, the number of rays with the longest one's length and their
+fuzziness, and the number of rings, the size of the largest, and the length and direction of the line they lie on.
+`shape.flare` draws one from code with the same values.
 
 ## Background
 

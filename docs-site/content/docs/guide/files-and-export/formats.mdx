@@ -50,6 +50,25 @@ For a PDF you can choose the pages and the box each artboard gets (crop, trim, b
 the document you are working on instead, use <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click>
 (<Kbd>⇧⌘P</Kbd>); raster images stay linked to their file. DWG and PICT files are not read.
 
+## Recent files, closing and reverting
+
+The File menu keeps track of the files you work on and of each document's saved state.
+
+- <Click><Ui kind="menu">File</Ui><Ui>Open Recent Files</Ui></Click> lists the files opened or saved most recently;
+  choose one to open it again. <Ui>Clear Recent Files</Ui> at the bottom of the list empties it (the files stay
+  where they are). The same files show as thumbnails on the Home screen.
+- <Click><Ui kind="menu">File</Ui><Ui>Show in Folder</Ui></Click> opens the folder that holds the document's file in
+  the system file manager, with the file selected. It is dimmed until the document has been saved.
+- <Click><Ui kind="menu">File</Ui><Ui>Close</Ui></Click> (<Kbd>⌘W</Kbd>) closes the active document and
+  <Ui>Close All</Ui> (<Kbd>⌥⌘W</Kbd>) every open one. A document with unsaved changes asks first whether to save
+  them, discard them or cancel.
+- <Click><Ui kind="menu">File</Ui><Ui>Revert</Ui></Click> (<Kbd>F12</Kbd>) throws away every change since the last
+  save and loads the saved file again, in the same tab and view. It asks for confirmation, and it clears the undo
+  history, so it cannot itself be undone. It is available only for a saved document with changes.
+- <Click><Ui kind="menu">Splinx</Ui><Ui>Quit Splinx</Ui></Click> (<Kbd>⌘Q</Kbd>) closes the app, asking about each
+  document with unsaved changes. Work that was never saved can still come back after a crash; see
+  [Data recovery](/docs/guide/files-and-export/data-recovery).
+
 ## Copies and templates
 
 <Steps>

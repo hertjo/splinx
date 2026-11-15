@@ -1,0 +1,27 @@
+{
+ "size": [1000, 640],
+ "fps": 30,
+ "setup": [
+  ["file.new", {"width": 480, "height": 300}],
+  ["shape.rectangle", {"x": 40, "y": 60, "width": 120, "height": 80, "appearance": {"fill": "#D6336C", "stroke": null}}],
+  ["shape.rectangle", {"x": 180, "y": 60, "width": 120, "height": 80, "appearance": {"fill": "#2B8A3E", "stroke": null}}],
+  ["shape.ellipse", {"x": 320, "y": 60, "width": 110, "height": 110, "appearance": {"fill": "#3B5BDB", "stroke": {"color": "#13113A", "width": 4}}}],
+  ["shape.rectangle", {"x": 40, "y": 180, "width": 390, "height": 70, "appearance": {"fill": "#F08C00", "stroke": null}}],
+  ["view.fitArtboard", {}]
+ ],
+ "steps": [
+  {"wait": 0.6},
+  {"key": "Cmd+="},
+  {"wait": 0.8},
+  {"key": "Cmd+0"},
+  {"wait": 0.8},
+  {"key": "Cmd+Y"},
+  {"wait": 1.2},
+  {"key": "Cmd+Y"},
+  {"wait": 0.8},
+  {"run": ["view.proofSetup", {"target": "deuteranopia", "proof": true}]},
+  {"wait": 1.5},
+  {"run": ["view.proofColors", {"on": false}]},
+  {"wait": 0.8}
+ ]
+}

@@ -1,0 +1,225 @@
+---
+title: "Effect options"
+description: "Every dialog of the Effect menu and what its options do: Convert to Shape, Distort & Transform, Path, Pathfinder, Stylize, Blur, Warp, Color Adjustments, Crop Marks and the raster resolution."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+[Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects) shows how to add, edit and remove a
+live effect. This page goes through the **Effect** menu item by item and explains the options of each dialog. The
+3D effects have their own pages: [Solids](/docs/guide/3d/solids), [Materials and lights](/docs/guide/3d/materials-and-lights)
+and [Gaussian splats](/docs/guide/3d/splats).
+
+<Clip name="guide-colour-and-look-effects" caption="Effect › Distort & Transform › Roughen…: the dialog previews the effect on the canvas; OK keeps it." />
+
+## How an effect dialog works
+
+Every effect dialog behaves the same way, so the sections below only list the options.
+
+<Steps>
+<Step>
+Select the objects and choose the effect, for instance
+<Click><Ui kind="menu">Effect</Ui><Ui>Distort & Transform</Ui><Ui>Roughen…</Ui></Click>, or click
+<Click><Ui kind="panel">Inspector</Ui><Ui icon="sx-fx">fx</Ui></Click> and pick it there.
+</Step>
+<Step>
+The dialog opens on the effect's defaults with <Ui kind="option">Preview</Ui> on: each change is drawn on the canvas
+at once. Lengths take a unit (`3 mm`, `0.2 in`); without one the document's unit applies.
+</Step>
+<Step>
+<Ui>OK</Ui> keeps the effect as one undo step; <Ui>Cancel</Ui> removes the preview and leaves the objects as they
+were.
+</Step>
+</Steps>
+
+If the object already carries the same effect, the dialog first asks whether to change it: <Ui>Edit</Ui> opens the
+existing effect with its values, <Ui>Add New</Ui> adds a second one on top.
+
+Two items at the top of the menu repeat the last effect.
+<Click><Ui kind="menu">Effect</Ui><Ui>Apply Last Effect</Ui></Click> (<Kbd>⇧⌘E</Kbd>) applies it again with the
+same values; <Click><Ui kind="menu">Effect</Ui><Ui>Last Effect…</Ui></Click> (<Kbd>⌥⇧⌘E</Kbd>), shown with the
+effect's name, opens its dialog first so that you can change the values. Both are available once an effect has been
+applied in this session and something is selected.
+
+An effect applies to the object as a whole or, when a fill or stroke is active in the Appearance panel, to that
+fill or stroke alone.
+
+## Convert to Shape
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Convert to Shape</Ui></Click> draws the object as a **Rectangle…**,
+**Rounded Rectangle…** or **Ellipse…** around its bounds, while the path underneath stays as it is. This is how a
+label gets a box that follows its text when the text changes.
+
+- **Relative** on: the shape is the object's bounds plus **Extra W** and **Extra H** (18 pt each by default),
+  added in total across the width and the height.
+- **Relative** off: the shape has the fixed **Width** and **Height**.
+- **Radius** (Rounded Rectangle only): the corner radius.
+
+## Distort & Transform
+
+These effects move the points of the path, so the result stays a vector.
+
+| Effect | Options |
+|---|---|
+| **Free Distort…** | **Corners**: where the four corners of the bounding box go, as fractions of the box (top left, top right, bottom right, bottom left); the art is stretched to that quadrilateral |
+| **Pucker & Bloat…** | **Amount** from −200 % (pucker: the segments are pulled in while the points move out) to 200 % (bloat: the segments bulge out) |
+| **Roughen…** | **Size** of the jitter, as a percentage of the object's size (**Relative** on) or in points; **Detail**, points added per inch; **Points**: `smooth` or `corner`; **Seed** picks another random pattern |
+| **Transform…** | **Scale H** and **Scale V** (%), **Move H** and **Move V**, **Rotate**, **Reflect X** and **Reflect Y**, and **Copies**: that many extra copies, each transformed once more than the one before, so one effect draws a whole row, ring or spiral |
+| **Tweak…** | **H** and **V**: how far points and handles may move, relative or in points; **Anchors**, **In** and **Out** choose whether anchor points, incoming and outgoing handles move; **Seed** |
+| **Twist…** | **Angle**: the turn at the centre, fading to none at the edge (−3600° to 3600°) |
+| **Zig Zag…** | **Size** of each ridge (in points, or relative), **Ridges** per segment, and **Points**: `smooth` for waves, `corner` for zigzags |
+
+## Path
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Path</Ui><Ui>Offset Path…</Ui></Click> draws the outline at a distance:
+**Offset** (negative values inset it), **Joins** (`miter`, `round`, `bevel`) and the **Miter Limit**. It is the
+live form of the Object menu's Offset Path.
+<Click><Ui kind="menu">Effect</Ui><Ui>Path</Ui><Ui>Outline Stroke</Ui></Click> has no dialog: it draws the stroke
+as a filled shape, with its caps, joins, dashes, width profile and arrowheads.
+
+## Pathfinder
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Pathfinder</Ui></Click> holds **Add**, **Intersect**, **Exclude**,
+**Subtract**, **Minus Back**, **Divide**, **Trim**, **Merge**, **Crop** and **Outline**. Applied to a group or a
+layer, each combines the members as the [Pathfinder panel](/docs/guide/drawing/combining-shapes) does, but live:
+move a member and the combined shape follows. None of them has options.
+
+## Stylize
+
+| Effect | Options |
+|---|---|
+| **Round Corners…** | **Radius**: every corner of the path is rounded to it |
+| **Scribble…** | a hand-hatched fill: **Angle** of the strokes, **Stroke Width**, **Spacing** between them, **Curviness** of the turns, **Variation** of the spacing, **Overlap** past the edge, **Seed** |
+| **Drop Shadow…** | **Mode** (blend mode, Multiply by default), **Opacity**, **X** and **Y** offset, **Blur**, **Color** |
+| **Inner Glow…** | **Mode**, **Opacity**, **Blur**, **Color**, and **Source**: `edge` (glows inwards from the outline) or `center` (from the middle outwards) |
+| **Outer Glow…** | **Mode**, **Opacity**, **Blur**, **Color** |
+| **Feather…** | **Radius**: the edge fades to transparent over that distance |
+
+Drop Shadow, the glows and Feather produce pixels; see [Raster resolution](#raster-resolution).
+
+## Blur
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Blur</Ui><Ui>Gaussian Blur…</Ui></Click> softens the object by **Radius**.
+The result is pixels at the document's raster resolution. The
+[Background of Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects#gaussian-blur-a-separable-convolution)
+explains the kernel.
+
+## Warp
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Warp</Ui></Click> bends the object into one of fifteen shapes: **Arc**,
+**Arc Lower**, **Arc Upper**, **Arch**, **Bulge**, **Shell Lower**, **Shell Upper**, **Flag**, **Wave**, **Fish**,
+**Rise**, **Fisheye**, **Inflate**, **Squeeze** and **Twist**. Every style has the same options:
+
+- **Bend**: how strong the warp is, from −100 % to 100 % (a negative bend curves the other way).
+- **Horizontal** and **Vertical** distortion: an extra perspective-like squeeze along each axis, −100 % to 100 %.
+- **Orientation**: `horizontal` bends along the width, `vertical` along the height.
+
+The same styles are available as a permanent envelope with
+<Click><Ui kind="menu">Object</Ui><Ui>Envelope Distort</Ui><Ui>Make with Warp…</Ui></Click>
+(see [Envelopes and perspective](/docs/guide/arranging/transforming#envelopes-and-perspective)). A warp moves the
+points the path has, and a plain rectangle has only four, so add points first
+(<Click><Ui kind="menu">Object</Ui><Ui>Path</Ui><Ui>Add Anchor Points</Ui></Click>) for a smooth bend. Fisheye
+magnifies the middle of the object and leaves a straight outline as it is.
+
+<PyExample file="colour-and-look-warp-styles" title="The fifteen warp styles at a bend of 40 %" alt="Fifteen blue rectangles, each warped by one style: arc, arc lower, arc upper, arch, bulge, shell lower, shell upper, flag, wave, fish, rise, fisheye, inflate, squeeze and twist" />
+
+## Color Adjustments
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Color Adjustments</Ui></Click> recolours the object's fills, strokes, type,
+gradient meshes and embedded images, and keeps the original colours underneath: remove the effect and they come
+back. Each colour keeps its model (a CMYK colour stays CMYK). The dialogs have sliders whose rails show the change.
+
+| Effect | Options |
+|---|---|
+| **Brightness/Contrast…** | **Brightness** and **Contrast**, −100 to 100. Brightness bends the tones; black and white stay where they are |
+| **Curves…** | a graph of output against input (0 to 255). Drag a point to move it; press on the graph away from the points to add one; drag a point off the graph to remove it (two always stay). **Channel**: RGB, Red, Green or Blue. **Points** shows the curve as `x,y` pairs, and can be typed |
+| **Hue/Saturation…** | **Hue** (−180° to 180°), **Saturation** and **Lightness** (−100 to 100). **Colorize** gives every colour the same hue, for a one-colour look |
+| **Levels…** | **Input Black** and **Input White** (the tones that become black and white), **Gamma** (above 1 lightens the midtones), **Output Black** and **Output White** (the range the result is squeezed into), **Channel** |
+| **Shift to Color…** | **Color**, the target; **Amount** (%); **Preserve Lightness** on: the colours take the target's hue and saturation and keep their lightness; off: they mix with it |
+| **Temperature/Tint…** | **Temperature** from cooler (−100) to warmer (100), **Tint** from greener to more magenta |
+
+<PyExample file="colour-and-look-colour-adjustments" title="Four colour adjustments on the same five colours" alt="Five coloured boxes in five rows: as drawn, with the hue turned by 60 degrees, lightened by a Levels gamma of 1.8, warmed, and shifted towards teal" />
+
+The commands under <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui></Click> change colours permanently instead;
+see [Editing colours](/docs/guide/colour-and-look/swatches-and-themes#editing-colours).
+
+## Crop Marks
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Crop Marks</Ui></Click> draws trim marks around the object in the
+Registration colour, so that they print on every plate, and keeps them around it when it moves or changes size. The
+style (Roman or Japanese) follows the preference for Japanese crop marks at the moment the effect is applied.
+<Click><Ui kind="menu">Object</Ui><Ui>Create Trim Marks</Ui></Click> draws the same marks as ordinary paths.
+
+## Raster resolution
+
+Drop Shadow, Inner and Outer Glow, Feather and Gaussian Blur are computed as pixels. How fine those pixels are is
+set once per document in <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>:
+
+- **Resolution**: Screen (72 ppi), Medium (150 ppi), High (300 ppi), or **Other** for any value. Match the output:
+  300 ppi for print.
+- **Color Model**: the document's own (RGB or CMYK), **Grayscale**, or **Bitmap** (black and white).
+- **Background**: **White** or **Transparent**.
+- **Anti-alias**: smooth the edges of the pixels.
+- **Create Clipping Mask**: clip the result to the object's outline.
+- **Add … Around Object**: extra room around the object, so that a large blur or shadow is not cut off.
+- **Preserve Spot Colors**: keep spot colours as spot colours where they are not blended.
+
+The settings change how the effects look when exported, flattened or expanded; on the canvas they are drawn at the
+screen's resolution.
+
+<Click><Ui kind="menu">Object</Ui><Ui>Rasterize…</Ui></Click> turns the selection itself into an embedded image.
+Its dialog starts from these settings and has the same options: **Ppi**, **Color Model**, **Background**,
+**Anti Alias** (`none`, `art`, or `type`, which snaps text to the pixel grid), **Clipping Mask** and
+**Add Around**. Unlike an effect it is permanent; only Undo brings the vector art back.
+
+## Plug-in effects
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Plug-ins</Ui></Click> lists the live effects that installed plug-ins add.
+Their dialogs have one field per parameter the plug-in declares, with the same Preview, OK and Cancel. See
+[Plug-ins](/docs/automate/plugins).
+
+## Background
+
+<Background>
+
+The colour adjustments are functions applied to each channel value $v \in [0, 1]$, and the distortions are
+functions applied to each point of the path. This section gives three of them.
+
+### Levels
+
+Levels first maps the input range to $[0, 1]$, applies the gamma, then maps to the output range. With input
+black and white $b_i, w_i$, output black and white $b_o, w_o$ (each divided by 255) and gamma $\gamma$:
+
+$$
+t = \operatorname{clamp}\!\left(\frac{v - b_i}{w_i - b_i},\, 0,\, 1\right), \qquad
+v' = b_o + (w_o - b_o)\, t^{1/\gamma}.
+$$
+
+A gamma above 1 makes the exponent $1/\gamma$ smaller than 1, which lifts the midtones while $t = 0$ and $t = 1$
+stay in place.
+
+### Curves
+
+Curves draws a monotone cubic through the points: between two neighbouring points the curve is a cubic whose slopes
+are chosen so that it never overshoots, so a curve through rising points never falls. Past the first and the last
+point it is flat.
+
+### Twist
+
+Twist turns each point about the centre $c$ of the bounds by an angle that falls off with its distance
+$r = \lVert p - c \rVert$. With the twist angle $\theta$ and $R$ half the diagonal of the bounds,
+
+$$
+\varphi(r) = \theta \, \max\!\left(0,\; 1 - \frac{r}{R}\right),
+$$
+
+so the centre turns by the whole angle and the corners not at all. Each segment is cut into short pieces first, so
+that the twisted outline stays smooth.
+
+</Background>
+
+## See also
+
+- [Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects): adding, editing and removing effects; graphic styles
+- [Effect commands](/docs/reference/commands/effect): `effect.apply`, `effect.list` and the parameters of every effect
+- [Solids](/docs/guide/3d/solids) and [Materials and lights](/docs/guide/3d/materials-and-lights): the 3D effects

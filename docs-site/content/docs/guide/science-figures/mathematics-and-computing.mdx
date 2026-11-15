@@ -26,7 +26,11 @@ has its own colour theme for dark slides, and every function also takes explicit
 - **Complex analysis**: `sm.domain_color` colours the plane by the phase of $f(z)$, `sm.ConformalGrid` maps a grid
   through $f$, and `sm.ContourIntegral` traces $\oint_\gamma f\,dz$ as the contour is drawn.
 - **Further topics**: the Riemann sphere and Möbius flows, number theory, fractals, curves with their Frenet
-  frames, curvature of meshes, probability and optimal transport.
+  frames, curvature of meshes, and manifolds (`import splinx.math.manifold as mf`).
+- **Probability and transport** (`import splinx.math.prob as sp`): measures and their densities, stochastic
+  differential equations, diffusion and flow-matching models with exact marginals, bridges between distributions,
+  and transport plans on point clouds, graphs and simplices
+  ([Probability and transport](/docs/python/transport)).
 
 <PyExample file="science-figures-maths-complex" title="The argument principle, read off a domain colouring" alt="Left: the complex plane coloured by the phase of a rational function, with dark lines of constant modulus, open rings at the zeros minus 1, 1 and the double zero 1 plus i, a cross at the pole minus i, and a white circle contour enclosing all of them. Right: the function, the argument principle as a formula, its numerical value 3, and the count of zeros and poles inside" />
 
@@ -165,6 +169,7 @@ negative weights need the Bellman–Ford algorithm instead.
 ## See also
 
 - Python: [Math](/docs/python/math) (functions, linear maps, complex analysis and more),
+  [Probability and transport](/docs/python/transport),
   [Geometry](/docs/python/geometry) (`angle`, `arc`, Booleans), [`splinx.cs.graphs`](/docs/python/cs/cs-graphs)
   and [`splinx.cs.codeblock`](/docs/python/cs/cs-codeblock).
 - [Diagrams and connectors](/docs/guide/science-figures/diagrams) for diagrams laid out from declared facts.

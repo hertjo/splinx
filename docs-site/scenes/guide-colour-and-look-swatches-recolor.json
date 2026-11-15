@@ -1,0 +1,95 @@
+{
+ "size": [
+  1000,
+  760
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 40,
+    "y": 80,
+    "width": 100,
+    "height": 100,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 190,
+    "y": 80,
+    "width": 100,
+    "height": 100,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 340,
+    "y": 80,
+    "width": 100,
+    "height": 100,
+    "radius": 12,
+    "appearance": {
+     "fill": "#2B8A3E",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Edit"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "move": "Edit Colors"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Recolor Artwork…"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "click": "Randomly change color order"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

@@ -28,12 +28,52 @@ Repeat the same transform on the result: <Click><Ui kind="menu">Object</Ui><Ui>T
 </Step>
 </Steps>
 
+After a rotation the bounding box turns with the object, so the handles scale along the rotated axes.
+<Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Reset Bounding Box</Ui></Click> squares the box to the page
+again without moving the art, so the next scale is horizontal and vertical.
+
 The other dialogs are in the same submenu: <Ui>Move…</Ui> (<Kbd>⇧⌘M</Kbd>), <Ui>Reflect…</Ui>, <Ui>Scale…</Ui>
 (with <Ui kind="option">Uniform</Ui> for one factor in both directions) and <Ui>Shear…</Ui>. The Inspector's
 Transform section takes exact values directly: <Ui kind="field">X:</Ui>, <Ui kind="field">Y:</Ui>,
 <Ui kind="field">W:</Ui>, <Ui kind="field">H:</Ui>, the rotation angle, and the buttons
 <Ui>Flip Along Horizontal Axis</Ui> and <Ui>Flip Along Vertical Axis</Ui>. The small grid of nine squares beside them
 chooses the reference point the values refer to. Fields accept units and arithmetic, so `120 pt + 3 mm` or `2 * 15` are fine.
+
+### The Transform panel
+
+The Transform panel holds the same fields as the Inspector's Transform section, plus the options that decide what a
+transform changes besides the shape. Use it when the Inspector shows something else, or to keep the fields in view
+while working.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-transform-panel">Transform</Ui></Click>.
+</Step>
+<Step>
+Choose the reference point in the grid of nine squares, then type <Ui kind="field">X:</Ui>, <Ui kind="field">Y:</Ui>,
+<Ui kind="field">W:</Ui> and <Ui kind="field">H:</Ui>. <Ui icon="link">Constrain Width and Height Proportions</Ui>
+links W and H, so changing one scales the other in proportion.
+</Step>
+<Step>
+Type an angle beside <Ui icon="rotate-ccw">Rotate</Ui> (the object's absolute rotation) or
+<Ui icon="sx-shear">Shear</Ui> (a horizontal slant applied to it), or click <Ui icon="flip-horizontal-2">Flip Horizontal</Ui>
+or <Ui icon="flip-vertical-2">Flip Vertical</Ui>; all of them work about the chosen reference point.
+</Step>
+</Steps>
+
+Below a line the panel shows the live shape's own values: **Rectangle Properties:** with its
+<Ui kind="field">Corner Radius:</Ui>, **Polygon Properties:** with its number of <Ui kind="field">Sides:</Ui> (3 to 20), or
+the kind of other live shapes. Two check boxes set preferences that every transform uses:
+
+- <Ui kind="option">Scale Corners</Ui>: scaling a rounded rectangle scales its corner radii too; off, the radii stay as
+  they are.
+- <Ui kind="option">Scale Strokes & Effects</Ui>: scaling an object scales its stroke weight and its effects' sizes
+  (shadow offsets, blur radii) with it; off, a 1 pt line stays 1 pt however much the object grows. The panel menu has
+  the same switch.
+
+With the <Ui kind="tool" icon="dt-artboard">Artboard Tool</Ui> active, the panel shows the current artboard's
+position and size instead. **Hide Options** in the panel menu hides everything below the fields; **Flip Horizontal**
+and **Flip Vertical** are in the menu too.
 
 ## By dragging
 
@@ -67,12 +107,120 @@ label box to 90 %. Its dialog has <Ui kind="option">Scale</Ui>, <Ui kind="option
 <Ui kind="option">Random</Ui> (each object gets a random amount up to the values, for natural-looking scatter) and
 <Ui kind="option">Copy</Ui>.
 
+## Reshaping and liquifying
+
+Some changes are easier to make by hand than by numbers: bending one stretch of an outline, or giving a membrane a
+ripple. The Reshape tool pulls one place of a path and lets its neighbourhood follow; the seven Liquify tools work
+like a brush that pushes, turns or roughens every outline it passes over.
+
+### Reshape
+
+<Steps>
+<Step>
+Select the path, then choose <Click><Ui kind="tool" icon="dt-reshape">Reshape Tool</Ui></Click> from the flyout of
+the Rotate tool's button.
+</Step>
+<Step>
+Drag any point of the path: <Click><Ui kind="canvas">drag the outline</Ui></Click>. An anchor is added there if
+there is none, and the anchors nearby move with it, less the further away they are, so the curve bends smoothly
+instead of forming a corner.
+</Step>
+</Steps>
+
+### The Liquify tools
+
+The <Ui kind="tool" icon="dt-warp">Warp Tool</Ui> (<Kbd>⇧R</Kbd>) shares its button with the Width tool; the others
+are in the same flyout. Drag over the art, or for the tools that keep going, press and hold. With something
+selected only the selection changes; with nothing selected, every path the brush touches does.
+
+<Clip name="guide-arranging-transforming-liquify" caption="The Warp tool pulls the side of one circle out into a tail; the Crystallize tool, dragged round the other, roughens its outline with spikes." />
+
+| Tool | Does |
+|---|---|
+| <Ui kind="tool" icon="dt-warp">Warp Tool</Ui> | pushes the outline along with the drag, like a finger in wet paint |
+| <Ui kind="tool" icon="dt-twirl">Twirl Tool</Ui> | turns the outline round the brush's centre; it goes on turning while you hold still |
+| <Ui kind="tool" icon="dt-pucker">Pucker Tool</Ui> | pulls the outline in towards the brush's centre |
+| <Ui kind="tool" icon="dt-bloat">Bloat Tool</Ui> | pushes the outline out from the brush's centre |
+| <Ui kind="tool" icon="dt-scallop">Scallop Tool</Ui> | adds small curved arcs to the outline |
+| <Ui kind="tool" icon="dt-crystallize">Crystallize Tool</Ui> | adds sharp spikes pointing outwards |
+| <Ui kind="tool" icon="dt-wrinkle">Wrinkle Tool</Ui> | adds irregular wrinkles, more along one direction if you choose |
+
+<Kbd>⌥</Kbd>-drag on the canvas sizes the brush, with <Kbd>⇧</Kbd> keeping it round. The brush is drawn as an
+ellipse round the pointer.
+
+<PyExample file="arranging-transforming-liquify" title="One stroke of each Liquify tool on a circle" alt="Seven circles: Warp pulls the right side out into a tail, Twirl curls it, Pucker flattens it inwards, Bloat swells it, Scallop fringes the whole outline with small arcs, Crystallize roughens it with small spikes, Wrinkle wrinkles it" />
+
+Double-click a Liquify tool's button for its **Tool Options**. The upper part, **Global Brush Dimensions**, is
+shared by all seven tools:
+
+- <Ui kind="field">Width:</Ui> and <Ui kind="field">Height:</Ui>: the brush's size; unequal values make an ellipse.
+- <Ui kind="field">Angle:</Ui>: how far that ellipse is turned.
+- <Ui kind="field">Intensity:</Ui>: how strongly each dab acts, in per cent. <Ui kind="option">Use Pressure Pen</Ui>
+  takes it from a pen tablet's pressure instead.
+
+The lower part holds the tool's own options:
+
+- <Ui kind="field">Detail:</Ui> (1 to 10): how many anchors are added where the brush passes; more give a finer
+  result and a heavier path.
+- <Ui kind="option">Simplify</Ui> with <Ui kind="field">Simplify:</Ui> (Warp, Twirl, Pucker, Bloat): removes
+  anchors the result does not need afterwards.
+- <Ui kind="field">Twirl Rate:</Ui> (Twirl): how fast and which way it turns, from −180° to 180°.
+- <Ui kind="field">Complexity:</Ui> (Scallop, Crystallize, Wrinkle): how many arcs, spikes or wrinkles.
+- <Ui kind="field">Horizontal:</Ui> and <Ui kind="field">Vertical:</Ui> (Wrinkle): how much it wrinkles along each
+  direction, in per cent.
+- **Brush Affects** (Scallop, Crystallize, Wrinkle): whether the brush moves <Ui kind="option">Anchor Points</Ui>,
+  <Ui kind="option">In Tangent Handles</Ui> and <Ui kind="option">Out Tangent Handles</Ui>.
+- <Ui kind="option">Show Brush Size</Ui>: draw the brush round the pointer.
+
+Each tool keeps its own options when you switch between them, and they are kept with the preferences.
+`object.liquify` applies a stroke from code, with the same values; a stroke is a list of points, so a result can be
+repeated exactly.
+
+Inside the brush, a dab moves each anchor by the tool's displacement times a smooth falloff. With $r$ the anchor's
+distance from the brush centre measured in brush radii (so $r = 1$ on the brush's edge), the weight is
+
+$$
+w(r) = \left(1 - r^2\right)^2 \quad \text{for } r < 1, \qquad w(r) = 0 \text{ otherwise},
+$$
+
+which is $1$ at the centre and falls to $0$ at the edge without a step, so no crease forms where the brush ends.
+
 ## Envelopes and perspective
 
 An **envelope** distorts its content to a shape: <Click><Ui kind="menu">Object</Ui><Ui>Envelope Distort</Ui><Ui>Make with Warp…</Ui></Click>
 (<Kbd>⌥⇧⌘W</Kbd>) uses a preset such as Arc, Flag or Fisheye, <Ui>Make with Mesh…</Ui> (<Kbd>⌥⌘M</Kbd>) a grid of
 points you drag, and <Ui>Make with Top Object</Ui> (<Kbd>⌥⌘C</Kbd>) the topmost selected path. The content stays
-editable (<Ui>Edit Contents</Ui>) until you <Ui>Expand</Ui> it.
+editable (<Ui>Edit Contents</Ui>) until you <Ui>Expand</Ui> it. <Click><Ui kind="menu">Object</Ui><Ui>Envelope Distort</Ui><Ui>Release</Ui></Click>
+undoes the distortion and gives back two objects: the original content, undistorted, and the envelope's shape (the
+path of a top-object envelope, or a grey gradient mesh for a warp or mesh envelope), which can be reused.
+
+The envelope dialogs preview their result on the canvas while you change the values:
+
+- **Warp Options** (Make with Warp, or Reset with Warp for a selected envelope): the <Ui kind="option">Style:</Ui>,
+  one of the fifteen warp styles (see [Warp](/docs/guide/colour-and-look/effects#warp)),
+  <Ui kind="option">Horizontal</Ui> or <Ui kind="option">Vertical</Ui>, the <Ui kind="field">Bend:</Ui>, and the
+  **Distortion** <Ui kind="field">Horizontal:</Ui> and <Ui kind="field">Vertical:</Ui>, each from −100 % to 100 %.
+- **Envelope Mesh** (Make with Mesh, or Reset with Mesh): the number of <Ui kind="field">Rows:</Ui> and
+  <Ui kind="field">Columns:</Ui> of the grid (1 to 50). Resetting with <Ui kind="option">Maintain Envelope Shape</Ui>
+  keeps the current outline and only changes the grid inside it.
+- **Envelope Options** (<Click><Ui kind="menu">Object</Ui><Ui>Envelope Distort</Ui><Ui>Envelope Options…</Ui></Click>)
+  for the selected envelopes, or with none selected for the next ones:
+  <Ui kind="option">Anti-Alias</Ui> smooths raster content; <Ui kind="option">Preserve Shape Using:</Ui> keeps a
+  distorted image inside the envelope's outline with a **Clipping Mask** or with **Transparency**;
+  <Ui kind="field">Fidelity:</Ui> (0 to 100) is how closely the content follows the envelope, more points for a
+  higher value; <Ui kind="option">Distort Appearance</Ui> distorts the effects and strokes along with the paths,
+  and <Ui kind="option">Distort Linear Gradients</Ui> and <Ui kind="option">Distort Pattern Fills</Ui> bend fills
+  of those kinds too.
+
+While an envelope is selected, the Control bar shows its warp style and bend, and buttons to edit the envelope or
+its contents.
+
+<Click><Ui kind="menu">Object</Ui><Ui>Expand…</Ui></Click> makes live content permanent and asks what to expand:
+<Ui kind="option">Object</Ui> (live shapes, type and effects), <Ui kind="option">Fill</Ui> (gradient fills) and
+<Ui kind="option">Stroke</Ui> (strokes into filled outlines); options the selection has nothing for are greyed out.
+Under **Expand Gradient To**, a gradient fill becomes a <Ui kind="option">Gradient Mesh</Ui>, or a number of
+<Ui kind="option">Objects</Ui> in steps (<Ui kind="field">Specify:</Ui>, 1 to 1000), the way older printers needed
+it.
 
 The **perspective grid** draws flat art onto planes in one-, two- or three-point perspective, for a lab bench, a
 box-shaped apparatus or a slab of material: <Click><Ui kind="menu">View</Ui><Ui>Perspective Grid</Ui><Ui>Show Grid</Ui></Click>

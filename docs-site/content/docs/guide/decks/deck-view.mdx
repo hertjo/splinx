@@ -43,8 +43,8 @@ Opening a deck opens no document: the Deck view sits beside your figures, with i
 
 | To | In the view |
 |---|---|
-| go on | <Kbd>→</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd>, a click on the slide, or <Click><Ui icon="chevron-right">Next (→, Space)</Ui></Click> |
-| go back | <Kbd>←</Kbd>, <Kbd>PageUp</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
+| go on | <Kbd>→</Kbd>, <Kbd>↓</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd>, <Kbd>N</Kbd>, a click on the slide, or <Click><Ui icon="chevron-right">Next (→, Space)</Ui></Click> |
+| go back | <Kbd>←</Kbd>, <Kbd>↑</Kbd>, <Kbd>PageUp</Kbd>, <Kbd>⌫</Kbd>, <Kbd>P</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
 | first or last slide | <Kbd>Home</Kbd>, <Kbd>End</Kbd> |
 | any slide | a click on its thumbnail |
 
@@ -77,8 +77,10 @@ frames into the deck again and rebuilds.
 </Steps>
 
 The rebuild runs in the background; the bar shows its step and the seconds it has taken, and only the pages that
-changed are drawn again. If LaTeX fails, the bar shows the error lines from its log, with a button that puts the
-editor's cursor on the line. The order of the slides is the order of the frames in `main.tex`: to move a slide,
+changed are drawn again. If LaTeX fails, a card over the slide shows the error lines from its log:
+<Click><Ui icon="text-cursor-input">Show the line</Ui></Click> puts the editor's cursor on the line, and
+<Click><Ui icon="x">Dismiss</Ui></Click> closes the card. <Click><Ui icon="x">Close the editor</Ui></Click> at the
+top right of the editor pane closes it; with unsaved changes it asks first, and closing again drops them. The order of the slides is the order of the frames in `main.tex`: to move a slide,
 move its frame there.
 
 ## Commands

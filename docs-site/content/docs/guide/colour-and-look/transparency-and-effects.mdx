@@ -31,7 +31,15 @@ Light, Hard Light; Difference, Exclusion; Hue, Saturation, Color, Luminosity.
 Multiply is the mode for overlapping translucent regions that should darken where they overlap (Venn diagrams,
 stacked confidence bands); Screen lightens instead, for light-on-dark slides. A group's opacity applies to the group
 as a whole; <Ui kind="option">Isolate Blending</Ui> keeps its members' blend modes from reaching what lies below,
-and <Ui kind="option">Knockout Group</Ui> stops members showing through one another.
+and <Ui kind="option">Knockout Group</Ui> stops members showing through one another. A group's **Knockout Group** box has a third state, a dash,
+which leaves the choice to the group that contains it. <Ui kind="option">Opacity & Mask Define Knockout Shape</Ui>,
+set on a member of a knockout group, makes it knock out only as much as it is opaque, so a half-transparent member
+cuts a half-transparent hole.
+
+The panel menu's **Page Isolated Blending** and **Page Knockout Group** apply the same two settings to the whole
+page, whatever is selected: the document's top level is then composited as one group, which matters when it is
+exported to PDF and placed in another document. **Hide Thumbnails** hides the object and mask
+thumbnails, and **Hide Options** the check boxes below them.
 
 <PyExample file="colour-and-look-transparency-and-effects" title="An orange disc over a blue box, in five blend modes" />
 
@@ -82,6 +90,8 @@ The effect is listed in the Appearance panel; double-click it there to change it
 | Convert to Shape | Rectangle, Rounded Rectangle, Ellipse |
 | 3D and Materials | Extrude & Bevel, Revolve, Inflate, Rotate and others (see the 3D guide) |
 
+[Effect options](/docs/guide/colour-and-look/effects) explains every dialog in this table, option by option.
+
 <Click><Ui kind="menu">Effect</Ui><Ui>Apply Last Effect</Ui></Click> (<Kbd>⇧⌘E</Kbd>) repeats the last effect on a new
 selection. Effects that produce pixels (shadows, glows, blurs) are computed at the document's raster resolution,
 set in <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>; everything else stays
@@ -109,7 +119,44 @@ and every linked object updates. <Ui>Break Link to Graphic Style</Ui> unlinks an
 </Steps>
 
 <Click><Ui kind="menu">Window</Ui><Ui>Graphic Style Libraries</Ui></Click> has ready-made sets: Shadows and Glows,
-Outlines and Rules, Hand-Drawn, Gradient Finishes, Shape Effects, and Blends and Transparency.
+Outlines and Rules, Hand-Drawn, Gradient Finishes, Shape Effects, and Blends and Transparency. A library opens in a panel of its own: click a style to apply it (and add it to
+the document), or select several and click <Ui icon="sx-new-item">Add to Graphic Styles</Ui>. **Other Library…** opens
+a library saved from another document, and **Save Graphic Style Library…** saves the document's styles (or the selected
+ones) as a library file.
+
+### The Graphic Styles panel
+
+The panel shows each style as a small rendering. Besides clicking a style to apply it:
+
+- <Kbd>⌥</Kbd>-click a style to add its fills, strokes and effects on top of the object's own appearance instead of
+  replacing it.
+- Drag a style onto any object on the canvas to apply it there; drag art from the canvas (or the Appearance panel's
+  thumbnail) onto the panel to make a new style from it.
+- Hold the right mouse button on a style to see it large, on the selected object when there is one.
+- <Kbd>⇧</Kbd>-click and <Kbd>⌘</Kbd>-click select several styles; double-click one for its options (its name).
+
+The bottom bar has <Ui icon="library">Graphic Style Libraries Menu</Ui>, <Ui icon="link-2-off">Break Link to Graphic Style</Ui>,
+<Ui icon="sx-new-item">New Graphic Style</Ui> (<Kbd>⌥</Kbd>-click to name it first) and
+<Ui icon="trash-2">Delete Graphic Style</Ui> (<Kbd>⌥</Kbd>-click to delete without being asked; objects using a deleted
+style keep their look). The panel menu adds:
+
+- **Duplicate Graphic Style**, and **Merge Graphic Styles**, which combines the selected styles' appearances into
+  one new style.
+- **Select All Unused** and **Sort by Name**, to tidy the list.
+- The views: thumbnails or small and large lists, and **Use Square for Previews** or **Use Text for Previews**, which
+  shows each style on a square or on a word, for styles meant for text.
+- **Override Character Color** (on by default): when a style is applied to text, its fills and strokes replace the
+  characters' own fill and stroke; off, the characters keep their colours.
+- **Graphic Style Options…**, **Open Graphic Style Library**, **Save Graphic Style Library…** and **Other Library…**.
+
+**Graphic Style Options** has a single field, <Ui kind="field">Style Name:</Ui>: renaming a style keeps the objects
+linked to it. The same dialog names a new style (<Kbd>⌥</Kbd>-click on New Graphic Style) and the style that
+Merge Graphic Styles makes. **Save Graphic Style Library** asks for a <Ui kind="field">Name:</Ui> and where to save:
+**User Defined Libraries**, listed afterwards under
+<Click><Ui kind="menu">Window</Ui><Ui>Graphic Style Libraries</Ui><Ui>User Defined</Ui></Click>, or a `.sxstyles`
+file. <Ui kind="option">Selected Styles Only</Ui> saves just the styles selected in the panel.
+<Click><Ui kind="menu">Window</Ui><Ui>Graphic Style Libraries</Ui><Ui>Other Library…</Ui></Click> opens a
+`.sxstyles` file, or the styles of another document, as a library panel.
 
 ## Background
 

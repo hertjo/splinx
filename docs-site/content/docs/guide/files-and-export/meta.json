@@ -2,7 +2,9 @@
   "title": "Files and export",
   "pages": [
     "formats",
+    "document-setup",
     "export",
+    "format-options",
     "print",
     "data-recovery"
   ],

@@ -65,17 +65,28 @@ The style takes the selected text's attributes and every text using it follows; 
 These are paragraph settings: set them on the text, then keep them in a paragraph style if you reuse them.
 
 - **Indents and spacing**: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="pilcrow">Paragraph</Ui></Click>
-  has **Left Indent**, **Right Indent**, **First-line Left Indent**, **Space Before Paragraph** and
-  **Space After Paragraph**, the alignment buttons including the justified ones, and **Hyphenate**.
-- **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points; **Hyphenation…** sets
-  its details. Justified area type is composed with the **Every-line Composer** by default (in the Paragraph panel's menu), which spaces lines
-  evenly over the whole paragraph (see the Background below); the **Single-line Composer** breaks one line
-  at a time.
+  has **Left Indent**, **Right Indent**, **First-line Left Indent** (negative for a hanging indent, as in a numbered
+  list), **Space Before Paragraph** and **Space After Paragraph**, and **Hyphenate**.
+- **Alignment**: the row of buttons at the top of the Paragraph panel: <Ui icon="sx-para-left">Align left</Ui>,
+  <Ui icon="sx-para-center">Align center</Ui>, <Ui icon="sx-para-right">Align right</Ui>, then the justified ones,
+  whose last line is aligned left, centre or right (<Ui icon="sx-para-justify-left">Justify with last line aligned left</Ui>
+  and its neighbours), and <Ui icon="sx-para-justify-all">Justify all lines</Ui>.
+- **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points. Justified area type is
+  composed with the **Every-line Composer**, which spaces lines evenly over the whole paragraph (see the Background
+  below); the Paragraph panel's menu shows it ticked.
+- **Mojikumi**: for Japanese text, **Line-end Punctuation Half Width** sets punctuation at the end of a line half
+  width, so lines end flush; **None** leaves it full width.
+
 - **Tabs**: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="align-horizontal-justify-start">Tabs</Ui></Click>
-  sets tab stops for the selected text: **Left-Justified Tab**, **Center-Justified Tab**, **Right-Justified Tab**
-  and **Decimal-Justified Tab** (numbers line up on the decimal point, or on the character in **Align On:**), the
-  position in **X:**, and a **Leader:** such as `. ` for dotted leaders. **Clear All Tabs** removes them. A tab
-  character is inserted with <Click><Ui kind="menu">Type</Ui><Ui>Insert Break Character</Ui><Ui>Tab</Ui></Click>.
+  sets tab stops for the selected text. Click on the ruler to add a stop, drag a stop to move it, and drag it off the
+  ruler to delete it. The buttons choose the kind of the selected stop: **Left-Justified Tab**,
+  **Center-Justified Tab**, **Right-Justified Tab** and **Decimal-Justified Tab** (numbers line up on the decimal
+  point, or on the character in **Align On:**). **X:** is its exact position, and **Leader:** fills the gap before it
+  with a repeated text such as `. ` for dotted leaders. A tab character is inserted with
+  <Click><Ui kind="menu">Type</Ui><Ui>Insert Break Character</Ui><Ui>Tab</Ui></Click>.
+
+**Hide Options** in the Paragraph panel's menu hides **Hyphenate**, and **Reset Panel** sets the alignment back to
+left and every indent and space to 0.
 
 Decimal tabs are the quickest way to align a column of measured values in a table set as text.
 
@@ -86,10 +97,13 @@ Decimal tabs are the quickest way to align a column of measured values in a tabl
   occurrence, **Change All** for all, optionally only **In the selected objects**. Use it
   when a figure arrives from a colleague whose fonts you do not have.
 - <Click><Ui kind="menu">Edit</Ui><Ui>Find and Replace…</Ui></Click> replaces words in every text object, optionally
-  matching case and whole words only; each run keeps its style.
+  matching case and whole words only; each run keeps its style. <Click><Ui kind="menu">Edit</Ui><Ui>Find Next</Ui></Click> selects the next
+  text object after the selected one that contains the search words, wrapping round at the end, to step through
+  the labels one at a time.
 - <Click><Ui kind="menu">Type</Ui><Ui>Change Case</Ui></Click> (UPPERCASE, lowercase, Title Case, Sentence case) and
   <Click><Ui kind="menu">Type</Ui><Ui>Smart Punctuation…</Ui></Click> (typographic quotes, en and em dashes from
-  `--` and `---`, the ellipsis) tidy text pasted from elsewhere.
+  `--` and `---`, the ellipsis) tidy text pasted from elsewhere. Smart Punctuation's dialog has a box for each of
+  **Quotes**, **Dashes** and **Ellipsis**, and a **Scope**: the selection or the whole document.
 
 ## Background
 

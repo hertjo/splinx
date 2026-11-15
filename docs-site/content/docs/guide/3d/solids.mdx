@@ -42,6 +42,23 @@ sides**.
 The same solids are under <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Extrude & Bevel…</Ui></Click>,
 **Revolve…** and **Inflate…**, which open the effect's options as a dialog.
 
+The other items of <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui></Click> open the same kind
+of dialog, one field per option, with Preview:
+
+- **3D Model…**, for an OBJ or PLY model placed with File › Place: **Detail**, the most triangles the model is
+  simplified to (100 to 20,000; a ray-traced render uses all of them); **Unwrap**, how art is mapped onto it (`auto`
+  uses the file's own texture coordinates, else `smart`, `box`, `spherical`, `cylindrical` or `planar`); then the
+  rotation, perspective, material and light fields every solid has.
+- **Rotate…** turns flat art in space without depth: **Rotate X**, **Rotate Y**, **Rotate Z** and **Perspective**,
+  and **Render**: `vector` keeps the art's own fills and strokes, `raytraced` lights it as a flat surface with a
+  material.
+- **Scene…**, on a group of solids, sets what they share: the camera's rotation and **Spin**, the **Lights**
+  (`standard`, `studio` with a fill and a rim light, `soft` or `dramatic`), the **Light Color**, and **Shadows**
+  that nearer solids cast on the ones behind.
+- **Gaussian Splats…**, on a placed splat capture, holds the camera of [Gaussian splats](/docs/guide/3d/splats):
+  elevation (**Rotate X**) and azimuth (**Rotate Y**), **Distance**, **Target**, **Fov**, **Up**, **Orthographic**,
+  **Crop**, and the clean-up values **Min Opacity** and **Drop Largest**.
+
 For a revolve, draw only half of the profile, from the axis outwards and back, with the axis on its left edge: a
 half circle becomes a sphere, a stepped line a flask.
 

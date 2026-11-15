@@ -1,0 +1,152 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 90,
+    "y": 90,
+    "width": 120,
+    "height": 120,
+    "appearance": {
+     "fill": "#DDEFFA",
+     "stroke": "#3B5BDB"
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 280,
+    "y": 90,
+    "width": 120,
+    "height": 120,
+    "appearance": {
+     "fill": "#DDEFFA",
+     "stroke": "#3B5BDB"
+    }
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ],
+  [
+   "tool.select",
+   {
+    "tool": "warp"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.5
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      195,
+      150
+     ]
+    },
+    {
+     "doc": [
+      215,
+      155
+     ]
+    },
+    {
+     "doc": [
+      235,
+      160
+     ]
+    },
+    {
+     "doc": [
+      250,
+      165
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "run": [
+    "tool.select",
+    {
+     "tool": "crystallize"
+    }
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      340,
+      90
+     ]
+    },
+    {
+     "doc": [
+      395,
+      120
+     ]
+    },
+    {
+     "doc": [
+      400,
+      180
+     ]
+    },
+    {
+     "doc": [
+      340,
+      210
+     ]
+    },
+    {
+     "doc": [
+      285,
+      180
+     ]
+    },
+    {
+     "doc": [
+      285,
+      120
+     ]
+    },
+    {
+     "doc": [
+      340,
+      90
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 1.0
+  }
+ ],
+ "start": [
+  560,
+  600
+ ]
+}

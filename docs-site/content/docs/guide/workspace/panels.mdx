@@ -1,0 +1,327 @@
+---
+title: "Panels"
+description: "Opening, docking and collapsing panels, their menus, the Inspector, and the utility panels: History, Navigator, Info, Document Info, Actions and Attributes."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Most of the app's settings live in panels: Swatches, Stroke, Character, 3D and Materials and about forty more.
+This page explains how panels open, dock and fold away, what the menu in every panel's title row holds, and the
+small utility panels that the other guide pages do not cover: History, Navigator, Info, Document Info, Actions and
+Attributes. The panels that belong to one kind of work are explained on that work's page; the list at the end
+links to each.
+
+<Clip name="guide-workspace-panels" caption="The History panel stepping back two states and forward one, the Navigator, then the dock collapsing to icons and back." />
+
+## Open a panel
+
+Every panel can be opened in three ways.
+
+<Steps>
+<Step>
+From the menu: <Click><Ui kind="menu">Window</Ui><Ui icon="history">History</Ui></Click>. The text panels are one
+level down, under <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui></Click>.
+</Step>
+<Step>
+From the command palette: type the panel's name, such as `navigator`, and press <Kbd>Return</Kbd>
+([The command palette](/docs/guide/workspace/command-palette)).
+</Step>
+<Step>
+From the panel icons: in the Classic workspace, or after
+<Click><Ui kind="menu">Window</Ui><Ui>Panel Icons</Ui></Click>, a column of icons runs down the right edge, grouped as
+the panels belong together (Color and Color Guide; Swatches, Brushes, Symbols and Pattern Options; Stroke, Gradient
+and Transparency; Appearance and Graphic Styles; Artboards; Transform, Align and Pathfinder; Character, Paragraph
+and Glyphs; History, Actions, Info and Navigator). Click an icon to pop its panel out; click it again to put the
+panel away.
+</Step>
+</Steps>
+
+A panel opened this way floats beside the dock. Its title row shows the name, the panel menu
+<Ui icon="menu">Panel menu</Ui> and <Ui icon="chevrons-right">Close</Ui>, which puts it away again. Some panels have
+their own keys: <Kbd>F6</Kbd> Color, <Kbd>⇧F6</Kbd> Appearance, <Kbd>⌘F9</Kbd> Gradient, <Kbd>⌘F10</Kbd> Stroke,
+<Kbd>⇧⌘F10</Kbd> Transparency, <Kbd>⇧F5</Kbd> Graphic Styles, <Kbd>⇧F3</Kbd> Color Guide and <Kbd>⌘F11</Kbd>
+Attributes.
+
+## The dock and its tabs
+
+The dock at the right holds four tabs: <Ui kind="tab" icon="sx-options">Inspector</Ui>,
+<Ui kind="tab" icon="layers">Layers</Ui>, <Ui kind="tab" icon="sx-new-item">Insert</Ui> and
+<Ui kind="tab" icon="sx-fx">Script</Ui>. <Click><Ui kind="menu">Window</Ui><Ui>Inspector</Ui></Click> and
+<Click><Ui kind="menu">Window</Ui><Ui>Insert</Ui></Click> switch to their tabs. Drag the dock's left edge to make it
+wider or narrower; the Script tab keeps a width of its own, since code wants more room.
+
+When the panel icons are shown, a strip with a double arrow runs along the top of the dock:
+
+- <Ui icon="chevrons-right">Collapse to Icons</Ui> folds the four tabs into icons at the top of the icon column, so
+  the canvas gets the dock's width. Click one of those icons to pop that tab out like any other panel.
+- <Ui icon="chevrons-left">Expand Panels</Ui>, above the column, brings the dock back.
+
+The panel menu <Ui icon="menu">Panel menu</Ui> at the right of the tab strip belongs to the tab shown.
+
+## Panel menus
+
+Every panel has a menu behind <Ui icon="menu">Panel menu</Ui> in its title row. It holds what does not fit on the
+panel's face: switching views (**Thumbnail View**, **List View**), sorting, saving and opening libraries, and the
+less common commands. Many panels start with **Hide Options** (**Show Options** when hidden), which folds the
+panel down to its most used settings; the panel remembers this. Items shown grey are either not possible for the
+current selection or not available yet.
+
+## The Inspector
+
+The Inspector is the panel that follows the selection, so most everyday changes need no other panel. Its title
+names what is selected (**Document** when nothing is, **Rectangle**, **Group**, **3 Objects**), and its sections
+change with it:
+
+- **Transform**: position, size, rotation and the flips ([Transforming](/docs/guide/arranging/transforming#exact-values)).
+- **Align** (two or more objects): the six align buttons ([Align and distribute](/docs/guide/arranging/align-and-distribute)).
+- **Pathfinder** (two or more shapes): <Ui icon="squares-unite">Unite</Ui>, <Ui icon="squares-subtract">Minus Front</Ui>,
+  <Ui icon="squares-intersect">Intersect</Ui>, <Ui icon="squares-exclude">Exclude</Ui>, and
+  <Ui icon="ellipsis">More Pathfinder options</Ui>, which opens the Pathfinder panel.
+- **Appearance**: fill, stroke, opacity and effects ([Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke)).
+- **Character** and **Paragraph** for text ([Type](/docs/guide/text/type)).
+- **Linked File** or **Embedded Image** for a placed image, with **Embed** or **Unembed…**, **Edit Original**,
+  **Relink…**, **Image Trace** and **Links** ([Placing and links](/docs/guide/images/placing-and-links)).
+- **Quick Actions**: buttons for the likely next step. Two or more objects get **Group** and **Make Clipping Mask**;
+  a group **Ungroup** and **Isolate Group**; a live shape **Expand Shape**; art with several colours **Recolor**;
+  every selection **Offset Path**, **Simplify**, **Arrange: Bring to Front** and **Lock**.
+
+With nothing selected it shows the document's settings instead
+([The Inspector with nothing selected](/docs/guide/arranging/artboards#the-inspector-with-nothing-selected)).
+
+## History
+
+The History panel lists every change made to the document since it was opened, oldest at the top, and goes back
+to any of them in one click.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="history">History</Ui></Click>.
+</Step>
+<Step>
+The first row, <Ui icon="file-plus">Open</Ui>, is the document as it was opened; each row below is one change,
+named after its command (**Rectangle**, **Move**, **Unite**). The highlighted row is the current state.
+</Step>
+<Step>
+Click an earlier row to undo back to it; the steps after it turn grey. Click a grey row to redo up to it. Making a
+new change while steps are grey drops them, as <Kbd>⌘Z</Kbd> followed by an edit would.
+</Step>
+</Steps>
+
+Clicking a row is the same as pressing <Kbd>⌘Z</Kbd> or <Kbd>⇧⌘Z</Kbd> that many times. How many states are kept is
+set by **History States** in [Preferences](/docs/guide/workspace/preferences#performance).
+
+## Navigator
+
+The Navigator shows the whole document small, with a box around the part the window shows, so you can move around
+a large poster or a long strip of artboards without scrolling.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="map">Navigator</Ui></Click>.
+</Step>
+<Step>
+Click or drag in the thumbnail: the view centres where you point, at the same zoom. The coloured box is the part of
+the document in the window.
+</Step>
+<Step>
+Change the zoom along the bottom: type a percentage in the field, click <Ui icon="sx-zoom-small">Zoom Out</Ui> or
+<Ui icon="sx-zoom-large">Zoom In</Ui>, or drag the slider between them.
+</Step>
+</Steps>
+
+**View Artboard Only** in the panel menu limits the thumbnail to the artboards, leaving out art on the pasteboard
+around them.
+
+## Info
+
+The Info panel reads out numbers about the pointer and the selection while you work.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="info">Info</Ui></Click>.
+</Step>
+<Step>
+Move the pointer over the canvas. **X** and **Y** are its position in the document's units; **W** and **H** are the
+size of the selection's bounding box.
+</Step>
+<Step>
+With something selected, **D** is the pointer's distance from the centre of the selection and **A** the angle of
+that line, measured anticlockwise from the horizontal. Use them to place a label at an exact distance, or to read an
+angle before typing it into Rotate.
+</Step>
+</Steps>
+
+Below a line, the panel shows the fill and the stroke of the selection (or of the next object) with their values in
+the colour's own model: R, G, B from 0 to 255, C, M, Y, K in percent, a grey's K, or L, a, b. For a text object it adds
+the font, the size and the tracking. **Hide Options** in the panel menu hides the D and A row.
+
+## Document Info
+
+Document Info lists what a document contains and uses: a check before sending a figure to a journal or a printer.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-list-view">Document Info</Ui></Click>.
+</Step>
+<Step>
+Read the sections: **Document** (the colour mode, the size, the artboards), **Objects** (how many paths, compound
+paths, groups, clipping masks, text objects, images and symbol instances), then **Graphic Styles**, **Spot Colors**,
+**Pattern Objects**, **Gradient Swatches**, **Symbols**, **Fonts**, **Font Details** (each font's file and whether
+it may be embedded, or what replaces a missing one), **Linked Images** and **Embedded Images**, each with its count.
+</Step>
+<Step>
+Narrow it down from the panel menu: **Selection Only** counts only what is selected; **All Categories** or one
+section's name shows all sections or just that one.
+</Step>
+<Step>
+Keep the report: <Click><Ui icon="menu">Panel menu</Ui><Ui>Save…</Ui></Click> writes it as a text file named after the
+document, such as `Figure 2 Info.txt`. <Click><Ui kind="menu">File</Ui><Ui>Package…</Ui></Click> writes the same
+report next to the packaged files.
+</Step>
+</Steps>
+
+## Actions
+
+An action is a list of commands recorded once and played back on any selection, as one step that a single undo
+takes back. Use one for a sequence you repeat on many objects, such as "duplicate, move 10 pt, set the stroke".
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-actions">Actions</Ui></Click>. It starts with the set
+**Default Actions**: **Duplicate and Offset 10 pt**, **Unite and Simplify**, **Center on Artboard**,
+**Outline Text**, **Rotate 90° CW** and **Reflect Horizontal**. Each row shows how many steps it has.
+</Step>
+<Step>
+Play one: select the art, click the action's row, then <Ui icon="sx-actions">Play Current Selection</Ui>; or
+double-click the row.
+</Step>
+<Step>
+Record your own: click <Ui>Begin Recording</Ui> (the ring with a dot) and work as usual; **● Recording** shows in the
+panel. Every command you run is recorded, with its values. Click <Ui icon="square">Stop Playing/Recording</Ui> to
+finish: the new action, named **Action 1**, **Action 2** and so on, is added to the set of the selected row.
+</Step>
+<Step>
+Remove an action: click its row, then <Ui icon="trash-2">Delete Selection</Ui>.
+</Step>
+</Steps>
+
+Recorded steps are ordinary commands with their parameters, so an action is the same as a `command.batch` that a
+script or the agent sends ([The control protocol](/docs/automate/control-protocol)).
+
+## Attributes
+
+The Attributes panel holds settings of an object that do not change how it looks on screen but matter for print, for
+the web, or for the way a path is filled.
+
+<Steps>
+<Step>
+Select one or more objects and open the panel: <Click><Ui kind="menu">Window</Ui><Ui icon="settings">Attributes</Ui></Click>
+(<Kbd>⌘F11</Kbd>).
+</Step>
+<Step>
+Choose the settings:
+- **Overprint Fill** and **Overprint Stroke**: on a press, print this colour on top of the inks below instead of
+  knocking them out. Check the result with **Overprint Preview** ([Print](/docs/guide/files-and-export/print)).
+- <Ui icon="sx-center-hide">Don't Show Center</Ui> and <Ui icon="sx-center-show">Show Center</Ui>: whether a small
+  mark shows the object's centre while it is selected, for lining it up by eye.
+- <Ui icon="sx-dir-off">Reverse Path Direction Off</Ui> and <Ui icon="sx-dir-on">Reverse Path Direction On</Ui>: the
+  direction in which a path runs. It decides where arrowheads and type on a path start, and which part of a compound
+  path is a hole under the non-zero rule.
+- <Ui icon="sx-rule-nonzero">Use Non-Zero Winding Fill Rule</Ui> and <Ui icon="sx-rule-evenodd">Use Even-Odd Fill Rule</Ui>:
+  how a path that crosses itself, or a compound path, decides what is inside (see the Background below).
+- **Image Map:** **Rectangle** or **Polygon** makes the object a clickable area in an HTML export, linking to the
+  **URL:**. The arrow <Ui icon="chevron-down">Recent URLs</Ui> picks one of the addresses used lately, and
+  **Browser** opens the URL to check it.
+- **Note:** a free text kept with the object, such as where its data came from.
+</Step>
+</Steps>
+
+Where the selected objects differ, a check box shows a dash and no button is highlighted. The panel menu's
+**Hide Options** keeps only the overprint boxes; **Hide Note** hides the note field.
+
+<PyExample file="workspace-panels-fill-rules" title="One star path under the two fill rules" alt="A five-pointed star drawn as one self-crossing path: filled solid under the non-zero rule, with an empty pentagon in the middle under the even-odd rule" />
+
+## Background
+
+<Background>
+
+Two of the panels on this page compute something from the geometry: Attributes chooses a fill rule, and Info
+measures a distance and an angle. This section gives the definitions behind both.
+
+### Fill rules
+
+A path that crosses itself, or a compound path made of several closed paths, needs a rule for which points are
+inside. Both rules start from the **winding number** of a point $p$: the number of times the path goes around $p$,
+counting anticlockwise turns as $+1$ and clockwise turns as $-1$. Summing the change of angle $\theta$ of the
+direction from $p$ to the path as the path is traced once,
+
+$$
+w(p) = \frac{1}{2\pi} \oint d\theta .
+$$
+
+In practice a ray is cast from $p$ in any direction, and each crossing adds $+1$ or $-1$ by the direction in which
+the path crosses it.
+
+- **Non-zero**: $p$ is inside when $w(p) \neq 0$. A hole needs an inner path running the opposite way to the outer
+  one, which is why **Reverse Path Direction** matters under this rule.
+- **Even-odd**: $p$ is inside when $w(p)$ is odd. Every nested ring alternates between filled and empty, whatever
+  the directions.
+
+For the star in the example above, the centre is wound around twice, $w = 2$: filled under non-zero, empty under even-odd.
+
+### Distance and angle in the Info panel
+
+With the selection's centre at $c = (c_x, c_y)$ and the pointer at $p = (x, y)$, the panel shows
+
+$$
+D = \sqrt{(x - c_x)^2 + (y - c_y)^2}, \qquad
+A = \operatorname{atan2}\bigl(-(y - c_y),\; x - c_x\bigr).
+$$
+
+The minus sign turns the document's downward $y$ axis into the usual upward one, so that $A$ grows anticlockwise
+and $A = 90^\circ$ points straight up.
+
+### The Navigator's zoom slider
+
+The slider spans zooms from $3.13\,\%$ to $64\,000\,\%$ on a logarithmic scale, so that every step along it
+multiplies the zoom by the same factor. A slider position $t \in [0, 1]$ gives
+
+$$
+z(t) = 3.13 \cdot \left(\frac{64\,000}{3.13}\right)^{t} \,\%.
+$$
+
+</Background>
+
+## Panels on other pages
+
+| Panel | Explained in |
+|---|---|
+| Inspector | [A tour of the app](/docs/get-started/tour#the-panel-dock), [Artboards](/docs/guide/arranging/artboards) |
+| Layers | [Layers and groups](/docs/guide/arranging/layers) |
+| Insert | [The Insert gallery](/docs/guide/science-figures/insert-gallery) |
+| Script | [The Script panel](/docs/automate/script-panel) |
+| Color, Color Guide, Swatches, Color Themes | [Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke), [Swatches and themes](/docs/guide/colour-and-look/swatches-and-themes) |
+| Stroke, Pattern Options | [Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke) |
+| Gradient | [Gradients](/docs/guide/colour-and-look/gradients) |
+| Transparency, Appearance, Graphic Styles | [Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects) |
+| Brushes | [Pencil and brushes](/docs/guide/drawing/pencil-and-brushes) |
+| Symbols | [Symbols](/docs/guide/drawing/symbols) |
+| Pathfinder | [Combining shapes](/docs/guide/drawing/combining-shapes) |
+| Align | [Align and distribute](/docs/guide/arranging/align-and-distribute) |
+| Transform | [Transforming](/docs/guide/arranging/transforming) |
+| Artboards | [Artboards](/docs/guide/arranging/artboards) |
+| Magic Wand | [Selecting](/docs/guide/arranging/selecting) |
+| Character, Paragraph, Tabs | [Type](/docs/guide/text/type), [Styles](/docs/guide/text/styles) |
+| Character Styles, Paragraph Styles | [Styles](/docs/guide/text/styles) |
+| OpenType, Glyphs | [OpenType and glyphs](/docs/guide/text/opentype-and-glyphs) |
+| Links | [Placing and links](/docs/guide/images/placing-and-links) |
+| Image Trace | [Image Trace](/docs/guide/images/image-trace) |
+| Separations Preview, Flattener Preview | [Print](/docs/guide/files-and-export/print) |
+| Asset Export, CSS Properties | [Export](/docs/guide/files-and-export/export) |
+| 3D and Materials, UV Map | [3D solids](/docs/guide/3d/solids), [Materials and lights](/docs/guide/3d/materials-and-lights) |
+
+## See also
+
+- [Studio and Classic](/docs/guide/workspace/studio-and-classic): which panels each workspace shows
+- [The command palette](/docs/guide/workspace/command-palette)
+- [Document commands](/docs/reference/commands/document) (`document.info`)

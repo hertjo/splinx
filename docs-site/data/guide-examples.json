@@ -68,6 +68,9 @@
  "arranging-transforming": {
   "media": "shot"
  },
+ "arranging-transforming-liquify": {
+  "media": "shot"
+ },
  "automate-control-protocol": {
   "media": "shot"
  },
@@ -584,6 +587,9 @@
  "bg-write-stagger": {
   "media": "shot"
  },
+ "colour-and-look-colour-adjustments": {
+  "media": "shot"
+ },
  "colour-and-look-effects": {
   "media": "shot"
  },
@@ -596,10 +602,16 @@
  "colour-and-look-gradients": {
   "media": "shot"
  },
+ "colour-and-look-pattern-options": {
+  "media": "shot"
+ },
  "colour-and-look-swatches-and-themes": {
   "media": "shot"
  },
  "colour-and-look-transparency-and-effects": {
+  "media": "shot"
+ },
+ "colour-and-look-warp-styles": {
   "media": "shot"
  },
  "decks-deck-view": {
@@ -607,6 +619,9 @@
  },
  "decks-presenting": {
   "media": "clip"
+ },
+ "drawing-blends-and-repeats": {
+  "media": "shot"
  },
  "drawing-combining-shapes": {
   "media": "shot"
@@ -663,6 +678,9 @@
   "media": "shot"
  },
  "images-placing-and-links": {
+  "media": "shot"
+ },
+ "images-vector-halftone": {
   "media": "shot"
  },
  "ray-tracing-depth-of-field": {
@@ -789,6 +807,9 @@
   "media": "shot"
  },
  "workspace-command-palette": {
+  "media": "shot"
+ },
+ "workspace-panels-fill-rules": {
   "media": "shot"
  },
  "workspace-preferences": {

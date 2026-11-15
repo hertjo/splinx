@@ -56,6 +56,13 @@ the full Pathfinder panel (also <Click><Ui kind="menu">Window</Ui><Ui icon="sx-p
 | Outline | the shapes' edges, split where they cross |
 | Minus Back | the frontmost shape, minus the shapes behind it |
 
+In the Pathfinder panel the four shape modes form the top row, under **Shape Modes:**, and the six other operations
+the row under **Pathfinders:**, each with its icon: <Ui icon="sx-pf-divide">Divide</Ui>, <Ui icon="sx-pf-trim">Trim</Ui>,
+<Ui icon="sx-pf-merge">Merge</Ui>, <Ui icon="sx-pf-crop">Crop</Ui>, <Ui icon="sx-pf-outline">Outline</Ui> and
+<Ui icon="sx-pf-minus-back">Minus Back</Ui>. Divide and Outline work on a single object too. The panel menu's
+**Repeat Pathfinder** (named after the last one, such as **Repeat Divide**) runs the last operation again on a new
+selection.
+
 <PyExample file="drawing-combining-shapes" title="The four shape modes on two discs" />
 
 Each `object.pathfinder.*` command works on the selection, back to front, and returns the ids of the result. The
@@ -88,6 +95,11 @@ to fill it with the current fill colour. <Ui kind="tool" icon="dt-live-select">L
 <Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Expand</Ui></Click> turns the result into ordinary shapes.
 </Step>
 </Steps>
+
+To add more paths to a Live Paint group, select the group and the paths and choose
+<Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Merge</Ui></Click>: the new paths cut the faces they cross,
+and the colours already painted stay. <Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Release</Ui></Click>
+gives back the original paths, without the paint applied to faces and edges.
 
 ## Background
 

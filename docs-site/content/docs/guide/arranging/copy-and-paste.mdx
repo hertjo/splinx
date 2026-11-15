@@ -1,0 +1,78 @@
+---
+title: "Undo, copy and paste"
+description: "Undo and redo, cut, copy and the paste commands that put a copy in front, behind, in place or on every artboard, and what a paste brings along."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Most edits in a figure are small and reversible: try a change, undo it, copy a label and paste it exactly in place
+on the next panel. This page covers the Edit menu's undo and clipboard commands. A paste brings everything the
+copied objects need (their swatches, symbols, styles and images), so a piece copied from one document works the
+same in another.
+
+<Clip name="guide-arranging-copy-and-paste" caption="A rectangle copied and pasted in front, the copy dragged down, then the move undone and redone." />
+
+## Undo and redo
+
+<Click><Ui kind="menu">Edit</Ui><Ui>Undo</Ui></Click> (<Kbd>⌘Z</Kbd>) takes back the last change; the menu item
+names it, for example **Undo Rectangle** or **Undo Move**. <Click><Ui kind="menu">Edit</Ui><Ui>Redo</Ui></Click>
+(<Kbd>⇧⌘Z</Kbd>) puts it back. Each document has its own history. How many steps are kept is the **History
+States** preference ([Preferences](/docs/guide/workspace/preferences#performance)); the History panel
+(<Click><Ui kind="menu">Window</Ui><Ui>History</Ui></Click>) lists the steps and jumps to any of them.
+
+Changing the view (zoom, outline, hiding edges) is not a step, so undo never just moves the view. A turn of the
+agent is undone as a whole ([Changes](/docs/agent/changes)).
+
+## Cut, copy and clear
+
+Select objects, then:
+
+- <Click><Ui kind="menu">Edit</Ui><Ui>Copy</Ui></Click> (<Kbd>⌘C</Kbd>) puts a copy on the clipboard;
+- <Click><Ui kind="menu">Edit</Ui><Ui>Cut</Ui></Click> (<Kbd>⌘X</Kbd>) does the same and removes the objects;
+- <Click><Ui kind="menu">Edit</Ui><Ui>Clear</Ui></Click> (<Kbd>Delete</Kbd>) removes them without touching the
+  clipboard.
+
+The copy goes to the system clipboard as well, so a figure can be pasted into a word processor, a slide or another
+drawing program: always as a PNG picture, and also as SVG and PDF when the **Clipboard Handling** preferences ask
+for them; copied type also goes as plain text. While you edit text, <Kbd>⌘C</Kbd>, <Kbd>⌘X</Kbd> and
+<Kbd>⌘V</Kbd> work on the selected characters instead.
+
+## The paste commands
+
+The paste commands differ in where the copy lands.
+
+| Command | Shortcut | Where the copy goes |
+|---|---|---|
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste</Ui></Click> | <Kbd>⌘V</Kbd> | centred in the visible part of the canvas, on top of the current layer |
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste in Front</Ui></Click> | <Kbd>⌘F</Kbd> | at the position it was copied from, just above the top selected object (or on top of the current layer when nothing is selected) |
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste in Back</Ui></Click> | <Kbd>⌘B</Kbd> | at the position it was copied from, just below the bottom selected object (or at the bottom of the current layer) |
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste in Place</Ui></Click> | <Kbd>⇧⌘V</Kbd> | at the position it was copied from, on top |
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste on All Artboards</Ui></Click> | <Kbd>⌥⇧⌘V</Kbd> | one copy on every artboard, at the same offset from the artboard's corner as the original had from its own |
+| <Click><Ui kind="menu">Edit</Ui><Ui>Paste without Formatting</Ui></Click> | <Kbd>⌥⌘V</Kbd> | as Paste, but pasted text drops its character and paragraph styles and takes the default style |
+
+Paste in Front and Paste in Back are the quickest way to stack a duplicate exactly over or under the original: copy
+a curve, paste it in back, and give the copy a wider white stroke to make the curve stand out where it crosses
+others. Paste on All Artboards puts a logo, a page number or a panel label in the same corner of every slide or
+panel.
+
+The pasted objects are selected, so they can be moved straight away. The menu items are dimmed while the clipboard
+holds nothing that can be pasted.
+
+## What a paste brings along
+
+Pasting brings the resources the objects use: placed images, symbols, patterns, global and spot swatches, gradient
+swatches, graphic styles, character and paragraph styles and brushes. A resource the document already has under the
+same name is reused. When a swatch of the same name has a different colour in this document, Splinx asks whether
+the pasted objects should take the document's colour or bring theirs in under a new name. With **Paste Remembers
+Layers** on (in the Layers panel's menu) the objects go back into layers of the same names as the ones they were
+copied from, which are created when missing; off, they go into the current layer.
+
+Content copied in another application is converted on paste: SVG, PDF and EMF drawings become editable paths, text
+becomes point type, and a bitmap becomes a placed image.
+
+## See also
+
+- [Layers and groups](/docs/guide/arranging/layers)
+- [Selecting](/docs/guide/arranging/selecting)
+- [Preferences](/docs/guide/workspace/preferences)
+- Commands: [edit](/docs/reference/commands/edit), [clipboard](/docs/reference/commands/clipboard)

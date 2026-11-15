@@ -1,0 +1,121 @@
+---
+title: "New documents and document settings"
+description: "The New Document dialog and its presets, Document Setup (units, bleed, transparency grid, type), File Info, the colour mode and colour management settings."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Every document has settings that apply to all of its art: its size and number of artboards when it is created, the
+units and bleed, how transparency and type are handled, the colour mode, and the descriptive information stored
+with it. This page covers the dialogs that set them.
+
+## The New Document dialog
+
+<Click><Ui kind="menu">File</Ui><Ui>New…</Ui></Click> (<Kbd>⌘N</Kbd>), or <Ui icon="plus">New</Ui> on Home, opens
+the New Document dialog. For a figure of a standard paper size, the **Blank** sizes on
+[Home](/docs/get-started/home-and-templates#recent-files-and-blank-pages) are quicker; the dialog is for everything
+else.
+
+<Steps>
+<Step>
+Pick a category tab: **Recent** (the sizes you used last), **Saved** (your own presets), **Mobile**, **Web**,
+**Print**, **Film & Video**, **Art & Illustration**, **Branding** or **Social**, then a preset card. Every card shows
+its size.
+</Step>
+<Step>
+Adjust the **Preset Details** on the right: the <Ui kind="field">Name:</Ui>, <Ui kind="field">Width:</Ui> and
+<Ui kind="field">Height:</Ui> with the <Ui kind="option">Units:</Ui>, the <Ui kind="option">Orientation:</Ui>
+(portrait or landscape), the number of **Artboards**, the <Ui kind="field">Bleed:</Ui> (one value for all sides
+while the link is on) and the <Ui kind="option">Background Contents:</Ui>: **White** (raster exports are white behind
+the art) or **Transparent**.
+</Step>
+<Step>
+<Ui>Advanced Options</Ui> adds the <Ui kind="option">Color Mode</Ui> (RGB, or CMYK for print: the document then
+starts with CMYK swatches and keeps colours in CMYK), the <Ui kind="option">Raster Effects</Ui> resolution (72, 150
+or 300 ppi; see [Raster resolution](/docs/guide/colour-and-look/effects#raster-resolution)) and the
+<Ui kind="option">Preview Mode</Ui> (**Default**, **Pixel**, which turns on Pixel Preview, or **Overprint**).
+</Step>
+<Step>
+Click <Ui>Create</Ui>, or <Ui>Close</Ui> to leave without a document.
+</Step>
+</Steps>
+
+Changing any detail turns the preset into **Custom**. <Ui icon="save">Save Preset</Ui> next to the name keeps the
+current details as a preset under the **Saved** tab. <Ui>More Settings</Ui> shows the same fields as one form, with
+what only it has: the artboard layout (grid by row or by column, a single row or column), the
+<Ui kind="field">Spacing:</Ui> between artboards and the number of <Ui kind="field">Columns:</Ui>, and
+<Ui kind="option">Change to Right-to-Left Layout</Ui>. <Ui>Templates…</Ui> opens
+<Click><Ui kind="menu">File</Ui><Ui>New from Template…</Ui></Click> instead.
+
+## Document Setup
+
+<Click><Ui kind="menu">File</Ui><Ui>Document Setup…</Ui></Click> (<Kbd>⌥⌘P</Kbd>) changes the settings of the open
+document. OK applies all changes as one undo step. The dialog has three tabs.
+
+**General**
+
+- <Ui kind="option">Units:</Ui> the document's unit for rulers, fields and dialogs.
+- <Ui kind="field">Bleed:</Ui> how far art may run past the artboard edges for print, per side (see
+  [Marks and bleed](/docs/guide/files-and-export/print#marks-and-bleed)).
+- <Ui>Edit Artboards</Ui> applies the dialog and switches to the Artboard tool, to resize or add artboards by
+  dragging.
+- <Ui kind="option">Show Images in Outline Mode</Ui>: placed images stay visible (as images) when the view shows
+  outlines only.
+- <Ui kind="option">Highlight Substituted Fonts</Ui> and <Ui kind="option">Highlight Substituted Glyphs</Ui> mark,
+  on the canvas, text whose font is missing and characters that another font has to supply.
+
+**Transparency**
+
+- **Transparency Grid**: the <Ui kind="option">Grid Size:</Ui> (small, medium or large) and
+  <Ui kind="option">Grid Colors:</Ui> (Light, Medium, Dark, a few hues, or two colours of your own) of the
+  checkerboard that <Click><Ui kind="menu">View</Ui><Ui>Show Transparency Grid</Ui></Click> draws behind
+  transparent art.
+- <Ui kind="option">Simulate Colored Paper</Ui>: the canvas is tinted with the first grid colour, as if printed on
+  paper of that colour; see-through art blends with it.
+- **Export and Clipboard Transparency Flattener Settings**: the flattener <Ui kind="option">Preset:</Ui> used when
+  transparency has to be flattened on export or copy, and <Ui kind="option">Discard White Overprint in Output</Ui>,
+  which drops overprint from white objects (a white overprinting object would otherwise vanish in print).
+
+**Type**
+
+- <Ui kind="option">Language:</Ui> the language for hyphenation and the default quotes, with the
+  <Ui kind="option">Double Quotes:</Ui> and <Ui kind="option">Single Quotes:</Ui> characters.
+  <Ui kind="option">Use Typographer's Quotes</Ui> turns straight quotes typed into the document into these.
+- **Options**: the <Ui kind="field">Size</Ui> and <Ui kind="field">Position</Ui> of <Ui kind="field">Superscript:</Ui>
+  and <Ui kind="field">Subscript:</Ui> as percentages of the font size, and the size of <Ui kind="field">Small Caps:</Ui>.
+- <Ui kind="option">Export:</Ui> **Preserve Text Editability** (text stays text in SVG) or **Preserve Text
+  Appearance** (text becomes outlines).
+
+## Colour mode and colour management
+
+<Click><Ui kind="menu">File</Ui><Ui>Document Color Mode</Ui></Click> switches a document between **RGB Color** and
+**CMYK Color**: work for screens in RGB, for print in CMYK. The colours of the art are converted.
+
+<Click><Ui kind="menu">Edit</Ui><Ui>Color Settings…</Ui></Click> (<Kbd>⇧⌘K</Kbd>) and
+<Click><Ui kind="menu">Edit</Ui><Ui>Assign Profile…</Ui></Click> open the colour management settings in the
+Separations Preview panel. **Color Settings** chooses the working spaces, the RGB and CMYK profiles that new and
+untagged documents use, the rendering intent for conversions between them, and black point compensation.
+**Assign Profile** tags the open document with an RGB or CMYK profile, or none, without changing any colour's
+numbers: the same numbers then show as the colours that profile defines.
+
+## File Info
+
+<Click><Ui kind="menu">File</Ui><Ui>File Info…</Ui></Click> stores a description of the document with it. SVG
+exports with metadata, PDF and PNG files carry it, so a figure keeps its author and licence when it travels.
+
+- <Ui kind="field">Document Title:</Ui>, <Ui kind="field">Author:</Ui> and <Ui kind="field">Author Title:</Ui>,
+  a <Ui kind="field">Description:</Ui> and a <Ui kind="field">Rating:</Ui> of up to five stars.
+- <Ui kind="field">Keywords:</Ui> type one and press <Kbd>↵</Kbd> or click <Ui>Add</Ui>; each becomes a chip with ×
+  to remove it. Several separated by commas are added at once.
+- **Copyright**: <Ui kind="option">Copyright Status:</Ui> (Unknown, Copyrighted or Public Domain), the
+  <Ui kind="field">Copyright Notice:</Ui> (for instance a licence such as CC BY 4.0) and the
+  <Ui kind="field">Copyright Info URL:</Ui>.
+- **Dates**: when the document was <Ui kind="field">Created:</Ui> and last <Ui kind="field">Modified:</Ui>
+  (read only).
+
+## See also
+
+- [Artboards](/docs/guide/arranging/artboards): sizes, several artboards per document
+- [Formats](/docs/guide/files-and-export/formats) and [Save and export options](/docs/guide/files-and-export/format-options)
+- [File commands](/docs/reference/commands/file): `file.new`, `file.newPresets`, `file.info`
+- [Document commands](/docs/reference/commands/document): `document.setup`

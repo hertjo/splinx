@@ -36,6 +36,37 @@ printing.
 <Click><Ui>Save Preset…</Ui></Click> keeps the settings under a name; <Click><Ui kind="menu">Edit</Ui><Ui>Print Presets…</Ui></Click>
 manages, imports and exports them.
 
+## The Print dialog, page by page
+
+The list at the left of the Print dialog holds seven pages of settings. Besides the paper and artboards above, they
+contain:
+
+- **General**: <Ui kind="field">Copies:</Ui> with <Ui kind="option">Collate</Ui> (each copy printed whole before the
+  next) and <Ui kind="option">Reverse Order</Ui>; <Ui kind="option">Skip Blank Artboards</Ui>;
+  <Ui kind="option">Transverse</Ui>, which turns the page a quarter turn on the paper; <Ui kind="option">Print Layers:</Ui>
+  **Visible & Printable Layers**, **Visible Layers** or **All Layers**; and the <Ui kind="option">Placement:</Ui> of the
+  art on the paper, a reference point with X and Y. Dragging the art in the preview moves it too; after the Print
+  Tiling tool has placed the pages, <Ui>Reset</Ui> places them by the setting again.
+- **Marks and Bleed**: see [Marks and bleed](#marks-and-bleed).
+- **Output**: <Ui kind="option">Mode:</Ui> **Composite** or **Separations**; <Ui kind="option">Emulsion:</Ui>
+  **Up (right reading)** or **Down (right reading)** and <Ui kind="option">Image:</Ui> **Positive** or
+  **Negative**, for film output; <Ui kind="option">Convert All Spot Colors to Process</Ui>. For separations,
+  **Document Ink Options** lists each ink with a box to print it or not, and its frequency and angle.
+- **Graphics**: <Ui kind="option">Automatic flatness</Ui>, or a <Ui kind="field">Flatness:</Ui> from 0.2 (smooth
+  curves) to 100 (fast), how finely curves are cut into lines; and the font <Ui kind="option">Download:</Ui>
+  **None**, **Subset** or **Complete**.
+- **Color Management**: the <Ui kind="option">Printer profile:</Ui> composite colours are converted to, the
+  <Ui kind="option">Rendering intent:</Ui> for colours the printer cannot reach, and
+  <Ui kind="option">Preserve CMYK Numbers</Ui>, which sends CMYK colours unchanged.
+- **Advanced**: the <Ui kind="field">Unprintable margin:</Ui>, the edge the printer cannot reach (dashed in the
+  preview); <Ui kind="option">Print as Bitmap</Ui>, each page as one image at the raster effects resolution, for
+  printers that struggle with complex vector art; and the overprint handling and flattener
+  <Ui kind="option">Preset:</Ui>.
+- **Summary**: every option that differs from the default, and warnings such as art outside the paper. When a
+  setting cannot be printed, the Print button says so and the Summary explains why.
+
+<Ui>Setup…</Ui> next to the printer opens the system's own settings of that printer.
+
 ## Scaling and tiling
 
 On the <Click><Ui kind="option">General</Ui></Click> page, <Click><Ui kind="field">Scaling</Ui></Click> sets how the art is sized on the paper:
@@ -78,6 +109,14 @@ Keep <Click><Ui kind="option">Use document bleed settings</Ui></Click> on, or en
 The marks sit outside the bleed, drawn in Registration so they appear on every printing plate. Save PDF has the
 same page (**Marks and Bleeds**) for a PDF that goes to the printer directly.
 
+Marks can also be part of the artwork, for a poster or a card laid out on a larger sheet:
+<Click><Ui kind="menu">Object</Ui><Ui>Create Trim Marks</Ui></Click> draws trim marks around the selected objects,
+or around every artboard when nothing is selected. They are ordinary 0.3 pt lines in the Registration colour, 18 pt
+long and set 9 pt off the corner, one group per object or artboard, so they print on every plate and can be moved or
+deleted like other art. With the **Use Japanese Crop Marks** preference on, the marks are the Japanese style: double
+lines at the trim and bleed edges, with centre marks. [Effect › Crop Marks](/docs/guide/colour-and-look/effects#crop-marks) adds the same marks as a live effect
+that follows the object.
+
 ## Separations and the flattener
 
 Commercial printing uses one plate per ink. Before sending a file, check what each plate will carry:
@@ -94,12 +133,85 @@ in the Print dialog: one page per ink, with its screen frequency and angle.
 </Step>
 </Steps>
 
+### The Separations Preview panel
+
+The Separations Preview panel gathers everything about how colours will come out: the ink plates, the colour
+management settings, and the soft proof.
+
+- **Overprint Preview (separations)** at the top switches the plate view on. The list below then shows **CMYK** and
+  each ink, spot colours marked **(spot)**. Click a plate's eye to hide or show it, <Kbd>⌥</Kbd>-click it to see that
+  plate alone, and click the eye beside **CMYK** (<Ui icon="eye">Show all plates</Ui>) to show them all again.
+- **Color Settings**: the working **RGB:** and **CMYK:** profiles, the rendering **Intent:** used when colours are
+  converted between them, and **Use Black Point Compensation**, which maps the darkest black of one profile onto the
+  darkest black of the other so that shadows keep their detail. **Load Profile…** adds an ICC profile file (`.icc`,
+  `.icm`), such as the one a print shop sends. **Gamut Check** counts the colours that the CMYK profile cannot print,
+  and **Assign:** tags this document with a CMYK profile of its own (or the working one).
+- **Proof Setup**: the device or reader to simulate (the same list as
+  [View › Proof Setup](/docs/guide/workspace/viewing#proofing-colours)), **Proof Colors** to draw the canvas through
+  it, **Simulate Paper** to show the paper's own white and the ink's darkest black as they would print (for CMYK
+  targets), and **Overprint Preview**, which shows overprinted inks mixing as they would on press.
+
+The panel menu has **Overprint Preview**, **Proof Colors** and **Show All Plates**.
+
 Transparency (opacity, blend modes, soft shadows) has to be **flattened** for PDF 1.3, PDF/X-1a, PDF/X-3 and
 PostScript: overlapping see-through art is cut into opaque pieces, and some areas may be rasterised.
 <Click><Ui kind="menu">Window</Ui><Ui icon="eye">Flattener Preview</Ui></Click> highlights what a preset would
 rasterise or outline before you print; <Click><Ui kind="menu">Edit</Ui><Ui>Transparency Flattener Presets…</Ui></Click>
 manages the presets (High, Medium and Low Resolution, and your own). The print dialog's
 <Click><Ui kind="option">Advanced</Ui></Click> page chooses the preset and how overprints print.
+
+To flatten part of a document yourself, for a file that goes to an old print workflow, select the art and choose
+<Click><Ui kind="menu">Object</Ui><Ui>Flatten Transparency…</Ui></Click>. Overlapping see-through objects become
+one group of flat-colour pieces, plus images where gradients, meshes or raster effects are involved. The options:
+
+- <Ui kind="option">Preset:</Ui> a built-in or saved preset; choosing one fills in the rest.
+- <Ui kind="option">Raster/Vector Balance:</Ui> from **Rasters** (everything becomes pixels) to **Vectors** (as much
+  as possible stays vector).
+- <Ui kind="field">Line Art and Text Resolution:</Ui> and <Ui kind="field">Gradient and Mesh Resolution:</Ui>, for
+  the parts that are rasterised.
+- <Ui kind="option">Convert All Text to Outlines</Ui> and <Ui kind="option">Convert All Strokes to Outlines</Ui>, so
+  that text and strokes keep a constant look across the flattened pieces.
+- <Ui kind="option">Clip Complex Regions</Ui>: images are clipped to the outlines of the regions rather than to
+  rectangles, which avoids visible seams where vector and raster pieces meet.
+- <Ui kind="option">Anti-alias Rasters</Ui>, <Ui kind="option">Preserve Alpha Transparency</Ui> (the result keeps its
+  overall transparency instead of being composited over white) and
+  <Ui kind="option">Preserve Overprints and Spot Colors</Ui>.
+
+<Ui kind="option">Preview</Ui> is off at first, because flattening complex art takes a while. <Ui>Save Preset…</Ui>
+keeps the options under a name.
+
+<Click><Ui kind="menu">Edit</Ui><Ui>Transparency Flattener Presets…</Ui></Click> lists the presets, the built-in ones
+in brackets and read only. Selecting a saved preset shows its name and options beside the list, and changes there
+are saved at once. <Ui>New</Ui> makes an editable copy of the selected preset; <Ui>Delete</Ui>, <Ui>Import…</Ui> and
+<Ui>Export…</Ui> manage preset files. The Print Presets and PDF Presets dialogs
+(<Click><Ui kind="menu">Edit</Ui><Ui>Print Presets…</Ui></Click>) work the same way, with <Ui>New…</Ui> and
+<Ui>Edit…</Ui> opening the Print or Save PDF dialog to edit the preset, and the differences from the default shown
+beside the list.
+
+To check a document before flattening it:
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">Window</Ui><Ui icon="eye">Flattener Preview</Ui></Click> and click <Click><Ui>Refresh</Ui></Click>:
+the panel shows a grey picture of the art as it is now.
+</Step>
+<Step>
+Choose what to highlight in red: **Rasterized Complex Regions** (areas that will become pixels), **Transparent
+Objects**, **All Affected Objects**, **Expanded Patterns**, **Outlined Strokes**, **Outlined Text**, **All Rasterized
+Regions**, or **None (Color Preview)** for the flattened colours alone.
+</Step>
+<Step>
+Set <Ui kind="option">Overprints:</Ui> (**Preserve**, **Simulate** or **Discard**) and the <Ui kind="option">Preset:</Ui>.
+**Show Options** in the panel menu opens the preset's settings in the panel, to try changes; **Save Transparency
+Flattener Preset…** keeps them as a preset of your own.
+</Step>
+<Step>
+Look closer: click the preview to zoom in, <Kbd>⌥</Kbd>-click to zoom out, drag to pan, double-click (or **Fit in
+Window** in the menu) to see it all.
+</Step>
+</Steps>
+
+The picture is a snapshot: when the document changes, the panel says so, and **Refresh** takes a new one.
 
 ## Package a document with its files
 

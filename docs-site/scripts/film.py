@@ -27,16 +27,26 @@ ARROW = [(0, 0), (0, 17), (4.2, 13.2), (7.2, 20), (9.8, 18.8), (6.9, 12.2), (12.
 
 
 def pointer(scale: float) -> Image.Image:
+    """The pointer, drawn 4x larger and scaled down: a white arrow inside one clean dark outline, on a soft
+    shadow (wide outlines drawn directly come out with stray inner edges that read as a second pointer)."""
     k = scale * 1.15
     pad = 6 * k
     w, h = int(14 * k + 2 * pad), int(22 * k + 2 * pad)
+    S = 4
+    pts = [((pad + x * k) * S, (pad + y * k) * S) for x, y in ARROW]
+    mask = Image.new("L", (w * S, h * S), 0)
+    ImageDraw.Draw(mask).polygon(pts, fill=255)
+    ring = max(5, round(2.4 * k * S)) | 1
+    outer = mask.filter(ImageFilter.MaxFilter(ring))
+    big = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
+    big.paste((22, 20, 60, 255), (0, 0), outer)
+    big.paste((255, 255, 255, 255), (0, 0), mask)
+    arrow = big.resize((w, h), Image.LANCZOS)
+    # a soft, close shadow under it
+    sh = outer.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.8 * k))
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pts = [(pad + x * k, pad + y * k) for x, y in ARROW]
-    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).polygon([(x + 1.2 * k, y + 1.8 * k) for x, y in pts], fill=(10, 10, 30, 90))
-    im.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(1.6 * k)))
-    d = ImageDraw.Draw(im)
-    d.polygon(pts, fill=(255, 255, 255, 255), outline=(22, 20, 60, 255), width=max(1, round(1.3 * k)))
+    im.paste((10, 10, 30, 255), (round(0.4 * k), round(0.8 * k)), sh.point(lambda v: v * 70 // 255))
+    im.alpha_composite(arrow)
     return im, pad
 
 
