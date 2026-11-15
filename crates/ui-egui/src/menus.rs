@@ -1514,7 +1514,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             }
             None => Err("brightness must be system|light|dark".into()),
         },
-        "window.newWindow" => Err("multiple windows land with M11.5".into()),
+        "window.newWindow" => Err("New Window isn't supported yet: each document opens as a tab in this window".into()),
         "window.nextDocument" | "window.previousDocument" => {
             let n = app.session.documents().len();
             if n == 0 {
@@ -2831,7 +2831,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
         (
             "Window",
             vec![
-                c("New Window", "window.newWindow"),
+                // Not supported yet: shown disabled, with a tooltip, rather than failing.
+                todo("New Window"),
                 c("Next Document", "window.nextDocument"),
                 c("Previous Document", "window.previousDocument"),
                 sub("Arrange", vec![todo("Cascade"), todo("Tile"), todo("Float in Window"), todo("Consolidate All Windows")]),
