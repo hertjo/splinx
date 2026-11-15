@@ -30,6 +30,9 @@ pub struct MenuState {
     pub slices_hidden: bool,
     /// View → Lock Slices.
     pub slices_locked: bool,
+    /// The last search of Find and Replace or Find Next: (find, matchCase, wholeWord), which Find
+    /// Next from the menu repeats.
+    pub last_find: Option<(String, bool, bool)>,
 }
 
 pub fn specs() -> Vec<CommandSpec> {
