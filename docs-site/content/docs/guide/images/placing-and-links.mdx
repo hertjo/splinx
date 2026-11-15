@@ -1,12 +1,84 @@
 ---
 title: "Placing and links"
-description: "Placing images, PDFs and SVGs"
+description: "Bring micrographs, photographs, PDFs and SVGs into a figure, linked to their files or embedded, and keep them up to date with the Links panel."
 ---
 
-<Clip name="images-placing-and-links" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Placing images, PDFs and SVGs
-- Linked versus embedded files, the Links panel
-- Updating and relinking
-</Planned>
+Figures combine drawn artwork with images from elsewhere: micrographs, gel photographs, rendered simulations,
+plots made in another program. **Placing** brings them in. A raster image can be **linked**, so the document keeps
+the file's path and shows the file's current pixels, or **embedded**, so the pixels live inside the document. The
+**Links** panel lists every image, shows its resolution at the size you placed it, and updates, relinks or embeds
+it.
+
+<Clip name="guide-images-placing-and-links" caption="Opening the Links panel from the command palette and selecting a linked micrograph to see its link info." />
+
+## Place a file
+
+<Steps>
+<Step>
+Choose the file: <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click> (<Kbd>⇧⌘P</Kbd>) and pick one or more files.
+</Step>
+<Step>
+In the **Place** dialog, choose whether raster images are **Link**ed or embedded, whether the file
+goes onto a locked **Template** layer (for tracing over a sketch), or whether it should **Replace** the selected
+object.
+</Step>
+<Step>
+The pointer carries the file: <Click><Ui kind="canvas">click</Ui></Click> to place it at 100 % with its top-left corner there,
+or <Click><Ui kind="canvas">drag</Ui></Click> a rectangle to fit it inside. With several files, each click places the next.
+</Step>
+</Steps>
+
+Raster images (PNG, JPEG, TIFF and the other common formats) come in at their physical size, from the resolution stored in the
+file, else 72 pixels per inch. Vector files are placed as editable artwork: SVG, PDF and `.ai` pages, EPS, DXF
+drawings, EMF and WMF, and other Splinx documents arrive as one group, with the images, symbols and swatches they
+use. A `.txt` file becomes area type.
+
+## The Links panel
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="link">Links</Ui></Click>, or from the command palette:
+<Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui><Ui kind="option">Panel: Links</Ui></Click>.
+</Step>
+<Step>
+Click an image in the list to select it on the canvas and show its **Link Info**: name, format, colour space,
+location, the file's **PPI**, the **Effective PPI** at its placed size, pixel dimensions, scale and rotation.
+</Step>
+</Steps>
+
+**Effective PPI** is the number to watch for print: a micrograph scaled up until its effective resolution falls
+below about 300 pixels per inch will look soft in a journal. The list can be filtered to show only missing,
+modified or embedded images, and sorted by name, kind or status. With an image selected, the Inspector's
+**Linked File** section shows the same information with **Embed**, **Edit Original** and **Links** buttons.
+
+<PyExample file="images-placing-and-links" title="Placing a linked and an embedded image from Python" alt="A green fluorescence micrograph placed twice: large and linked to field-07.png, smaller and embedded" />
+
+`file.place` takes `link=True` to keep the file's path, and `rect` to fit the image inside a box. `links.list`
+returns every image with its status. `sx.image` places a NumPy array, embedded.
+
+## Update, relink and embed
+
+A linked image is checked against its file. When the file changes on disk (you re-exported the plot, or adjusted
+the micrograph's contrast), its status becomes **Modified**; when the file cannot be found, **Missing**.
+
+- **Update Link** reads the file again. The image keeps its position and size on the page.
+- **Relink…** points the image at another file, for example the next field of view, keeping its bounds;
+  **Relink to Folder…** finds every missing image by name in a folder you choose, which repairs a document after
+  its images were moved.
+- **Edit Original** (also <Click><Ui kind="menu">Edit</Ui><Ui>Edit Original</Ui></Click>) opens the file in the system's
+  default program for its type; edits saved there show after **Update Link**.
+- **Embed Image(s)** keeps the pixels in the document and drops the link, for sending a single self-contained file.
+  **Unembed…** writes an embedded image to a file and links to it.
+- **Placement Options…** decides what happens to the image's frame when a relinked file has a different size or
+  aspect: keep the transforms, keep the bounds, use the file's dimensions, or fit or fill the old bounds.
+
+When a document is opened and a linked file is missing, Splinx also looks for it next to the document and by name
+in its folder, and shows a saved low-resolution preview until it is found.
+
+## See also
+
+- Command reference: [file](/docs/reference/commands/file) (`file.place`, `file.place.info`),
+  [links](/docs/reference/commands/links) and [image](/docs/reference/commands/image).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.image`) and [`splinx.svgin`](/docs/python/core/svgin) for SVG drawn into a figure script.

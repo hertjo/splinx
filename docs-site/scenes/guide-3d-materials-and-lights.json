@@ -1,0 +1,124 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 320
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 70,
+    "y": 80,
+    "width": 160,
+    "height": 160,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "effect.apply",
+   {
+    "effect": "threeD.inflate",
+    "params": {
+     "depth": 80
+    }
+   }
+  ],
+  [
+   "window.panel",
+   {
+    "panel": "threeD"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.5
+  },
+  {
+   "drag": [
+    [
+     671,
+     200
+    ],
+    [
+     671,
+     330
+    ]
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "drag": [
+    [
+     534,
+     330
+    ],
+    [
+     600,
+     345
+    ]
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": [
+    595,
+    563
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Studio"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "drag": [
+    [
+     668,
+     370
+    ],
+    [
+     668,
+     520
+    ]
+   ]
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    595,
+    238
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Metal"
+  },
+  {
+   "wait": 1.2
+  }
+ ]
+}

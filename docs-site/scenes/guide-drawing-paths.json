@@ -1,0 +1,69 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.star",
+   {
+    "cx": 240,
+    "cy": 150,
+    "radius1": 80,
+    "radius2": 40,
+    "points": 5,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": "Offset Path#2"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "key": "Cmd+A"
+  },
+  {
+   "type": "12 pt"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Miter"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Round"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

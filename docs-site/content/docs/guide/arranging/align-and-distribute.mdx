@@ -1,12 +1,74 @@
 ---
 title: "Align and distribute"
-description: "Align to selection, key object, artboard"
+description: "Line objects up with each other, a key object or the artboard; spread them evenly or at an exact spacing; lay connected diagrams out automatically."
 ---
 
-<Clip name="arranging-align-and-distribute" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Align to selection, key object, artboard
-- Distribute spacing
-- Auto-layout
-</Planned>
+Aligned edges and equal gaps are what make a figure look composed rather than assembled: panel labels on one
+baseline, boxes of a flowchart on one centre line, legend entries at an even pitch. The align commands move the
+selected objects so that an edge or centre lines up; the distribute commands space them evenly.
+
+<Clip name="guide-arranging-align-and-distribute" caption="Four shapes aligned on their vertical centres, then distributed by their horizontal centres." />
+
+## Aligning
+
+<Steps>
+<Step>
+Select two or more objects. The task bar shows <Ui icon="sx-al-hcenter">Align</Ui>.
+</Step>
+<Step>
+Open the align options: <Click><Ui icon="sx-al-hcenter">Align</Ui></Click> in the task bar, or
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-align">Align</Ui></Click>.
+</Step>
+<Step>
+Under <Ui kind="option">Align Objects:</Ui> click one of <Ui icon="sx-al-left">Horizontal Align Left</Ui>,
+<Ui icon="sx-al-hcenter">Horizontal Align Center</Ui>, <Ui icon="sx-al-right">Horizontal Align Right</Ui>,
+<Ui icon="sx-al-top">Vertical Align Top</Ui>, <Ui icon="sx-al-vcenter">Vertical Align Center</Ui> or
+<Ui icon="sx-al-bottom">Vertical Align Bottom</Ui>.
+</Step>
+</Steps>
+
+The same six buttons sit in the Inspector's Align section whenever something is selected, and in
+<Click><Ui kind="menu">Object</Ui><Ui>Align</Ui></Click>.
+
+## What to align to
+
+<Ui kind="option">Align To:</Ui> decides the reference:
+
+- <Ui icon="sx-alignto-selection">Align to Selection</Ui>: the bounding box of all selected objects (the default).
+- <Ui icon="sx-alignto-key">Align to Key Object</Ui>: one of the selected objects, the key, stays put and the others
+  align to it. The key is set with the `select.key` command; <Ui>Cancel Key Object</Ui> in the Align menu clears it.
+- <Ui icon="sx-alignto-artboard">Align to Artboard</Ui>: the artboard's edges or centre, to centre a figure on its
+  page or put a label in a corner.
+
+Strokes count as part of an object's size when **Use Preview Bounds** is on (in the Align panel's menu); off, only the
+geometry counts.
+
+## Distributing
+
+<Ui kind="option">Distribute Objects:</Ui> spaces the selected objects so that their left edges, centres or right
+edges (or tops, centres or bottoms) are equally far apart: <Ui icon="sx-dist-top">Vertical Distribute Top</Ui>,
+<Ui icon="sx-dist-vcenter">Vertical Distribute Center</Ui>, <Ui icon="sx-dist-bottom">Vertical Distribute Bottom</Ui>,
+<Ui icon="sx-dist-left">Horizontal Distribute Left</Ui>, <Ui icon="sx-dist-hcenter">Horizontal Distribute Center</Ui>
+and <Ui icon="sx-dist-right">Horizontal Distribute Right</Ui>. The outermost objects stay where they are.
+
+<Ui kind="option">Distribute Spacing:</Ui> makes the **gaps** equal instead, which is usually what objects of
+different sizes need. <Ui icon="sx-dist-vspace">Vertical Distribute Space</Ui> and
+<Ui icon="sx-dist-hspace">Horizontal Distribute Space</Ui> use the spacing in the field beside them; with a key
+object, that exact gap is laid out from it.
+
+<PyExample file="arranging-align-and-distribute" title="Centre a row and space it evenly" />
+
+## Auto-layout
+
+When three or more objects are joined by connectors (a flowchart, a pipeline, a tree), the task bar offers
+<Ui icon="dt-layout">Auto-layout</Ui>: it arranges them by their connections, in layers from top to bottom, with even
+gaps. `diagram.layout` does the same from code, with `kind` (`layered`, `tree`, `force`), `direction` and the gaps.
+
+## See also
+
+- [Object commands](/docs/reference/commands/object) (`object.align`, `object.distribute`, `object.distributeSpacing`)
+- [Select commands](/docs/reference/commands/select) (`select.key`)
+- [Diagram commands](/docs/reference/commands/diagram) (`diagram.layout`)
+- [`splinx.layout`](/docs/python/core/layout)

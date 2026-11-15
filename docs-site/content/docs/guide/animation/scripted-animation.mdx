@@ -1,11 +1,73 @@
 ---
 title: "Animation from scripts"
-description: "Frames from Python (`splinx.anim`)"
+description: "Write an animation in Python (a scene of time, or a sequence of transitions), run it in the Script panel, scrub and play its frames, and drive figures with live sliders."
 ---
 
-<Clip name="animation-scripted-animation" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Frames from Python (`splinx.anim`)
-- Live parameters while you edit
-</Planned>
+When motion follows an equation, a simulation or a data set, it is easier to write than to key. A Python script
+describes the animation with the `splinx.draw` functions and `sx.Anim`, either as a **scene**, a function that
+draws one moment of time, or as a **sequence** of transitions (`sx.play`, `sx.wait`). Run in the **Script** panel,
+every frame is kept on a playback strip you can scrub and play, and the same script exports to video unchanged.
+
+<Clip name="guide-animation-scripted-animation" caption="A scripted travelling wave in the Script panel, scrubbed through on its playback strip." />
+
+## Write a scene of time
+
+A scene is a function `scene(t)` that draws the picture at time $t$, which runs from 0 to 1 over the animation
+(and wraps round when it loops). Everything in it can depend on $t$: positions, colours, a curve's phase, a
+simulation's state.
+
+<PyExample file="animation-scripted-animation-scene" title="A travelling wave and a buoy" />
+
+`sx.Anim(name, W, H, scene=scene, duration=3, fps=24)` makes the animation; `.mp4()` renders it, `.preview()` sends
+its frames to the app. Without `scene=`, `sx.Anim` plays the sequence built with `sx.play` and `sx.wait`, as on
+[Motion and morphing](/docs/guide/animation/motion).
+
+## Run it in the Script panel
+
+<Steps>
+<Step>
+Open the panel: <Click><Ui kind="tab">Script</Ui></Click> in the panel dock, or
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>.
+</Step>
+<Step>
+Write or open the script: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Open Script…</Ui></Click>,
+or the folder button in the panel's header.
+</Step>
+<Step>
+Run it: <Click><Ui kind="button">Run</Ui></Click> or <Kbd>⌘↩</Kbd>. With <Click><Ui kind="button">○ Live</Ui></Click>
+on, it runs again whenever you save or pause typing.
+</Step>
+<Step>
+Under the editor the **Script playback** strip appears: play and pause, loop, the playback speed (**1×**), a
+scrubber over the frames and the frame counter. Drag the scrubber to any moment; the canvas shows that frame at
+once, without running the script again.
+</Step>
+</Steps>
+
+The frames are drawn into a document named after the animation, so the canvas shows real objects: select one and
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Show Source Line</Ui></Click> (<Kbd>⌥⌘L</Kbd>)
+puts the editor on the line of the script that drew it. The timeline holds up to 5,400 frames (three minutes
+at 30 fps). For a fast check while you work, a quick preview (`sx.quick()`) records every third frame at half
+resolution.
+
+## Live parameters
+
+A script can declare its own controls. `sx.slider(name, lo, hi, default)`, `sx.checkbox(name, default)`,
+`sx.param(...)` and `sx.color(name, hex)` return their value; run from the Script panel, each becomes a control in
+the panel's **Parameters** strip, and moving it runs the script again with the new value. **Reset** goes back to
+the script's defaults.
+
+<Shot name="guide-animation-scripted-animation-params" alt="The Script panel with a damping slider and an envelope switch under the code, and the damped oscillation on the canvas" caption="A slider and a checkbox declared by the script, in the Parameters strip." />
+
+<PyExample file="animation-scripted-animation-sliders" title="A damped oscillation with a slider and a checkbox" />
+
+Run outside the app, the controls take their defaults, so the same script still renders a figure or a video. The
+values you set in the panel are kept per script.
+
+## See also
+
+- Python: [Export](/docs/python/animation/anim-export) (`Anim`), [Timeline](/docs/python/animation/anim-timeline) (`play`, `wait`, `Value`), [Params](/docs/python/core/params) (`slider`, `checkbox`)
+- [Exporting video](/docs/guide/animation/export-video) from the Script panel
+- [Long timelines](/docs/guide/explainer-video/long-timeline) for scenes, slides and segments

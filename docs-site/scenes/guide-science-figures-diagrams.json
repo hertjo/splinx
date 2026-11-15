@@ -1,0 +1,103 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "shape.rectangle",
+      {
+        "x": 40,
+        "y": 100,
+        "width": 90,
+        "height": 50,
+        "radius": 8,
+        "appearance": {
+          "fill": "#E7ECFB",
+          "stroke": "#3B5BDB",
+          "width": 1
+        }
+      }
+    ],
+    [
+      "shape.rectangle",
+      {
+        "x": 250,
+        "y": 60,
+        "width": 90,
+        "height": 50,
+        "radius": 8,
+        "appearance": {
+          "fill": "#FDEBDD",
+          "stroke": "#E8590C",
+          "width": 1
+        }
+      }
+    ],
+    [
+      "select.none",
+      {}
+    ]
+  ],
+  "steps": [
+    {
+      "click": "Search commands, tools and panels\u2026"
+    },
+    {
+      "type": "Connector"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Connector Tool"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "drag": [
+        [
+          164,
+          284
+        ],
+        [
+          494,
+          222
+        ]
+      ]
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": [
+        45,
+        538
+      ]
+    },
+    {
+      "drag": [
+        [
+          520,
+          230
+        ],
+        [
+          540,
+          420
+        ]
+      ]
+    },
+    {
+      "wait": 1.0
+    }
+  ]
+}

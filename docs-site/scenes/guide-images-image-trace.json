@@ -1,0 +1,70 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "file.place",
+      {
+        "path": "scenes/assets/cells.png",
+        "link": false,
+        "rect": [
+          15,
+          50,
+          225,
+          150
+        ]
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "click": "Image Trace"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": "Default"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "6 Colors"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Trace"
+    },
+    {
+      "wait": 1.5
+    },
+    {
+      "click": "Expand"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "run": [
+        "select.none",
+        {}
+      ]
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

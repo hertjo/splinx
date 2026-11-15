@@ -1,11 +1,88 @@
 ---
 title: "Preferences"
-description: "Units, label size, theme and language"
+description: "Units, theme, language and interface size; the document's label size and how it is chosen; performance, the Python interpreter and storage."
 ---
 
-<Clip name="workspace-preferences" />
+Preferences apply to the app as a whole rather than to one document: the units lengths are shown in, the theme,
+the size of the interface, how much memory and processor time drawing may use, and where scripts find Python.
+They are kept between sessions. A few settings that a figure depends on belong to the document instead, so that
+they travel with the file; this page says which.
 
-<Planned>
-- Units, label size, theme and language
-- Performance and storage
-</Planned>
+<Clip name="guide-workspace-preferences" caption="Preferences (⌘K): the Units category, then User Interface." />
+
+## Open Preferences
+
+<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui></Click> or <Click><Ui kind="menu">Splinx</Ui><Ui>Settings…</Ui></Click>
+(<Kbd>⌘K</Kbd>). Choose a category at the left, or step through them with
+<Click><Ui>Previous</Ui></Click> and <Click><Ui>Next</Ui></Click>; <Click><Ui>OK</Ui></Click> applies the changes.
+<Click><Ui>Reset Preferences</Ui></Click> returns every preference to its default (applied on OK).
+
+## Units
+
+<Click><Ui kind="option">Units</Ui></Click> sets the unit of each kind of length the interface shows and reads:
+
+| Preference | For |
+|---|---|
+| General | positions, sizes, artboards, rulers |
+| Stroke | stroke weights |
+| Type | type sizes and leading |
+| Numbers Without Units Are Points | a number typed without a unit is read as points |
+
+Points, picas, inches, millimetres, centimetres and pixels are available. For journal figures, millimetres for
+General and points for Stroke and Type match how journals state their limits (an 85 mm column, 7 pt type,
+0.5 pt lines). Any field also accepts a value with its unit, such as `85 mm`, whatever the preference says. A
+document has units of its own as well (the Inspector's **Units** with nothing selected, or
+<Click><Ui kind="menu">File</Ui><Ui>Document Setup…</Ui></Click>); changing the General preference sets them for
+the active document too.
+
+## Label size
+
+The **label size** is the type size that labels, legends, equations and Insert pieces are drawn at. It belongs to
+the document, not to Preferences. A venue's paper preset in <Click><Ui kind="menu">File</Ui><Ui>New…</Ui></Click>
+sets it (8 pt for an ACM, IEEE or ICML column, 9 pt for their full width, 11 pt for a Beamer slide, 28 pt for an
+A0 poster). Otherwise it follows the size of the first artboard: with $s$ its shorter side in points,
+
+$$
+u = \tfrac{1}{2}\,\operatorname{round}\!\Big(2 \cdot \min\big(\max(0.55\sqrt{s},\ 6),\ 72\big)\Big)\ \text{pt},
+$$
+
+about 7 pt for a column figure, 14 pt for a Letter page and 18 pt for a 1080p slide: type grows with the page, but
+more slowly than the page. With a text object or an equation selected, the contextual task bar's
+<Click><Ui icon="dt-type">Label Size</Ui></Click> brings it to the document's label size.
+
+## Theme, interface size and language
+
+<Click><Ui kind="option">User Interface</Ui></Click> holds:
+
+- **Theme**: System (follows the operating system's light or dark appearance), Light or Dark. The same choice is in
+  <Click><Ui kind="menu">Splinx</Ui><Ui>Theme</Ui></Click>.
+- **Canvas Color**: Match User Interface Brightness, or White, which keeps the pasteboard white in the dark theme.
+- **Scale** under UI Scaling: the size of the whole interface, from 0.75 to 2; useful on a projector or a large
+  screen. **Scale Cursor Proportional to UI** scales the pointer too.
+- **Open Documents As Tabs**, **Large Tabs** and **Auto-Collapse Iconic Panels**.
+- **Language**: Auto follows the system; the interface is in English for now.
+
+## Performance
+
+<Click><Ui kind="option">Performance</Ui></Click>: **GPU Performance** and the **Graphics Processor** to use
+(integrated, to save power, or discrete), **Animated Zoom**, the number of **History States** kept for undo, and
+**Render Threads** (−1 chooses automatically). **Real-time Drawing and Editing** redraws while you drag.
+
+## Python and storage
+
+<Click><Ui kind="option">Performance & Storage</Ui></Click> sets the **Python Interpreter** the Script panel runs
+(Auto finds one) and an extra **Python Package Folder**, the scratch disks, and an additional plug-ins folder.
+<Click><Ui kind="option">Storage</Ui></Click> shows how much space the caches, the Python environment and the
+agent workspace take on disk, measured in the background, with a button to clear each. Data Recovery has its own
+section under <Click><Ui kind="option">File Handling</Ui></Click> (see [Data recovery](/docs/guide/files-and-export/data-recovery)).
+
+<PyExample file="workspace-preferences" title="Millimetres for a journal column, from a script" alt="Three coloured rectangles in a strip 85 mm wide" />
+
+`prefs.list` returns every preference with its category, label, kind and value; `prefs.set` takes one key or
+several, and `prefs.reset` a category or everything. Lengths given to drawing commands are always points.
+
+## See also
+
+- Commands: [prefs](/docs/reference/commands/prefs), [document](/docs/reference/commands/document)
+- Python: [the client](/docs/python/core/client), [drawing](/docs/python/core/draw)
+- [Data recovery](/docs/guide/files-and-export/data-recovery)

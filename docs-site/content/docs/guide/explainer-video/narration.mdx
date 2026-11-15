@@ -1,12 +1,77 @@
 ---
 title: "Narration"
-description: "Writing a script per scene"
+description: "Write the narration line by line around the animation it accompanies, time it with a draft voice, then swap in your own recordings without retiming anything."
 ---
 
-<Clip name="explainer-video-narration" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Writing a script per scene
-- Draft voice for timing
-- Recording or importing your voice
-</Planned>
+Narration in Splinx is part of the script. Each sentence is a `with sx.voiceover(...)` block around the animation
+that goes with it, so words and pictures stay together when you rewrite either. Until you record, the computer's
+own voice reads the lines: you hear the pacing and see the timing at once, and when the recordings arrive every
+beat moves to fit them.
+
+<PyExample file="explainer-video-narration" title="Three lines, three beats, a draft voice" />
+
+The video carries the draft voice as its audio track. The Script panel's playback strip shows the same timing
+silently: the frames advance with the narration's length.
+
+## Write a script per scene
+
+Plan the video as beats, one idea each, and give every beat one sentence.
+
+<Steps>
+<Step>
+Write the drawing functions first: one function per element (`circle`, `radius`, `area` above), so a beat can
+bring each in, move it or take it away.
+</Step>
+<Step>
+Wrap each beat in its sentence: `with sx.voiceover(text="…") as d:` and play the beat's animations inside.
+`d` is the line's length in seconds; `duration=d` makes an animation last exactly as long as the sentence.
+</Step>
+<Step>
+Let the picture breathe: `sx.wait(0.5)` after a result, a longer hold before the end.
+</Step>
+<Step>
+Run it in the Script panel (<Kbd>⌘↩</Kbd>) and play or scrub the strip, then export (see
+[Exporting video](/docs/guide/animation/export-video)).
+</Step>
+</Steps>
+
+If an animation inside a block is shorter than its sentence, the picture holds until the sentence ends; if it is
+longer, the next sentence waits for it. Nothing needs timing by hand.
+
+## The draft voice
+
+Without a file, `sx.voiceover` speaks `text` with the computer's own voice: macOS's system voices, Windows'
+speech synthesizer, `espeak-ng` or `espeak` elsewhere. Each line is made once and kept in a cache by its text,
+voice and rate, so running the script again costs nothing.
+
+```python
+sx.narrator(rate=165)                   # every draft line from here on, in words per minute
+d = sx.audio_duration(sx.speak("A circle of radius r."))   # one line as an audio file, and its length
+```
+
+`sx.narrator` sets the voice (a name the system knows; `say -v '?'` lists them on macOS) and the rate (about 180 words a minute by default) for
+the lines after it; `voice=` and `rate=` on a single `voiceover` override them for one line. Use the draft to fix
+the pacing: a beat that feels rushed at the draft rate will feel rushed when you record it.
+
+## Record or import your voice
+
+Record each line as its own file, named after its beat (`vo/01-circle.m4a`, `vo/02-radius.m4a`, …), and give the
+file to the block, keeping the text for the captions:
+
+```python
+with sx.voiceover("vo/01-circle.m4a", "Take a circle.") as d:
+    sx.play(sx.Create(circle), duration=d)
+```
+
+The animation follows the recording's real length, so a slower or faster delivery needs no edits. Any format
+`ffmpeg` reads works (M4A, WAV, MP3, AIFF). `volume=` scales a line; `sx.sound(path)` plays a sound effect from
+the current moment without waiting for it, and `sx.Anim(..., audio="music.m4a")` lays a soundtrack under the whole
+video, all mixed into one audio track on export.
+
+## See also
+
+- Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export) (`audio`)
+- [Captions](/docs/guide/explainer-video/captions) from the same text
+- [Explainer video overview](/docs/guide/explainer-video) for how the clock follows the narration

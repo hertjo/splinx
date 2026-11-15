@@ -1,0 +1,48 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 300,
+    "height": 200
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "run": [
+    "view.actualSize",
+    {}
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Edit Artboards"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "drag": [
+    [
+     530,
+     200
+    ],
+    [
+     650,
+     330
+    ]
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

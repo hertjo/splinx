@@ -1,12 +1,82 @@
 ---
 title: "Formats"
-description: "The .splinx format"
+description: "The .splinx format, the files Splinx opens (SVG, PDF, EPS, DXF, EMF, images), copies in other formats and templates."
 ---
 
-<Clip name="files-and-export-formats" />
+A Splinx document is saved as a `.splinx` file, which keeps everything editable: layers, live effects, equations,
+3D solids, styles and the images it uses. Splinx also opens the files figures usually arrive in (PDF and SVG from
+plotting libraries, EPS from older papers, DXF from CAD, EMF from office documents, and plain images) as editable
+art, and writes copies in other formats without changing the original.
 
-<Planned>
-- The .splinx format
-- Opening SVG, PDF, EPS, DXF, EMF and images
-- Saving copies and templates
-</Planned>
+<Clip name="guide-files-and-export-formats" caption="The File menu: Save As…, Save a Copy… and Save as Template…." />
+
+## The .splinx format
+
+A `.splinx` file is JSON, gzip-compressed when **Use Compression** is on, holding the whole document model, the
+images the document uses, and optionally a PNG preview of the first artboard, the ICC profiles it is tagged with,
+and a PDF of every artboard for programs that read PDF. Nothing in the document is lost on a round trip. Older
+files open in newer versions, and Save can write an older version for colleagues who have not updated.
+
+<Steps>
+<Step>
+Save: <Click><Ui kind="menu">File</Ui><Ui>Save</Ui></Click> (<Kbd>⌘S</Kbd>). The first save asks where; later
+ones write the same file.
+</Step>
+<Step>
+Save under a new name or in another format: <Click><Ui kind="menu">File</Ui><Ui>Save As…</Ui></Click>
+(<Kbd>⇧⌘S</Kbd>). The document then is that file: `.splinx`, `.pdf`, `.svg`, `.svgz`, or `.ai` (a PDF that
+reopens editable in Splinx).
+</Step>
+</Steps>
+
+A document opened from a PDF or SVG saves as that format again; the save warns about anything the format cannot
+hold. Saving never damages the previous file: it is replaced only once the new one has been written completely.
+
+## Opening other files
+
+<Click><Ui kind="menu">File</Ui><Ui>Open…</Ui></Click> (<Kbd>⌘O</Kbd>) opens any of these as a new document:
+
+| Format | Opens as |
+|---|---|
+| PDF, PDF-compatible `.ai` and `.ait` | one artboard per page; paths, gradients, patterns, images and text (as type); layers from PDF layers; CMYK and spot colours kept |
+| SVG, SVGZ | editable paths, groups, gradients and images |
+| EPS | editable paths |
+| DXF | the drawing at its unit; the import options choose the layout, scale and layers |
+| EMF, WMF | editable paths and images |
+| PNG, JPEG, GIF, WebP, TIFF, BMP | an image on an artboard of its size |
+| `.sxtemplate` | a new untitled document from the template |
+
+For a PDF you can choose the pages and the box each artboard gets (crop, trim, bleed, art). To bring a file into
+the document you are working on instead, use <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click>
+(<Kbd>⇧⌘P</Kbd>); raster images stay linked to their file. DWG and PICT files are not read.
+
+## Copies and templates
+
+<Steps>
+<Step>
+A copy in another format, leaving the document as it is:
+<Click><Ui kind="menu">File</Ui><Ui>Save a Copy…</Ui></Click> (<Kbd>⌥⌘S</Kbd>). The document keeps its own file,
+name and unsaved state.
+</Step>
+<Step>
+A template, a document that always opens as a new untitled copy:
+<Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click> writes a `.sxtemplate` file;
+<Click><Ui kind="menu">File</Ui><Ui>New from Template…</Ui></Click> (<Kbd>⇧⌘N</Kbd>) opens one.
+</Step>
+<Step>
+A template on the Home screen: <Click><Ui kind="menu">File</Ui><Ui>Save to My Templates…</Ui></Click> keeps it in
+the Splinx support folder, where it shows with the built-in ones.
+</Step>
+</Steps>
+
+<PyExample file="files-and-export-formats" title="Save, copy as SVG, keep a template, open the SVG again" alt="A Gaussian curve on axes, saved as .splinx, SVG and template" />
+
+`document.formats` lists every format with its extensions and options, and which can be read and written.
+
+## See also
+
+- Commands: [file](/docs/reference/commands/file), [document](/docs/reference/commands/document),
+  [template](/docs/reference/commands/template)
+- Python: [the client](/docs/python/core/client), [drawing](/docs/python/core/draw),
+  [SVG in](/docs/python/core/svgin)
+- [Export](/docs/guide/files-and-export/export)

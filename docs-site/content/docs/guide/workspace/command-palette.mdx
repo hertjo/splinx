@@ -1,11 +1,61 @@
 ---
 title: "The command palette"
-description: "Finding any command, tool or panel"
+description: "Finding and running any command, tool, panel or Insert piece by name, and running commands with parameters from a script."
 ---
 
-<Clip name="workspace-command-palette" />
+The command palette finds anything the app can do by typing part of its name: every menu command, every tool,
+every panel and every piece of the Insert gallery. It is the quickest way to a command whose menu you do not
+remember, and in the Studio workspace, where the menus are tucked away, it is the main way in.
 
-<Planned>
-- Finding any command, tool or panel
-- Running commands with parameters
-</Planned>
+<Clip name="guide-workspace-command-palette" caption="Typing group and ↩ groups the selection; panel: layers and ↩ shows the Layers panel." />
+
+## Find and run
+
+<Steps>
+<Step>
+Open the palette: click the search field <Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui></Click>
+at the top of the window, press <Kbd>⇧⌘/</Kbd>, or choose <Click><Ui kind="menu">Help</Ui><Ui>Search Commands…</Ui></Click>.
+</Step>
+<Step>
+Type a few letters of what you want: `group`, `outline`, `pen`, `brace`. The list shows the first fourteen
+entries that match, each with its menu path and its shortcut.
+</Step>
+<Step>
+Press <Kbd>↩</Kbd> to run the highlighted first entry, or click any entry. <Kbd>Esc</Kbd> closes the palette.
+</Step>
+</Steps>
+
+What an entry does depends on its kind:
+
+| Entry | Example | Running it |
+|---|---|---|
+| a command | Object › Group <Kbd>⌘G</Kbd> | runs it, as its menu item does |
+| a tool | Pen Tool | selects the tool |
+| a panel | Panel: Layers | opens the panel |
+| an Insert piece | Insert: Brace (curly bracket span range group) | places it at the centre of the view |
+
+## Narrowing the search
+
+Every word you type must appear in the entry: in its label (with its menu path), or in the command's id. Several
+words narrow the list, in any order, so `color group` finds Window › Swatches › New Color Group, and
+`object.group` finds the command by its id as the reference documents it. Entries are listed in a fixed order
+(commands, then tools, Insert pieces and panels), not by how well they match: when the first entry is not the one
+you want, add a word. `panel:` before a name finds the panel itself rather than the commands in its menu. The
+shortcuts shown are your own, after any changes in Keyboard Shortcuts.
+
+## Commands with parameters
+
+The palette runs a command with its usual defaults, as the menu would. To give a command parameters (a size, a
+position, an alignment), run it from the Script panel or from Python with the same id; the palette, the menus, the
+agent and scripts all run the same commands. `command.batch` runs several as one undo step.
+
+<PyExample file="workspace-command-palette" title="Look up commands as the palette does, then run three with parameters" alt="Three circles, blue, orange and green, aligned on their centres and spaced evenly" />
+
+`engine.commands` lists every command with its label, menu path, shortcut and parameters: the list the palette
+searches, apart from tools, panels and Insert pieces.
+
+## See also
+
+- Commands: [command](/docs/reference/commands/command) and the [command reference](/docs/reference/commands)
+- Python: [the client](/docs/python/core/client)
+- [Keyboard shortcuts](/docs/guide/workspace/shortcuts)

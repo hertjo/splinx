@@ -1,0 +1,60 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 90,
+    "y": 70,
+    "width": 300,
+    "height": 160,
+    "radius": 10,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": "fx"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Stylize"
+  },
+  {
+   "move": "Round Corners\u2026"
+  },
+  {
+   "click": "Drop Shadow\u2026"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

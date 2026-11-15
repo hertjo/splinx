@@ -1,11 +1,83 @@
 ---
 title: "Masks"
-description: "Clipping masks and opacity masks"
+description: "Show only part of an image or drawing: clipping masks cut along a shape's outline, opacity masks fade by the brightness of a mask."
 ---
 
-<Clip name="images-masks" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Clipping masks and opacity masks
-- Masking images with shapes
-</Planned>
+A mask hides part of the artwork below it without deleting anything. A **clipping mask** uses the outline of a
+shape (or of text) as a hard edge: a micrograph cropped to a circular field of view, a photograph shown through
+the letters of a title, a plot cut to its frame. An **opacity mask** uses the brightness of a mask artwork as
+transparency, for soft edges and fades: white shows, black hides, greys show partly. Both can be released again
+and their contents edited at any time.
+
+<Clip name="guide-images-masks" caption="Selecting a micrograph and a circle above it, then making a clipping mask with ⌘7." />
+
+## Make a clipping mask
+
+<Steps>
+<Step>
+Put the clipping shape on top of the artwork it should clip: a circle, a rectangle, any path, a compound path or text.
+</Step>
+<Step>
+Select both: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click the image and the shape</Ui></Click>
+</Step>
+<Step>
+Make the mask: <Click><Ui kind="menu">Object</Ui><Ui>Clipping Mask</Ui><Ui>Make</Ui></Click> (<Kbd>⌘7</Kbd>).
+</Step>
+</Steps>
+
+The result is a **Clip Group**: the topmost selected object becomes the clipping path and loses its paint, and
+everything else is shown only inside it. Holes in a compound path, even-odd fills and the outlines of each glyph
+of a text clip as drawn. Paint you give the clipping path afterwards shows: its fill behind the clipped art, its
+stroke over it, which is how a circular field of view gets its outline.
+
+The task bar of a clip group offers **Ungroup** and **Isolate**; double-click it to work inside.
+
+## Edit or release a clipping mask
+
+- <Click><Ui kind="menu">Object</Ui><Ui>Clipping Mask</Ui><Ui>Edit Contents</Ui></Click> selects the clipped artwork,
+  so you can move the image within the mask, for example to centre a cell in the field of view.
+- <Click><Ui kind="menu">Object</Ui><Ui>Clipping Mask</Ui><Ui>Edit Clipping Path</Ui></Click> selects the clipping
+  path, to resize or reshape the window.
+- <Click><Ui kind="menu">Object</Ui><Ui>Clipping Mask</Ui><Ui>Release</Ui></Click> (<Kbd>⌥⌘7</Kbd>) turns the clip
+  group back into a plain group; the clipping path stays, unpainted unless you painted it.
+- <Click><Ui kind="menu">Select</Ui><Ui>Object</Ui><Ui>Clipping Masks</Ui></Click> selects every clipping path in the document.
+
+For cropping an image to a rectangle and discarding the pixels outside it, use **Crop** in the task bar of a
+selected image (<Click><Ui kind="menu">Object</Ui><Ui>Crop Image</Ui></Click>) instead.
+
+## Make an opacity mask
+
+<Steps>
+<Step>
+Draw the mask on top of the artwork, in shades of grey: for a fade, a rectangle filled with a white-to-black
+gradient (<Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradient">Gradient</Ui></Click>).
+</Step>
+<Step>
+Select the artwork and, above it, the mask object.
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-transparency">Transparency</Ui></Click> (<Kbd>⇧⌘F10</Kbd>), then click **Make Mask**.
+</Step>
+</Steps>
+
+The panel then shows two thumbnails, the artwork and its mask. Click the mask thumbnail to edit the mask in place,
+<Kbd>⌥</Kbd>-click it to view only the mask as greys, and click the artwork thumbnail to return. **Clip** also hides
+everything outside the mask's shape, **Invert Mask** swaps what shows and what hides, and the link between the two
+thumbnails decides whether the mask moves with the artwork. **Release** puts the mask back as ordinary artwork
+above the object. The panel's menu can make new masks clipping or inverted by default, and disable or enable a
+mask without removing it.
+
+<PyExample file="images-masks" title="A clipping mask and an opacity mask from Python" alt="The same micrograph clipped to a circle, and fading from opaque at the left to transparent at the right through a gradient mask" />
+
+`object.clippingMask.make` works on the selection, like the menu command; `transparency.makeOpacityMask` takes the
+`ids` of the artwork and, last, the mask. `paint.setFill` with a `gradient` gives the mask its ramp.
+
+## See also
+
+- Command reference: [object](/docs/reference/commands/object) (`object.clippingMask.*`),
+  [transparency](/docs/reference/commands/transparency) (opacity masks) and [layer](/docs/reference/commands/layer)
+  (a clipping mask for a whole layer).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.image`, shapes) and
+  [`splinx.geo.booleans`](/docs/python/geometry/geo-booleans) for cutting shapes rather than masking them.

@@ -1,12 +1,76 @@
 ---
 title: "The pen and curves"
-description: "Corner and smooth points, handles"
+description: "Draw exact curves with the Pen and Curvature tools: corner and smooth anchors, direction handles, adding, deleting and converting anchors."
 ---
 
-<Clip name="drawing-pen-and-curves" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Corner and smooth points, handles
-- The curvature tool
-- Editing anchors: add, delete, convert
-</Planned>
+The Pen draws paths anchor by anchor, which is how you get exactly the curve you need: the outline of a cell, a
+reaction coordinate, a hand-made energy profile or a smooth arrow around a diagram. Each anchor is either a
+**corner** or **smooth**, and each curved segment is shaped by the **direction handles** of the anchors at its ends.
+
+<Clip name="guide-drawing-pen-and-curves" caption="A click sets a corner, a drag sets a smooth point and pulls out its handles." />
+
+## Corner and smooth points
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-pen">Pen Tool</Ui></Click> (<Kbd>P</Kbd>).
+</Step>
+<Step>
+<Click><Ui kind="canvas">click</Ui></Click> to place a corner point: the segments either side of it meet at an angle.
+</Step>
+<Step>
+<Click><Ui kind="canvas">drag</Ui></Click> to place a smooth point: the drag pulls out its two handles, which stay on one
+line so the curve passes through without a kink. The longer a handle, the further the curve follows its direction.
+</Step>
+<Step>
+Finish: <Kbd>↩</Kbd> or <Kbd>esc</Kbd> leaves the path open; clicking the first point closes it.
+</Step>
+</Steps>
+
+Clicking the end of a selected open path continues it, and with <Kbd>⌥</Kbd> held while dragging the outgoing handle moves on
+its own, leaving a corner. The status bar lists what each click and drag does
+while the tool is active.
+
+<PyExample file="drawing-pen-and-curves" title="A path from anchors and handles" />
+
+`path.create` takes the anchors in order; `in` and `out` are the handles' end points in document coordinates. An
+anchor without handles is a corner, and one whose handles lie on a line through it is smooth.
+
+## The curvature tool
+
+<Click><Ui kind="tool" icon="dt-curvature">Curvature Tool</Ui></Click> (<Kbd>⇧~</Kbd>) draws through points rather than
+with handles: each click adds a point and the tool bends a smooth curve through all of them, recomputing the handles
+as you go. Double-click a point to switch it between smooth and corner. It is the quicker tool for organic outlines; the Pen gives full
+control.
+
+## Editing anchors
+
+<Steps>
+<Step>
+Select anchors with <Click><Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui></Click> (<Kbd>A</Kbd>):
+click an anchor, or drag a marquee over several. Drag an anchor or a handle to reshape the path.
+</Step>
+<Step>
+Add and delete: <Click><Ui kind="tool" icon="dt-pen-add">Add Anchor Point Tool</Ui></Click> (<Kbd>+</Kbd>) adds an
+anchor where you click a segment, <Click><Ui kind="tool" icon="dt-pen-delete">Delete Anchor Point Tool</Ui></Click>
+(<Kbd>-</Kbd>) removes one and refits the curve. With anchors selected, the task bar and the Inspector offer
+<Ui>Remove Anchor Points</Ui>.
+</Step>
+<Step>
+Convert: <Click><Ui kind="tool" icon="dt-anchor">Anchor Point Tool</Ui></Click> (<Kbd>⇧C</Kbd>): click a smooth point
+to make it a corner, drag from a corner to pull out handles and make it smooth. Dragging one handle with this tool
+breaks the pair, so the two sides can point in different directions.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Object</Ui><Ui>Path</Ui><Ui>Add Anchor Points</Ui></Click> puts a new anchor in the middle of every
+segment of the selected paths, and <Ui>Remove Anchor Points</Ui> in the same menu removes the selected ones without
+opening the path.
+
+## See also
+
+- [Path commands](/docs/reference/commands/path) (`path.create`, `path.curvature`, `path.convertAnchor`, `path.insertAnchor`)
+- [Select commands](/docs/reference/commands/select) (`select.anchors`)
+- [`splinx.draw`](/docs/python/core/draw)

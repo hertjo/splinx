@@ -1,12 +1,106 @@
 ---
 title: "Solids and booleans"
-description: "Extrude, revolve, inflate"
+description: "Turn a closed shape into a live 3D solid by extruding, revolving or inflating it, combine solids with union, subtract and intersect, and turn them in space."
 ---
 
-<Clip name="3d-solids" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Extrude, revolve, inflate
-- Boolean union, difference, intersection of solids
-- Rotating and placing in the scene
-</Planned>
+A **solid** is an ordinary object with a 3D effect on it: the shape you drew stays editable, and the solid follows
+every change to it. Extrude gives depth to a logo, a schematic part or an apparatus; revolve makes anything with
+rotational symmetry, from a flask to a lens; inflate puffs an outline up into a cushion, useful for cells,
+organs and soft icons. Booleans combine solids into one, and the result stays live too.
+
+<Clip name="guide-3d-solids" caption="A star extruded, given a round bevel and turned with the trackball." />
+
+## Make a solid
+
+The **3D and Materials** panel works on the selected object. Without a 3D effect it offers the four kinds; with
+one it shows that solid's options, its rotation, light, material and render mode.
+
+<Steps>
+<Step>
+Select a closed shape: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">click the shape</Ui></Click>
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>
+</Step>
+<Step>
+Choose the kind: <Click><Ui kind="button">Extrude</Ui></Click>, <Click><Ui kind="button">Revolve</Ui></Click> or
+<Click><Ui kind="button">Inflate</Ui></Click> (<Click><Ui kind="button">Plane</Ui></Click> turns the art in space
+without depth). The same row switches an existing solid to another kind and keeps its view and light.
+</Step>
+<Step>
+Set its options. **Extrude**: <Click><Ui kind="field">Depth</Ui></Click>,
+<Click><Ui kind="field">Bevel</Ui><Ui kind="option">Round</Ui></Click> (None, Classic, Round, Cove, Steps) with its
+**Bevel Width** and **Bevel Height**, and **Cap ends** (off: a hollow tube). **Revolve**:
+<Click><Ui kind="field">Angle</Ui></Click> (360° for a closed body), **Offset** (the axis that far out) and
+<Click><Ui kind="field">Axis</Ui><Ui kind="option">Left Edge</Ui></Click>. **Inflate**: **Depth** and **Inflate both
+sides**.
+</Step>
+</Steps>
+
+The same solids are under <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Extrude & Bevel…</Ui></Click>,
+**Revolve…** and **Inflate…**, which open the effect's options as a dialog.
+
+For a revolve, draw only half of the profile, from the axis outwards and back, with the axis on its left edge: a
+half circle becomes a sphere, a stepped line a flask.
+
+<PyExample file="3d-solids-extrude-revolve-inflate" title="Extrude, revolve and inflate" />
+
+`sx.extrude`, `sx.revolve` and `sx.inflate` take a drawn shape (or points, or SVG path data) and the effect's
+options in snake_case; each returns a `Solid` whose `set(...)` and `turn(x, y, z)` change it later.
+
+## Turn and place a solid
+
+<Steps>
+<Step>
+Drag the trackball in the panel's **Rotation** section to turn the solid; <Kbd>⇧</Kbd>-drag turns it about the
+view axis. On the canvas, the orbit puck at the selected solid's top right does the same.
+</Step>
+<Step>
+Type exact angles into **X**, **Y** and **Z**, or pick a view: <Click><Ui kind="field">View</Ui><Ui kind="option">Isometric Right</Ui></Click>
+(Front, Off-Axis Front, Isometric Left, Isometric Right, Isometric Top, Left, Top).
+</Step>
+<Step>
+Add depth cues with <Click><Ui kind="field">Perspective</Ui></Click>, the camera's field of view in degrees (0 is a
+parallel projection, as in a technical drawing).
+</Step>
+</Steps>
+
+The solid stays where its flat shape is on the page, so you move and align it with the usual tools. To give several
+solids one camera and one light, select them and click <Click><Ui kind="button">Make 3D Scene</Ui></Click>: they
+are grouped, turn together about their common centre, and nearer solids cover farther ones.
+
+## Combine solids
+
+<Steps>
+<Step>
+Select two or more solids: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">⇧-click each solid</Ui></Click>
+</Step>
+<Step>
+In the panel's **Combine** section click <Click><Ui kind="button">Union</Ui></Click>,
+<Click><Ui kind="button">Subtract</Ui></Click> or <Click><Ui kind="button">Intersect</Ui></Click>. The solids are
+grouped into a 3D scene that combines them.
+</Step>
+<Step>
+Switch between <Click><Ui kind="tab">Separate</Ui></Click>, **Union**, **Subtract** and **Intersect** in the
+scene's **Combine** row at any time.
+</Step>
+</Steps>
+
+<Clip name="guide-3d-solids-boolean" caption="A cube and a ball combined: subtract, intersect, union." />
+
+**Subtract** cuts the front solids out of the backmost one, so draw the base first. The result takes the backmost
+solid's material and colour. The solids inside the scene stay editable: move one and the boolean is recomputed.
+
+<PyExample file="3d-solids-boolean" title="Union, subtract and intersect" />
+
+`sx.solids(..., boolean="subtract")` groups the solids into a scene with that boolean; the engine command is
+`threeD.boolean {op}` on the selection.
+
+## See also
+
+- [3D commands](/docs/reference/commands/threeD): `threeD.boolean`, `threeD.export` and the material presets
+- [Effect commands](/docs/reference/commands/effect): `effect.apply` with `threeD.extrude`, `threeD.revolve`, `threeD.inflate`, `threeD.scene`
+- Python: [Live solids](/docs/python/three/three-live) (`splinx.three.live`)
+- [Materials and lights](/docs/guide/3d/materials-and-lights), [Ray tracing](/docs/guide/3d/ray-tracing)

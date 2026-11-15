@@ -1,12 +1,106 @@
 ---
 title: "Templates and looks"
-description: "Results plots, two panels, pipelines, networks, posters, slides"
+description: "Start a figure from a laid-out template (results plot, two panels, pipeline, network, poster, slide, animated mathematics) in one of five colour looks, and save your own templates."
 ---
 
-<Clip name="science-figures-templates-and-looks" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Results plots, two panels, pipelines, networks, posters, slides
-- Looks: one colour scheme across a figure
-- Animated mathematics templates
-</Planned>
+A template is a finished figure to start from: a results plot with a legend and a highlighted gain, two panels
+side by side, a pipeline, a network, a poster or a slide, each laid out at a size journals and conferences use.
+A **look** is a colour scheme applied to the whole template, so the plot lines, boxes, highlights and backgrounds
+of a figure belong together. Everything in a template is ordinary, editable artwork.
+
+<Clip name="guide-science-figures-templates-and-looks" caption="Choosing the Nature look on the Home screen and opening the results-plot template." />
+
+## Start a figure from a template
+
+<Steps>
+<Step>
+Go to the Home screen: click the Splinx mark at the left end of the top bar (its tooltip reads **Home**). With no
+document open, the Home screen is already showing.
+The **Templates** row shows the templates as previews.
+</Step>
+<Step>
+Pick a look from the chips above the row: <Click><Ui kind="option">Splinx</Ui></Click>, **Nature**, **Ink**, **Night** or
+**Pastel**. The previews redraw in that look.
+</Step>
+<Step>
+Click a template: <Click><Ui kind="option">Results plot</Ui></Click>. It opens as a new, untitled document in the chosen look.
+</Step>
+</Steps>
+
+**All templates** at the right of the row, or **Templates** in the Home screen's sidebar, shows the full set:
+
+| Template | Size | What it holds |
+|---|---|---|
+| Results plot | 241 × 180 pt (one ACM column) | curves with bands, a legend and a labelled gain |
+| Two panels | 506 × 200 pt (full width) | a heat map and a scatter plot, panels (a) and (b) |
+| Pipeline | 397 × 200 pt | boxes joined by connectors, a model architecture or workflow |
+| Network | 241 × 180 pt | a layered neural network |
+| Bar chart, Attention map, Surface, Derivation, Timeline, Molecule | 241 × 180 to 506 × 200 pt | one figure type each |
+| Slide, Poster | 16 : 9, A0 | a title slide and a conference poster |
+| Fourier series, Gradient descent, Circle to sine | 16 : 9, 6 to 10 s | animated mathematics, ready to play and export as video |
+
+The animated templates are keyframed: open one, show its timeline with
+<Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click> (<Kbd>⌥⌘T</Kbd>) to play and edit it, and export it with
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>. Their previews on the Home screen play when you
+hover them.
+
+## Looks: one colour scheme across a figure
+
+The five looks are designed for different settings:
+
+- **Splinx**: blue and violet accents on white, the default.
+- **Nature**: muted red, blue and ochre, suited to journal figures.
+- **Ink**: black and greys, for print and greyscale submissions.
+- **Night**: light colours on a dark ground, for talks in dark rooms and video.
+- **Pastel**: soft tints, for posters and teaching material.
+
+A look is applied when the template is opened. To restyle a figure afterwards, recolour it as a whole with
+<Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Recolor Artwork…</Ui></Click>, or keep your palette in the
+Color Themes panel and the Swatches panel (see [Colour and look](/docs/guide/colour-and-look)).
+
+<Example title="A template in a look, from Python">
+
+```python
+from splinx import Session
+
+s = Session()
+lib = s.ex("template.list")
+print([t["id"] for t in lib["templates"]])   # fourier, results, two-panel, pipeline, …
+print([l["id"] for l in lib["looks"]])       # splinx, nature, ink, night, pastel
+
+s.ex("template.new", template="results", look="nature")   # a new document, laid out
+pdf = s.ex("document.export", format="pdf")               # {dataBase64, bytes, …}
+```
+
+`template.new` opens a new document rather than drawing into the current one, so it is called on a `Session`
+directly. `template.list` also returns `mine`, the templates you saved.
+
+</Example>
+
+## Save your own templates
+
+A lab's poster layout or a house style for paper figures can become a template of its own.
+
+<Steps>
+<Step>
+Lay out the figure as you want it to start, with placeholder text and data.
+</Step>
+<Step>
+Save it: <Click><Ui kind="menu">File</Ui><Ui>Save to My Templates…</Ui></Click> and give it a name.
+</Step>
+<Step>
+It appears on the Home screen with the built-in templates and opens as a new, untitled copy.
+</Step>
+</Steps>
+
+Saved templates live in the Splinx support folder, in `Templates`, one file each, so they can be backed up or
+shared. A template of the same name is replaced. Smaller reusable pieces, such as a legend or an annotation block,
+belong in the [Insert gallery](/docs/guide/science-figures/insert-gallery) instead.
+
+## See also
+
+- Command reference: [template](/docs/reference/commands/template) and [insert](/docs/reference/commands/insert).
+- Python: [`splinx.palette`](/docs/python/core/palette) for colour palettes in figure scripts, and
+  [`splinx.deck`](/docs/python/decks/deck) for slides built from code.

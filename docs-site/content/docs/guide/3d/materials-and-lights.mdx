@@ -1,12 +1,106 @@
 ---
 title: "Materials and lights"
-description: "Plastic, metal, glass, water, jelly"
+description: "Give a solid a material (plastic, matte, metal, glass, jelly, water) or a named preset, place and colour its light, cast shadows, and print flat art onto its surface."
 ---
 
-<Clip name="3d-materials-and-lights" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Plastic, metal, glass, water, jelly
-- Light angle and height, area lights
-- Map art onto a surface
-</Planned>
+A solid's look comes from three things: its **colour** (the fill of the shape it is made of), its **material**
+(how the surface treats light) and its **lighting**. All of them live in the 3D and Materials panel, next to the
+solid's shape and rotation, and all of them carry over to the ray tracer. **Map art** prints flat artwork onto the
+surface, for labels on apparatus, logos on boxes or a test pattern that shows how a surface is laid out.
+
+<Clip name="guide-3d-materials-and-lights" caption="Moving the light round an inflated ball, then switching its material to metal." />
+
+## Choose a material
+
+<Steps>
+<Step>
+Select the solid and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+In the **Lighting** section pick <Click><Ui kind="field">Material</Ui><Ui kind="option">Metal</Ui></Click>: Plastic,
+Matte, Metal, Glass, Jelly or Water.
+</Step>
+<Step>
+Tune it. **Roughness** blurs reflections (brushed metal, frosted glass); glass, jelly and water add **Opacity**
+and **Dispersion** (white light split into colours, ray traced); plastic and matte add **Subsurface** for light
+scattered inside the body (wax, jade, skin); **Glow** makes the solid emit its own colour.
+</Step>
+<Step>
+Or pick a finished look: <Click><Ui kind="field">Preset</Ui><Ui kind="option">Chrome</Ui></Click>. A preset sets
+the material options in one step, and its colour where it has one (chrome, gold, hammered copper, clear and
+frosted glass, oak, marble, jade, neon and more).
+</Step>
+</Steps>
+
+**Detail** adds a surface pattern too fine to model (Noise, Brushed, Hammered, Wood) with its size, bump and
+variation; it shows in ray-traced renders. **Smooth shading** blends the shading across faces so a revolved body
+does not show its facets.
+
+<PyExample file="3d-materials-and-lights-materials" title="The six materials, vector rendered" />
+
+`material=` takes `plastic`, `matte`, `metal`, `glass`, `jelly` or `water`; `preset=` (or `Solid.preset(name)`)
+takes a preset id from `sx.material_presets()`. The engine command for presets is
+`threeD.applyMaterial {preset}`.
+
+## Place the light
+
+The panel's light ball is a sphere lit as the solid is. Its bulb is the light.
+
+<Steps>
+<Step>
+Drag the bulb on the light ball: round the ball turns the light's angle, towards the centre raises it (the centre
+is a light straight from the viewer, the rim a light grazing the page). <Kbd>⌥</Kbd>-drag puts the light behind
+the solid.
+</Step>
+<Step>
+Set its strength with **Light**, the fill where no light reaches with **Ambient**, and the shine with
+**Highlight** and **Highlight Size**.
+</Step>
+<Step>
+Choose a rig: <Click><Ui kind="field">Lights</Ui><Ui kind="option">Studio</Ui></Click> (Standard, Studio, Soft,
+Dramatic add a fill, rim or top light to the bulb) and a colour with
+<Click><Ui kind="field">Light Colour</Ui><Ui kind="option">Warm</Ui></Click>.
+</Step>
+<Step>
+Turn on **Cast shadows** for a shadow on the wall behind the solid, with its darkness (**Shadow**) and
+**Wall Distance**. A 3D scene's solids shadow the scene's largest face.
+</Step>
+</Steps>
+
+The same light bulb sits on a faint ring round a selected solid on the canvas: drag it round the ring, towards the
+centre to raise it, <Kbd>⌥</Kbd> to put it behind.
+
+<PyExample file="3d-materials-and-lights-light" title="One solid, four light positions" />
+
+`light_angle` is the angle round the page in degrees, `light_height` the elevation above it (90° is straight from
+the viewer); `lights` picks the rig, `light_color`, `ambient`, `shadow` the rest.
+
+## Map art onto a surface
+
+Every solid has a **UV layout**: its surface cut into flat pieces (islands: front, back, sides, surface) on which
+flat art can be placed. Art placed there is printed onto the faces, lit like the surface under it.
+
+<Steps>
+<Step>
+Select the solid and click <Click><Ui kind="button">Show UV Map</Ui></Click> at the bottom of the 3D and Materials
+panel, or open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">UV Map</Ui></Click>.
+</Step>
+<Step>
+The UV Map panel shows the solid's mesh laid out flat; place the art on the island where it belongs.
+</Step>
+</Steps>
+
+<PyExample file="3d-materials-and-lights-map-art" title="A label on a bottle, and the checker that shows its UV layout" />
+
+`maps=[sx.decal(art, island="sides", x=…, y=…)]` centres the art on an island and moves it in the island's own
+coordinates; `sx.checker(size)` is the test pattern whose squares stay square where the layout is even and stretch
+where it is not, as on the bottle's shoulder.
+
+## See also
+
+- [3D commands](/docs/reference/commands/threeD): `threeD.materialPresets`, `threeD.applyMaterial`
+- [Effect commands](/docs/reference/commands/effect): `effect.setParams` for any 3D option
+- Python: [Live solids](/docs/python/three/three-live) (`material`, `preset`, `lights`, `maps`, `decal`, `checker`)
+- [Ray tracing](/docs/guide/3d/ray-tracing) for materials rendered with real reflection and refraction

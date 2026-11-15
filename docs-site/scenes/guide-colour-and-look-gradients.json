@@ -1,0 +1,86 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 90,
+    "y": 70,
+    "width": 300,
+    "height": 160,
+    "radius": 10,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ],
+  [
+   "paint.setFill",
+   {
+    "gradient": {
+     "kind": "linear",
+     "stops": [
+      {
+       "offset": 0,
+       "color": "#3B5BDB"
+      },
+      {
+       "offset": 1,
+       "color": "#F08C00"
+      }
+     ],
+     "angle": 0
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": [
+    154,
+    573
+   ]
+  },
+  {
+   "click": "Gradient Tool"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "drag": [
+    [
+     170,
+     170
+    ],
+    [
+     420,
+     400
+    ]
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

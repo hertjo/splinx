@@ -1,0 +1,87 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 60,
+    "y": 60,
+    "width": 120,
+    "height": 90,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "layer.new",
+   {
+    "name": "Labels"
+   }
+  ],
+  [
+   "text.create",
+   {
+    "x": 60,
+    "y": 190,
+    "text": "Sample A"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "click": "Layers"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    722,
+    162
+   ]
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "click": [
+    722,
+    162
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    747,
+    162
+   ]
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    903,
+    587
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

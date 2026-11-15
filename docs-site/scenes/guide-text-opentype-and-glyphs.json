@@ -1,0 +1,56 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "text.create",
+      {
+        "x": 20,
+        "y": 140,
+        "text": "Dilute 1/2 and 1/4",
+        "size": 28
+      }
+    ],
+    [
+      "select.set",
+      {
+        "ids": [
+          2
+        ]
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "click": "Search commands, tools and panels\u2026"
+    },
+    {
+      "type": "OpenType"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Panel: OpenType"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": "Fractions"
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

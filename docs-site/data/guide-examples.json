@@ -1,5 +1,149 @@
 {
+ "3d-materials-and-lights-light": {
+  "media": "shot"
+ },
+ "3d-materials-and-lights-map-art": {
+  "media": "shot"
+ },
+ "3d-materials-and-lights-materials": {
+  "media": "shot"
+ },
+ "3d-perspective-two-point": {
+  "media": "shot"
+ },
+ "3d-solids-boolean": {
+  "media": "shot"
+ },
+ "3d-solids-extrude-revolve-inflate": {
+  "media": "shot"
+ },
+ "3d-splats-helix": {
+  "media": "shot"
+ },
+ "animation-export-video-formats": {
+  "media": "clip"
+ },
+ "animation-motion-morph": {
+  "media": "clip"
+ },
+ "animation-motion-path": {
+  "media": "clip"
+ },
+ "animation-scripted-animation-scene": {
+  "media": "clip"
+ },
+ "animation-scripted-animation-sliders": {
+  "media": "shot"
+ },
+ "animation-timeline-eases": {
+  "media": "shot"
+ },
+ "arranging-align-and-distribute": {
+  "media": "shot"
+ },
+ "arranging-artboards": {
+  "media": "shot"
+ },
+ "arranging-layers": {
+  "media": "shot"
+ },
+ "arranging-selecting": {
+  "media": "shot"
+ },
+ "arranging-transforming": {
+  "media": "shot"
+ },
+ "colour-and-look-effects": {
+  "media": "shot"
+ },
+ "colour-and-look-fill-and-stroke": {
+  "media": "shot"
+ },
+ "colour-and-look-gradients": {
+  "media": "shot"
+ },
+ "colour-and-look-swatches-and-themes": {
+  "media": "shot"
+ },
+ "colour-and-look-transparency-and-effects": {
+  "media": "shot"
+ },
+ "decks-deck-view": {
+  "media": "shot"
+ },
+ "decks-presenting": {
+  "media": "clip"
+ },
+ "drawing-combining-shapes": {
+  "media": "shot"
+ },
+ "drawing-paths": {
+  "media": "shot"
+ },
+ "drawing-pen-and-curves": {
+  "media": "shot"
+ },
+ "drawing-pencil-and-brushes": {
+  "media": "shot"
+ },
+ "drawing-shapes": {
+  "media": "shot"
+ },
+ "explainer-video-captions": {
+  "media": "clip"
+ },
+ "explainer-video-long-timeline": {
+  "media": "clip"
+ },
+ "explainer-video-narration": {
+  "media": "clip"
+ },
+ "files-and-export-export": {
+  "media": "shot"
+ },
+ "files-and-export-formats": {
+  "media": "shot"
+ },
+ "files-and-export-print": {
+  "media": "shot"
+ },
+ "images-image-trace": {
+  "media": "shot"
+ },
+ "images-masks": {
+  "media": "shot"
+ },
+ "images-placing-and-links": {
+  "media": "shot"
+ },
  "ray-tracing-glass-and-steel": {
+  "media": "shot"
+ },
+ "science-figures-diagrams": {
+  "media": "shot"
+ },
+ "science-figures-plots": {
+  "media": "shot"
+ },
+ "science-figures-plots-2": {
+  "media": "shot"
+ },
+ "text-equations": {
+  "media": "shot"
+ },
+ "text-opentype-and-glyphs": {
+  "media": "shot"
+ },
+ "text-styles": {
+  "media": "shot"
+ },
+ "text-type": {
+  "media": "shot"
+ },
+ "workspace-command-palette": {
+  "media": "shot"
+ },
+ "workspace-preferences": {
   "media": "shot"
  }
 }

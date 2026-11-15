@@ -1,12 +1,84 @@
 ---
 title: "Studio and Classic"
-description: "The floating tool dock and Inspector (Studio)"
+description: "The canvas-first Studio layout with its tool dock and Inspector, the Classic layout with its tool column and panel icons, and saving a workspace of your own."
 ---
 
-<Clip name="workspace-studio-and-classic" />
+A workspace is a saved arrangement of the bars, the tools and the panels. **Studio**, the default, keeps the
+canvas large: the tools float in a dock under it, one Inspector sits at the right, and the menus wait behind a
+single button. **Classic** shows the full menu bar, a column of tools and a column of panel icons, for work that
+moves between many panels. Switching changes only the layout; the documents, the theme and the preferences stay.
 
-<Planned>
-- The floating tool dock and Inspector (Studio)
-- The tool column and panel icons (Classic)
-- Saving your own workspace
-</Planned>
+<Clip name="guide-workspace-studio-and-classic" caption="The workspace switcher at the top right: from Studio to Classic." />
+
+## Studio
+
+| Part | Where |
+|---|---|
+| menus | behind the ≡ button at the top left |
+| command palette | the search field in the middle of the top bar |
+| tools | the tool dock along the bottom of the canvas; a small triangle marks a tool with more in its group |
+| panels | the tabs at the right: <Click><Ui kind="tab">Inspector</Ui></Click>, <Click><Ui kind="tab">Layers</Ui></Click>, <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui></Click>, <Click><Ui kind="tab">Script</Ui></Click> |
+| other panels | float over the canvas when opened from the Window menu or the palette |
+| status bar | quiet: the zoom, the page and the current tool's hints |
+
+The **Inspector** follows the selection: with nothing selected it shows the document's units, rulers, guides and
+snapping; with an object selected, its transform, appearance and the actions that suit it. The contextual task
+bar under the selection offers the next likely steps (Group, Align, Ungroup, Isolate…).
+
+## Classic
+
+<Steps>
+<Step>
+Switch: click the workspace name at the top right, <Click><Ui kind="field">Studio</Ui><Ui kind="option">Classic</Ui></Click>,
+or <Click><Ui kind="menu">Window</Ui><Ui>Workspace</Ui><Ui>Classic</Ui></Click>.
+</Step>
+<Step>
+The menu bar appears at the top, the tools stand in a column at the left, grouped (Select, Shapes, Draw, Modify,
+Type, Navigate), and the panel icons run down the right, each opening its panel.
+</Step>
+</Steps>
+
+The other built-in workspaces start from Classic and open what a kind of work needs: **Essentials Classic** (the
+control bar, rulers, the Color panel), **Automation** (Actions), **Layout** (Align, rulers), **Painting**
+(Brushes, a double tool column), **Printing and Proofing** (Info, rulers), **Tracing**, **Typography**
+(Character) and **Web** (Symbols).
+
+Each part can also be switched on its own from the Window menu: <Click><Ui kind="menu">Window</Ui><Ui>Tool Dock</Ui></Click>,
+<Click><Ui>Panel Icons</Ui></Click>, <Click><Ui>Compact Menu</Ui></Click>, <Click><Ui>Quiet Status Bar</Ui></Click>,
+<Click><Ui>Tools</Ui></Click>, <Click><Ui>Control</Ui></Click> and <Click><Ui>Contextual Task Bar</Ui></Click>.
+
+## Saving your own workspace
+
+<Steps>
+<Step>
+Arrange the bars, tools and panels as you want them.
+</Step>
+<Step>
+Save: <Click><Ui kind="field">Studio</Ui><Ui>New Workspace…</Ui></Click> in the switcher (or
+<Click><Ui kind="menu">Window</Ui><Ui>Workspace</Ui><Ui>New Workspace…</Ui></Click>), type a name such as
+`Figures` and click <Click><Ui>OK</Ui></Click>.
+</Step>
+<Step>
+It is listed under the built-in workspaces and chosen like them. <Click><Ui>Manage Workspaces…</Ui></Click> renames
+and deletes your workspaces; <Click><Ui>Reset Studio</Ui></Click> (named after the current workspace) puts the
+current one back as it was saved.
+</Step>
+</Steps>
+
+<Clip name="guide-workspace-studio-and-classic-2" caption="Saving the current layout as a workspace called Figures." />
+
+## From a script or the agent
+
+The workspace commands are app commands; the panel agent and scripts that drive the app use them:
+
+| Command | Does |
+|---|---|
+| `window.workspace {name}` | switches to a workspace |
+| `window.workspace.new {name?}` | saves the current layout |
+| `window.workspace.list {}` | the workspaces, built-in and yours |
+| `window.workspace.rename {name, to}`, `window.workspace.delete {name}` | manage your own |
+
+## See also
+
+- [The command palette](/docs/guide/workspace/command-palette), [Keyboard shortcuts](/docs/guide/workspace/shortcuts)
+- Commands: [view](/docs/reference/commands/view)

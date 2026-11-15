@@ -1,0 +1,22 @@
+{
+ "size": [1000, 640],
+ "fps": 30,
+ "setup": [
+  ["file.new", {"width": 480, "height": 320}],
+  ["shape.rectangle", {"x": 90, "y": 100, "width": 110, "height": 110, "appearance": {"fill": "#3B5BDB", "stroke": null}}],
+  ["effect.apply", {"effect": "threeD.extrude", "params": {"depth": 110}}],
+  ["shape.ellipse", {"x": 73, "y": 83, "width": 144, "height": 144, "appearance": {"fill": "#E8862A", "stroke": null}}],
+  ["effect.apply", {"effect": "threeD.inflate", "params": {"depth": 72, "offsetZ": -55}}],
+  ["select.all", {}],
+  ["window.panel", {"panel": "threeD"}]
+ ],
+ "steps": [
+  {"wait": 0.6},
+  {"click": "Subtract"},
+  {"wait": 1.2},
+  {"click": "Intersect"},
+  {"wait": 1.2},
+  {"click": "Union"},
+  {"wait": 1.0}
+ ]
+}

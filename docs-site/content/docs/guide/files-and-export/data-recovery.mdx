@@ -1,11 +1,100 @@
 ---
 title: "Data recovery"
-description: "Recovery copies and how often they are written"
+description: "Recovery copies of unsaved work, how often they are written, and restoring or discarding them after a crash."
 ---
 
-<Clip name="files-and-export-data-recovery" />
+While you work, Splinx keeps copies of every document with unsaved changes in a recovery folder. If the app or
+the computer stops unexpectedly, the next launch offers those copies back, so at most the last few minutes of
+work are lost. The copies are separate from your files: they never replace a saved document, and they disappear
+when you save, revert or close.
 
-<Planned>
-- Recovery copies and how often they are written
-- Restoring or discarding after a crash
-</Planned>
+<Clip name="guide-files-and-export-data-recovery" caption="Preferences (⌘K) › File Handling: the Data Recovery settings." />
+
+## Settings
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui></Click> (<Kbd>⌘K</Kbd>) and choose
+<Click><Ui kind="option">File Handling</Ui></Click>.
+</Step>
+<Step>
+Under **Data Recovery**, set the options:
+</Step>
+</Steps>
+
+| Setting | Default | Does |
+|---|---|---|
+| Automatically Save Recovery Data | on | keeps recovery copies at all |
+| Every (minutes) | 2 | how often a new copy is written (1 to 60) |
+| Folder | the app's own | where the copies go |
+| Turn off Data Recovery for complex documents | off | skips documents of more than 20,000 objects, whose copies take long to write |
+| Remove Copies Left Behind After (days) | 7 | how long unclaimed copies are kept |
+| Keep at Most (MB) | 2048 | the most space unclaimed copies may take |
+
+Copies are written in the background, like a background save, so drawing never waits for them; the status bar
+shows when one is written. Only documents changed since their last copy are written again. Scripts and the
+command line (`splinx-cli`, the MCP server) keep no copies.
+
+## After a crash
+
+The next launch opens **Recover Documents**, listing each document that had unsaved changes and when its copy was
+written.
+
+<Steps>
+<Step>
+<Click><Ui>Restore</Ui></Click> opens every copy as a new document titled "&lt;name&gt; [Recovered]". It is
+unsaved: <Kbd>⌘S</Kbd> asks where to save it and suggests the original file.
+</Step>
+<Step>
+<Click><Ui>Discard</Ui></Click> deletes the copies.
+</Step>
+<Step>
+<Click><Ui>Cancel</Ui></Click> keeps them and asks again at the next launch, for as long as the
+**Remove Copies Left Behind After** setting allows.
+</Step>
+</Steps>
+
+Compare a restored document with the file on disk before saving over it; the copy holds the state of the last
+interval, not necessarily the last edit.
+
+## Clean up
+
+Copies left behind are removed by themselves at launch, once the question has been answered: those older than the
+setting in days, then the oldest while the rest take more than the size limit. To do it by hand:
+
+- <Click><Ui kind="menu">File</Ui><Ui>Data Recovery</Ui><Ui>Clean Up Recovery Data</Ui></Click> applies the same
+  rules now.
+- <Click><Ui kind="menu">File</Ui><Ui>Data Recovery</Ui><Ui>Remove All Recovery Data Left Behind</Ui></Click>
+  removes every copy a crash left.
+
+<Clip name="guide-files-and-export-data-recovery-2" caption="File › Data Recovery." />
+
+Copies of documents open in this app, and of another Splinx window that is still running, are never touched.
+
+## How the copies are kept
+
+Each running app keeps its copies in an area of its own in the recovery folder and holds it while it runs: with
+a file lock where the folder allows one, else with a heartbeat it refreshes every minute. A copy is written for a
+document only if all three hold:
+
+$$
+\text{dirty}(d) \;\wedge\; \text{changed since its last copy}(d) \;\wedge\; \neg\big(\text{complex}(d) \wedge \text{off for complex}\big) ,
+$$
+
+where complex means more than 20,000 objects. On launch, an area counts as left behind when its lock is free, or
+when its heartbeat is older than
+
+$$
+T = \max\big(180\ \text{s},\; 3\,\Delta\big) ,
+$$
+
+with $\Delta$ the interval between copies. Three missed intervals are enough to tell a crashed app from a busy one,
+and two copies of Splinx started together never both claim the same area. Clean-up then sorts the left-behind
+copies oldest first, removes those older than the day limit, and keeps removing the oldest while the total size is
+above the limit.
+
+## See also
+
+- Commands: [file](/docs/reference/commands/file) (`file.recovery.save`, `list`, `restore`, `discard`, `clean`),
+  [prefs](/docs/reference/commands/prefs)
+- [Preferences](/docs/guide/workspace/preferences)

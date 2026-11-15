@@ -1,12 +1,66 @@
 ---
 title: "Selecting"
-description: "Selection, direct selection, group selection, lasso, magic wand"
+description: "Select objects, anchors and group members; lasso and magic wand; select everything with the same fill, stroke or style; work inside a group in isolation mode."
 ---
 
-<Clip name="arranging-selecting" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Selection, direct selection, group selection, lasso, magic wand
-- Select same fill, stroke, appearance…
-- Isolation mode
-</Planned>
+Almost every command acts on the selection, so selecting precisely is half of arranging a figure. Splinx selects
+whole objects, single anchors, members of groups, and objects by what they share: every marker of one data series
+(same fill), every leader line (same stroke weight), every label in a font.
+
+<Clip name="guide-arranging-selecting" caption="One blue disc selected, then Select › Same › Fill Color from the command palette selects every blue disc." />
+
+## The selection tools
+
+| Tool | Selects |
+|---|---|
+| <Ui kind="tool" icon="dt-select">Selection Tool</Ui> (<Kbd>V</Kbd>) | whole objects and groups; drag a marquee to select everything it touches |
+| <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui> (<Kbd>A</Kbd>) | anchors and segments, even inside groups |
+| <Ui kind="tool" icon="dt-group-select">Group Selection Tool</Ui> | an object inside a group; each further click adds the next group up |
+| <Ui kind="tool" icon="dt-lasso">Lasso Tool</Ui> (<Kbd>Q</Kbd>) | the anchors inside a freehand loop, as the Direct Selection Tool does |
+| <Ui kind="tool" icon="dt-magic-wand">Magic Wand Tool</Ui> (<Kbd>Y</Kbd>) | objects similar to the one you click |
+
+<Kbd>⇧</Kbd>-click adds an object to the selection or removes it; <Kbd>⌘A</Kbd> selects all,
+<Kbd>⌥⌘A</Kbd> all on the active artboard, <Kbd>⇧⌘A</Kbd> deselects. When objects overlap,
+<Click><Ui kind="menu">Select</Ui><Ui>Next Object Above</Ui></Click> (<Kbd>⌥⌘]</Kbd>) and <Ui>Next Object Below</Ui>
+(<Kbd>⌥⌘[</Kbd>) step through the stack under the selection.
+
+The Magic Wand's tolerances are set in its panel (<Click><Ui kind="menu">Window</Ui><Ui icon="wand-sparkles">Magic Wand</Ui></Click>):
+tick <Ui kind="option">Fill Color</Ui>, <Ui kind="option">Stroke Color</Ui>, <Ui kind="option">Stroke Weight</Ui>,
+<Ui kind="option">Opacity</Ui> or <Ui kind="option">Blending Mode</Ui> and give each a <Ui kind="field">Tolerance:</Ui>.
+
+## Select the same
+
+<Steps>
+<Step>
+Select one object that has the property: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click it</Ui></Click>.
+</Step>
+<Step>
+Choose what to match: <Click><Ui kind="menu">Select</Ui><Ui>Same</Ui><Ui>Fill Color</Ui></Click>. From the command
+palette: <Click><Ui kind="field">Search commands, tools and panels…</Ui><Ui kind="field">Fill Color</Ui><Ui kind="option">Select › Same › Fill Color</Ui></Click>.
+</Step>
+</Steps>
+
+**Select › Same** matches Appearance, Appearance Attribute, Blending Mode, Fill & Stroke, Fill Color, Opacity, Stroke
+Color, Stroke Weight, Graphic Style, Shape, Symbol Instance, and for text Font Family (with style and size), Font
+Size, Text Fill Color and Text Stroke Color. **Select › Object** selects by kind: All on Same Layers, Direction
+Handles, Brush Strokes, Clipping Masks, Stray Points, Open Paths and text objects.
+
+<PyExample file="arranging-selecting" title="Select every object with the same fill, then restyle them together" />
+
+A selection you need again can be kept: <Click><Ui kind="menu">Select</Ui><Ui>Save Selection…</Ui></Click> stores it
+in the document under a name, and the saved selection appears at the bottom of the **Select** menu.
+
+## Isolation mode
+
+To work inside a group without ungrouping it, double-click the group, or select it and choose <Ui>Isolate</Ui> in the
+task bar (<Ui>Isolate Group</Ui> in the Inspector's Quick Actions). Clicks then select the objects inside the group
+rather than the group as a whole. Press <Kbd>esc</Kbd>, or double-click outside the group, to leave.
+
+## See also
+
+- [Select commands](/docs/reference/commands/select)
+- [Magic Wand commands](/docs/reference/commands/magicWand)
+- [Object commands](/docs/reference/commands/object) (`object.isolate`)
+- [`splinx.client`](/docs/python/core/client) (running engine commands from Python)

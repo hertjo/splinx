@@ -1,11 +1,78 @@
 ---
 title: "Gaussian splats"
-description: "Loading a splat capture"
+description: "Place a 3D Gaussian splatting capture (.ply, .splat, .spz, .sog) in a figure as a live object, orbit its camera, clean it up, or turn it into vector ellipses."
 ---
 
-<Clip name="3d-splats" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Loading a splat capture
-- Placing and lighting splats in a figure
-</Planned>
+A **Gaussian splat capture** is a 3D scene reconstructed from photographs (or produced by a simulation) as
+millions of soft, coloured ellipsoids. Splinx places one in a frame on the page as a live object, seen through an
+orbit camera you can turn from the panel, the canvas or a script, so a scanned specimen, a site or a trained
+radiance field can sit in a figure next to labels and plots. It reads 3DGS `.ply` files (binary or ASCII, and the
+compressed `.ply`), `.splat`, `.spz` and `.sog`.
+
+<Clip name="guide-3d-splats" caption="A live splat scene: orbiting on the camera pad, moving farther, back to the captured view." />
+
+## Place a capture
+
+A capture comes in through the `splats.import` command, from a script, the agent or the command line; as a live
+object it keeps the file in the document and redraws it whenever the camera changes.
+
+<PyExample file="3d-splats-helix" title="A small capture, seen from three azimuths" />
+
+`sx.splat_scene(path, x, y, w, h, camera={…})` places the capture in the frame `x, y, w, h`. The camera is an
+orbit: `azimuth` and `elevation` in degrees, `distance` and `target` in the scene's own units, `fov` the vertical
+field of view. Leave any of them out and Splinx fits it: the target in the middle of the scene, the distance that
+keeps it all in view. Placing the same file again (every frame of an animation) reuses it.
+
+With `style` other than `"live"`, `splats.import` instead turns the capture into ordinary art: `"vector"` keeps
+the most important splats as ellipses with Gaussian gradient fills, `"soft"` renders every splat into one image,
+and `"hybrid"` (the default) does both, the ellipses over the image.
+
+## Orbit the camera
+
+<Steps>
+<Step>
+Select the splat scene and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+The panel says how many splats are drawn and how many the file holds.
+</Step>
+<Step>
+Drag the puck on the **Camera** pad: sideways goes round the scene (azimuth), up and down rises and sinks
+(elevation). On the canvas, the orbit puck at the frame's top right does the same.
+</Step>
+<Step>
+Type **Elevation**, **Azimuth**, **Distance** and **Field of View**, or step the distance with the
+<Click><Ui kind="button">−</Ui></Click> and <Click><Ui kind="button">+</Ui></Click> buttons next to it (closer, farther).
+</Step>
+<Step>
+Return to where the photographs were taken: <Click><Ui kind="button">Reset to Captured View</Ui></Click>. Far from
+the captured views a scene breaks up into streaks, because nothing was observed from there.
+</Step>
+</Steps>
+
+## Clean up and light a figure
+
+Captures carry floaters: faint or oversized splats at the edges and in the sky. The panel's **Clean Up** section
+removes them without touching the file.
+
+<Steps>
+<Step>
+<Click><Ui kind="option">Crop to the scene</Ui></Click> keeps the scene's core box and drops what floats round it;
+**Crop Size** says how much of the surroundings to keep.
+</Step>
+<Step>
+Drag <Click><Ui kind="field">Faint Splats</Ui></Click> to drop splats fainter than the value (haze and noise), and
+<Click><Ui kind="field">Big Blobs</Ui></Click> to drop that share of the splats, the biggest ones: the soft blobs a
+capture leaves in the sky and at its edges. 2 to 5 % is a good start. From a script they are `min_opacity` and
+`drop_largest`.
+</Step>
+</Steps>
+
+A splat scene has no lights of its own: its colours are what the capture recorded. Light the rest of the figure
+to match, and put labels, arrows and scale bars over it as ordinary objects.
+
+## See also
+
+- [Gaussian splat commands](/docs/reference/commands/splats): `splats.import`, `splats.info`
+- Python: [Live solids](/docs/python/three/three-live) (`splat_scene`) and [Gaussians](/docs/python/three/three-gaussians) for 2D splats drawn from data
+- [3D overview](/docs/guide/3d) for how splats are projected and composited

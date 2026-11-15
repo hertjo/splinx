@@ -1,0 +1,107 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 60,
+    "y": 110,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 140,
+    "y": 110,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 220,
+    "y": 110,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 300,
+    "y": 110,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 380,
+    "y": 110,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "click": [
+    149,
+    279
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Search commands, tools and panels"
+  },
+  {
+   "type": "Fill Color"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Select \u203a Same \u203a Fill Color"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

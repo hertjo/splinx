@@ -1,12 +1,98 @@
 ---
 title: "Combining shapes"
-description: "Shape builder"
+description: "Build shapes from overlapping ones with the Shape Builder, the Pathfinder operations, compound paths and Live Paint."
 ---
 
-<Clip name="drawing-combining-shapes" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Shape builder
-- Pathfinder: unite, minus front, intersect, exclude
-- Compound paths and live paint
-</Planned>
+Many figure elements are easiest to make from simpler shapes: a Venn diagram's lens is the intersection of two discs,
+a crescent is one disc minus another, a cell with a nucleus is a compound path with a hole. Splinx combines shapes in
+three ways: the **Shape Builder** (drag across the regions you want), the **Pathfinder** operations (one click, the
+whole selection) and **compound paths** (shapes that share one fill, with holes where they overlap).
+
+<Clip name="guide-drawing-combining-shapes" caption="The Shape Builder: a drag across two overlapping discs merges the regions it touches into one shape." />
+
+## The Shape Builder
+
+<Steps>
+<Step>
+Select the overlapping shapes: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">drag a marquee over them</Ui></Click>.
+</Step>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-shape-builder">Shape Builder Tool</Ui></Click> (<Kbd>⇧M</Kbd>). Every region the
+shapes divide the plane into is now a candidate piece.
+</Step>
+<Step>
+<Click><Ui kind="canvas">drag across the regions to merge</Ui></Click>; a click keeps one region as a shape of its
+own. Hold <Kbd>⌥</Kbd> while dragging to delete the regions instead.
+</Step>
+</Steps>
+
+The merged shape takes the fill of the shape under the point where the drag began.
+
+## Pathfinder
+
+<Steps>
+<Step>
+Select two or more shapes. The task bar offers <Ui icon="squares-unite">Unite</Ui> straight away.
+</Step>
+<Step>
+For the other operations: <Click><Ui kind="panel">Inspector</Ui><Ui icon="squares-unite">Unite</Ui></Click>,
+<Ui icon="squares-subtract">Minus Front</Ui>, <Ui icon="squares-intersect">Intersect</Ui> or
+<Ui icon="squares-exclude">Exclude</Ui> in its Pathfinder row; <Ui icon="ellipsis">More Pathfinder options</Ui> opens
+the full Pathfinder panel (also <Click><Ui kind="menu">Window</Ui><Ui icon="sx-pathfinder">Pathfinder</Ui></Click>).
+</Step>
+</Steps>
+
+| Operation | Keeps |
+|---|---|
+| Unite | everything any of the shapes covers |
+| Minus Front | the backmost shape, minus all the shapes in front of it |
+| Intersect | only what all the shapes cover |
+| Exclude | what an odd number of shapes covers: the overlaps become holes |
+| Divide | every region as a separate shape |
+| Trim, Merge | the visible parts (Merge also joins touching shapes of the same colour) |
+| Crop | the parts of the shapes below that lie inside the front shape |
+| Outline | the shapes' edges, split where they cross |
+| Minus Back | the frontmost shape, minus the shapes behind it |
+
+<PyExample file="drawing-combining-shapes" title="The four shape modes on two discs" />
+
+Each `object.pathfinder.*` command works on the selection, back to front, and returns the ids of the result. The
+same operations exist as live effects under <Click><Ui kind="menu">Effect</Ui><Ui>Pathfinder</Ui></Click>: the shapes
+stay separate and editable, and the combination is recomputed when they move.
+
+## Compound paths
+
+<Click><Ui kind="menu">Object</Ui><Ui>Compound Path</Ui><Ui>Make</Ui></Click> (<Kbd>⌘8</Kbd>) joins the selected
+paths into one object with one fill. Where they overlap, the fill rule decides: with **even-odd**, every overlap is a
+hole (a ring from two circles); with **non-zero**, the path direction decides, and
+<Click><Ui kind="menu">Object</Ui><Ui>Path</Ui><Ui>Reverse Path Direction</Ui></Click> turns a part into a hole.
+<Ui>Release</Ui> (<Kbd>⌥⇧⌘8</Kbd>) splits it again.
+
+## Live Paint
+
+Live Paint treats a set of paths as a drawing to colour in, like a colouring book: every enclosed area is a face you
+can fill, whether or not a single path encloses it, and every segment between crossings is an edge you can stroke.
+
+<Steps>
+<Step>
+Select the paths and choose <Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Make</Ui></Click> (<Kbd>⌥⌘X</Kbd>).
+</Step>
+<Step>
+Fill faces with <Click><Ui kind="tool" icon="dt-live-bucket">Live Paint Bucket</Ui></Click> (<Kbd>K</Kbd>): click a face
+to fill it with the current fill colour. <Ui kind="tool" icon="dt-live-select">Live Paint Selection Tool</Ui>
+(<Kbd>⇧L</Kbd>) selects faces and edges.
+</Step>
+<Step>
+<Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Expand</Ui></Click> turns the result into ordinary shapes.
+</Step>
+</Steps>
+
+## See also
+
+- [Shape Builder commands](/docs/reference/commands/shapeBuilder)
+- [Object commands](/docs/reference/commands/object) (`object.pathfinder.*`, `object.compoundPath.make`)
+- [Path commands](/docs/reference/commands/path) (`path.setFillRule`, `path.reverse`)
+- [Live Paint commands](/docs/reference/commands/livePaint)
+- [`splinx.geo.booleans`](/docs/python/geometry/geo-booleans)

@@ -1,11 +1,77 @@
 ---
 title: "Long timelines"
-description: "Scenes on a timeline of thousands of frames"
+description: "Organise an explainer as labelled beats and slides on one timeline of up to 5,400 frames, jump between them in the Script panel, present it, and render the full video."
 ---
 
-<Clip name="explainer-video-long-timeline" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Scenes on a timeline of thousands of frames
-- Rendering a full video
-</Planned>
+A teaching video of a few minutes is thousands of frames: three minutes at 30 fps is 5,400. Splinx keeps the whole
+video as one timeline in the Script panel and gives it structure: every `sx.play` and `sx.wait` is a labelled
+**segment**, and `sx.slide` marks **scenes**. The playback strip shows both, so you can jump to the beat you are
+working on instead of scrubbing through minutes of video, present the scenes one click at a time, and render the
+whole video when it is right.
+
+<Clip name="guide-explainer-video-long-timeline" caption="A two-scene animation played through, then the segments particles and spread clicked on the strip." />
+
+## Scenes and segments
+
+<PyExample file="explainer-video-long-timeline" title="Two scenes, six labelled segments" />
+
+Give each `sx.play` and `sx.wait` a `label=` that says what happens (without one, the label is made from the
+animations' names), and start each scene with `sx.slide("name")`. `anim.scene.segments` lists the segments with
+their times, which is also what the strip draws.
+
+<Steps>
+<Step>
+Run the script in the <Click><Ui kind="tab">Script</Ui></Click> panel (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Under the **Script playback** strip's scrubber, the segments appear as labelled spans, and a marker shows where
+each scene ends. Hover a span for its label and times.
+</Step>
+<Step>
+Click a span, <Click><Ui kind="option">spread</Ui></Click>, to show the frame where that segment starts; play from
+there with <Click><Ui kind="button">▶</Ui></Click>.
+</Step>
+<Step>
+Change the playback speed with the **1×** button (from 0.05× to 8×) to check fast passages slowly or skim a long
+take.
+</Step>
+</Steps>
+
+A re-run (after an edit, or a slider change) records the frames again and returns to the frame you were looking
+at, so you can refine one beat and see it in place at once.
+
+## Working on long videos
+
+- **Quick preview**: `sx.quick()` at the top of the script (or a quick run) records every third frame and renders images at half
+  resolution, and the strip marks it as a quick preview until a full run replaces it.
+- **One scene at a time**: keep each scene's drawing functions in their own section or module and build the
+  sequence from them; a scene can be commented out while you work on the next.
+- **Frame budget**: the app's timeline holds up to 5,400 frames. Keep 30 fps for the final video; previewing a
+  longer video at full rate is still possible by splitting it into parts with one `sx.Anim` each.
+- **Present**: <Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click> (<Kbd>F5</Kbd>) plays the animation full
+  screen, one scene per click, holding each scene's last frame: the same file serves as a recorded video and as
+  live slides.
+
+## Render the full video
+
+<Steps>
+<Step>
+On the playback strip click <Click><Ui kind="button">Export…</Ui></Click> (or <Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>).
+</Step>
+<Step>
+Choose <Click><Ui kind="field">Format</Ui><Ui kind="option">MP4 · 1080p</Ui></Click> (or 4K), keep the frame rate,
+pick the file and click <Click><Ui kind="button">Export</Ui></Click>.
+</Step>
+</Steps>
+
+The script runs again in the background at full resolution, rendering frames in parallel; narration, sounds and
+captions are mixed in. The status bar shows the frames done; the app stays usable while it renders. From Python,
+`anim.mp4(workers=8)` does the same.
+
+## See also
+
+- Python: [Timeline](/docs/python/animation/anim-timeline) (`Sequence`, `play`, `wait`, `slide`), [Export](/docs/python/animation/anim-export) and [Profiler](/docs/python/animation/anim-profiler) for slow frames
+- [Animation from scripts](/docs/guide/animation/scripted-animation), [Exporting video](/docs/guide/animation/export-video)
+- [Narration](/docs/guide/explainer-video/narration), [Captions](/docs/guide/explainer-video/captions)

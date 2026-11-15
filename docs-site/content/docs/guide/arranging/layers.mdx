@@ -1,12 +1,88 @@
 ---
 title: "Layers and groups"
-description: "Layers, sublayers, groups"
+description: "Organise a figure in layers, sublayers and groups; lock, hide and reorder them; clip art to a shape with clipping masks."
 ---
 
-<Clip name="arranging-layers" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Layers, sublayers, groups
-- Locking, hiding, stacking order
-- Clipping masks
-</Planned>
+Layers keep a figure's parts apart: data on one layer, annotations on another, a template image you trace over on a
+third. Each layer can be hidden, locked, or reordered as a whole. Groups bind objects that belong together (a symbol
+and its label, a legend) so they move as one. Both appear in the Layers panel, which lists every object in its
+stacking order.
+
+<Clip name="guide-arranging-layers" caption="Hiding and showing the Labels layer, locking it, then adding a sublayer." />
+
+## The Layers panel
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="tab" icon="layers">Layers</Ui></Click> in the panel dock, or <Click><Ui kind="menu">Window</Ui><Ui>Layers</Ui></Click>.
+</Step>
+<Step>
+Each row is a layer, a group or an object; the triangle opens it. Click the eye column to hide or show a row, the
+column next to it to lock or unlock it. A locked row's objects cannot be selected; a hidden row is neither shown nor
+exported.
+</Step>
+<Step>
+Add layers with the buttons at the bottom: <Ui icon="file-plus">Create New Layer</Ui> and
+<Ui icon="plus">Create New Sublayer</Ui>; <Ui icon="trash-2">Delete Selection</Ui> removes the highlighted rows.
+Double-click a layer's name to rename it.
+</Step>
+<Step>
+Drag rows to reorder them, or to move objects into another layer or group. The circle at the right of a row targets
+it: a click selects everything in it.
+</Step>
+</Steps>
+
+New objects go into the current layer, the one last clicked. <Ui icon="search">Locate Object</Ui> scrolls the panel to
+the selected object's row; <Ui kind="field">Search All</Ui> filters the rows by name.
+
+## Groups and stacking order
+
+<Click><Ui kind="menu">Object</Ui><Ui>Group</Ui></Click> (<Kbd>⌘G</Kbd>) and <Ui>Ungroup</Ui> (<Kbd>⇧⌘G</Kbd>); with two
+or more objects selected, the task bar offers <Ui>Group</Ui> as well. Within a layer, objects are stacked in the
+order they were drawn; change it with <Click><Ui kind="menu">Object</Ui><Ui>Arrange</Ui></Click>:
+
+| Command | Shortcut |
+|---|---|
+| Bring to Front | <Kbd>⇧⌘]</Kbd> |
+| Bring Forward | <Kbd>⌘]</Kbd> |
+| Send Backward | <Kbd>⌘[</Kbd> |
+| Send to Back | <Kbd>⇧⌘[</Kbd> |
+| Send to Current Layer | |
+
+<Click><Ui kind="menu">Object</Ui><Ui>Lock</Ui><Ui>Selection</Ui></Click> (<Kbd>⌘2</Kbd>) and
+<Click><Ui kind="menu">Object</Ui><Ui>Hide</Ui><Ui>Selection</Ui></Click> (<Kbd>⌘3</Kbd>) work on single objects;
+<Ui>Unlock All</Ui> (<Kbd>⌥⌘2</Kbd>) and <Ui>Show All</Ui> (<Kbd>⌥⌘3</Kbd>) undo them. A layer made a **template** (in
+its Layer Options) is locked, dimmed, and left out of printing and export: the place for a reference image you trace.
+
+## Clipping masks
+
+A clipping mask shows its content only inside a shape: a micrograph cropped to a circle, a texture inside a cell
+outline, a plot cut to its axes.
+
+<Steps>
+<Step>
+Put the clipping shape on top of the art and select both.
+</Step>
+<Step>
+<Click><Ui kind="menu">Object</Ui><Ui>Clipping Mask</Ui><Ui>Make</Ui></Click> (<Kbd>⌘7</Kbd>), or
+<Ui>Make Clipping Mask</Ui> in the Inspector's Quick Actions. The topmost object becomes the clipping path and loses
+its paint.
+</Step>
+<Step>
+Edit it later with <Ui>Edit Contents</Ui> or <Ui>Edit Clipping Path</Ui> in the same submenu, or undo it with
+<Ui>Release</Ui> (<Kbd>⌥⌘7</Kbd>).
+</Step>
+</Steps>
+
+<Ui icon="frame">Make/Release Clipping Mask</Ui> at the bottom of the Layers panel clips a whole layer or group to its
+top object instead; art added to that layer later is clipped too.
+
+<PyExample file="arranging-layers" title="Stripes clipped to a disc, labels on a layer of their own" />
+
+## See also
+
+- [Layer commands](/docs/reference/commands/layer)
+- [Object commands](/docs/reference/commands/object) (`object.group`, `object.arrange.*`, `object.clippingMask.*`, `object.lock`, `object.hide`)
+- [`splinx.draw`](/docs/python/core/draw)

@@ -1,12 +1,86 @@
 ---
 title: "Motion and morphing"
-description: "Moving along paths, drawing on strokes"
+description: "Send objects along a path on the Timeline, draw strokes on, move along paths and morph one shape into another from Python, and reuse animated templates."
 ---
 
-<Clip name="animation-motion" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Moving along paths, drawing on strokes
-- Morphing between shapes
-- Animated templates
-</Planned>
+Many explanations are motion: a particle on its orbit, a signal travelling along a wire, a curve being traced, a
+square turning into a circle as a parameter changes. On the Timeline any object can **follow a path**; in Python
+scripts, transitions **draw strokes on**, **move along paths** at even speed and **morph** one drawing into
+another, outline by outline.
+
+<Clip name="guide-animation-motion" caption="A triangle sent along a curve with Follow it, turning with it, then played." />
+
+## Follow a path on the Timeline
+
+<Steps>
+<Step>
+Draw the route as a path, and the object that travels on it. Keep the route in front (drawn last): the Timeline
+takes the frontmost selected path as the route.
+</Step>
+<Step>
+Select both: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">⇧-click each</Ui></Click>, and
+open the Timeline with <Kbd>⌥⌘T</Kbd>.
+</Step>
+<Step>
+Put the playhead where the journey starts, then <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Follow it, turning with it</Ui></Click>
+(or **Follow the selected path** to keep the object upright).
+</Step>
+<Step>
+Play it: <Click><Ui kind="button">⏮</Ui><Ui kind="button">▶</Ui></Click>.
+</Step>
+</Steps>
+
+The object travels from the playhead to the end of the timeline at an even speed along the path. Follow Path
+writes ordinary keys (position, and rotation when it turns), one every four frames, so you can still ease, move or
+delete them; the route itself is left as it is, and you can hide it.
+
+From a script or the agent: `anim.followPath {ids, path, from, to, orient}`.
+
+## Draw on and move along a path in Python
+
+`sx.Create` draws a shape along its outlines, as if a pen traced it, and fills it as it goes; `sx.MoveAlongPath`
+moves an object so that its centre follows a track at even speed (`rotate=True` turns it with the track).
+
+<PyExample file="animation-motion-path" title="An orbit drawn on, then travelled" />
+
+`ease="linear"` keeps the speed constant for a uniform motion; the default, `smooth`, starts and stops gently.
+Other ways to bring things in are `sx.Write` (outlines traced, then filled, for text and equations), `sx.Grow`,
+`sx.GrowArrow` and `sx.FadeIn`.
+
+## Morph one shape into another
+
+`sx.Transform(a, b)` turns drawing `a` into drawing `b`: outlines, fill and stroke colours and sizes all move
+together. It works on any drawing, including LaTeX equations, where it moves glyph by glyph so a term can slide to
+the other side of an equals sign.
+
+<PyExample file="animation-motion-morph" title="A square into a circle into a star" />
+
+Morph only when one thing changes form; for two different statements, fade one out and the other in
+(`sx.CrossFade`) or write the second below the first. `sx.TransformMatchingTex` rewrites an equation and lets the
+symbols it shares with the next one glide into place.
+
+## Animated templates
+
+Three of the starting figures are animated: **Fourier series** (a curve drawn by its epicycles), **Gradient
+descent** and **Circle to sine** (the unit circle unrolling into a sine). Every part is an ordinary editable
+object and every motion is a keyframe, so they are also worked examples of the Timeline.
+
+<Steps>
+<Step>
+<Click><Ui kind="menu">File</Ui><Ui>New from Template…</Ui></Click> (<Kbd>⇧⌘N</Kbd>) and pick one of the
+animated templates.
+</Step>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>) to play it, change its keys and eases, or restyle its parts.
+</Step>
+</Steps>
+
+From a script: `template.list` marks the animated ones, and `template.new {template: "circle-sine"}` opens one.
+
+## See also
+
+- [Animation commands](/docs/reference/commands/anim): `anim.followPath`, `anim.setKey`; [Template commands](/docs/reference/commands/template): `template.new`
+- Python: [Timeline](/docs/python/animation/anim-timeline) (`Create`, `MoveAlongPath`, `Transform`, `TransformMatchingTex`) and [Morphs](/docs/python/animation/anim-morphs)
+- [Animation overview](/docs/guide/animation) for arc length and morph correspondence

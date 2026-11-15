@@ -1,12 +1,15 @@
 ---
 title: "Images"
-description: "Placing pictures, linking files, masking and tracing."
+description: "Micrographs, photographs and other files in a figure: placing and linking them, masking them, and tracing them into vector shapes."
 icon: dt-image
 ---
 
-Each page covers one feature: how to use it in the app and from code, with an example and its result. The **Background** section at the end explains the methods and maths the module uses.
+Most scientific figures combine drawn artwork with images: micrographs, gels, photographs of a set-up, renders
+from a simulation. This module covers bringing them in and keeping them linked to their files, showing only part
+of an image with clipping and opacity masks, and turning pixels into vector shapes with Image Trace. The
+**Background** at the end explains how a traced image goes from pixels to regions to fitted curves.
 
-<Clip name="images-overview" />
+<Shot name="guide-images-image-trace" alt="A fluorescence micrograph traced into six flat colours, with the Image Trace panel open beside it" />
 
 ## In this section
 
@@ -20,8 +23,72 @@ Each page covers one feature: how to use it in the app and from code, with an ex
 
 ## Background
 
-<Planned>
-- Image tracing: from pixels to edges to fitted curves
-</Planned>
+### From pixels to regions
+
+A tracer first has to decide which pixels belong together. Splinx does this by **region merging**.
+
+1. **Reduce the colours.** In Black and White mode each pixel is compared with the threshold $\tau$ on its
+   luma $Y = 0.299\,R + 0.587\,G + 0.114\,B$: black if $Y < \tau$, else white. In Grayscale mode the
+   luma histogram is split into the requested number of levels by one-dimensional $k$-means. In Color mode the
+   colours are reduced to seven bits per channel.
+2. **Seed regions.** Neighbouring pixels (left, right, up, down) with the same reduced colour form a seed region.
+   A photograph gives many thousands of them.
+3. **Merge, smallest first.** The smallest region is merged into its most similar neighbour, and this repeats.
+   Similarity is a perceptually weighted distance between mean colours,
+   $\Delta = \sqrt{(2\,\Delta R^2 + 4\,\Delta G^2 + 3\,\Delta B^2)/9}$, which weighs green, to which the eye is most
+   sensitive, the most. Every merge is recorded in a tree. A region that is
+   larger than the **Noise** setting and clearly differs in colour from the region absorbing it becomes a shape of
+   its own; smaller or similar regions simply take the colour of their neighbour. This removes speckle and the
+   gentle shading of a photograph while keeping real details.
+4. **Snap to the palette.** In Color mode the surviving shapes' colours are clustered into **Colors** final
+   colours by weighted $k$-means, started from a median-cut palette, which minimises
+
+$$
+\sum_{i} n_i \,\big\lVert \mathbf{c}_i - \boldsymbol{\mu}_{k(i)} \big\rVert^2 ,
+$$
+
+   the squared distance of each shape's colour $\mathbf{c}_i$ from its palette colour $\boldsymbol{\mu}_{k(i)}$,
+   weighted by its pixel count $n_i$. Shapes that end up with their parent's colour are folded back into it.
+
+The merge tree also explains the two **methods**. **Overlapping** draws each shape as its whole subtree, so a
+large background shape runs underneath the details on top of it; **Abutting** draws only each shape's own pixels,
+and neighbouring shapes share one boundary, fitted once, so they meet without gaps or overlaps.
+
+### From regions to boundaries
+
+The boundary of a region is traced along the cracks between pixels, giving closed loops of horizontal and vertical
+unit steps: outer loops clockwise, holes anticlockwise, so the result fills correctly with either fill rule. Such
+a loop is a staircase. Each straight run of the staircase is replaced by its midpoint, which lies on the edge the
+pixels approximate: for a digital straight line, the run midpoints are exactly collinear. A run end is kept as a
+vertex only where the boundary really turns, at the corner of a rectangle for example.
+
+**Corners** are found by the turning angle at each point, measured between chords that reach a few pixels back and
+forward, which is robust to the remaining half-pixel jitter. Local maxima above a threshold set by the **Corners**
+control split the loop into sections.
+
+### Fitting Bézier curves
+
+Each section between corners is fitted with cubic Bézier curves (Schneider's algorithm). A cubic with end points
+$\mathbf{P}_0$, $\mathbf{P}_3$ and control points $\mathbf{P}_1$, $\mathbf{P}_2$ is
+
+$$
+\mathbf{B}(t) = (1-t)^3\,\mathbf{P}_0 + 3(1-t)^2 t\,\mathbf{P}_1 + 3(1-t)\,t^2\,\mathbf{P}_2 + t^3\,\mathbf{P}_3, \qquad t \in [0, 1].
+$$
+
+The end points are the section's ends, and the directions of the end tangents $\hat{\mathbf{t}}_0$, $\hat{\mathbf{t}}_3$ are
+estimated from the nearby points, so only the two tangent lengths $\alpha_1, \alpha_2$ are unknown:
+$\mathbf{P}_1 = \mathbf{P}_0 + \alpha_1 \hat{\mathbf{t}}_0$ and $\mathbf{P}_2 = \mathbf{P}_3 + \alpha_2 \hat{\mathbf{t}}_3$.
+
+1. Give each boundary point $\mathbf{d}_i$ a parameter $t_i$ in proportion to the distance along the boundary.
+2. Choose $\alpha_1, \alpha_2$ to minimise $\sum_i \lVert \mathbf{B}(t_i) - \mathbf{d}_i \rVert^2$. The curve is linear in
+   the $\alpha$s, so this is a two-by-two linear system.
+3. Improve each $t_i$ by a Newton–Raphson step towards the point of the curve nearest to $\mathbf{d}_i$, and fit
+   again.
+4. If the largest distance is still above the tolerance, split the section at the worst point and fit both halves,
+   with a shared tangent so the join stays smooth.
+
+The tolerance comes from the **Paths** control: higher fidelity means a smaller tolerance, so more curves and more
+anchors. Finally, neighbouring curves are merged back where a single curve still fits their points, and with
+**Snap Curves To Lines** nearly straight curves become straight segments.
 
 </Background>

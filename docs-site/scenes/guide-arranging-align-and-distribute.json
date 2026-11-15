@@ -1,0 +1,107 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 50,
+    "y": 60,
+    "width": 70,
+    "height": 50,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 150,
+    "y": 140,
+    "width": 60,
+    "height": 60,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 250,
+    "y": 90,
+    "width": 50,
+    "height": 90,
+    "appearance": {
+     "fill": "#2B8A3E",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.polygon",
+   {
+    "cx": 390,
+    "cy": 200,
+    "radius": 38,
+    "sides": 6,
+    "appearance": {
+     "fill": "#AE3EC9",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": "Align"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    590,
+    198
+   ]
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "click": [
+    592,
+    283
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": [
+    272,
+    402
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

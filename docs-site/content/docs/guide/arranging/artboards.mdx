@@ -1,12 +1,75 @@
 ---
 title: "Artboards, guides and grids"
-description: "Artboards for figures, slides and pages"
+description: "Artboards for figures, panels, slides and pages; rulers, guides and smart guides; the grid and snapping."
 ---
 
-<Clip name="arranging-artboards" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Artboards for figures, slides and pages
-- Rulers, guides, smart guides
-- Grids and snapping
-</Planned>
+An artboard is a page: the area that is printed or exported. One document can hold many, so the panels of a figure,
+the slides of a talk or the frames of a storyboard can sit side by side and share their swatches and styles. Rulers,
+guides, the grid and snapping help place things on them precisely.
+
+<Clip name="guide-arranging-artboards" caption="Edit Artboards turns on the Artboard tool; a drag on the canvas makes a second artboard." />
+
+## Artboards
+
+<Steps>
+<Step>
+With nothing selected, click <Click><Ui kind="panel">Inspector</Ui><Ui>Edit Artboards</Ui></Click>, or choose
+<Click><Ui kind="tool" icon="dt-artboard">Artboard Tool</Ui></Click> (<Kbd>⇧O</Kbd>).
+</Step>
+<Step>
+<Click><Ui kind="canvas">drag on the canvas</Ui></Click> to make a new artboard, or drag an existing one to move it
+(the art fully inside it moves along). Its handles resize it.
+</Step>
+<Step>
+Name, size and reorder them in the Artboards panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-artboards">Artboards</Ui></Click>.
+Its menu has <Ui>New Artboard</Ui>, <Ui>Duplicate Artboards</Ui>, <Ui>Delete Empty Artboards</Ui>,
+<Ui>Artboard Options…</Ui> and <Ui>Rearrange All Artboards…</Ui>.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Object</Ui><Ui>Artboards</Ui></Click> fits an artboard to the art: <Ui>Fit to Artwork Bounds</Ui>
+crops a figure's page tightly round everything on it, <Ui>Fit to Selected Art</Ui> round the selection, and
+<Ui>Convert to Artboards</Ui> turns selected rectangles into artboards, so a panel layout drawn as boxes becomes pages.
+
+<PyExample file="arranging-artboards" title="Two panels as two artboards" />
+
+The picture shows the first artboard; exports write one page per artboard (PDF) or one file each.
+
+## Rulers and guides
+
+<Steps>
+<Step>
+Show the rulers: <Click><Ui kind="menu">View</Ui><Ui>Rulers</Ui><Ui>Show Rulers</Ui></Click> (<Kbd>⌘R</Kbd>), or the ruler
+icon in the Inspector's Rulers & Grids section when nothing is selected.
+</Step>
+<Step>
+Drag from a ruler onto the canvas to place a guide. <Click><Ui kind="menu">View</Ui><Ui>Guides</Ui><Ui>Make Guides</Ui></Click>
+(<Kbd>⌘5</Kbd>) turns any selected path into a guide, for a diagonal or a circle to align along.
+</Step>
+<Step>
+Lock them with <Ui>Lock Guides</Ui> (<Kbd>⌥⌘;</Kbd>), hide them with <Ui>Hide Guides</Ui> (<Kbd>⌘;</Kbd>), all in
+<Click><Ui kind="menu">View</Ui><Ui>Guides</Ui></Click>.
+</Step>
+</Steps>
+
+**Smart guides** (<Click><Ui kind="menu">View</Ui><Ui>Smart Guides</Ui></Click>, <Kbd>⌘U</Kbd>) appear while you drag:
+they show when an object lines up with another's edge or centre, when gaps are equal, and the distances and angles
+involved. They are the quickest way to keep alignments without opening the Align options.
+
+## Grid and snapping
+
+<Click><Ui kind="menu">View</Ui><Ui>Show Grid</Ui></Click> (<Kbd>⌘'</Kbd>) draws a grid behind the art, and
+<Ui>Snap to Grid</Ui> (<Kbd>⇧⌘'</Kbd>) makes drawing and moving land on it: useful for diagrams on a regular pitch.
+<Ui>Snap to Point</Ui> (<Kbd>⌥⌘'</Kbd>) snaps to anchors and centres of other objects, and <Ui>Snap to Pixel</Ui>
+keeps edges on whole pixels for screen graphics. The Inspector's Snap Options (<Ui kind="option">Snap to Point</Ui>,
+<Ui kind="option">Snap to Grid</Ui>) switch the two most used ones. The grid's spacing and subdivisions are in the
+preferences (<Kbd>⌘K</Kbd>).
+
+## See also
+
+- [Artboard commands](/docs/reference/commands/artboard)
+- [Guide commands](/docs/reference/commands/guide)
+- [View commands](/docs/reference/commands/view) (rulers, guides, grid, snapping)
+- [`splinx.draw`](/docs/python/core/draw) (`sx.doc` sets the first artboard)

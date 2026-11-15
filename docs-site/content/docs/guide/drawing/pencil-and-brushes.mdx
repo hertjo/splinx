@@ -1,12 +1,83 @@
 ---
 title: "Pencil and brushes"
-description: "Pencil, smooth and path eraser"
+description: "Freehand drawing with the Pencil, Smooth, Path Eraser and Join tools; calligraphic, art, scatter, pattern and bristle brushes; the Blob Brush and the Eraser."
 ---
 
-<Clip name="drawing-pencil-and-brushes" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Pencil, smooth and path eraser
-- Calligraphic, art, scatter and pattern brushes
-- The blob brush and the eraser
-</Planned>
+The freehand tools turn a gesture into a clean path: the pointer delivers many noisy samples, and Splinx fits a few
+smooth Bézier curves through them. Use them for sketches, hand-drawn annotations in talks and lecture videos, and for
+outlines that should look drawn rather than constructed. Brushes then give a path a character (a tapered stroke, a
+chain of dots) while it stays an editable path.
+
+<Clip name="guide-drawing-pencil-and-brushes" caption="The Smooth tool, dragged along a rough freehand path, evens out the part under the drag." />
+
+## Pencil, Smooth, Path Eraser and Join
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-pencil">Pencil Tool</Ui></Click> (<Kbd>N</Kbd>) and
+<Click><Ui kind="canvas">drag</Ui></Click>. The path is fitted when you release; starting at the end of a selected
+path continues it.
+</Step>
+<Step>
+Tidy it: press and hold the Pencil's button and choose <Click><Ui kind="tool" icon="dt-smooth">Smooth Tool</Ui></Click>,
+then <Click><Ui kind="canvas">drag along the selected path</Ui></Click>. Only the part under the drag is refitted, with
+fewer anchors.
+</Step>
+<Step>
+Remove a stretch with <Click><Ui kind="tool" icon="dt-path-eraser">Path Eraser Tool</Ui></Click> (drag over the
+selected path), or join two open ends with <Click><Ui kind="tool" icon="dt-join">Join Tool</Ui></Click> (scrub over
+the gap).
+</Step>
+</Steps>
+
+Double-click the Pencil's button to open its options; the fidelity there sets how closely the fit follows your hand.
+
+## Brushes
+
+A brush paints a path's stroke with something other than a plain line. Splinx has five kinds:
+
+| Kind | Paints the stroke with | Built in |
+|---|---|---|
+| Calligraphic | an elliptical nib at an angle, like a pen | 3 pt. Round, 6 pt. Flat, 10 pt. Oval |
+| Art | one piece of art stretched along the path | Charcoal, Tapered Stroke, Arrow |
+| Scatter | copies of art spread along the path | Dots, Confetti, Leaves |
+| Pattern | tiles repeated along the path, with corner tiles | Chain, Stitches, Diamonds |
+| Bristle | the marks of a bristle brush | Bristle Round, Bristle Flat Fan |
+
+<Steps>
+<Step>
+Open the brushes: <Click><Ui kind="field">Search commands, tools and panels…</Ui><Ui kind="field">Brushes</Ui><Ui kind="key">↩</Ui></Click>,
+or <Click><Ui kind="menu">Window</Ui><Ui icon="paintbrush">Brushes</Ui></Click>.
+</Step>
+<Step>
+Select a path and click a brush to apply it. <Click><Ui kind="tool" icon="dt-brush">Paintbrush Tool</Ui></Click>
+(<Kbd>B</Kbd>) draws freehand with the current brush.
+</Step>
+<Step>
+Make your own from the panel: <Ui>New Calligraphic Brush</Ui>, <Ui>New Bristle Brush</Ui>, or from selected art
+<Ui>New Art Brush from Selection</Ui>, <Ui>New Scatter Brush from Selection</Ui> and
+<Ui>New Pattern Brush from Selection</Ui>. <Ui>Remove Brush Stroke</Ui> turns a brushed stroke back into a plain one,
+<Ui>Expand Brush Strokes</Ui> into ordinary filled paths.
+</Step>
+</Steps>
+
+<PyExample file="drawing-pencil-and-brushes" title="Fitting a freehand stroke, then two brushes" />
+
+`path.freehand` is the Pencil: it takes the raw points and a `fidelity` in points (larger: smoother, fewer anchors).
+`brush.apply` gives the selected paths, or `ids`, a brush by name; `brush.list` lists them.
+
+## The Blob Brush and the Eraser
+
+<Click><Ui kind="tool" icon="dt-blob-brush">Blob Brush Tool</Ui></Click> (<Kbd>⇧B</Kbd>) paints filled shapes rather
+than strokes, and merges each new mark with touching marks of the same colour into one shape: a quick way to block in
+a highlight or a region. <Click><Ui kind="tool" icon="dt-eraser">Eraser Tool</Ui></Click> (<Kbd>⇧E</Kbd>) does the
+opposite: it removes a round-brush swathe from the shapes under the drag (the selected ones, or all when nothing is
+selected), leaving real geometry.
+
+## See also
+
+- [Path commands](/docs/reference/commands/path) (`path.freehand`, `path.smoothRegion`, `path.eraseSegments`, `path.joinScrub`, `path.blob`, `path.eraseRegion`)
+- [Brush commands](/docs/reference/commands/brush)
+- [`splinx.draw`](/docs/python/core/draw)

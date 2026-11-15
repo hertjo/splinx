@@ -1,12 +1,116 @@
 ---
 title: "Export"
-description: "PDF for papers, SVG for the web, PNG and JPEG"
+description: "PDF for papers, SVG for the web, PNG and JPEG for slides and upload forms; exporting artboards, selections and assets, with slices and CSS for web pages."
 ---
 
-<Clip name="files-and-export-export" />
+Export writes a figure in the format its destination expects and leaves the document as it is. A journal wants a
+vector PDF with its fonts embedded or outlined; a web page an SVG; slides, posters and submission forms usually a
+PNG or JPEG at a stated resolution. Splinx exports a whole document, chosen artboards, the selection, or
+collected assets, each in as many formats and sizes as you need.
 
-<Planned>
-- PDF for papers, SVG for the web, PNG and JPEG
-- Exporting artboards and selections
-- Asset export, slices and CSS
-</Planned>
+<Clip name="guide-files-and-export-export" caption="File › Save as PDF…, then the Advanced page: Convert text to outlines is on in the Splinx Default preset." />
+
+## A PDF for a paper
+
+<Steps>
+<Step>
+Open the dialog: <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>.
+</Step>
+<Step>
+Choose a <Click><Ui kind="field">Preset</Ui></Click>. **Splinx Default** keeps transparency and
+embeds the editable document, so the PDF reopens in Splinx as it was. For print, choose a
+<Click><Ui kind="field">Standard</Ui></Click>: PDF/X-4 keeps transparency, PDF/X-1a and PDF/X-3 flatten it,
+PDF/A-2b is for archiving. A standard sets the <Click><Ui kind="field">Compatibility</Ui></Click> it requires.
+</Step>
+<Step>
+Fonts: on <Click><Ui kind="option">Advanced</Ui></Click>, <Click><Ui kind="option">Convert text to outlines</Ui></Click>
+is on by default, so the figure looks the same everywhere. Turn it off to keep the text as real, searchable text
+in embedded fonts (journals that extract figure text ask for this).
+</Step>
+<Step>
+Optionally set image resampling on <Click><Ui kind="option">Compression</Ui></Click>, trim marks and bleed on
+<Click><Ui kind="option">Marks and Bleeds</Ui></Click>, colour conversion on
+<Click><Ui kind="option">Output</Ui></Click>, and passwords on <Click><Ui kind="option">Security</Ui></Click>.
+<Click><Ui kind="option">Summary</Ui></Click> lists every setting and what the file will not hold.
+</Step>
+<Step>
+Click <Click><Ui>Save PDF</Ui></Click> and choose where. Every artboard becomes one page.
+</Step>
+</Steps>
+
+<Click><Ui>Save Preset…</Ui></Click> keeps the settings under a name;
+<Click><Ui kind="menu">Edit</Ui><Ui>PDF Presets…</Ui></Click> manages saved presets and exports them for
+colleagues.
+
+## SVG, PNG, JPEG and the other formats
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export As…</Ui></Click>, or go straight to a format
+with <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export As SVG…</Ui></Click> or
+<Click><Ui>Export As PNG…</Ui></Click>.
+</Step>
+<Step>
+Choose the <Click><Ui kind="field">Format</Ui></Click>: SVG or SVGZ, PNG, JPEG, WebP, GIF, TIFF, BMP, Targa,
+PSD, EPS, DXF, EMF, WMF or text.
+</Step>
+<Step>
+Choose what to export. With <Click><Ui kind="option">Use Artboards</Ui></Click> off, the file holds the bounds of
+the visible art; with it on, each artboard (<Click><Ui kind="option">All</Ui></Click>, or a
+<Click><Ui kind="field">Range</Ui></Click> such as `1-3, 5`) becomes a file of its own named
+`<name>-<artboard>`.
+</Step>
+<Step>
+Click <Click><Ui>Export…</Ui></Click>. Raster formats then ask for their resolution and background; SVG for its
+styling, fonts and decimals.
+</Step>
+</Steps>
+
+<Clip name="guide-files-and-export-export-2" caption="File › Export › Export As…: the format and the artboards." />
+
+For slides and word processors, <Click><Ui kind="menu">File</Ui><Ui>Save for Office Documents…</Ui></Click>
+writes the artboard as a PNG at 72, 150 or 300 pixels per inch, on white or transparent.
+
+## The selection alone
+
+<Click><Ui kind="menu">File</Ui><Ui>Export Selection…</Ui></Click> writes the selected objects cropped to their
+bounds, as PNG, JPEG, WebP, SVG or PDF: a single panel of a multi-panel figure, or an icon from a diagram.
+
+## Assets, slices and CSS
+
+For a web page or an app, collect the pieces you need as **assets** and export them together, each in every size
+and format.
+
+<Steps>
+<Step>
+Collect: select the art and click + in <Click><Ui kind="menu">Window</Ui><Ui>Asset Export</Ui></Click>
+(<Click><Ui>Add Selected Artwork as Multiple Assets</Ui></Click>, or as one asset), or drag it into the panel.
+</Step>
+<Step>
+Export: <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export for Screens…</Ui></Click> (<Kbd>⌥⌘E</Kbd>). On
+the <Click><Ui kind="tab">Artboards</Ui></Click> or <Click><Ui kind="tab">Assets</Ui></Click> tab, add a row per
+format and size (<Click><Ui>+ Add Scale</Ui></Click>: `1x`, `2x`, `100w`, `72ppi`), a file name prefix, and
+<Click><Ui kind="option">Create Sub-folders</Ui></Click> to sort the files by size or format.
+</Step>
+</Steps>
+
+Slices divide an image into rectangles that are optimised separately;
+<Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Save for Web (Legacy)…</Ui></Click> (<Kbd>⌥⇧⌘S</Kbd>)
+writes them with a preview of each format's size. <Click><Ui kind="menu">Window</Ui><Ui>CSS Properties</Ui></Click>
+shows the CSS of the selected objects (colours, borders, shadows, sizes) and
+<Click><Ui>Export Selected CSS…</Ui></Click> writes it as a file.
+
+<PyExample file="files-and-export-export" title="One figure as PDF with real text, SVG and a 300 ppi PNG" alt="Two panels, (a) a narrow Gaussian and (b) a wide one, on axes" />
+
+`document.export` takes the format from the file's extension; `ppi` sets the resolution of raster formats and
+`advanced` the PDF's Advanced options. `document.exportPdf` takes every option of the Save PDF dialog, and
+`document.exportSelection` and `document.exportForScreens` do what their menu items do.
+
+## See also
+
+- Commands: [document](/docs/reference/commands/document), [file](/docs/reference/commands/file),
+  [pdf](/docs/reference/commands/pdf), [assets](/docs/reference/commands/assets),
+  [slice](/docs/reference/commands/slice), [css](/docs/reference/commands/css),
+  [webExport](/docs/reference/commands/webExport)
+- Python: [drawing](/docs/python/core/draw), [the client](/docs/python/core/client)
+- [Print](/docs/guide/files-and-export/print) for trim marks, bleeds and separations

@@ -1,11 +1,91 @@
 ---
 title: "OpenType and glyphs"
-description: "Ligatures, fractions, small caps, figures"
+description: "Proper fractions, small capitals, ligatures and figure styles from the font's OpenType features, and any character of a font through the Glyphs panel."
 ---
 
-<Clip name="text-opentype-and-glyphs" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Ligatures, fractions, small caps, figures
-- The glyphs panel
-</Planned>
+Most modern fonts carry more than one form of many characters: true fractions as well as `1/2`, small capitals,
+ligatures, figures that line up in tables or blend into running text. **OpenType features** switch between them
+without changing the text itself, so a label stays searchable and exports as the characters you typed. The
+**Glyphs** panel inserts characters that are hard to type, such as Greek letters, arrows, the degree and
+per-mille signs, or a font's alternates.
+
+<Clip name="guide-text-opentype-and-glyphs" caption="Turning on Fractions for a selected label in the OpenType panel." />
+
+## Switch OpenType features
+
+<Steps>
+<Step>
+Select a text object, or characters inside one with the <Click><Ui kind="tool" icon="dt-type">Type Tool</Ui></Click>.
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="sx-touch-type">OpenType</Ui></Click>
+</Step>
+<Step>
+Tick the features you want: <Click><Ui kind="panel">OpenType</Ui><Ui kind="option">Fractions</Ui></Click>. The canvas updates at once.
+</Step>
+</Steps>
+
+| Feature | What it does | Typical use |
+|---|---|---|
+| **Standard Ligatures** | joins pairs such as fi and fl into one glyph (on by default) | running text |
+| **Contextual Alternates** | picks letter forms by their neighbours (on by default) | script and handwriting fonts |
+| **Discretionary Ligatures** | decorative ligatures such as ct and st | titles |
+| **Swash** | ornamental capitals and endings | titles |
+| **Small Caps** | lowercase letters as small capitals | abbreviations such as DNA or SEM in text |
+| **Ordinals** | 1st, 2nd with raised letters | dates, rankings |
+| **Fractions** | `1/2` set as a true fraction | dilutions, ratios, recipes |
+
+The **Figure:** list sets the style of the digits: **Tabular Lining** (all digits equally wide and of capital
+height, so columns of numbers line up), **Proportional Oldstyle** (digits with ascenders and descenders that blend
+into text), **Tabular Oldstyle**, or **Default Figure** (whatever the font does by default). A feature only has an
+effect when the font contains it; fractions and small capitals, used here, are in the bundled Source Sans 3. **Reset OpenType Features** in
+the panel's menu turns everything back to the defaults.
+
+<PyExample file="text-opentype-and-glyphs" title="Fractions and small capitals from Python" alt="The same line set as typed, with true fractions, and in small capitals" />
+
+`features` takes the four-letter OpenType tags: `frac`, `smcp`, `onum`, `tnum`, `dlig`, `swsh`, `ordn`, and a
+leading minus turns a default feature off (`-liga`). `text.setRangeStyle` applies features to a range of
+characters only, for example the fraction in a longer label.
+
+## Insert a character with the Glyphs panel
+
+<Steps>
+<Step>
+Place the caret where the character should go: <Click><Ui kind="tool" icon="dt-type">Type Tool</Ui><Ui kind="canvas">click in the text</Ui></Click>
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Type</Ui><Ui icon="text-cursor-input">Glyphs</Ui></Click> (also under <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui>Glyphs</Ui></Click>).
+</Step>
+<Step>
+Narrow the grid with <Click><Ui kind="field">Show:</Ui><Ui kind="option">Greek &amp; Cyrillic</Ui></Click>
+(or Entire Font, Basic Latin, Latin-1 Supplement, Latin Extended, Punctuation, Currency &amp; Symbols).
+</Step>
+<Step>
+Double-click a glyph to insert it at the caret. Hovering a glyph shows its Unicode code point and glyph number.
+</Step>
+</Steps>
+
+The panel browses the font of the selected text unless you pick another font and style in the lists at its foot; **Use the Selected
+Text's Font** there switches back. Common symbols also have their own menu entries:
+<Click><Ui kind="menu">Type</Ui><Ui>Insert Special Character</Ui></Click> (bullet, copyright, section and
+paragraph signs, en and em dashes, typographic quotes, discretionary and non-breaking hyphens) and
+<Click><Ui kind="menu">Type</Ui><Ui>Insert Whitespace Character</Ui></Click> (em, en, thin, hair, figure and
+non-breaking spaces). A thin space between a number and its unit (`5 µm`) keeps the two together and reads as
+typeset text.
+
+## Capitals, superscripts and subscripts
+
+**All Caps** in the Character panel (<Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="type">Character</Ui></Click>)
+shows text in capitals while keeping the typed letters. For small capitals use the OpenType panel's **Small Caps**:
+the Character panel's own small-caps, superscript and subscript buttons are not available yet. Superscripts and
+subscripts can be set from a script with `text.setFormat` (`position="superscript"` or `"subscript"`, sized by
+Document Setup), or written as an equation when the label is mathematics (see
+[Equations and LaTeX](/docs/guide/text/equations)).
+
+## See also
+
+- Command reference: [text](/docs/reference/commands/text) (`text.setStyle`, `text.setRangeStyle`, `text.setFormat`)
+  and [type](/docs/reference/commands/type) (`type.insert`).
+- Python: [`splinx.plaintext`](/docs/python/core/plaintext) (its `features` parameter).

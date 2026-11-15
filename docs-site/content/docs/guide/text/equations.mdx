@@ -1,12 +1,93 @@
 ---
 title: "Equations and LaTeX"
-description: "Inline LaTeX in labels and slides"
+description: "Live equations typeset by LaTeX: insert and edit them on the canvas, size and colour them, and match their font to the figure."
 ---
 
-<Clip name="text-equations" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Inline LaTeX in labels and slides
-- The equation editor
-- Matching the equation font to the figure
-</Planned>
+An equation in Splinx is typeset by LaTeX and drawn as vector outlines, yet it keeps its LaTeX source: select it
+and you can edit the source again, change its size and colour, or switch the whole document to another
+mathematical font. Use equations for formulas in figures, axis labels with units and Greek letters, and the
+derivations on a slide or in an explainer video.
+
+<Clip name="guide-text-equations" caption="Selecting a live equation and setting its size in the Inspector's Equation section." />
+
+## Insert an equation
+
+<Steps>
+<Step>
+Insert one at the centre of the view: <Click><Ui kind="menu">Type</Ui><Ui icon="dt-equation">Insert Equation</Ui></Click>
+</Step>
+<Step>
+An editor opens next to it with the source `$x^2$` selected. Type your LaTeX, for example
+`$E = h\nu = \frac{hc}{\lambda}$`. About a third of a second after you stop typing, the equation is typeset and
+shown on the canvas as a preview.
+</Step>
+<Step>
+Press <Kbd>↩</Kbd> to keep it (one undo step), or <Kbd>Esc</Kbd> to cancel.
+</Step>
+</Steps>
+
+The source is LaTeX in text mode, so mathematics goes between `$…$` (add `\displaystyle` for full-size fractions and limits); plain words
+outside the dollars are set in the equation font. While LaTeX works, or when the source has an error, the last
+good rendering stays on the canvas. For longer sources, the <Ui icon="maximize-2">Edit in a large window</Ui> button in the editor (<Kbd>⇧⌘↩</Kbd>)
+opens a multi-line editor, where <Kbd>⌘↩</Kbd> typesets at once.
+
+## Edit, size and colour an equation
+
+Select the equation with the Selection tool. The task bar offers **Edit Equation** and **Label Size**, and the
+Inspector shows an **Equation** section.
+
+<Steps>
+<Step>
+Select it: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click the equation</Ui></Click>
+</Step>
+<Step>
+Change the source in the Inspector's source field, or edit it beside the equation:
+<Click><Ui kind="tab">Inspector</Ui><Ui>Edit on Canvas</Ui></Click> (also <Click><Ui kind="menu">Type</Ui><Ui>Edit Equation</Ui></Click>),
+or in the larger editor: <Click><Ui kind="tab">Inspector</Ui><Ui>Edit in Window…</Ui></Click>.
+</Step>
+<Step>
+Set the size in points: <Click><Ui kind="tab">Inspector</Ui><Ui kind="field">Size:</Ui></Click>, type a value, press
+<Kbd>↩</Kbd>. **Anchor:** keeps the left, centre or right of the equation in place as it grows, and **Color:** sets its colour.
+</Step>
+</Steps>
+
+Size, anchor and colour do not typeset again: the outlines are only scaled and moved, so they change at once.
+**Label Size** in the task bar sets the equation to the document's label size, the same size the Insert gallery
+uses for labels, so equations and text labels match.
+
+## Match the equation font to the figure
+
+LaTeX's default Latin Modern looks out of place next to labels in a sans-serif or a Times-like font. The equation
+font is a document setting:
+
+<Steps>
+<Step>
+Open the settings: <Click><Ui kind="menu">Type</Ui><Ui>Equation Settings…</Ui></Click> (or **Equation Settings…** in the Inspector).
+</Step>
+<Step>
+Choose a font: Latin Modern, Computer Modern, Libertinus, STIX Two, Times (newtx), Palatino (newpx) or Euler maths.
+</Step>
+<Step>
+Add preamble lines if you need them: your own macros (`\newcommand{\R}{\mathbb{R}}`) or `\usepackage{…}`
+lines for further packages. Click **OK**.
+</Step>
+</Steps>
+
+Every equation in the document is typeset again in the background, with progress in the status bar, and the
+change is applied as one undo step once all of them have succeeded. If one source fails with the new settings,
+nothing changes.
+
+<PyExample file="text-equations" title="Live equations from Python" alt="The Schrödinger equation and a Gaussian density, typeset in Libertinus, with grey captions above them" />
+
+`equation.create` places a live equation with its anchor point at `x`, `y` (`anchor` and `valign` choose which
+point of the box that is; the baseline by default). `equation.edit` changes the source, size, colour or anchor of
+an existing one, and `equation.preamble` sets the document's font and preamble. Figure scripts that draw many
+labels usually use `sx.tex(...)`, which typesets with the same pipeline; when a script runs in the app's Script
+panel, those labels arrive as live equations too, and double-clicking one edits its source.
+
+## See also
+
+- Command reference: [equation](/docs/reference/commands/equation).
+- Python: [`splinx.tex`](/docs/python/core/tex) (typesetting, `sx.tex`, `texbox`) and [`splinx.draw`](/docs/python/core/draw).

@@ -1,12 +1,101 @@
 ---
 title: "The deck view"
-description: "Slides from documents and LaTeX"
+description: "Making a lecture deck from LaTeX and figure scripts, opening it in the app, moving through its slides and editing one on the spot."
 ---
 
-<Clip name="decks-deck-view" />
+The Deck view shows a built lecture deck as slides: a strip of thumbnails at the left, the current slide large,
+and a bar with the deck's title, the slide number and the controls. The content stays where it is written, in
+the deck's LaTeX and its figure scripts; the view clicks through the result, plays animation slides in place and
+opens the right source when you want to change something.
 
-<Planned>
-- Slides from documents and LaTeX
-- Animation slides
-- Reordering and editing
-</Planned>
+<Clip name="guide-decks-deck-view" caption="Going to an animation slide from the strip (it plays to its first stop), on with › to the next stop, then to a slide of theorem cards." />
+
+## Make a deck
+
+A deck is made from Python. `sx.deck.new` writes a folder from the lecture template (title slide, header band,
+fonts, footer, slide numbers, palette) with your frames in `main.tex`; `sx.deck.build` compiles it with tectonic
+into `build/<slug>.pdf`. Figures drawn while the deck's palette is in use (`sx.deck.use`) take its colours.
+
+<PyExample file="decks-deck-view" title="A deck with one figure slide, built to PDF" alt="The title slide of the built deck: Diffusion on a lattice, A. Researcher, on the default dark palette" />
+
+The picture is the deck's first page. Frames can also be added to an existing deck with `sx.deck.add_frame`
+(text, bullet points, a figure) and `sx.deck.add_animation` (an animation script, rendered with one overlay per
+`sx.slide`). From a terminal the same build is `python -m splinx deck build <folder>`.
+
+## Open a deck
+
+<Steps>
+<Step>
+Choose the deck: <Click><Ui kind="menu">File</Ui><Ui>Open Deck…</Ui></Click> and pick the deck's `deck.json`
+or its built PDF in `build/`. <Click><Ui kind="menu">File</Ui><Ui>Open…</Ui></Click> recognises a deck folder
+too.
+</Step>
+<Step>
+The view opens on the first slide. A deck that has not been built yet opens with a note saying so; build it, then
+press <Click><Ui icon="rotate-cw">Rebuild the PDF</Ui></Click> in the bar.
+</Step>
+</Steps>
+
+Opening a deck opens no document: the Deck view sits beside your figures, with its own tab, and
+<Click><Ui icon="x">Close the deck</Ui></Click> at the right of its bar closes it.
+
+## Move through the slides
+
+| To | In the view |
+|---|---|
+| go on | <Kbd>→</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd>, a click on the slide, or <Click><Ui icon="chevron-right">Next (→, Space)</Ui></Click> |
+| go back | <Kbd>←</Kbd>, <Kbd>PageUp</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
+| first or last slide | <Kbd>Home</Kbd>, <Kbd>End</Kbd> |
+| any slide | a click on its thumbnail |
+
+The bar and the status bar read "Slide n of N"; a frame with several overlays adds the overlay, "· 2/3".
+
+## Animation slides
+
+Slides that show an animation carry ▶ beside their number in the strip. Going on to one plays the animation
+from the previous stop to this slide's stop and holds its last frame, as in the clip above. A press while it plays
+finishes it at once; going back shows the previous slide as it ends, without playing. Frames are drawn ahead
+while you talk, so an animation starts without a pause.
+
+## Edit a slide
+
+<Steps>
+<Step>
+Go to the slide, then press <Kbd>E</Kbd>, double-click the slide, or click
+<Click><Ui icon="pencil">Edit this slide's source (E, or double-click)</Ui></Click> in the bar.
+</Step>
+<Step>
+On a text slide, the frame's `.tex` file opens in an editor pane beside the slide, at the frame's first line (the
+main file, or the file the frame is `\input` from). Change it and save with <Kbd>⌘S</Kbd> or
+<Click><Ui icon="save">Save and rebuild (⌘S)</Ui></Click>.
+</Step>
+<Step>
+On an animation slide, Edit opens the animation's script in the Script panel instead
+(<Click><Ui icon="pencil">Edit the animation's script (E)</Ui></Click>). Running it there renders the animation's
+frames into the deck again and rebuilds.
+</Step>
+</Steps>
+
+The rebuild runs in the background; the bar shows its step and the seconds it has taken, and only the pages that
+changed are drawn again. If LaTeX fails, the bar shows the error lines from its log, with a button that puts the
+editor's cursor on the line. The order of the slides is the order of the frames in `main.tex`: to move a slide,
+move its frame there.
+
+## Commands
+
+The Deck view has app commands of its own, which the panel agent and scripts driving the app use:
+
+| Command | Does |
+|---|---|
+| `deck.open {path?}` | opens a deck folder, its `deck.json` or its built PDF |
+| `deck.goto {slide, play?}` | goes to a slide (1-based), playing its animation if asked |
+| `deck.next {}`, `deck.back {}` | one press forward or back |
+| `deck.status {}` | the slides, the one shown, which are animations and their scripts |
+| `deck.edit {}`, `deck.rebuild {}` | open the current slide's source; rebuild the PDF |
+| `deck.close {}` | closes the deck |
+
+## See also
+
+- [`splinx.deck`](/docs/python/decks/deck), [deck generator](/docs/python/decks/deck-generator),
+  [frames](/docs/python/decks/deck-frames) and [build](/docs/python/decks/deck-builder)
+- [Presenting](/docs/guide/decks/presenting)

@@ -1,0 +1,116 @@
+{
+ "size": [
+  1000,
+  800
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 400,
+    "height": 260,
+    "name": "Figure 2"
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 40,
+    "y": 60,
+    "width": 140,
+    "height": 100,
+    "radius": 8,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 230,
+    "y": 60,
+    "width": 120,
+    "height": 120,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "text.create",
+   {
+    "x": 40,
+    "y": 40,
+    "text": "(a) control",
+    "size": 14
+   }
+  ],
+  [
+   "text.create",
+   {
+    "x": 230,
+    "y": 40,
+    "text": "(b) treated",
+    "size": 14
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    52,
+    22
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "File"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "move": "New\u2026"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": "Place\u2026"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": "Export"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "move": "Export for Screens\u2026"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Export As\u2026"
+  },
+  {
+   "wait": 1.5
+  }
+ ]
+}

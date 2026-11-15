@@ -1,12 +1,17 @@
 ---
 title: "Colour and look"
-description: "Fills, strokes, colour and every effect."
+description: "Fills, strokes, colour, gradients, transparency and effects."
 icon: sx-gradient
 ---
 
-Each page covers one feature: how to use it in the app and from code, with an example and its result. The **Background** section at the end explains the methods and maths the module uses.
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Clip name="colour-and-look-overview" />
+This module covers how objects are painted: fills and strokes, colours kept as swatches and themes, gradients,
+transparency and blend modes, and the live effects (shadows, glows, blurs, distortions) that change an object's look
+without changing its path. Each page shows the feature in the app and from Python; the **Background** explains the
+colour arithmetic underneath.
+
+<Clip name="guide-colour-and-look-gradients" caption="The Gradient tool sets a gradient’s direction with one drag." />
 
 ## In this section
 
@@ -21,10 +26,88 @@ Each page covers one feature: how to use it in the app and from code, with an ex
 
 ## Background
 
-<Planned>
-- Colour spaces: sRGB, linear light and why blending happens in linear
-- Blend modes as formulas on two colours
-- Gaussian blur: a separable convolution
-</Planned>
+### Colour spaces: sRGB and linear light
+
+A colour on screen is stored as three numbers, red, green and blue, from 0 to 1 (or 0 to 255). These **sRGB** values
+are not proportional to the light the screen emits: they are encoded so that equal steps look roughly equally
+different to the eye, which spends more of the available values on dark tones. The light itself, called **linear
+light**, is recovered by
+
+$$
+L = \begin{cases} V / 12.92, & V \le 0.04045, \\[4pt] \left( \dfrac{V + 0.055}{1.055} \right)^{2.4}, & V > 0.04045, \end{cases}
+$$
+
+for each channel value $V$. The grey `#808080` ($V = 0.502$) emits only $L \approx 0.216$ of white's light.
+
+Light adds up in linear light, not in encoded values. Splinx therefore works in linear light wherever it simulates
+light: the artboard finish pass (exposure, white balance, bloom, the tone curve), the ray tracer, and the conversion
+to **CIE Lab**, which goes through linear light and the XYZ space. Lab is designed to be perceptually uniform, and
+colour differences in it ($\Delta E_{2000}$) are what the Color Guide and the swatch libraries use to find a nearest
+colour.
+
+Blend modes and opacity, on the other hand, combine the **encoded** sRGB values. The PDF and SVG specifications
+define them that way, and following them is what makes the canvas, a PDF export, an SVG and a print show the same
+colours where objects overlap. In a CMYK document, blend modes act on the complements of the inks, $1 - C$,
+$1 - M$, $1 - Y$ and $1 - K$, so that Multiply adds ink as it does on paper.
+
+### Blend modes as formulas
+
+A blend mode is a function $B(b, s)$ of the colour below (the backdrop $b$) and the colour on top (the source $s$),
+applied to each channel separately for most modes, with all values in $[0, 1]$:
+
+$$
+\begin{aligned}
+\text{Multiply: } & B = b\,s, &
+\text{Screen: } & B = 1 - (1 - b)(1 - s), \\
+\text{Darken: } & B = \min(b, s), &
+\text{Lighten: } & B = \max(b, s), \\
+\text{Difference: } & B = |b - s|, &
+\text{Exclusion: } & B = b + s - 2\,b\,s .
+\end{aligned}
+$$
+
+Multiply can only darken (both factors are at most 1), which is why overlapping translucent regions in Multiply look
+like overlapping filters; Screen is Multiply applied to the complements and can only lighten. **Hard Light** is
+Multiply with $2s$ where $s \le \tfrac12$ and Screen with $2s - 1$ above; **Overlay** is Hard Light with $b$ and $s$
+swapped, so the backdrop decides. Hue, Saturation, Color and Luminosity are not per channel: they mix the source's
+hue, saturation or lightness with the backdrop's, with the lightness measured as
+$\operatorname{Lum}(c) = 0.3\,r + 0.59\,g + 0.11\,b$.
+
+Opacity then mixes. With source opacity $\alpha_s$ and backdrop opacity $\alpha_b$, the result has opacity
+$\alpha_o = \alpha_s + \alpha_b (1 - \alpha_s)$ and colour
+
+$$
+c_o = \frac{\alpha_s \big[ (1 - \alpha_b)\, s + \alpha_b\, B(b, s) \big] + (1 - \alpha_s)\, \alpha_b\, b}{\alpha_o} .
+$$
+
+Where the backdrop is opaque ($\alpha_b = 1$) this is a plain mix of $B(b, s)$ and $b$ by the source's opacity;
+where there is no backdrop the source shows unchanged.
+
+### Gaussian blur: a separable convolution
+
+A blur replaces every pixel by a weighted average of its neighbours. The Gaussian blur weights a neighbour at offset
+$(x, y)$ by
+
+$$
+G(x, y) = \frac{1}{2\pi\sigma^2} \exp\!\left( -\frac{x^2 + y^2}{2\sigma^2} \right)
+= g(x)\, g(y), \qquad g(x) = \frac{1}{\sqrt{2\pi}\,\sigma} e^{-x^2 / 2\sigma^2} .
+$$
+
+In Splinx the **radius** of a Gaussian Blur, glow or shadow is $2\sigma$. Because $G$ factors into $g(x)\,g(y)$, the
+two-dimensional blur equals a horizontal blur of every row followed by a vertical blur of every column: for a kernel
+$k$ pixels wide that is $2k$ multiplications per pixel instead of $k^2$.
+
+Shadows and glows go one step further and replace each one-dimensional Gaussian by three **box blurs** (plain
+averages over a window). A box of width $w$ has variance $(w^2 - 1)/12$, and variances add when blurs are applied one
+after another, so three boxes of width
+
+$$
+w = \sqrt{\frac{12\,\sigma^2}{3} + 1}
+$$
+
+(rounded to odd widths, some one size up, to hit $\sigma^2$ exactly) have the variance of the Gaussian, and by the
+central limit theorem their repeated average is already very close to its bell shape. A box average is a running
+sum, one addition and one subtraction per pixel whatever the radius, so a large soft shadow costs no more than a
+small one.
 
 </Background>
