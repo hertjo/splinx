@@ -39,7 +39,8 @@ pub const TOOL_GROUPS: &[&[ToolInfo]] = &[
         t("verticalType", "Vertical Type Tool", None, "tool-type-vertical"),
         t("verticalAreaType", "Vertical Area Type Tool", None, "tool-type-vertical"),
         t("verticalTypeOnPath", "Vertical Type on a Path Tool", None, "tool-type-path"),
-        t("touchType", "Touch Type Tool", Some("Shift+T"), "tool-touch-type"),
+        // Not implemented yet (it selects nothing): no shortcut, and not in the toolbar.
+        t("touchType", "Touch Type Tool", None, "tool-touch-type"),
     ],
     &[
         t("lineSegment", "Line Segment Tool", Some("\\"), "tool-line"),
