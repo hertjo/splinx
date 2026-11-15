@@ -160,6 +160,27 @@ fn the_task_bar_keeps_above_the_dock() {
 }
 
 #[test]
+fn the_task_bar_has_fill_and_stroke_chips_that_open_their_editors() {
+    let mut w = Window::new();
+    w.app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 200, "height": 60})).unwrap();
+    w.app.run("view.setZoom", json!({"zoom": 100, "center": [200, 150]})).unwrap();
+    w.settle();
+    let bar = w.ctx.memory(|m| m.area_rect(egui::Id::new("task-bar"))).expect("the task bar shows");
+    let chips: Vec<Rect> = widget_rects(&w.ctx, vec2(22.0, 22.0)).into_iter().filter(|r| bar.contains_rect(*r)).collect();
+    assert_eq!(chips.len(), 2, "fill and stroke chips: {chips:?}");
+    // The stroke chip brings the stroke forward and opens its swatches; the fill chip the fill's.
+    w.click(chips[1].center());
+    assert!(!w.app.session.fill_active, "the stroke is active");
+    assert!(egui::Popup::is_any_open(&w.ctx), "its editor opened");
+    w.frame(vec![Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+    w.settle();
+    assert!(!egui::Popup::is_any_open(&w.ctx));
+    w.click(chips[0].center());
+    assert!(w.app.session.fill_active, "the fill is active");
+    assert!(egui::Popup::is_any_open(&w.ctx), "its editor opened");
+}
+
+#[test]
 fn the_task_bar_stays_inside_the_canvas() {
     let mut w = Window::new();
     // Text (the widest set of actions) at the canvas's right edge.

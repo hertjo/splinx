@@ -1637,6 +1637,9 @@ fn gizmo_frame(centre: egui::Pos2, wanted: f32, view: egui::Rect) -> (egui::Pos2
 /// The task bar's inner margin (pt).
 const TASK_BAR_MARGIN: f32 = 5.0;
 
+/// The size of the task bar's fill and stroke chips.
+const TASK_CHIP: f32 = 22.0;
+
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
     if app.timeline.playing() {
@@ -1648,13 +1651,11 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     }
     let Some(b) = st.doc.bounds_of(&st.selection.objects, true) else { return };
     let items = task_items(&st.doc, &st.selection);
-    let first = st.selection.objects.first().and_then(|id| st.doc.node(*id)).cloned();
-    let fill = first.as_ref().map(|f| f.appearance.fill_paint()).unwrap_or_default();
     let anchor = xf.to_screen(Point::new(b.center().x, b.y1));
     // Its width, measured as it is drawn: labelled buttons, or icons alone when those don't fit the canvas.
     let font = egui::FontId::proportional(12.5);
     let label_w = |s: &str| ui.painter().layout_no_wrap(s.to_string(), font.clone(), t.text).size().x;
-    let fixed = 2.0 * TASK_BAR_MARGIN + 9.0 + 26.0 + 30.0 + 30.0 + 2.0 * (items.len() + 4) as f32;
+    let fixed = 2.0 * TASK_BAR_MARGIN + 9.0 + 2.0 * TASK_CHIP + 30.0 + 30.0 + 2.0 * (items.len() + 5) as f32;
     let full = fixed + items.iter().map(|it| label_w(tl!(it.label)) + 40.0).sum::<f32>() + label_w(tl!("Ask")) + 40.0;
     let room = xf.rect.width() - 16.0;
     let compact = full > room;
@@ -1717,17 +1718,9 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
                     let (sep, _) = ui.allocate_exact_size(vec2(9.0, 30.0), Sense::hover());
                     ui.painter()
                         .line_segment([pos2(sep.center().x, sep.top() + 7.0), pos2(sep.center().x, sep.bottom() - 7.0)], Stroke::new(1.0, t.divider));
-                    let (r, resp) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
-                    if resp.hovered() {
-                        ui.painter().rect_filled(r, t.cr(), t.hover);
-                    }
-                    let chip = egui::Rect::from_center_size(r.center(), vec2(16.0, 16.0));
-                    widgets::paint_chip(ui, chip, &fill);
-                    ui.painter().rect_stroke(chip, CornerRadius::same(3), Stroke::new(1.0, t.button_border), StrokeKind::Outside);
-                    if resp.on_hover_text(tl!("Fill")).clicked() {
-                        app.session.fill_active = true;
-                        app.ui.open_panel = Some("swatches".into());
-                    }
+                    // Fill and stroke: their editors (swatches, or the mixer with Shift), as in the Properties panel
+                    crate::panels::paint_chip(app, ui, false, TASK_CHIP, false);
+                    crate::panels::paint_chip(app, ui, true, TASK_CHIP, false);
                     if widgets::icon_button(ui, "lock", tl!("Lock (⌘2)"), false, 30.0).clicked() {
                         run = Some(("object.lock".into(), json!({})));
                     }
