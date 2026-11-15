@@ -1,12 +1,16 @@
-"""Pictures for cohomology: commutative diagrams and exact sequences whose nodes and arrows light up, a token that
-rides a diagram chase, and integration along the fibre of M × R.
+r"""Commutative diagrams, diagram chases and integration along the fibre, drawn for lectures on cohomology.
+
+De Rham cohomology is argued with diagrams of groups and maps and with chases through them. This module draws
+commutative diagrams and exact sequences whose nodes and arrows light up on cue, a token that rides a diagram
+chase while naming the element it stands for, and the integration along the fibre of $M \times \mathbb{R}$ behind
+the Poincaré lemma for compactly supported cohomology. It shares the sign colours and the bump forms of the rest of
+:mod:`splinx.math.manifold`.
 
     D = mf.Diagram({"a": (x, y, r"$A^k$"), "b": (x2, y, r"$B^k$")}, [("a", "b", r"$i$")], size=12)
     sx.add(D); sx.play(D.light("b"))                      # a node (or an arrow "a>b") glows
     tok = mf.DiagramToken(D, ["c", "b", "db", "a"], labels=[r"$c$", r"$b$", r"$db$", r"$a$"])
     sx.add(tok); sx.play(tok.go(3))                        # the dot travels along the chase, label by label
-    fib = mf.FibreIntegral(P, w(x, t), e(t)); sx.add(fib); sx.play(fib.to(1)); sx.play(fib.to(2))
-"""
+    fib = mf.FibreIntegral(P, w(x, t), e(t)); sx.add(fib); sx.play(fib.to(1)); sx.play(fib.to(2))"""
 from __future__ import annotations
 
 import numpy as np
@@ -19,10 +23,13 @@ __all__ = ["Diagram", "DiagramToken", "FibreIntegral"]
 
 
 class Diagram:
-    """Nodes ``{key: (x, y, label)}`` (pt, LaTeX) and arrows ``[(from, to, label)]`` (label may be None or "") as a
-    drawing function. Every node and arrow has a glow Value in ``D.glow`` (keys: node keys and ``"a>b"``):
-    ``light(key)`` / ``dim(key)`` animate it; lit items are drawn in ``pos`` and bold. ``gap``: the space arrows
-    leave around nodes (pt). ``colors``: per key, the colour when lit."""
+    """A drawing function for a commutative diagram whose nodes and arrows can be lit one by one.
+
+    Nodes are given as ``{key: (x, y, label)}`` (pt, LaTeX labels) and arrows as ``[(from, to, label)]``, where the
+    label may be None or empty. Every node and arrow has a glow Value in ``D.glow``, keyed by the node key or by
+    ``"a>b"`` for an arrow; ``light(key)`` and ``dim(key)`` animate it, and lit items are drawn bold in ``pos``.
+    ``gap`` is the space arrows leave around nodes (pt); ``colors`` gives, per key, the colour when lit; ``curve``
+    gives, per arrow key, a bend."""
 
     def __init__(self, nodes: dict, arrows=(), size: float = 12.0, gap: float = 13.0, colors=None,
                  arrow_size: float = 9.0, curve: dict | None = None):
@@ -82,9 +89,11 @@ def _together(anims):
 
 
 class DiagramToken:
-    """A dot riding a diagram chase: it sits on ``path[0]`` and ``go(k)`` moves it (smoothly, along straight
-    lines) to ``path[k]``; ``labels[i]`` is shown next to it while it is at (or past) node i — the element of that
-    group it stands for. Trail: the visited segments stay drawn in ``pos``."""
+    """A dot that rides a diagram chase from node to node, labelled with the element it stands for.
+
+    It sits on ``path[0]``, and ``go(k)`` moves it smoothly along straight lines to ``path[k]``. ``labels[i]`` is shown
+    next to it while it is at, or past, node $i$: the element of that group it stands for. The visited segments stay
+    drawn in ``pos`` as a trail."""
 
     def __init__(self, diagram: Diagram, path, labels=None, r: float = 4.0, label_size: float = 10.0,
                  offset=(10.0, -10.0)):
@@ -119,11 +128,19 @@ class DiagramToken:
 
 
 class FibreIntegral:
-    """Integration along the fibre of M × R → M for a compactly supported top form w(x, t) dx∧dt on a strip
-    (plot ``P``: x horizontal over M, t vertical over R): ``stage`` (a Value; ``to``) 0 → 1 squeezes the blob onto
-    the base line as the profile π_*w(x) = ∫ w(x, t) dt (drawn as a curve under the strip); 1 → 2 spreads that
-    profile back up along the fixed bump e(t) (∫ e = 1), giving e_*π_*w; the difference w − e_*π_*w has zero
-    integral on every fibre, so it is d of something compactly supported."""
+    r"""A drawing function for integration along the fibre of a product with the real line.
+
+    The setting is the projection $\pi \colon M \times \mathbb{R} \to M$ and a compactly supported top form
+    $w(x, t)\, dx \wedge dt$ on a strip, drawn in the plot ``P`` with $x$ horizontal over $M$ and $t$ vertical over
+    $\mathbb{R}$. ``stage`` (a Value; :meth:`to`) runs the picture.
+
+    From 0 to 1 the blob is squeezed onto the base line, keeping each fibre's total, and becomes the profile
+
+    $$\pi_* w(x) = \int_{\mathbb{R}} w(x, t)\, dt,$$
+
+    drawn as a curve under the strip. From 1 to 2 that profile is spread back up along the fixed bump $e(t)$ with
+    $\int e = 1$, giving $e_* \pi_* w$. The difference $w - e_* \pi_* w$ has zero integral on every fibre, so it is
+    $d$ of a compactly supported form."""
 
     def __init__(self, P, w, e=None, n: int = 120, profile_height: float = 30.0):
         from .bump import standard_bump
@@ -143,6 +160,7 @@ class FibreIntegral:
         self.__name__ = "FibreIntegral"
 
     def to(self, s: float, ease=None) -> Animation:
+        """Animate the stage to ``s``; 1 squeezes the form onto its profile, 2 spreads the profile along the bump."""
         return self.stage.to(float(s), ease)
 
     def _image(self, A):

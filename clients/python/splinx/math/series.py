@@ -1,13 +1,17 @@
-"""Series: partial sums hopping along a number line, the geometric series as nested squares, and power series
-with their discs of convergence in the complex plane.
+"""Series and their convergence, from partial sums on a number line to power series and their discs of convergence.
+
+This module shows infinite sums converging, or failing to. Partial sums hop along a number line towards their
+limit, the geometric series fills a square piece by piece, and a power series is shown in the complex plane with
+its disc of convergence and the poles that bound it. It pairs with the Taylor series of
+:mod:`~splinx.math.calculus` and the domain colouring of :mod:`~splinx.math.domain`.
 
     L = sx.NumberLine(40, 200, 400, (0, 1.2), step=0.25, col=sm.math_theme().soft)
-    ps = sm.PartialSums(L, lambda k: 0.5 ** k, limit=1)  # S_n as hops (sky forwards, violet back), the limit ticked
+    ps = sm.PartialSums(L, lambda k: 0.5 ** k, limit=1)  # hops (sky forwards, violet back), limit ticked
     sx.add(ps); sx.play(ps.to(8))
-    gs = sm.GeometricSquares(40, 20, 200, ratio=0.5)     # 1/2 + 1/4 + … filling the square
+    gs = sm.GeometricSquares(40, 20, 200, ratio=0.5)     # a half, a quarter, an eighth, … filling the square
     sx.add(gs); sx.play(gs.to(10))
-    D = sm.PowerSeriesDisc(Q, f, a=0, poles=[1j, -1j])   # |z − a| < R shaded, the poles that set R ringed
-    D = sm.PowerSeriesDisc(Q, f, series=ts)              # with the domain colouring of T_n (a TaylorSeries) moving
+    D = sm.PowerSeriesDisc(Q, f, a=0, poles=[1j, -1j])   # the disc of convergence shaded, the poles that set it ringed
+    D = sm.PowerSeriesDisc(Q, f, series=ts)              # with a TaylorSeries' colouring moving
 """
 from __future__ import annotations
 
@@ -27,16 +31,19 @@ def _box(P) -> tuple:
 
 
 class PowerSeriesDisc:
-    """The disc of convergence |z − a| < R of a power series in the complex plane ``Q`` (a Plot: real part along x,
-    imaginary up), as a drawing function: the axes, the disc (sky, faint) with its circle dashed (lilac), the real
-    interval (a − R, a + R) lit (the one a TaylorSeries shades), the ``poles`` ringed (lilac) and the radius to the
-    nearest one dashed with its length. ``R``: default the distance to the nearest pole, else from f's coefficients.
+    r"""The disc of convergence of a power series in the complex plane, with the poles that bound it, as a drawing
+    function.
 
-    ``domain``: paint the domain colouring of f underneath (True), or of the partial sum of ``series`` (a
-    :class:`TaylorSeries`, following its order: inside the disc it settles to f's colours, outside it swirls).
+    In the complex plane ``Q`` (a Plot: real part along x, imaginary up) it draws the axes, the disc
+    $\lvert z - a\rvert < R$ (sky, faint) with its circle dashed (lilac), the real interval $(a - R, a + R)$ lit (the
+    one a TaylorSeries shades), the ``poles`` ringed (lilac) and the radius to the nearest one dashed with its
+    length. ``R`` defaults to the distance to the nearest pole, else comes from the coefficients of $f$.
+
+    ``domain`` paints the domain colouring of $f$ underneath (True), or of the partial sum of ``series`` (a
+    :class:`TaylorSeries`, following its order: inside the disc it settles to the colours of $f$, outside it swirls).
     Its colouring takes :func:`~splinx.math.domain.domain_color`'s options (default dimmed: brightness 0.62,
-    strength 0.4): ``stops``, ``modulus``, ``base``, ``line_width``, ``strength``, ``phase_lines``,
-    ``brightness`` (``modulus=False``: no lines), or ``colouring=sm.colouring(…)``."""
+    strength 0.4): ``stops``, ``modulus``, ``base``, ``line_width``, ``strength``, ``phase_lines``, ``brightness``
+    (``modulus=False``: no lines), or ``colouring=sm.colouring(…)``."""
 
     def __init__(self, Q, f=None, a: float = 0.0, R: float | None = None, poles=(), series=None, domain=None,
                  label: bool = True, size: float = 9.0, stops=None, modulus=None, base: float | None = None,
@@ -113,14 +120,20 @@ class PowerSeriesDisc:
 
 # ---------------------------------------------------------------- partial sums on a number line
 class PartialSums:
-    """The partial sums S_n = Σ_{k=start}^{start+n−1} a_k hopping along the number line ``L`` (an
-    :class:`~splinx.plot.axes.NumberLine`), as a drawing function: each term an arc from S_{k−1} to S_k (sky when
-    it moves forwards, above the line; violet backwards, below), the arcs flattening as the terms shrink, a dot at
-    S_n, the earlier sums as small ticks, the ``limit`` (when given) ticked in lilac with ``limit_label``, and a
-    readout of S_n (``readout``: True above the line's left end, (x, y) or False). ``line``: draw L too.
+    r"""The partial sums of a series hopping along a number line towards their limit, as a drawing function.
 
-    ``terms``: a function of k (k = start, start + 1, …) or a sequence. ``ps.n`` is a Value (fractional while a
-    hop is under way): ``ps.to(n)`` animates it; ``ps.S`` the partial sums S_0 = 0, S_1, …"""
+    The partial sums
+
+    $$S_n = \sum_{k=s}^{s+n-1} a_k \qquad (s = \texttt{start})$$
+
+    hop along the number line ``L`` (an :class:`~splinx.plot.axes.NumberLine`). Each term is an arc from $S_{k-1}$ to
+    $S_k$ (sky when it moves forwards, above the line; violet backwards, below), the arcs flattening as the terms
+    shrink. There is a dot at $S_n$, the earlier sums as small ticks, the ``limit`` (when given) ticked in lilac with
+    ``limit_label``, and a readout of $S_n$ (``readout``: True above the line's left end, (x, y) or False). ``line``
+    draws ``L`` too.
+
+    ``terms`` is a function of $k$ ($k = s, s + 1, \dots$) or a sequence. ``ps.n`` is a Value (fractional while a hop
+    is under way): ``ps.to(n)`` animates it; ``ps.S`` holds the partial sums $S_0 = 0, S_1, \dots$"""
 
     def __init__(self, L, terms, start: int = 1, count: int = 200, limit: float | None = None, limit_label=None,
                  n: float = 0, line: bool = True, readout=True, size: float = 10.0, hop: float = 36.0):
@@ -137,13 +150,13 @@ class PartialSums:
         self.__name__ = "PartialSums"
 
     def to(self, n: float, ease=None) -> Animation:
-        """n glides to ``n`` (one hop after another)."""
+        """Animate $n$ gliding to ``n`` (one hop after another)."""
         if n > len(self.a):
             raise ValueError(f"only {len(self.a)} terms")
         return self.n.to(float(n), ease)
 
     def value(self, n: float | None = None) -> float:
-        """S at a fractional n (the hop under way part done)."""
+        """$S$ at a fractional $n$ (the hop under way part done)."""
         n = float(self.n()) if n is None else float(n)
         k = int(np.floor(n + 1e-9))
         k = min(k, len(self.a))
@@ -206,12 +219,17 @@ class PartialSums:
 
 # ---------------------------------------------------------------- the geometric series as squares
 class GeometricSquares:
-    """The geometric series in a square of side ``size`` at (x, y) (top left), as a drawing function.
-    ``ratio=0.5``: 1/2 + 1/4 + 1/8 + … — each piece half of what is left, cut in turn from the left, top, right
-    and bottom, spiralling in until the square is full (the sum is 1). ``ratio=0.25``: each term splits what is
-    left into quarters and colours three of them (sky, violet, lilac), going on in the fourth: every colour gets
-    1/4 + 1/16 + … = 1/3. Pieces are labelled while there is room; a readout of S_n below (each colour's share
-    for 0.25; ``readout``: True, (x, y) or False).
+    r"""The geometric series drawn as pieces filling a square, as a drawing function.
+
+    The square has side ``size`` at (x, y) (top left). With ``ratio=0.5`` it shows
+    $\tfrac12 + \tfrac14 + \tfrac18 + \cdots = 1$: each piece is half of what is left, cut in turn from the left,
+    top, right and bottom, spiralling in until the square is full. With ``ratio=0.25`` each term splits what is left
+    into quarters and colours three of them (sky, violet, lilac), going on in the fourth, so every colour gets
+
+    $$\frac14 + \frac1{16} + \cdots = \frac13.$$
+
+    Pieces are labelled while there is room, with a readout of $S_n$ below (each colour's share for 0.25;
+    ``readout``: True, (x, y) or False).
 
     ``gs.n`` is a Value: ``gs.to(n)`` animates it, each new piece growing out of the edge it is cut from."""
 
@@ -256,8 +274,8 @@ class GeometricSquares:
         return out
 
     def sum(self, n: float | None = None) -> float:
-        """S_n = r + r² + … + rⁿ (fractional n: the next term part way): the area filled (ratio 0.5), or each
-        colour's area (ratio 0.25), in units of the square."""
+        r"""$S_n = r + r^2 + \cdots + r^n$ (fractional $n$: the next term part way): the area filled (ratio 0.5), or
+        each colour's area (ratio 0.25), in units of the square."""
         n = float(self.n()) if n is None else float(n)
         k = int(np.floor(n + 1e-9))
         u = n - k

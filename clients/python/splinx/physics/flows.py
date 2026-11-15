@@ -1,5 +1,9 @@
 """Stream lines of a vector field, and a flow running along them.
 
+A field $f(x, y) = (u, v)$ over a plot window is drawn as evenly spaced lines that follow it, and a flow animates
+fading streaks along those lines. Together with the arrows of :func:`vector_field` this is how a velocity field,
+a gradient or a score field is shown in motion.
+
     f = lambda x, y: (-y, x)                         # numpy arrays in, two arrays out
     P.streamlines(f, density=1.2)                    # evenly spaced lines following the field
     sx.play(sx.Flow(P, f), duration=4, ease="linear")   # streaks running along them
@@ -33,12 +37,16 @@ def _probe(f, xa, xb, ya, yb):
 
 def streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: float = 0.004, max_steps: int = 2000,
                 seed_offset: float = 0.5):
-    """Stream lines of the field ``f(x, y) → (u, v)`` over plot ``P``'s window (data coordinates), as polylines
-    in pt: seeded on a grid and traced both ways (second-order steps of ``step`` × the window's size), each stops
-    where it runs into another (cells of about 1 / (30 × density) of the window), leaves the window or where the
-    field vanishes. Lines shorter than ``min_length`` × the window's size are dropped. Deterministic: the lines of
-    a field are traced once and kept (a scene redrawing them every frame doesn't trace them again; a field that
-    changes, or another one with the same code, is told apart by its values on a 48 × 48 grid)."""
+    """Evenly spaced stream lines of a vector field over a plot window, as polylines in pt.
+
+    The field $f(x, y) = (u, v)$ is given in the data coordinates of plot ``P``. Lines are seeded on a grid and
+    traced both ways with second-order steps of ``step`` times the window's size; each stops where it runs into
+    another (cells of about $1 / (30\\,d)$ of the window, with $d$ the ``density``), leaves the window or reaches a
+    point where the field vanishes. Lines shorter than ``min_length`` times the window's size are dropped.
+
+    The result is deterministic: the lines of a field are traced once and kept, so a scene redrawing them every
+    frame does not trace them again. A field that changes, or another one with the same code, is told apart by its
+    values on a $48 \\times 48$ grid."""
     code = getattr(f, "__code__", None)
     key = (code, float(P.xa), float(P.xb), float(P.ya), float(P.yb), density, min_length, step, max_steps, seed_offset)
     probe = _probe(f, P.xa, P.xb, P.ya, P.yb) if code is not None else None
@@ -131,7 +139,9 @@ def _window(L, cum, a, b):
 
 
 class Flow(Animation):
-    """Streaks run along the stream lines of ``f`` (see :func:`streamlines`) over plot ``P``: each a ``length``
+    """An animation of fading streaks running along the stream lines of a field.
+
+    The streaks follow the stream lines of ``f`` (see :func:`streamlines`) over plot ``P``, each a ``length``
     share of its line, fading towards its tail, passing ``cycles`` times over the play (every line starts at its
     own moment, so the field looks alive). ``lines=True`` also draws the lines faintly underneath. Nothing stays
     afterwards; play it with ``ease="linear"`` for an even flow."""
@@ -167,9 +177,11 @@ class Flow(Animation):
 
 
 def vector_field(P, f, n: int = 15, col: str = "#3B5BDB", scale=None):
-    """Arrows of the field ``f(x, y) → (u, v)`` (numpy arrays in and out) on an ``n`` × ``n`` grid over plot ``P``,
-    scaled so the longest is about a cell long (``scale``: your own, as :meth:`~splinx.draw.Plot.quiver` takes);
-    returns the scale, so frames can share it."""
+    """Draws arrows of a vector field on a grid over a plot, and returns their scale.
+
+    The field $f(x, y) = (u, v)$ takes and returns numpy arrays and is sampled on an $n \\times n$ grid over plot
+    ``P``. The arrows are scaled so that the longest is about a cell long, unless ``scale`` gives one, as
+    :meth:`~splinx.draw.Plot.quiver` takes it; the returned scale lets frames share it."""
     xs = np.linspace(P.xa, P.xb, n + 2)[1:-1]
     ys = np.linspace(P.ya, P.yb, n + 2)[1:-1]
     X, Y = np.meshgrid(xs, ys)

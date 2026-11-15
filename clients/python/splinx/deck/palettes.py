@@ -1,9 +1,14 @@
-"""Deck palettes: the colour roles of a slide deck, derived in OKLab and checked for contrast.
+"""The colour roles of a slide deck, derived in OKLab and checked for contrast.
+
+A deck palette names the colours a deck draws with (background, text, key words, accents, header band, figure
+series) and keeps them readable on each other. It can come from one colour, a named palette, a list or dict of
+roles, or the dominant colours of logo images; ``sx.deck.use`` then makes figures follow it, and the Beamer theme
+and the web deck take their colours from it.
 
     p = sx.deck.palette()                          # the default palette (dark, Splinx's lecture colours)
     p = sx.deck.palette(main="#B94700")            # derived from one colour (light: theme="light")
     p = sx.deck.palette("ember")                   # a named palette (sx.deck.PALETTES)
-    p = sx.deck.palette("infer", logos=["logo.svg"])   # inferred from logo images (k-means in OKLab)
+    p = sx.deck.palette("infer", logos=["logo.svg"])   # inferred from logo images (clustered in OKLab)
     p.check()                                      # WCAG contrast of the text on its backgrounds
     p.preview("palette.png")                       # a swatch sheet (PNG or PDF)
     sx.deck.use(p)                                 # figures drawn after this use the deck's colours
@@ -38,7 +43,9 @@ CHECKS = (
 
 @dataclass
 class DeckPalette:
-    """The colour roles of a deck (see the module doc). ``theme`` is ``"light"`` or ``"dark"``; ``source`` says
+    """The colour roles of a deck, with where they came from and what was adjusted for contrast.
+
+    The roles are described in the module text. ``theme`` is ``"light"`` or ``"dark"``; ``source`` says
     where it came from (``"default"``, ``"named"``, ``"main"``, ``"logo"``, ``"custom"``); ``swatches`` are the
     logo colours it was inferred from as (hex, weight); ``notes`` lists what was adjusted to pass the contrast
     checks."""
@@ -82,7 +89,7 @@ class DeckPalette:
                 ("muted", self.muted, "captions, footer"), ("grid", self.grid, "hairlines, plot grids")]
 
     def to_dict(self) -> dict:
-        """Every field, plus ``rgb``: {role: [r, g, b]} (0..255) for each role a card shows."""
+        """Every field as a dict, plus ``rgb``, which maps each role a card shows to its RGB values from 0 to 255."""
         d = asdict(self)
         d["rgb"] = {r: list(_rgb255(h)) for r, h, _ in self.card_roles()}
         return d
@@ -109,8 +116,10 @@ class DeckPalette:
         return head + "\n".join(rows) + tail + "\n"
 
     def card(self, path: str, fmt: str | None = None, scale: int = 2) -> str:
-        """A compact swatch card (900 × 260) in the palette's own colours: a rectangle per role with its name, hex
-        and RGB, the brand name and the sources in small print. ``fmt`` "png" or "svg" (default by extension)."""
+        """Writes a compact swatch card in the palette's own colours, as PNG or SVG.
+
+        The card measures $900 \\times 260$ units and shows a rectangle per role with its name, hex and RGB values,
+        the brand name and the sources in small print. ``fmt`` is ``"png"`` or ``"svg"`` (default by extension)."""
         from .card import card
         return card(self, path, fmt, scale)
 
@@ -163,8 +172,9 @@ class DeckPalette:
 
     # ------------------------------------------------------------------ checks
     def check(self) -> list:
-        """The WCAG contrast of each pair a deck draws on top of each other: a list of dicts with ``pair``,
-        ``ratio``, ``needed``, ``ok`` and ``what``."""
+        """The WCAG contrast of each pair of roles that a deck draws on top of each other.
+
+        The result is a list of dicts with ``pair``, ``ratio``, ``needed``, ``ok`` and ``what``."""
         out = []
         for a, b, need, what in CHECKS:
             r = contrast(getattr(self, a), getattr(self, b))
@@ -181,7 +191,7 @@ class DeckPalette:
         return f"\\splinxset{{theme={self.theme},{keys}}}"
 
     def css(self) -> str:
-        """CSS custom properties (``--deck-main: #…;``) for an HTML deck."""
+        """The roles as CSS custom properties, such as ``--deck-main``, for an HTML deck."""
         lines = [f"--deck-{r}: {getattr(self, r)};" for r in ROLES]
         lines += [f"--deck-figure-{i}: {c};" for i, c in enumerate(self.figure, 1)]
         return " ".join(lines)
@@ -194,7 +204,7 @@ class DeckPalette:
         return Palette(cols)
 
     def preview(self, path: str, title: str | None = None) -> str:
-        """A printable swatch sheet: PNG, or PDF by the extension. Returns the path."""
+        """Writes a printable swatch sheet, PNG or PDF by the extension, and returns its path."""
         from .sheet import preview
         return preview(self, path, title=title)
 
@@ -244,8 +254,10 @@ def _push(color: str, against: str, need: float, notes: list, role: str) -> str:
 def derive(main: str, theme: str = "light", accent: str | None = None, title: str | None = None,
            header: str | None = None, bg: str | None = None, ink: str | None = None, fix: bool = True,
            name: str = "", source: str = "main") -> DeckPalette:
-    """A whole palette from one colour, in OKLCh around its hue: neutrals tinted towards it, a dark title, a split
-    complementary accent (light) or an analogous one (dark), a header band of 20 % main. With ``fix`` the text
+    """A whole palette derived from one colour, in OKLCh around its hue.
+
+    The neutrals are tinted towards the colour, the title is dark, the accent is split complementary (light) or
+    analogous (dark), and the header band is 20 % main. With ``fix`` the text
     roles are lightened or darkened (hue kept) until they pass WCAG contrast; ``notes`` lists the changes."""
     if theme not in ("light", "dark"):
         raise ValueError(f'theme must be "light" or "dark", not {theme!r}')
@@ -418,8 +430,9 @@ def _kmeans(X, w, k: int, iters: int = 40, seed: int = 7):
 
 
 def logo_colors(logos, k: int = 6) -> list:
-    """The dominant colours of logo images as ``[(hex, weight), …]``, heaviest first: the opaque pixels of all
-    the logos clustered by weighted k-means in OKLab. White and near-white (the paper behind a logo) is left
+    """The dominant colours of logo images as ``(hex, weight)`` pairs, heaviest first.
+
+    The opaque pixels of all the logos are clustered by weighted $k$-means in OKLab. White and near-white (the paper behind a logo) is left
     out; clusters under 2 % are dropped."""
     import numpy as np
     if isinstance(logos, (str, os.PathLike)):
@@ -470,8 +483,8 @@ def _hue_gap(a: float, b: float) -> float:
 def infer(logos=None, main: str | None = None, theme: str | None = None, **roles) -> DeckPalette:
     """A palette inferred from logo images, else from ``main``, else the default.
 
-    The logos' dominant colours (:func:`logo_colors`) are scored by weight × chroma: the strongest chromatic
-    colour becomes ``main``; a second chromatic colour at least 35° of hue away becomes ``accent`` (else the
+    The logos' dominant colours (:func:`logo_colors`) are scored by weight times chroma: the strongest chromatic
+    colour becomes ``main``; a second chromatic colour at least $35^\\circ$ of hue away becomes ``accent`` (else the
     harmonised one). A logo with no chromatic colour (black, grey) gives a monochrome deck with its darkest colour
     as main. Then the palette is derived around main (:func:`derive`) and its text roles pushed to WCAG contrast.
     ``theme`` defaults to light for logos (they are drawn for paper) and for ``main``, dark otherwise."""
@@ -513,9 +526,9 @@ def infer(logos=None, main: str | None = None, theme: str | None = None, **roles
 def palette(spec=None, *, main: str | None = None, theme: str | None = None, logos=None, accent: str | None = None,
             title: str | None = None, header: str | None = None, bg: str | None = None, ink: str | None = None,
             fix: bool = True) -> DeckPalette:
-    """A deck palette.
+    """A deck palette from a name, a colour, logos, a list or dict of roles, or a saved file.
 
-    ``spec``: None (derive from ``main``, else the default palette ``"splinx"``; ``theme="light"`` without main
+    ``spec`` is None (derive from ``main``, else the default palette ``"splinx"``; ``theme="light"`` without main
     gives ``"lilac"``), a name from ``PALETTES``, ``"infer"`` (from ``logos``, else ``main``, else the default),
     a list of hex colours (``[main, accent, title]``, the rest derived), a dict of roles (missing ones derived from
     its ``main``), a path to a saved palette JSON, or a :class:`DeckPalette`. ``main``, ``title``, ``accent``,

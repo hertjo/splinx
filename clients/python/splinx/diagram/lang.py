@@ -1,8 +1,12 @@
-"""Penrose's three languages, compiled onto :class:`~splinx.diagram.core.Penrose`: a **Domain** (what kinds of things
-there are and how they may relate), a **Substance** (the things of one diagram and the facts about them) and a
-**Style** (how each kind of thing and each fact is drawn), so a Penrose trio draws in Splinx.
+"""Three small languages that describe a diagram in text, compiled into a diagram that the optimiser lays out.
 
-    D = sx.penrose(domain, substance, style, seed=1)     # text of the three programs → a solved sx.Penrose
+A diagram is written as three programs: a **Domain** (what kinds of things there are and how they may relate), a
+**Substance** (the things of one diagram and the facts about them) and a **Style** (how each kind of thing and each
+fact is drawn). This module parses them and compiles the trio onto :class:`~splinx.diagram.core.Penrose`, so one
+Style can draw many Substances, such as every set diagram or every graph of a course. Bundled domains (sets, graphs,
+linear algebra, geometry and more) mean that often only the Substance needs writing.
+
+    D = sx.penrose(domain, substance, style, seed=1)     # the text of the three programs in, a solved diagram out
     sx.add(D)
 
 **Domain**: ``type Set``, ``type Vector <: Point`` (subtypes), ``predicate Subset(Set s1, Set s2)``,
@@ -19,24 +23,24 @@ there are and how they may relate), a **Substance** (the things of one diagram a
                    encourage near(x.text, x.icon) }
     forall Set x; Set y where Subset(x, y) { ensure contains(y.icon, x.icon, 5)  layer x.icon above y.icon }
 
-Coordinates are Penrose's: the origin at the canvas centre, y up. Values: numbers, ``?`` (free), strings,
+Coordinates in a Style put the origin at the canvas centre, with y up. Values: numbers, ``?`` (free), strings,
 ``#rrggbb`` / ``rgba(r, g, b, a)`` (0–1), vectors ``(x, y)``, paths
-(``x.icon.r``, ``x.label``), arithmetic (+ − × ÷, unary −) and computations (``norm``, ``vdist``, ``max``, ``min``,
-``sqrt``, ``abs``, ``cos``, ``sin``, ``unit``, ``rot90``, ``dot``). Shapes take Penrose's names: Circle (center, r),
+(``x.icon.r``, ``x.label``), arithmetic (addition, subtraction, multiplication, division, unary minus) and computations (``norm``, ``vdist``, ``max``, ``min``,
+``sqrt``, ``abs``, ``cos``, ``sin``, ``unit``, ``rot90``, ``dot``). Shapes and their parameters are: Circle (center, r),
 Rectangle (center, width, height, cornerRadius), Ellipse (center, rx, ry), Line / Arrow (start, end), Polygon /
-Polyline (points: each fixed, ``(?, ?)`` or computed, so a face follows its vertices), Path (``d``: Penrose's path
+Polyline (points: each fixed, ``(?, ?)`` or computed, so a face follows its vertices), Path (``d``: the path
 helpers, :mod:`splinx.diagram.paths`), Equation / Text (string, fontSize, center), with fillColor, strokeColor,
 strokeWidth, strokeDasharray, ``endArrowhead`` / ``startArrowhead`` and ``midArrowhead`` (an oriented edge).
 Later blocks override what earlier ones set; ``override`` and ``delete`` are accepted.
 
-Beyond the basics, as in Penrose: indexed Substance (``Vertex v_i for i in [0, 5]``, ``… for i in [0, 5], j in
+Beyond the basics: indexed Substance (``Vertex v_i for i in [0, 5]``, ``… for i in [0, 5], j in
 [0, 5] where j == (i + 1) % 6``), ``symmetric predicate``, ``notation``, number and string literals; Style
 namespaces (``global { … }``), typed declarations, locals, ``with``, ``collect … into xs … foreach …`` with
 ``listof f from xs`` / ``numberof xs``, ``match_id`` / ``match_total``, ``x has math label``, ``?[init]``, free
-numbers (``g = ?``), indexing (``v[0]``), ``ensure a < b``; matches de-duplicated as Penrose does (the same
-Substance statements and objects: one match) and layering solved as one order.
+numbers (``g = ?``), indexing (``v[0]``), ``ensure a < b``; matches de-duplicated (the same Substance statements
+and objects make one match) and layering solved as one order.
 
-3D, as Penrose: free points in space (``vec3 q = (?, ?, ?)``), matrices (``R * q``), ``lookAt``, ``perspective``,
+3D: free points in space (``vec3 q = (?, ?, ?)``), matrices (``R * q``), ``lookAt``, ``perspective``,
 ``project`` / ``projectList`` (:mod:`splinx.diagram.linalg`), names read inside their own namespace, ``canvas.width``,
 ``random`` sampled once per seed, ``ensureOnCanvas: false``. Two extensions: ``depth:`` (shapes drawn far to near)
 and ``params.name`` (read live from ``D.params``: a camera turns without solving again).
@@ -45,7 +49,7 @@ Curves (:mod:`splinx.diagram.curves`): tangents, normals, curvatures, turning nu
 energies and the constraints isConvex, isEquilateral…; ``layout = [round, dent]`` with ``ensure … in round``:
 stages solved in turn; layering without the keyword (``a above b``); TeX backslashes kept in strings.
 
-Every computation, constraint and objective of Penrose's library is here by its name: geometric queries
+Every computation, constraint and objective of the Style language's library is here by its name: geometric queries
 (:mod:`splinx.diagram.queries`: signed distance, closest and silhouette points, rays, shape distance), colours (hsva,
 sampleColor, setOpacity), random values drawn once per seed (that still follow their arguments), and the rest.
 Shapes: Group (``shapes``, ``clipPath: clip(s)``), Image (``href``, read from ``base``), ``rotation`` and every
@@ -87,7 +91,7 @@ def _resolve(path, env):
 
 
 class PenroseError(ValueError):
-    """A Domain, Substance or Style program that can't be read or compiled, with the line it is on."""
+    """The error raised when a Domain, Substance or Style program can't be read or compiled, naming the line."""
 
 
 # ---------------------------------------------------------------- tokens
@@ -171,6 +175,7 @@ class Domain:
 
 
 def parse_domain(text: str) -> Domain:
+    """Parse the text of a Domain program into its types, predicates and functions."""
     d = Domain()
     s = _Stream(_tokens(text))
     while not s.at(""):
@@ -253,7 +258,7 @@ def _condition(text: str):
 
 
 def _expand_substance(text: str, domain) -> str:
-    """Notation rewritten, and indexed statements expanded: ``Vertex v_i for i in [0, 5]`` → v_0 … v_5;
+    """Notation rewritten, and indexed statements expanded: ``Vertex v_i for i in [0, 5]`` becomes v_0 … v_5;
     ``Edge e_i := MakeEdge(v_i, v_j) for i in [0, 5], j in [0, 5] where j == (i + 1) % 6``."""
     out = []
     for n, line in enumerate(text.split("\n"), 1):
@@ -286,7 +291,9 @@ def _expand_substance(text: str, domain) -> str:
 
 # ---------------------------------------------------------------- Substance
 class Substance:
-    """Objects (name → type), facts (predicate, argument names) and labels (name → (text, is LaTeX))."""
+    """A parsed Substance program, holding its objects, facts and labels.
+
+    Objects map a name to a type, facts are (predicate, argument names), and labels map a name to (text, is LaTeX)."""
 
     def __init__(self):
         self.objects: dict[str, str] = {}
@@ -296,6 +303,7 @@ class Substance:
 
 
 def parse_substance(text: str, domain: Domain) -> Substance:
+    """Parse the text of a Substance program against its Domain into objects, facts and labels."""
     sub = Substance()
     s = _Stream(_tokens(_expand_substance(text, domain)), skip_nl=False)
     auto = False
@@ -407,7 +415,7 @@ TYPE_WORDS = {"scalar", "int", "bool", "string", "path", "color", "file", "style
 
 
 def _parse_decls(s):
-    """``Type a, b; Type c`` → [(type, variable)]."""
+    """``Type a, b; Type c`` read as [(type, variable)]."""
     decls = []
     while True:
         t = s.eat(kind="name")[1]
@@ -453,6 +461,7 @@ def _parse_where(s):
 
 
 def parse_style(text: str) -> Style:
+    """Parse the text of a Style program into its canvas, namespaces and blocks."""
     st = Style()
     s = _Stream(_tokens(text))
     while not s.at(""):
@@ -761,7 +770,7 @@ RANDOM = {
 
 
 def _diffusion(u, n, X0, A, omega):
-    """Penrose's diffusionProcess: n points of the walk X ← X + A W + ω (W standard normal)."""
+    r"""The Style function diffusionProcess: $n$ points of the walk $X \leftarrow X + A W + \omega$ ($W$ standard normal)."""
     n = int(float(ad.lift(n).value))
     z = np.sqrt(-2 * np.log(np.maximum(u[0::2], 1e-300))) * np.cos(2 * np.pi * u[1::2])
     X, out = _uv(X0), [_uv(X0)]
@@ -773,7 +782,7 @@ def _diffusion(u, n, X0, A, omega):
 
 
 def _tsne(points, projected):
-    """Penrose's t-SNE energy: KL(P ‖ Q), P from the points (Gaussian kernel), Q from their projections (Student-t)."""
+    r"""The t-SNE energy $\operatorname{KL}(P \,\Vert\, Q)$, $P$ from the points (Gaussian kernel), $Q$ from their projections (Student-t)."""
     X = _uv(points) if not isinstance(points, ad.Var) else points
     Y = _uv(projected) if not isinstance(projected, ad.Var) else projected
     n = len(X.value)
@@ -791,7 +800,7 @@ def _tsne(points, projected):
 
 
 def _impossible(center=(0.0, 0.0), radius=50.0, holeSize=0.35, angle=0.0, nSides=3, chirality="cw"):
-    """Penrose's own logo: an impossible polygon (a Penrose triangle for three sides)."""
+    """An impossible polygon (the impossible triangle for three sides)."""
     from .paths import PathBuilder
     n = int(max(float(ad.lift(nSides).value), 3))
     c, R = _uv(center), ad.lift(radius)
@@ -820,7 +829,7 @@ def _impossible(center=(0.0, 0.0), radius=50.0, holeSize=0.35, angle=0.0, nSides
 
 
 def _corners(g, order):
-    """A shape's bounding box corners (Penrose's frame, y up) in the order asked."""
+    """A shape's bounding box corners (in the Style frame, y up) in the order asked."""
     from .queries import _outline
     P = _outline(g) if g.kind != "box" else None
     if g.kind == "box":
@@ -833,7 +842,7 @@ def _corners(g, order):
 
 
 def _hsv(h, s, v, a=1.0):
-    """Penrose's hsva: hue in degrees, saturation and value in percent, alpha 0…1 → [r, g, b, a] (0…1)."""
+    """The Style function hsva: hue in degrees, saturation and value in percent, alpha 0 to 1, giving [r, g, b, a] (0 to 1)."""
     h, s, v = float(ad.lift(h).value) % 360, float(ad.lift(s).value) / 100, float(ad.lift(v).value) / 100
     c = v * s
     x = c * (1 - abs((h / 60) % 2 - 1))
@@ -843,7 +852,7 @@ def _hsv(h, s, v, a=1.0):
 
 
 def _texify(s: str) -> str:
-    """Penrose's TeXify: a_b_c → a_{b_{c}}."""
+    """The Style function TeXify, turning ``a_b_c`` into ``a_{b_{c}}``."""
     parts = str(s).split("_")
     out = parts[-1]
     for p in reversed(parts[:-1]):
@@ -930,7 +939,7 @@ def _is_vec2(v) -> bool:
 
 
 def _flip(v):
-    """A direction from Penrose's frame (y up) to the page's (y down)."""
+    """A direction from the Style frame (y up) to the page's (y down)."""
     v = ad.lift(v)
     return ad.stack([v[0], -v[1]])
 
@@ -989,9 +998,11 @@ DOMAINS = ("sets", "graphs", "linear", "geometry", "simplicial", "trianglemesh",
 
 
 def bundled(name: str) -> tuple:
-    """The Domain and Style text of a bundled domain (``DOMAINS``: sets, graphs, linear (algebra), geometry, and for
+    """Return the Domain and Style text of a bundled domain.
+
+    The bundled domains (``DOMAINS``) are sets, graphs, linear (algebra), geometry, and for
     discrete differential geometry simplicial (complexes), trianglemesh (corners, circumcentres, dual edges) and
-    exterior (vectors and 2-vectors))."""
+    exterior (vectors and 2-vectors)."""
     import os
     if name not in DOMAINS:
         raise PenroseError(f"no bundled domain {name!r} ({', '.join(DOMAINS)})")
@@ -1001,8 +1012,9 @@ def bundled(name: str) -> tuple:
 
 def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0,
             solve: bool = True, params: dict | None = None, base: str | None = None, theme: str = "dark"):
-    """Compile a Penrose trio (the programs' text) into a :class:`~splinx.diagram.core.Penrose`, solved unless
-    ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
+    """Compile the text of a Domain, Substance and Style program into a solved diagram.
+
+    The result is a :class:`~splinx.diagram.core.Penrose`, solved unless ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
     domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one).
     ``params``: values the Style reads as ``params.name`` (defaults from its own ``params { … }`` block); change
     ``D.params`` later (an angle, a time) and drawing follows without solving again (a camera turning). ``base``: the
@@ -1093,8 +1105,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             yield from go(0, env, rels, frozenset(o for o in env0.values() if isinstance(o, str)))
 
     def matches(block):
-        """The block's matches, de-duplicated as Penrose does (the same Substance statements and the same
-        objects: one match), numbered (``match_id`` from 1, ``match_total``)."""
+        """The block's matches, de-duplicated (the same Substance statements and the same
+        objects make one match), numbered (``match_id`` from 1, ``match_total``)."""
         out, seen = [], set()
         if block.namespace is not None:
             out.append({"__ns__": block.namespace})
@@ -1193,7 +1205,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             fields[key] = ("value", bind_free(f[1], f[2]), f[2])
 
     def geom_of(shape):
-        """A shape as query geometry (:mod:`splinx.diagram.queries`) in Penrose's coordinates."""
+        """A shape as query geometry (:mod:`splinx.diagram.queries`) in the Style's coordinates."""
         from . import queries as Q
         kind = shape.kind
         if kind == "circle":
@@ -1212,7 +1224,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         return Q.box(ad.stack([b[0] - cx, cy - b[3]]), ad.stack([b[2] - cx, cy - b[1]]))
 
     def label_of(obj):
-        """An object's label: its TeX (without $…$, so it can be added to, as in Penrose) or text."""
+        """An object's label: its TeX (without its dollar signs, so it can be added to) or text."""
         text, tex = sub.labels.get(obj, (obj, True))
         return (text[1:-1] if tex and len(text) > 1 and text[0] == text[-1] == "$" else text), tex
 
@@ -1326,7 +1338,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
 
     def param(node_env, point=False):
         """A shape parameter: a constant, "?" or a function evaluated each time (it may read other shapes); points
-        given in Penrose's coordinates are turned into the page's."""
+        given in the Style's coordinates are turned into the page's."""
         node, env = node_env
         def free(n, k=None):
             if len(n) == 1:

@@ -1,9 +1,15 @@
-"""2D drawings of molecules that can't be drawn flat, the way textbooks draw them.
+r"""2D drawings of molecules that cannot be drawn flat, the way textbooks draw them.
+
+Some molecules (helicenes, cages, bridged ring systems) have no clean flat depiction, and the one a database
+supplies may put atoms on top of each other. This module detects such drawings, redraws them from the 3D conformer
+and adds the crossings and stereo wedges a textbook figure shows. A molecule's own 2D layout
+(:class:`~splinx.chem.Molecule`) falls back on it when the stored depiction is bad, so every drawing in the pack
+benefits.
 
 * :func:`layout_problems` finds a bad 2D drawing: atoms nearly on top of each other, an atom inside a ring it isn't
   part of, many bonds crossing (PubChem's depiction of hexahelicene draws its terminal rings over the first ones).
 * :func:`relaxed_layout` draws such a molecule from its 3D conformer instead: projected onto its best plane, then
-  relaxed towards textbook geometry (rings regular polygons, bonds one length, 120° between neighbours) while the
+  relaxed towards textbook geometry (rings regular polygons, bonds one length, $120^\circ$ between neighbours) while the
   projection's stacking (which ring lies over which) stays.
 * :func:`crossings` lists the bonds that cross on the page, so the one behind can be drawn broken around the one in
   front (as in knot diagrams); :func:`stereo_bonds` picks wedges and hashes at stereocentres from the conformer's
@@ -17,6 +23,7 @@ __all__: list = []  # helpers of the 2D drawing: chem.layout.<name>, not sx.<nam
 
 
 def neighbours(n: int, bonds) -> list:
+    """Return each of the ``n`` atoms' bonded neighbours, as one list of atom indices per atom."""
     nb = [[] for _ in range(n)]
     for a, b in np.asarray(bonds, int).reshape(-1, 2).tolist():
         nb[a].append(b)
@@ -25,7 +32,9 @@ def neighbours(n: int, bonds) -> list:
 
 
 def ring_through(nb, i, j, heavy, longest=8):
-    """The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None."""
+    """Return the atoms of the smallest ring through bond $i$–$j$, or None when the bond is in no ring.
+
+    The ring is a shortest path from $j$ to $i$ avoiding that bond."""
     prev = {j: None}
     frontier = [j]
     for _ in range(longest - 1):
@@ -47,7 +56,7 @@ def ring_through(nb, i, j, heavy, longest=8):
 
 
 def small_rings(nb, bonds, heavy, longest=8) -> list:
-    """The smallest ring through each heavy bond (each ring once), as atom index arrays in ring order."""
+    """Return the smallest ring through each heavy bond (each ring once), as atom index arrays in ring order."""
     seen, out = set(), []
     for i, j in np.asarray(bonds, int).reshape(-1, 2).tolist():
         if not (heavy[i] and heavy[j]):
@@ -64,7 +73,7 @@ def _cross2(a, b):
 
 
 def _candidate_pairs(A, B, pad: float) -> np.ndarray:
-    """Pairs (i < j) of segments A[k] → B[k] whose bounding boxes (grown by pad) overlap."""
+    """Pairs ($i < j$) of segments from A[k] to B[k] whose bounding boxes (grown by pad) overlap."""
     lo, hi = np.minimum(A, B) - pad, np.maximum(A, B) + pad
     m = len(A)
     if m < 2:
@@ -92,10 +101,12 @@ def _candidate_pairs(A, B, pad: float) -> np.ndarray:
 
 
 def crossings(P, bonds, skip=None, near: float = 0.0):
-    """Bonds crossing on the page: pairs (K, 2) of bond indices that share no atom and whose segments (P (N, 2))
-    intersect, with where along each (t (K, 2), 0 at the bond's first atom). ``near`` > 0: also pairs passing within
+    """Find the bonds that cross on the page, so the one behind can be drawn broken around the one in front.
+
+    Returns pairs (a $(K, 2)$ array) of bond indices that share no atom and whose segments (``P`` an $(N, 2)$
+    array) intersect, with where along each (``t`` a $(K, 2)$ array, 0 at the bond's first atom). ``near`` > 0: also pairs passing within
     that distance (the lines of a double bond), with t at their closest approach. ``skip``: atoms (bool (N,)) whose
-    bonds don't count."""
+    bonds do not count."""
     P = np.asarray(P, float)[:, :2]
     bonds = np.asarray(bonds, int).reshape(-1, 2)
     idx = np.arange(len(bonds))
@@ -143,7 +154,7 @@ def crossings(P, bonds, skip=None, near: float = 0.0):
 
 
 def _close_pairs(P, r: float) -> np.ndarray:
-    """Pairs (i < j) of points closer than r."""
+    """Pairs ($i < j$) of points closer than $r$."""
     n = len(P)
     if n < 2:
         return np.zeros((0, 2), int)
@@ -177,6 +188,7 @@ def _inside(pts, poly) -> np.ndarray:
 
 
 def bond_length(P, bonds, heavy) -> float:
+    """Return the median length of the bonds between heavy atoms in the drawing ``P`` (all bonds if there are none)."""
     b = np.asarray(bonds, int).reshape(-1, 2)
     hb = b[heavy[b[:, 0]] & heavy[b[:, 1]]] if len(b) else b
     hb = hb if len(hb) else b
@@ -187,7 +199,9 @@ def bond_length(P, bonds, heavy) -> float:
 
 
 def layout_problems(P, bonds, heavy) -> dict:
-    """What's wrong with a 2D drawing P (N, 2), heavy atoms only: ``close`` pairs of atoms nearer than 0.4 bond
+    """Report what is wrong with a 2D drawing, heavy atoms only.
+
+    ``P`` is an $(N, 2)$ array. The report gives ``close`` pairs of atoms nearer than 0.4 bond
     lengths, ``inside`` atoms inside a ring they aren't on (overlapping rings), ``crossings`` of bonds."""
     P = np.asarray(P, float)[:, :2]
     heavy = np.asarray(heavy, bool)
@@ -213,13 +227,15 @@ def _score(problems: dict) -> int:
 
 
 def is_bad(problems: dict) -> bool:
-    """A drawing to redo: atoms on top of each other, rings overlapping, or many crossings. A crossing or two and
+    """Tell whether a drawing should be redone because atoms overlap, rings overlap or many bonds cross.
+
+    A crossing or two and
     one bridge over a ring are how textbooks draw bridged molecules (morphine, artemisinin): those stay."""
     return problems["close"] >= 2 or problems["inside"] >= 3 or problems["crossings"] > 4
 
 
 def better(new: dict, old: dict) -> bool:
-    """Whether a redrawn layout has fewer problems than the one it would replace."""
+    """Tell whether a redrawn layout has fewer problems than the one it would replace."""
     return _score(new) < _score(old)
 
 
@@ -228,9 +244,11 @@ def _ideal_angle(deg: int) -> float:
 
 
 def relaxed_layout(coords, bonds, heavy, iters: int = 300, anchor: float = 0.02, repel: float = 0.3) -> np.ndarray:
-    """A 2D drawing (N, 2) from a 3D conformer: projected onto the heavy atoms' best plane (looking down a helix's
+    r"""Draw a molecule in 2D from its 3D conformer, keeping which ring lies over which.
+
+    The result is an $(N, 2)$ array: the conformer projected onto the heavy atoms' best plane (looking down a helix's
     axis), then relaxed towards textbook geometry — each small ring a regular polygon, every bond the median bond
-    length, neighbours 120° apart (90° around four) in the order the projection shows them — with atoms that land on
+    length, neighbours $120^\circ$ apart ($90^\circ$ around four) in the order the projection shows them — with atoms that land on
     top of each other pushed apart (closer than ``repel`` bond lengths), every atom pulled a little (``anchor``) back
     towards its projection so the drawing keeps the conformer's shape. Nothing is mirrored or flipped over, so rings stacked in 3D stay stacked in the
     same order. Centred on the heavy atoms, in Å."""
@@ -318,9 +336,12 @@ def relaxed_layout(coords, bonds, heavy, iters: int = 300, anchor: float = 0.02,
 
 
 def fit_to_drawing(coords, L, use, mirror: bool = True):
-    """The conformer turned (a rotation: its chirality stays) to lie as close as possible to the drawing L laid in
-    the plane, the drawing mirrored (y → -y) if that fits better (``mirror=False``: never, the drawing stays as
-    drawn): (turned coords, the drawing as (N, 3) at z = 0, -1 if mirrored else 1). Kabsch."""
+    r"""Turn a conformer to lie as close as possible to a 2D drawing laid in the plane, keeping its chirality.
+
+    The conformer is rotated (so its chirality stays) towards the drawing ``L``; the drawing is mirrored
+    ($y \mapsto -y$) if that fits better (``mirror=False``: never, the drawing stays as drawn). Returns (turned
+    coordinates, the drawing as an $(N, 3)$ array at $z = 0$, $-1$ if mirrored else $1$). The rotation is the
+    Kabsch least-squares fit."""
     X = np.asarray(coords, float)
     X = X - X[use].mean(0)
     best = None
@@ -358,7 +379,9 @@ def _classes(elements, nb, bonds, orders) -> list:
 
 
 def stereocentres(elements, bonds, orders) -> list:
-    """Tetrahedral stereocentres: sp3 C, Si, P or N with four neighbours told apart by constitution (three, plus
+    r"""Find the tetrahedral stereocentres of a molecule from its constitution.
+
+    These are $\mathrm{sp^3}$ C, Si, P or N with four neighbours told apart by constitution (three, plus
     an implicit hydrogen, when the molecule has no explicit hydrogens)."""
     n = len(elements)
     bonds = np.asarray(bonds, int).reshape(-1, 2)
@@ -404,7 +427,10 @@ def _wedge_kind(c, w, nb, P2, P3) -> int:
 
 
 def stereo_bonds(elements, bonds, orders, P2, P3=None, flags=None) -> list:
-    """Wedges for a drawing P2 (N, 2): (bond index, narrow-end atom, 1 solid | 6 hashed). ``flags`` (B,): a
+    """Choose wedges and hashes for a 2D drawing from the conformer's chirality or a record's own wedge flags.
+
+    For a drawing ``P2`` (an $(N, 2)$ array) it returns (bond index, narrow-end atom, 1 solid or 6 hashed).
+    ``flags`` (one per bond): a
     record's wedge flags (1 / 6, narrow end the bond's first atom; negative: its second) — those bonds are kept,
     their kind recomputed from the conformer P3 when there is one. Without flags: one wedge per stereocentre from
     P3's chirality, the wide end at a substituent (a chain atom, else a hydrogen, which is then written out, else

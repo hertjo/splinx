@@ -1,4 +1,8 @@
-"""Graphs (networks): vertices and edges laid out in a box, drawn as dots, lines or arrows and labels.
+"""Graphs, or networks, with vertices and edges laid out in a box and drawn as dots, lines or arrows and labels.
+
+A graph is given by its vertices and edges; a layout places the vertices, and the drawing keeps every part
+addressable, so a single vertex or edge can be indicated and a whole graph can move to another layout with its
+edges following the vertices.
 
     G = sx.Graph([1, 2, 3, 4], [(1, 2), (2, 3), (3, 1), (3, 4)], 20, 20, 200, 160, layout="spring")
     sx.add(G)                                              # all of it
@@ -33,7 +37,9 @@ def _fit(P: dict, x, y, w, h, margin) -> dict:
 
 
 def layout(vertices, edges, kind="spring", root=None, seed=1, iterations=200, shells=None) -> dict:
-    """Positions (in arbitrary units, y down) for ``vertices``: ``"circular"``, ``"spring"`` (forces: edges pull,
+    """Positions for the vertices of a graph under a named layout, in arbitrary units with y pointing down.
+
+    The layout is ``"circular"``, ``"spring"`` (forces: edges pull,
     vertices push), ``"tree"`` (levels from ``root``, default the first vertex), ``"grid"``, ``"shell"``
     (concentric circles of the vertex lists in ``shells``) or ``"random"``; or a dict ``{vertex: (x, y)}``."""
     V = list(vertices)
@@ -114,7 +120,9 @@ _layout = layout
 
 
 class Graph:
-    """A graph drawn in the box (x, y, w, h): ``vertices`` (any hashable labels), ``edges`` ``[(u, v), …]``,
+    """A graph of vertices and edges drawn in a box, each part addressable and the layout changeable.
+
+    It is drawn in the box ``(x, y, w, h)`` from ``vertices`` (any hashable labels), ``edges`` ``[(u, v), …]``,
     ``layout`` (see :func:`layout`), dots of radius ``r`` filled ``fill`` with LaTeX labels (``labels=False``:
     none; a dict: its own label per vertex), edges as lines (``directed=True``: arrows stopping at the dots).
     Callable (draws all of it); :meth:`vertex` and :meth:`edge` give drawing functions of one part, ``pos`` the
@@ -148,8 +156,10 @@ class Graph:
         return isinstance(other, Graph) and other.vertices == self.vertices and other.edges == self.edges
 
     def between(self, other: "Graph", t: float) -> "Graph":
-        """The graph part way (``t``: 0 here, 1 at ``other``, the same graph laid out otherwise) to ``other``'s
-        layout: every vertex on the straight way between its two places, every edge between its two vertices."""
+        """The graph part way to the layout of ``other``, the same graph laid out otherwise.
+
+        At $t = 0$ it is this layout and at $t = 1$ that of ``other``; every vertex lies on the straight way
+        between its two places and every edge between its two vertices."""
         if not self.same_graph(other):
             raise ValueError("between: the same graph (vertices and edges), laid out otherwise")
         g = Graph.__new__(Graph)
@@ -199,7 +209,9 @@ class Graph:
         return lambda: self._draw_edge(a, b)
 
     def draw(self, fills: dict | None = None, over_edges=None, on_top=None):
-        """All of it, bottom to top: the edges, ``over_edges()`` (a trail along them), the vertices (``fills``: a
+        """Draws the whole graph, bottom to top.
+
+        The order is the edges, ``over_edges()`` (a trail along them), the vertices (``fills``: a
         colour per vertex), their labels, then ``on_top()`` (a marker)."""
         for a, b in self.edges:
             self._draw_edge(a, b)

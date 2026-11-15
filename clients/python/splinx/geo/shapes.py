@@ -1,5 +1,7 @@
-"""More shapes: regular polygons, stars, ellipses, arcs, sectors and rings, arrows with two heads or a bend, and
-angle marks. Each is one path (``path.create``) with the usual look keywords (``fill=``, ``stroke=``, ``width=``,
+"""Regular polygons, stars, ellipses, arcs, sectors and rings, arrows with two heads or a bend, and angle marks.
+
+These shapes complement the basic ones of the drawing module and are what geometric constructions are usually
+built from. Each is one path (``path.create``) with the usual look keywords (``fill=``, ``stroke=``, ``width=``,
 ``dash=``, ``opacity=``); angles are in degrees, anticlockwise from 3 o'clock as in mathematics (the page's y axis
 points down, so they are measured on the page as you see them).
 """
@@ -51,15 +53,18 @@ def _emit(subs, look, kind=None):
 
 
 def polygon(x, y, r, n: int = 6, rotation: float = 0.0, **look):
-    """A regular ``n``-gon centred at (x, y) with its corners ``r`` pt out, one corner straight up (turned by
-    ``rotation`` degrees anticlockwise)."""
+    """A regular polygon with ``n`` corners, centred at ``(x, y)``.
+
+    Its corners lie ``r`` pt out, one of them straight up (turned by ``rotation`` degrees anticlockwise)."""
     a = np.radians(90 + rotation + 360 * np.arange(n) / n)
     return _emit([(_lines(np.c_[x + r * np.cos(a), y - r * np.sin(a)], True), True)], look)
 
 
 def star(x, y, r, n: int = 5, inner: float = 0.42, rotation: float = 0.0, **look):
-    """An ``n``-pointed star centred at (x, y): points ``r`` pt out, the corners between them ``inner`` × r, one
-    point straight up (turned by ``rotation`` degrees anticlockwise)."""
+    """A star with ``n`` points, centred at ``(x, y)``.
+
+    The points lie ``r`` pt out and the corners between them at ``inner`` times ``r``; one point is straight up
+    (turned by ``rotation`` degrees anticlockwise)."""
     k = np.arange(2 * n)
     a = np.radians(90 + rotation + 180 * k / n)
     rr = np.where(k % 2 == 0, r, r * inner)
@@ -67,19 +72,23 @@ def star(x, y, r, n: int = 5, inner: float = 0.42, rotation: float = 0.0, **look
 
 
 def ellipse(x, y, rx, ry, **look):
-    """An ellipse centred at (x, y) with half-axes ``rx`` and ``ry``."""
+    """An ellipse centred at ``(x, y)`` with half-axes ``rx`` and ``ry``."""
     return _emit([(_arc_segs(x, y, rx, ry, 0, 360), True)], look)
 
 
 def arc(x, y, r, start: float, end: float, **look):
-    """An open circular arc centred at (x, y) from ``start`` to ``end`` degrees (anticlockwise; ``end`` < ``start``
-    goes clockwise). Unfilled unless ``fill=`` says otherwise."""
+    """An open circular arc centred at ``(x, y)`` from ``start`` to ``end`` degrees.
+
+    The arc runs anticlockwise; an ``end`` below ``start`` goes clockwise. Unfilled unless ``fill=`` says
+    otherwise."""
     look.setdefault("fill", None)
     return _emit([(_arc_segs(x, y, r, r, start, end), False)], look)
 
 
 def sector(x, y, r, start: float, end: float, inner: float = 0.0, **look):
-    """A slice of a disc (``inner`` > 0: of a ring, inner radius ``inner`` pt) from ``start`` to ``end`` degrees."""
+    """A slice of a disc, or of a ring, from ``start`` to ``end`` degrees.
+
+    A positive ``inner`` makes it a slice of a ring with that inner radius in pt."""
     outer = _arc_segs(x, y, r, r, start, end)
     if inner > 0:
         back = _arc_segs(x, y, inner, inner, end, start)
@@ -91,7 +100,7 @@ def sector(x, y, r, start: float, end: float, inner: float = 0.0, **look):
 
 
 def annulus(x, y, r, inner: float, **look):
-    """A ring centred at (x, y) between radii ``inner`` and ``r`` (the hole is empty)."""
+    """A ring centred at ``(x, y)`` between radii ``inner`` and ``r``, its hole left empty."""
     return _emit([(_arc_segs(x, y, r, r, 0, 360), True), (_arc_segs(x, y, inner, inner, 360, 0), True)], look)
 
 
@@ -131,7 +140,9 @@ def _head(tip, d, size, style):
 
 def fancy_arrow(a, b, col=_draw.INK, w=0.9, head=4.5, both: bool = False, bend: float = 0.0, tip: str = "triangle",
                 dash=None, opacity=None):
-    """:func:`~splinx.draw.arrow` with its options: ``both`` puts a head on each end, ``bend`` curves the shaft into
+    """An arrow with more options, such as a head at each end, a bent shaft or another tip.
+
+    It is :func:`~splinx.draw.arrow` with its options: ``both`` puts a head on each end, ``bend`` curves the shaft into
     a circular arc turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip``
     is ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``."""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -177,8 +188,10 @@ def fancy_arrow(a, b, col=_draw.INK, w=0.9, head=4.5, both: bool = False, bend: 
 
 def angle(vertex, a, b, r: float = 14.0, label: str | None = None, size: float = 9.0, col=_draw.INK, w: float = 0.9,
           right: bool | None = None, gap: float = 4.0):
-    """Mark the angle at ``vertex`` between the rays to ``a`` and to ``b`` (the smaller one): an arc of radius
-    ``r``, or a small square when it is a right angle (``right=None``: when within half a degree of 90°), with an
+    """Marks the smaller angle at ``vertex`` between the rays to ``a`` and to ``b``.
+
+    The mark is an arc of radius ``r``, or a small square for a right angle (with ``right=None``: when within half a
+    degree of $90^\\circ$), with an
     optional LaTeX ``label`` placed ``gap`` pt beyond it on the bisector."""
     v, pa, pb = (np.asarray(p, float) for p in (vertex, a, b))
     t = lambda p: math.degrees(math.atan2(-(p[1] - v[1]), p[0] - v[0]))  # noqa: E731

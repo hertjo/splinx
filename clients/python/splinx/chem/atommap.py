@@ -1,8 +1,12 @@
-"""Atom mapping: which atom of the reactants becomes which atom of the products.
+"""Atom mapping, which atom of the reactants becomes which atom of the products.
 
-Atoms pair up by element along the bond graphs (a greedy common-substructure growth from every seed pair, the
-mapping that changes the fewest bonds kept, then improved by swapping atoms of one element while that changes
-fewer); hydrogens follow their heavy atoms. From a mapping, :func:`changes` lists the bonds broken, formed and
+A reaction scheme only lists molecules; to animate it, or to say which bonds it breaks and forms, each reactant
+atom has to be paired with a product atom. This module finds that pairing, and is used by
+:attr:`splinx.chem.Reaction.mapping`, :meth:`splinx.chem.Reaction.changes` and the reaction animations in 2D and 3D.
+
+Atoms pair up by element along the bond graphs: a greedy common-substructure growth from every seed pair, keeping
+the mapping that changes the fewest bonds, then improved by swapping atoms of one element while that changes
+fewer. Hydrogens follow their heavy atoms. From a mapping, :func:`changes` lists the bonds broken, formed and
 changed in order.
 
 Atoms are named ``(molecule index, atom index)`` on their side.
@@ -17,7 +21,7 @@ BROKEN = 2.0   # cost of a bond broken or formed (an order change costs its diff
 
 
 class Graph:
-    """The molecules of one side as one graph: atoms numbered through, ``names[i]`` = (molecule, atom)."""
+    """The molecules of one side of a reaction as one graph, atoms numbered through, with ``names[i]`` giving (molecule, atom)."""
 
     def __init__(self, mols):
         self.el, self.names, self.nb = [], [], []
@@ -54,8 +58,10 @@ def _similar(R: Graph, P: Graph, r: int, p: int) -> int:
 
 
 def cost(R: Graph, P: Graph, m: dict) -> float:
-    """How many bond changes mapping m (reactant atom → product atom) implies: broken and formed bonds count
-    :data:`BROKEN`, order changes their difference."""
+    """The number of bond changes a mapping implies.
+
+    ``m`` maps reactant atoms to product atoms. Broken and formed bonds count :data:`BROKEN` each, and an order change
+    counts the difference of the orders."""
     c = 0.0
     seen = set()
     for (a, b), o in R.bonds.items():
@@ -73,7 +79,7 @@ def cost(R: Graph, P: Graph, m: dict) -> float:
 
 
 def _grow(R: Graph, P: Graph, m: dict, inv: dict, heavy_only: bool = True):
-    """Extend m along the bonds from every mapped pair: unmapped neighbours of one element paired, those whose
+    """Extend ``m`` along the bonds from every mapped pair: unmapped neighbours of one element are paired, those whose
     bond order and neighbourhood agree first."""
     queue = list(m.items())
     while queue:
@@ -167,8 +173,9 @@ def _improve(R: Graph, P: Graph, m: dict, fixed=frozenset(), passes: int = 4) ->
 
 
 def atom_map(reactants, products, fixed: dict | None = None, seeds: int = 48) -> dict:
-    """{(reactant, atom): (product, atom)} pairing atoms of the same element so that the fewest bonds change.
-    ``fixed``: pairs given by hand, kept."""
+    """Pair the atoms of reactants and products of the same element so that the fewest bonds change.
+
+    Returns ``{(reactant, atom): (product, atom)}``. ``fixed`` gives pairs by hand, which are kept."""
     R, P = Graph(reactants), Graph(products)
     start = {}
     for k, v in (fixed or {}).items():
@@ -200,8 +207,10 @@ def atom_map(reactants, products, fixed: dict | None = None, seeds: int = 48) ->
 
 
 def changes(reactants, products, mapping: dict) -> dict:
-    """The bonds a mapping changes: ``broken`` [(reactant atom, reactant atom)], ``formed`` [(product atom,
-    product atom)], ``order`` [((reactant atom, reactant atom), old order, new order)]."""
+    """The bonds a mapping changes, as broken, formed and changed in order.
+
+    ``broken`` lists pairs of reactant atoms, ``formed`` pairs of product atoms, and ``order`` entries
+    ``((reactant atom, reactant atom), old order, new order)``."""
     R, P = Graph(reactants), Graph(products)
     m = {R.index[k]: P.index[v] for k, v in mapping.items()}
     out = {"broken": [], "formed": [], "order": []}

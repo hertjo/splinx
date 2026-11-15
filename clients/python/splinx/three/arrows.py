@@ -1,4 +1,8 @@
-"""3D arrows for :class:`~splinx.three.Scene3D`: a round shaft and a cone tip, shaded, in true depth.
+"""Shaded 3D arrows with a round shaft and a cone tip, drawn in true depth inside a 3D scene.
+
+This module draws the arrows of :class:`~splinx.three.Scene3D`, singly or as a whole vector field. You reach it
+through ``S.arrow``, ``S.arrows`` and ``S.field`` rather than calling it directly. The arrows take part in the
+scene's hidden-surface handling, so they pass behind surfaces and in front of them as they should.
 
 Sizes are in pt on the page (a shaft ``width`` pt thick, a tip ``tip`` pt long), whatever the box's units and
 aspect, so arrows of a field look alike. Two ways to draw them:
@@ -213,7 +217,9 @@ def _vector(S, geo, rgb, m, hidden, eps, stroke, shaft=True, shade=0.6):
 
 def arrows(S, starts, ends=None, vectors=None, color=BLUE, width=1.6, tip=7.0, tip_width=5.0, render="image", n=16,
            hidden=True, eps=0.012, stroke=None):
-    """Arrows from ``starts`` (n, 3) to ``ends`` (or along ``vectors``), in data units. ``color``: one hex colour
+    """Draw many 3D arrows in a scene at once, from start points to end points or along vectors.
+
+    The arrows run from ``starts`` (n, 3) to ``ends`` (or along ``vectors``), in data units. ``color``: one hex colour
     or one per arrow. ``width``: shaft thickness, ``tip`` / ``tip_width``: the cone's length and base diameter,
     all in pt (an arrow too short for its tip keeps its proportions). ``render="image"`` (before ``place()``) or
     ``"vector"`` (after it; see the module docs). ``n``: segments around the shaft and cone."""
@@ -240,8 +246,10 @@ def arrows(S, starts, ends=None, vectors=None, color=BLUE, width=1.6, tip=7.0, t
 
 
 def field(S, f, n=5, scale=None, stops=None, color=None, **kw):
-    """Arrows of a vector field ``f(X, Y, Z) → (U, V, W)`` (numpy in and out) on an n × n × n grid filling the box
-    (``n`` may be a triple). ``scale``: data length per unit of the field (default: the longest arrow spans 0.9 of a
+    r"""Draw a 3D vector field as arrows on a regular grid that fills the scene's box.
+
+    The field is a function ``f(X, Y, Z)`` returning ``(U, V, W)`` (numpy arrays in and out), sampled on an
+    $n \times n \times n$ grid (``n`` may be a triple). ``scale``: data length per unit of the field (default: the longest arrow spans 0.9 of a
     grid step). Colours by length along ``stops`` (default ``sx.SEQ``) unless ``color`` is given. Other keywords as
     :func:`arrows`. Returns the scale used."""
     ns = np.broadcast_to(np.asarray(n, int), (3,))

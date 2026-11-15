@@ -1,13 +1,18 @@
-"""Discrete differential geometry on triangle meshes: Gaussian curvature as the angle defect, mean curvature from the
-cotangent Laplacian, principal curvatures and directions, Gauss–Bonnet, and developability: how far each vertex is
-from flattening without stretching, and a flow that bends a mesh towards a piecewise developable one.
+"""Curvature, developability and paper models of triangle meshes, with a fast way to draw them in a 3D scene.
+
+This module measures and reshapes surfaces given as triangle meshes. It loads meshes from files (and the Stanford
+bunny), computes Gaussian curvature as the angle defect, mean curvature from the cotangent Laplacian, principal
+curvatures and directions, checks the discrete Gauss–Bonnet theorem, and measures developability: how far each
+vertex is from flattening without stretching. On top of that it bends meshes towards developable ones, cuts them
+into paper pieces, unfolds and unrolls them, and draws everything into a Scene3D in one rasterised pass. The
+operators of :mod:`splinx.math.gp` work on the same ``(V, F)`` arrays.
 
     V, F = sm.stanford_bunny()                # the Stanford bunny (downloaded once, then cached)
     V, F = sm.load_mesh("part.obj")           # OBJ or ASCII PLY, unused vertices dropped
-    K = sm.gaussian_curvature(V, F)           # angle defect / area: 0 where the surface could be flattened
+    K = sm.gaussian_curvature(V, F)           # angle defect over area: 0 where the surface could be flattened
     H = sm.mean_curvature(V, F)               # half the trace of the shape operator (positive on convex parts)
     k1, k2 = sm.principal_curvatures(V, F); d1, d2 = sm.principal_directions(V, F)
-    total, two_pi_chi = sm.gauss_bonnet(V, F) # Σ angle defects (boundary turning included) = 2πχ
+    total, two_pi_chi = sm.gauss_bonnet(V, F) # the angle defects (boundary turning included) sum to 2 pi chi
     D = sm.developability(V, F)               # 0 where the normals around a vertex lie on one great circle
     steps = sm.developable_flow(V, F, iterations=300, keep=20)   # snapshots of the mesh bending towards developable
     sm.draw_mesh(S, V, F, values=K)           # rasterised in one go in a Scene3D, coloured and shaded
@@ -15,8 +20,7 @@ from flattening without stretching, and a flow that bends a mesh towards a piece
 The Stanford bunny is from the Stanford 3D Scanning Repository (graphics.stanford.edu/data/3Dscanrep), fetched
 from the common-3d-test-models mirror; it is not part of this package. Developability follows Stein, Grinspun and
 Crane, "Developability of Triangle Meshes" (2018): the smallest eigenvalue of the angle-weighted covariance of a
-vertex's face normals.
-"""
+vertex's face normals."""
 from __future__ import annotations
 
 import os
@@ -38,8 +42,11 @@ BUNNY_URL = "https://raw.githubusercontent.com/alecjacobson/common-3d-test-model
 
 # ---------------------------------------------------------------- loading
 def load_mesh(path: str, normalize: bool = True):
-    """A triangle mesh ``(V (n, 3), F (m, 3))`` from an OBJ or ASCII PLY file; polygons are fanned into triangles and
-    vertices no face uses are dropped. ``normalize``: centred and scaled to fit the cube [−1, 1]³."""
+    """Load a triangle mesh from an OBJ or ASCII PLY file.
+
+    Returns ``(V, F)`` with ``V`` of shape $(n, 3)$ and ``F`` of shape $(m, 3)$. Polygons are fanned into triangles
+    and vertices that no face uses are dropped. With ``normalize`` the mesh is centred and scaled to fit the cube
+    $[-1, 1]^3$."""
     V, F = [], []
     with open(path, encoding="utf-8", errors="replace") as fh:
         first = fh.readline()
@@ -77,8 +84,10 @@ def load_mesh(path: str, normalize: bool = True):
 
 
 def stanford_bunny(normalize: bool = True):
-    """The Stanford bunny (35 947 vertices, 69 451 triangles, open at the bottom: χ = −3), y up as scanned:
-    downloaded once into the cache. From the Stanford 3D Scanning Repository."""
+    r"""The Stanford bunny as a triangle mesh, downloaded once into the cache.
+
+    It has 35 947 vertices and 69 451 triangles and is open at the bottom, so $\chi = -3$; $y$ points up, as scanned.
+    From the Stanford 3D Scanning Repository."""
     folder = storage.cache_dir("models")
     path = os.path.join(folder, "stanford-bunny.obj")
     if not os.path.exists(path):
@@ -107,7 +116,7 @@ def face_normals(V, F) -> np.ndarray:
 
 
 def vertex_normals(V, F) -> np.ndarray:
-    """Angle-weighted vertex normals (unit)."""
+    """The unit normal at each vertex, the angle-weighted average of the normals of its faces."""
     n, th = _corners(V, F)
     N = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-300)
     out = np.zeros_like(V)
@@ -125,8 +134,11 @@ def _boundary(V, F) -> np.ndarray:
 
 
 def angle_defect(V, F) -> np.ndarray:
-    """2π minus the angles round each vertex (π minus them on the boundary, its turning angle): the discrete
-    Gaussian curvature concentrated at the vertex. Zero at a vertex whose star could be flattened."""
+    r"""The angle defect at each vertex, the discrete Gaussian curvature concentrated there.
+
+    At an interior vertex it is $2\pi - \sum_j \theta_j$ over the angles $\theta_j$ round the vertex; on the boundary
+    it is $\pi - \sum_j \theta_j$, the boundary's turning angle. It is zero at a vertex whose star could be
+    flattened."""
     _, th = _corners(V, F)
     S = np.zeros(len(V))
     np.add.at(S, F.ravel(), th.ravel())
@@ -134,7 +146,7 @@ def angle_defect(V, F) -> np.ndarray:
 
 
 def vertex_areas(V, F) -> np.ndarray:
-    """A third of the area of each triangle round a vertex (barycentric areas)."""
+    """The barycentric area of each vertex, a third of the area of each triangle round it."""
     n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     A = np.zeros(len(V))
     np.add.at(A, F.ravel(), np.repeat(np.linalg.norm(n, axis=1) / 6, 3))
@@ -142,15 +154,19 @@ def vertex_areas(V, F) -> np.ndarray:
 
 
 def gaussian_curvature(V, F) -> np.ndarray:
-    """K at each vertex: its angle defect over its area (0 on the boundary, where the defect is turning)."""
+    """The Gaussian curvature at each vertex, its angle defect divided by its area.
+
+    Returns $K$ per vertex; it is $0$ on the boundary, where the defect measures turning instead."""
     K = angle_defect(V, F) / vertex_areas(V, F)
     K[_boundary(V, F)] = 0.0
     return K
 
 
 def mean_curvature(V, F) -> np.ndarray:
-    """H at each vertex from the cotangent Laplacian: Δx = −2H n, positive where the surface is convex (outward
-    normals), 0 on the boundary."""
+    r"""The mean curvature at each vertex, from the cotangent Laplacian.
+
+    It uses $\Delta x = -2 H n$, so $H$ is positive where the surface is convex (with outward normals), and $0$ on the
+    boundary."""
     _, th = _corners(V, F)
     L = np.zeros_like(V)
     for k in range(3):  # the edge opposite corner k, weighted by cot of that corner
@@ -166,7 +182,13 @@ def mean_curvature(V, F) -> np.ndarray:
 
 
 def principal_curvatures(V, F):
-    """κ₁ ≥ κ₂ at each vertex: H ± √(H² − K) (the root clamped at 0)."""
+    r"""The two principal curvatures at each vertex, from the mean and Gaussian curvatures.
+
+    Returns $\kappa_1 \ge \kappa_2$ with
+
+    $$\kappa_{1,2} = H \pm \sqrt{H^2 - K},$$
+
+    the square root clamped at $0$."""
     K, H = gaussian_curvature(V, F), mean_curvature(V, F)
     r = np.sqrt(np.maximum(H * H - K, 0.0))
     return H + r, H - r
@@ -186,8 +208,10 @@ def _neighbours(V, F, max_valence: int = 16):
 
 
 def principal_directions(V, F):
-    """Unit principal directions (d₁ for κ₁, d₂ for κ₂) at each vertex, from a least-squares quadric
-    z = a x² + b x y + c y² fitted to the vertex's neighbours in its tangent frame."""
+    r"""The unit principal directions at each vertex, from a quadric fitted to its neighbours.
+
+    Returns $d_1$ for $\kappa_1$ and $d_2$ for $\kappa_2$, from a least-squares quadric $z = a x^2 + b x y + c y^2$
+    fitted to the vertex's neighbours in its tangent frame."""
     N = vertex_normals(V, F)
     nb = _neighbours(V, F)
     helper = np.where(np.abs(N[:, 0:1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
@@ -214,8 +238,10 @@ def euler_characteristic(V, F) -> int:
 
 
 def gauss_bonnet(V, F):
-    """``(Σ angle defects, 2πχ)``: equal for any triangle mesh (the boundary's turning angles included), however
-    it is bent: the discrete Gauss–Bonnet theorem."""
+    r"""Both sides of the discrete Gauss–Bonnet theorem for a triangle mesh.
+
+    Returns ``(total, two_pi_chi)``: the sum of the angle defects, the boundary's turning angles included, and
+    $2\pi\chi$. The two are equal for any triangle mesh, however it is bent."""
     return float(angle_defect(V, F).sum()), float(2 * np.pi * euler_characteristic(V, F))
 
 
@@ -232,18 +258,21 @@ def _covariance(V, F):
 
 
 def developability(V, F) -> np.ndarray:
-    """How far each vertex is from developable: the smallest eigenvalue of Σ θ N Nᵀ over its triangles (θ the
-    triangle's angle at the vertex, N its normal). Zero when the normals round the vertex lie on one great circle:
-    its star bends like paper (a flat vertex, or one on a single straight crease)."""
+    r"""How far each vertex is from developable, as the smallest eigenvalue of its weighted normal covariance.
+
+    The covariance is $\sum \theta\, N N^{\mathsf T}$ over the vertex's triangles, with $\theta$ the triangle's angle
+    at the vertex and $N$ its normal. It is zero when the normals round the vertex lie on one great circle, so that
+    its star bends like paper: a flat vertex, or one on a single straight crease."""
     C, *_ = _covariance(V, F)
     return np.linalg.eigvalsh(C)[:, 0]
 
 
 def developable_flow(V, F, iterations: int = 300, step: float | None = None, keep: int = 20, fixed=None):
-    """Bend the mesh towards a piecewise developable one by gradient descent on Σ developability (normals and
-    covariance eigenvectors differentiated, the angle weights held for each step), each step moving the vertices at
-    most ``step`` (default 0.2 % of the size). Returns ``keep`` + 1 snapshots of V (the first the input). ``fixed``:
-    vertex indices that stay put."""
+    """Bend a mesh towards a piecewise developable one by gradient descent on the total developability.
+
+    The normals and the covariance eigenvectors are differentiated, with the angle weights held fixed within each
+    step, and each step moves the vertices by at most ``step`` (default 0.2 % of the size). Returns ``keep`` + 1
+    snapshots of ``V``, the first the input. ``fixed`` lists vertex indices that stay put."""
     V = np.array(V, float)
     step = step or 0.002 * np.ptp(V, axis=0).max()
     snaps = [V.copy()]
@@ -276,8 +305,10 @@ def developable_flow(V, F, iterations: int = 300, step: float | None = None, kee
 
 
 def smooth_values(V, F, values, iterations: int = 4) -> np.ndarray:
-    """``values`` per vertex averaged with their neighbours ``iterations`` times: for showing a curvature field of a
-    scanned (noisy) mesh without speckle; the geometry itself is left as it is."""
+    """Average per-vertex values with their neighbours a few times, to show a curvature field without speckle.
+
+    Meant for scanned, noisy meshes; ``values`` are averaged ``iterations`` times, and the geometry itself is left as
+    it is."""
     nb = _neighbours(V, F)
     ok = nb >= 0
     v = np.asarray(values, float).copy()
@@ -289,7 +320,7 @@ def smooth_values(V, F, values, iterations: int = 4) -> np.ndarray:
 
 # ---------------------------------------------------------------- papercraft: cut, flatten, lay out
 def _sum_rows(index, values, n):
-    """``values`` (k,) or (k, d) summed into ``n`` rows by ``index``: np.add.at, but with bincount (much faster)."""
+    """Sum ``values`` of shape $(k,)$ or $(k, d)$ into ``n`` rows by ``index``, like ``np.add.at`` but with bincount."""
     if values.ndim == 1:
         return np.bincount(index, values, minlength=n)
     return np.stack([np.bincount(index, values[:, c], minlength=n) for c in range(values.shape[1])], 1)
@@ -307,7 +338,7 @@ def _face_pairs(F):
 
 
 def _components(n, a, b):
-    """Connected components of n nodes joined by the pairs (a, b): labels 0…k−1."""
+    r"""Connected components of $n$ nodes joined by the pairs ``(a, b)``, as labels $0, \dots, k - 1$."""
     comp = np.arange(n)
     while True:
         m = np.minimum(comp[a], comp[b])
@@ -382,9 +413,10 @@ def _cluster(X, k, iters=12, seed=0):
 
 
 def segment_mesh(V, F, pieces: int = 36, weight: float = 0.5, smooth: int = 12, seed: int = 0) -> np.ndarray:
-    """A label per face cutting the mesh into about ``pieces`` connected patches of similar normal (the cuts fall
-    along creases): k-means on smoothed face normals and ``weight`` × position, cut lines straightened, small
-    islands merged into their neighbours."""
+    """Cut a mesh into connected patches of similar normal, returning a label per face.
+
+    About ``pieces`` patches are made by k-means on smoothed face normals and ``weight`` times position, so the cuts
+    fall along creases; cut lines are then straightened and small islands merged into their neighbours."""
     V, F = np.asarray(V, float), np.asarray(F)
     FN = _smooth_face_normals(V, F, smooth)
     C = V[F].mean(1)
@@ -399,7 +431,7 @@ def segment_mesh(V, F, pieces: int = 36, weight: float = 0.5, smooth: int = 12, 
 
 
 def _local_frames(V, F):
-    """Each triangle in its own plane: (T, 3, 2) coordinates (isometric) and twice its area."""
+    """Each triangle in its own plane, as isometric coordinates $(T, 3, 2)$, together with twice its area."""
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     e1, e2 = b - a, c - a
     n = np.cross(e1, e2)
@@ -511,8 +543,10 @@ def _signed_area2(U, F):
 
 
 def flatten_patch(V, F, arap: int = 8) -> np.ndarray:
-    """A flat layout (n, 2) of a disc-like piece of mesh: a least-squares conformal map, then ``arap`` rounds of
-    as-rigid-as-possible relaxation so lengths, not just angles, are nearly kept: the pattern to cut from a sheet."""
+    """A flat layout of a disc-like piece of mesh, the pattern to cut from a sheet.
+
+    A least-squares conformal map is followed by ``arap`` rounds of as-rigid-as-possible relaxation, so that lengths,
+    not just angles, are nearly kept. Returns $(n, 2)$ coordinates."""
     V, F = np.asarray(V, float), np.asarray(F)
     P, A2 = _local_frames(V, F)
     U = _lscm(V, F, P, A2)
@@ -524,8 +558,10 @@ def flatten_patch(V, F, arap: int = 8) -> np.ndarray:
 
 
 def patch_stretch(V, F, U) -> np.ndarray:
-    """Per face, how much the flat layout ``U`` changes its area: |log(flat area / surface area)| (0.05 ≈ 5 %);
-    inf for a face the layout turns over."""
+    r"""How much a flat layout changes the area of each face.
+
+    Returns $\lvert \log(A_{\text{flat}} / A_{\text{surface}}) \rvert$ per face, so $0.05$ is about 5 %; infinity
+    for a face that the layout turns over."""
     _, A2 = _local_frames(np.asarray(V, float), np.asarray(F))
     a2 = _signed_area2(U, F)
     out = np.abs(np.log(np.maximum(np.abs(a2), 1e-300) / A2))
@@ -534,12 +570,13 @@ def patch_stretch(V, F, U) -> np.ndarray:
 
 
 class Papercraft:
-    """A mesh cut into pieces that each flatten with little stretch (see :func:`papercraft`).
+    """A mesh cut into pieces that each flatten with little stretch, as returned by :func:`papercraft`.
 
-    ``labels`` per face; ``pieces``: per piece a dict with ``faces`` (indices into F), ``verts`` (indices into V),
-    ``F`` (the faces in local vertex numbers), ``uv`` (its flat layout, centred on its bounding box, long side along x), ``stretch``
-    (95th percentile of :func:`patch_stretch`); ``seams``: the cut edges as vertex pairs (k, 2); ``sheet``: per piece the
-    offset (2,) that packs the flat pieces into rows, ``sheet_size`` their (width, height)."""
+    ``labels`` gives the piece of each face. ``pieces`` holds, per piece, a dictionary with ``faces`` (indices into
+    ``F``), ``verts`` (indices into ``V``), ``F`` (the faces in local vertex numbers), ``uv`` (its flat layout,
+    centred on its bounding box with the long side along $x$) and ``stretch`` (the 95th percentile of
+    :func:`patch_stretch`). ``seams`` lists the cut edges as vertex pairs $(k, 2)$; ``sheet`` holds per piece the
+    offset that packs the flat pieces into rows, and ``sheet_size`` their width and height."""
 
     def __init__(self, V, F, labels, pieces, seams, sheet, sheet_size):
         self.V, self.F, self.labels = V, F, labels
@@ -549,7 +586,9 @@ class Papercraft:
         return len(self.pieces)
 
     def colors(self, palette=None) -> np.ndarray:
-        """A colour per piece (k, 3) 0–255, neighbours always different (greedy graph colouring)."""
+        """A colour per piece, so that neighbouring pieces always differ, by greedy graph colouring.
+
+        Returns $(k, 3)$ values from 0 to 255."""
         th = math_theme()
         pal = np.array([np.array(_hex_rgb(c)) * 255 for c in (palette or (th.sky, th.violet, th.lilac, "#4C7BE0",
                                                                             "#9C9AE8", "#2FD3C9", "#E9E6FF"))])
@@ -568,8 +607,10 @@ class Papercraft:
 
 
 def _pack(uvs, gap, aspect):
-    """Shelf packing: the pieces (already long side along x) in rows, tallest first, rows about ``aspect`` × as wide
-    as the whole is tall. Returns offsets (k, 2) of each piece's centre and the sheet's (width, height)."""
+    """Shelf packing of the pieces in rows, tallest first.
+
+    The pieces already have their long side along $x$; rows are about ``aspect`` times as wide as the whole is tall.
+    Returns the offsets $(k, 2)$ of each piece's centre and the sheet's (width, height)."""
     boxes = np.array([np.ptp(u, 0) for u in uvs]) + gap
     width = max(np.sqrt(boxes.prod(1).sum() * aspect) * 1.08, boxes[:, 0].max())
     order = np.argsort(-boxes[:, 1])
@@ -588,11 +629,13 @@ def _pack(uvs, gap, aspect):
 
 def papercraft(V, F, pieces: int = 36, tolerance: float = 0.1, min_faces: int = 120, arap: int = 8, gap: float = 0.03,
                aspect: float = 1.1, seed: int = 0) -> Papercraft:
-    """Cut a mesh into pieces you could cut from paper and glue back together: :func:`segment_mesh` into about
-    ``pieces`` patches (cuts along creases: run :func:`developable_flow` first for fewer, cleaner ones), each
-    flattened (:func:`flatten_patch`); a piece that is not a disc, or stretches more than ``tolerance`` (95th
-    percentile of :func:`patch_stretch`), is split in two by its normals and tried again (down to ``min_faces``). The
-    flat pieces are packed into a sheet ``aspect`` × as wide as tall, ``gap`` apart (model units)."""
+    """Cut a mesh into pieces that could be cut from paper and glued back together.
+
+    The mesh is segmented by :func:`segment_mesh` into about ``pieces`` patches, cut along creases (run
+    :func:`developable_flow` first for fewer, cleaner ones), and each patch is flattened by :func:`flatten_patch`. A
+    piece that is not a disc, or that stretches more than ``tolerance`` (the 95th percentile of
+    :func:`patch_stretch`), is split in two by its normals and tried again, down to ``min_faces``. The flat pieces are
+    packed into a sheet ``aspect`` times as wide as it is tall, ``gap`` apart, in model units."""
     V, F = np.asarray(V, float), np.asarray(F)
     FN = _smooth_face_normals(V, F, 12)
     C = V[F].mean(1)
@@ -638,7 +681,7 @@ def papercraft(V, F, pieces: int = 36, tolerance: float = 0.1, min_faces: int = 
 
 # ---------------------------------------------------------------- hinge folding
 def _rotation(axis, angle):
-    """Rotation matrices (k, 3, 3) about unit ``axis`` (k, 3) by ``angle`` (k,) (Rodrigues)."""
+    """Rotation matrices $(k, 3, 3)$ about unit axes $(k, 3)$ by angles $(k,)$, by the Rodrigues formula."""
     k = np.zeros((len(axis), 3, 3))
     k[:, 0, 1], k[:, 0, 2], k[:, 1, 2] = -axis[:, 2], axis[:, 1], -axis[:, 0]
     k -= np.transpose(k, (0, 2, 1))
@@ -647,13 +690,16 @@ def _rotation(axis, angle):
 
 
 class Unfolding:
-    """A mesh unfolded like paper, one hinge at a time (see :func:`unfold`): every face turns about the edge it
-    shares with its parent in a spanning tree of the faces until it lies in the root face's plane.
+    """A mesh unfolded like paper one hinge at a time, as returned by :func:`unfold`.
 
-    ``U.at(t)`` → (3m, 3) points of the faces (each face its own three corners, in ``U.faces`` order: draw with
-    ``U.F``), from folded (t = 0, the mesh as given) to flat (t = 1). ``wave`` (0…1): how much the hinges take turns,
-    from the root outwards (0: all together). ``U.depth`` per face (its distance from the root in the tree),
-    ``U.parent``, ``U.hinges`` (each face's shared edge, vertex indices; −1 for the root)."""
+    Every face turns about the edge it shares with its parent in a spanning tree of the faces until it lies in the
+    plane of the root face.
+
+    ``U.at(t)`` gives the points $(3m, 3)$ of the faces, each face with its own three corners in ``U.faces`` order
+    (draw with ``U.F``), from folded at $t = 0$ (the mesh as given) to flat at $t = 1$. ``wave``, from 0 to 1, says how
+    much the hinges take turns from the root outwards (0: all together). ``U.depth`` gives each face's distance from
+    the root in the tree, ``U.parent`` its parent, and ``U.hinges`` each face's shared edge as vertex indices ($-1$
+    for the root)."""
 
     def __init__(self, V, F, root: int, parent, hinge, depth, angle, order, wave: float):
         self.V, self.faces = np.asarray(V, float), np.asarray(F)
@@ -663,7 +709,7 @@ class Unfolding:
         self._levels = [order[depth[order] == d] for d in range(int(depth.max()) + 1)]
 
     def amounts(self, t: float) -> np.ndarray:
-        """How far each hinge has turned at time ``t`` (0…1 per face)."""
+        """How far each hinge has turned at time ``t``, from 0 to 1 per face."""
         t = float(np.clip(t, 0.0, 1.0))
         D = max(int(self.depth.max()), 1)
         if self.wave <= 0:
@@ -673,7 +719,9 @@ class Unfolding:
         return np.clip((t - start) / span, 0.0, 1.0)
 
     def at(self, t: float) -> np.ndarray:
-        """Every face's corners at time ``t``: (3m, 3)."""
+        """The corners of every face at time ``t``.
+
+        Returns an array $(3m, 3)$."""
         s = self.amounts(t)
         m = len(self.faces)
         R = np.tile(np.eye(3), (m, 1, 1))
@@ -692,7 +740,9 @@ class Unfolding:
         return (np.einsum("kij,kcj->kci", R, P) + T[:, None, :]).reshape(-1, 3)
 
     def flat(self) -> np.ndarray:
-        """The unfolded net in the root face's plane, as 2D points (3m, 2) (the plane's own axes)."""
+        """The unfolded net as 2D points in the plane of the root face.
+
+        Returns $(3m, 2)$ points in that plane's own axes."""
         P = self.at(1.0)
         r = self.faces[self.root]
         o = self.V[r[0]]
@@ -705,11 +755,13 @@ class Unfolding:
 
 
 def unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding:
-    """Unfold the mesh ``V``, ``F`` (a piece of paper, a polyhedron, a papercraft piece) by hinges: a breadth-first
-    spanning tree of its faces from ``root`` (default the face nearest the middle) keeps each face attached to one
-    neighbour, and every face turns about that shared edge until it is flat. Exact for a polyhedron's net and for any
-    developable piece; a curved piece unfolds too (each face stays rigid, so slight gaps or overlaps show what
-    stretching would have to absorb). ``wave``: how much the hinges take turns, from the root out."""
+    """Unfold a mesh along hinges, keeping each face attached to one neighbour until all lie flat.
+
+    The mesh may be a piece of paper, a polyhedron or a papercraft piece. A breadth-first spanning tree of its faces
+    from ``root`` (default: the face nearest the middle) keeps each face attached to one neighbour, and every face
+    turns about that shared edge until it is flat. This is exact for a polyhedron's net and for any developable piece;
+    a curved piece unfolds too, with each face rigid, so slight gaps or overlaps show what stretching would have to
+    absorb. ``wave`` says how much the hinges take turns, from the root outwards."""
     V, F = np.asarray(V, float), np.asarray(F)
     m = len(F)
     a, b, e = _face_pairs(F)
@@ -752,8 +804,10 @@ def unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding:
 
 
 class Unroll:
-    """A piece of surface rolling flat onto its pattern without tearing (see :func:`unroll`). ``U.at(t)`` → (n, 3)
-    vertex positions from the surface (t = 0) to the flat pattern (t = 1), drawn with the mesh's own faces."""
+    """A piece of surface rolling flat onto its pattern without tearing, as returned by :func:`unroll`.
+
+    ``U.at(t)`` gives the vertex positions $(n, 3)$ from the surface at $t = 0$ to the flat pattern at $t = 1$, drawn
+    with the mesh's own faces."""
 
     def __init__(self, V, F, Q, R, c0, c1):
         self.V, self.F, self.Q = V, F, Q
@@ -780,11 +834,13 @@ class Unroll:
 
 
 def unroll(V, F, uv, frame=None) -> Unroll:
-    """Roll the surface piece ``V``, ``F`` flat onto its 2D pattern ``uv`` (n, 2: e.g. :func:`flatten_patch`, or a
-    papercraft piece's ``uv``) in one smooth motion with no gaps: every face turns rigidly from where it lies to
-    where it lies on the pattern, all at once, and the faces sharing a vertex agree on it (their average). The
-    pattern lies in the plane fitted to the piece (``frame``: a 3×3 rotation whose first two columns span the
-    plane, and the pattern's centre goes to the piece's centroid) unless given. ``U.Q``: the pattern in space."""
+    r"""Roll a piece of surface flat onto its 2D pattern in one smooth motion, without gaps.
+
+    The pattern ``uv`` $(n, 2)$ may come from :func:`flatten_patch` or be a papercraft piece's ``uv``. Every face
+    turns rigidly from where it lies to where it lies on the pattern, all at once, and the faces sharing a vertex agree
+    on it by averaging. Unless ``frame`` is given, the pattern lies in the plane fitted to the piece; ``frame`` is a
+    $3 \times 3$ rotation whose first two columns span the plane, and the pattern's centre goes to the piece's
+    centroid. ``U.Q`` is the pattern in space."""
     V, F, uv = np.asarray(V, float), np.asarray(F), np.asarray(uv, float)
     c = V.mean(0)
     U3 = np.c_[uv - uv.mean(0), np.zeros(len(uv))]
@@ -806,9 +862,11 @@ def unroll(V, F, uv, frame=None) -> Unroll:
 
 # ---------------------------------------------------------------- shape to shape
 def smoothing_flow(V, F, iterations: int = 200, keep: int = 20, lam: float = 0.5, mu: float = -0.53):
-    """Relax a mesh towards a smooth blob without shrinking it (Taubin's λ|μ smoothing: a shrinking step, then an
-    inflating one, of the neighbour averages): ``keep`` + 1 snapshots of V, the first the input. A bunny's fur
-    goes first, then its ears; many iterations make it round."""
+    r"""Relax a mesh towards a smooth blob without shrinking it, returning snapshots.
+
+    Uses Taubin's $\lambda | \mu$ smoothing: a shrinking step and then an inflating one, both of the neighbour
+    averages. Returns ``keep`` + 1 snapshots of ``V``, the first the input. A bunny's fur goes first, then its ears;
+    many iterations make it round."""
     V = np.array(V, float)
     nb = _neighbours(V, F)
     ok = nb >= 0
@@ -827,8 +885,10 @@ def smoothing_flow(V, F, iterations: int = 200, keep: int = 20, lam: float = 0.5
 
 
 def _radius_field(V, center, bins: int = 96):
-    """The outermost radius of the points ``V`` about ``center`` in each direction bin (θ, φ), gaps filled from
-    the neighbours: a star-shaped surface as a function on the sphere."""
+    r"""The outermost radius of the points about a centre in each direction bin, as a function on the sphere.
+
+    The bins are in $(\theta, \phi)$; empty bins are filled from their neighbours. This describes a star-shaped
+    surface."""
     d = V - center
     r = np.linalg.norm(d, axis=1)
     th = np.arccos(np.clip(d[:, 2] / np.maximum(r, 1e-300), -1, 1))
@@ -851,10 +911,12 @@ def _radius_field(V, center, bins: int = 96):
 
 
 def match_shape(VA, VB, center=None, bins: int = 96) -> np.ndarray:
-    """The shape of ``VB`` (any points: another mesh's vertices) carried onto the vertices of ``VA``: each vertex of
-    A moved along its direction from ``center`` (default A's centroid) to B's outermost surface in that direction.
-    ``(1 − t)·VA + t·match_shape(VA, VB)`` then morphs A into B with A's triangles. Suits star-shaped shapes (a
-    bunny, a head, a blob, a sphere); a shape with holes through it comes out filled."""
+    r"""Carry the shape of one point set onto the vertices of a mesh, for morphing between shapes.
+
+    Each vertex of ``VA`` moves along its direction from ``center`` (default: the centroid of ``VA``) to the outermost
+    surface of ``VB`` in that direction; ``VB`` may be any points, such as another mesh's vertices. With $V_B'$ the
+    result, $(1 - t)\, V_A + t\, V_B'$ morphs $A$ into $B$ with the triangles of $A$. Suits
+    star-shaped shapes (a bunny, a head, a blob, a sphere); a shape with holes through it comes out filled."""
     VA, VB = np.asarray(VA, float), np.asarray(VB, float)
     c = VA.mean(0) if center is None else np.asarray(center, float)
     field = _radius_field(VB, c, bins)
@@ -875,8 +937,9 @@ def match_shape(VA, VB, center=None, bins: int = 96) -> np.ndarray:
 
 # ---------------------------------------------------------------- drawing
 def curvature_colors(values, scale: float | None = None, stops=None) -> np.ndarray:
-    """RGB (n, 3) floats for signed values: violet for negative, a pale middle at 0, sky for positive, saturating at
-    ``scale`` (default the 95th percentile of |values|)."""
+    """Colours for signed values, violet for negative, pale at zero and sky for positive.
+
+    Returns RGB floats $(n, 3)$, saturating at ``scale`` (default: the 95th percentile of the absolute values)."""
     t = math_theme()
     v = np.asarray(values, float)
     s = scale or (np.percentile(np.abs(v[np.isfinite(v)]), 95) or 1.0)
@@ -888,11 +951,13 @@ def curvature_colors(values, scale: float | None = None, stops=None) -> np.ndarr
 
 def draw_mesh(S, V, F, values=None, colors=None, R=None, shade: float = 0.55, light=(0.35, -0.4, 0.85),
               name: str = "mesh", scale: float | None = None, place: bool = True, material: str | dict | None = None):
-    """A triangle mesh in the 3D scene ``S``, rasterised in one pass into its z-buffer: coloured by per-vertex
-    ``values`` (signed: :func:`curvature_colors`) or ``colors`` (n, 3) 0–255 (default the theme's lilac), shaded by
-    the angle to ``light``, rotated by ``R``; or, with ``material`` ("matte", "plastic", "ceramic", "metal", "glass",
-    "paper", "glow": see ``Scene3D.lit``), by lights that move with the camera, with highlights and rims. ``place``:
-    put the image on the page (otherwise ``S.place`` later, after more surfaces)."""
+    """Draw a triangle mesh into a 3D scene, rasterised in one pass into its z-buffer.
+
+    The mesh is coloured by per-vertex ``values`` (signed, through :func:`curvature_colors`) or by ``colors``
+    $(n, 3)$ from 0 to 255 (default: the theme's lilac), shaded by the angle to ``light``, and rotated by ``R``. With
+    ``material`` ("matte", "plastic", "ceramic", "metal", "glass", "paper", "glow"; see ``Scene3D.lit``) it is lit
+    instead by lights that move with the camera, with highlights and rims. ``place`` puts the image on the page;
+    otherwise call ``S.place`` later, after more surfaces."""
     V = np.asarray(V, float) @ (np.eye(3) if R is None else np.asarray(R, float)).T
     if colors is None:
         colors = curvature_colors(values, scale) if values is not None else np.tile(np.array(_hex_rgb(math_theme().lilac)) * 255, (len(V), 1))

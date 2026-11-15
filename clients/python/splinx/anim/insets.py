@@ -1,4 +1,8 @@
-"""A magnifying inset (picture in picture, a zoomed view): part of the picture shown enlarged, live, in a window.
+"""A magnifying inset, showing part of the picture enlarged and live in a window of its own.
+
+An inset (picture in picture, a zoomed view) lets a viewer see detail without losing the whole: a small region of
+the scene is drawn again, magnified, in a framed window joined to the region by two lines. The region, the
+magnification and the window can all be animated on the timeline like any other drawing.
 
     z = sx.inset((100, 60, 140, 90), (220, 20, 140, 105))      # region (x0, y0, x1, y1) → window (x, y, w, h)
     sx.play(z.show())                                           # the window grows out of the region
@@ -6,7 +10,7 @@
     sx.play(z.window_to((20, 20, 120, 90)))                     # move / resize the window
 
 From the moment it is added, every frame draws the region's content again (the shapes themselves, transformed and
-cut to the window: no raster), with the window's frame, the region's outline and the two lines joining them that
+cut to the window, with no raster), with the window's frame, the region's outline and the two lines joining them that
 clear both boxes. ``region`` may also be a function returning the box (it follows something that moves).
 ``sx.remove`` takes it off.
 """
@@ -22,8 +26,9 @@ SKY, NIGHT = "#1EAAF3", "#08072A"
 
 
 def clip_polygon(P, x0, y0, x1, y1):
-    """The polygon ``P`` (n, 2) cut to the box (Sutherland–Hodgman, each edge of the box for all points at once),
-    or an empty array."""
+    """Return the polygon ``P`` of shape (n, 2) cut to the box, or an empty array.
+
+    Sutherland–Hodgman clipping, each edge of the box applied to all points at once."""
     P = np.asarray(P, float)
     for axis, bound, keep_low in ((0, x0, False), (0, x1, True), (1, y0, False), (1, y1, True)):
         if not len(P):
@@ -45,8 +50,10 @@ def clip_polygon(P, x0, y0, x1, y1):
 
 
 def _sample(segs, per=12):
-    """A cubic Bézier subpath (n, 4, 2) as a polyline: curved segments in ``per`` steps, straight ones as they
-    are (a polygon of many sides stays as cheap as it is)."""
+    """Return a cubic Bézier subpath of shape (n, 4, 2) as a polyline.
+
+    Curved segments are split into ``per`` steps and straight ones kept as they are, so a polygon of many sides
+    stays as cheap as it is."""
     p0, p1, p2, p3 = segs[:, 0], segs[:, 1], segs[:, 2], segs[:, 3]
     straight = np.abs(p1 - (2 * p0 + p3) / 3).max(1) + np.abs(p2 - (p0 + 2 * p3) / 3).max(1) < 1e-6
     if straight.all():
@@ -65,8 +72,9 @@ def _box(v) -> tuple:
 
 
 def _connectors(r, w) -> list:
-    """Lines joining corresponding corners of the region ``r`` and the window ``w`` (both x0, y0, x1, y1) that
-    pass through neither box (usually two: the outline of the pair)."""
+    """Return the lines joining corresponding corners of the region and the window that pass through neither box.
+
+    ``r`` and ``w`` are both (x0, y0, x1, y1); usually two lines remain, the outline of the pair."""
     cr = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
     cw = [(w[0], w[1]), (w[2], w[1]), (w[2], w[3]), (w[0], w[3])]
     t = np.linspace(0.03, 0.97, 24)[:, None]
@@ -85,8 +93,10 @@ def _connectors(r, w) -> list:
 
 
 class Inset:
-    """A magnifying inset: the content of ``region`` ``(x0, y0, x1, y1)`` drawn again, scaled to fit the window
-    ``(x, y, w, h)`` (keeping proportions, centred) and cut to it; a frame in ``color`` around the window (on
+    """A magnifying inset that draws the content of a region again, enlarged, in a window.
+
+    The content of ``region`` ``(x0, y0, x1, y1)`` is scaled to fit the window ``(x, y, w, h)`` (keeping
+    proportions, centred) and cut to it, with a frame in ``color`` around the window (on
     ``fill``: default the sequence's background, else the night blue), the region outlined, and the corners
     joined by the lines that clear both boxes (``lines=False``: none). ``shown=False``: hidden until
     :meth:`show` grows it out of the region.
@@ -113,7 +123,7 @@ class Inset:
     # ------------------------------------------------------------ where it is now
     @property
     def region(self) -> tuple:
-        """The region now (x0, y0, x1, y1)."""
+        """Return the region now, as (x0, y0, x1, y1)."""
         if self._follow:
             return _box(self._follow)
         (cx, cy), (w, h) = self.center(), self.size()
@@ -121,7 +131,7 @@ class Inset:
 
     @property
     def window(self) -> tuple:
-        """The window now (x, y, w, h), as it grows out of the region while :meth:`show` plays."""
+        """Return the window now, as (x, y, w, h), growing out of the region while :meth:`show` plays."""
         wx, wy, ww, wh = self.frame()
         s = float(np.clip(self.shown(), 0.0, 1.0))
         if s >= 1:
@@ -131,7 +141,9 @@ class Inset:
         return tuple(float(v) for v in a + (b - a) * s)
 
     def matrix(self):
-        """The magnification k and the offset: a point p of the region shows at k p + offset in the window."""
+        r"""Return the magnification $k$ and the offset $o$ that place the region in the window.
+
+        A point $p$ of the region shows at $k\,p + o$ in the window."""
         x0, y0, x1, y1 = self.region
         wx, wy, ww, wh = self.window
         k = min(ww / max(x1 - x0, 1e-9), wh / max(y1 - y0, 1e-9))
@@ -140,11 +152,11 @@ class Inset:
 
     # ------------------------------------------------------------ animations
     def move(self, to, ease=None):
-        """The region glides to be centred on ``to`` (x, y)."""
+        """Animate the region gliding to be centred on ``to`` (x, y)."""
         return self.center.to(to, ease)
 
     def zoom(self, k: float, ease=None):
-        """The magnification becomes ``k`` (the region shrinks or grows about its centre to fit the window)."""
+        """Animate the magnification to ``k``; the region shrinks or grows about its centre to fit the window."""
         from .timeline import ValueTo
         frame = self.frame
 
@@ -156,26 +168,28 @@ class Inset:
         return ZoomTo(self.size, (1.0, 1.0), ease)
 
     def region_to(self, region, ease=None):
-        """The region becomes ``(x0, y0, x1, y1)``."""
+        """Animate the region to ``(x0, y0, x1, y1)``."""
         from .timeline import Together
         x0, y0, x1, y1 = _box(region)
         return Together(self.center.to(((x0 + x1) / 2, (y0 + y1) / 2)), self.size.to((x1 - x0, y1 - y0)), ease=ease)
 
     def window_to(self, window, ease=None):
-        """The window moves / resizes to ``(x, y, w, h)``."""
+        """Animate the window moving and resizing to ``(x, y, w, h)``."""
         return self.frame.to(_box(window), ease)
 
     def show(self, ease=None):
-        """The window grows out of the region into its place (and the lines with it)."""
+        """Animate the window growing out of the region into its place, with the lines."""
         return self.shown.to(1.0, ease)
 
     def hide(self, ease=None):
-        """The window shrinks back into the region and goes."""
+        """Animate the window shrinking back into the region and disappearing."""
         return self.shown.to(0.0, ease)
 
     # ------------------------------------------------------------ drawing
     def draw(self, items, bg=None):
-        """Draw the inset of the picture made of ``items`` (captured shapes). Shapes wholly inside the region are
+        """Draw the inset of the picture made of ``items`` (captured shapes).
+
+        Shapes wholly inside the region are
         drawn again exactly (transformed outlines), shapes across its edge are cut to the window, the rest is
         skipped."""
         from .morphs import emit

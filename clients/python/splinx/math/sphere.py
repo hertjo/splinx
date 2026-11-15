@@ -1,17 +1,27 @@
-"""The Riemann sphere: stereographic projection, the plane lifted onto the sphere along its projection rays, maps
-painted on the sphere (∞ included), and the flows of Möbius transformations.
+r"""The Riemann sphere, with stereographic projection, the plane lifted onto the sphere, maps painted on it and the
+flows of Möbius transformations.
 
-    sm.stereo((0, 0, -1)) → 0;  sm.stereo_inv(1j) → (0, 1, 0);  sm.stereo_inv(np.inf) → (0, 0, 1)
+Adding a point at infinity turns the complex plane into a sphere, on which poles become ordinary points and
+Möbius transformations become motions. This module draws that sphere: stereographic projection and its inverse,
+the plane lifted onto the sphere along its projection rays, complex functions painted on the sphere (infinity
+included) with the colouring of :mod:`~splinx.math.domain`, and particles carried by the flows of Möbius
+transformations. Grids from :mod:`~splinx.math.conformal` can be lifted onto it as well.
+
+    sm.stereo((0, 0, -1))                                      # 0: the south pole
+    sm.stereo_inv(1j); sm.stereo_inv(np.inf)                   # (0, 1, 0) and the north pole (0, 0, 1)
     R = sm.RiemannSphere(80, 0, 320, 270, f=lambda z: z**2)   # phase colours of f on the sphere
     sx.add(R)
     sx.play(sm.LiftToSphere(R), R.turn(az=-60, el=20))        # the plane rises onto the sphere
     flow = sm.MobiusFlow(R, a=-1, b=1, kind="loxodromic")       # particles spiral from a to b
     sx.add(flow); sx.play(flow.run(3), duration=6)
 
-Convention: projection from the north pole N = (0, 0, 1) onto the equatorial plane z = 0, so z = (X + iY)/(1 − Z):
-0 is the south pole, the unit circle the equator, ∞ the north pole, the upper half plane the half sphere Y > 0.
-Lifting moves every point p of the plane on the straight line through N towards its image on the sphere (p, its
-image and N are collinear), so the picture is the projection run backwards.
+Convention: projection from the north pole $N = (0, 0, 1)$ onto the equatorial plane $Z = 0$, so
+
+$$z = \frac{X + iY}{1 - Z}.$$
+
+Then 0 is the south pole, the unit circle the equator, $\infty$ the north pole, and the upper half plane the half
+sphere $Y > 0$. Lifting moves every point $p$ of the plane on the straight line through $N$ towards its image on
+the sphere ($p$, its image and $N$ are collinear), so the picture is the projection run backwards.
 """
 from __future__ import annotations
 
@@ -26,8 +36,9 @@ __all__ = ["stereo", "stereo_inv", "RiemannSphere", "LiftToSphere", "SphereMap",
 
 # ---------------------------------------------------------------- the projection
 def stereo(P):
-    """Points of the unit sphere (…, 3) → complex numbers, projected from N = (0, 0, 1) onto the plane z = 0
-    (N itself → complex ∞)."""
+    r"""Project points of the unit sphere to complex numbers, stereographically from the north pole.
+
+    Points (…, 3) are projected from $N = (0, 0, 1)$ onto the plane $Z = 0$; $N$ itself goes to complex $\infty$."""
     P = np.asarray(P, float)
     X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
     with np.errstate(all="ignore"):
@@ -37,7 +48,11 @@ def stereo(P):
 
 
 def stereo_inv(z):
-    """Complex numbers (∞ allowed) → points of the unit sphere (…, 3): (2x, 2y, |z|² − 1) / (|z|² + 1)."""
+    r"""Lift complex numbers to points of the unit sphere, inverting the stereographic projection.
+
+    Complex numbers ($\infty$ allowed) go to points (…, 3) of the unit sphere:
+
+    $$z = x + iy \;\mapsto\; \frac{(2x,\; 2y,\; \lvert z\rvert^2 - 1)}{\lvert z\rvert^2 + 1}.$$"""
     z = np.asarray(z, complex)
     inf = ~np.isfinite(z)
     zz = np.where(inf, 0, z)
@@ -48,8 +63,13 @@ def stereo_inv(z):
 
 
 def mobius(M, z):
-    """The Möbius transformation of the 2×2 complex matrix ``M`` = [[a, b], [c, d]]: (az + b)/(cz + d), on the
-    extended plane (∞ ↦ a/c, −d/c ↦ ∞)."""
+    r"""Apply the Möbius transformation of a 2×2 complex matrix on the extended complex plane.
+
+    For ``M`` = [[a, b], [c, d]] the map is
+
+    $$z \mapsto \frac{az + b}{cz + d},$$
+
+    with $\infty \mapsto a/c$ and $-d/c \mapsto \infty$."""
     (a, b), (c, d) = np.asarray(M, complex)
     z = np.asarray(z, complex)
     inf = ~np.isfinite(z)
@@ -68,23 +88,26 @@ def _rgb_of(c):
 
 
 class RiemannSphere:
-    """The Riemann sphere in a W×H panel at (x, y), as a drawing function: a shaded sphere (z-buffered raster,
-    one image) painted with the phase colours of ``f`` (``f`` None: plain), a hidden-line net of parallels and
-    meridians (``grid``; the equator, |z| = 1, brighter), and the poles marked (``poles``: 0 at the south pole S,
-    ∞ at the north pole N).
+    r"""The Riemann sphere in a panel, painted with a complex function and able to lift the plane onto itself, as a
+    drawing function.
 
-    ``lift`` (a Value, 0 → 1): 0 is the flat plane z = 0 (the sphere's points at their projections), 1 the sphere;
-    every point slides along its projection ray from N in between. :class:`LiftToSphere` animates it.
-    ``az`` / ``el`` (Values, degrees) set the camera, ``R.turn(az=…, el=…)`` moves it; ``az=-90, el=90`` looks
+    In a W × H panel at (x, y) it draws a shaded sphere (z-buffered raster, one image) painted with the phase colours
+    of ``f`` (``f`` None: plain), a hidden-line net of parallels and meridians (``grid``; the equator,
+    $\lvert z\rvert = 1$, brighter), and the poles marked (``poles``: 0 at the south pole $S$, $\infty$ at the north
+    pole $N$).
+
+    ``lift`` (a Value from 0 to 1): 0 is the flat plane $Z = 0$ (the sphere's points at their projections), 1 the
+    sphere; in between every point slides along its projection ray from $N$. :class:`LiftToSphere` animates it.
+    ``az`` and ``el`` (Values, degrees) set the camera, and ``R.turn(az=…, el=…)`` moves it; ``az=-90, el=90`` looks
     straight down with x to the right and y up, matching a 2D plot with ``unit`` pt per unit centred on 0.
 
-    ``curves``: functions returning lists of complex polylines (plane coordinates) drawn lifted with the sphere,
-    hidden where behind it — ``R.add_curves(G.lines_data, color)`` lifts a :class:`ConformalGrid`'s lines (an
-    opacity may be a Value). ``opacity`` (0–100, or a Value) fades the painted surface.
+    ``curves`` are functions returning lists of complex polylines (plane coordinates), drawn lifted with the sphere
+    and hidden where behind it; ``R.add_curves(G.lines_data, color)`` lifts a :class:`ConformalGrid`'s lines (an
+    opacity may be a Value). ``opacity`` (0 to 100, or a Value) fades the painted surface.
 
     Colouring (as :func:`~splinx.math.domain.domain_color`): ``stops`` (the phase loop's colours), ``brightness``,
-    ``modulus`` ("lines" | "shade" painted on the surface, default None: :class:`SphereMap`'s net draws them as
-    lines), ``base``, ``line_width``, ``strength``, ``phase_lines``, or ``colouring=sm.colouring(…)`` shared with
+    ``modulus`` ("lines" or "shade" painted on the surface; default None, since :class:`SphereMap`'s net draws them
+    as lines), ``base``, ``line_width``, ``strength``, ``phase_lines``, or ``colouring=sm.colouring(…)`` shared with
     the plane's colouring. Lines painted on the surface show when it is a sphere or the plane, not while lifting."""
 
     def __init__(self, x, y, w, h, f=None, az: float = -60.0, el: float = 22.0, unit: float | None = None,
@@ -129,7 +152,7 @@ class RiemannSphere:
         return self.lift.to(u, ease)
 
     def project(self, P3):
-        """3D points (…, 3) → (pt (…, 2), visible (…)) in the frame being drawn."""
+        """Project 3D points (…, 3) to (pt (…, 2), visible (…)) in the frame being drawn."""
         P3 = np.asarray(P3, float)
         S = self.S
         flat = P3.reshape(-1, 3)
@@ -138,9 +161,9 @@ class RiemannSphere:
         return np.stack([X, Y], -1).reshape(P3.shape[:-1] + (2,)), vis.reshape(P3.shape[:-1])
 
     def rays(self, z, color: str | None = None, width: float = 0.6, opacity=45.0, dots: bool = True):
-        """Show the projection rays of the plane points ``z``: faint lines from N through each point to the plane,
-        with a dot where the point is now (sliding along its ray as the plane lifts); they fade out as the lift
-        ends. ``opacity``: a number or a Value."""
+        """Show the projection rays of the plane points ``z``: faint lines from $N$ through each point to the plane,
+        with a dot where the point is now (sliding along its ray as the plane lifts); they fade out as the lift ends.
+        ``opacity``: a number or a Value."""
         z = np.asarray(z, complex)
 
         def draw(R, S, u):
@@ -172,14 +195,15 @@ class RiemannSphere:
 
     # -- geometry
     def _limit(self, u: float) -> float:
-        """The plane's radius shown at lift u: the panel's extent at 0, growing without bound as u → 1 while the
-        rim, lifted, closes in on N (points come in over the rim along their rays); the whole sphere at 1."""
+        r"""The plane's radius shown at lift $u$: the panel's extent at 0, growing without bound as $u \to 1$ while the
+        rim, lifted, closes in on $N$ (points come in over the rim along their rays); the whole sphere at 1."""
         if u >= 0.999:
             return np.inf
         return self.extent / np.sqrt(max(1.0 - u, 1e-6))
 
     def lifted(self, z, u: float | None = None):
-        """3D positions of plane points ``z`` at lift u (default now): (1 − u)·(z, 0) + u·stereo_inv(z)."""
+        r"""3D positions of plane points ``z`` at lift $u$ (default now): $(1 - u)\,(z, 0) + u\,\sigma^{-1}(z)$, with
+        $\sigma^{-1}$ the inverse projection :func:`stereo_inv`."""
         u = float(self.lift()) if u is None else u
         z = np.asarray(z, complex)
         S = stereo_inv(z)
@@ -196,7 +220,7 @@ class RiemannSphere:
         return P[..., 0], P[..., 1], P[..., 2], z
 
     def colors(self):
-        """Vertex colours (n+1, 2n+1, 3): the phase colours of f at the vertices' plane points (cached)."""
+        """Vertex colours $(n + 1, 2n + 1, 3)$: the phase colours of $f$ at the vertices' plane points (cached)."""
         if self._colors is None:
             z = np.tan(self._psi / 2) * np.exp(1j * self._phi)
             if self.f is None:
@@ -223,7 +247,7 @@ class RiemannSphere:
         return "mesh"
 
     def scene(self, scale: float = 1.0):
-        """A Scene3D for the camera now (the data box ±1; ``scale``: of the resolution)."""
+        r"""A Scene3D for the camera now (the data box $\pm 1$; ``scale``: of the resolution)."""
         from ..three.scene import Scene3D
         B = 1.0
         rad = np.sqrt(3) / 2
@@ -276,7 +300,7 @@ class RiemannSphere:
         return lines, eq
 
     def draw_surface(self, S, u):
-        """The sphere (u = 1) or the flat plane (u = 0) traced per pixel (exact colours, a smooth rim, the z-buffer
+        """The sphere ($u = 1$) or the flat plane ($u = 0$) traced per pixel (exact colours, a smooth rim, the z-buffer
         filled for hidden lines); the sheet in between rasterised as a mesh."""
         op = float(self.opacity())
         if op <= 0.5:
@@ -384,8 +408,9 @@ class RiemannSphere:
                 label(f"${lab}$", float(X[0]) + 5, float(Y[0]) - 4, 10, t.lilac, opacity=100 * a)
 
     def draw_net(self, S, u):
-        """Modulus lines |f| = 2^k and isochromatic lines arg f = kπ/6 of f, on the sphere's mesh, lifted with it
-        (each point of a line between the two mesh vertices it was cut from, so it lies on the surface drawn)."""
+        r"""Modulus lines $\lvert f\rvert = 2^k$ and isochromatic lines $\arg f = k\pi/6$ of $f$, on the sphere's mesh,
+        lifted with it (each point of a line between the two mesh vertices it was cut from, so it lies on the surface
+        drawn)."""
         if self.f is None:
             return
         net = self.net_segments()
@@ -453,17 +478,21 @@ class RiemannSphere:
 
 
 class SphereMap(RiemannSphere):
-    """A complex function painted on the Riemann sphere: the phase colours of ``f`` with its net (modulus lines
-    |f| = 2^k, darker, and isochromatic lines arg f = kπ/6) on the sphere, ∞ included — z² shows the colour loop
-    twice round 0 and twice round ∞. A :class:`RiemannSphere` with ``f`` and ``net=True`` (levels: a list)."""
+    r"""A complex function painted on the Riemann sphere with its net of modulus and phase lines, infinity included.
+
+    The phase colours of ``f`` are painted with its net on the sphere: modulus lines $\lvert f\rvert = 2^k$ (darker)
+    and isochromatic lines $\arg f = k\pi/6$. For example $z^2$ shows the colour loop twice round 0 and twice round
+    $\infty$. It is a :class:`RiemannSphere` with ``f`` and ``net=True`` (levels: a list)."""
 
     def __init__(self, x, y, w, h, f, net=True, grid: bool = False, **kw):
         super().__init__(x, y, w, h, f=f, grid=grid, net=net, **kw)
 
 
 class LiftToSphere(Animation):
-    """The plane rising onto the Riemann sphere ``R``: every point slides along its projection ray from N to its
-    image (``R.lift`` 0 → 1; ``down=True``: back to the plane)."""
+    """Animate the plane rising onto the Riemann sphere along the projection rays.
+
+    Every point slides along its projection ray from $N$ to its image on the sphere ``R`` (``R.lift`` from 0 to 1;
+    ``down=True``: back to the plane)."""
 
     def __init__(self, R: RiemannSphere, down: bool = False, ease=None):
         self.R, self.ease = R, ease
@@ -500,8 +529,9 @@ def _soften_edges(img):
 
 
 def _edge_segments(F, s, cond=None):
-    """Marching triangles on vertex values ``s`` (zero level), as mesh edges: (ea, eb, t), each (k, 2) — end j of
-    segment i is at V[ea[i, j]] + t[i, j]·(V[eb[i, j]] − V[ea[i, j]]); ``cond`` (> 0 at the crossing) filters."""
+    """Marching triangles on vertex values ``s`` (zero level), as mesh edges: (ea, eb, t), each (k, 2). End $j$ of
+    segment $i$ is at $V_{a} + t_{ij}(V_{b} - V_{a})$ with $a$ = ``ea[i, j]``, $b$ = ``eb[i, j]``; ``cond`` ($> 0$ at
+    the crossing) filters."""
     v = s[F]
     up = v >= 0
     ea, eb, ts, ok = [], [], [], []
@@ -529,16 +559,24 @@ def _edge_segments(F, s, cond=None):
 
 # ---------------------------------------------------------------- Möbius flows
 class MobiusFlow:
-    """The flow of the one-parameter group of Möbius transformations with fixed points ``a`` and ``b`` (∞
-    allowed): M_t = T⁻¹ ∘ (w ↦ k^t w) ∘ T with T(z) = (z − a)/(z − b) and k = e^{ρ + iθ}. ``kind``:
-    "elliptic" (ρ = 0: points circle the fixed points, a rotation of the sphere when a, b are antipodal),
-    "hyperbolic" (θ = 0: points stream out of a and into b; ρ < 0 the other way), "loxodromic" (both: spirals
-    out of a into b), or give ``rho`` / ``theta`` (per unit of t).
+    r"""The flow of a one-parameter group of Möbius transformations with two given fixed points, as moving particles.
 
-    A drawing function: particles (``n`` seeds spread evenly over the sphere) at M_t(seed) with fading trails
-    ``trail`` units of t long, on a :class:`RiemannSphere` (hidden behind it) or on a 2D plot ``P`` (clipped to
-    its window); the fixed points dotted lilac. ``flow.t`` is a Value; ``flow.run(T)`` an animation to t = T;
-    ``flow.map(z, t)`` = M_t(z); ``flow.matrix(t)`` its matrix."""
+    The fixed points are ``a`` and ``b`` ($\infty$ allowed). The flow is
+
+    $$M_t = T^{-1} \circ (w \mapsto k^t w) \circ T, \qquad T(z) = \frac{z - a}{z - b}, \qquad k = e^{\rho + i\theta}.$$
+
+    ``kind``:
+
+    - "elliptic" ($\rho = 0$): points circle the fixed points, a rotation of the sphere when $a$ and $b$ are
+      antipodal;
+    - "hyperbolic" ($\theta = 0$): points stream out of $a$ and into $b$ (the other way for $\rho < 0$);
+    - "loxodromic" (both): spirals out of $a$ into $b$;
+    - or give ``rho`` and ``theta`` (per unit of $t$).
+
+    As a drawing function it shows particles (``n`` seeds spread evenly over the sphere) at $M_t(\text{seed})$ with
+    fading trails ``trail`` units of $t$ long, on a :class:`RiemannSphere` (hidden behind it) or on a 2D plot ``P``
+    (clipped to its window), with the fixed points dotted lilac. ``flow.t`` is a Value; ``flow.run(T)`` is an
+    animation to $t = T$; ``flow.map(z, t)`` is $M_t(z)$ and ``flow.matrix(t)`` its matrix."""
 
     KINDS = {"elliptic": (0.0, 1.6), "hyperbolic": (0.9, 0.0), "loxodromic": (0.6, 1.6)}
 
@@ -563,7 +601,7 @@ class MobiusFlow:
         self.__name__ = "MobiusFlow"
 
     def matrix(self, t: float) -> np.ndarray:
-        """The 2×2 complex matrix of M_t (determinant 1)."""
+        """The 2×2 complex matrix of $M_t$ (determinant 1)."""
         k = np.exp((self.rho + 1j * self.theta) * t)
         a, b = self.a, self.b
         if not np.isfinite(b):
@@ -577,7 +615,7 @@ class MobiusFlow:
         return M / np.sqrt(np.linalg.det(M))
 
     def map(self, z, t: float | None = None):
-        """M_t(z) (t default now)."""
+        """$M_t(z)$ ($t$ default now)."""
         return mobius(self.matrix(float(self.t()) if t is None else t), z)
 
     def run(self, T: float, ease="linear") -> Animation:

@@ -1,4 +1,8 @@
-"""Keep the result of a slow computation between runs of a script: a simulation, a flow, a mesh cut into pieces.
+"""Keeping the result of a slow computation, such as a simulation or a flow, between runs of a script.
+
+A figure is usually run many times while its layout is adjusted, and a simulation or a mesh computation at its top
+would be repeated on each run. Decorating that computation with ``sx.cached`` stores its result on disk, in the
+caches of :mod:`splinx.storage`, and reads it back on later runs until the code or the arguments change.
 
     @sx.cached
     def setup(iterations=300):
@@ -89,8 +93,9 @@ def _enabled() -> bool:
 
 
 def cached(fn=None, *, name: str | None = None):
-    """Decorator: keep ``fn``'s results on disk between runs, keyed by its code, its arguments and the splinx version
-    (see the module docs). ``name``: the entry's prefix (default the function's name)."""
+    """Keep a function's results on disk between runs, keyed by its code, its arguments and the splinx version.
+
+    Use it as a decorator (see the module docs). ``name`` is the entry's prefix (default the function's name)."""
     if fn is None:
         return functools.partial(cached, name=name)
     label = "".join(c if c.isalnum() or c in "-_" else "_" for c in (name or getattr(fn, "__name__", "fn")))[:40]

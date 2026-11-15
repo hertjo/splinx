@@ -1,6 +1,8 @@
-"""The finish pass on the frame's pixels, as a colourist and compositor would add: grading, a filmic tone curve,
-bloom, chromatic aberration, vignette and film grain. The app applies it after drawing, on the canvas at any zoom and
-in every export (so a video looks as the canvas does); lengths are in points.
+"""A finish pass on a frame's pixels with grading, a filmic tone curve, bloom, aberration, vignette and grain.
+
+This module adds the touches a colourist and compositor would give a finished frame. The app applies the pass after
+drawing, on the canvas at any zoom and in every export, so a video looks as the canvas does; lengths are in points.
+It works with any figure or animation, and its settings can be animated with the values of :mod:`splinx.anim`.
 
     sx.finish("film")                                    # a preset, on every frame from now on
     sx.finish(bloom=0.8, bloom_radius=24, vignette=0.4)  # or the settings themselves
@@ -51,9 +53,11 @@ def _send(settings: dict, artboard, reset: bool):
 
 
 def finish(preset: str | None = "neutral", *, artboard=0, **settings):
-    """The finish pass from a preset (``FINISH_PRESETS``: film, glow, dream, noir, teal_orange, lens, neutral) with
-    ``settings`` over it (see the module docs); ``None`` removes it. At the top of a script: on every frame; in a
-    drawing function: this frame."""
+    """Set the finish pass from a preset, with ``settings`` over it, or remove it with ``None``.
+
+    The presets are ``FINISH_PRESETS``: film, glow, dream, noir, teal_orange, lens, neutral; the settings are listed
+    in the module docs. Called at the top of a script it applies to every frame; in a drawing function, to this
+    frame."""
     from . import draw as _draw
     from .anim import timeline as _tl
     if preset is not None and preset not in FINISH_PRESETS:

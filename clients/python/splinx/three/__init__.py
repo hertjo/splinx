@@ -1,8 +1,15 @@
-"""Pack ``splinx.three``: 3D figures. Live solids (``extrude``, ``revolve``, ``inflate``, ``model``, ``solids``: the
-app's own 3D effects, with ``checker`` and ``decal`` maps); ``Scene3D`` (shaded surfaces in a z-buffer with vector
-lines cut where hidden, solids, 3D axes with ticks, 3D arrows and vector fields, a floor and axis labels), cameras and
-orbits; Gaussian splats (2D and projected from 3D); and isosurfaces of fields sampled on grids (``Grid``,
-``isosurface`` → ``Mesh``).
+"""The 3D pack, with live solids, shaded scenes with hidden lines, Gaussian splats and isosurfaces.
+
+This pack gathers everything that draws in three dimensions. It offers two complementary routes: live solids that
+stay editable in the document, and scenes computed here in Python with a depth buffer, which suit mathematical
+surfaces and animations. Splats and isosurfaces supply the data that either route can show.
+
+* Live solids (``extrude``, ``revolve``, ``inflate``, ``model``, ``solids``) are the app's own 3D effects, with
+  ``checker`` and ``decal`` maps laid on their surfaces.
+* ``Scene3D`` draws shaded surfaces in a z-buffer, with vector lines cut where they are hidden, solids, 3D axes with
+  ticks, 3D arrows and vector fields, a floor and axis labels; cameras and orbits animate it.
+* Gaussian splats are drawn in 2D or projected from 3D.
+* Isosurfaces are cut from fields sampled on grids (``Grid``, ``isosurface``, giving a ``Mesh``).
 
 Everything here is also ``sx.<name>``; ``sx.help("three")`` lists it.
 """

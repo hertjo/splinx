@@ -1,19 +1,28 @@
-"""Flow matching: the straight conditional path, the exact marginal velocity for Gaussian-mixture targets, minibatch
-OT couplings, rectified flow (reflow, with a kernel estimate of the velocity: approximate) and straightness.
+r"""Flow matching with straight conditional paths, exact velocities for Gaussian-mixture targets, OT couplings and
+rectified flow.
 
-    fm = sp.FlowMatching(g)                      # g: a GMM target, source N(0, I)
+Flow matching learns a velocity field whose flow carries a source distribution (noise) to a target (data) along
+prescribed conditional paths. This module gives the straight conditional path, the exact marginal velocity when the
+target is a Gaussian mixture, minibatch optimal transport couplings (from :mod:`ot`), rectified flow (reflow, with a
+kernel estimate of the velocity, hence approximate) and measures of straightness, together with a view that draws
+the paths.
+
+    fm = sp.FlowMatching(g)                      # g: a GMM target, source standard normal
     fm.velocity(x, t)  fm.marginal(t)  fm.flow(x0, steps)    # exact closed forms; paths (T, N, d)
     x0, x1 = sp.ot_pairs(x0, x1)                 # minibatch OT coupling (exact assignment): nearly straight paths
     rf = sp.RectifiedFlow(x0, x1, bandwidth=0.1)    # one reflow round per rf.reflow(); rf.paths
-    view = sp.FlowPaths(P, paths, show=60)       # faint whole paths + particles at view.t (0 → 1)
+    view = sp.FlowPaths(P, paths, show=60)       # faint whole paths and particles at view.t (0 to 1)
     sp.straightness(paths)  sp.path_energy(paths)
 
-Time convention (flow matching's own): t = 0 the source (noise), t = 1 the target (data). The conditional path is
-x_t = (1 − t) x₀ + t x₁ with velocity x₁ − x₀; the marginal velocity u_t(x) = E[x₁ − x₀ | x_t = x] carries the
-source to the target (Lipman et al., 2023; Liu et al., 2023). Its paths are straight lines only if the coupling has
-no crossings, which is what OT couplings and reflow aim at; the path energy ∫ E|ẋ|² dt is at least W₂² of the two
-ends, with equality for straight paths of an optimal coupling.
-"""
+Time convention (flow matching's own): $t = 0$ is the source (noise) and $t = 1$ the target (data). The conditional
+path is $x_t = (1 - t)\, x_0 + t\, x_1$ with velocity $x_1 - x_0$; the marginal velocity
+
+$$ u_t(x) = \mathbb{E}\big[ x_1 - x_0 \mid x_t = x \big] $$
+
+carries the source to the target (Lipman et al., 2023; Liu et al., 2023). Its paths are straight lines only if the
+coupling has no crossings, which is what OT couplings and reflow aim at. The path energy
+$\int_0^1 \mathbb{E} \lvert \dot x_t \rvert^2 \, dt$ is at least $W_2^2$ of the two ends, with equality for straight
+paths of an optimal coupling."""
 from __future__ import annotations
 
 import numpy as np
@@ -26,34 +35,43 @@ __all__ = ["FlowMatching", "cond_path", "ot_pairs", "RectifiedFlow", "kernel_vel
 
 
 def cond_path(x0, x1, t):
-    """(1 − t) x₀ + t x₁ (the conditional path) and its velocity x₁ − x₀."""
+    r"""The straight conditional path $(1 - t)\, x_0 + t\, x_1$ at time ``t`` and its velocity $x_1 - x_0$."""
     x0, x1 = np.asarray(x0, float), np.asarray(x1, float)
     return (1 - t) * x0 + t * x1, x1 - x0
 
 
 def flow_paths_ode(v, x0, steps: int = 100) -> np.ndarray:
-    """Integrate dx/dt = v(x, t) from t = 0 to 1 (Heun, ``steps`` steps): (steps + 1, n, d)."""
+    """Integrate $dx/dt = v(x, t)$ from $t = 0$ to $t = 1$ with Heun's method, returning shape (steps + 1, n, d)."""
     from .sde import integrate
     return integrate(x0, v, 0.0, np.linspace(0.0, 1.0, int(steps) + 1), method="heun")
 
 
 class FlowMatching:
-    """Flow matching from N(0, I) (t = 0) to the GMM ``target`` (t = 1) with the independent coupling and the
-    straight conditional path, in closed form: x_t is the GMM with means t μ_k and covariances t² Σ_k + (1 − t)² I,
-    and the marginal velocity is Σ_k r_k(x) (E[x₁ | x_t = x, k] − E[x₀ | x_t = x, k]) with
-    E[x₁ | ·] = μ_k + t Σ_k C_k⁻¹ (x − t μ_k), E[x₀ | ·] = (1 − t) C_k⁻¹ (x − t μ_k), C_k = t² Σ_k + (1 − t)² I."""
+    r"""Flow matching from a standard normal source to a Gaussian-mixture target, in closed form.
+
+    The source $\mathcal{N}(0, I)$ sits at $t = 0$ and the GMM ``target`` at $t = 1$, with the independent coupling
+    and the straight conditional path. Then $x_t$ is the GMM with means $t \mu_k$ and covariances
+    $C_k = t^2 \Sigma_k + (1 - t)^2 I$, and the marginal velocity is
+
+    $$ u_t(x) = \sum_k r_k(x) \Big( \mathbb{E}[x_1 \mid x_t = x, k] - \mathbb{E}[x_0 \mid x_t = x, k] \Big), $$
+
+    with $r_k$ the responsibilities of $x_t$ and
+
+    $$ \mathbb{E}[x_1 \mid x_t = x, k] = \mu_k + t \Sigma_k C_k^{-1} (x - t \mu_k),
+    \qquad \mathbb{E}[x_0 \mid x_t = x, k] = (1 - t)\, C_k^{-1} (x - t \mu_k). $$"""
 
     def __init__(self, target: GMM):
         self.target = target
         self.d = target.d
 
     def marginal(self, t: float) -> GMM:
+        r"""The law of $x_t$, a GMM with means $t \mu_k$ and covariances $t^2 \Sigma_k + (1 - t)^2 I$."""
         g = self.target
         I = np.eye(self.d)
         return GMM(g.w, t * g.mu, t * t * g.S + (1 - t) ** 2 * I[None])
 
     def velocity(self, x, t: float) -> np.ndarray:
-        """u_t(x), (…, d)."""
+        """The exact marginal velocity $u_t(x)$, shape (..., d)."""
         g = self.target
         X = np.atleast_2d(np.asarray(x, float))
         t = float(np.clip(t, 0.0, 1.0 - 1e-6))
@@ -68,12 +86,13 @@ class FlowMatching:
         return u if np.ndim(x) > 1 else u[0]
 
     def flow(self, x0, steps: int = 100) -> np.ndarray:
-        """Paths of the marginal velocity from ``x0`` (n, d): (steps + 1, n, d)."""
+        """Paths of the marginal velocity from ``x0`` (n, d), shape (steps + 1, n, d)."""
         return flow_paths_ode(self.velocity, x0, steps)
 
 
 def ot_pairs(x0, x1):
-    """Re-pair two equal-size batches by the exact optimal assignment (squared distances): (x0, x1 permuted)."""
+    """Re-pair two equal-size batches by the exact optimal assignment for squared distances, returning ``(x0, x1)``
+    permuted."""
     from ._lp import assignment
     x0, x1 = np.asarray(x0, float), np.asarray(x1, float)
     C = ((x0[:, None] - x1[None]) ** 2).sum(-1)
@@ -82,9 +101,14 @@ def ot_pairs(x0, x1):
 
 
 def kernel_velocity(x0, x1, bandwidth: float = 0.1):
-    """v(x, t) = Σ_i K(x − x_t^i) (x₁^i − x₀^i) / Σ_i K(x − x_t^i): a Nadaraya–Watson estimate of the marginal
-    velocity of the coupling (x₀^i, x₁^i) (Gaussian kernel of std ``bandwidth``). An approximation — it stands in
-    for the network a rectified flow would train."""
+    r"""A Nadaraya–Watson estimate of the marginal velocity of a coupling, returned as a function $v(x, t)$.
+
+    For the pairs $(x_0^i, x_1^i)$ with $x_t^i = (1 - t)\, x_0^i + t\, x_1^i$,
+
+    $$ v(x, t) = \frac{\sum_i K(x - x_t^i)\, (x_1^i - x_0^i)}{\sum_i K(x - x_t^i)}, $$
+
+    with a Gaussian kernel $K$ of standard deviation ``bandwidth``. It is an approximation that stands in for the
+    network a rectified flow would train."""
     x0, x1 = np.asarray(x0, float), np.asarray(x1, float)
     dv = x1 - x0
 
@@ -99,10 +123,12 @@ def kernel_velocity(x0, x1, bandwidth: float = 0.1):
 
 
 class RectifiedFlow:
-    """Rectified flow with a kernel velocity (approximate): start from pairs (x₀, x₁) (e.g. independent), fit the
-    velocity of the current coupling (:func:`kernel_velocity`), integrate it from x₀, and take (x₀, end) as the new
-    coupling — each :meth:`reflow` makes the paths straighter. ``paths``: the latest ODE paths (T, n, d);
-    ``history``: one per round."""
+    """Rectified flow with a kernel velocity estimate, making the paths straighter with each reflow round.
+
+    Starting from pairs $(x_0, x_1)$ (independent, say), each round fits the velocity of the current coupling
+    (:func:`kernel_velocity`), integrates it from $x_0$, and takes $x_0$ with the end point as the new coupling.
+    Each :meth:`reflow` makes the paths straighter; the result is approximate because the velocity is a kernel
+    estimate. ``paths`` holds the latest ODE paths (T, n, d) and ``history`` one set per round."""
 
     def __init__(self, x0, x1, bandwidth: float = 0.1, steps: int = 80):
         self.x0, self.x1 = np.asarray(x0, float), np.asarray(x1, float)
@@ -112,7 +138,8 @@ class RectifiedFlow:
         self.history.append(self.paths)
 
     def reflow(self) -> np.ndarray:
-        """One round: new pairs (x₀, current endpoints), refit, re-integrate. Returns the new paths."""
+        """Run one reflow round, pairing $x_0$ with the current end points, refitting the velocity and
+        re-integrating; returns the new paths."""
         end = self.paths[-1]
         self.paths = flow_paths_ode(kernel_velocity(self.x0, end, self.bandwidth), self.x0, self.steps)
         self.history.append(self.paths)
@@ -120,8 +147,11 @@ class RectifiedFlow:
 
 
 def straightness(paths) -> float:
-    """S = ∫₀¹ E|(x₁ − x₀) − ẋ_t|² dt for paths (T, n, d) on an even grid: 0 exactly for straight constant-speed
-    paths (Liu et al., 2023)."""
+    r"""The straightness defect of paths (T, n, d) on an even grid, zero exactly for straight constant-speed paths.
+
+    $$ S = \int_0^1 \mathbb{E} \big\lvert (x_1 - x_0) - \dot x_t \big\rvert^2 \, dt $$
+
+    (Liu et al., 2023)."""
     A = np.asarray(paths, float)
     T = len(A) - 1
     vel = np.diff(A, axis=0) * T
@@ -130,7 +160,9 @@ def straightness(paths) -> float:
 
 
 def path_energy(paths) -> float:
-    """∫₀¹ E|ẋ_t|² dt for paths (T, n, d) on an even grid (≥ the transport cost E|x₁ − x₀|² of their ends)."""
+    r"""The kinetic energy $\int_0^1 \mathbb{E} \lvert \dot x_t \rvert^2 \, dt$ of paths (T, n, d) on an even grid.
+
+    It is at least the transport cost $\mathbb{E} \lvert x_1 - x_0 \rvert^2$ of their ends."""
     A = np.asarray(paths, float)
     T = len(A) - 1
     vel = np.diff(A, axis=0) * T
@@ -138,9 +170,11 @@ def path_energy(paths) -> float:
 
 
 class FlowPaths:
-    """Paths (T, n, 2) from t = 0 to 1 on the plot ``P``: the first ``show`` drawn whole and faint (one path), every
+    """Paths from $t = 0$ to $t = 1$ drawn on a plot, faint whole paths with particles moving along them.
+
+    ``paths`` (T, n, 2) are drawn on the plot ``P``: the first ``show`` whole and faint (one path), and every
     particle at the time ``t`` (a Value; ``view.run()``), coloured from ``colors[0]`` (source, default sky) to
-    ``colors[1]`` (target, violet) as t goes."""
+    ``colors[1]`` (target, default violet) as $t$ advances."""
 
     def __init__(self, P, paths, show: int = 60, r: float = 1.2, colors=None, line_opacity: float = 35):
         from ...anim.timeline import Value
@@ -150,9 +184,11 @@ class FlowPaths:
         self.__name__ = "FlowPaths"
 
     def run(self, to: float = 1.0, ease=None):
+        """Animate the time to ``to``."""
         return self.t.to(float(to), ease)
 
     def positions(self, t=None) -> np.ndarray:
+        """The particles at time ``t`` (default now), linear between grid points."""
         t = float(self.t() if t is None else t)
         k = t * (len(self.paths) - 1)
         i = min(int(k), len(self.paths) - 2)

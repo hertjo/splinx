@@ -1,15 +1,19 @@
-"""Time for a folding trajectory (:func:`~splinx.chem.fold`): where its transition state is, and a clock that
-fast-forwards the long wait on the plateau and slows down through the transition::
+r"""Timing for a folding trajectory, finding its transition state and playing the run on a variable-speed clock.
+
+A folding run (:func:`~splinx.chem.fold`) spends most of its frames waiting on a plateau and crosses the barrier
+in a few. This module finds that transition from the fraction of native contacts $Q$ and builds a clock that
+fast-forwards the wait and slows down through the transition, so an animation of the run shows the event that
+matters. The clock's frame drives the cartoon, the folding views and the analysis panels alike::
 
     ts = chem.fold_transition(f)       # ts.start, ts.peak, ts.end (frames), ts.plateau, ts.final (Q levels)
     clock = chem.FoldClock(f, duration=20, start=2, fast=8, slow=0.25)
     k = clock.frame(t)                 # the frame at time t (s), for fold.show(k / (len(f) - 1)) and the panels
     clock.speed(t), clock.label(t)     # how fast it plays now against the clock's base pace: 8.0, "8×"
 
-The transition is found from Q (smoothed): the lock-in is the last rise of Q from the plateau it waited on (its
+The transition is found from $Q$ (smoothed): the lock-in is the last rise of $Q$ from the plateau it waited on (its
 median over the stretch before the rise) to near the folded value. ``start`` is the last frame before the rise
-at the plateau level, ``end`` where Q reaches 90 % of the way up, ``peak`` halfway (the transition state, the top of
-the barrier in Q). A clock's speed is ``fast`` from the plateau's start to just before the transition, ``slow``
+at the plateau level, ``end`` where $Q$ reaches 90 % of the way up, ``peak`` halfway (the transition state, the top
+of the barrier in $Q$). A clock's speed is ``fast`` from the plateau's start to just before the transition, ``slow``
 across it, 1 elsewhere, ramped smoothly (in log speed, over ``ramp`` frames), and its base pace set so the whole
 trajectory plays in ``duration`` s: frames advance smoothly, without jerks.
 """
@@ -34,9 +38,11 @@ def _gauss1(a, sigma):
 
 @dataclass(frozen=True)
 class Transition:
-    """The folding transition of a trajectory in frames: ``start`` (Q leaves its plateau), ``peak`` (halfway:
-    the transition state), ``end`` (90 % of the way to folded: lock-in); ``plateau`` and ``final`` the Q levels
-    before and after; ``plateau_start`` the frame from which Q has waited near the plateau level."""
+    r"""The folding transition of a trajectory, as frames where it starts, peaks and ends, and the levels around it.
+
+    ``start`` is where $Q$ leaves its plateau, ``peak`` halfway (the transition state), ``end`` 90 % of the way to
+    folded (lock-in); ``plateau`` and ``final`` are the $Q$ levels before and after; ``plateau_start`` is the frame
+    from which $Q$ has waited near the plateau level."""
 
     start: int
     peak: int
@@ -47,7 +53,9 @@ class Transition:
 
 
 def fold_transition(f, smooth: float = 3.0) -> Transition:
-    """The transition of ``f`` (see the module), from its Q smoothed over ``smooth`` frames."""
+    r"""Finds the folding transition of ``f`` from its fraction of native contacts, smoothed over ``smooth`` frames.
+
+    See the module for how the start, peak and end are chosen. Returns a :class:`Transition`."""
     q = _gauss1(np.asarray(f.q, float), smooth)
     F = len(q)
     final = float(np.median(q[-max(F // 10, 1):]))
@@ -76,9 +84,11 @@ def fold_transition(f, smooth: float = 3.0) -> Transition:
 
 
 class FoldClock:
-    """A time remap for playing a folding (see the module): ``duration`` s from ``start`` s; ``fast`` the speed on
-    the plateau, ``slow`` through the transition (``pad``: frames on either side slowed too, default half its
-    length), ``ramp`` frames over which the speed changes (a Gaussian in log speed). ``transition`` is the
+    """A time remap for playing a folding run, fast on the plateau and slow through the transition.
+
+    The run plays in ``duration`` s from ``start`` s (see the module). ``fast`` is the speed on the plateau,
+    ``slow`` the speed through the transition (``pad``: frames on either side slowed too, default half its
+    length), ``ramp`` the frames over which the speed changes (a Gaussian in log speed). ``transition`` is the
     :class:`Transition`; ``speeds`` (F,) the speed per frame; ``times`` (F,) when each frame plays (s)."""
 
     def __init__(self, f, duration: float, start: float = 0.0, fast: float = 8.0, slow: float = 0.25,
@@ -101,8 +111,10 @@ class FoldClock:
         self.times = self.start + T / max(self.rate, 1e-12)
 
     def frame(self, t: float) -> float:
-        """The (fractional) frame at time t s (clamped to the trajectory): a cubic Hermite through the frames'
-        times with the speed as its slope, so the pace changes smoothly (no step at any frame)."""
+        """The (fractional) frame at time ``t`` in seconds, clamped to the trajectory.
+
+        A cubic Hermite curve through the frames' times with the speed as its slope, so the pace changes smoothly
+        (no step at any frame)."""
         T = self.times
         n = len(T)
         if n < 2 or t <= T[0]:

@@ -1,8 +1,13 @@
-"""3D surfaces with hidden lines, and camera paths for animating them.
+"""Shaded 3D surfaces with hidden lines, computed in Python, and camera paths for animating them.
+
+This module is the pack's own 3D renderer for mathematical figures: surfaces over grids, curves and points in space,
+axes, arrows and splats, all seen through an orthographic camera. Use it when the picture is data or a formula
+rather than an editable object (for those, see the live solids of :mod:`splinx.three.live`). Its cameras and camera
+paths make the same scene into a smooth animation.
 
 Shaded surfaces are rasterized into a z-buffer (numpy) and placed as one image; mesh lines, curves, points and the
 axis box are drawn as vector paths, cut into the runs the z-buffer says are visible. The camera is orthographic,
-given by azimuth / elevation in degrees::
+given by azimuth / elevation in degrees:
 
     S = sx.Scene3D(W, H, az=-60, el=25, box=((x0, x1), (y0, y1), (z0, z1)), ox=x, oy=y)
     S.surface(X, Y, Z)              # grid arrays; colours from a colour map of Z unless colors=(n, m, 3) is given
@@ -11,7 +16,7 @@ given by azimuth / elevation in degrees::
     S.mesh(X, Y, Z)                 # grid lines, visible parts only
     S.lines([(xs, ys, zs)], col)    # any curves, visible parts only
     S.axes_labels("$x$", "$y$", "$z$")
-    S.axes(planes="xy")             # ThreeDAxes: lines with cone tips, ticks, numbers, names; after place()
+    S.axes(planes="xy")             # lines with cone tips, ticks, numbers, names; after place()
     S.arrows(starts, ends, color)   # 3D arrows (shaft + cone): z-buffered before place(), render="vector" after
 
 For an animation, build the scene from a camera: ``Scene3D(W, H, camera=orbit(t), box=…, fit="sphere")``.
@@ -32,7 +37,7 @@ __all__ = ["Camera", "Scene3D", "camera_path", "orbit"]
 # ---------------------------------------------------------------- cameras
 @dataclass(frozen=True)
 class Camera:
-    """Where the scene is seen from: azimuth and elevation (degrees), zoom, and a shift of the picture (pt)."""
+    """Where a scene is seen from, given by azimuth and elevation in degrees, a zoom and a shift of the picture in pt."""
 
     az: float = -60.0
     el: float = 25.0
@@ -48,8 +53,10 @@ def _cam(v) -> Camera:
 
 
 def key_spline(ts, P, t: float, monotone: bool = False) -> np.ndarray:
-    """The value at ``t`` (ts[0] < t < ts[-1]) on a cubic Hermite curve through keys ``P[j]`` (rows) at times
-    ``ts[j]``: cardinal (Catmull–Rom) tangents for uneven key times, zero at the first and last key. Each component
+    """Evaluate a smooth cubic curve through key values at a given time, holding still where keys repeat.
+
+    The value at ``t`` (between ``ts[0]`` and ``ts[-1]``) lies on a cubic Hermite curve through keys ``P[j]`` (rows)
+    at times ``ts[j]``, with cardinal (Catmull–Rom) tangents for uneven key times, zero at the first and last key. Each component
     holds exactly between two keys where it is equal (its tangents there are zero, so it doesn't drift). With
     ``monotone``, every component also stops at keys where it turns and its tangents are limited (Fritsch–Carlson),
     so it never overshoots a key between two others."""
@@ -74,13 +81,13 @@ def key_spline(ts, P, t: float, monotone: bool = False) -> np.ndarray:
 
 
 def camera_path(keys, t: float, monotone: bool = False) -> Camera:
-    """The camera at time t on a smooth path through key cameras ``[(t0, Camera), (t1, Camera), …]``.
+    """Return the camera at time ``t`` on a smooth path through key cameras ``[(t0, Camera), (t1, Camera), …]``.
 
     The path passes through every key, with continuous velocity in between and zero velocity at the first and last
     key (it eases in and out). Two equal keys in a row hold the camera still between them (each value equal on
     both sides of a key holds on its own: an azimuth can stay while the zoom changes). ``monotone``: no value
-    overshoots a key either (it stops at keys where it turns). Azimuths are not wrapped: -60 → 300 turns a full
-    circle.
+    overshoots a key either (it stops at keys where it turns). Azimuths are not wrapped: going from $-60$ to
+    $300$ turns a full circle.
     """
     keys = sorted(keys, key=lambda k: k[0])
     if not keys:
@@ -95,8 +102,10 @@ def camera_path(keys, t: float, monotone: bool = False) -> Camera:
 
 
 def orbit(t: float, az0: float = -60.0, turns: float = 1.0, el: float = 25.0, bob: float = 0.0, zoom: float = 1.0) -> Camera:
-    """A camera turning ``turns`` times around the z axis as t goes 0 → 1, starting at ``az0``. ``bob``: the
-    elevation swings by ± bob degrees once per turn. Loops seamlessly for whole ``turns``."""
+    """Return a camera that circles the scene around the vertical axis, for turntable animations.
+
+    The camera turns ``turns`` times around the $z$ axis as ``t`` goes from 0 to 1, starting at ``az0``. ``bob``:
+    the elevation swings up and down by ``bob`` degrees once per turn. It loops seamlessly for whole ``turns``."""
     a = 2 * np.pi * turns * t
     return Camera(az0 + 360.0 * turns * t, el + bob * np.sin(a), zoom)
 
@@ -137,7 +146,10 @@ def _unit(v):
 
 
 class Scene3D:
-    """A W×H panel at (ox, oy) of the document showing the box ``((x0, x1), (y0, y1), (z0, z1))``.
+    """A 3D scene in a panel of the page, with shaded surfaces in a depth buffer and vector lines cut where hidden.
+
+    The panel is ``W`` by ``H`` pt at ``(ox, oy)`` of the document and shows the box
+    ``((x0, x1), (y0, y1), (z0, z1))``.
 
     ``aspect``: the drawn proportions of the box; ``res``: z-buffer pixels per pt; ``margin``: pt kept free around
     the box; ``camera`` (a :class:`Camera`) overrides az / el / zoom / shift; ``fit``: "box" fills the panel at this
@@ -228,12 +240,13 @@ class Scene3D:
     # -- surfaces
     def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
                 smooth=(5, 3), two_sided=None, material=None):
-        """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, or an
+        r"""An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, or an
         (n, m) grid of values coloured by ``stops`` over their range (a temperature, a phase…); else ``stops``
         (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
         (rows, cols), which hides banding along discontinuities; (1, 1) turns it off. ``two_sided=(front, back)``:
         each side its own colour (a hex or (n, m, 3) RGB; it replaces ``colors``), the front being the side
-        ∂ᵢP × ∂ⱼP points to (i the grid's first axis, j its second): a Möbius band shows both on one sheet."""
+        $\partial_i P \times \partial_j P$ points to ($i$ the grid's first axis, $j$ its second): a Möbius band
+        shows both on one sheet."""
         X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
         zl = zlim or self.box[2]
         if colors is None and two_sided is None:
@@ -534,7 +547,7 @@ class Scene3D:
 
     def mesh(self, X, Y, Z, every=(4, 4), col="#FFFFFF", w=0.35, dense=6, jump=0.18):
         """Grid lines of a surface (every k-th row / column), sampled ``dense`` times finer for clean clipping.
-        Lines are cut where z jumps by more than ``jump`` × the box's z range (a shock wall)."""
+        Lines are cut where z jumps by more than ``jump`` times the box's z range (a shock wall)."""
         X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
         n, m = Z.shape
         dz = jump * (self.box[2][1] - self.box[2][0])
@@ -564,7 +577,7 @@ class Scene3D:
         return (x0 if self.D[0] > 0 else x1), (y0 if self.D[1] > 0 else y1)
 
     def floor(self, col=None, w=0.5, grid=4):
-        """The three back faces of the box as hairlines, with a ``grid`` × ``grid`` floor grid; draw it before
+        """The three back faces of the box as hairlines, with a floor grid of ``grid`` by ``grid`` cells; draw it before
         :meth:`place`."""
         (x0, x1), (y0, y1), (z0, z1) = self.box
         bx, by = self._back()
@@ -581,7 +594,7 @@ class Scene3D:
         return _d.multi(segs, stroke=col or _d.HAIR, width=w, fill=None)
 
     def seen(self, x, y, z, radius: float = 4.0) -> float:
-        """How much of the point (x, y, z) is in view (0…1): the share of nine samples round it (``radius`` pt) not
+        """How much of the point (x, y, z) is in view, from 0 to 1: the share of nine samples round it (``radius`` pt) not
         hidden behind what is rasterized so far. Smooth as the point slips behind a surface, for fading labels."""
         sx, sy, d = self.proj_local(np.array([x]), np.array([y]), np.array([z]))
         h, w = self.zb.shape
@@ -695,9 +708,9 @@ class Scene3D:
     # -- axes
     def axes(self, step=None, origin=(0.0, 0.0, 0.0), ticks=None, numbers=True, labels=("$x$", "$y$", "$z$"),
              planes=(), tips=True, color=None, width=0.7, size=6.0, tick=3.0, fmt="{:g}", backing=None, **kw) -> int:
-        """Axes through ``origin`` (Manim's ThreeDAxes), after :meth:`place`: axis lines with cone tips, tick marks
+        """Axes through ``origin``, drawn after :meth:`place`: axis lines with cone tips, tick marks
         every ``step`` (one or per axis; default the steps of :func:`~splinx.three.axes3d.ThreeDAxes`, else 1) or
-        at ``ticks`` (``{"x": [...]}`` / three lists), numbers (``fmt``: format string or v ↦ label; the origin's
+        at ``ticks`` (``{"x": [...]}`` / three lists), numbers (``fmt``: format string or a function from value to label; the origin's
         left out unless ``exclude_origin=False``), axis names at the tips, grid lines on ``planes`` ("xy",
         ("xy", "xz") or ``{"xy": level}``). Lines are cut where hidden; numbers and names are upright billboards,
         left out when their point is hidden, drawn far to near (``backing``: a plate colour behind each). Sizes in
@@ -724,16 +737,19 @@ class Scene3D:
         return arrows(self, starts, ends, vectors, color, width, tip, tip_width, render, n, hidden, eps, stroke)
 
     def field(self, f, n=5, scale=None, stops=None, color=None, **kw):
-        """Arrows of a 3D vector field ``f(X, Y, Z) → (U, V, W)`` on an n × n × n grid in the box, centred on the
+        r"""Arrows of a 3D vector field ``f(X, Y, Z)`` returning ``(U, V, W)`` on an $n \times n \times n$ grid in the box, centred on the
         grid points and coloured by length (``stops``) unless ``color``; returns the scale (data per field unit)."""
         from .arrows import field
         return field(self, f, n, scale, stops, color, **kw)
 
     # -- Gaussian splats
     def project_splats(self, means3d, covs3d):
-        """Means (n, 3) and covariances (n, 3, 3) (data units; or a sigma, or (n,) sigmas) → document means (n, 2),
-        panel covariances (n, 2, 2) in pt² and depths (n,), larger = nearer. The projection is linear, so
-        ``Σ₂ = J Σ₃ Jᵀ`` with ``J = s [R; -U] diag(aspect / box size)`` (the 2×3 map from data to pt) is exact."""
+        r"""Project 3D splats to the page, mapping means (n, 3) and covariances (n, 3, 3) to 2D ones and depths.
+
+        Inputs are in data units (covariances may also be a sigma, or (n,) sigmas). Returns document means (n, 2),
+        panel covariances (n, 2, 2) in $\mathrm{pt}^2$ and depths (n,), larger = nearer. The projection is linear,
+        so $\Sigma_2 = J \Sigma_3 J^{\top}$ with $J = s \begin{bmatrix} R \\ -U \end{bmatrix}
+        \operatorname{diag}(\mathrm{aspect} / \mathrm{box\ size})$ (the $2 \times 3$ map from data to pt) is exact."""
         m = np.atleast_2d(np.asarray(means3d, float))
         n = len(m)
         c = np.asarray(covs3d, float)
@@ -776,7 +792,7 @@ class Scene3D:
     def ambient_occlusion(self, radius: float = 10.0, reach: float = 0.15, strength: float = 0.7):
         """Darken creases, hollows and the places where objects meet, from the depth buffer: each pixel by how much
         of what lies within ``radius`` pt around it is nearer, up to ``reach`` (box units) nearer. ``strength``
-        0…1. Call it after the surfaces and before :meth:`place` (and before :meth:`depth_of_field`)."""
+        from 0 to 1. Call it after the surfaces and before :meth:`place` (and before :meth:`depth_of_field`)."""
         from .. import native
         native.ambient_occlusion(self.img, self.zb, float(radius) * self.res, float(reach), float(strength))
 
@@ -784,7 +800,7 @@ class Scene3D:
                      color="#000000"):
         """The shadow a triangle mesh (``V`` (n, 3) data points, ``F`` (m, 3)) casts on the floor plane at height
         ``z`` (default just under the mesh) along ``light`` (a direction towards the light), softened by ``blur``
-        pt and ``darkness`` 0…1 deep: it darkens what is drawn so far (a floor) and fills empty pixels; draw the
+        pt and ``darkness`` (0 to 1) deep: it darkens what is drawn so far (a floor) and fills empty pixels; draw the
         mesh after it."""
         from .. import native
         V = np.asarray(V, float)

@@ -1,10 +1,16 @@
-"""The optimiser: Penrose's strategy of constraints as penalties with a growing weight, each stage minimised by L-BFGS
-with exact gradients (see :mod:`splinx.diagram.ad`).
+r"""The diagram optimiser, which treats constraints as penalties with a growing weight.
 
-    energy(x) = Σ objectives(x) + μ · Σ max(0, constraint(x))²
+This module finds the layout of a diagram from its energy and constraint violation. :class:`~splinx.diagram.core.Penrose`
+calls it when a diagram is solved; you would use it directly only to minimise an energy of your own. Each stage is
+minimised by L-BFGS with exact gradients (see :mod:`splinx.diagram.ad`) on the energy
 
-μ starts at 1 and grows tenfold until every constraint holds (to ``tol`` points), μ reaches its limit or a heavier
-weight stops helping (the violation no longer falls); each stage starts where the last ended. The path is kept (``history``) so the layout's settling can be played back.
+$$ E(x) = \sum_i f_i(x) + \mu \sum_j \max\bigl(0, g_j(x)\bigr)^2, $$
+
+where the $f_i$ are the objectives and the $g_j$ the constraints ($g_j \le 0$ when the constraint holds).
+
+The weight $\mu$ starts at 1 and grows tenfold until every constraint holds (to ``tol`` points), $\mu$ reaches its
+limit or a heavier weight stops helping (the violation no longer falls); each stage starts where the last ended. The
+path is kept (``history``) so the layout's settling can be played back.
 """
 from __future__ import annotations
 
@@ -14,8 +20,10 @@ __all__ = ["lbfgs", "solve"]
 
 
 def lbfgs(f, x0: np.ndarray, iterations: int = 300, memory: int = 10, gtol: float = 1e-6, history=None):
-    """Minimise ``f`` (x → (value, gradient)) from ``x0`` by limited-memory BFGS with a backtracking line search.
-    ``history``: a list that receives a copy of x after each step."""
+    """Minimise a function from a starting point by limited-memory BFGS with a backtracking line search.
+
+    ``f`` maps ``x`` to ``(value, gradient)``; the search starts at ``x0``. ``history``: a list that receives a copy
+    of ``x`` after each step."""
     x = np.array(x0, float)
     fx, g = f(x)
     S, Y = [], []
@@ -69,8 +77,10 @@ def lbfgs(f, x0: np.ndarray, iterations: int = 300, memory: int = 10, gtol: floa
 
 def solve(energy, violation, x0: np.ndarray, tol: float = 0.25, mu0: float = 1.0, mu_max: float = 1e7,
           iterations: int = 300, history=None, state: dict | None = None):
-    """Minimise ``energy(x, μ)`` (→ value, gradient) from ``x0``, raising μ until ``violation(x)`` (the largest
-    constraint violation, in points) is under ``tol``. Returns (x, the final violation); ``state`` (a dict) receives
+    r"""Minimise a penalised energy in stages, raising the penalty weight until the constraints hold.
+
+    ``energy(x, mu)`` returns ``(value, gradient)`` for the penalty weight $\mu$; starting from ``x0``, $\mu$ is
+    raised until ``violation(x)`` (the largest constraint violation, in points) is under ``tol``. Returns (x, the final violation); ``state`` (a dict) receives
     the last weight ``mu``, to start a following stage there."""
     x, mu, last = np.array(x0, float), mu0, np.inf
     if history is not None:

@@ -1,4 +1,8 @@
-"""Scratch folders for exports (frame PNGs before ffmpeg, contact sheets, profiles).
+"""Scratch folders for exports, such as frame images before encoding, contact sheets and profiles.
+
+Exports in :mod:`splinx.anim` write intermediate files that are not wanted afterwards. This module gives them a
+temporary folder that is removed when the export ends, and names it so that the app can clean up after an export
+that was killed.
 
 Named ``splinx-export-<pid>-…`` so the app can tell its own leftovers from anything else in the temporary folder:
 an export that is killed (the Script panel's Stop or Cancel, a timeout) can't clean up after itself, and the app
@@ -16,7 +20,7 @@ PREFIX = "splinx-export-"
 
 
 def tempdir() -> tempfile.TemporaryDirectory:
-    """A temporary folder removed when the ``with`` block ends (see the module docs)."""
+    """Make a temporary folder that is removed when the ``with`` block ends (see the module docs)."""
     run = os.environ.get("SPLINX_TMP")
     if run:
         try:

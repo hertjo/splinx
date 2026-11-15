@@ -1,5 +1,12 @@
-"""Animated matrices: entries that tick, move, pop and morph; row operations with their arithmetic shown, elimination
-to reduced row echelon form and inverses by Gauss–Jordan; highlights of entries, rows and columns.
+"""Animated matrices whose entries tick, move, pop and morph, with row operations, elimination and inverses shown
+step by step.
+
+A matrix on a slide is usually a picture of numbers that changes from one state to the next; this module makes
+those changes visible. Entries tick to new values, move, pop and morph; row operations are played with their
+arithmetic written beside them, leading to elimination to reduced row echelon form and inverses by Gauss–Jordan;
+entries, rows and columns can be highlighted. A :class:`~splinx.math.linalg.LinearMap` can follow a matrix as it
+animates, and :mod:`~splinx.math.matops` and :mod:`~splinx.math.factor` build products, determinants and
+factorisations from it.
 
     A = sm.Matrix([[2, 1], [1, 3]], 40, 80)          # numbers (ints, Fractions, floats) or LaTeX strings
     sx.add(A)
@@ -38,7 +45,7 @@ def _smooth(u):
 
 
 def _win(u, a, b):
-    """``u`` mapped from [a, b] onto [0, 1] (clamped)."""
+    """``u`` mapped from $[a, b]$ onto $[0, 1]$ (clamped)."""
     if b <= a:
         return 1.0 if u >= b else 0.0
     return min(1.0, max(0.0, (u - a) / (b - a)))
@@ -127,7 +134,7 @@ class _Layout:
 
 
 class _Step(Animation):
-    """Plays one change of a matrix (its state k − 1 → k)."""
+    """Plays one change of a matrix (its state $k - 1$ to $k$)."""
 
     def __init__(self, m, k, label):
         self.v, self.k, self._label, self.ease = m.version, k, label, None
@@ -156,13 +163,15 @@ class _Op:
 
 
 class Matrix:
-    """A matrix of ``entries`` (rows of numbers — ints, Fractions, floats, numpy arrays — or LaTeX strings; None is
-    blank) drawn at (x, y): ``anchor="left"`` puts the left bracket's edge at x, ``"center"`` the middle; y is the
+    """An animated matrix of numbers or LaTeX entries, drawn with brackets, whose every change plays as an animation.
+
+    ``entries`` are rows of numbers (ints, Fractions, floats, numpy arrays) or LaTeX strings; None is blank. The
+    matrix is drawn at (x, y): ``anchor="left"`` puts the left bracket's edge at x, ``"center"`` the middle; y is the
     vertical middle. ``brackets``: ``"["``, ``"("``, ``"|"`` (a determinant), ``"||"`` or ``""``. ``aug``: a bar
     before that column (an augmented matrix). Numbers show as integers, fractions (denominators up to ``max_den``)
     or decimals with ``digits``; ``exact`` keeps integer arithmetic exact (Fractions) in row operations.
     ``reserve``: entries whose room is kept (blank cells filled in later leave the brackets where they are).
-    ``labels``: where row operations write what they do — "right" of the row, "below" the matrix, or "none".
+    ``labels``: where row operations write what they do, "right" of the row, "below" the matrix, or "none".
 
     Live (at the moment drawn): ``M.numeric()`` (the values, ticking with the animation), ``M.center(i, j)``,
     ``M.cell_box(i, j)``, ``M.row_box(i)``, ``M.column_box(j)``, ``M.bbox()``. As built so far: ``M.shape``,
@@ -397,7 +406,7 @@ class Matrix:
         return Together(*[h["value"].to(0.0, ease) for h in hs], label="unhighlight")
 
     def dim(self, rows=(), cols=(), keep=None, ease=None) -> Animation:
-        """Fade rows / columns back (to 25 %), e.g. to show a minor: ``M.dim(rows=[0], cols=[1])``."""
+        """Fade rows or columns back (to 25 per cent), for example to show a minor: ``M.dim(rows=[0], cols=[1])``."""
         h = self._hl_entry("dim", (tuple(rows), tuple(cols)), "dim", "dim", None)
         return h["value"].to(1.0, ease)
 
@@ -430,7 +439,7 @@ class Matrix:
         raise ValueError("highlight: give i, j or both")
 
     def column_level(self, j: int) -> float:
-        """How lit column j is now (0–1): a :class:`LinearMap` driven by this matrix glows that basis vector."""
+        """How lit column $j$ is now (0 to 1): a :class:`LinearMap` driven by this matrix glows that basis vector."""
         return max([float(h["value"]()) for h in self._hl if h["kind"] == "col" and h["index"] == j] + [0.0])
 
     def row_level(self, i: int) -> float:
@@ -713,7 +722,7 @@ class Matrix:
         painter.flush()
 
     def draw_state(self, k: int = -1):
-        """Draw the state after operation k (−1: the last) as it is, whatever the timeline says (for stills)."""
+        """Draw the state after operation $k$ ($-1$: the last) as it is, whatever the timeline says (for stills)."""
         painter = Painter()
         self._draw_static(self._states[k], painter)
         painter.flush()
@@ -724,15 +733,14 @@ class Matrix:
         return [[_exact(v, self.exact) for v in r] for r in rows]
 
     def to(self, entries, style: str = "tick", label: str | None = None, path: str | None = None) -> Animation:
-        """Change every entry to ``entries``: numbers tick to their new values (``style="pop"``: shrink out, grow
-        in; ``"fade"``: cross-fade). A different shape adds / removes rows and columns at the end (fading).
+        r"""Change every entry to ``entries``: numbers tick to their new values (``style="pop"``: shrink out, grow
+        in; ``"fade"``: cross-fade). A different shape adds or removes rows and columns at the end (fading).
 
-        ``path``: None (the default) blends entry by entry — honest, but a map it drives flattens on the way when
-        det changes sign; ``"polar"`` (or ``"exp"``, ``"auto"``, ``"linear"``: a
-        :class:`~splinx.math.MatrixPath` mode) moves a square numeric matrix along that path instead (a rotation
-        turns rigidly; a change of orientation folds the plane across one line, the only direction that passes
-        through 0, instead of everything blending flat), its entries ticking to the matrix actually shown at each
-        moment."""
+        ``path``: None (the default) blends entry by entry, which is honest, but a map it drives flattens on the way
+        when $\det$ changes sign. ``"polar"`` (or ``"exp"``, ``"auto"``, ``"linear"``: a
+        :class:`~splinx.math.MatrixPath` mode) moves a square numeric matrix along that path instead (a rotation turns
+        rigidly; a change of orientation folds the plane across one line, the only direction that passes through 0,
+        instead of everything blending flat), its entries ticking to the matrix actually shown at each moment."""
         if path is not None and style != "tick":
             raise ValueError('path= needs style="tick" (the entries tick along the path)')
         new = self._new_values(entries)
@@ -818,7 +826,7 @@ class Matrix:
         return latex(k)
 
     def swap_rows(self, i: int, j: int, label: bool = True, arc: float = 70.0) -> Animation:
-        """Rows i and j trade places, passing each other on arcs (label R_i ↔ R_j)."""
+        r"""Rows $i$ and $j$ trade places, passing each other on arcs (label $R_i \leftrightarrow R_j$)."""
         a = self.state
         b = a.copy()
         b.rows[i], b.rows[j] = b.rows[j], b.rows[i]
@@ -828,7 +836,7 @@ class Matrix:
         return self._push(b, op, f"R{i + 1} ↔ R{j + 1}")
 
     def scale_row(self, i: int, k, label: bool = True, pivot: int | None = None) -> Animation:
-        """Row i times k (exact with Fractions); its entries pop to their new values (label R_i → k R_i).
+        r"""Row $i$ times $k$ (exact with Fractions); its entries pop to their new values (label $R_i \to k R_i$).
         ``pivot``: that column's entry of the row turns sky (a pivot made 1)."""
         self._num_rows()
         k = _exact(k, self.exact)
@@ -847,12 +855,12 @@ class Matrix:
         return self._push(b, op, f"R{i + 1} → k·R{i + 1}")
 
     def add_row(self, dst: int, src: int, k, label: bool = True, pivot=None) -> Animation:
-        """Row ``dst`` plus k times row ``src``: copies of k·(row src) fly onto row dst, then its entries pop to
-        their sums (label R_dst → R_dst + k R_src)."""
+        r"""Row ``dst`` plus $k$ times row ``src``: copies of $k$ times row ``src`` fly onto row ``dst``, then its
+        entries pop to their sums (label $R_d \to R_d + k R_s$)."""
         return self.add_rows([(dst, src, k)], label=label, pivot=pivot)
 
     def add_rows(self, ops, label: bool = True, pivot=None) -> Animation:
-        """Several ``(dst, src, k)`` row additions at once (one animation, e.g. clearing a pivot's column)."""
+        """Several ``(dst, src, k)`` row additions at once (one animation, for example clearing a pivot's column)."""
         self._num_rows()
         a = self.state
         b = a.copy()
@@ -883,10 +891,11 @@ class Matrix:
         return self._push(b, op, ", ".join(f"R{d + 1} += k·R{s_ + 1}" for d, s_, _ in ops))
 
     def rref(self, columns: int | None = None, group: bool = False, pivots: bool = True) -> list:
-        """Gauss–Jordan elimination to reduced row echelon form, as row operations (exact with Fractions): for
-        each pivot column a swap if needed, a scaling to 1, then the other rows cleared (one animation each, or
-        one per column with ``group``). ``columns``: reduce only the first that many (for [A | I]). Lit pivots
-        turn sky. Returns the animations, to play one by one."""
+        r"""Gauss–Jordan elimination to reduced row echelon form, as row operations (exact with Fractions).
+
+        For each pivot column: a swap if needed, a scaling to 1, then the other rows cleared (one animation each, or one
+        per column with ``group``). ``columns`` reduces only the first that many (for $[A \mid I]$). Lit pivots turn
+        sky. Returns the animations, to play one by one."""
         self._num_rows()
         n, m = self.shape
         cols = m if columns is None else columns
@@ -926,9 +935,11 @@ class Matrix:
         return steps
 
     def inverse(self, group: bool = False) -> list:
-        """The inverse by Gauss–Jordan on [A | I]: the identity slides in beside A, row operations reduce the
-        left block to I, and the right block, A⁻¹, slides out alone. Returns the animations (exact for integer
-        matrices); raises ValueError for a singular matrix."""
+        r"""The inverse by Gauss–Jordan elimination on the augmented matrix, played step by step.
+
+        The identity slides in beside $A$ to make $[A \mid I]$, row operations reduce the left block to $I$, and the
+        right block, $A^{-1}$, slides out alone. Returns the animations (exact for integer matrices); raises ValueError
+        for a singular matrix."""
         self._num_rows()
         n, m = self.shape
         if n != m:
@@ -943,7 +954,7 @@ class Matrix:
 
     # ------------------------------------------------------------ shape changes
     def transpose(self, arc: float = 55.0) -> Animation:
-        """Entries fly across the diagonal to (j, i); the brackets reshape."""
+        """Entries fly across the diagonal to $(j, i)$; the brackets reshape."""
         a = self.state
         n, m = a.shape
         b = _State([[a.rows[i][j].copy() for i in range(n)] for j in range(m)], None)
@@ -989,7 +1000,7 @@ class Matrix:
         return self._push(b, _Op("resize", a, b, style="fade"), "remove column")
 
     def augment(self, B, bar: bool = True) -> Animation:
-        """[A | B]: B's columns slide in on the right behind a bar."""
+        r"""Augment with ``B`` to make $[A \mid B]$: the columns of $B$ slide in on the right behind a bar."""
         a = self.state
         n, m = a.shape
         rows = self._rows(B)
@@ -1003,7 +1014,7 @@ class Matrix:
         return self._push(b, op, "augment")
 
     def take_columns(self, j0: int, j1: int) -> Animation:
-        """Keep columns j0 … j1 − 1 (the rest fade out, the kept ones slide into place)."""
+        r"""Keep columns $j_0, \dots, j_1 - 1$ (the rest fade out, the kept ones slide into place)."""
         a = self.state
         b = _State([[c.copy() for c in r[j0:j1]] for r in a.rows], None)
         return self._push(b, _Op("take", a, b, style="fade"), "take columns")
@@ -1053,7 +1064,7 @@ def _open_rows(pairs):
 
 
 def _ghost_rows(ghosts):
-    """k·(row src) as a row of small lilac copies: they fly from row src into the room under row dst, then rise
+    """$k$ times row src as a row of small lilac copies: they fly from row src into the room under row dst, then rise
     into it as its entries pop to their sums."""
     def overlay(m, op, u, L, painter):
         t = T()

@@ -1,7 +1,10 @@
-"""Molecular trajectories: many frames of one molecule (molecular dynamics, a scan, conformers, a vibration), read
-from a multi-frame XYZ, a multi-model PDB, a multi-conformer SDF or an MD file (DCD, XTC, TRR, with a topology: see
-:mod:`~splinx.chem.mdfiles`), or given as molecules or an array, and played
-smoothly as a function of u in [0, 1]::
+r"""Molecular trajectories, many frames of one molecule played smoothly as an animation.
+
+A trajectory is a molecular dynamics run, a scan, a set of conformers or a vibration: the same atoms in many
+positions. It is read from a multi-frame XYZ, a multi-model PDB, a multi-conformer SDF or an MD file (DCD, XTC,
+TRR, with a topology: see :mod:`~splinx.chem.mdfiles`), or given as molecules or an array, and played smoothly as
+a function of $u \in [0, 1]$. Use it to show motion in a figure or a video, alone or inside a :class:`World`;
+proteins and folding runs build on the same frames::
 
     tr = chem.trajectory("butane.xyz", align=True, smooth=1.5)   # Kabsch onto frame 0, Gaussian over 1.5 frames
     tr.frame(10)                 # frame 10 as a Molecule (the bonds of frame 0)
@@ -10,13 +13,14 @@ smoothly as a function of u in [0, 1]::
     sx.play(tr, duration=8)      # linear in time unless tr.ease is set
     w.add(tr, period=8)          # in a chem.World: plays over and over (World.add_trajectory)
 
-Bonds are perceived once, from frame 0 (atoms closer than their covalent radii + 0.4 Å, as for molecules), or come
+Bonds are perceived once, from frame 0 (atoms closer than the sum of their covalent radii plus 0.4 Å, as for
+molecules), or come
 from the file (an SDF's bonds and orders, a PDB's CONECT records): the bond graph is the same in every frame, so a
 trajectory shows motion, not chemistry (no bonds break or form). The framing (centre and extent) is fixed over all
 frames, so the picture neither jumps nor breathes. ``align`` turns every frame rigidly onto frame 0 (Kabsch, over
-the heavy atoms; "all": every atom; a list of atom indices: those held still), removing the tumbling and drift of a free molecule; ``smooth`` (frames, a
-Gaussian's σ, after the alignment) removes the fastest jitter, e.g. bond vibrations that a coarsely saved MD
-trajectory aliases. ``loop=True``: the last frame runs back into the first (a vibration, a periodic scan).
+the heavy atoms; "all": every atom; a list of atom indices: those held still), removing the tumbling and drift of a
+free molecule; ``smooth`` (a Gaussian's $\sigma$ in frames, after the alignment) removes the fastest jitter, for
+example bond vibrations that a coarsely saved MD trajectory aliases. ``loop=True``: the last frame runs back into the first (a vibration, a periodic scan).
 """
 from __future__ import annotations
 
@@ -163,7 +167,7 @@ def _align(X: np.ndarray, use: np.ndarray) -> np.ndarray:
 
 
 def _gauss(X: np.ndarray, sigma: float, loop: bool) -> np.ndarray:
-    """X (F, …) smoothed along the frames by a Gaussian of σ = ``sigma`` frames (wrapped when it loops)."""
+    r"""X (F, …) smoothed along the frames by a Gaussian of $\sigma$ = ``sigma`` frames (wrapped when it loops)."""
     F = len(X)
     if sigma <= 0 or F < 3:
         return X
@@ -185,9 +189,11 @@ def _gauss(X: np.ndarray, sigma: float, loop: bool) -> np.ndarray:
 
 
 class Trajectory(Animation):
-    """Frames of one molecule (see the module): ``elements``, ``frames`` (F, n, 3) Å after ``align`` / ``smooth``
-    (``raw``: as read), ``bonds`` / ``orders`` (frame 0's), ``molecule`` (frame 0 as a Molecule), ``comments`` (one
-    per frame, e.g. an XYZ file's), ``len(tr)`` frames. ``interp``: "cubic" (Catmull–Rom: through every frame with
+    """Frames of one molecule with fixed bonds, played smoothly and drawn where it was placed.
+
+    See the module. ``elements``; ``frames`` (F, n, 3) Å after ``align`` / ``smooth`` (``raw``: as read);
+    ``bonds`` / ``orders`` (frame 0's); ``molecule`` (frame 0 as a Molecule); ``comments`` (one per frame, for
+    example an XYZ file's); ``len(tr)`` frames. ``interp``: "cubic" (Catmull–Rom: through every frame with
     a continuous velocity) or "linear"; ``loop``: the last frame runs back into the first.
 
     Played (``sx.play(tr, duration=…)``) it draws itself where :meth:`place` put it (default: the square (20, 20,
@@ -250,7 +256,7 @@ class Trajectory(Animation):
 
     # -------------------------------------------------------- frames and in between
     def u(self, i: float) -> float:
-        """The u at which frame i is shown exactly."""
+        """The value of u at which frame i is shown exactly."""
         F = len(self)
         return float(i) / F if self.loop else (float(i) / (F - 1) if F > 1 else 0.0)
 
@@ -358,16 +364,18 @@ def _md_source(source, topology, stride, select, start, stop):
 def trajectory(source, elements=None, bonds=None, orders=None, align=False, smooth: float = 0.0,
                loop: bool = False, interp: str = "cubic", name: str | None = None, topology=None,
                stride: int = 1, select: str | None = None, start: int = 0, stop: int | None = None) -> Trajectory:
-    """A :class:`Trajectory` (see the module) from ``source``: a path or the text of a multi-frame XYZ, a
-    multi-model PDB (MODEL / ENDMDL; CONECT bonds) or a multi-record SDF (its bonds and orders), a list of
-    Molecules with the same atoms, or an array (F, n, 3) of frames with ``elements``; or an MD trajectory file
-    (DCD, XTC, TRR: :mod:`~splinx.chem.mdfiles`) with its ``topology`` (a PDB / mmCIF / GRO path, a PDB ID or a
-    :class:`~splinx.chem.Protein` of the same atoms), read from frame ``start`` to ``stop`` every ``stride``
-    frames, only the atoms ``select`` (a :meth:`Protein.select <splinx.chem.Protein.select>` query, e.g.
-    ``"protein and not element H"``). ``bonds`` / ``orders`` replace the perceived ones; ``align`` (True /
-    "heavy", "all" or atom indices, at least 3): every frame turned onto frame 0 (Kabsch) over those atoms;
-    ``smooth``: Gaussian σ in frames; ``loop``: the last frame runs back into the first; ``interp``: "cubic" or
-    "linear"."""
+    r"""Reads or builds a :class:`Trajectory` from a file, its text, a list of molecules or an array of frames.
+
+    ``source`` is a path or the text of a multi-frame XYZ, a multi-model PDB (MODEL / ENDMDL; CONECT bonds) or a
+    multi-record SDF (its bonds and orders), a list of Molecules with the same atoms, or an array (F, n, 3) of
+    frames with ``elements``. It may also be an MD trajectory file (DCD, XTC, TRR: :mod:`~splinx.chem.mdfiles`)
+    with its ``topology`` (a PDB / mmCIF / GRO path, a PDB ID or a :class:`~splinx.chem.Protein` of the same
+    atoms), read from frame ``start`` to ``stop`` every ``stride`` frames, only the atoms ``select`` (a
+    :meth:`Protein.select <splinx.chem.Protein.select>` query, for example ``"protein and not element H"``).
+
+    ``bonds`` / ``orders`` replace the perceived ones; ``align`` (True / "heavy", "all" or atom indices, at least
+    3): every frame turned onto frame 0 (Kabsch) over those atoms; ``smooth``: Gaussian $\sigma$ in frames;
+    ``loop``: the last frame runs back into the first; ``interp``: "cubic" or "linear". See the module."""
     from .mdfiles import FORMATS, TrajectoryFile
     if isinstance(source, TrajectoryFile) or (isinstance(source, (str, os.PathLike)) and "\n" not in str(source)
                                               and os.path.splitext(str(source))[1].lower() in FORMATS):

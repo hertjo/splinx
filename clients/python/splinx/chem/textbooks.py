@@ -1,19 +1,24 @@
-"""Textbook reactions, bundled (no network): each a reaction drawn the way textbooks draw it, with its
-electron-pushing arrows, ready to show and to play::
+r"""Textbook reactions with their curly-arrow mechanisms, bundled so they work without a network connection.
+
+Each entry is a reaction drawn the way textbooks draw it, with its electron-pushing arrows, ready to show on a
+slide and to play as an animation. They combine the reactions module (the scheme), the mechanism module (the
+arrows) and the bundled molecules, and are a quick way to see what the pack can do with a mechanism::
 
     sn2 = chem.textbook("sn2").place(20, 60, 560)
-    sn2.play()                         # the arrows draw in, hold, then the reaction (with its transition state)
+    sn2.play()                         # the arrows draw in, hold, then the reaction plays with its transition state
 
-* ``"sn2"``: hydroxide + bromomethane → methanol + bromide. Hydroxide comes in from the back of the carbon, opposite
-  the bromine; its lone pair attacks the carbon while the C–Br bond's pair leaves to bromine. The transition
-  state is held in brackets (‡, partial bonds dashed, δ− on O and Br) and the three C–H bonds flip like an
-  umbrella (the Walden inversion: the wedge and hash change sides).
-* ``"diels-alder"``: butadiene (s-cis) + ethylene → cyclohexene. Three arrows round the ring: ethylene's π bond to
-  C1, C1=C2's π bond into C2–C3, C3=C4's π bond to the far ethylene carbon.
-* ``"acid-base"``: acetic acid + hydroxide → acetate + water. Hydroxide's lone pair takes the acid's proton; the O–H
-  bond's pair stays on oxygen.
-* ``"esterification"``: Fischer esterification, acetic acid + ethanol ⇌ ethyl acetate + water (H₂SO₄, heat): the
-  scheme, with the atom mapping the labelling experiments found (the ester's oxygen is ethanol's).
+* ``"sn2"``: hydroxide + bromomethane $\rightarrow$ methanol + bromide. Hydroxide comes in from the back of the
+  carbon, opposite the bromine; its lone pair attacks the carbon while the C–Br bond's pair leaves to bromine. The
+  transition state is held in brackets ($\ddagger$, partial bonds dashed, $\delta^-$ on O and Br) and the three
+  C–H bonds flip like an umbrella (the Walden inversion: the wedge and hash change sides).
+* ``"diels-alder"``: butadiene (s-cis) + ethylene $\rightarrow$ cyclohexene. Three arrows run round the ring:
+  ethylene's $\pi$ bond to C1, the C1=C2 $\pi$ bond into C2–C3, and the C3=C4 $\pi$ bond to the far ethylene
+  carbon.
+* ``"acid-base"``: acetic acid + hydroxide $\rightarrow$ acetate + water. Hydroxide's lone pair takes the acid's
+  proton; the O–H bond's pair stays on oxygen.
+* ``"esterification"``: Fischer esterification, acetic acid + ethanol $\rightleftharpoons$ ethyl acetate + water
+  ($\mathrm{H_2SO_4}$, heat). The scheme carries the atom mapping the labelling experiments found: the ester's
+  oxygen is ethanol's.
 """
 from __future__ import annotations
 
@@ -35,15 +40,17 @@ def _at(deg: float, r: float = 1.0) -> tuple:
 
 
 def _drawn(name: str, xy: dict, wedges: dict | None = None) -> Molecule:
-    """A bundled molecule drawn by hand (:meth:`Molecule.with_drawing`): ``wedges`` {(narrow, wide): 1 solid |
-    6 hashed}."""
+    """A bundled molecule drawn by hand (:meth:`Molecule.with_drawing`), with ``wedges`` as
+    ``{(narrow, wide): 1 for solid or 6 for hashed}``."""
     return example(name).with_drawing(xy, wedges or {})
 
 
 class Mechanism:
-    """A textbook reaction: ``reaction`` (a :class:`~splinx.chem.Reaction`), its curly ``arrows``, whether it
-    holds its transition state (``ts``) and how it is placed by default. ``place`` / ``draw`` like a reaction's
-    (the arrows drawn on the reactants); ``play()`` adds the whole story to the animation."""
+    """A textbook reaction together with its curly arrows, placed and played like a reaction.
+
+    Attributes: ``reaction`` (a :class:`~splinx.chem.Reaction`), its curly ``arrows``, whether it holds its
+    transition state (``ts``) and how it is placed by default. ``place`` and ``draw`` work like a reaction's, with the
+    arrows drawn on the reactants; ``play()`` adds the whole sequence to the animation."""
 
     def __init__(self, name: str, rxn, arrows: list, look: dict, ts: bool = False, text: str = ""):
         self.name, self.reaction, self.arrows, self.ts, self.text = name, rxn, arrows, ts, text
@@ -82,8 +89,9 @@ class Mechanism:
         return self.reaction.unfold(which, keep_scheme=keep_scheme, **kw)
 
     def play(self, arrows: float = 0.8, hold: float = 1.6, react: float = 5.0, end: float = 1.0):
-        """Add the story to the animation (``sx.play``): the reactants, each curly arrow drawn in (``arrows``
-        s), a ``hold`` to read them, the arrows fading as the reaction plays (``react`` s), a last hold."""
+        """Add the whole sequence to the animation (``sx.play``): the reactants, each curly arrow drawn in
+        (``arrows`` seconds), a ``hold`` to read them, the arrows fading as the reaction plays (``react`` seconds), and a
+        last hold."""
         rxn = self.reaction
         _d.add(rxn.before)
         for a in self.arrows:
@@ -96,8 +104,9 @@ class Mechanism:
 
 
 def textbook(name: str) -> Mechanism:
-    """A bundled textbook reaction with its mechanism: "sn2", "diels-alder", "acid-base" or "esterification"
-    (see :mod:`splinx.chem.textbooks`)."""
+    """A bundled textbook reaction with its mechanism, by name.
+
+    The names are "sn2", "diels-alder", "acid-base" and "esterification"; :mod:`splinx.chem.textbooks` describes each."""
     key = name.lower().replace("_", "-").replace(" ", "-")
     key = {"sn-2": "sn2", "dielsalder": "diels-alder", "fischer": "esterification",
            "fischer-esterification": "esterification", "acid-base-reaction": "acid-base"}.get(key, key)

@@ -1,4 +1,9 @@
-"""Animations as a function of time, exported three ways from one scene.
+"""Animations as a function of time, exported in several formats from one scene.
+
+An :class:`Anim` wraps a scene, either a function that draws one moment or a timeline built with ``sx.play`` and
+``sx.wait``, and renders it as PDF frames, videos, animated images, a web player or slides. The app's Script panel
+and its Export button use the same class, so a script exports the same way from the app, the command line and the
+MCP tools.
 
     a = sx.Anim("wave", 300, 160, scene=lambda t: sx.poly(curve(t), stroke="#0500b5", fill=None), duration=4, fps=30)
     a.frames()        # wave-1.pdf … wave-120.pdf (slides)
@@ -6,30 +11,30 @@
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
     a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
 
-Export mode: when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
+In export mode, when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
 tool run the Script panel's script that way), :meth:`Anim.preview` renders the export instead — ``{"format":
 "mp4"|"gif"|"webp"|"frames"|"mov"|"webm", "width" or "scale", "fps", "bg": "document"|"transparent"|"#rrggbb",
-"path", "name", "workers", "keep_background"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
-nothing, so exporting never means editing the script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
+"path", "name", "workers", "keep_background"}`` — and the script's own
+``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write nothing, so exporting never means editing the
+script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
 
-Transparent video: ``mov`` is ProRes 4444 with an alpha channel (yuva444p10le, for editors: Final Cut, Premiere,
-Resolve, After Effects), ``webm`` is VP9 with alpha (yuva420p, for browsers); ``frames`` (or :meth:`Anim.pngs`) are
-RGBA PNGs. With ``bg="transparent"`` (their default) only the art is opaque: a backdrop from ``sx.background`` is
-left out too (``keep_background``: keep it), so the video lays over other footage.
+For transparent video, ``mov`` is ProRes 4444 with an alpha channel (yuva444p10le, for video editors), ``webm`` is
+VP9 with alpha (yuva420p, for browsers); ``frames`` (or :meth:`Anim.pngs`) are RGBA PNGs. With ``bg="transparent"``
+(their default) only the art is opaque; a backdrop from ``sx.background`` is left out too (``keep_background``: keep
+it), so the video lays over other footage.  The headless stills spec ``{"format": "stills", "frames": [1, 120, 240]
+(or "count": 12, spread evenly), "path": folder, "sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only
+the chosen frames as PNGs (into ``path``) and/or one contact sheet of them (``sheet``), without the app; ``python -m
+splinx render script.py …`` runs a script that way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet
+``<OUT>/<name>-sheet.png``. ``{"format": "profile", "frames" or "count", "scale"}`` times the frames instead
+(:mod:`splinx.anim.profiler`, ``python -m splinx profile``).
 
-Headless stills: ``{"format": "stills", "frames": [1, 120, 240] (or "count": 12, spread evenly), "path": folder,
-"sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only the chosen frames as PNGs (into ``path``) and/or
-one contact sheet of them (``sheet``), without the app; ``python -m splinx render script.py …`` runs a script that
-way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet ``<OUT>/<name>-sheet.png``. ``{"format": "profile",
-"frames" or "count", "scale"}`` times the frames instead (:mod:`splinx.anim.profiler`, ``python -m splinx profile``).
-
-``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
-(``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
+``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives. Its argument $t$ runs over
+$[0, 1)$ for a loop (``loop=True``, the default, so the last frame leads back into the first) or $[0, 1]$ otherwise.
 
 The web export records the drawing calls instead of rendering pixels. Each *slot* (the n-th shape of a frame) is
 either static (the same in every frame: stored once), interpolable (the same path structure in every frame, only
 numbers change: stored as numbers per key frame, and the player interpolates between key frames, so playback is as
-smooth as the display) or stepped (stored per frame). Fills, strokes, widths, dashes and opacity are kept.
+smooth as the display), or stepped (stored per frame). Fills, strokes, widths, dashes and opacity are kept.
 """
 from __future__ import annotations
 
@@ -64,7 +69,7 @@ _EXPORTING = False
 
 
 def export_spec() -> dict | None:
-    """The export the app asks for in ``$SPLINX_EXPORT`` (None: not export mode)."""
+    """Return the export the app asks for in ``$SPLINX_EXPORT``, or None outside export mode."""
     raw = os.environ.get(EXPORT_ENV, "").strip()
     if not raw:
         if os.environ.get(HEADLESS_ENV, "").strip() not in ("", "0"):
@@ -350,23 +355,25 @@ def _split(d: str):
 
 
 class Anim:
-    """An animation of ``scene(t)``. ``scene`` may be a :class:`~splinx.transitions.Sequence` (default: the
+    """An animation of a scene, which draws one moment for each time, ready to preview and export.
+
+    ``scene`` is a function ``scene(t)``, or a :class:`~splinx.transitions.Sequence` (default: the
     sequence ``sx.play`` / ``sx.wait`` build); then ``duration`` defaults to the sequence's and ``loop`` to False.
     Otherwise ``duration`` defaults to 4 s and ``loop`` to True.
 
-    ``slides``: where slides begin, for a scene that isn't a sequence (a sequence marks them with ``sx.slide``):
-    seconds, or ``{"at": seconds, "label", "loop"}`` each.
+    ``slides`` says where slides begin, for a scene that isn't a sequence (a sequence marks them with ``sx.slide``),
+    as seconds, or ``{"at": seconds, "label", "loop"}`` each.
 
-    ``audio``: a soundtrack under the whole animation (a file's path, or ``{"path", "start", "volume", "offset"}``
+    ``audio`` is a soundtrack under the whole animation (a file's path, or ``{"path", "start", "volume", "offset"}``
     each of several), mixed with the sequence's ``sx.sound`` and ``sx.voiceover`` clips into the audio track of
     MP4, MOV and WebM exports (see :attr:`sounds`).
 
-    ``captions``: the voiceovers' text (see :attr:`captions`) drawn on the frames, at the bottom, while each is
+    ``captions`` draws the voiceovers' text (see :attr:`captions`) on the frames, at the bottom, while each is
     spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Either way MP4, MOV and WebM exports
     carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them.
 
-    ``motion_blur``: the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter):
-    exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on
+    ``motion_blur`` is the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter).
+    Exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on
     film. The app's timeline shows the frames sharp (it keeps one moment per frame)."""
 
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
@@ -398,8 +405,9 @@ class Anim:
 
     @property
     def sounds(self) -> list[dict]:
-        """Every sound the exports mix: the ``audio`` soundtrack and the sequence's ``sx.sound`` / ``sx.voiceover``
-        clips, as ``{"path", "start", "end", "volume", "offset", "text"}`` (seconds)."""
+        """Every sound the exports mix, from the ``audio`` soundtrack and the sequence's sound and voiceover clips.
+
+        Each is ``{"path", "start", "end", "volume", "offset", "text"}`` (seconds)."""
         own = self.scene.sounds if isinstance(self.scene, transitions.Sequence) else []
         clips = [{**c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"])}
                  for c in self._audio]
@@ -436,8 +444,9 @@ class Anim:
 
     @property
     def captions(self) -> list[dict]:
-        """``[{"start", "end", "text"}]`` (seconds): what the voiceovers say (their ``text``), each long line cut
-        into cues of at most two lines of about 42 characters, timed by their share of the line's length."""
+        """The timed text of what the voiceovers say, as cues ``[{"start", "end", "text"}]`` in seconds.
+
+        Each long line is cut into cues of at most two lines of about 42 characters, timed by their share of the line's length."""
         cues = []
         for c in self.sounds:
             if c.get("text"):
@@ -445,11 +454,11 @@ class Anim:
         return cues
 
     def srt(self, path: str | None = None) -> str:
-        """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default); returns the path."""
+        """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default) and return the path."""
         return self._write_captions(path, "srt")
 
     def vtt(self, path: str | None = None) -> str:
-        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default); returns the path."""
+        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default) and return the path."""
         return self._write_captions(path, "vtt")
 
     def _write_captions(self, path, fmt):
@@ -460,8 +469,9 @@ class Anim:
         return path
 
     def draw_frame(self, t: float):
-        """Draw the moment ``t`` (in [0, 1]) of the animation: its scene, and the caption spoken then when
-        ``captions`` burns them in."""
+        r"""Draw the moment ``t`` of the animation, with $t \in [0, 1]$.
+
+        This draws its scene, and the caption spoken then when ``captions`` burns them in."""
         self.scene(t)
         if self._burn is not None:
             sec = t * self.duration
@@ -498,7 +508,9 @@ class Anim:
             prep(self.W, self.H)
 
     def slides_at(self, n: int | None = None) -> list[dict]:
-        """The slides (see :attr:`slides`) with frames counted for ``n`` frames (default duration × fps)."""
+        """Return the slides (see :attr:`slides`) with frames counted for ``n`` frames.
+
+        ``n`` defaults to the duration times the frame rate."""
         n = n or self.n_frames()
         dur = self.duration
         if self._marks is not None:
@@ -509,8 +521,10 @@ class Anim:
 
     @property
     def slides(self) -> list[dict]:
-        """``[{"label", "start", "end", "start_frame", "hold_frame", "loop"}]``: the slides of the animation
-        (seconds, and frames 1-based of duration × fps); empty when none are marked."""
+        """The slides of the animation, empty when none are marked.
+
+        Each is ``{"label", "start", "end", "start_frame", "hold_frame", "loop"}``, in seconds and in frames
+        counted from 1, of as many frames as the duration times the frame rate."""
         return self.slides_at()
 
     def _deck(self, n: int | None = None) -> list[dict]:
@@ -524,7 +538,7 @@ class Anim:
         return max(2, int(round(self.duration * (fps or self.fps))))
 
     def t(self, k: int, n: int) -> float:
-        """Time of frame k (1-based) of n."""
+        """Return the time of frame ``k`` of ``n``, counted from 1."""
         return (k - 1) / n if self.loop else (k - 1) / (n - 1)
 
     def _folder(self):
@@ -532,9 +546,12 @@ class Anim:
 
     # ---------------------------------------------------------------- the app's timeline
     def preview(self, n: int | None = None) -> int | None:
-        """In :func:`splinx.draw.live` mode (the app's Script panel), draw every frame into the app's document
+        """Draw every frame into the app's timeline so it can be scrubbed and played, in live mode only.
+
+        In :func:`splinx.draw.live` mode (the app's Script panel), every frame is drawn into the app's document
         ``name`` so the panel's timeline can scrub through them instantly (play, pause, loop) without running the
-        script again; returns the number of frames (default ``duration × fps``, at most :data:`MAX_PREVIEW_FRAMES`).
+        script again. Returns the number of frames (by default the duration times the frame rate, at most
+        :data:`MAX_PREVIEW_FRAMES`).
         Outside live mode, or with an app that has no timeline, it does nothing and returns None.
 
         :meth:`frames`, :meth:`mp4` and :meth:`web` call it first in live mode, so an animation script shows its
@@ -664,7 +681,7 @@ class Anim:
 
     # ---------------------------------------------------------------- the app's export
     def export(self, spec: dict) -> str:
-        """Render the export ``spec`` asks for (export mode; see the module docs) and report it on stdout."""
+        """Render the export ``spec`` asks for in export mode (see the module docs) and report it on stdout."""
         global _EXPORTING
         fmt = str(spec.get("format") or "mp4").lower()
         if fmt not in FORMATS:
@@ -814,14 +831,17 @@ class Anim:
 
     # ---------------------------------------------------------------- timing
     def profile(self, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True):
-        """Time frames (``frames`` or ``count`` spread evenly; default every frame), split into python / engine /
-        raster, with each frame's shape count; returns a :class:`~splinx.anim.profiler.Profile` (``print(p)``)."""
+        """Time the animation's frames, split into python, engine and raster time, with each frame's shape count.
+
+        The frames are ``frames``, or ``count`` spread evenly, by default every frame. Returns a :class:`~splinx.anim.profiler.Profile` (``print(p)``)."""
         from .profiler import profile_anim
         return profile_anim(self, frames, count, scale, fps, raster)
 
     # ---------------------------------------------------------------- PDFs
     def frames(self, n: int | None = None, workers: int = 1, check=False):
-        """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
+        """Write the frames as PDFs ``<name>-1.pdf`` to ``<name>-n.pdf``, via :func:`splinx.draw.frames`.
+
+        ``n`` defaults to the duration times the frame rate."""
         if self._skip():
             return []
         self._auto_preview()
@@ -853,8 +873,9 @@ class Anim:
         return min(1.0, max(0.0, sec / self.duration)) if self.duration > 0 else 0.0
 
     def keyframes(self, path: str | None = None, which="ends", per_slide: bool = False):
-        """The slides as one PDF, a page (an artboard) per slide showing the moment it holds: ``which="ends"``
-        (default: each slide's last frame, as a talk shows it), ``"starts"``, or a list of seconds. Without
+        """Write the slides as one PDF, with a page (an artboard) per slide showing the moment it holds.
+
+        ``which`` is ``"ends"`` (the default: each slide's last frame, as a talk shows it), ``"starts"``, or a list of seconds. Without
         marked slides, the end of the animation. Written to ``path`` (default ``<OUT>/<name>-keyframes.pdf``);
         returns it. ``per_slide=True`` (also the fallback if the multi-page document can't be made) writes
         ``<name>-slide-1.pdf …`` instead and returns their paths."""
@@ -887,17 +908,20 @@ class Anim:
     def beamer(self, dir: str, base: str | None = None, width: str = r"\linewidth", fps: float | None = None,
                height=False, overlays: str = "boundaries", stops: bool = True, tex_dir: str | None = None,
                workers: int = 1) -> dict:
-        r"""Frames for a Beamer deck's ``\janim`` macro: ``<dir>/<base>-1.pdf … <base>-n.pdf`` (every frame at
+        r"""Write the frames, slide data and TeX call for a Beamer deck's ``\janim`` macro.
+
+        The files are ``<dir>/<base>-1.pdf … <base>-n.pdf`` (every frame at
         ``fps``, default the animation's), ``<dir>/<base>.slides.json`` (the slides and frame numbers) and
         ``<dir>/<base>-slides.tex``, the call to put in a frame (``\input{figs/<base>-slides}``)::
 
             \janim[\linewidth]{figs/base}{n}{30 stops=…}{1,…,n}
 
         The key frames are the slide boundaries (``overlays="boundaries"``: overlay 1 is frame 1, overlay
-        k + 1 the end of slide k) or the slides' ends (``"slides"``: overlay k is slide k); the .tex has the
-        other as a comment. A looping slide's overlay shows the middle of its loop (it ends where it began). ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument,
-        which a deck's web build reads to pause there. ``height``: fit by height (``\janimh``; True for
-        ``\textheight`` or a TeX length). ``tex_dir``: the folder as the deck names it (default the last part of
+        $k + 1$ the end of slide $k$) or the slides' ends (``"slides"``: overlay $k$ is slide $k$); the .tex has
+        the other as a comment. A looping slide's overlay shows the middle of its loop (it ends where it began).
+        ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument, which a deck's web
+        build reads to pause there. ``height`` fits by height (``\janimh``; True for ``\textheight`` or a TeX
+        length). ``tex_dir`` is the folder as the deck names it (default the last part of
         ``dir``, e.g. ``figs``). Returns the manifest."""
         if self._skip():
             return {}
@@ -1007,7 +1031,9 @@ class Anim:
 
     def mp4(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
             workers: int = 1, crf: int = 18) -> str:
-        """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
+        """Render every frame with the engine and encode an H.264 MP4.
+
+        Frames are ``scale`` times the size in pt, in pixels."""
         if self._skip():
             return ""
         if not shutil.which("ffmpeg"):
@@ -1050,8 +1076,10 @@ class Anim:
 
     def gif(self, path: str | None = None, fps: int | None = None, scale: float = 1.0, bg: str = "#ffffff",
             workers: int = 1, colors: int = 128) -> str:
-        """Render every frame with the engine and write an animated GIF (Pillow; one palette of ``colors`` for
-        all frames, so colours don't flicker); loops when the animation does."""
+        """Render every frame with the engine and write an animated GIF.
+
+        Written with Pillow, with one palette of ``colors`` for all frames so colours don't flicker; it loops when
+        the animation does."""
         if self._skip():
             return ""
         self._silent_note("GIF")
@@ -1077,8 +1105,9 @@ class Anim:
 
     def webp(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
              workers: int = 1, quality: int = 80, lossless: bool = False) -> str:
-        """Render every frame with the engine and write an animated WebP (Pillow): ``quality`` 0–100 (lossy) or
-        ``lossless``. Loops when the animation does."""
+        """Render every frame with the engine and write an animated WebP with Pillow.
+
+        ``quality`` runs from 0 to 100 (lossy), or set ``lossless``. It loops when the animation does."""
         if self._skip():
             return ""
         self._silent_note("WebP")
@@ -1097,8 +1126,9 @@ class Anim:
     # ---------------------------------------------------------------- with an alpha channel
     def pngs(self, folder: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
              workers: int = 1, keep_background: bool | None = None) -> str:
-        """Every frame as an RGBA PNG ``<folder>/<name>-00001.png`` … (default folder ``<OUT>/<name>-frames``),
-        transparent unless ``bg``; without ``bg``, ``sx.background`` backdrops are left out (``keep_background``)."""
+        """Write every frame as an RGBA PNG ``<folder>/<name>-00001.png`` and so on.
+
+        The default folder is ``<OUT>/<name>-frames``. Frames are transparent unless ``bg`` is given; without ``bg``, ``sx.background`` backdrops are left out (``keep_background``)."""
         if self._skip():
             return ""
         self._auto_preview()
@@ -1111,8 +1141,10 @@ class Anim:
 
     def mov(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
             workers: int = 1, keep_background: bool | None = None, profile: str = "4444") -> str:
-        """A ProRes 4444 QuickTime movie with an alpha channel (``yuva444p10le``; ``profile="4444xq"`` for the
-        higher rate), transparent unless ``bg``: for laying the animation over footage in a video editor. Without
+        """Write a ProRes 4444 QuickTime movie with an alpha channel, for laying the animation over footage.
+
+        The pixel format is ``yuva444p10le`` (``profile="4444xq"`` for the higher rate), transparent unless ``bg``
+        is given, for laying the animation over footage in a video editor. Without
         ``bg``, ``sx.background`` backdrops are left out (``keep_background=True`` keeps them)."""
         if profile not in ("4444", "4444xq"):
             raise ValueError(f'mov profile must be "4444" or "4444xq", not {profile!r}')
@@ -1122,8 +1154,10 @@ class Anim:
 
     def webm(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
              workers: int = 1, keep_background: bool | None = None, crf: int = 30) -> str:
-        """A VP9 WebM with an alpha channel (``yuva420p``; plays transparent in browsers), transparent unless
-        ``bg``; ``crf`` 0–63 (lower: better). Backdrops as :meth:`mov`."""
+        """Write a VP9 WebM with an alpha channel, which plays transparent in browsers.
+
+        The pixel format is ``yuva420p``, transparent unless ``bg`` is given; ``crf`` runs from 0 to 63 (lower is
+        better). Backdrops are handled as in :meth:`mov`."""
         args = ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", str(int(crf)), "-auto-alt-ref",
                 "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4"]
         return self._alpha_video("webm", args, path, fps, scale, bg, workers, keep_background)
@@ -1160,7 +1194,9 @@ class Anim:
 
     # ---------------------------------------------------------------- web
     def record(self, n: int) -> list[list[dict]]:
-        """The drawing calls of n key frames, as path ops (and image ops, ``{"img": index, "r": [x, y, w, h]}``)."""
+        """Record the drawing calls of ``n`` key frames as path operations and image operations.
+
+        An image operation is ``{"img": index, "r": [x, y, w, h]}``."""
         return self._record_web(n)[0]
 
     def _record_web(self, n: int):
@@ -1182,17 +1218,17 @@ class Anim:
 
     def web(self, path: str | None = None, keyframes: int | None = None, lerp: bool = True, bg: str | None = None,
             title: str | None = None, slides: bool = False, max_images_mb: float = 40.0, deck=None) -> str:
-        """A standalone HTML canvas player (and its JSON) for the animation, working offline.
+        """Write a standalone HTML canvas player (and its JSON) for the animation, working offline.
 
-        ``keyframes`` (default duration × fps) is how many moments are recorded; with ``lerp`` the player
+        ``keyframes`` (by default the duration times the frame rate) is how many moments are recorded; with ``lerp`` the player
         interpolates the numbers of slots whose path structure stays the same, so even few key frames play
         smoothly. Static shapes are stored once. Raster images (``sx.image``: a domain colouring, a density) are
         embedded as PNG data, each distinct image once; when they add up to more than ``max_images_mb`` the
         largest are halved in size until they fit.
 
-        ``slides=True``: a presentation of the slides (``sx.slide``; none marked: the whole animation is one).
-        Each slide plays on → / Space / PageDown / a click and holds its last frame (a ``loop`` slide repeats);
-        ← / PageUp jump back to the slide before's end, Home to the start, End to the last slide, a number then
+        ``slides=True`` makes a presentation of the slides (``sx.slide``; with none marked, the whole animation is
+        one). Each slide plays on the right arrow key, Space, PageDown or a click and holds its last frame (a
+        ``loop`` slide repeats); the left arrow key and PageUp jump back to the end of the slide before, Home to the start, End to the last slide, a number then
         Enter to that slide; F full screen, B blanks the screen. Progress dots below; ``name.html?slide=3`` opens
         on slide 3 (held).
 
@@ -1349,7 +1385,9 @@ def _pick_frames(spec: dict, n: int) -> list:
 
 
 def parse_frames(text: str, n: int) -> list:
-    """"1,120,240", "1-240:30" (every 30th), "last", "-1" (the last) → frame numbers (1-based, of n)."""
+    """Parse a frame selection such as "1,120,240", "1-240:30" (every 30th), "last" or "-1" into frame numbers.
+
+    The numbers count from 1, of ``n`` frames; "-1" is the last."""
     out = []
     for part in str(text).replace(" ", "").split(","):
         if not part:
@@ -1373,7 +1411,9 @@ def parse_frames(text: str, n: int) -> list:
 
 def contact_sheet(images: list, labels: list | None = None, cols: int | None = None, pad: int = 12,
                   bg: str = "#F7F5F2", ink: str = "#6B6878"):
-    """Images in a grid (``cols``, default about square), each with its label under it, as one Pillow image."""
+    """Arrange images in a grid with each label under its image, as one Pillow image.
+
+    ``cols`` defaults to a roughly square grid."""
     from PIL import Image, ImageDraw, ImageFont
     if not images:
         raise ValueError("contact_sheet: no images")

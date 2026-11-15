@@ -1,14 +1,27 @@
-"""Domain colouring: a complex function painted by the phase of its values (the cyclic loop sky → lilac → violet →
-deep → sky), its modulus as contour lines |f| = 2^k (or a shade rising between them), on a plot's window.
+r"""Domain colouring, which paints a complex function by the phase of its values with its modulus as contour lines.
+
+A complex function of a complex variable has a four-dimensional graph; domain colouring shows it in the plane by
+giving every point the colour of the phase of $f(z)$ and drawing the modulus as level lines. Zeros and poles
+appear as points where every colour meets, their order as how often the colours wind round. This module paints
+it on a plot's window, as a raster quick enough for animation or as crisp vector sectors for stills and PDFs.
+The same look is shared with :mod:`~splinx.math.sphere` and :mod:`~splinx.math.series` through
+:func:`colouring`.
 
     P = sx.Plot(0, 0, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
     sm.domain_color(P, lambda z: (z**2 - 1) / (z**2 + 1))      # a raster, quick enough to redraw every frame
     rgb = sm.domain_rgb(P, f, res=1.0)                         # just the pixels (uint8, rows top to bottom)
 
-Phase φ = arg f(z) picks the colour (φ = 0 sky, then lilac, violet, deep counter-clockwise); around a zero of
-order k the loop runs k times counter-clockwise, around a pole k times clockwise. Modulus lines are drawn a constant width in pixels: their
-spacing comes from |∇ log|f|| = |f′/f| (the same as |∇ arg f|, by Cauchy–Riemann), and where they would crowd
-closer than a few pixels (near a zero or a pole) they fade out instead of turning into a smudge.
+The phase $\varphi = \arg f(z)$ picks the colour on the cyclic loop sky, lilac, violet, deep and back to sky
+($\varphi = 0$ is sky, the others following counter-clockwise). Around a zero of order $k$ the loop runs $k$
+times counter-clockwise, around a pole $k$ times clockwise. The modulus is shown as contour lines
+$\lvert f\rvert = 2^k$ (or a shade rising between them), drawn a constant width in pixels: their spacing comes
+from
+
+$$\bigl\lvert \nabla \log \lvert f\rvert \bigr\rvert = \Bigl\lvert \frac{f'}{f} \Bigr\rvert
+= \lvert \nabla \arg f \rvert$$
+
+(the last equality by Cauchy–Riemann), and where they would crowd closer than a few pixels (near a zero or a
+pole) they fade out instead of turning into a smudge.
 """
 from __future__ import annotations
 
@@ -26,11 +39,17 @@ COLOURING = {"stops": None, "modulus": "lines", "base": 2.0, "line_width": 1.1, 
 
 
 def colouring(**options) -> dict:
-    """A colouring spec to share: ``colouring=sm.colouring(stops=[…], strength=0.3)`` gives domain_color,
-    RiemannSphere, SphereMap and PowerSeriesDisc the same look. The options (any of them; the rest stay each
-    picture's own default): ``stops`` the phase loop's colours (arg 0 the first; default the theme's sky, lilac,
-    violet, deep); ``modulus`` "lines" (|f| = base^k, ``line_width`` px, darkened by ``strength`` 0–1), "shade" or
-    None; ``base``; ``phase_lines`` n lines arg f = 2πk/n; ``brightness`` of the phase colours."""
+    r"""Build a colouring spec that gives several domain-colouring pictures the same look.
+
+    ``colouring=sm.colouring(stops=[…], strength=0.3)`` gives :func:`domain_color`, RiemannSphere, SphereMap and
+    PowerSeriesDisc the same look. Any of the options may be given; the rest stay each picture's own default:
+
+    - ``stops``: the phase loop's colours (argument 0 the first; default the theme's sky, lilac, violet, deep);
+    - ``modulus``: "lines" ($\lvert f\rvert = b^k$ with $b$ = ``base``, ``line_width`` px, darkened by ``strength``
+      from 0 to 1), "shade" or None;
+    - ``base``: the ratio $b$ between neighbouring modulus lines;
+    - ``phase_lines``: $n$ lines $\arg f = 2\pi k/n$;
+    - ``brightness``: of the phase colours."""
     return _norm(options, "colouring")
 
 
@@ -69,7 +88,9 @@ def _norm(spec, where: str) -> dict:
 
 
 def colouring_options(where: str, defaults: dict | None = None, spec=None, **given) -> dict:
-    """All seven options for a picture: ``COLOURING`` ← its own ``defaults`` ← the ``colouring=`` spec ← the
+    """Resolve all seven colouring options for a picture from its defaults, a shared spec and direct options.
+
+    Later sources win: ``COLOURING``, then the picture's own ``defaults``, then the ``colouring=`` spec, then the
     options given directly (those not None; ``modulus=False`` turns the lines off)."""
     out = {**COLOURING, **(defaults or {}), **_norm(spec, where)}
     out.update(_norm({k: v for k, v in given.items() if v is not None}, where))
@@ -104,12 +125,18 @@ def _auto_res() -> float:
 def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", base: float = 2.0,
                line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92,
                stops=None, colouring=None) -> np.ndarray:
-    """The domain colouring of ``f`` over ``P``'s window as an RGB uint8 array (rows top to bottom), ``res``
-    pixels per pt ("auto": 1 while previewing, the render's scale up to 2.5 for a file). ``modulus``: "lines"
-    (|f| = base^k darkened toward the background, ``line_width`` px wide, ``strength`` 0–1), "shade" (a sawtooth
-    brightening from one level to the next), or None. ``phase_lines``: n > 0 adds lines where arg f is a multiple
-    of 2π/n. ``stops``: the phase loop's colours (default the theme's sky, lilac, violet, deep). ``colouring``:
-    a shared spec (:func:`colouring`); options given here that differ from their defaults override it."""
+    r"""Compute the domain colouring of a complex function over a plot's window as an RGB array.
+
+    The result is a uint8 array (rows top to bottom) at ``res`` pixels per pt ("auto": 1 while previewing, the
+    render's scale up to 2.5 for a file). Options:
+
+    - ``modulus``: "lines" ($\lvert f\rvert = b^k$ with $b$ = ``base``, darkened toward the background,
+      ``line_width`` px wide, ``strength`` from 0 to 1), "shade" (a sawtooth brightening from one level to the
+      next), or None;
+    - ``phase_lines``: $n > 0$ adds lines where $\arg f$ is a multiple of $2\pi/n$;
+    - ``stops``: the phase loop's colours (default the theme's sky, lilac, violet, deep);
+    - ``colouring``: a shared spec (:func:`colouring`); options given here that differ from their defaults override
+      it."""
     if colouring is not None:
         own = {"stops": stops, "modulus": modulus, "base": base, "line_width": line_width, "strength": strength,
                "phase_lines": phase_lines, "brightness": brightness}
@@ -133,8 +160,10 @@ def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", b
 
 def colorize(w, modulus: str | None = "lines", base: float = 2.0, line_width: float = 1.1, strength: float = 0.55,
              phase_lines: int = 0, brightness: float = 0.92, stops=None) -> np.ndarray:
-    """Float RGB (0–255) of a 2D array of values ``w`` (one per pixel, neighbours side by side): the phase on the
-    loop (arg 0 sky), modulus lines / shade and phase lines as :func:`domain_rgb` (their widths in pixels)."""
+    """Colour a 2D array of complex values by phase and modulus, as float RGB.
+
+    Returns float RGB (0 to 255) for ``w`` (one value per pixel, neighbours side by side): the phase on the loop
+    (argument 0 sky), with modulus lines or shade and phase lines as in :func:`domain_rgb` (their widths in pixels)."""
     lut = phase_lut(256, stops).astype(np.float32)
     ph = np.angle(w)
     ph[~np.isfinite(ph)] = 0.0
@@ -188,11 +217,13 @@ def _coverage(d, gl, width):
 def domain_color(P, f, mode: str = "raster", res: float | str = "auto", modulus: str | None = "lines",
                  base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0,
                  brightness: float = 0.92, stops=None, name: str = "domain", colouring=None, **vector):
-    """Paint the domain colouring of ``f`` (numpy complex arrays in, out) over ``P``'s window. ``mode="raster"``:
-    one image, smooth (the renderer blends its pixels), quick enough for every frame of an animation (see
-    :func:`domain_rgb` for the options; ``colouring=sm.colouring(…)`` shares them with RiemannSphere, SphereMap
-    and PowerSeriesDisc). ``mode="vector"``: crisp phase sectors as paths, for stills and PDFs (see
-    :func:`domain_color_vector`; ``n=`` sectors). Returns what was placed."""
+    """Paint the domain colouring of a complex function over a plot's window, as a raster or as vector sectors.
+
+    ``f`` takes and returns numpy complex arrays. ``mode="raster"`` gives one image, smooth (the renderer blends its
+    pixels) and quick enough for every frame of an animation (see :func:`domain_rgb` for the options;
+    ``colouring=sm.colouring(…)`` shares them with RiemannSphere, SphereMap and PowerSeriesDisc). ``mode="vector"``
+    gives crisp phase sectors as paths, for stills and PDFs (see :func:`domain_color_vector`; ``n=`` sectors).
+    Returns what was placed."""
     if colouring is not None:
         own = {"stops": stops, "modulus": modulus, "base": base, "line_width": line_width, "strength": strength,
                "phase_lines": phase_lines, "brightness": brightness}
@@ -213,7 +244,7 @@ class _Mesh:
     """A conforming triangle mesh of a plot's window refined where the phase (and the modulus) of f bends: a
     quadtree of square cells, balanced (neighbours differ by one level at most), each leaf a fan of triangles about
     its centre through its corners and the midpoints its finer neighbours share. ``V`` data points, ``F`` triangles
-    (counter-clockwise in data, y up), ``W`` = f(V)."""
+    (counter-clockwise in data, y up), ``W`` $= f(V)$."""
 
     def __init__(self, P, f, n: int = 12, cell: float = 12.0, min_cell: float = 0.35, tol: float = 0.2,
                  base: float = 2.0, modulus: bool = True, max_leaves: int = 150000):
@@ -368,7 +399,8 @@ class _Mesh:
 
 
 def _attrs(M, base):
-    """Vertex attributes x, y, cos φ, sin φ, log_base |f| (zeros and poles: phase 0 vector, log clamped)."""
+    r"""Vertex attributes $x$, $y$, $\cos\varphi$, $\sin\varphi$, $\log_b \lvert f\rvert$ (zeros and poles: phase 0
+    vector, log clamped)."""
     with np.errstate(all="ignore"):
         a = np.abs(M.W)
         u = M.W / a
@@ -380,7 +412,8 @@ def _attrs(M, base):
 
 
 def _half(A, F, B, theta, keep_left=True):
-    """The part of the triangles where Im(e^{−iθ} u) ≥ 0 (arg u within [θ, θ + π]); ``keep_left=False``: ≤ 0."""
+    r"""The part of the triangles where $\operatorname{Im}(e^{-i\theta} u) \ge 0$ ($\arg u \in [\theta, \theta + \pi]$);
+    ``keep_left=False``: $\le 0$."""
     from ..three.iso import clip
     s = A[:, 3] * np.cos(theta) - A[:, 2] * np.sin(theta)
     A2 = np.column_stack([A, s if keep_left else -s])
@@ -397,9 +430,14 @@ def _region_d(M, A, F, B, min_area=0.02):
 
 
 def phase_sectors(P, f, n: int = 12, **mesh):
-    """The exact phase sectors of ``f`` over ``P``'s window: for k = 0 … n−1 the triangles (data points, faces)
-    where arg f ∈ [−π + 2πk/n, −π + 2π(k+1)/n), cut from the refined mesh by two half-planes in the plane of
-    f/|f| (linear on each triangle). Their areas add up to the window's."""
+    r"""Cut a plot's window into the exact regions where a complex function's phase lies in each of n equal sectors.
+
+    For $k = 0, \dots, n - 1$ it returns the triangles (data points, faces) where
+
+    $$\arg f \in \Bigl[-\pi + \frac{2\pi k}{n},\; -\pi + \frac{2\pi (k + 1)}{n}\Bigr),$$
+
+    cut from the refined mesh by two half-planes in the plane of $f/\lvert f\rvert$ (linear on each triangle). Their
+    areas add up to the window's."""
     from ..three.iso import boundary
     M = _Mesh(P, f, n=n, modulus=False, **mesh)
     A = _attrs(M, 2.0)
@@ -504,7 +542,8 @@ def _lines_d(S, box=None):
 
 
 def _modulus_segments(M, A, levels, min_gap):
-    """Contour segments of log|f| at the integer levels (pt), left out where levels crowd closer than ``min_gap`` pt."""
+    r"""Contour segments of $\log \lvert f\rvert$ at the integer levels (pt), left out where levels crowd closer than
+    ``min_gap`` pt."""
     L = A[:, 4]
     V = M.pt(A[:, :2])
     fin = np.isfinite(L[M.F]).all(1)
@@ -543,12 +582,14 @@ def _vec_key(P, f, *opts):
 def domain_color_vector(P, f, n: int = 12, modulus: str | None = "lines", base: float = 2.0, stops=None,
                         line_width: float = 0.6, line_opacity: float = 55.0, min_gap: float = 2.5, cache: bool = True,
                         **mesh) -> dict:
-    """The domain colouring of ``f`` as vector paths (crisp at any zoom, for stills and PDFs): ``n`` phase sectors,
-    each the colour of its middle phase, painted as wedges arg f ∈ [θ_k, …) one over the other, each cut by two
-    nested half-plane clips (so neighbouring sectors never leave a hairline between them), cut from a quadtree triangle mesh
-    refined where the phase bends; modulus lines |f| = base^k on top (``modulus="lines"``; None: none). The paths
-    of a (f, window, options) are cached, so a still held over many frames costs nothing after the first.
-    Returns {"sectors": [path data], "lines": path data}."""
+    r"""Paint the domain colouring of a complex function as vector paths, crisp at any zoom, for stills and PDFs.
+
+    There are ``n`` phase sectors, each the colour of its middle phase, painted as wedges $\arg f \in [\theta_k, \dots)$
+    one over the other. Each is cut by two nested half-plane clips (so neighbouring sectors never leave a hairline
+    between them) from a quadtree triangle mesh refined where the phase bends. Modulus lines $\lvert f\rvert = b^k$
+    ($b$ = ``base``) go on top (``modulus="lines"``; None: none). The paths of an (f, window, options) are cached, so
+    a still held over many frames costs nothing after the first. Returns {"sectors": [path data], "lines": path
+    data}."""
     key = _vec_key(P, f, n, modulus, base, stops, min_gap, tuple(sorted(mesh.items())))
     got = _VEC_CACHE.get(key) if cache else None
     if got is None:
@@ -604,9 +645,13 @@ def _vector_paths(P, f, n, modulus, base, stops, min_gap, **mesh):
 
 def phase_net(P, f, n: int = 12, base: float = 2.0, phase: bool = True, modulus: bool = True, color=None,
               width: float = 0.7, opacity: float = 70.0, min_gap: float = 2.5, cache: bool = True, **mesh):
-    """The net of ``f`` over ``P``'s window as lines: isochromatic lines arg f = −π + 2πk/n (each in its phase's
-    colour, or ``color``) and modulus lines |f| = base^k (``color`` or the theme's ink), crossing at right angles
-    wherever f′ ≠ 0. Vector paths from the refined mesh (cached like :func:`domain_color_vector`)."""
+    r"""Draw the net of phase and modulus lines of a complex function, which cross at right angles where it is
+    conformal.
+
+    Over ``P``'s window it draws the isochromatic lines $\arg f = -\pi + 2\pi k/n$ (each in its phase's colour, or
+    ``color``) and the modulus lines $\lvert f\rvert = b^k$ with $b$ = ``base`` (``color`` or the theme's ink),
+    crossing at right angles wherever $f'(z) \ne 0$. They are vector paths from the refined mesh (cached like
+    :func:`domain_color_vector`)."""
     key = _vec_key(P, f, "net", n, base, phase, modulus, min_gap, tuple(sorted(mesh.items())))
     got = _VEC_CACHE.get(key) if cache else None
     if got is None:

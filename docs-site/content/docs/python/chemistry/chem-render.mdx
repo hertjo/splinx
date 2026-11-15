@@ -7,13 +7,18 @@ description: "Molecules drawn in 3D (ball and stick, space filling, sticks, wire
 
 Module `splinx.chem.render`
 
+`draw` is the everyday way to put a molecule on a page or slide: give it a molecule from
+`molecule` or a file, a square to fill and a style. The same renderer draws the frames of
+`Unfold` and of trajectories, so a still and an animation of the same molecule
+look alike.
+
 Everything is vector shapes drawn back to front: each atom a shaded disc, each half bond a shaded band in its
 atom's colour, double and triple bonds two or three thinner sticks. So drawings work in transitions
 (`sx.FadeIn`) and every export. `render="image"` rasterizes true spheres and cylinders into a
 `Scene3D` z-buffer instead (one placed image).
 
-One renderer draws a frame `u` between a 2D drawing (u = 0: lines in ink, carbons as corners, heteroatoms as
-letters, hydrogens on carbon hidden) and the 3D molecule (u = 1): the static styles are its two ends.
+One renderer draws a frame $u$ between a 2D drawing ($u = 0$: lines in ink, carbons as corners, heteroatoms as
+letters, hydrogens on carbon hidden) and the 3D molecule ($u = 1$); the static styles are its two ends.
 
 ### draw [#draw]
 
@@ -24,14 +29,14 @@ splinx.chem.render.draw(mol: Molecule, x: float, y: float, size: float, style: s
 ```
 
 `style`: "ball-and-stick", "spacefill", "sticks" or "wireframe" (3D, seen from `camera`: an
-`sx.Camera`, e.g. `sx.orbit(t)`; default az -60°, el 20°), or "skeletal" / "structural" (the 2D drawing,
+`sx.Camera`, e.g. `sx.orbit(t)`; default azimuth $-60^\circ$, elevation $20^\circ$), or "skeletal" / "structural" (the 2D drawing,
 `layout2d`, in `ink`: carbons as corners and heteroatoms as letters with their hydrogens, or
 every atom written out). `highlight`: atom indices (`m.select("N")`) haloed; `labels` (3D): "heavy",
 "all", indices or `{index: text}` (`label_size` pt; on a badge where the atom is small); `color`:
 "element", "palette" (`PALETTE_ELEMENTS`: the palette's blues, violets and lilacs, carbon in
 ink, no warm tints), "cpk" (`CPK_ELEMENTS`: the conventional CPK / Jmol colours), a dict `{element: "#rrggbb"}` overriding some (`"*"`: every other), or one colour for
-every atom; `scale`: the radii ×
-this; `extent` / `center`: the radius in Å the square shows and its centre (fix them for the frames of a
+every atom; `scale`: a factor on
+the radii; `extent` / `center`: the radius in Å the square shows and its centre (fix them for the frames of a
 trajectory). `render="image"` (3D): true shaded spheres and cylinders in a z-buffer (`res` pixels per pt),
 placed as one image (not for transitions that capture shapes). Returns the `Scene3D`; for
 "skeletal" / "structural" its `.unfold(**kw)` unfolds exactly this picture into 3D

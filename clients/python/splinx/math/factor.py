@@ -1,11 +1,15 @@
-"""Factorisations told geometrically: A = P D P⁻¹ (change to the eigenbasis, stretch along the axes, change back)
-and A = U Σ Vᵀ (rotate, stretch, rotate), the equation written with its matrices and each factor played on a
-:class:`LinearMap` from right to left, the factor acting lit.
+r"""Matrix factorisations told geometrically, each factor played in turn as a map of the plane.
+
+A factorisation says that a linear map is a sequence of simpler ones, and this module shows that sequence. The
+eigendecomposition $A = P D P^{-1}$ is a change to the eigenbasis, a stretch along the axes and a change back;
+the singular value decomposition $A = U \Sigma V^\top$ is a rotation, a stretch and a rotation. The equation is
+written with its matrices, and each factor is played on a :class:`LinearMap` from right to left, the factor
+acting lit. Matrices themselves are in :mod:`~splinx.math.matrices`, the plane in :mod:`~splinx.math.linalg`.
 
     L = sm.LinearMap(P)
     F = sm.SVD(L, [[2, 1], [1, 3]], 20, 40)          # the equation at (x, middle y), the unit circle and its ellipse
     sx.add(L, F)
-    for s in F.steps():                               # Vᵀ, then Σ, then U
+    for s in F.steps():                               # V transposed, then Sigma, then U
         sx.play(s, duration=1.8)
 """
 from __future__ import annotations
@@ -24,7 +28,7 @@ __all__ = ["Factorization", "EigenDecomposition", "SVD"]
 
 
 def _nice_columns(V):
-    """Eigenvector columns scaled for reading: the largest entry ±1, then integers when the ratios are small
+    r"""Eigenvector columns scaled for reading: the largest entry $\pm 1$, then integers when the ratios are small
     fractions."""
     V = np.array(V, float)
     for j in range(V.shape[1]):
@@ -43,9 +47,12 @@ def _nice_columns(V):
 
 
 class Factorization:
-    """``A = F₁ F₂ … Fₖ`` written at (x, middle y) — A, then each factor as a :class:`Matrix` with its name under it
-    — and played on the :class:`LinearMap` ``L`` from the right: ``steps()`` → one animation per factor
-    (``L.apply(Fᵢ)`` along the path ``modes[i]``, that factor boxed). ``factors``: [(name LaTeX, matrix)]."""
+    r"""A matrix factorisation written as an equation and played factor by factor on a linear map.
+
+    The equation $A = F_1 F_2 \cdots F_k$ is written at (x, middle y): $A$, then each factor as a :class:`Matrix`
+    with its name under it. It is played on the :class:`LinearMap` ``L`` from the right: ``steps()`` gives one
+    animation per factor (``L.apply`` of $F_i$ along the path ``modes[i]``, that factor boxed). ``factors`` is a list of
+    (name as LaTeX, matrix)."""
 
     def __init__(self, L: LinearMap, A, factors, x: float, y: float, size: float = 13.0, name: str = "A",
                  modes=None, show_a: bool = True):
@@ -126,9 +133,12 @@ class Factorization:
 
 
 class EigenDecomposition(Factorization):
-    """A = P D P⁻¹ for a 2×2 matrix with two real eigenvalues: P's columns are the eigenvectors (scaled to read
-    well), D the eigenvalues. Played: P⁻¹ (the eigenvectors go to the axes), D (stretch along the axes), P (back);
-    the eigenvectors are drawn as they move (lilac)."""
+    """The eigendecomposition of a 2×2 matrix with two real eigenvalues, played as change of basis, stretch and change
+    back.
+
+    It writes $A = P D P^{-1}$: the columns of $P$ are the eigenvectors (scaled to read well), $D$ holds the
+    eigenvalues. Played: $P^{-1}$ (the eigenvectors go to the axes), $D$ (stretch along the axes), $P$ (back); the
+    eigenvectors are drawn as they move (lilac)."""
 
     def __init__(self, L, A, x, y, size: float = 13.0, **kw):
         A = np.asarray(A, float)
@@ -152,9 +162,10 @@ class EigenDecomposition(Factorization):
 
 
 class _StretchThenMirror:
-    """The applied matrix of a signed Σ = diag(σ₁, −σ₂): the plain stretch diag(σ₁, σ₂) grows from I over the first
-    ``STRETCH`` of the play, then at ``CUT`` the plane is mirrored across the σ₁ axis in one step (orientation can't
-    reverse continuously without passing det = 0; a cut skips the flat moment)."""
+    r"""The applied matrix of a signed $\Sigma = \operatorname{diag}(\sigma_1, -\sigma_2)$: the plain stretch
+    $\operatorname{diag}(\sigma_1, \sigma_2)$ grows from $I$ over the first ``STRETCH`` of the play, then at ``CUT``
+    the plane is mirrored across the $\sigma_1$ axis in one step (orientation can't reverse continuously without
+    passing $\det = 0$; a cut skips the flat moment)."""
 
     STRETCH, CUT = 0.75, 0.86
 
@@ -170,15 +181,18 @@ class _StretchThenMirror:
 
 
 class SVD(Factorization):
-    """A = U Σ Vᵀ (V a rotation; U a rotation too when det A > 0): Vᵀ turns the right singular vectors onto the
-    axes, Σ stretches along them, U turns the result into place. The unit circle and its image (an ellipse with
-    semi-axes σ₁, σ₂) are drawn as the plane moves.
+    r"""The singular value decomposition of a 2×2 matrix, played as rotate, stretch and rotate.
 
-    When det A < 0 a reflection has to go somewhere. ``signed=False`` (the default, the textbook SVD): Σ ≥ 0 and U
-    is a reflection; its step (polar path) folds the plane across a line, which passes through a flat plane half
-    way. ``signed=True``: U stays a rotation and Σ = diag(σ₁, −σ₂) carries the reflection; its step stretches along
-    the axes, then mirrors the plane across the σ₁ axis in one cut at a lit mirror line, so no step passes through
-    a flat plane (for det A ≥ 0 nothing changes)."""
+    It writes $A = U \Sigma V^\top$, with $V$ a rotation, and $U$ a rotation too when $\det A > 0$. $V^\top$ turns
+    the right singular vectors onto the axes, $\Sigma$ stretches along them and $U$ turns the result into place. The
+    unit circle and its image (an ellipse with semi-axes $\sigma_1$, $\sigma_2$) are drawn as the plane moves.
+
+    When $\det A < 0$ a reflection has to go somewhere. With ``signed=False`` (the default, the textbook SVD),
+    $\Sigma \ge 0$ and $U$ is a reflection; its step (polar path) folds the plane across a line, which passes
+    through a flat plane half way. With ``signed=True``, $U$ stays a rotation and
+    $\Sigma = \operatorname{diag}(\sigma_1, -\sigma_2)$ carries the reflection; its step stretches along the axes,
+    then mirrors the plane across the $\sigma_1$ axis in one cut at a lit mirror line, so no step passes through a
+    flat plane (for $\det A \ge 0$ nothing changes)."""
 
     def __init__(self, L, A, x, y, size: float = 13.0, circle: bool = True, signed: bool = False, **kw):
         A = np.asarray(A, float)

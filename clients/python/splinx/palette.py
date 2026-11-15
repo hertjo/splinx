@@ -1,4 +1,9 @@
-"""Palettes as named colours, and SVG that follows a page's light / dark theme.
+"""Palettes as named colours, the house style, and SVG that follows a web page's light or dark theme.
+
+A palette gives colours names, so a figure says ``pal.navy`` rather than a hex code and a whole deck or site can
+change colour in one file. This module reads palettes and the house style that agents follow, and rewrites SVG so
+that a drawing placed in a web page follows its theme; :func:`splinx.draw.use_palette` applies the same mapping to
+figures as they are written.
 
 ``Palette.load(path)`` reads either a flat ``{"name": "#rrggbb"}`` file or a design-system file with an ink, a
 paper and ``accents: {name: {light, dark}}`` (like a site's ``design/palette.json``). Colours are attributes:
@@ -26,7 +31,9 @@ _HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 def profile_path() -> Path | None:
-    """Where the house style lives: ``$SPLINX_STYLE``, else ``style.json`` in ``$SPLINX_SUPPORT_DIR``, else in
+    """Return the path of the house style file.
+
+    It is ``$SPLINX_STYLE``, else ``style.json`` in ``$SPLINX_SUPPORT_DIR``, else in
     Splinx's support folder (``~/Library/Application Support/Splinx`` on macOS, ``%APPDATA%\\Splinx`` on Windows,
     ``$XDG_CONFIG_HOME/splinx`` or ``~/.config/splinx`` elsewhere)."""
     if os.environ.get("SPLINX_STYLE"):
@@ -45,7 +52,9 @@ def profile_path() -> Path | None:
 
 @dataclass
 class StyleProfile:
-    """The house style: ``palette`` and ``backgrounds`` ({name: "#RRGGBB"}), ``fonts`` ({role: font}), ``avoid`` and
+    """The house style that agents work with, with named colours, fonts, things to avoid and rules.
+
+    It holds ``palette`` and ``backgrounds`` (``{name: "#RRGGBB"}``), ``fonts`` (``{role: font}``), ``avoid`` and
     ``rules`` (lists of sentences), and the file it came from (None: no file, everything empty)."""
     palette: dict = field(default_factory=dict)
     backgrounds: dict = field(default_factory=dict)
@@ -55,12 +64,12 @@ class StyleProfile:
     path: Path | None = None
 
     def colors(self) -> "Palette":
-        """The palette and the backgrounds as one :class:`Palette` (``pal.navy``, ``pal.night``)."""
+        """Return the palette and the backgrounds as one :class:`Palette` (``pal.navy``, ``pal.night``)."""
         return Palette({**self.palette, **self.backgrounds})
 
 
 def style_profile(path: str | Path | None = None) -> StyleProfile:
-    """The house style in ``path`` (default :func:`profile_path`); a missing or unreadable file gives an empty one."""
+    """Read the house style in ``path`` (default :func:`profile_path`); a missing or unreadable file gives an empty one."""
     p = Path(path) if path is not None else profile_path()
     try:
         data = json.loads(p.read_text()) if p is not None else {}
@@ -84,6 +93,8 @@ def style_profile(path: str | Path | None = None) -> StyleProfile:
 
 
 class Palette:
+    """Named colours, read as attributes (``pal.navy``, ``pal.ink``), with optional dark values for a dark theme."""
+
     def __init__(self, colors: dict[str, str], dark: dict[str, str] | None = None, ink: str | None = None):
         self._colors = {k: v.upper() for k, v in colors.items()}
         self._dark = {k: v.upper() for k, v in (dark or {}).items()}
@@ -104,7 +115,9 @@ class Palette:
 
     @classmethod
     def profile(cls, path: str | Path | None = None) -> "Palette":
-        """The house style's palette and backgrounds (:func:`style_profile`) by name: ``Palette.profile().navy``."""
+        """Return the house style's palette and backgrounds as a palette, by name.
+
+        For example ``Palette.profile().navy``; see :func:`style_profile`."""
         return style_profile(path).colors()
 
     def __getattr__(self, name):
@@ -120,11 +133,14 @@ class Palette:
         return list(self._colors)
 
     def dark(self) -> "Palette":
-        """The palette with each accent's dark value (accents without one keep their colour)."""
+        """Return the palette with each accent's dark value (accents without one keep their colour)."""
         return Palette({k: self._dark.get(k, v) for k, v in self._colors.items()}, ink=self.ink)
 
     def themed_svg(self, svg: str, ink_to_current: bool = True) -> str:
-        """``fill`` / ``stroke`` / ``stop-color`` in this palette → ``var(--c-<name>)``; the ink → ``currentColor``."""
+        """Rewrite an SVG so that it follows a web page's theme.
+
+        ``fill``, ``stroke`` and ``stop-color`` values in this palette become ``var(--c-<name>)``, and the ink
+        becomes ``currentColor``."""
         by_hex = {v: k for k, v in self._colors.items()}
         for k, v in self._dark.items():
             by_hex.setdefault(v, k)

@@ -1,18 +1,22 @@
-"""``sx.Penrose``: Penrose-style diagrams in Splinx. Say what is there and how it relates; the optimiser finds where
-everything goes.
+"""Diagrams declared by their shapes and relations, with the layout found by an optimiser.
+
+This module holds the diagram class, ``sx.Penrose``. You say what is there and how it relates, and the optimiser
+finds where everything goes. Shapes come from :mod:`splinx.diagram.shapes`, the named relations from
+:mod:`splinx.diagram.library`, and the optimiser from :mod:`splinx.diagram.solver`; :func:`~splinx.diagram.lang.penrose`
+builds the same diagrams from text programs.
 
     D = sx.Penrose(640, 400)
     A = D.circle(r="?", fill="#1EAAF3", opacity=40)              # "?": free, chosen by the optimiser
     B = D.circle(r="?", fill="#6B67EE", opacity=40)
     a = D.text("A", center=lambda: A.center + [0, -A.r - 12])   # a formula of other shapes
-    D.ensure("contains", A, B, 8)                               # B ⊂ A, 8 pt inside
+    D.ensure("contains", A, B, 8)                               # B inside A, 8 pt from its edge
     D.ensure("minSize", B, 30)
     D.encourage("sameCenter", B, A, weight=0.01)
     D.solve(seed=1)                                             # another seed: another valid layout
     sx.add(D)                                                   # or D() in a figure; D.settle(t): the layout settling
 
-Constraints (``ensure``) must hold; objectives (``encourage``) are made small, ``weight`` × their energy. Every
-shape stays on the canvas, and free sizes stay positive. The names are Penrose's: see
+Constraints (``ensure``) must hold; objectives (``encourage``) are made small, ``weight`` times their energy.
+Every shape stays on the canvas, and free sizes stay positive. For the names, see
 :data:`splinx.diagram.library.CONSTRAINTS` and :data:`~splinx.diagram.library.OBJECTIVES`.
 """
 from __future__ import annotations
@@ -29,8 +33,10 @@ __all__ = ["Penrose", "Solution"]
 
 
 class Solution:
-    """A solved layout: the free parameters ``x``, the largest constraint violation left (pt), its seed, and the
-    optimiser's path (``history``, the parameters after each step)."""
+    """A solved layout, with its parameters, remaining violation, seed and the optimiser's path.
+
+    It holds the free parameters ``x``, the largest constraint violation left (pt), its seed, and the optimiser's
+    path (``history``, the parameters after each step)."""
 
     def __init__(self, x, violation, seed, history):
         self.x, self.violation, self.seed, self.history = x, float(violation), seed, history
@@ -41,7 +47,9 @@ class Solution:
 
 
 class Penrose:
-    """A diagram on a ``W`` × ``H`` canvas at (``x``, ``y``) of the page: shapes, constraints, objectives."""
+    """A diagram of shapes, constraints and objectives on a canvas of the page, laid out by an optimiser.
+
+    The canvas is ``W`` by ``H`` pt at (``x``, ``y``) of the page."""
 
     def __init__(self, W: float, H: float, x: float = 0.0, y: float = 0.0, padding: float = 8.0, seed: int = 0):
         self.W, self.H, self.x, self.y, self.padding, self.seed = float(W), float(H), float(x), float(y), padding, seed
@@ -94,8 +102,8 @@ class Penrose:
         return ("fixed", np.asarray(value, float))
 
     def scalar(self, init: float | None = None) -> int:
-        """A free number of the diagram's own (not a shape's), starting at ``init`` or anywhere in ±¼ of the
-        canvas; its index, for :meth:`scalar_value`."""
+        """A free number of the diagram's own (not a shape's), starting at ``init`` or anywhere within a quarter of
+        the canvas size either side of zero; its index, for :meth:`scalar_value`."""
         s = min(self.W, self.H) / 4
         lo, hi = (init, init) if init is not None else (-s, s)
         self.free.append((None, "scalar", 0, lo, hi))
@@ -162,8 +170,8 @@ class Penrose:
         return s
 
     def polyline(self, points, closed: bool = False, name=None, **style) -> Path:
-        """A polyline (``closed``: a polygon) through ``points``: a list of points, each fixed, ``"?"`` / ``("?", y)``
-        (free) or a function of other shapes (``lambda: A.center``), or one function returning all of them (n × 2,
+        r"""A polyline (``closed``: a polygon) through ``points``: a list of points, each fixed, ``"?"`` / ``("?", y)``
+        (free) or a function of other shapes (``lambda: A.center``), or one function returning all of them ($n \times 2$,
         for a curve sampled from other shapes). ``arrow="end"`` / ``"both"`` puts heads on an open path."""
         if callable(points):
             return self._add(Path, name, {"data": points}, dict(style, closed=closed))
@@ -189,7 +197,7 @@ class Penrose:
         return g
 
     def image(self, href: str, center=FREE, width=FREE, height=FREE, name=None, **style) -> Image:
-        """A picture (an SVG, PNG or JPEG file) over the box ``center`` ± ``width``/2, ``height``/2."""
+        """A picture (an SVG, PNG or JPEG file) over the box of size ``width`` by ``height`` centred at ``center``."""
         return self._add(Image, name, {"center": center, "width": width, "height": height}, dict(style, href=href))
 
     def ellipse(self, center=FREE, rx=FREE, ry=FREE, name=None, **style) -> Ellipse:
@@ -216,7 +224,7 @@ class Penrose:
 
     # ---------------------------------------------------------------- relations
     def ensure(self, name: str, *args, **kwargs):
-        """A constraint that must hold (a name from ``CONSTRAINTS``, or a function returning violations ≤ 0)."""
+        r"""A constraint that must hold (a name from ``CONSTRAINTS``, or a function returning violations that are $\le 0$ when it holds)."""
         f = name if callable(name) else CONSTRAINTS.get(name)
         if f is None:
             raise ValueError(f"no constraint {name!r}: {', '.join(sorted(CONSTRAINTS))}")
@@ -225,7 +233,7 @@ class Penrose:
         return self
 
     def encourage(self, name: str, *args, weight: float = 1.0, **kwargs):
-        """An objective made small, ``weight`` × its energy (a name from ``OBJECTIVES`` or a function)."""
+        """An objective made small, ``weight`` times its energy (a name from ``OBJECTIVES`` or a function)."""
         f = name if callable(name) else OBJECTIVES.get(name)
         if f is None:
             raise ValueError(f"no objective {name!r}: {', '.join(sorted(OBJECTIVES))}")
@@ -340,7 +348,7 @@ class Penrose:
     __call__ = draw
 
     def settle(self, t: float):
-        """Draw the layout a share ``t`` (0…1) of the way along the optimiser's path: the diagram finding its
+        """Draw the layout a share ``t`` (0 to 1) of the way along the optimiser's path: the diagram finding its
         shape (ease it: the path moves fastest at first)."""
         if self.solution is None:
             self.solve()
@@ -352,7 +360,7 @@ class Penrose:
 
     def path(self, a: Solution, b: Solution, steps: int = 24, pull: float = 0.5) -> list:
         """Layouts from ``a`` to ``b`` that keep every constraint on the way: each step solved again, pulled
-        (``pull`` × squared distance) towards the straight blend of the two. Kept, so drawing them is free."""
+        (``pull`` times the squared distance) towards the straight blend of the two. Kept, so drawing them is free."""
         key = (id(a), id(b), steps, pull)
         cache = self.__dict__.setdefault("_paths", {})
         if key in cache:

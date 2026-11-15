@@ -1,11 +1,15 @@
-"""Number theory: primes and the spirals they make (Ulam's square spiral, Sacks's parabolic one, the polar spiral of
-(p, p) in polar coordinates), modular times-table circles, the Riemann zeta function on the critical line and its
-zeros, Gaussian primes and Euclid's algorithm as squares.
+r"""Number theory in pictures, from prime spirals and times-table circles to the zeros of the zeta function.
+
+This module computes the objects behind the classic pictures of elementary and analytic number theory and returns
+them as points or segments ready to draw. It covers the primes and the spirals they make (Ulam's square spiral,
+Sacks's parabolic one, the spiral of the points $(p, p)$ in polar coordinates), modular times-table circles, the
+Riemann zeta function on the critical line and its zeros, Gaussian primes, and Euclid's algorithm as squares cut
+from a rectangle. Domain colouring of $\zeta$ itself is in :mod:`~splinx.math.domain`.
 
     p = sm.primes(10_000)                                # the primes up to 10 000 (a sieve)
     xy = sm.ulam(n); xy = sm.sacks(n); xy = sm.polar_spiral(p)   # positions to plot (y up)
-    segs = sm.times_table(200, 2.0)                      # chords i → k·i mod N on the unit circle (k may be a float)
-    w = sm.zeta(0.5 + 1j * t)                            # ζ(s) for complex arrays (Euler–Maclaurin)
+    segs = sm.times_table(200, 2.0)                      # chords from i to k times i mod N on the unit circle
+    w = sm.zeta(0.5 + 1j * t)                            # the zeta function for complex arrays (Euler–Maclaurin)
     zs = sm.zeta_zeros(50)                               # the first imaginary parts t of zeros on the critical line
     sq = sm.euclid_squares(21, 13)                       # the squares Euclid's algorithm cuts from a 21 × 13 rectangle
 """
@@ -21,7 +25,9 @@ __all__ = ["primes", "is_prime", "ulam", "sacks", "polar_spiral", "times_table",
 
 # ---------------------------------------------------------------- primes
 def primes(n: int) -> np.ndarray:
-    """The primes up to ``n`` (inclusive), by a sieve of Eratosthenes on the odd numbers."""
+    """List the primes up to a bound, by a sieve of Eratosthenes on the odd numbers.
+
+    The bound ``n`` is inclusive."""
     n = int(n)
     if n < 2:
         return np.zeros(0, int)
@@ -36,7 +42,7 @@ def primes(n: int) -> np.ndarray:
 
 
 def is_prime(n) -> np.ndarray | bool:
-    """Whether ``n`` (an int or an array of ints) is prime."""
+    """Test whether a number, or each number of an array, is prime."""
     a = np.asarray(n, int)
     top = int(a.max()) if a.size else 0
     table = np.zeros(max(top, 1) + 1, bool)
@@ -47,8 +53,10 @@ def is_prime(n) -> np.ndarray | bool:
 
 # ---------------------------------------------------------------- spirals
 def ulam(n) -> np.ndarray:
-    """Positions (x, y), y up, of the numbers 1 … n (or of the given numbers) on Ulam's square spiral: 1 at the
-    origin, then right, up, left, down in growing rings. Primes gather on diagonals."""
+    r"""Place the numbers on Ulam's square spiral, where primes gather on diagonals.
+
+    Returns positions (x, y), y up, of the numbers $1, \dots, n$ (or of the given numbers): 1 at the origin, then
+    right, up, left, down in growing rings."""
     k = np.arange(1, int(n) + 1) if np.ndim(n) == 0 else np.asarray(n, int)
     m = k - 1
     r = np.ceil((np.sqrt(m + 1) - 1) / 2).astype(int)        # the ring
@@ -68,23 +76,29 @@ def ulam(n) -> np.ndarray:
 
 
 def sacks(n) -> np.ndarray:
-    """Positions (x, y) of the numbers 1 … n (or of the given numbers) on Sacks's spiral: k at radius √k and angle
-    2π√k, so the squares line up on one ray and primes trace curves."""
+    r"""Place the numbers on Sacks's spiral, where the squares line up on one ray and primes trace curves.
+
+    Returns positions (x, y) of the numbers $1, \dots, n$ (or of the given numbers), with $k$ at radius $\sqrt{k}$ and
+    angle $2\pi\sqrt{k}$."""
     k = np.arange(1, int(n) + 1) if np.ndim(n) == 0 else np.asarray(n, float)
     r = np.sqrt(k)
     return np.c_[r * np.cos(2 * np.pi * r), r * np.sin(2 * np.pi * r)]
 
 
 def polar_spiral(values) -> np.ndarray:
-    """Positions (x, y) of each value v at radius v and angle v radians: for the primes, spiral arms close in and
-    straighten into rays as the view widens (44 rays: 2π is close to 44/7)."""
+    r"""Place values at equal radius and angle in polar coordinates, the spiral that shows rays among the primes.
+
+    Each value $v$ goes to radius $v$ and angle $v$ radians. For the primes, spiral arms close in and straighten into
+    rays as the view widens (44 rays, because $2\pi$ is close to $44/7$)."""
     v = np.asarray(values, float)
     return np.c_[v * np.cos(v), v * np.sin(v)]
 
 
 def times_table(N: int, k: float) -> np.ndarray:
-    """The chords of the times table k modulo N on the unit circle: point i joined to point k·i (k may be a float:
-    a continuous morph between tables). Returns (N, 2, 2) segments; k = 2 draws a cardioid, k = 3 a nephroid."""
+    r"""Compute the chords of a modular times table on the unit circle.
+
+    For the table $k$ modulo $N$, point $i$ is joined to point $k i \bmod N$ ($k$ may be a float, for a continuous
+    morph between tables). Returns (N, 2, 2) segments; $k = 2$ draws a cardioid, $k = 3$ a nephroid."""
     i = np.arange(int(N))
     a = 2 * np.pi * i / N + np.pi  # start on the left, as these are usually drawn
     b = 2 * np.pi * (k * i % N) / N + np.pi
@@ -97,9 +111,12 @@ _B2K = [1 / 6, -1 / 30, 1 / 42, -1 / 30, 5 / 66, -691 / 2730, 7 / 6, -3617 / 510
 
 
 def zeta(s, terms: int | None = None) -> np.ndarray:
-    """The Riemann zeta function at complex ``s`` (a number or an array), by Euler–Maclaurin summation: the first N
-    terms, the integral tail and 12 Bernoulli corrections, N growing with |Im s|; ζ(1−s) by the functional equation
-    for Re s < 0. Accurate to about 1e-10 for |Im s| up to a few hundred."""
+    r"""Evaluate the Riemann zeta function at complex arguments by Euler–Maclaurin summation.
+
+    ``s`` is a number or an array. The sum takes the first $N$ terms, the integral tail and 12 Bernoulli corrections,
+    with $N$ growing with $\lvert \operatorname{Im} s\rvert$; for $\operatorname{Re} s < 0$ it uses the functional
+    equation for $\zeta(1 - s)$. Accurate to about $10^{-10}$ for $\lvert \operatorname{Im} s\rvert$ up to a few
+    hundred."""
     s = np.asarray(s, complex)
     scalar = s.ndim == 0
     s = np.atleast_1d(s)
@@ -127,7 +144,7 @@ def zeta(s, terms: int | None = None) -> np.ndarray:
 
 
 def _gamma(z):
-    """Γ(z) for complex arrays (Lanczos, g = 7)."""
+    r"""$\Gamma(z)$ for complex arrays (Lanczos, $g = 7$)."""
     g, c = 7, [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
                -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
                1.5056327351493116e-7]
@@ -141,20 +158,30 @@ def _gamma(z):
 
 
 def riemann_siegel_theta(t) -> np.ndarray:
-    """θ(t) = arg Γ(1/4 + it/2) − (t/2) log π, by its asymptotic series (good for t ≳ 2)."""
+    r"""Evaluate the Riemann–Siegel theta function by its asymptotic series.
+
+    $$\theta(t) = \arg \Gamma\!\left(\tfrac14 + \tfrac{it}{2}\right) - \frac{t}{2} \log \pi,$$
+
+    good for $t \gtrsim 2$."""
     t = np.asarray(t, float)
     return t / 2 * np.log(t / (2 * np.pi)) - t / 2 - np.pi / 8 + 1 / (48 * t) + 7 / (5760 * t ** 3)
 
 
 def hardy_z(t) -> np.ndarray:
-    """Hardy's Z(t) = e^(iθ(t)) ζ(1/2 + it): real, and zero exactly where ζ is zero on the critical line."""
+    r"""Evaluate Hardy's Z function, which is real and vanishes exactly where zeta vanishes on the critical line.
+
+    $$Z(t) = e^{i\theta(t)}\, \zeta\!\left(\tfrac12 + it\right),$$
+
+    with $\theta$ the Riemann–Siegel theta function."""
     t = np.asarray(t, float)
     return (np.exp(1j * riemann_siegel_theta(t)) * zeta(0.5 + 1j * t)).real
 
 
 def zeta_zeros(n: int = 20, t_max: float | None = None) -> np.ndarray:
-    """The imaginary parts of the first ``n`` zeros of ζ on the critical line (14.1347…, 21.0220…, …), from the sign
-    changes of :func:`hardy_z` refined by bisection (to about 1e-9)."""
+    r"""Find the first zeros of the zeta function on the critical line.
+
+    Returns the imaginary parts of the first ``n`` zeros of $\zeta$ on the critical line (14.1347…, 21.0220…, …), from
+    the sign changes of :func:`hardy_z` refined by bisection (to about $10^{-9}$)."""
     if t_max is None:  # far enough that N(T) ≈ T/2π · log(T/2πe) + 7/8 counts n zeros, with room to spare
         t_max = 30.0
         while t_max / (2 * np.pi) * np.log(t_max / (2 * np.pi * np.e)) + 7 / 8 < n + 2:
@@ -179,8 +206,10 @@ def zeta_zeros(n: int = 20, t_max: float | None = None) -> np.ndarray:
 
 # ---------------------------------------------------------------- Gaussian primes, Euclid
 def gaussian_primes(radius: float) -> np.ndarray:
-    """The Gaussian primes a + bi with |a + bi| ≤ ``radius``, as (a, b) rows: a² + b² prime, or one of a, b zero and
-    the other ±p with p a prime ≡ 3 (mod 4)."""
+    r"""List the Gaussian primes within a radius of the origin.
+
+    Returns the Gaussian primes $a + bi$ with $\lvert a + bi\rvert \le$ ``radius`` as rows (a, b): either
+    $a^2 + b^2$ is prime, or one of $a, b$ is zero and the other is $\pm p$ with $p$ a prime, $p \equiv 3 \pmod 4$."""
     R = int(np.floor(radius))
     a, b = np.meshgrid(np.arange(-R, R + 1), np.arange(-R, R + 1))
     a, b = a.ravel(), b.ravel()
@@ -194,9 +223,11 @@ def gaussian_primes(radius: float) -> np.ndarray:
 
 
 def euclid_squares(a: int, b: int) -> list[tuple[float, float, float]]:
-    """The squares (x, y, side) Euclid's algorithm cuts from an a × b rectangle (origin at a corner, y up): the
-    largest squares first, then the leftover rectangle the same way, until it divides evenly (the last side is
-    gcd(a, b))."""
+    r"""Cut a rectangle into the squares of Euclid's algorithm.
+
+    Returns the squares (x, y, side) cut from an $a \times b$ rectangle (origin at a corner, y up): the largest
+    squares first, then the leftover rectangle the same way, until it divides evenly. The last side is
+    $\gcd(a, b)$."""
     x0, y0, w, h = 0.0, 0.0, float(a), float(b)
     out = []
     while w > 1e-12 and h > 1e-12:

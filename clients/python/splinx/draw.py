@@ -1,4 +1,8 @@
-"""Drawing figures with Splinx: documents, frames, primitives, LaTeX labels, plots.
+"""Documents, frames, shapes, LaTeX labels and plots for drawing figures with Splinx.
+
+This is the module most scripts start from, imported as ``sx``: it opens a document or an animation, draws shapes
+and labels into it, and writes the PDF. The other blocks of the package (plots, geometry, animation, decks) build
+on its primitives and its engine session, and many of their helpers are re-exported here.
 
 The names follow the figure helpers this replaces (``doc``, ``frames``, ``single``, ``paint``, ``poly``,
 ``multi``, ``circle``, ``dots``, ``rect``, ``opacity``, ``tex``, ``texw``, ``arrow``, ``image``, ``cmap``,
@@ -100,10 +104,12 @@ def _quick_spec(v) -> dict | None:
 
 
 def quick(stride=True, scale: float | None = None) -> dict | None:
-    """Quick previews for checking layout fast: :meth:`Anim.preview` records only every ``stride``-th frame (the
-    timeline shows the whole duration, choppier, its spans labelled "quick"), rasters (domain colourings, the
-    Riemann sphere, Scene3D images) are drawn at ``scale`` × their resolution, and the script's own exports
-    (mp4(), gif(), web(), …) write nothing. Then run once without it for the real thing.
+    """Switch quick previews on or off, for checking a layout fast.
+
+    While on, :meth:`Anim.preview` records only every ``stride``-th frame (the timeline shows the whole duration,
+    choppier, its spans labelled "quick"), rasters (domain colourings, the Riemann sphere, Scene3D images) are
+    drawn at ``scale`` times their resolution, and the script's own exports (mp4(), gif(), web(), …) write
+    nothing. Then run once without it for the real thing.
 
     ``sx.quick()`` (every 3rd frame, rasters at half resolution), ``sx.quick(4, scale=0.25)``, ``sx.quick(False)``
     (off, whatever the environment says). Without a call, ``$SPLINX_QUICK`` decides: ``1``, a stride (``4``) or
@@ -129,15 +135,19 @@ def quick_settings() -> dict | None:
 
 
 def raster_scale() -> float:
-    """Resolution of rasters drawn now, relative to full: 1, or the quick preview's ``scale`` while it records."""
+    """The resolution of rasters drawn now, relative to full.
+
+    It is 1, or the quick preview's ``scale`` while it records."""
     return _RASTER_SCALE
 _STATS = {"drawn": 0, "skipped": 0}
 _PALETTE: Palette | None = None
 
 
 def use_palette(pal: Palette | None):
-    """SVGs written by ``doc(..., svg=True)`` map this palette's colours to ``var(--c-<name>)`` and its ink to
-    ``currentColor``, so they follow a web page's light / dark theme."""
+    """Make the SVGs written from now on follow a web page's light and dark theme through this palette.
+
+    SVGs written by ``doc(..., svg=True)`` map the palette's colours to ``var(--c-<name>)`` and its ink to
+    ``currentColor``."""
     global _PALETTE
     _PALETTE = pal
 INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
@@ -152,8 +162,10 @@ _STYLE: dict = {"fill": None, "stroke": INK, "width": 1.0, "dash": None, "cap": 
 
 # ---------------------------------------------------------------- the engine
 def session() -> Session:
-    """This process's engine, made on first use: the desktop app when ``$SPLINX_PORT`` names its control port
-    (the app's Script panel sets it), else a headless ``splinx-cli serve`` of its own."""
+    """Return this process's engine, made on first use.
+
+    It is the desktop app when ``$SPLINX_PORT`` names its control port (the app's Script panel sets it), else a
+    headless ``splinx-cli serve`` of its own."""
     global _S
     if _S is None or getattr(_S, "closed", False):
         # (A session closed by hand is replaced too: drawing into it would fail.)
@@ -170,7 +182,9 @@ def session() -> Session:
 
 
 def live() -> bool:
-    """Live mode (``$SPLINX_LIVE=1`` with ``$SPLINX_PORT``, as the app's Script panel runs scripts): :func:`doc`
+    """Tell whether the script runs in live mode, drawing into an open document of the app.
+
+    Live mode is ``$SPLINX_LIVE=1`` with ``$SPLINX_PORT``, as the app's Script panel runs scripts. In it :func:`doc`
     and :func:`single` draw into an open document of the app named after the figure, replacing what it holds,
     and leave it open, so running the script again updates the figure in place."""
     return os.environ.get("SPLINX_LIVE") == "1" and bool(os.environ.get("SPLINX_PORT", "").strip())
@@ -260,16 +274,18 @@ _BG: str | None = None
 
 
 def type_scale() -> float:
-    """How much default label and tick sizes grow on the canvas being drawn: 1 on a figure up to 300 pt on its short
-    side (a paper's), in proportion beyond it (a 960×540 video: 1.8), so they read at the canvas's own size. Sizes
-    given explicitly are kept as given."""
+    """Return how much default label and tick sizes grow on the canvas being drawn.
+
+    The factor is 1 on a figure up to 300 pt on its short side (a paper's) and grows in proportion beyond it (a
+    960 by 540 video: 1.8), so labels read at the canvas's own size. Sizes given explicitly are kept as given."""
     c = _check._canvas
     return max(1.0, min(c) / 300.0) if c else 1.0
 
 
 def label_size(size: float | None = None, base: float = 6.5) -> float:
-    """``size`` when given, else ``base`` pt grown by :func:`type_scale`: the default size of axis numbers (6.5),
-    axis names and legend labels."""
+    """Return the default size of axis numbers, axis names and legend labels.
+
+    It is ``size`` when given, else ``base`` pt (6.5 for axis numbers) grown by :func:`type_scale`."""
     return base * type_scale() if size is None else size
 
 
@@ -282,8 +298,10 @@ def _dark(color: str | None) -> bool:
 
 
 def ink(col: str | None = None) -> tuple[str, str, str]:
-    """The (ink, muted, hairline) colours for axes and labels: ``col`` for the ink if given, else :data:`INK` and
-    its kin, or their light versions on a dark :func:`background`."""
+    """Return the ink, muted and hairline colours for axes and labels.
+
+    The ink is ``col`` if given, else :data:`INK` and its kin, or their light versions on a dark
+    :func:`background`."""
     ink_, muted, hair = (INK_DARK, MUTED_DARK, HAIR_DARK) if _dark(_BG) else (INK, MUTED, HAIR)
     return (col, col, hair) if col else (ink_, muted, hair)
 
@@ -308,7 +326,9 @@ def _static_background(color: str) -> Pending:
 @contextmanager
 def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False,
         _reuse: bool = True):
-    """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`).
+    """Open a document of ``W`` by ``H`` pt whose PDF is written to ``<out>/<name>.pdf`` on exit.
+
+    ``out`` defaults to :data:`OUT`.
 
     The engine document is created only when something is sent. With ``incremental`` (default
     :data:`INCREMENTAL`), a frame whose drawing calls hash the same as when its PDF was last written is not sent
@@ -420,7 +440,9 @@ def _ranges(ks) -> str:
 
 
 def single(name: str, W: float, H: float, draw, out: str | None = None, check=False):
-    """One figure: ``draw()`` draws it. ``check=True`` (or a dict of :func:`check` options) prints a layout report."""
+    """Draw one figure with ``draw()`` and write it as a PDF.
+
+    ``check=True`` (or a dict of :func:`check` options) prints a layout report."""
     t = time.time()
     opts = _check_opts(check)
     issues = {}
@@ -469,9 +491,12 @@ def _frames_inline(ks):
 
 
 def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, workers: int = 1, check=False):
-    """An animation: ``<name>-1.pdf … <name>-n.pdf``; ``draw(k)`` draws frame k (1-based) from scratch.
+    """Draw an animation as numbered PDFs, ``<name>-1.pdf`` to ``<name>-n.pdf``.
 
-    ``workers > 1`` renders in that many processes (forked, so ``draw`` may be a closure), each with its own engine.
+    ``draw(k)`` draws frame ``k`` (1-based) from scratch.
+
+    ``workers`` above 1 renders the frames in that many processes (forked, so ``draw`` may be a closure), each with
+    its own engine.
     ``check=True`` (or a dict of :func:`check` options) prints one line per distinct layout issue with the frames it
     occurs in, and returns ``{frame: [messages]}``.
     """
@@ -507,9 +532,11 @@ def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, 
 
 # ---------------------------------------------------------------- contact sheets
 def sheet(name: str, frames=None, out: str | None = None, dpi: int = 60, cols: int | None = None, path: str | None = None) -> str:
-    """One small PNG of chosen frames of ``<out>/<name>-k.pdf`` (or ``<name>.pdf``), each tile labelled with its
-    frame number: a cheap way to look at an animation. ``frames``: frame numbers (negative counts from the end;
-    default first, middle, last). Returns the PNG's path (default ``<out>/<name>-sheet.png``)."""
+    """Write one small PNG of chosen frames of an animation, each tile labelled with its frame number.
+
+    The frames are read from ``<out>/<name>-k.pdf`` (or ``<name>.pdf``); this is a cheap way to look at an
+    animation. ``frames``: frame numbers (negative counts from the end; default first, middle, last). Returns the
+    PNG's path (default ``<out>/<name>-sheet.png``)."""
     from PIL import Image, ImageDraw
 
     folder = out or OUT
@@ -563,7 +590,9 @@ def paint(fill=None, stroke=None, weight=1.0, dash=None, cap="round"):
 
 @contextmanager
 def style(**kw):
-    """Temporarily change the default look: ``with style(stroke=BLUE, width=2): ...``."""
+    """Change the default look of shapes for the duration of a ``with`` block.
+
+    For example ``with style(stroke=BLUE, width=2): ...``."""
     saved = dict(_STYLE)
     _STYLE.update(kw)
     try:
@@ -591,8 +620,10 @@ def _look(fill=..., stroke=..., width=..., dash=..., cap=..., opacity=None, glow
 
 
 def effect(spec, **params) -> dict:
-    """A live effect for a shape's ``effects=[…]``: ``sx.effect("distort.roughen", size=4)``, or the same as
-    ``("distort.roughen", {"size": 4})``, ``"stylize.feather"`` or ``{"effect": …, "params": {…}}``. Any id the app
+    """Build a live effect for a shape's ``effects=[…]``.
+
+    ``sx.effect("distort.roughen", size=4)`` is the same as ``("distort.roughen", {"size": 4})``; a bare id such as
+    ``"stylize.feather"`` or a dict ``{"effect": …, "params": {…}}`` works too. Any id the app
     lists (``effect.list``: roughen, zig-zag, pucker & bloat, twist, tweak, warps such as ``warp.flag`` and
     ``warp.arc``, scribble, round corners, feather, glows, shadows, blur…); missing params take the effect's
     defaults. Geometry effects (distort, warp) come before ``glow``, ``shadow`` and ``blur`` on the same shape."""
@@ -626,8 +657,10 @@ def _effects(glow, shadow, blur, ap) -> list:
 
 
 def glow_effects(glow=True, ap: dict | None = None) -> list:
-    """The outer glow ``glow=`` gives a shape, as live effects: a tight bright halo and a wide soft one, both in
-    its colour, which reads as light rather than haze. ``glow`` is ``True`` (its own colour: the stroke, else the
+    """Return the outer glow that ``glow=`` gives a shape, as live effects.
+
+    It is a tight bright halo and a wide soft one, both in the shape's colour, which reads as light rather than
+    haze. ``glow`` is ``True`` (its own colour: the stroke, else the
     fill), a colour ``"#rrggbb"``, a size in pt (the wide halo's), or ``{"color", "size", "opacity", "mode"}``. The
     size grows with the line width and the canvas (:func:`type_scale`); on a dark :func:`background` the glow adds
     light (``screen``), on a light one it blends normally (``screen`` vanishes on white)."""
@@ -660,7 +693,9 @@ def glow_effect(glow=True, ap: dict | None = None) -> dict:
 
 
 def opacity(handle: Pending | None, pct: float):
-    """Set a shape's opacity (0–100): free while it's still queued, one call after it was sent."""
+    """Set a shape's opacity, from 0 to 100.
+
+    This is free while the shape is still queued, and one call after it was sent."""
     if handle is None:
         return
     if not handle.done:
@@ -693,6 +728,10 @@ def _record_paths(paths, ap, closed=False):
 
 
 def poly(P, closed=False, **look) -> Pending | None:
+    """Draw a path through the points ``P``, an array of shape ``(n, 2)``, closed when ``closed`` is set.
+
+    The look comes from :func:`paint` and the keywords ``fill=``, ``stroke=``, ``width=``, ``dash=``, ``cap=`` and
+    ``opacity=``. Fewer than two points draw nothing and return None."""
     if len(P) < 2:
         return None
     P = np.asarray(P, float)
@@ -702,6 +741,9 @@ def poly(P, closed=False, **look) -> Pending | None:
 
 
 def multi(paths, closed=False, **look) -> Pending | None:
+    """Draw several paths as one compound path with a single look.
+
+    Each path is an array of shape ``(n, 2)``; paths of fewer than two points are skipped."""
     paths = [np.asarray(P, float) for P in paths if len(P) > 1]
     if paths:
         ap = _look(**look)
@@ -719,14 +761,18 @@ def _stroke_alias(look: dict) -> dict:
 
 
 def line(x1, y1, x2=None, y2=None, **look) -> Pending | None:
-    """A straight segment: ``line(x1, y1, x2, y2)`` or ``line((x1, y1), (x2, y2))``; the look as :func:`poly`
+    """Draw a straight segment between two points.
+
+    Call it as ``line(x1, y1, x2, y2)`` or ``line((x1, y1), (x2, y2))``; the look is as for :func:`poly`
     (stroke=, width=, dash=, cap=, opacity=; ``color=`` is the stroke)."""
     P = [(x1, y1), (x2, y2)] if x2 is not None else [x1, y1]
     return poly(P, **_stroke_alias(look))
 
 
 def polyline(P, **look) -> Pending | None:
-    """An open polyline through the points ``P`` (n×2): :func:`poly` without closing; ``color=`` is the stroke."""
+    """Draw an open polyline through the points ``P``, an array of shape ``(n, 2)``.
+
+    It is :func:`poly` without closing; ``color=`` is the stroke."""
     return poly(P, False, **_stroke_alias(look))
 
 
@@ -739,6 +785,7 @@ def dot(x, y, r=1.6, col=INK, opacity=None, color=None, fill=None, stroke=None, 
 
 
 def circle(x, y, r, **look) -> Pending:
+    """Draw a circle of radius ``r`` about ``(x, y)``; the look as for :func:`poly`."""
     _check.add(_check.Item("shape", (x - r, y - r, x + r, y + r), _origin()))
     return session().queue("shape.ellipse", x=x - r, y=y - r, width=2 * r, height=2 * r, appearance=_look(**look))
 
@@ -767,6 +814,9 @@ def dots(P, r=1.6, col=INK, opacity=None):
 
 
 def rect(x, y, w, h, radius=0, **look) -> Pending:
+    """Draw a rectangle with top-left corner ``(x, y)``, size ``w`` by ``h`` and corner ``radius``.
+
+    The look is as for :func:`poly`."""
     _check.add(_check.Item("shape", (x, y, x + w, y + h), _origin()))
     return session().queue("shape.rectangle", x=x, y=y, width=w, height=h, radius=radius, appearance=_look(**look))
 
@@ -799,8 +849,10 @@ def connect(a, b, route="straight", label=None, arrow="end", color=None, width=N
 
 
 def layout(objects=None, kind="layered", direction="down", gap=40, layer_gap=60) -> Pending:
-    """Lay out ``objects`` (handles or ids; default: every object a connector joins) by the connectors between them,
-    their top-left corner kept; the connectors and labels follow. ``kind``: "layered" (pipelines, flowcharts,
+    """Lay out objects by the connectors between them; the connectors and labels follow.
+
+    ``objects`` are handles or ids (default: every object a connector joins); their top-left corner is kept.
+    ``kind``: "layered" (pipelines, flowcharts,
     dependency graphs) | "tree" | "force" (networks). ``direction``: "down" | "right" | "up" | "left"."""
     p = {"kind": kind, "direction": direction, "gap": gap, "layerGap": layer_gap}
     if objects is not None:
@@ -809,8 +861,9 @@ def layout(objects=None, kind="layered", direction="down", gap=40, layer_gap=60)
 
 
 def texbox(s, size) -> dict:
-    """The box ``tex(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: top to
-    baseline). Measure first, then place."""
+    """Return the box that ``tex(s, …, size)`` will occupy, so a label can be measured before it is placed.
+
+    The box is ``{"w", "h", "ascent", "descent"}`` in pt (ascent: top to baseline)."""
     t = render(s, 10.0)
     sc = size / 10.0
     return {"w": t["width"] * sc, "h": t["height"] * sc, "ascent": t["baseline"] * sc, "descent": (t["height"] - t["baseline"]) * sc}
@@ -818,7 +871,7 @@ def texbox(s, size) -> dict:
 
 def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None,
         colors=None, opacity=None) -> float:
-    """LaTeX at (x, y); returns the width.
+    """Draw a LaTeX label at ``(x, y)`` and return its width.
 
     ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
     the label at y. ``maxw``: shrink the label to fit this width, down to ``min_size`` (default 60 % of ``size``).
@@ -895,7 +948,9 @@ def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
 
 
 def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle", glow=None, opacity=None):
-    """An arrow from ``a`` to ``b``: ``both`` puts a head on each end, ``bend`` curves the shaft into a circular arc
+    """Draw an arrow from ``a`` to ``b``.
+
+    ``both`` puts a head on each end, ``bend`` curves the shaft into a circular arc
     turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip`` is
     ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``. ``glow``: an outer glow in its colour (see
     :func:`glow_effect`). ``opacity`` (0–100) fades it."""
@@ -998,7 +1053,10 @@ def _png(arr, smooth=False) -> bytes:
 
 
 def cmap(vals, lo, hi, stops):
-    """Piecewise-linear colour map; ``stops = [(t, '#rrggbb'), …]`` with t in [0, 1] → uint8 RGB."""
+    r"""Map values to uint8 RGB colours through a piecewise-linear colour map.
+
+    Each value is scaled to $t = (v - \mathrm{lo}) / (\mathrm{hi} - \mathrm{lo})$, clipped to $[0, 1]$, and
+    coloured between the ``stops = [(t, '#rrggbb'), …]``."""
     t = np.clip((np.asarray(vals, float) - lo) / (hi - lo), 0, 1)
     ts = np.array([s for s, _ in stops])
     cs = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in stops], float)
@@ -1117,7 +1175,9 @@ def _splat_dots(P, r, col, res, opacity, box):
 
 
 class Plot:
-    """A data window [xa, xb] × [ya, yb] drawn in the box (x0, y0, w, h), y up."""
+    r"""A data window drawn in a box of the page, with $y$ pointing up.
+
+    The window $[x_a, x_b] \times [y_a, y_b]$ fills the box ``(x0, y0, w, h)``."""
 
     def __init__(self, x0, y0, w, h, xlim, ylim):
         self.x0, self.y0, self.w, self.h = x0, y0, w, h
@@ -1199,7 +1259,7 @@ class Plot:
         return multi(pieces, stroke=col, width=w, dash=dash, fill=None)
 
     def steps(self, xe, vals, col=INK, w=1.0, fill=None, fill_op=None):
-        """A piecewise-constant function on the cells [xe[j], xe[j+1]]."""
+        """Draw a piecewise-constant function on the cells ``[xe[j], xe[j+1]]``."""
         xs = np.repeat(xe, 2)[1:-1]
         ys = np.repeat(vals, 2)
         if fill:
@@ -1234,8 +1294,10 @@ class Plot:
         return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, label_size(size, 7.0), col, anchor, bg)
 
     def plane(self, dx=1.0, dy=1.0, col="#9AA0B5", w=0.6, axes="#1F1F1F", density=60):
-        """Grid lines every ``dx`` / ``dy`` over the window (axes through 0 in ``axes``), each a polyline of
-        ``density`` points so that a warp can bend it (see :class:`splinx.transitions.Warp`)."""
+        """Draw grid lines every ``dx`` and ``dy`` over the window, each a polyline a warp can bend.
+
+        The axes through 0 are drawn in ``axes``; each line has ``density`` points (see
+        :class:`splinx.transitions.Warp`)."""
         xs = np.arange(np.ceil(self.xa / dx) * dx, self.xb + 1e-9, dx)
         ys = np.arange(np.ceil(self.ya / dy) * dy, self.yb + 1e-9, dy)
         t = np.linspace(0, 1, density)
@@ -1251,14 +1313,17 @@ class Plot:
             multi(zero, stroke=axes, width=w * 1.6, fill=None)
 
     def streamlines(self, f, density=1.0, col="#3B5BDB", w=0.8, opacity=None):
-        """Evenly spaced stream lines of the field ``f(x, y) → (u, v)`` (numpy arrays in and out): see
-        :func:`splinx.flows.streamlines`."""
+        """Draw evenly spaced stream lines of a planar vector field.
+
+        ``f(x, y)`` returns ``(u, v)``, numpy arrays in and out; see :func:`splinx.flows.streamlines`."""
         from .physics.flows import streamlines
         return multi(streamlines(self, f, density), stroke=col, width=w, opacity=opacity)
 
     def complex_plane(self, dx=1.0, dy=1.0, labels=True, size=None, **kw):
-        """:meth:`plane` with the axes labelled as the complex plane: 1, 2, … along the real axis and i, 2i, …
-        along the imaginary one (``labels=False``: no labels)."""
+        r"""Draw :meth:`plane` with the axes labelled as the complex plane.
+
+        The real axis is labelled $1, 2, \ldots$ and the imaginary one $i, 2i, \ldots$ (``labels=False``: no
+        labels)."""
         size = label_size(size)
         self.plane(dx, dy, **kw)
         if not labels:
@@ -1285,19 +1350,23 @@ class Plot:
                     tex(s, float(self.X(0)) - 3, float(self.Y(y)) + size * 0.35, size, MUTED, anchor="right")
 
     def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=None):
-        """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
+        """Draw a polar grid about the data origin (see :func:`splinx.axes.polar`)."""
         from .plot.axes import polar
         return polar(self, rings, spokes, rmax, col, w, labels, size)
 
     def implicit(self, f, level=0.0, col=INK, w=1.2, n=160, dash=None):
-        """The curve ``f(x, y) = level`` (``f`` takes numpy arrays), by marching squares on an n × n grid."""
+        r"""Draw a level curve of ``f`` by marching squares.
+
+        The curve is $f(x, y) = \mathrm{level}$ (``f`` takes numpy arrays), traced on an $n \times n$ grid."""
         from .plot.axes import implicit
         return implicit(self, f, level, col, w, n, dash)
 
     def riemann(self, f, a, b, n, rule="left", col="#0500b5", op=35, edge=None, w=0.5, key=None):
-        """The ``n`` rectangles of a Riemann sum of ``f`` over [a, b]: heights at the ``rule`` point of each cell
+        """Draw the ``n`` rectangles of a Riemann sum of ``f`` over $[a, b]$ and return the sum.
+
+        Heights are taken at the ``rule`` point of each cell
         (``"left"``, ``"mid"`` or ``"right"``), filled ``col`` at ``op`` % with edges in ``edge`` (default
-        ``col``). ``key(i)``: a morph key for rectangle i (see :func:`splinx.morph.key`). Returns the sum."""
+        ``col``). ``key(i)``: a morph key for rectangle ``i`` (see :func:`splinx.morph.key`)."""
         from .anim.morphs import key as _key
         xs = np.linspace(a, b, n + 1)
         t = {"left": 0.0, "mid": 0.5, "right": 1.0}[rule]
@@ -1325,8 +1394,10 @@ class Plot:
         return total
 
     def bars(self, xs, ys, width=0.8, col=INK, base=0.0, labels=True, fmt="{:g}", size=6.0, group=(0, 1), opacity=None):
-        """Bars from ``base`` to each y at x (data units, ``width`` wide), with value labels above (below for
-        negative bars; inside, in white, when there's no room). ``group=(i, n)``: bar i of n side by side per x.
+        """Draw bars from ``base`` to each value, with value labels.
+
+        Each bar stands at its x (data units, ``width`` wide); labels go above (below for
+        negative bars; inside, in white, when there's no room). ``group=(i, n)``: bar ``i`` of ``n`` side by side per x.
         ``fmt``: a format string (typeset as math) or a function of the value returning LaTeX; ``labels=False``
         for none. Bars are clipped to the window; a value outside it gets no label (see :class:`Broken`)."""
         i, n = group
@@ -1359,16 +1430,20 @@ class Plot:
 
     def quiver(self, X, Y, U, V, col=INK, w=0.6, scale=None, head=3.0, min_len=0.6, compress=None, cap=None,
                colors=None, opacity=None) -> float:
-        """Arrows (U, V) at (X, Y), all data units. ``scale`` (pt per data unit of the vector) defaults to the
-        longest arrow ≈ 0.9 × the arrow spacing; returns it, so other frames can reuse it. Arrows shorter than
-        ``min_len`` pt are left out. Two engine calls in total (shafts, heads), per colour. ``compress="tanh"``
-        draws an arrow of ℓ pt cap·tanh(ℓ / cap) long; ``colors=[…]`` splits them by length into colour classes
-        (see :func:`splinx.plot.fields.quiver`)."""
+        r"""Draw arrows ``(U, V)`` at ``(X, Y)``, all in data units, and return the scale used.
+
+        ``scale`` (pt per data unit of the vector) defaults to the value that makes the longest arrow about 0.9
+        times the arrow spacing; it is returned so other frames can reuse it. Arrows shorter than ``min_len`` pt
+        are left out. Two engine calls in total (shafts, heads), per colour. ``compress="tanh"`` draws an arrow of
+        length $\ell$ pt as $c \tanh(\ell / c)$ long, with $c$ = ``cap``; ``colors=[…]`` splits them by length into
+        colour classes (see :func:`splinx.plot.fields.quiver`)."""
         from .plot.fields import quiver
         return quiver(self, X, Y, U, V, col, w, scale, head, min_len, compress, cap, colors, opacity)
 
     def cells(self, M, lo, hi, stops=SEQ, fmt=None, size=6.0, gap=0.0):
-        """A heat map of vector cells filling the window: ``M[i, j]`` with i along y (bottom row first). ``fmt``
+        """Draw a heat map of vector cells filling the window.
+
+        ``M[i, j]`` has ``i`` along y (bottom row first). ``fmt``
         (a format string or function, as in :meth:`bars`) writes each value in its cell, in white on dark
         cells. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
         M = np.atleast_2d(np.asarray(M, float))
@@ -1390,10 +1465,12 @@ class Plot:
 
 
 def legend(items, x, y, size=None, gap=None, row=False, gap_x=None) -> tuple:
-    """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
+    """Draw a legend and return its width and height in pt.
+
+    ``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
 
     Drawn downwards ``gap`` pt apart, or with ``row=True`` left to right, each item placed after the measured
-    width of the previous label plus ``gap_x``. Returns the legend's (width, height) in pt. ``size`` defaults to
+    width of the previous label plus ``gap_x``. ``size`` defaults to
     :func:`label_size` (6.5 pt on a paper figure, larger on a bigger canvas); the keys, ``gap`` (11) and ``gap_x``
     (10) grow with it.
     """

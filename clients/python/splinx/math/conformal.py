@@ -1,13 +1,18 @@
-"""Conformal maps of the plane: a grid bent by a complex function, cut cleanly at poles and branch cuts, clipped to
-the window, with right-angle marks that stay square wherever f′ ≠ 0 and open up at critical points.
+r"""Conformal maps of the plane, shown as a grid bent by a complex function and cut cleanly at poles and branch cuts.
+
+A complex function is easiest to read through what it does to a square grid: lines stay at right angles wherever
+the map is conformal, and the angles open up at critical points. This module draws that grid on a
+:class:`~splinx.draw.Plot`, clipped to the window, with right-angle marks that stay square wherever
+$f'(z) \ne 0$, and animates one map turning into another. It pairs with :mod:`~splinx.math.domain` (domain
+colouring), :mod:`~splinx.math.sphere` (the Riemann sphere and Möbius maps) and :mod:`~splinx.math.contour`.
 
     P = sx.Plot(0, 0, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
-    G = sm.ConformalGrid(P, marks=[0, 0.5 + 0.5j])     # lines x = c (sky) and y = c (violet), both axes
+    G = sm.ConformalGrid(P, marks=[0, 0.5 + 0.5j])     # vertical lines (sky) and horizontal lines (violet), both axes
     sx.add(G)
-    sx.play(G.to(lambda z: z**2, path=sm.power_path(2)))   # z ↦ z^(1+u): the angle at 0 opens to 180°
-    sx.play(G.to(lambda z: 1 / z))                          # a straight-line homotopy from z² to 1/z
+    sx.play(G.to(lambda z: z**2, path=sm.power_path(2)))   # through the powers: the angle at 0 opens to 180 degrees
+    sx.play(G.to(lambda z: 1 / z))                          # a straight-line homotopy from the square to 1/z
     sx.play(sm.ApplyConformal(G, np.exp))                   # compose: exp of what is there
-    sm.critical_points(lambda z: z + 1 / z, (-2, -2, 2, 2))  # → [-1, 1]
+    sm.critical_points(lambda z: z + 1 / z, (-2, -2, 2, 2))  # [-1, 1]
 
 Every move is sampled once, when first drawn: each grid line is split where its image (at either end of the move,
 or along a custom path at a few moments) strays more than ``tol`` pt from the chord. A frame then only blends the
@@ -39,15 +44,19 @@ def _ev(f, z):
 
 
 def cderiv(f, z, h: float = 1e-5):
-    """f′(z) by a central difference (f holomorphic: the same in every direction); ``z`` a number or an array."""
+    """Compute the complex derivative of a holomorphic function by a central difference.
+
+    Returns $f'(z)$; for holomorphic $f$ it is the same in every direction. ``z`` is a number or an array."""
     z = np.asarray(z, complex)
     hh = h * np.maximum(1.0, np.abs(z))
     return (_ev(f, z + hh) - _ev(f, z - hh)) / (2 * hh)
 
 
 def critical_points(f, box, n: int = 14, tol: float = 1e-7) -> np.ndarray:
-    """The zeros of f′ inside ``box`` (x0, y0, x1, y1): Newton on f′ from an n×n grid of seeds (f′ and f″ by
-    central differences), merged; sorted by real then imaginary part."""
+    r"""Find the critical points of a complex function inside a box, where its derivative vanishes.
+
+    Returns the zeros of $f'$ inside ``box`` (x0, y0, x1, y1): Newton's method on $f'$ from an $n \times n$ grid of
+    seeds ($f'$ and $f''$ by central differences), merged and sorted by real then imaginary part."""
     x0, y0, x1, y1 = box
     X, Y = np.meshgrid(np.linspace(x0, x1, n), np.linspace(y0, y1, n))
     z = (X + 1j * Y).ravel()
@@ -74,9 +83,15 @@ def critical_points(f, box, n: int = 14, tol: float = 1e-7) -> np.ndarray:
 
 
 def power_path(k: float):
-    """The path z ↦ z^(1 + (k − 1)u) (principal branch) for ``G.to(lambda z: z**k, path=power_path(k))``: angles at
-    0 grow evenly by the factor k (a straight-line blend keeps them right until the very end). Away from the
-    integer powers the plane fans open along the negative real axis (the branch cut of the power)."""
+    r"""A path through the powers of $z$ that opens angles at 0 evenly, for animating a grid to $z^k$.
+
+    The path is
+
+    $$z \mapsto z^{1 + (k - 1)u}, \qquad 0 \le u \le 1$$
+
+    (principal branch), for ``G.to(lambda z: z**k, path=power_path(k))``: angles at 0 grow evenly by the factor $k$,
+    whereas a straight-line blend keeps them right until the very end. Away from the integer powers the plane fans
+    open along the negative real axis (the branch cut of the power)."""
     def h(z, u):
         with np.errstate(all="ignore"):
             return np.where(z == 0, 0j, np.exp((1 + (k - 1) * u) * np.log(np.where(z == 0, 1, z))))
@@ -85,7 +100,7 @@ def power_path(k: float):
 
 # ---------------------------------------------------------------- source curves and moves
 class _Curves:
-    """Polylines in the source plane (data units), each a curve s ∈ [2c, 2c + 1] (c its index) for refinement."""
+    r"""Polylines in the source plane (data units), each a curve $s \in [2c, 2c + 1]$ ($c$ its index) for refinement."""
 
     def __init__(self, polylines, cls):
         S, Zr, Zi = [], [], []
@@ -276,17 +291,20 @@ def _runs(P, valid, box):
 
 # ---------------------------------------------------------------- the grid
 class ConformalGrid:
-    """A grid of the source rectangle ``domain`` (x0, y0, x1, y1; default ``P``'s window) seen through a complex
-    map, on the window of ``P`` (a :class:`~splinx.draw.Plot`), as a drawing function: lines x = c (sky) and
-    y = c (violet) every ``step`` with ``minor`` subdivisions (fainter), the two axes (soft), each class one path.
+    r"""A grid of a rectangle seen through a complex map, as a drawing function.
 
-    It starts at the map ``f`` (default the identity). Moves, played in the order made (each returns its
-    animation): ``G.to(g)`` (a straight-line blend from the map shown to g, or along ``path(z, u)``, e.g.
-    :func:`power_path`), ``G.apply(g)`` (g of what is there), ``G.reset()``.
+    The source rectangle ``domain`` (x0, y0, x1, y1; default ``P``'s window) is drawn through the map on the window
+    of ``P`` (a :class:`~splinx.draw.Plot`): lines $x = c$ (sky) and $y = c$ (violet) every ``step`` with ``minor``
+    subdivisions (fainter), and the two axes (soft), each class one path.
 
-    ``marks``: source points where a small right-angle mark follows the map: square while the map is conformal
-    there, an arc of the true angle (lilac) where it is not (f′ = 0: under z² the right angle at 0 opens to 180°).
-    ``critical=True`` rings the critical points of the map moved to (lilac), fading in over the move."""
+    It starts at the map ``f`` (default the identity). Moves are played in the order made, and each returns its
+    animation: ``G.to(g)`` (a straight-line blend from the map shown to $g$, or along ``path(z, u)``, for example
+    :func:`power_path`), ``G.apply(g)`` ($g$ of what is there) and ``G.reset()``.
+
+    ``marks`` are source points where a small right-angle mark follows the map: square while the map is conformal
+    there, an arc of the true angle (lilac) where it is not (where $f'(z) = 0$; under $z^2$ the right angle at 0
+    opens to $180^\circ$). ``critical=True`` rings the critical points of the map moved to (lilac), fading in over
+    the move."""
 
     def __init__(self, P, f=None, domain=None, step: float = 0.5, minor: int = 2, axes: bool = True, marks=(),
                  critical: bool = True, width: float = 1.0, minor_width: float = 0.55, colors=None,
@@ -333,13 +351,13 @@ class ConformalGrid:
         return self.s.to(float(len(self.moves)), ease)
 
     def to(self, g, path=None, ease=None) -> Animation:
-        """Move from the map shown to ``g`` (a straight-line blend; ``path(z, u)`` instead: u from 0 to 1, ending
-        at g)."""
+        """Move from the map shown to ``g``, by a straight-line blend or along ``path(z, u)`` ($u$ from 0 to 1, ending
+        at $g$)."""
         fa = self.stages[-1]
         return self._add(g, _Move(fa, g, path, None), ease)
 
     def apply(self, g, path=None, ease=None) -> Animation:
-        """Compose: the grid goes to g of what is there (blended straight, or along ``path(w, u)``)."""
+        """Compose: the grid goes to $g$ of what is there (blended straight, or along ``path(w, u)``)."""
         fa = self.stages[-1]
 
         def comp(z, fa=fa, g=g):
@@ -459,9 +477,10 @@ class ConformalGrid:
         return cp, self.map_now()(cp) if len(cp) else cp, lvl
 
     def lines_data(self, kind: str | None = None) -> list:
-        """The lines as they are now in data units (complex polylines, cut at poles and branch cuts, not clipped
-        to the window), of one class (``kind``: "x", "x_minor", "y", "y_minor", "axes") or all — to lift onto a
-        :class:`RiemannSphere` (``R.add_curves(lambda: G.lines_data("x"), …)``)."""
+        """The lines as they are now in data units, to lift onto a :class:`RiemannSphere`.
+
+        They are complex polylines, cut at poles and branch cuts and not clipped to the window, of one class (``kind``:
+        "x", "x_minor", "y", "y_minor", "axes") or all; for example ``R.add_curves(lambda: G.lines_data("x"), …)``."""
         m, W, brk = self._at()
         names = ("x", "x_minor", "y", "y_minor", "axes")
         cls = self.C.cls[m._cid[:-1]]
@@ -512,9 +531,11 @@ def _lines_as_cubics(P):
 
 
 class ApplyConformal(Warp):
-    """``f`` applied to a :class:`ConformalGrid` (its next move: f of what is there, as ``G.apply(f, path)``), or
-    to any drawing ``obj`` on the window of ``P``: its curves are refined once against f (``tol`` pt), open ones cut
-    at poles and branch cuts and clipped to the window, all blended from where they are to their images (or moved
+    """Apply a complex map to a conformal grid or to any drawing on a plot, bending it into its image.
+
+    On a :class:`ConformalGrid` it is the grid's next move, $f$ of what is there (as ``G.apply(f, path)``). On any
+    drawing ``obj`` on the window of ``P``, its curves are refined once against $f$ (``tol`` pt), open ones cut at
+    poles and branch cuts and clipped to the window, and all blended from where they are to their images (or moved
     along ``path(z, u)``). The bent drawing stays."""
 
     def __new__(cls, obj, f=None, P=None, path=None, ease=None, **kw):

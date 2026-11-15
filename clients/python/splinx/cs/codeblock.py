@@ -1,4 +1,8 @@
-"""Source code with syntax colours, typeset as one monospace block (one LaTeX run, cached like labels).
+"""Source code with syntax colours, typeset as one monospace block.
+
+The code is tokenised, coloured by token kind and set in a single LaTeX run that is cached like labels, so even
+long listings stay quick. Use it for code on slides and in explainer videos, where it can be typed in or written
+glyph by glyph.
 
     sx.code(SRC, 20, 30, 9)                         # Python, line numbers, a backing panel
     sx.play(sx.Type(lambda: sx.code(SRC, 20, 30, 9)), duration=3)   # typed glyph by glyph
@@ -48,7 +52,9 @@ _TOKEN = re.compile(r"""
 
 
 def tokens(src: str, language: str = "python") -> list:
-    """``[(kind, text)]`` covering ``src``: kinds are the keys of :data:`THEME` (``"text"`` for the rest, spaces
+    """Splits source code into a list of ``(kind, text)`` tokens covering all of ``src``.
+
+    The kinds are the keys of :data:`THEME` (``"text"`` for the rest, spaces
     and newlines as ``"space"`` / ``"newline"``). ``language="plain"``: no keywords, names or calls."""
     out, prev_kw = [], None
     py = language == "python"
@@ -98,8 +104,10 @@ def _line_latex(toks, theme) -> str:
 
 def code(src: str, x: float, y: float, size: float = 9.0, language: str = "python", numbers: bool = True,
          panel: bool = True, pad: float = 8.0, leading: float = 1.3, theme: dict | None = None, start: int = 1):
-    """``src`` with syntax colours (``language``: ``"python"`` or ``"plain"``), its top-left corner at (x, y):
-    monospace, ``leading`` × size from line to line, line numbers from ``start`` (``numbers=False``: none) and a
+    """Draws source code with syntax colours as one monospace block, and returns its box.
+
+    The block of ``src`` (``language``: ``"python"`` or ``"plain"``) has its top-left corner at ``(x, y)``, with
+    ``leading`` times ``size`` from line to line, line numbers from ``start`` (``numbers=False``: none) and a
     rounded backing ``panel`` ``pad`` pt around it. ``theme``: colours by token kind (see :data:`THEME`).
     Returns the block's box ``(x0, y0, x1, y1)``."""
     th = {**THEME, **(theme or {})}

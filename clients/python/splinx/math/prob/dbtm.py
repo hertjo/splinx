@@ -1,33 +1,46 @@
-"""Discrete Beckmann transport on products of simplices, after J. Herter, "Discrete Beckmann Transport on Products of
-Simplices: Convergence, Sharp Commitment and a Schedule Rule" (cited below as [H]); the model exactly as there.
+r"""Discrete Beckmann transport on products of simplices, with its exact field, flow and commitment times.
 
-    code = sp.HierarchicalCode((3, 3), words=[...])      # word w ↦ (cluster, word in cluster): a vertex of Δ² × Δ²
+This module implements the model of J. Herter, "Discrete Beckmann Transport on Products of Simplices: Convergence,
+Sharp Commitment and a Schedule Rule" (cited below as [H]), exactly as stated there. It encodes words hierarchically
+as vertices of a product of simplices, evaluates the exact autonomous field that carries a Gaussian prior onto the
+data, integrates its flow, and computes the commitment times at which each level of the code is decided. The views
+draw on :class:`ProductSimplex` from :mod:`simplex`.
+
+    code = sp.HierarchicalCode((3, 3), words=[...])      # word to (cluster, word in cluster): a vertex of the duoprism
     F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55)      # the exact autonomous field of [H, Prop. 3.3]
-    F.b(x)  F.M(x)  F.pbar(x)                            # b = a_k M (p̄ − x), [H, Lemma 3.6]
-    paths = F.flow(x0, ds=0.004)                         # the flow Ẋ = b(X), absorbed within 0.02 of a vertex
-    F.commit_times()  F.flow_times()                     # t*_k [H, Eq. 15] and ς*_k [H, Eq. 17]
-    F.posterior_entropy(ts)                              # H(x₁ | I_t) / log v_k per level, Monte Carlo [H, Fig. 1]
-    view = sp.CoarseToFine(X, F, n=60)                   # prior particles on the flow: soft → violet (cluster
-    sx.add(view); sx.play(view.run(1.4))                 # resolved, in its word triangle) → sky (word resolved)
+    F.b(x)  F.M(x)  F.pbar(x)                            # field, common speed, tilted mean [H, Lemma 3.6]
+    paths = F.flow(x0, ds=0.004)                         # the flow of the field, absorbed within 0.02 of a vertex
+    F.commit_times()  F.flow_times()                     # [H, Eq. 15] and [H, Eq. 17]
+    F.posterior_entropy(ts)                              # posterior entropy per level [H, Fig. 1]
+    view = sp.CoarseToFine(X, F, n=60)                   # prior particles on the flow: soft, then violet (cluster
+    sx.add(view); sx.play(view.run(1.4))                 # resolved, in its word triangle), then sky (word resolved)
 
-The model [H, §3]: a state x = (x^{(1)}, …, x^{(K)}) stacks one block x^{(k)} ∈ R^{v_k} per level; data are vertices
-e_j = (e_{j_1}, …, e_{j_K}) with weights π_j; the prior is N(0, Σ), Σ = diag(σ_k² I); level k interpolates on its
-own schedule α_k(t) = (1 − t)^{a_k}: I_t^{(k)} = α_k(t) x₀^{(k)} + (1 − α_k(t)) x₁^{(k)}, t ~ U[0, 1] [H, Assumption
-3.2]. The autonomous field b(x) = E[İ_t | I_t = x] averages over t as well [H, Eq. 1]; in closed form [H, Prop. 3.3]
+The model [H, §3]. A state $x = (x^{(1)}, \dots, x^{(K)})$ stacks one block $x^{(k)} \in \mathbb{R}^{v_k}$ per
+level. Data are vertices $e_j = (e_{j_1}, \dots, e_{j_K})$ with weights $\pi_j$; the prior is
+$\mathcal{N}(0, \Sigma)$ with $\Sigma = \operatorname{diag}(\sigma_k^2 I)$. Level $k$ interpolates on its own
+schedule $\alpha_k(t) = (1 - t)^{a_k}$:
 
-    b^{(k)}(x) = ∫₀¹ Σ_j w_j(t, x) · a_k / (1 − t) · (e_{j_k} − x^{(k)}) dt,
+$$ I_t^{(k)} = \alpha_k(t)\, x_0^{(k)} + \big(1 - \alpha_k(t)\big)\, x_1^{(k)}, \qquad t \sim U[0, 1] $$
 
-w_j(t, x) the posterior of (t, j) given I_t = x (Gaussian likelihoods [H, Eq. 4]). As in [H, App. G] the t-integral is
-a sum over a grid on [0, 0.995] with log-sum-exp weights. Flat DBTM is K = 1.
+[H, Assumption 3.2]. The autonomous field $b(x) = \mathbb{E}[\dot I_t \mid I_t = x]$ averages over $t$ as well [H,
+Eq. 1]; in closed form [H, Prop. 3.3]
 
-What [H] proves, and what is used here: the field is smooth off the data and pulls each block towards points of its
-own simplex [H, Prop. 3.4]; all blocks share one speed M(x) ≥ 1 [H, Lemma 3.6]; for a.e. prior start the flow
-reaches the data in finite time with E τ ≤ 1 and the one-step map pushes the prior to the data [H, Thm. 3.8]; for
-product-uniform data each block commits at t*_k = 1 − (1 + σ_k √(2 log(v_k − 1)))^(−1/a_k) [H, Thm. 4.5], the flow
-crosses the same thresholds at flow time ς*_k = −ln(1 − t*_k) [H, Cor. 4.8], keeps the order of each block's
-coordinates so the map is the blockwise argmax [H, Thm. 4.9], and with a_c > a_f resolves the coarse block first
-[H, Cor. 4.13].
-"""
+$$ b^{(k)}(x) = \int_0^1 \sum_j w_j(t, x) \, \frac{a_k}{1 - t} \big( e_{j_k} - x^{(k)} \big) \, dt, $$
+
+with $w_j(t, x)$ the posterior of $(t, j)$ given $I_t = x$ (Gaussian likelihoods [H, Eq. 4]). As in [H, App. G] the
+integral over $t$ is a sum over a grid on $[0, 0.995]$ with log-sum-exp weights. Flat DBTM is the case $K = 1$.
+
+What [H] proves, and what is used here:
+
+- the field is smooth off the data and pulls each block towards points of its own simplex [H, Prop. 3.4];
+- all blocks share one speed $M(x) \ge 1$ [H, Lemma 3.6];
+- for almost every prior start the flow reaches the data in finite time with $\mathbb{E}\,\tau \le 1$, and the
+  one-step map pushes the prior to the data [H, Thm. 3.8];
+- for product-uniform data each block commits at
+  $t^*_k = 1 - \big(1 + \sigma_k \sqrt{2 \log(v_k - 1)}\big)^{-1/a_k}$ [H, Thm. 4.5];
+- the flow crosses the same thresholds at flow time $\varsigma^*_k = -\ln(1 - t^*_k)$ [H, Cor. 4.8];
+- the flow keeps the order of each block's coordinates, so the map is the blockwise argmax [H, Thm. 4.9];
+- with $a_c > a_f$ the coarse block is resolved first [H, Cor. 4.13]."""
 from __future__ import annotations
 
 import itertools
@@ -43,9 +56,12 @@ __all__ = ["HierarchicalCode", "DBTMField", "CoarseToFine", "CommitmentPlot"]
 
 
 class HierarchicalCode:
-    """A hierarchical code [H, Def. 3.1]: an injective map γ from a vocabulary to tuples (c⁽¹⁾, …, c⁽ᴷ⁾) ∈ Π [v_k],
-    level 1 the coarsest. ``sizes`` (v₁, …, v_K); ``words``: names in code order (word i gets the i-th tuple in
-    lexicographic order; default the tuples themselves). ``vertex(w)`` is the stacked one-hot vector of word w."""
+    r"""A hierarchical code that maps each word of a vocabulary to a tuple of indices, one per level [H, Def. 3.1].
+
+    The code is an injective map $\gamma$ from the vocabulary to tuples
+    $(c^{(1)}, \dots, c^{(K)}) \in \prod_k [v_k]$, level 1 the coarsest. ``sizes`` is $(v_1, \dots, v_K)$; ``words``
+    are names in code order (word $i$ gets the $i$-th tuple in lexicographic order; by default the tuples
+    themselves). ``vertex(w)`` is the stacked one-hot vector of word ``w``."""
 
     def __init__(self, sizes, words=None):
         self.sizes = tuple(int(v) for v in sizes)
@@ -58,18 +74,20 @@ class HierarchicalCode:
 
     @property
     def D(self) -> int:
+        r"""The ambient dimension $D = \sum_k v_k$."""
         return sum(self.sizes)
 
     def code(self, w) -> tuple:
+        """The code tuple of word ``w`` (a name or an index)."""
         i = self.words.index(w) if not isinstance(w, (int, np.integer)) else int(w)
         return self.tuples[i]
 
     def vertex(self, w) -> np.ndarray:
-        """The stacked one-hot vertex of word w (a name or an index)."""
+        """The stacked one-hot vertex of word ``w`` (a name or an index)."""
         return np.concatenate([np.eye(v)[c] for v, c in zip(self.sizes, self.code(w))])
 
     def decode(self, x):
-        """The word whose code is the blockwise argmax of x (None when that tuple is unused)."""
+        """The word whose code is the blockwise argmax of ``x``, or None when that tuple is unused."""
         x = np.asarray(x, float)
         c, o = [], 0
         for v in self.sizes:
@@ -80,12 +98,18 @@ class HierarchicalCode:
 
 
 class DBTMField:
-    """The exact autonomous field of discrete Beckmann transport on Δ^{v₁−1} × … × Δ^{v_K−1} [H, Prop. 3.3], one
-    block per level (one token; several positions are more blocks). ``a``: the schedule exponents a_k
-    (α_k(t) = (1 − t)^{a_k}); ``sigma``: the prior scales σ_k (one number for all); ``weights``: the data weights
-    π_j over all code tuples in lexicographic order (default uniform: product-uniform data), or a
-    :class:`HierarchicalCode` (uniform over its words, unused tuples weight 0). ``ts``: the t-grid points on
-    [0, 0.995] [H, App. G]. Defaults a = (5, 1), σ = 0.55: the figures of [H]."""
+    r"""The exact autonomous field of discrete Beckmann transport on a product of simplices [H, Prop. 3.3].
+
+    The product is $\Delta^{v_1 - 1} \times \dots \times \Delta^{v_K - 1}$, one block per level (one token; several
+    positions are more blocks).
+
+    - ``a``: the schedule exponents $a_k$, with $\alpha_k(t) = (1 - t)^{a_k}$.
+    - ``sigma``: the prior scales $\sigma_k$ (one number for all).
+    - ``weights``: the data weights $\pi_j$ over all code tuples in lexicographic order (default uniform,
+      product-uniform data), or a :class:`HierarchicalCode` (uniform over its words, unused tuples weight 0).
+    - ``ts``: the number of grid points on $[0, 0.995]$ for the integral over $t$ [H, App. G].
+
+    The defaults $a = (5, 1)$ and $\sigma = 0.55$ are those of the figures of [H]."""
 
     def __init__(self, sizes=(3, 3), a=(5.0, 1.0), sigma=0.55, weights=None, ts: int = 200):
         self.sizes = tuple(int(v) for v in sizes)
@@ -113,12 +137,14 @@ class DBTMField:
         return f"DBTMField(sizes={self.sizes}, a={self.a.tolist()}, sigma={self.sigma.tolist()})"
 
     def blocks(self, x):
+        """Split points ``x`` (..., D) into their blocks, a list of arrays (..., $v_k$)."""
         x = np.asarray(x, float)
         return [x[..., o:o + v] for o, v in zip(self.offsets, self.sizes)]
 
     # ---------------------------------------------------------------- the posterior and the field
     def _weights(self, X):
-        """Posterior weights of (t, j) given I_t = x on the grid: (N, T, n_j), each x's summing to 1."""
+        """Posterior weights of $(t, j)$ given $I_t = x$ on the grid, shape (N, T, number of vertices), each
+        point's summing to 1."""
         N = len(X)
         lw = np.broadcast_to(np.log(np.maximum(self.pi, 1e-300))[None, None, :], (N, len(self.ts), len(self.J))).copy()
         lw[:, :, self.pi <= 0] = -np.inf
@@ -136,8 +162,10 @@ class DBTMField:
         return w / w.sum(axis=(1, 2), keepdims=True)
 
     def M_pbar(self, x):
-        """(M (N,), p̄ (N, D)) of [H, Eq. 6]: M the posterior mean of 1/(1 − t), p̄ the tilted posterior mean of the
-        data vertex (block by block a point of its simplex)."""
+        r"""The common speed $M$ (N,) and the tilted posterior mean $\bar p$ (N, D) of [H, Eq. 6].
+
+        $M$ is the posterior mean of $1/(1 - t)$, and $\bar p$ the tilted posterior mean of the data vertex, block
+        by block a point of its simplex."""
         X = np.atleast_2d(np.asarray(x, float))
         w = self._weights(X)
         W1 = (w / (1.0 - self.ts)[None, :, None]).sum(1)  # (N, n_j)
@@ -146,14 +174,18 @@ class DBTMField:
         return M, pbar
 
     def M(self, x) -> np.ndarray:
+        """The common speed $M(x)$ of all blocks at points ``x`` [H, Lemma 3.6]."""
         return self.M_pbar(x)[0]
 
     def pbar(self, x) -> np.ndarray:
+        r"""The tilted posterior mean $\bar p(x)$ of the data vertex at points ``x`` [H, Eq. 6]."""
         return self.M_pbar(x)[1]
 
     def b(self, x) -> np.ndarray:
-        """The field at points x (N, D) (or one point): block k is a_k M(x) (p̄⁽ᵏ⁾(x) − x⁽ᵏ⁾) [H, Lemma 3.6], the
-        same as the integral of [H, Prop. 3.3] on the t-grid."""
+        r"""The field at points ``x`` (N, D), or at one point.
+
+        Block $k$ is $a_k M(x) \big( \bar p^{(k)}(x) - x^{(k)} \big)$ [H, Lemma 3.6], the same as the integral of
+        [H, Prop. 3.3] on the grid in $t$."""
         X = np.atleast_2d(np.asarray(x, float))
         M, pbar = self.M_pbar(X)
         rate = np.repeat(self.a, self.sizes)
@@ -161,7 +193,7 @@ class DBTMField:
         return out[0] if np.ndim(x) == 1 else out
 
     def project(self, x) -> np.ndarray:
-        """x moved onto the affine hull (every block summing to 1) along the blocks' normals."""
+        """Move ``x`` onto the affine hull, where every block sums to 1, along the blocks' normals."""
         X = np.array(x, float)
         for o, v in zip(self.offsets, self.sizes):
             X[..., o:o + v] += (1.0 - X[..., o:o + v].sum(-1, keepdims=True)) / v
@@ -169,19 +201,24 @@ class DBTMField:
 
     # ---------------------------------------------------------------- the flow
     def nearest_vertex(self, x):
-        """(index into ``support``, distance) of the nearest data vertex, per point."""
+        """The nearest data vertex of each point, as (index into ``support``, distance)."""
         X = np.atleast_2d(np.asarray(x, float))
         D = np.linalg.norm(X[:, None, :] - self.support[None], axis=2)
         k = D.argmin(1)
         return k, D[np.arange(len(X)), k]
 
     def flow(self, x0, ds: float = 0.004, s_max: float = 3.0, stop: float = 0.02, project: bool = True):
-        """Integrate Ẋ_s = b(X_s) from the points ``x0`` (N, D) with the midpoint rule in flow time s, re-projected
-        onto the affine hull after every step (``project``; [H, App. G]), each path stopping (absorbed) once within
-        ``stop`` of a data vertex — then it is set to that vertex. A step is shortened near a vertex, where b grows
-        like the inverse distance [H, Thm. 3.7]. Returns a dict: ``s`` (T,) the times, ``X`` (T, N, D) the states
-        (absorbed paths stay at their vertex), ``tau`` (N,) the absorption times (inf if not absorbed by
-        ``s_max``), ``end`` (N,) the support index reached."""
+        r"""Integrate the flow $\dot X_s = b(X_s)$ from the points ``x0`` (N, D) until each path is absorbed at a
+        vertex.
+
+        The integrator is the midpoint rule in flow time $s$, with the state re-projected onto the affine hull after
+        every step (``project``; [H, App. G]). Each path stops (is absorbed) once within ``stop`` of a data vertex,
+        and is then set to that vertex. Steps are shortened near a vertex, where $b$ grows like the inverse distance
+        [H, Thm. 3.7].
+
+        Returns a dict: ``s`` (T,) the times, ``X`` (T, N, D) the states (absorbed paths stay at their vertex),
+        ``tau`` (N,) the absorption times (infinite if not absorbed by ``s_max``), and ``end`` (N,) the support
+        index reached."""
         X = np.atleast_2d(np.array(x0, float))
         if project:
             X = self.project(X)
@@ -219,8 +256,10 @@ class DBTMField:
         return {"s": np.array(ss), "X": np.array(out), "tau": tau, "end": end}
 
     def streamline(self, x0, h: float = 0.012, n: int = 2400, stop: float = 0.02) -> np.ndarray:
-        """A streamline through x0 at unit speed (midpoint steps of length h along b/|b|, re-projected onto the
-        hull), stopped within ``stop`` of a vertex — as the figures of [H] draw the field. (n_points, D)."""
+        r"""A streamline through ``x0`` at unit speed, as an array (n_points, D).
+
+        Midpoint steps of length ``h`` follow $b / \lvert b \rvert$, re-projected onto the hull, and stop within
+        ``stop`` of a vertex; this is how the figures of [H] draw the field."""
         x = self.project(np.asarray(x0, float))
         pts = [x.copy()]
         for _ in range(n):
@@ -240,29 +279,38 @@ class DBTMField:
 
     # ---------------------------------------------------------------- commitment
     def thresholds(self) -> np.ndarray:
-        """s_{v_k} = √(2 log(v_k − 1)) per level [H, Thm. 4.2] (0 for v_k = 2)."""
+        r"""The thresholds $s_{v_k} = \sqrt{2 \log(v_k - 1)}$ per level [H, Thm. 4.2], 0 for $v_k = 2$."""
         return np.sqrt(2 * np.log(np.maximum(np.asarray(self.sizes, float) - 1, 1.0)))
 
     def commit_times(self) -> np.ndarray:
-        """t*_k = 1 − (1 + σ_k √(2 log(v_k − 1)))^(−1/a_k) [H, Eq. 15]: when level k of the interpolant commits
-        (product-uniform data). Increasing in k when σ_k s_k is non-decreasing, a₁ > a₂ > … and v_k ≥ 3 for k ≥ 2
-        [H, Thm. 4.5]."""
+        r"""The commitment time of each level of the interpolant, for product-uniform data [H, Eq. 15].
+
+        $$ t^*_k = 1 - \Big(1 + \sigma_k \sqrt{2 \log(v_k - 1)}\Big)^{-1/a_k}. $$
+
+        They increase in $k$ when $\sigma_k s_k$ is non-decreasing, $a_1 > a_2 > \dots$ and $v_k \ge 3$ for
+        $k \ge 2$ [H, Thm. 4.5]."""
         return 1.0 - (1.0 + self.sigma * self.thresholds()) ** (-1.0 / self.a)
 
     def flow_times(self) -> np.ndarray:
-        """ς*_k = ln(1 + σ_k √(2 log(v_k − 1))) / a_k = −ln(1 − t*_k) [H, Eq. 17]: where the flow (in the flow time
-        ς = ∫ M ds) crosses the same thresholds."""
+        r"""The flow times at which the flow crosses the commitment thresholds [H, Eq. 17].
+
+        In the flow time $\varsigma = \int M \, ds$,
+
+        $$ \varsigma^*_k = \frac{1}{a_k} \ln\Big(1 + \sigma_k \sqrt{2 \log(v_k - 1)}\Big) = -\ln(1 - t^*_k). $$"""
         return np.log(1.0 + self.sigma * self.thresholds()) / self.a
 
     def snr(self, t) -> np.ndarray:
-        """ρ_k(t) = (1 − α_k) / (α_k σ_k) per level, (len(t), K) [H, Thm. 4.5]."""
+        r"""The signal-to-noise ratio $\rho_k(t) = (1 - \alpha_k) / (\alpha_k \sigma_k)$ per level, shape (len(t),
+        K) [H, Thm. 4.5]."""
         t = np.atleast_1d(np.asarray(t, float))
         al = (1 - t[:, None]) ** self.a[None]
         return (1 - al) / (al * self.sigma[None])
 
     def posterior(self, x, t: float) -> list:
-        """The per-block posteriors of the data vertex given I_t = x at a fixed t, for product-uniform data: a
-        softmax with inverse temperature β_k(t) = (1 − α_k) / (α_k² σ_k²) [H, Prop. 4.1]; a list of (N, v_k)."""
+        r"""The per-block posteriors of the data vertex given $I_t = x$ at a fixed ``t``, for product-uniform data.
+
+        Each is a softmax with inverse temperature $\beta_k(t) = (1 - \alpha_k) / (\alpha_k^2 \sigma_k^2)$ [H, Prop.
+        4.1]. Returns a list of arrays (N, $v_k$)."""
         X = np.atleast_2d(np.asarray(x, float))
         out = []
         for k, xb in enumerate(self.blocks(X)):
@@ -275,8 +323,10 @@ class DBTMField:
         return out
 
     def posterior_entropy(self, ts, draws: int = 400, seed=0) -> np.ndarray:
-        """H(x₁⁽ᵏ⁾ | I_t) / log v_k per level at the times ``ts``, (len(ts), K): Monte Carlo over ``draws`` pairs
-        (x₀, x₁), exact softmax posteriors [H, Prop. 4.1, Fig. 1 bottom]; product-uniform data."""
+        r"""The normalised posterior entropy of each level at the times ``ts``, shape (len(ts), K).
+
+        The quantity is $H(x_1^{(k)} \mid I_t) / \log v_k$, estimated by Monte Carlo over ``draws`` pairs
+        $(x_0, x_1)$ with exact softmax posteriors [H, Prop. 4.1, Fig. 1 bottom], for product-uniform data."""
         from ._rng import substream
         g = substream(seed, "dbtm-entropy")
         out = np.zeros((len(ts), len(self.sizes)))
@@ -295,11 +345,15 @@ class DBTMField:
 
 # ---------------------------------------------------------------- drawn
 class CoarseToFine:
-    """Prior particles moved by the exact field on a :class:`ProductSimplex` view ``X`` (sizes (3, 2) or (3, 3)):
-    ``n`` draws x₀ ~ N(0, Σ), projected onto the affine hull and integrated once with re-projection after every
-    step as in [H, App. G] (:meth:`DBTMField.flow`), then replayed: ``s`` is the flow time (a Value; ``view.run(1.4)``). A particle is soft while undecided, violet
-    once its cluster block is within ``tol`` of a vertex (it has entered its cluster's word triangle) and sky once
-    its word block is too. ``trails``: the last stretch of each path. ``readout(x, y)``: resolved counts per level."""
+    r"""Prior particles carried by the exact field on a product-simplex view, coloured as each level is resolved.
+
+    On a :class:`ProductSimplex` view ``X`` (sizes (3, 2) or (3, 3)), ``n`` draws $x_0 \sim \mathcal{N}(0, \Sigma)$
+    are projected onto the affine hull and integrated once with re-projection after every step, as in [H, App. G]
+    (:meth:`DBTMField.flow`), then replayed: ``s`` is the flow time (a Value; ``view.run(1.4)``).
+
+    A particle is soft while undecided, violet once its cluster block is within ``tol`` of a vertex (it has entered
+    its cluster's word triangle), and sky once its word block is too. ``trails`` draws the last stretch of each
+    path; ``readout(x, y)`` shows the resolved counts per level."""
 
     def __init__(self, X, field: DBTMField, n: int = 60, seed=0, ds: float = 0.004,
                  s_max: float = 3.0, tol: float = 0.05, r: float = 1.9, trails: float = 0.18):
@@ -323,7 +377,7 @@ class CoarseToFine:
         self.__name__ = "CoarseToFine"
 
     def run(self, s: float | None = None, ease=None) -> Animation:
-        """Advance the flow time to ``s`` (default: until every particle is absorbed)."""
+        """Animate the flow time to ``s`` (default until every particle is absorbed)."""
         return self.s.to(float(self.S[-1] if s is None else s), ease)
 
     def _at(self, s):
@@ -333,7 +387,8 @@ class CoarseToFine:
         return i, j, u
 
     def state(self, s=None):
-        """(hull points (N, D), cluster resolved (N,), word resolved (N,)) at flow time s (default now)."""
+        """The state at flow time ``s`` (default now), as hull points (N, D), cluster resolved (N,) and word
+        resolved (N,)."""
         s = float(self.s() if s is None else s)
         i, j, u = self._at(s)
         Z = (1 - u) * self.hull[i] + u * self.hull[j]
@@ -358,7 +413,7 @@ class CoarseToFine:
         particles(None, Q, r=self.r, groups=state, colors=[t.soft, t.violet, t.sky], clip=False)
 
     def readout(self, x: float, y: float, size: float = 10.0, names=("cluster", "word")):
-        """A drawing function: how many particles have resolved each level now."""
+        """A drawing function that writes how many particles have resolved each level now."""
         def draw():
             from ...anim.timeline import decimal
             t = T()
@@ -373,10 +428,12 @@ class CoarseToFine:
 
 
 class CommitmentPlot:
-    """The posterior entropy H(x₁⁽ᵏ⁾ | I_t) / log v_k of each level against interpolation time t on the plot ``P``
-    (x: t ∈ [0, 1], y: [0, 1]), Monte Carlo as in [H, Fig. 1 bottom], with the commitment times t*_k of
-    [H, Thm. 4.5] as dotted verticals: level 1 (coarse) violet, the last (fine) sky. ``t`` (a Value or None): a
-    cursor."""
+    r"""The posterior entropy of each level against interpolation time, with the commitment times marked.
+
+    On the plot ``P`` (horizontal $t \in [0, 1]$, vertical $[0, 1]$) the curves are
+    $H(x_1^{(k)} \mid I_t) / \log v_k$, by Monte Carlo as in [H, Fig. 1 bottom], with the commitment times $t^*_k$
+    of [H, Thm. 4.5] as dotted verticals: level 1 (coarse) violet, the last level (fine) sky. ``t`` (a Value or
+    None) adds a cursor."""
 
     def __init__(self, P, field: DBTMField, n_t: int = 49, draws: int = 600, seed=0, t=None):
         self.P, self.F = P, field

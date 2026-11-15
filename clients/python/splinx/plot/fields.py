@@ -1,6 +1,13 @@
-"""Fields on a plot: filled iso-bands of a sampled function and a vectorised quiver.
+"""Fields on a plot, drawn as filled iso-bands of a sampled function and as a vectorised quiver of arrows.
 
-    sx.iso_bands(P, f, levels, colors)          # nested superlevel sets {f ≥ level}, filled, lowest first
+A scalar field over a plot window becomes nested coloured regions, one per level, and a vector field becomes
+arrows built for whole arrays at once. Use these for densities, potentials and score fields; the streamlines of
+``splinx.physics`` complement the quiver.
+
+For a field $f$ and levels $c_1 < c_2 < \\dots$, the band of level $c_k$ is the superlevel set
+$\\{(x, y) : f(x, y) \\ge c_k\\}$.
+
+    sx.iso_bands(P, f, levels, colors)          # nested superlevel sets, filled, lowest first
     d = sx.iso_band_paths(F, xs, ys, levels, P)  # the same as SVG path data (one string per level)
     P.quiver(X, Y, U, V, compress="tanh", colors=[c0, c1, c2])   # long arrows tamed, three colour classes
 
@@ -31,8 +38,10 @@ _MESHES: dict = {}
 
 
 def iso_band_paths(F, xs, ys, levels, P=None, tol: float = 0.3, min_area: float = 0.4) -> list:
-    """SVG path data of the superlevel sets {F ≥ level} for each of the (increasing) ``levels``: ``F[i, j]`` sampled
-    at (xs[j], ys[i]) (as :func:`~splinx.plot.axes.contour_lines`), linear on the triangles of the grid. With ``P``
+    """SVG path data of the superlevel sets of a sampled field, one string per level.
+
+    For each of the increasing ``levels`` $c$ the set is $\\{F \\ge c\\}$, with ``F[i, j]`` sampled at
+    ``(xs[j], ys[i])`` (as :func:`~splinx.plot.axes.contour_lines`), linear on the triangles of the grid. With ``P``
     (a :class:`~splinx.draw.Plot`) the data are mapped to points; otherwise ``xs``, ``ys`` are already points.
     ``tol``: points closer than this along a loop are merged; loops enclosing less than ``min_area`` are left out.
     Returns one string per level ("" where the set is empty)."""
@@ -70,9 +79,11 @@ def _bands(xy, values, T, B, levels, tol, min_area) -> list:
 
 
 def mesh_band_paths(xy, faces, values, levels, tol: float = 0.3, min_area: float = 0.4) -> list:
-    """:func:`iso_band_paths` on any triangle mesh: points ``xy`` (n, 2) in pt, triangles ``faces`` (m, 3) (one
-    orientation), a value per point; the superlevel sets {value ≥ level} for the increasing ``levels``, nested,
-    one SVG path string each. For fields on a triangle (a simplex), a disc, any domain you can triangulate."""
+    """Superlevel-set paths, as :func:`iso_band_paths` gives them, on any triangle mesh.
+
+    The mesh has points ``xy`` of shape ``(n, 2)`` in pt, triangles ``faces`` of shape ``(m, 3)`` (one
+    orientation) and a value per point; for the increasing ``levels`` $c$ the sets $\\{\\text{value} \\ge c\\}$
+    come back nested, one SVG path string each. For fields on a triangle (a simplex), a disc, any domain you can triangulate."""
     from ..three.iso import boundary
     T = np.asarray(faces, np.int64).reshape(-1, 3)
     xy = np.asarray(xy, float)
@@ -81,10 +92,12 @@ def mesh_band_paths(xy, faces, values, levels, tol: float = 0.3, min_area: float
 
 def iso_bands(P, F, levels, colors, xs=None, ys=None, n: int = 96, opacity=None, stroke=None, width: float = 0.5,
               tol: float = 0.3, min_area: float = 0.4) -> list:
-    """Filled iso-bands on the plot ``P``: for each of the increasing ``levels`` the region where the field is at
-    least that level, filled with ``colors[k]`` (one colour, or one per level), lowest first, one path each. ``F``
-    is a function ``f(X, Y)`` (numpy arrays; sampled on an ``n`` × ``n`` grid over the window) or an array
-    ``F[i, j]`` at (xs[j], ys[i]) (default: spread over the window). ``opacity``: one number or one per level;
+    """Fills the iso-bands of a field on the plot ``P``, lowest level first.
+
+    For each of the increasing ``levels`` the region where the field is at least that level is filled with
+    ``colors[k]`` (one colour, or one per level), one path each. ``F`` is a function ``f(X, Y)`` (numpy arrays;
+    sampled on an $n \\times n$ grid over the window) or an array ``F[i, j]`` at ``(xs[j], ys[i])`` (default:
+    spread over the window). ``opacity``: one number or one per level;
     ``stroke``: also outline each band (a colour). Returns the path data per level."""
     if callable(F):
         xs = np.linspace(P.xa, P.xb, n) if xs is None else np.asarray(xs, float)
@@ -132,12 +145,16 @@ def _emit(A: np.ndarray, closed: bool, look: dict):
 
 def quiver(P, X, Y, U, V, col=_draw.INK, w: float = 0.6, scale=None, head: float = 3.0, min_len: float = 0.6,
            compress=None, cap=None, colors=None, opacity=None) -> float:
-    """Arrows (U, V) at (X, Y) on the plot ``P``, all data units, built for whole arrays at once (no Python loop
-    over arrows): ``P.quiver`` is this. ``scale`` (pt per data unit) defaults to the longest arrow ≈ 0.9 × the
-    arrow spacing; arrows shorter than ``min_len`` pt are left out. ``compress="tanh"``: an arrow of length ℓ pt is
-    drawn cap·tanh(ℓ / cap) long (``cap`` default 0.9 × the spacing; ``scale`` then defaults to put the 90th
-    percentile near the cap), so huge vectors (a score near a mode) don't swamp the rest. ``colors``: a list of
-    colours, arrows split into that many classes by length (short → the first). Two engine calls per colour.
+    """Draws a field of arrows on the plot ``P``, built for whole arrays at once.
+
+    Arrows ``(U, V)`` stand at ``(X, Y)``, all in data units, with no Python loop over arrows; ``P.quiver`` is
+    this function. ``scale`` (pt per data unit) defaults to making the longest arrow about $0.9$ times the arrow
+    spacing; arrows shorter than ``min_len`` pt are left out.
+
+    With ``compress="tanh"`` an arrow of length $\\ell$ pt is drawn $c \\tanh(\\ell / c)$ long, where $c$ is ``cap``
+    (default $0.9$ times the spacing; ``scale`` then defaults to put the 90th percentile near the cap), so huge
+    vectors, such as a score near a mode, do not swamp the rest. ``colors`` is a list of colours: the arrows are
+    split into that many classes by length, the shortest taking the first. Two engine calls per colour.
     Returns the scale, so other frames can reuse it."""
     X, Y, U, V = (np.asarray(a, float).ravel() for a in (X, Y, U, V))
     du = U * P.w / (P.xb - P.xa)

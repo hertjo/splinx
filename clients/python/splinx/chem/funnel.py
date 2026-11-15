@@ -1,15 +1,20 @@
-"""The energy landscape of a folding trajectory (:func:`~splinx.chem.fold`) as a 3D surface over two progress
-coordinates, with the path the run took on it and the state now as a glowing ball::
+r"""The energy landscape of a folding run, drawn as a 3D surface with the path the run took across it.
+
+A folding trajectory (:func:`~splinx.chem.fold`) is reduced to two progress coordinates, the fraction of native
+contacts $Q$ and the RMSD to the native structure, and its potential energy is drawn as a height over them. The
+path of the run and its current state (a glowing ball) sit on that surface, so a reader sees the protein roll down
+the funnel as the trajectory plays. It pairs with the folding views and plots of the protein block::
 
     fun = chem.FoldFunnel(f)                    # energy over (Q, RMSD to native), smoothed from the run's frames
     fun.draw(x, y, W, H, k, az=-120, el=28)     # frame k (fractional): the surface, its axes, the path, the ball
 
-What the surface is, honestly: each frame of the run is a point (Q, RMSD, E) with E its potential energy in the
-model (ε). The height over a grid of (Q, RMSD) is those energies smoothed by a Gaussian kernel (Nadaraya–Watson,
-``bandwidth`` × each axis's range), drawn back towards a smooth quadratic fit of all the points where no frames
-were sampled; those unsampled parts are faded. It is a picture of the energies the run went through, not a
-computed free-energy surface (that would need equilibrium sampling, e.g. many runs or replica exchange). Energies
-outside the 1st–99th percentile (the hot coil's first frames) are left out of the fit.
+What the surface is: each frame of the run is a point $(Q, \mathrm{RMSD}, E)$ with $E$ its potential energy in the
+model, in units of $\varepsilon$. The height over a grid of $(Q, \mathrm{RMSD})$ is those energies smoothed by a
+Gaussian kernel (Nadaraya–Watson, ``bandwidth`` times each axis's range), drawn back towards a smooth quadratic fit
+of all the points where no frames were sampled; those unsampled parts are faded. It is a picture of the energies
+the run went through, not a computed free-energy surface (that would need equilibrium sampling, for example many
+runs or replica exchange). Energies outside the 1st–99th percentile (the hot coil's first frames) are left out of
+the fit.
 
 Drawn as vectors (every export) on :func:`~splinx.three.ThreeDAxes` (ticks, numbers and names in plain fonts):
 the surface's grid cells are shaded by their slope to a light that turns with the camera and coloured by height
@@ -70,8 +75,8 @@ class _Plain:
 
 
 def _clip(P, col: int, level: float, keep_above: bool):
-    """Polygon P (k, m) clipped to where its linear attribute ``col`` is ≥ ``level`` (``keep_above``) or < it
-    (Sutherland–Hodgman; every attribute interpolated)."""
+    r"""Polygon P (k, m) clipped to where its linear attribute ``col`` is $\ge$ ``level`` (``keep_above``) or
+    below it (Sutherland–Hodgman; every attribute interpolated)."""
     if not np.isfinite(level) or not len(P):
         return P
     v = P[:, col] - level
@@ -93,13 +98,16 @@ def _clip(P, col: int, level: float, keep_above: bool):
 
 
 class FoldFunnel:
-    """The energy surface of a folding over (Q, RMSD) (see the module). ``grid``: cells per axis; ``bandwidth``:
-    the kernel's width as a share of each axis's range; ``smooth``: frames of smoothing for the path.
-    ``Q``, ``R`` (grid, grid) the grid, ``E`` its heights (ε), ``support`` (grid, grid) 0–1 how much of the height
-    comes from sampled frames (cells below ``trim`` are left out: the surface covers where the run went, with a
-    faded margin; ``zlim`` (lo, hi): heights clipped into it, e.g. (0, the frames' highest) for a free energy
-    whose fit would run below its minimum where nothing was sampled); ``path`` (F, 3) the run's (Q, RMSD, E on the
-    surface) per frame."""
+    r"""The energy surface of a folding run over its fraction of native contacts and RMSD, with the run's path.
+
+    The surface is a height over $(Q, \mathrm{RMSD})$ (see the module). ``grid``: cells per axis; ``bandwidth``: the
+    kernel's width as a share of each axis's range; ``smooth``: frames of smoothing for the path.
+
+    ``Q``, ``R`` (grid, grid) are the grid and ``E`` its heights (in $\varepsilon$); ``support`` (grid, grid), from
+    0 to 1, says how much of the height comes from sampled frames. Cells below ``trim`` are left out, so the
+    surface covers where the run went, with a faded margin. ``zlim`` (lo, hi) clips the heights, for example to
+    (0, the frames' highest) for a free energy whose fit would run below its minimum where nothing was sampled.
+    ``path`` (F, 3) is the run's $(Q, \mathrm{RMSD}, E)$ on the surface per frame."""
 
     def __init__(self, f, grid: int = 40, bandwidth: float = 0.07, smooth: float = 2.0, rmsd_max: float | None = None,
                  trim: float = 0.0, zlim=None):
@@ -466,7 +474,7 @@ class FoldFunnel:
         return float(bx), float(by)
 
     def at(self, k: float) -> np.ndarray:
-        """(Q, RMSD, E) on the surface at the fractional frame k."""
+        r"""The point $(Q, \mathrm{RMSD}, E)$ on the surface at the fractional frame $k$."""
         F = len(self.path)
         k = float(np.clip(k, 0, F - 1))
         i = min(int(np.floor(k)), max(F - 2, 0))

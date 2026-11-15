@@ -1,4 +1,9 @@
-"""Where Splinx keeps files it can make again (caches): the folder the operating system expects.
+"""Where Splinx keeps the files it can make again, its caches, in the folder each operating system expects.
+
+Typeset labels, molecule data and slow computations are cached so that a second run of a script is fast. This
+module decides where those caches live, moves them from the folder older versions used, and keeps each cache under
+its size cap by removing the least recently used files. :mod:`splinx.tex` and :mod:`splinx.compute_cache` use it.
+The folders are:
 
 - macOS: ``~/Library/Caches/Splinx``
 - Windows: ``%LOCALAPPDATA%\\Splinx\\cache``
@@ -60,7 +65,7 @@ def _home(platform: str, env) -> str | None:
 
 
 def cache_root(platform: str | None = None, env=None) -> str | None:
-    """The cache folder for ``platform`` (default: this one) and ``env`` (default: ``os.environ``)."""
+    """Return the cache folder for ``platform`` and ``env``, by default this platform and ``os.environ``."""
     env = os.environ if env is None else env
     p = _platform(platform)
     if _var(env, CACHE_ENV):
@@ -78,7 +83,7 @@ def cache_root(platform: str | None = None, env=None) -> str | None:
 
 
 def legacy_root(platform: str | None = None, env=None) -> str | None:
-    """Where older versions kept the caches (``~/.cache/splinx``); None when ``$SPLINX_CACHE_DIR`` is set."""
+    """Return where older versions kept the caches (``~/.cache/splinx``), or None when ``$SPLINX_CACHE_DIR`` is set."""
     env = os.environ if env is None else env
     p = _platform(platform)
     if _var(env, CACHE_ENV):
@@ -88,7 +93,9 @@ def legacy_root(platform: str | None = None, env=None) -> str | None:
 
 
 def cache_dir_for(kind: str, platform: str | None = None, env=None) -> str | None:
-    """The folder of cache ``kind`` before any migration: its own variable, else ``<cache folder>/<kind>``."""
+    """Return the folder of cache ``kind`` before any migration.
+
+    It is the cache's own variable, else ``<cache folder>/<kind>``."""
     env = os.environ if env is None else env
     own = _KIND_ENV.get(kind)
     if own and _var(env, own):
@@ -98,8 +105,10 @@ def cache_dir_for(kind: str, platform: str | None = None, env=None) -> str | Non
 
 
 def migrate(old: str, new: str) -> str:
-    """Move the cache folder ``old`` to ``new`` → the folder to use: ``new``, or ``old`` when it couldn't be moved.
-    When both exist, what only the old one has is moved over."""
+    """Move the cache folder ``old`` to ``new`` and return the folder to use.
+
+    That is ``new``, or ``old`` when it could not be moved. When both exist, what only the old one has is moved
+    over."""
     if os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(new)) or not os.path.isdir(old):
         return new
     if not os.path.exists(new):
@@ -136,9 +145,10 @@ _LOCK = threading.Lock()
 
 
 def cache_dir(kind: str) -> str:
-    """The folder of cache ``kind`` (``"tex"``, ``"chem"``), moved from ``~/.cache/splinx`` the first time (once per
-    process; later calls are a lookup). Not created: writers create it. Without a home folder: the temporary
-    folder."""
+    """Return the folder of cache ``kind``, such as ``"tex"`` or ``"chem"``.
+
+    It is moved from ``~/.cache/splinx`` the first time (once per process; later calls are a lookup). The folder is
+    not created: writers create it. Without a home folder it is the temporary folder."""
     own = _KIND_ENV.get(kind)
     if own and os.environ.get(own):
         return os.environ[own]
@@ -183,7 +193,7 @@ SCANS: dict[str, int] = {}  # folder → times listed (tests check that hits nev
 
 
 def cap(kind: str) -> int:
-    """The cap of cache ``kind`` in bytes: its constant, or ``$SPLINX_<KIND>_CACHE_MB``."""
+    """Return the cap of cache ``kind`` in bytes, from its constant or ``$SPLINX_<KIND>_CACHE_MB``."""
     default, env = {CHEM: (CHEM_CAP, "SPLINX_CHEM_CACHE_MB"), COMPUTE: (COMPUTE_CAP, "SPLINX_COMPUTE_CACHE_MB")}.get(
         kind, (TEX_CAP, "SPLINX_TEX_CACHE_MB"))
     try:
@@ -194,8 +204,10 @@ def cap(kind: str) -> int:
 
 
 def touch(path, st=None):
-    """On a cache hit: mark ``path`` used now when its mark is older than a day (one ``stat``, or none when ``st``
-    is given; a write at most once a day per entry). Failures are ignored."""
+    """Mark the cache entry ``path`` as used now, on a cache hit, when its mark is older than a day.
+
+    This costs one ``stat``, or none when ``st`` is given, and a write at most once a day per entry. Failures are
+    ignored."""
     try:
         st = st or os.stat(path)
         now = time.time()
@@ -206,8 +218,10 @@ def touch(path, st=None):
 
 
 def note_write(folder, cap_bytes: int):
-    """After writing an entry into the cache ``folder``: the first write of the process and every SWEEP_EVERY-th one
-    start :func:`evict` on a background thread (one per folder at a time)."""
+    """Note that an entry was written into the cache ``folder``, and start an eviction now and then.
+
+    The first write of the process and every ``SWEEP_EVERY``-th one start :func:`evict` on a background thread (one
+    per folder at a time)."""
     folder = str(folder)
     with _LOCK:
         n = _WRITES[folder] = _WRITES.get(folder, 0) + 1
@@ -241,14 +255,16 @@ def _files(folder: str):
 
 
 def folder_size(folder) -> int:
-    """Bytes of the files under ``folder`` (0 when it doesn't exist)."""
+    """Return the size in bytes of the files under ``folder`` (0 when it does not exist)."""
     return sum(n for _, n, _ in _files(str(folder)))
 
 
 def evict(folder, cap_bytes: int) -> dict:
-    """Bring the cache ``folder`` under ``cap_bytes``: when it holds more, remove the least recently used files
-    (oldest modified time first) down to LOW_WATER of the cap. Files newer than GRACE stay; one that can't be removed
-    (in use on Windows) is skipped. → ``{"total", "removed", "freed"}``."""
+    """Bring the cache ``folder`` under ``cap_bytes`` by removing the least recently used files.
+
+    When it holds more than the cap, files are removed oldest modified time first, down to ``LOW_WATER`` of the cap.
+    Files newer than ``GRACE`` stay; one that cannot be removed (in use on Windows) is skipped. Returns
+    ``{"total", "removed", "freed"}``."""
     files = _files(str(folder))
     total = sum(n for _, n, _ in files)
     done = {"total": total, "removed": 0, "freed": 0}

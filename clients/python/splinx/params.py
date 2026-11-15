@@ -1,4 +1,8 @@
-"""Script parameters: values a figure reads that the app's Script panel turns into controls.
+"""Script parameters, the values a figure reads that the app's Script panel turns into controls.
+
+A parameter lets a figure be tuned without editing its script: a slider for a constant, a checkbox for a grid, a
+dropdown for a choice of curve. In a normal run each parameter is simply its default value, so scripts stay ordinary
+Python; in the app's Script panel, the same calls become live controls.
 
     k = sx.slider("k", 0, 1, default=0.5)        # a number slider from 0 to 1
     n = sx.slider("waves", 1, 12, default=3, step=1)  # an int slider (an int step)
@@ -61,8 +65,9 @@ def _env_overrides() -> dict:
 
 
 def set_overrides(values: dict | None):
-    """Use these values instead of the defaults (``None``: read ``$SPLINX_PARAMS`` again). Forgets the declared
-    parameters, as a fresh run would."""
+    """Use these values instead of the defaults, or read ``$SPLINX_PARAMS`` again with ``None``.
+
+    It forgets the declared parameters, as a fresh run would."""
     global _OVERRIDES
     _OVERRIDES = dict(values) if values is not None else None
     _DECLARED.clear()
@@ -77,7 +82,7 @@ def _overrides() -> dict:
 
 
 def params() -> list[dict]:
-    """The parameters declared so far, as the app is told about them."""
+    """Return the parameters declared so far, as the app is told about them."""
     return [dict(s) for s in _DECLARED.values()]
 
 
@@ -113,8 +118,9 @@ def _norm_color(c: str) -> str:
 
 
 def param(name: str, default, lo=None, hi=None, step=None, kind: str | None = None, options=None, label: str | None = None):
-    """A value the Script panel can change: returns ``default``, or the value ``$SPLINX_PARAMS`` (or
-    :func:`set_overrides`) gives ``name``.
+    """Declare a value the Script panel can change and return its current value.
+
+    The value is ``default``, or the value ``$SPLINX_PARAMS`` (or :func:`set_overrides`) gives ``name``.
 
     The kind follows ``default``: a bool is a toggle, an int an int slider, a float a number slider, a list (or
     ``options=[…]``) a dropdown, ``kind="color"`` a colour well (:func:`color`). Sliders run from ``lo`` to ``hi``
@@ -185,8 +191,10 @@ def param(name: str, default, lo=None, hi=None, step=None, kind: str | None = No
 
 
 def slider(name: str, lo, hi, default=None, step=None, label: str | None = None):
-    """A slider from ``lo`` to ``hi`` the Script panel can drag: returns ``default`` (``lo`` when not given), or the
-    value an override gives it. A number slider, or an int slider when ``step`` is an int (``step=1``) and ``lo``,
+    """Declare a slider from ``lo`` to ``hi`` that the Script panel can drag, and return its value.
+
+    The value is ``default`` (``lo`` when not given), or the value an override gives it. It is a number slider, or
+    an int slider when ``step`` is an int (``step=1``) and ``lo``,
     ``hi`` and ``default`` are ints too.
     """
     default = lo if default is None else default
@@ -200,14 +208,14 @@ def slider(name: str, lo, hi, default=None, step=None, label: str | None = None)
 
 
 def checkbox(name: str, default: bool = False, label: str | None = None) -> bool:
-    """A checkbox the Script panel can toggle: ``True`` or ``False``."""
+    """Declare a checkbox the Script panel can toggle, and return its value, ``True`` or ``False``."""
     if not isinstance(default, bool):
         raise TypeError(f"checkbox {name!r}: the default is True or False, not {default!r}")
     return param(name, default, kind="bool", label=label)
 
 
 def color(name: str, default: str = "#3b5bdb", label: str | None = None) -> str:
-    """A colour the Script panel can change (a colour well): ``'#rrggbb'``."""
+    """Declare a colour the Script panel can change with a colour well, and return it as ``'#rrggbb'``."""
     return param(name, default, kind="color", label=label)
 
 

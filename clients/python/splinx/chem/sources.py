@@ -1,5 +1,10 @@
-"""Molecules by name, PubChem CID or SMILES: the bundled examples first, then the disk cache, then PubChem's public
-REST API (3D conformers; no key needed). Files: XYZ, SDF / MOL, PDB."""
+"""Molecules by name, PubChem CID or SMILES, from bundled examples, a disk cache or PubChem, and from files.
+
+This module is where a molecule usually starts: :func:`molecule` takes a common name, a PubChem compound ID, a
+SMILES string or a file path and returns a :class:`~splinx.chem.Molecule` ready to draw. Names are resolved
+against the bundled examples first, then the disk cache, then PubChem's public REST service, which supplies 3D
+conformers without a key. Files may be XYZ, SDF / MOL or PDB.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -36,10 +41,12 @@ def _bundled(name: str) -> str | None:
 
 
 def example(name: str) -> Molecule:
-    """A bundled molecule (PubChem 3D conformers, bond orders, charges): ``"water"``, ``"benzene"``,
-    ``"caffeine"`` and the molecules of the bundled reactions (``"hydroxide"``, ``"bromomethane"``,
-    ``"methanol"``, ``"bromide"``, ``"butadiene"``, ``"ethylene"``, ``"cyclohexene"``, ``"acetic acid"``,
-    ``"ethanol"``, ``"ethyl acetate"``, ``"acetate"``)."""
+    """A molecule bundled with the pack, available without a network connection.
+
+    The bundled molecules are PubChem 3D conformers with bond orders and charges: ``"water"``, ``"benzene"``,
+    ``"caffeine"`` and the molecules of the bundled reactions (``"hydroxide"``, ``"bromomethane"``, ``"methanol"``,
+    ``"bromide"``, ``"butadiene"``, ``"ethylene"``, ``"cyclohexene"``, ``"acetic acid"``, ``"ethanol"``,
+    ``"ethyl acetate"``, ``"acetate"``)."""
     key = _bundled(name)
     if key is None:
         raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})")
@@ -49,7 +56,7 @@ def example(name: str) -> Molecule:
 
 
 def _with_2d(m, flat):
-    """m with the 2D depiction of the same compound (when its atoms match)."""
+    """The molecule ``m`` with the 2D depiction of the same compound, when its atoms match."""
     flat = flat[0] if isinstance(flat, list) else flat
     if flat is not None and flat.elements == m.elements:
         m.coords2d = flat.coords[:, :2].copy()
@@ -111,12 +118,14 @@ def _fetch(what: str, query: str, label: str) -> tuple:
 
 def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | None = None,
              refresh: bool = False) -> Molecule:
-    """Any molecule: ``molecule("caffeine")``, ``molecule("aspirin")``, ``molecule(cid=2244)``,
+    """Any molecule, by name, PubChem CID, SMILES or file.
+
+    For example ``molecule("caffeine")``, ``molecule("aspirin")``, ``molecule(cid=2244)``,
     ``molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")``, or a file (``"ligand.sdf"``, ``.mol``, ``.xyz``, ``.pdb``).
 
-    Names are looked up in the bundled examples, then the cache (``cache_dir()``), then PubChem (3D conformer with
-    bond orders; a 2D structure with a warning when there is none), and kept in the cache. ``refresh``: fetch
-    again. Offline and not cached, a SMILES is embedded in 3D locally when RDKit is installed."""
+    Names are looked up in the bundled examples, then the cache (``cache_dir()``), then PubChem (a 3D conformer with
+    bond orders, or a 2D structure with a warning when there is none), and the result is kept in the cache.
+    ``refresh`` fetches again. Offline and not cached, a SMILES is embedded in 3D locally when RDKit is installed."""
     if sum(v is not None for v in (name, cid, smiles)) != 1:
         raise TypeError("give one of: a name (or file path), cid=… or smiles=…")
     if name is not None and os.path.isfile(name):
@@ -178,8 +187,9 @@ def _named(m, name, path2=None):
 
 
 def from_smiles(smiles: str, seed: int = 7) -> Molecule:
-    """A SMILES embedded in 3D locally with RDKit (hydrogens added, force-field relaxed). Needs ``pip install
-    rdkit``; :func:`molecule` (``smiles=``) asks PubChem instead and needs nothing."""
+    """Embed a SMILES string in 3D locally with RDKit, adding hydrogens and relaxing it with a force field.
+
+    Needs ``pip install rdkit``; :func:`molecule` with ``smiles=`` asks PubChem instead and needs nothing."""
     try:
         from rdkit import Chem
         from rdkit.Chem import AllChem

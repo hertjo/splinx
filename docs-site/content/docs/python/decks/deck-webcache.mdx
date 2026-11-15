@@ -14,6 +14,8 @@ still gets a new key, because its content stream changes.
 
 ### Fingerprints [#fingerprints-c]
 
+Content fingerprints of the pages of one PDF, with shared resources hashed once.
+
 ```python
 class splinx.deck.webcache.Fingerprints(pdf_path)
 ```
@@ -59,7 +61,7 @@ with sx.doc("deck-webcache-fingerprints", 520, 150):
 
 ### fetch [#fetch]
 
-Copy a cached file to dest if present; True on a hit.
+Copies a cached file to `dest` if present, and returns whether it was found.
 
 ```python
 splinx.deck.webcache.fetch(cache_dir, k, ext, dest)
@@ -93,6 +95,8 @@ with sx.doc("deck-webcache-fetch", 420, 120):
 
 ### key [#key]
 
+A cache key hashed from the given parts.
+
 ```python
 splinx.deck.webcache.key(*parts)
 ```
@@ -122,6 +126,8 @@ with sx.doc("deck-webcache-key", 520, 140):
 </Example>
 
 ### store [#store]
+
+Stores a copy of `src` in the cache under key `k`, replacing any earlier entry atomically.
 
 ```python
 splinx.deck.webcache.store(cache_dir, k, ext, src)

@@ -1,6 +1,8 @@
-"""A compact swatch card of a deck palette (900 × 260), readable at chat size, in the palette's own colours: a
-rectangle per role with its name, hex and RGB, the brand (or palette) name, and the sources in small print. PNG
-(Pillow) or SVG (plain text, no dependencies)."""
+"""A compact swatch card of a deck palette, readable at chat size and drawn in the palette's own colours.
+
+The card shows a rectangle per role with its name, hex and RGB values, the brand (or palette) name, and the
+sources in small print, so a palette can be reviewed at a glance before a deck is built. It measures
+$900 \\times 260$ units and is written as PNG (with Pillow) or as SVG (plain text, no dependencies)."""
 from __future__ import annotations
 
 import os
@@ -104,9 +106,10 @@ def _svg(ops, path):
 
 
 def card(p, path: str, fmt: str | None = None, scale: int = 2) -> str:
-    """Write palette ``p``'s swatch card to ``path`` as ``fmt`` ("png" or "svg"; default from the extension). The
-    card is 900 × 260 units: an SVG of that size, a PNG of ``scale`` pixels per unit (default 2, sharp on
-    high-resolution screens)."""
+    """Writes the swatch card of palette ``p`` to ``path`` as PNG or SVG.
+
+    ``fmt`` is ``"png"`` or ``"svg"`` (default from the extension). The card is $900 \\times 260$ units: an SVG of
+    that size, or a PNG of ``scale`` pixels per unit (default 2, sharp on high-resolution screens)."""
     fmt = (fmt or os.path.splitext(path)[1].lstrip(".") or "png").lower()
     if fmt not in ("png", "svg"):
         raise ValueError(f'card: fmt must be "png" or "svg", not {fmt!r}')

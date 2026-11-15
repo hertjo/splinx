@@ -1,4 +1,9 @@
-"""Annotations for explainers: braces with labels, boxes around things, and parts of LaTeX labels.
+"""Annotations for explainers, such as braces with labels, boxes around things and highlighted parts of LaTeX labels.
+
+These helpers point at something already on the page and say what it is: a brace under a term, a box round a
+result, a line linking a symbol to the part of the picture it stands for. They measure their targets when drawn,
+so they follow drawings that move, and they combine with the placement helpers of :mod:`splinx.layout` and the
+animations of :mod:`splinx.anim`.
 
     eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 80, 28, anchor="center", colors={"c^2": "#0500b5"})
     sx.brace(sx.part(eq, "c^2"), "bottom", r"hypotenuse$^2$")     # a brace under one term, with a label
@@ -19,15 +24,17 @@ __all__ = ["brace", "Brace", "BraceBetweenPoints", "surround", "part", "bbox", "
 
 
 def bbox(target) -> tuple:
-    """The box ``(x0, y0, x1, y1)`` of a target (see the module docs)."""
+    """Return the box ``(x0, y0, x1, y1)`` of a target (see the module docs)."""
     if isinstance(target, (tuple, list, np.ndarray)) and len(target) == 4 and np.isscalar(target[0]):
         return tuple(float(v) for v in target)
     return capture(target).bbox()
 
 
 def part(obj, name) -> Drawing:
-    """The glyphs of a LaTeX label that carry ``name``: a ``\\morphid{name}{…}`` tag or a part given in
-    ``sx.tex(..., colors={name: …})``. An empty Drawing when there are none."""
+    """Return the glyphs of a LaTeX label that carry the part ``name``.
+
+    The part is a ``\\morphid{name}{…}`` tag or a part given in ``sx.tex(..., colors={name: …})``. The result is an
+    empty Drawing when there are none."""
     d = capture(obj)
     return Drawing([it for it in d.items if it.meta.get("tag") == name])
 
@@ -64,9 +71,11 @@ _SIDES = {"bottom": (0.0, 1.0), "top": (0.0, -1.0), "right": (1.0, 0.0), "left":
 
 
 class Brace:
-    """A curly brace along one ``side`` of a target (``"bottom"``, ``"top"``, ``"left"``, ``"right"``), ``gap`` pt
-    from it, ``depth`` pt deep (default from its length), its tip pointing away, as a drawing function (measured when
-    drawn, so it follows a target that moves). ``label``: LaTeX beyond the tip, or ``text``: plain text (``font=``);
+    """A curly brace along one side of a target, with an optional label, as a drawing function.
+
+    ``side`` is ``"bottom"``, ``"top"``, ``"left"`` or ``"right"``; the brace sits ``gap`` pt from the target,
+    ``depth`` pt deep (default from its length), its tip pointing away. It is measured when drawn, so it follows a
+    target that moves. ``label``: LaTeX beyond the tip, or ``text``: plain text (``font=``);
     ``label_color`` (default ``color``). ``style="taper"`` (default): a filled brace, ``width`` pt thick at its
     thickest; ``"line"``: a stroke ``width`` pt wide.
 
@@ -120,7 +129,7 @@ class Brace:
         return P, a + u * length / 2 + n * depth, n
 
     def tip(self) -> tuple:
-        """Where the brace points (x, y)."""
+        """Return the point ``(x, y)`` the brace points to."""
         _, tip, _ = self._shape()
         return (float(tip[0]), float(tip[1]))
 
@@ -155,7 +164,7 @@ class Brace:
                     font=self.font)
 
     def with_label(self, label: str | None = None, text: str | None = None) -> "Brace":
-        """The same brace with another label (LaTeX) or ``text``."""
+        """Return the same brace with another label (LaTeX) or ``text``."""
         import copy
         b = copy.copy(self)
         b.label_tex, b.text = label, text
@@ -169,9 +178,11 @@ class Brace:
 
 
 class BraceBetweenPoints(Brace):
-    """A curly brace from point ``a`` to point ``b`` (any direction), its tip pointing to ``direction`` (a vector;
-    default: to the right of a → b on the page, so left to right points down), with a ``label`` / ``text`` as
-    :class:`Brace`. ``a`` and ``b`` may be functions returning points (it follows them)."""
+    """A curly brace from point ``a`` to point ``b``, in any direction, labelled as a :class:`Brace`.
+
+    Its tip points along ``direction``, a vector; by default it points to the right of the way from ``a`` to ``b``
+    on the page, so a brace drawn left to right points down. ``label`` and ``text`` are as for :class:`Brace`.
+    ``a`` and ``b`` may be functions returning points, and the brace follows them."""
 
     def __init__(self, a, b, label: str | None = None, direction=None, **kw):
         super().__init__((0, 0, 1, 1), "bottom", label, **kw)
@@ -190,34 +201,35 @@ class BraceBetweenPoints(Brace):
 def brace(target, side: str = "bottom", label: str | None = None, size: float = 9.0, color: str = _draw.INK,
           gap: float = 2.5, depth: float | None = None, width: float = 0.9, label_gap: float = 3.0,
           text: str | None = None, style: str = "taper") -> tuple:
-    """A curly brace along one ``side`` of a target, drawn now (see :class:`Brace`); ``label`` (LaTeX) or ``text``
-    beyond the tip. Returns the tip (x, y)."""
+    """Draw a curly brace along one side of a target now and return its tip ``(x, y)``.
+
+    ``label`` (LaTeX) or ``text`` goes beyond the tip; see :class:`Brace`."""
     return Brace(target, side, label, text, size, color, gap, depth, width, label_gap, style=style)()
 
 
 def surround(target, pad: float = 3.0, color: str = "#1EAAF3", width: float = 1.2, radius: float = 3.0,
              fill: str | None = None, opacity: float | None = None):
-    """A rounded box ``pad`` pt around a target (a highlight)."""
+    """Draw a rounded box ``pad`` pt around a target, as a highlight."""
     x0, y0, x1, y1 = bbox(target)
     return _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=fill,
                       stroke=color, width=width, opacity=opacity)
 
 
 def underline(target, gap: float = 2.0, color: str = "#1EAAF3", width: float = 1.4, over: float = 1.0):
-    """A line ``gap`` pt under a target, reaching ``over`` pt past its ends."""
+    """Draw a line ``gap`` pt under a target, reaching ``over`` pt past its ends."""
     x0, y0, x1, y1 = bbox(target)
     return _draw.poly([(x0 - over, y1 + gap), (x1 + over, y1 + gap)], stroke=color, width=width, cap="round")
 
 
 def cross(target, color: str = "#D64545", width: float = 1.8, pad: float = 2.0):
-    """A cross over a target (struck out)."""
+    """Draw a cross over a target, striking it out."""
     x0, y0, x1, y1 = bbox(target)
     x0, y0, x1, y1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
     return _draw.multi([[(x0, y0), (x1, y1)], [(x0, y1), (x1, y0)]], stroke=color, width=width, cap="round")
 
 
 def backdrop(target, pad: float = 3.0, color: str = "#FFFFFF", opacity: float = 85.0, radius: float = 2.0):
-    """A filled box behind a target (draw it first), so it reads over busy art."""
+    """Draw a filled box behind a target, so it reads over busy art; draw it before the target."""
     x0, y0, x1, y1 = bbox(target)
     return _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=color,
                       stroke=None, opacity=opacity)
@@ -245,9 +257,11 @@ def _target_box(target):
 
 def link(eq, part_name: str, target, amount: float = 1.0, color: str = "#1EAAF3", connector: bool = True,
          bend: float = 30.0, glow: bool = True, dots: float = 2.2):
-    """Light up the term ``part_name`` of the equation ``eq`` (a ``colors={part: …}`` part or ``\\morphid`` tag of an
-    ``sx.tex`` label) together with ``target``, the thing it stands for, in ``color``, joined by a curved
-    connector: the reader sees which symbol is which part of the picture. ``target``: a drawing (function or
+    """Light up a term of an equation together with the thing it stands for, joined by a curved connector.
+
+    The term ``part_name`` of the equation ``eq`` (a ``colors={part: …}`` part or ``\\morphid`` tag of an ``sx.tex``
+    label) and ``target`` are both shown in ``color``, so the reader sees which symbol is which part of the
+    picture. ``target``: a drawing (function or
     Drawing; recoloured and glowing), a box (x0, y0, x1, y1; outlined) or ``(S, points)`` (points of a Scene3D,
     the visible ones glowing). ``amount`` 0…1 brings it in (an ``sx.Value`` read each frame animates it); draw
     after ``eq`` and the picture."""

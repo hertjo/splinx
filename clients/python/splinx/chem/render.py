@@ -1,13 +1,18 @@
 """Molecules drawn in 3D (ball and stick, space filling, sticks, wireframe) or as 2D structure drawings (skeletal,
 structural), and every state between the two (:class:`~splinx.chem.Unfold`).
 
+:func:`draw` is the everyday way to put a molecule on a page or slide: give it a molecule from
+:func:`~splinx.chem.molecule` or a file, a square to fill and a style. The same renderer draws the frames of
+:class:`~splinx.chem.Unfold` and of trajectories, so a still and an animation of the same molecule
+look alike.
+
 Everything is vector shapes drawn back to front: each atom a shaded disc, each half bond a shaded band in its
 atom's colour, double and triple bonds two or three thinner sticks. So drawings work in transitions
 (``sx.FadeIn``) and every export. ``render="image"`` rasterizes true spheres and cylinders into a
 :class:`~splinx.three.Scene3D` z-buffer instead (one placed image).
 
-One renderer draws a frame ``u`` between a 2D drawing (u = 0: lines in ink, carbons as corners, heteroatoms as
-letters, hydrogens on carbon hidden) and the 3D molecule (u = 1): the static styles are its two ends.
+One renderer draws a frame $u$ between a 2D drawing ($u = 0$: lines in ink, carbons as corners, heteroatoms as
+letters, hydrogens on carbon hidden) and the 3D molecule ($u = 1$); the static styles are its two ends.
 """
 from __future__ import annotations
 
@@ -61,7 +66,7 @@ def _from_lab(lab):
 
 
 def _blend(a, b, t: float):
-    """RGB a → b at t, through OKLab; exactly a at t ≤ 0 and b at t ≥ 1."""
+    r"""RGB blended from a to b at $t$, through OKLab; exactly a at $t \le 0$ and b at $t \ge 1$."""
     b = np.asarray(b, float)
     if t <= 0:
         return np.broadcast_to(np.asarray(a, float), b.shape)
@@ -106,7 +111,7 @@ def _label_set(mol: Molecule, labels) -> dict:
 
 
 def _sticks(bonds, orders, rb):
-    """Half bonds as sticks: from atom a towards b, radius, offset across the bond (× the radius), bond index and
+    """Half bonds as sticks: from atom a towards b, radius, offset across the bond (in units of the radius), bond index and
     the bond's number of sticks."""
     i, j = bonds[:, 0], bonds[:, 1]
     o = np.where(orders == 4, 2, np.clip(orders, 1, 3))
@@ -120,7 +125,7 @@ def _sticks(bonds, orders, rb):
 
 
 class _Geom:
-    """What the frames of one molecule share: positions in 2D (embedded at z = 0) and 3D, radii, colours, which
+    """What the frames of one molecule share: positions in 2D (embedded at $z = 0$) and 3D, radii, colours, which
     atoms the 2D drawing writes as letters or hides (``start``: "skeletal", "structural", None for 3D only), the
     sticks with their 2D offsets, and the 2D drawing's textbook marks: ``wedges`` [(bond, narrow-end atom, 1 solid |
     6 hashed)], the crossing bonds (the one behind by ``depth``, the conformer's z after the alignment, drawn
@@ -240,17 +245,17 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
          highlight=None, labels=None, color="element", scale: float = 1.0, extent: float | None = None,
          center=None, render: str = "vector", highlight_color: str = HIGHLIGHT, label_size: float | None = None,
          ink: str | None = None, res: float = 3.0):
-    """Draw ``mol`` in the square (x, y, size, size), centred and fitted at every angle.
+    r"""Draw ``mol`` in the square (x, y, size, size), centred and fitted at every angle.
 
     ``style``: "ball-and-stick", "spacefill", "sticks" or "wireframe" (3D, seen from ``camera``: an
-    ``sx.Camera``, e.g. ``sx.orbit(t)``; default az -60°, el 20°), or "skeletal" / "structural" (the 2D drawing,
+    ``sx.Camera``, e.g. ``sx.orbit(t)``; default azimuth $-60^\circ$, elevation $20^\circ$), or "skeletal" / "structural" (the 2D drawing,
     :meth:`Molecule.layout2d`, in ``ink``: carbons as corners and heteroatoms as letters with their hydrogens, or
     every atom written out). ``highlight``: atom indices (``m.select("N")``) haloed; ``labels`` (3D): "heavy",
     "all", indices or ``{index: text}`` (``label_size`` pt; on a badge where the atom is small); ``color``:
     "element", "palette" (:data:`~splinx.chem.PALETTE_ELEMENTS`: the palette's blues, violets and lilacs, carbon in
     ink, no warm tints), "cpk" (:data:`~splinx.chem.CPK_ELEMENTS`: the conventional CPK / Jmol colours), a dict ``{element: "#rrggbb"}`` overriding some (``"*"``: every other), or one colour for
-    every atom; ``scale``: the radii ×
-    this; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
+    every atom; ``scale``: a factor on
+    the radii; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
     trajectory). ``render="image"`` (3D): true shaded spheres and cylinders in a z-buffer (``res`` pixels per pt),
     placed as one image (not for transitions that capture shapes). Returns the :class:`~splinx.three.Scene3D`; for
     "skeletal" / "structural" its ``.unfold(**kw)`` unfolds exactly this picture into 3D
@@ -327,7 +332,7 @@ def _wedges(mol: Molecule, L, flags: bool) -> list:
 
 
 def _dim(ink, back):
-    """Ink further back (back in [0, 1]): its lightness eased towards the middle, so it recedes on light and dark
+    r"""Ink further back (back $\in [0, 1]$): its lightness eased towards the middle, so it recedes on light and dark
     pages alike."""
     lab = np.broadcast_to(_to_lab(np.asarray(ink, float)), (len(back), 3)).copy()
     lab[:, 0] += (0.6 - lab[:, 0]) * 0.5 * np.asarray(back)
@@ -335,7 +340,7 @@ def _dim(ink, back):
 
 
 def _keep(gaps, sliver):
-    """[0, 1] without the gaps (s0, s1), pieces shorter than sliver dropped."""
+    """$[0, 1]$ without the gaps $(s_0, s_1)$, pieces shorter than sliver dropped."""
     out, at = [], 0.0
     for g0, g1 in sorted(gaps):
         if g0 > at + sliver:
@@ -368,7 +373,7 @@ _BANDS = np.array([(0.0, 1.0, 0.25), (0.12, 0.72, 1.0), (0.34, 0.3, 1.45)])
 
 
 def _shade(rgb, k: float):
-    """k in [0, 2]: 0 dark, 1 the colour, 2 white."""
+    r"""$k \in [0, 2]$: 0 dark, 1 the colour, 2 white."""
     return rgb * (0.5 + 0.5 * k) if k <= 1 else rgb + (255.0 - rgb) * (k - 1) * 0.75
 
 
@@ -390,7 +395,7 @@ _HASHES = 6  # stripes of a hashed wedge
 
 
 def _pieces(G: _Geom, u: float, p0, p1, wA, wB, tl, w0) -> dict:
-    """{stick: [(s0, s1), …]}: the parts of a stick drawn (s along it, 0 at its atom) where it isn't whole — broken
+    """{stick: [(s0, s1), …]}: the parts of a stick drawn ($s$ along it, 0 at its atom) where it isn't whole — broken
     around the bonds crossing in front of it (the gap fading as the molecule rises), or a hashed wedge's stripes
     (widening into a stick)."""
     out = {}
@@ -442,7 +447,7 @@ def _pieces(G: _Geom, u: float, p0, p1, wA, wB, tl, w0) -> dict:
 
 
 def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, balls=True):
-    """The frame u of G (0: the 2D drawing, 1: the 3D molecule) into scene S (k pt per Å)."""
+    """The frame $u$ of G (0: the 2D drawing, 1: the 3D molecule) into scene S ($k$ pt per Å)."""
     n = G.n
     if n == 0:
         return
@@ -593,7 +598,7 @@ def _lit(S, N, rgb, shade=0.6):
 
 
 def _grids(S, X, N, rgb):
-    """Triangles of K grids X (K, n, m, 3) with normals N and colours rgb (K, 3), as Scene3D._opaque takes them."""
+    """Triangles of $K$ grids X $(K, n, m, 3)$ with normals N and colours rgb $(K, 3)$, as Scene3D._opaque takes them."""
     K, n, m, _ = X.shape
     tris = (_template_tris(n, m)[None] + (np.arange(K) * n * m)[:, None, None]).reshape(-1, 3)
     col = _lit(S, N, np.broadcast_to(rgb[:, None, None, :], X.shape)).reshape(-1, 3)

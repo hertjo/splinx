@@ -1,4 +1,9 @@
-"""Placing drawings relative to each other: groups, rows and columns, beside, aligned, at an edge.
+"""Placing drawings relative to each other in groups, rows, columns and grids, beside, aligned or at an edge.
+
+This module arranges drawings without computing coordinates by hand. Each helper wraps drawing functions so that
+their position is found when they are drawn, from the boxes of what they are placed against; the results are
+drawing functions again, so they work with the animation block (:mod:`splinx.anim`) and with the annotations of
+:mod:`splinx.annotate`. The helpers are available as ``sx.arrange``, ``sx.next_to`` and so on.
 
     title = lambda: sx.tex(r"$f(x) = x^2$", 0, 0, 20)
     box = lambda: sx.rect(0, 0, 60, 40)
@@ -26,7 +31,9 @@ _DIRS = {"right": (1, 0), "left": (-1, 0), "up": (0, -1), "above": (0, -1), "top
 
 
 class Placed:
-    """``obj`` drawn through the affine (2×3) that ``where()`` gives when it is drawn."""
+    """A drawing moved into place by an affine map worked out each time it is drawn.
+
+    ``obj`` is drawn through the 2 by 3 affine matrix that ``where()`` returns at that moment."""
 
     def __init__(self, obj, where, name=None):
         self.obj, self.where = obj, where
@@ -60,7 +67,9 @@ def _shift(d):
 
 
 def group(*objs):
-    """One drawing function that draws all of ``objs`` in order (animate or place them together)."""
+    """Combine drawings into one drawing function that draws all of ``objs`` in order.
+
+    The group can be animated or placed as one."""
     def g():
         for o in objs:
             draw(o)
@@ -69,12 +78,12 @@ def group(*objs):
 
 
 def shift(obj, dx: float = 0.0, dy: float = 0.0):
-    """``obj`` moved by ``(dx, dy)`` pt."""
+    """Return ``obj`` moved by ``(dx, dy)`` pt."""
     return Placed(obj, lambda: _shift((dx, dy)))
 
 
 def scale(obj, k: float, about: str | tuple = "center"):
-    """``obj`` scaled ``k`` times about its centre, a point of its box (``"top left"``…) or a point."""
+    """Return ``obj`` scaled ``k`` times about its centre, a point of its box (``"top left"``…) or a given point."""
     def where():
         p = _point(_box(obj), about) if isinstance(about, str) else np.asarray(about, float)
         return [[k, 0, p[0] * (1 - k)], [0, k, p[1] * (1 - k)]]
@@ -82,7 +91,7 @@ def scale(obj, k: float, about: str | tuple = "center"):
 
 
 def rotate(obj, angle: float, about: str | tuple = "center"):
-    """``obj`` turned ``angle`` degrees (clockwise on the page) about its centre, a point of its box or a point."""
+    """Return ``obj`` turned ``angle`` degrees clockwise on the page about its centre, a point of its box or a point."""
     from .anim.timeline import _about
 
     def where():
@@ -92,8 +101,10 @@ def rotate(obj, angle: float, about: str | tuple = "center"):
 
 
 def move_to(obj, point, anchor: str = "center"):
-    """``obj`` moved so that its centre (or the point ``anchor`` of its box: ``"left"``, ``"top right"``…) is
-    at ``point``; ``point`` may be another drawing (its centre)."""
+    """Return ``obj`` moved so that its centre, or another point of its box, lies at ``point``.
+
+    ``anchor`` names the point of the box (``"left"``, ``"top right"``…); ``point`` may be another drawing (its
+    centre)."""
     def where():
         to = _point(_box(point), "center") if callable(point) or isinstance(point, Drawing) else np.asarray(point, float)
         return _shift(to - _point(_box(obj), anchor))
@@ -101,7 +112,9 @@ def move_to(obj, point, anchor: str = "center"):
 
 
 def next_to(obj, target, direction: str = "right", buff: float = 6.0, align: str = "center"):
-    """``obj`` beside ``target`` (a drawing, a Drawing or a box ``(x0, y0, x1, y1)``): ``direction`` ``"right"``,
+    """Return ``obj`` placed beside ``target``, a given distance apart.
+
+    ``target`` is a drawing, a Drawing or a box ``(x0, y0, x1, y1)``; ``direction`` is ``"right"``,
     ``"left"``, ``"above"`` or ``"below"``, ``buff`` pt apart; ``align`` lines up their ``"center"``s or, across
     the direction, their ``"top"``/``"bottom"`` (left/right) or ``"left"``/``"right"`` (above/below) edges."""
     dx, dy = _DIRS[direction]
@@ -119,8 +132,9 @@ def next_to(obj, target, direction: str = "right", buff: float = 6.0, align: str
 
 
 def align_to(obj, target, edge: str = "left"):
-    """``obj`` moved across so that its ``edge`` (``"left"``, ``"right"``, ``"top"``, ``"bottom"``, or
-    ``"center x"`` / ``"center y"``) lines up with the same edge of ``target``."""
+    """Return ``obj`` moved across so that one of its edges lines up with the same edge of ``target``.
+
+    ``edge`` is ``"left"``, ``"right"``, ``"top"``, ``"bottom"``, ``"center x"`` or ``"center y"``."""
     def where():
         a, t = _box(obj), _box(target)
         d = {"left": (t[0] - a[0], 0), "right": (t[2] - a[2], 0), "top": (0, t[1] - a[1]), "bottom": (0, t[3] - a[3]),
@@ -130,8 +144,10 @@ def align_to(obj, target, edge: str = "left"):
 
 
 def to_edge(obj, edge: str = "top", buff: float = 10.0, canvas=None):
-    """``obj`` moved to an edge or corner of the canvas (``"top"``, ``"left"``, ``"bottom right"``…), ``buff`` pt
-    in; ``canvas=(W, H)`` (default: the figure being drawn)."""
+    """Return ``obj`` moved to an edge or corner of the canvas, ``buff`` pt in.
+
+    ``edge`` is ``"top"``, ``"left"``, ``"bottom right"`` and so on; ``canvas=(W, H)`` defaults to the figure being
+    drawn."""
     from . import check
 
     def where():
@@ -145,9 +161,11 @@ def to_edge(obj, edge: str = "top", buff: float = 10.0, canvas=None):
 
 
 def arrange(*objs, direction: str = "right", buff: float = 8.0, align: str = "center", at=None):
-    """``objs`` in a row (``direction="right"``/``"left"``) or a column (``"below"``/``"above"``), ``buff`` pt
-    apart, lined up by ``align`` (see :func:`next_to`); the first stays where it is unless ``at=(x, y)`` puts the
-    centre of the whole there. Returns the placed drawing functions, in order."""
+    """Place drawings in a row or a column and return the placed drawing functions, in order.
+
+    ``direction="right"`` or ``"left"`` makes a row, ``"below"`` or ``"above"`` a column; neighbours are ``buff``
+    pt apart and lined up by ``align`` (see :func:`next_to`). The first stays where it is unless ``at=(x, y)`` puts
+    the centre of the whole there."""
     if not objs:
         return ()
     out = [objs[0]]
@@ -167,8 +185,10 @@ def _centred(obj, whole, at):
 
 
 def grid(objs, cols: int, buff: float = 8.0, at=None, cell=None):
-    """``objs`` in a grid of ``cols`` columns, each centred in a cell as big as the biggest drawing (or ``cell=(w,
-    h)``), ``buff`` pt between cells; the grid's top-left at the first drawing's, or its centre at ``at``."""
+    """Place drawings in a grid of ``cols`` columns, each centred in its cell.
+
+    Cells are as big as the biggest drawing (or ``cell=(w, h)``), with ``buff`` pt between them; the grid's top-left
+    corner is at the first drawing's, or its centre at ``at``."""
     objs = list(objs)
     if not objs or cols < 1:
         return ()

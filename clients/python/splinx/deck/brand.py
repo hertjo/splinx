@@ -1,17 +1,26 @@
-"""A deck palette from an organisation's brand colours (as found in its brand guidelines).
+"""A deck palette from an organisation's brand colours, as found in its brand guidelines.
+
+A few brand colours are enough: the first becomes the deck's primary role, the others its accents, and the missing
+roles are filled with tones near the brand's own and checked for contrast. The result is a
+:class:`~splinx.deck.palettes.DeckPalette` like any other, with a swatch card that cites where the colours come
+from.
 
     p = sx.deck.brand_palette(["#A31F34", "#8A8B8C"], name="MIT", sources=["https://…/brand"], mode="light")
     p.card("mit-palette.png"); print(p.markdown()); p.to_json("mit-palette.json")
 
 The first colour is the primary: it becomes the title, the frame-title text and the key-word colour (``main``), and
-tints the header band, so the deck reads as the brand. The others become ``accent1``… in order; missing accents are
-filled with tones near the brand's own: hues analogous to a brand colour (±30°), tints and shades of it, and only
-when those can't be told apart (ΔE_OK below ``DISTINCT``) a wider analogous step, then a split-complementary hue;
-never a greyish olive or brown. Neutrals (ink, muted, grid, a dark background) are tinted towards the primary's
-hue; a grey among the brand colours sets the lightness of ``muted``. Text roles must pass WCAG contrast (ink
-7:1 on the background, title and main 4.5:1, header 4.5:1 on its band, muted and accents 3:1): a colour that fails
-is made lighter or darker in OKLab with its hue kept (chroma only shrinks to stay in sRGB); each change is in
-``p.notes``. Deterministic: the same colours give the same palette.
+tints the header band, so the deck reads as the brand. The others become ``accent1``… in order.
+
+Missing accents are filled with tones near the brand's own: hues analogous to a brand colour (within
+$\\pm 30^\\circ$), tints and shades of it, and only when those cannot be told apart (an OKLab distance
+$\\Delta E_{\\mathrm{OK}}$ below ``DISTINCT``) a wider analogous step, then a split-complementary hue; never a
+greyish olive or brown. Neutrals (ink, muted, grid, a dark background) are tinted towards the primary's hue; a grey
+among the brand colours sets the lightness of ``muted``.
+
+Text roles must pass WCAG contrast (ink 7:1 on the background, title and main 4.5:1, header 4.5:1 on its band,
+muted and accents 3:1): a colour that fails is made lighter or darker in OKLab with its hue kept (chroma only
+shrinks to stay in sRGB); each change is in ``p.notes``. The result is deterministic: the same colours give the
+same palette.
 """
 from __future__ import annotations
 
@@ -102,9 +111,11 @@ def _fill_accents(primary: str, have: list, theme: str, bg: str, n: int = 3) -> 
 
 
 def brand_palette(colors, name: str = "", sources=(), mode: str = "light", fix: bool = True) -> DeckPalette:
-    """A full deck palette from a few brand colours (``colors``: hex strings, primary first). ``name``: the
-    organisation, shown on the card; ``sources``: where the colours come from (URLs, cited on the card and in
-    :meth:`DeckPalette.markdown`); ``mode``: ``"light"`` (white slides) or ``"dark"``. See the module doc."""
+    """A full deck palette from a few brand colours, the primary first.
+
+    ``colors`` are hex strings. ``name`` is the organisation, shown on the card; ``sources`` say where the
+    colours come from (URLs, cited on the card and in :meth:`DeckPalette.markdown`); ``mode`` is ``"light"``
+    (white slides) or ``"dark"``. The module text describes how the roles are filled."""
     if isinstance(colors, str):
         colors = [c for c in colors.replace(";", ",").split(",") if c.strip()]
     cols = [normalize_hex(c) for c in colors]

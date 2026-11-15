@@ -1,7 +1,12 @@
-"""Curly arrows: the electron pushing of reaction mechanisms, drawn the textbook way.
+"""Curly arrows for reaction mechanisms, showing where electrons move, drawn the textbook way.
+
+Electron pushing is how organic chemistry explains a reaction step: each curly arrow carries a pair of electrons
+(or a single electron) from a lone pair or a bond to where the new bond forms or the leaving group goes. This
+module draws those arrows on a reaction placed with the reactions module, and animates them; the textbooks module
+uses it for its bundled mechanisms.
 
 ``chem.curly(from_, to)`` is an arrow from a lone pair, a bond or an atom of a placed reaction to an atom, a bond
-or the place between two atoms where a bond will form. It is a smooth cubic Bézier bulging away from the
+or the place between two atoms where a bond will form. It is a smooth cubic Bézier curve bulging away from the
 molecules, starting at the lone pair's dots or the bond's middle and stopping just short of its target, with a
 full head for an electron pair (``kind="pair"``) or a one-barbed fish-hook for a single electron
 (``kind="single"``)::
@@ -32,11 +37,13 @@ CURLY = "#1EAAF3"   # the arrows' default colour: the palette's bright blue
 
 def curly(from_, to, kind: str = "pair", bend: float = 1.0, side: int | None = None, color: str | None = None,
           width: float | None = None) -> "Curly":
-    """A curly arrow from ``from_`` (``m.lone_pair(i)``, ``m.bond(i, j)`` or ``m.atom(i)`` of a placed molecule
-    ``m = rxn.reactant(k)``) to ``to`` (``m.atom(i)``, ``m.bond(i, j)``, or a pair of atoms ``(a, b)``: the place
-    between them, where a bond forms). ``kind``: "pair" (full head: two electrons move) or "single" (fish-hook:
-    one). ``bend``: × the default bulge; ``side``: +1 / -1 picks the side it bulges to (default: away from the
-    molecules); ``color``, ``width`` (pt; default the bond lines' width)."""
+    """A curly arrow from a lone pair, bond or atom of a placed reaction to an atom, a bond or a forming bond.
+
+    ``from_`` is ``m.lone_pair(i)``, ``m.bond(i, j)`` or ``m.atom(i)`` of a placed molecule ``m = rxn.reactant(k)``;
+    ``to`` is ``m.atom(i)``, ``m.bond(i, j)``, or a pair of atoms ``(a, b)`` meaning the place between them, where a
+    bond forms. ``kind`` is "pair" (a full head: two electrons move) or "single" (a fish-hook: one electron).
+    ``bend`` scales the default bulge; ``side`` (+1 or -1) picks the side it bulges to (by default away from the
+    molecules); ``color`` and ``width`` (in pt; by default the bond lines' width) set its look."""
     if kind not in ("pair", "single"):
         raise ValueError(f'kind must be "pair" or "single", not {kind!r}')
     return Curly(from_, to, kind, bend, side, color, width)
@@ -47,8 +54,10 @@ def _between(to) -> bool:
 
 
 class Curly:
-    """A curly arrow (see :func:`curly`); call it to draw it. ``c.points()`` gives its Bézier control points
-    (pt) as drawn now, ``c.animate()`` an animation drawing it in from its tail."""
+    """A curly arrow on a placed reaction, made by :func:`curly`; call it to draw it.
+
+    ``c.points()`` gives its Bézier control points (in pt) as drawn now, and ``c.animate()`` an animation drawing it
+    in from its tail."""
 
     def __init__(self, from_, to, kind="pair", bend=1.0, side=None, color=None, width=None):
         if not isinstance(from_, Ref):
@@ -116,8 +125,10 @@ class Curly:
         return (pa + pb) / 2, [(r.mol, i), (r.mol, j)], (pa, pb), None
 
     def points(self) -> np.ndarray:
-        """The cubic Bézier (4, 2) as drawn now: tail, two control points, tip. From a lone pair not named, the
-        pair that gives the cleanest arrow (facing the target, clear of letters and charges)."""
+        """The cubic Bézier curve as drawn now, an array of shape (4, 2): tail, two control points, tip.
+
+        From a lone pair not named, the pair that gives the cleanest arrow is used (facing the target, clear of letters
+        and charges)."""
         r = self.src
         if r.kind == "pair" and r.idx[1] is None:  # ("facing": the pair facing the target, whatever it crosses)
             S = r.mol.state()
@@ -230,7 +241,7 @@ class Curly:
         self.draw()
 
     def draw(self, t: float = 1.0, opacity: float = 1.0):
-        """Draw the arrow (``t`` < 1: only its first part, the head at the tip so far)."""
+        """Draw the arrow; with ``t`` below 1, only its first part, with the head at the tip so far."""
         if t <= 0.002 or opacity <= 0.004:
             return
         sc = self._scheme()
@@ -275,7 +286,7 @@ class Curly:
 
 
 class CurlyIn(Animation):
-    """``sx.play(c.animate())``: curly arrow c drawn from its tail to its head."""
+    """The animation behind ``sx.play(c.animate())``: curly arrow ``c`` drawn from its tail to its head."""
 
     def __init__(self, c: Curly, ease=None):
         self.c, self.ease = c, ease
@@ -298,7 +309,7 @@ def _bezier(Q, n: int) -> np.ndarray:
 
 
 def _split(Q, t: float) -> np.ndarray:
-    """The first part (0 → t) of a cubic Bézier (de Casteljau)."""
+    """The first part of a cubic Bézier curve, for parameters from $0$ to $t$ (de Casteljau's algorithm)."""
     a = Q[0] + (Q[1] - Q[0]) * t
     b = Q[1] + (Q[2] - Q[1]) * t
     c = Q[2] + (Q[3] - Q[2]) * t

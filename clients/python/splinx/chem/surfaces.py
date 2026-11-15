@@ -1,23 +1,34 @@
-"""Molecular surfaces and volumetric data: the van der Waals and solvent-accessible surfaces, the promolecular
-electron density and its isosurfaces, and Gaussian .cube files (densities, orbitals)::
+r"""Molecular surfaces and volumetric data around molecules.
 
-    s = chem.surface(m, "vdw")                      # smooth union of van der Waals spheres → Surface
+This module computes the van der Waals and solvent-accessible surfaces, the promolecular electron density and its
+isosurfaces, and reads and writes .cube files of densities and orbitals. Use it to show the shape a molecule
+presents to its surroundings, or to draw a field computed elsewhere around its structure. The orbitals module
+builds its lobes on the :class:`Volume` and :class:`Surface` defined here, and both draw through the same 3D
+:class:`~splinx.chem.World` as the molecules::
+
+    s = chem.surface(m, "vdw")                      # smooth union of van der Waals spheres, a Surface
     s = chem.surface(m, "sas", probe=1.4)           # where a probe sphere's centre can go
-    s = chem.surface(m, "density", level=0.002)     # promolecular density, e/bohr³
-    v = chem.cube("orbital.cube")                   # → Volume: v.grid (Å), v.molecule
-    s = v.isosurface(0.05)                          # an orbital: + and − lobes, two parts
+    s = chem.surface(m, "density", level=0.002)     # promolecular density, in electrons per cubic bohr
+    v = chem.cube("orbital.cube")                   # a Volume: v.grid (in Å), v.molecule
+    s = v.isosurface(0.05)                          # an orbital: positive and negative lobes, two parts
 
-A :class:`Surface` is one or more closed meshes (``s.parts``: each a mesh and a sign: +1 / −1 for an orbital's
-lobes, 0 for a molecular surface) with the molecule it belongs to; ``s.area()``, ``s.volume()``.
+A :class:`Surface` is one or more closed meshes with the molecule it belongs to. Each of ``s.parts`` is a mesh with
+a sign: $+1$ or $-1$ for an orbital's lobes, $0$ for a molecular surface. ``s.area()`` and ``s.volume()`` give
+its area and enclosed volume.
 
-The van der Waals surface is not a union of hard spheres (which is faceted where spheres meet) but the level 1 of a
-sum of Gaussian blobs, one per atom, each exactly 1 at its van der Waals radius: Σ exp(−κ (d² / R² − 1)) (Grant and
-Pickup's Gaussian molecular surface; ``blob=κ``, larger is closer to hard spheres). Alone, an atom's surface is its
-sphere; where atoms overlap the crevice is filled smoothly. The solvent-accessible surface is the same with every
-radius grown by the probe's. The promolecular density is the sum of free atoms' spherical densities: each occupied
-shell a Slater-type orbital with its exponent from Slater's rules (no bonding, no polarisation: a picture of where
-the electrons are, good to ~10–20 % in the bonding regions, not a quantum-chemical density). Its 0.002 e/bohr³
-isosurface lies close to the van der Waals surface.
+The van der Waals surface is not a union of hard spheres, which is faceted where spheres meet, but the level 1 of
+a sum of Gaussian blobs, one per atom, each exactly 1 at its van der Waals radius $R_a$:
+
+$$ \sum_a \exp\!\left(-\kappa \left(\frac{d_a^2}{R_a^2} - 1\right)\right) = 1, $$
+
+with $d_a$ the distance to atom $a$ (Grant and Pickup's Gaussian molecular surface; ``blob`` sets $\kappa$, and a
+larger $\kappa$ is closer to hard spheres). Alone, an atom's surface is its sphere; where atoms overlap, the
+crevice is filled smoothly. The solvent-accessible surface is the same with every radius grown by the probe's.
+
+The promolecular density is the sum of the free atoms' spherical densities, each occupied shell a Slater-type
+orbital with its exponent from Slater's rules. It has no bonding and no polarisation: it is a picture of where the
+electrons are, good to about 10–20 % in the bonding regions, not a quantum-chemical density. Its isosurface at
+$0.002\ e/\mathrm{bohr}^3$ lies close to the van der Waals surface.
 """
 from __future__ import annotations
 
@@ -40,8 +51,8 @@ _Z = {s: z for z, s in enumerate(_SYMBOLS)}
 
 
 class Part:
-    """One closed piece of a :class:`Surface`: ``mesh`` and ``sign`` (+1 / −1 an orbital's lobe, 0 a molecular
-    surface)."""
+    """One closed piece of a :class:`Surface`: ``mesh`` and ``sign`` ($+1$ or $-1$ for an orbital's lobe, $0$ for
+    a molecular surface)."""
 
     def __init__(self, mesh: Mesh, sign: int = 0):
         self.mesh, self.sign = mesh, int(sign)
@@ -87,8 +98,10 @@ class Part:
 
 
 class Surface:
-    """Closed meshes around (or of) a molecule: ``parts`` [:class:`Part`], ``molecule`` (or None), ``kind``
-    ("vdw", "sas", "density", "orbital", "cube"), ``level``. ``s.mesh`` is the first part's mesh."""
+    """Closed meshes around a molecule, or of a field, with the molecule they belong to.
+
+    Attributes: ``parts`` (a list of :class:`Part`), ``molecule`` (or None), ``kind`` ("vdw", "sas", "density",
+    "orbital" or "cube") and ``level``. ``s.mesh`` is the first part's mesh."""
 
     def __init__(self, parts, molecule: Molecule | None = None, kind: str = "", level: float | None = None):
         self.parts = [p if isinstance(p, Part) else Part(*p) for p in parts]
@@ -103,11 +116,11 @@ class Surface:
         return self.parts[0].mesh
 
     def area(self, sign: int | None = None) -> float:
-        """Total area (Å²) of the parts (of one ``sign``)."""
+        """The total area in square ångströms of the parts, or of the parts of one ``sign``."""
         return sum(p.mesh.area() for p in self.parts if sign is None or p.sign == sign)
 
     def volume(self, sign: int | None = None) -> float:
-        """Total enclosed volume (Å³) of the parts (of one ``sign``)."""
+        """The total enclosed volume in cubic ångströms of the parts, or of the parts of one ``sign``."""
         return sum(p.mesh.volume() for p in self.parts if sign is None or p.sign == sign)
 
     def draw(self, x: float, y: float, size: float, camera=None, molecule: bool = True, extent: float | None = None,
@@ -137,7 +150,8 @@ def _box(mol: Molecule, pad: float, spacing: float, max_points: int = 3_000_000)
 
 
 def _splat(g: Grid, centres, reach, fn):
-    """Add fn(d², atom) for every atom into g.values within ``reach[atom]`` Å of its centre (a sub-box each)."""
+    """Add ``fn(d2, atom)``, with ``d2`` the squared distance $d^2$, for every atom into ``g.values`` within
+    ``reach[atom]`` Å of its centre (a sub-box each)."""
     axes = g.axes()
     for a, (c, r) in enumerate(zip(np.asarray(centres, float), reach)):
         sl, d2 = [], 0.0
@@ -156,7 +170,7 @@ def _splat(g: Grid, centres, reach, fn):
 
 
 def _blobs(mol: Molecule, radii, kappa: float, spacing: float, pad: float) -> Grid:
-    """Σ exp(−κ (d² / R² − 1)): 1 at each lone atom's radius R."""
+    r"""The field $\sum_a \exp(-\kappa (d_a^2 / R_a^2 - 1))$, equal to 1 at each lone atom's radius $R_a$."""
     R = np.asarray(radii, float)
     g = _box(mol, pad=pad, spacing=spacing)
     reach = R * np.sqrt(1 + 14.0 / kappa)  # beyond it a blob is below e⁻¹⁴
@@ -164,7 +178,8 @@ def _blobs(mol: Molecule, radii, kappa: float, spacing: float, pad: float) -> Gr
 
 
 def _slater_shells(z: int):
-    """[(n*, ζ (1/bohr), electrons)] of the neutral atom Z by Slater's rules (to Z = 54)."""
+    r"""The shells $(n^*, \zeta, \text{electrons})$ of the neutral atom with atomic number $Z$ by
+    Slater's rules, $\zeta$ in $\mathrm{bohr}^{-1}$ (up to $Z = 54$)."""
     order = [(1, "s"), (2, "s"), (2, "p"), (3, "s"), (3, "p"), (4, "s"), (3, "d"), (4, "p"), (5, "s"), (4, "d"),
              (5, "p")]
     cap = {"s": 2, "p": 6, "d": 10}
@@ -200,7 +215,8 @@ def _slater_shells(z: int):
 
 
 def _atom_density(z: int):
-    """ρ(r) (e/bohr³, r in bohr) of a free atom: Slater-type shells, spherically averaged."""
+    r"""The density $\rho(r)$ of a free atom in $e/\mathrm{bohr}^3$, with $r$ in bohr: Slater-type shells,
+    spherically averaged."""
     shells = _slater_shells(z)
 
     def rho(r):
@@ -214,8 +230,10 @@ def _atom_density(z: int):
 
 
 def density(mol: Molecule, spacing: float = 0.3, pad: float = 4.0) -> Grid:
-    """The promolecular electron density (e/bohr³) on a grid (Å) around ``mol``: free atoms' Slater-type shells
-    summed (see the module)."""
+    r"""The promolecular electron density of a molecule on a grid around it.
+
+    The density is in $e/\mathrm{bohr}^3$ and the grid in Å: the free atoms' Slater-type shells summed, as the module
+    describes."""
     g = _box(mol, pad=pad, spacing=spacing)
     zs = [_Z.get(e, 6) for e in mol.elements]
     fns = {z: _atom_density(z) for z in set(zs)}
@@ -225,10 +243,12 @@ def density(mol: Molecule, spacing: float = 0.3, pad: float = 4.0) -> Grid:
 
 def surface(mol: Molecule, kind: str = "vdw", probe: float = 1.4, level: float | None = None,
             resolution: float = 0.3, blob: float = 5.0, smooth: int = 4) -> Surface:
-    """The molecular surface of ``mol``: ``kind`` "vdw" (van der Waals: smooth Gaussian blobs at matched level 1),
-    "sas" (solvent accessible: radii + ``probe`` Å) or "density" (promolecular density at ``level`` e/bohr³, default
-    0.002). ``resolution``: grid spacing (Å); ``blob``: κ of the Gaussian blobs (larger: closer to hard spheres);
-    ``smooth``: mesh smoothing iterations. → :class:`Surface` (one part per closed piece)."""
+    r"""The molecular surface of a molecule, as a :class:`Surface` with one part per closed piece.
+
+    ``kind`` is "vdw" (van der Waals: smooth Gaussian blobs, matched at level 1), "sas" (solvent accessible: radii
+    grown by ``probe`` Å) or "density" (the promolecular density at ``level`` $e/\mathrm{bohr}^3$, default 0.002).
+    ``resolution`` is the grid spacing in Å, ``blob`` is $\kappa$ of the Gaussian blobs (larger is closer to hard
+    spheres) and ``smooth`` the number of mesh smoothing iterations."""
     if kind not in ("vdw", "sas", "density"):
         raise ValueError(f'kind must be "vdw", "sas" or "density", not {kind!r}')
     if not len(mol):
@@ -261,8 +281,10 @@ def _pieces(m: Mesh, sign: int) -> list:
 
 # ---------------------------------------------------------------- volumetric data: Gaussian cube files
 class Volume:
-    """A scalar field on a grid with its molecule: ``grid`` (a :class:`~splinx.Grid`, coordinates in Å; values as
-    the file gives them, e.g. e/bohr³ or an orbital's amplitude in bohr^-3/2), ``molecule``, ``comment``."""
+    r"""A scalar field on a grid together with its molecule, such as a density or an orbital.
+
+    Attributes: ``grid`` (a :class:`~splinx.Grid` with coordinates in Å and values as the file gives them, for
+    example $e/\mathrm{bohr}^3$ or an orbital's amplitude in $\mathrm{bohr}^{-3/2}$), ``molecule`` and ``comment``."""
 
     def __init__(self, grid: Grid, molecule: Molecule | None = None, comment: str = ""):
         self.grid, self.molecule, self.comment = grid, molecule, comment
@@ -275,8 +297,9 @@ class Volume:
         return self.grid.values
 
     def isosurface(self, level: float, signs: str = "auto", smooth: int = 4) -> Surface:
-        """The surface at ``level``: for a field with both signs (an orbital; ``signs="both"``) the + lobes at
-        +level and the − lobes at −level (parts with sign ±1), else (``"positive"``) one surface at level."""
+        r"""The surface at ``level``. For a field with both signs (an orbital; ``signs="both"``) this is the
+        positive lobes at $+\mathrm{level}$ and the negative lobes at $-\mathrm{level}$ (parts with sign $\pm 1$);
+        otherwise (``"positive"``) one surface at the level."""
         v = self.grid.values
         both = signs == "both" or (signs == "auto" and v.min() < -abs(level) < 0 < abs(level) < v.max())
         lev = abs(float(level)) if both else float(level)
@@ -286,8 +309,8 @@ class Volume:
         return Surface(parts, self.molecule, "orbital" if both else "cube", lev)
 
     def enclosing(self, fraction: float = 0.9, kind: str = "orbital") -> float:
-        """The level whose isosurface encloses ``fraction`` of the field: of ∫ψ² for an orbital (the level of
-        |ψ|), of ∫ρ for a ``kind="density"``."""
+        r"""The level whose isosurface encloses ``fraction`` of the field: of $\int \psi^2$ for an orbital
+        (a level of $\lvert\psi\rvert$), or of $\int \rho$ for ``kind="density"``."""
         v = self.grid.values
         return _enclosing(np.abs(v), v**2, fraction) if kind == "orbital" else _enclosing(v, v, fraction)
 
@@ -304,9 +327,11 @@ def _enclosing(key, weight, fraction):
 
 
 def cube(path: str) -> Volume:
-    """Read a Gaussian .cube file: the grid (in Å; the file's bohr, or Å when its voxel counts are negative), its
-    atoms as a molecule and its first data set (the first orbital of a multi-orbital file). Axes must be along
-    x, y and z."""
+    """Read a .cube file into a :class:`Volume` with its grid, its atoms and its first data set.
+
+    The grid is in Å, converted from the file's bohr (or taken as Å when its voxel counts are negative); the atoms
+    become the volume's molecule; of a file with several orbitals, the first is read. The axes must lie along $x$, $y$
+    and $z$."""
     with open(os.path.expanduser(path)) as fh:
         lines = fh.read().splitlines()
     comment = (lines[0].strip() + " " + lines[1].strip()).strip()
@@ -347,7 +372,7 @@ def cube(path: str) -> Volume:
 
 
 def write_cube(path: str, grid: Grid, molecule: Molecule | None = None, comment: str = "splinx") -> str:
-    """Write ``grid`` (Å) and ``molecule`` as a Gaussian .cube file (bohr); returns the path."""
+    """Write a grid (in Å) and a molecule as a .cube file (in bohr), and return the path."""
     els = molecule.elements if molecule is not None else []
     P = molecule.coords / BOHR if molecule is not None else np.zeros((0, 3))
     o = grid.origin / BOHR

@@ -1,17 +1,27 @@
-"""Functions of two variables: level sets, gradient fields, gradient and Langevin flows, and surfaces with their
-contours lifted and projected.
+r"""Functions of two variables, shown through level sets, gradient fields, gradient and Langevin flows, and surfaces
+with their contours.
 
-    sm.level_sets(P, f, levels=12)               # f(x, y) = c for 12 values, coloured violet (low) → sky (high)
-    sm.gradient_field(P, f)                      # ∇f as arrows (or field=…: any vector field)
-    fl = sm.GradientFlow(P, f, starts)           # descent paths x′ = −∇f (rk4), particles with trails
+A function $f(x, y)$ can be read from above, as level sets and the gradient field crossing them, or from the
+side, as a surface. This module draws both views on a :class:`~splinx.draw.Plot` or in a 3D scene, and animates
+particles that descend the gradient or sample a distribution by Langevin dynamics. It works with the
+distributions of ``splinx.math.prob`` (any object with a ``score`` method) and builds on the one-variable tools
+of :mod:`~splinx.math.calculus`.
+
+    sm.level_sets(P, f, levels=12)               # level sets for 12 values, coloured violet (low) to sky (high)
+    sm.gradient_field(P, f)                      # the gradient as arrows (or field=…: any vector field)
+    fl = sm.GradientFlow(P, f, starts)           # descent paths along minus the gradient (rk4), with trails
     sx.add(fl); sx.play(fl.run(3.0))
     g = sm.prob.GMM([0.5, 0.5], [(-1, 0), (1.2, 0.5)], 0.36)
-    fl = sm.GradientFlow(P, field=g, starts=g.sample(300), noise=1.0)   # Langevin on its score ∇log p
+    fl = sm.GradientFlow(P, field=g, starts=g.sample(300), noise=1.0)   # Langevin on the score of g
     sm.level_sets(P, sm.planar(g.logpdf))       # a function of points (…, 2) as a function of (x, y)
     sm.surface_with_levels(S, f, levels=10)      # S a Scene3D: the surface, contours on it and on the floor
 
-The flows are precomputed once (:func:`flow_paths`: rk4 for a deterministic field, Euler–Maruyama for Langevin
-dynamics dX = s(X) dt + √(2T) dW) and only looked up per frame, so hundreds of particles stay cheap.
+The flows are precomputed once (:func:`flow_paths`: rk4 for a deterministic field, Euler–Maruyama for the
+Langevin dynamics
+
+$$dX = s(X)\,dt + \sqrt{2T}\,dW$$
+
+with $s$ the field and $T$ the temperature) and only looked up per frame, so hundreds of particles stay cheap.
 """
 from __future__ import annotations
 
@@ -71,7 +81,9 @@ def _levels(F, levels):
 
 
 def level_colors(levels, low: str | None = None, high: str | None = None) -> list:
-    """Colours for the levels, low → high: violet → sky (OKLab), or ``low`` → ``high``."""
+    """Colours for a number of levels from low to high, violet to sky by default.
+
+    The ramp is interpolated in OKLab, from violet to sky or from ``low`` to ``high``."""
     from ..anim.morphs import lerp_color
     t = T()
     lv = np.asarray(levels, float)
@@ -82,7 +94,9 @@ def level_colors(levels, low: str | None = None, high: str | None = None) -> lis
 
 
 def contours(f, xs, ys, levels) -> list:
-    """[(level, [polyline (k, 2) in data units, …]), …] by marching squares on the grid xs × ys."""
+    r"""Trace the level lines of sampled values on a grid by marching squares.
+
+    Returns ``[(level, [polyline (k, 2) in data units, …]), …]`` on the grid ``xs`` $\times$ ``ys``."""
     from ..plot.axes import contour_lines
     X, Y = np.meshgrid(xs, ys)
     F = _f2(f, X, Y)
@@ -92,11 +106,13 @@ def contours(f, xs, ys, levels) -> list:
 
 def level_sets(P, f, levels=12, n: int = 160, colors=None, width: float = 1.0, opacity=None, groups: int = 5,
                cache: bool = True) -> list:
-    """The level sets f(x, y) = c on the plot ``P`` (f takes numpy arrays), by marching squares on an n-wide grid
-    over the window, clipped. ``levels``: a count (at even quantiles of f on the window, so they spread evenly by
-    area) or the values. Coloured violet (low) → sky (high), or ``colors`` (one colour, or one per level); drawn
-    as at most ``groups`` paths (levels binned by colour). Cached by (f, window, n, levels). Returns
-    ``[(c, [polylines in data units]), …]``."""
+    """Draw the level sets of a function of two variables on a plot.
+
+    The level sets $f(x, y) = c$ are drawn on the plot ``P`` ($f$ takes numpy arrays), by marching squares on an
+    $n$-wide grid over the window, clipped. ``levels`` is a count (at even quantiles of $f$ on the window, so they
+    spread evenly by area) or the values. They are coloured violet (low) to sky (high), or ``colors`` (one colour, or
+    one per level), and drawn as at most ``groups`` paths (levels binned by colour). Cached by (f, window, n, levels).
+    Returns ``[(c, [polylines in data units]), …]``."""
     key = (_fkey(f), P.x0, P.y0, P.w, P.h, P.xa, P.xb, P.ya, P.yb, n,
            levels if np.ndim(levels) == 0 else tuple(np.asarray(levels, float)))
     got = _LEVELS.get(key) if cache else None
@@ -136,8 +152,10 @@ def level_sets(P, f, levels=12, n: int = 160, colors=None, width: float = 1.0, o
 
 # ---------------------------------------------------------------- gradients
 def gradient(f, X, Y, h: float | None = None):
-    """∇f at the points (X, Y) (arrays): the complex step on each variable when f takes complex numbers, else
-    central differences. Returns (fx, fy)."""
+    r"""Compute the gradient of a function of two variables at arrays of points.
+
+    Returns $\nabla f = (f_x, f_y)$ at the points (X, Y): the complex step on each variable when $f$ takes complex
+    numbers, else central differences."""
     X, Y = np.asarray(X, float), np.asarray(Y, float)
     s = 1e-20
     try:
@@ -159,8 +177,10 @@ def gradient(f, X, Y, h: float | None = None):
 
 
 def planar(g):
-    """A function of points ``g(X)`` (X of shape (…, 2), as ``sm.prob.GMM.logpdf`` / ``.pdf`` / ``.score``) as a
-    function of (x, y): scalar results stay arrays, vector results (…, 2) become (u, v)."""
+    """Turn a function of points of shape (…, 2) into a function of x and y.
+
+    The function ``g(X)`` (as ``sm.prob.GMM.logpdf``, ``.pdf`` or ``.score``) becomes a function of (x, y): scalar
+    results stay arrays, vector results (…, 2) become (u, v)."""
     def h(x, y):
         x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
         r = np.asarray(g(np.stack([x, y], -1)))
@@ -180,9 +200,12 @@ def _field_of(f, field, sign=1.0):
 
 def gradient_field(P, f=None, field=None, n: int = 16, length: float | None = None, color: str | None = None,
                    width: float = 1.0, head: float = 3.6, scale: str = "sqrt", opacity=None) -> tuple:
-    """Arrows of ∇f (or of ``field(x, y) → (u, v)``, or an object's ``score``) on an n-wide grid over the plot ``P``: one path of shafts
-    and one of heads. ``length``: the longest arrow in pt (default 85 % of the spacing); ``scale``: "sqrt"
-    (length ∝ √|v|, so weak arrows still show), "linear" or "unit" (all the same length). Returns (X, Y, U, V)."""
+    r"""Draw the gradient of a function, or any vector field, as arrows on a grid over a plot.
+
+    The arrows show $\nabla f$, or ``field(x, y)`` returning (u, v), or an object's ``score``, on an $n$-wide grid
+    over the plot ``P``, as one path of shafts and one of heads. ``length`` is the longest arrow in pt (default 85 per
+    cent of the spacing). ``scale``: "sqrt" (length proportional to $\sqrt{\lvert v\rvert}$, so weak arrows still
+    show), "linear" or "unit" (all the same length). Returns (X, Y, U, V)."""
     t = T()
     F = _field_of(f, field)
     nx = int(n)
@@ -224,11 +247,16 @@ def gradient_field(P, f=None, field=None, n: int = 16, length: float | None = No
 # ---------------------------------------------------------------- flows
 def flow_paths(field, starts, dt: float = 0.02, steps: int = 200, noise: float = 0.0, seed: int = 0,
                box=None) -> np.ndarray:
-    """Positions (steps + 1, n, 2) of particles from ``starts`` (n, 2) moving in ``field(x, y) → (u, v)``:
-    (or anything with a ``score(X)`` method, as ``sm.prob.GMM``) x′ = field(x) by classic Runge–Kutta when
-    ``noise`` = 0; else Langevin dynamics dX = field(X) dt + √(2·noise) dW
-    (Euler–Maruyama; with field = ∇log p and noise = 1 the particles sample p). ``box`` ((x0, x1), (y0, y1)):
-    particles that leave it stop there. ``seed``: the noise's random generator."""
+    r"""Integrate the paths of particles moving in a vector field, deterministically or by Langevin dynamics.
+
+    Returns positions (steps + 1, n, 2) of particles from ``starts`` (n, 2) moving in ``field(x, y)`` returning
+    (u, v), or in anything with a ``score(X)`` method (as ``sm.prob.GMM``). With ``noise`` $= 0$ they follow
+    $x' = F(x)$, with $F$ the field, by classic Runge–Kutta. Otherwise they follow the Langevin dynamics
+
+    $$dX = F(X)\,dt + \sqrt{2T}\,dW, \qquad T = \texttt{noise},$$
+
+    by Euler–Maruyama; with $F = \nabla \log p$ and $T = 1$ the particles sample $p$. ``box``
+    ((x0, x1), (y0, y1)): particles that leave it stop there. ``seed`` seeds the noise's random generator."""
     field = _field_of(None, field)
     X = np.array(starts, float).reshape(-1, 2)
     out = np.empty((steps + 1,) + X.shape)
@@ -257,14 +285,16 @@ def flow_paths(field, starts, dt: float = 0.02, steps: int = 200, noise: float =
 
 
 class GradientFlow:
-    """Particles following a flow on the plot ``P``, as a drawing function: each a dot (sky) with a fading trail
-    of its last ``trail`` time units (violet; 0: none). The field is −∇f (``mode="descent"``), +∇f
-    (``"ascent"``), or ``field(x, y) → (u, v)`` as given (a velocity …; an object with ``score(X)``, as
-    ``sm.prob.GMM``, gives its score ∇log p). ``noise`` > 0 turns it into Langevin dynamics at that temperature
-    (see :func:`flow_paths`): with ``field=gmm`` and noise 1 the particles spread into the distribution and stay.
+    r"""Particles following a gradient flow or Langevin dynamics on a plot, with fading trails, as a drawing function.
 
-    The paths are computed once (``dt``, up to ``duration``); ``fl.time`` is a Value: ``fl.run(T)`` lets T time
-    units pass. ``fl.positions(time)``: where the particles are; ``fl.paths``: all of it."""
+    On the plot ``P`` each particle is a dot (sky) with a fading trail of its last ``trail`` time units (violet; 0:
+    none). The field is $-\nabla f$ (``mode="descent"``), $+\nabla f$ (``"ascent"``), or ``field(x, y)`` returning
+    (u, v) as given (a velocity); an object with ``score(X)``, as ``sm.prob.GMM``, gives its score
+    $\nabla \log p$. ``noise`` $> 0$ turns it into Langevin dynamics at that temperature (see :func:`flow_paths`):
+    with ``field=gmm`` and noise 1 the particles spread into the distribution and stay.
+
+    The paths are computed once (``dt``, up to ``duration``). ``fl.time`` is a Value: ``fl.run(T)`` lets $T$ time
+    units pass. ``fl.positions(time)`` gives where the particles are; ``fl.paths`` all of it."""
 
     def __init__(self, P, f=None, starts=None, field=None, mode: str = "descent", noise: float = 0.0,
                  dt: float = 0.02, duration: float = 10.0, trail: float = 0.6, seed: int = 0, color: str | None = None,
@@ -334,13 +364,16 @@ _SURF: dict = {}
 def surface_with_levels(S, f, levels=10, n: int = 64, stops=None, floor: bool = True, on_surface: bool = True,
                         width: float = 0.9, place: bool = True, contour_n: int = 120, color: str | None = None,
                         cache: bool = True) -> list:
-    """z = f(x, y) in the :class:`~splinx.three.scene.Scene3D` ``S`` over its box's x and y ranges: the surface
-    shaded and coloured by height (violet low → sky → lilac high, or ``stops``), the level sets f = c lifted onto
-    it (ink, or ``color``; hidden parts cut) and projected onto the floor (z = the box's bottom, soft; drawn under
-    the surface, so give the box room below f to see them). ``place``: put the surface image down (else the
-    floor lines are drawn and you call ``S.place()``, then the lifted lines are drawn anyway on top). The
-    rendering is cached by (f, camera, panel, levels), so a still surface costs a lookup per frame. Returns the
-    levels ``[(c, polylines in data units), …]``."""
+    """Draw the graph of a function of two variables as a shaded surface in a 3D scene, with its level sets on it and
+    on the floor.
+
+    The surface $z = f(x, y)$ is drawn in the :class:`~splinx.three.scene.Scene3D` ``S`` over its box's x and y
+    ranges, shaded and coloured by height (violet low, sky, lilac high, or ``stops``). The level sets $f = c$ are
+    lifted onto it (ink, or ``color``; hidden parts cut) and projected onto the floor (the box's bottom, soft; drawn
+    under the surface, so give the box room below $f$ to see them). ``place`` puts the surface image down (else the
+    floor lines are drawn and you call ``S.place()``, then the lifted lines are drawn anyway on top). The rendering is
+    cached by (f, camera, panel, levels), so a still surface costs a lookup per frame. Returns the levels
+    ``[(c, polylines in data units), …]``."""
     t = T()
     key = (_fkey(f), S.W, S.H, S.ox, S.oy, S.res, tuple(S.box), tuple(S.aspect), tuple(np.round(S.D, 12)),
            tuple(np.round(S.c, 9)), round(float(S.s), 9), levels if np.ndim(levels) == 0 else tuple(levels), n,

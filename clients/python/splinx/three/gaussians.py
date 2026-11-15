@@ -1,17 +1,26 @@
-"""Gaussian splats: anisotropic 2D Gaussians drawn as vector contour stacks or as a soft raster.
+r"""Anisotropic 2D Gaussian splats, drawn as stacks of vector contours or as a soft raster.
 
-A splat is a mean ``m`` (pt, document coordinates), a covariance ``Σ`` (pt², 2×2), a colour and a peak opacity
-``a``. Its alpha at a point ``p`` is ``a · exp(-½ dᵀ Σ⁻¹ d)`` with ``d = p - m``, cut at ``extent`` standard
-deviations (Mahalanobis radius ``r = √(dᵀ Σ⁻¹ d)``).
+Splats are soft elliptical blobs, the building blocks of point-based renderings and of uncertainty pictures such as
+covariance ellipses. This module draws them on the page in two styles, computes the contour table behind the vector
+style, and writes a single splat as SVG for web pages. :class:`~splinx.three.Scene3D` projects 3D splats and hands
+them to the functions here.
+
+A splat is a mean $m$ (pt, document coordinates), a $2 \times 2$ covariance $\Sigma$ (in $\mathrm{pt}^2$), a colour
+and a peak opacity $a$. Its alpha at a point $p$ is
+
+$$ \alpha(p) = a \exp\bigl(-\tfrac{1}{2}\, d^{\top} \Sigma^{-1} d\bigr), \qquad d = p - m, $$
+
+cut at ``extent`` standard deviations, that is at the Mahalanobis radius $r = \sqrt{d^{\top} \Sigma^{-1} d}$.
 
 Two renderings:
 
 * ``style="contours"`` (vector: PDF, SVG, screen). Each splat is a stack of ``levels`` filled iso-density
-  ellipses, radii ``r_1 = extent > r_2 > … > r_L`` (≈ 0.35), drawn outside-in in the splat's colour. Inside the ring
-  between ``r_k`` and ``r_{k+1}`` exactly layers 1…k cover a point, so its composited alpha is
-  ``A_k = 1 - Π_{j≤k} (1 - o_j)``. Asking ``A_k = a · exp(-r̄_k² / 2)`` at the ring's mid radius ``r̄_k`` gives the
-  layer opacities ``o_k = 1 - (1 - A_k) / (1 - A_{k-1})`` (``A_0 = 0``; the innermost disc uses ``r̄_L = r_L / 2``).
-  :func:`levels` returns that table so other writers can reproduce the look.
+  ellipses with radii $r_1 = \mathrm{extent} > r_2 > \dots > r_L \approx 0.35$, drawn outside-in in the splat's
+  colour. Inside the ring between $r_k$ and $r_{k+1}$ exactly the layers $1, \dots, k$ cover a point, so its
+  composited alpha is $A_k = 1 - \prod_{j \le k} (1 - o_j)$. Asking for $A_k = a \exp(-\bar r_k^2 / 2)$ at the
+  ring's mid radius $\bar r_k$ gives the layer opacities $o_k = 1 - (1 - A_k) / (1 - A_{k-1})$, with $A_0 = 0$;
+  the innermost disc uses $\bar r_L = r_L / 2$. :func:`levels` returns that table so other writers can reproduce
+  the look.
 * ``style="soft"`` (raster). All splats composited back to front (the over operator) into one RGBA image over
   their bounding box, ``res`` px per pt, placed with :func:`splinx.draw.image`.
 
@@ -34,9 +43,11 @@ _K = 0.5522847498  # cubic Bézier handle length of a quarter circle
 
 # ---------------------------------------------------------------- inputs
 def covariances(covs, n: int) -> np.ndarray:
-    """``(n, 2, 2)`` covariances from a scalar sigma, ``(n,)`` sigmas, ``(n, 3)`` rows ``(sx, sy, rho)`` or
-    ``(n, 2, 2)`` matrices (one 2×2 or one ``(sx, sy, rho)`` is used for every splat; a length-n vector is read
-    as sigmas)."""
+    r"""Turn any of the accepted covariance forms into an ``(n, 2, 2)`` array of covariance matrices.
+
+    Accepted are a scalar sigma, ``(n,)`` sigmas, ``(n, 3)`` rows ``(sx, sy, rho)`` or ``(n, 2, 2)`` matrices. One
+    $2 \times 2$ matrix or one ``(sx, sy, rho)`` row is used for every splat; a vector of length $n$ is read as
+    sigmas."""
     c = np.asarray(covs, float)
     if c.ndim == 0 or (c.ndim == 1 and len(c) == n):
         s = np.broadcast_to(c, (n,))
@@ -75,7 +86,7 @@ def _hex(c) -> str:
 
 
 def _axes(cov):
-    """Ellipse frames of covariances: (n, 2, 2) matrices M = V diag(√λ), so M maps the unit circle to the 1σ
+    r"""Ellipse frames of covariances: (n, 2, 2) matrices $M = V \operatorname{diag}(\sqrt{\lambda})$, so $M$ maps the unit circle to the $1\sigma$
     contour (columns: the principal axes, major first)."""
     lam, V = np.linalg.eigh(cov)
     lam, V = lam[:, ::-1], V[:, :, ::-1]
@@ -83,8 +94,10 @@ def _axes(cov):
 
 
 def ellipse_path(cx, cy, M, r=1.0) -> str:
-    """The closed path ``d`` of the ellipse ``{c + r M u : |u| = 1}`` (four cubic Béziers, exact under the
-    affine map)."""
+    r"""Return the SVG path data of an ellipse given by its centre and a linear map of the unit circle.
+
+    The ellipse is $\{\, c + r M u : \lVert u \rVert = 1 \,\}$ with $c = (c_x, c_y)$, drawn as four cubic Bézier
+    curves (exact under the affine map)."""
     u = np.array([[1, 0], [1, _K], [_K, 1], [0, 1], [-_K, 1], [-1, _K], [-1, 0], [-1, -_K], [-_K, -1], [0, -1],
                   [_K, -1], [1, -_K], [1, 0]], float)
     P = (u * r) @ np.asarray(M, float).T + [cx, cy]
@@ -96,12 +109,16 @@ def ellipse_path(cx, cy, M, r=1.0) -> str:
 
 # ---------------------------------------------------------------- the contour table
 def levels(opacity: float = 0.8, levels: int = 7, extent: float = 3.0, inner: float = 0.35) -> list[tuple]:
-    """The contour style's ``[(radius, layer_opacity), …]`` from the outside in (radii in σ, opacities 0..1).
+    r"""Return the contour style's table of ring radii and layer opacities, from the outside in.
 
-    Radii sit at evenly spaced densities between ``exp(-extent²/2)`` and ``exp(-inner²/2)`` (iso-density
-    contours), so the rings are narrow where the density changes fast. Filling ellipse k with opacity ``o_k``, in
-    order, over each other in one colour, gives alpha ``opacity · exp(-r̄²/2)`` in every ring (``r̄``: its mid
-    radius): ``o_k = 1 - (1 - A_k) / (1 - A_{k-1})`` with ``A_k = opacity · exp(-r̄_k²/2)``, ``A_0 = 0``.
+    The table is ``[(radius, layer_opacity), …]``, radii in units of $\sigma$ and opacities between 0 and 1.
+
+    Radii sit at evenly spaced densities between $e^{-\mathrm{extent}^2/2}$ and $e^{-\mathrm{inner}^2/2}$
+    (iso-density contours), so the rings are narrow where the density changes fast. Filling ellipse $k$ with
+    opacity $o_k$, in order, over each other in one colour, gives the alpha $\mathrm{opacity} \cdot e^{-\bar r^2/2}$
+    in every ring, where $\bar r$ is its mid radius:
+
+    $$ o_k = 1 - \frac{1 - A_k}{1 - A_{k-1}}, \qquad A_k = \mathrm{opacity} \cdot e^{-\bar r_k^2/2}, \qquad A_0 = 0. $$
     """
     return _table(opacity, levels, extent, inner)
 
@@ -121,7 +138,7 @@ def _table(opacity, count, extent, inner):
 
 
 def composite(table) -> list[float]:
-    """The alpha inside each ring of a :func:`levels` table (outside-in), composited with the over operator."""
+    """Return the alpha inside each ring of a :func:`levels` table (outside-in), composited with the over operator."""
     out, A = [], 0.0
     for _, o in table:
         A = o + A * (1 - o)
@@ -147,18 +164,20 @@ def _order(order, cov, n):
 
 def splats(means, covs, colors, opacity=0.8, style="contours", levels=7, extent=3.0, outline=None, order=None,
            res=3.0, outline_width=0.5, inner=0.35, name="splats"):
-    """2D Gaussian splats in pt (document coordinates).
+    r"""Draw 2D Gaussian splats in pt (document coordinates), as vector contours or as one soft raster.
 
     ``means`` (n, 2); ``covs`` a sigma, (n,) sigmas, (n, 3) rows ``(sx, sy, rho)`` or (n, 2, 2); ``colors`` one or
-    n hex strings, or (n, 3) RGB; ``opacity`` the peak alpha, 0..1, scalar or (n,).
+    n hex strings, or (n, 3) RGB; ``opacity`` the peak alpha, 0 to 1, scalar or (n,).
 
-    ``style="contours"``: vector; each splat is ``levels`` filled ellipses at radii from ``extent`` σ in to
-    ``inner`` σ, with layer opacities ``o_k = 1 - (1 - A_k)/(1 - A_{k-1})``, ``A_k = opacity · exp(-r̄_k²/2)``
-    (see :func:`levels`), so each ring shows the Gaussian's alpha at its mid radius. ``outline``: True strokes the
-    1σ contour, a number strokes that contour (in σ), in the splat colour, ``outline_width`` pt wide.
+    ``style="contours"``: vector; each splat is ``levels`` filled ellipses at radii from ``extent`` standard
+    deviations in to ``inner``, with layer opacities $o_k = 1 - (1 - A_k)/(1 - A_{k-1})$ and
+    $A_k = \mathrm{opacity} \cdot e^{-\bar r_k^2/2}$ (see :func:`levels`), so each ring shows the Gaussian's alpha
+    at its mid radius. ``outline``: True strokes the $1\sigma$ contour, a number strokes that contour (in units of
+    $\sigma$), in the splat colour, ``outline_width`` pt wide.
 
-    ``style="soft"``: one RGBA raster of all splats, ``res`` px per pt, alpha ``opacity · exp(-½ dᵀΣ⁻¹d)`` cut at
-    ``extent`` σ, composited back to front, placed as an image. Returns the image box (x, y, w, h) or None.
+    ``style="soft"``: one RGBA raster of all splats, ``res`` px per pt, with alpha
+    $\mathrm{opacity} \cdot \exp(-\tfrac{1}{2} d^{\top} \Sigma^{-1} d)$ cut at ``extent`` standard deviations,
+    composited back to front and placed as an image. Returns the image box (x, y, w, h) or None.
 
     ``order``: drawing order as indices, back first (default: largest first).
     """
@@ -195,11 +214,12 @@ def splats(means, covs, colors, opacity=0.8, style="contours", levels=7, extent=
 # ---------------------------------------------------------------- the soft raster
 def rasterize(means, covs, colors, opacity=0.8, extent=3.0, res=3.0, order=None, box=None, depth=None, zbuf=None,
               eps=0.012):
-    """Composite splats back to front into a straight-alpha RGBA float image (colour 0..255, alpha 0..1).
+    r"""Composite splats back to front into a straight-alpha RGBA float image, colour 0 to 255 and alpha 0 to 1.
 
     ``box = (x0, y0, x1, y1)`` (pt) is the image's extent, default the splats' bounding box (pixel-aligned);
-    pixel (i, j) covers ``[x0 + j/res, x0 + (j+1)/res] × [y0 + i/res, …]``. With ``zbuf`` (an array on the same pixel
-    grid, larger = nearer) and per-splat ``depth``, a splat's pixels behind ``zbuf - eps`` are skipped. Returns
+    pixel $(i, j)$ covers $[x_0 + j/\mathrm{res},\, x_0 + (j+1)/\mathrm{res}] \times [y_0 + i/\mathrm{res},\,
+    y_0 + (i+1)/\mathrm{res}]$. With ``zbuf`` (an array on the same pixel grid, larger = nearer) and per-splat
+    ``depth``, a splat's pixels behind the buffer's depth less ``eps`` are skipped. Returns
     ``(rgba, (x0, y0, x1, y1))``.
     """
     m, cov, col, op = _prepare(means, covs, colors, opacity)
@@ -266,10 +286,12 @@ def _soft(m, cov, col, op, idx, extent, res, name):
 
 # ---------------------------------------------------------------- SVG for web pages
 def svg_splat(cx, cy, cov, color, opacity=0.8, id="splat", extent=3.0, stops=9) -> str:
-    """One splat as raw SVG: a ``<radialGradient>`` whose ``gradientTransform`` maps the unit circle to the 1σ
-    ellipse of ``cov`` (a sigma, ``(sx, sy, rho)`` or a 2×2), with ``stops`` stops sampled from
-    ``opacity · exp(-r²/2)`` out to ``extent`` σ (the last at 0), and a ``<rect>`` over the splat filled with it.
-    Browsers render elliptical gradients exactly; paste it into a page or a hand-written SVG / SMIL layer."""
+    r"""Write one splat as raw SVG, an exact elliptical radial gradient with a rectangle filled by it.
+
+    The ``<radialGradient>``'s ``gradientTransform`` maps the unit circle to the $1\sigma$ ellipse of ``cov`` (a
+    sigma, ``(sx, sy, rho)`` or a $2 \times 2$ matrix), with ``stops`` stops sampled from
+    $\mathrm{opacity} \cdot e^{-r^2/2}$ out to ``extent`` standard deviations (the last at 0), and a ``<rect>``
+    over the splat is filled with it. Browsers render elliptical gradients exactly; paste it into a page or a hand-written SVG / SMIL layer."""
     c = np.asarray(cov, float)
     c = covariances(c[None] if c.shape == (2, 2) else c, 1)
     M = _axes(c)[0]

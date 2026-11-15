@@ -1,13 +1,16 @@
-"""A reaction scheme animated the way a lecture animates it: the reaction happens in place, then the product
-moves to its side of the arrow.
+"""A reaction scheme animated the way a lecture animates it, the reaction in place and then the product across.
+
+This module is the machinery behind :meth:`splinx.chem.Reaction.animate`: it turns a placed scheme into an
+animation in which the reactants become the product where they are drawn, and the product then moves to its side
+of the arrow. Most users call ``rxn.animate()`` rather than this module directly. The animation runs in two parts.
 
 1. **In place.** The reactants slide together where they are drawn (each along a small arc) while the bonds that
    break shrink back to their atoms, the bonds that form grow out of theirs, a double bond's second line slides
    into the first (or out of it), hydrogens on one atom swing about it, letters whose hydrogens or charge change
-   cross-fade and lone pairs used up fade: the transformation itself is what the eye sees, and it ends in the
-   product drawn where the reactants were (left of the arrow).
-2. **Across.** The product rises into a lane below the arrow (or above it: whichever side has no conditions),
-   glides along it past the arrow — never crossing the arrow, its conditions or the reactants — and settles into
+   cross-fade and lone pairs used up fade. The transformation itself is what the eye sees, and it ends in the
+   product drawn where the reactants were, left of the arrow.
+2. **Across.** The product rises into a lane below the arrow (or above it, whichever side has no conditions),
+   glides along it past the arrow, never crossing the arrow, its conditions or the reactants, and settles into
    its place. The arrow draws in as it passes and its conditions fade in; the reactants (``keep``) come back in
    their place once the product has left it, so no letter is ever drawn twice at one spot.
 
@@ -77,7 +80,9 @@ def _turn(a0: float, a1: float, t: float) -> float:
 
 
 class ReactionMorph(Animation):
-    """``sx.play(rxn.animate())``: see :meth:`splinx.chem.Reaction.animate`."""
+    """The animation of a placed reaction scheme, made by ``rxn.animate()`` and played with ``sx.play``.
+
+    See :meth:`splinx.chem.Reaction.animate` for its options and the module for how it moves."""
 
     def __init__(self, rxn, keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None,
                  label: str | None = None, lane: str | None = None, ts: bool = False):
@@ -310,7 +315,7 @@ class ReactionMorph(Animation):
                 self.lift[self.blk == dn] -= 0.55 * B * arc
 
     def path(self, s: float) -> np.ndarray:
-        """Atom positions (pt) at travel s (0–1) of the in-place part, before the product is carried away."""
+        """Atom positions in pt at travel ``s`` (from 0 to 1) of the in-place part, before the product is carried away."""
         th = self.theta * s
         c, sn = np.cos(th), np.sin(th)
         X = self.P0 - self.c0
@@ -325,8 +330,8 @@ class ReactionMorph(Animation):
 
     # ---------------------------------------------------------------- frames
     def state(self, m: float) -> State:
-        """The moving molecules at progress m (0: the reactants, ~0.5: the product formed in their place, 1: the
-        product in its place) as one State."""
+        """The moving molecules at progress ``m`` as one State (0: the reactants; about 0.5: the product
+        formed in their place; 1: the product in its place)."""
         S0, S1, W = self.S0, self.S1, self.W
         s = self.travel(m)
         U = self.U
@@ -413,14 +418,14 @@ class ReactionMorph(Animation):
         return S
 
     def travel(self, m: float) -> float:
-        """How far (0–1) the atoms are on their way in place; with the transition state, half way while it holds."""
+        """How far, from 0 to 1, the atoms are on their way in place; with the transition state, half way while it holds."""
         if not self.ts:
             return _win(m, TRAVEL)
         h = self.W["HOLD"]
         return 0.5 * _win(m, (0.0, h[0])) + 0.5 * _win(m, (h[1], h[1] + 0.12))
 
     def marks(self, m: float, S: State):
-        """The transition state's marks: brackets with ‡ round it, δ− / δ+ where charges come and go."""
+        r"""The transition state's marks: brackets with $\ddagger$ round it, $\delta^-$ and $\delta^+$ where charges come and go."""
         W = self.W
         al = _win(m, W["MARKS"]) * (1 - _win(m, W["MARKS_OUT"]))
         if al <= 0.004:
@@ -452,7 +457,7 @@ class ReactionMorph(Animation):
         return np.array([self.D[0] * _win(m, W["GLIDE"]), self.rise * (_win(m, W["RISE"]) - _win(m, W["SETTLE"]))])
 
     def frame(self, u: float):
-        """Draw the play at u (0–1)."""
+        """Draw the animation at time ``u``, from 0 to 1."""
         m = float(u)
         if m <= 0:
             self.start()

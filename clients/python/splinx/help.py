@@ -1,4 +1,9 @@
-"""The drawing API on one screen, for people and for agents (``sx.help()``)."""
+"""The drawing API on one screen, for people and for agents, printed by ``sx.help()``.
+
+The help sheets summarise the core drawing calls of :mod:`splinx.draw` and each pack's public names in compact
+lines, so that a reader or an agent writing a script can find a call without opening the full reference.
+``sx.help(obj)`` also prints one object's signature and docstring, finding a name in whichever pack defines it.
+"""
 from __future__ import annotations
 
 import inspect
@@ -915,7 +920,7 @@ def _public(pack: str) -> dict:
 
 
 def packs_with(name: str) -> list:
-    """The packs (``"chem"``, ``"math.prob"`` …) that have a public ``name``."""
+    """Return the packs (``"chem"``, ``"math.prob"`` …) that have a public ``name``."""
     found = []
     for p in PACKS:
         try:
@@ -928,8 +933,10 @@ def packs_with(name: str) -> list:
 
 
 class HelpMiss(LookupError):
-    """A help topic that names nothing (:func:`resolve`): the message, and for tools where the lookup stopped
-    (``at``), the name missing there (``missing``), the names there (``names``) and the packs that have it."""
+    """The error for a help topic that names nothing, saying where the lookup stopped and what is there.
+
+    It carries the message and, for tools, where the lookup stopped (``at``), the name missing there
+    (``missing``), the names there (``names``) and the packs that have it; see :func:`resolve`."""
 
     def __init__(self, message: str, at: str, missing: str, names: list, packs: list):
         super().__init__(message)
@@ -937,8 +944,10 @@ class HelpMiss(LookupError):
 
 
 def resolve(topic: str):
-    """The object a help topic names, found wherever it lives: ``"FoldFunnel"`` (a pack's name, not on sx),
-    ``"sx.Plot.heat"``, ``"sm.domain_color"``, ``"chem.FoldFunnel.draw"``, ``"splinx.math.prob.sinkhorn"``.
+    """Return the object a help topic names, found wherever it lives.
+
+    Topics look like ``"FoldFunnel"`` (a pack's name, not on sx), ``"sx.Plot.heat"``, ``"sm.domain_color"``,
+    ``"chem.FoldFunnel.draw"`` or ``"splinx.math.prob.sinkhorn"``.
     The first part is looked up on sx, then as a module or alias, then among every pack's public names; the
     rest are attributes. Raises LookupError (a :class:`HelpMiss`) saying where the lookup stopped, the closest
     names there and the packs that have the missing name."""
@@ -997,9 +1006,11 @@ def resolve(topic: str):
 
 
 def help(obj=None) -> str:  # noqa: A001 - sx.help, not the builtin
-    """Print the core API sheet (with the list of packs), a pack's sheet (``sx.help("anim")``; ``"all"``: every
-    sheet), or one object's signature and docstring (an object, or its name: ``sx.help("FoldFunnel")`` finds it in
-    whichever pack has it, see :func:`resolve`); return the text."""
+    """Print a help sheet, or one object's signature and docstring, and return the text.
+
+    With no topic it prints the core API sheet with the list of packs; ``sx.help("anim")`` prints a pack's sheet
+    and ``"all"`` every sheet. An object, or its name, prints its signature and docstring:
+    ``sx.help("FoldFunnel")`` finds it in whichever pack has it (see :func:`resolve`)."""
     if obj is None:
         text = SHEET
     elif isinstance(obj, str) and obj in PACK_SHEETS:

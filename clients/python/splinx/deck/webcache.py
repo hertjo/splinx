@@ -29,6 +29,8 @@ def _plain(o, depth=0):
 
 
 class Fingerprints:
+    """Content fingerprints of the pages of one PDF, with shared resources hashed once."""
+
     def __init__(self, pdf_path):
         self.doc = pikepdf.open(pdf_path)
         self._memo = {}
@@ -75,7 +77,7 @@ class Fingerprints:
                                 self._stream(h, v[k])
 
     def page(self, n):
-        """Key of page n (1-based)."""
+        """The key of page ``n``, counted from 1."""
         pg = self.doc.pages[n - 1].obj
         h = hashlib.sha256()
         h.update(_plain(pg.get("/MediaBox")).encode())
@@ -89,11 +91,12 @@ class Fingerprints:
 
 
 def key(*parts):
+    """A cache key hashed from the given parts."""
     return hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()
 
 
 def fetch(cache_dir, k, ext, dest):
-    """Copy a cached file to dest if present; True on a hit."""
+    """Copies a cached file to ``dest`` if present, and returns whether it was found."""
     p = os.path.join(cache_dir, k + ext)
     if os.path.exists(p):
         shutil.copyfile(p, dest)
@@ -102,6 +105,7 @@ def fetch(cache_dir, k, ext, dest):
 
 
 def store(cache_dir, k, ext, src):
+    """Stores a copy of ``src`` in the cache under key ``k``, replacing any earlier entry atomically."""
     os.makedirs(cache_dir, exist_ok=True)
     tmp = os.path.join(cache_dir, f".{k}{ext}.tmp")
     shutil.copyfile(src, tmp)

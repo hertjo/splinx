@@ -1,12 +1,16 @@
-"""Adaptive sampling of curves, and vectorised clipping of polylines and segments to a window.
+r"""Adaptive sampling of curves, and vectorised clipping of polylines and segments to a window.
+
+The plotting functions of the pack rest on two tasks done well: choosing sample points so a curve looks smooth
+at its drawn size without wasting points, and cutting what is drawn to the window. This module provides both,
+in numpy, for use directly or by :func:`~splinx.math.calculus.fplot` and the other plots of the pack.
 
     pieces = sm.sample_function(np.tan, -5, 5, P)      # [(xs, ys)] in data units, cut at the poles
     runs = sm.clip_polyline(pts, (x0, y0, x1, y1))      # the parts of a polyline inside a box
 
 The sampler starts from an even grid and halves every interval whose midpoint strays more than ``tol`` pt from the
 chord (all intervals of a level at once, in numpy). An interval that still jumps after the last level is a
-discontinuity when one gap accounts for nearly all of its variation (a pole or a step: the curve is cut there) and
-an unresolved oscillation otherwise (sin(1/x) near 0: its samples are kept).
+discontinuity when one gap accounts for nearly all of its variation (a pole or a step: the curve is cut there),
+and an unresolved oscillation otherwise (such as $\sin(1/x)$ near 0: its samples are kept).
 """
 from __future__ import annotations
 
@@ -25,10 +29,12 @@ def _eval(f, x):
 
 def sample_function(f, a: float, b: float, P=None, tol: float = 0.25, n0: int = 96, depth: int = 12,
                     cap: int = 20000, jump: float | None = None, ylim=None) -> list:
-    """Points of y = f(x) on [a, b] (f takes numpy arrays) as pieces ``[(xs, ys)]``, dense where the curve bends
-    and cut at poles and jumps (and where f is not finite). ``P`` (a Plot) sets the scale: ``tol`` is in pt on it
-    (without P, in data units of a 300×200 window over [a, b] × ylim). ``jump``: the screen gap (pt) that counts as a
-    break (default: a third of the window height). ``cap``: at most that many samples."""
+    """Sample the graph of a function adaptively, dense where it bends and cut at poles and jumps.
+
+    Returns points of $y = f(x)$ on $[a, b]$ ($f$ takes numpy arrays) as pieces ``[(xs, ys)]``, also cut where $f$ is
+    not finite. ``P`` (a Plot) sets the scale: ``tol`` is in pt on it (without ``P``, in data units of a 300 × 200
+    window over $[a, b]$ and ``ylim``). ``jump`` is the screen gap (pt) that counts as a break (default: a third of
+    the window height); ``cap`` is the most samples taken."""
     a, b = float(a), float(b)
     if P is not None:
         sx_, sy_ = P.w / (P.xb - P.xa), P.h / (P.yb - P.ya)
@@ -115,8 +121,10 @@ def _cut(f, X, Y, sy_, jump_pt, big) -> list:
 
 
 def clip_segments(A, B, box):
-    """Liang–Barsky for many segments at once: ``A``, ``B`` (n×2) the ends, ``box`` (x0, y0, x1, y1). Returns
-    ``(keep, t0, t1)``: which segments meet the box and the parameters of the part inside (A + t (B − A))."""
+    r"""Clip many segments to a box at once by the Liang–Barsky algorithm.
+
+    ``A`` and ``B`` ($n \times 2$) are the ends, ``box`` is (x0, y0, x1, y1). Returns ``(keep, t0, t1)``: which
+    segments meet the box and the parameters $t_0, t_1$ of the part inside, on $A + t(B - A)$."""
     A = np.asarray(A, float)
     B = np.asarray(B, float)
     x0, y0, x1, y1 = box
@@ -133,8 +141,10 @@ def clip_segments(A, B, box):
 
 
 def clip_polyline(P, box, min_len: int = 2) -> list:
-    """The runs of the polyline ``P`` (n×2) inside ``box`` (x0, y0, x1, y1), cut where it leaves, with the exact
-    crossing points (vectorised)."""
+    r"""Cut a polyline to a box, keeping the runs inside with exact crossing points.
+
+    Returns the runs of the polyline ``P`` ($n \times 2$) inside ``box`` (x0, y0, x1, y1), cut where it leaves, with
+    the exact crossing points (vectorised)."""
     P = np.asarray(P, float)
     if len(P) < 2:
         return []

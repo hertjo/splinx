@@ -1,12 +1,18 @@
-"""Native kernels for heavy per-frame work, run in a long-lived ``splinx-cli raster-serve`` helper (numbers go over
-its pipes, no extension module to build). Every function here falls back to numpy when the helper is missing,
+r"""Native kernels for heavy per-frame work, run in a long-lived helper process with a numpy fallback.
+
+The 3D scenes, the liquid simulation and the geometry processing of the maths pack call these kernels when the
+work would be too slow in numpy. They run in a long-lived ``splinx-cli raster-serve`` helper (numbers go over its pipes,
+so there is no extension module to build). Every function here falls back to numpy when the helper is missing,
 fails, or ``SPLINX_NATIVE=0`` is set, so results never depend on it being there; only speed does.
+
+The two solvers handle a sparse symmetric positive definite system $A x = b$ and the generalised eigenproblem
+$K \varphi = \lambda M \varphi$ for its smallest eigenvalues.
 
     ok = native.rasterize(img, zb, X, Y, Z, C)   # opaque triangles into an RGBA image and depth buffer, in place
     native.depth_of_field(img, zb, focus, depth_range, radius)   # blur by distance from the focus, in place
     native.ambient_occlusion(img, zb, radius, reach, strength)    # darken creases and contacts, in place
-    x = native.sparse_solve(n, rows, cols, vals, b)        # A x = b, A sparse symmetric positive definite
-    lam, phi = native.sparse_eigen(n, rows, cols, vals, mass, sigma, k)   # K φ = λ M φ, the k smallest
+    x = native.sparse_solve(n, rows, cols, vals, b)        # a sparse symmetric positive definite system
+    lam, phi = native.sparse_eigen(n, rows, cols, vals, mass, sigma, k)   # the k smallest eigenpairs
 """
 from __future__ import annotations
 
@@ -61,7 +67,7 @@ atexit.register(_stop)
 
 
 def available() -> bool:
-    """Whether the native helper runs (starting it if needed)."""
+    """Tell whether the native helper runs, starting it if needed."""
     with _lock:
         return _helper() is not None
 
@@ -79,9 +85,12 @@ def _read_exact(f, n: int) -> bytes:
 
 
 def rasterize(img: np.ndarray, zb: np.ndarray, X, Y, Z, C, fresh: bool = False) -> bool:
-    """Opaque triangles (pixel coordinates X, Y and depth Z, each (T, 3); colours C (T, 3, 3)) into ``img``
-    (h, w, 4 uint8) and ``zb`` (h, w float64) in place, nearest kept, by the native helper. ``fresh``: the buffers
-    are still empty (they aren't sent). False when the helper isn't available: draw with numpy then."""
+    """Draw opaque triangles into an image and depth buffer in place, with the native helper.
+
+    ``X``, ``Y`` (pixel coordinates) and ``Z`` (depth) each have shape ``(T, 3)``, the colours ``C`` shape
+    ``(T, 3, 3)``. They go into ``img`` (``(h, w, 4)`` uint8) and ``zb`` (``(h, w)`` float64), the nearest kept.
+    ``fresh``: the buffers are still empty (they are not sent). Returns False when the helper is not available:
+    draw with numpy then."""
     global _broken
     h, w = zb.shape
     X, Y, Z = (np.ascontiguousarray(a, "<f8") for a in (X, Y, Z))
@@ -150,8 +159,11 @@ def _dof_numpy(img: np.ndarray, zb: np.ndarray, focus: float, depth_range: float
 
 
 def depth_of_field(img: np.ndarray, zb: np.ndarray, focus: float, depth_range: float, radius: float):
-    """Blur ``img`` (h, w, 4 uint8, in place) by depth ``zb`` (h, w; larger nearer, −inf for background): sharp at
-    ``focus``, fully blurred (``radius`` pixels) ``depth_range`` away. The native helper, else numpy."""
+    r"""Blur an image in place by its depth, sharp at the focus, as a camera's depth of field does.
+
+    ``img`` is ``(h, w, 4)`` uint8 and ``zb`` its depth, ``(h, w)``, larger nearer and $-\infty$ for the
+    background. The image is sharp at ``focus`` and fully blurred (``radius`` pixels) ``depth_range`` away. It
+    runs in the native helper, else in numpy."""
     global _broken
     h, w = zb.shape
     if not (radius >= 0.5):
@@ -208,8 +220,10 @@ def _ao_numpy(img: np.ndarray, zb: np.ndarray, radius: float, reach: float, stre
 
 
 def ambient_occlusion(img: np.ndarray, zb: np.ndarray, radius: float, reach: float, strength: float):
-    """Darken ``img`` (h, w, 4 uint8, in place) where nearby pixels of ``zb`` lie nearer: creases, hollows and
-    contacts. ``radius`` pixels, ``reach`` depth units, ``strength`` 0…1. The native helper, else numpy."""
+    """Darken an image in place where nearby pixels lie nearer, shading creases, hollows and contacts.
+
+    ``img`` is ``(h, w, 4)`` uint8 and ``zb`` its depth. ``radius`` is in pixels, ``reach`` in depth units,
+    ``strength`` from 0 to 1. It runs in the native helper, else in numpy."""
     global _broken
     h, w = zb.shape
     if not (radius >= 1 and reach > 0 and strength > 0):
@@ -237,8 +251,10 @@ def ambient_occlusion(img: np.ndarray, zb: np.ndarray, radius: float, reach: flo
 
 
 def liquid2d(pos, dye, spacing, left, right, floor, gravity, dt, mixing, shelf, frames):
-    """Run the native 2D liquid (Position Based Fluids) from particles ``pos`` (n, 2) with ``dye`` (n, 3, linear) for
-    ``frames`` frames ``dt`` apart: a list of (positions, dyes) per frame, or None without the helper."""
+    """Run the native 2D liquid simulation (position based fluids) and return its frames.
+
+    The particles start at ``pos`` (shape ``(n, 2)``) with ``dye`` (shape ``(n, 3)``, linear colour) and run for
+    ``frames`` frames ``dt`` apart. Returns a list of ``(positions, dyes)`` per frame, or None without the helper."""
     global _broken
     pos = np.ascontiguousarray(pos, "<f8")
     dye = np.ascontiguousarray(dye, "<f8")
@@ -309,8 +325,10 @@ def _sparse(op, n, rows, cols, vals, k, extra):
 
 
 def sparse_solve(n, rows, cols, vals, b):
-    """x with A x = b (``b``: (n,) or (n, k)) for the symmetric positive definite A whose lower triangle is given as
-    (rows, cols, vals); sparse Cholesky in the helper. None without it."""
+    """Solve a sparse symmetric positive definite linear system by sparse Cholesky factorisation in the helper.
+
+    Returns $x$ with $A x = b$, where ``b`` has shape ``(n,)`` or ``(n, k)`` and the lower triangle of $A$ is given
+    as ``(rows, cols, vals)``. Returns None without the helper."""
     b = np.asarray(b, float)
     k = 1 if b.ndim == 1 else b.shape[1]
     out = _sparse(0, n, rows, cols, vals, k, [b.reshape(n, k).T.ravel()])
@@ -321,8 +339,11 @@ def sparse_solve(n, rows, cols, vals, b):
 
 
 def sparse_eigen(n, rows, cols, vals, mass, sigma, k):
-    """The ``k`` smallest eigenpairs of K φ = λ M φ (K's lower triangle given, M = diag(``mass``)), M-orthonormal;
-    ``sigma`` below the smallest λ. (λ ascending, φ (n, k)), or None without the helper."""
+    r"""Compute the ``k`` smallest eigenpairs of a sparse generalised eigenproblem with a diagonal mass matrix.
+
+    The problem is $K \varphi = \lambda M \varphi$, with the lower triangle of $K$ given and
+    $M = \operatorname{diag}(\mathrm{mass})$; the eigenvectors are $M$-orthonormal and ``sigma`` lies below the
+    smallest $\lambda$. Returns $\lambda$ ascending and $\varphi$ of shape $(n, k)$, or None without the helper."""
     out = _sparse(1, n, rows, cols, vals, k, [np.asarray(mass, float), np.array([float(sigma)])])
     if out is None:
         return None

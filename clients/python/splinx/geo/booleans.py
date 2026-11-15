@@ -1,5 +1,9 @@
-"""Boolean operations on drawings (union, intersection, difference, exclusion), worked out exactly by the
-engine's Pathfinder on a headless engine of its own (shared, started on first use; results cached by content).
+"""Exact boolean operations on drawings, namely union, intersection, difference and exclusion.
+
+Each operation combines the shapes that drawing functions draw and returns a new drawing function, so the result
+follows its operands from frame to frame and can be morphed, traced or magnified like any shape. The path
+operations are worked out exactly by a headless engine of their own (shared, started on first use; results cached
+by content).
 
     a = lambda: sx.circle(60, 60, 40)
     b = lambda: sx.rect(60, 30, 70, 60)
@@ -70,8 +74,9 @@ def _object_d(obj) -> str:
 
 
 def boolean(op: str, *objs) -> str:
-    """The path data of ``op`` (``"union"``, ``"intersection"``, ``"difference"``: the first minus the rest,
-    ``"exclusion"``) over drawings (each drawing's shapes taken together)."""
+    """The path data of a boolean operation over drawings, each drawing's shapes taken together.
+
+    ``op`` is ``"union"``, ``"intersection"``, ``"difference"`` (the first minus the rest) or ``"exclusion"``."""
     if op not in _OPS:
         raise ValueError(f"boolean: one of {', '.join(_OPS)}, not {op!r}")
     if len(objs) < 2:
@@ -119,8 +124,10 @@ def _first_look(obj) -> dict:
 
 
 class Boolean:
-    """The result of a boolean operation as a drawing function: calling it draws it (worked out by the engine's
-    Pathfinder for what the operands draw then, cached by content). ``look``: ``fill=``, ``stroke=``, ``width=``…;
+    """The result of a boolean operation as a drawing function, worked out again whenever its operands change.
+
+    Calling it draws the result, worked out by the engine for what the operands draw at that moment and cached by
+    content. ``look``: ``fill=``, ``stroke=``, ``width=``…;
     none given: the first operand's look. :meth:`d` its path data, :meth:`drawing` a Drawing, :meth:`bbox`."""
 
     def __init__(self, op: str, objs, look: dict):
@@ -158,7 +165,9 @@ def _drawing(op, objs, look):
 
 
 def union(*objs, **look) -> Boolean:
-    """The union of drawings (look: ``fill=``, ``stroke=``…; default the first one's), as a drawing function."""
+    """The union of drawings, as a drawing function.
+
+    The look (``fill=``, ``stroke=``…) defaults to that of the first drawing."""
     return _drawing("union", objs, look)
 
 

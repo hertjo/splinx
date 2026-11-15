@@ -1,6 +1,10 @@
-"""Many molecules in one 3D space, seen through a moving eye: a crowd of molecules at different depths, faded into
-the background with distance (fog), a star field of tiny atoms and a floor grid, drawn back to front across all
-molecules, the eye orthographic or in perspective (a fly-through)::
+"""Many molecules in one 3D space, seen through a moving eye.
+
+A :class:`World` is the stage for scenes with more than one molecule: a crowd of molecules at different depths,
+faded into the background with distance (fog), a star field of tiny atoms and a floor grid, all drawn back to front
+together, the eye orthographic or in perspective (a fly-through). Reactions in 3D, trajectories, surfaces, protein
+cartoons, folding runs, marks and labels from the rest of the pack can all be placed in it and depth-sorted with
+each other::
 
     w = chem.World()
     hero = w.add(chem.molecule("caffeine"))                       # at the origin
@@ -40,7 +44,9 @@ _SIDE = {"C": "#9C9AE8", "P": "#9A93F5"}  # its side chains as sticks
 # ---------------------------------------------------------------- the eye
 @dataclass(frozen=True)
 class Eye:
-    """Where a :class:`World` is seen from: looking at ``target`` (Å) from azimuth ``az`` and elevation ``el``
+    """The viewpoint a :class:`World` is seen from, orthographic or in perspective.
+
+    It looks at ``target`` (Å) from azimuth ``az`` and elevation ``el``
     (degrees, as :class:`~splinx.Camera`), ``scale`` pt per Å at the target, from ``distance`` Å away (None:
     orthographic, everything at the target's scale), the picture moved by ``shift`` (pt)."""
 
@@ -80,7 +86,7 @@ class Eye:
         return np.asarray(self.target, float) + self.axes[2] * self.distance
 
     def _projector(self, x, y, W, H):
-        """proj(P) → (x, y, w, k, e) pt for the panel (x, y, W, H): w Å towards the eye from the target's plane,
+        """proj(P) returning (x, y, w, k, e) pt for the panel (x, y, W, H): w Å towards the eye from the target's plane,
         k pt per Å there, e Å in front of the eye (inf when orthographic)."""
         R, U, D = self.axes
         T = np.asarray(self.target, float)
@@ -102,9 +108,9 @@ class Eye:
         return proj
 
     def project(self, xyz, x: float = 0.0, y: float = 0.0, W: float = 0.0, H: float = 0.0):
-        """Where points (Å) land in the panel (x, y, W, H) that :meth:`World.draw` draws into: (x, y, depth) pt,
-        depth the Å behind the target's plane (negative: in front of it; a perspective eye sees only depth >
-        −distance). One point (3,) gives three floats, many (n, 3) three arrays. A moved item's atoms
+        r"""Where points (Å) land in the panel (x, y, W, H) that :meth:`World.draw` draws into: (x, y, depth) pt,
+        depth the Å behind the target's plane (negative: in front of it; a perspective eye sees only $\mathit{depth} >
+        -\mathit{distance}$). One point (3,) gives three floats, many (n, 3) three arrays. A moved item's atoms
         where they are: ``item.positions()``."""
         P = np.asarray(xyz, float)
         px, py, w, _, _ = self._projector(x, y, W, H)(P.reshape(-1, 3))
@@ -121,10 +127,11 @@ class _Axes(tuple):
 
 
 def eye_path(keys, u: float, monotone: bool = False) -> Eye:
-    """The eye at u on a smooth path through key eyes ``[(u0, Eye), (u1, Eye), …]``: through every key with
-    continuous velocity, easing in at the first and out at the last. Two equal keys in a row hold the eye exactly
+    r"""Return the eye at $u$ on a smooth path through key eyes, for camera fly-throughs.
+
+    The keys are ``[(u0, Eye), (u1, Eye), …]``; the path passes through every key with continuous velocity, easing in at the first and out at the last. Two equal keys in a row hold the eye exactly
     (and any value equal on both sides of a key holds on its own); ``monotone``: no value overshoots a key either.
-    The perspective blends through 1 / distance, so an orthographic eye (``distance=None``) turns smoothly into a
+    The perspective blends through $1/d$, with $d$ the eye's distance, so an orthographic eye (``distance=None``) turns smoothly into a
     perspective one."""
     keys = sorted(keys, key=lambda k: k[0])
     if len(keys) == 1 or u <= keys[0][0]:
@@ -141,7 +148,7 @@ def eye_path(keys, u: float, monotone: bool = False) -> Eye:
 
 
 def turn(axis=(0.0, 0.0, 1.0), degrees: float = 0.0) -> np.ndarray:
-    """The rotation (3×3) by ``degrees`` about ``axis`` (right-handed)."""
+    r"""Return the $3 \times 3$ rotation by ``degrees`` about ``axis`` (right-handed)."""
     a = np.asarray(axis, float)
     a = a / max(float(np.linalg.norm(a)), 1e-12)
     t = np.radians(degrees)
@@ -151,8 +158,8 @@ def turn(axis=(0.0, 0.0, 1.0), degrees: float = 0.0) -> np.ndarray:
 
 # ---------------------------------------------------------------- what the world holds
 class Item:
-    """A molecule placed in a :class:`World`. Change its attributes between frames to move it: ``at`` (Å),
-    ``turn`` (3×3 rotation about ``pivot``, its own coordinates), ``scale``, ``opacity`` (0–1) and ``detail``
+    r"""A molecule placed in a :class:`World`. Change its attributes between frames to move it: ``at`` (Å),
+    ``turn`` ($3 \times 3$ rotation about ``pivot``, its own coordinates), ``scale``, ``opacity`` (0–1) and ``detail``
     ("auto": fewer shapes when small on screen, "full": always every shade)."""
 
     def __init__(self, mol: Molecule, geom, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, detail="auto"):
@@ -183,12 +190,12 @@ class _Sticks:
 
 
 class ReactionItem(Item):
-    """A :func:`~splinx.chem.reaction3d` happening in a :class:`World`, over and over: cycle k starts at
-    ``phase + k × every`` s and runs its u from 0 to 1 in ``period`` s (``repeat`` cycles, None: forever), fading in
+    r"""A :func:`~splinx.chem.reaction3d` happening in a :class:`World`, over and over: cycle k starts at
+    $\mathit{phase} + k \cdot \mathit{every}$ s and runs its $u$ from 0 to 1 in ``period`` s (``repeat`` cycles, None: forever), fading in
     and out over the first and last ``fade`` of it; between cycles and before ``phase`` it is not there
     (``hold=True``: after the last cycle the product stays). ``at``: where (Å), or several places, one per cycle in
     turn; ``turn`` / ``scale`` / ``opacity`` as :class:`Item`; ``spin`` (axis, °/s) tumbles it, ``drift`` (Å/s)
-    moves it during each cycle. ``world.time(t)`` (or ``world.draw(…, t=t)``) sets every reaction to time t;
+    moves it during each cycle. ``world.time(t)`` (or ``world.draw(…, t=t)``) sets every reaction to time $t$;
     ``item.u`` and ``item.cycle`` say where it is."""
 
     def __init__(self, r, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, detail="auto", phase=0.0,
@@ -206,7 +213,7 @@ class ReactionItem(Item):
         self.u, self.cycle, self.vis = 0.0, -1, 0.0
 
     def time(self, t: float):
-        """Set the reaction to time t (s)."""
+        """Set the reaction to time $t$ (s)."""
         t = float(t)
         k = int(np.floor((t - self.phase) / self.every)) if t >= self.phase else -1
         last = None if self.repeat is None else int(self.repeat) - 1
@@ -239,7 +246,7 @@ class ReactionItem(Item):
 
 
 class TrajectoryItem(Item):
-    """A :func:`~splinx.chem.trajectory` playing in a :class:`World`: ``item.show(u)`` sets it to u, or with a
+    """A :func:`~splinx.chem.trajectory` playing in a :class:`World`: ``item.show(u)`` sets it to $u$, or with a
     ``period`` (s) ``world.time(t)`` plays it from ``phase`` s on, once per period (``bounce=True``: forwards then
     backwards, for a trajectory that doesn't loop; ``repeat`` periods, then it holds its last picture; before
     ``phase`` it holds its first). The framing centre stays put: the item doesn't jitter as its atoms move.
@@ -257,12 +264,12 @@ class TrajectoryItem(Item):
         self.show(0.0)
 
     def show(self, u: float):
-        """Its atoms at u (0: the first frame, 1: the last)."""
+        """Its atoms at $u$ (0: the first frame, 1: the last)."""
         self.u = float(u)
         self.coords = self.G.P3 = self.G.P2 = self.trajectory.positions(self.u)
 
     def time(self, t: float):
-        """Set it to time t (s) (only with a ``period``; a ``spin`` turns it either way)."""
+        """Set it to time $t$ (s) (only with a ``period``; a ``spin`` turns it either way)."""
         t = float(t)
         if self.spin is not None:
             axis, rate = self.spin
@@ -286,8 +293,8 @@ class SurfaceItem:
     """A :class:`~splinx.chem.Surface` in a :class:`World` (``world.add_surface``): drawn translucent and shaded,
     each closed part a few compound shapes (its silhouette, nested highlight bands and a rim), depth-sorted with the
     atoms and bonds. ``follow``: an :class:`Item` whose place, turn and scale it takes (the surface in that
-    molecule's own coordinates), else its own ``at`` / ``turn`` (about ``pivot``) / ``scale``. ``opacity`` (× the
-    followed item's), ``colors`` {sign: "#…"} (+1 / −1 lobes, 0 a molecular surface), ``bands``: highlight bands,
+    molecule's own coordinates), else its own ``at`` / ``turn`` (about ``pivot``) / ``scale``. ``opacity`` (a factor on the
+    followed item's), ``colors`` {sign: "#…"} ($+1$ / $-1$ lobes, 0 a molecular surface), ``bands``: highlight bands,
     ``alpha``: the body's opacity, ``rim``: a lighter band along the outline, ``detail`` "auto" (fewer triangles
     when small on screen) or "full"."""
 
@@ -312,7 +319,7 @@ class SurfaceItem:
         self._geo: dict = {}  # per part: (what it depends on, its outlines) from the last frame
 
     def transform(self):
-        """(R, t, s): world = local @ R.T × s + t."""
+        r"""(R, t, s), mapping local points $x$ to world points $s\,x R^\top + t$."""
         src = self.follow if self.follow is not None else self
         R, s = src.turn, src.scale
         return R, src.pivot * s + src.at - (src.pivot @ R.T) * s, s
@@ -412,7 +419,7 @@ class Stars(_Backdrop):
 
 
 class Floor(_Backdrop):
-    """A grid of lines in the plane z = ``z``, ``extent`` Å each way from (cx, cy), every ``step`` Å."""
+    """A grid of lines in the horizontal plane at height ``z``, ``extent`` Å each way from (cx, cy), every ``step`` Å."""
 
     def __init__(self, z, extent, step, color, center, opacity=1.0):
         super().__init__(opacity)
@@ -518,14 +525,16 @@ def _depth_at(tri, Q):
 
 
 def _fogged(rgb, t, bg):
-    """RGB (…, 3) → the background by t (…,) (0: as it is)."""
+    """RGB colours faded towards the background by the amounts ``t`` (0: as it is)."""
     t = np.clip(np.asarray(t, float), 0.0, 1.0)[..., None]
     return rgb + (bg - rgb) * t
 
 
 # ---------------------------------------------------------------- the world
 class World:
-    """Molecules in one space (see the module). ``background``: what the fog fades to (the page's colour);
+    """Many molecules, reactions, surfaces and cartoons in one 3D space, drawn through an :class:`Eye`.
+
+    See the module for an overview. ``background``: what the fog fades to (the page's colour);
     ``fog``: (start, end) Å behind the eye's target where molecules begin to fade and are faded by ``haze``
     (0–1); ``near``: Å in front of the eye within which atoms fade out (perspective eyes)."""
 
@@ -679,7 +688,7 @@ class World:
                     detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0,
                     ghost: float = 0.0, ghost_color: str = "#9C9AE8", hbonds=False, glow=False,
                     water=False, contacts=False, lockin=False, sticks=None, ligands=False, atom_color="palette"):
-        """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
+        r"""Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the $\mathrm{C}_\alpha$
         trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
         returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
         smoothing for the positions / the elements forming). ``ghost``: the native structure drawn over it as a
@@ -820,14 +829,14 @@ class World:
 
     @staticmethod
     def _side_chain(p, r):
-        """Residue r's side chain from its Cα (heavy atoms) as a Molecule; None for glycine."""
+        r"""Residue r's side chain from its $\mathrm{C}_\alpha$ (heavy atoms) as a Molecule; None for glycine."""
         at_ = np.arange(p.res_atoms[r].start, p.res_atoms[r].stop)
         els = np.array([p.elements[i] for i in at_.tolist()])
         at_ = at_[~np.isin(p.names[at_], MAIN_CHAIN) & (els != "H")]
         return p.atoms_molecule(at_) if len(at_) >= 2 else None
 
     def time(self, t: float):
-        """Set every reaction and timed trajectory in the world to time t (s)."""
+        """Set every reaction and timed trajectory in the world to time $t$ (s)."""
         for it in self.items:
             if isinstance(it, (ReactionItem, TrajectoryItem)):
                 it.time(t)
@@ -835,7 +844,7 @@ class World:
     def stars(self, n: int = 300, radius: float = 150.0, depth: float = 0.5, size=(0.15, 0.5),
               colors=("#ECE9FF", "#9C9AE8", "#5C5AD6"), seed: int = 1, center=(0.0, 0.0, 0.0),
               opacity: float = 1.0) -> Stars:
-        """``n`` tiny atoms in a shell from ``radius × (1 - depth)`` to ``radius`` Å around ``center``."""
+        r"""``n`` tiny atoms in a shell from $\mathit{radius}\,(1 - \mathit{depth})$ to ``radius`` Å around ``center``."""
         rng = np.random.default_rng(seed)
         v = rng.normal(size=(n, 3))
         v /= np.linalg.norm(v, axis=1, keepdims=True)
@@ -848,7 +857,7 @@ class World:
 
     def floor(self, z: float = -10.0, extent: float = 80.0, step: float = 8.0, color: str = "#5C5AD6",
               center=(0.0, 0.0), opacity: float = 1.0) -> Floor:
-        """A faint grid in the plane z = ``z``, fading with distance."""
+        """A faint grid in the horizontal plane at height ``z``, fading with distance."""
         f = Floor(float(z), float(extent), float(step), _rgb([color])[0], np.asarray(center, float), opacity)
         self.backdrops.append(f)
         return f

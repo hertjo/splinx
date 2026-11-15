@@ -1,17 +1,23 @@
-"""Charts, atlases and transition maps: stereographic charts of the sphere, angle charts of the circle, a pair of
-chart windows moving a point and a small cell in step, and bars that add chart-local integrals.
+r"""Charts, atlases and transition maps, with chart windows that move a point and a small cell in step.
+
+A manifold is described by charts that map pieces of it to the plane, and by the transition maps between
+overlapping charts. This module provides the stereographic charts of the sphere and angle charts of the circle,
+collects charts into an atlas with its transition maps and their Jacobian determinants, and draws two chart
+windows side by side so that a lecture can show one point and its cell seen in both. The bars of
+:class:`IntegralBars` add chart-local integrals, as in the definition of an integral with a partition of unity
+from :mod:`splinx.math.manifold.bump`.
 
     N, S = mf.stereographic(+1), mf.stereographic(-1, flip=True)   # from the north / south pole; flip=True composes
                                                                    # with a reflection so the atlas is oriented
-    A = mf.Atlas([N, S]); A.transition(0, 1)(x, y); A.det(0, 1, x, y)   # φ_S∘φ_N⁻¹ and its Jacobian determinant
+    A = mf.Atlas([N, S]); A.transition(0, 1)(x, y); A.det(0, 1, x, y)   # the transition map and its Jacobian
     cp = mf.ChartPair(PA, PB, A, 0, 1, point=(0.8, 0.3)); sx.add(cp)
     sx.play(cp.move((1.6, -0.4)))                                  # the point and its cell travel in both charts
     mf.chart_grid_3d(S3, N, radius=2, step=0.5)                    # a chart's coordinate grid on a Scene3D sphere
     bars = mf.IntegralBars(x, y, w, h, values, colors); sx.play(bars.fill(len(values))); sx.play(bars.stack(1))
 
-Charts map points of the manifold (arrays (…, 3) for the sphere, angles for the circle) to coordinates (…, 2) and
-back; ``contains`` says which points lie in the chart's domain.
-"""
+Charts map points of the manifold (arrays $(\dots, 3)$ for the sphere, angles for the circle) to coordinates
+$(\dots, 2)$ and back; ``contains`` says which points lie in the chart's domain. The transition from chart $a$ to
+chart $b$ is $\varphi_b \circ \varphi_a^{-1}$."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -29,8 +35,11 @@ __all__ = ["Chart", "Atlas", "stereographic", "angle_chart", "ChartPair", "chart
 
 @dataclass
 class Chart:
-    """A chart: ``phi`` (manifold points → coordinates (…, 2)), ``inv`` (coordinates → points), ``contains``
-    (points → bool), a ``name`` and a ``color`` (None: the theme's)."""
+    r"""A chart of a manifold, holding the coordinate map, its inverse and a domain test.
+
+    ``phi`` maps manifold points to coordinates $(\dots, 2)$, ``inv`` maps coordinates back to points, and
+    ``contains`` maps points to booleans. A chart also carries a ``name``, a ``color`` (None: the theme's) and a
+    ``meta`` dictionary."""
 
     phi: object
     inv: object
@@ -42,10 +51,15 @@ class Chart:
 
 def stereographic(pole: int = 1, flip: bool = False, name: str | None = None, color: str | None = None,
                   margin: float = 1e-9) -> Chart:
-    """The stereographic chart of S² from the north (``pole`` = +1) or south (−1) pole onto the plane z = 0:
-    x = (p₁, p₂) / (1 − pole·p₃). Its domain is the sphere minus that pole. ``flip``: compose with (x, y) ↦ (x, −y),
-    which makes the north and south charts an oriented atlas (alone, their transition x/|x|² reverses
-    orientation)."""
+    r"""The stereographic chart of the sphere from the north or the south pole onto the equatorial plane.
+
+    ``pole`` is $+1$ for the north pole and $-1$ for the south pole; with $s = \pm 1$ the chart is
+
+    $$\varphi(p) = \frac{(p_1, p_2)}{1 - s\, p_3},$$
+
+    defined on $S^2$ minus that pole. With ``flip`` the chart is composed with $(x, y) \mapsto (x, -y)$, which makes the
+    north and south charts an oriented atlas; on their own, their transition $x \mapsto x / \lvert x \rvert^2$ reverses
+    orientation."""
     s = 1.0 if pole > 0 else -1.0
     fy = -1.0 if flip else 1.0
 
@@ -68,8 +82,10 @@ def stereographic(pole: int = 1, flip: bool = False, name: str | None = None, co
 
 
 def angle_chart(centre: float, half_width: float, name: str | None = None, color: str | None = None) -> Chart:
-    """An angle chart of the circle: points are angles θ (radians); coordinates (θ − centre wrapped into
-    (−π, π], 0); the domain is the open arc of half-width ``half_width`` about ``centre``."""
+    r"""An angle chart of the circle on an open arc about a given centre.
+
+    Points are angles $\theta$ in radians. The coordinates are $(\theta - c, 0)$ with the difference wrapped into
+    $(-\pi, \pi]$, where $c$ is ``centre``; the domain is the open arc of half-width ``half_width`` about $c$."""
     c, w = float(centre), float(half_width)
 
     def phi(th):
@@ -86,9 +102,11 @@ def angle_chart(centre: float, half_width: float, name: str | None = None, color
 
 
 class Atlas:
-    """Charts of one manifold. ``transition(a, b)`` is φ_b∘φ_a⁻¹ as a map (x, y) → (u, v) (NaN outside the
-    overlap); ``det(a, b, X, Y)`` its Jacobian determinant; ``overlap(a, b, x)`` which coordinates of chart a lie
-    in chart b's domain."""
+    r"""A collection of charts of one manifold, with their transition maps and Jacobian determinants.
+
+    ``transition(a, b)`` is $\varphi_b \circ \varphi_a^{-1}$ as a map $(x, y) \mapsto (u, v)$, NaN outside the overlap;
+    ``det(a, b, X, Y)`` is its Jacobian determinant; ``overlap(a, b, x)`` says which coordinates of chart $a$ lie in
+    the domain of chart $b$."""
 
     def __init__(self, charts):
         self.charts = list(charts)
@@ -138,13 +156,16 @@ def _runs(mask):
 
 
 class ChartPair:
-    """Two chart windows (plots ``PA``, ``PB``) of the charts ``a`` and ``b`` of ``atlas``, as a drawing function:
-    each shows its own coordinate grid (straight, in its chart's colour) on the disc of ``radius`` and the other
-    chart's grid bent into it by the transition map (in the other colour), the overlap tinted. A point (``point``,
-    a Value in chart-a coordinates; ``move``) with a small square cell of side ``cell`` around it is drawn in A,
-    filled ``pos`` (a positively oriented square), and its image under φ_b∘φ_a⁻¹ in B, filled by the sign of the
-    transition's Jacobian (``pos`` / ``neg``).
-    ``cp.det()``: that determinant now."""
+    r"""A drawing function with two chart windows that show one point and its cell in both charts at once.
+
+    The windows are the plots ``PA`` and ``PB`` for the charts ``a`` and ``b`` of ``atlas``. Each shows its own
+    coordinate grid, straight and in its chart's colour, on the disc of ``radius``, and the other chart's grid bent
+    into it by the transition map, in the other colour; the overlap is tinted.
+
+    A point (``point``, a Value in the coordinates of chart $a$; animated by :meth:`move`) with a small square cell of
+    side ``cell`` around it is drawn in the first window, filled ``pos`` as a positively oriented square. Its image
+    under $\varphi_b \circ \varphi_a^{-1}$ is drawn in the second window, filled by the sign of the transition's
+    Jacobian determinant (``pos`` or ``neg``). ``cp.det()`` gives that determinant now."""
 
     def __init__(self, PA, PB, atlas: Atlas, a: int = 0, b: int = 1, point=(0.8, 0.3), cell: float = 0.3,
                  radius: float = 2.0, step: float = 0.5, n: int = 400, width: float = 0.6, colors=None,
@@ -213,8 +234,10 @@ class ChartPair:
 
 def chart_grid_3d(S, chart: Chart, radius: float = 2.0, step: float = 0.5, color: str | None = None,
                   width: float = 0.7, n: int = 240, hidden: bool = True):
-    """A chart's coordinate grid on the disc of ``radius`` drawn on the manifold in the Scene3D ``S`` (call after
-    the surface is placed, so hidden parts are cut): every line mapped by ``chart.inv``."""
+    """Draw a chart's coordinate grid on the manifold in a 3D scene.
+
+    The grid covers the disc of ``radius`` in chart coordinates, with lines every ``step``, and every line is mapped by
+    ``chart.inv`` into the Scene3D ``S``. Call it after the surface is placed, so that hidden parts are cut."""
     curves = []
     for L in _grid_lines(radius, step, n):
         p = chart.inv(L)
@@ -223,10 +246,12 @@ def chart_grid_3d(S, chart: Chart, radius: float = 2.0, step: float = 0.5, color
 
 
 class IntegralBars:
-    """Chart-local integrals as bars in the box (x, y, w, h) pt: bar i (``values[i]``, in ``colors[i]``) fills
-    while ``progress`` (a Value; ``fill(to)``) runs from i to i + 1; ``merge`` (a Value; ``stack(1)``) slides the
-    bars into one stacked column on the right whose height is the sum. ``vmax``: the value of a full-height bar
-    (default: the sum). Negative values hang below the baseline."""
+    """A drawing function that shows chart-local integrals as bars and stacks them into their sum.
+
+    The bars sit in the box (``x``, ``y``, ``w``, ``h``) pt. Bar $i$ (``values[i]``, in ``colors[i]``) fills while
+    ``progress`` (a Value; ``fill(to)``) runs from $i$ to $i + 1$; ``merge`` (a Value; ``stack(1)``) slides the bars
+    into one stacked column on the right whose height is the total of the values. ``vmax`` is the value of a
+    full-height bar (default: the sum of the absolute values). Negative values hang below the baseline."""
 
     def __init__(self, x, y, w, h, values, colors=None, vmax: float | None = None, gap: float = 0.35,
                  labels=None, size: float = 9.0, total_label: str | None = None):

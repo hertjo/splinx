@@ -1,4 +1,8 @@
-"""Chart helpers around :class:`~splinx.draw.Plot`: tick values, colour bars and broken (cut) y axes.
+"""Tick values, colour bars and broken y axes, the chart helpers around a plot window.
+
+These are the parts of a chart that sit beside or across a :class:`~splinx.draw.Plot` rather than inside it:
+round tick values for any range, a colour bar that matches a colour map, and a plot whose y axis is cut so that
+far-apart ranges share one figure.
 
 The per-plot chart methods (``Plot.bars``, ``Plot.quiver``, ``Plot.cells``) live on ``Plot`` itself.
 """
@@ -20,8 +24,10 @@ def _step(span: float, n: int) -> float:
 
 
 def nice_ticks(a: float, b: float, n: int = 5, fmt=None) -> list:
-    """About ``n`` round tick values in [a, b] (steps of 1, 2, 2.5 or 5 × 10^k) as ``[(value, "$label$")]``.
-    ``fmt``: a format string or a function of the value returning LaTeX."""
+    """About ``n`` round tick values in a range, each with its LaTeX label.
+
+    The values lie in $[a, b]$ with steps of $1$, $2$, $2.5$ or $5$ times $10^k$, returned as a list of
+    ``(value, label)`` pairs, each label LaTeX in dollars. ``fmt`` is a format string or a function of the value returning LaTeX."""
     lo, hi = min(a, b), max(a, b)
     if not (math.isfinite(lo) and math.isfinite(hi)) or hi - lo <= 0:
         return []
@@ -43,8 +49,10 @@ def nice_ticks(a: float, b: float, n: int = 5, fmt=None) -> list:
 
 
 def colorbar(x, y, w, h, lo, hi, stops=None, ticks="auto", label=None, size=6.0, n=96):
-    """A colour bar for ``cmap(…, lo, hi, stops)`` in the box (x, y, w, h): vertical when h > w (high values at
-    the top, ticks on the right), horizontal otherwise (ticks below). Drawn as ``n`` vector slices. ``ticks``:
+    """A colour bar for a colour map, vertical or horizontal, with ticks and a label.
+
+    It shows ``cmap(…, lo, hi, stops)`` in the box ``(x, y, w, h)``: vertical when $h > w$ (high values at the
+    top, ticks on the right), horizontal otherwise (ticks below). Drawn as ``n`` vector slices. ``ticks``:
     "auto", a list of (value, label), or None. ``label`` goes above a vertical bar, to the right of a
     horizontal one."""
     stops = stops or _d.SEQ
@@ -80,8 +88,10 @@ def colorbar(x, y, w, h, lo, hi, stops=None, ticks="auto", label=None, size=6.0,
 
 
 class Broken:
-    """A plot with a cut y axis: one :class:`~splinx.draw.Plot` per y range in ``ylims`` (bottom range first),
-    stacked in the box (x0, y0, w, h) with ``gap`` pt between them and break marks on the axis. Heights follow
+    """A plot with a cut y axis, so that far-apart ranges of values share one figure.
+
+    It holds one :class:`~splinx.draw.Plot` per y range in ``ylims`` (bottom range first), stacked in the box
+    ``(x0, y0, w, h)`` with ``gap`` pt between them and break marks on the axis. Heights follow
     ``ratios`` (default: the length of each range).
 
     Drawing methods (``line``, ``lines``, ``dots``, ``bars``, ``steps``, ``text``…) draw into every part, each
@@ -117,8 +127,10 @@ class Broken:
         return each
 
     def frame(self, xt=(), yt="auto", xl=None, yl=None, grid="y", size=None, mark=3.0):
-        """Axes for all parts: x ticks and label at the bottom, y ticks in their parts ("auto": nice ticks per
-        part; none right at a cut), the y label at the top, and a pair of slanted break marks at each cut. ``grid``:
+        """Draws the axes of all parts, with a pair of break marks at each cut.
+
+        The x ticks and label go at the bottom, the y ticks in their parts ("auto": nice ticks per part; none
+        right at a cut), the y label at the top, and a pair of slanted break marks at each cut. ``grid``:
         True, "x", "y" (default: horizontal lines only, which stay clear of bar labels) or False."""
         size = _d.label_size(size)
         bottom, top = self.parts[0], self.parts[-1]

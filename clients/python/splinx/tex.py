@@ -1,4 +1,8 @@
-"""LaTeX to glyph outlines: tectonic → PDF → pdftocairo SVG → path data in points (origin top-left).
+"""LaTeX typeset into glyph outlines, as path data in points with the origin at the top left.
+
+Every LaTeX label a figure draws passes through here. A label is typeset to PDF with tectonic, converted to SVG with
+pdftocairo and read back as one path per glyph, which is what lets transitions trace, pair and morph the glyphs of
+equations. :func:`splinx.draw.tex` and the annotations of :mod:`splinx.annotate` build on it.
 
 ``render(tex, size)`` returns ``{"paths": [(d, fill)], "glyphs": [{"id", "tag"}], "width", "height", "baseline"}``:
 one path per glyph (or rule), and for each its identity (the same glyph of the same font at the same size has the
@@ -35,13 +39,14 @@ _MEMO: dict[tuple, dict] = {}
 
 
 class LatexError(ValueError):
-    """A label LaTeX couldn't typeset: the label and the first error line of the log."""
+    """The error raised for a label LaTeX could not typeset, carrying the label and the first error line of the log."""
 
 
 def escape(tex: str) -> str:
-    """Escape the characters that silently break a one-line label: ``%`` (starts a comment, cutting the rest of
-    the label off) and ``#`` (a macro parameter), unless already escaped. ``&`` is left alone: it's valid in
-    ``array``/``aligned``."""
+    """Escape the characters that silently break a one-line label, unless already escaped.
+
+    They are ``%``, which starts a comment and cuts the rest of the label off, and ``#``, a macro parameter.
+    ``&`` is left alone, since it is valid in ``array`` and ``aligned``."""
     out = []
     for i, ch in enumerate(tex):
         if ch in "%#" and (i == 0 or tex[i - 1] != "\\"):
@@ -104,8 +109,9 @@ def _morphids(tex: str, wrap) -> str:
 
 
 def tag_parts(tex: str, parts) -> str:
-    """Every occurrence of each LaTeX part wrapped in ``\\morphid{tag}{part}``; ``parts``: ``[(part, tag)]``.
-    Longer parts first, and a part inside one already wrapped is left alone."""
+    """Wrap every occurrence of each LaTeX part in a ``\\morphid{tag}{part}`` tag.
+
+    ``parts`` is ``[(part, tag)]``. Longer parts go first, and a part inside one already wrapped is left alone."""
     held: list[str] = []
     for part, tag in sorted(parts, key=lambda pt: -len(pt[0])):
         if not part or part not in tex:
@@ -127,8 +133,9 @@ def _operator_first(body: str) -> bool:
 
 
 def strip_morphid(tex: str) -> str:
-    """The LaTeX without its ``\\morphid{name}{…}`` tags (their bodies kept, in braces unless they start with an
-    operator)."""
+    """Return the LaTeX without its ``\\morphid{name}{…}`` tags.
+
+    Their bodies are kept, in braces unless they start with an operator."""
     return _morphids(tex, lambda name, body: body if _operator_first(body) else "{" + body + "}")
 
 
@@ -290,7 +297,9 @@ def _parse(d: str):
 
 
 def xform(d: str, a, b, c, dd, e, f) -> str:
-    """Apply the affine [a c e; b d f] to absolute M/L/C/Z path data."""
+    """Apply an affine map to absolute M/L/C/Z path data.
+
+    The map is $\\begin{pmatrix} a & c & e \\\\ b & d & f \\end{pmatrix}$, acting on points $(x, y, 1)$."""
     hit = _parse(d)
     if hit is None:
         return _xform_slow(d, a, b, c, dd, e, f)
@@ -316,6 +325,7 @@ def _glyph_id(d: str) -> str:
 
 
 def render(tex: str, size: float = 10.0) -> dict:
+    """Typeset ``tex`` at ``size`` pt and return its glyph outlines, cached on disk (see the module docs)."""
     tex = escape(tex)
     key = (PREAMBLE, size, tex)
     if key in _MEMO:

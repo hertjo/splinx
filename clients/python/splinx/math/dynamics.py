@@ -1,6 +1,11 @@
-"""Dynamics, chaos and fractals: escape-time fractals (the Mandelbrot set and Julia sets) with smooth colouring and
-deep zooms, the logistic map's cobweb and bifurcation diagram, strange attractors integrated for many particles at
-once, and iterated function systems.
+"""Dynamics, chaos and fractals, from the Mandelbrot set and Julia sets to the logistic map, strange attractors and
+iterated function systems.
+
+Iterating a simple rule can produce intricate structure, and this module draws the standard examples. It renders
+escape-time fractals (the Mandelbrot set and Julia sets) with smooth colouring and deep zooms, the logistic map's
+cobweb and bifurcation diagram, strange attractors integrated for many particles at once, and the attractors of
+iterated function systems. Rasters are quick enough for every frame of an animation; attractors are drawn as
+trails in a 3D scene.
 
     P = sx.Plot(0, 0, 960, 540, *sm.complex_window(-0.745 + 0.113j, 0.02, 960 / 540))
     sm.fractal(P, "mandelbrot")                                  # a raster, quick enough for every frame
@@ -12,9 +17,9 @@ once, and iterated function systems.
     sm.attractor_trails(S, path, upto=k, length=600)             # glowing trails in a Scene3D
     pts = sm.ifs("fern", 200_000)                                # points to P.dots(...)
 
-The fractals are coloured by their smooth escape count: bands around the theme's loop (sky → lilac → violet → deep
-→ sky), the set itself in the background colour. Detail ("auto" iterations) grows with the zoom depth; numpy's
-doubles hold about 13 digits, so zooms stop below a width of about 1e-12.
+The fractals are coloured by their smooth escape count: bands around the theme's loop (sky, lilac, violet, deep
+and back to sky), the set itself in the background colour. Detail ("auto" iterations) grows with the zoom depth;
+numpy's doubles hold about 13 digits, so zooms stop below a width of about $10^{-12}$.
 """
 from __future__ import annotations
 
@@ -29,16 +34,23 @@ __all__ = ["complex_window", "zoom_width", "escape_time", "fractal_rgb", "fracta
 
 # ---------------------------------------------------------------- windows and zooms
 def complex_window(center: complex, width: float, aspect: float = 16 / 9) -> tuple[tuple[float, float], tuple[float, float]]:
-    """``(xlim, ylim)`` of the complex window ``width`` wide around ``center`` with this width : height ``aspect``
-    (``sx.Plot(x0, y0, w, h, *sm.complex_window(c, width, w / h))``)."""
+    """Compute the axis limits of a complex window of a given width and aspect ratio around a centre.
+
+    Returns ``(xlim, ylim)`` of the window ``width`` wide around ``center`` with the ratio width : height = ``aspect``,
+    for ``sx.Plot(x0, y0, w, h, *sm.complex_window(c, width, w / h))``."""
     c = complex(center)
     h = width / aspect
     return (c.real - width / 2, c.real + width / 2), (c.imag - h / 2, c.imag + h / 2)
 
 
 def zoom_width(w0: float, w1: float, u: float) -> float:
-    """The width at ``u`` in [0, 1] of a zoom from width ``w0`` to ``w1``: exponential, so every second magnifies by
-    the same factor (a linear width would rush the start and crawl at the end)."""
+    r"""The width at a moment of a smooth exponential zoom between two widths.
+
+    Returns the width at $u \in [0, 1]$ of a zoom from width $w_0$ to $w_1$ (``w0``, ``w1``):
+
+    $$w(u) = w_0 \left(\frac{w_1}{w_0}\right)^{u},$$
+
+    so every second magnifies by the same factor (a linear width would rush the start and crawl at the end)."""
     u = min(1.0, max(0.0, float(u)))
     return float(w0 * (w1 / w0) ** u)
 
@@ -51,10 +63,15 @@ def _auto_iters(width: float) -> int:
 
 
 def escape_time(z0, c, iters: int = 200, bailout: float = 1e3, interior_check: bool = False) -> np.ndarray:
-    """Smooth escape counts of z ↦ z² + c from ``z0`` (arrays broadcast together): ``k + 1 − log₂ log |z|`` at the
-    first k where |z| passes ``bailout``, NaN for points that stay bounded for ``iters`` steps. Only the points
-    still bounded are iterated; ``interior_check`` skips the Mandelbrot set's main cardioid and period-2 bulb (for
-    z0 = 0), where most of the time would otherwise go."""
+    r"""Compute smooth escape counts of the quadratic iteration for arrays of parameters and starting points.
+
+    The iteration is $z \mapsto z^2 + c$ from ``z0`` (arrays broadcast together). The smooth count is
+
+    $$k + 1 - \log_2 \log \lvert z_k\rvert$$
+
+    at the first $k$ where $\lvert z_k\rvert$ passes ``bailout``, and NaN for points that stay bounded for ``iters``
+    steps. Only the points still bounded are iterated; ``interior_check`` skips the Mandelbrot set's main cardioid
+    and period-2 bulb (for $z_0 = 0$), where most of the time would otherwise go."""
     z0, c = np.broadcast_arrays(np.asarray(z0, complex), np.asarray(c, complex))
     shape = z0.shape
     z, cc = z0.ravel().copy(), c.ravel().copy()
@@ -94,12 +111,18 @@ def _plane(P, res):
 def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: int | str = "auto",
                 res: float | str = "auto", coloring: str = "glow", cycle: float | None = None, stops=None,
                 inside: str | None = None) -> np.ndarray:
-    """The fractal over ``P``'s window as RGB uint8 (rows top to bottom), ``res`` pixels per pt ("auto": 1 while
-    previewing, the render's scale for a file). ``kind``: "mandelbrot" (c = each point, z₀ = 0) or "julia" (z₀ = each
-    point, this ``c``). ``coloring``: "glow" (dark far out, brightening towards the set's edge through deep → violet
-    → sky → lilac, measured from the frame's own fastest escape so deep zooms stay dark), "density" (the same ramp
-    on the raw counts) or "bands" (the count around the theme's loop, ``cycle`` counts per turn); ``inside``: the
-    set's colour (default the background)."""
+    """Render the Mandelbrot set or a Julia set over a plot's window as an RGB array.
+
+    The result is uint8 (rows top to bottom) at ``res`` pixels per pt ("auto": 1 while previewing, the render's scale
+    for a file). ``kind`` is "mandelbrot" ($c$ = each point, $z_0 = 0$) or "julia" ($z_0$ = each point, this ``c``).
+    ``coloring``:
+
+    - "glow": dark far out, brightening towards the set's edge through deep, violet, sky and lilac, measured from the
+      frame's own fastest escape so deep zooms stay dark;
+    - "density": the same ramp on the raw counts;
+    - "bands": the count around the theme's loop, ``cycle`` counts per turn.
+
+    ``inside`` is the set's colour (default the background)."""
     if kind not in ("mandelbrot", "julia"):
         raise ValueError('kind: "mandelbrot" or "julia"')
     if coloring not in ("glow", "bands", "density"):
@@ -133,23 +156,27 @@ def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: 
 
 
 def fractal(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, name: str = "fractal", **options):
-    """Draw :func:`fractal_rgb` over ``P``'s window as one image (quick enough for every frame of a zoom)."""
+    """Draw the Mandelbrot set or a Julia set over a plot's window as one image.
+
+    It draws :func:`fractal_rgb`, quick enough for every frame of a zoom."""
     rgb = fractal_rgb(P, kind, c, **options)
     return _draw.image(rgb, P.x0, P.y0, P.w, P.h, name, smooth=True)
 
 
 # ---------------------------------------------------------------- the logistic map
 def logistic(r):
-    """The logistic map x ↦ r x (1 − x) for parameter ``r``."""
+    r"""The logistic map $x \mapsto r x (1 - x)$ for parameter ``r``."""
     return lambda x: r * x * (1 - x)
 
 
 def bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = "auto",
                     gamma: float = 0.5, stops=None) -> np.ndarray:
-    """The bifurcation diagram over ``P``'s window as RGB uint8: for each column's parameter r (x axis), where the
-    orbit of x ↦ f(r, x) settles (y axis), as a density (bg → deep → violet → sky → lilac, ``gamma`` brightens the
-    faint parts). ``f(r, x)`` defaults to the logistic map; every column is iterated at once, ``seeds`` orbits
-    each, ``transient`` steps dropped and ``keep`` steps counted."""
+    r"""Render the bifurcation diagram of a one-parameter family of maps over a plot's window as an RGB array.
+
+    For each column's parameter $r$ (x axis) it shows where the orbit of $x \mapsto f(r, x)$ settles (y axis), as a
+    density (background, deep, violet, sky, lilac; ``gamma`` brightens the faint parts). ``f(r, x)`` defaults to the
+    logistic map. Every column is iterated at once, ``seeds`` orbits each, ``transient`` steps dropped and ``keep``
+    steps counted. Returns uint8 RGB."""
     f = f or (lambda r, x: r * x * (1 - x))
     res = _auto_res() if res == "auto" else float(res)
     nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
@@ -173,14 +200,21 @@ def bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int =
 
 
 def bifurcation(P, f=None, name: str = "bifurcation", **options):
-    """Draw :func:`bifurcation_rgb` over ``P``'s window as one image."""
+    """Draw the bifurcation diagram over a plot's window as one image.
+
+    It draws :func:`bifurcation_rgb`."""
     return _draw.image(bifurcation_rgb(P, f, **options), P.x0, P.y0, P.w, P.h, name, smooth=True)
 
 
 class Cobweb:
-    """The cobweb plot of x ↦ f(x) from ``x0`` on plot ``P``: the graph, the diagonal y = x and the staircase
-    (x₀, x₀) → (x₀, x₁) → (x₁, x₁) → … ``draw(upto)`` shows ``upto`` steps (a float reveals the next one partway,
-    for animations); ``orbit`` is x₀, x₁, …"""
+    r"""The cobweb plot of an iterated map of the interval, revealed step by step.
+
+    For $x \mapsto f(x)$ from ``x0`` on the plot ``P`` it draws the graph, the diagonal $y = x$ and the staircase
+
+    $$(x_0, x_0) \to (x_0, x_1) \to (x_1, x_1) \to \cdots$$
+
+    ``draw(upto)`` shows ``upto`` steps (a float reveals the next one partway, for animations); ``orbit`` is
+    $x_0, x_1, \dots$"""
 
     def __init__(self, P, f, x0: float, steps: int = 40):
         self.P, self.f = P, f
@@ -209,7 +243,7 @@ class Cobweb:
 
     def draw(self, upto: float | None = None, col: str | None = None, curve: str | None = None, w: float = 1.1,
              glow=None, samples: int = 400):
-        """The graph of f (``curve`` colour), the diagonal and the staircase up to ``upto`` steps (``col``, a soft
+        """The graph of $f$ (``curve`` colour), the diagonal and the staircase up to ``upto`` steps (``col``, a soft
         glow by default; ``glow=False``: none, ``glow=True``: the full one) on the plot."""
         t = math_theme()
         P = self.P
@@ -243,9 +277,11 @@ SYSTEMS = {
 
 
 def trajectories(system, starts=None, dt: float = 0.005, steps: int = 4000, **params) -> np.ndarray:
-    """Trajectories of dX/dt = F(X) by fourth-order Runge–Kutta, every particle at once: ``system`` a name of
-    :data:`SYSTEMS` or a function of (..., 3) arrays; ``starts`` (n, 3) (default: the system's typical start, one
-    particle); ``params`` go to F (``rho=…`` for Lorenz: ``r=…``). Returns (steps + 1, n, 3)."""
+    r"""Integrate trajectories of an autonomous system in space for many particles at once.
+
+    Solves $\dot X = F(X)$ by fourth-order Runge–Kutta, every particle at once. ``system`` is a name of
+    :data:`SYSTEMS` or a function of (..., 3) arrays; ``starts`` is (n, 3) (default: the system's typical start, one
+    particle); ``params`` go to $F$ (``rho=…`` for Lorenz: ``r=…``). Returns (steps + 1, n, 3)."""
     if isinstance(system, str):
         if system not in SYSTEMS:
             raise ValueError(f"system: one of {', '.join(SYSTEMS)} or a function, not {system!r}")
@@ -268,9 +304,11 @@ def trajectories(system, starts=None, dt: float = 0.005, steps: int = 4000, **pa
 
 def attractor_trails(S, path, upto: int | None = None, length: int = 400, colors=None, w: float = 1.4,
                      glow=True, pieces: int = 6, head: float | None = 3.0):
-    """Trails of ``path`` ((steps + 1, n, 3) from :func:`trajectories`) in the 3D scene ``S``: each particle's last
-    ``length`` steps up to step ``upto`` (default the end), fading towards the tail in ``pieces`` parts, with a dot
-    of radius ``head`` at its head. ``colors``: one per particle (default the theme's sky, lilac, violet in turn)."""
+    """Draw glowing trails of many particles along their trajectories in a 3D scene.
+
+    ``path`` is (steps + 1, n, 3) from :func:`trajectories`; ``S`` is the 3D scene. Each particle's last ``length``
+    steps up to step ``upto`` (default the end) are drawn, fading towards the tail in ``pieces`` parts, with a dot of
+    radius ``head`` at its head. ``colors``: one per particle (default the theme's sky, lilac, violet in turn)."""
     t = math_theme()
     path = np.asarray(path, float)
     n_steps, n = path.shape[0], path.shape[1]
@@ -305,9 +343,10 @@ IFS = {
 
 
 def ifs(system, n: int = 100_000, seed: int = 0, skip: int = 20) -> np.ndarray:
-    """``n`` points of an iterated function system's attractor by the chaos game (``system`` a name of :data:`IFS`
-    or ``(maps, probabilities)``), the first ``skip`` dropped; (n, 2), y up. Many orbits run side by side, so even a
-    million points take a moment."""
+    """Sample points of an iterated function system's attractor by the chaos game.
+
+    Returns ``n`` points (n, 2), y up; ``system`` is a name of :data:`IFS` or ``(maps, probabilities)``, and the
+    first ``skip`` points are dropped. Many orbits run side by side, so even a million points take a moment."""
     maps, probs = IFS[system] if isinstance(system, str) else system
     A = np.array([m[0] for m in maps], float).reshape(-1, 2, 2)
     B = np.array([m[1] for m in maps], float)

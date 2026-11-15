@@ -1,4 +1,9 @@
-"""Slide decks: palettes, a Beamer theme, a deck generator and a build pipeline.
+"""Slide decks with palettes, a Beamer theme, a deck generator and a build pipeline.
+
+The ``splinx.deck`` pack turns figures and animations into a lecture deck: it chooses a colour palette (from one
+colour, a brand or a set of logos), makes the drawing defaults follow it, writes a ready-to-build deck from the
+lecture template, adds frames and animations to it, and builds the PDF, the handout and the web deck. The modules
+below cover each of these steps.
 
     from splinx import draw as sx
     p = sx.deck.palette(main="#B94700", theme="light")   # or "infer" from logos, or a name in sx.deck.PALETTES
@@ -35,7 +40,7 @@ def theme_file() -> str:
 
 
 def install_theme(dir: str) -> str:
-    """Copy the Beamer theme into ``dir`` (a deck's folder) so the deck builds without Splinx; returns the copy."""
+    """Copies the Beamer theme into a deck's folder, so that the deck builds without Splinx, and returns the copy."""
     import os
     import shutil
     os.makedirs(dir, exist_ok=True)

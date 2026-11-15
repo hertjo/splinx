@@ -1,4 +1,9 @@
-"""Live dependencies: values that update themselves step by step (dt-aware), the scene clock, redrawn drawings.
+"""Live dependencies between values and drawings, and values that update themselves step by step.
+
+This module covers motion that is easier to describe as a rule than as a sequence of transitions: a spring, a
+pendulum, a point chasing a target. It provides values that advance by a fixed time step, the scene clock
+:func:`now`, and drawings that are redrawn every frame. These values feed the drawing functions of a timeline
+like any other value.
 
     x = sx.ValueTracker(0)                                   # = sx.Value: sx.play(x.to(3)), x.by(1), x.set(2)
     pos = sx.updated((0.0, 0.0), lambda p, dt: p + dt * (target() - p) * 4)   # chases target, frame-rate free
@@ -26,20 +31,24 @@ def _norm(v):
 
 
 def now() -> float:
-    """The time in seconds of the moment being drawn (0 outside a timeline)."""
+    """Return the time in seconds of the moment being drawn, or 0 outside a timeline."""
     seq = _CURRENT[0]
     return float(seq._now) if seq is not None else 0.0
 
 
 def always_redraw(fn):
-    """``fn`` as it is: every drawing function on screen is called again each frame, so whatever it reads
-    (values, updated values, :func:`now`) is always current. Kept for scripts that say so."""
+    """Return ``fn`` unchanged; every drawing function on screen is already redrawn each frame.
+
+    Whatever a drawing function reads (values, updated values, :func:`now`) is therefore always current. The
+    function is kept for scripts that state it explicitly."""
     return fn
 
 
 class Updated:
-    """A value that changes by itself: ``step(state, dt) → new state`` applied every ``dt`` seconds from the start
-    of the timeline (``initial`` at 0), e.g. a spring, a pendulum, a follower easing towards a target. ``step`` may
+    """A value that changes by itself, advanced by a step function every ``dt`` seconds of the timeline.
+
+    ``step(state, dt)`` returns the new state; it is applied from the start of the timeline (``initial`` at 0),
+    e.g. for a spring, a pendulum, a follower easing towards a target. ``step`` may
     read other values (``x()``), updated values and :func:`now`; they are as they were at each step. Calling it
     gives the state at the moment being drawn; :meth:`at` at any time. ``start``: seconds before which it rests at
     ``initial``. Numbers, points and arrays all work."""
@@ -62,8 +71,9 @@ class Updated:
         return self()
 
     def at(self, seconds: float):
-        """The state at ``seconds`` into the timeline (between steps: interpolated, so motion stays smooth at any
-        frame rate)."""
+        """Return the state at ``seconds`` into the timeline.
+
+        Between steps the state is interpolated, so motion stays smooth at any frame rate."""
         seq = _CURRENT[0]
         key = (id(seq), id(seq._compile()) if seq is not None else None)
         if key != self._key:
@@ -101,6 +111,6 @@ class Updated:
 
 
 def updated(initial, step, dt: float = 0.01, start: float = 0.0) -> Updated:
-    """An :class:`Updated` value: ``step(state, dt) → new state`` every ``dt`` seconds."""
+    """Create an :class:`Updated` value, advanced by ``step(state, dt)`` every ``dt`` seconds."""
     return Updated(initial, step, dt, start)
 

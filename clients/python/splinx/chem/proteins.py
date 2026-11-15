@@ -1,27 +1,31 @@
-"""Proteins: structures from the Protein Data Bank by their ID (RCSB, mmCIF, else PDB; cached on disk) or from a
-file, read in pure numpy — chains, residues, atoms, ligands and waters, secondary structure — and selected with a
-small language::
+r"""Protein structures from the Protein Data Bank or from files, with chains, ligands, secondary structure and selections.
+
+This module reads a macromolecular structure (by its PDB ID from RCSB, as mmCIF, else PDB, cached on disk; or from
+a file) in pure numpy: chains, residues, atoms, ligands and waters, and the secondary structure. A reader uses it to
+pick out parts of a structure with a small selection language and to draw the protein as a cartoon; the cartoon
+itself lives in ``cartoon``, folding and simulations in ``folding``, ``dynamics`` and ``foldview``::
 
     p = chem.protein("1UBQ")                   # RCSB once, then the cache; or chem.protein("model.cif" | ".pdb")
     p.chains, len(p), p.sequence()             # ['A'], 76 residues, {'A': 'MQIFVKTLTGK…'}
-    p.ss                                       # one letter per residue: H helix, G 3₁₀ helix, E strand, C coil
+    p.ss                                       # one letter per residue: H helix, G 3-10 helix, E strand, C coil
     p.ligands                                  # [Ligand('MK1', 'B', 902, 45 atoms)] (waters left out)
     p.select("chain A and resi 10-20")         # atom indices
     p.select("byres (protein and within 4.5 of ligand)")   # the binding pocket's residues
 
-The first model is read (``model=2``: another), and of atoms with alternate locations the first. Secondary
-structure comes from the file (mmCIF ``_struct_conf`` / ``_struct_sheet_range``, PDB ``HELIX`` / ``SHEET``) when
-it has any, else it is assigned here from the backbone's hydrogen bonds as DSSP does (Kabsch and Sander 1983: the
-electrostatic N–H···O=C energy, hydrogens placed along the bisector, E < −0.5 kcal/mol; α helices from two
-consecutive i → i + 4 turns, 3₁₀ from i → i + 3, strands from bridge ladders) — without DSSP's π helices, turns,
-bends and bulge rules, so it can differ from DSSP by a residue at the ends of elements. ``p.assign_ss()`` assigns
-it anyway (``p.ss_source`` says which).
+The first model is read (``model=2``: another), and of atoms with alternate locations the first.
+
+Secondary structure comes from the file (mmCIF ``_struct_conf`` / ``_struct_sheet_range``, PDB ``HELIX`` /
+``SHEET``) when it has any, else it is assigned here from the backbone's hydrogen bonds as DSSP does (Kabsch and
+Sander 1983): the electrostatic $\mathrm{N{-}H \cdots O{=}C}$ energy with hydrogens placed along the bisector and
+$E < -0.5$ kcal/mol; $\alpha$ helices from two consecutive $i \to i + 4$ turns, $3_{10}$ helices from
+$i \to i + 3$, strands from bridge ladders. DSSP's $\pi$ helices, turns, bends and bulge rules are left out, so the
+assignment can differ from DSSP by a residue at the ends of elements. ``p.assign_ss()`` assigns it anyway
+(``p.ss_source`` says which).
 
 Selections (atom indices, sorted): ``chain A`` / ``chain A+B``, ``resi 10-20`` / ``resi 5+8+10-12``, ``resn
 HIS+LYS``, ``name CA``, ``element N``, ``protein``, ``ligand``, ``water``, ``nucleic``, ``backbone``,
 ``sidechain``, ``helix`` / ``strand`` / ``coil``, ``all``, ``within 4.5 of <sel>``, ``byres <sel>``, combined with
-``and``, ``or``, ``not`` and parentheses.
-"""
+``and``, ``or``, ``not`` and parentheses."""
 from __future__ import annotations
 
 import gzip
@@ -313,7 +317,9 @@ def _is_gro(text: str) -> bool:
 
 
 def read_structure(source, model: int = 1):
-    """(atoms, secondary-structure records, info) of an mmCIF, PDB or GRO file (a path, its text, or gzipped)."""
+    """Read the atoms, secondary-structure records and file information of an mmCIF, PDB or GRO file.
+
+    Takes a path, the file's text, or a gzipped file, and returns ``(atoms, secondary-structure records, info)``."""
     text = source
     if isinstance(source, bytes):
         text = (gzip.decompress(source) if source[:2] == b"\x1f\x8b" else source).decode("utf-8", "replace")
@@ -331,8 +337,10 @@ def read_structure(source, model: int = 1):
 
 # ---------------------------------------------------------------- the protein
 class Ligand(NamedTuple):
-    """A hetero group that is neither a polymer residue nor water: ``name`` (residue name), ``chain``,
-    ``number``, ``atoms`` (indices into the protein's atoms) and ``molecule`` (its atoms, bonds by distance)."""
+    """A hetero group that is neither a polymer residue nor water.
+
+    Fields: ``name`` (residue name), ``chain``, ``number``, ``atoms`` (indices into the protein's atoms) and
+    ``molecule`` (its atoms, bonds by distance)."""
 
     name: str
     chain: str
@@ -345,13 +353,17 @@ class Ligand(NamedTuple):
 
 
 class Protein:
-    """A macromolecular structure (see the module). Atoms: ``elements``, ``coords`` (n, 3) Å, ``names``, ``resn``,
-    ``chain`` and ``resi`` per atom (author numbering), ``hetero``, ``bfactor``. Polymer residues (the chain's amino
-    acids, in order): ``len(p)``, ``res_chain``, ``res_num``, ``res_icode``, ``res_name``, ``res_atoms`` (slices
-    into the atoms), ``ca`` (n_res, 3) and ``ss`` (one letter each: H, G, E or C), ``segments`` (residue ranges
-    without a break). ``ligands`` [:class:`Ligand`] (``ADDITIVES`` such as sulfate or glycerol among them, not
-    drawn unless asked for), ``waters`` and ``nucleic`` (atom indices: DNA / RNA is read, not drawn as a cartoon),
-    ``title``, ``id``."""
+    r"""A macromolecular structure with its atoms, polymer residues, secondary structure and ligands (see the module).
+
+    Atoms: ``elements``, ``coords`` ($n \times 3$, in Å), ``names``, ``resn``, ``chain`` and ``resi`` per atom
+    (author numbering), ``hetero``, ``bfactor``.
+
+    Polymer residues (the chain's amino acids, in order): ``len(p)``, ``res_chain``, ``res_num``, ``res_icode``,
+    ``res_name``, ``res_atoms`` (slices into the atoms), ``ca`` ($n_\mathrm{res} \times 3$) and ``ss`` (one letter
+    each: H, G, E or C), ``segments`` (residue ranges without a break).
+
+    Also ``ligands`` [:class:`Ligand`] (``ADDITIVES`` such as sulfate or glycerol among them, not drawn unless asked
+    for), ``waters`` and ``nucleic`` (atom indices: DNA / RNA is read, not drawn as a cartoon), ``title``, ``id``."""
 
     def __init__(self, atoms: dict, ss_records=(), info=None, name: str = ""):
         info = info or {}
@@ -467,7 +479,7 @@ class Protein:
         return out
 
     def residue(self, chain: str, number: int, icode: str = "") -> int:
-        """The index of a polymer residue by chain and author number (−1: none)."""
+        """The index of a polymer residue by chain and author number ($-1$: none)."""
         w = np.flatnonzero((self.res_chain == chain) & (self.res_num == int(number)) & (self.res_icode == icode))
         return int(w[0]) if len(w) else -1
 
@@ -521,7 +533,7 @@ class Protein:
         return self.ss
 
     def hydropathy(self) -> np.ndarray:
-        """The Kyte–Doolittle hydropathy of each residue (−4.5 arginine … +4.5 isoleucine; :data:`KYTE_DOOLITTLE`;
+        """The Kyte–Doolittle hydropathy of each residue ($-4.5$ arginine … $+4.5$ isoleucine; :data:`KYTE_DOOLITTLE`;
         unknown residues 0)."""
         return np.array([KYTE_DOOLITTLE.get(str(r).upper(), 0.0) for r in self.res_name.tolist()], float)
 
@@ -600,8 +612,8 @@ class Protein:
         return w
 
     def surface(self, kind: str = "vdw", resolution: float | None = None, atoms=None, blob: float = 1.2, **kw):
-        """The molecular surface (``chem.surface``: "vdw" or "sas") of the polymer's heavy atoms (``atoms``: a
-        query or indices instead), smooth and on a grid coarse enough for a protein: soft blobs (``blob`` κ = 1.2,
+        r"""The molecular surface (``chem.surface``: "vdw" or "sas") of the polymer's heavy atoms (``atoms``: a
+        query or indices instead), smooth and on a grid coarse enough for a protein: soft blobs (``blob`` $\kappa = 1.2$,
         the crevices between side chains filled) and ``resolution`` Å by default 1.0 under 5000 atoms, 1.5 under
         20000, else 2.0. Cavities under 2 % of the outer surface's area are left out. Kept for the same
         arguments."""
@@ -629,17 +641,18 @@ class Protein:
              surface_opacity: float = 1.0, extent: float | None = None, center=None, upto=None,
              background: str = "#08072A", label_size: float | None = None, ink: str = "#ECE9FF",
              highlight_sticks=False, atom_color="element", **kw):
-        """Draw the cartoon in the square (x, y, size, size) seen from ``camera`` (an ``sx.Camera``; default az
-        −60°, el 20°), fitted at every angle (``extent``: the radius in Å it shows, about ``center``).
+        r"""Draw the cartoon in the square (x, y, size, size) seen from ``camera`` (an ``sx.Camera``; default azimuth
+        $-60^\circ$, elevation $20^\circ$), fitted at every angle (``extent``: the radius in Å it shows, about ``center``).
 
-        ``color``: "ss", "chain", "rainbow", a colour, {"H": …, "E": …, "C": …} or f(residue index) → colour;
-        ``helix``: "ribbon" or "tube"; ``ligands`` in ball and stick; ``sticks``: side chains as sticks (a query,
-        e.g. ``"byres (protein and within 4.5 of ligand)"``, or residue indices such as :meth:`pocket`);
+        ``color``: "ss", "chain", "rainbow", a colour, {"H": …, "E": …, "C": …} or a function from residue index to
+        colour; ``helix``: "ribbon" or "tube"; ``ligands`` in ball and stick; ``sticks``: side chains as sticks (a query,
+        such as ``"byres (protein and within 4.5 of ligand)"``, or residue indices such as :meth:`pocket`);
         ``highlight``: residues in ink (``highlight_sticks`` True / "ball-and-stick": their side chains too);
         ``atom_color``: the ligands' and side chains' "element" | "palette" (no warm tints) | {element: colour};
-        ``labels``: residues (indices or a query) named "Lys48" beside their Cα, or {residue: text}; ``surface``: "vdw" / "sas" (:meth:`surface`) or a Surface, translucent over the cartoon
-        (lavender, ``alpha`` 0.2, two bands, no rim; ``**kw``: as ``World.add_surface``); ``upto``: grown from the N terminus to that residue.
-        Returns the world."""
+        ``labels``: residues (indices or a query) named "Lys48" beside their $\mathrm{C}_\alpha$, or {residue: text};
+        ``surface``: "vdw" / "sas" (:meth:`surface`) or a Surface, translucent over the cartoon
+        (lavender, ``alpha`` 0.2, two bands, no rim; ``**kw``: as ``World.add_surface``); ``upto``: grown from the N
+        terminus to that residue. Returns the world."""
         from ..three.scene import Camera
         from .world import Eye
 
@@ -662,7 +675,7 @@ class Protein:
     def grow(self, x: float, y: float, size: float, camera=None, **kw) -> "Growth":
         """The cartoon growing from the N terminus to the C terminus (chain after chain) as an animation:
         ``sx.play(p.grow(20, 20, 400, camera=lambda u: sx.Camera(-60 + 90 * u, 20)), duration=8)``. ``camera``: a
-        Camera or a function of u; ``**kw`` as :meth:`draw`. It ends on the whole cartoon (it stays)."""
+        Camera or a function of $u$; ``**kw`` as :meth:`draw`. It ends on the whole cartoon (it stays)."""
         return Growth(self, x, y, size, camera, kw)
 
     def _labels(self, labels, w, eye, x, y, size, lsize, ink, upto=None):
@@ -692,7 +705,7 @@ class Protein:
 
 
 class Growth(Animation):
-    """What :meth:`Protein.grow` returns: draws the protein grown to residue u × (n − 1) at u."""
+    """What :meth:`Protein.grow` returns: draws the protein grown to residue $u (n - 1)$ at $u$."""
 
     ease = "linear"
 
@@ -722,8 +735,8 @@ def _key(v):
 
 
 def _element_of(name: str, resn: str = "") -> str:
-    """An element from an atom name when the file gives none: its first letter (CA is a Cα), both letters for an
-    ion named as its residue (ZN in ZN, CA in CA)."""
+    r"""An element from an atom name when the file gives none: its first letter (CA is a $\mathrm{C}_\alpha$), both
+    letters for an ion named as its residue (ZN in ZN, CA in CA)."""
     s = "".join(c for c in name if c.isalpha())
     if 1 < len(s) <= 2 and s.upper() == "".join(c for c in resn if c.isalpha()).upper():
         return s
@@ -899,9 +912,9 @@ class _Query:
 
 # ---------------------------------------------------------------- secondary structure from hydrogen bonds
 def _hbonds(coords, bb, segments) -> np.ndarray:
-    """Keys i × R + j (sorted) of the backbone hydrogen bonds: the C=O of residue i accepts one from the N–H of
-    residue j (DSSP's electrostatic energy below −0.5 kcal/mol; H placed 1 Å from N opposite the previous residue's
-    C=O; only pairs whose Cα are within 9 Å are tried)."""
+    r"""Keys $i R + j$ (sorted) of the backbone hydrogen bonds: the C=O of residue $i$ accepts one from the N–H of
+    residue $j$ (DSSP's electrostatic energy below $-0.5$ kcal/mol; H placed 1 Å from N opposite the previous residue's
+    C=O; only pairs whose $\mathrm{C}_\alpha$ are within 9 Å are tried)."""
     N, CA, C, O = (coords[bb[k]] for k in ("N", "CA", "C", "O"))
     R = len(CA)
     ok = (bb["N"] >= 0) & (bb["CA"] >= 0) & (bb["C"] >= 0) & (bb["O"] >= 0)
@@ -961,7 +974,7 @@ def _dssp(coords, bb, segments) -> np.ndarray:
 
 
 def _dssp_keys(hb, R: int, segments) -> np.ndarray:
-    """Secondary structure (R,) from backbone hydrogen bonds given as sorted keys i × R + j (C=O of i, N–H of j)."""
+    """Secondary structure (length $R$) from backbone hydrogen bonds given as sorted keys $i R + j$ (C=O of $i$, N–H of $j$)."""
     ss = np.array(["C"] * R)
     if R < 3:
         return ss
@@ -1048,9 +1061,11 @@ def _download(url: str) -> bytes | None:
 
 
 def protein(source: str, model: int = 1, refresh: bool = False, name: str | None = None) -> Protein:
-    """A :class:`Protein` from a PDB ID (``"1UBQ"``: RCSB's mmCIF, else its PDB file, kept in
-    ``chem/pdb`` in the cache folder, see :mod:`splinx.storage`; ``refresh``: fetch again) or a file (``.cif``, ``.mmcif``, ``.pdb``, ``.ent``,
-    ``.gro``, gzipped or not) or the text of one. ``model``: which model of a multi-model (NMR) file."""
+    """Load a :class:`Protein` from a PDB ID, a structure file or the text of one.
+
+    A PDB ID such as ``"1UBQ"`` fetches RCSB's mmCIF, else its PDB file, kept in ``chem/pdb`` in the cache folder (see
+    :mod:`splinx.storage`; ``refresh``: fetch again). Files may be ``.cif``, ``.mmcif``, ``.pdb``, ``.ent`` or
+    ``.gro``, gzipped or not. ``model``: which model of a multi-model (NMR) file."""
     src = str(source)
     if "\n" in src or os.path.exists(os.path.expanduser(src)):
         atoms, ss, info = read_structure(src, model)

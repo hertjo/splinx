@@ -1,7 +1,12 @@
-"""The constraint and objective library, named as in Penrose's Style language so its programs read the same.
+r"""The library of named constraints and objectives that diagrams use to say how their shapes relate.
 
-A **constraint** returns its violation: a value (or vector of values) that is ≤ 0 exactly when it holds; the
-optimiser drives ``max(0, f)²`` to zero. An **objective** returns an energy ≥ 0 that the optimiser makes small.
+These are the relations behind ``D.ensure(name, …)`` and ``D.encourage(name, …)`` and behind ``ensure`` and
+``encourage`` in a Style program, under the names the Style language uses, so programs read the same in both. The
+tables ``CONSTRAINTS`` and ``OBJECTIVES`` map each name to its function.
+
+A **constraint** $f$ returns its violation: a value (or vector of values) that is $\le 0$ exactly when it holds;
+the optimiser drives $\max(0, f)^2$ to zero. An **objective** returns an energy $\ge 0$ that the optimiser makes
+small.
 Arguments are shapes, numbers, points or the values of shape parameters (``A.center``, ``A.r``). Any two kinds of shape
 work together: the general cases use each shape's signed distance and boundary samples, and circles, rectangles and
 text have exact fast paths.
@@ -50,7 +55,7 @@ def contains(a: Shape, b: Shape, pad: float = 0.0):
 
 
 def _convex(s):
-    """A closed convex path's corners (n × 2), else None."""
+    r"""A closed convex path's corners ($n \times 2$), else None."""
     if getattr(s, "kind", None) != "path":
         return None
     pieces = s.pieces()
@@ -64,7 +69,7 @@ def _convex(s):
 
 
 def _convex_points(g):
-    """A query shape's corners (n × 2) if it is a convex polygon or a box, else None."""
+    r"""A query shape's corners ($n \times 2$) if it is a convex polygon or a box, else None."""
     if g.kind == "box":
         from .queries import _box_corners
         return _box_corners(g)
@@ -175,7 +180,7 @@ def _dir(l) -> ad.Var:
 
 
 def perpendicular(l1, l2, r=None):
-    """Two lines at right angles, or (as Penrose) three points: q–p perpendicular to r–p."""
+    """Two lines at right angles, or three points, with $q - p$ perpendicular to $r - p$."""
     if r is not None:
         q, p, r = _val(l1), _val(l2), _val(r)
         a, b = q - p, r - p
@@ -340,13 +345,13 @@ def collinearOrdered(c1, c2, c3):
 
 
 def contains1D(i1, i2):
-    """The interval [l1, r1] contains [l2, r2]."""
+    """The interval $[l_1, r_1]$ contains $[l_2, r_2]$."""
     (l1, r1), (l2, r2) = i1, i2
     return ad.stack([ad.lift(l1) - l2, ad.lift(r2) - r1])
 
 
 def disjointScalar(c, left, right):
-    """The number c outside [left, right]."""
+    """The number $c$ lies outside the interval from ``left`` to ``right``."""
     c, lo, hi = ad.lift(c), ad.lift(left), ad.lift(right)
     return ad.minimum(c - lo, hi - c)
 
@@ -387,7 +392,7 @@ def distributeHorizontally(shapes, padding=0.0, leftToRight=True):
 
 
 def distributeVertically(shapes, padding=0.0, topToBottom=True):
-    """Shapes in a column, ``padding`` apart (Penrose's frame: from the top down)."""
+    """Shapes in a column, ``padding`` apart, from the top down (in the Style language's frame, y up)."""
     return _distribute(shapes, padding, 1, bool(topToBottom))
 
 
@@ -428,7 +433,7 @@ def nearVec(v1, v2, offset=0.0):
 
 
 def nonDegenerateAngle(s0, s1, s2, strength=20.0, range_=10.0):
-    """The angle at s1 kept away from 0 and 180° (Penrose's)."""
+    """The angle at ``s1`` kept away from 0° and 180°."""
     c0, c1, c2 = _center(s0), _center(s1), _center(s2)
     a, b = c0 - c1, c2 - c1
     cos = ad.abs_(ad.dot(a, b) / (ad.norm(a) * ad.norm(b)))

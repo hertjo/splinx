@@ -1,4 +1,8 @@
-"""Layout checks without looking at the picture: what the drawing calls recorded, tested as geometry.
+"""Layout checks without looking at the picture, testing what the drawing calls recorded as geometry.
+
+Reading a rendered image to find a clipped label is slow, for people and for agents alike. This module catches the
+usual faults (overlapping labels, text off the canvas, lines through labels) from the geometry the drawing calls of
+:mod:`splinx.draw` record, and reports them as short messages with the script line that caused each.
 
 While a document is open, :mod:`splinx.draw` records every label's box (from the LaTeX metrics), every stroked
 line and every shape's bounds, each with the line of the script that drew it. :func:`report` turns that into short
@@ -25,6 +29,8 @@ __all__ = ["Item", "begin", "report", "items", "advise"]
 
 @dataclass
 class Item:
+    """One recorded piece of a drawing, a label, line, shape or image, with its box and the script line that drew it."""
+
     kind: str  # "text" | "line" | "shape" | "image"
     box: tuple  # x0, y0, x1, y1 (pt, y down)
     origin: str = "?"
@@ -40,7 +46,7 @@ _advice: list[str] = []   # advice about how the frame was made (a morph that ca
 
 
 def begin(W: float, H: float):
-    """Start recording a new W×H document."""
+    """Start recording a new document of ``W`` by ``H`` pt."""
     global _canvas
     _items.clear()
     _advice.clear()
@@ -48,23 +54,29 @@ def begin(W: float, H: float):
 
 
 def advise(message: str):
-    """Report ``message`` with the frame being drawn (once per frame): advice on how it was made rather than on
-    where things landed, such as a morph between two different equations."""
+    """Report ``message`` with the frame being drawn, once per frame.
+
+    This is advice on how the frame was made rather than on where things landed, such as a morph between two
+    different equations."""
     if message not in _advice:
         _advice.append(message)
 
 
 def items() -> list[Item]:
+    """Return a copy of the items recorded so far."""
     return list(_items)
 
 
 def add(item: Item):
+    """Record one item."""
     _items.append(item)
 
 
 def transform(start: int, M):
-    """Move the items recorded since ``start`` (an index into the record) by the 2×3 affine ``M``: what was
-    drawn through a camera is checked where it shows (boxes of the moved corners, sizes scaled)."""
+    """Move the items recorded since ``start``, an index into the record, by the affine matrix ``M``.
+
+    ``M`` is 2 by 3. What was drawn through a camera is then checked where it shows (boxes of the moved corners,
+    sizes scaled)."""
     A = np.asarray(M, float)
     L, t = A[:, :2], A[:, 2]
     k = float(np.sqrt(abs(np.linalg.det(L))))
@@ -108,7 +120,7 @@ def _short(s: str, n=28) -> str:
 
 
 def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: bool = True) -> list[str]:
-    """Messages for the document being drawn (empty list: nothing to report).
+    """Return the layout messages for the document being drawn; an empty list means nothing to report.
 
     ``scale``: how big the figure is shown relative to its size in points (0.5 = at half size); ``min_pt``: the
     smallest label size, in points as shown; ``tol``: overlaps smaller than this (pt) are ignored; ``lines``: also
@@ -154,8 +166,8 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
         if area <= 0:
             continue
         for sh in _items:
-            if sh.kind not in ("shape", "image"):
-                continue
+            if sh.kind not in ("shape", "image") or sh.origin == t.origin:
+                continue  # a shape drawn by the label's own call (lone pairs round an atom symbol) is part of it
             ix = min(x1, sh.box[2]) - max(x0, sh.box[0])
             iy = min(y1, sh.box[3]) - max(y0, sh.box[1])
             if ix <= tol or iy <= tol:

@@ -1,4 +1,8 @@
-"""Where an animation's frame time goes: ``a.profile()``, ``sx.profile("script.py")``, ``python -m splinx profile``.
+"""Frame-time profiling of animations, showing where the time of each frame goes.
+
+When an export is slow, this module shows which part of a frame costs the time: building the drawing in Python,
+talking to the engine, or rendering pixels. It is reached as ``a.profile()`` on an animation, as
+``sx.profile("script.py")`` for a script, or from the command line as ``python -m splinx profile``.
 
     p = sx.Anim("wave", 300, 160, scene).profile(count=60)   # or sx.profile("wave.py", count=60)
     print(p)          # mean / p50 / p95 / max and the worst frames
@@ -24,7 +28,9 @@ _PARTS = ("total", "python", "engine", "raster")
 
 
 class Profile:
-    """Per-frame timings of an animation (see the module docs); ``str()`` is the summary table."""
+    """Per-frame timings of an animation, as described in the module docs.
+
+    ``str()`` gives the summary table."""
 
     def __init__(self, data: dict):
         self.data = data
@@ -73,8 +79,10 @@ class Profile:
 
 
 def profile_anim(anim, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True) -> Profile:
-    """Time frames of ``anim`` (``frames``: numbers or text such as "1-240:10"; else ``count`` spread evenly; else
-    every frame) at ``scale``; ``raster=False`` skips rendering pixels (python and engine only)."""
+    """Time frames of an animation at ``scale`` and return a :class:`Profile`.
+
+    The frames timed are ``frames`` (numbers or text such as "1-240:10"), else ``count`` spread evenly, else every
+    frame. ``raster=False`` skips rendering pixels, so only the python and engine parts are timed."""
     from . import export
     from .. import draw
     fps = fps or anim.fps
@@ -142,9 +150,11 @@ def profile_anim(anim, frames=None, count: int | None = None, scale: float = 1.0
 
 def profile(target, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True,
             name: str | None = None, args: list | None = None) -> Profile:
-    """Time an animation's frames: ``target`` is an :class:`~splinx.anim.export.Anim`, or the path of a script
-    (run as it is, headless, by ``python -m splinx profile``; ``name`` picks its Anim, ``args`` its arguments).
-    See the module docs for what the columns mean."""
+    """Time an animation's frames and return a :class:`Profile`.
+
+    ``target`` is an :class:`~splinx.anim.export.Anim`, or the path of a script, which is run as it is, headless,
+    by ``python -m splinx profile`` (``name`` picks its Anim, ``args`` its arguments). See the module docs for what
+    the columns mean."""
     if hasattr(target, "scene") and hasattr(target, "n_frames"):
         return profile_anim(target, frames, count, scale, fps, raster)
     from ..headless import run_script

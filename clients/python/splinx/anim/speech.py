@@ -1,8 +1,10 @@
-"""Draft narration: text spoken by the computer's own voice into an audio file, so an explainer can be timed and
-heard before its lines are recorded. ``sx.voiceover(text="…")`` without a file speaks the text this way; swap in a
-recording later (``sx.voiceover("vo/01.m4a", "…")``) and the animation follows its timing.
+"""Draft narration, spoken by the computer's own voice into an audio file.
 
-The voices: macOS ``say``, Windows' speech synthesizer (System.Speech, through PowerShell), elsewhere ``espeak-ng``
+This module lets an explainer be timed and heard before its lines are recorded. ``sx.voiceover(text="…")`` without a
+file speaks the text this way; swap in a recording later (``sx.voiceover("vo/01.m4a", "…")``) and the animation
+follows its timing.
+
+The voices are macOS ``say``, Windows' speech synthesizer (System.Speech, through PowerShell), elsewhere ``espeak-ng``
 or ``espeak``. Each line is made once and kept in the cache (by its text, voice and rate)."""
 from __future__ import annotations
 
@@ -23,8 +25,10 @@ RATE: float | None = None
 
 
 def narrator(voice: str | None = None, rate: float | None = None):
-    """The voice (a name the system knows: ``say -v '?'`` on macOS) and speaking rate (words a minute, about 180
-    by default) of draft narration from now on; None: the system's default."""
+    """Set the voice and speaking rate of draft narration from now on.
+
+    ``voice`` is a name the system knows (``say -v '?'`` lists them on macOS); ``rate`` is in words a minute,
+    about 180 by default. None keeps the system's default."""
     global VOICE, RATE
     if rate is not None and not (40 <= rate <= 500):
         raise ValueError(f"rate: words a minute from 40 to 500, not {rate!r}")
@@ -32,7 +36,9 @@ def narrator(voice: str | None = None, rate: float | None = None):
 
 
 def engine() -> str | None:
-    """The speech engine draft narration uses here: ``"say"``, ``"sapi"``, ``"espeak-ng"``, ``"espeak"``, or None."""
+    """Return the speech engine draft narration uses on this machine, or None when there is none.
+
+    One of ``"say"``, ``"sapi"``, ``"espeak-ng"`` or ``"espeak"``."""
     if sys.platform == "darwin" and shutil.which("say"):
         return "say"
     if sys.platform == "win32" and shutil.which("powershell"):
@@ -44,8 +50,9 @@ def engine() -> str | None:
 
 
 def speak(text: str, voice: str | None = None, rate: float | None = None) -> str:
-    """An audio file of ``text`` spoken by the system's voice (``voice`` and ``rate`` default to
-    :func:`narrator`'s); made once, then taken from the cache."""
+    """Return an audio file of ``text`` spoken by the system's voice, made once and then taken from the cache.
+
+    ``voice`` and ``rate`` default to those set with :func:`narrator`."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("speak() needs the text to say")
     voice = VOICE if voice is None else voice

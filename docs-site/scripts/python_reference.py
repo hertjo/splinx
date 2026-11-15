@@ -69,6 +69,23 @@ BLOCKS = [
 ]
 SKIP = {"splinx.__main__", "splinx._watchdog"}
 
+# The opening of each block's overview page: what the block is for and how it fits with the rest.
+BLOCK_INTROS = {
+    "core": "Every figure starts here: a document, shapes, text and LaTeX labels, colours and layout, written out as PDF, SVG or images. The rest of the package builds on these calls, and the same calls work headless or against the running app.",
+    "animation": "Figures that move. A timeline plays animations one after another or together, with easing; shapes and equations morph into one another; insets, lifts into 3D and draft narration help an explainer tell its story. Scenes export as video, GIF or frames.",
+    "plots": "Plots beyond the basic axes of the core: number lines, polar and implicit plots, fields drawn as bands and arrows, chart helpers and tables. They share the core's look, so a plot sits naturally beside the rest of a figure.",
+    "geometry": "Regular polygons, stars, arcs, sectors and rings, and boolean operations (union, intersection, difference) on any drawing. Useful wherever a figure needs exact geometric shapes rather than freehand ones.",
+    "math": "Mathematics drawn the way it is taught: calculus with tangents and areas, linear maps bending a grid, complex functions by domain colouring, dynamics and fractals, number theory, curves, meshes and differential forms on manifolds. The pack uses a dark lecture palette by default and animates where motion explains.",
+    "transport": "Probability and optimal transport: measures and their densities, stochastic differential equations, diffusion and flow-matching models with exact marginals, bridges between distributions, and transport plans on point clouds, graphs and simplices.",
+    "three": "Three-dimensional figures: live solids made by extruding, revolving and inflating shapes, combined with booleans and given materials; ray-traced renders; parametric surfaces with hidden lines; isosurfaces of sampled fields; and Gaussian splats.",
+    "cs": "Computer science figures: source code typeset with syntax colours, and graphs with their vertices laid out automatically.",
+    "physics": "Vector fields and the motion they cause: arrows and stream lines of a field, flows running along them, and small simulations of particles, gases and cloth for explainers.",
+    "chemistry": "Molecules from a bundled library or by SMILES, drawn flat as in reaction schemes or in 3D as ball-and-stick and space-filling models; reactions with curly-arrow mechanisms; orbitals and molecular surfaces; and animations of reactions and of structures unfolding.",
+    "proteins": "Protein structures from PDB files drawn as cartoons, folding simulated with a structure-based model and shown as it happens, with the analysis plots that go with it, and molecular-dynamics trajectories read and written in common formats.",
+    "diagrams": "Diagrams described by what they contain and how the parts relate (this circle inside that one, these labels apart), with the layout found by optimisation. Shapes, constraints and objectives can also be written in a small declarative language.",
+    "decks": "Slide decks for talks and lectures: colour palettes derived from a brand or a logo, a LaTeX theme, frames for figures and animations, and a build that produces the PDF, the handout and a web deck.",
+}
+
 
 def block_of(mod: str) -> str | None:
     best, n = None, -1
@@ -151,9 +168,20 @@ MATH = re.compile(r"(\$\$.+?\$\$|\$[^$\n]+?\$)", re.S)
 
 
 def prose_md(text: str) -> str:
-    """Prose as MDX: maths ($…$, $$…$$) kept for KaTeX, the rest through `_prose_md`."""
-    parts = MATH.split(text)
-    return "".join(p if i % 2 else _prose_md(p) for i, p in enumerate(parts))
+    """Prose as MDX: code spans first (a dollar in code is a dollar), then maths ($…$, $$…$$) kept for KaTeX, the
+    rest through `_prose_md`."""
+    text = MODROLE.sub(lambda m: f"``{m.group(1)}``", text)
+    text = ROLE.sub(lambda m: f"``{m.group(1).split('.')[-1]}``", text)
+    out = []
+    for i, part in enumerate(re.split(r"(``.+?``|`[^`\n]+?`)", text, flags=re.S)):
+        if i % 2:
+            out.append("`" + part.strip("`") + "`")
+        else:
+            pieces = MATH.split(part)
+            # display maths on lines of its own, so it is typeset as a display (centred, full size)
+            show = lambda q: "\n\n$$\n" + q[2:-2].strip() + "\n$$\n\n" if q.startswith("$$") else q  # noqa: E731
+            out.append("".join(show(q) if j % 2 else _prose_md(q) for j, q in enumerate(pieces)))
+    return "".join(out)
 
 
 def _prose_md(text: str) -> str:
@@ -364,10 +392,11 @@ def page(mod, items, cells, results) -> str:
 
 
 def overview(key, ttl, desc, mods) -> str:
+    intro = BLOCK_INTROS.get(key, "")
     cards = "\n".join(f'  <Card title={json.dumps(title(m))} href="/docs/python/{key}/{slug(m.__name__)}">{json.dumps(first_sentence(inspect.getdoc(m) or ""))[1:-1]}</Card>' for m in mods)
     return (f"---\ntitle: {json.dumps(ttl)}\ndescription: {json.dumps(desc)}\n---\n\n"
             "{/* generated by scripts/python_reference.py: replace with a hand-written overview by removing this line */}\n\n"
-            f'<Clip name="python-{key}" />\n\n## Modules\n\n<Cards>\n{cards}\n</Cards>\n')
+            f'{intro}\n\n<Clip name="python-{key}" />\n\n## Modules\n\nEach module has its own page: what it is for, every function and class with its signature and documentation, and an example with the figure it draws.\n\n<Cards>\n{cards}\n</Cards>\n')
 
 
 def main():
