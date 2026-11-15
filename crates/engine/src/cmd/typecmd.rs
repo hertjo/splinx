@@ -498,11 +498,17 @@ fn fit_headline(s: &mut Session, p: &Value) -> Result<Value> {
         if !matches!(t.kind, splinx_doc::TextKind::Area { .. }) {
             continue;
         }
-        // Largest tracking that keeps the first paragraph on one line (bisection).
-        let one_line = |tr: f64| headline_fit(t, tr).is_some_and(|(_, _, lines)| lines == 1);
+        // Largest tracking that keeps the first paragraph on one line within the frame (bisection). A single
+        // word never wraps, so the line's width has to be checked as well as its count.
+        let one_line = |tr: f64| headline_fit(t, tr).is_some_and(|(w, avail, lines)| lines == 1 && w <= avail);
         let (mut lo, mut hi) = (-200.0, 2000.0);
         if !one_line(lo) {
             continue;
+        }
+        // a short word needs more than the usual range: widen it until the line no longer fits
+        while one_line(hi) && hi < 200_000.0 {
+            lo = hi;
+            hi *= 2.0;
         }
         for _ in 0..24 {
             let mid = (lo + hi) / 2.0;
@@ -545,5 +551,22 @@ mod headline_tests {
         assert_eq!(lines, 1);
         assert!(avail - w < 30.0, "{w} of {avail}");
         assert_eq!(t.runs.last().unwrap().style.tracking, 0.0, "the body keeps its tracking");
+    }
+
+    #[test]
+    fn a_single_word_headline_is_tracked_to_the_frame_not_past_it() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
+        let id = s
+            .execute("text.create", &json!({"x": 10, "y": 10, "text": "Fit", "size": 24, "area": {"width": 300, "height": 60}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let tr = s.execute("text.fitHeadline", &json!({"ids": [id]})).unwrap()["tracking"].as_f64().unwrap();
+        assert!(tr > 2000.0, "spread to the frame, not stopped at the search's first limit: {tr}");
+        let NodeKind::Text(t) = &s.doc().unwrap().doc.node(NodeId(id)).unwrap().kind else { panic!() };
+        let (w, avail, lines) = headline_fit(t, tr).unwrap();
+        assert_eq!(lines, 1);
+        assert!(w <= avail && avail - w < 40.0, "{w} of {avail}");
     }
 }
