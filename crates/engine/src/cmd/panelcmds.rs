@@ -15,7 +15,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Duplicate Artboard",
             ["Window", "Artboards"],
             None,
-            "{index} copy placed right of the last artboard",
+            "{index, artwork?: true (copy the objects on it too, shifted with it)} copy placed right of the last artboard → {index, ids}",
             has_doc,
             artboard_duplicate
         ),
@@ -51,13 +51,26 @@ fn artboard_reorder(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn artboard_duplicate(s: &mut Session, p: &Value) -> Result<Value> {
     let i = p.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let index = s.edit("Duplicate Artboard", |d, _| {
+    let artwork = p.get("artwork").and_then(Value::as_bool).unwrap_or(true);
+    let isolation = s.doc()?.isolation;
+    let (index, ids) = s.edit("Duplicate Artboard", |d, sel| {
         let src = d.artboards.get(i).cloned().ok_or_else(|| EngineError::Other("no such artboard".into()))?;
         let right = d.artboards.iter().map(|a| a.rect.x1).fold(f64::MIN, f64::max);
         let dx = right + 20.0 - src.rect.x0;
-        Ok(push_artboard_copy(d, &src, splinx_geom::Rect::new(src.rect.x0 + dx, src.rect.y0, src.rect.x1 + dx, src.rect.y1)))
+        let index = push_artboard_copy(d, &src, splinx_geom::Rect::new(src.rect.x0 + dx, src.rect.y0, src.rect.x1 + dx, src.rect.y1));
+        // the artwork on it (objects whose centre is on the artboard), copied and shifted with it
+        let on: Vec<NodeId> = if artwork {
+            super::select::selectable(d, isolation)
+                .into_iter()
+                .filter(|id| d.node(*id).and_then(|n| n.geometric_bounds()).is_some_and(|b| src.rect.contains(b.center())))
+                .collect()
+        } else {
+            vec![]
+        };
+        let ids = super::edit::duplicate_in(d, sel, &on, kurbo::Affine::translate((dx, 0.0)))?;
+        Ok((index, ids))
     })?;
-    Ok(json!({"index": index}))
+    Ok(json!({"index": index, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }
 
 /// Add a copy of artboard `src` at `rect`, named `<name> copy` (`<name> copy 2`… when taken),
@@ -188,4 +201,35 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     Ok(json!({ "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))
+}
+
+#[cfg(test)]
+mod artboard_tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    fn shapes(s: &Session) -> usize {
+        s.doc().unwrap().doc.layers.iter().map(|l| l.children().map_or(0, |c| c.len())).sum()
+    }
+
+    #[test]
+    fn a_duplicated_artboard_brings_its_artwork() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 60, "height": 40})).unwrap();
+        let r = s.execute("artboard.duplicate", &json!({"index": 0})).unwrap();
+        assert_eq!(r["ids"].as_array().unwrap().len(), 1, "{r}");
+        assert_eq!(shapes(&s), 2);
+        let st = s.doc().unwrap();
+        let copy = st.doc.node(splinx_doc::NodeId(r["ids"][0].as_u64().unwrap())).unwrap().geometric_bounds().unwrap();
+        assert!(st.doc.artboards[1].rect.contains(copy.center()), "the copy sits on the new artboard: {copy:?}");
+        // without the artwork: the page alone
+        s.execute("artboard.duplicate", &json!({"index": 0, "artwork": false})).unwrap();
+        assert_eq!(shapes(&s), 2);
+        // one undo removes the artboard and its copied art together
+        s.execute("edit.undo", &json!({})).unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!((shapes(&s), s.doc().unwrap().doc.artboards.len()), (1, 1));
+    }
 }
