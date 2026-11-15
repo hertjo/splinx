@@ -208,15 +208,15 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
         return;
     };
     let sel: usize = pstate(ui.ctx(), "tabs-sel");
-    if menu_item(ui, tl!("Clear All Tabs"), false, !stops.is_empty()) {
+    if menu_item(ui, tl!("Clear All Tabs"), !stops.is_empty(), false) {
         app.run("text.tabs.clear", json!({})).ok();
     }
-    if menu_item(ui, tl!("Delete Tab"), false, sel < stops.len()) {
+    if menu_item(ui, tl!("Delete Tab"), sel < stops.len(), false) {
         stops.remove(sel);
         apply(app, &stops);
     }
     // Repeat Tab: copies of the selected stop at its distance from the previous one, across the ruler.
-    if menu_item(ui, tl!("Repeat Tab"), false, sel < stops.len()) {
+    if menu_item(ui, tl!("Repeat Tab"), sel < stops.len(), false) {
         let prev = if sel == 0 { 0.0 } else { stops[sel - 1].position };
         let step = (stops[sel].position - prev).max(1.0);
         let base = stops[sel].clone();
@@ -259,5 +259,25 @@ mod tests {
         // The stops survive a JSON round trip through the panel's encoding.
         let back: Vec<serde_json::Value> = stops_json(&stops).as_array().unwrap().clone();
         assert_eq!(back[1]["align"], json!("decimal"));
+    }
+
+    /// The menu's items can be clicked (they were drawn disabled).
+    #[test]
+    fn the_menu_items_are_enabled_and_work() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({})).unwrap();
+        app.session.execute("text.create", &json!({"x": 10, "y": 20, "text": "a\tb", "area": {"width": 300, "height": 100}})).unwrap();
+        app.session.execute("text.tabs.set", &json!({"stops": [{"position": 50}, {"position": 120}]})).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(300.0, 300.0)).build_ui_state(|ui, app: &mut SplinxApp| menu(app, ui), app);
+        h.run();
+        // Delete Tab removes the selected (first) stop, Clear All Tabs the rest; disabled items don't click.
+        h.get_by_label("   Delete Tab").click();
+        h.run();
+        assert_eq!(current(h.state()).unwrap().0.len(), 1, "one deleted");
+        h.get_by_label("   Clear All Tabs").click();
+        h.run();
+        assert!(current(h.state()).unwrap().0.is_empty(), "cleared");
     }
 }
