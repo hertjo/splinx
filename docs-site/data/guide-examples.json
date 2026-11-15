@@ -32,6 +32,9 @@
  "3d-splats-helix": {
   "media": "shot"
  },
+ "agent-setup-house-style": {
+  "media": "shot"
+ },
  "animation-export-video-formats": {
   "media": "clip"
  },
@@ -672,6 +675,12 @@
   "media": "shot"
  },
  "ray-tracing-glass-and-steel": {
+  "media": "shot"
+ },
+ "reference-file-format": {
+  "media": "shot"
+ },
+ "reference-python-api": {
   "media": "shot"
  },
  "science-figures-annotate": {
