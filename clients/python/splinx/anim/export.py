@@ -116,17 +116,20 @@ CAPTION_LINE = 42
 
 def _cues(text: str, start: float, end: float) -> list[dict]:
     """``text`` spoken from ``start`` to ``end`` as cues of at most two lines of :data:`CAPTION_LINE` characters,
-    each timed by its share of the characters."""
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > CAPTION_LINE:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = f"{cur} {w}" if cur else w
-    if cur:
-        lines.append(cur)
-    chunks = ["\n".join(lines[i:i + 2]) for i in range(0, len(lines), 2)]
+    each timed by its share of the characters.
+
+    The words are shared out evenly: as few cues as fit, of about equal length, each cut into two lines of about
+    equal length, so a sentence never ends on a cue of one stray word."""
+    words = text.split()
+    if not words:
+        return []
+    greedy = _lines(words, CAPTION_LINE)
+    chunks = ["\n".join(greedy[i:i + 2]) for i in range(0, len(greedy), 2)]
+    for k in range(math.ceil(len(greedy) / 2), len(greedy) + 1):
+        cues = [_two_lines(g) for g in _even_groups(words, k)]
+        if all(len(line) <= CAPTION_LINE for c in cues for line in c.split("\n")):
+            chunks = cues
+            break
     total = sum(len(c) for c in chunks) or 1
     out, t = [], start
     for c in chunks:
@@ -134,6 +137,42 @@ def _cues(text: str, start: float, end: float) -> list[dict]:
         out.append({"start": t, "end": t + d, "text": c})
         t += d
     return out
+
+
+def _lines(words: list, width: int) -> list:
+    """The words set greedily into lines of at most ``width`` characters (a longer word has a line of its own)."""
+    lines, cur = [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > width:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}" if cur else w
+    return lines + [cur] if cur else lines
+
+
+def _even_groups(words: list, k: int) -> list:
+    """The words in ``k`` runs of about equal length in characters, in order, none empty."""
+    k = max(1, min(k, len(words)))
+    total = sum(len(w) + 1 for w in words)
+    groups, cur, done = [], [], 0
+    for i, w in enumerate(words):
+        cur.append(w)
+        done += len(w) + 1
+        left_words, left_groups = len(words) - i - 1, k - len(groups) - 1
+        if left_groups and (done >= total * (len(groups) + 1) / k or left_words == left_groups):
+            groups.append(cur)
+            cur = []
+    return groups + [cur] if cur else groups
+
+
+def _two_lines(words: list) -> str:
+    """One cue's words on one line, or on two of about equal length when they don't fit on one."""
+    one = " ".join(words)
+    if len(one) <= CAPTION_LINE or len(words) < 2:
+        return one
+    cut = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
+    return " ".join(words[:cut]) + "\n" + " ".join(words[cut:])
 
 
 def _captions_text(cues: list[dict], fmt: str) -> str:

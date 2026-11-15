@@ -107,9 +107,12 @@ OPTIONS = {
 
 
 def _tex_escape(s: str) -> str:
-    """Plain text for TeX: special characters escaped (a string already holding backslashes is left alone)."""
+    """Plain text for TeX: special characters escaped.
+
+    A string that is LaTeX already is left alone: one holding a backslash, or inline maths (``$…$`` pairs, as in
+    a bullet point "a rate of order $1/N$")."""
     s = str(s)
-    if "\\" in s:
+    if "\\" in s or re.search(r"\$[^$]+\$", s):
         return s
     for a, b in (("&", r"\&"), ("%", r"\%"), ("$", r"\$"), ("#", r"\#"), ("_", r"\_"), ("{", r"\{"),
                  ("}", r"\}"), ("~", r"\textasciitilde{}"), ("^", r"\textasciicircum{}"), ("·", r"\textperiodcentered{}")):

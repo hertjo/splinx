@@ -150,3 +150,15 @@ def test_auto_ticks_in_frame():
         sx.Plot(30, 20, 200, 140, (0, 1), (0, 100)).frame(xt="auto", yt="auto")
     labels = [it.label for it in run(draw)["texts"]]
     assert "$0.4$" in labels and "$100$" in labels
+
+
+def test_lines_skip_points_that_are_not_finite():
+    """Error bars from a mean of no values (NaN) used to send 'nan' coordinates to the engine and fail the figure."""
+    def draw():
+        p = sx.Plot(20, 20, 200, 120, xlim=(0, 4), ylim=(0, 10))
+        p.lines([([1, 1], [2, 4]), ([2, 2], [np.nan, np.nan]), ([3, 3], [5, np.inf])], w=0.6)
+        p.line([0, 1, 2, 3], [1, np.nan, 3, 4])
+        return sx._d(np.array([[0.0, 0.0], [1.0, 1.0]]))
+
+    run(draw)          # raised SplinxError (path.create … nan) before
+    assert [len(q) for q in sx._finite_pieces(np.array([[0, 0], [1, np.nan], [2, 2], [3, 3]], float))] == [1, 2]

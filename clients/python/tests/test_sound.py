@@ -165,3 +165,17 @@ def test_a_voiceover_without_a_file_speaks_its_text(engine, monkeypatch):
             pass
     with pytest.raises(ValueError, match="words a minute"):
         sx.narrator(rate=5)
+
+
+def test_caption_cues_share_the_words_evenly():
+    from splinx.anim.export import _cues
+    # 85 characters: greedily that is two full lines and "is." alone on a third cue
+    line = "Each one has the same small chance of decaying in every second, however old it is."
+    cues = _cues(line, 0.0, 4.0)
+    assert len(cues) == 2, cues
+    words = [len(q["text"].split()) for q in cues]
+    assert min(words) >= 6, "no cue of a stray word or two"
+    assert all(len(l) <= 42 for q in cues for l in q["text"].split("\n"))
+    assert " ".join(q["text"].replace("\n", " ") for q in cues) == line
+    assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(4.0)
+    assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short."}]
