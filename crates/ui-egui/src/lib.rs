@@ -316,6 +316,9 @@ pub struct CacheKey {
     pub refine: u64,
     /// The Timeline's frame shown (its playhead time's bits; 0 at rest): playing draws every frame anew.
     pub anim: u64,
+    /// View › Pixel Preview: the page area (x0, y0, x1, y1, whole points) rendered at 1 pixel per
+    /// point and shown with its pixels enlarged.
+    pub pixel: Option<[i64; 4]>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
