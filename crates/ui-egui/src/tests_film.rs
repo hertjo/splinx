@@ -6,7 +6,9 @@
 //! -- --ignored` (`SX_SCENE=name` films one).
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
-//! `{"move": "Label"}` or `{"move": [x, y]}` (glide there), `{"click": "Label" | [x, y]}`, `{"drag": [[x, y], [x, y]]}`,
+//! `{"move": target}` (glide there), `{"click": target}`, `{"drag": [target, target, …]}` (button held through every
+//! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
+//! of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
 //! `{"wait": seconds}`. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
@@ -60,6 +62,17 @@ impl Film {
         }
     }
 
+    /// Move to `to` at a drawing hand's pace (about 600 pt/s), a frame at a time, without easing.
+    fn stroke_to(&mut self, h: &mut H, to: Pos2) {
+        let from = self.pointer;
+        let n = (((to - from).length() as f64 / 600.0) * self.fps).ceil().max(1.0) as usize;
+        for i in 1..=n {
+            self.pointer = from + (to - from) * (i as f32 / n as f32);
+            h.event(Event::PointerMoved(self.pointer));
+            self.frame(h);
+        }
+    }
+
     fn press(&mut self, h: &mut H, pressed: bool) {
         self.down = pressed;
         h.event(Event::PointerButton { pos: self.pointer, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
@@ -69,6 +82,13 @@ impl Film {
 
 /// Where a control is: its centre, found by label (exact, else the start of the label; `Label#n` the n-th).
 fn locate(h: &H, target: &Value) -> Pos2 {
+    // a point of the document: where the canvas shows it now
+    if let Some(d) = target.get("doc").and_then(Value::as_array) {
+        let app = h.state();
+        let (rect, view) = (app.canvas_rect.expect("the canvas is laid out"), app.view().expect("a document is open"));
+        let p = splinx_geom::Point::new(d[0].as_f64().unwrap(), d[1].as_f64().unwrap());
+        return crate::canvas::Xf::new(rect, view).to_screen(p);
+    }
     if let Some(a) = target.as_array() {
         return pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32);
     }
@@ -181,11 +201,14 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             f.hold(&mut h, 0.06);
             f.press(&mut h, false);
             f.hold(&mut h, 0.25);
-        } else if let Some(d) = step.get("drag") {
-            let (a, b) = (locate(&h, &d[0]), locate(&h, &d[1]));
-            f.glide(&mut h, a);
+        } else if let Some(d) = step.get("drag").and_then(Value::as_array) {
+            // through every point given, button held: a straight drag, or a stroke drawn as a hand would
+            let pts: Vec<Pos2> = d.iter().map(|t| locate(&h, t)).collect();
+            f.glide(&mut h, pts[0]);
             f.press(&mut h, true);
-            f.glide(&mut h, b);
+            for p in &pts[1..] {
+                f.stroke_to(&mut h, *p);
+            }
             f.press(&mut h, false);
         } else if let Some(text) = step.get("type").and_then(Value::as_str) {
             for c in text.chars() {
