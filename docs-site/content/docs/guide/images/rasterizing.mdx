@@ -1,0 +1,80 @@
+---
+title: "Rasterizing"
+description: "Turn vector art into an embedded image with Object › Rasterize, choose its resolution, colour model and background, and keep the pixels of effects, placed images and exports at the resolution the output needs."
+---
+
+Splinx keeps a figure as vectors for as long as it can, but some results are pixels: a shadow, a glow or a blur in
+a PDF, a placed micrograph, a PNG for a slide. Rasterizing turns selected art into an embedded image on purpose, for
+example to freeze a heavy group of thousands of paths into one picture, to hand an editor a layer that cannot be
+changed by accident, or to match a bitmap's look. This page covers the command, the resolution it uses, and where
+the other resolutions of a figure are set.
+
+## Rasterize a selection
+
+<Steps>
+<Step>
+Select the objects and choose <Click><Ui kind="menu">Object</Ui><Ui>Rasterize…</Ui></Click>.
+</Step>
+<Step>
+Set the options. The dialog starts from the document's raster effects settings (below):
+
+- <Ui kind="field">Ppi</Ui>: pixels per inch of the image, from 1 to 2400.
+- <Ui kind="option">Color Model</Ui>: RGB, CMYK, Grayscale or Bitmap (black and white).
+- <Ui kind="option">Background</Ui>: transparent, white, black or any colour.
+- <Ui kind="option">Anti Alias</Ui>: `none` for hard edges, `art` to smooth them, or `type`, which also snaps text
+  to the pixel grid so small labels stay crisp.
+- <Ui kind="option">Clipping Mask</Ui>: put the image in a clip group with the art's outline, so a transparent
+  background is not needed.
+- <Ui kind="field">Add Around</Ui>: room around the art in points, so a thick stroke or a shadow is not cut off.
+</Step>
+<Step>
+Click <Ui>OK</Ui>. The selection is replaced by one embedded PNG image, in the place of the art in the stacking
+order.
+</Step>
+</Steps>
+
+Rasterizing is permanent: only <Kbd>⌘Z</Kbd> brings the vector art back. To keep the art editable and still get
+pixels in the output, use an effect, or rasterize a copy on a hidden layer.
+
+<PyExample file="images-rasterizing" title="The same small diagram rasterized at 24, 72 and 300 ppi" alt="Three copies of a blue ring with an orange dot and the label cell: blurred and blocky at 24 ppi, slightly soft at 72 ppi, sharp at 300 ppi" />
+
+From Python, rasterize the selection with the app command `object.rasterize` (`ppi`, `background`, `antiAlias`,
+`addAround`, `colorModel`, `clippingMask`); it returns the new image's id and its size in pixels.
+
+## Choose a resolution
+
+The image is $w \cdot r / 72$ pixels wide for art $w$ points wide at $r$ ppi, so the right resolution depends on
+how large the figure is shown:
+
+| Destination | Resolution |
+|---|---|
+| print, journal figures | 300 ppi; 600 ppi for fine line art |
+| slides and video | 150 ppi is usually enough at full-screen size |
+| screen previews | 72 ppi |
+
+Text and thin lines suffer first at low resolution, as the example shows. Keep labels outside the rasterized
+group when you can, so they stay vector.
+
+## The document's raster settings
+
+Shadows, glows, feathers and Gaussian blurs are pixels in PDF and print output. Their resolution, colour model,
+background and anti-aliasing are set once per document in
+<Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>, which is also where Rasterize
+takes its defaults from. Every option is described under
+[Raster resolution](/docs/guide/colour-and-look/effects#raster-resolution).
+
+## Other resolutions of a figure
+
+| What | Where it is set |
+|---|---|
+| placed images | their own pixels; the **Effective PPI** in the Links panel shows the result at their placed size ([Placing and links](/docs/guide/images/placing-and-links#the-links-panel)) |
+| PNG, JPEG, WebP and TIFF export | the export dialog's resolution ([PNG, JPEG, WebP and GIF](/docs/guide/files-and-export/format-options#png-jpeg-webp-and-gif)) |
+| images inside a PDF | downsampling in Save PDF ([Save PDF](/docs/guide/files-and-export/format-options#save-pdf)) |
+| transparency flattened for print | the flattener preset ([Print](/docs/guide/files-and-export/print)) |
+| ray-traced 3D | the render's own size ([Ray tracing](/docs/guide/3d/ray-tracing)) |
+
+## See also
+
+- [Effect options](/docs/guide/colour-and-look/effects) and [Halftone and mosaic](/docs/guide/images/halftone-and-mosaic)
+- Command reference: [object](/docs/reference/commands/object) (`object.rasterize`) and
+  [document](/docs/reference/commands/document) (`document.rasterEffectsSettings`)

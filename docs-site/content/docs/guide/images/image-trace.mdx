@@ -86,46 +86,11 @@ background, or reduce anchors with <Click><Ui kind="menu">Object</Ui><Ui>Path</U
 <Click><Ui kind="menu">Object</Ui><Ui>Image Trace</Ui><Ui>Make and Expand…</Ui></Click> traces with the 6 Colors
 preset and expands at once. Very large images are traced at a reduced resolution, so a trace stays quick.
 
-## Vector halftone
+## Halftone and mosaic
 
-A halftone renders tones as dots of varying size, as a printing press does. In a figure it gives a printed,
-engraved look to a shaded region, or turns a gradient or a photograph into pure vector shapes that print in one ink.
-
-<Steps>
-<Step>
-Select the art or the image and choose <Click><Ui kind="menu">Object</Ui><Ui>Vector Halftone…</Ui></Click>.
-</Step>
-<Step>
-Choose the dot <Ui kind="option">Shape</Ui> (**Circle**, **Ellipse**, **Square**, **Diamond** or **Line**), the
-<Ui kind="field">Frequency</Ui> in lines per inch (fewer means larger dots) and the screen <Ui kind="field">Angle</Ui>.
-</Step>
-<Step>
-Under <Ui kind="option">Screens</Ui>, **Mono** draws one screen in the <Ui kind="option">Color</Ui> you choose;
-**CMYK** draws four, in cyan, magenta, yellow and black, each at its own angle (cyan and magenta 30° either
-side of black, yellow 45° from it), whose overlaps mix the colours.
-</Step>
-<Step>
-<Ui kind="option">Invert</Ui> puts dots in the light tones instead of the dark ones, <Ui kind="option">Clip to Art</Ui>
-clips the dots to the art's outline, and <Ui kind="option">Keep Original</Ui> keeps the art under the dots. Watch
-the canvas preview and click <Ui>OK</Ui>.
-</Step>
-</Steps>
-
-The result is a group of one path per screen. A dot's area follows the tone: in a cell of side $a$ the dot covers
-the fraction $t$ of the cell that the tone darkens, so a round dot has the radius $r = a\sqrt{t/\pi}$.
-
-<PyExample file="images-vector-halftone" title="A radial gradient as round dots, as lines and as CMYK screens" alt="Three discs: dark-centred dots that shrink outwards, horizontal lines that thin outwards, and overlapping cyan, magenta, yellow and black dot screens" />
-
-## Object mosaic
-
-An object mosaic turns an image into a grid of coloured rectangles, each the average colour of its tile: a pixelated
-overview of a micrograph, or a heat-map-like rendering of a photograph that stays fully vector.
-
-Select a placed or embedded image and choose <Click><Ui kind="menu">Object</Ui><Ui>Create Object Mosaic…</Ui></Click>
-(the item is available only while an image is selected). The dialog asks for the number of tiles, **Columns** and
-**Rows** (the mosaic keeps the image's size); the gaps between tiles, **Spacing X** and **Spacing Y**; **Gray**, for grey tiles; and **Delete Raster**, which removes the image once
-the mosaic is made. The result is a group of rectangles that can be recoloured, selected by colour or traced
-further like any other art.
+Two other commands turn tones and images into vector shapes without tracing: Vector Halftone, which renders
+tones as dots or lines, and Create Object Mosaic, which turns an image into a grid of tiles. Both are described in
+[Halftone and mosaic](/docs/guide/images/halftone-and-mosaic).
 
 ## Background
 
@@ -258,5 +223,6 @@ straight segments.
 
 ## See also
 
+- [Halftone and mosaic](/docs/guide/images/halftone-and-mosaic) and [Rasterizing](/docs/guide/images/rasterizing).
 - Command reference: [imageTrace](/docs/reference/commands/imageTrace) and [image](/docs/reference/commands/image).
 - Python: [`splinx.draw`](/docs/python/core/draw) (`sx.image`).

@@ -2,9 +2,11 @@
   "title": "Text and equations",
   "pages": [
     "type",
+    "text-flow",
     "styles",
     "opentype-and-glyphs",
-    "equations"
+    "equations",
+    "tables-and-matrices"
   ],
   "icon": "dt-type"
 }

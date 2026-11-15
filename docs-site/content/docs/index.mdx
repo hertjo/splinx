@@ -1,24 +1,113 @@
 ---
 title: Splinx documentation
-description: Figures, diagrams, 3D and explainer videos for science, made by hand, from Python, or by asking an agent, all on one fast engine.
+description: How to make figures, diagrams, 3D scenes, talks and explainer videos for science with Splinx, by hand, from Python or with an agent.
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
-<Clip name="tour-overview" caption="A tour of Splinx." />
+<div className="sx-lead">
 
-## Where to start
+Splinx is a design app for scientific work. It makes figures for papers, diagrams, 3D and ray-traced scenes,
+slides for talks and explainer videos, and keeps every part of them editable: a plot stays a plot, an equation
+stays LaTeX, a protein stays a structure you can turn. The same documents can be drawn by hand, written as Python
+scripts, or changed by an agent that uses the app's own commands.
+
+</div>
+
+<Clip name="get-started-tour" caption="The Splinx window: the tool dock, the Layers and Insert tabs, the Inspector and the command palette." />
+
+## Examples
+
+Each picture below was drawn by a script in these pages. A picture links to the page that builds it.
+
+<Gallery>
+  <Tile name="guide/science-figures-multi-panel" href="/docs/tutorials/paper-figure" title="A three-panel figure for a paper">Simulated data, house style, layout check and PDF/X export at journal width.</Tile>
+  <Tile name="guide/science-figures-chemistry-protein" href="/docs/tutorials/molecular-figure" title="A ray-traced protein">Ubiquitin in 3D with materials, lights, depth of field and callouts.</Tile>
+  <Tile name="guide/3d-splats-fly" href="/docs/tutorials/specimen-from-splats" title="A specimen from a splat capture">A fly scanned as Gaussian splats, cropped, with a scale bar and labels.</Tile>
+  <Tile name="guide/decks-deck-view" href="/docs/tutorials/lecture-deck" title="A lecture deck">Equations, a figure built up across slides, a handout and a video.</Tile>
+  <Tile name="guide/science-figures-fields-surface" href="/docs/guide/science-figures/fields-and-surfaces" title="An energy surface">A surface and its contour map with a reaction path.</Tile>
+  <Tile name="guide/science-figures-physics-bands" href="/docs/guide/science-figures/physics" title="A band structure">Bands of graphene beside their density of states.</Tile>
+  <Tile name="guide/science-figures-maths-complex" href="/docs/guide/science-figures/mathematics-and-computing" title="The argument principle">A domain colouring with a contour, its zeros and its pole.</Tile>
+  <Tile name="guide/ray-tracing-glass-and-steel" href="/docs/guide/3d/ray-tracing" title="Glass and steel">Path-traced materials with soft shadows and caustics.</Tile>
+</Gallery>
+
+## Reading paths
+
+Each list below gives the pages to read, in order, for one kind of work. The last entry of each is a tutorial
+that does the whole job once, from the first step to the exported file.
+
+<Paths>
+<Path title="A figure for a paper">
+
+1. [Your first figure](/docs/get-started/first-figure)
+2. [Plots and charts](/docs/guide/science-figures/plots)
+3. [Multi-panel figures and insets](/docs/guide/science-figures/multi-panel)
+4. [Templates and looks](/docs/guide/science-figures/templates-and-looks)
+5. [Checking a figure](/docs/guide/science-figures/checking-a-figure)
+6. [Print and PDF/X](/docs/guide/files-and-export/print)
+7. Tutorial: [A multi-panel paper figure](/docs/tutorials/paper-figure)
+
+</Path>
+<Path title="A lecture or a talk">
+
+1. [Equations and LaTeX](/docs/guide/text/equations)
+2. [The deck view](/docs/guide/decks/deck-view)
+3. [Presenting](/docs/guide/decks/presenting)
+4. [Timeline and keyframes](/docs/guide/animation/timeline)
+5. [Exporting video](/docs/guide/animation/export-video)
+6. Tutorial: [A lecture deck](/docs/tutorials/lecture-deck)
+
+</Path>
+<Path title="An explainer video">
+
+1. [Motion and morphing](/docs/guide/animation/motion)
+2. [Animation from scripts](/docs/guide/animation/scripted-animation)
+3. [Long timelines](/docs/guide/explainer-video/long-timeline)
+4. [Narration](/docs/guide/explainer-video/narration)
+5. [Captions](/docs/guide/explainer-video/captions)
+6. Tutorial: [A 60-second explainer](/docs/tutorials/explainer-video)
+
+</Path>
+<Path title="3D and scientific visualisation">
+
+1. [Solids and booleans](/docs/guide/3d/solids)
+2. [Materials and lights](/docs/guide/3d/materials-and-lights)
+3. [Ray tracing](/docs/guide/3d/ray-tracing)
+4. [Chemistry and proteins](/docs/guide/science-figures/chemistry-and-proteins)
+5. [Gaussian splats](/docs/guide/3d/splats)
+6. Tutorials: [A ray-traced molecule](/docs/tutorials/molecular-figure) and [A specimen from splats](/docs/tutorials/specimen-from-splats)
+
+</Path>
+<Path title="Automating with Python or an agent">
+
+1. [The Python package](/docs/python)
+2. [The Script panel](/docs/automate/script-panel)
+3. [Recipes](/docs/automate/recipes)
+4. [The control protocol](/docs/automate/control-protocol) and [the MCP server](/docs/automate/mcp)
+5. [The AI agent](/docs/agent)
+6. Tutorial: [Forty figures from a folder](/docs/tutorials/batch-figures)
+
+</Path>
+</Paths>
+
+## Sections
+
+The documentation has eight sections, one per tab in the sidebar.
 
 <Cards>
   <Card title="Get started" href="/docs/get-started">Install Splinx and make a first figure for a paper.</Card>
+  <Card title="Tutorials" href="/docs/tutorials">Complete projects, each from its data or idea to the exported file.</Card>
   <Card title="Guide" href="/docs/guide">Every module, from drawing and colour to 3D, animation and decks.</Card>
   <Card title="AI agent" href="/docs/agent">Ask for a figure or a talk, then compare, undo and refine.</Card>
-  <Card title="Automate" href="/docs/automate">Python, the Script panel, the control protocol, MCP and plugins.</Card>
+  <Card title="Python" href="/docs/python">The splinx package block by block, every function with an example.</Card>
+  <Card title="Automate" href="/docs/automate">The Script panel, the control protocol, MCP and plug-ins.</Card>
   <Card title="Reference" href="/docs/reference">Every command, function, shortcut and setting, each with an example.</Card>
   <Card title="Under the hood" href="/docs/internals">The Rust engine, rendering and how Splinx stays fast.</Card>
 </Cards>
 
 ## About these docs
+
+The pages follow the same conventions throughout.
 
 - Every section opens with an overview; the pages under it cover each feature in detail.
 - Each feature has an example: the steps in the app and the same in code, with the result.

@@ -66,16 +66,16 @@ with sx.voiceover("vo/01-circle.m4a", "Take a circle.") as d:
 ```
 
 The animation follows the recording's real length, so a slower or faster delivery needs no edits. Any format
-`ffmpeg` reads works (M4A, WAV, MP3, AIFF). `volume=` scales a line; `sx.sound(path)` plays a sound effect from
-the current moment without waiting for it, and `sx.Anim(..., audio="music.m4a")` lays a soundtrack under the whole
-video, all mixed into one audio track on export.
+`ffmpeg` reads works (M4A, WAV, MP3, AIFF). `volume=` scales a line. Sound effects and a music bed are added the
+same way and mixed with the narration; see [Sound effects and music](/docs/guide/explainer-video/sound-and-music).
 
 ## Background
 
 <Background>
 
 In an explainer video the narration sets the timing. This section shows how a narration block advances the
-clock, how long a draft line lasts, and how narration, sounds and music are mixed into one soundtrack.
+clock and how long a draft line lasts; how the clips are mixed is explained in
+[Sound effects and music](/docs/guide/explainer-video/sound-and-music#background).
 
 ### Time is decided by the words
 
@@ -115,27 +115,6 @@ so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. Th
 replace it with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
 because the clock is computed from the audio, not written by hand.
 
-### Mixing the soundtrack
-
-Every clip (a narration line, a sound effect, the music bed) has a start time $t_s$ on the clock, a volume $g$ and an
-offset into its file. On export each clip is resampled to 48 kHz stereo, delayed by $t_s$ (rounded to the
-millisecond), scaled by $g$, and all clips are summed sample by sample:
-
-$$
-y[n] = \sum_{c} g_c\, x_c\big[n - 48\,\operatorname{round}(1000\, t_{s,c})\big],
-$$
-
-where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
-muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
-out, with a note.
-
-<Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
-
-The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
-adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
-can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
-`volume` below 1.
-
 ### Trade-offs
 
 - **Speech decides the timing.** Because the clock waits for each line, the length of a video follows from its
@@ -143,13 +122,11 @@ can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ 
   sentence or splitting it.
 - **Draft lengths are estimates.** The system voice speaks at its own pace, so a real recording usually comes out
   longer or shorter; the animation adapts, but holds that looked right with the draft may need another look.
-- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
-  the narration stays clear, or prepare the music bed with the dips you want.
 
 </Background>
 
 ## See also
 
-- Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export) (`audio`)
-- [Captions](/docs/guide/explainer-video/captions) from the same text
+- Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export)
+- [Captions](/docs/guide/explainer-video/captions) from the same text, and [Sound effects and music](/docs/guide/explainer-video/sound-and-music)
 - [Explainer video overview](/docs/guide/explainer-video) for how the clock follows the narration

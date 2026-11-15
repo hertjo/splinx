@@ -157,3 +157,22 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-ui-canvas { font-weight: 400; font-style: italic; }
 .sx-ui-key { font-weight: 500; }
 .prose kbd.sx-kbd, kbd.sx-kbd { box-shadow: none; border: 1px solid var(--sx-line); border-bottom-width: 1px; color: var(--sx-ink); }
+
+/* home page: a gallery of results, and reading paths */
+.sx-lead p, .sx-lead { font-family: var(--sx-serif); font-size: 1.15rem; line-height: 1.65; color: var(--sx-ink); }
+.sx-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+.sx-tile { display: flex; flex-direction: column; border: 1px solid var(--sx-line); border-radius: 12px; overflow: hidden; background: var(--sx-card); color: var(--sx-ink); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.sx-tile:hover { border-color: color-mix(in srgb, var(--sx-accent) 45%, var(--sx-line)); box-shadow: 0 10px 28px -14px rgb(22 20 60 / 0.3); }
+.sx-tile-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; padding: 0.7rem; background: #fff; border-bottom: 1px solid var(--sx-line); }
+.sx-tile-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sx-tile-text { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.85rem 0.8rem; }
+.sx-tile-title { font-family: var(--sx-serif); font-size: 1.02rem; line-height: 1.3; }
+.sx-tile-note { font-size: 0.82rem; line-height: 1.45; color: var(--sx-dim); }
+@media (min-width: 900px) { .sx-tile-wide { grid-column: span 2; } .sx-tile-wide .sx-tile-frame { aspect-ratio: auto; flex: 1; } }
+.sx-paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin: 1.25rem 0 2rem; }
+.sx-path { padding: 0.9rem 1.05rem 0.4rem; border: 1px solid var(--sx-line); border-radius: 12px; background: var(--sx-paper); }
+.sx-path-title { font-family: var(--sx-serif); font-size: 1.08rem; color: var(--sx-ink); margin-bottom: 0.35rem; }
+.sx-path-body ol { margin: 0 0 0.6rem; padding-left: 1.15rem; list-style: decimal; font-size: 0.9rem; line-height: 1.55; color: var(--sx-dim); }
+.sx-path-body li { margin: 0.15rem 0; }
+.sx-path-body a { color: var(--sx-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--sx-accent) 40%, transparent); text-underline-offset: 2px; }
+.sx-path-body a:hover { color: var(--sx-accent-strong); }

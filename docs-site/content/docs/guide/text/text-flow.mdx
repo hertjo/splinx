@@ -1,0 +1,63 @@
+---
+title: "Threading and text wrap"
+description: "Flow one story through several frames, in columns or across panels, and let area type break around a picture, a diagram or an equation placed over it."
+---
+
+A methods paragraph in a poster column, a two-column note beside a figure, a caption set around an inset: these are
+longer texts whose shape is decided by the layout rather than by the words. Threading links area-type frames so a
+single story fills them in order, and text wrap makes an object push the lines of area type below it aside. Both keep
+the text one editable story, so an edit near the start re-flows everything after it.
+
+## Thread text between frames
+
+A long caption or a two-column note can flow from one frame into the next.
+
+<Steps>
+<Step>
+Make the frames: area type for the first, and further area type or closed paths for the rest.
+</Step>
+<Step>
+Select them all in reading order (the stacking order decides the sequence): <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click each frame</Ui></Click>
+</Step>
+<Step>
+Thread them: <Click><Ui kind="menu">Type</Ui><Ui>Threaded Text</Ui><Ui>Create</Ui></Click>. Closed paths become frames, and the text flows on when the first frame is full.
+</Step>
+</Steps>
+
+**Release Selection** takes the selected frames out of a thread and lets the story flow through the others;
+**Remove Threading** breaks the thread and leaves each frame with the text it shows. The lines between threaded
+frames can be hidden with <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads</Ui></Click> (<Kbd>⇧⌘Y</Kbd>).
+
+## Wrap text around objects
+
+Area type can flow around a picture, a diagram or an equation placed over a text column, the way a journal page sets
+text round a figure.
+
+<Steps>
+<Step>
+Put the object above the area type, in the same layer: the wrap only affects text below it in the stacking order.
+</Step>
+<Step>
+Select the object and choose <Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Make</Ui></Click>. The lines
+of the area type below it now break around its shape, keeping 6 pt away from it.
+</Step>
+<Step>
+Change the gap or turn the wrap inside out (text only inside the shape) with
+<Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Text Wrap Options…</Ui></Click>.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Release</Ui></Click> stops the selected objects from pushing
+text away; the text flows back under them. Point type and type on a path never wrap.
+
+<PyExample file="text-text-flow" title="A story threaded through two columns, wrapped around a disc" alt="Two columns of a methods paragraph: the text fills the left column, continues at the top of the right one, and breaks around a pale blue disc placed over the right column" />
+
+The example creates both frames with `text.create` and an `area`, threads them with `text.thread.create` and wraps
+the text with `object.textWrap.make` (`offset` is the gap in points; `invert=True` keeps text inside the shape).
+
+## See also
+
+- [Point, area and path type](/docs/guide/text/type) for making the frames.
+- [Character and paragraph styles](/docs/guide/text/styles) for tabs, indents and hyphenation in a threaded story.
+- Command reference: [text](/docs/reference/commands/text) (`text.thread.create`, `text.thread.remove`) and
+  [object](/docs/reference/commands/object) (`object.textWrap.make`).

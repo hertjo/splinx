@@ -3,7 +3,9 @@
   "pages": [
     "placing-and-links",
     "masks",
-    "image-trace"
+    "image-trace",
+    "halftone-and-mosaic",
+    "rasterizing"
   ],
   "icon": "dt-image"
 }

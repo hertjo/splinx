@@ -2,6 +2,7 @@
   "title": "Animation",
   "pages": [
     "timeline",
+    "easing",
     "motion",
     "scripted-animation",
     "export-video"

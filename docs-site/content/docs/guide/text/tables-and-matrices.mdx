@@ -1,0 +1,64 @@
+---
+title: "Tables and matrices"
+description: "Tables of values and LaTeX matrices set in the figure's fonts, with header rules, highlighted rows and cells, and entries that can be coloured, marked or animated one by one."
+---
+
+A figure often carries a few numbers that belong next to the picture rather than in the paper's text: the fitted
+parameters of a curve, the conditions of each panel, a transformation written as a matrix. Splinx sets these with
+the same LaTeX as the axis labels, so units, symbols and digits match the rest of the figure. Tables and matrices
+are made from a figure script; every row, cell and highlight is a drawing of its own that can be coloured,
+outlined or animated.
+
+## A table of values
+
+`sx.Table(rows, x, y, size, col_labels=…, row_labels=…, lines=…)` sets the rows with their top-left corner at
+`(x, y)`. Entries are numbers (formatted with `fmt`, `"{:g}"` by default) or LaTeX strings; columns are as wide as
+their widest entry, with `pad` points around each.
+
+| `lines=` | Draws |
+|---|---|
+| `"inner"` | lines between all cells (the default) |
+| `"all"` | the inner lines and a box around the table |
+| `"header"` | a rule under the column labels and beside the row labels, the usual style in papers |
+| `"none"` | no lines |
+
+The table itself is a drawing function: `T()` draws all of it, `T.grid()` only its lines, `T.cells()` every entry.
+`T.highlight_row(i)`, `T.highlight_column(j)` and `T.highlight(i, j)` return coloured plates, and `T.outline(i, j)`
+a box around one cell; draw them before the table so they sit behind it. `font="…"` sets the entries in a plain
+font instead of LaTeX.
+
+<Steps>
+<Step>
+Open the Script panel: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>.
+</Step>
+<Step>
+Paste the example and run it with <Click><Ui icon="play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Select a cell on the canvas and use
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Show Source Line</Ui></Click> (<Kbd>⌥⌘L</Kbd>)
+to find the line that drew it.
+</Step>
+</Steps>
+
+<PyExample file="text-tables-and-matrices" title="A table of fitted values and a rotation matrix" alt="Left, a table of three fitted parameters with value, error and unit columns, a rule under the header and the omega d row on a violet plate; right, the matrix 0, minus 1; 1, 0 in square brackets with the minus 1 in orange" />
+
+## Matrices
+
+`sx.matrix(rows, x, y, size, brackets="[")` typesets a matrix in LaTeX and returns its width. `brackets` is `"["`,
+`"("`, `"|"`, `"||"`, `"{"` or `""`. Each entry is tagged by its position, so `sx.entry(M, i, j)` gives the
+glyphs of one entry as a drawing, to circle or move it, and a transform from one matrix to another carries each
+entry to the entry in the same place. `colors={"-1": "#E8590C"}` colours every occurrence of a LaTeX part, as for
+any [equation](/docs/guide/text/equations).
+
+## In animations
+
+Because each cell and entry is its own drawing, a table can be built up row by row, and a matrix can turn into
+another with its entries moving to their new places. See
+[Animation from scripts](/docs/guide/animation/scripted-animation) for `sx.play` and the transitions that do this.
+
+## See also
+
+- [Annotations and equations](/docs/guide/science-figures/annotations-and-equations), where a table of fitted values
+  sits beside the plot it describes.
+- Python: [`splinx.plot.tables`](/docs/python/plots/plot-tables) (`Table`, `matrix`, `entry`).

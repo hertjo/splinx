@@ -1,6 +1,6 @@
 ---
 title: "The deck view"
-description: "Making a lecture deck from LaTeX and figure scripts, opening it in the app, moving through its slides and editing one on the spot."
+description: "Opening a built lecture deck in the app, moving through its slides, playing its animations and editing a slide on the spot."
 ---
 
 The Deck view shows a built lecture deck as slides: a strip of thumbnails at the left, the current slide large,
@@ -10,17 +10,8 @@ opens the right source when you want to change something.
 
 <Clip name="guide-decks-deck-view" caption="Going to an animation slide from the strip (it plays to its first stop), on with › to the next stop, then to a slide of theorem cards." />
 
-## Make a deck
-
-A deck is made from Python. `sx.deck.new` writes a folder from the lecture template (title slide, header band,
-fonts, footer, slide numbers, palette) with your frames in `main.tex`; `sx.deck.build` compiles it with tectonic
-into `build/<slug>.pdf`. Figures drawn while the deck's palette is in use (`sx.deck.use`) take its colours.
-
-<PyExample file="decks-deck-view" title="A deck with one figure slide, built to PDF" alt="The title slide of the built deck: Diffusion on a lattice, A. Researcher, on the default dark palette" />
-
-The picture is the deck's first page. Frames can also be added to an existing deck with `sx.deck.add_frame`
-(text, bullet points, a figure) and `sx.deck.add_animation` (an animation script, rendered with one overlay per
-`sx.slide`). From a terminal the same build is `python -m splinx deck build <folder>`.
+A deck is made from Python, from the lecture template; [Building a deck](/docs/guide/decks/building-a-deck) shows how
+to make one, add frames and build it to the PDF this view opens.
 
 ## Open a deck
 
@@ -176,4 +167,4 @@ page.
 
 - [`splinx.deck`](/docs/python/decks/deck), [deck generator](/docs/python/decks/deck-generator),
   [frames](/docs/python/decks/deck-frames) and [build](/docs/python/decks/deck-builder)
-- [Presenting](/docs/guide/decks/presenting)
+- [Building a deck](/docs/guide/decks/building-a-deck) and [Presenting](/docs/guide/decks/presenting)

@@ -195,47 +195,10 @@ longer be edited as text.
 (`mode="onPath"`) or a frame (`mode="area"`). Scripts that only need words drawn as outlines, for example in an
 animation, can use `sx.text` instead, which lays the text out with the same engine and returns glyph shapes.
 
-## Thread text between frames
+## Threading and text wrap
 
-A long caption or a two-column note can flow from one frame into the next.
-
-<Steps>
-<Step>
-Make the frames: area type for the first, and further area type or closed paths for the rest.
-</Step>
-<Step>
-Select them all in reading order (the stacking order decides the sequence): <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click each frame</Ui></Click>
-</Step>
-<Step>
-Thread them: <Click><Ui kind="menu">Type</Ui><Ui>Threaded Text</Ui><Ui>Create</Ui></Click>. Closed paths become frames, and the text flows on when the first frame is full.
-</Step>
-</Steps>
-
-**Release Selection** takes the selected frames out of a thread and lets the story flow through the others;
-**Remove Threading** breaks the thread and leaves each frame with the text it shows. The lines between threaded
-frames can be hidden with <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads</Ui></Click> (<Kbd>⇧⌘Y</Kbd>).
-
-## Wrap text around objects
-
-Area type can flow around a picture, a diagram or an equation placed over a text column, the way a journal page sets
-text round a figure.
-
-<Steps>
-<Step>
-Put the object above the area type, in the same layer: the wrap only affects text below it in the stacking order.
-</Step>
-<Step>
-Select the object and choose <Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Make</Ui></Click>. The lines
-of the area type below it now break around its shape, keeping 6 pt away from it.
-</Step>
-<Step>
-Change the gap or turn the wrap inside out (text only inside the shape) with
-<Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Text Wrap Options…</Ui></Click>.
-</Step>
-</Steps>
-
-<Click><Ui kind="menu">Object</Ui><Ui>Text Wrap</Ui><Ui>Release</Ui></Click> stops the selected objects from pushing
-text away; the text flows back under them. Point type and type on a path never wrap.
+Text that flows from one frame into the next, and area type that breaks around a picture placed over it, are
+described in [Threading and text wrap](/docs/guide/text/text-flow).
 
 ## Special characters, placeholder text and hidden characters
 

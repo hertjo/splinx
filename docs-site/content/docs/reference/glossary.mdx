@@ -1,0 +1,441 @@
+---
+title: "Glossary"
+description: "The terms used in Splinx and in this documentation, each with a short definition and the page that covers it."
+---
+
+The terms below are the ones you meet in the app, in scripts and on these pages. Each has a short definition and a
+link to the page that explains it in full. Terms in **bold** inside a definition have entries of their own.
+
+## A
+
+**Anchor point.** A point on a path through which the path passes. A corner anchor joins two segments at an angle;
+a smooth anchor has two **Bézier handles** on one line, so the curve passes through without a kink.
+[The pen and curves](/docs/guide/drawing/pen-and-curves#corner-and-smooth-points)
+
+**Appearance.** The stack of fills, strokes and **live effects** an object is painted with, in order. An object can
+have several fills and strokes, each with its own opacity and effects, edited in the Appearance panel.
+[Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke#several-fills-and-strokes)
+
+**Area type.** Text that flows inside a frame and wraps at its edges, for captions and paragraphs. Compare **point
+type**. [Point, area and path type](/docs/guide/text/type#make-area-type)
+
+**Artboard.** A page inside a document: the region that is exported or printed. A document can hold several
+artboards, for the panels of a figure, the slides of a talk or the pages of a poster set.
+[Artboards, guides and grids](/docs/guide/arranging/artboards)
+
+## B
+
+**Beat.** One step of an explainer video: a line of narration together with the animation it accompanies. Beats
+are grouped into **segments** and scenes. [Narration](/docs/guide/explainer-video/narration)
+
+**Bézier curve.** The curve every path is made of: a cubic polynomial between two **anchor points**, shaped by two
+control points, the **Bézier handles**. A cubic segment from $P_0$ to $P_3$ is
+$B(t) = (1-t)^3 P_0 + 3(1-t)^2 t\,P_1 + 3(1-t)t^2 P_2 + t^3 P_3$ for $t \in [0, 1]$.
+[The pen and curves](/docs/guide/drawing/pen-and-curves)
+
+**Bézier handle.** A control point attached to an anchor that sets the direction in which the curve leaves the
+anchor and how far it keeps that direction. Dragging with the Pen draws an anchor with two handles.
+[The pen and curves](/docs/guide/drawing/pen-and-curves#editing-anchors)
+
+**Blend.** A live series of in-between shapes and colours from one object to another, in even steps along a spine.
+[Blends and repeats](/docs/guide/drawing/blends-and-repeats)
+
+**Blend mode.** The rule by which an object's colour combines with the colours beneath it, such as Multiply,
+Screen or Overlay; Normal simply covers them.
+[Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects#opacity-and-blend-modes)
+
+**Bleed.** Artwork that extends past the trim edge of a page, so that no white edge shows when the printed sheet is
+cut slightly off the line. Set in the document and in the print and PDF dialogs.
+[Print](/docs/guide/files-and-export/print#marks-and-bleed)
+
+**Bounding volume hierarchy (BVH).** A tree of nested boxes around a 3D scene's triangles. A ray tests a box before
+the triangles in it, so finding what it hits costs a number of tests that grows with the logarithm of the triangle
+count rather than with the count itself. [Ray tracing](/docs/guide/3d/ray-tracing)
+
+**Brush.** A stroke style that paints a path with artwork, a calligraphic nib or scattered copies of a shape
+instead of a plain line. [Pencil and brushes](/docs/guide/drawing/pencil-and-brushes)
+
+## C
+
+**Caption cue.** One timed piece of caption text: the words shown and the interval they are on screen, cut from
+the narration. Cues are burnt into the frames or written as SubRip or WebVTT files.
+[Captions](/docs/guide/explainer-video/captions)
+
+**Character style.** A named set of type attributes (font, size, colour, tracking) applied to selected characters.
+Redefining the style changes every text that uses it. Compare **paragraph style**.
+[Character and paragraph styles](/docs/guide/text/styles)
+
+**CIE Lab.** A colour space built to follow perception: $L^{*}$ is lightness, $a^{*}$ runs from green to red and
+$b^{*}$ from blue to yellow. Distances in Lab ($\Delta E$) are used to find the nearest colour in a library.
+[Colour and look](/docs/guide/colour-and-look)
+
+**Clipping mask.** An object whose outline cuts the objects below it in a group: only what lies inside the outline
+shows. Made with <Kbd>⌘7</Kbd>. [Masks](/docs/guide/images/masks#make-a-clipping-mask)
+
+**CMYK.** The four process inks of colour printing: cyan, magenta, yellow and black. A document in CMYK colour mode
+keeps its colours as ink percentages. [Document setup](/docs/guide/files-and-export/document-setup#colour-mode-and-colour-management)
+
+**Colour theme.** A small set of related colours, chosen by a harmony rule on the hue circle or from a library, used
+to colour a figure consistently. [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes#colour-themes-and-the-colour-guide)
+
+**Command palette.** A search field that finds and runs any menu item, tool, panel or command by name
+(<Kbd>⇧⌘/</Kbd>). [The command palette](/docs/guide/workspace/command-palette)
+
+**Compound path.** Several subpaths treated as one object with one fill, so that inner shapes can cut holes in outer
+ones, as in the letter O. Which regions are filled depends on the **winding rule**.
+[Combining shapes](/docs/guide/drawing/combining-shapes#compound-paths)
+
+**Contextual task bar.** The small bar near the selection that offers the next likely actions for what is selected.
+[Tools and bars](/docs/guide/workspace/tools-and-bars#the-contextual-task-bar)
+
+**Control bar.** A bar across the top of the window, in the Classic layout, with the options of the selection and
+the current tool. [Tools and bars](/docs/guide/workspace/tools-and-bars#the-control-bar)
+
+**Control protocol.** The JSON interface through which another program drives a running Splinx: it sends commands,
+alone or in batches, and receives their results. [Control protocol](/docs/automate/control-protocol)
+
+## D
+
+**Data Recovery.** The copies of documents with unsaved changes that Splinx writes in the background, offered back
+after a crash in the **Recover Documents** dialog. [Data recovery](/docs/guide/files-and-export/data-recovery)
+
+**Deck.** A lecture or talk in a folder: slides written in LaTeX, figures and animations as Python scripts, and a
+build that turns them into a presentation PDF, a **handout** and a **web deck**.
+[Building a deck](/docs/guide/decks/building-a-deck)
+
+**Deck palette.** The named colour roles of a deck (background, text, key words, accent, header band, figure series),
+derived in **OKLab** and checked for contrast. [Palettes and contrast](/docs/guide/decks/palettes-and-contrast)
+
+**Denoiser.** A filter that removes the remaining grain from a ray-traced image while keeping edges sharp, so a
+render looks clean after fewer samples. [Ray tracing](/docs/guide/3d/ray-tracing#on-the-canvas-and-in-exports)
+
+**Document colour mode.** Whether a document keeps its colours in RGB or in **CMYK**. It is chosen when the document
+is made and can be switched later. [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes#document-colour-mode)
+
+**Draft voice.** The computer's own voice reading a narration line, used to time an explainer video before the
+line is recorded. A recording replaces it without retiming anything.
+[Narration](/docs/guide/explainer-video/narration#the-draft-voice)
+
+## E
+
+**Easing.** How a value moves between two **keyframes**: evenly, or starting slowly, ending slowly, or overshooting.
+An ease is a curve that maps the fraction of time passed to the fraction of the change made.
+[Easing](/docs/guide/animation/easing)
+
+**Effective resolution.** The resolution of a placed image at the size it is shown: $n$ pixels across a width of $w$
+points give $72\,n / w$ pixels per inch. Scaling an image up lowers it.
+[Placing and links](/docs/guide/images/placing-and-links)
+
+**Embedded image.** An image whose pixels are stored inside the document. Compare **linked image**.
+[Placing and links](/docs/guide/images/placing-and-links#update-relink-and-embed)
+
+**Extrude.** Turning a flat shape into a solid by pushing it along a depth, optionally with a bevel on its edges.
+[Solids and booleans](/docs/guide/3d/solids#make-a-solid)
+
+## F
+
+**Figure script.** A Python script that draws a figure with the `splinx` package, run in the Script panel or from a
+terminal. Each run redraws the figure, so it can be rebuilt from new data at any time.
+[Science figures](/docs/guide/science-figures)
+
+**Flattener.** The step that removes transparency from artwork for formats and standards without it (PDF 1.3,
+PDF/X-1a, PDF/X-3), by splitting overlaps into opaque pieces and rasterising where necessary. Its presets set the
+balance between vectors and pixels. [Print](/docs/guide/files-and-export/print#separations-and-the-flattener)
+
+**Frame rate.** The number of frames an animation shows per second, such as 24, 30 or 60. A frame at time $t$ is
+frame number $\lfloor f\,t \rfloor$ at rate $f$. [Timeline and keyframes](/docs/guide/animation/timeline)
+
+## G
+
+**Gaussian splat.** A 3D scene, usually reconstructed from photographs, stored as millions of small, soft, coloured
+ellipsoids. Splinx places a capture as a live object whose camera can be orbited. [Gaussian splats](/docs/guide/3d/splats)
+
+**Global colour.** A swatch that objects refer to rather than copy: changing the swatch changes every object that
+uses it. [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes#global-and-spot-colours)
+
+**Glyph.** One shape in a font. A character may be drawn by different glyphs (a ligature, a small capital, an old-style
+figure), and the Glyphs panel inserts any glyph of a font. [OpenType and glyphs](/docs/guide/text/opentype-and-glyphs)
+
+**Gradient.** A fill or stroke whose colour changes smoothly between colour stops: linear, radial or freeform.
+[Gradients](/docs/guide/colour-and-look/gradients)
+
+**Gradient mesh.** A grid of curves over a shape with a colour at each point, blending smoothly between them, for
+shading that a linear or radial gradient cannot give. [Gradient mesh](/docs/guide/colour-and-look/gradient-mesh)
+
+**Graphic style.** A saved **appearance** that can be applied to other objects in one click, and updated in one
+place. [Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects#graphic-styles)
+
+**Group.** Objects combined so they are selected and moved together, while each keeps its own look.
+[Layers and groups](/docs/guide/arranging/layers#groups-and-stacking-order)
+
+## H
+
+**Handout.** The PDF of a deck with one page per frame, each animation shown at its last step, for printing or
+reading after the talk. [Handouts and exports](/docs/guide/decks/handouts-and-exports)
+
+**House style.** The fonts, sizes and colours the panel agent follows when it draws, kept in a file of its own so
+every figure it makes looks alike. [Agent setup](/docs/agent/setup)
+
+## I
+
+**Image Trace.** Turning a raster image into vector shapes: pixels grouped into regions of similar colour, their
+boundaries traced and fitted with **Bézier curves**. [Image trace](/docs/guide/images/image-trace)
+
+**Inflate.** Turning a flat shape into a rounded solid, as if it were blown up like a cushion.
+[Solids and booleans](/docs/guide/3d/solids#make-a-solid)
+
+**Insert gallery.** A collection of ready-made pieces (labels, arrows, braces, scale bars, legends, diagrams) to
+drop into a figure, which can hold pieces of your own. [The Insert gallery](/docs/guide/science-figures/insert-gallery)
+
+**Inspector.** The panel that shows the settings of whatever is selected, or of the document when nothing is.
+[Panels](/docs/guide/workspace/panels#the-inspector)
+
+**Instance.** One placement of a **symbol**. It carries its own position, size and rotation and refers to the
+symbol for its art. [Symbols](/docs/guide/drawing/symbols#placing-instances)
+
+**Isolation mode.** Editing one group or layer with everything else dimmed and locked.
+[Layers and groups](/docs/guide/arranging/layers)
+
+## K
+
+**Key object.** In aligning and distributing, the object the others are aligned to, which itself does not move.
+[Align and distribute](/docs/guide/arranging/align-and-distribute#what-to-align-to)
+
+**Keyframe.** A value set for a property at a moment on the Timeline. Between two keyframes the value is
+interpolated, shaped by the **easing**. [Timeline and keyframes](/docs/guide/animation/timeline#set-keyframes)
+
+## L
+
+**Label size.** The type size a document draws labels, legends, equations and inserted pieces at. It follows the
+artboard's size unless a paper preset sets it. [Preferences](/docs/guide/workspace/preferences#label-size)
+
+**Layer.** A level in the document's stacking order that holds objects, can be hidden, locked or kept from printing,
+and can contain sublayers. [Layers and groups](/docs/guide/arranging/layers)
+
+**Linear light.** Colour values proportional to the light a screen emits, as opposed to stored **sRGB** values.
+Light adds up in linear light, so lighting, ray tracing and tone mapping work in it.
+[Colour and look](/docs/guide/colour-and-look)
+
+**Linked image.** A placed image that refers to its file on disk, so the document stays small and updates when the
+file changes. The Links panel shows its status. [Placing and links](/docs/guide/images/placing-and-links#the-links-panel)
+
+**Live effect.** An effect (shadow, glow, blur, distortion, warp) applied through the Effect menu that changes how an
+object looks without changing its path, and can be edited or removed at any time.
+[Effect options](/docs/guide/colour-and-look/effects)
+
+**Live equation.** An equation whose LaTeX source is kept with it, so it can be edited and typeset again at any
+time. On the canvas and in exports it is vector outlines. [Equations and LaTeX](/docs/guide/text/equations)
+
+**Live Paint.** A way of colouring the regions and edges formed where paths cross, as on a colouring page, without
+first cutting them into separate shapes. [Combining shapes](/docs/guide/drawing/combining-shapes#live-paint)
+
+**Look.** A colour scheme for a whole figure (palette, background, ink), chosen on the Home screen or for a template;
+a figure can have light and dark versions. [Templates and looks](/docs/guide/science-figures/templates-and-looks)
+
+## M
+
+**Material.** How a 3D solid's surface reflects and transmits light: plastic, metal, glass, water or a preset such
+as chrome or frosted glass. [Materials and lights](/docs/guide/3d/materials-and-lights#choose-a-material)
+
+**MCP (Model Context Protocol).** An open protocol through which assistants and other programs call tools. Splinx's
+MCP server exposes its commands as tools, so such programs can draw and edit documents.
+[MCP](/docs/automate/mcp)
+
+**Morph.** An animation that turns one shape into another by pairing their subpaths and points and blending between
+them. [Motion and morphing](/docs/guide/animation/motion#morph-one-shape-into-another)
+
+**Motion path.** A path an object follows during an animation, at even speed along its length, optionally turning
+with it. [Motion and morphing](/docs/guide/animation/motion#follow-a-path-on-the-timeline)
+
+**Music bed.** A quiet soundtrack under a whole video, mixed with the **narration** and sound effects into one audio
+track. [Sound effects and music](/docs/guide/explainer-video/sound-and-music#add-a-music-bed)
+
+## N
+
+**Narration.** The spoken text of an explainer video, written line by line in the script around the animation it
+accompanies. [Narration](/docs/guide/explainer-video/narration)
+
+## O
+
+**Object mosaic.** An image turned into a grid of coloured rectangles, each the average colour of its tile.
+[Halftone and mosaic](/docs/guide/images/halftone-and-mosaic)
+
+**OKLab.** A perceptual colour space in which equal distances look like equal colour differences. Splinx mixes
+colours in animations and derives deck palettes in OKLab, so in-between colours keep an even lightness; OKLCh is the
+same space in lightness, chroma and hue. [Timeline and keyframes](/docs/guide/animation/timeline)
+
+**Opacity mask.** An object whose brightness sets the opacity of the artwork it masks: white shows the art, black
+hides it, greys make it partly transparent. [Masks](/docs/guide/images/masks#make-an-opacity-mask)
+
+**OpenType feature.** An option built into a font that substitutes or positions glyphs: ligatures, true fractions,
+small capitals, old-style or tabular figures. [OpenType and glyphs](/docs/guide/text/opentype-and-glyphs)
+
+**Outline mode.** A view that draws every path as a thin line without fill, stroke or effects, for seeing hidden
+shapes and for speed (<Kbd>⌘Y</Kbd>). [Viewing the canvas](/docs/guide/workspace/viewing)
+
+**Output intent.** The printing condition a PDF/X file is made for, given as an ICC profile or a registered
+condition name. [Save and export options](/docs/guide/files-and-export/format-options)
+
+**Overlay.** One step of a Beamer frame: a frame that reveals its content in three steps becomes three PDF pages. An
+animation slide has one overlay per **slide stop**. [The deck view](/docs/guide/decks/deck-view)
+
+**Overprint.** Printing an ink on top of the inks below it instead of knocking them out, so that the colours mix on
+paper. Overprint Preview shows the result on screen. [Print](/docs/guide/files-and-export/print)
+
+## P
+
+**Pack.** A collection of figure functions for one field, built on the core drawing library: the math pack, the
+chemistry pack, the physics and protein figures.
+[Mathematics and computer science](/docs/guide/science-figures/mathematics-and-computing#the-math-pack)
+
+**Panel agent.** The assistant in the Agent panel, which reads and changes your open documents through the app's own
+commands in response to plain-language requests. [Agent](/docs/agent)
+
+**Paragraph style.** A named set of paragraph attributes (alignment, indents, spacing, hyphenation) together with
+character attributes, applied to whole paragraphs. [Character and paragraph styles](/docs/guide/text/styles)
+
+**Parameters strip.** The sliders, checkboxes and choices a script declares, shown under its code in the Script
+panel; changing one runs the script again with the new value.
+[Script panel](/docs/automate/script-panel#parameters)
+
+**Path.** A sequence of **anchor points** joined by straight or curved segments, open or closed, that can be filled
+and stroked. Every vector shape is made of paths. [Editing paths](/docs/guide/drawing/paths)
+
+**Pathfinder.** Commands that combine overlapping shapes into new ones: unite, minus front, intersect, exclude,
+divide and others. [Combining shapes](/docs/guide/drawing/combining-shapes#pathfinder)
+
+**Pattern.** A tile of artwork repeated to fill a shape or along a stroke. [Fill and stroke](/docs/guide/colour-and-look/fill-and-stroke#patterns)
+
+**PDF/A.** A PDF standard for long-term archiving, with fonts embedded and nothing that depends on outside
+resources. [Export](/docs/guide/files-and-export/export#a-pdf-for-a-paper)
+
+**PDF/X.** A family of PDF standards for print exchange. PDF/X-1a allows only CMYK and spot colour and no
+transparency; PDF/X-3 allows colour-managed RGB; PDF/X-4 also keeps transparency. All embed their fonts.
+[Troubleshooting](/docs/get-started/troubleshooting#pdfx-refuses-transparency-or-rgb)
+
+**Perspective grid.** A one-, two- or three-point grid of lines meeting at **vanishing points**, on whose planes
+art is drawn and moved in perspective. [Perspective drawing](/docs/guide/3d/perspective)
+
+**Plugin.** A WebAssembly module that adds an object filter or a live effect to Splinx, running in a sandbox.
+[Plugins](/docs/automate/plugins)
+
+**Point type.** A single line of text that starts where you click and grows as you type, for labels and titles.
+Compare **area type**. [Point, area and path type](/docs/guide/text/type#place-point-type)
+
+**Preamble.** The LaTeX lines placed before an equation's source: the equation font, packages and your own macros.
+A new preamble makes every equation typeset again. [Equations and LaTeX](/docs/guide/text/equations)
+
+**Present mode.** Full-screen playback of a deck or of a script's animation, one slide stop per key press
+(<Kbd>F5</Kbd>). [Presenting](/docs/guide/decks/presenting)
+
+## R
+
+**Raster effects resolution.** The pixel density, in pixels per inch, at which effects that have no vector form
+(blurs, soft shadows, glows) and ray-traced solids are turned into images in exports. Set per document.
+[Rasterizing](/docs/guide/images/rasterizing)
+
+**Rasterize.** Replacing vector artwork by an embedded image of it at a chosen resolution.
+[Rasterizing](/docs/guide/images/rasterizing)
+
+**Ray tracing.** Rendering a 3D scene by following rays of light from the camera through each pixel into the scene,
+for real shadows, reflections and refraction. Splinx averages many random light paths per pixel.
+[Ray tracing](/docs/guide/3d/ray-tracing)
+
+**Recolor Artwork.** A dialog that changes all the colours of the selected artwork at once, for example to the
+colours of a **colour theme**. [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes#recolouring-artwork)
+
+**Revolve.** Turning a profile shape into a solid by spinning it around an axis, as on a lathe.
+[Solids and booleans](/docs/guide/3d/solids#make-a-solid)
+
+## S
+
+**Script panel.** The panel that edits and runs Python scripts against the open document, with a playback strip for
+animations and a **parameters strip** for sliders. [Script panel](/docs/automate/script-panel)
+
+**Segment.** A labelled stretch of a long animation's timeline, such as a scene or a step of a derivation, which
+the Script panel can jump to. [Long timelines](/docs/guide/explainer-video/long-timeline#scenes-and-segments)
+
+**Separations.** The single-ink plates a colour document is printed from, one per process or **spot colour**. The
+Separations Preview panel shows each. [Print](/docs/guide/files-and-export/print#separations-and-the-flattener)
+
+**Shape Builder.** A tool that merges or removes the regions of overlapping shapes by dragging across or clicking
+them. [Combining shapes](/docs/guide/drawing/combining-shapes#the-shape-builder)
+
+**Slice.** A rectangle marking part of the artwork to export as its own image, for web graphics.
+[Export](/docs/guide/files-and-export/export#assets-slices-and-css)
+
+**Slide stop.** A point in an animation script, marked with `sx.slide`, where a presentation waits for a key press.
+In a deck, each stop becomes one **overlay**. [Presenting](/docs/guide/decks/presenting#animations-live)
+
+**Solid.** A live 3D object made from a flat shape by **extruding**, **revolving** or **inflating** it, which stays
+editable as the shape it came from. [Solids and booleans](/docs/guide/3d/solids)
+
+**Spot colour.** A colour printed with a premixed ink of its own rather than mixed from CMYK, for exact brand
+colours or special inks. [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes#global-and-spot-colours)
+
+**sRGB.** The standard colour space of screens and the web. Its stored values are encoded so that equal steps look
+roughly even; the light they stand for is the **linear light** value. [Colour and look](/docs/guide/colour-and-look)
+
+**Studio and Classic.** The two built-in layouts of the window. Studio gives the figure most of the screen; Classic
+shows every tool and panel at once. [Studio and Classic](/docs/guide/workspace/studio-and-classic)
+
+**Subset (font).** A font embedded in a PDF with only the glyphs the document uses, which keeps the file small.
+[Save and export options](/docs/guide/files-and-export/format-options)
+
+**Swatch.** A named, saved colour, gradient or pattern in the Swatches panel.
+[Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes)
+
+**Symbol.** Art stored once in the document and placed as **instances**; editing the symbol updates every instance.
+[Symbols](/docs/guide/drawing/symbols)
+
+## T
+
+**Table.** Rows of numbers or LaTeX laid out with labels and lines, every cell a drawing of its own that can be
+highlighted or animated. [Tables and matrices](/docs/guide/text/tables-and-matrices)
+
+**Template.** A ready-made document to start from (a results plot, a multi-panel figure, a poster, a slide), or one
+saved from your own work. [Home and templates](/docs/get-started/home-and-templates)
+
+**Text threading.** Text that flows from one frame into the next when the first is full.
+[Text flow](/docs/guide/text/text-flow)
+
+**Text wrap.** Text in a frame flowing around an object placed over it.
+[Text flow](/docs/guide/text/text-flow)
+
+**Timeline.** The panel where the objects of a document are animated by **keyframes**, with a playhead, the length,
+frame rate and looping. [Timeline and keyframes](/docs/guide/animation/timeline)
+
+**Trim marks.** Short lines outside the page that show the printer where to cut. [Print](/docs/guide/files-and-export/print#marks-and-bleed)
+
+**Type on a path.** Text set along a curve, such as a label following an arc. [Point, area and path type](/docs/guide/text/type#put-type-on-a-path)
+
+## U
+
+**UV map.** The surface of a 3D solid cut into flat pieces, on which 2D art is placed to wrap it around the solid. A
+point $(u, v)$ of the flat layout corresponds to one point on the surface.
+[Materials and lights](/docs/guide/3d/materials-and-lights#map-art-onto-a-surface)
+
+## V
+
+**Vanishing point.** The point where lines that are parallel in space meet in a perspective drawing.
+[Perspective drawing](/docs/guide/3d/perspective)
+
+**Vector halftone.** Tones rendered as vector dots or lines whose size follows the tone, as on a printing press. A
+round dot in a cell of side $a$ covering the fraction $t$ has radius $r = a\sqrt{t/\pi}$.
+[Halftone and mosaic](/docs/guide/images/halftone-and-mosaic)
+
+## W
+
+**Web deck.** A deck built for a browser: vector SVG slides with each animation as a video, also written as one
+offline HTML file. [Handouts and exports](/docs/guide/decks/handouts-and-exports)
+
+**Width profile.** A stroke whose width varies along the path, set with width points.
+[Editing paths](/docs/guide/drawing/paths#width-profiles)
+
+**Winding rule.** The rule that decides which regions of a self-overlapping or **compound path** are inside. Count
+how many times the path winds around a point: under **nonzero** the point is inside when the count is not $0$;
+under **even-odd** it is inside when the number of crossings of a ray from the point is odd.
+[Panels](/docs/guide/workspace/panels)
+
+**Workspace.** A saved arrangement of the window: which bars, tools and panels are shown and where.
+[Studio and Classic](/docs/guide/workspace/studio-and-classic)

@@ -1,0 +1,16 @@
+{
+  "title": "Tutorials",
+  "icon": "map",
+  "root": true,
+  "description": "Complete projects, from first step to export.",
+  "pages": [
+    "index",
+    "paper-figure",
+    "lecture-deck",
+    "explainer-video",
+    "molecular-figure",
+    "specimen-from-splats",
+    "batch-figures",
+    "interactive-explainer"
+  ]
+}

@@ -1,0 +1,47 @@
+---
+title: "Tutorials"
+description: "Complete projects, each taken from its data or idea to the exported file: a paper figure, a lecture, an explainer video, a ray-traced molecule, a specimen from a splat capture, batch production and an interactive explainer."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The [Guide](/docs/guide) explains one feature at a time. The tutorials here put the features together: each one is
+a complete piece of work of the kind that ends up in a paper, a lecture or a video, done from the first step to the
+exported file. Every step leaves a result that is shown on the page.
+
+## Steps, scripts and click paths
+
+Each tutorial is a sequence of steps. A step adds one thing to the work of the step before it, explains why it is
+done that way, and shows the script for it together with the picture it draws. The pictures on these pages are
+rendered from those scripts every time the documentation is built, so the code always runs as printed.
+
+- **In Python**, each step's script is complete: copy it into a file, or into the
+  [Script panel](/docs/automate/script-panel), and run it. Later steps repeat the code of earlier ones, so any step
+  can be run on its own.
+- **In the app**, the steps that are done by hand give the click path, such as
+  <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>.
+- **Links** at each step lead to the guide and reference pages that explain the feature in full.
+
+The scripts make their own data, so no downloads are needed. Two tutorials use files that ship with the
+documentation: the structure of ubiquitin (PDB 1UBQ) and a Gaussian splat capture of a cluster fly by Dany Bittel
+(CC BY 4.0).
+
+## Projects
+
+The seven projects are independent of each other and can be read in any order.
+
+<Cards>
+  <Card title="A multi-panel paper figure" href="/docs/tutorials/paper-figure">Data in a CSV, three panels with bands, replicates, significance and an inset, a house style, the layout check and a PDF/X at journal width.</Card>
+  <Card title="A lecture deck" href="/docs/tutorials/lecture-deck">LaTeX equations, a figure built up across slides, an animated slide, presenting, and a handout and video of the talk.</Card>
+  <Card title="A 60-second explainer video" href="/docs/tutorials/explainer-video">Scenes on a long timeline, narration with the draft voice, captions, and export.</Card>
+  <Card title="A ray-traced molecular figure" href="/docs/tutorials/molecular-figure">A protein in 3D with materials, lights and depth of field, then labels and callouts.</Card>
+  <Card title="A specimen figure from a splat capture" href="/docs/tutorials/specimen-from-splats">A fly captured as Gaussian splats: views, a clean crop, a scale bar and labels.</Card>
+  <Card title="Forty figures from a folder" href="/docs/tutorials/batch-figures">Batch production from CSV files in one style, a contact sheet, and driving the app from outside.</Card>
+  <Card title="An interactive explainer" href="/docs/tutorials/interactive-explainer">A simulation with a slider, animated to show how a parameter changes the result.</Card>
+</Cards>
+
+## Requirements
+
+The tutorials assume Splinx and the Python package are installed (see [Install](/docs/get-started/install)) and
+that you have made [your first figure](/docs/get-started/first-figure). Each one names the guide pages worth
+reading first.

@@ -11,11 +11,29 @@ a derivation. Both play in the app and export to video for talks, lectures and s
 
 <Clip name="guide/animation-motion-morph" caption="A square morphing into a circle and then a star, from a Python script." />
 
+## Keyframes or a script
+
+Both routes play in the app, export to the same formats and ease their motion. Which suits an animation depends
+on where its motion comes from:
+
+| | Timeline keyframes | Animation script |
+|---|---|---|
+| made by | setting keys on objects in a document | Python in the Script panel |
+| suits | a few objects moved, faded or recoloured by hand | motion that follows equations, data or a derivation |
+| changes | drag a key, change an ease | edit a number and run again |
+| motion along paths | Follow Path | moving along paths, drawing strokes on, morphing shapes |
+| stops for a talk | none | `sx.slide` marks, one stop per press |
+| lives in | the `.splinx` document | the script, redrawn on every run |
+
+A figure drawn by hand can still be animated on the Timeline, and a scripted animation can be placed into a deck
+or an explainer video. [Easing](/docs/guide/animation/easing) applies to both.
+
 ## In this section
 
 <Cards>
-  <Card title="Timeline and keyframes" href="/docs/guide/animation/timeline">Keyframing any property</Card>
-  <Card title="Motion and morphing" href="/docs/guide/animation/motion">Moving along paths, drawing on strokes</Card>
-  <Card title="Animation from scripts" href="/docs/guide/animation/scripted-animation">Frames from Python (`splinx.anim`)</Card>
-  <Card title="Exporting video" href="/docs/guide/animation/export-video">MP4, GIF, WebP, image frames</Card>
+  <Card title="Timeline and keyframes" href="/docs/guide/animation/timeline">Keying position, rotation, scale, opacity, colours and effect values</Card>
+  <Card title="Easing" href="/docs/guide/animation/easing">Ease presets and custom curves on the Timeline, named eases in scripts</Card>
+  <Card title="Motion and morphing" href="/docs/guide/animation/motion">Moving along paths, drawing strokes on, morphing shapes, animated templates</Card>
+  <Card title="Animation from scripts" href="/docs/guide/animation/scripted-animation">Scenes of time and sequences of transitions in Python, live sliders</Card>
+  <Card title="Exporting video" href="/docs/guide/animation/export-video">MP4, GIF, WebP, transparent video and image frames</Card>
 </Cards>
