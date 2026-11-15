@@ -873,10 +873,11 @@ fn splats(app: &mut SplinxApp, ui: &mut Ui, n: &Node, index: usize, p: &Value) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"distance": v}})).ok();
     }
     row(app, ui, index, "Field of View", "fov", (num(p, "fov", 50.0), "°", 1.0));
-    if let Some(view) = p.get("captureView").filter(|v| v.is_object())
+    if p.get("captureView").is_some_and(Value::is_object)
         && widgets::flat_button(ui, tl!("Reset to Captured View"), 170.0)
             .on_hover_text(tl!("Back to the view the scene was placed with: where its photos were taken from"))
             .clicked()
+        && let Some(view) = splinx_effects::splat_reset_view(n)
     {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": view})).ok();
     }

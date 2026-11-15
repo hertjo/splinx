@@ -617,8 +617,11 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 })
                 .collect();
             let account = app.ui.agent.account();
-            // the latest entry, an answer, with the agent idle: its suggestions show
-            let suggest_at = rt.entries.len().checked_sub(1).filter(|&i| rt.busy.is_none() && matches!(rt.entries.get(i), Some(Entry::Agent { .. })));
+            // the latest entry, an answer (or the changes card after it), with the agent idle: its suggestions show
+            let (suggest_at, suggestions) = match view::suggestions(&rt.entries) {
+                Some((i, steps)) if rt.busy.is_none() => (Some(i), steps),
+                _ => (None, vec![]),
+            };
             let live = rt.busy.is_some();
             // the pictures turns made: found again only when the chat changes
             let sig = {
@@ -635,6 +638,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             }
             let mut env = md_view::Env {
                 suggest_at,
+                suggestions: &suggestions,
                 live,
                 media: &rt.media.1,
                 actions: &mut actions,
@@ -1008,31 +1012,39 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
             ui.memory_mut(|m| m.request_focus(input_id));
         }
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            working_dir_chip(app, ui);
-            context_button(app, ui);
-            super::point::button(app, ui);
-            let held = app.agent.chips.clone();
-            for c in held {
-                if held_chip(ui, c).clicked() {
-                    crate::menus::invoke(app, "agent.attach", json!({"what": c.id(), "on": false}));
-                }
+        // The buttons at the right take their room first; the folder and the chips get what is
+        // left, and the chips wrap onto another row rather than run under the buttons.
+        let row = ui.available_rect_before_wrap();
+        let mut right = ui.new_child(
+            egui::UiBuilder::new().max_rect(Rect::from_min_size(row.min, vec2(row.width(), 28.0))).layout(Layout::right_to_left(Align::Center)),
+        );
+        right.spacing_mut().item_spacing.x = 6.0;
+        let can_send = !app.agent.input.trim().is_empty() || !app.agent.files.is_empty();
+        if app.agent.busy.is_some() {
+            if stop_button(&mut right).clicked() {
+                crate::menus::invoke(app, "agent.stop", json!({}));
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let can_send = !app.agent.input.trim().is_empty() || !app.agent.files.is_empty();
-                if app.agent.busy.is_some() {
-                    if stop_button(ui).clicked() {
-                        crate::menus::invoke(app, "agent.stop", json!({}));
-                    }
-                } else if send_button(ui, can_send).clicked() && can_send {
-                    send = true;
-                }
-                super::voice::mic_button(app, ui);
-                super::meter::ring(app, ui);
-                super::voice::speak_button(app, ui);
-            });
-        });
+        } else if send_button(&mut right, can_send).clicked() && can_send {
+            send = true;
+        }
+        super::voice::mic_button(app, &mut right);
+        super::meter::ring(app, &mut right);
+        super::voice::speak_button(app, &mut right);
+        let buttons = right.min_rect();
+        let left_rect = Rect::from_min_max(row.min, egui::pos2((buttons.left() - 10.0).max(row.left()), row.top() + 28.0));
+        let mut left = ui.new_child(egui::UiBuilder::new().max_rect(left_rect).layout(Layout::left_to_right(Align::Center).with_main_wrap(true)));
+        left.spacing_mut().item_spacing = vec2(6.0, 4.0);
+        let held = app.agent.chips.clone();
+        let chips_w: f32 = held.iter().map(|c| held_chip_width(&left, *c) + 6.0).sum();
+        working_dir_chip(app, &mut left, chips_w);
+        context_button(app, &mut left);
+        super::point::button(app, &mut left);
+        for c in held {
+            if held_chip(&mut left, c).clicked() {
+                crate::menus::invoke(app, "agent.attach", json!({"what": c.id(), "on": false}));
+            }
+        }
+        ui.advance_cursor_after_rect(left.min_rect().union(buttons));
     });
     app.agent.input_rect = Some(shown.response.rect);
     app.agent.focused = ui.memory(|m| m.has_focus(input_id));
@@ -1134,11 +1146,16 @@ fn context_button(app: &mut SplinxApp, ui: &mut Ui) {
     });
 }
 
+/// The width of [`held_chip`] `c`.
+fn held_chip_width(ui: &Ui, c: super::canvas::Chip) -> f32 {
+    ui.painter().layout_no_wrap(format!("@{}", c.id()), egui::FontId::proportional(11.5), Color32::WHITE).size().x + 40.0
+}
+
 /// A chip the next message takes along; a click removes it.
 fn held_chip(ui: &mut Ui, c: super::canvas::Chip) -> egui::Response {
     let t = Tokens::get(ui.ctx());
     let g = ui.painter().layout_no_wrap(format!("@{}", c.id()), egui::FontId::proportional(11.5), t.accent);
-    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 40.0, 22.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(held_chip_width(ui, c), 22.0), Sense::click());
     ui.painter().rect_filled(r, CornerRadius::same(6), if resp.hovered() { t.hover } else { t.tool_active });
     icons::paint(ui, c.icon(), Rect::from_center_size(r.left_center() + vec2(11.0, 0.0), vec2(12.0, 12.0)), t.accent);
     ui.painter().galley(egui::pos2(r.left() + 20.0, r.center().y - g.size().y / 2.0), g, t.accent);
@@ -1156,13 +1173,15 @@ fn stop_button(ui: &mut Ui) -> egui::Response {
     resp.on_hover_text(tl!("Stop"))
 }
 
-/// The working folder as a chip; clicking it picks another one.
-fn working_dir_chip(app: &mut SplinxApp, ui: &mut Ui) {
+/// The working folder as a chip; clicking it picks another one. `after`: the width of the chips
+/// that follow it on the row.
+fn working_dir_chip(app: &mut SplinxApp, ui: &mut Ui, after: f32) {
     let t = Tokens::get(ui.ctx());
     let dir = super::working_dir(app);
     let short = super::short_dir(&dir);
-    // the room the row leaves it (the buttons on both sides take about 200 points): a shorter name, or the icon alone
-    let room = ui.available_width() - 200.0 - 26.0;
+    // the room the row leaves it (the context and point buttons take about 60 points, then the chips): a shorter
+    // name, or the icon alone
+    let room = ui.available_width() - 60.0 - after - 26.0;
     let chars = (room / 6.3).floor().clamp(0.0, 28.0) as usize;
     let label = if chars < 6 { String::new() } else { elide_start(&short, chars) };
     let galley = ui.painter().layout_no_wrap(label, egui::FontId::proportional(11.5), t.text_dim);
@@ -1240,6 +1259,42 @@ mod tests {
             }
         }
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
+    /// A turn that changed the document ends with its changes card: the answer's suggested next
+    /// steps show under the card.
+    #[test]
+    fn suggestions_show_under_the_changes_card() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        app.agent.push(Entry::User { text: "Make the line orange".into(), chips: vec![] });
+        app.agent.push(Entry::Agent { text: "Done: the line is orange.\n\n<!-- next: Add error bars | Export as PDF -->".into() });
+        app.agent.push(Entry::Changes { id: 1, docs: vec!["Untitled-1".into()], undone: false });
+        let mut texts = vec![];
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, f32)>) {
+                match s {
+                    egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos.y)),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            texts.clear();
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        let y = |label: &str| texts.iter().find(|(t, _)| t == label).map(|(_, y)| *y);
+        let chip = y("Add error bars").expect("the suggestions show");
+        let card = y("Compare").expect("the changes card shows");
+        assert!(chip > card, "under the card: {chip} vs {card}");
     }
 
     /// An answer's text is selected by dragging across it, and Copy (⌘C, or Edit › Copy) copies that text rather
@@ -1629,5 +1684,46 @@ mod tests {
         times.drain(..20);
         times.sort_by(|a, b| a.total_cmp(b));
         println!("long chat (1500 entries, all expanded): median frame {:.2} ms, worst {:.2} ms", times[times.len() / 2], times[times.len() - 1]);
+    }
+
+    /// At the panel's default width, the context chips stay clear of the buttons at the right
+    /// (speaker, meter ring, microphone, send): they wrap onto a row of their own.
+    #[test]
+    fn context_chips_stay_clear_of_the_buttons() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 40, "height": 30})).unwrap();
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        for what in ["selection", "document"] {
+            crate::menus::invoke(&mut app, "agent.attach", json!({"what": what}));
+        }
+        assert_eq!(app.agent.chips.len(), 2);
+        let mut texts = vec![];
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
+                match s {
+                    egui::Shape::Text(t) => out.push((t.galley.text().to_string(), Rect::from_min_size(t.pos, t.galley.size()))),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            texts.clear();
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        let input = app.agent.input_rect.expect("the composer");
+        // speaker 26 + meter 22 + microphone 28 + send 28, 6 apart, inside the composer's margin
+        let buttons_left = input.right() - 12.0 - (26.0 + 22.0 + 28.0 + 28.0 + 18.0);
+        for chip in ["@selection", "@document"] {
+            let r = texts.iter().find(|(t, _)| t == chip).map(|(_, r)| *r).unwrap_or_else(|| panic!("{chip} shows"));
+            assert!(r.right() + 14.0 < buttons_left, "{chip} at {r:?}, the buttons from {buttons_left}");
+        }
     }
 }
