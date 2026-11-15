@@ -618,7 +618,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTUwMjAzNTlaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNTAyMDM1OVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTVUMDI6MDM6NTkrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE1VDAyOjAzOjU5KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+YkdhNjhIMjhFQzhaZjE4Y1g3TWRZdz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPmJHYTY4SDI4RUM4WmYxOGNYN01kWXc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoYkdhNjhIMjhFQzhaZjE4Y1g3TWRZdz09KShiR2E2OEgyOEVDOFpmMThjWDdNZFl3PT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTUwMjA3MjJaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNTAyMDcyMlopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTVUMDI6MDc6MjIrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE1VDAyOjA3OjIyKzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+UW9Ubjc1aEhwcTlUZ3pHOHY2RWJrUT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPlFvVG43NWhIcHE5VGd6Rzh2NkVia1E9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoUW9Ubjc1aEhwcTlUZ3pHOHY2RWJrUT09KShRb1RuNzVoSHBxOVRnekc4djZFYmtRPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -700,18 +700,18 @@
   "ok": true,
   "picture": false,
   "result": {
-   "deltaE": 2.9474096298217773,
+   "deltaE": 2.9474,
    "hex": "#1eaaf3",
    "lab": [
-    65.387939453125,
-    -16.316801071166992,
-    -47.116600036621094
+    65.3879,
+    -16.3168,
+    -47.1166
    ],
    "model": "cmyk",
    "outOfGamut": true,
    "values": [
-    0.6747747659683228,
-    0.12095153331756592,
+    0.6748,
+    0.121,
     0.0,
     0.0
    ]
@@ -725,12 +725,12 @@
    "outOfGamut": [
     {
      "count": 1,
-     "deltaE": 19.205482482910156,
+     "deltaE": 19.2055,
      "hex": "#00ff00"
     },
     {
      "count": 1,
-     "deltaE": 11.873770713806152,
+     "deltaE": 11.8738,
      "hex": "#3b5bdb"
     }
    ]
@@ -781,8 +781,8 @@
      "name": "Cyan",
      "rgb": [
       0.0,
-      0.6452921032905579,
-      0.9461889863014221
+      0.6453,
+      0.9462
      ],
      "spot": false,
      "visible": true
@@ -790,9 +790,9 @@
     {
      "name": "Magenta",
      "rgb": [
-      0.9221689701080322,
-      0.04168621450662613,
-      0.5343440175056458
+      0.9222,
+      0.0417,
+      0.5343
      ],
      "spot": false,
      "visible": true
@@ -801,7 +801,7 @@
      "name": "Yellow",
      "rgb": [
       1.0,
-      0.9533849358558655,
+      0.9534,
       0.0
      ],
      "spot": false,
@@ -810,9 +810,9 @@
     {
      "name": "Black",
      "rgb": [
-      0.20355457067489624,
-      0.1987244188785553,
-      0.20198404788970947
+      0.2036,
+      0.1987,
+      0.202
      ],
      "spot": false,
      "visible": true
@@ -820,9 +820,9 @@
     {
      "name": "Brand spot",
      "rgb": [
-      0.11644645780324936,
-      0.36208730936050415,
-      0.663262128829956
+      0.1164,
+      0.3621,
+      0.6633
      ],
      "spot": true,
      "visible": true
@@ -929,7 +929,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 230,
+   "bytes": "…",
    "images": [],
    "path": "/tmp/sx-docs-shapes.css",
    "rules": 2,
@@ -1009,7 +1009,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 17910,
+   "bytes": "…",
    "format": "jpg",
    "path": "/tmp/sx-docs-shapes.jpg",
    "warnings": []
@@ -1019,7 +1019,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 8027,
+   "bytes": "…",
    "format": "dxf",
    "path": "/tmp/sx-docs-shapes.dxf",
    "warnings": []
@@ -1029,7 +1029,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 6187,
+   "bytes": "…",
    "format": "eps",
    "path": "/tmp/sx-docs-shapes.eps",
    "warnings": []
@@ -1039,7 +1039,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 18556,
+   "bytes": "…",
    "height": 833,
    "path": "/tmp/sx-docs-slide.png",
    "width": 1333
@@ -1059,7 +1059,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 1552,
+   "bytes": "…",
    "files": [
     "/tmp/sx-docs-shapes.gif"
    ],
@@ -1072,11 +1072,11 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 2928,
+   "bytes": "…",
    "format": "jpg",
    "height": 200,
    "kbps": 56.6,
-   "seconds": 0.4138515901060071,
+   "seconds": 0.4139,
    "slices": 1,
    "width": 320
   }
@@ -1085,7 +1085,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 123353,
+   "bytes": "…",
    "path": "/tmp/sx-docs-shapes.pdf",
    "warnings": []
   }
@@ -1100,7 +1100,7 @@
     81.0,
     81.0
    ],
-   "bytes": 4709,
+   "bytes": "…",
    "format": "png",
    "path": "/tmp/sx-docs-circle.png",
    "warnings": []
@@ -2919,10 +2919,10 @@
         "kind": "fill",
         "paint": {
          "color": {
-          "b": 0.3921568691730499,
-          "g": 0.0784313753247261,
+          "b": 0.3922,
+          "g": 0.0784,
           "model": "rgb",
-          "r": 0.10588235408067703
+          "r": 0.1059
          },
          "type": "solid"
         }
@@ -2953,10 +2953,10 @@
         "kind": "fill",
         "paint": {
          "color": {
-          "b": 0.23137255012989044,
-          "g": 0.6901960968971252,
+          "b": 0.2314,
+          "g": 0.6902,
           "model": "rgb",
-          "r": 0.9843137264251709
+          "r": 0.9843
          },
          "type": "solid"
         }
@@ -2965,10 +2965,10 @@
         "kind": "stroke",
         "paint": {
          "color": {
-          "b": 0.1411764770746231,
-          "g": 0.3529411852359772,
+          "b": 0.1412,
+          "g": 0.3529,
           "model": "rgb",
-          "r": 0.9450980424880981
+          "r": 0.9451
          },
          "type": "solid"
         },
@@ -2999,10 +2999,10 @@
            "kind": "fill",
            "paint": {
             "color": {
-             "b": 0.8588235378265381,
-             "g": 0.35686275362968445,
+             "b": 0.8588,
+             "g": 0.3569,
              "model": "rgb",
-             "r": 0.23137255012989044
+             "r": 0.2314
             },
             "type": "solid"
            }
@@ -3086,10 +3086,10 @@
            "kind": "fill",
            "paint": {
             "color": {
-             "b": 0.9529411792755127,
-             "g": 0.6666666865348816,
+             "b": 0.9529,
+             "g": 0.6667,
              "model": "rgb",
-             "r": 0.11764705926179886
+             "r": 0.1176
             },
             "type": "solid"
            }
@@ -3135,12 +3135,12 @@
              {
               "in": [
                180.0,
-               112.09138999323174
+               112.0914
               ],
               "kind": "Smooth",
               "out": [
                180.0,
-               67.90861000676826
+               67.9086
               ],
               "p": [
                180.0,
@@ -3149,12 +3149,12 @@
              },
              {
               "in": [
-               197.90861000676824,
+               197.9086,
                50.0
               ],
               "kind": "Smooth",
               "out": [
-               242.09138999323176,
+               242.0914,
                50.0
               ],
               "p": [
@@ -3165,12 +3165,12 @@
              {
               "in": [
                260.0,
-               67.90861000676826
+               67.9086
               ],
               "kind": "Smooth",
               "out": [
                260.0,
-               112.09138999323174
+               112.0914
               ],
               "p": [
                260.0,
@@ -3179,12 +3179,12 @@
              },
              {
               "in": [
-               242.09138999323176,
+               242.0914,
                130.0
               ],
               "kind": "Smooth",
               "out": [
-               197.90861000676824,
+               197.9086,
                130.0
               ],
               "p": [
@@ -3217,7 +3217,7 @@
     "copyrightNotice": "",
     "copyrightStatus": "unknown",
     "copyrightUrl": "",
-    "created": 1794708239,
+    "created": "…",
     "description": "",
     "keywords": [],
     "modified": null,
@@ -3234,7 +3234,7 @@
        "name": "K=90",
        "paint": {
         "color": {
-         "k": 0.8999999761581421,
+         "k": 0.9,
          "model": "gray"
         },
         "type": "solid"
@@ -3246,7 +3246,7 @@
        "name": "K=80",
        "paint": {
         "color": {
-         "k": 0.800000011920929,
+         "k": 0.8,
          "model": "gray"
         },
         "type": "solid"
@@ -3258,7 +3258,7 @@
        "name": "K=70",
        "paint": {
         "color": {
-         "k": 0.699999988079071,
+         "k": 0.7,
          "model": "gray"
         },
         "type": "solid"
@@ -3270,7 +3270,7 @@
        "name": "K=60",
        "paint": {
         "color": {
-         "k": 0.6000000238418579,
+         "k": 0.6,
          "model": "gray"
         },
         "type": "solid"
@@ -3294,7 +3294,7 @@
        "name": "K=40",
        "paint": {
         "color": {
-         "k": 0.4000000059604645,
+         "k": 0.4,
          "model": "gray"
         },
         "type": "solid"
@@ -3306,7 +3306,7 @@
        "name": "K=30",
        "paint": {
         "color": {
-         "k": 0.30000001192092896,
+         "k": 0.3,
          "model": "gray"
         },
         "type": "solid"
@@ -3318,7 +3318,7 @@
        "name": "K=20",
        "paint": {
         "color": {
-         "k": 0.20000000298023224,
+         "k": 0.2,
          "model": "gray"
         },
         "type": "solid"
@@ -3330,7 +3330,7 @@
        "name": "K=10",
        "paint": {
         "color": {
-         "k": 0.10000000149011612,
+         "k": 0.1,
          "model": "gray"
         },
         "type": "solid"
@@ -3347,8 +3347,8 @@
        "name": "Bright Red",
        "paint": {
         "color": {
-         "b": 0.14509804546833038,
-         "g": 0.11372549086809158,
+         "b": 0.1451,
+         "g": 0.1137,
          "model": "rgb",
          "r": 1.0
         },
@@ -3362,7 +3362,7 @@
        "paint": {
         "color": {
          "b": 0.0,
-         "g": 0.9019607901573181,
+         "g": 0.902,
          "model": "rgb",
          "r": 1.0
         },
@@ -3375,8 +3375,8 @@
        "name": "Bright Green",
        "paint": {
         "color": {
-         "b": 0.4627451002597809,
-         "g": 0.9019607901573181,
+         "b": 0.4627,
+         "g": 0.902,
          "model": "rgb",
          "r": 0.0
         },
@@ -3390,9 +3390,9 @@
        "paint": {
         "color": {
          "b": 1.0,
-         "g": 0.4745098054409027,
+         "g": 0.4745,
          "model": "rgb",
-         "r": 0.16078431904315948
+         "r": 0.1608
         },
         "type": "solid"
        },
@@ -3403,10 +3403,10 @@
        "name": "Bright Violet",
        "paint": {
         "color": {
-         "b": 0.9764705896377563,
+         "b": 0.9765,
          "g": 0.0,
          "model": "rgb",
-         "r": 0.8352941274642944
+         "r": 0.8353
         },
         "type": "solid"
        },
@@ -3457,10 +3457,10 @@
      "name": "Red",
      "paint": {
       "color": {
-       "b": 0.1411764770746231,
-       "g": 0.10980392247438431,
+       "b": 0.1412,
+       "g": 0.1098,
        "model": "rgb",
-       "r": 0.929411768913269
+       "r": 0.9294
       },
       "type": "solid"
      },
@@ -3471,10 +3471,10 @@
      "name": "Orange Red",
      "paint": {
       "color": {
-       "b": 0.1411764770746231,
-       "g": 0.3529411852359772,
+       "b": 0.1412,
+       "g": 0.3529,
        "model": "rgb",
-       "r": 0.9450980424880981
+       "r": 0.9451
       },
       "type": "solid"
      },
@@ -3485,10 +3485,10 @@
      "name": "Orange",
      "paint": {
       "color": {
-       "b": 0.11764705926179886,
-       "g": 0.5764706134796143,
+       "b": 0.1176,
+       "g": 0.5765,
        "model": "rgb",
-       "r": 0.9686274528503418
+       "r": 0.9686
       },
       "type": "solid"
      },
@@ -3499,10 +3499,10 @@
      "name": "Amber",
      "paint": {
       "color": {
-       "b": 0.23137255012989044,
-       "g": 0.6901960968971252,
+       "b": 0.2314,
+       "g": 0.6902,
        "model": "rgb",
-       "r": 0.9843137264251709
+       "r": 0.9843
       },
       "type": "solid"
      },
@@ -3513,10 +3513,10 @@
      "name": "Yellow",
      "paint": {
       "color": {
-       "b": 0.12941177189350128,
-       "g": 0.9333333373069763,
+       "b": 0.1294,
+       "g": 0.9333,
        "model": "rgb",
-       "r": 0.9882352948188782
+       "r": 0.9882
       },
       "type": "solid"
      },
@@ -3527,10 +3527,10 @@
      "name": "Yellow Green",
      "paint": {
       "color": {
-       "b": 0.12941177189350128,
-       "g": 0.8784313797950745,
+       "b": 0.1294,
+       "g": 0.8784,
        "model": "rgb",
-       "r": 0.8509804010391235
+       "r": 0.851
       },
       "type": "solid"
      },
@@ -3541,10 +3541,10 @@
      "name": "Lime",
      "paint": {
       "color": {
-       "b": 0.24705882370471954,
-       "g": 0.7764706015586853,
+       "b": 0.2471,
+       "g": 0.7765,
        "model": "rgb",
-       "r": 0.5490196347236633
+       "r": 0.549
       },
       "type": "solid"
      },
@@ -3555,10 +3555,10 @@
      "name": "Green",
      "paint": {
       "color": {
-       "b": 0.29019609093666077,
-       "g": 0.7098039388656616,
+       "b": 0.2902,
+       "g": 0.7098,
        "model": "rgb",
-       "r": 0.2235294133424759
+       "r": 0.2235
       },
       "type": "solid"
      },
@@ -3569,8 +3569,8 @@
      "name": "Emerald",
      "paint": {
       "color": {
-       "b": 0.2705882489681244,
-       "g": 0.572549045085907,
+       "b": 0.2706,
+       "g": 0.5725,
        "model": "rgb",
        "r": 0.0
       },
@@ -3583,8 +3583,8 @@
      "name": "Teal",
      "paint": {
       "color": {
-       "b": 0.21568627655506134,
-       "g": 0.40784314274787903,
+       "b": 0.2157,
+       "g": 0.4078,
        "model": "rgb",
        "r": 0.0
       },
@@ -3597,10 +3597,10 @@
      "name": "Aqua",
      "paint": {
       "color": {
-       "b": 0.45098039507865906,
-       "g": 0.7098039388656616,
+       "b": 0.451,
+       "g": 0.7098,
        "model": "rgb",
-       "r": 0.13333334028720856
+       "r": 0.1333
       },
       "type": "solid"
      },
@@ -3611,8 +3611,8 @@
      "name": "Cyan Green",
      "paint": {
       "color": {
-       "b": 0.615686297416687,
-       "g": 0.6627451181411743,
+       "b": 0.6157,
+       "g": 0.6627,
        "model": "rgb",
        "r": 0.0
       },
@@ -3625,10 +3625,10 @@
      "name": "Cyan",
      "paint": {
       "color": {
-       "b": 0.886274516582489,
-       "g": 0.6705882549285889,
+       "b": 0.8863,
+       "g": 0.6706,
        "model": "rgb",
-       "r": 0.16078431904315948
+       "r": 0.1608
       },
       "type": "solid"
      },
@@ -3639,8 +3639,8 @@
      "name": "Azure",
      "paint": {
       "color": {
-       "b": 0.7372549176216125,
-       "g": 0.4431372582912445,
+       "b": 0.7373,
+       "g": 0.4431,
        "model": "rgb",
        "r": 0.0
       },
@@ -3653,10 +3653,10 @@
      "name": "Blue",
      "paint": {
       "color": {
-       "b": 0.572549045085907,
-       "g": 0.1921568661928177,
+       "b": 0.5725,
+       "g": 0.1922,
        "model": "rgb",
-       "r": 0.18039216101169586
+       "r": 0.1804
       },
       "type": "solid"
      },
@@ -3667,10 +3667,10 @@
      "name": "Indigo",
      "paint": {
       "color": {
-       "b": 0.3921568691730499,
-       "g": 0.0784313753247261,
+       "b": 0.3922,
+       "g": 0.0784,
        "model": "rgb",
-       "r": 0.10588235408067703
+       "r": 0.1059
       },
       "type": "solid"
      },
@@ -3681,10 +3681,10 @@
      "name": "Violet",
      "paint": {
       "color": {
-       "b": 0.5686274766921997,
-       "g": 0.1764705926179886,
+       "b": 0.5686,
+       "g": 0.1765,
        "model": "rgb",
-       "r": 0.4000000059604645
+       "r": 0.4
       },
       "type": "solid"
      },
@@ -3695,10 +3695,10 @@
      "name": "Purple",
      "paint": {
       "color": {
-       "b": 0.5607843399047852,
-       "g": 0.15294118225574493,
+       "b": 0.5608,
+       "g": 0.1529,
        "model": "rgb",
-       "r": 0.5764706134796143
+       "r": 0.5765
       },
       "type": "solid"
      },
@@ -3709,10 +3709,10 @@
      "name": "Magenta",
      "paint": {
       "color": {
-       "b": 0.364705890417099,
+       "b": 0.3647,
        "g": 0.0,
        "model": "rgb",
-       "r": 0.6196078658103943
+       "r": 0.6196
       },
       "type": "solid"
      },
@@ -3723,10 +3723,10 @@
      "name": "Rose",
      "paint": {
       "color": {
-       "b": 0.3529411852359772,
-       "g": 0.0784313753247261,
+       "b": 0.3529,
+       "g": 0.0784,
        "model": "rgb",
-       "r": 0.8313725590705872
+       "r": 0.8314
       },
       "type": "solid"
      },
@@ -3737,10 +3737,10 @@
      "name": "Pink",
      "paint": {
       "color": {
-       "b": 0.4745098054409027,
-       "g": 0.11764705926179886,
+       "b": 0.4745,
+       "g": 0.1176,
        "model": "rgb",
-       "r": 0.929411768913269
+       "r": 0.9294
       },
       "type": "solid"
      },
@@ -3751,10 +3751,10 @@
      "name": "Brown",
      "paint": {
       "color": {
-       "b": 0.6000000238418579,
-       "g": 0.6980392336845398,
+       "b": 0.6,
+       "g": 0.698,
        "model": "rgb",
-       "r": 0.7803921699523926
+       "r": 0.7804
       },
       "type": "solid"
      },
@@ -3765,10 +3765,10 @@
      "name": "Tan",
      "paint": {
       "color": {
-       "b": 0.4588235318660736,
-       "g": 0.5254902243614197,
+       "b": 0.4588,
+       "g": 0.5255,
        "model": "rgb",
-       "r": 0.6000000238418579
+       "r": 0.6
       },
       "type": "solid"
      },
@@ -3779,10 +3779,10 @@
      "name": "Coffee",
      "paint": {
       "color": {
-       "b": 0.34117648005485535,
-       "g": 0.38823530077934265,
+       "b": 0.3412,
+       "g": 0.3882,
        "model": "rgb",
-       "r": 0.45098039507865906
+       "r": 0.451
       },
       "type": "solid"
      },
@@ -3793,10 +3793,10 @@
      "name": "Chocolate",
      "paint": {
       "color": {
-       "b": 0.2549019753932953,
-       "g": 0.27843138575553894,
+       "b": 0.2549,
+       "g": 0.2784,
        "model": "rgb",
-       "r": 0.32549020648002625
+       "r": 0.3255
       },
       "type": "solid"
      },
@@ -3807,10 +3807,10 @@
      "name": "Sand",
      "paint": {
       "color": {
-       "b": 0.4274509847164154,
-       "g": 0.6117647290229797,
+       "b": 0.4275,
+       "g": 0.6118,
        "model": "rgb",
-       "r": 0.7764706015586853
+       "r": 0.7765
       },
       "type": "solid"
      },
@@ -3821,10 +3821,10 @@
      "name": "Copper",
      "paint": {
       "color": {
-       "b": 0.32156863808631897,
-       "g": 0.48627451062202454,
+       "b": 0.3216,
+       "g": 0.4863,
        "model": "rgb",
-       "r": 0.6509804129600525
+       "r": 0.651
       },
       "type": "solid"
      },
@@ -3835,10 +3835,10 @@
      "name": "Rust",
      "paint": {
       "color": {
-       "b": 0.2235294133424759,
-       "g": 0.3843137323856354,
+       "b": 0.2235,
+       "g": 0.3843,
        "model": "rgb",
-       "r": 0.5490196347236633
+       "r": 0.549
       },
       "type": "solid"
      },
@@ -3849,10 +3849,10 @@
      "name": "Walnut",
      "paint": {
       "color": {
-       "b": 0.1411764770746231,
-       "g": 0.2980392277240753,
+       "b": 0.1412,
+       "g": 0.298,
        "model": "rgb",
-       "r": 0.4588235318660736
+       "r": 0.4588
       },
       "type": "solid"
      },
@@ -3863,10 +3863,10 @@
      "name": "Espresso",
      "paint": {
       "color": {
-       "b": 0.07450980693101883,
-       "g": 0.21960784494876862,
+       "b": 0.0745,
+       "g": 0.2196,
        "model": "rgb",
-       "r": 0.3764705955982208
+       "r": 0.3765
       },
       "type": "solid"
      },
@@ -3954,10 +3954,10 @@
        "stops": [
         {
          "color": {
-          "b": 0.23137255012989044,
-          "g": 0.6901960968971252,
+          "b": 0.2314,
+          "g": 0.6902,
           "model": "rgb",
-          "r": 0.9843137264251709
+          "r": 0.9843
          },
          "midpoint": 0.5,
          "offset": 0.0,
@@ -3965,10 +3965,10 @@
         },
         {
          "color": {
-          "b": 0.3529411852359772,
-          "g": 0.0784313753247261,
+          "b": 0.3529,
+          "g": 0.0784,
           "model": "rgb",
-          "r": 0.8313725590705872
+          "r": 0.8314
          },
          "midpoint": 0.5,
          "offset": 1.0,
@@ -3990,10 +3990,10 @@
        "stops": [
         {
          "color": {
-          "b": 0.886274516582489,
-          "g": 0.6705882549285889,
+          "b": 0.8863,
+          "g": 0.6706,
           "model": "rgb",
-          "r": 0.16078431904315948
+          "r": 0.1608
          },
          "midpoint": 0.5,
          "offset": 0.0,
@@ -4001,10 +4001,10 @@
         },
         {
          "color": {
-          "b": 0.572549045085907,
-          "g": 0.1921568661928177,
+          "b": 0.5725,
+          "g": 0.1922,
           "model": "rgb",
-          "r": 0.18039216101169586
+          "r": 0.1804
          },
          "midpoint": 0.5,
          "offset": 1.0,
@@ -4274,7 +4274,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 4615,
+   "bytes": "…",
    "format": "splinx",
    "path": "/tmp/sx-docs-shapes.splinx",
    "warnings": []
@@ -5917,10 +5917,10 @@
   "picture": true,
   "result": {
    "bounds": {
-    "height": 55.75092095999999,
-    "width": 194.21402399413873,
-    "x": 63.55380135999999,
-    "y": 108.53454344000001
+    "height": 55.7509,
+    "width": 194.214,
+    "x": 63.5538,
+    "y": 108.5345
    },
    "id": 2
   }
@@ -5935,10 +5935,10 @@
     110.0
    ],
    "bounds": {
-    "height": 65.32108392,
-    "width": 129.92934298264896,
-    "x": 93.98655712,
-    "y": 102.62375
+    "height": 65.3211,
+    "width": 129.9293,
+    "x": 93.9866,
+    "y": 102.6238
    },
    "color": "#3b5bdb",
    "id": 2,
@@ -5960,10 +5960,10 @@
     110.0
    ],
    "bounds": {
-    "height": 55.75092095999999,
-    "width": 194.21402399413873,
-    "x": 63.55380135999999,
-    "y": 108.53454344000001
+    "height": 55.7509,
+    "width": 194.214,
+    "x": 63.5538,
+    "y": 108.5345
    },
    "color": "#000000",
    "id": 2,
@@ -6105,7 +6105,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 6057,
+   "bytes": "…",
    "format": "png",
    "path": "/tmp/sx-docs-shapes.png",
    "warnings": []
@@ -6307,7 +6307,7 @@
    "copyrightNotice": "© 2026 A. Author",
    "copyrightStatus": "copyrighted",
    "copyrightUrl": "",
-   "created": "2026-11-15T02:04:00Z",
+   "created": "…",
    "description": "",
    "keywords": [
     "figure",
@@ -6443,14 +6443,14 @@
         0.0
        ],
        "colorMode": "cmyk",
-       "height": 1190.5511811023623,
+       "height": 1190.5512,
        "name": "A3",
        "orientation": "portrait",
        "previewMode": "default",
        "rasterEffectsPpi": 300.0,
        "size": "841.89 × 1190.551 pt",
        "units": "Points",
-       "width": 841.8897637795277
+       "width": 841.8898
       },
       {
        "artboardLayout": {
@@ -6468,14 +6468,14 @@
         0.0
        ],
        "colorMode": "cmyk",
-       "height": 841.8897637795277,
+       "height": 841.8898,
        "name": "A4",
        "orientation": "portrait",
        "previewMode": "default",
        "rasterEffectsPpi": 300.0,
        "size": "595.276 × 841.89 pt",
        "units": "Points",
-       "width": 595.2755905511812
+       "width": 595.2756
       },
       {
        "artboardLayout": {
@@ -6493,14 +6493,14 @@
         0.0
        ],
        "colorMode": "cmyk",
-       "height": 595.2755905511812,
+       "height": 595.2756,
        "name": "A5",
        "orientation": "portrait",
        "previewMode": "default",
        "rasterEffectsPpi": 300.0,
        "size": "419.528 × 595.276 pt",
        "units": "Points",
-       "width": 419.52755905511816
+       "width": 419.5276
       },
       {
        "artboardLayout": {
@@ -6518,14 +6518,14 @@
         0.0
        ],
        "colorMode": "cmyk",
-       "height": 1000.6299212598426,
+       "height": 1000.6299,
        "name": "B4",
        "orientation": "portrait",
        "previewMode": "default",
        "rasterEffectsPpi": 300.0,
        "size": "708.661 × 1000.63 pt",
        "units": "Points",
-       "width": 708.6614173228347
+       "width": 708.6614
       },
       {
        "artboardLayout": {
@@ -6543,14 +6543,14 @@
         0.0
        ],
        "colorMode": "cmyk",
-       "height": 708.6614173228347,
+       "height": 708.6614,
        "name": "B5",
        "orientation": "portrait",
        "previewMode": "default",
        "rasterEffectsPpi": 300.0,
        "size": "498.898 × 708.661 pt",
        "units": "Points",
-       "width": 498.8976377952756
+       "width": 498.8976
       }
      ]
     }
@@ -6611,7 +6611,7 @@
    "ids": [
     2
    ],
-   "image": "img2dc6658c4ceb098a",
+   "image": "img…",
    "linked": true,
    "name": "sx-docs-picture.png",
    "warnings": [],
@@ -6656,7 +6656,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 2192,
+   "bytes": "…",
    "format": "pdf",
    "pages": 1,
    "path": "/tmp/sx-docs-print.pdf",
@@ -6674,7 +6674,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 27833,
+   "bytes": "…",
    "format": "splinx",
    "path": "/tmp/sx-docs-shapes.splinx",
    "warnings": []
@@ -6684,7 +6684,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 562,
+   "bytes": "…",
    "format": "svg",
    "path": "/tmp/sx-docs-shapes.svg",
    "warnings": [
@@ -6696,7 +6696,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 27849,
+   "bytes": "…",
    "format": "template",
    "path": "/tmp/sx-docs-shapes.sxtemplate",
    "warnings": []
@@ -6706,7 +6706,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "bytes": 4430,
+   "bytes": "…",
    "format": "pdf",
    "path": "/tmp/sx-docs-shapes copy.pdf",
    "warnings": [
@@ -6795,7 +6795,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "created": true,
+   "created": "…",
    "name": "Half raster",
    "options": {
     "antiAlias": false,
@@ -7770,7 +7770,7 @@
   "picture": false,
   "result": [
    {
-    "modified": 1794708240,
+    "modified": "…",
     "name": "Blue box",
     "path": "~/Library/Application Support/Splinx/Templates/Inserts/Blue box.splinx"
    }
@@ -8002,7 +8002,7 @@
     }
    ],
    "missing": 0,
-   "modified": 0
+   "modified": "…"
   }
  },
  "links.embed": {
@@ -8033,7 +8033,7 @@
   "picture": false,
   "result": {
    "colorMode": "RGB",
-   "created": 1794708241135,
+   "created": "…",
    "effectivePpi": [
     115.2,
     115.2
@@ -8046,7 +8046,7 @@
    "link": "/tmp/sx-docs-photo.png",
    "linked": true,
    "location": "/tmp",
-   "modified": 1794708241135,
+   "modified": "…",
    "name": "sx-docs-photo.png",
    "path": "/tmp/sx-docs-photo.png",
    "pixelHeight": 200,
@@ -8087,7 +8087,7 @@
     }
    ],
    "missing": 0,
-   "modified": 0
+   "modified": "…"
   }
  },
  "links.placementOptions": {
@@ -8180,7 +8180,7 @@
      "bounds": [
       60.0,
       30.0,
-      160.0000000000444,
+      160.0,
       160.0
      ],
      "fill": "None",
@@ -8188,8 +8188,8 @@
     },
     {
      "bounds": [
-      160.0000000000403,
-      29.999999999999996,
+      160.0,
+      30.0,
       260.0,
       160.0
      ],
@@ -8199,9 +8199,9 @@
     {
      "bounds": [
       130.0,
-      40.21817912506851,
+      40.2182,
       190.0,
-      149.78182087493153
+      149.7818
      ],
      "fill": "None",
      "id": 7
@@ -9027,46 +9027,46 @@
    ],
    "moved": [
     [
-     158.3107499999999,
-     99.54199999999993
+     158.3107,
+     99.542
     ],
     [
-     110.30082352941179,
-     99.7125882352941
+     110.3008,
+     99.7126
     ],
     [
-     195.98485714285715,
-     102.16580952380951
+     195.9849,
+     102.1658
     ],
     [
      185.317,
-     119.11700000000002
+     119.117
     ],
     [
-     184.75311111111105,
-     80.85311111111113
+     184.7531,
+     80.8531
     ]
    ],
    "pins": [
     [
-     158.3107499999999,
-     99.54199999999993
+     158.3107,
+     99.542
     ],
     [
-     110.30082352941179,
-     99.7125882352941
+     110.3008,
+     99.7126
     ],
     [
-     195.98485714285715,
-     102.16580952380951
+     195.9849,
+     102.1658
     ],
     [
      185.317,
-     119.11700000000002
+     119.117
     ],
     [
-     184.75311111111105,
-     80.85311111111113
+     184.7531,
+     80.8531
     ]
    ],
    "rest": true
@@ -9480,9 +9480,9 @@
       75.0
      ],
      "color": [
-      0.23137255012989044,
-      0.35686275362968445,
-      0.8588235378265381
+      0.2314,
+      0.3569,
+      0.8588
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9493,9 +9493,9 @@
       75.0
      ],
      "color": [
-      0.32212886214256287,
-      0.43977591395378113,
-      0.8761904835700989
+      0.3221,
+      0.4398,
+      0.8762
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9506,9 +9506,9 @@
       75.0
      ],
      "color": [
-      0.4128851890563965,
-      0.5226891040802002,
-      0.8935574293136597
+      0.4129,
+      0.5227,
+      0.8936
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9519,9 +9519,9 @@
       75.0
      ],
      "color": [
-      0.5036414861679077,
-      0.6056022644042969,
-      0.9109243750572205
+      0.5036,
+      0.6056,
+      0.9109
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9532,9 +9532,9 @@
       125.0
      ],
      "color": [
-      0.594397783279419,
-      0.6885154247283936,
-      0.9282913208007812
+      0.5944,
+      0.6885,
+      0.9283
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9545,9 +9545,9 @@
       125.0
      ],
      "color": [
-      0.6851540803909302,
-      0.7714285850524902,
-      0.945658266544342
+      0.6852,
+      0.7714,
+      0.9457
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9558,9 +9558,9 @@
       125.0
      ],
      "color": [
-      0.7759103775024414,
-      0.8543417453765869,
-      0.9630252122879028
+      0.7759,
+      0.8543,
+      0.963
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9571,9 +9571,9 @@
       125.0
      ],
      "color": [
-      0.8666666746139526,
-      0.9372549057006836,
-      0.9803921580314636
+      0.8667,
+      0.9373,
+      0.9804
      ],
      "opacity": 1.0,
      "spread": 0.0
@@ -9631,10 +9631,10 @@
   "result": {
    "fill": {
     "color": {
-     "b": 0.8588235378265381,
-     "g": 0.35686275362968445,
+     "b": 0.8588,
+     "g": 0.3569,
      "model": "rgb",
-     "r": 0.23137255012989044
+     "r": 0.2314
     },
     "type": "solid"
    },
@@ -9659,29 +9659,29 @@
    "colors": [
     {
      "color": {
-      "b": 0.9529411792755127,
-      "g": 0.6666666865348816,
+      "b": 0.9529,
+      "g": 0.6667,
       "model": "rgb",
-      "r": 0.11764705926179886
+      "r": 0.1176
      },
      "hex": "#1eaaf3"
     },
     {
      "color": {
-      "b": 0.8588235378265381,
-      "g": 0.35686275362968445,
+      "b": 0.8588,
+      "g": 0.3569,
       "model": "rgb",
-      "r": 0.23137255012989044
+      "r": 0.2314
      },
      "hex": "#3b5bdb"
     }
    ],
    "lastColor": {
     "color": {
-     "b": 0.9529411792755127,
-     "g": 0.6666666865348816,
+     "b": 0.9529,
+     "g": 0.6667,
      "model": "rgb",
-     "r": 0.11764705926179886
+     "r": 0.1176
     },
     "hex": "#1eaaf3"
    },
@@ -10673,7 +10673,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "created": true,
+   "created": "…",
    "name": "Small web PDF",
    "settings": {
     "advanced": {
@@ -10779,7 +10779,7 @@
   "picture": true,
   "result": {
    "angle": 30.0,
-   "distance": 153.60000000000002,
+   "distance": 153.6,
    "gridline": 11.0,
    "groundColor": "#2eb84a",
    "horizonHeight": 72.0,
@@ -10793,7 +10793,7 @@
     1.0
    ],
    "thirdVp": [
-    5.684341886080802e-14,
+    0.0,
     216.0
    ],
    "units": "points"
@@ -10805,7 +10805,7 @@
   "result": {
    "define": {
     "angle": 45.0,
-    "distance": 153.60000000000002,
+    "distance": 153.6,
     "gridline": 11.0,
     "groundColor": "#2eb84a",
     "horizonHeight": 72.0,
@@ -10828,10 +10828,10 @@
    "grid": {
     "angle": 45.0,
     "cell": 11.0,
-    "distance": 153.60000000000002,
+    "distance": 153.6,
     "extent": 192.0,
     "groundColor": "#2eb84a",
-    "height": 124.80000000000001,
+    "height": 124.8,
     "horizon": 84.0,
     "kind": 2,
     "leftColor": "#3366ff",
@@ -10845,7 +10845,7 @@
     "rightColor": "#ff8c1a",
     "snap": true,
     "visible": true,
-    "vpLeft": 6.399999999999949,
+    "vpLeft": 6.4,
     "vpRight": 313.6,
     "vpVertical": [
      160.0,
@@ -10853,7 +10853,7 @@
     ]
    },
    "station": {
-    "distance": 153.60000000000002,
+    "distance": 153.6,
     "x": 160.0,
     "y": 84.0
    }
@@ -10879,10 +10879,10 @@
   "result": {
    "angle": 45.0,
    "cell": 11.0,
-   "distance": 153.60000000000002,
+   "distance": 153.6,
    "extent": 192.0,
    "groundColor": "#2eb84a",
-   "height": 124.80000000000001,
+   "height": 124.8,
    "horizon": 84.0,
    "kind": 3,
    "leftColor": "#3366ff",
@@ -10896,7 +10896,7 @@
    "rightColor": "#ff8c1a",
    "snap": true,
    "visible": true,
-   "vpLeft": 6.399999999999949,
+   "vpLeft": 6.4,
    "vpRight": 313.6,
    "vpVertical": [
     160.0,
@@ -10917,10 +10917,10 @@
   "result": {
    "angle": 45.0,
    "cell": 11.0,
-   "distance": 153.60000000000002,
+   "distance": 153.6,
    "extent": 192.0,
    "groundColor": "#2eb84a",
-   "height": 124.80000000000001,
+   "height": 124.8,
    "horizon": 60.0,
    "kind": 2,
    "leftColor": "#3366ff",
@@ -10934,7 +10934,7 @@
    "rightColor": "#ff8c1a",
    "snap": true,
    "visible": true,
-   "vpLeft": 6.399999999999949,
+   "vpLeft": 6.4,
    "vpRight": 313.6,
    "vpVertical": [
     160.0,
@@ -11098,7 +11098,7 @@
     {
      "angle": 45.0,
      "builtIn": true,
-     "distance": 153.60000000000002,
+     "distance": 153.6,
      "gridline": 11.0,
      "groundColor": "#2eb84a",
      "horizonHeight": 72.0,
@@ -11120,7 +11120,7 @@
     {
      "angle": 45.0,
      "builtIn": true,
-     "distance": 153.60000000000002,
+     "distance": 153.6,
      "gridline": 11.0,
      "groundColor": "#2eb84a",
      "horizonHeight": 24.0,
@@ -11142,7 +11142,7 @@
     {
      "angle": 45.0,
      "builtIn": true,
-     "distance": 153.60000000000002,
+     "distance": 153.6,
      "gridline": 11.0,
      "groundColor": "#2eb84a",
      "horizonHeight": 132.0,
@@ -11164,7 +11164,7 @@
     {
      "angle": 45.0,
      "builtIn": true,
-     "distance": 153.60000000000002,
+     "distance": 153.6,
      "gridline": 11.0,
      "groundColor": "#2eb84a",
      "horizonHeight": 72.0,
@@ -11186,7 +11186,7 @@
     {
      "angle": 45.0,
      "builtIn": true,
-     "distance": 153.60000000000002,
+     "distance": 153.6,
      "gridline": 11.0,
      "groundColor": "#2eb84a",
      "horizonHeight": 24.0,
@@ -11212,10 +11212,10 @@
   "ok": true,
   "picture": false,
   "result": {
-   "created": true,
+   "created": "…",
    "definition": {
     "angle": 40.0,
-    "distance": 153.60000000000002,
+    "distance": 153.6,
     "gridline": 11.0,
     "groundColor": "#2eb84a",
     "horizonHeight": 72.0,
@@ -12858,7 +12858,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "created": true,
+   "created": "…",
    "name": "A3 proof",
    "settings": {
     "advanced": {
@@ -13019,7 +13019,7 @@
       200.0
      ],
      "artboard": 0,
-     "height": 419.52755905511816,
+     "height": 419.5276,
      "orientation": "landscape",
      "scale": [
       100.0,
@@ -13030,16 +13030,16 @@
       0.0,
       0.0,
       1.0,
-      137.63779527559058,
-      109.76377952755908
+      137.6378,
+      109.7638
      ],
      "trim": [
-      137.63779527559058,
-      109.76377952755908,
-      457.6377952755906,
-      309.7637795275591
+      137.6378,
+      109.7638,
+      457.6378,
+      309.7638
      ],
-     "width": 595.2755905511812
+     "width": 595.2756
     }
    ],
    "tiles": [],
@@ -13133,32 +13133,32 @@
      "imageable": [
       0.0,
       0.0,
-      841.8897637795276,
-      595.2755905511812
+      841.8898,
+      595.2756
      ],
      "number": 1,
      "page": [
       0.0,
       0.0,
-      841.8897637795276,
-      595.2755905511812
+      841.8898,
+      595.2756
      ],
      "printed": true
     },
     {
      "artboard": 0,
      "imageable": [
-      841.8897637795276,
+      841.8898,
       0.0,
-      1683.7795275590552,
-      595.2755905511812
+      1683.7795,
+      595.2756
      ],
      "number": 2,
      "page": [
-      841.8897637795276,
+      841.8898,
       0.0,
-      1683.7795275590552,
-      595.2755905511812
+      1683.7795,
+      595.2756
      ],
      "printed": true
     },
@@ -13166,33 +13166,33 @@
      "artboard": 0,
      "imageable": [
       0.0,
-      595.2755905511812,
-      841.8897637795276,
-      1190.5511811023623
+      595.2756,
+      841.8898,
+      1190.5512
      ],
      "number": 3,
      "page": [
       0.0,
-      595.2755905511812,
-      841.8897637795276,
-      1190.5511811023623
+      595.2756,
+      841.8898,
+      1190.5512
      ],
      "printed": true
     },
     {
      "artboard": 0,
      "imageable": [
-      841.8897637795276,
-      595.2755905511812,
-      1683.7795275590552,
-      1190.5511811023623
+      841.8898,
+      595.2756,
+      1683.7795,
+      1190.5512
      ],
      "number": 4,
      "page": [
-      841.8897637795276,
-      595.2755905511812,
-      1683.7795275590552,
-      1190.5511811023623
+      841.8898,
+      595.2756,
+      1683.7795,
+      1190.5512
      ],
      "printed": true
     }
@@ -13710,9 +13710,9 @@
   "result": {
    "regions": [
     {
-     "area": 8640.51092831562,
+     "area": 8640.5109,
      "bounds": [
-      160.00000000003175,
+      160.0,
       30.0,
       260.0,
       160.0
@@ -13722,11 +13722,11 @@
      ]
     },
     {
-     "area": 8640.510928318712,
+     "area": 8640.5109,
      "bounds": [
       60.0,
       30.0,
-      160.00000000003175,
+      160.0,
       160.0
      ],
      "sources": [
@@ -13734,12 +13734,12 @@
      ]
     },
     {
-     "area": 4636.434677155032,
+     "area": 4636.4347,
      "bounds": [
       130.0,
-      40.21817912506306,
+      40.2182,
       190.0,
-      149.78182087493695
+      149.7818
      ],
      "sources": [
       2,
@@ -13973,14 +13973,14 @@
   "result": {
    "camera": {
     "azimuth": 20.0,
-    "distance": 1.8397703613977283,
+    "distance": 1.8398,
     "elevation": 35.0,
     "fov": 50.0,
     "orthographic": false,
     "target": [
-     0.0022222660190300073,
-     0.1093631497566883,
-     -0.12440819875860187
+     0.0022,
+     0.1094,
+     -0.1244
     ],
     "up": [
      0.0,
@@ -13993,7 +13993,7 @@
     404
    ],
    "image": true,
-   "ms": 2,
+   "ms": 3,
    "name": "Gaussian Splats spiral.ply",
    "splats": 400,
    "vector": 400,
@@ -14008,31 +14008,31 @@
    "attributes": [],
    "bounds": {
     "max": [
-     0.9971399903297424,
-     0.2985000014305115,
-     0.8258299827575684
+     0.9971,
+     0.2985,
+     0.8258
     ],
     "min": [
-     -0.8840600252151489,
-     -0.30000001192092896,
-     -0.9421399831771851
+     -0.8841,
+     -0.3,
+     -0.9421
     ]
    },
    "format": "ply",
    "groups": [],
    "opacity": {
-    "mean": 0.9525741338729858
+    "mean": 0.9526
    },
    "robustBounds": {
     "max": [
-     0.9638599753379822,
-     0.29249998927116394,
-     0.8219699859619141
+     0.9639,
+     0.2925,
+     0.822
     ],
     "min": [
-     -0.8792600035667419,
-     -0.2939999997615814,
-     -0.9358599781990051
+     -0.8793,
+     -0.294,
+     -0.9359
     ]
    },
    "splats": 400
@@ -14357,8 +14357,8 @@
    "swatches": [
     {
      "color": {
-      "b": 0.41960784792900085,
-      "g": 0.4431372582912445,
+      "b": 0.4196,
+      "g": 0.4431,
       "model": "rgb",
       "r": 1.0
      },
@@ -14372,9 +14372,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.501960813999176,
+      "g": 0.502,
       "model": "rgb",
-      "r": 0.9647058844566345
+      "r": 0.9647
      },
      "global": false,
      "group": "Vivid",
@@ -14386,9 +14386,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.5803921818733215,
+      "g": 0.5804,
       "model": "rgb",
-      "r": 0.8588235378265381
+      "r": 0.8588
      },
      "global": false,
      "group": "Vivid",
@@ -14400,9 +14400,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.6470588445663452,
+      "g": 0.6471,
       "model": "rgb",
-      "r": 0.7333333492279053
+      "r": 0.7333
      },
      "global": false,
      "group": "Vivid",
@@ -14414,9 +14414,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.7176470756530762,
+      "g": 0.7176,
       "model": "rgb",
-      "r": 0.545098066329956
+      "r": 0.5451
      },
      "global": false,
      "group": "Vivid",
@@ -14427,8 +14427,8 @@
     },
     {
      "color": {
-      "b": 0.21568627655506134,
-      "g": 0.7803921699523926,
+      "b": 0.2157,
+      "g": 0.7804,
       "model": "rgb",
       "r": 0.0
      },
@@ -14441,8 +14441,8 @@
     },
     {
      "color": {
-      "b": 0.658823549747467,
-      "g": 0.7490196228027344,
+      "b": 0.6588,
+      "g": 0.749,
       "model": "rgb",
       "r": 0.0
      },
@@ -14455,8 +14455,8 @@
     },
     {
      "color": {
-      "b": 0.7882353067398071,
-      "g": 0.729411780834198,
+      "b": 0.7882,
+      "g": 0.7294,
       "model": "rgb",
       "r": 0.0
      },
@@ -14469,8 +14469,8 @@
     },
     {
      "color": {
-      "b": 0.9647058844566345,
-      "g": 0.6980392336845398,
+      "b": 0.9647,
+      "g": 0.698,
       "model": "rgb",
       "r": 0.0
      },
@@ -14484,9 +14484,9 @@
     {
      "color": {
       "b": 1.0,
-      "g": 0.6313725709915161,
+      "g": 0.6314,
       "model": "rgb",
-      "r": 0.47058823704719543
+      "r": 0.4706
      },
      "global": false,
      "group": "Vivid",
@@ -14498,9 +14498,9 @@
     {
      "color": {
       "b": 1.0,
-      "g": 0.5529412031173706,
+      "g": 0.5529,
       "model": "rgb",
-      "r": 0.6784313917160034
+      "r": 0.6784
      },
      "global": false,
      "group": "Vivid",
@@ -14511,8 +14511,8 @@
     },
     {
      "color": {
-      "b": 0.9686274528503418,
-      "g": 0.2549019753932953,
+      "b": 0.9686,
+      "g": 0.2549,
       "model": "rgb",
       "r": 1.0
      },
@@ -14525,10 +14525,10 @@
     },
     {
      "color": {
-      "b": 0.12156862765550613,
+      "b": 0.1216,
       "g": 0.0,
       "model": "rgb",
-      "r": 0.7764706015586853
+      "r": 0.7765
      },
      "global": false,
      "group": "Deep",
@@ -14540,9 +14540,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.3176470696926117,
+      "g": 0.3176,
       "model": "rgb",
-      "r": 0.6235294342041016
+      "r": 0.6235
      },
      "global": false,
      "group": "Deep",
@@ -14554,9 +14554,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.3686274588108063,
+      "g": 0.3686,
       "model": "rgb",
-      "r": 0.5529412031173706
+      "r": 0.5529
      },
      "global": false,
      "group": "Deep",
@@ -14568,9 +14568,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.4117647111415863,
+      "g": 0.4118,
       "model": "rgb",
-      "r": 0.47058823704719543
+      "r": 0.4706
      },
      "global": false,
      "group": "Deep",
@@ -14582,9 +14582,9 @@
     {
      "color": {
       "b": 0.0,
-      "g": 0.4588235318660736,
+      "g": 0.4588,
       "model": "rgb",
-      "r": 0.3450980484485626
+      "r": 0.3451
      },
      "global": false,
      "group": "Deep",
@@ -14595,8 +14595,8 @@
     },
     {
      "color": {
-      "b": 0.125490203499794,
-      "g": 0.501960813999176,
+      "b": 0.1255,
+      "g": 0.502,
       "model": "rgb",
       "r": 0.0
      },
@@ -14609,8 +14609,8 @@
     },
     {
      "color": {
-      "b": 0.41960784792900085,
-      "g": 0.47843137383461,
+      "b": 0.4196,
+      "g": 0.4784,
       "model": "rgb",
       "r": 0.0
      },
@@ -14623,8 +14623,8 @@
     },
     {
      "color": {
-      "b": 0.5058823823928833,
-      "g": 0.46666666865348816,
+      "b": 0.5059,
+      "g": 0.4667,
       "model": "rgb",
       "r": 0.0
      },
@@ -14637,8 +14637,8 @@
     },
     {
      "color": {
-      "b": 0.6235294342041016,
-      "g": 0.4470588266849518,
+      "b": 0.6235,
+      "g": 0.4471,
       "model": "rgb",
       "r": 0.0
      },
@@ -14652,9 +14652,9 @@
     {
      "color": {
       "b": 1.0,
-      "g": 0.29411765933036804,
+      "g": 0.2941,
       "model": "rgb",
-      "r": 0.10196078568696976
+      "r": 0.102
      },
      "global": false,
      "group": "Deep",
@@ -14665,10 +14665,10 @@
     },
     {
      "color": {
-      "b": 0.9647058844566345,
+      "b": 0.9647,
       "g": 0.0,
       "model": "rgb",
-      "r": 0.4941176474094391
+      "r": 0.4941
      },
      "global": false,
      "group": "Deep",
@@ -14679,10 +14679,10 @@
     },
     {
      "color": {
-      "b": 0.6549019813537598,
+      "b": 0.6549,
       "g": 0.0,
       "model": "rgb",
-      "r": 0.6745098233222961
+      "r": 0.6745
      },
      "global": false,
      "group": "Deep",
@@ -14835,10 +14835,10 @@
    "swatches": [
     {
      "color": {
-      "b": 0.8588235378265381,
-      "g": 0.35686275362968445,
+      "b": 0.8588,
+      "g": 0.3569,
       "model": "rgb",
-      "r": 0.23137255012989044
+      "r": 0.2314
      },
      "global": true,
      "group": "Brand",
@@ -14849,10 +14849,10 @@
     },
     {
      "color": {
-      "b": 0.9529411792755127,
-      "g": 0.6666666865348816,
+      "b": 0.9529,
+      "g": 0.6667,
       "model": "rgb",
-      "r": 0.11764705926179886
+      "r": 0.1176
      },
      "global": true,
      "group": "Brand",
@@ -15052,8 +15052,8 @@
      "instances": 1,
      "name": "Star",
      "size": [
-      57.06339097770922,
-      54.27050983124843
+      57.0634,
+      54.2705
      ]
     }
    ]
@@ -16033,7 +16033,7 @@
     2
    ],
    "tracking": [
-    628.4499999999995
+    628.45
    ]
   }
  },
@@ -16209,8 +16209,8 @@
      "name": "Cyan",
      "rgb": [
       0.0,
-      0.6452921032905579,
-      0.9461889863014221
+      0.6453,
+      0.9462
      ],
      "spot": false,
      "visible": true
@@ -16218,9 +16218,9 @@
     {
      "name": "Magenta",
      "rgb": [
-      0.9221689701080322,
-      0.04168621450662613,
-      0.5343440175056458
+      0.9222,
+      0.0417,
+      0.5343
      ],
      "spot": false,
      "visible": false
@@ -16229,7 +16229,7 @@
      "name": "Yellow",
      "rgb": [
       1.0,
-      0.9533849358558655,
+      0.9534,
       0.0
      ],
      "spot": false,
@@ -16238,9 +16238,9 @@
     {
      "name": "Black",
      "rgb": [
-      0.20355457067489624,
-      0.1987244188785553,
-      0.20198404788970947
+      0.2036,
+      0.1987,
+      0.202
      ],
      "spot": false,
      "visible": false
@@ -16576,7 +16576,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "created": true,
+   "created": "…",
    "name": "PNG-8, 16 colours",
    "settings": {
     "antiAlias": "art",

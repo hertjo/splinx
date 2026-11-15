@@ -159,7 +159,7 @@ s.ex(
 Returns:
 
 ```json
-{"name": "A3 proof", "created": true, "settings": {"copies": 1, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a3", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin": "center", "x": 0.0, "y": 0.0}, "scaling": "fit", "scale": {"width": 100.0, "height": 100.0}, "overlap": 0.0, "tileRange": "", "margin": 0.0, "marks": {"trim": true, "registration": false, "colorBars": true, "pageInfo": false, "kind": "roman", "weight": 0.25, "offset": 6.0} …
+{"name": "A3 proof", "created": "…", "settings": {"copies": 1, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a3", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin": "center", "x": 0.0, "y": 0.0}, "scaling": "fit", "scale": {"width": 100.0, "height": 100.0}, "overlap": 0.0, "tileRange": "", "margin": 0.0, "marks": {"trim": true, "registration": false, "colorBars": true, "pageInfo": false, "kind": "roman", "weight": 0.25, "offset": 6.0}, …
 ```
 
 </Example>
@@ -194,7 +194,7 @@ s.ex("print.preview", settings=dict(media="a5", copies=2))
 Returns:
 
 ```json
-{"pages": 2, "sheets": [{"artboard": 0, "width": 595.2755905511812, "height": 419.52755905511816, "orientation": "landscape", "scale": [100.0, 100.0], "transform": [1.0, 0.0, 0.0, 1.0, 137.63779527559058, 109.76377952755908], "area": [0.0, 0.0, 320.0, 200.0], "trim": [137.63779527559058, 109.76377952755908, 457.6377952755906, 309.7637795275591]}], "tiles": [], "inks": [], "warnings": [], "settings": {"copies": 2, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a5", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true,  …
+{"pages": 2, "sheets": [{"artboard": 0, "width": 595.2756, "height": 419.5276, "orientation": "landscape", "scale": [100.0, 100.0], "transform": [1.0, 0.0, 0.0, 1.0, 137.6378, 109.7638], "area": [0.0, 0.0, 320.0, 200.0], "trim": [137.6378, 109.7638, 457.6378, 309.7638]}], "tiles": [], "inks": [], "warnings": [], "settings": {"copies": 2, "collate": true, "reverse": false, "artboards": "all", "range": "", "skipBlank": false, "media": "a5", "width": 612.0, "height": 792.0, "orientation": "portrait", "autoRotate": true, "transverse": false, "printLayers": "visiblePrintable", "placement": {"origin …
 ```
 
 </Example>
@@ -263,7 +263,7 @@ s.ex("print.tiling", settings=dict(media="a4", scaling="tileImageable"))
 Returns:
 
 ```json
-{"tileOrigin": {"placed": false, "x": 0.0, "y": 0.0}, "pages": [{"artboard": 0, "number": 1, "printed": true, "page": [0.0, 0.0, 841.8897637795276, 595.2755905511812], "imageable": [0.0, 0.0, 841.8897637795276, 595.2755905511812]}, {"artboard": 0, "number": 2, "printed": true, "page": [841.8897637795276, 0.0, 1683.7795275590552, 595.2755905511812], "imageable": [841.8897637795276, 0.0, 1683.7795275590552, 595.2755905511812]}, {"artboard": 0, "number": 3, "printed": true, "page": [0.0, 595.2755905511812, 841.8897637795276, 1190.5511811023623], "imageable": [0.0, 595.2755905511812, 841.889763779 …
+{"tileOrigin": {"placed": false, "x": 0.0, "y": 0.0}, "pages": [{"artboard": 0, "number": 1, "printed": true, "page": [0.0, 0.0, 841.8898, 595.2756], "imageable": [0.0, 0.0, 841.8898, 595.2756]}, {"artboard": 0, "number": 2, "printed": true, "page": [841.8898, 0.0, 1683.7795, 595.2756], "imageable": [841.8898, 0.0, 1683.7795, 595.2756]}, {"artboard": 0, "number": 3, "printed": true, "page": [0.0, 595.2756, 841.8898, 1190.5512], "imageable": [0.0, 595.2756, 841.8898, 1190.5512]}, {"artboard": 0, "number": 4, "printed": true, "page": [841.8898, 595.2756, 1683.7795, 1190.5512], "imageable": [841. …
 ```
 
 </Example>
