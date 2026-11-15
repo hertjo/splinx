@@ -1420,10 +1420,17 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             Ok(json!(app.ui.screen_mode))
         }
         "view.screenMode" => {
+            let before = app.ui.screen_mode;
             app.ui.screen_mode = match p.get("mode").and_then(Value::as_u64) {
                 Some(m) => m.min(3) as u8,
                 None => (app.ui.screen_mode + 1) % 3,
             };
+            // The full-screen modes take the whole screen (the window goes full screen); Normal
+            // gives it back.
+            let full = |m: u8| matches!(m, 1 | 2);
+            if full(before) != full(app.ui.screen_mode) {
+                app.pending_fullscreen = Some(full(app.ui.screen_mode));
+            }
             Ok(json!(app.ui.screen_mode))
         }
         "view.rotateReset" => {
