@@ -2197,7 +2197,7 @@ class Sequence:
         saved = [v._now for v in self._vals]
         try:
             for k, t in enumerate(ts):
-                self._update_values(float(t))
+                self._update_values(float(t), always=True)   # also without Values: each one's progress
         finally:
             for a in anims:
                 del a.update
@@ -2225,24 +2225,32 @@ class Sequence:
         if self._vals is None:
             self._vals = _values([a for st in steps for a in st.anims])
         st = next((st for st in steps if st.kind == "play" and any(a is anim for a in _all_anims(st.anims))), None)
-        if not self._vals or st is None:
+        if st is None:
             yield
             return
+        from .updaters import _CURRENT
         t = self._edges(st)[id(anim)][0 if edge == "start" else 1]
         saved = [v._now for v in self._vals]
+        # the scene clock too (sx.now()), so a drawing that reads it is captured at that moment, not at 0
+        clock = (_CURRENT[0], self.__dict__.get("_now", 0.0))
+        _CURRENT[0], self._now = self, t
         self._update_values(t)
         try:
             yield
         finally:
             for v, x in zip(self._vals, saved):
                 v._now = x
+            _CURRENT[0], self._now = clock
 
-    def _update_values(self, seconds: float):
-        """Set every :class:`Value` as it is at that moment, from its start through each play up to then."""
+    def _update_values(self, seconds: float, always: bool = False):
+        """Set every :class:`Value` as it is at that moment, from its start through each play up to then.
+
+        ``always``: update the animations even without a Value to set (to see their progress, as :meth:`_edges`
+        does)."""
         steps = self._compile()
         if self._vals is None:
             self._vals = _values([a for st in steps for a in st.anims])
-        if not self._vals:
+        if not self._vals and not always:
             return
         for v in self._vals:
             v._now = v.initial
@@ -2505,7 +2513,7 @@ def _camera(M):
     from .. import check as _check
     from .. import draw as _draw
     from .morphs import Drawing, _Capture, emit
-    rec = _Capture()
+    rec = _Capture(forward=("artboard.finish",))   # the finish pass is the frame's, not the view's
     saved, start = _draw._S, len(_check._items)
     _draw._S = rec
     try:
@@ -2514,6 +2522,8 @@ def _camera(M):
         _draw._S = saved
     _check.transform(start, M)
     emit(Drawing(rec.items).transformed(M).items)
+    for command, params in rec.forwarded:
+        saved.queue(command, **params)
 
 
 # ---------------------------------------------------------------- numbers that count

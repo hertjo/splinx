@@ -5,7 +5,7 @@ import pytest
 
 from splinx import draw as sx
 from splinx.morph import capture
-from splinx.transitions import (Chain, CameraMove, FadeIn, Lagged, MoveAlongPath, PlotArea, PlotLine, Sequence,
+from splinx.transitions import (Chain, CameraMove, FadeIn, FadeOut, Lagged, MoveAlongPath, PlotArea, PlotLine, Sequence,
                                 Together, TracedPath, Transform, Value, Write)
 
 W, H = 400, 240
@@ -126,3 +126,40 @@ def test_layout_check_sees_through_the_camera():
     assert item.box[0] > W, "the label recorded where the camera shows it: past the right edge"
     assert item.size == pytest.approx(24), "and at the size it shows"
     assert any(m.startswith("off-canvas") for m in msgs)
+
+
+class _Commands:
+    """A stand-in engine that only notes which commands a frame sends."""
+    kind = "commands"
+
+    def __init__(self):
+        self.sent = []
+
+    def queue(self, command, **params):
+        self.sent.append(command)
+
+
+def test_finish_pass_goes_through_a_camera_move():
+    from splinx.look import finish
+    q = Sequence().add(lambda: finish("film"), dot(200, 120, COL["a"]))
+    q.play(CameraMove(center=(200, 120), zoom=2), duration=1.0)
+    q.prepare(W, H)
+    rec = _Commands()
+    saved, sx._S = sx._S, rec
+    try:
+        sx._check.begin(W, H)
+        q.at(0.5)    # the view moved: the frame is redrawn through the camera, and its finish is sent on as it is
+    finally:
+        sx._S = saved
+    assert "artboard.finish" in rec.sent and "path.create" in rec.sent
+
+
+def test_fade_out_shows_a_clock_driven_drawing_as_it_is_when_it_starts():
+    from splinx.anim.updaters import now
+    moving = lambda: sx.circle(20 + 10 * now(), 100, 5, fill=COL["c"], stroke=None)
+    q = Sequence().add(moving).wait(2.0).play(FadeOut(moving), duration=1.0)
+    q.prepare(W, H)
+    sx._check.begin(W, H)
+    (item,) = [it for it in capture(lambda: q.at(2.5)).items if it.look.get("fill") == COL["c"]]
+    x0, _, x1, _ = item.bbox()
+    assert (x0 + x1) / 2 == pytest.approx(40, abs=0.5), "captured at 2 s, where the fade starts, not at 0 s"

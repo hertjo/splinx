@@ -179,3 +179,20 @@ def test_caption_cues_share_the_words_evenly():
     assert " ".join(q["text"].replace("\n", " ") for q in cues) == line
     assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(4.0)
     assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short."}]
+
+
+def test_a_motion_blurred_frame_keeps_its_own_caption(engine, monkeypatch):
+    from splinx.anim import export
+    seq = sx.Sequence()
+    dot(seq)
+    with seq.voiceover(tone(engine / "a.wav", 1.0), "First."):
+        pass
+    with seq.voiceover(tone(engine / "b.wav", 1.0), "Second."):
+        pass
+    a = sx.Anim("blurcap", 64, 36, seq, fps=10, captions=True, motion_blur=0.5)
+    drawn = []
+    monkeypatch.setattr(export, "_draw_caption", lambda text, *args: drawn.append(text))
+    from splinx.morph import capture
+    capture(lambda: a.draw_frame(0.49))                  # a moment of the shutter just before the cut …
+    capture(lambda: a.draw_frame(0.49, caption_t=0.51))  # … in a frame just after it: that frame's caption
+    assert drawn == ["First.", "Second."]
