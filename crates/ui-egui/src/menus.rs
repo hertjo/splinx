@@ -2582,7 +2582,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     "Artboards",
                     vec![
                         c("Convert to Artboards", "artboard.convertToArtboards"),
-                        cp("Rearrange All Artboards…", "artboard.rearrange", json!({"columns": 2, "spacing": 20, "moveArtwork": true})),
+                        cp("Rearrange All Artboards…", "artboard.rearrange", rearrange_defaults()),
                         Sep,
                         c("Fit to Artwork Bounds", "artboard.fitToArt"),
                         c("Fit to Selected Art", "artboard.fitToSelection"),
@@ -3233,6 +3233,17 @@ pub fn click_target(label: &str, id: &str, p: &Value) -> (String, Value) {
         return ("ui.paramDialog".into(), json!({"command": id, "label": label.trim_end_matches('…'), "params": p}));
     }
     (id.to_string(), if p.is_null() { json!({}) } else { p.clone() })
+}
+
+/// Rearrange All Artboards' defaults (Object › Artboards and the Artboards panel's menu): two
+/// columns 20 pt apart, filled row by row, the artwork moving with its artboard.
+fn rearrange_defaults() -> Value {
+    json!({"columns": 2, "spacing": 20, "byColumn": false, "moveArtwork": true})
+}
+
+/// `ui.paramDialog` params opening Rearrange All Artboards.
+pub(crate) fn rearrange_params() -> Value {
+    json!({"command": "artboard.rearrange", "label": "Rearrange All Artboards", "params": rearrange_defaults()})
 }
 
 /// The dialog (kind, fields) the menu item of command `id` opens, as the reference app's does.

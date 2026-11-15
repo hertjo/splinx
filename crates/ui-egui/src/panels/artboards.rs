@@ -146,7 +146,9 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     if menu_item(ui, tl!("Artboard Options…"), n > 0, false) {
         open_options(app, sel);
     }
-    menu_item(ui, tl!("Rearrange All Artboards…"), false, false);
+    if menu_item(ui, tl!("Rearrange All Artboards…"), n > 0, false) {
+        crate::menus::invoke(app, "ui.paramDialog", crate::menus::rearrange_params());
+    }
     ui.separator();
     if menu_item(ui, tl!("Fit to Artwork Bounds"), n > 0, false) {
         app.run("artboard.fitToArt", json!({"index": sel})).ok();
@@ -253,5 +255,30 @@ mod tests {
             crate::canvas::dispatch(&mut app, &splinx_tools::PointerEvent::new(kind, 100.0, 100.0), view);
         }
         assert_eq!((app.session.tool_options()["active"].clone(), selected(&app, 2)), (json!(0), 0));
+    }
+
+    /// Rearrange All Artboards… (the panel's menu, as Object › Artboards) offers the column
+    /// order: Arrange by Column fills the columns first.
+    #[test]
+    fn rearrange_offers_arrange_by_column() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
+        for x in [300, 600] {
+            app.session.execute("artboard.new", &json!({"x": x, "y": 0, "width": 100, "height": 100})).unwrap();
+        }
+        let mut h = Harness::builder().with_size(vec2(300.0, 400.0)).build_ui_state(|ui, app: &mut SplinxApp| menu(app, ui), app);
+        h.run();
+        h.get_by_label("   Rearrange All Artboards…").click();
+        h.run();
+        let app = h.state_mut();
+        let d = app.ui.dialog.as_mut().expect("Rearrange All Artboards");
+        assert_eq!((d.str("__command"), &d.fields["byColumn"]), ("artboard.rearrange".to_string(), &json!(false)));
+        d.fields.insert("byColumn".into(), json!(true));
+        crate::dialogs::confirm(app).unwrap();
+        let r: Vec<_> = app.session.active().unwrap().doc.artboards.iter().map(|a| a.rect).collect();
+        // two columns, filled column by column: the second artboard under the first
+        assert_eq!((r[1].x0, r[1].y0), (r[0].x0, r[0].y1 + 20.0), "{r:?}");
     }
 }
