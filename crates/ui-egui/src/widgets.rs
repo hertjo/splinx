@@ -1367,12 +1367,34 @@ pub fn harmony_wheel(ui: &mut Ui, id: &str, size: f32, colors: &[Color], base: O
 pub fn tab_bar(ui: &mut Ui, tabs: &[&str], current: usize) -> Option<usize> {
     let t = Tokens::get(ui.ctx());
     let mut clicked = None;
+    let layout = |size: f32| -> Vec<std::sync::Arc<egui::Galley>> {
+        let painter = ui.painter();
+        tabs.iter()
+            .enumerate()
+            .map(|(i, tab)| {
+                let font = if i == current { theme::semibold(size) } else { egui::FontId::proportional(size) };
+                painter.layout_no_wrap(tl!(tab).to_string(), font, t.text)
+            })
+            .collect()
+    };
+    // Narrow panels: tighten the gaps first, then shrink the text, so every tab stays whole.
+    let avail = ui.available_width();
+    let gaps = tabs.len().saturating_sub(1) as f32;
+    let width = |galleys: &[std::sync::Arc<egui::Galley>]| galleys.iter().map(|g| g.size().x).sum::<f32>();
+    let mut galleys = layout(13.0);
+    let mut gap = 18.0;
+    if width(&galleys) + gap * gaps > avail {
+        gap = ((avail - width(&galleys)) / gaps.max(1.0)).clamp(8.0, 18.0);
+        let total = width(&galleys) + gap * gaps;
+        if total > avail {
+            let size = (13.0 * (avail - gap * gaps) / width(&galleys)).floor().max(10.0);
+            galleys = layout(size);
+        }
+    }
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 18.0;
-        for (i, tab) in tabs.iter().enumerate() {
+        ui.spacing_mut().item_spacing.x = gap;
+        for (i, galley) in galleys.into_iter().enumerate() {
             let sel = i == current;
-            let font = if sel { theme::semibold(13.0) } else { egui::FontId::proportional(13.0) };
-            let galley = ui.painter().layout_no_wrap(tl!(tab).to_string(), font, t.text);
             let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x, 30.0), Sense::click());
             let color = if sel || resp.hovered() { t.text_strong } else { t.text_dim };
             ui.painter().galley(pos2(rect.left(), rect.center().y - galley.size().y / 2.0 - 2.0), galley, color);
@@ -1463,4 +1485,30 @@ pub fn text_presets(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, val
         });
     });
     out
+}
+
+#[cfg(test)]
+mod tab_bar_tests {
+    use egui_kittest::Harness;
+
+    /// Every tab of a bar fits a panel narrower than the bar's natural width.
+    #[test]
+    fn tab_bar_fits_a_narrow_panel() {
+        for avail in [400.0_f32, 200.0] {
+            let mut used = 0.0;
+            let mut fonts = false;
+            let mut h = Harness::new_ui(|ui| {
+                if !fonts {
+                    crate::theme::install_fonts(ui.ctx());
+                    fonts = true;
+                    return;
+                }
+                ui.set_max_width(avail);
+                used = ui.scope(|ui| super::tab_bar(ui, &["Separate", "Union", "Subtract", "Intersect"], 1)).response.rect.width();
+            });
+            h.run_steps(3);
+            drop(h);
+            assert!(used <= avail + 0.5, "tabs use {used} of {avail}");
+        }
+    }
 }
