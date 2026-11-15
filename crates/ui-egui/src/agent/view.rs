@@ -294,6 +294,13 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             if let Some((cmd, params)) = super::changes::card(ui, *id, docs, *undone) {
                 env.actions.push(Action::Command(cmd, params));
             }
+            // the answer before it suggested next steps: they show under the card, the turn's end
+            if env.suggest_at == Some(i)
+                && !env.suggestions.is_empty()
+                && let Some(s) = super::suggest::chips(ui, env.suggestions)
+            {
+                env.actions.push(Action::Command("agent.send", serde_json::json!({"text": s})));
+            }
         }
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {
@@ -301,6 +308,16 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             });
         }
     }
+}
+
+/// Where the latest answer's suggested next steps show, and the steps: the answer itself when it
+/// is the last entry, else the changes card that follows it (a turn that changed the document).
+pub fn suggestions(entries: &[Entry]) -> Option<(usize, Vec<String>)> {
+    let last = entries.len().checked_sub(1)?;
+    let answer = entries.iter().rev().find(|e| !matches!(e, Entry::Changes { .. }))?;
+    let Entry::Agent { text } = answer else { return None };
+    let (unplanned, _) = super::plan::split(text);
+    Some((last, super::suggest::split(&unplanned).1))
 }
 
 /// A small `@chip` tag (the context a message took along).
