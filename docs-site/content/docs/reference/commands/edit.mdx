@@ -784,10 +784,10 @@ Returns:
 `edit.findNext` · <Click><Ui kind="menu">Edit</Ui><Ui>Find Next</Ui></Click>
 
 ```text
-{find, matchCase?, wholeWord?}
+{find?, matchCase?, wholeWord?}
 ```
 
-select the next text object (after the selected one, wrapping) containing `find` → \{id|null\}
+select the next text object (after the selected one, wrapping) containing `find` (default: the last Find and Replace or Find Next search) → \{id|null\}
 
 <Example title="Find the next text object with a word">
 

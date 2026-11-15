@@ -88,7 +88,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Find Next",
             ["Edit"],
             None,
-            "{find, matchCase?, wholeWord?} select the next text object (after the selected one, wrapping) containing `find` → {id|null}",
+            "{find?, matchCase?, wholeWord?} select the next text object (after the selected one, wrapping) containing `find` (default: the last Find and Replace or Find Next search) → {id|null}",
             has_doc,
             find_next
         ),
@@ -522,6 +522,7 @@ fn find_replace(s: &mut Session, p: &Value) -> Result<Value> {
     let find = str_param(p, "find").filter(|f| !f.is_empty()).ok_or_else(|| bad(C, "missing `find`"))?.to_string();
     let rep = str_param(p, "replace").unwrap_or("").to_string();
     let (mc, ww) = (bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false));
+    s.menu.last_find = Some((find.clone(), mc, ww));
     let ids = match ids_param(p, "ids") {
         Some(v) => text_ids(&s.doc()?.doc, &v),
         None => all_texts(&s.doc()?.doc),
@@ -553,8 +554,12 @@ fn find_replace(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn find_next(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "edit.findNext";
-    let find = str_param(p, "find").filter(|f| !f.is_empty()).ok_or_else(|| bad(C, "missing `find`"))?.to_string();
-    let (mc, ww) = (bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false));
+    // Without `find`: the last search (Find and Replace's or Find Next's), with its options.
+    let (find, mc, ww) = match str_param(p, "find").filter(|f| !f.is_empty()) {
+        Some(f) => (f.to_string(), bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false)),
+        None => s.menu.last_find.clone().ok_or_else(|| bad(C, "nothing to find yet: give `find` or use Find and Replace first"))?,
+    };
+    s.menu.last_find = Some((find.clone(), mc, ww));
     let st = s.doc()?;
     let all = all_texts(&st.doc);
     let cur = st.selection.objects.first().and_then(|id| all.iter().position(|x| x == id));

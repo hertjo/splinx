@@ -468,6 +468,24 @@ fn find_next_cycles_through_text_objects() {
     assert!(s.execute("edit.findNext", &json!({"find": "zzz"})).unwrap()["id"].is_null());
 }
 
+#[test]
+fn find_next_from_the_menu_repeats_the_last_search() {
+    let mut s = session();
+    let a = text(&mut s, "apple");
+    let _ = text(&mut s, "banana");
+    let c = text(&mut s, "pineapple");
+    s.execute("select.none", &json!({})).unwrap();
+    // nothing searched yet: says so
+    assert!(s.execute("edit.findNext", &json!({})).is_err());
+    // Find and Replace's search (nothing replaced), then Find Next as the menu runs it
+    s.execute("edit.findReplace", &json!({"find": "zzz"})).unwrap();
+    s.execute("edit.findNext", &json!({"find": "apple"})).unwrap();
+    assert_eq!(id_of(&s.execute("edit.findNext", &json!({})).unwrap()), c);
+    assert_eq!(id_of(&s.execute("edit.findNext", &json!({"find": ""})).unwrap()), a);
+    s.execute("edit.findReplace", &json!({"find": "BANANA", "replace": "cherry", "matchCase": true})).unwrap();
+    assert!(s.execute("edit.findNext", &json!({})).unwrap()["id"].is_null(), "the case-sensitive search, again");
+}
+
 // ---------- Select ----------
 
 #[test]

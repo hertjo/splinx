@@ -2343,7 +2343,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Clear", "edit.clear"),
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
-                cp("Find Next", "edit.findNext", json!({"find": ""})),
+                c("Find Next", "edit.findNext"),
                 sub("Spelling", vec![todo("Auto Spell Check"), todos("Check Spelling…", "Cmd+I"), todo("Edit Custom Dictionary…")]),
                 Sep,
                 sub(
