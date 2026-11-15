@@ -1,16 +1,24 @@
-"""Contour integrals: numbers (the trapezoid rule on closed curves, exponentially accurate for analytic integrands),
-residues and winding numbers, and an animation that traces the integral as the contour is walked.
+r"""Contour integrals in the complex plane, with residues, winding numbers and an animation of the integral
+building up along the contour.
 
-    sm.contour_integral(lambda z: np.exp(z) / z**2, sm.circle_contour(0, 1))   # → 2πi
-    sm.residue(lambda z: 1 / (z**2 + 1), 1j)                                   # → −i/2
-    sm.winding_number(pts, 0.3 + 0.1j)                                         # → an int
-    C = sm.ContourIntegral(P, f, sm.circle_contour(0, 1), panel=Q)            # I(s) traced in Q
-    sx.add(C); sx.play(C.trace()); sx.play(C.deform(1.0))                      # ends at 2πi Σ Res; jumps at a pole
+This module computes and shows the central objects of the residue theorem. Integrals round closed curves use the
+trapezoid rule, which is exponentially accurate for analytic integrands; residues come from small circles and
+winding numbers from the angle swept. :class:`ContourIntegral` walks a contour on a
+:class:`~splinx.draw.Plot` while the partial integral is drawn in a second plot, and deforms the contour to show
+the value jumping as it crosses a pole. It pairs with :mod:`~splinx.math.conformal` and
+:mod:`~splinx.math.domain`.
 
-A contour is a function γ(t), t ∈ [0, 1] (numpy arrays of t in, complex out), closed when γ(0) = γ(1); give its
-derivative as ``γ.d`` (the helpers do) or it is found spectrally (closed) or by differences (open). On a closed
-curve the trapezoid rule with n even steps converges exponentially for analytic integrands (the error falls like
-ρ^(−n), ρ set by the nearest singularity to the curve), so a few hundred points give machine precision.
+    sm.contour_integral(lambda z: np.exp(z) / z**2, sm.circle_contour(0, 1))   # 2 pi i
+    sm.residue(lambda z: 1 / (z**2 + 1), 1j)                                   # -i/2
+    sm.winding_number(pts, 0.3 + 0.1j)                                         # an int
+    C = sm.ContourIntegral(P, f, sm.circle_contour(0, 1), panel=Q)            # partial integral traced in Q
+    sx.add(C); sx.play(C.trace()); sx.play(C.deform(1.0))                      # ends at the residue sum, jumps at poles
+
+A contour is a function $\gamma(t)$, $t \in [0, 1]$ (numpy arrays of $t$ in, complex out), closed when
+$\gamma(0) = \gamma(1)$. Give its derivative $\gamma'$ as the attribute ``d`` of the function (the helpers do), or it is
+found spectrally (closed) or by differences (open). On a closed curve the trapezoid rule with $n$ even steps converges
+exponentially for analytic integrands: the error falls like $\rho^{-n}$, with $\rho > 1$ set by the nearest singularity
+to the curve, so a few hundred points give machine precision.
 """
 from __future__ import annotations
 
@@ -25,7 +33,10 @@ __all__ = ["contour_integral", "residue", "winding_number", "circle_contour", "e
 
 # ---------------------------------------------------------------- contours
 def circle_contour(c=0j, r: float = 1.0, turns: int = 1):
-    """γ(t) = c + r·e^{2πi·turns·t} (counter-clockwise; ``turns`` < 0: clockwise), with γ.d."""
+    r"""A circle as a contour, with its derivative attached.
+
+    The contour is $\gamma(t) = c + r\, e^{2\pi i \cdot \mathrm{turns} \cdot t}$, counter-clockwise (``turns`` $< 0$:
+    clockwise), with its derivative attached as ``d``."""
     c = complex(c)
 
     def g(t):
@@ -36,7 +47,10 @@ def circle_contour(c=0j, r: float = 1.0, turns: int = 1):
 
 
 def ellipse_contour(c=0j, a: float = 1.0, b: float = 0.6, angle: float = 0.0):
-    """γ(t) = c + e^{i·angle}(a cos 2πt + i b sin 2πt) (counter-clockwise), with γ.d."""
+    r"""An ellipse as a contour, with its derivative attached.
+
+    The contour is $\gamma(t) = c + e^{i\theta}(a \cos 2\pi t + i b \sin 2\pi t)$ with $\theta$ = ``angle``,
+    counter-clockwise, with its derivative attached as ``d``."""
     c, rot = complex(c), np.exp(1j * angle)
 
     def g(t):
@@ -72,9 +86,11 @@ def _derivative(gamma, t, closed):
 
 # ---------------------------------------------------------------- numbers
 def contour_integral(f, gamma, n: int = 256, closed: bool | None = None) -> complex:
-    """∮ f(z) dz along ``gamma`` (see the module docs). Closed: the trapezoid rule on n even steps (exponential
-    convergence); open: Gauss–Legendre with n nodes. ``gamma`` may also be a polyline (complex array): the exact
-    integral of f along its straight pieces by Gauss–Legendre on each."""
+    r"""Integrate a complex function along a contour, closed or open, or along a polyline.
+
+    Returns $\oint f(z)\,dz$ along ``gamma`` (see the module docs). Closed contours use the trapezoid rule on $n$
+    even steps (exponential convergence); open ones Gauss–Legendre with $n$ nodes. ``gamma`` may also be a polyline
+    (a complex array): the exact integral of $f$ along its straight pieces by Gauss–Legendre on each."""
     if not callable(gamma):
         p = np.asarray(gamma, complex)
         x, w = np.polynomial.legendre.leggauss(24)
@@ -103,17 +119,24 @@ def contour_integral(f, gamma, n: int = 256, closed: bool | None = None) -> comp
 
 
 def residue(f, z0, r: float | None = None, n: int = 128) -> complex:
-    """Res(f, z0) = (1/2πi) ∮ f dz round a small circle |z − z0| = r (default 0.25·max(1, |z0|)), by the
-    trapezoid rule; r must leave every other singularity outside (an essential singularity is fine)."""
+    r"""Compute the residue of a function at a point from an integral round a small circle.
+
+    Returns
+
+    $$\operatorname{Res}(f, z_0) = \frac{1}{2\pi i} \oint_{\lvert z - z_0\rvert = r} f(z)\,dz$$
+
+    by the trapezoid rule, with $r$ defaulting to $0.25 \max(1, \lvert z_0\rvert)$. The circle must leave every
+    other singularity outside (an essential singularity at $z_0$ is fine)."""
     z0 = complex(z0)
     r = 0.25 * max(1.0, abs(z0)) if r is None else float(r)
     return contour_integral(f, circle_contour(z0, r), n) / (2j * np.pi)
 
 
 def winding_number(gamma, z0, n: int = 512):
-    """How many times the closed curve ``gamma`` (a function of t or a polyline, closed or not: the last point
-    joins the first) winds counter-clockwise round each point ``z0``: the angle swept, summed exactly piece by
-    piece (an int; an array for an array of points)."""
+    """Count how many times a closed curve winds counter-clockwise round each given point.
+
+    ``gamma`` is a function of $t$ or a polyline (closed or not: the last point joins the first). The angle swept
+    round each point ``z0`` is summed exactly piece by piece; the result is an int (an array for an array of points)."""
     if callable(gamma):
         p = np.asarray(gamma(np.arange(n) / n), complex)
     else:
@@ -129,15 +152,21 @@ def winding_number(gamma, z0, n: int = 512):
 
 # ---------------------------------------------------------------- the animation
 class ContourIntegral:
-    """∮ f dz traced on screen, as a drawing function: the contour on the plot ``P`` (faint, the walked part bright,
-    a dot where the walk is), the poles ``poles`` ringed (lilac, filled when inside), and in the panel ``panel``
-    (a second plot: the plane of values) the partial integral I(s) = ∫₀^s f(γ) γ′ dt drawn from 0 as the walk goes,
-    ending at 2πi Σ Res (ringed in advance when ``poles`` and their residues are known), with a readout of I
-    (``readout``: True, below the panel; or (x, y); False: none).
+    r"""A contour integral traced on screen as the contour is walked, as a drawing function.
 
-    ``contour`` is γ(t) or a family γ(t, λ) (``family=True``); ``C.trace()`` walks it (s 0 → 1), ``C.deform(λ)``
-    moves λ: the end value stays put while no pole is crossed and jumps by 2πi·Res when the contour sweeps over
-    one. ``residues``: their values (default: computed with :func:`residue`)."""
+    On the plot ``P`` it draws the contour (faint, the walked part bright, a dot where the walk is) and the poles
+    ``poles`` ringed (lilac, filled when inside). In the panel ``panel`` (a second plot: the plane of values) it draws
+    the partial integral
+
+    $$I(s) = \int_0^s f(\gamma(t))\, \gamma'(t)\,dt$$
+
+    from 0 as the walk goes, ending at $2\pi i \sum \operatorname{Res}$ (ringed in advance when ``poles`` and their
+    residues are known), with a readout of $I$ (``readout``: True, below the panel; or (x, y); False: none).
+
+    ``contour`` is $\gamma(t)$ or a family $\gamma(t, \lambda)$ (``family=True``). ``C.trace()`` walks it ($s$ from 0
+    to 1); ``C.deform(lam)`` moves $\lambda$: the end value stays put while no pole is crossed and jumps by
+    $2\pi i \operatorname{Res}$ when the contour sweeps over one. ``residues`` are their values (default: computed
+    with :func:`residue`)."""
 
     def __init__(self, P, f, contour, panel=None, poles=(), residues=None, family: bool = False, n: int = 600,
                  color: str | None = None, readout=True, size: float = 10.0, lam: float = 0.0):
@@ -151,7 +180,7 @@ class ContourIntegral:
         self.__name__ = "ContourIntegral"
 
     def trace(self, ease=None) -> Animation:
-        """Walk the contour (s 0 → 1): the integral grows along it in the panel."""
+        """Walk the contour ($s$ from 0 to 1): the integral grows along it in the panel."""
         return self.s.to(1.0, ease)
 
     def deform(self, lam: float, ease=None) -> Animation:
@@ -173,7 +202,8 @@ class ContourIntegral:
         return g
 
     def samples(self, lam: float | None = None):
-        """(t, γ(t), I(t)) on n + 1 points: the partial integrals by the trapezoid rule (spectral γ′ when closed)."""
+        r"""($t$, $\gamma(t)$, $I(t)$) on $n + 1$ points: the partial integrals by the trapezoid rule (spectral
+        $\gamma'$ when closed)."""
         g = self.gamma(lam)
         n = self.n
         t = np.arange(n + 1) / n
@@ -196,7 +226,8 @@ class ContourIntegral:
         return np.atleast_1d(winding_number(g, self.poles, n=self.n))
 
     def expected(self, lam: float | None = None) -> complex:
-        """2πi Σ (winding · residue) — what the walk ends at."""
+        r"""What the walk ends at: $2\pi i \sum_k w_k \operatorname{Res}_k$, with $w_k$ the winding number round pole
+        $k$."""
         return complex(2j * np.pi * np.sum(self.inside(lam) * self.res)) if len(self.poles) else 0j
 
     def __call__(self):

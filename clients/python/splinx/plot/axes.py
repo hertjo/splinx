@@ -1,9 +1,13 @@
 """Number lines, polar grids and implicit curves.
 
+This module draws the one-dimensional and curved axes of a figure: a number line that other drawings can ride on,
+a polar grid about a plot's origin, and level curves of a function of two variables traced by marching squares.
+Polar grids and implicit curves are also methods of ``sx.Plot``.
+
     L = sx.NumberLine(30, 80, 240, (-3, 3), step=1)       # ticks every 1, numbers under them
     sx.add(L, lambda: sx.circle(*L.n2p(x()), 4))          # a dot riding on it
     P.polar(rings=4, spokes=12)                           # a polar grid about P's data origin
-    P.implicit(lambda x, y: x**2 + y**2 - 1)              # the curve f(x, y) = 0
+    P.implicit(lambda x, y: x**2 + y**2 - 1)              # the unit circle, as the zero set of a function
 """
 from __future__ import annotations
 
@@ -15,8 +19,10 @@ __all__ = ["NumberLine", "polar", "implicit", "contour_lines"]
 
 
 class NumberLine:
-    """A number line from ``a`` to ``b`` (``span=(a, b)``), drawn from (x0, y) ``length`` pt long, horizontal (or
-    upwards with ``vertical=True``): ticks every ``step`` (``0``: none), numbers under them (``numbers``: True,
+    """A number line with ticks and numbers, which maps numbers to points and back.
+
+    It runs from ``a`` to ``b`` (``span=(a, b)``), drawn from ``(x0, y)`` ``length`` pt long, horizontal (or
+    upwards with ``vertical=True``), with ticks every ``step`` (``0``: none), numbers under them (``numbers``: True,
     False or a list of values; ``fmt`` turns a value into LaTeX), an arrow tip at the far end with ``tip=True``.
     Callable: ``sx.add(L)`` shows it; :meth:`n2p` maps a number to its point, :meth:`p2n` back."""
 
@@ -34,7 +40,7 @@ class NumberLine:
         return np.array([0.0, -1.0]) if self.vertical else np.array([1.0, 0.0])
 
     def n2p(self, v):
-        """The point of number ``v`` (arrays too: points of shape (n, 2))."""
+        """The point of number ``v``; an array of numbers gives points of shape ``(n, 2)``."""
         v = np.asarray(v, float)
         s = (v - self.a) / (self.b - self.a) * self.length
         p = np.array([self.x0, self.y]) + np.multiply.outer(s, self._dir())
@@ -73,8 +79,10 @@ class NumberLine:
 
 
 def polar(P, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=None, density=120):
-    """A polar grid about the data origin of plot ``P``: ``rings`` circles out to ``rmax`` (default: the window's
-    half-width), ``spokes`` rays; ``labels``: the angle of each ray in degrees (``"pi"``: in multiples of π)."""
+    """A polar grid of circles and rays about the data origin of plot ``P``.
+
+    ``rings`` circles reach out to ``rmax`` (default: the window's half-width) and ``spokes`` rays divide the full
+    turn; ``labels`` writes the angle of each ray in degrees, or in multiples of $\\pi$ with ``labels="pi"``."""
     size = _draw.label_size(size)
     rmax = rmax if rmax is not None else min(P.xb - P.xa, P.yb - P.ya) / 2
     t = np.linspace(0, 2 * np.pi, density)
@@ -146,8 +154,10 @@ def _cell_segments(F, xs, ys) -> list:
 
 
 def contour_lines(F, xs, ys, level=0.0):
-    """Polylines (in data coordinates) where the sampled field ``F[i, j]`` (``i`` along ``ys``, ``j`` along
-    ``xs``) crosses ``level``: marching squares, the segments joined into curves."""
+    """Polylines, in data coordinates, where a sampled field crosses a given level.
+
+    The field ``F[i, j]`` is sampled with ``i`` along ``ys`` and ``j`` along ``xs``; marching squares finds the
+    crossing segments of ``level`` cell by cell and joins them into curves."""
     F = np.asarray(F, float) - level
     # a sample exactly on the level would make crossings at both its edges meet in one point: nudge it off
     F = np.where(F == 0, 1e-12, F)
@@ -184,8 +194,10 @@ def contour_lines(F, xs, ys, level=0.0):
 
 
 def implicit(P, f, level=0.0, col=_draw.INK, w=1.2, n=160, dash=None):
-    """The curve ``f(x, y) = level`` in plot ``P`` (``f`` takes numpy arrays), sampled on an ``n`` × ``n`` grid
-    over the window."""
+    """Draws the level curve of a function of two variables in plot ``P``.
+
+    The curve is $f(x, y) = c$ with $c$ given by ``level``; ``f`` takes numpy arrays and is sampled on an
+    $n \\times n$ grid over the window."""
     xs = np.linspace(P.xa, P.xb, n)
     ys = np.linspace(P.ya, P.yb, n)
     X, Y = np.meshgrid(xs, ys)

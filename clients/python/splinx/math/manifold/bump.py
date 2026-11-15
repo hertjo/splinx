@@ -1,20 +1,27 @@
-"""Smooth bump functions and partitions of unity: the function e^(−1/t) that is flat at 0, the smooth step, radial
-bumps, and partitions of unity subordinate to covers of an interval, the circle, the plane or the sphere.
+r"""Smooth bump functions and partitions of unity, with drawing functions that show how they are built.
 
-    mf.flat_exp(t)                      # e^(−1/t) for t > 0, 0 for t ≤ 0: smooth, every derivative 0 at 0
-    mf.smooth_step(t)                   # 0 for t ≤ 0, 1 for t ≥ 1, smooth in between
-    mf.radial_bump(r, r0, r1)           # 1 on r ≤ r0, 0 on r ≥ r1
-    pu = mf.PartitionOfUnity.circle(4, half_width=1.1)     # four arcs covering S¹ (angles in radians)
-    pu = mf.PartitionOfUnity.sphere(centres, radius)       # geodesic caps on S²
-    pu.weights(x)                       # (n, k): ρ_1 … ρ_k at the points, summing to 1
-    pu.blend(x, colors)                 # (n, 3) RGB: Σ ρ_i · colour_i
+This module holds the smooth functions that differential topology uses to glue local constructions together: the
+exponential that is flat at the origin, the smooth step built from it, radial and standard bumps, and partitions of
+unity subordinate to covers of an interval, the circle, the plane or the sphere. Use it to compute weights and
+blended colours, or to animate the construction of a partition of unity on a slide. The charts in
+:mod:`splinx.math.manifold.charts` and the integrals of :mod:`splinx.math.manifold.stokes` rest on the same idea of
+splitting a global object into chart-sized pieces.
+
+    mf.flat_exp(t)                      # zero on the left, flat at the origin to every order
+    mf.smooth_step(t)                   # rises smoothly from 0 to 1 across the unit interval
+    mf.radial_bump(r, r0, r1)           # 1 inside the inner radius, 0 outside the outer one
+    pu = mf.PartitionOfUnity.circle(4, half_width=1.1)     # four arcs covering the circle (angles in radians)
+    pu = mf.PartitionOfUnity.sphere(centres, radius)       # geodesic caps on the sphere
+    pu.weights(x)                       # (n, k): the k weights at the points, summing to 1
+    pu.blend(x, colors)                 # (n, 3) RGB: the colours mixed by the weights
     ring = mf.StackedBumps(cx, cy, r, pu, colors); sx.add(ring)
-    sx.play(ring.rise(1)); sx.play(ring.normalise(1))      # raw bumps grow, then become ρ_i, stacked to a ring "1"
-    b = mf.BumpBuild(P); sx.add(b); sx.play(b.to(1)); sx.play(b.to(2))   # e^(−1/t) → with its mirror → the step
+    sx.play(ring.rise(1)); sx.play(ring.normalise(1))      # raw bumps grow, then normalise and stack to a full ring
+    b = mf.BumpBuild(P); sx.add(b); sx.play(b.to(1)); sx.play(b.to(2))   # the flat exponential, its mirror, the step
 
-A partition of unity is built from raw bumps ψ_i ≥ 0 (supported in the cover's sets, positive on smaller ones that
-still cover) by ρ_i = ψ_i / Σ_j ψ_j.
-"""
+A partition of unity is built from raw bumps $\psi_i \ge 0$, each supported in one set of the cover and positive
+on smaller sets that still cover, by normalising them:
+
+$$\rho_i = \frac{\psi_i}{\sum_j \psi_j}.$$"""
 from __future__ import annotations
 
 import numpy as np
@@ -29,25 +36,42 @@ __all__ = ["flat_exp", "smooth_step", "radial_bump", "standard_bump", "Partition
 
 # ---------------------------------------------------------------- the functions
 def flat_exp(t):
-    """e^(−1/t) for t > 0 and 0 for t ≤ 0: C^∞ on R, with every derivative 0 at t = 0."""
+    r"""The flat exponential, smooth on the whole line and vanishing to every order at the origin.
+
+    It is $e^{-1/t}$ for $t > 0$ and $0$ for $t \le 0$: a $C^\infty$ function on $\mathbb{R}$ with
+    $f^{(k)}(0) = 0$ for every $k$, although it is not identically zero. Works on numbers and arrays."""
     t = np.asarray(t, float)
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
         return np.where(t > 0, np.exp(-1.0 / np.where(t > 0, t, 1.0)), 0.0)
 
 
 def smooth_step(t):
-    """f(t) / (f(t) + f(1 − t)) with f = :func:`flat_exp`: 0 for t ≤ 0, 1 for t ≥ 1, smooth and increasing."""
+    r"""A smooth step from 0 to 1, built from two flat exponentials.
+
+    With $f$ = :func:`flat_exp` it is
+
+    $$g(t) = \frac{f(t)}{f(t) + f(1 - t)},$$
+
+    which is $0$ for $t \le 0$, $1$ for $t \ge 1$, and smooth and increasing in between."""
     a, b = flat_exp(t), flat_exp(1.0 - np.asarray(t, float))
     return a / (a + b)
 
 
 def radial_bump(r, r0: float, r1: float):
-    """A smooth function of the radius: 1 for r ≤ r0, 0 for r ≥ r1 (0 < r0 < r1)."""
+    r"""A smooth function of the radius that is 1 near the centre and 0 far away.
+
+    It equals $1$ for $r \le r_0$ and $0$ for $r \ge r_1$, with $0 < r_0 < r_1$, and passes through
+    :func:`smooth_step` in between."""
     return smooth_step((r1 - np.asarray(r, float)) / (r1 - r0))
 
 
 def standard_bump(s):
-    """exp(1 − 1/(1 − s²)) for |s| < 1, 0 otherwise: the classic bump, 1 at s = 0, support [−1, 1]."""
+    r"""The classic bump function, equal to 1 at the origin and supported on the closed unit interval.
+
+    $$\phi(s) = \begin{cases} \exp\!\left(1 - \dfrac{1}{1 - s^2}\right) & \lvert s \rvert < 1, \\
+    0 & \text{otherwise,} \end{cases}$$
+
+    so $\phi(0) = 1$ and $\operatorname{supp} \phi = [-1, 1]$."""
     s = np.asarray(s, float)
     q = 1.0 - s * s
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
@@ -56,30 +80,49 @@ def standard_bump(s):
 
 # ---------------------------------------------------------------- partitions of unity
 class PartitionOfUnity:
-    """Raw bumps ψ_1 … ψ_k (``raw(x) → (n, k)``, each ≥ 0, ψ_i supported in the cover's i-th set) and the partition
-    ρ_i = ψ_i / Σψ_j. Points where every ψ vanishes are not covered: there :meth:`weights` gives NaN.
+    r"""A partition of unity built from raw bumps on a cover, with weights and colour blending.
 
-    Constructors: :meth:`interval` (centres and half-widths on R), :meth:`circle` (k equal arcs of S¹ or given
-    centres, angles in radians), :meth:`plane` (discs), :meth:`sphere` (geodesic caps; points (n, 3)). ``supports``
-    holds each set's (centre, radius) in its own units."""
+    The raw bumps $\psi_1, \dots, \psi_k$ are given by ``raw(x)``, which returns an array $(n, k)$; each $\psi_i \ge 0$ is supported in the
+    $i$-th set of the cover. The partition is
+
+    $$\rho_i = \frac{\psi_i}{\sum_j \psi_j}.$$
+
+    Points where every $\psi_j$ vanishes are not covered; there :meth:`weights` gives NaN.
+
+    Constructors: :meth:`interval` (centres and half-widths on $\mathbb{R}$), :meth:`circle` ($k$ equal arcs of $S^1$
+    or given centres, angles in radians), :meth:`plane` (discs) and :meth:`sphere` (geodesic caps; points $(n, 3)$).
+    ``supports`` holds each set's (centre, radius) in its own units."""
 
     def __init__(self, raw, k: int, supports=None, kind: str = "custom"):
         self._raw, self.k, self.supports, self.kind = raw, int(k), supports or [], kind
 
     def raw(self, x) -> np.ndarray:
+        r"""The raw bumps evaluated at the points.
+
+        Returns an array $(n, k)$ of values $\psi_i(x) \ge 0$."""
         return np.asarray(self._raw(x), float)
 
     def total(self, x) -> np.ndarray:
+        r"""The sum of the raw bumps at the points, zero where the cover misses.
+
+        Returns $\sum_j \psi_j(x)$ for each point."""
         return self.raw(x).sum(-1)
 
     def weights(self, x) -> np.ndarray:
+        r"""The partition evaluated at the points, as weights that sum to 1.
+
+        Returns an array $(n, k)$ whose row for $x$ holds $\rho_1(x), \dots, \rho_k(x)$; rows of uncovered points are
+        NaN."""
         R = self.raw(x)
         s = R.sum(-1, keepdims=True)
         with np.errstate(invalid="ignore", divide="ignore"):
             return np.where(s > 0, R / np.where(s > 0, s, 1.0), np.nan)
 
     def blend(self, x, colors) -> np.ndarray:
-        """(n, 3) RGB 0–255: the colours mixed by the weights (uncovered points black)."""
+        r"""The colours mixed by the weights at the points, as RGB values from 0 to 255.
+
+        Returns $(n, 3)$ with row $x$ equal to $\sum_i \rho_i(x)\, c_i$ for the colours $c_i$; uncovered points are
+        black."""
         from ...anim.morphs import _rgb
         C = np.array([_rgb(c) for c in colors], float)[: self.k]
         C = C * (255.0 if C.max() <= 1.0 else 1.0)
@@ -89,6 +132,9 @@ class PartitionOfUnity:
     # -- covers
     @classmethod
     def interval(cls, centres, half_widths):
+        """A partition of unity on the line from intervals with the given centres and half-widths.
+
+        Bump $i$ is the :func:`standard_bump` rescaled to $[c_i - w_i, c_i + w_i]$; one half-width serves for all."""
         c = np.asarray(centres, float)
         w = np.broadcast_to(np.asarray(half_widths, float), c.shape).copy()
 
@@ -99,8 +145,10 @@ class PartitionOfUnity:
 
     @classmethod
     def circle(cls, k: int = 4, half_width: float | None = None, centres=None, offset: float = 0.0):
-        """k arcs of S¹ (angle units, radians), centred evenly from ``offset`` or at ``centres``; half-width
-        default 0.75 · 2π/k (neighbours overlap)."""
+        r"""A partition of unity on the circle from ``k`` arcs, evenly spaced or at given centres.
+
+        Angles are in radians. The arcs are centred evenly from ``offset`` or at ``centres``; the half-width defaults to
+        $0.75 \cdot 2\pi / k$, so neighbouring arcs overlap."""
         c = np.asarray(centres, float) if centres is not None else offset + 2 * np.pi * np.arange(k) / k
         w = float(half_width if half_width is not None else 0.75 * 2 * np.pi / len(c))
 
@@ -112,6 +160,9 @@ class PartitionOfUnity:
 
     @classmethod
     def plane(cls, centres, radii):
+        r"""A partition of unity on the plane from discs with the given centres and radii.
+
+        Bump $i$ is the :func:`standard_bump` of $\lvert x - c_i \rvert / r_i$; one radius serves for all."""
         c = np.asarray(centres, float).reshape(-1, 2)
         r = np.broadcast_to(np.asarray(radii, float), (len(c),)).copy()
 
@@ -123,7 +174,10 @@ class PartitionOfUnity:
 
     @classmethod
     def sphere(cls, centres, radius):
-        """Geodesic caps of S² of angular ``radius`` (radians, one or one per cap) about unit ``centres`` (k, 3)."""
+        """A partition of unity on the sphere from geodesic caps about unit centres.
+
+        The caps of $S^2$ have angular ``radius`` (radians, one value or one per cap) about the ``centres``, an array
+        $(k, 3)$ normalised to unit length. Points are given as $(n, 3)$."""
         c = np.asarray(centres, float).reshape(-1, 3)
         c = c / np.linalg.norm(c, axis=1, keepdims=True)
         r = np.broadcast_to(np.asarray(radius, float), (len(c),)).copy()
@@ -136,19 +190,26 @@ class PartitionOfUnity:
 
     @staticmethod
     def tetrahedral(turn: float = 0.5) -> np.ndarray:
-        """Four unit centres at the vertices of a regular tetrahedron (turned about z by ``turn``): caps of radius
-        > arccos(−1/3)/2 ≈ 54.7° … any radius > 70.53° covers S²."""
+        r"""Four unit centres at the vertices of a regular tetrahedron, turned about the vertical axis by ``turn``.
+
+        Caps about these centres cover $S^2$ once their angular radius exceeds $\arccos(-1/3)/2 \approx 54.7^\circ$ by a
+        margin; any radius above $70.53^\circ$ covers the sphere."""
         C = np.array([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], float) / np.sqrt(3)
         c, s = np.cos(turn), np.sin(turn)
         return C @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]).T
 
 
 class StackedBumps:
-    """A partition of unity on the circle (``pu`` from :meth:`PartitionOfUnity.circle`) drawn around the circle of
-    radius ``r`` at (cx, cy) pt: band i stacked outwards from the circle with thickness ``h`` · (its weight), in
-    ``colors[i]``. ``amp`` (a Value, ``rise``) scales the raw bumps from 0; ``norm`` (a Value, ``normalise``) goes
-    from the raw bumps (scaled to peak 1) to the partition ρ_i, whose stack is the full ring of thickness h — the
-    dashed outer circle marks Σ = 1. ``arcs``: each set U_i as a thin arc outside, in its colour."""
+    r"""A drawing function that stacks a partition of unity on the circle as coloured bands around it.
+
+    ``pu`` comes from :meth:`PartitionOfUnity.circle` and is drawn around the circle of radius ``r`` centred at
+    (``cx``, ``cy``) pt: band $i$ is stacked outwards from the circle with thickness ``h`` times its weight, in
+    ``colors[i]``.
+
+    ``amp`` (a Value, animated by :meth:`rise`) scales the raw bumps up from 0. ``norm`` (a Value, animated by
+    :meth:`normalise`) goes from the raw bumps, scaled to peak 1, to the partition $\rho_i$, whose stack is the full
+    ring of thickness $h$; the dashed outer circle marks $\sum_i \rho_i = 1$. With ``arcs``, each set $U_i$ of the
+    cover is drawn as a thin arc outside, in its colour."""
 
     def __init__(self, cx, cy, r, pu, colors=None, h: float | None = None, n: int = 360, arcs: bool = True,
                  base: bool = True, opacity: float = 85, gap: float = 6.0):
@@ -167,13 +228,17 @@ class StackedBumps:
         self.__name__ = "StackedBumps"
 
     def rise(self, to: float = 1.0, ease=None) -> Animation:
+        """Animate the scale of the raw bumps to ``to``; from 0 to 1 the bands grow out of the circle."""
         return self.amp.to(float(to), ease)
 
     def normalise(self, to: float = 1.0, ease=None) -> Animation:
+        """Animate from the raw bumps to the normalised partition; at 1 the bands fill the ring exactly."""
         return self.norm.to(float(to), ease)
 
     def values(self) -> np.ndarray:
-        """(n + 1, k) band thicknesses (as fractions of h) now."""
+        """The current band thicknesses as fractions of ``h``.
+
+        Returns an array $(n + 1, k)$, one row per sample angle."""
         s = float(self.norm())
         return float(self.amp()) * ((1 - s) * self._raw + s * self._rho)
 
@@ -205,10 +270,15 @@ class StackedBumps:
 
 
 class BumpBuild:
-    """The construction of the smooth step in the plot ``P`` (t on the x axis), as a drawing function driven by
-    ``stage`` (a Value; ``b.to(s)``): 0 → 1 draws f(t) = e^(−1/t) from left to right; 1 → 2 brings in its mirror
-    f(1 − t) (dashed); 2 → 3 morphs f into the step g = f / (f(t) + f(1 − t)). Colours: f ``pos``, mirror
-    ``soft``, step ``ink``."""
+    r"""A drawing function that builds the smooth step from the flat exponential in stages on a plot.
+
+    Draws in the plot ``P`` with $t$ on the horizontal axis, driven by ``stage`` (a Value; ``b.to(s)``). From 0 to 1 it
+    traces $f(t) = e^{-1/t}$ from left to right; from 1 to 2 it brings in the mirror $f(1 - t)$, dashed; from 2 to 3 it
+    morphs $f$ into the step
+
+    $$g(t) = \frac{f(t)}{f(t) + f(1 - t)}.$$
+
+    Colours: $f$ in ``pos``, the mirror in ``soft``, the step in ``ink``."""
 
     def __init__(self, P, n: int = 400, width: float = 1.6):
         self.P = P
@@ -221,6 +291,9 @@ class BumpBuild:
         self.__name__ = "BumpBuild"
 
     def to(self, s: float, ease=None) -> Animation:
+        """Animate the stage to ``s``.
+
+        Stage 1 draws the flat exponential, 2 adds its mirror, 3 morphs it into the step."""
         return self.stage.to(float(s), ease)
 
     def __call__(self):

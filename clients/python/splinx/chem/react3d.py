@@ -1,4 +1,9 @@
-"""A reaction in 3D: the reactants' atoms moving into the product's, atom for atom, as a function of u in [0, 1]::
+r"""A reaction in 3D, the reactants' atoms moving into the product's atom for atom.
+
+Where a reaction scheme (:func:`~splinx.chem.reaction`) shows a reaction on paper, this module shows it in space:
+the reactants approach in the orientation the product implies, the forming bonds grow in and the broken ones thin
+away. A :class:`Reaction3D` is a function of the progress $u \in [0, 1]$; :class:`~splinx.chem.World` plays it
+(``world.add_reaction``) among other molecules, seen through a moving eye::
 
     r = chem.reaction3d(rxn)                 # a chem.reaction, or reaction3d([diene, dienophile], [adduct])
     P = r.positions(0.6)                     # (n, 3) Å: every atom, numbered as the product's atoms
@@ -7,7 +12,7 @@
 Each reactant's conformer is turned rigidly onto the atoms it becomes in the product (Kabsch, over the
 symmetries of its bond graph so that the mirror-equivalent atoms pair with the nearest ones, hydrogens re-paired
 per carbon): the reactants meet exactly in the orientation the product's geometry implies (a Diels–Alder's endo
-adduct: the dienophile's C=O groups under the diene). From u = 0 to ``meet`` they drift together from ``apart`` Å
+adduct: the dienophile's C=O groups under the diene). From $u = 0$ to ``meet`` they drift together from ``apart`` Å
 along the bonds that will form, each settling its turn (``twist``) about that axis, until the forming bonds are
 ``contact`` Å long (about a transition state's); from ``meet`` to ``done`` the atoms move into the product's
 geometry while bonds formed grow in, bonds broken thin away and double bonds slide into single ones and back
@@ -36,7 +41,7 @@ _SLOTS = np.array([
 
 
 def _kabsch(A, B, w=None):
-    """(R, t) with A @ R.T + t closest to B (a proper rotation)."""
+    r"""(R, t) with $A R^\top + t$ closest to B (R a proper rotation)."""
     w = np.ones(len(A)) if w is None else np.asarray(w, float)
     ca, cb = np.average(A, 0, w), np.average(B, 0, w)
     H = ((A - ca) * w[:, None]).T @ (B - cb)
@@ -97,8 +102,10 @@ def _automorphisms(mol: Molecule, atoms: list, limit: int = 400) -> list:
 
 
 class Reaction3D:
-    """Reactants becoming products in 3D (see the module). ``molecule``: every atom (the products' atoms first, in
-    order, then reactant atoms that no product keeps) with every bond that exists at some u, at the product's
+    """Reactants becoming products in 3D, atom for atom, as a function of the progress $u$.
+
+    See the module for the motion. ``molecule``: every atom (the products' atoms first, in
+    order, then reactant atoms that no product keeps) with every bond that exists at some $u$, at the product's
     geometry; ``elements``; ``reactant[i]``: which reactant atom i comes from (-1: none); ``changes``: the bonds
     formed, broken and changed in order as (atom, atom, order before, order after)."""
 
@@ -259,11 +266,11 @@ class Reaction3D:
         return X
 
     def progress(self, u: float) -> float:
-        """How far the bonds have changed at u: 0 until ``meet``, 1 from ``done``."""
+        """How far the bonds have changed at $u$: 0 until ``meet``, 1 from ``done``."""
         return float(_smooth((u - self.meet) / (self.done - self.meet)))
 
     def positions(self, u: float) -> np.ndarray:
-        """(n, 3) Å: the atoms at u."""
+        """The atoms at $u$, an $(n, 3)$ array in Å."""
         u = float(u)
         if u >= self.done:
             return self.P1.copy()
@@ -275,18 +282,19 @@ class Reaction3D:
         return self._apart_at(self.s_contact * (1 - w)) * (1 - w) + self.P1 * w
 
     def atom_radii(self, u: float) -> np.ndarray:
-        """Ball radii (Å, ball-and-stick) at u: atoms only a product has grow in, those it loses shrink away."""
+        """Ball radii (Å, ball-and-stick) at $u$: atoms only a product has grow in, those it loses shrink away."""
         w = self.progress(u)
         return self.radii * np.where(self.born, w, np.where(self.lost, 1 - w, 1.0))
 
     def orders(self, u: float) -> np.ndarray:
-        """The bonds' (``pairs``) fractional orders at u."""
+        """The bonds' (``pairs``) fractional orders at $u$."""
         w = self.progress(u)
         return self.o0 + (self.o1 - self.o0) * w
 
     def sticks(self, u: float, radius: float = _RB):
-        """(a, b, r, off): the half-bond sticks at u, as chem.World draws them: from atom a towards b, radius r (Å)
-        and offset across the bond (× r). A bond forming grows from nothing, a double bond becoming single
+        """The half-bond sticks at $u$ as (a, b, r, off), the way chem.World draws them.
+
+        Each runs from atom a towards b, with radius r (Å) and offset across the bond in units of r. A bond forming grows from nothing, a double bond becoming single
         merges its second stick into the first."""
         o = np.clip(self.orders(u), 0.0, 3.0)
         lo = np.floor(o).astype(int)
@@ -302,7 +310,7 @@ class Reaction3D:
         return np.r_[i, j], np.r_[j, i], np.r_[rr, rr], np.r_[off, off]
 
     def molecule_at(self, u: float) -> Molecule:
-        """The atoms at u as a molecule (bonds of order ≥ ½ there, rounded), e.g. for :func:`chem.draw`."""
+        r"""The atoms at $u$ as a molecule (bonds of order $\ge \tfrac{1}{2}$ there, rounded), for :func:`chem.draw`."""
         o = self.orders(u)
         k = o >= 0.5
         return Molecule(self.elements, self.positions(u), self.pairs[k], np.clip(np.rint(o[k]), 1, 3).astype(int),
@@ -311,9 +319,11 @@ class Reaction3D:
 
 def reaction3d(reactants, products=None, mapping: dict | None = None, apart: float = 7.0, contact: float = 2.3,
                twist: float = 35.0, meet: float = 0.5, done: float = 0.8) -> Reaction3D:
-    """The reaction in 3D (see the module): ``reactants`` a :func:`chem.reaction <splinx.chem.reaction>` (its atom
+    """Build a reaction in 3D from a reaction scheme, or from reactant and product molecules.
+
+    ``reactants`` is a :func:`chem.reaction <splinx.chem.reaction>` (its atom
     mapping is used) or a list of molecules with ``products``; ``apart``: Å further apart than in the product at
-    u = 0; ``contact``: Å the forming bonds are long when the atoms start to move (``meet``); ``done``: u at which
+    $u = 0$; ``contact``: Å the forming bonds are long when the atoms start to move (``meet``); ``done``: the $u$ at which
     the product is complete; ``twist``: degrees the reactants turn into place on the way in."""
     if products is None:
         rxn = reactants

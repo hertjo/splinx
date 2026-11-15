@@ -1,14 +1,22 @@
-"""Groups and symmetry: the dihedral groups as the symmetries of regular polygons (elements, composition, the Cayley
-table, partial motions for animation), Cayley graphs, the five Platonic solids with their rotation axes, drawn shaded
-in a 3D scene, and wallpaper patterns: one motif repeated by a plane symmetry group.
+r"""Groups and symmetry, from the dihedral groups and their Cayley graphs to the Platonic solids and wallpaper
+patterns.
 
-    D = sm.Dihedral(4)                      # the 8 symmetries of a square: r⁰ … r³, s, sr, sr², sr³
-    D.names; D.tex_names; D.matrix(g); D.mul(g, h)   # names (Unicode / LaTeX), 2 × 2 matrices, g∘h
-    T = D.table()                           # the Cayley table (indices); D.motion(g, u) a partial motion for u in [0, 1]
+Symmetry groups are easiest to meet through the shapes they act on, and this module provides those shapes
+together with the group structure. The dihedral groups appear as the symmetries of regular polygons, with their
+elements, composition, Cayley table and partial motions for animation, and as Cayley graphs. The five Platonic
+solids come with their rotation axes, drawn shaded in a 3D scene, and wallpaper patterns repeat one motif under
+a plane symmetry group.
+
+    D = sm.Dihedral(4)                      # the 8 symmetries of a square: four rotations, four reflections
+    D.names; D.tex_names; D.matrix(g); D.mul(g, h)   # names (Unicode / LaTeX), 2 × 2 matrices, composition
+    T = D.table()                           # the Cayley table (indices); D.motion(g, u): a partial motion, u in [0, 1]
     nodes, edges = sm.cayley_graph(D, ["r", "s"])
     V, F = sm.PLATONIC["icosahedron"]       # vertices (n, 3), faces (lists of indices)
     sm.draw_polyhedron(S, V, F, R=sm.rotate_about(axis, angle))
     tiles = sm.wallpaper("p4m", motif, (6, 4))   # copies of the motif's points under the group, over a 6 × 4 cell patch
+
+For the square, the elements are $r^0, \dots, r^3, s, sr, sr^2, sr^3$, and ``D.mul(g, h)`` is the index of
+$g \circ h$.
 """
 from __future__ import annotations
 
@@ -25,8 +33,10 @@ __all__ = ["Dihedral", "cayley_graph", "PLATONIC", "rotation_axes", "rotate_abou
 
 # ---------------------------------------------------------------- dihedral groups
 class Dihedral:
-    """The dihedral group of order 2n: the symmetries of a regular n-gon. Elements 0 … n−1 are the rotations rᵏ (by
-    360k/n degrees), n … 2n−1 the reflections s rᵏ (s the reflection in the x axis, applied after rᵏ)."""
+    r"""The dihedral group of order 2n, the symmetries of a regular n-gon, with composition and matrices.
+
+    The group $D_n$ has order $2n$. Elements $0, \dots, n - 1$ are the rotations $r^k$ (by $360k/n$ degrees), and
+    $n, \dots, 2n - 1$ the reflections $s r^k$ ($s$ the reflection in the x axis, applied after $r^k$)."""
 
     def __init__(self, n: int):
         if n < 2:
@@ -53,7 +63,7 @@ class Dihedral:
         return R if g < n else np.diag([1.0, -1.0]) @ R
 
     def mul(self, g: int, h: int) -> int:
-        """The index of g ∘ h (h first, then g)."""
+        r"""The index of $g \circ h$ ($h$ first, then $g$)."""
         M = self.matrix(g) @ self.matrix(h)
         for x in range(self.order):
             if np.allclose(self.matrix(x), M, atol=1e-9):
@@ -61,16 +71,17 @@ class Dihedral:
         raise AssertionError("not closed")
 
     def table(self) -> np.ndarray:
-        """The Cayley table: ``T[i, j]`` the index of gᵢ ∘ gⱼ."""
+        r"""The Cayley table: ``T[i, j]`` is the index of $g_i \circ g_j$."""
         return np.array([[self.mul(i, j) for j in range(self.order)] for i in range(self.order)])
 
     def is_reflection(self, g: int) -> bool:
         return g >= self.n
 
     def motion(self, g: int, u: float) -> np.ndarray:
-        """A 2 × 2 matrix partway (``u`` in [0, 1]) along a natural motion to element ``g``: a rotation turns by
-        u of its angle; a reflection flips across its mirror (the mirror direction stays, the other one shrinks
-        through zero to its mirror image), as if the shape turned over in space."""
+        """A 2 × 2 matrix partway (``u`` in $[0, 1]$) along a natural motion to element ``g``.
+
+        A rotation turns by the fraction $u$ of its angle; a reflection flips across its mirror (the mirror direction
+        stays, the other one shrinks through zero to its mirror image), as if the shape turned over in space."""
         u = float(np.clip(u, 0.0, 1.0))
         if g < self.n:
             k = g if g <= self.n // 2 else g - self.n  # the shorter way round
@@ -84,9 +95,11 @@ class Dihedral:
 
 
 def cayley_graph(group: Dihedral, generators=("r", "s"), radius: float = 1.0):
-    """The Cayley graph of a dihedral group for these generators (names): ``(nodes, edges)``, nodes (order, 2)
-    positions (the rotations on an outer circle, the reflections on an inner one, so rᵏ and s rᵏ face each other),
-    edges a list of (from, to, generator)."""
+    """Lay out the Cayley graph of a dihedral group for the given generators.
+
+    Returns ``(nodes, edges)``: nodes are (order, 2) positions (the rotations on an outer circle, the reflections on
+    an inner one, so $r^k$ and $s r^k$ face each other), edges a list of (from, to, generator). The generators are
+    given by name."""
     n = group.n
     nodes = np.zeros((group.order, 2))
     for g in range(group.order):
@@ -160,8 +173,10 @@ PLATONIC = _platonic()
 
 
 def rotation_axes(name: str) -> dict:
-    """The rotation axes of a Platonic solid: ``{k: [unit axes]}`` for its k-fold axes (through vertices, face centres
-    and edge midpoints; each axis once)."""
+    """Find the rotation axes of a Platonic solid, grouped by their order.
+
+    Returns ``{k: [unit axes]}`` for its $k$-fold axes (through vertices, face centres and edge midpoints; each axis
+    once)."""
     V, F = PLATONIC[name]
     cand = [V[i] for i in range(len(V))] + [V[f].mean(0) for f in F]
     for f in F:
@@ -184,7 +199,9 @@ def rotation_axes(name: str) -> dict:
 
 
 def rotate_about(axis, angle: float) -> np.ndarray:
-    """The 3 × 3 rotation by ``angle`` (radians) about ``axis`` (Rodrigues)."""
+    """The 3 × 3 rotation matrix by an angle about an axis, by Rodrigues' formula.
+
+    ``angle`` is in radians."""
     k = np.asarray(axis, float)
     k = k / np.linalg.norm(k)
     K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
@@ -193,7 +210,9 @@ def rotate_about(axis, angle: float) -> np.ndarray:
 
 def draw_polyhedron(S, V, F, R=None, center=(0, 0, 0), size: float = 1.0, col: str | None = None,
                     edge: str | None = None, w: float = 1.2, light=(0.35, -0.45, 0.82), opacity: float = 96, glow=None):
-    """Draw a polyhedron (vertices ``V``, faces ``F``) in the 3D scene ``S``: rotated by ``R``, scaled by ``size``
+    """Draw a shaded polyhedron in a 3D scene, faces back to front.
+
+    The polyhedron (vertices ``V``, faces ``F``) is drawn in the 3D scene ``S``: rotated by ``R``, scaled by ``size``
     about ``center``, faces back to front (painter's order), shaded by their angle to ``light`` in ``col``, edges in
     ``edge``."""
     t = math_theme()
@@ -247,9 +266,12 @@ WALLPAPER = ["p1", "p2", "pm", "pg", "cm", "pmm", "p4", "p4m", "p3", "p6", "p6m"
 
 
 def wallpaper(group: str, motif, cells=(5, 4)) -> list[np.ndarray]:
-    """The copies of ``motif`` (an (m, 2) polygon in cell units, around the origin) under the wallpaper ``group``
-    over a patch of ``cells`` lattice cells: a list of (m, 2) arrays (the point group's images of the motif, then
-    their translates). Reflections reverse a copy's orientation, so a chiral motif shows which copies are mirrored."""
+    """Repeat a motif over a patch of the plane under a wallpaper group.
+
+    The copies of ``motif`` (an (m, 2) polygon in cell units, around the origin) under the wallpaper ``group`` over a
+    patch of ``cells`` lattice cells are returned as a list of (m, 2) arrays: the point group's images of the motif,
+    then their translates. Reflections reverse a copy's orientation, so a chiral motif shows which copies are
+    mirrored."""
     lattice, ops = _ops(group)
     motif = np.asarray(motif, float)
     nx, ny = cells

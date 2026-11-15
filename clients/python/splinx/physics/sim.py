@@ -1,11 +1,13 @@
-"""Simulations for explainers: particles, cloth, a gas of colliding molecules, gravitating bodies, a double pendulum,
-a flock, and a 2D liquid. Each one is run once (``run(seconds, fps)``) and keeps its history, so a frame at any
+"""Simulations for explainers, from particles and cloth to a gas, gravitating bodies, a pendulum, a flock and a liquid.
+
+The module covers particles, cloth, a gas of colliding molecules, gravitating bodies, a double pendulum, a flock,
+and a 2D liquid. Each one is run once (``run(seconds, fps)``) and keeps its history, so a frame at any
 moment is drawn from what was computed (scrubbing the timeline never re-simulates) and ``@sx.cached`` can keep it
 between runs of the script.
 
     gas = sx.Gas(n=300, box=(60, 80, 420, 380), radius=4, speed=120).run(10)
     sx.add(lambda: gas.draw(sx.now()))                       # discs coloured by speed
-    gas.speeds(t) ; sx.Gas.maxwell(v, kT_over_m)             # for a histogram against Maxwell–Boltzmann
+    gas.speeds(t) ; sx.Gas.maxwell(v, kT_over_m)             # a speed histogram and the density it settles to
 
     sky = sx.Particles(emit=(480, 500), rate=300, velocity=((0, -260), 60), gravity=(0, 180), life=2.5).run(8)
     cloth = sx.Cloth(24, 18, size=(300, 220), origin=(330, 80), pinned="top").run(6, wind=(40, 0, 25))
@@ -54,11 +56,14 @@ class _History:
 
 # ---------------------------------------------------------------- particles
 class Particles(_History):
-    """A particle system: an emitter at ``emit`` (a point, or a function of time → point) shedding ``rate``
-    particles a second with ``velocity`` (a mean (vx, vy) and a spread in pt/s, or a function of time → (n, 2)
-    velocities given n), pulled by ``gravity``, slowed by ``drag`` (per second) and pushed by ``field`` (a function
-    (positions (n, 2), velocities, t) → accelerations), each living ``life`` seconds. ``floor`` (a y): they bounce
-    off it, keeping ``bounce`` of their speed. At most ``limit`` alive at once."""
+    """A particle system whose emitter sheds particles that fall, drift, bounce and fade over their lives.
+
+    The emitter at ``emit`` (a point, or a function of time returning a point) sheds ``rate`` particles a second
+    with ``velocity``: a mean ``(vx, vy)`` and a spread in pt/s, or a function of time and a count ``n`` returning
+    ``(n, 2)`` velocities. The particles are pulled by ``gravity``, slowed by ``drag`` (per second) and pushed by
+    ``field``, a function of positions ``(n, 2)``, velocities and time returning accelerations; each lives
+    ``life`` seconds. With ``floor`` (a y coordinate) they bounce off it, keeping ``bounce`` of their speed. At
+    most ``limit`` are alive at once."""
 
     def __init__(self, emit=(0.0, 0.0), rate: float = 200.0, velocity=((0.0, -200.0), 50.0), gravity=(0.0, 300.0),
                  drag: float = 0.0, life: float = 2.0, field=None, floor: float | None = None, bounce: float = 0.4,
@@ -111,7 +116,9 @@ class Particles(_History):
 
     def draw(self, t: float, r: float = 2.0, colors=("#E9E6FF", "#1EAAF3", "#6B67EE"), glow: bool = True,
              trail: float = 0.0):
-        """The particles at ``t``: dots fading over their life through ``colors``; ``trail`` seconds of streak."""
+        """Draws the particles at time ``t`` as dots fading over their life through ``colors``.
+
+        ``trail`` adds that many seconds of streak behind each."""
         f = self.frames[int(round(np.clip(t, 0, self.duration) * self.fps))]
         pos, age = f["pos"], f["age"]
         if not len(pos):
@@ -138,9 +145,12 @@ class Particles(_History):
 
 # ---------------------------------------------------------------- cloth
 class Cloth(_History):
-    """A sheet of ``nx`` × ``ny`` particles joined by springs (structural, shear and bending), ``size`` (w, h) points
-    with its top-left at ``origin`` (x, y, z: z towards the viewer), integrated by Verlet with ``iterations``
-    constraint passes a step; ``pinned``: "top", "corners", "left" or a list of (i, j) grid points held still."""
+    """A sheet of cloth made of particles joined by springs, blowing in the wind and hanging from pinned points.
+
+    The sheet has $n_x \\times n_y$ particles (``nx`` by ``ny``) joined by structural, shear and bending springs,
+    is ``size`` ``(w, h)`` points with its top-left at ``origin`` ``(x, y, z)`` (z towards the viewer), and is
+    integrated by Verlet with ``iterations`` constraint passes a step. ``pinned`` is ``"top"``, ``"corners"``,
+    ``"left"`` or a list of ``(i, j)`` grid points held still."""
 
     def __init__(self, nx: int = 20, ny: int = 15, size=(300.0, 220.0), origin=(0.0, 0.0, 0.0), pinned="top",
                  gravity: float = 400.0, damping: float = 0.01, iterations: int = 12):
@@ -168,7 +178,10 @@ class Cloth(_History):
         self.pins = np.asarray(pins).ravel()
 
     def run(self, seconds: float, fps: float = 60.0, substeps: int = 4, wind=(0.0, 0.0, 0.0), gust: float = 0.5):
-        """Simulate; ``wind`` (pt/s², x, y, z) blows with ``gust`` (0…1) of variation over time."""
+        """Runs the simulation, with a wind that varies over time.
+
+        ``wind`` is an acceleration ``(x, y, z)`` in $\\mathrm{pt/s^2}$; it blows with ``gust`` (from 0 to 1) of
+        variation over time."""
         self.fps = float(fps)
         dt = 1.0 / (fps * substeps)
         P = self.rest.copy()
@@ -199,12 +212,16 @@ class Cloth(_History):
         return self
 
     def grid(self, t: float):
-        """The sheet at ``t`` as (X, Y, Z) grids (ny × nx), for ``Scene3D.surface`` (y down: pass ``-Y``)."""
+        """The sheet at time ``t`` as ``(X, Y, Z)`` grids of shape ``(ny, nx)``, for ``Scene3D.surface``.
+
+        The y axis points down, so pass ``-Y`` for a scene with y up."""
         P = self._frame(t).reshape(self.ny, self.nx, 3)
         return P[..., 0], P[..., 1], P[..., 2]
 
     def draw(self, t: float, col="#C9C6FF", w: float = 0.8, fill=None):
-        """The sheet at ``t`` seen from the front (x, y): its threads as lines; ``fill`` a colour for the faces."""
+        """Draws the sheet at time ``t`` seen from the front, its threads as lines.
+
+        ``fill`` gives a colour for the faces."""
         X, Y, _ = self.grid(t)
         if fill:
             quads = [np.array([[X[j, i], Y[j, i]], [X[j, i + 1], Y[j, i + 1]], [X[j + 1, i + 1], Y[j + 1, i + 1]],
@@ -216,9 +233,11 @@ class Cloth(_History):
 
 # ---------------------------------------------------------------- a gas
 class Gas(_History):
-    """``n`` hard discs of ``radius`` in the box (x, y, w, h), starting at random with speeds about ``speed``
-    (pt/s) in random directions, colliding elastically with each other and the walls: an ideal gas whose speeds
-    settle into the Maxwell–Boltzmann distribution. ``gravity`` (pt/s², down) makes it an atmosphere."""
+    """An ideal gas of hard discs colliding elastically, whose speeds settle into the Maxwell–Boltzmann distribution.
+
+    ``n`` discs of ``radius`` move in the box ``(x, y, w, h)``, starting at random with speeds about ``speed``
+    (pt/s) in random directions and colliding elastically with each other and the walls. ``gravity`` (in
+    $\\mathrm{pt/s^2}$, pointing down) makes it an atmosphere."""
 
     def __init__(self, n: int = 200, box=(0.0, 0.0, 400.0, 300.0), radius: float = 4.0, speed: float = 100.0,
                  gravity: float = 0.0, seed: int = 0):
@@ -285,12 +304,18 @@ class Gas(_History):
 
     @staticmethod
     def maxwell(v, kT_over_m: float):
-        """The 2D Maxwell–Boltzmann speed density at speeds ``v``: (v / a) exp(−v² / 2a), a = kT/m."""
+        """The two-dimensional Maxwell–Boltzmann speed density at speeds ``v``.
+
+        With $a = kT/m$ given by ``kT_over_m``, the density is
+
+        $$ p(v) = \\frac{v}{a} \\, e^{-v^2 / (2a)}. $$"""
         v = np.asarray(v, float)
         return v / kT_over_m * np.exp(-v * v / (2 * kT_over_m))
 
     def temperature(self, t: float = 0.0) -> float:
-        """kT/m from the mean kinetic energy (2D: ⟨v²⟩ / 2)."""
+        """The temperature per unit mass, $kT/m$, from the mean kinetic energy at time ``t``.
+
+        In two dimensions it is $\\langle v^2 \\rangle / 2$."""
         return float((self.speeds(t) ** 2).mean() / 2)
 
     def draw(self, t: float, cold: str = "#6B67EE", hot: str = "#FFB86B", vmax: float | None = None, outline=True):
@@ -313,8 +338,10 @@ class Gas(_History):
 
 # ---------------------------------------------------------------- gravity
 class NBody(_History):
-    """Bodies at ``positions`` with ``velocities`` and ``masses`` attracting each other (G = 1 in these units, a
-    ``softening`` length keeps close passes finite), integrated by leapfrog (energy stays put over long runs)."""
+    """Gravitating bodies attracting each other, integrated by leapfrog so that energy stays put over long runs.
+
+    The bodies start at ``positions`` with ``velocities`` and ``masses``; the gravitational constant is $G = 1$
+    in these units, and a ``softening`` length keeps close passes finite."""
 
     def __init__(self, positions, velocities, masses, softening: float = 4.0):
         self.p0, self.v0 = np.asarray(positions, float), np.asarray(velocities, float)
@@ -366,8 +393,11 @@ class NBody(_History):
 
 # ---------------------------------------------------------------- a double pendulum
 class DoublePendulum(_History):
-    """Two rods (``lengths`` pt, ``masses``) hanging from ``pivot``, started at angles ``theta`` (radians from
-    straight down) with ``omega`` angular speeds: chaos from a simple machine. RK4."""
+    """A double pendulum of two rods hanging from a pivot, a simple machine with chaotic motion.
+
+    The rods (``lengths`` pt, ``masses``) hang from ``pivot`` and start at angles ``theta`` (radians from straight
+    down) with angular speeds ``omega``. The motion is integrated by the classical fourth-order Runge–Kutta
+    method."""
 
     def __init__(self, theta=(2.0, 2.2), omega=(0.0, 0.0), lengths=(100.0, 100.0), masses=(1.0, 1.0),
                  pivot=(480.0, 200.0), g: float = 980.0):
@@ -420,7 +450,9 @@ class DoublePendulum(_History):
 
 # ---------------------------------------------------------------- a flock
 class Boids(_History):
-    """``n`` birds in the box (x, y, w, h) following Reynolds' three rules: keep ``separation`` from neighbours,
+    """A flock of birds following Reynolds' three rules of separation, alignment and cohesion.
+
+    ``n`` birds fly in the box ``(x, y, w, h)``; they keep ``separation`` from neighbours,
     match their heading (``alignment``) and steer towards their centre (``cohesion``), within ``sight`` points,
     at speeds up to ``speed``; the box wraps round."""
 
@@ -475,10 +507,12 @@ class Boids(_History):
 
 # ---------------------------------------------------------------- a 2D liquid
 class Liquid2D(_History):
-    """Water simulated with Position Based Fluids (incompressible, slightly viscous, swirls kept) in Splinx's
-    native code: the parts ``rects`` [(x, y, w, h), …] (and ``polygons`` [n × 2 points]) filled with particles
+    """Water simulated with Position Based Fluids in native code, poured from coloured parts that mix where they meet.
+
+    The fluid is incompressible and slightly viscous, and keeps its swirls. The parts ``rects``
+    ``[(x, y, w, h), …]`` (and ``polygons``, each an array of points of shape ``(n, 2)``) are filled with particles
     ``spacing`` apart, each part dyed its colour from ``dyes``, falling inside ``box`` (x, y, w, h: walls and floor;
-    open at the top); ``shelf`` = (x0, x1, y) a ledge to pour off. ``mixing``: how fast colours blend where they meet.
+    open at the top); ``shelf``, as ``(x0, x1, y)``, is a ledge to pour off. ``mixing``: how fast colours blend where they meet.
     Needs the native helper (``splinx-cli``)."""
 
     def __init__(self, rects=(), polygons=(), box=(0.0, 0.0, 600.0, 400.0), spacing: float = 6.0, dyes=None,
@@ -516,8 +550,9 @@ class Liquid2D(_History):
         return self
 
     def image(self, t: float, scale: float = 1.0, threshold: float = 0.45, light=(-0.4, -0.8)):
-        """The water at ``t`` as an RGBA image over ``box`` (``scale`` pixels per point): particles splatted to a
-        density, its surface where the density crosses ``threshold``, coloured by the dye and lit from ``light``."""
+        """The water at time ``t`` as an RGBA image over its box.
+
+        At ``scale`` pixels per point, the particles are splatted to a density, its surface where the density crosses ``threshold``, coloured by the dye and lit from ``light``."""
         x, y, w, hh = self.box
         P, D = self._frame(t, "pos"), self.frames[int(round(np.clip(t, 0, self.duration) * self.fps))]["dye"]
         W, H = max(int(w * scale), 2), max(int(hh * scale), 2)

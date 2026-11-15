@@ -1,4 +1,8 @@
-"""Frames for a deck made by ``sx.deck.new``: content in the template's own frames, nothing redrawn.
+"""Frames for a deck made by ``sx.deck.new``, with content placed in the template's own frames.
+
+Once a deck exists, these functions append slides to it: text and figures, sections, and animations rendered for
+Beamer, each in a frame of the lecture template so that nothing of the theme is redrawn. They are what
+``sx.deck.new(dir, slides=[…])`` calls for its slide list.
 
     sx.deck.add_animation("talk", "spiral.py", slide_title="Spirals")   # renders it with Anim.beamer, adds the frame
     sx.deck.add_frame("talk", "Why it works", body=["one point", "another"])
@@ -39,8 +43,10 @@ def _body(body) -> str:
 
 
 def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: str | None = None) -> str:
-    """One frame in the template: the title in the header band, then the body, a figure or an animation (with a
-    body, side by side as in the template's sample frame)."""
+    """The LaTeX of one frame in the template, with its title in the header band.
+
+    The title is followed by the body, a figure or an animation; an animation with a body stands beside it, as in
+    the template's sample frame."""
     visual = None
     if anim_tex:
         visual = anim_tex
@@ -79,9 +85,11 @@ def _insert(deck: str, tex: str) -> None:
 
 
 def add_frame(deck: str, title: str = "", body=None, figure: str | None = None, section: str | None = None) -> str:
-    """Append a frame to the deck's ``main.tex``: ``title`` in the template's header, ``body`` (a string, LaTeX
+    """Appends a frame of text or a figure to the deck's ``main.tex`` and returns the frame's LaTeX.
+
+    ``title`` goes in the template's header, ``body`` (a string, LaTeX
     allowed, or a list of bullet points) and/or ``figure`` (a PDF / PNG path, relative to the deck). ``section``
-    starts a section (the template's divider slide) first. Returns the frame's LaTeX."""
+    starts a section (the template's divider slide) first."""
     deck = os.path.abspath(os.path.expanduser(str(deck)))
     tex = (rf"\section{{{_tex(section)}}}" + "\n\n" if section else "") + frame_tex(title, body, figure)
     _insert(deck, tex)
@@ -97,8 +105,10 @@ def _base(anim, base: str | None) -> str:
 
 def render_animation(deck: str, anim, base: str | None = None, fps: float | None = None, workers: int = 2,
                      size: str = ANIM_SIZE) -> dict:
-    """Render ``anim`` (an ``sx.Anim``, or the path of a script that makes one, e.g. the Script panel's preview
-    script) into the deck's ``figs/`` with ``Anim.beamer``: ``figs/<base>-1.pdf …`` and ``figs/<base>-slides.tex``
+    """Renders an animation into the deck's ``figs/`` folder for Beamer, and returns its manifest.
+
+    ``anim`` is an ``sx.Anim``, or the path of a script that makes one (for example the Script panel's preview
+    script); ``Anim.beamer`` writes ``figs/<base>-1.pdf …`` and ``figs/<base>-slides.tex``
     with the ``\\janim`` line (one overlay per ``sx.slide``). Returns the manifest (``janim``, ``frames`` …)."""
     deck = os.path.abspath(os.path.expanduser(str(deck)))
     figs = os.path.join(deck, "figs")
@@ -127,12 +137,14 @@ def render_animation(deck: str, anim, base: str | None = None, fps: float | None
 
 def add_animation(deck: str, anim, slide_title: str = "", body=None, base: str | None = None,
                   fps: float | None = None, workers: int = 2, section: str | None = None) -> dict:
-    """Render ``anim`` (an ``sx.Anim`` or the path of its script) with ``Anim.beamer`` into the deck's ``figs/``
-    and append a frame for it to ``main.tex``: ``slide_title`` in the template's header band, the animation
+    """Renders an animation into the deck and appends a frame that shows it.
+
+    ``anim`` (an ``sx.Anim`` or the path of its script) is rendered with ``Anim.beamer`` into the deck's ``figs/``,
+    and a frame for it is appended to ``main.tex``, with ``slide_title`` in the template's header band, the animation
     (``\\input{figs/<base>-slides}``: each ``sx.slide`` is a click in the PDF, a video in the web deck) filling the
     frame, or beside ``body`` when given. Draw the animation with the deck's palette (``sx.deck.use(
-    "<deck>/palette.json")``) and without its own title. Then ``python -m splinx deck build <deck>``. Returns
-    ``{"base", "frames", "janim", "tex"}``."""
+    "<deck>/palette.json")``) and without its own title, then build the deck with
+    ``python -m splinx deck build <deck>``. Returns a dict with ``base``, ``frames``, ``janim`` and ``tex``."""
     deck = os.path.abspath(os.path.expanduser(str(deck)))
     m = render_animation(deck, anim, base=base, fps=fps, workers=workers)
     b = _base(anim, base)
@@ -143,7 +155,9 @@ def add_animation(deck: str, anim, slide_title: str = "", body=None, base: str |
 
 
 def add_slides(deck: str, slides) -> list:
-    """Append each spec of ``slides``: a string (a frame title) or a dict with ``title`` and any of ``body``,
+    """Appends a frame for each spec in ``slides``.
+
+    A spec is a string (a frame title) or a dict with ``title`` and any of ``body``,
     ``figure``, ``animation`` (an ``sx.Anim`` or a script path; ``base`` names its files), ``section``."""
     done = []
     for i, s in enumerate(slides or [], 1):

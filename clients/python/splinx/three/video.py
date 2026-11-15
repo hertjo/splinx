@@ -1,4 +1,8 @@
-"""Ray-traced animation: a video of a 3D scene changing over time (a turntable, a pour, a light moving).
+"""Ray-traced animation, rendering a video of a 3D scene that changes over time.
+
+Use it for a turntable, a pour, a light moving across a still life: anything where the live solids of
+:mod:`splinx.three.live` are rendered with the ray tracer frame by frame. The frames are rendered in parallel,
+encoded as an MP4 and, inside the app, handed to the Timeline for playback.
 
 ``render_video(frame, W, H, seconds, fps)`` renders every frame to the end, each in a headless engine of its own
 (``workers`` at once), and encodes them as an MP4. Run from the app's Script panel, the finished frames go into the
@@ -26,7 +30,9 @@ __all__ = ["render_video", "turntable"]
 def render_video(frame, W: float, H: float, seconds: float = 4.0, fps: int = 24, *, path: str | None = None,
                  scale: float = 1.0, workers: int = 4, name: str = "raytraced", loop: bool = True,
                  bg: str = "#ffffff", crf: int = 18, keep: str | None = None) -> str:
-    """Render ``frame(t)`` (a W × H pt scene) for ``seconds`` at ``fps`` to an MP4 at ``scale`` pixels per point,
+    """Render a scene function frame by frame and encode the frames as an MP4 video.
+
+    ``frame(t)`` draws a ``W`` by ``H`` pt scene; it is rendered for ``seconds`` at ``fps`` to an MP4 at ``scale`` pixels per point,
     ``workers`` frames at a time; in the app's Script panel the finished frames also fill its Timeline. With ``keep``,
     the frames (transparent PNGs ``f-00001.png`` …) are also kept in that folder. Returns the MP4's path (default
     ``<OUT>/<name>.mp4``)."""
@@ -75,7 +81,9 @@ def _timeline(name, W, H, seconds, fps, loop, files):
 
 
 def turntable(build, W: float, H: float, seconds: float = 6.0, degrees: float = 360.0, **kw) -> str:
-    """A turntable: ``build(angle)`` draws the scene spun ``angle`` degrees about its own vertical axis (pass it on
+    """Render a turntable video, the scene turning once about its own vertical axis.
+
+    ``build(angle)`` draws the scene spun ``angle`` degrees about its own vertical axis (pass it on
     as ``spin=angle``: the camera's tilt stays as it is), from 0 to ``degrees`` over ``seconds``, looping when it goes
     all the way round. Other options as :func:`render_video`."""
     kw.setdefault("loop", abs(degrees % 360.0) < 1e-9)

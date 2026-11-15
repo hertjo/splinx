@@ -1,13 +1,14 @@
-"""Exact solvers behind the transport tools (pure numpy, deterministic): the linear assignment problem
-(Jonker–Volgenant: column reduction, augmenting row reduction, shortest augmenting paths) and the transportation
-problem (the network simplex on its spanning-tree bases), both returning dual certificates.
+r"""Exact solvers behind the transport tools, for the assignment problem and the transportation problem.
 
-    col, u, v = assignment(C)           # row i → column col[i]; u_i + v_j ≤ C_ij, equality on the matching
+Both solvers are pure numpy and deterministic, and both return dual certificates. The linear assignment problem is
+solved by Jonker–Volgenant (column reduction, augmenting row reduction, shortest augmenting paths) and the
+transportation problem by the network simplex on its spanning-tree bases. :mod:`ot` calls them for exact plans.
+
+    col, u, v = assignment(C)           # row i goes to column col[i]; the duals are tight on the matching
     P, u, v = transport_simplex(a, b, C)
 
-A pair (primal, duals) with u_i + v_j ≤ C_ij everywhere and equality wherever the plan is positive certifies
-optimality: Σ a u + Σ b v equals the cost.
-"""
+A plan with duals satisfying $u_i + v_j \le C_{ij}$ everywhere, with equality wherever the plan is positive, is
+optimal: then $\sum_i a_i u_i + \sum_j b_j v_j$ equals the cost."""
 from __future__ import annotations
 
 import numpy as np
@@ -106,10 +107,12 @@ def _lapjv_square(C: np.ndarray):
 
 
 def assignment(C):
-    """The cheapest one-to-one assignment of the rows of the cost matrix ``C`` (n × m) to columns: (col, u, v)
-    with ``col[i]`` row i's column (n ≤ m; for n > m, ``col`` is indexed by column instead: see ``rows=``) and dual
-    potentials u (n,), v (m,) with u_i + v_j ≤ C_ij and equality on the assignment. O(n³) worst case; n = 500 in
-    about 0.2 s."""
+    r"""The cheapest one-to-one assignment of the rows of the cost matrix ``C`` ($n \times m$) to columns, with
+    duals.
+
+    Returns ``(col, u, v)``: ``col[i]`` is row $i$'s column ($n \le m$; for $n > m$, ``col`` is indexed by column
+    instead), and the dual potentials $u$ (n,), $v$ (m,) satisfy $u_i + v_j \le C_{ij}$ with equality on the
+    assignment. The worst case is $O(n^3)$; $n = 500$ takes about 0.2 s."""
     C = np.ascontiguousarray(C, float)
     if C.ndim != 2 or not C.size:
         raise ValueError("assignment: a non-empty 2D cost matrix")
@@ -163,10 +166,12 @@ def _initial_basis(a, b, C):
 
 
 def transport_simplex(a, b, C, max_cells: int = 40000, max_pivots: int | None = None):
-    """The exact optimal transport plan between histograms ``a`` (n,) and ``b`` (m,) (same total) for costs ``C``
-    (n × m), by the network simplex on spanning-tree bases (Dantzig's rule, Bland's rule if it stalls): (P, u, v)
-    with P the plan and u, v dual potentials (u_i + v_j ≤ C_ij, equality on the basis). Sizes above ``max_cells``
-    (n·m) raise — use :func:`sinkhorn` there."""
+    r"""The exact optimal transport plan between histograms by the network simplex, with dual potentials.
+
+    ``a`` (n,) and ``b`` (m,) have the same total and ``C`` is the $n \times m$ cost matrix. The simplex runs on
+    spanning-tree bases (Dantzig's rule, Bland's rule if it stalls). Returns ``(P, u, v)`` with $P$ the plan and
+    $u$, $v$ dual potentials ($u_i + v_j \le C_{ij}$, equality on the basis). Sizes above ``max_cells`` ($n m$
+    entries) raise; use :func:`sinkhorn` there."""
     a = np.asarray(a, float).ravel()
     b = np.asarray(b, float).ravel()
     C = np.asarray(C, float)

@@ -1,5 +1,10 @@
-"""Linear maps of space: a lattice, the unit cube turning into a parallelepiped (filled sky for det > 0, violet for
-det < 0), î ĵ k̂ and the determinant, all as vector paths through an orthographic camera (no z-buffer image).
+r"""Linear maps of space, shown as a lattice and the unit cube turning into a parallelepiped.
+
+This module is the three-dimensional companion of :mod:`~splinx.math.linalg`. A $3 \times 3$ matrix acts on a
+lattice of lines and on the unit cube, whose image is a parallelepiped filled sky for $\det M > 0$ and violet for
+$\det M < 0$; the images of $\hat\imath$, $\hat\jmath$, $\hat k$ and the determinant are shown with it.
+Everything is drawn as vector paths through an orthographic camera (no z-buffer image), so it stays crisp in
+stills and PDFs.
 
     S = sm.LinearSpace3D(40, 20, 400, 240)            # a panel at (x, y, w, h)
     sx.add(S)
@@ -25,14 +30,18 @@ _CORNERS = np.array([[(k >> 0) & 1, (k >> 1) & 1, (k >> 2) & 1] for k in range(8
 
 
 class LinearSpace3D:
-    """Space under a 3×3 matrix in the panel (x, y, w, h), as a drawing function: a lattice of lines through the
-    integer points of [−n, n]³ (``n``; three paths, one per direction, clipped to the panel), the unit cube's image
-    (back faces, then î ĵ k̂ in sky / violet / lilac, then front faces; filled sky when det > 0, violet when det < 0),
-    faint axes, and a ``det`` readout (True: top left, or a point). ``eigen=True``: real eigenlines glow.
+    r"""Space under a 3×3 matrix, with a lattice, the image of the unit cube and the determinant, as a drawing function.
 
-    ``M``: a matrix (then ``S.to`` / ``S.apply`` / ``S.reset`` animate it along a :class:`MatrixPath`), a Value or a
-    function. The camera (azimuth, elevation in degrees, as :class:`~splinx.three.Camera`) is ``S.camera``, a Value
-    ``[az, el]``: ``S.turn(az=…, el=…)`` moves it. ``scale``: pt per unit (default: [−n, n]³ fits the panel)."""
+    In the panel (x, y, w, h) it draws a lattice of lines through the integer points of $[-n, n]^3$ (``n``; three
+    paths, one per direction, clipped to the panel); the unit cube's image (back faces, then $\hat\imath$,
+    $\hat\jmath$, $\hat k$ in sky, violet and lilac, then front faces; filled sky when $\det M > 0$, violet when
+    $\det M < 0$); faint axes; and a ``det`` readout (True: top left, or a point). ``eigen=True`` makes the real
+    eigenlines glow.
+
+    ``M`` is a matrix (then ``S.to``, ``S.apply`` and ``S.reset`` animate it along a :class:`MatrixPath`), a Value or a
+    function. The camera (azimuth and elevation in degrees, as :class:`~splinx.three.Camera`) is ``S.camera``, a
+    Value ``[az, el]``: ``S.turn(az=…, el=…)`` moves it. ``scale`` is pt per unit (default: $[-n, n]^3$ fits the
+    panel)."""
 
     def __init__(self, x, y, w, h, M=None, az: float = -55.0, el: float = 22.0, n: int = 2, scale=None,
                  mode: str = "auto", lattice: bool = True, cube: bool = True, basis: bool = True, det=True,
@@ -92,7 +101,7 @@ class LinearSpace3D:
 
     # -- projection
     def frame(self):
-        """(R, U, D): the screen right, screen up and towards-the-viewer directions of the camera now."""
+        """$(R, U, D)$: the screen right, screen up and towards-the-viewer directions of the camera now."""
         az, el = np.radians(np.asarray(self.camera(), float))
         D = np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
         R = np.cross([0.0, 0.0, 1.0], D)
@@ -102,7 +111,7 @@ class LinearSpace3D:
         return R, np.cross(D, R), D
 
     def project(self, P3, frame=None):
-        """Points (…×3) → (pt …×2, depth …; larger is nearer)."""
+        """Project points (…, 3) to (pt (…, 2), depth (…)); larger depth is nearer."""
         R, U, D = frame or self.frame()
         P3 = np.asarray(P3, float)
         cx, cy = self.x + self.w / 2, self.y + self.h / 2

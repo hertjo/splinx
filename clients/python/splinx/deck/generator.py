@@ -1,9 +1,13 @@
-"""``sx.deck.new(dir, …)``: a ready-to-build lecture deck.
+"""A ready-to-build lecture deck, written into a folder from the lecture template by ``sx.deck.new``.
+
+This is where a deck begins: one call writes the slides, the theme with its settings, the palette, the logos and
+the build files, with a sample animation in place. Frames are then added with :mod:`splinx.deck.frames` and the
+deck is built with :mod:`splinx.deck.builder`.
 
     sx.deck.new("talk", title="Flow Matching", presenter="Ada Lovelace", affiliation="The Lab",
                 event="Course 6.S184", date="February 2026", logo=["logos/lab.pdf"], palette="infer")
 
-writes ``talk/``: ``main.tex`` (the slides), ``preamble.tex`` (the theme and its settings), the theme itself
+This writes ``talk/``: ``main.tex`` (the slides), ``preamble.tex`` (the theme and its settings), the theme itself
 (``beamerthemesplinx.sty``, so the deck builds without Splinx), ``palette.json``, ``deck.json`` (the build's
 settings), ``figs/intro.py`` (a sample animation made with ``sx.slide`` and ``Anim.beamer``, rendered when the
 engine is available), ``logos/`` (the logos, SVG converted to PDF), a ``Makefile``, ``build.py`` and
@@ -209,8 +213,10 @@ def _resolve_palette(palette, palette_json, main_color, title_color, header_colo
 
 
 def new(dir: str, **opts) -> dict:
-    """Create a deck in ``dir``; every option and its default is in ``sx.deck.OPTIONS`` (and the module doc).
-    Returns a summary: the deck's folder, its files, the palette, the logos and whether the sample was rendered."""
+    """Creates a lecture deck in ``dir`` and returns a summary of what was written.
+
+    Every option and its default is listed in ``sx.deck.OPTIONS`` and described in the module text. The summary
+    gives the deck's folder, its files, the palette, the logos and whether the sample was rendered."""
     unknown = set(opts) - set(OPTIONS)
     if unknown:
         raise TypeError(f"deck.new: unknown options {sorted(unknown)}; see sx.deck.OPTIONS")

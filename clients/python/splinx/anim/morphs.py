@@ -1,18 +1,22 @@
-"""Shape morphs: drawings captured as cubic Bézier paths, put in correspondence, and interpolated.
+"""Shape morphs, in which drawings are captured as cubic Bézier paths, put in correspondence and interpolated.
+
+A morph turns one drawing into another continuously, which is how an equation is rearranged on screen or a square
+becomes a circle. This module captures what a drawing function draws, decides which shape becomes which, and draws
+any in-between; the transitions of the timeline (``Transform`` and its relatives) are built on it.
 
     square = lambda: sx.rect(40, 40, 80, 80, fill="#0500b5", stroke=None)
     circle = lambda: sx.circle(220, 80, 45, fill="#0500b5", stroke=None)
     sx.morph(square, circle, 0.5)                      # the shape half way, in a scene or a figure
     sx.play(sx.Transform(square, circle), duration=1.5)
 
-A drawing (a function that draws with :mod:`splinx.draw`, or a :class:`Drawing`) is captured as items: one per
-drawn shape, each a list of subpaths of cubic segments with its look. Two drawings correspond item by item, in
-drawing order (or by key: :func:`key`). Within a pair of items, subpaths are paired by kind (open / closed, and winding for fills) and
-position; each pair is resampled to the same number of segments, spread by arc length (the curves themselves are
-kept exactly: segments are only split), and a closed pair is rotated (and turned around when the windings differ)
-so its starting points line up with the least travel. A subpath without a partner shrinks into, or grows out of, a
-point. The in-between shape blends the two outlines about their centres while the centre travels a straight line
-(or an arc: ``arc=`` degrees).
+A drawing (a function that draws with :mod:`splinx.draw`, or a :class:`Drawing`) is captured as items: one per drawn
+shape, each a list of subpaths of cubic segments with its look. Two drawings correspond item by item, in drawing
+order (or by key, see :func:`key`). Within a pair of items, subpaths are paired by kind (open or closed, and winding
+for fills) and position. Each pair is resampled to the same number of segments, spread by arc length (the curves
+themselves are kept exactly, since segments are only split), and a closed pair is rotated (and turned around when the
+windings differ) so its starting points line up with the least travel. A subpath without a partner shrinks into, or
+grows out of, a point. The in-between shape blends the two outlines about their centres while the centre travels a
+straight line (or an arc: ``arc=`` degrees).
 """
 from __future__ import annotations
 
@@ -40,8 +44,10 @@ def _line(p, q):
 
 
 def parse_path(d: str) -> list:
-    """SVG path data → ``[(segments, closed)]``, segments an (n, 4, 2) array of cubic Bézier control points.
-    Lines and quadratic curves become cubics; arcs become lines (the drawing API doesn't emit them)."""
+    """Parse SVG path data into a list ``[(segments, closed)]`` of subpaths.
+
+    ``segments`` is an (n, 4, 2) array of cubic Bézier control points. Lines and quadratic curves become cubics;
+    arcs become lines (the drawing API doesn't emit them)."""
     toks = _TOK.findall(d or "")
     subs, segs = [], []
     cur = start = np.zeros(2)
@@ -135,8 +141,10 @@ _FORMATS: dict = {}
 
 
 def path_d(subs, digits: int = 2) -> str:
-    """``[(segments, closed)]`` → path data (absolute M / C / Z). One format string per segment count, so a
-    subpath is formatted in one step (this runs for every shape of every frame of a morph)."""
+    """Format a list ``[(segments, closed)]`` of subpaths as SVG path data with absolute M, C and Z commands.
+
+    One format string per segment count, so a subpath is formatted in one step (this runs for every shape of every
+    frame of a morph)."""
     out = []
     i, subs = 0, [(sg, c) for sg, c in subs if len(sg)]
     while i < len(subs):
@@ -186,7 +194,7 @@ def _pieces(seg, k):
 
 
 def partial(segs, p: float) -> np.ndarray:
-    """The first fraction p (0..1) of a curve by arc length, as segments (the last one split)."""
+    """Return the first fraction ``p`` (from 0 to 1) of a curve by arc length, as segments with the last one split."""
     segs = np.asarray(segs, float)
     if p >= 1 or not len(segs):
         return segs.copy()
@@ -204,7 +212,9 @@ def partial(segs, p: float) -> np.ndarray:
 
 
 def resample(segs, m: int) -> np.ndarray:
-    """The same curve as ``m`` segments (m ≥ the number it has), split so they have about equal arc length."""
+    """Return the same curve as ``m`` segments of about equal arc length.
+
+    ``m`` must be at least the number of segments the curve has; the curve itself is unchanged, only split."""
     segs = np.asarray(segs, float)
     n = len(segs)
     if m <= n:
@@ -251,7 +261,9 @@ def _align_closed(a, b):
 
 # ---------------------------------------------------------------- captured drawings
 class Item:
-    """One drawn shape: subpaths ``[(segments, closed)]`` and its look (fill, stroke, width, dash, cap, opacity)."""
+    """One drawn shape, holding its subpaths and its look.
+
+    The subpaths are ``[(segments, closed)]``; the look is fill, stroke, width, dash, cap and opacity."""
 
     __slots__ = ("subs", "look", "key", "meta", "src", "raw")
 
@@ -275,7 +287,9 @@ class Item:
         return np.array([(x0 + x1) / 2, (y0 + y1) / 2])
 
     def transformed(self, M) -> "Item":
-        """This item under the affine ``M`` (2×3: x' = M[:, :2] @ x + M[:, 2]); stroke widths scale along."""
+        r"""Return this item under the affine map ``M``, with stroke widths scaled along.
+
+        ``M`` is a $2 \times 3$ matrix $[A \mid b]$ acting as $x \mapsto A x + b$."""
         M = np.asarray(M, float)
         subs = [(s @ M[:, :2].T + M[:, 2], c) for s, c in self.subs]
         look = dict(self.look)
@@ -291,9 +305,11 @@ class Item:
 
 
 class ImageRef:
-    """A captured raster (``sx.image``): its pixels, smoothing and digest. An :class:`Item` with ``meta["image"]``
-    is an image placed in its outline's box (a rectangle: moves and scales carry it along, opacity fades it); the
-    pixels are never encoded again, the digest names the image already sent."""
+    """A captured raster image (from ``sx.image``) with its pixels, smoothing and digest.
+
+    An :class:`Item` with ``meta["image"]`` is an image placed in its outline's box, a rectangle that moves and
+    scales carry along and opacity fades. The pixels are never encoded again; the digest names the image already
+    sent."""
 
     __slots__ = ("arr", "smooth", "digest", "name")
 
@@ -313,7 +329,9 @@ def _image(it: Item):
 
 
 class Drawing:
-    """Captured items; calling it draws them again (so it can stand wherever a drawing function can)."""
+    """A list of captured items that draws them again when called.
+
+    It can therefore stand wherever a drawing function can."""
 
     def __init__(self, items=None):
         self.items: list[Item] = list(items or [])
@@ -451,9 +469,10 @@ class _Capture:
 
 
 def capture(obj, hints=None) -> Drawing:
-    """What a drawing function draws, as a :class:`Drawing` (nothing is sent to the engine). A Drawing is
-    returned as it is. ``hints``: ``[(latex part, tag)]``: in LaTeX labels, those parts are tagged as if written
-    ``\\morphid{tag}{part}``."""
+    """Capture what a drawing function draws as a :class:`Drawing`, without sending anything to the engine.
+
+    A Drawing is returned as it is. ``hints`` is a list ``[(latex part, tag)]``: in LaTeX labels, those parts are
+    tagged as if written ``\\morphid{tag}{part}``."""
     if isinstance(obj, Drawing):
         return obj
     if not callable(obj):
@@ -559,8 +578,10 @@ _MIXES: dict = {}
 
 
 def lerp_color(a: str, b: str, t: float) -> str:
-    """The colour a fraction t from a to b, mixed in OKLab (perceptually even: no muddy middle, steady
-    lightness). Hex colours; anything else switches half way."""
+    """Return the colour a fraction ``t`` of the way from ``a`` to ``b``, mixed in OKLab.
+
+    OKLab is perceptually even, so there is no muddy middle and the lightness changes steadily. Both colours are
+    hex; anything else switches half way."""
     t = min(1.0, max(0.0, float(t)))
     key = (a, b, round(t, 5))
     c = _MIXES.get(key)
@@ -814,7 +835,7 @@ def _lcs(x: list, y: list) -> list:
 
 
 def resample_points(P, m):
-    """A closed polygon resampled to m points evenly spaced along it."""
+    """Return a closed polygon resampled to ``m`` points evenly spaced along it."""
     P = np.asarray(P, float)
     Q = np.r_[P, P[:1]]
     L = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]
@@ -939,20 +960,22 @@ def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
 
 
 class Morph:
-    """The correspondence between two drawings, computed once; :meth:`items` gives the in-between at s.
+    """The correspondence between two drawings, computed once, from which any in-between is drawn.
+
+    :meth:`items` gives the in-between at a fraction ``s`` of the way.
 
     Shapes drawn inside ``with sx.key(name):`` pair with the shapes of the same key in the other drawing (in
     drawing order), the others with each other in drawing order. LaTeX glyphs pair by glyph instead (see
     :func:`_match_glyphs`): ``match={"part of a": "part of b"}`` tags LaTeX parts to pair, as ``\\morphid`` does
     in the source. A shape left without a partner does what ``unmatched`` says: ``"fade"`` out or in where it is,
     ``"scale"`` down to (up from) its centre while fading, or ``"morph"`` into (out of) the nearest shape of its
-    key on the other side, so one shape can split into several or several merge into one. The default:
+    key on the other side, so one shape can split into several or several merge into one. The default is
     ``"morph"`` within a key that both drawings have, else ``"fade"``; a glyph left over pairs with the same glyph
     on the other side when there is one (it is copied out of it, or merges into it).
 
-    ``shapes=True`` pairs every shape the way glyphs pair: by its outline (up to position and size), whatever the
-    drawing order (as :class:`~splinx.anim.timeline.TransformMatchingShapes` does). ``arc="auto"``: each shape's
-    arc grows with how far it travels (a nudge stays straight, a term crossing the line swings round the others).
+    ``shapes=True`` pairs every shape the way glyphs pair, by its outline (up to position and size), whatever the
+    drawing order (as :class:`~splinx.anim.timeline.TransformMatchingShapes` does). With ``arc="auto"`` each
+    shape's arc grows with how far it travels (a nudge stays straight, a term crossing the line swings round the others).
     """
 
     def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None,
@@ -1072,8 +1095,10 @@ CARRY_MIN = 0.5
 
 
 def carried(a: "Drawing", b: "Drawing"):
-    """How much of equation ``a`` carries over into ``b``: the longest run of the same glyphs in the same order, as a
-    share of the longer one's glyphs; None unless both are mostly LaTeX glyphs (at least 3 each)."""
+    """Return how much of equation ``a`` carries over into ``b``, as a share of the longer one's glyphs.
+
+    The measure is the longest run of the same glyphs in the same order. The result is None unless both are mostly
+    LaTeX glyphs (at least 3 each)."""
     ga = [it for it in a.items if "glyph" in it.meta]
     gb = [it for it in b.items if "glyph" in it.meta]
     if len(ga) < 3 or len(gb) < 3 or len(ga) < 0.8 * len(a.items) or len(gb) < 0.8 * len(b.items):
@@ -1093,8 +1118,10 @@ AUTO_REACH = 3.0
 
 
 def auto_arc(x: Item, y: Item) -> float:
-    """``arc="auto"``: degrees for a shape going from x to y, growing with the distance in sizes of the shape
-    (glyphs: their font size), so a nudge stays straight and a long way swings clear of the rest."""
+    """Return the arc in degrees that ``arc="auto"`` gives a shape going from ``x`` to ``y``.
+
+    The arc grows with the distance measured in sizes of the shape (for glyphs, their font size), so a nudge stays
+    straight and a long way swings clear of the rest."""
     bx, by = x.bbox(), y.bbox()
     size = x.meta.get("size") or max(bx[2] - bx[0], bx[3] - bx[1], by[2] - by[0], by[3] - by[1], 1e-6)
     d = float(np.hypot(*(y.center() - x.center())))
@@ -1103,8 +1130,9 @@ def auto_arc(x: Item, y: Item) -> float:
 
 @contextmanager
 def key(name):
-    """Shapes drawn inside the block carry this key: a morph pairs them with the shapes of the same key in the
-    other drawing. Keys nest (``"a/b"``). Outside a capture it does nothing."""
+    """Give the shapes drawn inside the block this key, so a morph pairs them with shapes of the same key.
+
+    The partners are the shapes of the same key in the other drawing. Keys nest (``"a/b"``). Outside a capture it does nothing."""
     _KEYS.append(str(name))
     try:
         yield
@@ -1125,8 +1153,10 @@ def _same_graph(a, b) -> bool:
 
 
 def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False):
-    """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
-    :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap.
+    """Draw the in-between of two drawings at the fraction ``t`` of the way from ``a`` to ``b``.
+
+    ``a`` and ``b`` are drawing functions or :class:`Drawing` objects; $t = 0$ draws ``a`` and $t = 1$
+    draws ``b`` (see :class:`Morph`). The correspondence is cached by the drawings' content, so calling this every frame is cheap.
     Two layouts of one graph (:class:`splinx.cs.Graph`) morph by their vertices: each edge stays on its two."""
     if _same_graph(a, b):
         g = a.between(b, t)

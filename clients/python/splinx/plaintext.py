@@ -1,7 +1,9 @@
-"""Text in ordinary fonts (Manim's ``Text``, as against LaTeX's ``MathTex``): any installed or bundled font family,
-weight, italic, size and tracking, laid out by the engine's own type engine (shaping, kerning, ligatures, fallback
-fonts for missing glyphs) and drawn as glyph outlines, so it animates like LaTeX does (``sx.Write``,
-``sx.Transform`` glyph by glyph, ``sx.FadeIn(…, lag=…)``).
+"""Text in ordinary fonts, laid out by the engine and drawn as glyph outlines that animate like LaTeX.
+
+Use this module for titles, captions and labels that are words rather than mathematics. Any installed or bundled font
+family can be used, with weight, italic, size and tracking; the engine's own type engine does the shaping, kerning,
+ligatures and fallback fonts for missing glyphs. Because the result is glyph outlines, it animates as the LaTeX
+labels of :mod:`splinx.tex` do (``sx.Write``, ``sx.Transform`` glyph by glyph, ``sx.FadeIn(…, lag=…)``).
 
     w = sx.text("Gradient flow", 20, 40, 18, font="Inter", weight="semibold")      # → width; y is the baseline
     b = sx.textbox("Gradient flow", 18, font="Inter")                              # {w, h, ascent, descent}
@@ -73,7 +75,7 @@ def _style_weight(name: str) -> tuple:
 
 
 def fonts(family: str | None = None):
-    """The font families text can use (bundled, added and installed), or one family's styles."""
+    """List the font families text can use (bundled, added and installed), or one family's styles."""
     s = _engine()
     if family is None:
         return list(s.ex("text.fontList").get("families", []))
@@ -205,8 +207,10 @@ def _tags(L, s: str, parts, font, style, tracking, features) -> list:
 
 def textbox(s, size, font: str | None = None, weight="regular", italic: bool = False, style: str | None = None,
             tracking: float = 0.0, features=None) -> dict:
-    """The box ``text(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: the font's
-    ascender above the baseline, descent below it; several lines: down to the last line's descender)."""
+    """Return the box that ``text(s, …, size)`` will occupy, so text can be measured before it is placed.
+
+    The box is ``{"w", "h", "ascent", "descent"}`` in pt (ascent: the font's ascender above the baseline, descent
+    below it; several lines: down to the last line's descender)."""
     font = font or DEFAULT_FONT
     L = _layout(str(s), font, _style(font, weight, italic, style), tracking, features)
     k = size / _REF
@@ -214,14 +218,16 @@ def textbox(s, size, font: str | None = None, weight="regular", italic: bool = F
 
 
 def textw(s, size, **kw) -> float:
-    """The advance width of ``text(s, …, size, **kw)`` in pt."""
+    """Return the advance width of ``text(s, …, size, **kw)`` in pt."""
     return textbox(s, size, **kw)["w"]
 
 
 def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font: str | None = None, weight="regular",
          italic: bool = False, style: str | None = None, tracking: float = 0.0, features=None, bg=None, maxw=None,
          min_size=None, opacity=None, colors=None) -> float:
-    """Text in a font at (x, y); returns its width. ``font``: a family (default Inter, bundled; any installed one,
+    """Draw text in a font at ``(x, y)`` and return its width.
+
+    ``font``: a family (default Inter, bundled; any installed one,
     see :func:`fonts`), ``weight`` "thin" … "black" or 100–900 (the family's nearest), ``italic``, or ``style``: an
     exact style name. ``tracking`` in 1/1000 em; ``features``: OpenType features (``["smcp", "-liga"]``).
     ``anchor``: left | center | right at x; ``valign``: baseline (default) | top | middle | bottom at y. ``maxw``:

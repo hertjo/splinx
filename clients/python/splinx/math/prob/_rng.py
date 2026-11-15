@@ -1,11 +1,14 @@
-"""Seeded random streams for the prob pack: the same numbers in every frame, every export worker and every run.
+"""Seeded random streams for the probability pack, giving the same numbers in every frame, export worker and run.
+
+Animations redraw every frame, often in parallel workers, so random draws must not depend on the order in which they
+are made. Every random quantity in the pack comes from a stream named by a seed and keys, and Brownian paths from
+fixed increment tables.
 
     g = sp.substream(7, "particles")             # a numpy Generator for (seed 7, key "particles")
-    dW = sp.brownian_table(7, ts, (500, 2))      # Brownian increments on the time grid ts: (len(ts) − 1, 500, 2)
+    dW = sp.brownian_table(7, ts, (500, 2))      # Brownian increments on the time grid ts: (len(ts) - 1, 500, 2)
 
-A substream depends only on the seed and its keys (strings or integers), never on what was drawn before, so a
-script can add a stream without changing the others, and a frame drawn in a forked worker sees the same draws.
-"""
+A substream depends only on the seed and its keys (strings or integers), never on what was drawn before, so a script
+can add a stream without changing the others, and a frame drawn in a forked worker sees the same draws."""
 from __future__ import annotations
 
 import hashlib
@@ -27,8 +30,10 @@ def _key_words(keys) -> tuple:
 
 
 def substream(seed: int = 0, *keys) -> np.random.Generator:
-    """A numpy ``Generator`` for the stream (``seed``, ``keys``…): independent of every other key, reproducible
-    across runs, processes and platforms (PCG64 from a ``SeedSequence`` with the keys as its spawn key)."""
+    """A numpy ``Generator`` for the stream (``seed``, ``keys``…), reproducible across runs, processes and
+    platforms.
+
+    It is independent of every other key: PCG64 from a ``SeedSequence`` with the keys as its spawn key."""
     ss = np.random.SeedSequence(entropy=int(seed) & 0xFFFFFFFFFFFFFFFF, spawn_key=_key_words(keys))
     return np.random.Generator(np.random.PCG64(ss))
 
@@ -37,8 +42,10 @@ _TABLES: dict = {}
 
 
 def brownian_table(seed: int, ts, shape, key="brownian") -> np.ndarray:
-    """Brownian increments W(ts[k+1]) − W(ts[k]) for k = 0 … len(ts) − 2, each of ``shape`` (e.g. (n, d)):
-    independent N(0, Δt) entries, one fixed table per (seed, key, grid, shape) — cached, read-only. Every frame
+    r"""A fixed, cached table of Brownian increments on the time grid ``ts``, each of shape ``shape``.
+
+    Entry $k$ is $W(t_{k+1}) - W(t_k)$ for $k = 0, \dots, \mathrm{len}(ts) - 2$, with independent
+    $\mathcal{N}(0, \Delta t_k)$ entries. There is one read-only table per (seed, key, grid, shape), so every frame
     and every worker integrating with it gets the same paths."""
     ts = np.asarray(ts, float)
     shape = (int(shape),) if np.isscalar(shape) else tuple(int(s) for s in shape)

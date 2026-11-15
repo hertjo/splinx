@@ -1,4 +1,8 @@
-"""``python -m splinx deck build DIR``: the PDF, the handout, the web deck and its offline HTML.
+"""The deck build, which makes the PDF, the handout, the web deck and its offline HTML from a deck's folder.
+
+A deck written by ``sx.deck.new`` is built here, from Python with ``sx.deck.build`` or from the command line with
+``python -m splinx deck build DIR``. Each output is made only when its tools are present, and the slides and videos
+of the web deck are cached by content, so a rebuild redraws only what changed.
 
     sx.deck.build("talk")                         # everything deck.json asks for, into talk/build/
     sx.deck.build("talk", only="pdf")             # pdf | handout | web | animated
@@ -42,8 +46,10 @@ def _say(quiet, *a):
 
 
 def variant(deck: str, main: str, kind: str) -> str:
-    """Write ``<job>-handout.tex`` (Beamer's handout option), ``<job>-web.tex`` (``\\webdensemode`` before the
-    preamble) or ``<job>-web-handout.tex`` next to ``main``; returns its file name."""
+    """Writes a handout or web variant of the deck's LaTeX next to ``main`` and returns its file name.
+
+    The variant is ``<job>-handout.tex`` (Beamer's handout option), ``<job>-web.tex`` (``\\webdensemode`` before
+    the preamble) or ``<job>-web-handout.tex``."""
     job = main[:-4]
     with open(os.path.join(deck, main), encoding="utf-8") as fh:
         src = fh.read()
@@ -117,8 +123,9 @@ def _page_size(pdf):
 
 def web(deck: str, pdf: str, job: str, out: str, cfg: dict, workers: int = 4, video_height: int = 2160,
         quiet: bool = False) -> dict:
-    """The web deck of a compiled web PDF (``job``.pagemap and .anim next to it) into ``out``; returns the
-    manifest."""
+    """Makes the web deck of a compiled web PDF in ``out`` and returns its manifest.
+
+    The PDF's ``.pagemap`` and ``.anim`` files must lie next to it, named after ``job``."""
     import numpy as np
     from concurrent.futures import ThreadPoolExecutor
     from PIL import Image
@@ -262,9 +269,11 @@ def web(deck: str, pdf: str, job: str, out: str, cfg: dict, workers: int = 4, vi
 
 
 def animate_pdf(src: str, pagemap: str, animfile: str, out: str) -> dict:
-    """The presentation PDF made to play its animations: every animation waits on its first page for a click, its
-    middle pages get a display duration of 1/fps (the frame's ``\\animfps``, else 0.65 s), the last page holds; the
-    file opens full screen. Honoured in presentation mode by Acrobat Reader, Skim, Okular and pdfpc; other viewers
+    """Makes the presentation PDF play its animations in full-screen readers, without resampling any image.
+
+    Every animation waits on its first page for a click, its middle pages get a display duration of $1/f$ seconds,
+    where $f$ is the frame's ``\\animfps`` (else 0.65 s per page), and the last page holds; the file opens full
+    screen. Honoured in presentation mode by Acrobat Reader, Skim, Okular and pdfpc; other viewers
     show every frame as a page. Lossless: no image is resampled."""
     import pikepdf
     pages = [(p["page"], p["frame"], p["anim"]) for p in _read_pagemap(pagemap)]
@@ -294,10 +303,13 @@ def _missing(tools):
 def build(dir: str, only=None, out: str | None = None, workers: int | None = None, animated_pdf: bool = False,
           offline: bool | None = None, max_mb: float | None = None, video_height: int = 2160, fonts: dict | None = None,
           quiet: bool = False) -> dict:
-    """Build the deck in ``dir`` (see the module doc). ``only``: one of / a list of ``"pdf"``, ``"handout"``,
-    ``"web"``, ``"animated"`` (default: the PDF, plus handout and web as ``deck.json`` asks). ``out``: the output
-    folder (default ``dir/build``). ``workers``: rasterising threads for the videos (default half the CPUs, at
-    most 8). Returns {output: path} (and ``"skipped"``: {output: reason})."""
+    """Builds the deck in ``dir`` and returns the path of each output made.
+
+    ``only`` is one of, or a list of, ``"pdf"``, ``"handout"``, ``"web"`` and ``"animated"`` (default: the PDF,
+    plus handout and web as ``deck.json`` asks). ``out`` is the output folder (default ``dir/build``) and
+    ``workers`` the number of rasterising threads for the videos (default half the CPUs, at most 8). The result
+    maps each output to its path, with ``"skipped"`` mapping outputs that were not made to the reason. The module
+    text describes each output."""
     deck = os.path.abspath(os.path.expanduser(str(dir)))
     cfg_path = os.path.join(deck, "deck.json")
     cfg = {}
@@ -372,6 +384,7 @@ def build(dir: str, only=None, out: str | None = None, workers: int | None = Non
 
 
 def add_arguments(b):
+    """Adds the options of ``deck build`` to an argument parser."""
     b.add_argument("dir", nargs="?", default=".", help="the deck's folder (default here)")
     b.add_argument("--only", action="append", choices=["pdf", "handout", "web", "animated"],
                    help="build only this (repeat for several)")
@@ -387,6 +400,7 @@ def add_arguments(b):
 
 
 def run(a):
+    """Runs ``deck build`` with parsed command-line arguments, exiting with status 1 on an error."""
     fonts = {k: v for k, v in (("serif", a.font_serif), ("mono", a.font_mono)) if v} or None
     try:
         build(a.dir, only=a.only, out=a.out, workers=a.workers, animated_pdf=a.animated_pdf,
@@ -397,6 +411,7 @@ def run(a):
 
 
 def main(argv=None):
+    """The command line ``python -m splinx deck build``."""
     ap = argparse.ArgumentParser(prog="python -m splinx deck build")
     add_arguments(ap)
     run(ap.parse_args(argv))

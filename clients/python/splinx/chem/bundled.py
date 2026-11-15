@@ -1,6 +1,8 @@
-"""Molecules bundled with the pack, as MOL (V2000) blocks with bond orders.
+"""Molecules bundled with the pack, stored as MOL (V2000) blocks with bond orders.
 
-Coordinates: PubChem 3D conformers (public domain), https://pubchem.ncbi.nlm.nih.gov/compound/<CID>.
+These are the molecules :func:`~splinx.chem.example` returns and that :func:`~splinx.chem.molecule` finds first,
+so the examples and the bundled textbook reactions work without a network connection. The coordinates are
+PubChem 3D conformers (public domain), https://pubchem.ncbi.nlm.nih.gov/compound/<CID>.
 """
 
 MOLS = {

@@ -1,12 +1,15 @@
-"""Matrices, transforms and a camera for diagrams, as Penrose has them: 3D points placed by the optimiser are
-projected to the page, so a tetrahedron, a parallelepiped or a surface patch is drawn in perspective and 2D
-constraints (no overlaps, fat angles) push back on the 3D coordinates. All differentiable (see
-:mod:`splinx.diagram.ad`); matrices are lists of rows, as in Penrose.
+"""Matrices, transforms and a perspective camera for diagrams, all differentiable.
+
+This module lets a diagram live in space. 3D points placed by the optimiser are projected to the page, so a
+tetrahedron, a parallelepiped or a surface patch is drawn in perspective, and 2D constraints (no overlaps, fat
+angles) push back on the 3D coordinates. Diagram programs call these functions by name. All are differentiable
+(see :mod:`splinx.diagram.ad`); matrices are lists of rows.
 
     model = lookAt(eye, center, up)          proj = perspective(fovy, aspect)      view = [x, y, width, height]
     p2 = project(p3, model, proj, view)      ps = projectList([p, q, r], model, proj, view)
 
-Names, arguments and conventions (OpenGL's: gluLookAt, gluPerspective, gluProject) follow Penrose's.
+Names, arguments and conventions follow the usual look-at, perspective and project matrices of computer
+graphics.
 """
 from __future__ import annotations
 
@@ -68,7 +71,7 @@ def determinant(A):
 
 
 def inverse(A):
-    """A⁻¹ (its gradient −A⁻ᵀ G A⁻ᵀ)."""
+    r"""The inverse $A^{-1}$; its gradient is $-A^{-\top} G A^{-\top}$."""
     A = _rows(A)
     Ai = np.linalg.inv(A.value)
     return ad.Var(Ai, [(A, lambda g: -Ai.T @ np.asarray(g) @ Ai.T)])
@@ -91,7 +94,8 @@ def mul(m, v):
 
 
 def matrix(a, b, c, d, e, f):
-    """The 3×3 homogeneous matrix of the 2D transform (a c e; b d f; 0 0 1), as SVG's matrix()."""
+    r"""The $3 \times 3$ homogeneous matrix of the 2D transform with rows (a c e), (b d f), (0 0 1), as SVG's
+    ``matrix()``."""
     return _rows([[a, c, e], [b, d, f], [0.0, 0.0, 1.0]])
 
 
@@ -105,7 +109,7 @@ def rotate2d(theta):
 
 
 def rotate(theta, x=0.0, y=0.0):
-    """A 2D rotation by ``theta`` about (x, y), homogeneous (3×3)."""
+    r"""A 2D rotation by ``theta`` about (x, y), as a homogeneous $3 \times 3$ matrix."""
     R = rotate2d(theta)
     c = _v([x, y])
     t = c - ad.matmul(R, c)
@@ -129,7 +133,7 @@ def shear2d(u, v):
 
 
 def rotate3d(theta, v):
-    """The rotation by ``theta`` about the unit axis ``v`` (Rodrigues)."""
+    """The rotation by ``theta`` about the unit axis ``v`` (Rodrigues' formula)."""
     t = _v(theta)
     K = crossProductMatrix(v)
     return ad.lift(np.eye(3)) + K * ad.sin(t) + ad.matmul(K, K) * (1 - ad.cos(t))
@@ -183,7 +187,7 @@ def matrixMultiplyList(A, V):
 
 
 def lookAt(eye, center, up):
-    """The model-view matrix of a camera at ``eye`` looking at ``center`` (gluLookAt)."""
+    """The model-view matrix of a camera at ``eye`` looking at ``center`` ."""
     eye = _v(eye)
     f = _unit(_v(center) - eye)
     s = _unit(_cross3(f, up))
@@ -198,7 +202,7 @@ def lookAt(eye, center, up):
 
 
 def perspective(fovy, aspect, zNear=0.1, zFar=100.0):
-    """The projection matrix of a camera with vertical field of view ``fovy`` (degrees) (gluPerspective)."""
+    """The projection matrix of a camera with vertical field of view ``fovy`` in degrees."""
     fovy, aspect, n, fz = _v(fovy), _v(aspect), _v(zNear), _v(zFar)
     c = 1 / (ad.sin(fovy * (math.pi / 360)) / ad.cos(fovy * (math.pi / 360)))
     z = ad.lift(0.0)
@@ -217,7 +221,7 @@ def ortho(Left, Right, Bottom, Top, zNear, zFar):
 
 
 def projectDepth(p, model, proj, view):
-    """Window coordinates (x, y, depth) of the 3D point ``p`` (gluProject)."""
+    """Window coordinates (x, y, depth) of the 3D point ``p``."""
     q = ad.matmul(_rows(proj), ad.matmul(_rows(model), toHomogeneous(p)))
     r = q[0:3] / q[3] * 0.5 + 0.5
     view = _v(view)
@@ -229,7 +233,7 @@ def project(p, model, proj, view):
 
 
 def projectList(ps, model, proj, view):
-    """Every 3D point of ``ps`` projected, at once (n × 2)."""
+    r"""Every 3D point of ``ps`` projected at once, as an $n \times 2$ array."""
     P = _v(ps) if not isinstance(ps, ad.Var) else ps
     n = len(P.value)
     H = ad.concat([P.T, ad.lift(np.ones((1, n)))])                  # 4 × n

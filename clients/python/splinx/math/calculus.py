@@ -1,18 +1,25 @@
-"""Calculus: function plots with clean cuts at poles and jumps, derivatives, secants turning into tangents, and
-limits told with ε and δ.
+r"""Plots of functions of one variable with clean cuts at poles and jumps, and their derivatives, limits, Taylor
+series and integrals.
+
+This module draws the first-year calculus picture book on a :class:`~splinx.draw.Plot`. It plots functions
+adaptively and cuts them cleanly at poles and jumps, computes derivatives, Taylor coefficients and integrals to
+rounding accuracy, and animates the classic arguments: secants turning into tangents, limits told with
+$\varepsilon$ and $\delta$, Taylor polynomials gaining terms, the fundamental theorem of calculus and Darboux
+sums closing in. Functions of several variables are in :mod:`~splinx.math.multivar`, series in
+:mod:`~splinx.math.series`.
 
     P = sx.Plot(40, 20, 400, 240, (-6, 6), (-4, 4))
     sm.fplot(P, np.tan)                         # adaptive, cut at every pole, clipped to the window
     sm.fplot(P, lambda x: np.sin(1 / x), color=sm.math_theme().violet)
-    sm.derivative(np.sin, 1.0)                  # cos 1 to the last digit (complex step)
+    sm.derivative(np.sin, 1.0)                  # cos(1) to the last digit (complex step)
     tg = sm.Tangent(P, f, x=1.0, h=2.0)         # the secant through x and x + h, with its slope
-    sx.add(tg); sx.play(tg.approach(0))         # h → 0: the secant turns into the tangent
-    ed = sm.EpsilonDelta(P, f, a=1.0, eps=0.8)  # ε band (sky), the δ it allows (violet), δ(ε) computed
+    sx.add(tg); sx.play(tg.approach(0))         # h shrinks to 0: the secant turns into the tangent
+    ed = sm.EpsilonDelta(P, f, a=1.0, eps=0.8)  # epsilon band (sky), the delta it allows (violet), computed
     sx.add(ed, ed.lens((300, 20, 160, 110)))    # a zoomed view that follows the bands in
     sx.play(ed.shrink(0.05))
-    sm.taylor_coeffs(np.exp, 0, 8)              # 1/k! (Cauchy integral by FFT)
-    sm.convergence_radius(lambda z: 1 / (1 + z**2))   # 1.0: the poles at ±i
-    ts = sm.TaylorSeries(P, f, a=0, order=1)    # T_n against f, the interval of convergence shaded
+    sm.taylor_coeffs(np.exp, 0, 8)              # one over k factorial (Cauchy integral by FFT)
+    sm.convergence_radius(lambda z: 1 / (1 + z**2))   # 1.0: the poles at plus and minus i
+    ts = sm.TaylorSeries(P, f, a=0, order=1)    # Taylor polynomial against f, interval of convergence shaded
     sx.add(ts); sx.play(ts.to(12))              # terms join one by one (coefficients lerp in)
     sm.integrate(np.sin, 0, np.pi)              # 2.0 (adaptive Gauss–Legendre)
     acc = sm.Accumulation(P, f, a=0, panel=Q)   # signed area (sky above, violet below), F traced in Q
@@ -21,9 +28,13 @@ limits told with ε and δ.
     D = sm.Darboux(P, f, 0, 2, n=2)             # lower (sky) and upper (violet) rectangles
     sx.add(D); sx.play(D.refine(3))             # each cell splits in two, three times; L and U close in
 
-Derivatives use the complex step f′(x) = Im f(x + ih) / h (h = 1e-20: no cancellation, exact to rounding) when f
-accepts complex numbers and is analytic there; otherwise (abs, floor, np.maximum, …) a 5-point stencil with one
-Richardson step (error O(h⁶)).
+Derivatives use the complex step
+
+$$f'(x) = \frac{\operatorname{Im} f(x + ih)}{h}, \qquad h = 10^{-20},$$
+
+which has no cancellation and is exact to rounding, when $f$ accepts complex numbers and is analytic there.
+Otherwise (``abs``, ``floor``, ``np.maximum``, …) they use a 5-point stencil with one Richardson step, with error
+$O(h^6)$.
 """
 from __future__ import annotations
 
@@ -42,9 +53,11 @@ __all__ = ["fplot", "derivative", "Tangent", "EpsilonDelta", "epsilon_delta", "t
 
 def fplot(P, f, a: float | None = None, b: float | None = None, color: str | None = None, width: float = 1.4,
           tol: float = 0.25, dash=None, opacity=None, clip: bool = True) -> list:
-    """y = f(x) on ``P`` (a :class:`~splinx.draw.Plot`) from ``a`` to ``b`` (default: the window), sampled
-    adaptively (``tol`` pt off the true curve at most), cut at poles and jumps, clipped to the window; one path.
-    ``f`` takes numpy arrays. Returns the drawn runs in pt."""
+    """Draw the graph of a function on a plot, sampled adaptively and cut cleanly at poles and jumps.
+
+    The graph $y = f(x)$ is drawn on ``P`` (a :class:`~splinx.draw.Plot`) from ``a`` to ``b`` (default: the
+    window), sampled adaptively (at most ``tol`` pt off the true curve), cut at poles and jumps and clipped to the
+    window, as one path. ``f`` takes numpy arrays. Returns the drawn runs in pt."""
     runs = _runs(P, f, a, b, tol, clip)
     _stroke(runs, color or T().sky, width, dash, opacity)
     return runs
@@ -85,7 +98,8 @@ def _f(f, x):
 
 # ---------------------------------------------------------------- derivatives
 def _complex_step(f, x):
-    """Im f(x + ih)/h with h = 1e-20, or None when f doesn't take complex numbers or drops the imaginary part."""
+    r"""$\operatorname{Im} f(x + ih)/h$ with $h = 10^{-20}$, or None when f doesn't take complex numbers or drops the
+    imaginary part."""
     h = 1e-20
     try:
         with np.errstate(all="ignore"):
@@ -98,7 +112,7 @@ def _complex_step(f, x):
 
 
 def _richardson(f, x, h=None):
-    """5-point stencil, then one Richardson step (h and h/2): O(h⁶)."""
+    """5-point stencil, then one Richardson step ($h$ and $h/2$): $O(h^6)$."""
     x = np.asarray(x, float)
     h = (2e-3 * np.maximum(1.0, np.abs(x))) if h is None else np.asarray(h, float)
 
@@ -118,11 +132,14 @@ def _richardson2(f, x, h=None):
 
 
 def derivative(f, x, n: int = 1, method: str = "auto", h: float | None = None):
-    """f′(x) (``n=2``: f″(x)) for numbers or arrays ``x``; ``f`` takes numpy arrays.
+    r"""Compute the first or second derivative of a function at a number or an array of points.
 
-    ``method``: "complex" (Im f(x + ih)/h, exact to rounding for analytic f taking complex numbers), "richardson"
-    (5-point stencil + one Richardson step, any smooth f) or "auto": the complex step when f takes complex numbers
-    and agrees with a quick difference, else Richardson. ``h``: the step for Richardson (default 2e-3·max(1, |x|))."""
+    Returns $f'(x)$ (with ``n=2``: $f''(x)$); ``f`` takes numpy arrays.
+
+    ``method``: ``"complex"`` uses the complex step $\operatorname{Im} f(x + ih)/h$, exact to rounding for analytic
+    $f$ taking complex numbers; ``"richardson"`` uses a 5-point stencil and one Richardson step, for any smooth $f$;
+    ``"auto"`` takes the complex step when $f$ takes complex numbers and agrees with a quick difference, else
+    Richardson. ``h`` is the step for Richardson (default $2 \cdot 10^{-3} \max(1, \lvert x\rvert)$)."""
     if n not in (1, 2):
         raise ValueError("derivative: n is 1 or 2")
     scalar = np.ndim(x) == 0
@@ -151,12 +168,14 @@ def derivative(f, x, n: int = 1, method: str = "auto", h: float | None = None):
 
 # ---------------------------------------------------------------- secant → tangent
 class Tangent:
-    """The secant of y = f(x) through x and x + h on the plot ``P``, as a drawing function: the line across the
-    window (violet while it is a secant, turning sky as h → 0), the run Δx and rise Δy (dashed), the two points,
-    and a slope readout (``readout``: True for the top left of the window, (x, y) or False). At h = 0 it is the
-    tangent, its slope :func:`derivative`. ``curve``: also draw y = f(x) (True: ink; a colour; False: not).
+    r"""A secant of a graph that turns into the tangent as its second point slides in, as a drawing function.
 
-    ``tg.x`` and ``tg.h`` are Values: ``tg.approach(0)`` shrinks h, ``tg.move(x)`` slides the point; both are
+    The secant of $y = f(x)$ through $x$ and $x + h$ on the plot ``P`` is drawn as the line across the window
+    (violet while it is a secant, turning sky as $h \to 0$), the run $\Delta x$ and rise $\Delta y$ (dashed), the two
+    points, and a slope readout (``readout``: True for the top left of the window, (x, y) or False). At $h = 0$ it is
+    the tangent, its slope :func:`derivative`. ``curve`` also draws $y = f(x)$ (True: ink; a colour; False: not).
+
+    ``tg.x`` and ``tg.h`` are Values: ``tg.approach(0)`` shrinks $h$ and ``tg.move(x)`` slides the point; both are
     animations. ``tg.slope()`` is the slope now."""
 
     def __init__(self, P, f, x: float = 0.0, h: float = 1.0, curve=True, readout=True, size: float = 10.0,
@@ -170,11 +189,11 @@ class Tangent:
         self.__name__ = "Tangent"
 
     def approach(self, h: float = 0.0, ease=None) -> Animation:
-        """h glides to ``h`` (0: the tangent)."""
+        """Animate $h$ gliding to ``h`` (0: the tangent)."""
         return self.h.to(float(h), ease)
 
     def move(self, x: float, ease=None) -> Animation:
-        """The point glides to ``x`` (the second point keeps its distance h)."""
+        """Animate the point gliding to ``x`` (the second point keeps its distance $h$)."""
         return self.x.to(float(x), ease)
 
     def deriv(self, x: float) -> float:
@@ -187,7 +206,7 @@ class Tangent:
         return d
 
     def slope(self, x: float | None = None, h: float | None = None) -> float:
-        """(f(x + h) − f(x)) / h, or f′(x) when h is (nearly) 0."""
+        """The slope now: $(f(x + h) - f(x))/h$, or $f'(x)$ when $h$ is (nearly) 0."""
         x = float(self.x()) if x is None else x
         h = float(self.h()) if h is None else h
         if abs(h) < 1e-7 * max(1.0, abs(x)):
@@ -244,10 +263,13 @@ class Tangent:
 # ---------------------------------------------------------------- ε and δ
 def epsilon_delta(f, a: float, eps: float, L: float | None = None, delta_max: float = 1.0, levels: int = 14,
                   n: int = 256) -> float:
-    """The largest δ ≤ ``delta_max`` with |f(x) − L| < ε for every 0 < |x − a| < δ (``L`` default: the limit of f
-    at a, see :meth:`EpsilonDelta.limit_of`). Found by scanning outward from a on both sides and zooming into the
-    first violation (``n`` samples, ``levels`` zooms); 0.0 when there is none (a jump wider than 2ε, or L not the
-    limit): "no δ"."""
+    r"""Find the largest delta that the epsilon–delta definition of a limit allows for a given epsilon.
+
+    Returns the largest $\delta \le$ ``delta_max`` with $\lvert f(x) - L\rvert < \varepsilon$ for every
+    $0 < \lvert x - a\rvert < \delta$ (``L`` default: the limit of $f$ at $a$, see :meth:`EpsilonDelta.limit_of`).
+    It is found by scanning outward from $a$ on both sides and zooming into the first violation (``n`` samples,
+    ``levels`` zooms). The result is 0.0 when there is none ("no $\delta$"): a jump wider than $2\varepsilon$, or
+    $L$ not the limit."""
     if L is None:
         L = EpsilonDelta.limit_of(f, a)
     eps = float(eps)
@@ -274,15 +296,18 @@ def epsilon_delta(f, a: float, eps: float, L: float | None = None, delta_max: fl
 
 
 class EpsilonDelta:
-    """lim_{x→a} f(x) = L told with bands, as a drawing function on the plot ``P``: the ε band L ± ε (sky, across
-    the window), the δ band a ± δ (violet, full height) with δ = δ(ε) the largest that keeps the graph over the
-    punctured δ band inside the ε band (:func:`epsilon_delta`), that piece of the graph lit (sky), the point (a, L)
-    (a ring when f(a) ≠ L or is undefined), labels and a readout of ε and δ (``readout``: True for the top left,
-    (x, y) or False). When no δ works (a jump, or L not the limit) the δ band collapses and the readout says "no δ".
+    r"""A limit told with epsilon and delta bands on a plot, as a drawing function.
 
-    ``ed.eps`` is a Value: ``ed.shrink(eps)`` animates it. ``ed.lens(window)``: a zoomed view (an inset) that
-    follows the bands in as ε shrinks, the graph redrawn crisply at its scale. ``L``: default the limit of f at a
-    (the two one-sided values when they agree)."""
+    It shows $\lim_{x \to a} f(x) = L$ on the plot ``P``: the $\varepsilon$ band $L \pm \varepsilon$ (sky, across the
+    window); the $\delta$ band $a \pm \delta$ (violet, full height), with $\delta = \delta(\varepsilon)$ the largest
+    that keeps the graph over the punctured $\delta$ band inside the $\varepsilon$ band (:func:`epsilon_delta`); that
+    piece of the graph lit (sky); the point $(a, L)$ (a ring when $f(a) \ne L$ or is undefined); and labels and a
+    readout of $\varepsilon$ and $\delta$ (``readout``: True for the top left, (x, y) or False). When no $\delta$
+    works (a jump, or $L$ not the limit) the $\delta$ band collapses and the readout says "no $\delta$".
+
+    ``ed.eps`` is a Value: ``ed.shrink(eps)`` animates it. ``ed.lens(window)`` is a zoomed view (an inset) that
+    follows the bands in as $\varepsilon$ shrinks, the graph redrawn crisply at its scale. ``L`` defaults to the
+    limit of $f$ at $a$ (the two one-sided values when they agree)."""
 
     def __init__(self, P, f, a: float, L: float | None = None, eps: float = 0.5, delta_max: float | None = None,
                  curve=True, readout=True, size: float = 10.0, labels: bool = True):
@@ -297,8 +322,8 @@ class EpsilonDelta:
 
     @staticmethod
     def limit_of(f, a: float) -> float:
-        """The two-sided limit of f at a when the one-sided values (just left and right of a) agree, else f(a) if
-        it is defined, else the right-hand value."""
+        """The two-sided limit of $f$ at $a$ when the one-sided values (just left and right of $a$) agree, else $f(a)$
+        if it is defined, else the right-hand value."""
         s = 1e-9 * max(1.0, abs(a))
         left, right = float(_f(f, a - s)), float(_f(f, a + s))
         if np.isfinite(left) and np.isfinite(right) and abs(left - right) <= 1e-6 * (1 + abs(left)):
@@ -307,11 +332,11 @@ class EpsilonDelta:
         return fa if np.isfinite(fa) else right
 
     def shrink(self, eps: float, ease=None) -> Animation:
-        """ε glides to ``eps``; δ follows."""
+        r"""Animate $\varepsilon$ gliding to ``eps``; $\delta$ follows."""
         return self.eps.to(float(eps), ease)
 
     def delta(self, eps: float | None = None) -> float:
-        """δ(ε) (0.0: no δ)."""
+        r"""The current $\delta(\varepsilon)$ (0.0: no $\delta$)."""
         e = float(self.eps()) if eps is None else float(eps)
         k = round(e, 12)
         d = self._cache.get(k)
@@ -325,9 +350,11 @@ class EpsilonDelta:
         return self.delta(eps) <= 1e-12 * max(1.0, self.delta_max)
 
     def lens(self, window, pad: float = 2.6, shown: bool = True, color: str | None = None, **kw) -> "EpsilonDeltaLens":
-        """A zoomed view of the bands in ``window`` (x, y, w, h): an :class:`~splinx.anim.insets.Inset` whose
-        region follows (a, L), ``pad`` × δ wide and ``pad`` × ε high, so the bands keep their size there while
-        the main plot's shrink; the graph is resampled at the lens's scale. ``sx.add`` it; ``lens.show()``."""
+        r"""A zoomed view of the bands in ``window`` (x, y, w, h) that follows them in.
+
+        It is an :class:`~splinx.anim.insets.Inset` whose region follows $(a, L)$, ``pad`` times $\delta$ wide and
+        ``pad`` times $\varepsilon$ high, so the bands keep their size there while the main plot's shrink; the graph is
+        resampled at the lens's scale. ``sx.add`` it; ``lens.show()``."""
         return EpsilonDeltaLens(self, window, pad=pad, shown=shown, color=color or T().lilac, **kw)
 
     # ---------------------------------------------------------------- drawing
@@ -404,9 +431,10 @@ class EpsilonDelta:
 
 
 class EpsilonDeltaLens(Inset):
-    """The zoomed view of an :class:`EpsilonDelta` (see :meth:`EpsilonDelta.lens`): an inset whose region follows
-    the bands, with the picture redrawn at the window's scale (thin lines, a resampled graph) instead of
-    enlarged."""
+    """The zoomed view of an :class:`EpsilonDelta`, redrawn at its own scale rather than enlarged.
+
+    See :meth:`EpsilonDelta.lens`: an inset whose region follows the bands, with the picture redrawn at the window's
+    scale (thin lines, a resampled graph) instead of enlarged."""
 
     def __init__(self, ed: EpsilonDelta, window, pad: float = 2.6, min_size: float = 1.5, **kw):
         self.ed, self.pad, self.min_size = ed, float(pad), float(min_size)
@@ -459,8 +487,9 @@ _RADII = 2.0 ** (np.arange(-20, 9) / 2)
 
 
 def _cauchy(f, a, r, N):
-    """(a_k for k < N/2, max |f| on the circle) from the Cauchy integral on |z − a| = r by FFT, or None when the
-    circle is not inside the disc where f is analytic (negative powers show, f not finite, or not complex)."""
+    r"""($a_k$ for $k < N/2$, $\max \lvert f\rvert$ on the circle) from the Cauchy integral on $\lvert z - a\rvert = r$
+    by FFT, or None when the circle is not inside the disc where f is analytic (negative powers show, f not finite, or
+    not complex)."""
     z = a + r * np.exp(2j * np.pi * np.arange(N) / N)
     try:
         with np.errstate(all="ignore"):
@@ -479,11 +508,17 @@ def _cauchy(f, a, r, N):
 
 
 def taylor_coeffs(f, a: float = 0.0, n: int = 10, N: int = 256, real: bool = True) -> np.ndarray:
-    """The Taylor coefficients a_0 … a_n of f at ``a`` (f(x) = Σ a_k (x − a)^k), exact to rounding for functions
-    analytic near a that take complex numbers: the Cauchy integral a_k = (1/2πi) ∮ f(z)/(z − a)^{k+1} dz on
-    circles of several radii by FFT (circles reaching a singularity are rejected: negative powers show), each a_k
-    from the circle with the smallest rounding error. Otherwise a Chebyshev interpolant on [a − ½, a + ½] turned into
-    powers. ``real``: real coefficients (drop the imaginary parts) when f is real on the real line."""
+    r"""Compute the Taylor coefficients of a function at a point, exact to rounding for analytic functions.
+
+    Returns $a_0, \dots, a_n$ with $f(x) = \sum_k a_k (x - a)^k$. For functions analytic near $a$ that take complex
+    numbers they are exact to rounding, from the Cauchy integral
+
+    $$a_k = \frac{1}{2\pi i} \oint \frac{f(z)}{(z - a)^{k+1}}\, dz$$
+
+    on circles of several radii by FFT (circles reaching a singularity are rejected, since negative powers show),
+    each $a_k$ taken from the circle with the smallest rounding error. Otherwise a Chebyshev interpolant on
+    $[a - \tfrac12, a + \tfrac12]$ is turned into powers. ``real``: real coefficients (the imaginary parts dropped)
+    when $f$ is real on the real line."""
     n = int(n)
     scale = max(1.0, abs(a))
     fits = []
@@ -515,7 +550,7 @@ def _feval(f, x):
 
 
 def _cheb_taylor(f, a, n, rho=0.5, deg=48):
-    """Taylor coefficients from a Chebyshev interpolant of f on [a − ρ, a + ρ] (any smooth f)."""
+    r"""Taylor coefficients from a Chebyshev interpolant of f on $[a - \rho, a + \rho]$ (any smooth f)."""
     from numpy.polynomial import chebyshev as ch
     m = max(deg, n + 8)
     u = np.cos(np.pi * (np.arange(m + 1) + 0.5) / (m + 1))
@@ -526,11 +561,15 @@ def _cheb_taylor(f, a, n, rho=0.5, deg=48):
 
 
 def convergence_radius(f=None, a: float = 0.0, coeffs=None, poles=None, n: int = 60) -> float:
-    """The radius of convergence of the Taylor series at ``a``: the distance to the nearest of ``poles`` when given
-    (complex numbers), else from the coefficients (``coeffs``, or :func:`taylor_coeffs` of f to order ``n``) by
-    Cauchy–Hadamard: 1/R = lim sup |a_k|^{1/k}, read off the slope of log |a_k| (its upper envelope, so zero
-    coefficients don't matter) over the second half; ``inf`` when the coefficients fall faster than geometrically
-    (an entire function)."""
+    r"""Estimate the radius of convergence of the Taylor series of a function at a point.
+
+    With ``poles`` given (complex numbers) it is the distance to the nearest. Otherwise it comes from the
+    coefficients (``coeffs``, or :func:`taylor_coeffs` of $f$ to order ``n``) by Cauchy–Hadamard,
+
+    $$\frac{1}{R} = \limsup_{k \to \infty} \lvert a_k\rvert^{1/k},$$
+
+    read off the slope of $\log \lvert a_k\rvert$ (its upper envelope, so zero coefficients do not matter) over the
+    second half. The result is ``inf`` when the coefficients fall faster than geometrically (an entire function)."""
     if poles is not None and len(np.atleast_1d(poles)):
         return float(np.min(np.abs(np.asarray(poles, complex) - a)))
     c = np.abs(np.asarray(taylor_coeffs(f, a, n, real=False) if coeffs is None else coeffs, complex))
@@ -558,14 +597,17 @@ def convergence_radius(f=None, a: float = 0.0, coeffs=None, poles=None, n: int =
 
 
 class TaylorSeries:
-    """Taylor polynomials T_n of f at ``a`` against f on the plot ``P``, as a drawing function: f (ink), T_n (sky),
-    the interval of convergence (a − R, a + R) shaded with its ends dashed (lilac), a dot at (a, f(a)) and the order
-    as a readout (``readout``: True for the top left, (x, y) or False).
+    """Taylor polynomials of a function drawn against it, with the interval of convergence shaded, as a drawing
+    function.
+
+    On the plot ``P`` it draws $f$ (ink), the Taylor polynomial $T_n$ at ``a`` (sky), the interval of convergence
+    $(a - R, a + R)$ shaded with its ends dashed (lilac), a dot at $(a, f(a))$ and the order as a readout
+    (``readout``: True for the top left, (x, y) or False).
 
     ``ts.order`` is a Value: ``ts.to(n)`` changes the order, the new terms joining one after another (their
-    coefficients lerp in, so T moves smoothly from one order to the next). ``R``: the radius (default: from
-    ``poles`` when given, else :func:`convergence_radius`); ``inf`` shades nothing. ``ts.tex(n)`` is T_n as
-    LaTeX (for an equation that follows along, e.g. with TransformMatchingTex)."""
+    coefficients lerp in, so $T$ moves smoothly from one order to the next). ``R`` is the radius (default: from
+    ``poles`` when given, else :func:`convergence_radius`); ``inf`` shades nothing. ``ts.tex(n)`` is $T_n$ as LaTeX,
+    for an equation that follows along (for example with TransformMatchingTex)."""
 
     def __init__(self, P, f, a: float = 0.0, order: float = 0, n_max: int = 40, R: float | None = None, poles=None,
                  curve=True, interval: bool = True, readout=True, size: float = 10.0, width: float = 2.0):
@@ -584,13 +626,14 @@ class TaylorSeries:
         self.__name__ = "TaylorSeries"
 
     def to(self, n: float, ease=None) -> Animation:
-        """The order glides to ``n``."""
+        """Animate the order gliding to ``n``."""
         if n > len(self.coeffs) - 1:
             raise ValueError(f"order {n} beyond n_max = {len(self.coeffs) - 1}")
         return self.order.to(float(n), ease)
 
     def weights(self, s: float | None = None) -> np.ndarray:
-        """Each coefficient's weight at order ``s`` (fractional between orders): 1 up to ⌊s⌋, the next one s − ⌊s⌋."""
+        r"""Each coefficient's weight at order ``s`` (fractional between orders): 1 up to $\lfloor s\rfloor$, the next
+        one $s - \lfloor s\rfloor$."""
         s = float(self.order()) if s is None else float(s)
         k = np.arange(len(self.coeffs))
         w = np.clip(s - k + 1, 0.0, 1.0)
@@ -598,7 +641,7 @@ class TaylorSeries:
         return w
 
     def poly(self, s: float | None = None):
-        """T_s as a function of numpy arrays, real or complex (Horner on x − a)."""
+        """$T_s$ as a function of numpy arrays, real or complex (Horner on $x - a$)."""
         c = self.coeffs * self.weights(s)
         last = int(np.flatnonzero(c)[-1]) if np.any(c) else 0
         c = c[: last + 1]
@@ -614,7 +657,7 @@ class TaylorSeries:
         return T
 
     def tex(self, n: int, terms: int = 4, var: str = "x", max_den: int = 1000) -> str:
-        """T_n as LaTeX, the nonzero terms (exact fractions where they are), ``terms`` of them then ⋯."""
+        """$T_n$ as LaTeX: the nonzero terms (exact fractions where they are), ``terms`` of them, then an ellipsis."""
         from fractions import Fraction
         out = []
         u = var if self.a == 0 else rf"({var} {'-' if self.a > 0 else '+'} {abs(self.a):g})"
@@ -684,9 +727,11 @@ def _gl(n):
 
 
 def integrate(f, a: float, b: float, tol: float = 1e-12, max_depth: int = 50) -> float:
-    """∫_a^b f(x) dx (f takes numpy arrays): adaptive Gauss–Legendre, every interval at once in numpy, each split
-    in two until its 20-point and 10-point rules agree to ``tol`` (relative to the whole). Smooth integrands take
-    one level; kinks and steps are found by splitting."""
+    r"""Integrate a function over an interval by adaptive Gauss–Legendre quadrature.
+
+    Returns $\int_a^b f(x)\,dx$ (``f`` takes numpy arrays). Every interval is handled at once in numpy, each split in
+    two until its 20-point and 10-point rules agree to ``tol`` (relative to the whole). Smooth integrands take one
+    level; kinks and steps are found by splitting."""
     a, b = float(a), float(b)
     if a == b:
         return 0.0
@@ -716,12 +761,18 @@ def integrate(f, a: float, b: float, tol: float = 1e-12, max_depth: int = 50) ->
 
 
 class Accumulation:
-    """The fundamental theorem of calculus, as a drawing function: the signed area under y = f(x) from ``a`` to x on
-    the plot ``P`` (sky above the axis, violet below), a line up to the graph at x, and in the second plot ``panel``
-    the accumulated area F(x) = ``F0`` + ∫_a^x f traced from a to x, with its tangent at x (lilac) of slope f(x):
-    F′ = f. Readout of F(x) (``readout``: True under the panel, (x, y) or False).
+    r"""The fundamental theorem of calculus as a drawing function, showing the area under a graph and its running
+    total.
 
-    ``acc.x`` is a Value: ``acc.sweep(x)`` animates it. ``acc.F(x)``: F at any points (arrays too), exact to
+    On the plot ``P`` it shades the signed area under $y = f(x)$ from ``a`` to $x$ (sky above the axis, violet
+    below) with a line up to the graph at $x$. In the second plot ``panel`` it traces the accumulated area
+
+    $$F(x) = F_0 + \int_a^x f(t)\,dt$$
+
+    (``F0`` is $F_0$) from $a$ to $x$, with its tangent at $x$ (lilac) of slope $f(x)$: $F' = f$. A readout shows
+    $F(x)$ (``readout``: True under the panel, (x, y) or False).
+
+    ``acc.x`` is a Value: ``acc.sweep(x)`` animates it. ``acc.F(x)`` gives $F$ at any points (arrays too), exact to
     rounding: a precomputed table of cell integrals (8-point Gauss) plus the integral over the last part cell."""
 
     def __init__(self, P, f, a: float = 0.0, x: float | None = None, panel=None, F0: float = 0.0, curve=True,
@@ -741,7 +792,7 @@ class Accumulation:
         self.__name__ = "Accumulation"
 
     def _raw(self, x):
-        """∫_{grid[0]}^x f, exact to rounding (table + Gauss on the part cell)."""
+        r"""$\int_{g_0}^x f$ with $g_0$ = ``grid[0]``, exact to rounding (table + Gauss on the part cell)."""
         x = np.asarray(x, float)
         g = self._grid
         i = np.clip(np.searchsorted(g, x, side="right") - 1, 0, len(g) - 2)
@@ -752,16 +803,16 @@ class Accumulation:
         return self._cum[i] + part
 
     def F(self, x):
-        """F(x) = F0 + ∫_a^x f(t) dt (numbers or arrays, inside the plots' x range)."""
+        r"""$F(x) = F_0 + \int_a^x f(t)\,dt$ (numbers or arrays, inside the plots' x range)."""
         out = self._raw(x) - self._Fa + self.F0
         return float(out) if np.ndim(x) == 0 else out
 
     def sweep(self, x: float, ease=None) -> Animation:
-        """x glides to ``x``: the area grows (or shrinks) and F is traced along."""
+        """Animate $x$ gliding to ``x``: the area grows (or shrinks) and $F$ is traced along."""
         return self.x.to(float(x), ease)
 
     def _area(self, P, lo, hi):
-        """Polygons (pt) of the area between the graph and the axis over [lo, hi]: (above, below)."""
+        """Polygons (pt) of the area between the graph and the axis over $[lo, hi]$: (above, below)."""
         if hi - lo <= 0:
             return [], []
         pieces = sample_function(self.f, lo, hi, P)
@@ -843,7 +894,7 @@ class Accumulation:
 
 # ---------------------------------------------------------------- Darboux sums
 def _cell_bounds(f, a, b, n, samples: int = 48):
-    """inf and sup of f on each of the n cells of [a, b]: dense samples (the ends included) and a second, finer look
+    """inf and sup of f on each of the n cells of $[a, b]$: dense samples (the ends included) and a second, finer look
     round the extreme sample of each cell."""
     e = np.linspace(a, b, n + 1)
     t = np.linspace(0.0, 1.0, samples + 1)
@@ -863,23 +914,30 @@ def _cell_bounds(f, a, b, n, samples: int = 48):
 
 
 def darboux(f, a: float, b: float, n: int, samples: int = 48) -> tuple:
-    """(lower, upper): the Darboux sums of f over n equal cells of [a, b] (inf and sup of f on each cell, found by
-    sampling and a finer look round the extremes). lower ≤ ∫ ≤ upper, and they meet as n grows when f is
-    integrable."""
+    r"""Compute the lower and upper Darboux sums of a function over equal cells of an interval.
+
+    Returns (lower, upper) over $n$ equal cells of $[a, b]$, from the infimum and supremum of $f$ on each cell (found
+    by sampling and a finer look round the extremes). They bracket the integral,
+
+    $$L \le \int_a^b f \le U,$$
+
+    and meet as $n$ grows when $f$ is integrable."""
     lo, hi = _cell_bounds(f, float(a), float(b), int(n), samples)
     w = (float(b) - float(a)) / int(n)
     return float(lo.sum() * w), float(hi.sum() * w)
 
 
 class Darboux:
-    """Lower and upper Darboux sums of f over [a, b] on the plot ``P``, as a drawing function: the upper rectangles
-    (violet, sup on each cell) behind the lower ones (sky, inf), so what is left of the violet is U − L; the graph
-    on top, and a readout of L and U (``readout``: True for the top left, (x, y) or False). The rectangles are
+    """Lower and upper Darboux sums of a function drawn as rectangles on a plot, as a drawing function.
+
+    On the plot ``P`` it draws, over $[a, b]$, the upper rectangles (violet, the supremum on each cell) behind the
+    lower ones (sky, the infimum), so what is left of the violet is $U - L$; the graph on top; and a readout of $L$
+    and $U$ (``readout``: True for the top left, (x, y) or False). The rectangles are
     :meth:`~splinx.draw.Plot.riemann`'s, keyed by the first partition's cell they lie in (``"lower3"``, …), so a
     :class:`~splinx.anim.timeline.Transform` between two of them splits each cell into its parts.
 
-    ``D.refine(times=1)``: an animation in which every cell splits in two (``times`` times over), each half's
-    height gliding from the whole cell's to its own; L rises and U falls."""
+    ``D.refine(times=1)`` is an animation in which every cell splits in two (``times`` times over), each half's
+    height gliding from the whole cell's to its own; $L$ rises and $U$ falls."""
 
     def __init__(self, P, f, a: float, b: float, n: int = 2, curve=True, readout=True, size: float = 10.0,
                  which: str = "both", samples: int = 48):
@@ -892,27 +950,27 @@ class Darboux:
         self.__name__ = "Darboux"
 
     def bounds(self, level: int):
-        """(inf, sup) per cell at ``level`` (n0 · 2^level cells)."""
+        r"""(inf, sup) per cell at ``level`` ($n_0 \cdot 2^{\text{level}}$ cells)."""
         got = self._levels.get(level)
         if got is None:
             got = self._levels[level] = _cell_bounds(self.f, self.a, self.b, self.n0 * 2 ** level, self.samples)
         return got
 
     def sums(self, level: float | None = None) -> tuple:
-        """(L, U) at a level (default: now, rounded down)."""
+        """($L$, $U$) at a level (default: now, rounded down)."""
         k = int(np.floor(float(self.level()) if level is None else level) + 1e-9)
         lo, hi = self.bounds(k)
         w = (self.b - self.a) / (self.n0 * 2 ** k)
         return float(lo.sum() * w), float(hi.sum() * w)
 
     def refine(self, times: int = 1, ease=None) -> Animation:
-        """Every cell splits in two, ``times`` times over."""
+        """Animate every cell splitting in two, ``times`` times over."""
         self._target += times
         return self.level.to(self._target, ease)
 
     def heights(self, s: float | None = None):
-        """(n, inf heights, sup heights) drawn at level ``s`` (between levels: the halves glide from the parent's
-        height to their own)."""
+        """(n, inf heights, sup heights) drawn at level ``s`` (between levels the halves glide from the parent's height
+        to their own)."""
         s = float(self.level()) if s is None else float(s)
         k = int(np.floor(s + 1e-9))
         u = s - k

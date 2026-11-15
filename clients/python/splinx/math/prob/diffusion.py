@@ -1,17 +1,25 @@
-"""Diffusion models with exact marginals: data a Gaussian mixture, so every noised law is a Gaussian mixture too and
-its score and probability-flow velocity are exact.
+r"""Diffusion models with exact marginals, scores and probability-flow velocities for Gaussian-mixture data.
+
+A diffusion model noises data step by step and generates by running the noising backwards with the score of each
+noised law. When the data law is a Gaussian mixture, every noised law is a Gaussian mixture too, so the score and
+the probability-flow velocity are exact and no network is needed. This module builds such a model on the schedules
+of :mod:`sde` and the mixtures of :mod:`measures`, and draws forward noising, reverse-SDE and probability-flow
+generation, score fields and density evolution.
 
     D = sp.Diffusion(g, sp.Schedule.vp_linear())     # g: a GMM (or a Cloud: a narrow Gaussian on every atom)
     D.marginal(t)  D.score(x, t)  D.pf_velocity(x, t)  D.drift(x, t)  D.sample_prior(n)
-    fw = sp.ForwardNoising(P, D, n=1500)             # coherent particles x_t = α x₀ + σ ε over the marginal's bands
+    fw = sp.ForwardNoising(P, D, n=1500)             # coherent noised particles over the marginal's bands
     sx.add(fw); sx.play(fw.to(1))
-    sde, ode = sp.ReverseSDE(P, D, seed=1), sp.ProbabilityFlow(P, D, seed=1)   # generation from the same draws of p₁
-    sx.play(sde.run(), ode.run())                    # t: 1 → t_min;  sp.ScoreField(P, D, t), sp.DensityEvolution
+    sde, ode = sp.ReverseSDE(P, D, seed=1), sp.ProbabilityFlow(P, D, seed=1)   # generation from the same prior draws
+    sx.play(sde.run(), ode.run())                    # t from 1 down to t_min; also ScoreField, DensityEvolution
 
-Time convention (diffusion's own): t = 0 the data, t = 1 the noise. Forward SDE dx = f x dt + g dW; the reverse SDE
-dx = (f x − g² ∇log p_t) dt + g dW̄ and the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t carry p₁ back to p₀
-(Song et al., 2021); with the exact score both reproduce the marginals.
-"""
+Time convention (diffusion's own): $t = 0$ is the data and $t = 1$ the noise. The forward SDE is
+$dx = f x \, dt + g \, dW$. The reverse SDE and the probability-flow ODE
+
+$$ dx = \big( f x - g^2 \nabla \log p_t(x) \big)\, dt + g \, d\bar W,
+\qquad \frac{dx}{dt} = f x - \tfrac12 g^2 \nabla \log p_t(x) $$
+
+carry $p_1$ back to $p_0$ (Song et al., 2021); with the exact score both reproduce the marginals."""
 from __future__ import annotations
 
 import numpy as np
@@ -27,10 +35,13 @@ __all__ = ["Diffusion", "ForwardNoising", "ReverseSDE", "ProbabilityFlow", "Scor
 
 
 class Diffusion:
-    """A diffusion model whose data law is the GMM ``data`` (a :class:`Cloud` becomes a GMM with a Gaussian of std
-    ``kde`` on every atom) and whose noise follows ``schedule`` (default VP linear). Exact: ``marginal(t)`` is the
-    GMM of x_t = α x₀ + σ ε; ``score``, ``pf_velocity``, ``drift`` (of the reverse SDE) evaluate from it.
-    ``t_min`` keeps evaluations off t = 0 where a narrow mixture's score is huge."""
+    r"""A diffusion model whose data law is a Gaussian mixture, so that every marginal and score is exact.
+
+    The data law is the GMM ``data`` (a :class:`Cloud` becomes a GMM with a Gaussian of standard deviation ``kde``
+    on every atom) and the noise follows ``schedule`` (default variance-preserving linear). ``marginal(t)`` is the
+    exact GMM of $x_t = \alpha(t)\, x_0 + \sigma(t)\, \varepsilon$; ``score``, ``pf_velocity`` and ``drift`` (of the
+    reverse SDE) are evaluated from it. ``t_min`` keeps evaluations away from $t = 0$, where the score of a narrow
+    mixture is huge."""
 
     def __init__(self, data, schedule: Schedule | None = None, kde: float = 0.06, t_min: float = 1e-3):
         self.data = GMM.fit_cloud(data, kde) if isinstance(data, Cloud) else data
@@ -39,7 +50,8 @@ class Diffusion:
         self._cache: dict = {}
 
     def marginal(self, t: float) -> GMM:
-        """The law of x_t: α(t)·data convolved with N(0, σ(t)² I) (cached per t)."""
+        r"""The law of $x_t$, the data scaled by $\alpha(t)$ and convolved with $\mathcal{N}(0, \sigma(t)^2 I)$
+        (cached per $t$)."""
         t = float(max(t, 0.0))
         key = round(t, 9)
         g = self._cache.get(key)
@@ -51,30 +63,33 @@ class Diffusion:
         return g
 
     def score(self, x, t: float) -> np.ndarray:
+        r"""The exact score $\nabla \log p_t(x)$, with $t$ kept at least ``t_min``."""
         return self.marginal(max(t, self.t_min)).score(x)
 
     def pf_velocity(self, x, t: float) -> np.ndarray:
-        """dx/dt of the probability-flow ODE: f(t) x − ½ g(t)² ∇log p_t(x)."""
+        r"""The velocity of the probability-flow ODE, $dx/dt = f(t)\, x - \tfrac12 g(t)^2 \nabla \log p_t(x)$."""
         t = max(t, self.t_min)
         sch = self.schedule
         return float(sch.f(t)) * np.asarray(x, float) - 0.5 * float(sch.g2(t)) * self.score(x, t)
 
     def drift(self, x, t: float) -> np.ndarray:
-        """The reverse SDE's drift (in forward time): f(t) x − g(t)² ∇log p_t(x)."""
+        r"""The drift of the reverse SDE in forward time, $f(t)\, x - g(t)^2 \nabla \log p_t(x)$."""
         t = max(t, self.t_min)
         sch = self.schedule
         return float(sch.f(t)) * np.asarray(x, float) - float(sch.g2(t)) * self.score(x, t)
 
     def sample_prior(self, n: int, seed=0) -> np.ndarray:
-        """n draws of the marginal at t = 1 (the starting law of generation)."""
+        """Draw ``n`` samples of the marginal at $t = 1$, the starting law of generation."""
         return self.marginal(1.0).sample(n, seed)
 
 
 class ForwardNoising:
-    """The forward process drawn on the plot ``P``: ``n`` coherent particles x_t = α(t) x₀ + σ(t) ε with fixed
-    draws (x₀ from the data, ε standard normal) — exactly distributed as the marginal — over its density bands
-    (``bands``; colour scale fixed at the data's peak unless ``vmax``). ``t`` (a Value, 0 = data … 1 = noise):
-    ``fw.to(1)`` noises."""
+    r"""The forward noising process drawn as coherent particles over the marginal's density bands.
+
+    On the plot ``P``, ``n`` particles $x_t = \alpha(t)\, x_0 + \sigma(t)\, \varepsilon$ use fixed draws ($x_0$ from
+    the data, $\varepsilon$ standard normal), so they are exactly distributed as the marginal at every $t$. They are
+    drawn over its density bands (``bands``; the colour scale is fixed at the data's peak unless ``vmax`` is given).
+    ``t`` is a Value from 0 (data) to 1 (noise); ``fw.to(1)`` noises."""
 
     def __init__(self, P, D: Diffusion, n: int = 1500, seed=0, bands: bool = True, levels: int = 8, vmax=None,
                  r: float = 1.0, color=None, t: float = 0.0, grid: int = 80):
@@ -87,9 +102,11 @@ class ForwardNoising:
         self.__name__ = "ForwardNoising"
 
     def to(self, t: float = 1.0, ease=None) -> Animation:
+        """Animate the diffusion time to ``t``."""
         return self.t.to(float(t), ease)
 
     def positions(self, t=None) -> np.ndarray:
+        """The particles at diffusion time ``t`` (default now), shape (n, 2)."""
         t = float(self.t() if t is None else t)
         sch = self.D.schedule
         return float(sch.alpha(t)) * self.x0 + float(sch.sigma(t)) * self.eps
@@ -103,14 +120,17 @@ class ForwardNoising:
 
 
 def _grid(t_min: float, steps: int) -> np.ndarray:
-    """A time grid from 1 down to t_min, denser near the data (u² spacing)."""
+    """A time grid from 1 down to t_min, denser near the data (quadratic spacing)."""
     u = np.linspace(1.0, 0.0, int(steps) + 1)
     return t_min + (1.0 - t_min) * u ** 2
 
 
 class _Generation:
-    """Shared machinery: paths (T, N, 2) on a grid running from t = 1 down to t_min; ``t`` a Value in diffusion time
-    (``run()`` takes it to t_min); particles at the current time and trails of the last ``trail`` of the grid."""
+    """Shared machinery for generation paths drawn as particles and trails.
+
+    Paths (T, N, 2) live on a grid running from $t = 1$ down to ``t_min``; ``t`` is a Value in diffusion time
+    (``run()`` takes it to ``t_min``). Particles are drawn at the current time, with trails over the last ``trail``
+    of the grid."""
 
     def __init__(self, P, D, paths, ts, r, color, trail, trails_n):
         self.P, self.D, self.paths, self.ts = P, D, paths, ts
@@ -145,10 +165,14 @@ class _Generation:
 
 
 class ReverseSDE(_Generation):
-    """Generation by the reverse SDE dx = (f x − g² ∇log p_t) dt + g dW̄ with the exact score, from ``n`` draws of
-    p₁ (``seed``; the same draws as a :class:`ProbabilityFlow` with that seed), Euler–Maruyama on a grid from t = 1
-    down to t_min (``steps`` steps, denser near the data). Time: t runs 1 → t_min (the diffusion's own clock); draw
-    it (particles, ``trail`` = the fraction of the grid shown as trails for the first ``trails_n`` paths)."""
+    r"""Generation by the reverse SDE with the exact score, drawn as particles and trails.
+
+    The equation is $dx = \big( f x - g^2 \nabla \log p_t \big)\, dt + g \, d\bar W$, started from ``n`` draws of
+    $p_1$ (``seed``; the same draws as a :class:`ProbabilityFlow` with that seed) and solved by Euler–Maruyama on a
+    grid from $t = 1$ down to ``t_min`` (``steps`` steps, denser near the data).
+
+    Time: $t$ runs from 1 to ``t_min`` on the diffusion's own clock. It is drawn as particles, with ``trail`` the
+    fraction of the grid shown as trails for the first ``trails_n`` paths."""
 
     def __init__(self, P, D: Diffusion, n: int = 800, seed=0, steps: int = 250, r: float = 1.0, color=None,
                  trail: float = 0.0, trails_n: int = 120, noise_seed=None):
@@ -162,8 +186,10 @@ class ReverseSDE(_Generation):
 
 
 class ProbabilityFlow(_Generation):
-    """Generation by the probability-flow ODE dx/dt = f x − ½ g² ∇log p_t (exact score, Heun), from the same draws
-    of p₁ as a :class:`ReverseSDE` with the same ``seed``: deterministic, smooth paths with the same marginals."""
+    r"""Generation by the probability-flow ODE with the exact score, giving deterministic, smooth paths.
+
+    The ODE is $dx/dt = f x - \tfrac12 g^2 \nabla \log p_t$, solved with Heun's method from the same draws of $p_1$
+    as a :class:`ReverseSDE` with the same ``seed``. Its paths have the same marginals as the reverse SDE."""
 
     def __init__(self, P, D: Diffusion, n: int = 800, seed=0, steps: int = 250, r: float = 1.0, color=None,
                  trail: float = 0.0, trails_n: int = 120):
@@ -176,9 +202,11 @@ class ProbabilityFlow(_Generation):
 
 
 class ScoreField:
-    """The score ∇log p_t of a :class:`Diffusion` as arrows on an ``n`` × ``n`` grid over the plot ``P``, lengths
-    compressed by tanh (huge near the modes at small t) and split into three colour classes by length (soft,
-    violet, sky); ``t`` a Value or a number (diffusion time)."""
+    r"""The score $\nabla \log p_t$ of a :class:`Diffusion` drawn as arrows on a grid over a plot.
+
+    The arrows sit on an ``n`` by ``n`` grid over the plot ``P``. Their lengths are compressed by $\tanh$ (the score
+    is huge near the modes at small $t$) and split into three colour classes by length (soft, violet, sky). ``t`` is
+    a Value or a number in diffusion time."""
 
     def __init__(self, P, D: Diffusion, t=1.0, n: int = 17, cap=None, width: float = 0.7, colors=None,
                  opacity: float = 80):
@@ -200,8 +228,9 @@ class ScoreField:
 
 
 class DensityEvolution:
-    """The marginal density p_t of a :class:`Diffusion` as bands on the plot ``P`` at the Value ``t`` (colour scale
-    fixed at ``vmax``, default the data's peak)."""
+    """The marginal density $p_t$ of a :class:`Diffusion` drawn as bands on a plot at the Value ``t``.
+
+    The colour scale is fixed at ``vmax``, by default the data's peak."""
 
     def __init__(self, P, D: Diffusion, t, levels: int = 7, n: int = 72, vmax=None, opacity=None):
         self.P, self.D, self.t, self.levels, self.n, self.opacity = P, D, t, levels, n, opacity
@@ -215,8 +244,9 @@ class DensityEvolution:
 
 
 def mode_masses(X, centers) -> np.ndarray:
-    """The fraction of the points X (n, d) nearest to each of ``centers`` (k, d) (e.g. the modes of the data):
-    how a sampler splits its mass between modes."""
+    """The fraction of the points ``X`` (n, d) nearest to each of ``centers`` (k, d).
+
+    With the modes of the data as centres, this shows how a sampler splits its mass between modes."""
     X = np.asarray(X, float)
     C = np.asarray(centers, float)
     k = np.argmin(((X[:, None] - C[None]) ** 2).sum(-1), 1)

@@ -1,33 +1,42 @@
-"""Protein folding as a structure-based (Gō) model: a chain of Cα beads that folds from a random coil into a known
-native structure, simulated offline in numpy in seconds::
+r"""Protein folding simulated with a structure-based model, a chain of beads that folds from a random coil into a known native structure.
+
+This module runs the simulation offline in numpy, in seconds, and returns a folding trajectory with its
+observables per frame: the fraction of native contacts, the RMSD to the native structure, the radius of gyration,
+the energy, the secondary structure, hydrogen bonds and burial. A reader uses it to show how a small protein folds;
+``foldview``, ``foldplots``, ``foldtime`` and ``funnel`` draw what it computes, and ``dynamics`` does the same for
+trajectories from real molecular dynamics::
 
     f = chem.fold("1L2Y")              # a Protein, a PDB ID or a file: the native structure to fold into
     f.ca                               # (F, n, 3) Å per frame, aligned onto the native structure
     f.q, f.rmsd, f.rg, f.energy        # per frame: fraction of native contacts, RMSD to native (Å), radius of
-                                       # gyration (Å), potential energy (ε)
-    f.ss                               # (F, n) secondary structure per frame from the Cα trace (H, E or C)
+                                       # gyration (Å), potential energy (in units of the well depth)
+    f.ss                               # (F, n) secondary structure per frame from the alpha-carbon trace (H, E or C)
     f.formed                           # (F, n_contacts) which native contacts are formed
     f.hbonds()                         # the native backbone hydrogen bonds and which are made per frame
-    f.burial()                         # (F, n) neighbours of each residue's Cα within 10 Å per frame
+    f.burial()                         # (F, n) neighbours of each residue's alpha carbon within 10 Å per frame
     f.settled()                        # (n,) the frame each residue settled into its native place
 
-The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) keeps one bead per residue at its Cα. Its
-energy is built from the native structure: bonds and bond angles as harmonic springs about their native values,
-dihedrals with the native angle as the minimum of K₁[1 − cos(φ − φ₀)] + K₃[1 − cos 3(φ − φ₀)], a Lennard-Jones
-12–10 well of depth ε at the native distance for every native contact (residues four or more apart with heavy atoms
-within 4.5 Å in the structure) and a soft repulsion (4 Å) between all other pairs. The chain moves by Langevin
-dynamics (the BAOAB integrator) below its folding temperature, starting from a random coil (a self-avoiding chain
-relaxed with the native attractions switched off).
+The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) is a Gō model that keeps one bead per
+residue at its $\mathrm{C}_\alpha$. Its energy is built from the native structure: bonds and bond angles are
+harmonic springs about their native values, and each dihedral $\phi$ has the native angle $\phi_0$ as the minimum of
+
+$$ V(\phi) = K_1 \left[1 - \cos(\phi - \phi_0)\right] + K_3 \left[1 - \cos 3(\phi - \phi_0)\right]. $$
+
+Every native contact (residues four or more apart with heavy atoms within 4.5 Å in the structure) is a
+Lennard-Jones 12–10 well of depth $\varepsilon$ at the native distance, and all other pairs feel a soft repulsion
+(4 Å). The chain moves by Langevin dynamics (the BAOAB integrator) below its folding temperature, starting from a
+random coil (a self-avoiding chain relaxed with the native attractions switched off).
 
 This is not a structure prediction: the energy only rewards the contacts of the known native state, so the chain
 folds to it by construction (a funnelled landscape, the minimal frustration picture). What it does show faithfully
 is the order and the cooperativity of folding for a two-state protein: collapse, nucleation of local elements,
-their zipping and docking. Units are reduced: energies in ε, temperatures in ε / k_B, time in τ (bead mass 1, Å).
+their zipping and docking. Units are reduced: energies in $\varepsilon$, temperatures in $\varepsilon / k_B$, time
+in $\tau$ (bead mass 1, lengths in Å).
 
 Several replicas run at once (vectorised), in chunks of steps until one has folded and stayed folded; of those that
-folded, the one with the median folding time is kept, from the coil to a stretch after it has folded. Results are cached under ``chem/fold`` in the cache folder (see
-:mod:`splinx.storage`), keyed by the native coordinates and every parameter; a fixed seed makes runs reproducible.
-"""
+folded, the one with the median folding time is kept, from the coil to a stretch after it has folded. Results are
+cached under ``chem/fold`` in the cache folder (see :mod:`splinx.storage`), keyed by the native coordinates and
+every parameter; a fixed seed makes runs reproducible."""
 from __future__ import annotations
 
 import hashlib
@@ -51,8 +60,9 @@ MAX_CHUNKS = 6  # the run is extended by its steps this many times at most, unti
 
 # ---------------------------------------------------------------- the model
 class GoModel:
-    """The Cα structure-based model of a native structure ``native`` (n, 3) Å with native ``contacts`` (k, 2)
-    residue pairs: :meth:`forces` / :meth:`energy` of a batch of conformations (B, n, 3)."""
+    r"""The $\mathrm{C}_\alpha$ structure-based model of a native structure ``native`` ($n \times 3$, Å) with native
+    ``contacts`` ($k \times 2$) residue pairs: :meth:`forces` / :meth:`energy` of a batch of conformations
+    ($B \times n \times 3$)."""
 
     def __init__(self, native, contacts):
         X = np.asarray(native, float)
@@ -77,8 +87,8 @@ class GoModel:
         self.sig_c2 = self.sig_c ** 2
 
     def forces(self, X, attract: bool = True):
-        """(forces (B, n, 3), potential energies (B,)) of the conformations X (B, n, 3); ``attract=False``: the native
-        wells replaced by the repulsion (a coil)."""
+        r"""(forces ($B \times n \times 3$), potential energies ($B$)) of the conformations ``X`` ($B \times n \times 3$);
+        ``attract=False``: the native wells replaced by the repulsion (a coil)."""
         F = np.zeros_like(X)
         # bonds
         d = X[:, 1:] - X[:, :-1]
@@ -144,7 +154,7 @@ class GoModel:
         return F, E
 
     def q(self, X) -> np.ndarray:
-        """Formed native contacts (…, k) of conformations X (…, n, 3)."""
+        r"""Formed native contacts ($\ldots \times k$) of conformations ``X`` ($\ldots \times n \times 3$)."""
         i, j = self.contacts[:, 0], self.contacts[:, 1]
         r = np.linalg.norm(X[..., i, :] - X[..., j, :], axis=-1)
         return r < Q_FACTOR * self.sig_c
@@ -163,8 +173,9 @@ def _dihedrals(X):
 
 
 def native_contacts(p, cutoff: float = CONTACT_CUTOFF, min_sep: int = 4) -> np.ndarray:
-    """(k, 2) residue pairs i < j, j − i ≥ ``min_sep``, with heavy atoms within ``cutoff`` Å in the structure ``p`` (a
-    :class:`~splinx.chem.Protein`); a Cα-only structure: Cα within 8 Å."""
+    r"""The native contacts of a structure: ($k \times 2$) residue pairs $i < j$ with $j - i \ge$ ``min_sep`` and
+    heavy atoms within ``cutoff`` Å in the structure ``p`` (a :class:`~splinx.chem.Protein`); for a
+    $\mathrm{C}_\alpha$-only structure, $\mathrm{C}_\alpha$ within 8 Å."""
     n = len(p)
     heavy = np.array([e != "H" for e in p.elements], bool)
     owner = p.atom_res
@@ -186,7 +197,7 @@ def native_contacts(p, cutoff: float = CONTACT_CUTOFF, min_sep: int = 4) -> np.n
 
 
 def go_model(p) -> GoModel:
-    """The Cα structure-based model of protein ``p`` (first segment of the first chain)."""
+    r"""The $\mathrm{C}_\alpha$ structure-based model of protein ``p`` (first segment of the first chain)."""
     from .proteins import Protein
     if not isinstance(p, Protein):
         from .proteins import protein
@@ -196,7 +207,7 @@ def go_model(p) -> GoModel:
 
 # ---------------------------------------------------------------- dynamics
 def _coil(n, r0, rng, B):
-    """B self-avoiding random chains (B, n, 3) with bond lengths r0 and bond angles about 110°."""
+    r"""$B$ self-avoiding random chains ($B \times n \times 3$) with bond lengths $r_0$ and bond angles about $110^\circ$."""
     out = np.zeros((B, n, 3))
     for b in range(B):
         for _ in range(200):
@@ -228,7 +239,7 @@ def _coil(n, r0, rng, B):
 
 
 def _kabsch(A, B):
-    """A (…, n, 3) turned and moved onto B (n, 3) or (…, n, 3); returns (moved A, RMSD)."""
+    r"""$A$ ($\ldots \times n \times 3$) turned and moved onto $B$ ($n \times 3$ or $\ldots \times n \times 3$); returns (moved $A$, RMSD)."""
     ca = A.mean(-2, keepdims=True)
     cb = B.mean(-2, keepdims=True)
     H = np.swapaxes(A - ca, -1, -2) @ (B - cb)
@@ -245,9 +256,9 @@ def _kabsch(A, B):
 
 
 class _Run:
-    """Langevin dynamics (BAOAB) of ``replicas`` chains under ``model`` at temperature T, from random coils:
-    :meth:`advance` runs more steps, keeping every ``stride``-th conformation in ``X`` (B, frames, n, 3) and its
-    energy in ``E`` (B, frames)."""
+    r"""Langevin dynamics (BAOAB) of ``replicas`` chains under ``model`` at temperature $T$, from random coils:
+    :meth:`advance` runs more steps, keeping every ``stride``-th conformation in ``X`` ($B \times$ frames $\times n
+    \times 3$) and its energy in ``E`` ($B \times$ frames)."""
 
     def __init__(self, model: GoModel, T: float, stride: int, replicas: int, seed: int, dt: float, gamma: float,
                  relax: int):
@@ -292,7 +303,7 @@ class _Run:
 
 
 def _fold_time(q, level: float, hold: int):
-    """The first frame from which q stays at or above ``level`` for ``hold`` frames (−1: never)."""
+    """The first frame from which $Q$ stays at or above ``level`` for ``hold`` frames ($-1$: never)."""
     above = q >= level
     run = 0
     for k, a in enumerate(above.tolist()):
@@ -304,10 +315,12 @@ def _fold_time(q, level: float, hold: int):
 
 # ---------------------------------------------------------------- per-frame secondary structure from Cα only
 def ca_ss(X) -> np.ndarray:
-    """Secondary structure (…, n) of Cα traces X (…, n, 3), from Cα distances and angles alone (after P-SEA,
-    Labesse et al. 1997): "H" where the i → i+2, i+3, i+4 distances and the angle and dihedral of a residue's
-    neighbours look like an α helix, "E" where they look like an extended strand that has a partner strand nearby
-    (a Cα within 6 Å on a residue at least three away), "C" elsewhere."""
+    r"""Secondary structure ($\ldots \times n$) of $\mathrm{C}_\alpha$ traces ``X`` ($\ldots \times n \times 3$), from
+    $\mathrm{C}_\alpha$ distances and angles alone (after P-SEA, Labesse et al. 1997).
+
+    "H" where the $i \to i+2$, $i+3$, $i+4$ distances and the angle and dihedral of a residue's neighbours look like an
+    $\alpha$ helix, "E" where they look like an extended strand that has a partner strand nearby (a $\mathrm{C}_\alpha$
+    within 6 Å on a residue at least three away), "C" elsewhere."""
     X = np.asarray(X, float)
     shp = X.shape[:-2]
     X = X.reshape((-1,) + X.shape[-2:])
@@ -353,8 +366,8 @@ def ca_ss(X) -> np.ndarray:
 
 
 def _hysteresis(ss, on: int = 3, off: int = 3):
-    """Per residue, a code changes only after it has held for ``on`` frames (into H / E) or ``off`` (to C): no
-    flicker over frames (F, n)."""
+    r"""Per residue, a code changes only after it has held for ``on`` frames (into H / E) or ``off`` (to C): no
+    flicker over frames ($F \times n$)."""
     F, n = ss.shape
     out = ss.copy()
     cur = ss[0].copy()
@@ -374,12 +387,18 @@ def _hysteresis(ss, on: int = 3, off: int = 3):
 
 # ---------------------------------------------------------------- the result
 class Folding:
-    """A folding trajectory (see the module): ``protein`` (the native :class:`~splinx.chem.Protein`), ``native``
-    (n, 3) its Cα, ``ca`` (F, n, 3) per frame aligned onto it (frames continuous: no rotation jumps while the chain
-    is a coil), ``time`` (F,) in τ, ``q``, ``rmsd``, ``rg``, ``energy`` (F,), ``contacts`` (k, 2) native residue
-    pairs and ``formed`` (F, k), ``ss`` (F, n) secondary structure from the Cα trace per frame (with hysteresis:
-    no flicker), ``native_ss`` that of the native Cα trace, ``folded`` the frame from which it stays folded, ``T``
-    the temperature (ε / k_B), ``params`` everything the run depended on."""
+    r"""A folding trajectory with the chain's positions and its observables per frame (see the module).
+
+    ``protein`` is the native :class:`~splinx.chem.Protein`, ``native`` ($n \times 3$) its $\mathrm{C}_\alpha$, and
+    ``ca`` ($F \times n \times 3$) the chain per frame aligned onto it (frames continuous: no rotation jumps while the
+    chain is a coil).
+
+    Per frame: ``time`` ($F$) in $\tau$; ``q``, ``rmsd``, ``rg``, ``energy`` ($F$); ``contacts`` ($k \times 2$) native
+    residue pairs and ``formed`` ($F \times k$); ``ss`` ($F \times n$) secondary structure from the $\mathrm{C}_\alpha$
+    trace (with hysteresis: no flicker), ``native_ss`` that of the native $\mathrm{C}_\alpha$ trace.
+
+    Also ``folded``, the frame from which it stays folded, ``T`` the temperature (in $\varepsilon / k_B$) and
+    ``params``, everything the run depended on."""
 
     def __init__(self, protein, native, ca, time, energy, contacts, folded, T, params):
         self.protein = protein
@@ -404,8 +423,9 @@ class Folding:
         return len(self.ca)
 
     def hbonds(self, tol: float = 1.0) -> "FoldHBonds":
-        """The native structure's backbone hydrogen bonds and, per frame, which of them the chain has made (see
-        :class:`FoldHBonds`; ``tol``: Å beyond the native Cα–Cα distance within which a bond counts as made)."""
+        r"""The native structure's backbone hydrogen bonds and, per frame, which of them the chain has made (see
+        :class:`FoldHBonds`; ``tol``: Å beyond the native $\mathrm{C}_\alpha$–$\mathrm{C}_\alpha$ distance within which a
+        bond counts as made)."""
         key = round(float(tol), 4)
         got = self.__dict__.setdefault("_hbonds", {})
         if key not in got:
@@ -413,7 +433,7 @@ class Folding:
         return got[key]
 
     def contacts_held(self) -> np.ndarray:
-        """(F, k) the native contacts formed per frame with hysteresis: made after holding three frames, broken
+        r"""($F \times k$) the native contacts formed per frame with hysteresis: made after holding three frames, broken
         after three (:attr:`formed` without its flicker)."""
         got = self.__dict__.get("_held")
         if got is None:
@@ -421,8 +441,8 @@ class Folding:
         return got
 
     def contact_flash(self, tau: float = 8.0) -> np.ndarray:
-        """(F, k) 0–1 a pulse as each native contact is made (:meth:`contacts_held` turning on): up within a frame
-        or two, down over ``tau`` frames; what the contact map and the 3D contact lines flash by, together."""
+        r"""($F \times k$) a pulse from 0 to 1 as each native contact is made (:meth:`contacts_held` turning on): up within
+        a frame or two, down over ``tau`` frames; what the contact map and the 3D contact lines flash by, together."""
         key = round(float(tau), 4)
         got = self.__dict__.setdefault("_flash", {})
         if key not in got:
@@ -431,12 +451,13 @@ class Folding:
         return got[key]
 
     def settled(self, level: float = 0.6, smooth: float = 4.0, near: float = 4.0) -> np.ndarray:
-        """(n,) the frame at which each residue settled into its native place: from then on (to the end) its
-        nativeness stays at or above ``level``. Nativeness per frame is the mean of what applies to the residue: the
-        share of its native contacts formed (:meth:`contacts_held`) and whether its secondary structure is its
-        native helix or strand (:attr:`ss`); a residue with neither: whether its Cα lies within ``near`` Å of its
-        native place (frames are aligned onto the native structure). Smoothed over ``smooth`` frames. Early-settling residues form the
-        folding nucleus."""
+        r"""($n$) the frame at which each residue settled into its native place: from then on (to the end) its
+        nativeness stays at or above ``level``.
+
+        Nativeness per frame is the mean of what applies to the residue: the share of its native contacts formed
+        (:meth:`contacts_held`) and whether its secondary structure is its native helix or strand (:attr:`ss`); a residue
+        with neither: whether its $\mathrm{C}_\alpha$ lies within ``near`` Å of its native place (frames are aligned onto
+        the native structure). Smoothed over ``smooth`` frames. Early-settling residues form the folding nucleus."""
         key = (round(float(level), 4), round(float(smooth), 4), round(float(near), 4))
         got = self.__dict__.setdefault("_settled", {})
         if key not in got:
@@ -469,8 +490,9 @@ class Folding:
         return got[key]
 
     def burial(self, radius: float = 10.0) -> np.ndarray:
-        """(F, n) per frame how many other residues' Cα lie within ``radius`` Å of each residue's Cα (its chain
-        neighbours, two either side, left out): low in the coil, high for a residue buried in the core."""
+        r"""($F \times n$) per frame how many other residues' $\mathrm{C}_\alpha$ lie within ``radius`` Å of each residue's
+        $\mathrm{C}_\alpha$ (its chain neighbours, two either side, left out): low in the coil, high for a residue buried
+        in the core."""
         key = round(float(radius), 4)
         got = self.__dict__.setdefault("_burial", {})
         if key not in got:
@@ -491,19 +513,23 @@ class Folding:
 
 
 class FoldHBonds:
-    """The backbone hydrogen bonds of a folding's native structure and which of them are made per frame
-    (``f.hbonds()``): ``pairs`` (m, 2) residues i < j of the segment (a pair bonded both ways, as across an
-    antiparallel sheet, once), ``kind`` (m,) "H" (within a helix, i → i + 3 … 5), "E" (across strands) or "T"
-    (turns, caps), ``d0`` (m,) the native Cα–Cα distances (Å), ``formed`` (F, m).
+    r"""The backbone hydrogen bonds of a folding's native structure and which of them are made per frame.
 
-    The bonds are found in the native structure's own atoms as DSSP finds them (the N–H … O=C electrostatic energy
-    below −0.5 kcal/mol; residues three or more apart). A folding trajectory has only Cα positions, so whether a
-    bond is made in a frame is read from the Cα geometry: the pair's Cα–Cα distance within ``tol`` Å of its native
-    value, and for a helix bond the residues between also helical in that frame (:attr:`Folding.ss`); a bond counts
-    as made after it has held for three frames and as broken after three (no flicker). This is the geometric
-    signature of the bond, not the bond itself: no N, H or O positions exist in the model. A Cα-only native gives
-    the bonds from its Cα trace instead: i → i + 4 in its helices and each strand residue's nearest partner within
-    5.5 Å on another strand."""
+    Returned by ``f.hbonds()``: ``pairs`` ($m \times 2$) residues $i < j$ of the segment (a pair bonded both ways, as
+    across an antiparallel sheet, once), ``kind`` ($m$) "H" (within a helix, $i \to i + 3$ to $i + 5$), "E" (across
+    strands) or "T" (turns, caps), ``d0`` ($m$) the native $\mathrm{C}_\alpha$–$\mathrm{C}_\alpha$ distances (Å),
+    ``formed`` ($F \times m$).
+
+    The bonds are found in the native structure's own atoms as DSSP finds them (the $\mathrm{N{-}H \cdots O{=}C}$
+    electrostatic energy below $-0.5$ kcal/mol; residues three or more apart). A folding trajectory has only
+    $\mathrm{C}_\alpha$ positions, so whether a bond is made in a frame is read from the $\mathrm{C}_\alpha$ geometry:
+    the pair's $\mathrm{C}_\alpha$–$\mathrm{C}_\alpha$ distance within ``tol`` Å of its native value, and for a helix
+    bond the residues between also helical in that frame (:attr:`Folding.ss`). A bond counts as made after it has held
+    for three frames and as broken after three (no flicker).
+
+    This is the geometric signature of the bond, not the bond itself: no N, H or O positions exist in the model. A
+    $\mathrm{C}_\alpha$-only native gives the bonds from its $\mathrm{C}_\alpha$ trace instead: $i \to i + 4$ in its
+    helices and each strand residue's nearest partner within 5.5 Å on another strand."""
 
     def __init__(self, pairs, kind, d0, formed):
         self.pairs = np.asarray(pairs, int).reshape(-1, 2)
@@ -520,7 +546,7 @@ class FoldHBonds:
 
 
 def _native_hbonds(f):
-    """(pairs (m, 2), kind (m,)) of the native backbone H-bonds of the folded segment (see :class:`FoldHBonds`)."""
+    r"""(pairs ($m \times 2$), kind ($m$)) of the native backbone H-bonds of the folded segment (see :class:`FoldHBonds`)."""
     p = f.protein
     a, b = f.params.get("seg", (0, len(f.native)))
     n = b - a
@@ -577,7 +603,7 @@ def _fold_hbonds(f, tol: float) -> FoldHBonds:
 
 def _align_frames(X, native, q):
     """Frames turned onto the native structure from the last frame backwards: each onto a blend of the next aligned
-    frame and the native (by its Q²), so the folded end sits exactly on the native and the coil turns smoothly."""
+    frame and the native (by its $Q^2$), so the folded end sits exactly on the native and the coil turns smoothly."""
     F = len(X)
     out = X.copy()
     out[-1], _ = _kabsch(X[-1], native)
@@ -605,13 +631,16 @@ def cache_dir() -> str:
 def fold(source, frames: int = 400, temperature: float | None = None, seed: int = 1, replicas: int = 8,
          steps: int | None = None, dt: float = 0.01, gamma: float = 0.5, tail: float = 0.25,
          cache: bool = True, chain: str | None = None) -> Folding:
-    """Fold a protein from a random coil into its native structure with the Cα structure-based model (see the
-    module); returns a :class:`Folding`. ``source``: a :class:`~splinx.chem.Protein`, a PDB ID or a file (the first
-    chain, or ``chain``; its first unbroken segment). ``frames``: how many frames to keep, evenly in time from the
-    coil to ``tail`` × the folding time after the chain has folded. ``temperature`` (ε / k_B; default 0.8 × an
-    estimate of the folding temperature from the contacts per residue): lower folds faster and more directly;
-    ``replicas`` run at once (the one with the median folding time is kept); ``steps`` per chunk (default 2500 per
-    residue; up to six chunks run until a replica folds) of ``dt`` τ with friction ``gamma``. Cached (``cache=False``: always run)."""
+    r"""Fold a protein from a random coil into its native structure with the structure-based model and return a :class:`Folding`.
+
+    ``source``: a :class:`~splinx.chem.Protein`, a PDB ID or a file (the first chain, or ``chain``; its first unbroken
+    segment). ``frames``: how many frames to keep, evenly in time from the coil to ``tail`` times the folding time
+    after the chain has folded.
+
+    ``temperature`` (in $\varepsilon / k_B$; default $0.8$ times an estimate of the folding temperature from the
+    contacts per residue): lower folds faster and more directly. ``replicas`` run at once (the one with the median
+    folding time is kept); ``steps`` per chunk (default 2500 per residue; up to six chunks run until a replica folds)
+    of ``dt`` $\tau$ with friction ``gamma``. Cached (``cache=False``: always run). See the module for the model."""
     from .proteins import Protein, protein
     p = source if isinstance(source, Protein) else protein(source)
     if chain is not None:

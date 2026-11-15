@@ -1,15 +1,19 @@
-"""Analysis panels for a folding trajectory (:func:`~splinx.chem.fold`), drawn at a frame so they play in step with
-the cartoon (``k``: the frame, fractional between frames, e.g. ``u * (len(f) - 1)``)::
+r"""Analysis panels for a folding trajectory, drawn at a frame so they play in step with the cartoon.
 
-    chem.fold_series(f, "q", x, y, w, h, k)        # Q(t) drawn up to now, the rest faint, a cursor on the curve
+Each panel shows one view of a folding run (:func:`~splinx.chem.fold`): an observable over time, the native
+contact map, or the energy against the fraction of native contacts $Q$. They are drawn at frame ``k`` (fractional
+between frames, for example ``u * (len(f) - 1)``), so placed beside the 3D cartoon of the folding views they
+advance with it, frame for frame::
+
+    chem.fold_series(f, "q", x, y, w, h, k)        # Q over time up to now, the rest faint, a cursor on it
     chem.fold_series(f, "rmsd", x, y, w, h, k)     # RMSD to native (Å); also "rg" and "energy"
     chem.contact_map(f, x, y, size, k)             # native contacts: below the diagonal the target, above it the
                                                    # contacts formed now (they light up as they form)
     chem.fold_landscape(f, x, y, w, h, k)          # energy against Q over every frame: the funnel, the path so far
                                                    # and the state now
 
-``opacity`` 0–1 fades a whole panel. Plain fonts (Inter by default) and palette colours only; minimal text: a title, a value, a few ticks. Each panel is a
-few compound shapes per frame.
+``opacity`` (0 to 1) fades a whole panel. Plain fonts (Inter by default) and palette colours only; minimal text: a
+title, a value, a few ticks. Each panel is a few compound shapes per frame.
 """
 from __future__ import annotations
 
@@ -49,12 +53,16 @@ def _limits(v, key):
 def fold_series(f, key: str, x: float, y: float, w: float, h: float, k: float, color: str = SKY,
                 title: str | None = None, smooth: float = 1.5, ylim=None, size: float = 9.0, font: str | None = None,
                 ticks=None, opacity: float = 1.0, spans=()):
-    """One observable of ``f`` over time in the box (x, y, w, h), drawn up to frame ``k`` (the rest faint) with a
-    cursor: ``key`` "q", "rmsd", "rg" or "energy" (or an array, one value per frame, with ``title``). ``smooth``:
-    Gaussian σ in frames for the curve (the value shown is the frame's own); ``ylim`` (default: 0–1 for Q, else from
-    the data); ``ticks``: values marked at the left (default the ends); ``spans``: stretches of frames marked as
-    faint bands, each (k0, k1, label) or (k0, k1, label, k_mark) with a thin line at k_mark (e.g. the transition
-    state: ``ts = chem.fold_transition(f); spans=[(ts.start, ts.end, "transition state", ts.peak)]``)."""
+    r"""Draws one observable of a folding run over time, up to frame ``k`` with a cursor and the rest faint.
+
+    The panel fills the box (x, y, w, h). ``key`` is "q", "rmsd", "rg" or "energy" (or an array, one value per
+    frame, with ``title``). ``smooth`` is the Gaussian $\sigma$ in frames for the curve (the value shown is the
+    frame's own); ``ylim`` defaults to $[0, 1]$ for $Q$, else to the data's range; ``ticks`` are values marked at
+    the left (default the ends).
+
+    ``spans`` are stretches of frames marked as faint bands, each (k0, k1, label) or (k0, k1, label, k_mark) with a
+    thin line at k_mark, for example the transition state:
+    ``ts = chem.fold_transition(f); spans=[(ts.start, ts.end, "transition state", ts.peak)]``."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
     if isinstance(key, str):
         v = np.asarray(getattr(f, key), float)
@@ -112,11 +120,15 @@ def _cells(idx, x, y, c):
 def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, target: str = VIOLET,
                 title: str = "contact map", window: float = 2.0, size_text: float = 9.0, font: str | None = None,
                 opacity: float = 1.0, flash=False, flash_color: str = INK, tau: float = 8.0):
-    """The native contacts of ``f`` as an n × n map in the square (x, y, size): below the diagonal every native
-    contact (the target, in ``target``), above it the contacts formed at frame ``k`` (in ``color``, brighter the
-    longer they have held over ± ``window`` frames), with the share formed as the value. ``flash``: True, a cell
-    flashes (grows, in ``flash_color``) as its contact is made, by :meth:`Folding.contact_flash` (``tau``): with
-    the 3D contact lines of ``world.add(f, contacts=True)`` (same ``tau``) they flash together."""
+    r"""Draws the native contacts of a folding run as a residue-by-residue map, the formed ones lighting up.
+
+    The map is $n \times n$ in the square (x, y, size). Below the diagonal is every native contact (the target, in
+    ``target``); above it the contacts formed at frame ``k`` (in ``color``, brighter the longer they have held over
+    $\pm$ ``window`` frames), with the share formed as the value.
+
+    With ``flash`` True a cell flashes (grows, in ``flash_color``) as its contact is made, by
+    :meth:`Folding.contact_flash` (``tau``): with the 3D contact lines of ``world.add(f, contacts=True)`` (same
+    ``tau``) they flash together."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
     n = f.native.shape[0]
     c = size / n
@@ -154,10 +166,12 @@ def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, 
 
 def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: str = SKY, title: str | None = None,
                    trail: int = 60, size_text: float = 9.0, font: str | None = None, opacity: float = 1.0):
-    """The energy of every frame of ``f`` against its Q in the box (x, y, w, h): faint dots for the whole run (the
-    funnel: lower energy as more native contacts form), the path of the last ``trail`` frames before ``k`` and the
-    state at ``k`` as a dot. Energies beyond the 1st–99th percentile are left out (the hot coil's first frames).
-    ``title`` defaults to "energy vs Q" (an MD's: "free energy vs Q" unless it was given energies)."""
+    r"""Plots the energy of every frame against its fraction of native contacts, with the recent path and the state now.
+
+    The panel fills the box (x, y, w, h) with energy against $Q$: faint dots for the whole run (the funnel: lower
+    energy as more native contacts form), the path of the last ``trail`` frames before ``k`` and the state at ``k``
+    as a dot. Energies beyond the 1st–99th percentile are left out (the hot coil's first frames). ``title`` defaults
+    to "energy vs Q" (for an MD run, "free energy vs Q" unless it was given energies)."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
     if title is None:
         title = getattr(f, "energy_label", "energy") + " vs Q"
@@ -188,10 +202,12 @@ def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: s
 
 def nucleus_strip(f, x: float, y: float, w: float, reveal=None, title: str = "when each residue settled",
                   size_text: float = 9.0, font: str | None = None, opacity: float = 1.0, **kw):
-    """The folding nucleus along the chain: one bar per residue (N → C) in the colour of when it settled
-    (:func:`~splinx.chem.foldview.nucleus_colors`; ``**kw`` to :meth:`Folding.settled`), taller the earlier, with
-    a small legend (early → late, the times in τ) under it. ``reveal``: (n,) 0–1 per residue how far it is shown
-    (e.g. :func:`~splinx.chem.foldview.nucleus_reveal`; None: all)."""
+    r"""Draws the folding nucleus along the chain, one bar per residue coloured by when it settled.
+
+    Bars run from the N to the C terminus in the colour of when each residue settled
+    (:func:`~splinx.chem.foldview.nucleus_colors`; ``**kw`` go to :meth:`Folding.settled`), taller the earlier,
+    with a small legend (early to late, the times in units of $\tau$) under it. ``reveal`` (n,) gives, per residue
+    from 0 to 1, how far it is shown (for example :func:`~splinx.chem.foldview.nucleus_reveal`; None shows all)."""
     from .foldview import NUCLEUS, nucleus_colors, nucleus_range
     op = 100.0 * float(opacity)
     s = np.asarray(f.settled(**kw), float)

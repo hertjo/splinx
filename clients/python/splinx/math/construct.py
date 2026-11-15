@@ -1,5 +1,10 @@
-"""Dynamic geometry: a construction whose free points can move (numbers, ``sx.Value``s or functions of time) while
-everything built from them follows, as in a geometry program, for animated constructions and proofs.
+"""Dynamic geometry, with constructions whose free points can move while everything built from them follows.
+
+A construction starts from free points (numbers, ``sx.Value``s or functions of time) and builds lines, circles,
+midpoints, feet, intersections and angles from them, as in a ruler-and-compass geometry program. Moving a free
+point drags the whole figure along, which makes animated constructions and proofs straightforward: Euclid's
+propositions, loci, invariants under motion. The figure can live on a :class:`~splinx.draw.Plot` in data
+coordinates or directly on the page.
 
     G = sm.Construction(P)                       # on plot P (data coordinates, y up); none: page points
     A, B = G.point(-2, 0, "A"), G.point(2, 0, "B")
@@ -129,7 +134,7 @@ class _Angle(_Obj):
         self.A, self.V, self.B, self.readout = A, V, B, readout
 
     def degrees(self) -> float | None:
-        """The angle A V B in degrees (0–180), or None."""
+        """The angle $AVB$ in degrees (0 to 180), or None."""
         v = self.value()
         if v is None or any(x is None for x in v):
             return None
@@ -162,10 +167,12 @@ class _Angle(_Obj):
 
 
 class Construction:
-    """A dynamic construction on plot ``P`` (data coordinates, y up; None: page points, y down). ``scale``: the
-    size of points, lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself
-    when called (pass it to ``sx.add``, ``sx.Create``, ``sx.FadeIn``…) and has ``value()``; objects take ``label``
-    (math text) and style keywords (``col``, ``w``, ``dash``, ``glow``, ``fill``, ``r``, ``size``…)."""
+    """A dynamic construction of points, lines, circles and angles that follow their free points as they move.
+
+    It lives on the plot ``P`` (data coordinates, y up; None: page points, y down). ``scale`` is the size of points,
+    lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself when called (pass
+    it to ``sx.add``, ``sx.Create``, ``sx.FadeIn``…) and has ``value()``; objects take ``label`` (math text) and style
+    keywords (``col``, ``w``, ``dash``, ``glow``, ``fill``, ``r``, ``size``…)."""
 
     def __init__(self, P=None, scale: float = 1.0):
         self.P, self.scale = P, float(scale)
@@ -192,8 +199,10 @@ class Construction:
         return _Point(self, lambda: (A.value() + B.value()) / 2, label, style)
 
     def on(self, obj, t, label=None, **style) -> _Point:
-        """A point gliding on a circle (``t`` an angle in radians), a segment or line (``t`` in [0, 1] from its first
-        point): ``t`` a number, ``sx.Value`` or function."""
+        """A point gliding on a circle, a segment or a line.
+
+        On a circle ``t`` is an angle in radians; on a segment or line it runs over $[0, 1]$ from its first point. ``t``
+        is a number, ``sx.Value`` or function."""
         def compute():
             v, s = obj.value(), _num(t)
             if isinstance(obj, _Circle):
@@ -260,7 +269,7 @@ class Construction:
         return _Line(self, compute, label, style, "line")
 
     def bisector(self, A, B, label=None, **style) -> _Line:
-        """The perpendicular bisector of A B."""
+        """The perpendicular bisector of $AB$."""
         def compute():
             a, b = A.value(), B.value()
             m, d = (a + b) / 2, b - a
@@ -293,14 +302,14 @@ class Construction:
         return _Polygon(self, compute, label, style)
 
     def angle(self, A, V, B, label=None, readout: bool = False, **style) -> _Angle:
-        """The angle A V B: a filled arc of ``radius`` (data units) and, with ``label`` and/or ``readout``, its
-        name and live value in degrees (``ang.degrees()``)."""
+        """The angle $AVB$: a filled arc of ``radius`` (data units) and, with ``label`` and/or ``readout``, its name
+        and live value in degrees (``ang.degrees()``)."""
         return _Angle(self, A, V, B, label, style, readout)
 
 
 # ---------------------------------------------------------------- geometry
 def _circum(a, b, c):
-    """The circumcentre and circumradius of a b c (ValueError when collinear)."""
+    """The circumcentre and circumradius of $a, b, c$ (ValueError when collinear)."""
     d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
     if abs(d) < 1e-12:
         raise ValueError("collinear")

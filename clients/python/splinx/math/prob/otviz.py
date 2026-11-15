@@ -1,21 +1,23 @@
-"""Transport plans, drawn: coupling lines, McCann's displacement interpolation, the plan as a matrix, Sinkhorn's
-annealing, Kantorovich potentials, 1D quantile functions and the Gaussian Brenier map.
+"""Drawing transport plans as coupling lines, displacement interpolations, plan matrices, annealing and potentials.
+
+This module turns the plans of :mod:`ot` into figures and animations. It draws a plan's coupling lines, McCann's
+displacement interpolation, the plan as a matrix of cells, Sinkhorn's annealing from blurred to sharp plans,
+Kantorovich potentials on a line, one-dimensional quantile functions and the Brenier map between two Gaussians. Each
+class is a drawing function with animatable values, so it can be added to a scene and played.
 
     plan = sp.ot_exact(mu, nu)
-    lines = sp.CouplingLines(P, plan)        # a line per atom of the plan, ≤ 6 opacity classes by mass (≤ 6 paths)
+    lines = sp.CouplingLines(P, plan)        # a line per atom of the plan, at most 6 opacity classes (6 paths)
     sx.add(lines); sx.play(lines.grow())     # the lines run from the sources to their targets
-    mc = sp.McCann(P, plan)                  # the atoms of the plan at (1 − t) x + t y, colour mixed in OKLab
-    sx.add(mc); sx.play(mc.to(1))            # t: 0 = the source measure, 1 = the target (each class keeps its own
-                                             # time convention; here t runs from source to target)
-    sx.add(sp.CouplingMatrix(plan, x, y, w, h))   # cells on the density ramp, run-merged: ≤ levels paths
-    A = sp.SinkhornAnneal(mu, nu)            # entropic plans from ε = max C down, precomputed; A.to(1) anneals
-    sx.add(sp.CouplingMatrix(A.P, …), A.lines(P), sp.KantorovichPotentials(P1, A))
-    q = sp.QuantileView(P, x, y)             # F⁻¹ and G⁻¹, the area between them is W₁; q.to(1) mixes them
-    gb = sp.GaussianBrenier(P, m1, S1, m2, S2)   # ellipses, samples on the Brenier map, the W₂ geodesic; gb.to(1)
+    mc = sp.McCann(P, plan)                  # the plan's atoms moving from source to target
+    sx.add(mc); sx.play(mc.to(1))            # t: 0 is the source measure, 1 the target
+    sx.add(sp.CouplingMatrix(plan, x, y, w, h))   # cells on the density ramp, run-merged: at most `levels` paths
+    A = sp.SinkhornAnneal(mu, nu)            # entropic plans from a large eps down, precomputed; A.to(1) anneals
+    sx.add(sp.CouplingMatrix(A.P, x, y, w, h), A.lines(P), sp.KantorovichPotentials(P1, A))
+    q = sp.QuantileView(P, x, y)             # both quantile functions, the area between them; q.to(1) mixes them
+    gb = sp.GaussianBrenier(P, m1, S1, m2, S2)   # ellipses, samples on the Brenier map, the geodesic; gb.to(1)
 
-Both read ``plan.X``, ``plan.Y`` (a plan from clouds) and the plan's support: an exact plan has at most n + m − 1
-atoms, a permutation exactly n.
-"""
+The plan views read ``plan.X`` and ``plan.Y`` (so the plan must come from clouds) and the plan's support: an exact
+plan has at most $n + m - 1$ atoms, a permutation exactly $n$."""
 from __future__ import annotations
 
 import numpy as np
@@ -29,7 +31,9 @@ __all__ = ["CouplingLines", "McCann", "mass_classes", "CouplingMatrix", "Sinkhor
 
 
 def mass_classes(m, k: int = 6) -> np.ndarray:
-    """Class 0 … k−1 of each mass, binned evenly in log mass between the smallest and the largest (all equal: 0)."""
+    r"""Bin masses into classes $0, \dots, k - 1$, evenly in $\log m$ between the smallest and the largest mass.
+
+    When all masses are equal every mass gets the top class."""
     m = np.asarray(m, float)
     if not len(m):
         return np.zeros(0, int)
@@ -44,10 +48,14 @@ def _pt(P, Z):
 
 
 class CouplingLines:
-    """The lines x_i → y_j of a plan's atoms on the plot ``P`` (``P=None``: points already in pt), drawn in up to
-    ``classes`` opacity classes by mass (log-binned; one path each, lightest first). ``progress`` (a Value, 0 … 1)
-    is how far each line runs from its source; ``shown`` scales the opacity. ``color``: default soft.
-    ``max_lines``: only the heaviest atoms."""
+    r"""The lines $x_i \to y_j$ of a plan's atoms on a plot, in a few opacity classes by mass.
+
+    The lines are drawn on the plot ``P`` (``P=None``: the points are already in pt), in up to ``classes`` opacity
+    classes binned in log mass, one path per class, lightest first.
+
+    - ``progress`` (a Value from 0 to 1) is how far each line runs from its source.
+    - ``shown`` scales the opacity; ``color`` defaults to the theme's soft colour.
+    - ``max_lines`` keeps only the heaviest atoms."""
 
     def __init__(self, P, plan, color=None, width: float = 0.6, classes: int = 6, opacity=(22, 85),
                  progress: float = 1.0, max_lines: int | None = None, tol: float = 1e-9):
@@ -67,7 +75,7 @@ class CouplingLines:
         self.__name__ = "CouplingLines"
 
     def grow(self, to: float = 1.0, ease=None) -> Animation:
-        """The lines run out from the sources to ``to`` of their length."""
+        """Animate the lines running out from the sources to the fraction ``to`` of their length."""
         return self.progress.to(float(to), ease)
 
     def fade(self, to: float = 0.0, ease=None) -> Animation:
@@ -92,11 +100,15 @@ class CouplingLines:
 
 
 class McCann:
-    """McCann's displacement interpolation of a plan on the plot ``P``: each atom (i, j, m) of the plan at
-    (1 − t) x_i + t y_j, coloured from ``colors[0]`` (the source, default sky) to ``colors[1]`` (the target,
-    default violet) mixed in OKLab. Time convention: t = 0 is the source measure, t = 1 the target; ``t`` is a
-    Value (``mc.to(1)`` animates it). Atoms are drawn as particles of radius ``r`` (scaled by √(mass / mean mass)
-    in up to 4 size classes when the masses differ, ``sized=True``). ``paths``: also the straight segments, faint."""
+    r"""McCann's displacement interpolation of a plan, as particles moving from the source to the target.
+
+    Each atom $(i, j, m)$ of the plan sits at $(1 - t)\, x_i + t\, y_j$ on the plot ``P``, coloured from
+    ``colors[0]`` (the source, default sky) to ``colors[1]`` (the target, default violet), mixed in OKLab.
+
+    Time convention: $t = 0$ is the source measure and $t = 1$ the target; ``t`` is a Value and ``mc.to(1)``
+    animates it. Atoms are drawn as particles of radius ``r``; when the masses differ and ``sized=True`` the radius
+    is scaled by $\sqrt{m / \bar m}$ ($\bar m$ the mean mass) in up to 4 size classes. ``paths`` also draws the
+    straight segments, faintly."""
 
     def __init__(self, P, plan, t: float = 0.0, colors=None, r: float = 1.6, sized: bool = True, paths=False,
                  opacity: float = 100, tol: float = 1e-9):
@@ -119,7 +131,7 @@ class McCann:
         return self.t.to(float(t), ease)
 
     def positions(self, t: float | None = None) -> np.ndarray:
-        """The atoms at time t (data units), (k, 2)."""
+        """The atoms at time ``t`` (default the current value), in data units, shape (k, 2)."""
         t = float(self.t()) if t is None else float(t)
         return (1 - t) * self.x + t * self.y
 
@@ -148,8 +160,8 @@ class McCann:
 
 # ---------------------------------------------------------------- the plan as a matrix
 def _runs_d(mask: np.ndarray, x0: float, y0: float, cw: float, ch: float) -> str:
-    """Path data of the cells where ``mask`` is True, merged into one rectangle per run along each row
-    (row 0 at the top)."""
+    """Path data of the cells where ``mask`` is True, merged into one rectangle per run along each row (row 0 at
+    the top)."""
     n, m = mask.shape
     pad = np.zeros((n, 1), bool)
     e = np.diff(np.hstack([pad, mask, pad]).astype(np.int8), axis=1)
@@ -167,12 +179,16 @@ def _runs_d(mask: np.ndarray, x0: float, y0: float, cw: float, ch: float) -> str
 
 
 class CouplingMatrix:
-    """A transport plan as a matrix of cells in the box (x, y, w, h): row i (source atom, top to bottom) and column
-    j (target atom), coloured on the density ramp by P_ij / max P (``gamma`` shapes the ramp), quantised into
-    ``levels`` colours; cells of a level and above merge into runs along each row and are painted nested (lowest
-    first), so a 64 × 64 plan is ``levels`` paths with no seams. ``plan``: an OTPlan, an array, or a function
-    returning one (a live plan, e.g. ``anneal.P``). ``rows`` / ``cols``: orders to show the atoms in.
-    ``marginals``: the source weights as bars on the left (sky) and the target weights on top (violet)."""
+    r"""A transport plan drawn as a matrix of coloured cells in the box (x, y, w, h).
+
+    Row $i$ is a source atom (top to bottom) and column $j$ a target atom. Cells are coloured on the density ramp by
+    $P_{ij} / \max P$ (``gamma`` shapes the ramp) and quantised into ``levels`` colours. Cells at a level or above
+    merge into runs along each row and are painted nested, lowest first, so a $64 \times 64$ plan becomes ``levels``
+    paths with no seams.
+
+    - ``plan``: an OTPlan, an array, or a function returning one (a live plan, such as ``anneal.P``).
+    - ``rows`` / ``cols``: orders in which to show the atoms.
+    - ``marginals``: the source weights as bars on the left (sky) and the target weights on top (violet)."""
 
     def __init__(self, plan, x: float, y: float, w: float, h: float, levels: int = 10, gamma: float = 0.55,
                  rows=None, cols=None, marginals: bool = True, frame: bool = True, vmax=None):
@@ -225,12 +241,15 @@ class CouplingMatrix:
 
 # ---------------------------------------------------------------- Sinkhorn's annealing
 class SinkhornAnneal:
-    """Sinkhorn's ε-annealing, precomputed: entropic plans between ``mu`` and ``nu`` at ``stages`` values of ε
-    spaced evenly in log ε from ``eps_hi`` (default max C) down to ``eps_lo`` (default 1e-3·max C), each warm
-    started from the last, plus the exact plan (the limit ε → 0). ``s`` (a Value, 0 … 1) walks the schedule: frames
-    only interpolate (log P between neighbouring stages). Read ``A.P()``, ``A.eps()``, ``A.cost()``, ``A.f()``,
-    ``A.g()``; ``A.exact`` is the exact plan. ``A.to(1)`` anneals; draw with :class:`CouplingMatrix` (``A.P``),
-    :meth:`lines` and :class:`KantorovichPotentials`."""
+    r"""Sinkhorn's $\varepsilon$-annealing, precomputed, so that frames only interpolate between stored plans.
+
+    Entropic plans between ``mu`` and ``nu`` are computed at ``stages`` values of $\varepsilon$, evenly spaced in
+    $\log \varepsilon$ from ``eps_hi`` (default $\max C$) down to ``eps_lo`` (default $10^{-3} \max C$), each
+    warm-started from the last, together with the exact plan (the limit $\varepsilon \to 0$).
+
+    ``s`` (a Value from 0 to 1) walks the schedule; between neighbouring stages $\log P$ is interpolated linearly.
+    Read ``A.P()``, ``A.eps()``, ``A.cost()``, ``A.f()``, ``A.g()``; ``A.exact`` is the exact plan and ``A.to(1)``
+    anneals. Draw it with :class:`CouplingMatrix` (pass ``A.P``), :meth:`lines` and :class:`KantorovichPotentials`."""
 
     def __init__(self, mu, nu, eps_hi=None, eps_lo=None, stages: int = 36, p: float = 2, C=None):
         from .ot import _setup, ot_exact, sinkhorn
@@ -262,7 +281,7 @@ class SinkhornAnneal:
         return k, s - k
 
     def P(self, s=None) -> np.ndarray:
-        """The plan at schedule position s (default now): log-linear between stages, renormalised to mass 1."""
+        """The plan at schedule position ``s`` (default now), log-linear between stages and renormalised to mass 1."""
         k, u = self._at(s)
         with np.errstate(invalid="ignore"):
             L = (1 - u) * self._logP[k] + u * self._logP[k + 1]
@@ -285,13 +304,15 @@ class SinkhornAnneal:
         return (1 - u) * self.plans[k].v + u * self.plans[k + 1].v
 
     def plan(self, s=None):
-        """The current plan as an OTPlan (points kept), for :class:`CouplingLines` and friends."""
+        """The current plan as an OTPlan with its points, for :class:`CouplingLines` and the other plan views."""
         from .ot import OTPlan
         return OTPlan(self.P(s), self.C, self.a, self.b, self.f(s), self.g(s), self.X, self.Y, self.eps(s), "sinkhorn")
 
     def lines(self, P, color=None, width: float = 0.6, classes: int = 6, tol: float = 2e-3):
-        """A drawing function: the current plan's coupling lines on the plot ``P`` (atoms above ``tol`` × the
-        largest), in ``classes`` opacity classes — they thin out as ε falls."""
+        r"""A drawing function for the current plan's coupling lines on the plot ``P``.
+
+        Atoms above ``tol`` times the largest are drawn, in ``classes`` opacity classes; the lines thin out as
+        $\varepsilon$ falls."""
         def draw():
             CouplingLines(P, self.plan(), color=color, width=width, classes=classes, tol=tol)()
         draw.__name__ = "SinkhornLines"
@@ -299,12 +320,16 @@ class SinkhornAnneal:
 
 
 class KantorovichPotentials:
-    """Kantorovich duality on a line, for 1D measures and the cost (x − y)²: the source potential f (sky dots and
-    curve over the atoms x_i, on the plot ``P``) and, for a spread of target atoms y_j, the parabola
-    x ↦ (x − y_j)² − g_j (violet, faint). Feasible potentials keep f under every parabola; an optimal pair touches it
-    exactly on the support of the plan. The gaps C_ij − f_i − g_j on the plan's heaviest atoms are drawn as lilac
-    bars: they close as Sinkhorn's ε → 0. ``source``: a :class:`SinkhornAnneal` (live) or a fixed OTPlan from 1D
-    points. Potentials are only defined up to (f + c, g − c): ``center=True`` shifts f to mean 0 (weighted)."""
+    r"""Kantorovich duality on a line, drawn for one-dimensional measures and the quadratic cost.
+
+    For the cost $(x - y)^2$ the class draws, on the plot ``P``, the source potential $f$ (sky dots and a curve over
+    the atoms $x_i$) and, for a spread of target atoms $y_j$, the parabolas $x \mapsto (x - y_j)^2 - g_j$ (violet,
+    faint). Feasible potentials keep $f$ below every parabola; an optimal pair touches them exactly on the support
+    of the plan.
+
+    The gaps $C_{ij} - f_i - g_j$ on the plan's heaviest atoms are drawn as lilac bars; they close as Sinkhorn's
+    $\varepsilon \to 0$. ``source`` is a :class:`SinkhornAnneal` (live) or a fixed OTPlan between 1D points.
+    Potentials are defined only up to $(f + c, g - c)$; ``center=True`` shifts $f$ to weighted mean 0."""
 
     def __init__(self, P, source, parabolas: int = 12, gaps: int = 24, center: bool = True):
         self.P, self.src = P, source
@@ -323,7 +348,7 @@ class KantorovichPotentials:
         return x, y, f, g, Pm, C
 
     def gaps_now(self) -> np.ndarray:
-        """|C_ij − f_i − g_j| on the heaviest atoms of the current plan."""
+        r"""The gaps $\lvert C_{ij} - f_i - g_j \rvert$ on the heaviest atoms of the current plan."""
         x, y, f, g, Pm, C = self._state()
         k = np.argsort(-Pm.ravel())[:self.gaps]
         i, j = np.unravel_index(k, Pm.shape)
@@ -364,11 +389,15 @@ class KantorovichPotentials:
 
 # ---------------------------------------------------------------- 1D: quantile functions
 class QuantileView:
-    """Optimal transport on a line, seen through quantile functions: F⁻¹ (sky) and G⁻¹ (violet) of two 1D measures
-    as step curves over s ∈ [0, 1] on the plot ``P`` (x: s, y: the value), the region between them shaded — for
-    p = 1 its area is W₁ (``p``: the readout shows W_p, the area of |F⁻¹ − G⁻¹|^p being W_p^p). ``t`` (a Value)
-    moves a lilac curve (1 − t) F⁻¹ + t G⁻¹: the displacement interpolation, which in 1D is the quantile mix
-    (t = 0 the first measure, 1 the second)."""
+    r"""Optimal transport on a line, seen through the quantile functions of two measures.
+
+    The quantile functions $F^{-1}$ (sky) and $G^{-1}$ (violet) are drawn as step curves over $s \in [0, 1]$ on the
+    plot ``P`` (horizontal axis $s$, vertical axis the value), with the region between them shaded. For $p = 1$ its
+    area is $W_1$; in general the readout shows $W_p$, since the integral of $\lvert F^{-1} - G^{-1} \rvert^p$ is
+    $W_p^p$.
+
+    ``t`` (a Value) moves a lilac curve $(1 - t) F^{-1} + t\, G^{-1}$: the displacement interpolation, which in one
+    dimension is the mixture of quantile functions ($t = 0$ the first measure, $t = 1$ the second)."""
 
     def __init__(self, P, x, y, a=None, b=None, p: float = 1, shade: bool = True, t: float = 0.0):
         self.P = P
@@ -390,7 +419,7 @@ class QuantileView:
         return self.t.to(float(t), ease)
 
     def distance(self) -> float:
-        """W_p from the quantile functions (exact)."""
+        """The exact $W_p$ distance from the quantile functions."""
         return float((np.diff(self.s) * np.abs(self.qx - self.qy) ** self.p).sum() ** (1 / self.p))
 
     def _steps(self, q):
@@ -414,22 +443,29 @@ class QuantileView:
 
 # ---------------------------------------------------------------- Gaussians: the Brenier map
 def ellipse_points(m, S, r: float = 1.0, n: int = 96) -> np.ndarray:
-    """The ellipse {x : (x − m)ᵀ S⁻¹ (x − m) = r²} of a 2D Gaussian, as n points (closed)."""
+    r"""The ellipse of a 2D Gaussian at Mahalanobis radius ``r``, as ``n`` points (closed).
+
+    The ellipse is $\{x : (x - m)^\top S^{-1} (x - m) = r^2\}$."""
     from .ot import sqrtm_psd
     th = np.linspace(0, 2 * np.pi, n + 1)
     return np.asarray(m, float) + r * np.c_[np.cos(th), np.sin(th)] @ sqrtm_psd(S).T
 
 
 class GaussianBrenier:
-    """The optimal transport map between two 2D Gaussians N(m1, S1) → N(m2, S2), shown on the plot ``P``: the
-    1σ and 2σ ellipses of both (sky, violet), ``n`` samples moved by the Brenier map T(x) = A x + b (A symmetric
-    positive definite) along McCann's interpolation x_t = (1 − t) x + t T(x), and the 2σ ellipse of the law of x_t
-    (lilac, dashed: for the Brenier map N(m_t, S_t) on the W₂ geodesic). Time convention: t = 0 the source, 1 the target; ``t`` is a Value (``gb.to(1)``).
+    r"""The optimal transport map between two 2D Gaussians, with samples moving along the geodesic.
 
-    ``map=(M, c)``: move the samples by another affine map x ↦ M x + c that also pushes the source onto the target
-    (a rotation in it, say) to compare costs: ``gb.cost()`` is E|T(x) − x|² of the map in use (closed form) and
-    ``gb.w2²`` the optimum. ``gb.empirical(k)`` matches k samples exactly (the assignment problem) to k independent
-    samples of the target: an empirical plan that agrees with T as k grows."""
+    For $\mathcal{N}(m_1, S_1) \to \mathcal{N}(m_2, S_2)$ the class draws, on the plot ``P``, the $1\sigma$ and
+    $2\sigma$ ellipses of both laws (sky, violet) and ``n`` samples moved by the Brenier map $T(x) = A x + b$ ($A$
+    symmetric positive definite) along McCann's interpolation $x_t = (1 - t) x + t\, T(x)$. It also draws the
+    $2\sigma$ ellipse of the law of $x_t$ (lilac, dashed), which for the Brenier map is $\mathcal{N}(m_t, S_t)$ on
+    the $W_2$ geodesic. Time convention: $t = 0$ is the source and $t = 1$ the target; ``t`` is a Value
+    (``gb.to(1)``).
+
+    ``map=(M, c)`` moves the samples by another affine map $x \mapsto M x + c$ that also pushes the source onto the
+    target (one containing a rotation, say) to compare costs: ``gb.cost()`` is $\mathbb{E} \lvert T(x) - x \rvert^2$
+    of the map in use (closed form) and ``gb.w2`` squared is the optimum. ``gb.empirical(k)`` matches $k$ samples
+    exactly (the assignment problem) to $k$ independent samples of the target, giving an empirical plan that agrees
+    with $T$ as $k$ grows."""
 
     def __init__(self, P, m1, S1, m2, S2, n: int = 400, seed=0, map=None, t: float = 0.0, r: float = 1.3,
                  ellipses: bool = True):
@@ -452,11 +488,16 @@ class GaussianBrenier:
         return self.t.to(float(t), ease)
 
     def use(self, map=None):
-        """Switch the map moving the samples (None: the Brenier map)."""
+        """Switch the map that moves the samples; ``None`` restores the Brenier map."""
         self.M, self.c = (self.A, self.b) if map is None else (np.asarray(map[0], float), np.asarray(map[1], float))
 
     def cost(self) -> float:
-        """E|T(x) − x|² for x ~ N(m1, S1) and the map in use: |(M − I) m1 + c|² + tr((M − I) S1 (M − I)ᵀ)."""
+        r"""The expected squared displacement of the map in use, in closed form.
+
+        For $x \sim \mathcal{N}(m_1, S_1)$ and the map $x \mapsto M x + c$,
+
+        $$ \mathbb{E} \lvert M x + c - x \rvert^2
+        = \lvert (M - I) m_1 + c \rvert^2 + \operatorname{tr}\big( (M - I) S_1 (M - I)^\top \big). $$"""
         D = self.M - np.eye(2)
         d = D @ self.m1 + self.c
         return float(d @ d + np.trace(D @ self.S1 @ D.T))
@@ -466,7 +507,7 @@ class GaussianBrenier:
         return (1 - t) * self.x + t * (self.x @ self.M.T + self.c)
 
     def empirical(self, k: int = 200, seed=1):
-        """(x, y): k source samples and the target samples the exact empirical plan sends them to."""
+        """Draw ``k`` source samples and the target samples the exact empirical plan sends them to, as ``(x, y)``."""
         if k not in self._emp:
             from ._rng import substream
             from .ot import ot_exact

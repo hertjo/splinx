@@ -1,13 +1,26 @@
-"""Curves for diagrams, as Penrose has them: a polygonal curve's tangents, normals and curvatures, its length,
-enclosed area and turning number, offset curves and evolutes, and energies and constraints that shape it (convex,
-equilateral, equiangular, elastic). Points are an n × 2 (or n × 3) array or a list of points; ``closed`` says whether
-the last joins the first. Everything is differentiable (see :mod:`splinx.diagram.ad`) and computed for all points
-at once.
+r"""Discrete curves for diagrams, with their tangents, curvatures, lengths, areas, energies and shape constraints.
 
-Discrete curvature comes in the usual flavours (``mode``): the turning angle θ ("Angle"), 2 sin(θ/2)
-("SteinerLineSegment"), 2 tan(θ/2) ("SteinerCorner"), one over the radius of the circle through three neighbours,
-2 sin θ / |p₃ − p₁| ("OsculatingCircle"; Penrose writes 2 sin(θ/2) / |p₃ − p₁|, half that on a circle), and the change
-of unit tangent over length ("FiniteDifferences"). ``elasticEnergy`` is Penrose's: Σ (2 sin(θ/2))² · ½ |e₁| |e₂|.
+This module gives the diagram language its curve functions: a polygonal curve's tangents, normals and curvatures,
+its length, enclosed area and turning number, offset curves and evolutes, and energies and constraints that shape
+it (convex, equilateral, equiangular, elastic). Diagram programs call them by name inside a Style, so a curve can be
+asked to be convex or to bend as little as possible while the optimiser lays it out.
+
+Points are an $n \times 2$ (or $n \times 3$) array or a list of points; ``closed`` says whether the last joins the
+first. Everything is differentiable (see :mod:`splinx.diagram.ad`) and computed for all points at once.
+
+Discrete curvature comes in the usual flavours (``mode``), with $\theta$ the turning angle at a vertex and
+$p_1, p_2, p_3$ the vertex and its neighbours:
+
+* "Angle": the turning angle $\theta$;
+* "SteinerLineSegment": $2 \sin(\theta/2)$;
+* "SteinerCorner": $2 \tan(\theta/2)$;
+* "OsculatingCircle": one over the radius of the circle through three neighbours,
+  $2 \sin\theta / \lVert p_3 - p_1 \rVert$ (another common definition uses
+  $2 \sin(\theta/2) / \lVert p_3 - p_1 \rVert$, half that on a circle);
+* "FiniteDifferences": the change of unit tangent over length.
+
+``elasticEnergy`` is $\sum_i \bigl(2 \sin(\theta_i/2)\bigr)^2 \cdot \tfrac{1}{2} \lVert e_1 \rVert \lVert e_2 \rVert$,
+with $e_1, e_2$ the two edges at vertex $i$.
 """
 from __future__ import annotations
 
@@ -209,7 +222,7 @@ def curvatures(points, closed=True, mode="FiniteDifferences"):
 
 
 def evoluteCurve(points, closed=True):
-    """Centres of curvature: each point moved 1/κ along its principal normal."""
+    r"""Centres of curvature, each point moved $1/\kappa$ along its principal normal."""
     P = _P(points)
     N = principalNormalVectors(P, closed)
     k = ad.abs_(curvatures(P, closed, "FiniteDifferences"))
@@ -222,7 +235,7 @@ def offsetCurve(points, closed=True, magnitude=10.0):
 
 
 def lerpList(xs, t, closed=True):
-    """The value ``t`` of the way along a list (t in [0, n − 1], or [0, n) closed), linearly between neighbours:
+    r"""The value ``t`` of the way along a list ($t \in [0, n - 1]$, or $[0, n)$ when closed), linearly between neighbours:
     a point gliding along a curve's samples (an extension)."""
     X = _P(xs) if not isinstance(xs, ad.Var) or xs.value.ndim > 1 else xs
     n = len(X.value)

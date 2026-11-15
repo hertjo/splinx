@@ -1,12 +1,19 @@
-"""Homotopies and primitives: the ribbon a loop sweeps when it is deformed (∫_{γ₁}α − ∫_{γ₀}α = ∫_ribbon dα), the
-potential of a closed 1-form on a star-shaped set built by integrating along rays, and the cube lemma's three
-stages (column integrals, a correction that balances every column, the antiderivative).
+r"""Homotopies of loops and primitives of closed forms, drawn as swept ribbons, ray integrals and the cube lemma.
 
-    rib = mf.SweptRibbon(P, H, alpha); sx.add(rib); sx.play(rib.sweep(1))   # H(s, t) → (x, y): loops γ_t = H(·, t)
+Whether a closed form is exact depends on the shape of its domain, and the standard proofs build primitives by
+integrating along homotopies. This module draws the ribbon a loop sweeps while it is deformed, where Stokes'
+theorem gives
+
+$$\int_{\gamma_1} \alpha - \int_{\gamma_0} \alpha = \int_{\text{ribbon}} d\alpha,$$
+
+computes the potential of a closed 1-form on a star-shaped set by integrating along rays, and shows the three
+stages of the cube lemma: column integrals, a correction that balances every column, and the antiderivative. The
+2-form colours follow :mod:`splinx.math.manifold.forms`, where :func:`curl2` comes from.
+
+    rib = mf.SweptRibbon(P, H, alpha); sx.add(rib); sx.play(rib.sweep(1))   # H(s, t) gives the loop at time t
     rib.difference() == rib.swept()                                           # Stokes on the ribbon (up to quadrature)
-    F = mf.ray_potential(alpha, X, Y, centre=(0, 0))                          # f(x) = ∫₀¹ α_{c + s(x − c)}(x − c) ds
-    cube = mf.CubeLemma(P, f); sx.add(cube); sx.play(cube.to(1)); …          # f, g(x)·e(y), h, then u with ∂ᵧu = h
-"""
+    F = mf.ray_potential(alpha, X, Y, centre=(0, 0))                          # alpha integrated along rays
+    cube = mf.CubeLemma(P, f); sx.add(cube); sx.play(cube.to(1)); ...        # f with its column integrals, h, then u"""
 from __future__ import annotations
 
 import numpy as np
@@ -20,7 +27,10 @@ __all__ = ["SweptRibbon", "ray_potential", "CubeLemma", "loop_integral"]
 
 
 def loop_integral(alpha, pts) -> float:
-    """∫ α along the closed polyline ``pts`` (n, 2) (the last point joined to the first; midpoint rule)."""
+    r"""The integral of a 1-form around a closed polyline, by the midpoint rule.
+
+    Returns $\oint \alpha$ along ``pts`` $(n, 2)$, with the last point joined to the first. ``alpha(x, y)`` returns the
+    two components $(a, b)$ of $\alpha = a\, dx + b\, dy$."""
     P = np.r_[pts, pts[:1]]
     mid = 0.5 * (P[1:] + P[:-1])
     d = np.diff(P, axis=0)
@@ -29,11 +39,18 @@ def loop_integral(alpha, pts) -> float:
 
 
 class SweptRibbon:
-    """A homotopy of loops H(s, t) (s ∈ [0, 1) round the loop, t ∈ [0, 1] the deformation) on the plot ``P``, as a
-    drawing function: the region swept between γ₀ = H(·, 0) and γ_t (``t``, a Value; ``sweep``) as strips tinted by
-    dα (``pos`` / ``neg``, opacity by size, and by the sign of the sweep's orientation), γ₀ faint, γ_t in ink with an
-    arrow. ``difference()`` = ∫_{γ_t}α − ∫_{γ₀}α; ``swept()`` = ∫∫ dα(∂_tH, ∂_sH) ds dt over [0, 1) × [0, t]: they agree
-    (the homotopy formula for a 1-form, i.e. Stokes on the ribbon)."""
+    r"""A drawing function for a homotopy of loops, showing the ribbon swept between the first loop and the current one.
+
+    The homotopy $H(s, t)$ is drawn on the plot ``P``, with $s \in [0, 1)$ running round the loop and $t \in [0, 1]$
+    the deformation. The region swept between $\gamma_0 = H(\cdot, 0)$ and $\gamma_t$ (``t``, a Value; :meth:`sweep`)
+    is drawn as strips tinted by $d\alpha$ in ``pos`` or ``neg``, with opacity by size and by the sign of the sweep's
+    orientation; $\gamma_0$ is faint and $\gamma_t$ in ink with an arrow.
+
+    ``difference()`` returns $\int_{\gamma_t} \alpha - \int_{\gamma_0} \alpha$ and ``swept()`` returns
+
+    $$\int_0^t \!\! \int_0^1 d\alpha(\partial_t H, \partial_s H)\, ds\, dt.$$
+
+    The two agree: this is the homotopy formula for a 1-form, that is, Stokes' theorem on the ribbon."""
 
     def __init__(self, P, H, alpha, ns: int = 160, nt: int = 40, classes: int = 4, width: float = 1.8):
         self.P, self.H, self.alpha = P, H, alpha
@@ -114,8 +131,13 @@ class SweptRibbon:
 
 
 def ray_potential(alpha, X, Y, centre=(0.0, 0.0), n: int = 64) -> np.ndarray:
-    """The potential of a closed 1-form on a star-shaped set: f(x) = ∫₀¹ α_{c + s(x − c)}(x − c) ds (midpoint rule
-    with ``n`` nodes), with f(c) = 0 and df = α wherever α is closed."""
+    r"""The potential of a closed 1-form on a star-shaped set, obtained by integrating along rays from a centre.
+
+    With $c$ the ``centre`` it returns
+
+    $$f(x) = \int_0^1 \alpha_{c + s(x - c)}(x - c)\, ds,$$
+
+    computed by the midpoint rule with ``n`` nodes. Then $f(c) = 0$, and $df = \alpha$ wherever $\alpha$ is closed."""
     X, Y = np.asarray(X, float), np.asarray(Y, float)
     cx, cy = centre
     dx, dy = X - cx, Y - cy
@@ -127,14 +149,19 @@ def ray_potential(alpha, X, Y, centre=(0.0, 0.0), n: int = 64) -> np.ndarray:
 
 
 class CubeLemma:
-    """The cube lemma in the unit square for f with ∫ f = 0, compactly supported in (0, 1)², shown on the plot
-    ``P`` (window [0, 1]²) as a raster in ``pos`` / ``neg`` with these stages (``stage``, a Value; ``to``):
+    r"""A drawing function for the cube lemma, which finds a compactly supported primitive in three stages.
 
-    0 → 1: f, and the column integrals g(x) = ∫ f(x, y) dy growing as bars under the square;
-    1 → 2: f morphs into h = f − g(x)·e(y) (e a bump with ∫ e = 1): every column now integrates to 0;
-    2 → 3: u(x, y) = ∫₀^y h(x, s) ds is built from the bottom up — compactly supported, with ∂ᵧu = h.
+    The input is $f$ with $\int f = 0$, compactly supported in $(0, 1)^2$; a nonzero mean is removed with a bump first.
+    It is shown on the plot ``P`` (window $[0, 1]^2$) as a raster in ``pos`` and ``neg``, in stages driven by
+    ``stage`` (a Value; :meth:`to`).
 
-    Arrays: ``f``, ``g``, ``h``, ``u`` on an n × n grid (``xs``, ``ys``)."""
+    - From 0 to 1: $f$, with the column integrals $g(x) = \int_0^1 f(x, y)\, dy$ growing as bars under the square.
+    - From 1 to 2: $f$ morphs into $h = f - g(x)\, e(y)$, where $e$ is a bump with $\int e = 1$; every column now
+      integrates to $0$.
+    - From 2 to 3: $u(x, y) = \int_0^y h(x, s)\, ds$ is built from the bottom up; it is compactly supported, with
+      $\partial_y u = h$.
+
+    The arrays ``f``, ``g``, ``h`` and ``u`` are kept on an $n \times n$ grid (``xs``, ``ys``)."""
 
     def __init__(self, P, f, n: int = 120, e=None, bar_height: float = 26.0, vmax=None):
         self.P = P
@@ -156,6 +183,7 @@ class CubeLemma:
         self.__name__ = "CubeLemma"
 
     def to(self, s: float, ease=None) -> Animation:
+        """Animate the stage to ``s``; the stages are described on the class."""
         return self.stage.to(float(s), ease)
 
     def _image(self, A, vmax):

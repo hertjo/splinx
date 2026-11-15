@@ -1,13 +1,18 @@
-"""Reactions: schemes drawn the textbook way — reactants, plus signs, the reaction arrow with its conditions above
-and below, products — in one bond length and one ink::
+r"""Reaction schemes drawn the textbook way, with reactants, products and the arrow with its conditions.
+
+A scheme sets reactants, plus signs, the reaction arrow with its conditions above and below, and the products in
+one bond length and one ink, as textbooks and lecture slides draw them. Use it for a single step on a slide, as
+the base for curly-arrow mechanisms (the mechanism and textbooks modules), or to animate a reaction in 2D (the
+motion module) and unfold its molecules into 3D (the unfold module)::
 
     from splinx import chem
-    rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above=r"$\\Delta$")
+    rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above=r"$\Delta$")
     rxn.draw(20, 40, 560)
 
-``chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` takes molecules (or names); a string
-``"A + B -> C"`` resolves its names with :func:`~splinx.chem.molecule`. Arrows: ``"->"`` (→), ``"<=>"`` (⇌,
-an equilibrium) and ``"=>"`` (⇒, a retrosynthetic step).
+``chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` takes molecules or names; a string
+``"A + B -> C"`` resolves its names with :func:`~splinx.chem.molecule`. The arrows are ``"->"`` (a reaction,
+$\rightarrow$), ``"<=>"`` (an equilibrium, $\rightleftharpoons$) and ``"=>"`` (a retrosynthetic step,
+$\Rightarrow$).
 """
 from __future__ import annotations
 
@@ -39,8 +44,9 @@ _GREEK = {"Δ": r"$\Delta$", "δ": r"$\delta$", "α": r"$\alpha$", "β": r"$\bet
 
 
 def condition_tex(s: str) -> str:
-    """Reaction conditions as LaTeX: unicode sub- and superscripts (H₂SO₄, Fe³⁺), Greek letters (Δ, hν), and
-    digits after a formula's letters (H2SO4) set as subscripts. LaTeX (with ``$`` or ``\\``) is kept as given."""
+    """Reaction conditions as LaTeX: unicode sub- and superscripts (``H₂SO₄``, ``Fe³⁺``), Greek letters
+    (``Δ``, ``hν``), and digits after a formula's letters (``H2SO4``) set as subscripts. LaTeX (text with a dollar
+    sign or a backslash) is kept as given."""
     if "$" in s or "\\" in s:
         return s
     out = []
@@ -70,7 +76,7 @@ def _side(items) -> list:
 
 
 def parse(s: str) -> tuple:
-    """``"A + B -> C + D"`` → ([names], [names], arrow)."""
+    """Split ``"A + B -> C + D"`` into the reactant names, the product names and the arrow."""
     keys = sorted(ARROWS, key=len, reverse=True)
     m = re.search("|".join(re.escape(k) for k in keys), s)
     if m is None:
@@ -82,10 +88,12 @@ def parse(s: str) -> tuple:
 
 def reaction(reactants, products=None, above: str | None = None, below: str | None = None, arrow: str = "->",
              mapping: dict | None = None, name: str = "") -> "Reaction":
-    """A reaction: ``reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` with molecules or names, or
-    ``reaction("butadiene + ethylene -> cyclohexene")``. ``arrow``: "->", "<=>" (equilibrium) or "=>"
-    (retrosynthetic); in a string the arrow written decides. ``mapping``: atoms paired by hand for the animation
-    (see :meth:`Reaction.animate`)."""
+    """A reaction scheme from molecules or names, ready to draw, place and animate.
+
+    Give the two sides, as in ``reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` with molecules or names, or
+    one string, ``reaction("butadiene + ethylene -> cyclohexene")``. ``arrow`` is "->", "<=>" (an equilibrium) or
+    "=>" (a retrosynthetic step); in a string, the arrow written decides. ``mapping`` pairs atoms by hand for the
+    animation (see :meth:`Reaction.animate`)."""
     if isinstance(reactants, str) and products is None:
         left, right, arrow = parse(reactants)
         name = name or reactants
@@ -119,19 +127,19 @@ class MolRef:
         return self.drawing().unfold(**kw)
 
     def xy(self, i: int) -> np.ndarray:
-        """Atom i's place on the page (pt)."""
+        """The place of atom ``i`` on the page, in pt."""
         return self.state().P[int(i)].copy()
 
     def atom(self, i: int) -> "Ref":
         return Ref(self, "atom", (int(i),))
 
     def bond(self, i: int, j: int) -> "Ref":
-        """The bond i–j (its middle), or the place between two atoms not (yet) bonded."""
+        """The middle of the bond between atoms ``i`` and ``j``, or the place between two atoms not (yet) bonded."""
         return Ref(self, "bond", (int(i), int(j)))
 
     def lone_pair(self, i: int, k=None) -> "Ref":
-        """Atom i's lone pair k (as drawn; None: the one giving the cleanest arrow; "facing": the one facing
-        where the arrow goes)."""
+        """Lone pair ``k`` of atom ``i`` as drawn (None: the one giving the cleanest arrow; "facing": the
+        one facing where the arrow goes)."""
         return Ref(self, "pair", (int(i), k if k in (None, "facing") else int(k)))
 
     def __repr__(self):
@@ -268,8 +276,8 @@ class Scheme:
 
 
 def _turns(rxn: "Reaction", flats: list, boxes: list, plus: bool = True) -> list:
-    """Per product, the rotation (2×2) that turns its drawing to lie like the reactant atoms it is made of
-    (mirrored too when that fits better and it has no wedges): atoms then travel the least."""
+    """Per product, the rotation (a 2 by 2 matrix) that turns its drawing to lie like the reactant atoms it is
+    made of (mirrored too when that fits better and it has no wedges), so that atoms travel the least."""
     Q, at = {}, 0.0
     for k, (f, b) in enumerate(zip(flats, boxes)):
         if k:
@@ -332,8 +340,8 @@ def _plus(px, y, sz, ink, alpha=1.0):
 
 
 def _head(tip, u, hl, ink, half=None, w0=1.0, op=None):
-    """A textbook arrowhead at tip pointing along u: filled, its back swept in. ``half``: +1 / -1 only the barb on
-    that side (a harpoon)."""
+    """A textbook arrowhead at ``tip`` pointing along ``u``: filled, its back swept in. ``half``: +1 or -1 draws
+    only the barb on that side (a harpoon)."""
     n = np.array([-u[1], u[0]])
     back = tip - u * hl
     wing = 0.36 * hl
@@ -384,9 +392,11 @@ def _arrow(x0, x1, y, kind, sz, ink, grow=1.0, alpha=1.0):
 
 
 class Reaction:
-    """Reactants turning into products. ``rxn.draw(x, y, width)`` draws the scheme; ``rxn.reactant(i)`` /
-    ``rxn.product(i)`` are its molecules as placed (for curly arrows); ``rxn.before`` / ``rxn.after`` draw the
-    reactants alone and the whole scheme (fixed functions, for ``sx.add``)."""
+    """Reactants turning into products, as a scheme to draw, place, animate and unfold.
+
+    ``rxn.draw(x, y, width)`` draws the scheme; ``rxn.reactant(i)`` and ``rxn.product(i)`` are its molecules as
+    placed (for curly arrows); ``rxn.before`` and ``rxn.after`` draw the reactants alone and the whole scheme (fixed
+    functions, for ``sx.add``)."""
 
     def __init__(self, reactants, products, above=None, below=None, arrow="->", mapping=None, name=""):
         if arrow not in ARROWS:
@@ -481,16 +491,18 @@ class Reaction:
     def animate(self, x: float | None = None, y: float | None = None, width: float | None = None,
                 keep: bool = True, arrow: bool = True, arc: float = 1.0, lane: str | None = None,
                 ts: bool = False, ease=None, **look):
-        """``sx.play(rxn.animate(), duration=5)``, the way a lecture animates a reaction. First the reaction
-        happens in place: the reactants slide together where they are drawn (each on a small arc, ``arc`` × the
-        default), the bonds that break shrink back, the bonds that form grow, double bonds split or merge,
-        letters and charges cross-fade, lone pairs used up fade, atoms without a partner drift off. Then the
-        product rises into a lane below the arrow (``lane="above"`` or "below"; default: the side without
-        conditions), glides past the arrow while it draws in (``arrow=False``: it is there already) and settles
-        into its place. ``keep`` (default): the reactants come back in their place once the product has left it,
-        and the play ends on the whole scheme (``rxn.after``); ``keep=False`` ends on ``rxn.result``. ``ts=True``
-        stops half way at the transition state: the bonds breaking and forming dashed, δ− / δ+ where charges
-        come and go, brackets with ‡ round it. Placed where the reaction was drawn, or at x, y, width."""
+        r"""Animate the reaction the way a lecture does, for ``sx.play(rxn.animate(), duration=5)``.
+
+        First the reaction happens in place: the reactants slide together where they are drawn (each on a small arc,
+        ``arc`` times the default), the bonds that break shrink back, the bonds that form grow, double bonds split or
+        merge, letters and charges cross-fade, lone pairs used up fade, and atoms without a partner drift off. Then the
+        product rises into a lane below the arrow (``lane="above"`` or "below"; by default the side without conditions),
+        glides past the arrow while it draws in (``arrow=False``: it is there already) and settles into its place.
+
+        ``keep`` (the default) brings the reactants back in their place once the product has left it, and the play ends
+        on the whole scheme (``rxn.after``); ``keep=False`` ends on ``rxn.result``. ``ts=True`` stops half way at the
+        transition state: the bonds breaking and forming dashed, $\delta^-$ and $\delta^+$ where charges come and go, and
+        brackets with $\ddagger$ round it. The animation is placed where the reaction was drawn, or at x, y, width."""
         from .motion import ReactionMorph
         if x is not None:
             self.place(x, y, width, **look)
@@ -499,13 +511,13 @@ class Reaction:
         return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease, lane=lane, ts=ts)
 
     def unfold(self, which="products", keep_scheme: bool = False, **kw):
-        """``sx.play(rxn.unfold(), duration=3)``: molecules of the placed scheme unfolding into 3D where they are
-        drawn, starting from exactly the scheme on screen (``rxn.after``, or ``rxn.result`` after
-        ``animate(keep=False)``). ``which``: "products" (default), "reactants", "all", or a list of
-        ``rxn.product(i)`` / ``rxn.reactant(i)``. The rest of the scheme (other molecules, plus signs, the arrow
-        and its conditions) fades out, or stays with ``keep_scheme=True``. Other keywords as
-        :meth:`Unfold.from_drawing <splinx.chem.Unfold.from_drawing>` (``camera``, ``size``, ``style``,
-        ``charges``, ``reverse``)."""
+        """Unfold molecules of the placed scheme into 3D where they are drawn, for ``sx.play(rxn.unfold(), duration=3)``.
+
+        It starts from exactly the scheme on screen (``rxn.after``, or ``rxn.result`` after ``animate(keep=False)``).
+        ``which`` is "products" (the default), "reactants", "all", or a list of ``rxn.product(i)`` and
+        ``rxn.reactant(i)``. The rest of the scheme (other molecules, plus signs, the arrow and its conditions) fades out,
+        or stays with ``keep_scheme=True``. Other keywords are as for :meth:`Unfold.from_drawing
+        <splinx.chem.Unfold.from_drawing>` (``camera``, ``size``, ``style``, ``charges``, ``reverse``)."""
         from .unfold import Unfold
         sc = self._placed()
         if which in ("products", "reactants"):

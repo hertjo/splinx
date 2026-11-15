@@ -1,11 +1,15 @@
-"""Molecular-dynamics trajectory files, read and written in pure numpy: DCD (CHARMM, NAMD, OpenMM, X-PLOR; either
-byte order, unit cells, fixed atoms), XTC (GROMACS, compressed) and TRR (GROMACS, full precision)::
+r"""Molecular-dynamics trajectory files in the DCD, XTC and TRR formats, read and written in pure numpy.
+
+These are the files a simulation writes: DCD (CHARMM, NAMD, OpenMM, X-PLOR; either byte order, unit cells, fixed
+atoms), XTC (GROMACS, compressed) and TRR (GROMACS, full precision). Use this module to read frames, or a few atoms
+of every frame, without loading a whole file, and to write trajectories those programs read back. It is the file
+layer under :func:`~splinx.chem.trajectory` and :func:`~splinx.chem.md`::
 
     with chem.open_trajectory("run.xtc") as t:   # the format from the extension (or format="dcd")
         len(t), t.natoms                        # frames, atoms
         t.read(10)                              # (natoms, 3) float32 Å, frame 10
         t.frames(0, None, 10, atoms=ca)         # (F, len(ca), 3): every 10th frame, only those atoms
-        t.times, t.cells                        # (F,) ps; (F, 6) a, b, c (Å), α, β, γ (°) or None
+        t.times, t.cells                        # (F,) ps; (F, 6) cell lengths (Å) and angles (degrees) or None
 
 Nothing is loaded up front: a DCD or TRR file is memory-mapped and a frame (or a few atoms of every frame) is read
 straight out of it, so a file larger than the memory plays as quickly as a small one; an XTC file is indexed once
@@ -39,8 +43,10 @@ FORMATS = {".dcd": "dcd", ".xtc": "xtc", ".trr": "trr"}
 
 
 class TrajectoryFile:
-    """A trajectory file opened for reading (see the module): ``natoms``, ``len()`` frames, ``times`` (F,) ps,
-    ``cells`` (F, 6) or None, :meth:`read` (i) one frame, :meth:`frames` many. Close it (or use ``with``)."""
+    """A trajectory file opened for reading, the common interface of the DCD, XTC and TRR readers.
+
+    See the module. ``natoms``; ``len()`` frames; ``times`` (F,) ps; ``cells`` (F, 6) or None; :meth:`read` (i) one
+    frame, :meth:`frames` many. Close it (or use ``with``)."""
 
     format = ""
     path = ""
@@ -92,8 +98,10 @@ class TrajectoryFile:
 
 # ---------------------------------------------------------------- DCD
 class DCDFile(TrajectoryFile):
-    """A DCD file (CHARMM, NAMD, OpenMM, X-PLOR), memory-mapped: either byte order, 4- or 8-byte record markers,
-    unit cells (``cells``), fixed atoms (``fixed``: their indices; their positions are frame 0's in every frame).
+    """A DCD file opened for reading, memory-mapped so frames are read straight from disk.
+
+    DCD is written by CHARMM, NAMD, OpenMM and X-PLOR. Either byte order, 4- or 8-byte record markers, unit cells
+    (``cells``) and fixed atoms (``fixed``: their indices; their positions are frame 0's in every frame) are read.
     ``title``, ``delta`` (ps per step), ``istart`` / ``nsavc`` (the first step, steps between frames)."""
 
     format = "dcd"
@@ -224,7 +232,7 @@ class DCDFile(TrajectoryFile):
 
     @property
     def cells(self):
-        """(F, 6) a, b, c (Å), α, β, γ (°) per frame, or None (no unit cells in the file)."""
+        r"""(F, 6) cells $a, b, c$ (Å) and $\alpha, \beta, \gamma$ (degrees) per frame, or None (no unit cells)."""
         if not self._has_cell:
             return None
         if self._cells is None:
@@ -252,8 +260,10 @@ def _rec(e, ms, payload: bytes) -> bytes:
 
 def write_dcd(path, frames, cells=None, fixed=None, endian: str = "<", marker: int = 4, timestep: float = 1.0,
               istart: int = 0, nsavc: int = 1, title: str = "splinx"):
-    """Write frames (F, n, 3) Å as a CHARMM-style DCD file: ``cells`` (F, 6) a, b, c, α, β, γ (unit cells, angles
-    in °), ``fixed`` atom indices (written once, in frame 0; their positions in later frames are ignored),
+    r"""Writes frames (F, n, 3) in Å as a CHARMM-style DCD file.
+
+    ``cells`` (F, 6) are the unit cells $a, b, c, \alpha, \beta, \gamma$ (lengths in Å, angles in degrees);
+    ``fixed`` atom indices (written once, in frame 0; their positions in later frames are ignored),
     ``endian`` "<" or ">", ``marker`` 4 or 8 bytes, ``timestep`` ps per MD step, ``istart`` / ``nsavc`` the first
     step and steps between frames."""
     X = np.asarray(frames, np.float32)
@@ -315,7 +325,7 @@ def _sizeofints(sizes) -> int:
 
 def _xtc_decompress(data: bytes, natoms: int, minint, maxint, smallidx: int, precision: float) -> np.ndarray:
     """The integer coordinates (natoms, 3) of an xdr3dfcoord bit stream (GROMACS's ``xdrfile_decompress_coord``),
-    scaled by 1 / ``precision`` (nm)."""
+    scaled by $1/p$ nm with $p$ the ``precision``."""
     buf = data + b"\0" * 16
     frm = int.from_bytes
     out = np.empty(natoms * 3, np.int64)
@@ -560,8 +570,9 @@ def _fast_xtc(engine: str):
 
 
 class XTCFile(TrajectoryFile):
-    """A GROMACS XTC file: indexed on opening (the offset, step, time and box of every frame), frames decompressed
-    when asked for and kept (``cache_mb``, default 256 MB of decoded frames). ``engine``: "auto" (``mdtraj`` or
+    """A GROMACS XTC file opened for reading, indexed on opening and decompressed a frame at a time.
+
+    Opening records the offset, step, time and box of every frame; frames are decompressed when asked for and kept (``cache_mb``, default 256 MB of decoded frames). ``engine``: "auto" (``mdtraj`` or
     ``MDAnalysis`` when installed, else Python), "python", "mdtraj" or "mdanalysis"; ``engine_used`` says which.
     ``steps`` (F,), ``times`` (F,) ps, ``cells`` (F, 6) from the boxes, ``boxes`` (F, 3, 3) Å, ``precision``."""
 
@@ -694,8 +705,10 @@ class XTCFile(TrajectoryFile):
 
 
 def write_xtc(path, frames, times=None, steps=None, boxes=None, precision: float = 1000.0, timestep: float = 1.0):
-    """Write frames (F, n, 3) Å as a GROMACS XTC file (compressed to 1 / ``precision`` nm: 0.01 Å at the
-    default): ``times`` (F,) ps (default ``timestep`` × frame), ``steps``, ``boxes`` (F, 3, 3) or (F, 3) Å."""
+    """Writes frames (F, n, 3) in Å as a compressed GROMACS XTC file.
+
+    Coordinates are rounded to $1/p$ nm with $p$ the ``precision`` (0.01 Å at the default). ``times`` (F,) ps
+    (default ``timestep`` times the frame number), ``steps``, ``boxes`` (F, 3, 3) or (F, 3) Å."""
     X = np.asarray(frames, float) / 10.0
     if X.ndim == 2:
         X = X[None]
@@ -724,8 +737,9 @@ def write_xtc(path, frames, times=None, steps=None, boxes=None, precision: float
 
 # ---------------------------------------------------------------- TRR
 class TRRFile(TrajectoryFile):
-    """A GROMACS TRR file (single or double precision), memory-mapped; frames without positions (velocities or
-    forces only) are left out. ``steps``, ``times`` (ps), ``boxes`` (F, 3, 3) Å, ``cells``, ``double``."""
+    """A GROMACS TRR file opened for reading, single or double precision, memory-mapped.
+
+    Frames without positions (velocities or forces only) are left out. ``steps``, ``times`` (ps), ``boxes`` (F, 3, 3) Å, ``cells``, ``double``."""
 
     format = "trr"
 
@@ -790,7 +804,9 @@ class TRRFile(TrajectoryFile):
 
 
 def write_trr(path, frames, times=None, steps=None, boxes=None, double: bool = False, timestep: float = 1.0):
-    """Write frames (F, n, 3) Å as a GROMACS TRR file (positions and boxes; ``double``: 8-byte reals)."""
+    """Writes frames (F, n, 3) in Å as a GROMACS TRR file with positions and boxes.
+
+    ``double`` writes 8-byte reals."""
     X = np.asarray(frames, float) / 10.0
     if X.ndim == 2:
         X = X[None]
@@ -817,8 +833,11 @@ def write_trr(path, frames, times=None, steps=None, boxes=None, double: bool = F
 
 # ---------------------------------------------------------------- opening
 def open_trajectory(path, format: str | None = None, engine: str = "auto") -> TrajectoryFile:
-    """A :class:`DCDFile`, :class:`XTCFile` or :class:`TRRFile` for ``path`` (``format`` "dcd", "xtc" or "trr":
-    else from the extension, else from the first bytes); ``engine``: the XTC decoder (see :class:`XTCFile`)."""
+    """Opens a DCD, XTC or TRR trajectory file for reading, choosing the reader from the format or the file.
+
+    Returns a :class:`DCDFile`, :class:`XTCFile` or :class:`TRRFile` for ``path``. ``format`` is "dcd", "xtc" or
+    "trr"; without it the extension decides, else the first bytes. ``engine`` is the XTC decoder (see
+    :class:`XTCFile`)."""
     path = os.path.expanduser(os.fspath(path))
     if not os.path.exists(path):
         raise FileNotFoundError(f"no trajectory file {path!r}")
@@ -845,8 +864,10 @@ def open_trajectory(path, format: str | None = None, engine: str = "auto") -> Tr
 
 # ---------------------------------------------------------------- periodic boxes
 def box_vectors(cells) -> np.ndarray:
-    """(…, 3, 3) box vectors (rows, Å) from cells (…, 6) a, b, c (Å), α, β, γ (°), as GROMACS orients them (a
-    along x, b in the xy plane)."""
+    r"""Converts unit cells given as lengths and angles into box vectors, oriented as GROMACS orients them.
+
+    Cells (…, 6) are $a, b, c$ (Å) and $\alpha, \beta, \gamma$ (degrees); the result (…, 3, 3) holds the box
+    vectors as rows in Å, $a$ along $x$ and $b$ in the $xy$ plane."""
     C = np.asarray(cells, float)
     a, b, c = C[..., 0], C[..., 1], C[..., 2]
     al, be, ga = (np.radians(C[..., k]) for k in (3, 4, 5))
@@ -862,8 +883,10 @@ def box_vectors(cells) -> np.ndarray:
 
 
 def unwrap(X, boxes) -> np.ndarray:
-    """Frames X (F, m, 3) (or one frame (m, 3)) with each atom moved by whole box vectors to the image nearest the
-    atom before it: a chain split across the periodic boundary made whole again, provided consecutive atoms are
+    """Makes molecules split across the periodic boundary whole again, moving atoms by whole box vectors.
+
+    Frames X (F, m, 3) (or one frame (m, 3)) come back with each atom moved to the image nearest the atom before it:
+    a chain split across the periodic boundary made whole again, provided consecutive atoms are
     closer than half a box (atoms of a molecule in file order). ``boxes`` (F, 3, 3) or (3, 3) rows; zero boxes are
     left alone."""
     X = np.asarray(X, float)
@@ -900,7 +923,9 @@ def file_boxes(tf, frames) -> np.ndarray | None:
 
 # ---------------------------------------------------------------- topology
 def load_topology(source, natoms: int | None = None):
-    """(Protein, keep) of a topology: ``source`` a PDB / mmCIF / GRO path (or its text), a PDB ID or a
+    """Reads the topology of a trajectory, the atoms, residues and chains, and checks it against the atom count.
+
+    Returns (Protein, keep). ``source`` is a PDB / mmCIF / GRO path (or its text), a PDB ID or a
     :class:`~splinx.chem.Protein`; ``keep`` (the protein's atoms, n) the index of each among the file's atoms (the
     same unless the file has alternate locations). With ``natoms`` (the trajectory's), the file must have exactly
     that many atoms: a trajectory holds the topology's atoms in the topology's order."""

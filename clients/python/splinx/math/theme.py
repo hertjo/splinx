@@ -1,12 +1,18 @@
-"""The math pack's look: colour roles on the dark lecture palette, and a cyclic phase colour loop.
+r"""The look of the mathematics pack, with colour roles on the dark lecture palette and a cyclic phase colour loop.
+
+Every figure of ``splinx.math`` takes its colours from one theme, so that the same role always has the same
+colour across plots, maps and animations. This module defines those roles, lets a script override them for
+everything drawn after, and provides the colour loops for phases (complex arguments) and densities used by
+:mod:`~splinx.math.domain`, :mod:`~splinx.math.dynamics` and ``splinx.math.prob``.
 
     sm.math_theme()                       # the current roles (a Theme): bg, ink, soft, sky, violet, lilac, …
     sm.math_theme(bg="#FFFFFF", ink="#1F1F1F")   # override roles for everything drawn after
-    sm.phase_colors(np.angle(w))          # hex colours of phases (sky → lilac → violet → deep → sky)
-    sm.density_colors(v)                  # densities in [0, 1] → hex (bg → deep → violet → sky → lilac)
+    sm.phase_colors(np.angle(w))          # hex colours of phases (sky, lilac, violet, deep and back to sky)
+    sm.density_colors(v)                  # densities in [0, 1] to hex (background, deep, violet, sky, lilac)
 
-Sky marks positive orientation (det > 0, î), violet negative (det < 0, ĵ), and in the phase loop the positive reals
-(arg 0), the loop running sky → lilac → violet → deep counter-clockwise. No orange, no red.
+Sky marks positive orientation ($\det > 0$, $\hat\imath$), violet negative ($\det < 0$, $\hat\jmath$), and in
+the phase loop the positive reals ($\arg = 0$), the loop running sky, lilac, violet, deep counter-clockwise. No
+orange, no red.
 """
 from __future__ import annotations
 
@@ -19,8 +25,10 @@ __all__ = ["Theme", "math_theme", "phase_colors", "density_lut", "density_colors
 
 @dataclass(frozen=True)
 class Theme:
-    """Colour roles of the math pack (hex). ``pos`` / ``neg``: positive / negative orientation and sign;
-    ``i`` / ``j`` / ``k``: the basis vectors; ``eigen``: eigenlines; ``grid`` / ``major`` / ``axis``: the plane."""
+    """The colour roles of the mathematics pack, as hex strings.
+
+    ``pos`` and ``neg``: positive and negative orientation and sign; ``i``, ``j``, ``k``: the basis vectors;
+    ``eigen``: eigenlines; ``grid``, ``major``, ``axis``: the plane."""
 
     bg: str = "#08072A"
     ink: str = "#ECE9FF"
@@ -47,8 +55,10 @@ _CURRENT = [DARK]
 
 
 def math_theme(theme: Theme | None = None, **roles) -> Theme:
-    """The current :class:`Theme`. With ``roles`` (``bg="#fff"``, ``sky=…``) or a whole ``theme``: set it (for
-    everything drawn after) and return it; ``math_theme(DARK)``-like resets use ``sm.Theme()``."""
+    """Return the current theme, or set some of its roles for everything drawn after.
+
+    With ``roles`` (``bg="#fff"``, ``sky=…``) or a whole ``theme`` it sets the theme for everything drawn after and
+    returns it; to reset to the default, pass ``sm.Theme()``."""
     if theme is not None or roles:
         base = theme if theme is not None else _CURRENT[0]
         unknown = set(roles) - {f.name for f in fields(Theme)}
@@ -82,8 +92,10 @@ _LUTS: dict = {}
 
 
 def phase_lut(n: int = 256, stops=None) -> np.ndarray:
-    """``n`` RGB colours (uint8, n×3) around the loop sky → lilac → violet → deep → sky, mixed in OKLab: the phase
-    φ (mod 2π) is entry ⌊φ / 2π · n⌋, so arg 0 (the positive reals) is sky."""
+    r"""A table of colours around the cyclic phase loop, mixed in OKLab.
+
+    Returns ``n`` RGB colours (uint8, $n \times 3$) around the loop sky, lilac, violet, deep and back to sky. The phase
+    $\varphi$ (mod $2\pi$) is entry $\lfloor n\varphi / 2\pi \rfloor$, so argument 0 (the positive reals) is sky."""
     t = math_theme()
     stops = tuple(stops or (t.sky, t.lilac, t.violet, t.deep))
     key = (n, stops)
@@ -104,8 +116,10 @@ def phase_lut(n: int = 256, stops=None) -> np.ndarray:
 
 
 def phase_colors(phase, n: int = 256):
-    """Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky,
-    arg 0 sky (−π and π the same colour). One number gives one hex string, an array a list (flattened)."""
+    r"""Map phases in radians to hex colours on the cyclic phase loop.
+
+    Phases (any shape, numbers or arrays) go on the loop sky, lilac, violet, deep and back to sky, argument 0 sky
+    ($-\pi$ and $\pi$ the same colour). One number gives one hex string, an array a list (flattened)."""
     lut = phase_lut(n)
     p = np.asarray(phase, float)
     k = (np.floor(np.mod(p, 2 * np.pi) / (2 * np.pi) * n).astype(int)) % n
@@ -115,8 +129,10 @@ def phase_colors(phase, n: int = 256):
 
 # ---------------------------------------------------------------- the density ramp
 def density_lut(n: int = 256, stops=None) -> np.ndarray:
-    """``n`` RGB colours (uint8, n×3) from the background up through deep → violet → sky → lilac, mixed in OKLab at
-    an even perceptual speed: entry 0 is the background (no mass), entry n − 1 the densest. For densities, iso-bands
+    r"""A table of colours for densities, from the background up to the densest, mixed in OKLab.
+
+    Returns ``n`` RGB colours (uint8, $n \times 3$) from the background up through deep, violet, sky and lilac, at an
+    even perceptual speed: entry 0 is the background (no mass), entry $n - 1$ the densest. For densities, iso-bands
     and rasters (``splinx.math.prob``)."""
     t = math_theme()
     stops = tuple(stops or (t.bg, t.deep, t.violet, t.sky, t.lilac))
@@ -135,8 +151,10 @@ def density_lut(n: int = 256, stops=None) -> np.ndarray:
 
 
 def density_colors(v, n: int = 256):
-    """Hex colours of values ``v`` in [0, 1] (clipped) on :func:`density_lut`: 0 the background, 1 the densest.
-    One number gives one hex string, an array a list (flattened)."""
+    """Map values in the unit interval to hex colours on the density ramp.
+
+    Values ``v`` in $[0, 1]$ (clipped) are looked up on :func:`density_lut`: 0 the background, 1 the densest. One
+    number gives one hex string, an array a list (flattened)."""
     lut = density_lut(n)
     a = np.asarray(v, float)
     k = np.clip(np.round(np.nan_to_num(a) * (n - 1)), 0, n - 1).astype(int)

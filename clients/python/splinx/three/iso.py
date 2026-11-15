@@ -1,8 +1,12 @@
-"""Isosurfaces: a scalar field sampled on a grid (``Grid``) and the triangle mesh of one of its levels (``Mesh``),
-numpy only and vectorised (no loop over voxels)::
+r"""Isosurfaces of scalar fields sampled on regular grids, as closed triangle meshes.
+
+A scalar field sampled on a grid (``Grid``) is cut at one of its levels into a triangle mesh (``Mesh``). Use it to
+draw implicit surfaces, density contours of a molecule or a simulation, or any level set
+$\{\, p \in \mathbb{R}^3 : f(p) = c \,\}$. The meshes feed :func:`~splinx.three.model` as live solids and
+:class:`~splinx.three.Scene3D` as shaded surfaces. Everything is numpy only and vectorised (no loop over voxels):
 
     g = sx.Grid.of(lambda X, Y, Z: X**2 + Y**2 + Z**2, lo=(-2, -2, -2), hi=(2, 2, 2), spacing=0.1)
-    m = g.isosurface(1.0, inside="below")       # the unit sphere: m.area() ≈ 4π, m.volume() ≈ 4π/3
+    m = g.isosurface(1.0, inside="below")       # the unit sphere: area near four pi, volume near four thirds of pi
     m = m.decimate(2000)                        # at most 2000 triangles
     m.V, m.F, m.N                               # vertices, triangles (outward, counter-clockwise), unit normals
 
@@ -50,8 +54,10 @@ _CASE_TRI, _CASE_OK = _cases()
 
 # ---------------------------------------------------------------- the mesh
 class Mesh:
-    """A triangle mesh: ``V`` (n, 3) vertices, ``F`` (m, 3) triangles (counter-clockwise seen from outside), ``N``
-    (n, 3) unit normals (outward). ``grid`` / ``level``: the field it was cut from, when it was (normals and
+    """A triangle mesh with vertices, oriented triangles and outward unit normals.
+
+    ``V`` holds the (n, 3) vertices, ``F`` the (m, 3) triangles (counter-clockwise seen from outside) and ``N`` the
+    (n, 3) outward unit normals. ``grid`` / ``level``: the field it was cut from, when it was (normals and
     smoothing then use the field)."""
 
     def __init__(self, V, F, N=None, grid: "Grid | None" = None, level: float | None = None, sign: float = 1.0):
@@ -149,7 +155,7 @@ class Mesh:
 
     # -------------------------------------------------------- shape
     def smooth(self, iterations: int = 6, lam: float = 0.5, mu: float = -0.53, project: bool = True) -> "Mesh":
-        """Relax the vertices (Taubin's λ|μ smoothing: evens the triangles without shrinking) and, cut from a
+        r"""Relax the vertices (Taubin's $\lambda | \mu$ smoothing: evens the triangles without shrinking) and, cut from a
         field, put them back on its level (``project``). Returns a new mesh."""
         V = self.V.copy()
         if not len(self.F) or iterations <= 0:
@@ -258,15 +264,17 @@ class Mesh:
         return m
 
     def transformed(self, R=None, t=(0.0, 0.0, 0.0), scale: float = 1.0) -> "Mesh":
-        """The mesh turned by R (3×3), scaled and moved by t (normals turned with it)."""
+        r"""The mesh turned by the $3 \times 3$ matrix ``R``, scaled and moved by ``t`` (normals turned with it)."""
         R = np.eye(3) if R is None else np.asarray(R, float)
         return Mesh(self.V @ R.T * scale + np.asarray(t, float), self.F, self.N @ R.T)
 
 
 # ---------------------------------------------------------------- the field on a grid
 class Grid:
-    """A scalar field sampled on a regular grid: ``values`` (nx, ny, nz), the sample (i, j, k) at ``origin +
-    (i, j, k) × spacing``. Callable: ``g(P)`` interpolates at points P (n, 3) (trilinear; outside the grid, the
+    r"""A scalar field sampled on a regular grid, which can be interpolated and cut into isosurfaces.
+
+    ``values`` has shape (nx, ny, nz), and the sample $(i, j, k)$ sits at $o + h\,(i, j, k)$, with $o$ the ``origin`` and $h$ the
+    ``spacing``. Callable: ``g(P)`` interpolates at points ``P`` (n, 3) (trilinear; outside the grid, the
     nearest edge's values)."""
 
     def __init__(self, values, origin=(0.0, 0.0, 0.0), spacing=1.0):
@@ -372,8 +380,10 @@ class Grid:
 # ---------------------------------------------------------------- marching tetrahedra
 def isosurface(field, level: float, origin=(0.0, 0.0, 0.0), spacing=1.0, inside: str = "above", smooth: int = 4,
                closed: bool = True) -> Mesh:
-    """The level set ``field == level`` as a :class:`Mesh`, ``field`` a :class:`Grid` or an array (nx, ny, nz) with
-    ``origin`` and ``spacing``. ``inside``: "above" (the field is larger inside, as a density) or "below" (as a
+    r"""Cut the surface where a sampled field equals a given level, returning it as a closed, outward-facing mesh.
+
+    The level set $\{\, p : f(p) = c \,\}$ of the field $f$ at the value $c$ = ``level`` comes back as a :class:`Mesh`; ``field`` is a :class:`Grid` or an array
+    (nx, ny, nz) with ``origin`` and ``spacing``. ``inside``: "above" (the field is larger inside, as a density) or "below" (as a
     distance); the triangles face outward. ``smooth``: Taubin iterations, then back onto the level (0: the raw
     marching-tetrahedra mesh); ``closed``: pad the grid so surfaces cut by its edge close there."""
     g = field if isinstance(field, Grid) else Grid(field, origin, spacing)
@@ -450,7 +460,7 @@ def _march(A, level, origin, h):
 
 # ---------------------------------------------------------------- flat drawing: regions of a mesh as outlines
 def clip(F, A, col: int, t: float, B=None):
-    """The part of the triangles F where the vertex attribute ``A[:, col]`` is ≥ t (linear across each triangle):
+    """The part of the triangles F where the vertex attribute ``A[:, col]`` is at least ``t`` (linear across each triangle):
     (A2, F2), every attribute of the new vertices interpolated, new vertices shared between neighbouring triangles
     and every triangle keeping its orientation. With ``B``, the boundary of F as directed edges (k, 2) (empty for a
     closed mesh), returns (A2, F2, B2) with the boundary of the part: the cut, plus what stays of B — so regions

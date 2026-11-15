@@ -1,11 +1,14 @@
-"""Paths for diagrams, as Penrose builds them: lines, quadratic and cubic Bézier curves (with their smooth joins),
-SVG elliptical arcs and closing, in one or more pieces, all differentiable (see :mod:`splinx.diagram.ad`), so a
-path made from other shapes' points deforms with them and constraints can read it. Curves are sampled into points.
+"""Differentiable paths for diagrams, built from lines, Bézier curves and arcs, plus marks for angles and ticks.
 
-Penrose's path helpers are here under its names (``pathFromPoints``, ``arc``, ``circularArc``, ``wedge``,
+A path is made of lines, quadratic and cubic Bézier curves (with their smooth joins), SVG elliptical arcs and
+closing, in one or more pieces. Everything is differentiable (see :mod:`splinx.diagram.ad`), so a path made from
+other shapes' points deforms with them and constraints can read it. Curves are sampled into points. A Style program
+reaches these helpers through a Path shape's ``d``.
+
+The path helpers of the Style language are here under their names (``pathFromPoints``, ``arc``, ``circularArc``, ``wedge``,
 ``repeatedArcs``, ``orientedSquare``, ``ticksOnLine``, ``interpolatingSpline``…), with the geometry ones angle marks
 and meshes need (``angleBetween``, ``angleFrom``, ``lineLineIntersection``, ``circumcenter``, ``incenter``…).
-They work in Penrose's coordinates (y up); arcs follow SVG's flags as Penrose draws them (on the screen, y down).
+They work in the Style language's coordinates (y up); arcs follow SVG's flags as read on the screen (y down).
 """
 from __future__ import annotations
 
@@ -21,13 +24,13 @@ CURVE_SAMPLES = 16
 
 
 class PathData:
-    """A path: pieces, each (points n × 2 as a Var, closed)."""
+    r"""A differentiable path made of pieces, each a pair of points (an $n \times 2$ Var) and a closed flag."""
 
     def __init__(self, pieces):
         self.pieces = [(ad.lift(p), bool(c)) for p, c in pieces]
 
     def map(self, f) -> "PathData":
-        """The same path with ``f`` applied to every piece's points (n × 2 → n × 2)."""
+        r"""The same path with ``f`` applied to every piece's points (an $n \times 2$ array to an $n \times 2$ array)."""
         return PathData([(f(p), c) for p, c in self.pieces])
 
     @property
@@ -36,7 +39,7 @@ class PathData:
 
 
 class Seg:
-    """A line segment's ends (as Penrose's helpers read Line shapes)."""
+    """A line segment given by its two ends, as the path helpers read Line shapes."""
 
     def __init__(self, start, end):
         self.start, self.end = ad.lift(start), ad.lift(end)
@@ -67,8 +70,10 @@ def _move(p, d, u):
 
 
 class PathBuilder:
-    """``moveTo``, ``lineTo``, ``quadraticCurveTo``, ``quadraticCurveJoin``, ``bezierCurveTo``, ``cubicCurveJoin``,
-    ``arcTo`` and ``closePath``, as Penrose's, giving a :class:`PathData`."""
+    """Build a path step by step with pen commands, giving a :class:`PathData`.
+
+    The commands are ``moveTo``, ``lineTo``, ``quadraticCurveTo``, ``quadraticCurveJoin``, ``bezierCurveTo``,
+    ``cubicCurveJoin``, ``arcTo`` and ``closePath``, as in the Style language."""
 
     def __init__(self):
         self.pieces: list[list] = []      # each [chunks of points (Vars k × 2), closed]
@@ -95,7 +100,7 @@ class PathBuilder:
         return self
 
     def _blend(self, ctrl, weights):
-        """Σ ctrl_i · weight_i(t) over the samples: one array expression (k × 2)."""
+        r"""The sum $\sum_i c_i \, w_i(t)$ of control points times weights over the samples, as one array expression ($k \times 2$)."""
         out = None
         for c, w in zip(ctrl, weights):
             term = ad.lift(np.asarray(w, float)[:, None]) * c
@@ -129,7 +134,7 @@ class PathBuilder:
 
     def arcTo(self, radius, end, flags=(0, 0, 0)):
         """SVG's elliptical arc to ``end``: ``radius`` (rx, ry), flags (x-rotation in degrees, large arc, sweep),
-        read on the screen (y down) as Penrose renders them."""
+        read on the screen (y down)."""
         a, b = self._cur(), _pt(end)
         rot, large, sweep = (float(ad.lift(f).value) for f in flags)
         r = _pt(radius) if isinstance(radius, (list, tuple)) or np.ndim(ad.lift(radius).value) else None
@@ -230,7 +235,8 @@ def arc(pathType, start, end, radius, rotation=0.0, largeArc=0.0, arcSweep=0.0):
 
 
 def circularArc(pathType, center, r, theta0, theta1):
-    """The arc center + r (cos t, sin t), t from ``theta0`` to ``theta1`` (radians; "closed": a pie slice)."""
+    r"""The arc $c + r(\cos t, \sin t)$ about the centre $c$, for $t$ from ``theta0`` to ``theta1`` (radians;
+    "closed": a pie slice)."""
     c, r = _pt(center), ad.lift(r)
     t0, t1 = ad.lift(theta0), ad.lift(theta1)
     n = max(6, int(np.ceil(abs(float(t1.value - t0.value)) / (2 * math.pi) * 48)))
@@ -348,13 +354,13 @@ def ptOnLine(p1, p2, r):
 
 
 def angleBetween(u, v):
-    """The unsigned angle between two vectors (0…π)."""
+    r"""The unsigned angle between two vectors, in $[0, \pi]$."""
     u, v = _pt(u), _pt(v)
     return ad.abs_(ad.atan2(_cross(u, v), ad.dot(u, v)))
 
 
 def angleFrom(u, v):
-    """The signed angle from ``u`` to ``v`` (−π…π, counter-clockwise positive)."""
+    r"""The signed angle from ``u`` to ``v``, in $[-\pi, \pi]$, counter-clockwise positive."""
     u, v = _pt(u), _pt(v)
     return ad.atan2(_cross(u, v), ad.dot(u, v))
 

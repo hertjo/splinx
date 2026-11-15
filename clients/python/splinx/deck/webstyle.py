@@ -1,5 +1,7 @@
-"""The look of an HTML presentation (``Anim.web(slides=True, deck=…)``) from a deck: palette, title slide, header bar,
-slide numbers and logo, so a Splinx animation presented on its own looks like the Beamer deck it belongs to.
+"""The look of an HTML presentation taken from a deck, so that an animation presented alone matches its deck.
+
+``Anim.web(slides=True, deck=…)`` presents an animation as slides in the browser; this module gives it the deck's
+palette, title slide, header bar, slide numbers and logo, so that it looks like the Beamer deck it belongs to.
 
 ``deck`` can be:
 
@@ -69,7 +71,7 @@ def _from_folder(folder: str) -> dict:
 
 
 def deck_style(deck) -> dict:
-    """The JSON the HTML player reads (``A.deck``) for ``deck`` (see the module doc)."""
+    """The settings the HTML player reads as ``A.deck``, worked out from ``deck`` as the module text describes."""
     from .theme_use import current
     if deck is True:
         spec = {"palette": current() or _palette()}

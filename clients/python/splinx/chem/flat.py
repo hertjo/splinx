@@ -1,5 +1,9 @@
-"""Molecules drawn flat on the page, the way reaction schemes draw them: skeletal (or structural) formulas in one
-ink, heteroatoms as letters in their colours with their hydrogens, charges, lone pairs as dots, wedges and hashes.
+"""Molecules drawn flat on the page, the way reaction schemes draw them.
+
+This is the renderer behind every 2D structure drawing in the pack: skeletal (or structural) formulas in one ink,
+heteroatoms as letters in their colours with their hydrogens, charges, lone pairs as dots, wedges and hashes. Most
+readers reach it through :func:`~splinx.chem.drawing`, reaction schemes and :class:`~splinx.chem.Unfold`; the
+functions here are for building or inspecting a drawing piece by piece.
 
 A :class:`Flat` is one molecule's drawing in units of its bond length (topology, labels, wedges); ``Flat.state``
 places it on the page as a :class:`State`, the arrays :func:`paint` draws. Reaction animations build a State for
@@ -30,7 +34,7 @@ HASHES = 6
 
 
 def sizes(B: float) -> dict:
-    """Line width, letter size and double-bond spacing (pt) for bond length B (pt)."""
+    """Return the line width, letter size and double-bond spacing (pt) for a bond length ``B`` (pt)."""
     return {"w0": float(np.clip(0.042 * B, 0.6, 2.4)), "lt": float(np.clip(LETTER * B, 5.0, 22.0)),
             "sp": SPACING * B, "B": float(B)}
 
@@ -49,7 +53,9 @@ def _charge_tex(c: int) -> str:
 
 
 class Flat:
-    """One molecule's flat drawing in units of its bond length (``L`` (N, 2), y up): which atoms show, which are
+    """One molecule's flat drawing in units of its bond length, before it is placed on the page.
+
+    ``L`` is an $(N, 2)$ array, y up. It records which atoms show, which are
     letters (with how many hydrogens), charges, wedges, lone pairs, and the bonds' lines."""
 
     def __init__(self, mol: Molecule, style: str = "skeletal", L=None, turn=None, explicit=()):
@@ -171,7 +177,9 @@ class Flat:
 
 
 class State:
-    """What :func:`paint` draws: atoms (positions in pt, letters, charges, lone pairs, each with an opacity) and
+    """The arrays :func:`paint` draws for one frame, its placed atoms and bonds each with an opacity.
+
+    Atoms (positions in pt, letters, charges, lone pairs, each with an opacity) and
     bonds (lines across them, wedges, opacities, how much of each is drawn)."""
 
     __slots__ = ("P", "el", "col", "show", "lab", "nh", "side", "chg", "chg_a", "lp", "lp_a", "a", "b",
@@ -261,7 +269,7 @@ def _page_side(F: Flat, i: int, P) -> int:
 
 
 def _pair_angles(S: State, nbrs, i: int, k: int) -> np.ndarray:
-    """Directions (radians, page: 0 right, π/2 down) of atom i's k lone pairs: spread evenly through the gaps
+    r"""Directions (radians on the page, 0 right, $\pi/2$ down) of atom i's k lone pairs: spread evenly through the gaps
     between its bonds, its hydrogens and its charge (more pairs in wider gaps), each snapped to a side of the
     letter (above, below, left, right) when one is near and clear."""
     busy = [float(np.arctan2(*(S.P[j] - S.P[i])[::-1])) for j in nbrs if S.show[j] > 0]
@@ -290,7 +298,9 @@ def _pair_angles(S: State, nbrs, i: int, k: int) -> np.ndarray:
 
 
 def bond_lines(F: Flat, P, k: int) -> list:
-    """The lines of bond k: [(offset × the double-bond spacing, inner: shortened), …]. A ring's double bond has its
+    """List the lines that draw bond k, with their offsets and whether each is shortened.
+
+    Each entry is (offset in units of the double-bond spacing, inner: shortened). A ring's double bond has its
     second line inside the ring; a chain's on the side of its neighbours, centred when they balance (C=O)."""
     o = int(F.orders[k])
     if o == 3:
@@ -315,7 +325,7 @@ def bond_lines(F: Flat, P, k: int) -> list:
 
 # ---------------------------------------------------------------- painting
 def text(s: str, x: float, y: float, size: float, color, anchor="center", valign="middle", alpha: float = 1.0):
-    """A label as :func:`splinx.draw.tex` draws it, at an opacity (0–1): faded labels as outlines."""
+    """Draw a label as :func:`splinx.draw.tex` draws it, at an opacity (0–1), faded labels as outlines."""
     if alpha >= 0.995:
         return _d.tex(s, x, y, size, color, anchor=anchor, valign=valign)
     if alpha <= 0.005 or size < 0.3:
@@ -339,7 +349,7 @@ def _q(a: float) -> float:
 
 
 def trim(S: State, i: int, u) -> float:
-    """How far (pt) a line leaving atom i along u stops short of it: clear of its letter's box by a margin."""
+    """Return how far (pt) a line leaving atom i along the direction ``u`` stops short of it, clear of its letter's box by a margin."""
     if S.trim[i] <= 0.004:
         return 0.0
     hh = 0.36 * S.sz["lt"]
@@ -349,8 +359,9 @@ def trim(S: State, i: int, u) -> float:
 
 
 def segment(S: State, q: int):
-    """Bond q's ends on the page (pt), each stopped short of a letter; its unit direction, normal, length and the
-    two trims."""
+    """Return bond q's ends on the page (pt), each stopped short of a letter, with its geometry.
+
+    Also returned are its unit direction, normal, length and the two trims."""
     i, j = S.a[q], S.b[q]
     A, Bp = S.P[i], S.P[j]
     d = Bp - A
@@ -363,7 +374,9 @@ def segment(S: State, q: int):
 
 
 def paint(S: State, opacity: float = 1.0):
-    """Draw a state: bonds (lines grouped by opacity into few paths), wedges and hashes, letters with their
+    """Draw a :class:`State` on the page, bonds, wedges, letters, charges and lone pairs together.
+
+    Bonds (lines grouped by opacity into few paths), wedges and hashes, letters with their
     hydrogens, charges, lone pairs; all at ``opacity`` (0–1)."""
     k = float(opacity)
     sz = S.sz
@@ -447,7 +460,9 @@ def paint(S: State, opacity: float = 1.0):
 
 
 def charge_place(S: State, i: int) -> tuple:
-    """Where atom i's charge is written: (x, y, anchor, size, colour) — after a letter (and its hydrogens, and a
+    """Return where atom i's charge is written, as (x, y, anchor, size, colour).
+
+    It goes after a letter (and its hydrogens, and a
     lone pair on its right) at the upper right, or beside a corner away from its bonds."""
     lt, B = S.sz["lt"], S.sz["B"]
     x, y = S.P[i]
@@ -472,7 +487,7 @@ def _pairs_right(S: State, i: int) -> float:
 
 
 def pair_distance(lt: float, ang: float) -> float:
-    """How far a lone pair sits from its atom's centre (pt): clear of the letter, a little further at its sides."""
+    """Return how far a lone pair sits from its atom's centre (pt), clear of the letter and a little further at its sides."""
     return lt * (0.56 + 0.08 * abs(np.cos(ang)))
 
 

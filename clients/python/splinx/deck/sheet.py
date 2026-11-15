@@ -1,5 +1,8 @@
-"""A printable swatch sheet of a deck palette: the roles with their hex values, the figure colours, the logo colours
-it was inferred from, a miniature slide, and the contrast checks. PNG, or PDF by the extension (Pillow only)."""
+"""A printable swatch sheet of a deck palette, with its roles, a miniature slide and the contrast checks.
+
+Where the swatch card of :mod:`splinx.deck.card` is made for a quick look, the sheet is made for review and print:
+it shows the roles with their hex values, the figure colours, the logo colours the palette was inferred from, a
+miniature slide, and the contrast checks. It is written as PNG, or as PDF by the extension, with Pillow only."""
 from __future__ import annotations
 
 import os
@@ -34,7 +37,7 @@ def _on(h):
 
 
 def preview(p, path: str, title: str | None = None, scale: float = 1.0) -> str:
-    """Draw the sheet of palette ``p`` to ``path`` (``.png`` or ``.pdf``) and return the path."""
+    """Draws the swatch sheet of palette ``p`` to ``path`` (``.png`` or ``.pdf``) and returns the path."""
     from PIL import Image, ImageDraw
 
     s = scale

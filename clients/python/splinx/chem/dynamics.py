@@ -1,5 +1,10 @@
-"""All-atom molecular dynamics played with the folding visuals: a simulation's trajectory file (DCD, XTC, TRR) with
-its topology becomes an :class:`MD`, usable wherever a :func:`~splinx.chem.fold` result is::
+r"""All-atom molecular dynamics, measured frame by frame and played with the folding visuals.
+
+A simulation's trajectory file (DCD, XTC, TRR) with its topology becomes an :class:`MD`, usable wherever a
+:func:`~splinx.chem.fold` result is: the cartoon, the folding views, the clock, the funnel and the analysis panels.
+Use it to show a real simulation the way the coarse-grained folding model is shown, with the fraction of native
+contacts, RMSD, secondary structure and hydrogen bonds computed from the atoms. The files themselves are read by
+:mod:`~splinx.chem.mdfiles`::
 
     md = chem.md("protein.pdb", "run.xtc", stride=5)      # reference: the topology's structure (or reference=…)
     md.q, md.rmsd, md.rg, md.ss, md.formed                  # per frame, as a Folding's
@@ -12,23 +17,29 @@ What it measures, frame by frame, on the chain it shows (the first unbroken segm
 ``chain``):
 
 - **Q**, the fraction of native contacts (Best, Hummer and Eaton, PNAS 110, 17874 (2013)): the heavy-atom pairs of
-  residues four or more apart within 4.5 Å in the reference, each counted by 1 / (1 + exp(5 Å⁻¹ (r − 1.8 r₀))).
-  A residue contact (``contacts``, ``formed``) is formed when its pairs are, on average, more than half formed.
-- **RMSD** of the Cα to the reference after superposition, and **Rg** of the Cα.
-- **Secondary structure** from the real backbone as DSSP assigns it (the N–H···O=C electrostatic energy below
-  −0.5 kcal/mol; the trajectory's own amide hydrogens when the topology has them, else placed as DSSP places them;
-  prolines donate none), held for ``steady`` frames before it changes (no flicker). Without carbonyl oxygens:
-  from the Cα trace (:func:`~splinx.chem.folding.ca_ss`).
-- **Hydrogen bonds** (:meth:`MD.hbonds`): the reference's backbone H-bonds, each made in a frame when that frame has
-  it by the same energy, not a Cα stand-in.
-- ``energy``: what you give (one value per frame, e.g. from the simulation's energy file), else a free energy
-  over (Q, RMSD) from how often the frames visit each region, −ln P in kT (``energy_unit``); meaningful for a long
-  equilibrium simulation, a rough picture for a single folding event.
+  residues four or more apart within 4.5 Å in the reference, each pair at distance $r$ (native distance $r_0$)
+  counted by
 
-Frames are superimposed on the reference's Cα (``align="backbone"``: N, Cα, C, O; ``onto="first"``: frame 0;
-``onto="reference"``: every frame on its own; ``onto="smooth"``, the default, as :func:`~splinx.chem.fold` does:
-from the last frame backwards, each onto a blend of the next aligned frame and the reference by Q², so an unfolded
-chain turns smoothly instead of jumping). The trajectory file stays open: the backbone and the atoms the contacts
+  $$ \frac{1}{1 + e^{\beta (r - \lambda r_0)}} $$
+
+  with $\beta = 5$ per Å and $\lambda = 1.8$.
+
+  A residue contact (``contacts``, ``formed``) is formed when its pairs are, on average, more than half formed.
+- **RMSD** of the C$\alpha$ to the reference after superposition, and **Rg** of the C$\alpha$.
+- **Secondary structure** from the real backbone as DSSP assigns it (the N–H···O=C electrostatic energy below
+  $-0.5$ kcal/mol; the trajectory's own amide hydrogens when the topology has them, else placed as DSSP places them;
+  prolines donate none), held for ``steady`` frames before it changes (no flicker). Without carbonyl oxygens:
+  from the C$\alpha$ trace (:func:`~splinx.chem.folding.ca_ss`).
+- **Hydrogen bonds** (:meth:`MD.hbonds`): the reference's backbone H-bonds, each made in a frame when that frame has
+  it by the same energy, not a C$\alpha$ stand-in.
+- ``energy``: what you give (one value per frame, for example from the simulation's energy file), else a free
+  energy over $(Q, \mathrm{RMSD})$ from how often the frames visit each region, $-\ln P$ in $kT$
+  (``energy_unit``); meaningful for a long equilibrium simulation, a rough picture for a single folding event.
+
+Frames are superimposed on the reference's C$\alpha$ (``align="backbone"``: N, C$\alpha$, C, O; ``onto="first"``:
+frame 0; ``onto="reference"``: every frame on its own; ``onto="smooth"``, the default, as :func:`~splinx.chem.fold`
+does: from the last frame backwards, each onto a blend of the next aligned frame and the reference weighted by
+$Q^2$, so an unfolded chain turns smoothly instead of jumping). The trajectory file stays open: the backbone and the atoms the contacts
 need are read once (every ``stride``-th frame from ``start`` to ``stop``), everything else (side chains, ligands,
 water) when asked for. The derived per-frame data are cached under ``chem/md`` in the cache folder (see
 :mod:`splinx.storage`), keyed by the file (path, size, modification time), the topology, the reference and the
@@ -59,7 +70,7 @@ def cache_dir() -> str:
 
 # ---------------------------------------------------------------- geometry
 def _kabsch_rt(A, B):
-    """Per frame the rotation R (…, 3, 3) and centroids ca, cb with (A − ca) @ R + cb ≈ B (never a mirror)."""
+    r"""Per frame the rotation R (…, 3, 3) and centroids ca, cb with $(A - c_a) R + c_b \approx B$ (never a mirror)."""
     ca = A.mean(-2, keepdims=True)
     cb = B.mean(-2, keepdims=True)
     H = np.swapaxes(A - ca, -1, -2) @ (B - cb)
@@ -73,9 +84,9 @@ def _kabsch_rt(A, B):
 
 
 def hbond_matrix(N, CA, C, O, H=None, donor=None, chunk_cells: int = 4_000_000) -> np.ndarray:
-    """(F, n, n) bool backbone hydrogen bonds per frame of backbones (F, n, 3) each: [f, i, j] when the C=O of
-    residue i accepts one from the N–H of residue j (DSSP's electrostatic energy below −0.5 kcal/mol, Cα within
-    9 Å, |i − j| ≥ 2). ``H``: amide hydrogens (NaN where missing: placed 1 Å from N opposite the previous C=O);
+    r"""(F, n, n) bool backbone hydrogen bonds per frame of backbones (F, n, 3) each: [f, i, j] when the C=O of
+    residue $i$ accepts one from the N–H of residue $j$ (DSSP's electrostatic energy below $-0.5$ kcal/mol, C$\alpha$
+    within 9 Å, $\lvert i - j \rvert \ge 2$). ``H``: amide hydrogens (NaN where missing: placed 1 Å from N opposite the previous C=O);
     ``donor`` (n,) which residues can donate (default all but the first)."""
     N, CA, C, O = (np.asarray(a, float) for a in (N, CA, C, O))
     F, n = CA.shape[:2]
@@ -127,8 +138,8 @@ def dssp_frames(hb, segments=None) -> np.ndarray:
 
 
 def free_energy(q, r, bins: int = 30, sigma: float = 1.2) -> np.ndarray:
-    """Per frame −ln P(Q, RMSD) in kT (0 at the most visited region), P from a smoothed 2D histogram of every
-    frame."""
+    r"""Per frame $-\ln P(Q, \mathrm{RMSD})$ in $kT$ (0 at the most visited region), $P$ from a smoothed 2D
+    histogram of every frame."""
     q, r = np.asarray(q, float), np.asarray(r, float)
     if len(q) < 2:
         return np.zeros(len(q))
@@ -149,13 +160,14 @@ def free_energy(q, r, bins: int = 30, sigma: float = 1.2) -> np.ndarray:
 
 # ---------------------------------------------------------------- the trajectory
 class MD(Folding):
-    """An all-atom MD trajectory with its observables (see the module): everything a
-    :class:`~splinx.chem.Folding` has (``protein``: the reference structure, ``native`` its Cα, ``ca`` (F, n, 3)
-    aligned, ``q``, ``rmsd``, ``rg``, ``energy``, ``contacts``, ``formed``, ``ss``, ``native_ss``, ``folded``,
+    r"""An all-atom MD trajectory with its per-frame observables, usable wherever a folding result is.
+
+    See the module. It has everything a :class:`~splinx.chem.Folding` has (``protein``: the reference structure,
+    ``native`` its C$\alpha$, ``ca`` (F, n, 3) aligned, ``q``, ``rmsd``, ``rg``, ``energy``, ``contacts``, ``formed``, ``ss``, ``native_ss``, ``folded``,
     ``time``, :meth:`hbonds`, :meth:`burial`, :meth:`settled`, …) plus ``topology`` (the topology's
     :class:`~splinx.chem.Protein`), ``file`` (the open :class:`~splinx.chem.mdfiles.TrajectoryFile`),
     ``frame_index`` (F,) the file's frames used, ``backbone`` {"N", "CA", "C", "O"}: (F, n, 3) aligned (None
-    without a backbone), ``q_atoms`` (F,) Best–Hummer–Eaton Q, ``time`` in ns (``time_unit``), and :meth:`atoms`
+    without a backbone), ``q_atoms`` (F,) Best–Hummer–Eaton $Q$, ``time`` in ns (``time_unit``), and :meth:`atoms`
     for any atoms of any frame, aligned."""
 
     time_unit = "ns"
@@ -507,7 +519,7 @@ class MD(Folding):
 
     def hbonds(self, tol: float = 1.0) -> FoldHBonds:
         """The reference's backbone hydrogen bonds and which are made per frame (by the DSSP energy in that frame,
-        held for ``steady`` frames); a topology without N, C and O: the Cα stand-in of :meth:`Folding.hbonds`
+        held for ``steady`` frames); a topology without N, C and O: the C$\alpha$ stand-in of :meth:`Folding.hbonds`
         (``tol``)."""
         if self.backbone is None:
             return super().hbonds(tol)
@@ -524,7 +536,7 @@ class MD(Folding):
 
     def ribbon_guides(self, smooth: float = 1.0):
         """(F, n, 3) unit ribbon guides from the carbonyls (C → O), agreeing along the chain and from frame to frame
-        and smoothed over ``smooth`` frames; None without a backbone (the Cα trace's are used)."""
+        and smoothed over ``smooth`` frames; None without a backbone (the C$\alpha$ trace's are used)."""
         if self.backbone is None:
             return None
         from .trajectories import _gauss
@@ -565,14 +577,17 @@ def _with_coords(p, X):
 def md(topology, trajectory, reference=None, stride: int = 1, start: int = 0, stop=None, chain: str | None = None,
        align: str = "ca", onto: str = "smooth", steady: int = 3, energy=None, engine: str = "auto",
        cache: bool = True, unwrap: bool = True) -> MD:
-    """An :class:`MD` (see the module): ``topology`` a PDB / mmCIF / GRO file (or a PDB ID or a Protein) of the
-    trajectory's atoms in its order; ``trajectory`` a DCD / XTC / TRR path (or an open file); ``reference`` the
-    native structure Q and RMSD are measured against: None (the topology's), "first", "last", a frame index, or a
-    structure (path, PDB ID, Protein) with the same residues; every ``stride``-th frame from ``start`` to ``stop``;
-    ``chain`` the chain shown and measured (its first unbroken segment); ``align`` "ca" / "backbone" / None and
-    ``onto`` "smooth" / "reference" / "first" (the superposition); ``steady`` frames a secondary-structure or
-    H-bond change must hold; ``energy`` per frame (else a free energy over Q and RMSD); ``engine`` the XTC
-    decoder; ``cache`` the per-frame results on disk; ``unwrap``: molecules split across the periodic boundary
+    """Opens a simulation's trajectory with its topology as an :class:`MD`, measured against a reference structure.
+
+    See the module. ``topology`` is a PDB / mmCIF / GRO file (or a PDB ID or a Protein) of the trajectory's atoms
+    in its order; ``trajectory`` a DCD / XTC / TRR path (or an open file); ``reference`` the native structure $Q$
+    and RMSD are measured against: None (the topology's), "first", "last", a frame index, or a structure (path,
+    PDB ID, Protein) with the same residues. Every ``stride``-th frame from ``start`` to ``stop`` is used.
+
+    ``chain`` is the chain shown and measured (its first unbroken segment); ``align`` "ca" / "backbone" / None and
+    ``onto`` "smooth" / "reference" / "first" set the superposition; ``steady`` is the frames a
+    secondary-structure or H-bond change must hold; ``energy`` per frame (else a free energy over $Q$ and RMSD);
+    ``engine`` the XTC decoder; ``cache`` the per-frame results on disk; ``unwrap``: molecules split across the periodic boundary
     made whole (from the file's boxes; a no-op for a processed trajectory)."""
     return MD(topology, trajectory, reference, stride, start, stop, chain, align, onto, steady, energy, engine,
               cache, unwrap)

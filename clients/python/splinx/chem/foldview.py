@@ -1,24 +1,29 @@
-"""A folding trajectory (:func:`~splinx.chem.fold`) drawn as a cartoon that forms while it plays: in a
-:class:`~splinx.chem.World`, ``world.add(f)`` places a :class:`FoldItem`::
+r"""A folding trajectory drawn as a protein cartoon that forms while it plays, with hydrogen bonds, contacts, burial and water as optional layers.
+
+A :class:`~splinx.chem.World` places a folding from :func:`~splinx.chem.fold` as a :class:`FoldItem` with
+``world.add(f)``. A reader uses this module to animate how a protein folds: secondary structure forming, the
+hydrophobic collapse, contacts and hydrogen bonds snapping in, and the nucleus that settles first. It draws what
+``folding`` computes with the cartoon of ``cartoon``; ``foldplots`` gives the matching 2D plots::
 
     f = chem.fold("1PGA")
     w = chem.World()
-    it = w.add(f, color="ss")       # FoldItem: it.show(u) per frame (u in [0, 1] over the trajectory)
+    it = w.add(f, color="ss")       # FoldItem: it.show(u) per frame, u from 0 to 1 over the trajectory
     it.show(0.4); w.draw(0, 0, 960, 540, eye)
 
-Only Cα positions are known per frame, so the cartoon is built from the Cα trace alone, as molecular viewers draw Cα
-traces: the ribbon's broad direction at a residue comes from the bonds to its neighbours (their cross product: along
-the axis in a helix, in the sheet's plane across a strand), turned to agree along the chain and from frame to frame
-and smoothed over time, so ribbons neither twist nor flip. Secondary structure per frame comes from
-:attr:`Folding.ss` (the Cα trace's, with hysteresis); each residue's share of coil, helix and strand is smoothed over
-``blend`` frames, and the cross-sections, colours and arrowheads blend by those shares, so a helix or a strand forms
-gradually (ribbons widen, arrowheads grow) instead of popping in. Positions are smoothed over ``smooth`` frames and
-played as a cubic through the frames.
+Only $\mathrm{C}_\alpha$ positions are known per frame, so the cartoon is built from the $\mathrm{C}_\alpha$ trace
+alone, as molecular viewers draw such traces. The ribbon's broad direction at a residue comes from the bonds to its
+neighbours (their cross product: along the axis in a helix, in the sheet's plane across a strand), turned to agree
+along the chain and from frame to frame and smoothed over time, so ribbons neither twist nor flip.
+
+Secondary structure per frame comes from :attr:`Folding.ss` (the $\mathrm{C}_\alpha$ trace's, with hysteresis);
+each residue's share of coil, helix and strand is smoothed over ``blend`` frames, and the cross-sections, colours
+and arrowheads blend by those shares, so a helix or a strand forms gradually (ribbons widen, arrowheads grow)
+instead of popping in. Positions are smoothed over ``smooth`` frames and played as a cubic through the frames.
 
 ``world.add(f, hbonds=True)`` adds the native backbone hydrogen bonds as dashes that snap in as they form
-(:class:`HBondMarks`, ``item.hbonds``): along a helix as each turn closes (i → i + 4), across a sheet as its strands
-pair. Which bonds are made per frame comes from :meth:`Folding.hbonds` (the Cα geometry: a stand-in for the bond,
-which the model has no atoms for).
+(:class:`HBondMarks`, ``item.hbonds``): along a helix as each turn closes ($i \to i + 4$), across a sheet as its
+strands pair. Which bonds are made per frame comes from :meth:`Folding.hbonds` (the $\mathrm{C}_\alpha$ geometry: a
+stand-in for the bond, which the model has no atoms for).
 
 The hydrophobic collapse: ``color="hydropathy"`` tints residues by Kyte–Doolittle hydropathy (polar sky, hydrophobic
 violet); ``glow=True`` makes the hydrophobic residues glow softly as they are buried (:class:`BurialGlow`, from
@@ -26,10 +31,9 @@ violet); ``glow=True`` makes the hydrophobic residues glow softly as they are bu
 pushes out of its core as it collapses (:class:`WaterCloud`: an illustration, not explicit solvent: the model has
 none).
 
-``contacts=True`` draws the native contacts as thin lines between their Cα that light up as each forms and flash
-as it is made (:class:`ContactLines`), by the same pulse (:meth:`Folding.contact_flash`) as the cells of
-:func:`~splinx.chem.contact_map` with ``flash=True``: a contact's line and its cell flash together.
-"""
+``contacts=True`` draws the native contacts as thin lines between their $\mathrm{C}_\alpha$ that light up as each
+forms and flash as it is made (:class:`ContactLines`), by the same pulse (:meth:`Folding.contact_flash`) as the
+cells of :func:`~splinx.chem.contact_map` with ``flash=True``: a contact's line and its cell flash together."""
 from __future__ import annotations
 
 import numpy as np
@@ -43,9 +47,9 @@ __all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "MDAtoms", "n
 
 
 def ca_guides(X) -> np.ndarray:
-    """Unit guide vectors (…, n, 3) for ribbons through Cα traces X (…, n, 3): at each residue the cross product of
-    the bonds to its neighbours (ends: their neighbour's), turned to agree along the chain and smoothed over
-    neighbours."""
+    r"""Unit guide vectors ($\ldots \times n \times 3$) for ribbons through $\mathrm{C}_\alpha$ traces ``X``
+    ($\ldots \times n \times 3$): at each residue the cross product of the bonds to its neighbours (ends: their
+    neighbour's), turned to agree along the chain and smoothed over neighbours."""
     X = np.asarray(X, float)
     a = X[..., 1:-1, :] - X[..., :-2, :]
     b = X[..., 2:, :] - X[..., 1:-1, :]
@@ -61,9 +65,9 @@ def ca_guides(X) -> np.ndarray:
 
 
 def ss_weights(ss, blend: float = 3.0):
-    """(weights (F, n, 3) of coil, helix, strand; arrowhead strengths (F, n)) from per-frame secondary structure
-    ``ss`` (F, n) of H / G / E / C: elements too short to draw become coil, then everything is smoothed over
-    ``blend`` frames (a Gaussian's σ)."""
+    r"""(weights ($F \times n \times 3$) of coil, helix, strand; arrowhead strengths ($F \times n$)) from per-frame
+    secondary structure ``ss`` ($F \times n$) of H / G / E / C: elements too short to draw become coil, then everything
+    is smoothed over ``blend`` frames (a Gaussian's $\sigma$)."""
     ss = np.asarray(ss)
     F, n = ss.shape
     W = np.zeros((F, n, 3))
@@ -83,8 +87,8 @@ def ss_weights(ss, blend: float = 3.0):
 
 
 class _Chain:
-    """The folded segment of a protein as the cartoon needs it: Cα positions (``ca``, changing per frame), one
-    segment, and the residues' names and chains."""
+    r"""The folded segment of a protein as the cartoon needs it: $\mathrm{C}_\alpha$ positions (``ca``, changing per
+    frame), one segment, and the residues' names and chains."""
 
     def __init__(self, f):
         p = f.protein
@@ -109,12 +113,14 @@ class _Chain:
 
 
 class FoldItem(ProteinItem):
-    """A :class:`~splinx.chem.Folding` in a :class:`~splinx.chem.World` (``world.add(f)``), drawn as a cartoon that
-    forms as it plays (see the module): :meth:`show` (u) sets it to u in [0, 1] (the first frame to the last;
-    ``it.u``, ``it.frame`` the fractional frame). ``color`` "ss" (blended with the elements as they form), "rainbow",
-    "chain", a colour or f(residue); ``smooth``: Gaussian σ over frames of the positions; ``blend``: frames over
-    which elements form. ``at``, ``turn``, ``scale``, ``opacity`` as a :class:`~splinx.chem.ProteinItem`; ``upto``
-    grows it along the chain."""
+    r"""A :class:`~splinx.chem.Folding` placed in a :class:`~splinx.chem.World`, drawn as a cartoon that forms as it plays.
+
+    Made by ``world.add(f)`` (see the module). :meth:`show` sets it to $u \in [0, 1]$ (the first frame to the last;
+    ``it.u``, ``it.frame`` the fractional frame).
+
+    ``color`` "ss" (blended with the elements as they form), "rainbow", "chain", a colour or a function of the residue;
+    ``smooth``: the Gaussian $\sigma$ over frames of the positions; ``blend``: frames over which elements form. ``at``,
+    ``turn``, ``scale``, ``opacity`` as a :class:`~splinx.chem.ProteinItem`; ``upto`` grows it along the chain."""
 
     def __init__(self, f, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color="ss", helix="ribbon",
                  detail="auto", smooth: float = 1.0, blend: float = 3.0):
@@ -145,9 +151,9 @@ class FoldItem(ProteinItem):
         return len(self.frames)
 
     def sync(self):
-        """Move the ghost (and any followers) with the cartoon; colour it by ``overlay`` ((n, 3) RGB, (n,)
-        amounts 0–1: how far each residue has turned to its colour; None: off), then tint it by ``tint`` (a colour,
-        ``tint_amount`` 0–1: how far every residue's colour has turned to it, e.g. a flash)."""
+        r"""Move the ghost (and any followers) with the cartoon; colour it by ``overlay`` (($n \times 3$) RGB, ($n$)
+        amounts from 0 to 1: how far each residue has turned to its colour; None: off), then tint it by ``tint`` (a colour,
+        ``tint_amount`` from 0 to 1: how far every residue's colour has turned to it, such as a flash)."""
         lk = getattr(self, "lockin", None)
         if lk is not None:
             self.tint_amount = lk.strength * lk.now()
@@ -165,7 +171,7 @@ class FoldItem(ProteinItem):
             g.at, g.turn, g.scale, g.pivot, g.vis = self.at, self.turn, self.scale, self.pivot, self.vis
 
     def show(self, u: float):
-        """Set it to u (0: the first frame, 1: the last; in between: a cubic through the frames)."""
+        """Set it to $u$ (0: the first frame, 1: the last; in between: a cubic through the frames)."""
         u = float(np.clip(u, 0.0, 1.0))
         F = len(self.frames)
         s = u * (F - 1)
@@ -202,7 +208,7 @@ class FoldItem(ProteinItem):
         return np.array(["C", "H", "E"])[np.argmax(self._state[1], axis=1)]
 
     def positions(self, atoms=None) -> np.ndarray:
-        """The Cα positions in the world now (Å), all or of the residues ``atoms``."""
+        r"""The $\mathrm{C}_\alpha$ positions in the world now (Å), all or of the residues ``atoms``."""
         R, t, s = self.transform()
         P = self.chain.ca if atoms is None else self.chain.ca[np.asarray(atoms, int)]
         return P @ R.T * s + t
@@ -213,9 +219,11 @@ class FoldItem(ProteinItem):
 
 
 class NativeGhost(ProteinItem):
-    """The native structure of a folding drawn as a faint cartoon over it (``world.add(f, ghost=0.18)``:
-    ``item.ghost``), built from the native Cα trace the same way, so it matches the folded cartoon exactly; it moves
-    with the folding's item. Change ``opacity`` per frame (e.g. fade it out as the chain arrives)."""
+    r"""The native structure of a folding drawn as a faint cartoon over it, moving with the folding's item.
+
+    Made by ``world.add(f, ghost=0.18)`` (``item.ghost``). It is built from the native $\mathrm{C}_\alpha$ trace the
+    same way, so it matches the folded cartoon exactly. Change ``opacity`` per frame, for instance to fade it out as the
+    chain arrives."""
 
     def __init__(self, f, color="#9C9AE8", opacity=0.18, helix="ribbon", detail="auto"):
         super().__init__(_Chain(f), color=color, opacity=opacity, helix=helix, detail=detail)
@@ -231,7 +239,7 @@ class NativeGhost(ProteinItem):
 
 
 def _onset_pulse(on, tau: float, rise: float = 1.5) -> np.ndarray:
-    """(F, m) a pulse after each frame where ``on`` (F, m) turns True: up over ``rise`` frames, down over ``tau``."""
+    r"""($F \times m$) a pulse after each frame where ``on`` ($F \times m$) turns True: up over ``rise`` frames, down over ``tau``."""
     on = np.asarray(on, bool)
     F = len(on)
     out = np.zeros(on.shape)
@@ -246,13 +254,16 @@ def _onset_pulse(on, tau: float, rise: float = 1.5) -> np.ndarray:
 
 
 class HBondMarks:
-    """The backbone hydrogen bonds of a :class:`FoldItem` as dashed lines that fade in as each forms and flash
-    as they snap in (``world.add(f, hbonds=True)``: ``item.hbonds``; or ``HBondMarks(world, item)``). Helix bonds
-    run between the Cα of residues i and i + 3 … 5, moved ``inset`` Å in towards the helix axis (where the bond
-    lies, inside the coil); sheet and turn bonds between the Cα across, drawn between the ribbons' edges. Set
-    ``opacity``, ``color``, ``flash_color``, ``width`` (Å), ``dash`` (on, off Å), ``kinds`` (a string of "HET":
-    which bonds) between frames. ``bonds`` is the :class:`~splinx.chem.FoldHBonds`; ``strength`` (F, m) how far
-    each is faded in per frame (smoothed over ``blend`` frames), ``flash`` (F, m) the snap's pulse (``tau``
+    r"""The backbone hydrogen bonds of a :class:`FoldItem` as dashed lines that fade in as each forms and flash as they snap in.
+
+    Made by ``world.add(f, hbonds=True)`` (``item.hbonds``) or ``HBondMarks(world, item)``. Helix bonds run between the
+    $\mathrm{C}_\alpha$ of residues $i$ and $i + 3$ to $i + 5$, moved ``inset`` Å in towards the helix axis (where the
+    bond lies, inside the coil); sheet and turn bonds run between the $\mathrm{C}_\alpha$ across, drawn between the
+    ribbons' edges.
+
+    Set ``opacity``, ``color``, ``flash_color``, ``width`` (Å), ``dash`` (on, off Å), ``kinds`` (a string of "HET":
+    which bonds) between frames. ``bonds`` is the :class:`~splinx.chem.FoldHBonds`; ``strength`` ($F \times m$) how far
+    each is faded in per frame (smoothed over ``blend`` frames), ``flash`` ($F \times m$) the snap's pulse (``tau``
     frames)."""
 
     def __init__(self, world, item, color: str = "#C9C6FF", flash_color: str = "#ECE9FF", width: float = 0.14,
@@ -323,7 +334,7 @@ class HBondMarks:
 
 
 def _lerp_frame(A, k: float):
-    """A (F, …) at the fractional frame k (linear between frames)."""
+    r"""$A$ ($F \times \ldots$) at the fractional frame $k$ (linear between frames)."""
     F = len(A)
     k = float(np.clip(k, 0, F - 1))
     i = min(int(np.floor(k)), max(F - 2, 0))
@@ -333,11 +344,14 @@ def _lerp_frame(A, k: float):
 
 
 class BurialGlow:
-    """Hydrophobic residues glowing softly as they are buried while a :class:`FoldItem` plays (``world.add(f,
-    glow=True)``: ``item.glow``). Each residue's buriedness per frame (``buried`` (F, n), 0–1) is its neighbour
-    count (:meth:`Folding.burial`, ``radius`` Å) between the coil's typical count and a core residue's, smoothed
-    over ``blend`` frames; its glow is that times its hydrophobicity (``weight`` (n,): Kyte–Doolittle from +0.5
-    up, full from +2.5; polar residues none). Set ``opacity``, ``color``, ``radius`` (Å) between frames."""
+    r"""Hydrophobic residues glowing softly as they are buried while a :class:`FoldItem` plays.
+
+    Made by ``world.add(f, glow=True)`` (``item.glow``). Each residue's buriedness per frame (``buried``,
+    $F \times n$, from 0 to 1) is its neighbour count (:meth:`Folding.burial`, ``radius`` Å) between the coil's typical
+    count and a core residue's, smoothed over ``blend`` frames.
+
+    Its glow is that times its hydrophobicity (``weight``, length $n$: Kyte–Doolittle from $+0.5$ up, full from
+    $+2.5$; polar residues none). Set ``opacity``, ``color``, ``radius`` (Å) between frames."""
 
     def __init__(self, world, item, color: str = "#C9C6FF", radius: float = 0.85, opacity: float = 1.0,
                  burial: float = 10.0, blend: float = 3.0):
@@ -371,12 +385,15 @@ class BurialGlow:
 
 
 class WaterCloud:
-    """A faint cloud of water particles around a :class:`FoldItem` that its chain pushes out of the core as it
-    collapses (``world.add(f, water=True)``: ``item.water``). An illustration, not solvent: ``n`` points start
-    spread through a ball around the coil (none on the chain) and are pushed away from the Cα within ``reach`` Å
-    frame by frame (no pull back: the space the chain takes stays dry), kept within the ball, with a slow drift
-    (``seed``); worked out once over the trajectory (``points`` (F, n, 3), around each frame's centre). Points
-    being pushed brighten a little. Drawn as small dots in a few depth slabs (``bins``): a few shapes a frame.
+    r"""A faint cloud of water particles around a :class:`FoldItem` that its chain pushes out of the core as it collapses.
+
+    Made by ``world.add(f, water=True)`` (``item.water``). It is an illustration, not solvent: ``n`` points start
+    spread through a ball around the coil (none on the chain) and are pushed away from the $\mathrm{C}_\alpha$ within
+    ``reach`` Å frame by frame (no pull back: the space the chain takes stays dry), kept within the ball, with a slow
+    drift (``seed``). This is worked out once over the trajectory (``points``, $F \times n \times 3$, around each
+    frame's centre).
+
+    Points being pushed brighten a little. Drawn as small dots in a few depth slabs (``bins``): a few shapes a frame.
     Set ``opacity``, ``color``, ``size`` (Å) between frames."""
 
     def __init__(self, world, item, n: int = 260, color: str = "#1EAAF3", size: float = 0.32, opacity: float = 0.5,
@@ -433,11 +450,15 @@ class WaterCloud:
 
 
 class ContactLines:
-    """The native contacts of a :class:`FoldItem` as thin lines between their Cα (``world.add(f, contacts=True)``:
-    ``item.contacts``): each fades in while the contact is formed (:meth:`Folding.contacts_held`, smoothed over
-    ``blend`` frames) and flashes brighter and wider as it is made (:meth:`Folding.contact_flash` (``tau``), the
-    pulse :func:`~splinx.chem.contact_map` flashes its cells by with ``flash=True``). Set ``opacity``, ``color``,
-    ``flash_color``, ``width`` (Å) between frames; ``only``: indices of the contacts drawn (None: all)."""
+    r"""The native contacts of a :class:`FoldItem` as thin lines that fade in as each forms and flash as it is made.
+
+    Made by ``world.add(f, contacts=True)`` (``item.contacts``). The lines run between the contacts'
+    $\mathrm{C}_\alpha$. Each fades in while the contact is formed (:meth:`Folding.contacts_held`, smoothed over
+    ``blend`` frames) and flashes brighter and wider as it is made (:meth:`Folding.contact_flash` with ``tau``, the
+    pulse by which :func:`~splinx.chem.contact_map` flashes its cells with ``flash=True``).
+
+    Set ``opacity``, ``color``, ``flash_color``, ``width`` (Å) between frames; ``only``: indices of the contacts drawn
+    (None: all)."""
 
     def __init__(self, world, item, color: str = "#1EAAF3", flash_color: str = "#ECE9FF", width: float = 0.09,
                  opacity: float = 0.7, blend: float = 2.0, tau: float = 8.0, only=None):
@@ -480,10 +501,12 @@ class ContactLines:
 
 
 class LockInGlow:
-    """A brief glow as a :class:`FoldItem` locks into its native fold (``world.add(f, lockin=True)``:
-    ``item.lockin``): at frame ``frame`` (default the end of the transition, :func:`~splinx.chem.fold_transition`)
-    the cartoon's colours flash towards ``color`` (``strength``) and a soft halo blooms over every Cα, up within
-    ``rise`` frames and fading over ``tau``. ``pulse`` (F,) is the glow per frame; set ``opacity`` between frames."""
+    r"""A brief glow as a :class:`FoldItem` locks into its native fold.
+
+    Made by ``world.add(f, lockin=True)`` (``item.lockin``). At frame ``frame`` (default the end of the transition,
+    :func:`~splinx.chem.fold_transition`) the cartoon's colours flash towards ``color`` (``strength``) and a soft halo
+    blooms over every $\mathrm{C}_\alpha$, up within ``rise`` frames and fading over ``tau``. ``pulse`` (length $F$) is
+    the glow per frame; set ``opacity`` between frames."""
 
     def __init__(self, world, item, frame: float | None = None, color: str = "#ECE9FF", strength: float = 0.45,
                  tau: float = 14.0, rise: float = 2.5, opacity: float = 1.0, halo: str = "#C9C6FF"):
@@ -514,8 +537,10 @@ NUCLEUS = ("#8FD3FA", "#1EAAF3", "#6B67EE", "#2E2B86")  # early → late: bright
 
 
 def nucleus_colors(f, stops=NUCLEUS, **kw) -> np.ndarray:
-    """(n, 3) RGB of each residue by when it settled (:meth:`Folding.settled`, ``**kw`` its options): the earliest
-    the first of ``stops`` (bright sky), the latest the last (deep violet), in between through the others, by time
+    r"""Colour each residue by when it settled into its native place, the earliest bright and the latest deep.
+
+    Returns ($n \times 3$) RGB from :meth:`Folding.settled` (``**kw`` its options): the earliest residue gets the first
+    of ``stops`` (bright sky), the latest the last (deep violet), and those in between the others, by time
     (:func:`nucleus_range`: residues settling after the fold locked in, or never, count as the latest)."""
     from .render import _from_lab, _to_lab
     s = np.asarray(f.settled(**kw), float)
@@ -539,8 +564,10 @@ def nucleus_range(f, **kw) -> tuple:
 
 
 def nucleus_reveal(f, u: float, spread: float = 0.25, **kw) -> np.ndarray:
-    """(n,) 0–1 per residue: how far it has turned to its nucleus colour at u (0 → 1) when the residues reveal in
-    the order they settled, each over ``spread`` of the way (smoothly)."""
+    """How far each residue has turned to its nucleus colour when residues reveal in the order they settled.
+
+    Returns an array of length $n$ with values from 0 to 1 at $u$ (going from 0 to 1), each residue revealing over
+    ``spread`` of the way (smoothly)."""
     s = np.asarray(f.settled(**kw), float)
     order = np.argsort(np.argsort(s, kind="stable"), kind="stable") / max(len(s) - 1, 1)  # 0 first … 1 last
     start = order * (1 - spread)
@@ -549,11 +576,13 @@ def nucleus_reveal(f, u: float, spread: float = 0.25, **kw) -> np.ndarray:
 
 
 class MDAtoms:
-    """An all-atom trajectory's side chains and ligands following its cartoon (``world.add(md, sticks=…,
-    ligands=…)``; ``item.md_atoms``): every residue's side chain (from its Cα) and every ligand a World item of its
-    own (depth-sorted with the cartoon), their aligned coordinates read once for the frames and played by the same
-    smoothing and cubic as the cartoon, so each side chain stays on its Cα. ``items`` the World items, ``atoms``
-    the topology's atom indices of each."""
+    r"""An all-atom trajectory's side chains and ligands, following its cartoon as World items.
+
+    Made by ``world.add(md, sticks=…, ligands=…)`` (``item.md_atoms``). Every residue's side chain (from its
+    $\mathrm{C}_\alpha$) and every ligand is a World item of its own (depth-sorted with the cartoon); their aligned
+    coordinates are read once for the frames and played by the same smoothing and cubic as the cartoon, so each side
+    chain stays on its $\mathrm{C}_\alpha$. ``items`` are the World items, ``atoms`` the topology's atom indices of
+    each."""
 
     def __init__(self, world, item, sticks=None, ligands=False, atom_color="palette", smooth: float = 1.0,
                  width: float = 1.3):

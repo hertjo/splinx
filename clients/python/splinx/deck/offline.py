@@ -1,12 +1,19 @@
-"""A built web deck as one self-contained HTML file: the viewer, offline, in any browser.
+"""A built web deck as one self-contained HTML file that plays offline in any browser.
+
+The web deck made by :mod:`splinx.deck.builder` is a folder of slides and videos; this module packs it, with the
+viewer, into a single file that can be sent or archived and opened without a server or a network connection.
 
     from splinx.deck.offline import offline_html
     offline_html("build/web", "build/talk.html", palette=p)
 
 Slides stay vector (SVG, gzip-compressed inside the file and unpacked by the browser); animations are the web deck's
-videos. The file is kept under ``max_mb`` (default 90 MB, below GitHub's 100 MB limit): the largest videos are
+videos.
+
+The file is kept under ``max_mb`` (default 90 MB, below GitHub's 100 MB limit): the largest videos are
 embedded re-encoded at 1440p, then 1080p, largest first, until it fits; the web deck's own videos keep their size;
-re-encodes are cached (``~/.cache/splinx/offline``). Click or the arrow keys advance; an animation waits on its first
+re-encodes are cached (``~/.cache/splinx/offline``).
+
+Click or the arrow keys advance; an animation waits on its first
 frame, plays once on the next click and holds its last frame (one marked autoplay plays on arrival and loops);
 Present (or P) goes full screen, Esc leaves. Colours come from the deck's palette; fonts are the system's unless
 ``fonts={"serif": file.woff2, "mono": file.woff2}`` gives files to embed (only fonts you may redistribute).
@@ -30,6 +37,7 @@ MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
 
 
 def cache_dir() -> str:
+    """The folder where re-encoded videos are cached, under ``SPLINX_CACHE`` or the platform's cache folder."""
     base = os.environ.get("SPLINX_CACHE")
     if not base:
         if sys.platform.startswith("win") and os.environ.get("LOCALAPPDATA"):
@@ -102,7 +110,9 @@ def _colours(p):
 
 def offline_html(src: str, out: str, palette=None, fonts: dict | None = None, max_mb: float | None = None,
                  language: str = "en", quiet: bool = False) -> str:
-    """Write the deck built in ``src`` (a folder with ``manifest.json``, its SVGs and videos) as one HTML file."""
+    """Writes the web deck built in ``src`` as one self-contained HTML file.
+
+    ``src`` is a folder with ``manifest.json``, its SVGs and videos."""
     with open(os.path.join(src, "manifest.json")) as fh:
         m = json.load(fh)
     steps = _steps(m)

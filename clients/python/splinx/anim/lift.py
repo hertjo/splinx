@@ -1,13 +1,17 @@
-"""Crossing dimensions: a flat drawing tilting up into 3D (and back), and one picture dissolving into another.
+"""Transitions that cross dimensions, such as a flat drawing tilting up into 3D or one picture dissolving into another.
+
+These two effects connect scenes that differ in kind rather than in position: a plane diagram that becomes a
+surface, or a photograph that becomes another image. Both are drawn for a progress value $t$ from 0 to 1, so they
+are animated like any other value of the timeline.
 
     sx.lift(diagram, t, tilt=58, turn=-28, heights=lambda x, y: 0.3 * f(x, y))   # t = 0: exactly the flat drawing
     sx.dissolve(photo_a, photo_b, t, x, y, w, h, style="noise")                 # t = 0: a, t = 1: b
 
-``lift`` re-projects every point of what ``diagram`` draws (a drawing function or a captured Drawing): the page is a
-plane seen from straight above at t = 0; as t grows it tips back by ``tilt`` degrees, turns by ``turn`` and gains a
-little perspective, while ``heights(x, y)`` (in pt, page coordinates) raises points out of it, so a graph of f(x, y)
-grows into its surface. Shapes are drawn far to near. ``dissolve`` blends two images (uint8 arrays) by a mask that
-sweeps from 0 to 1: noise, a wipe, a radial opening or blocky pixels, with a soft edge.
+``lift`` re-projects every point of what ``diagram`` draws (a drawing function or a captured Drawing). At $t = 0$ the
+page is a plane seen from straight above; as $t$ grows it tips back by ``tilt`` degrees, turns by ``turn`` and gains
+a little perspective, while ``heights(x, y)`` (in pt, page coordinates) raises points out of it, so the graph of
+$f(x, y)$ grows into its surface. Shapes are drawn far to near. ``dissolve`` blends two images (uint8 arrays) by a
+mask that sweeps from 0 to 1, shaped as noise, a wipe, a radial opening or blocky pixels, with a soft edge.
 """
 from __future__ import annotations
 
@@ -18,8 +22,10 @@ __all__ = ["lift", "dissolve"]
 
 def lift(drawing, t: float, tilt: float = 58.0, turn: float = -28.0, heights=None, center=None, zoom: float = 1.0,
          perspective: float = 0.25):
-    """Draw ``drawing`` lifted into 3D by ``t`` (0…1): see the module docs. ``center``: the point the plane turns
-    about (default the drawing's centre); ``zoom``: scale at t = 1; ``perspective``: how strong (0: none)."""
+    """Draw ``drawing`` lifted into 3D by the progress ``t`` from 0 to 1, as described in the module docs.
+
+    ``center`` is the point the plane turns about (default the drawing's centre), ``zoom`` the scale at $t = 1$
+    and ``perspective`` its strength (0: none)."""
     from .morphs import Item, capture, emit
     d = capture(drawing)
     items = [it for it in d.items if it.subs]
@@ -59,7 +65,7 @@ def lift(drawing, t: float, tilt: float = 58.0, turn: float = -28.0, heights=Non
 
 
 def _value_noise(h: int, w: int, cell: float, seed: int) -> np.ndarray:
-    """Smooth noise in [0, 1] on an h × w grid with features about ``cell`` pixels big."""
+    r"""Smooth noise with values in $[0, 1]$ on an $h \times w$ grid, with features about ``cell`` pixels big."""
     rng = np.random.default_rng(seed)
     gh, gw = int(np.ceil(h / cell)) + 2, int(np.ceil(w / cell)) + 2
     g = rng.random((gh, gw))
@@ -78,10 +84,11 @@ _MASKS: dict = {}
 
 def dissolve(a, b, t: float, x: float, y: float, w: float, h: float, style: str = "noise", softness: float = 0.08,
              angle: float = 0.0, cell: float | None = None, seed: int = 0):
-    """Draw image ``a`` turning into image ``b`` (uint8 arrays, RGB or RGBA; ``a`` is resized to ``b``'s size when they
-    differ) at ``t`` (0…1) in the box ``x``, ``y``, ``w``, ``h``. ``style``: "noise" (blotches), "wipe" (a straight
-    edge at ``angle`` degrees), "radial" (opening from the middle) or "pixels" (blocks); ``softness``: the edge's
-    width as a share of the sweep; ``cell``: the size of noise blotches or blocks in pixels."""
+    """Draw image ``a`` turning into image ``b`` at progress ``t`` from 0 to 1, in the box ``x``, ``y``, ``w``, ``h``.
+
+    Both images are uint8 arrays, RGB or RGBA; ``a`` is resized to ``b``'s size when they differ. ``style`` is
+    "noise" (blotches), "wipe" (a straight edge at ``angle`` degrees), "radial" (opening from the middle) or
+    "pixels" (blocks); ``softness``: the edge's width as a share of the sweep; ``cell``: the size of noise blotches or blocks in pixels."""
     from .. import draw as _draw
     B = np.asarray(b)
     A = np.asarray(a)

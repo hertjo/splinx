@@ -1,27 +1,33 @@
-"""The cartoon of a protein (the textbook picture of its fold): the backbone as a smooth spline through the Cα atoms,
-helices as flat ribbons, strands as broad arrows pointing from N to C, everything else as a thin tube::
+r"""Protein cartoons, the textbook picture of a fold, drawn as vector shapes that stay sharp in every export.
+
+The backbone is a smooth spline through the $\mathrm{C}_\alpha$ atoms, helices are flat ribbons, strands broad
+arrows pointing from N to C, and everything else a thin tube. A reader uses it through ``Protein.draw`` or by adding
+a protein to a ``World``, where the cartoon is depth-sorted with ligands and side chains; ``foldview`` builds on it
+for cartoons whose structure forms while they play::
 
     p = chem.protein("1UBQ")
-    p.draw(20, 20, 400, camera=sx.Camera(-60, 20), color="rainbow")     # chain, ss, rainbow, or f(residue) → colour
+    p.draw(20, 20, 400, camera=sx.Camera(-60, 20), color="rainbow")     # chain, ss, rainbow, or a function of the residue
     w = chem.World(); it = w.add(p, color="ss", ligands=True, sticks="byres (protein and within 4.5 of ligand)")
     it.upto = 40.5                                                      # grown from the N terminus to residue 40
 
-The spline is a Catmull–Rom curve through the Cα atoms (in strands through the Cα's neighbour averages, which
-irons out the pleat). Its ribbons are oriented by guide vectors from each residue's carbonyl (C → O) made
-perpendicular to the curve, each turned over when it points against the previous one, so a ribbon never makes a
-half twist between residues: in a helix the broad face looks outwards from the axis, in a sheet the ribbon lies in
-the sheet's plane (the C=O groups point across to the neighbouring strands). Cross-sections change smoothly between
-elements; a strand's last residue is an arrowhead. 3₁₀ helices are drawn as helices; ``helix="tube"`` draws helices
-as round tubes. A :class:`Ribbon` also takes its guides from elsewhere (``guides``: a Cα trace's, from
-:func:`~splinx.chem.foldview.ca_guides`) and blended elements (``weights`` per residue of coil, helix and strand,
-``arrow``: arrowhead strengths), for cartoons whose structure forms while they play.
+The spline is a Catmull–Rom curve through the $\mathrm{C}_\alpha$ atoms (in strands through the averages of each
+$\mathrm{C}_\alpha$'s neighbours, which irons out the pleat). Its ribbons are oriented by guide vectors from each
+residue's carbonyl ($\mathrm{C} \to \mathrm{O}$) made perpendicular to the curve, each turned over when it points
+against the previous one, so a ribbon never makes a half twist between residues: in a helix the broad face looks
+outwards from the axis, in a sheet the ribbon lies in the sheet's plane (the C=O groups point across to the
+neighbouring strands).
 
-Drawing (vector, every export): the ribbon is a closed triangle mesh, one piece per residue. Per frame its triangles
-facing away are dropped, the rest are cut along the light (N·L) into a few nested bands, and each band of each
-piece is outlined into one subpath; pieces are depth-sorted (with ligands and side chains in a World) and pieces
-that do not overlap on screen share their compound shapes, so a frame is a few shapes per group of pieces, not per
-triangle. Fewer spline samples are used when the protein is small on screen.
-"""
+Cross-sections change smoothly between elements; a strand's last residue is an arrowhead. $3_{10}$ helices are
+drawn as helices; ``helix="tube"`` draws helices as round tubes. A :class:`Ribbon` also takes its guides from
+elsewhere (``guides``: a $\mathrm{C}_\alpha$ trace's, from :func:`~splinx.chem.foldview.ca_guides`) and blended
+elements (``weights`` per residue of coil, helix and strand, ``arrow``: arrowhead strengths), for cartoons whose
+structure forms while they play.
+
+Drawing (vector, every export): the ribbon is a closed triangle mesh, one piece per residue. Per frame its
+triangles facing away are dropped, the rest are cut along the light ($N \cdot L$) into a few nested bands, and each
+band of each piece is outlined into one subpath. Pieces are depth-sorted (with ligands and side chains in a World)
+and pieces that do not overlap on screen share their compound shapes, so a frame is a few shapes per group of
+pieces, not per triangle. Fewer spline samples are used when the protein is small on screen."""
 from __future__ import annotations
 
 import numpy as np
@@ -53,10 +59,12 @@ _RIM = (0.22, 0.5)  # (facing below, opacity of the background colour): a dark r
 
 
 def cartoon_colors(p, color="ss") -> np.ndarray:
-    """(n_residues, 3) RGB of the residues: ``color`` "ss" (helix blue, strand lavender, coil pale; a dict
-    {"H": …, "E": …, "C": …} overrides), "chain", "rainbow" (N → C, blues to violet, over each chain), one
-    colour for all, "hydropathy" (Kyte–Doolittle: polar residues sky, hydrophobic ones violet, blended in
-    between), or a function of the residue index (``p.res_num[k]``, ``p.ss[k]`` …) giving a colour."""
+    r"""Give each residue of a protein its cartoon colour, as an array of RGB rows.
+
+    Returns ($n_\mathrm{res} \times 3$) RGB. ``color`` is "ss" (helix blue, strand lavender, coil pale; a dict
+    {"H": …, "E": …, "C": …} overrides), "chain", "rainbow" (N to C, blues to violet, over each chain), one colour for
+    all, "hydropathy" (Kyte–Doolittle: polar residues sky, hydrophobic ones violet, blended in between), or a function
+    of the residue index (``p.res_num[k]``, ``p.ss[k]`` …) giving a colour."""
     n = len(p)
     if isinstance(color, str) and color == "hydropathy":
         return hydropathy_colors(p.hydropathy())
@@ -86,7 +94,9 @@ def cartoon_colors(p, color="ss") -> np.ndarray:
 
 
 def hydropathy_colors(h, polar: str = SKY, hydrophobic: str = VIOLET) -> np.ndarray:
-    """(n, 3) RGB for Kyte–Doolittle hydropathies ``h``: −2 and below ``polar``, +2 and above ``hydrophobic``,
+    r"""Map Kyte–Doolittle hydropathies to colours, polar residues one colour and hydrophobic ones another.
+
+    Returns ($n \times 3$) RGB for the hydropathies ``h``: $h \le -2$ is ``polar``, $h \ge 2$ is ``hydrophobic``,
     blended (OKLab) in between."""
     from .render import _from_lab, _to_lab
     u = np.clip((np.asarray(h, float).reshape(-1) + 2.0) / 4.0, 0.0, 1.0)[:, None]
@@ -96,7 +106,7 @@ def hydropathy_colors(h, polar: str = SKY, hydrophobic: str = VIOLET) -> np.ndar
 
 # ---------------------------------------------------------------- geometry
 def _catmull(P, t):
-    """Positions and derivatives of the Catmull–Rom curve through P (R, 3) at parameters t (residue units)."""
+    r"""Positions and derivatives of the Catmull–Rom curve through $P$ ($R \times 3$) at parameters $t$ (residue units)."""
     R = len(P)
     Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
     i = np.clip(np.floor(t).astype(int), 0, R - 2)
@@ -456,14 +466,18 @@ def _loops(A, B, xy_cols=(0, 1), pid_col=5, tol: float = 1.0, min_area: float = 
 
 # ---------------------------------------------------------------- in a World
 class ProteinItem:
-    """A :class:`~splinx.chem.Protein` in a :class:`~splinx.chem.World` (``world.add(p)``): its cartoon, depth-sorted
-    with the atoms of its ligands and side chains (``ligand_items``, ``stick_items``: World items that follow it).
+    r"""A :class:`~splinx.chem.Protein` placed in a :class:`~splinx.chem.World`, drawn as its cartoon with ligands and side chains.
+
+    Made by ``world.add(p)``. The cartoon is depth-sorted with the atoms of its ligands and side chains
+    (``ligand_items``, ``stick_items``: World items that follow it).
+
     Change ``at``, ``turn`` (about ``pivot``), ``scale``, ``opacity`` per frame like an item; ``upto``: the cartoon
-    grown from the N terminus to this residue (an index, fractional: a part of it; None: all); ``colors`` (n, 3)
-    RGB per residue; ``detail`` "auto" (fewer samples when small on screen) or "full"; ``highlight_strength``
-    (0–1, default 1): how far the highlighted residues have turned to the highlight colour (from the colours they
-    had under it) and how much of their highlighted side chains is there; set it per frame to fade or pulse a
-    highlight (it writes those residues' entries of ``colors``)."""
+    grown from the N terminus to this residue (an index, fractional: a part of it; None: all); ``colors``
+    ($n \times 3$) RGB per residue; ``detail`` "auto" (fewer samples when small on screen) or "full".
+
+    ``highlight_strength`` (0 to 1, default 1) is how far the highlighted residues have turned to the highlight colour
+    (from the colours they had under it) and how much of their highlighted side chains is there; set it per frame to
+    fade or pulse a highlight (it writes those residues' entries of ``colors``)."""
 
     def __init__(self, p, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color="ss", helix="ribbon",
                  detail="auto", highlight=None, highlight_color=FROST):
@@ -509,7 +523,7 @@ class ProteinItem:
             it.vis = self.vis * getattr(it, "share", 1.0)
 
     def transform(self):
-        """(R, t, s): world = local @ R.T × s + t."""
+        r"""$(R, t, s)$ with world $= s \, (\mathrm{local}\, R^\top) + t$."""
         R, s = self.turn, self.scale
         return R, self.pivot * s + self.at - (self.pivot @ R.T) * s, s
 

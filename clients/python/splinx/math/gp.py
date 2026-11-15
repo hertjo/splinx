@@ -1,15 +1,21 @@
-"""Geometry processing on triangle meshes: the operators of discrete differential geometry and the algorithms built
-on them, computed (not just drawn): the cotan Laplacian and mass, gradient and divergence, sparse solves and
-eigenmodes, heat-method geodesic distance and more.
+r"""Geometry processing on triangle meshes, with discrete differential operators and the algorithms built on them.
+
+This module computes, rather than only draws, the standard tools for analysis on a surface given as a triangle
+mesh: the cotan Laplacian and the lumped mass, gradient and divergence, sparse solves and eigenmodes, geodesic
+distance by the heat method, mean curvature flow and conformal flattening, and smooth direction fields with their
+singularities. Use it to colour a scanned surface by distance, to show its vibration modes, or to comb it with a
+field of crosses; the meshes themselves come from :mod:`splinx.math.mesh`.
 
     L, M = gp.laplacian(V, F), gp.mass(V, F)       # L positive semidefinite (sparse), M lumped (a vector)
     d = gp.geodesic_distance(V, F, source=0)        # the heat method: distance along the surface
-    lam, phi = gp.eigenmodes(V, F, 50)              # manifold harmonics: L φ = λ M φ
+    lam, phi = gp.eigenmodes(V, F, 50)              # manifold harmonics: eigenvalues and eigenvectors
 
-Solves and eigenmodes run in the native helper (sparse Cholesky, shift-invert Lanczos) when it's there, and in numpy
-otherwise (preconditioned conjugate gradients; a dense eigensolver for small meshes), so results never depend on it;
-only speed does. Conventions as in Crane's notes: L = ½ Σ (cot α + cot β) on edges, so ⟨u, L u⟩ = ∫ |∇u|².
-"""
+Solves and eigenmodes run in the native helper (sparse Cholesky, shift-invert Lanczos) when it is available, and
+in numpy otherwise (preconditioned conjugate gradients; a dense eigensolver for small meshes), so results never
+depend on it; only speed does. Conventions follow Crane's notes on discrete differential geometry: the Laplacian
+carries the weight $\tfrac12 (\cot \alpha + \cot \beta)$ on each edge, so that
+
+$$\langle u, L u \rangle = \int \lvert \nabla u \rvert^2.$$"""
 from __future__ import annotations
 
 import numpy as np
@@ -25,7 +31,10 @@ __all__ = ["Sparse", "laplacian", "mass", "gradient", "divergence", "solve", "ei
 
 # ---------------------------------------------------------------- a small sparse matrix
 class Sparse:
-    """A sparse n × n matrix in coordinate form, duplicates summed: ``rows``, ``cols``, ``vals``."""
+    r"""A sparse square matrix in coordinate form, with duplicate entries summed.
+
+    An $n \times n$ matrix stored as ``rows``, ``cols`` and ``vals``. It supports products with vectors and matrices
+    (``A @ x``), sums, scalar multiples, the diagonal, the lower triangle and a dense copy."""
 
     def __init__(self, n, rows, cols, vals):
         rows, cols, vals = np.asarray(rows, np.int64), np.asarray(cols, np.int64), np.asarray(vals, float)
@@ -60,7 +69,9 @@ class Sparse:
         return np.bincount(self.rows[on], self.vals[on], minlength=self.n)
 
     def lower(self):
-        """The lower triangle (rows ≥ cols), as the native solver takes it."""
+        """The lower triangle of the matrix, as the native solver takes it.
+
+        Keeps the entries with row index at least the column index."""
         keep = self.rows >= self.cols
         return self.rows[keep], self.cols[keep], self.vals[keep]
 
@@ -72,7 +83,7 @@ class Sparse:
 
 # ---------------------------------------------------------------- operators
 def _cotangents(V, F):
-    """The cotangent of each triangle's angle at each corner (m × 3), and its doubled area (m)."""
+    """The cotangent of each triangle's angle at each corner, $(m, 3)$, and each triangle's doubled area, $(m,)$."""
     V, F = np.asarray(V, float), np.asarray(F)
     P = V[F]                                              # m × 3 × 3
     out = np.empty((len(F), 3))
@@ -85,7 +96,13 @@ def _cotangents(V, F):
 
 
 def laplacian(V, F) -> Sparse:
-    """The cotan Laplacian, positive semidefinite: L_ij = −½ (cot α_ij + cot β_ij), L_ii = −Σ_j L_ij."""
+    r"""The cotan Laplacian of a triangle mesh, a positive semidefinite sparse matrix.
+
+    Its entries are
+
+    $$L_{ij} = -\tfrac12 (\cot \alpha_{ij} + \cot \beta_{ij}), \qquad L_{ii} = -\sum_{j \ne i} L_{ij},$$
+
+    where $\alpha_{ij}$ and $\beta_{ij}$ are the angles opposite the edge $ij$."""
     F = np.asarray(F)
     cot, _ = _cotangents(V, F)
     rows, cols, vals = [], [], []
@@ -99,21 +116,29 @@ def laplacian(V, F) -> Sparse:
 
 
 def mass(V, F) -> np.ndarray:
-    """Lumped (barycentric) vertex areas: a third of each incident triangle's area."""
+    """The lumped vertex areas of a mesh, a third of the area of each incident triangle.
+
+    Returns the diagonal of the barycentric mass matrix $M$ as a vector."""
     F = np.asarray(F)
     _, area2 = _cotangents(V, F)
     return np.bincount(F.ravel(), np.repeat(area2 / 6.0, 3), minlength=len(V))
 
 
 def edge_length(V, F) -> float:
-    """The mean edge length."""
+    """The mean edge length of a mesh."""
     V, F = np.asarray(V, float), np.asarray(F)
     e = np.concatenate([V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 1]], V[F[:, 0]] - V[F[:, 2]]])
     return float(np.linalg.norm(e, axis=1).mean())
 
 
 def gradient(V, F, u) -> np.ndarray:
-    """The gradient of a vertex function u, constant on each face (m × 3): (1 / 2A) Σ u_i (N × e_i)."""
+    r"""The gradient of a function on the vertices, constant on each face.
+
+    For a vertex function $u$ it returns, on each face of area $A$ and unit normal $N$,
+
+    $$\nabla u = \frac{1}{2A} \sum_i u_i\, (N \times e_i),$$
+
+    where $e_i$ is the edge opposite corner $i$, taken anticlockwise. The result has shape $(m, 3)$."""
     V, F, u = np.asarray(V, float), np.asarray(F), np.asarray(u, float)
     P = V[F]
     N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
@@ -127,8 +152,14 @@ def gradient(V, F, u) -> np.ndarray:
 
 
 def divergence(V, F, X) -> np.ndarray:
-    """The integrated divergence at each vertex of a face vector field X (m × 3):
-    ½ Σ_faces (cot θ₁ ⟨e₁, X⟩ + cot θ₂ ⟨e₂, X⟩), e₁, e₂ the face's edges leaving the vertex."""
+    r"""The integrated divergence at each vertex of a vector field given on the faces.
+
+    For a face field $X$ of shape $(m, 3)$ it returns, at each vertex,
+
+    $$\nabla \cdot X = \tfrac12 \sum_{\text{faces}} \bigl(\cot \theta_1 \langle e_1, X \rangle +
+    \cot \theta_2 \langle e_2, X \rangle\bigr),$$
+
+    where $e_1, e_2$ are the face's edges leaving the vertex and $\theta_1, \theta_2$ the angles opposite them."""
     V, F, X = np.asarray(V, float), np.asarray(F), np.asarray(X, float)
     cot, _ = _cotangents(V, F)
     P = V[F]
@@ -143,7 +174,7 @@ def divergence(V, F, X) -> np.ndarray:
 
 # ---------------------------------------------------------------- solving
 def _cg(A: Sparse, b, tol=1e-10, iters=20_000):
-    """Jacobi-preconditioned conjugate gradients (the fallback for A x = b)."""
+    """Solve $A x = b$ by Jacobi-preconditioned conjugate gradients, the fallback without the native helper."""
     d = np.maximum(np.abs(A.diag()), 1e-30)
     x = np.zeros_like(b)
     r = b - A @ x
@@ -166,7 +197,9 @@ def _cg(A: Sparse, b, tol=1e-10, iters=20_000):
 
 
 def solve(A: Sparse, b):
-    """x with A x = b, A sparse symmetric positive definite; b (n,) or (n, k)."""
+    """Solve a sparse symmetric positive definite system.
+
+    Returns $x$ with $A x = b$, for ``b`` of shape $(n,)$ or $(n, k)$."""
     b = np.asarray(b, float)
     x = native.sparse_solve(A.n, *A.lower(), b)
     if x is not None:
@@ -177,8 +210,11 @@ def solve(A: Sparse, b):
 
 
 def eigenmodes(V, F, k: int = 32, L: Sparse | None = None, M=None):
-    """The k smallest eigenpairs of L φ = λ M φ (manifold harmonics): λ ascending (λ₀ ≈ 0, the constant) and φ (n × k),
-    M-orthonormal. Native shift-invert Lanczos; a dense solve for small meshes without the helper."""
+    r"""The lowest vibration modes of a surface, the manifold harmonics.
+
+    Returns the $k$ smallest eigenpairs of $L \phi = \lambda M \phi$: the eigenvalues $\lambda$ in ascending order
+    ($\lambda_0 \approx 0$, the constant) and the eigenvectors $\phi$ as an $(n, k)$ array, $M$-orthonormal. Uses the
+    native shift-invert Lanczos solver, and a dense solve for small meshes without the helper."""
     L = laplacian(V, F) if L is None else L
     M = mass(V, F) if M is None else np.asarray(M, float)
     n = L.n
@@ -197,9 +233,12 @@ def eigenmodes(V, F, k: int = 32, L: Sparse | None = None, M=None):
 
 # ---------------------------------------------------------------- the heat method
 class HeatMethod:
-    """Geodesic distance by the heat method (Crane, Weischedel & Wardetzky 2013): diffuse heat from the source for a
-    short time t, take the direction it flows (the normalised gradient, reversed), and find the function whose
-    gradient fits those directions best (a Poisson problem). Factor once (``prepare``), query many sources."""
+    """Geodesic distance on a mesh by the heat method of Crane, Weischedel and Wardetzky (2013).
+
+    Heat is diffused from the source for a short time $t$; the direction in which it flows, the normalised gradient
+    reversed, is the direction in which distance increases; and the distance is the function whose gradient fits
+    those directions best, a Poisson problem. The operators are built once in the constructor, so one instance answers
+    queries for many sources."""
 
     def __init__(self, V, F, t: float | None = None):
         self.V, self.F = np.asarray(V, float), np.asarray(F)
@@ -210,17 +249,25 @@ class HeatMethod:
         self.poisson_op = self.L + Sparse.diagonal(self.M) * 1e-8 * float(self.L.diag().mean() / self.M.mean())
 
     def heat(self, sources) -> np.ndarray:
-        """u = (M + t L)⁻¹ δ: heat after time t from the source vertices."""
+        r"""The heat that has spread from the source vertices after the diffusion time.
+
+        Returns $u = (M + t L)^{-1} \delta$, with $\delta$ equal to 1 at the sources and 0 elsewhere."""
         d = np.zeros(len(self.V))
         d[np.atleast_1d(sources)] = 1.0
         return solve(self.heat_op, d)
 
     def directions(self, u) -> np.ndarray:
-        """X = −∇u / |∇u| on each face: where distance increases."""
+        r"""The unit directions in which distance increases, one per face.
+
+        Returns $X = -\nabla u / \lvert \nabla u \rvert$ on each face."""
         g = gradient(self.V, self.F, u)
         return -g / np.maximum(np.linalg.norm(g, axis=1), 1e-30)[:, None]
 
     def distance(self, sources) -> np.ndarray:
+        r"""The geodesic distance from the source vertices to every vertex.
+
+        Solves the Poisson problem $\Delta \phi = \nabla \cdot X$ for the heat directions $X$ and shifts $\phi$ to
+        zero at the sources."""
         u = self.heat(sources)
         X = self.directions(u)
         phi = solve(self.poisson_op, -divergence(self.V, self.F, X))
@@ -228,16 +275,17 @@ class HeatMethod:
 
 
 def heat_method(V, F, t: float | None = None) -> HeatMethod:
+    """Build a :class:`HeatMethod` for a mesh, to query distances from many sources."""
     return HeatMethod(V, F, t)
 
 
 def geodesic_distance(V, F, source=0, t: float | None = None) -> np.ndarray:
-    """Distance along the surface from the source vertex (or vertices) to every vertex: the heat method."""
+    """The distance along the surface from the source vertex or vertices to every vertex, by the heat method."""
     return HeatMethod(V, F, t).distance(source)
 
 
 def neighbours(F, n: int) -> list:
-    """Each vertex's neighbours (by an edge)."""
+    """The neighbours of each vertex, the vertices joined to it by an edge."""
     F = np.asarray(F)
     E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     E = np.unique(np.sort(E, 1), axis=0)
@@ -249,8 +297,10 @@ def neighbours(F, n: int) -> list:
 
 
 def geodesic_path(V, F, distance, start: int, smooth: int = 12, nbrs=None) -> np.ndarray:
-    """The path from ``start`` down the distance to its source: steepest descent over the mesh's edges, then smoothed
-    (each point pulled to its neighbours' midpoint and back onto the nearest vertex's tangent plane), as points (k, 3)."""
+    """A path along the surface from a vertex down the distance to its source.
+
+    The path from ``start`` follows steepest descent over the mesh's edges and is then smoothed: each point is pulled
+    towards its neighbours' midpoint and back onto the nearest vertex's tangent plane. Returns points $(k, 3)$."""
     V, d = np.asarray(V, float), np.asarray(distance, float)
     nbrs = neighbours(F, len(V)) if nbrs is None else nbrs
     path, v = [start], start
@@ -283,10 +333,16 @@ def _vertex_normals(V, F):
 
 
 def mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal: bool = True, keep: int | None = None):
-    """Mean curvature flow, implicit: each step (M_t + h L) V' = M_t V. ``conformal`` (Kazhdan, Solomon & Ben-Chen
-    2012): L stays the first shape's, only the mass follows, so the flow doesn't pinch and a genus-0 surface relaxes
-    to a round sphere, mapped to it conformally. Each step is centred and rescaled to the first surface area. Returns
-    the snapshots (steps + 1 of them, the first the input; ``keep``: that many, evenly spaced)."""
+    r"""Implicit mean curvature flow of a mesh, returning snapshots of the shape as it relaxes.
+
+    Each step solves
+
+    $$(M_t + h L)\, V' = M_t V.$$
+
+    With ``conformal`` (Kazhdan, Solomon and Ben-Chen 2012) $L$ stays that of the first shape and only the mass
+    follows, so the flow does not pinch: a genus-0 surface relaxes to a round sphere and is mapped to it conformally.
+    Each step is centred and rescaled to the first surface's area. Returns the snapshots, $\mathit{steps} + 1$ of
+    them with the input first; ``keep`` keeps that many, evenly spaced."""
     V0, F = np.asarray(V, float), np.asarray(F)
     L = laplacian(V0, F)
     area0 = mass(V0, F).sum()
@@ -308,7 +364,7 @@ def mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal
 
 
 def sphere_coordinates(X) -> np.ndarray:
-    """Points on (about) a sphere as (longitude, latitude) in radians, about its centre."""
+    """The longitude and latitude, in radians, of points on or near a sphere, about its centre."""
     X = np.asarray(X, float)
     D = X - fit_sphere(X)[0]
     D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-30)
@@ -316,8 +372,10 @@ def sphere_coordinates(X) -> np.ndarray:
 
 
 def fit_sphere(X):
-    """The sphere through points (least squares, |x|² = 2 c·x + d): its centre and radius. Not the points' mean,
-    which leans towards where they crowd."""
+    r"""The sphere that best fits a set of points, as its centre and radius.
+
+    Fitted by least squares to $\lvert x \rvert^2 = 2\, c \cdot x + d$. The centre is not the points' mean, which
+    leans towards where they crowd."""
     X = np.asarray(X, float)
     A = np.c_[2 * X, np.ones(len(X))]
     sol, *_ = np.linalg.lstsq(A, (X * X).sum(1), rcond=None)
@@ -326,7 +384,9 @@ def fit_sphere(X):
 
 
 def checkerboard(uv, cells=(16, 8), colors=((236, 233, 255), (59, 57, 144))) -> np.ndarray:
-    """Per-point colours (n, 3) of a checkerboard on (longitude, latitude): ``cells`` squares round and up."""
+    """Per-point colours of a checkerboard laid out on longitude and latitude.
+
+    Returns $(n, 3)$ colours; ``cells`` gives the number of squares round and up."""
     uv = np.asarray(uv, float)
     a = np.floor((uv[:, 0] + np.pi) / (2 * np.pi) * cells[0]).astype(int)
     b = np.floor((uv[:, 1] + np.pi / 2) / np.pi * cells[1]).astype(int)
@@ -335,8 +395,10 @@ def checkerboard(uv, cells=(16, 8), colors=((236, 233, 255), (59, 57, 144))) -> 
 
 
 def fill_holes(V, F):
-    """The mesh with every hole closed: each boundary loop fanned to a new vertex at its centroid, the new triangles
-    turning the same way as their neighbours. Returns (V, F, n) with the first n vertices the originals."""
+    """Close every hole of a mesh by fanning each boundary loop to a new vertex at its centroid.
+
+    The new triangles turn the same way as their neighbours. Returns ``(V, F, n)``, with the first $n$ vertices the
+    original ones."""
     V, F = np.asarray(V, float), np.asarray(F)
     half = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])       # directed, as the faces go round
     key = np.sort(half, 1)
@@ -365,8 +427,10 @@ def fill_holes(V, F):
 
 
 def stereographic(X, pole=None) -> np.ndarray:
-    """Points on (about) a sphere projected to the plane from the ``pole`` (a unit direction; default the point
-    farthest from where the points crowd), conformally: (n, 2), the sphere's unit radius as unit length."""
+    """Project points on or near a sphere conformally to the plane from a chosen pole.
+
+    The ``pole`` is a unit direction; by default it is the point farthest from where the points crowd. Returns
+    $(n, 2)$ coordinates, with the sphere's unit radius as unit length."""
     X = np.asarray(X, float)
     c, _ = fit_sphere(X)
     D = X - c
@@ -385,14 +449,18 @@ def stereographic(X, pole=None) -> np.ndarray:
 
 
 def conformal_flatten(V, F, steps: int = 24, snaps=None):
-    """The whole closed genus-0 surface onto the plane, angles kept: conformalized mean curvature flow to a sphere,
-    then a stereographic projection from the point farthest from where the surface crowds. (n, 2)."""
+    """Flatten a closed genus-0 surface onto the plane, keeping angles.
+
+    Conformalised mean curvature flow carries the surface to a sphere, which is then projected stereographically from
+    the point farthest from where the surface crowds. Returns $(n, 2)$ coordinates."""
     S = mean_curvature_flow(V, F, steps=steps) if snaps is None else snaps
     return stereographic(S[-1])
 
 
 def angle_distortion(V, F, uv) -> np.ndarray:
-    """Per triangle, the largest change of an angle (radians) from the surface to its flattening: 0 is conformal."""
+    """The largest change of an angle in each triangle from the surface to its flattening, in radians.
+
+    A value of $0$ means the triangle is mapped conformally."""
     V, F = np.asarray(V, float), np.asarray(F)
     U = np.c_[np.asarray(uv, float), np.zeros(len(uv))]
 
@@ -409,7 +477,9 @@ def angle_distortion(V, F, uv) -> np.ndarray:
 
 # ---------------------------------------------------------------- direction fields
 def tangent_frames(V, F):
-    """Per vertex an orthonormal tangent frame (e1, e2) and the normal N, e1 along the first edge out of it."""
+    """An orthonormal tangent frame and the normal at every vertex.
+
+    Returns $(e_1, e_2, N)$ per vertex, with $e_1$ along the first edge out of the vertex."""
     V, F = np.asarray(V, float), np.asarray(F)
     N = _vertex_normals(V, F)
     first = np.full(len(V), -1)
@@ -424,8 +494,9 @@ def tangent_frames(V, F):
 
 
 def _edge_angles(V, F, e1, e2, N):
-    """For each directed edge i → j of the mesh (once per undirected edge, both ways): the edge's angle in i's frame
-    and in j's frame, and its cotan weight."""
+    r"""For each directed edge of the mesh, its angle in the frames at both ends and its cotan weight.
+
+    Each undirected edge $i \to j$ is listed once, with the edge's angle in the frame of $i$ and in that of $j$."""
     L = laplacian(V, F)
     off = L.rows < L.cols
     i, j, w = L.rows[off], L.cols[off], -L.vals[off]
@@ -438,9 +509,11 @@ def _edge_angles(V, F, e1, e2, N):
 
 
 class DirectionField:
-    """A smooth field of n-directions (n = 1 vectors, 2 lines, 4 crosses) on a mesh, one per vertex: ``angle`` in the
-    vertex's tangent frame, ``vectors`` (n_vertices × n × 3) its directions in space, ``energy`` (the eigenvalue),
-    ``surface`` the vertices it was solved on (a smoothed copy when asked for)."""
+    r"""A smooth field of ``n``-directions on a mesh, one per vertex, as returned by :func:`direction_field`.
+
+    With $n = 1$ the directions are vectors, with $n = 2$ lines and with $n = 4$ crosses. ``angle`` holds each
+    direction in the vertex's tangent frame, ``vectors`` $(n_{\text{vertices}}, n, 3)$ its directions in space,
+    ``energy`` the eigenvalue, and ``surface`` the vertices it was solved on (a smoothed copy when asked for)."""
 
     def __init__(self, V, F, n, z, frames, energy):
         self.n, self.z, self.energy = n, z, energy
@@ -455,13 +528,16 @@ class DirectionField:
 
     @property
     def direction(self):
-        """The first of each vertex's n directions (n_vertices × 3)."""
+        r"""The first of the ``n`` directions at each vertex.
+
+        Returns an array $(n_{\text{vertices}}, 3)$."""
         return self.vectors[:, 0]
 
 
 def smooth(V, F, steps: int = 3, h: float | None = None) -> np.ndarray:
-    """The surface lightly smoothed (implicit steps (M + h L) V' = M V, the connectivity kept): scans' fine noise
-    gone, the shape kept. ``h`` defaults to a few edge lengths squared."""
+    r"""Lightly smooth a surface, removing the fine noise of a scan while keeping its shape and connectivity.
+
+    Takes implicit steps $(M + h L)\, V' = M V$; ``h`` defaults to a few edge lengths squared."""
     X, F = np.asarray(V, float), np.asarray(F)
     h = 4 * edge_length(X, F) ** 2 if h is None else h
     L = laplacian(X, F)
@@ -472,12 +548,14 @@ def smooth(V, F, steps: int = 3, h: float | None = None) -> np.ndarray:
 
 
 def direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField:
-    """The smoothest field of n-directions on the surface (Knöppel, Crane, Pinkall & Schröder 2013, "Globally
-    Optimal Direction Fields"): the eigenvector of the smallest eigenvalue of the connection Laplacian, whose
-    off-diagonal entries carry the discrete parallel transport e^{i n ρ_ij} across each edge. Complex Hermitian,
-    solved as its real symmetric double. ``smooth_steps``: work on a lightly smoothed copy (:func:`smooth`; for
-    noisy scans, whose bumps otherwise seed spurious singularities); the directions are then laid on the given
-    surface's tangent planes."""
+    r"""The smoothest field of ``n``-directions on a surface, by Knöppel, Crane, Pinkall and Schröder (2013).
+
+    Following "Globally Optimal Direction Fields", the field is the eigenvector of the smallest eigenvalue of the
+    connection Laplacian, whose off-diagonal entries carry the discrete parallel transport $e^{i n \rho_{ij}}$ across
+    each edge. The matrix is complex Hermitian and is solved as its real symmetric double.
+
+    ``smooth_steps`` works on a lightly smoothed copy (:func:`smooth`), for noisy scans whose bumps would otherwise
+    seed spurious singularities; the directions are then laid on the given surface's tangent planes."""
     V, F = np.asarray(V, float), np.asarray(F)
     if smooth_steps:
         fld = direction_field(smooth(V, F, smooth_steps), F, n)
@@ -509,7 +587,7 @@ def direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField:
 
 
 def _vertex_faces(F, n):
-    """Each vertex's triangles, padded (repeating its first) into an (n, width) array."""
+    r"""The triangles of each vertex, padded by repeating the first into an array $(n, \mathit{width})$."""
     F = np.asarray(F)
     vf = [[] for _ in range(n)]
     for f, tri in enumerate(F):
@@ -520,8 +598,11 @@ def _vertex_faces(F, n):
 
 
 def locate(V, F, P, near, VF=None):
-    """Points P (k, 3) on (or by) the surface, each pinned to one of its nearest vertex ``near``'s triangles: returns
-    (triangle, barycentric (k, 3)). :func:`on_surface` puts them back on any shape with the same triangles."""
+    """Pin points on or near a surface to its triangles, so that they can follow the surface as it moves.
+
+    Each of the points ``P`` $(k, 3)$ is pinned to one of the triangles of its nearest vertex ``near``. Returns
+    (triangle, barycentric coordinates $(k, 3)$); :func:`on_surface` puts them back on any shape with the same
+    triangles."""
     V, F, P = np.asarray(V, float), np.asarray(F), np.asarray(P, float)
     VF = _vertex_faces(F, len(V)) if VF is None else VF
     T = VF[near]                                                   # (k, w) candidate triangles
@@ -539,18 +620,21 @@ def locate(V, F, P, near, VF=None):
 
 
 def on_surface(X, F, anchor):
-    """Pinned points (:func:`locate`) on the shape X (same triangles, any positions: a flow's snapshot, a
-    flattening …)."""
+    """Place pinned points back on a shape with the same triangles, such as a flow's snapshot or a flattening.
+
+    The ``anchor`` comes from :func:`locate`; ``X`` holds the new vertex positions."""
     tri, bary = anchor
     return (np.asarray(X)[np.asarray(F)[tri]] * bary[..., None]).sum(-2)
 
 
 def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, step: float | None = None,
                 seed: int = 0, anchors: bool = False) -> list:
-    """Curves traced along the field from ``count`` seeds spread by area (each both ways): each step moves along the
-    nearest vertex's direction closest to the heading (n > 1: any of its n), then back onto that vertex's tangent
-    plane. A curve stops where the field turns sharply (at singularities). Returns arrays (k, 3); ``anchors``: also
-    each curve's points pinned to the triangles (:func:`locate`), to carry it along as the surface moves."""
+    """Trace curves along a direction field from seeds spread over the surface by area.
+
+    From each of ``count`` seeds a curve is traced both ways. Each step moves along the nearest vertex's direction
+    closest to the heading (for $n > 1$, any of its $n$ directions) and then back onto that vertex's tangent plane. A
+    curve stops where the field turns sharply, at singularities. Returns arrays $(k, 3)$; with ``anchors``, also each
+    curve's points pinned to the triangles (:func:`locate`), to carry it along as the surface moves."""
     V, F = np.asarray(V, float), np.asarray(F)
     step = 0.6 * edge_length(V, F) if step is None else step
     nb = neighbours(F, len(V))
@@ -605,8 +689,10 @@ def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, 
 
 
 def singularities(field: DirectionField):
-    """The field's singular triangles and their indices (multiples of 1/n): the turning of the field round each
-    triangle, transported, over 2π. Their sum is the Euler characteristic (Poincaré–Hopf)."""
+    r"""The singular triangles of a direction field and their indices.
+
+    The index of a triangle is the turning of the field round it, transported, divided by $2\pi$; it is a multiple
+    of $1/n$. The indices sum to the Euler characteristic, by the Poincaré–Hopf theorem."""
     V, F = field.surface, field.F
     e1, e2, N = tangent_frames(V, F)
     n = field.n

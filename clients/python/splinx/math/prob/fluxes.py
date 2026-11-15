@@ -1,14 +1,18 @@
-"""Beckmann fluxes on graphs, drawn: edge widths by flux, chevrons for its direction, sources and sinks, mass
-packets travelling the routes.
+r"""Drawing Beckmann fluxes on graphs, with edge widths by flux, direction chevrons and travelling mass packets.
+
+This module draws the results of :func:`beckmann` from :mod:`graphs`. Edges carrying flux are drawn with widths in
+proportion to the flux and a chevron for its direction, sources and sinks as discs sized by their mass, and small
+packets of mass can travel the routes of the plan. It is meant for explaining transport on networks step by step.
 
     res = sp.beckmann(G, mu, nu)
-    flow = sp.BeckmannFlow(P, res)              # widths ∝ |J| in ≤ 6 classes, chevrons, sources sky, sinks violet
+    flow = sp.BeckmannFlow(P, res)              # widths in proportion to the flux in up to 6 classes, chevrons,
+                                                # sources sky, sinks violet
     sx.add(flow); sx.play(flow.grow())          # the flux fades in, widths growing
     packets = sp.MassPackets(P, res)            # dots moving along the routes (speed by length, size by mass)
     sx.add(packets); sx.play(packets.run(2), duration=6, ease="linear")
 
-``flow.readout(x, y)`` draws the check: max |div J − (μ − ν)| and Σ w|J| = W₁.
-"""
+``flow.readout(x, y)`` draws the check: the conservation error
+$\max \lvert \operatorname{div} J - (\mu - \nu) \rvert$ and the cost $\sum_e w_e \lvert J_e \rvert = W_1$."""
 from __future__ import annotations
 
 import numpy as np
@@ -26,10 +30,14 @@ def _pt(P, Z):
 
 
 class BeckmannFlow:
-    """A Beckmann flux on the plot ``P``: the graph's edges faint, the edges carrying flux with width ∝ |J| (up to
-    ``max_width`` pt; ≤ ``classes`` width classes, one path each) and a chevron at each one's middle pointing along
-    the flow; sources (μ − ν > 0) as sky discs and sinks as violet discs, area ∝ |μ − ν|. ``shown`` (a Value 0 … 1)
-    grows the widths in; ``color``: the flux (default lilac)."""
+    r"""A Beckmann flux drawn on a plot, with widths by flux, chevrons for direction, and sources and sinks.
+
+    On the plot ``P`` the graph's edges are drawn faintly and the edges carrying flux with width proportional to
+    $\lvert J_e \rvert$ (up to ``max_width`` pt, in at most ``classes`` width classes, one path each), with a
+    chevron at each one's middle pointing along the flow. Sources ($\mu - \nu > 0$) are sky discs and sinks violet
+    discs, with area proportional to $\lvert \mu - \nu \rvert$.
+
+    ``shown`` (a Value from 0 to 1) grows the widths in; ``color`` is the flux colour (default lilac)."""
 
     def __init__(self, P, res, classes: int = 6, max_width: float = 6.0, color=None, nodes: bool = True,
                  graph: bool = True, chevrons: bool = True, node_scale: float = 9.0, tol: float = 1e-9):
@@ -50,6 +58,7 @@ class BeckmannFlow:
         self.__name__ = "BeckmannFlow"
 
     def grow(self, to: float = 1.0, ease=None) -> Animation:
+        """Animate ``shown`` to ``to``, growing the flux widths in."""
         return self.shown.to(float(to), ease)
 
     def __call__(self):
@@ -93,7 +102,7 @@ class BeckmannFlow:
                     _draw.dots(Q[k], max(float(rr), 1.2), colr)
 
     def readout(self, x: float, y: float, size: float = 10.0):
-        """A drawing function: the conservation check and the cost."""
+        """A drawing function that writes the conservation check and the cost at (x, y)."""
         def draw():
             t = T()
             err = self.res.conservation_error()
@@ -109,10 +118,12 @@ class BeckmannFlow:
 
 
 class MassPackets:
-    """Packets of mass travelling the routes of a Beckmann solution on the plot ``P``: ``per_route`` packets per
-    route (the heaviest ``max_routes`` routes), evenly spaced and moving at a common speed in length units per
-    unit of ``phase`` (a Value; ``packets.run(k)`` advances it k loops), each a dot of area ∝ the route's mass. A
-    packet reaching its sink starts again at its source."""
+    """Packets of mass travelling the routes of a Beckmann solution on a plot.
+
+    There are ``per_route`` packets per route on the heaviest ``max_routes`` routes, evenly spaced and moving at a
+    common speed in length units per unit of ``phase`` (a Value; ``packets.run(k)`` advances it by $k$ loops). Each
+    packet is a dot whose area is proportional to the route's mass; a packet reaching its sink starts again at its
+    source."""
 
     def __init__(self, P, res, per_route: int = 3, max_routes: int = 60, r: float = 2.4, color=None,
                  phase: float = 0.0):
@@ -131,10 +142,11 @@ class MassPackets:
         self.__name__ = "MassPackets"
 
     def run(self, loops: float = 1.0, ease=None) -> Animation:
+        """Animate ``phase`` forward by ``loops`` loops."""
         return self.phase.by(float(loops), ease)
 
     def positions(self, phase=None):
-        """(points (k, 2), masses (k,)) of all packets now."""
+        """The current packets, as points (k, 2) and their masses (k,)."""
         ph = float(self.phase() if phase is None else phase)
         pts, ms = [], []
         for Z, cum, m in self.routes:

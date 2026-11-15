@@ -1,9 +1,12 @@
-"""``sx.deck.use(palette)``: figures and animations drawn after it match the deck.
+"""A deck palette put to use, so that the figures and animations drawn afterwards match the deck.
+
+``sx.deck.use(palette)`` is the link between a deck and the drawings made for it, so that colours need not be
+passed by hand.
 
 It sets the drawing defaults (``sx.INK``, ``sx.MUTED``, ``sx.HAIR`` and the default stroke, the defaults of the
 primitives and plot methods that take a colour), the math pack's colour roles (``sm.math_theme``: background, ink,
-soft, sky = main, violet = accent, lilac = title, grid and axes) and the palette that themed SVGs map to CSS
-variables. It returns a handle: ``with sx.deck.use(p): …`` restores the previous look on leaving, and
+soft, sky from main, violet from accent, lilac from title, grid and axes) and the palette that themed SVGs map to
+CSS variables. It returns a handle: ``with sx.deck.use(p): …`` restores the previous look on leaving, and
 ``handle.restore()`` does it by hand. ``sx.deck.current()`` is the palette in use (None before any).
 """
 from __future__ import annotations
@@ -19,6 +22,7 @@ _CURRENT: list = [None]
 
 
 def current() -> DeckPalette | None:
+    """The deck palette in use, or None before any has been set with :func:`use`."""
     return _CURRENT[0]
 
 
@@ -72,8 +76,9 @@ class _Handle:
 
 
 def use(p=None, **kw) -> _Handle:
-    """Make the drawing defaults follow deck palette ``p`` (a :class:`DeckPalette`, or anything
-    :func:`sx.deck.palette` takes, with its keyword arguments)."""
+    """Makes the drawing defaults follow deck palette ``p``, and returns a handle that restores the previous look.
+
+    ``p`` is a :class:`DeckPalette`, or anything :func:`sx.deck.palette` takes, with its keyword arguments."""
     from .. import draw
     from ..math import theme as mtheme
 

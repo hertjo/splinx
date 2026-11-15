@@ -1,9 +1,14 @@
-"""Reverse-mode automatic differentiation on numpy arrays, for the diagram optimiser: constraints and objectives are
-ordinary formulas of shape parameters, and the energy's exact gradient comes back with one backward pass.
+r"""Reverse-mode automatic differentiation on numpy arrays, used by the diagram optimiser.
+
+Constraints and objectives in the diagram pack are ordinary formulas of shape parameters. Wrapping the parameters in
+a :class:`Var` records each formula as it is computed, and one backward pass then returns the exact gradient of the
+energy, which the optimiser in :mod:`splinx.diagram.solver` needs. You meet it when writing a constraint or
+objective of your own as a function. For a scalar $e$ built from the parameters $x$, ``e.backward()`` leaves
+$\partial e / \partial x$ in ``x.grad``:
 
     x = Var(np.zeros(4))                    # the free parameters
     e = ((x[0:2] - x[2:4]) ** 2).sum()      # any expression
-    e.backward(); x.grad                    # ∂e/∂x
+    e.backward(); x.grad                    # the gradient of e with respect to x
 
 Values are float64 arrays (scalars are 0-d). Operations broadcast as numpy does, and gradients are summed back over
 broadcast axes. Only what the diagram library needs is here: arithmetic, powers, sqrt, exp, log, abs, trig, atan2,
@@ -30,7 +35,9 @@ def _unbroadcast(g: np.ndarray, shape: tuple) -> np.ndarray:
 
 
 class Var:
-    """A value in the computation graph: ``value`` (an array) and how to pass a gradient to its parents."""
+    """A value in the computation graph, holding an array and the rule for passing gradients to its parents.
+
+    ``value`` is the array; after :meth:`backward`, ``grad`` holds the gradient with respect to it."""
 
     __slots__ = ("value", "parents", "grad")
     __array_priority__ = 1000   # numpy defers to Var in mixed arithmetic
@@ -159,7 +166,7 @@ class Var:
 
 
 def lift(v) -> Var:
-    """``v`` as a Var (constants carry no gradient)."""
+    """Wrap a value as a :class:`Var`, leaving Vars unchanged; constants carry no gradient."""
     return v if type(v) is Var or isinstance(v, Var) else Var(v)
 
 
@@ -173,34 +180,41 @@ def _unary(x, f, df) -> Var:
 
 
 def sqrt(x):
+    """The square root, elementwise (negative inputs read as 0)."""
     x = lift(x)
     v = np.sqrt(np.maximum(x.value, 0.0))
     return Var(v, [(x, lambda g: g * 0.5 / np.maximum(v, 1e-12))])
 
 
 def exp(x):
+    """The exponential, elementwise."""
     x = lift(x)
     v = np.exp(x.value)
     return Var(v, [(x, lambda g: g * v)])
 
 
 def log(x):
+    """The natural logarithm, elementwise (inputs clamped to stay positive)."""
     return _unary(x, lambda a: np.log(np.maximum(a, 1e-300)), lambda a: 1.0 / np.maximum(a, 1e-300))
 
 
 def sin(x):
+    """The sine, elementwise (radians)."""
     return _unary(x, np.sin, np.cos)
 
 
 def cos(x):
+    """The cosine, elementwise (radians)."""
     return _unary(x, np.cos, lambda a: -np.sin(a))
 
 
 def abs_(x):
+    """The absolute value, elementwise."""
     return _unary(x, np.abs, np.sign)
 
 
 def atan2(y, x):
+    """The angle of the point (x, y) in radians, elementwise, as numpy's ``arctan2``."""
     y, x = lift(y), lift(x)
     a, b = y.value, x.value
     r2 = np.maximum(a * a + b * b, 1e-300)
@@ -209,6 +223,7 @@ def atan2(y, x):
 
 
 def maximum(x, y) -> Var:
+    """The larger of two values, elementwise; the gradient goes to the one chosen."""
     x, y = lift(x), lift(y)
     a, b = np.broadcast_arrays(x.value, y.value)
     pick = a >= b
@@ -217,11 +232,12 @@ def maximum(x, y) -> Var:
 
 
 def minimum(x, y) -> Var:
+    """The smaller of two values, elementwise; the gradient goes to the one chosen."""
     return -maximum(-lift(x), -lift(y))
 
 
 def amin(x, axis: int = -1) -> Var:
-    """The minimum along ``axis`` (its gradient goes to the smallest entry)."""
+    """The minimum along ``axis``; its gradient goes to the smallest entry."""
     x = lift(x)
     i = np.expand_dims(np.argmin(x.value, axis=axis), axis)
     out = np.take_along_axis(x.value, i, axis=axis)
@@ -235,12 +251,12 @@ def amin(x, axis: int = -1) -> Var:
 
 
 def relu(x) -> Var:
-    """max(x, 0): a constraint's violation."""
+    r"""Return $\max(x, 0)$, the violation of a constraint written as $x \le 0$."""
     return maximum(x, 0.0)
 
 
 def where_less(a, b, x, y) -> Var:
-    """``x`` where ``a < b`` (values, compared without gradient), else ``y``."""
+    """Choose ``x`` where $a < b$ and ``y`` elsewhere, comparing the values of ``a`` and ``b`` without gradient."""
     x, y = lift(x), lift(y)
     m = np.asarray(lift(a).value < lift(b).value)
     return Var(np.where(m, x.value, y.value), [(x, lambda g: _unbroadcast(g * m, x.value.shape)),
@@ -248,14 +264,14 @@ def where_less(a, b, x, y) -> Var:
 
 
 def stack(vs) -> Var:
-    """Vars (or numbers) of one shape stacked along a new first axis."""
+    """Stack Vars (or numbers) of one shape along a new first axis."""
     vs = [lift(v) for v in vs]
     out = np.stack([v.value for v in vs])
     return Var(out, [(v, (lambda i: lambda g: g[i])(i)) for i, v in enumerate(vs)])
 
 
 def concat(vs) -> Var:
-    """Vars (or arrays) joined along their first axis."""
+    """Join Vars (or arrays) along their first axis."""
     vs = [lift(v) for v in vs]
     sizes = np.cumsum([0] + [len(np.atleast_1d(v.value)) for v in vs])
     out = np.concatenate([np.atleast_1d(v.value) for v in vs])
@@ -264,7 +280,7 @@ def concat(vs) -> Var:
 
 
 def matmul(a, b) -> Var:
-    """``a @ b`` (matrix · matrix, matrix · vector, vector · matrix)."""
+    """The matrix product ``a @ b`` of two matrices, a matrix and a vector, or a vector and a matrix."""
     a, b = lift(a), lift(b)
     A, B = a.value, b.value
 
@@ -284,9 +300,13 @@ def matmul(a, b) -> Var:
 
 
 def dot(a, b) -> Var:
+    """The dot product along the last axis."""
     return (lift(a) * lift(b)).sum(axis=-1)
 
 
 def norm(v, eps: float = 1e-12) -> Var:
-    """Euclidean length along the last axis (smooth at 0: √(|v|² + eps))."""
+    r"""The Euclidean length along the last axis, smoothed at zero.
+
+    It is $\sqrt{\lVert v \rVert^2 + \varepsilon}$ with $\varepsilon$ = ``eps``, so its gradient stays finite at
+    the origin."""
     return sqrt((lift(v) * lift(v)).sum(axis=-1) + eps)

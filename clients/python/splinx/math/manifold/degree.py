@@ -1,12 +1,19 @@
-"""The degree of a map of the circle and the signed count of preimages: a bump form ω near q downstairs, its
-pullback f*ω upstairs as bumps at the preimages, in ``pos`` where f preserves orientation and ``neg`` where it
-reverses it; ∫ f*ω = deg f · ∫ ω.
+r"""The degree of a map of the circle and the signed count of preimages, with a picture of the pulled-back form.
 
-    f = lambda th: 3 * th                          # angles → angles (a lift of the circle map)
+The degree of a smooth map $f \colon S^1 \to S^1$ can be read in two ways: as the number of times the lift winds
+around, and as the number of preimages of a regular value counted with the sign of the derivative. This module
+computes both and draws why they agree. A bump form $\omega$ near a point $q$ downstairs pulls back to bumps at the
+preimages upstairs, drawn in ``pos`` where $f$ preserves orientation and in ``neg`` where it reverses it, and
+
+$$\int_{S^1} f^* \omega = \deg f \cdot \int_{S^1} \omega.$$
+
+The bump comes from :mod:`splinx.math.manifold.bump`; the same identity on the sphere is the subject of
+:mod:`splinx.math.manifold.gauss`.
+
+    f = lambda th: 3 * th                          # angles to angles (a lift of the circle map)
     mf.circle_degree(f)                            # 3
-    mf.preimages(f, q)                             # [(θ, sign of f′(θ)), …]
-    sp = mf.SignedPreimages(cx, cy, r, f, q=1.0); sx.add(sp); sx.play(sp.pull(1)); sx.play(sp.move(2.5))
-"""
+    mf.preimages(f, q)                             # [(angle, sign of the derivative there), ...]
+    sp = mf.SignedPreimages(cx, cy, r, f, q=1.0); sx.add(sp); sx.play(sp.pull(1)); sx.play(sp.move(2.5))"""
 from __future__ import annotations
 
 import numpy as np
@@ -20,12 +27,21 @@ __all__ = ["circle_degree", "preimages", "SignedPreimages"]
 
 
 def circle_degree(f, n: int = 4000) -> int:
-    """(f(2π) − f(0)) / 2π for a lift f of a circle map (angles → angles, continuous), rounded."""
+    r"""The degree of a circle map, computed from a continuous lift.
+
+    For a lift $f$ of the map (angles to angles, continuous) it returns
+
+    $$\deg f = \frac{f(2\pi) - f(0)}{2\pi},$$
+
+    rounded to the nearest integer."""
     return int(round((float(np.asarray(f(2 * np.pi))) - float(np.asarray(f(0.0)))) / (2 * np.pi)))
 
 
 def preimages(f, q: float, n: int = 6000):
-    """The angles θ ∈ [0, 2π) with f(θ) ≡ q (mod 2π), each with the sign of f′(θ)."""
+    r"""The preimages of a point under a circle map, each with the sign of the derivative there.
+
+    Returns the angles $\theta \in [0, 2\pi)$ with $f(\theta) \equiv q \pmod{2\pi}$, as pairs (angle, sign of
+    $f'(\theta)$). The sum of the signs is the degree when $q$ is a regular value."""
     th = np.linspace(0, 2 * np.pi, n + 1)
     y = np.asarray(f(th), float) - q
     k = np.floor(y / (2 * np.pi))
@@ -40,11 +56,17 @@ def preimages(f, q: float, n: int = 6000):
 
 
 class SignedPreimages:
-    """Two circles of radius ``r``: the target (centre (cx, cy + gap/2)) carrying a bump 1-form ω of half-width
-    ``width`` at q (a Value; ``move``), drawn as a band of height ∝ ω around the circle, and the source (centre
-    (cx, cy − gap/2)) carrying f*ω: a band of height ∝ ω(f(θ))·|f′(θ)| at each preimage, ``pos`` where f′ > 0 and
-    ``neg`` where f′ < 0. ``amount`` (a Value; ``pull``) grows the upstairs bands. ``signed_integral()`` = ∫ f*ω and
-    ``integral()`` = ∫ ω."""
+    r"""A drawing function that pulls a bump form back along a circle map and colours each preimage by its sign.
+
+    Two circles of radius ``r`` are drawn. The target, centred at $(c_x, c_y + \mathit{gap}/2)$, carries a bump 1-form
+    $\omega$ of half-width ``width`` at $q$ (a Value; :meth:`move`), drawn as a band whose height is proportional to
+    $\omega$ around the circle. The source, centred at $(c_x, c_y - \mathit{gap}/2)$, carries $f^*\omega$: at each
+    preimage a band of height proportional to $\omega(f(\theta))\, \lvert f'(\theta) \rvert$, in ``pos`` where
+    $f' > 0$ and in ``neg`` where $f' < 0$. With ``horizontal`` the source sits on the left and the target on the
+    right.
+
+    ``amount`` (a Value; :meth:`pull`) grows the upstairs bands. ``signed_integral()`` returns $\int f^*\omega$ and
+    ``integral()`` returns $\int \omega$; their ratio is the degree."""
 
     def __init__(self, cx, cy, r, f, q: float = 0.8, width: float = 0.35, gap: float | None = None, h: float = 26.0,
                  n: int = 1440, horizontal: bool = False):

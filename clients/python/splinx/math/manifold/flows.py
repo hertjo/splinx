@@ -1,14 +1,22 @@
-"""Flows of vector fields acting on forms: points carried by a flow (precomputed, looked up per frame) and a 2-form
-drawn as tiles that the flow drags along, so that the Lie derivative L_X ω = (div X) ω becomes visible as tiles
-growing and shrinking.
+r"""Flows of planar vector fields and the way they drag points and 2-forms along.
+
+The Lie derivative measures how a form changes when a flow carries it along. This module integrates the flow of
+a planar vector field (precomputed once, then looked up per frame) and draws a 2-form as tiles that the flow
+drags, so that tiles visibly grow where the field spreads out and shrink where it converges. For the area form
+this is the identity
+
+$$L_X (dx \wedge dy) = (\operatorname{div} X)\, dx \wedge dy.$$
+
+The tiles use the same sign colours as the 2-forms of :mod:`splinx.math.manifold.forms`; homotopies and the
+Cartan formula are drawn in :mod:`splinx.math.manifold.homotopy`.
 
     pts = mf.flow_map(field, X0, t=1.0, steps=60)       # rk4: (n, 2) positions after time t
     paths = mf.flow_paths2(field, X0, T=1.0, steps=60)  # (steps + 1, n, 2), every step
     drag = mf.FormTransport(P, field, f, n=12, T=1.5); sx.add(drag); sx.play(drag.run(1.5))
-    drag.areas() / drag.area0                            # area ratios = det Dφ_t of each tile
+    drag.areas() / drag.area0                            # each tile's area ratio: the Jacobian of the flow
 
-``field(x, y)`` → (u, v) takes arrays; a time-dependent field is ``field(x, y, t)`` with ``time_dependent=True``.
-"""
+``field(x, y)`` returns ``(u, v)`` and takes arrays; a time-dependent field is ``field(x, y, t)`` with
+``time_dependent=True``."""
 from __future__ import annotations
 
 import numpy as np
@@ -26,8 +34,10 @@ def _f(field, X, t, td):
 
 
 def flow_paths2(field, X0, T: float = 1.0, steps: int = 60, t0: float = 0.0, time_dependent: bool = False):
-    """Positions of the points ``X0`` (n, 2) under the flow of ``field`` at times t0 + k·T/steps, k = 0 … steps
-    (classical rk4): an array (steps + 1, n, 2)."""
+    r"""The positions of points at every step of the flow of a planar field, by the classical Runge–Kutta method.
+
+    The points ``X0`` $(n, 2)$ are carried by the flow of ``field`` and recorded at the times
+    $t_0 + k\, T / \mathit{steps}$ for $k = 0, \dots, \mathit{steps}$. Returns an array $(\mathit{steps} + 1, n, 2)$."""
     X = np.array(X0, float).reshape(-1, 2)
     h = float(T) / steps
     out = np.empty((steps + 1,) + X.shape)
@@ -45,24 +55,37 @@ def flow_paths2(field, X0, T: float = 1.0, steps: int = 60, t0: float = 0.0, tim
 
 
 def flow_map(field, X0, t: float = 1.0, steps: int = 60, time_dependent: bool = False):
-    """The flow of ``field`` for time ``t`` applied to the points ``X0`` (…, 2)."""
+    r"""Apply the flow of a planar field for a given time to an array of points.
+
+    Returns $\varphi_t(X_0)$ with the shape of ``X0`` $(\dots, 2)$, integrated in ``steps`` Runge–Kutta steps."""
     X0 = np.asarray(X0, float)
     return flow_paths2(field, X0, t, steps, time_dependent=time_dependent)[-1].reshape(X0.shape)
 
 
 def divergence2(field, X, Y, h: float = 1e-5):
-    """div X = ∂ₓu + ∂ᵧv of a planar field at the points (X, Y)."""
+    r"""The divergence of a planar vector field at the given points, by central differences.
+
+    For a field $X = (u, v)$ it returns
+
+    $$\operatorname{div} X = \partial_x u + \partial_y v$$
+
+    at the points (``X``, ``Y``), with step ``h``."""
     X, Y = np.asarray(X, float), np.asarray(Y, float)
     return ((np.asarray(field(X + h, Y)[0]) - field(X - h, Y)[0])
             + (np.asarray(field(X, Y + h)[1]) - field(X, Y - h)[1])) / (2 * h)
 
 
 class FormTransport:
-    """The 2-form ω = f dx∧dy as square tiles (n across the plot's wider side, ``gap`` between them) dragged by the
-    flow of ``field``: the tile around p is carried to φ_t(tile), keeping its colour (sign of f) and its opacity
-    (|f| at p) — so its ω-content is the pushed-forward amount and its area is det Dφ_t · (its old area).
-    ``time`` (a Value; ``run``) goes from 0 to ``T``; the flow is precomputed in ``steps``. ``areas()``: the tiles'
-    areas now (``area0`` at time 0); their logarithmic rate at 0 is div X at the tile."""
+    r"""A drawing function for a 2-form drawn as square tiles that the flow of a vector field drags along.
+
+    The form $\omega = f\, dx \wedge dy$ is drawn as square tiles, ``n`` across the plot's wider side with ``gap``
+    between them. The tile around $p$ is carried to $\varphi_t(\text{tile})$ and keeps its colour (the sign of $f$) and
+    its opacity ($\lvert f(p) \rvert$), so its $\omega$-content is the pushed-forward amount and its area is
+    $\det D\varphi_t$ times its old area.
+
+    ``time`` (a Value; :meth:`run`) goes from 0 to ``T``; the flow is precomputed in ``steps``. ``areas()`` gives the
+    tiles' areas now and ``area0`` those at time 0; the logarithmic rate of change of a tile's area at time 0 is
+    $\operatorname{div} X$ at the tile."""
 
     def __init__(self, P, field, f=None, n: int = 12, T: float = 1.5, steps: int = 90, gap: float = 0.18,
                  sub: int = 3, classes: int = 5, window=None):

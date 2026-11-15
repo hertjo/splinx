@@ -1,5 +1,11 @@
-"""Molecules: atoms (element symbols, coordinates in Å), bonds with their orders, selections; readers for XYZ,
-SDF / MOL (V2000) and PDB files; a small table of elements."""
+"""Molecules as atoms, coordinates and bonds, with readers for XYZ, SDF / MOL and PDB files.
+
+The :class:`Molecule` defined here is the object the whole chemistry pack works with: the sources module fetches
+molecules into it, the render, world and unfold modules draw it, and the surfaces and orbitals modules compute
+fields around it. It holds element symbols, coordinates in Å, bonds with their orders, formal charges, an optional
+2D depiction, and selections of atoms. The readers here cover XYZ, SDF / MOL (V2000) and small-molecule PDB files;
+proteins have their own reader in the proteins module. A small table of elements gives radii and colours.
+"""
 from __future__ import annotations
 
 import os
@@ -78,7 +84,9 @@ def _symbol(tok: str) -> str:
 
 
 def infer_bonds(elements, coords, tolerance: float = 0.4) -> np.ndarray:
-    """Bonds (B, 2) of atom indices, i < j: atoms closer than their covalent radii plus ``tolerance`` Å."""
+    """Infer bonds from distances: atoms closer than their covalent radii plus ``tolerance`` Å are bonded.
+
+    Returns an array of shape (B, 2) of atom indices $(i, j)$ with $i < j$."""
     P = np.asarray(coords, float).reshape(-1, 3)
     n = len(P)
     if n < 2:
@@ -98,7 +106,7 @@ def infer_bonds(elements, coords, tolerance: float = 0.4) -> np.ndarray:
 
 
 def bridges(n: int, bonds) -> set:
-    """Indices of the bonds on no ring (the bridges of the bond graph; Tarjan, iteratively)."""
+    """Indices of the bonds on no ring: the bridges of the bond graph (Tarjan's algorithm, iteratively)."""
     adj = [[] for _ in range(n)]
     for k, (a, b) in enumerate(np.asarray(bonds, int).reshape(-1, 2).tolist()):
         adj[a].append((b, k))
@@ -134,22 +142,28 @@ def bridges(n: int, bonds) -> set:
 
 
 class Atom(NamedTuple):
+    """One atom of a molecule: its ``index``, its ``element`` symbol and its position ``xyz`` in Å."""
+
     index: int
     element: str
     xyz: tuple
 
 
 class Molecule:
-    """Atoms (``elements``, ``coords`` (N, 3) in Å) and bonds (``bonds`` (B, 2) of atom indices, ``orders`` (B,):
-    1, 2, 3, or 4 for aromatic). Bonds not given are inferred from distances (all single) when first used.
+    """A molecule: atoms with their elements and coordinates, and bonds with their orders.
 
-    ``m.atoms`` lists :class:`Atom` (index, element, xyz); ``m.select("N")``, ``m.select(ring=True)`` pick atoms;
-    ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`. ``coords2d`` (N, 2): a 2D depiction (PubChem's, or a
-    flat file's), else :meth:`layout2d` projects the 3D coordinates onto their best plane. ``stereo`` (B,): the
-    depiction's wedge flags (an SDF's bond stereo field: 1 solid wedge, 6 hashed, narrow end at the bond's first
-    atom; negative: at its second; 0 plain). ``charges`` (N,): formal charges (an SDF's ``M  CHG`` lines or its
-    atom block's charge field); ``m.charge`` is their sum.
-    """
+    Atoms are ``elements`` and ``coords`` (shape (N, 3), in Å); bonds are ``bonds`` (shape (B, 2), atom indices) and
+    ``orders`` (shape (B,): 1, 2, 3, or 4 for aromatic). Bonds not given are inferred from distances, all single,
+    when first used.
+
+    ``m.atoms`` lists the :class:`Atom` entries (index, element, xyz); ``m.select("N")`` and ``m.select(ring=True)``
+    pick atoms; ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`.
+
+    ``coords2d`` (shape (N, 2)) is a 2D depiction (PubChem's, or a flat file's); without one, :meth:`layout2d`
+    projects the 3D coordinates onto their best plane. ``stereo`` (shape (B,)) holds the depiction's wedge flags, as
+    in an SDF bond stereo field: 1 a solid wedge, 6 a hashed one, with the narrow end at the bond's first atom (at its
+    second when negative), 0 a plain bond. ``charges`` (shape (N,)) are the formal charges, from an SDF's ``M  CHG``
+    lines or its atom block's charge field; ``m.charge`` is their sum."""
 
     def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = "",
                  coords2d=None, stereo=None, charges=None):
@@ -224,7 +238,7 @@ class Molecule:
         return int(self._charges.sum())
 
     def is_3d(self) -> bool:
-        """Whether ``coords`` is a 3D conformer (not a flat drawing at z = 0)."""
+        """Whether ``coords`` is a 3D conformer rather than a flat drawing in the plane $z = 0$."""
         return len(self) > 1 and float(np.ptp(self.coords[:, 2])) > 1e-3
 
     def layout2d(self) -> np.ndarray:
@@ -302,7 +316,7 @@ class Molecule:
         return self._scaled(P @ Vt[:2].T)
 
     def _scaled(self, Q) -> np.ndarray:
-        """A drawing Q scaled to the conformer's bond lengths (medians over heavy bonds), centred on heavy atoms."""
+        """A drawing ``Q`` scaled to the conformer's bond lengths (medians over heavy bonds), centred on the heavy atoms."""
         heavy = np.array([e != "H" for e in self.elements]) if len(self) else np.zeros(0, bool)
         b = self.bonds
         hb = b[heavy[b[:, 0]] & heavy[b[:, 1]]] if len(b) else b
@@ -364,8 +378,10 @@ def _text(source) -> str:
 
 
 def read_xyz(source) -> Molecule | list:
-    """A molecule from XYZ text or a file path (atom count, comment line, then ``element x y z`` per atom, Å);
-    bonds are inferred. A file of several frames gives a list of molecules, one per frame (a trajectory)."""
+    """Read a molecule from XYZ text or a file path, inferring its bonds from distances.
+
+    The format is the atom count, a comment line, then ``element x y z`` per atom in Å. A file of several frames gives
+    a list of molecules, one per frame (a trajectory)."""
     lines = _text(source).splitlines()
     frames, k = [], 0
     while k < len(lines):
@@ -431,8 +447,9 @@ def _mol_block(lines: list, start: int) -> Molecule:
 
 
 def read_sdf(source) -> Molecule | list:
-    """A molecule from SDF / MOL (V2000) text or a file path, with the file's bonds and bond orders. A file of
-    several records gives a list of molecules."""
+    """Read a molecule from SDF / MOL (V2000) text or a file path, with the file's bonds and bond orders.
+
+    A file of several records gives a list of molecules."""
     lines = _text(source).splitlines()
     out, start = [], 0
     while start < len(lines):
@@ -449,8 +466,10 @@ def read_sdf(source) -> Molecule | list:
 
 
 def read_pdb(source) -> Molecule:
-    """A small molecule from PDB text or a file path: ATOM / HETATM records, bonds from CONECT records (inferred
-    from distances when there are none)."""
+    """Read a small molecule from PDB text or a file path.
+
+    Atoms come from the ATOM and HETATM records and bonds from the CONECT records, or are inferred from distances when
+    there are none."""
     els, xyz, serial, pairs = [], [], {}, set()
     for ln in _text(source).splitlines():
         rec = ln[:6].strip()

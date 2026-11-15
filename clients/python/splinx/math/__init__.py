@@ -1,14 +1,19 @@
-"""Pack ``splinx.math``: mathematics on the dark lecture palette — adaptive function plots, linear maps of the
-plane and of space (grids that never show holes, eigenlines, determinants, basis changes), animated matrices
-(row operations, elimination, products, determinants, factorisations, morphs), and complex analysis (conformal
-grids, domain colouring, the Riemann sphere, Möbius flows, contour integrals), and dynamics (the Mandelbrot set and
-Julia sets with deep zooms, the logistic map, strange attractors, iterated function systems) and number theory (prime spirals, times-table
-circles, the zeta function and its zeros, Gaussian primes, Euclid's algorithm). Probability and transport live in
-the subpackage ``splinx.math.prob`` (``sm.prob``, loaded when first used).
+"""Mathematics drawn on the dark lecture palette, from calculus and linear algebra to complex analysis,
+dynamics and number theory.
+
+The pack ``splinx.math`` gathers the figures a mathematics lecture, paper or explainer video needs, computed
+numerically and drawn in one consistent palette. It covers adaptive function plots; linear maps
+of the plane and of space (grids that never show holes, eigenlines, determinants, basis changes); animated
+matrices (row operations, elimination, products, determinants, factorisations, morphs); complex analysis
+(conformal grids, domain colouring, the Riemann sphere, Möbius flows, contour integrals); dynamics (the
+Mandelbrot set and Julia sets with deep zooms, the logistic map, strange attractors, iterated function systems);
+and number theory (prime spirals, times-table circles, the zeta function and its zeros, Gaussian primes,
+Euclid's algorithm). Probability and transport live in the subpackage ``splinx.math.prob`` (``sm.prob``, loaded
+when first used).
 
 Reach it as ``sx.math`` or ``import splinx.math as sm`` (``from splinx import math`` would shadow the standard
-library's ``math`` in your script). Everything here is also ``sx.<name>``; ``sx.help("math")`` lists it. Pure
-numpy, imported only when first used.
+library's ``math`` in your script). Everything here is also ``sx.<name>``; ``sx.help("math")`` lists it. The pack
+is pure numpy and is imported only when first used.
 """
 if __name__ == "math":
     # Found as the standard library's ``math`` (a script run from inside the splinx folder puts it first on the

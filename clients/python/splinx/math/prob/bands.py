@@ -1,14 +1,18 @@
-"""Drawing densities, particles and trails on a plot (dark palette: background → deep → violet → sky → lilac).
+"""Drawing densities, particles and trails on a plot in the pack's dark palette.
+
+This module is the drawing layer for probability pictures. It renders a density as nested vector iso-bands or as one
+smooth image, thousands of particles as a single compact path, and the fading tails of precomputed trajectories. The
+measures, diffusion, flow-matching and bridge modules all draw through it; the colour ramp runs from the background
+through deep blue and violet to sky and lilac.
 
     sp.density(P, g)                        # g a GMM, f(X, Y) or an array: vector iso-bands (default)
-    sp.density(P, g, mode="raster")         # one smooth image instead (live frames that are heavy go raster alone)
+    sp.density(P, g, mode="raster")         # one smooth image instead (heavy live frames switch to raster alone)
     sp.particles(P, X, r=1.1)               # thousands of dots as one path of tiny round-capped strokes
     sp.particles(P, X, groups=k, colors=[sky, violet])
     sp.trails(P, paths, k, length=14)       # the last steps of precomputed paths (T, N, 2), fading in 3 parts
 
-Bands are nested superlevel sets (:func:`splinx.plot.fields.iso_bands`): seam-free, vector, the same in PDF,
-HTML and video. A particle costs 4 numbers (a dot drawn as a circle costs 26), so 5000 fit in a frame.
-"""
+Bands are nested superlevel sets (:func:`splinx.plot.fields.iso_bands`): seam-free, vector, and the same in PDF,
+HTML and video. A particle costs 4 numbers (a dot drawn as a circle costs 26), so 5000 fit in a frame."""
 from __future__ import annotations
 
 import time
@@ -25,8 +29,10 @@ HEAVY_MS = 12.0
 
 
 def density_levels(vmax: float, levels: int = 8, gamma: float = 1.6) -> np.ndarray:
-    """``levels`` increasing density levels below ``vmax``: vmax·(k / (levels + 1))^gamma, k = 1 … levels;
-    gamma > 1 spends more levels on the tails."""
+    r"""The ``levels`` increasing density levels below ``vmax`` at which bands are cut.
+
+    Level $k$ is $v_{\max} \big( k / (L + 1) \big)^{\gamma}$ for $k = 1, \dots, L$, with $L$ = ``levels`` and
+    $\gamma$ = ``gamma``; $\gamma > 1$ spends more levels on the tails."""
     k = np.arange(1, levels + 1)
     return float(vmax) * (k / (levels + 1.0)) ** gamma
 
@@ -46,12 +52,16 @@ def _field(P, f, n):
 
 def density(P, f, levels: int = 8, mode: str = "auto", n: int = 96, vmax=None, gamma: float = 1.6,
             lo: float = 0.14, opacity=None, colors=None) -> str:
-    """The density ``f`` (a :class:`GMM`, a function f(X, Y) or an array F[i, j] over the window) on the plot
-    ``P``. ``mode``: "bands" — ``levels`` filled iso-bands (vector: crisp in PDF and the web player); "raster" —
-    one smooth image; "auto" — bands, except in the app's live preview when bands of this size took more than
-    12 ms, then raster. ``vmax``: the density at full colour (default the maximum on the grid; pass one number to
-    keep colours steady across frames). ``lo``: where on the colour ramp the lowest band sits. ``colors``: your own
-    band colours. Returns the mode used."""
+    """Draw the density ``f`` on the plot ``P`` as filled iso-bands or as one smooth image.
+
+    ``f`` is a :class:`GMM`, a function ``f(X, Y)`` or an array ``F[i, j]`` over the window. Returns the mode used.
+
+    - ``mode``: ``"bands"`` draws ``levels`` filled iso-bands (vector, crisp in PDF and the web player);
+      ``"raster"`` draws one smooth image; ``"auto"`` draws bands, except in the app's live preview when bands of
+      this size took more than 12 ms, then raster.
+    - ``vmax``: the density at full colour (default the maximum on the grid; pass one number to keep colours steady
+      across frames).
+    - ``lo``: where on the colour ramp the lowest band sits; ``colors``: your own band colours."""
     F, xs, ys = _field(P, f, n)
     top = float(np.nanmax(F)) if vmax is None else float(vmax)
     if not top > 0:
@@ -73,8 +83,10 @@ def density(P, f, levels: int = 8, mode: str = "auto", n: int = 96, vmax=None, g
 
 
 def density_raster(P, F, vmax=None, gamma: float = 1.6, lo: float = 0.14, smooth: bool = True):
-    """The density array ``F[i, j]`` (row 0 at the bottom, as :meth:`~splinx.draw.Plot.heat`) as one smooth image
-    filling ``P``'s window, on the density ramp (zero = the background, so it blends into the page)."""
+    """Draw the density array ``F[i, j]`` as one smooth image filling the window of ``P``.
+
+    Row 0 is at the bottom, as in :meth:`~splinx.draw.Plot.heat`. Values map onto the density ramp with zero as the
+    background, so the image blends into the page."""
     F = np.asarray(F, float)
     top = float(np.nanmax(F)) if vmax is None else float(vmax)
     v = np.clip(np.nan_to_num(F / top if top > 0 else F * 0), 0, 1) ** (1 / gamma)
@@ -101,9 +113,13 @@ _CHUNK = 4000
 
 
 def particles(P, X, r: float = 1.1, color=None, opacity=None, groups=None, colors=None, clip: bool = True):
-    """Particles at the data points ``X`` (n, 2) of the plot ``P`` (``P=None``: X already in pt): each a tiny
-    round-capped stroke of width 2r, all of a colour in one path (4 numbers each). ``groups`` (n,) integers with
-    ``colors`` (a list): one path per colour. ``clip``: leave out particles outside the window."""
+    """Draw particles at the data points ``X`` (n, 2) of the plot ``P`` as tiny round-capped strokes.
+
+    Each particle is a stroke of width $2r$ and all particles of one colour form one path (4 numbers each). With
+    ``P=None`` the points are already in pt.
+
+    - ``groups`` ((n,) integers) with ``colors`` (a list): one path per colour.
+    - ``clip``: leave out particles outside the window."""
     Q = _pts(P, X)
     keep = _clip_box(P, Q, r) if clip else np.isfinite(Q).all(1)
     if groups is None:
@@ -130,9 +146,11 @@ def particles(P, X, r: float = 1.1, color=None, opacity=None, groups=None, color
 
 def trails(P, paths, k: float, length: float = 14, color=None, width: float = 0.8, parts: int = 3,
            opacity: float = 100, every: int = 1):
-    """The last ``length`` steps (up to step ``k``, fractional: the head moves smoothly) of precomputed paths
-    ``paths`` (T, N, 2) in data coordinates of ``P``, as ``parts`` strokes fading towards the tail (one path each).
-    ``every``: draw every n-th path."""
+    """Draw the last ``length`` steps of precomputed paths as strokes that fade towards the tail.
+
+    ``paths`` (T, N, 2) are in data coordinates of ``P``; the trail ends at step ``k``, which may be fractional so
+    that the head moves smoothly. The trail is drawn as ``parts`` strokes of rising opacity, one path each;
+    ``every`` draws only every n-th path."""
     A = np.asarray(paths, float)[:, ::max(1, int(every))]
     Tn = len(A)
     k = float(np.clip(k, 0, Tn - 1))

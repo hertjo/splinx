@@ -1,4 +1,8 @@
-"""Run an animation script without the app: ``python -m splinx render …`` / ``python -m splinx profile …``.
+"""Running an animation script without the app, to render stills, contact sheets, profiles and exports.
+
+This module is behind ``python -m splinx render``, ``profile``, ``export`` and ``slides``. It is how an agent or a
+build checks chosen frames of an animation quickly, or writes a finished video or deck from the command line, with
+the same script that runs in the app's Script panel.
 
     python -m splinx render script.py --frames 1,120,240 --out stills/      # chosen frames as PNGs
     python -m splinx render script.py --sheet sheet.png                     # a contact sheet of 12 frames
@@ -29,8 +33,9 @@ _APP_ENV = ("SPLINX_PORT", "SPLINX_LIVE", EXPORT_ENV, HEADLESS_ENV)
 
 
 def run_script(script: str, spec: dict, args: list | None = None, echo: bool = True) -> dict:
-    """Run ``script`` (with ``args``) headless in export mode ``spec``; returns the export's ``done`` report. The
-    script's own output is echoed (``echo``), the progress lines are not."""
+    """Run ``script`` with ``args`` headless in export mode ``spec`` and return the export's ``done`` report.
+
+    The script's own output is echoed (``echo``), the progress lines are not."""
     script = os.path.abspath(os.path.expanduser(script))
     if not os.path.isfile(script):
         raise SystemExit(f"splinx: no script {script}")
@@ -157,6 +162,7 @@ def _profile(a):
 
 
 def main(argv: list | None = None):
+    """Run the command line of ``python -m splinx`` with ``argv`` (default the process's arguments)."""
     ap = argparse.ArgumentParser(prog="python -m splinx", description="Splinx scripts without the app")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("render", help="render chosen frames of an animation script as PNGs and/or a contact sheet")

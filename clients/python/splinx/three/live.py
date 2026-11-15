@@ -1,8 +1,9 @@
-"""Live 3D solids: the app's own 3D effects (Extrude & Bevel, Revolve, Inflate, 3D Model, Scene) from a script.
+"""Live 3D solids made from a script with the app's own 3D effects, editable afterwards in the document.
 
-Unlike :class:`~splinx.three.scene.Scene3D` (drawn here, in Python), these are the document's live solids. Each
+This module drives the app's 3D effects (Extrude & Bevel, Revolve, Inflate, 3D Model, Scene) from Python. Unlike
+:class:`~splinx.three.scene.Scene3D`, which is computed here in Python, these are the document's live solids. Each
 stays an ordinary object with a 3D effect on it, so the 3D panel, the UV Map panel and the agent can edit it
-afterwards. It renders as shaded vector faces in every export::
+afterwards. It renders as shaded vector faces in every export:
 
     s = sx.extrude(sx.rect(40, 40, 120, 80, fill="#3b5bdb"), depth=40, bevel="round", turn=(-20, 30, 0))
     s.turn(-20, 45, 0)                       # change it later (one effect.setParams)
@@ -94,7 +95,7 @@ def _session():
 
 
 class Solid:
-    """A live 3D solid in the document: an object (or a group, for :func:`solids`) with a 3D effect on it.
+    """A live 3D solid in the document, that is an object (or a group, for :func:`solids`) with a 3D effect on it.
 
     ``s.id`` is the object's id, ``s.effect`` the effect's id, ``s.params`` what was set. ``s.set(**opts)`` changes
     any option and ``s.turn(x, y, z)`` the rotation, both as one ``effect.setParams``.
@@ -174,7 +175,9 @@ def _apply(effect: str, shape, x, y, fill, closed, turn, opts) -> Solid:
 
 
 def material_presets() -> list:
-    """The 3D material presets (``preset=`` on :func:`extrude`, :func:`revolve`, :func:`inflate`, :func:`plane`,
+    """List the 3D material presets, such as chrome, gold, glass, oak and marble, with their parameters.
+
+    The presets serve ``preset=`` on :func:`extrude`, :func:`revolve`, :func:`inflate`, :func:`plane`,
     :func:`model` and :func:`solids`; ``Solid.preset``): ``[{id, name, group, color, params}]``, e.g. "chrome",
     "gold", "brushed-steel", "hammered-copper", "clear-glass", "frosted-glass", "crystal", "oak", "marble", "jade",
     "neon". A preset sets the material options (the others back to defaults) and its colour where it has one."""
@@ -183,7 +186,9 @@ def material_presets() -> list:
 
 def extrude(shape, depth: float = 50, bevel: str | None = None, x: float = 0, y: float = 0, fill=None, turn=None,
             **opts) -> Solid:
-    """Extrude & Bevel: ``shape`` pushed back ``depth`` points into a solid with caps (``cap=False``: a hollow tube)
+    """Extrude a flat shape into a live solid with caps and an optional bevel on their edges.
+
+    Extrude & Bevel: ``shape`` pushed back ``depth`` points into a solid with caps (``cap=False``: a hollow tube)
     and an optional ``bevel`` on the caps' edges (``bevel_width``, ``bevel_height``). ``shape`` is a drawn object
     (``sx.rect(…)``, its id) or points / an SVG path drawn here at ``x``, ``y`` with ``fill``."""
     return _apply("threeD.extrude", shape, x, y, fill, True, turn, dict(opts, depth=depth, bevel=bevel))
@@ -191,7 +196,9 @@ def extrude(shape, depth: float = 50, bevel: str | None = None, x: float = 0, y:
 
 def revolve(profile, angle: float = 360, axis: str = "left", x: float = 0, y: float = 0, fill=None, turn=None,
             **opts) -> Solid:
-    """Revolve: ``profile`` turned ``angle`` degrees about a vertical axis along its ``axis`` ("left" or "right")
+    """Turn a profile about a vertical axis into a live solid of revolution, as on a lathe.
+
+    Revolve: ``profile`` turned ``angle`` degrees about a vertical axis along its ``axis`` ("left" or "right")
     edge (``offset``: the axis that far out), like a lathe (``segments`` round). An open profile (a polyline from the
     axis out and back) makes a closed body: a vase, a bottle, a glass."""
     closed = isinstance(profile, (Pending, int, str))
@@ -199,7 +206,9 @@ def revolve(profile, angle: float = 360, axis: str = "left", x: float = 0, y: fl
 
 
 def plane(shape, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid:
-    """Plane: ``shape`` turned in space without depth. Vector (default): the art itself, keeping its fills and
+    """Turn a flat shape in space without giving it depth.
+
+    Plane: ``shape`` turned in space without depth. Vector (default): the art itself, keeping its fills and
     strokes. ``render="raytraced"``: a flat surface of its outline in its fill colour, lit, with ``material``,
     ``roughness``, ``emission``, ``maps`` and the other ray-tracing options; in a ray-traced :func:`solids` scene it
     keeps its material."""
@@ -207,14 +216,18 @@ def plane(shape, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> So
 
 
 def inflate(shape, depth: float = 20, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid:
-    """Inflate: ``shape`` puffed up ``depth`` points like a balloon (``both_sides=False`` keeps the back flat;
+    """Puff a flat shape up into a rounded live solid, like a balloon.
+
+    Inflate: ``shape`` puffed up ``depth`` points like a balloon (``both_sides=False`` keeps the back flat;
     ``resolution`` cells across)."""
     return _apply("threeD.inflate", shape, x, y, fill, True, turn, dict(opts, depth=depth))
 
 
 def obj_text(vertices, faces, colors=None) -> str:
-    """A Wavefront OBJ of a triangle (or polygon) mesh: ``vertices`` n×3, ``faces`` rows of vertex indices from 0;
-    ``colors`` n×3 per vertex (0–255, or 0–1) written as ``v x y z r g b``."""
+    r"""Write a triangle (or polygon) mesh as the text of a Wavefront OBJ file, with optional vertex colours.
+
+    ``vertices`` is $n \times 3$, ``faces`` rows of vertex indices from 0; ``colors`` is $n \times 3$ per vertex (0 to
+    255, or 0 to 1), written as ``v x y z r g b``."""
     V = np.asarray(vertices, float)
     if colors is not None:
         C = np.asarray(colors, float).reshape(len(V), 3)
@@ -248,10 +261,12 @@ def _model_file(data: bytes, fname: str) -> str:
 
 def model(source, x: float, y: float, w: float, h: float, detail: int | None = None, unwrap: str = "auto", fill=None,
           turn=None, name: str | None = None, preset: str | None = None, **opts) -> Solid:
-    """A 3D model fitted inside the box ``x``, ``y``, ``w``, ``h`` (aspect kept), drawn as shaded vector faces.
+    r"""Place a 3D model from a file, bytes or a mesh, fitted inside a box and drawn as shaded vector faces.
+
+    The model fits inside the box ``x``, ``y``, ``w``, ``h`` with its aspect kept.
 
     ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…), ``(vertices, faces)`` or
-    ``(vertices, faces, colors)``: a colour per vertex (n×3, 0–255 or 0–1; ``sm.curvature_colors`` gives them) that
+    ``(vertices, faces, colors)``: a colour per vertex ($n \times 3$, 0 to 255 or 0 to 1; ``sm.curvature_colors`` gives them) that
     colours the model instead of its fill, ray traced too (a curvature map in marble or ceramic).
     The file goes into the document once (placing it again reuses it; a large one goes by a file, not inline).
     ``detail``: at most this many triangles (default 8000, up to 20000, as vector faces; ray traced, the whole model
@@ -293,8 +308,10 @@ _SPLAT_KEYS: dict = {}
 
 def splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | None = None, crop="robust", turn=None,
                 name: str | None = None, **opts) -> Solid:
-    """A live 3D Gaussian Splatting scene (a .ply, compressed .ply, .splat, .spz or .sog capture) drawn in the frame ``x``, ``y``, ``w``, ``h``
-    through an orbit camera, re-rendered as it changes (on the GPU on the canvas): turn it with the canvas's orbit
+    """Place a live 3D Gaussian splatting capture in a frame, seen through an orbit camera that scripts can turn.
+
+    The capture (a .ply, compressed .ply, .splat, .spz or .sog file) is drawn in the frame ``x``, ``y``, ``w``,
+    ``h`` through an orbit camera, re-rendered as it changes (on the GPU on the canvas): turn it with the canvas's orbit
     puck, the 3D panel or from a script (``.set(turn=(elevation, azimuth), distance=…)`` every frame animates it).
 
     ``camera``: ``{azimuth, elevation, distance, target: [x, y, z], fov, up}`` (scene units and degrees; missing ones
@@ -337,7 +354,9 @@ def splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | N
 
 
 def export_3d(path: str, *items, units: str = "m", turned: bool = True, format: str | None = None) -> dict:
-    """Write 3D solids and scenes as one file for other 3D apps: glTF (``.glb``, ``.gltf``) or OBJ (with its
+    """Write 3D solids and scenes to one glTF or OBJ file for use in other 3D applications.
+
+    The formats are glTF (``.glb``, ``.gltf``) or OBJ (with its
     ``.mtl`` beside it), the format from the path's extension unless ``format`` names it. ``items``: the
     :class:`Solid` objects to write (from :func:`extrude`, :func:`model`, :func:`solids` …); none, the selection.
     Models keep the ray tracer's detail, materials carry over (metal, roughness, glass and water with their index of
@@ -360,7 +379,9 @@ def export_3d(path: str, *items, units: str = "m", turned: bool = True, format: 
 
 
 def solids(*items, turn=None, preset: str | None = None, **opts) -> Solid:
-    """One scene: the solids (and flat art) ``items`` grouped under one camera and light. They turn together about
+    """Group solids and flat art into one scene under a single camera and light.
+
+    The solids (and flat art) ``items`` are grouped under one camera and light. They turn together about
     the centre of them all, nearer ones cover farther ones, and with ``shadows`` (on by default) they shadow the
     largest face behind them. Options: the camera and light ones (``turn``, ``perspective``, ``lights``,
     ``light_color``, ``ambient``…)."""
@@ -383,26 +404,33 @@ def solids(*items, turn=None, preset: str | None = None, **opts) -> Solid:
 
 
 def union(*items, **opts) -> Solid:
-    """One solid made of the solids ``items`` merged (a scene with ``boolean="union"``). Live: move or reshape a
+    """Merge several solids into one live solid, their union.
+
+    The solids ``items`` become one (a scene with ``boolean="union"``). Live: move or reshape a
     solid and the union follows. It takes the backmost solid's material and colour. Options as for :func:`solids`."""
     return solids(*items, boolean="union", **opts)
 
 
 def subtract(base, *cutters, **opts) -> Solid:
-    """The solid ``base`` with ``cutters`` cut out of it: holes, slots, notches (a scene with ``boolean="subtract"``).
-    ``base`` must be the backmost in the stacking order (drawn first), as with Pathfinder's Minus Front. Live; options
-    as for :func:`solids`."""
+    """Cut solids out of a base solid, making holes, slots and notches that stay live.
+
+    The solid ``base`` has ``cutters`` cut out of it (a scene with ``boolean="subtract"``). ``base`` must be the
+    backmost in the stacking order (drawn first). Live; options as for :func:`solids`."""
     return solids(base, *cutters, boolean="subtract", **opts)
 
 
 def intersect(*items, **opts) -> Solid:
-    """Only what the solids ``items`` all fill (a scene with ``boolean="intersect"``). Live; options as for
+    """Keep only the part that all the given solids fill, their intersection.
+
+    The solids ``items`` are intersected (a scene with ``boolean="intersect"``). Live; options as for
     :func:`solids`."""
     return solids(*items, boolean="intersect", **opts)
 
 
 def checker(size: float = 20, colors=None, island: str = "all", shade: bool = True) -> dict:
-    """A UV checker for ``maps=``: squares of ``size`` points in two colours (default ink and paper) over the UV
+    """Make a UV checker texture for ``maps=``, the usual test pattern for judging a surface's unwrap.
+
+    It lays squares of ``size`` points in two colours (default ink and paper) over the UV
     layout. It is the 3D artist's test texture: even squares show an even unwrap, and stretched ones show
     distortion."""
     if island not in ISLANDS:
@@ -415,9 +443,11 @@ def checker(size: float = 20, colors=None, island: str = "all", shade: bool = Tr
 
 def decal(art, island: str = "front", scale: float = 1.0, rotate: float = 0.0, x: float = 0.0, y: float = 0.0,
           align: str = "center", shade: bool = True) -> dict:
-    """Flat art for ``maps=``, printed onto the surface through its UV layout: a label on a bottle, a logo on a box.
+    r"""Make flat art for ``maps=`` that is printed onto a solid's surface through its UV layout.
 
-    ``art``: a list of ``(shape, fill)`` or ``(shape, fill, opacity %)``, where a shape is an SVG path or n×2 points
+    Typical uses are a label on a bottle or a logo on a box.
+
+    ``art``: a list of ``(shape, fill)`` or ``(shape, fill, opacity %)``, where a shape is an SVG path or $n \times 2$ points
     in points about its own centre. It is centred on the ``island``, then scaled, turned ``rotate`` degrees and
     moved ``x``, ``y`` (points, in the island's UV space). ``align="art"`` instead keeps front or back art where its
     coordinates put it on the page, which suits art traced over the drawn shape."""

@@ -1,4 +1,8 @@
-"""``python -m splinx deck …``: palettes, new decks and deck builds from the command line."""
+"""The deck commands of the command line, for palettes, new decks and deck builds.
+
+``python -m splinx deck …`` offers from a terminal what ``sx.deck`` offers from Python: making and checking a
+palette, writing a new deck from the lecture template, and building it. Each subcommand calls the module that does
+the work."""
 from __future__ import annotations
 
 import argparse
@@ -81,7 +85,7 @@ def _new(a):
 
 
 def add_parser(sub):
-    """Add ``deck`` with its subcommands to an argparse subparsers object."""
+    """Adds the ``deck`` command with its subcommands to an argparse subparsers object."""
     d = sub.add_parser("deck", help="slide decks: palettes, new decks, builds (see sx.deck)")
     ds = d.add_subparsers(dest="deck_cmd", required=True)
     p = ds.add_parser("palette", help="a deck palette: from brand colours, logos, a main colour or a name; prints a "
@@ -128,6 +132,7 @@ def add_parser(sub):
 
 
 def main(argv=None):
+    """The command line ``python -m splinx deck …``, run on ``argv`` (default the process's arguments)."""
     ap = argparse.ArgumentParser(prog="python -m splinx")
     add_parser(ap.add_subparsers(dest="cmd", required=True))
     a = ap.parse_args(argv)

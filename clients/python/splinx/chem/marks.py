@@ -1,5 +1,8 @@
-"""Lines and dots in a :class:`~splinx.chem.World`'s space, depth-sorted with its molecules and cartoons: dashed
-hydrogen bonds, contact lines, glowing atoms, particles. A layer is filled anew each frame::
+"""Lines and dots placed in a 3D world and depth-sorted together with its molecules and cartoons.
+
+A :class:`Marks` layer adds the small things a structure picture needs beside its atoms: dashed hydrogen bonds,
+contact lines, glowing atoms and particles. It lives in a :class:`~splinx.chem.World` (``world.add_marks``), can
+follow one of the world's items so that the marks move with it, and is filled anew each frame::
 
     m = world.add_marks(follow=item)          # coordinates in the item's own frame (it moves them), or None: world
     m.clear()
@@ -41,9 +44,11 @@ def _per(v, k) -> np.ndarray:
 
 
 class Marks:
-    """A layer of lines and dots in a World (see the module): fill it with :meth:`lines` and :meth:`dots` each frame
-    (:meth:`clear` first). ``follow``: an item (a molecule's, a protein's or a folding's) whose own coordinates the
-    marks are given in (moved, turned and faded with it); ``opacity`` the layer's."""
+    """A layer of lines and dots in a World, refilled each frame and drawn in depth order with the world's items.
+
+    Fill it with :meth:`lines` and :meth:`dots` each frame (:meth:`clear` first). ``follow`` is an item (a
+    molecule's, a protein's or a folding's) whose own coordinates the marks are given in (moved, turned and faded
+    with it); ``opacity`` is the layer's."""
 
     def __init__(self, follow=None, opacity: float = 1.0):
         self.follow, self.opacity = follow, float(opacity)
@@ -55,7 +60,7 @@ class Marks:
         self._dots: list = []
 
     def lines(self, A, B, color="#C9C6FF", width=0.15, opacity=1.0, dash=None, split: float = 3.0):
-        """Lines from A to B ((k, 3) Å each): ``width`` (Å, one or one per line), ``color`` (one or per line),
+        """Lines from A to B ($(k, 3)$ arrays in Å each): ``width`` (Å, one or one per line), ``color`` (one or per line),
         ``opacity`` (one or per line, 0–1), ``dash`` (on, off) Å (stretched a little so a line begins and ends on a
         dash) or None: solid, in pieces of ``split`` Å for the depth order."""
         A, B = np.asarray(A, float).reshape(-1, 3), np.asarray(B, float).reshape(-1, 3)
@@ -65,7 +70,7 @@ class Marks:
 
     def dots(self, P, radius=0.5, color="#ECE9FF", opacity=1.0, halo=0.0, bins: int | None = None,
              bias: float = 0.0):
-        """Discs at P ((k, 3) Å) of ``radius`` Å, ``color``, ``opacity`` (one or per dot); ``halo`` (0–1, one or
+        """Discs at P (a $(k, 3)$ array in Å) of ``radius`` Å, ``color``, ``opacity`` (one or per dot); ``halo`` (0–1, one or
         per dot): a soft glow around each, two wider faint discs of this strength (apart from ``opacity``: a glow
         with a faint core is ``opacity=0.2, halo=1``). ``bins``: sort the dots in that many slabs of depth (one
         entry each, for many small dots: particles) instead of each by its own; ``bias``: Å towards the eye they

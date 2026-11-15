@@ -1,4 +1,9 @@
-"""A client for Splinx's control protocol (docs/control-protocol.md).
+"""A client for Splinx's control protocol, which sends drawing requests to a headless engine or the desktop app.
+
+Every drawing call of the package ends up here: :mod:`splinx.draw` and the packs queue engine commands on a
+:class:`Session`, which sends them in batches and reports failures against the line of the script that made them.
+Most scripts never use it directly; it matters when connecting to a running app or targeting a particular
+document. The protocol is described in ``docs/control-protocol.md``.
 
 A :class:`Session` talks to one engine:
 
@@ -35,8 +40,10 @@ class SplinxError(RuntimeError):
 
 
 def find_cli() -> str:
-    """The ``splinx-cli`` binary: ``$SPLINX_CLI``, then ``splinx-cli`` on the PATH, then this repository's
-    ``target/release`` or ``target/debug`` build (the package lives in ``clients/python`` of the repo)."""
+    """Find the ``splinx-cli`` binary.
+
+    It is ``$SPLINX_CLI``, then ``splinx-cli`` on the PATH, then this repository's ``target/release`` or
+    ``target/debug`` build (the package lives in ``clients/python`` of the repo)."""
     env = os.environ.get("SPLINX_CLI")
     if env:
         return env
@@ -144,14 +151,16 @@ def _origin() -> str:
 
 
 def source() -> dict | None:
-    """The source an object created here would record (see :func:`_site`)."""
+    """Return the source an object created here would record, the line of the script that creates it."""
     return _site()[2]
 
 
 @contextmanager
 def source_of(src: dict | None):
-    """Objects created inside the block record ``src`` (a :func:`source` result) instead of the line that
-    creates them: a drawing captured earlier and drawn later keeps the line that drew it first."""
+    """Make objects created inside the ``with`` block record ``src`` instead of the line that creates them.
+
+    ``src`` is a :func:`source` result; this way a drawing captured earlier and drawn later keeps the line that
+    drew it first."""
     if src is None:
         yield
         return
@@ -194,7 +203,7 @@ def _approx_size(params: dict) -> int:
 
 
 class Pending:
-    """A queued call. ``.result`` (or ``.id``) sends the queue if it hasn't gone yet."""
+    """A queued call, whose ``.result`` (or ``.id``) sends the queue if it has not gone yet."""
 
     __slots__ = ("session", "method", "params", "origin", "_result", "done")
 
@@ -218,7 +227,9 @@ class Pending:
 
 
 class Session:
-    """One engine: a headless ``splinx-cli serve`` process (default) or a running desktop app (:meth:`connect`)."""
+    """A connection to one engine, a headless ``splinx-cli serve`` process (default) or a running desktop app.
+
+    Use :meth:`connect` for the desktop app."""
 
     def __init__(self, cli: str | None = None, max_batch_bytes: int = 3_000_000, doc: int | str | None = None):
         self._proc = subprocess.Popen(
@@ -233,7 +244,7 @@ class Session:
     def connect(
         cls, port: int = 7980, host: str = "127.0.0.1", max_batch_bytes: int = 3_000_000, doc: int | str | None = None
     ) -> "Session":
-        """A session on a running desktop app (``splinx --control PORT``); ``doc`` targets one of its documents."""
+        """Open a session on a running desktop app (``splinx --control PORT``); ``doc`` targets one of its documents."""
         self = cls.__new__(cls)
         self._proc = None
         self._sock = socket.create_connection((host, port))
@@ -291,7 +302,7 @@ class Session:
 
     @contextmanager
     def target(self, doc: int | str | None):
-        """Requests made inside the ``with`` block act on document ``doc`` (None: the active document)."""
+        """Make the requests inside the ``with`` block act on document ``doc``, or on the active document for None."""
         before, self.doc = self.doc, doc
         try:
             yield self
@@ -362,7 +373,7 @@ class Session:
     # ---------------------------------------------------------------- lifetime
     @property
     def closed(self) -> bool:
-        """The session was closed (:meth:`close`): it can't send anything any more."""
+        """Tell whether the session was closed with :meth:`close`, after which it cannot send anything."""
         return self._proc is None and self._sock is None
 
     def close(self):

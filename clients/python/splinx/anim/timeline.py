@@ -1,4 +1,9 @@
-"""Timed sequences: easing functions, and a timeline of animations played one after another.
+r"""Timed sequences of animations played one after another, and the easing functions that pace them.
+
+This module is the core of the animation pack. A script describes a scene as a timeline, adding drawings, playing
+transitions over spans of time and waiting, and the result is a scene that :class:`~splinx.anim.Anim` previews and
+exports. The transitions defined here (fades, writing, growth, moves, highlights, morphs, camera moves) all take
+the drawing functions of the other packs as their objects.
 
     s1 = lambda: sx.circle(60, 80, 20, fill="#0500b5", stroke=None)
     sx.add(s1)                                            # on screen from the start
@@ -6,13 +11,13 @@
     sx.wait(0.5)
     sx.Anim("move", 300, 160).mp4()                       # the default sequence, its duration, no loop
 
-A :class:`Sequence` is a scene for :class:`~splinx.anim.Anim`: called with ``t`` in [0, 1] it draws the moment
-``t × duration`` seconds in. It keeps a list of what is on screen (drawing functions, drawn in the order they were
-added); ``play`` runs animations over a span of time with an easing, ``wait`` holds the picture, ``add`` and
-``remove`` change what is shown at once. Each ``play`` / ``wait`` is a *segment* (``Sequence.segments``) with a
-label, which the app's timeline can show.
+A :class:`Sequence` is a scene for :class:`~splinx.anim.Anim`: called with $t \in [0, 1]$ it draws the moment
+$t \cdot T$ seconds in, where $T$ is its duration. It keeps a list of what is on screen (drawing functions, drawn in
+the order they were added); ``play`` runs animations over a span of time with an easing, ``wait`` holds the picture,
+``add`` and ``remove`` change what is shown at once. Each ``play`` / ``wait`` is a *segment* (``Sequence.segments``)
+with a label, which the app's timeline can show.
 
-Slides: :func:`slide` (also :func:`next_slide`) marks where a slide begins; a presentation (the app's Present mode,
+For slides, :func:`slide` (also :func:`next_slide`) marks where a slide begins; a presentation (the app's Present mode,
 ``Anim.web(slides=True)``, ``Anim.keyframes``, ``Anim.beamer``) plays one slide per click and holds its last frame
 (``Sequence.slides``). A slide marked ``loop=True`` instead plays its span again and again while it is shown (an
 idle animation). Changes made at once (``add`` / ``remove``) right after a mark already show on the slide before's
@@ -64,7 +69,7 @@ def _there_and_back(u):
 
 
 def _cubic_bezier(p1: float, p2: float):
-    """u ↦ y of the cubic Bézier through 0, p1, p2, 1 (control values, with t = u)."""
+    """The cubic Bézier easing with control values 0, ``p1``, ``p2`` and 1, as a function of its parameter $u$."""
     return lambda u: 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3
 
 
@@ -77,7 +82,7 @@ def _bounce_out(u):
 
 
 def _in_out(f_in):
-    """The in-and-out easing made of an easing that starts slowly (first half), mirrored (second half)."""
+    """The in-and-out easing made of an easing that starts slowly (first half) and its mirror image (second half)."""
     return lambda u: f_in(2 * u) / 2 if u < 0.5 else 1 - f_in(2 - 2 * u) / 2
 
 
@@ -86,7 +91,7 @@ def _out(f_in):
 
 
 def squish(f, a: float, b: float):
-    """The easing ``f`` run between progress ``a`` and ``b`` only: 0 before ``a``, 1 after ``b``."""
+    """Return the easing ``f`` run between progress ``a`` and ``b`` only, 0 before ``a`` and 1 after ``b``."""
     g = ease(f)
     if b <= a:
         return lambda u: float(u >= b)
@@ -132,7 +137,9 @@ EASINGS = {
 
 
 def ease(e="smooth"):
-    """An easing function u ↦ value for u in [0, 1] (u is clamped): a name from :data:`EASINGS` or a function."""
+    r"""Return an easing function of the progress $u \in [0, 1]$, given as a name or as a function.
+
+    ``e`` is a name from :data:`EASINGS` or a function; $u$ is clamped to $[0, 1]$."""
     if callable(e):
         f = e
     else:
@@ -163,7 +170,9 @@ def _draw_obj(obj):
 
 
 class Animation:
-    """One animation inside :meth:`Sequence.play`. Subclasses set what they take off the screen while they run
+    """One animation inside :meth:`Sequence.play`, the base class of every transition.
+
+    Subclasses set what they take off the screen while they run
     (:meth:`bind`) and draw themselves at eased progress ``u`` (:meth:`draw`)."""
 
     ease = None  # its own easing (None: the play's)
@@ -173,28 +182,31 @@ class Animation:
         return type(self).__name__
 
     def bind(self, screen: list) -> tuple:
-        """Given what is on screen before the play (a list of entries), return ``(taken, removed, added)``: the
-        entries it draws itself while running, the entries gone after it, and new entries shown after it."""
+        """Return what the animation takes, removes and adds, given the entries on screen before the play.
+
+        The result ``(taken, removed, added)`` holds the entries it draws itself while running, the entries gone
+        after it, and the new entries shown after it."""
         return [], [], []
 
     def draw(self, u: float):
         raise NotImplementedError
 
     def update(self, u: float):
-        """Before anything of the moment is drawn: set what others read (see :class:`Value`)."""
+        """Set what others read (see :class:`Value`), before anything of the moment is drawn."""
 
     def camera_path(self, u: float, cam, middle):
-        """The view at progress u, from ``cam`` when it starts (only camera moves change it)."""
+        """Return the view at progress $u$, from ``cam`` when it starts; only camera moves change it."""
         return cam
 
     def camera_end(self, cam):
-        """The view after it, from ``cam``."""
+        """Return the view after the animation, from ``cam``."""
         return cam
 
 
 class Value:
-    """A number (or a point, an array) that animations change and drawings read: ``x = sx.Value(0)``;
-    ``sx.play(x.to(3))`` moves it, eased, over the play; a drawing function on screen reads ``x()`` and so is
+    """A number, point or array that animations change and drawings read.
+
+    With ``x = sx.Value(0)``, ``sx.play(x.to(3))`` moves it, eased, over the play; a drawing function on screen reads ``x()`` and so is
     redrawn from it every frame (a point on a curve, a tangent, a label with :func:`decimal`)."""
 
     def __init__(self, initial=0.0):
@@ -213,15 +225,17 @@ class Value:
         return self._now
 
     def to(self, target, ease=None) -> "ValueTo":
-        """An animation taking it from whatever it is then to ``target``."""
+        """Return an animation taking the value from whatever it is then to ``target``."""
         return ValueTo(self, target, ease)
 
     def by(self, delta, ease=None) -> "ValueTo":
-        """An animation adding ``delta`` to whatever it is then."""
+        """Return an animation adding ``delta`` to whatever the value is then."""
         return ValueTo(self, delta, ease, relative=True)
 
     def set(self, target) -> "ValueTo":
-        """It jumps to ``target`` when the play starts (``sx.play(x.set(3), duration=0)``: at once)."""
+        """Return an animation that makes the value jump to ``target`` when the play starts.
+
+        ``sx.play(x.set(3), duration=0)`` sets it at once."""
         return ValueTo(self, target, lambda u: 1.0)
 
     def get_value(self):
@@ -235,7 +249,7 @@ ValueTracker = Value  # the familiar name
 
 
 class ValueTo(Animation):
-    """:meth:`Value.to`: the value goes from what it is when the animation starts to ``target``."""
+    """The animation :meth:`Value.to` returns, taking the value from what it is at the start to ``target``."""
 
     def __init__(self, v: Value, target, ease=None, relative: bool = False):
         self.v, self.target, self.ease, self.relative = v, Value._norm(target), ease, relative
@@ -285,8 +299,9 @@ class _Frozen:
 
 
 class Animate(Animation):
-    """Any drawing as a function of progress: ``Animate(lambda u: draw(u))`` draws ``draw(u)`` with u eased from 0
-    to 1 over the play. ``persist`` (default) keeps ``draw(1)`` on screen afterwards."""
+    """Animate any drawing given as a function of progress.
+
+    ``Animate(lambda u: draw(u))`` draws ``draw(u)`` with $u$ eased from 0 to 1 over the play. ``persist`` (default) keeps ``draw(1)`` on screen afterwards."""
 
     def __init__(self, fn, persist: bool = True, label: str | None = None, ease=None):
         self.fn, self.persist, self._label, self.ease = fn, persist, label, ease
@@ -303,14 +318,14 @@ class Animate(Animation):
 
 
 class Transform(Animation):
-    """``a`` turns into ``b`` (drawing functions or captured drawings): shapes are put in correspondence and
-    interpolated (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
-    ``arc``: degrees the shapes' centres turn on their way (0: straight; one way moving right, the other moving
+    """Morph drawing ``a`` into drawing ``b``, putting their shapes in correspondence and interpolating them.
+
+    ``a`` and ``b`` are drawing functions or captured drawings (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
+    ``arc`` gives the degrees the shapes' centres turn on their way (0: straight; one way moving right, the other moving
     left, so terms trading places pass each other), or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=``
-    part, ``"*"`` for the rest. ``unmatched``: what shapes without a
-    partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
-    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts. ``copy=True``: ``a``
-    stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation).
+    part, ``"*"`` for the rest. ``unmatched`` says what shapes without a partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
+    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts. With ``copy=True``,
+    ``a`` stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation).
 
     Two equations that share little (under half their glyphs carry over in order: a model and its estimator, a
     question and its answer) are different statements, not one rewritten: the morph then shows ``b`` replacing ``a``
@@ -357,8 +372,9 @@ class Transform(Animation):
 
 
 class TransformMatchingTex(Transform):
-    """An equation (LaTeX or :func:`splinx.draw.text`) turns into another by its matching parts: glyphs both
-    have fly to their new places, each on an arc that grows with how far it goes (``arc="auto"``; a number or
+    """Turn one equation into another by its matching parts, so shared glyphs fly to their new places.
+
+    The equations are LaTeX or :func:`splinx.draw.text`. Glyphs both have fly to their new places, each on an arc that grows with how far it goes (``arc="auto"``; a number or
     ``{part: degrees}`` as in :class:`Transform`), and what only one side has fades out / in
     (``unmatched="scale"``: shrinks / grows too). ``key_map={"part of a": "part of b"}`` pairs those parts even
     where they differ (``a`` turning into ``b``); the extra glyphs of a longer part fly into (out of) the other
@@ -370,8 +386,9 @@ class TransformMatchingTex(Transform):
 
 
 class TransformMatchingShapes(Transform):
-    """A drawing turns into another by matching shapes: every shape of ``a`` finds the shape of ``b`` with the
-    same outline (up to position and size), whatever order they were drawn in, and flies there on an arc that
+    """Turn one drawing into another by matching shapes of the same outline, whatever their drawing order.
+
+    Every shape of ``a`` finds the shape of ``b`` with the same outline (up to position and size), whatever order they were drawn in, and flies there on an arc that
     grows with the distance (``arc="auto"``); shapes only one side has fade (``unmatched="scale"``: shrink /
     grow). Works on any drawing: glyphs of LaTeX or plain text, shapes, icons."""
 
@@ -441,9 +458,11 @@ def _window(u: float, i: int, n: int, lag: float) -> float:
 
 
 class FadeIn(_Captured):
-    """``obj`` appears: its opacity goes 0 → full while it moves in by ``shift`` (it starts ``shift`` away from
-    where it ends) and grows from ``scale`` × its size. ``lag`` > 0: shape after shape (each glyph of a label in
-    turn), each moving and growing about its own centre."""
+    """Fade ``obj`` in while it moves and grows into place.
+
+    Its opacity goes from 0 to full while it moves in by ``shift`` (it starts ``shift`` away from where it ends)
+    and grows from ``scale`` times its size. With ``lag`` above 0 it appears shape after shape (each glyph of a
+    label in turn), each moving and growing about its own centre."""
 
     _edge = "end"   # what stays on screen after it
 
@@ -476,8 +495,9 @@ class FadeIn(_Captured):
 
 
 class FadeOut(FadeIn):
-    """``obj`` disappears: its opacity goes to 0 while it moves by ``shift`` and shrinks to ``scale`` × its
-    size; it is off the screen afterwards."""
+    """Fade ``obj`` out while it moves and shrinks; it is off the screen afterwards.
+
+    Its opacity goes to 0 while it moves by ``shift`` and shrinks to ``scale`` times its size."""
 
     _edge = "start"
 
@@ -490,9 +510,11 @@ class FadeOut(FadeIn):
 
 
 class Write(FadeIn):
-    """``obj`` is drawn as if by hand, shape after shape: each outline is traced along its length (in its stroke,
+    """Draw ``obj`` as if by hand, shape after shape, tracing each outline and then filling it.
+
+    Each outline is traced along its length (in its stroke,
     or for a filled shape in its fill colour, ``width`` pt wide: default from its size), then its fill fades in
-    and the tracing line fades out. ``lag``: how far each shape starts after the previous, as a fraction of its
+    and the tracing line fades out. ``lag`` is how far each shape starts after the previous, as a fraction of its
     own time (default: about a fifth, less for many shapes)."""
 
     def __init__(self, obj, lag: float | None = None, width: float | None = None, ease=None):
@@ -537,8 +559,9 @@ class Write(FadeIn):
 
 
 class Create(FadeIn):
-    """``obj`` is drawn along its outlines: every outline grows from its start to its end, filled as it goes,
-    all shapes together (``lag`` > 0: shape after shape, each starting that fraction of its own time after the
+    """Draw ``obj`` along its outlines, each growing from its start to its end and filled as it goes.
+
+    All shapes grow together, or with ``lag`` above 0 shape after shape, each starting that fraction of its own time after the
     previous). It stays afterwards."""
 
     def __init__(self, obj, lag: float = 0.0, ease=None):
@@ -571,8 +594,9 @@ class Create(FadeIn):
 
 
 class Uncreate(Create):
-    """:class:`Create` backwards: every outline shrinks back to its start (``lag``: the last shape first); ``obj`` is
-    off the screen afterwards."""
+    """Undraw ``obj`` as :class:`Create` backwards; it is off the screen afterwards.
+
+    Every outline shrinks back to its start (with ``lag``, the last shape first)."""
 
     _edge = "start"
 
@@ -586,8 +610,9 @@ class Uncreate(Create):
 
 
 class Unwrite(Write):
-    """:class:`Write` backwards, the last shape first: the fills fade, the outlines are untraced; ``obj`` is off
-    the screen afterwards."""
+    """Unwrite ``obj`` as :class:`Write` backwards; it is off the screen afterwards.
+
+    The last shape goes first: the fills fade and the outlines are untraced."""
 
     _edge = "start"
 
@@ -616,16 +641,20 @@ def _anchor_point(d, about):
 
 
 def _about(p, k: float, deg: float = 0.0):
-    """The affine (2×3) scaling by ``k`` and turning by ``deg`` (clockwise on the page) about point ``p``."""
+    r"""Return the affine map (a $2 \times 3$ matrix) scaling by ``k`` and turning by ``deg`` about point ``p``.
+
+    The turn is clockwise on the page."""
     a = math.radians(deg)
     c, s = k * math.cos(a), k * math.sin(a)
     return [[c, -s, p[0] - (c * p[0] - s * p[1])], [s, c, p[1] - (s * p[0] + c * p[1])]]
 
 
 class Grow(FadeIn):
-    """``obj`` grows out of a point to its full size (opacity stays full): ``about="center"`` (default), an edge
+    """Grow ``obj`` out of a point to its full size, at full opacity; it stays afterwards.
+
+    The point is ``about="center"`` (the default), an edge
     or corner of its box (``"left"``, ``"bottom"``, ``"top right"``…), ``"start"`` (where its first outline
-    begins) or a point ``(x, y)``. ``angle``: it also turns, from that many degrees to none. It stays."""
+    begins) or a point ``(x, y)``. With ``angle`` it also turns, from that many degrees to none."""
 
     def __init__(self, obj, about="center", angle: float = 0.0, ease=None):
         super().__init__(obj)
@@ -644,22 +673,25 @@ class Grow(FadeIn):
 
 
 class GrowArrow(Grow):
-    """An arrow (or any line) grows out of its tail: :class:`Grow` about where its first outline begins."""
+    """Grow an arrow, or any line, out of its tail, as :class:`Grow` about where its first outline begins."""
 
     def __init__(self, obj, ease=None):
         super().__init__(obj, about="start", ease=ease)
 
 
 class SpinIn(Grow):
-    """``obj`` spins in out of nothing: it grows from its centre while turning ``angle`` degrees (default half a
-    turn) into place."""
+    """Spin ``obj`` in out of nothing, growing from its centre while it turns into place.
+
+    It turns by ``angle`` degrees, by default half a turn."""
 
     def __init__(self, obj, angle: float = 180.0, about="center", ease=None):
         super().__init__(obj, about=about, angle=angle, ease=ease)
 
 
 class Shrink(Grow):
-    """:class:`Grow` backwards: ``obj`` shrinks into a point (its centre by default, or ``about``), turning by
+    """Shrink ``obj`` into a point, as :class:`Grow` backwards; it is off the screen afterwards.
+
+    ``obj`` shrinks into a point (its centre by default, or ``about``), turning by
     ``angle`` degrees on the way, and is off the screen afterwards."""
 
     _edge = "start"
@@ -680,8 +712,9 @@ class Shrink(Grow):
 
 
 class Rotate(_Captured):
-    """``obj`` turns by ``angle`` degrees (clockwise on the page; negative: anticlockwise) about its centre, a
-    point of its box (``"left"``, ``"top right"``…) or a point ``(x, y)``, and stays turned. Several turns
+    """Turn ``obj`` by ``angle`` degrees about a point, and leave it turned.
+
+    The turn is clockwise on the page (negative: anticlockwise), about its centre, a point of its box (``"left"``, ``"top right"``…) or a point ``(x, y)``, and stays turned. Several turns
     (``angle=720``) with ``ease="linear"`` spin it at an even speed."""
 
     def __init__(self, obj, angle: float = 90.0, about="center", ease=None):
@@ -703,8 +736,9 @@ class Rotate(_Captured):
 
 
 class Scale(Rotate):
-    """``obj`` grows or shrinks to ``k`` × its size about its centre (or ``about``) and stays so (stroke widths
-    scale along)."""
+    """Scale ``obj`` to ``k`` times its size about its centre, or about ``about``, and leave it so.
+
+    Stroke widths scale along."""
 
     def __init__(self, obj, k: float = 1.5, about="center", ease=None):
         super().__init__(obj, 0.0, about, ease)
@@ -715,7 +749,7 @@ class Scale(Rotate):
 
 
 def _track(path, n: int = 400) -> np.ndarray:
-    """A path as a dense polyline: points (n, 2), a function u ↦ (x, y), or a drawing (its first outline)."""
+    """Return a path as a dense polyline, from points (n, 2), a function of $u$ giving (x, y), or a drawing."""
     if callable(path) and not hasattr(path, "items"):
         try:
             P = np.array([path(u) for u in np.linspace(0, 1, n)], float)
@@ -739,8 +773,10 @@ def _track(path, n: int = 400) -> np.ndarray:
 
 
 class MoveAlongPath(_Captured):
-    """``obj`` travels so that its centre follows ``path`` (points, a function u ↦ (x, y), or a drawing function
-    whose first outline is the track) at even speed along its length, and stays at its end. ``rotate=True`` turns
+    """Move ``obj`` so that its centre follows a path at even speed, and leave it at the end.
+
+    ``path`` is points, a function of $u$ giving (x, y), or a drawing function whose first outline is the track;
+    ``obj`` travels at even speed along its length, and stays at its end. ``rotate=True`` turns
     it with the path's direction."""
 
     def __init__(self, obj, path, rotate: bool = False, ease=None):
@@ -788,8 +824,10 @@ class MoveAlongPath(_Captured):
 
 
 class MoveTo(_Captured):
-    """``obj`` moves so that its centre (or the point ``anchor`` of its box: ``"center"``, ``"left"``, ``"top
-    left"``…) lands on ``to``, along a straight line or an arc turning ``arc`` degrees; it stays there.
+    """Move ``obj`` to a point along a straight line or an arc, and leave it there.
+
+    Its centre (or the point ``anchor`` of its box: ``"center"``, ``"left"``, ``"top
+    left"``…) lands on ``to``, along a straight line or an arc turning ``arc`` degrees.
     ``by=(dx, dy)`` instead of ``to`` moves it by that much."""
 
     def __init__(self, obj, to=None, by=None, arc: float = 0.0, anchor: str = "center", ease=None):
@@ -829,7 +867,7 @@ class MoveTo(_Captured):
 
 
 class Indicate(_Captured):
-    """A brief highlight: ``obj`` swells to ``scale`` × its size and takes on ``color``, then goes back."""
+    """Highlight ``obj`` briefly, swelling it to ``scale`` times its size in ``color`` and then back."""
 
     def __init__(self, obj, scale: float = 1.2, color: str = "#1EAAF3", ease=None):
         super().__init__(obj)
@@ -854,10 +892,12 @@ class Indicate(_Captured):
 
 
 class Camera3D(Animation):
-    """A 3D figure seen from a moving camera: ``draw(camera)`` draws it (a :class:`~splinx.three.Scene3D` built
-    with ``camera=camera``), and ``path`` gives the camera over the play: key cameras ``[(u, sx.Camera(…)), …]``
-    with u in [0, 1] (passed through smoothly, see :func:`~splinx.three.camera_path`) or a function u ↦ Camera
-    (e.g. ``lambda u: sx.orbit(u)``). The last camera's picture stays on screen, and a later Camera3D of the
+    r"""Show a 3D figure seen from a moving camera.
+
+    ``draw(camera)`` draws it (a :class:`~splinx.three.Scene3D` built with ``camera=camera``), and ``path`` gives
+    the camera over the play: key cameras ``[(u, sx.Camera(…)), …]`` with $u \in [0, 1]$ (passed through smoothly,
+    see :func:`~splinx.three.camera_path`) or a function of $u$ giving a Camera (e.g. ``lambda u: sx.orbit(u)``).
+    The last camera's picture stays on screen, and a later Camera3D of the
     same ``draw`` replaces it. It draws directly (placed images included), unless the 2D view has moved."""
 
     def __init__(self, draw, path, ease=None, label: str | None = None):
@@ -887,9 +927,11 @@ _CAM0 = (None, 1.0, 0.0)  # centre (None: the canvas centre), zoom, rotation in 
 
 
 class CameraMove(Animation):
-    """The view moves: ``center`` (a point of the drawing, shown at the canvas centre), ``zoom`` (magnification)
+    """Move the 2D view, changing its centre, zoom and rotation.
+
+    The parameters are ``center`` (a point of the drawing, shown at the canvas centre), ``zoom`` (magnification)
     and ``rotation`` (degrees the picture turns clockwise on screen), each kept as it was when not
-    given; ``center="canvas"``: back to the canvas centre. The zoom changes geometrically, so zooming in by 4 takes
+    given; ``center="canvas"`` returns to the canvas centre. The zoom changes geometrically, so zooming in by 4 takes
     as long for each doubling."""
 
     def __init__(self, center=None, zoom: float | None = None, rotation: float | None = None, ease=None):
@@ -929,8 +971,10 @@ def _cam_lerp(a, b, u, middle):
 
 
 def camera_matrix(center, zoom, rotation, W, H):
-    """The 2×3 affine showing ``center`` at the middle of a W×H canvas, magnified ``zoom`` times, turned
-    ``rotation`` degrees clockwise."""
+    r"""Return the affine map (a $2 \times 3$ matrix) of a view of the drawing on a canvas of size ``W`` by ``H``.
+
+    The view shows ``center`` at the middle of the canvas, magnified ``zoom`` times and turned ``rotation`` degrees
+    clockwise."""
     cx, cy = center if center is not None else (W / 2, H / 2)
     r = math.radians(rotation)
     co, si = math.cos(r) * zoom, math.sin(r) * zoom
@@ -938,9 +982,11 @@ def camera_matrix(center, zoom, rotation, W, H):
 
 
 class Wave(_Captured):
-    """A ripple through ``obj``: a hump travels across it from left to right, lifting each shape by up to
-    ``amplitude`` pt as it passes (``amplitude`` < 0: down); ``width``: the hump's width as a fraction of the
-    drawing's. Nothing changes afterwards."""
+    """Send a ripple through ``obj``, a hump travelling across it from left to right; nothing changes afterwards.
+
+    The hump lifts each shape by up to ``amplitude`` pt as it passes (a negative ``amplitude`` pushes it down);
+    ``width`` is the hump's width as a fraction of the
+    drawing's."""
 
     def __init__(self, obj, amplitude: float = 6.0, width: float = 0.35, ease=None):
         super().__init__(obj)
@@ -971,8 +1017,10 @@ class Wave(_Captured):
 
 
 class PlotLine(Animation):
-    """A graph drawn from left to right: ``P.line(xs, ys, col, w, dash)`` of a :class:`~splinx.draw.Plot`
-    revealed up to x = xs[0] + u (xs[-1] − xs[0]); it stays drawn."""
+    r"""Draw a graph from left to right, revealing a plot line as the play runs; it stays drawn.
+
+    The line is ``P.line(xs, ys, col, w, dash)`` of a :class:`~splinx.draw.Plot`, revealed at progress $u$ up to
+    $x = x_0 + u\,(x_{n-1} - x_0)$, where $x_0$ and $x_{n-1}$ are the first and last of ``xs``."""
 
     def __init__(self, P, xs, ys, col="#1F1F1F", w: float = 1.0, dash=None, ease=None):
         self.P, self.xs, self.ys = P, np.asarray(xs, float), np.asarray(ys, float)
@@ -1006,8 +1054,9 @@ class PlotLine(Animation):
 
 
 class PlotArea(PlotLine):
-    """The area between ``lo`` and ``hi`` over ``xs`` (``P.area``) filling in: ``how="sweep"`` from left to
-    right, ``"rise"`` up from ``lo``."""
+    """Fill in the area between ``lo`` and ``hi`` over ``xs``, as drawn by ``P.area``.
+
+    ``how="sweep"`` fills from left to right, ``"rise"`` up from ``lo``."""
 
     def __init__(self, P, xs, lo, hi, col="#0500b5", op=35, how: str = "sweep", ease=None):
         if how not in ("sweep", "rise"):
@@ -1042,9 +1091,11 @@ class PlotArea(PlotLine):
 
 
 class Riemann(Animation):
-    """Riemann sums refining: the rectangles of ``P.riemann(f, a, b, n)`` rise from the axis for ``ns[0]``, then
+    """Show Riemann sums refining, each set of rectangles splitting into the next.
+
+    The rectangles of ``P.riemann(f, a, b, n)`` rise from the axis for ``ns[0]``, then
     each splits into the rectangles of the next ``n`` in ``ns`` (one morph per step, equal shares of the play).
-    The last ones stay. ``value``: an :class:`Value` set to the sum shown (for a label that counts along)."""
+    The last ones stay. ``value`` is a :class:`Value` set to the sum shown (for a label that counts along)."""
 
     def __init__(self, P, f, a, b, ns=(2, 4, 8, 16), rule: str = "left", col="#0500b5", op=35, value=None,
                  ease=None):
@@ -1112,10 +1163,11 @@ class Riemann(Animation):
 
 
 class Warp(_Captured):
-    """``obj`` bent by a point map: every point p goes to ``fn(p)``, each moving on a straight line as the play runs
-    (curves are first split into short segments so they bend smoothly). ``fn(x, y) → (x', y')`` takes numpy arrays.
-    With ``P`` (a :class:`~splinx.draw.Plot`) the map works in its data coordinates (y up), else in pt. The bent
-    drawing stays. See also :class:`ApplyMatrix`, :class:`ApplyComplex` and :class:`Homotopy`."""
+    """Bend ``obj`` by a point map, every point moving on a straight line to its image; the bent drawing stays.
+
+    Every point $p$ goes to ``fn(p)``, each moving on a straight line as the play runs (curves are first split into
+    short segments so they bend smoothly). ``fn(x, y)`` returns ``(x', y')`` and takes numpy arrays.
+    With ``P`` (a :class:`~splinx.draw.Plot`) the map works in its data coordinates (y up), else in pt. See also :class:`ApplyMatrix`, :class:`ApplyComplex` and :class:`Homotopy`."""
 
     def __init__(self, obj, fn, P=None, step: float = 3.0, ease=None):
         super().__init__(obj)
@@ -1205,8 +1257,10 @@ class _WarpEnd:
 
 
 class ApplyMatrix(Warp):
-    """``obj`` under the 2×2 (or 2×3, with a shift) matrix ``M``, about ``origin`` (default (0, 0) of ``P``'s data,
-    else the drawing's centre): every point slides from where it is to where the matrix takes it."""
+    r"""Apply the matrix ``M`` to ``obj``, every point sliding from where it is to where the matrix takes it.
+
+    ``M`` is $2 \times 2$, or $2 \times 3$ with a shift, acting about ``origin`` (by default $(0, 0)$ of ``P``'s
+    data, else the drawing's centre)."""
 
     def __init__(self, obj, M, P=None, origin=None, step: float = 3.0, ease=None):
         M = np.asarray(M, float)
@@ -1228,8 +1282,9 @@ class ApplyMatrix(Warp):
 
 
 class ApplyComplex(Warp):
-    """``obj`` under a complex function: the point x + iy goes to ``f(z)`` (numpy arrays of complex numbers), in
-    ``P``'s data coordinates."""
+    """Apply a complex function to ``obj``, in the data coordinates of the plot ``P``.
+
+    The point $z = x + iy$ goes to $f(z)$; ``f`` takes and returns numpy arrays of complex numbers."""
 
     def __init__(self, obj, f, P, step: float = 3.0, ease=None):
         self.f = f
@@ -1241,8 +1296,10 @@ class ApplyComplex(Warp):
 
 
 class Homotopy(Warp):
-    """``obj`` moved by a homotopy ``h(x, y, t) → (x', y')`` (numpy arrays; t from 0 to 1 over the play, eased;
-    ``h(x, y, 0)`` should be the identity), in ``P``'s data coordinates or pt. Its last state stays."""
+    """Move ``obj`` by a homotopy, a point map that changes with time; its last state stays.
+
+    ``h(x, y, t)`` returns ``(x', y')`` for numpy arrays, with $t$ running from 0 to 1 over the play, eased;
+    $h(x, y, 0)$ should be the identity. It works in ``P``'s data coordinates, or in pt."""
 
     def __init__(self, obj, h, P=None, step: float = 3.0, ease=None):
         self.h = h
@@ -1254,8 +1311,10 @@ class Homotopy(Warp):
 
 
 class TracedPath(Animation):
-    """A trail behind a moving point: ``point()`` (reading :class:`Value` s, say) is followed from the start of the
-    play to the moment shown, as a line in ``color``; ``fade``: how many seconds of trail stay (None: all). It
+    """Draw a trail behind a moving point, as a line in ``color``.
+
+    ``point()`` (reading :class:`Value` s, say) is followed from the start of the
+    play to the moment shown; ``fade`` is how many seconds of trail stay (None: all). It
     stays drawn after the play (``persist=False``: it goes)."""
 
     def __init__(self, point, color: str = "#0500b5", width: float = 1.2, fade: float | None = None,
@@ -1296,8 +1355,9 @@ class TracedPath(Animation):
 
 
 class Circumscribe(_Captured):
-    """A box (``shape="circle"``: an ellipse) traced around ``obj`` (``pad`` pt out, in ``color``), then fading
-    away: a highlight that leaves nothing behind."""
+    """Trace a box around ``obj`` and let it fade away, a highlight that leaves nothing behind.
+
+    The box (an ellipse with ``shape="circle"``) is ``pad`` pt out, in ``color``."""
 
     def __init__(self, obj, color: str = "#1EAAF3", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
                  shape: str = "box", ease=None):
@@ -1333,7 +1393,7 @@ class Circumscribe(_Captured):
 
 
 class Blink(_Captured):
-    """``obj`` blinks ``n`` times: it fades out and back in, and is as it was afterwards."""
+    """Blink ``obj`` ``n`` times, fading it out and back in; it is as it was afterwards."""
 
     def __init__(self, obj, n: int = 2, ease=None):
         super().__init__(obj)
@@ -1369,8 +1429,9 @@ def _window_of(segs, a: float, b: float):
 
 
 class PassingFlash(_Captured):
-    """A stretch of light runs along ``obj``'s outlines (``length``: its share of each outline) in ``color``;
-    ``obj`` itself stays as it is."""
+    """Run a stretch of light in ``color`` along the outlines of ``obj``, which itself stays as it is.
+
+    ``length`` is the stretch's share of each outline."""
 
     def __init__(self, obj, color: str = "#1EAAF3", width: float = 3.0, length: float = 0.25, ease=None):
         super().__init__(obj)
@@ -1394,8 +1455,9 @@ class PassingFlash(_Captured):
 
 
 class Wiggle(_Captured):
-    """``obj`` wiggles in place: it turns back and forth (``angle`` degrees, ``n`` times) while swelling to
-    ``scale`` × its size, then settles as it was."""
+    """Wiggle ``obj`` in place, then let it settle as it was.
+
+    It turns back and forth (``angle`` degrees, ``n`` times) while swelling to ``scale`` times its size."""
 
     def __init__(self, obj, angle: float = 8.0, scale: float = 1.1, n: int = 4, ease=None):
         super().__init__(obj)
@@ -1414,8 +1476,9 @@ class Wiggle(_Captured):
 
 
 class Flash(Animation):
-    """A burst of ``n`` short rays from ``target`` (a point, or a drawing's centre) out to ``radius``: each ray
-    shoots out and vanishes at its far end; nothing stays."""
+    """Flash a burst of ``n`` short rays out from ``target``; nothing stays.
+
+    ``target`` is a point or a drawing's centre; each ray shoots out to ``radius`` and vanishes at its far end."""
 
     def __init__(self, target, color: str = "#1EAAF3", n: int = 12, radius: float = 24.0, width: float = 2.0,
                  ease=None):
@@ -1445,8 +1508,9 @@ class Flash(Animation):
 
 
 class Broadcast(Animation):
-    """Rings spread out from ``target`` (a point, or a drawing's centre), ``n`` of them one after another, each
-    growing from nothing to ``radius`` while it fades."""
+    """Spread ``n`` rings out from ``target``, one after another, each fading as it grows.
+
+    ``target`` is a point or a drawing's centre; each ring grows from nothing to ``radius``."""
 
     def __init__(self, target, color: str = "#3B5BDB", n: int = 4, radius: float = 60.0, width: float = 1.5,
                  ease=None):
@@ -1470,8 +1534,9 @@ class Broadcast(Animation):
 
 
 class FocusOn(Animation):
-    """A spotlight closes in on ``target`` (a point, or a drawing's centre): a translucent disc shrinks onto it
-    from ``radius`` and vanishes; nothing stays."""
+    """Close a spotlight in on ``target``, a translucent disc shrinking onto it; nothing stays.
+
+    ``target`` is a point or a drawing's centre; the disc starts at ``radius`` and vanishes."""
 
     def __init__(self, target, color: str = "#6B6878", radius: float = 220.0, opacity: float = 30.0, ease=None):
         self.target, self.color, self.radius, self.opacity, self.ease = target, color, radius, opacity, ease
@@ -1488,7 +1553,7 @@ class FocusOn(Animation):
 
 
 class CrossFade(Animation):
-    """``a`` fades out while ``b`` fades in (no morph): for drawings too different to morph well."""
+    """Fade ``a`` out while ``b`` fades in, without a morph, for drawings too different to morph well."""
 
     def __init__(self, a, b, ease=None):
         self.out, self.into, self.ease = FadeOut(a), FadeIn(b), ease
@@ -1509,8 +1574,10 @@ class CrossFade(Animation):
 
 
 class Together(Animation):
-    """Animations run side by side inside one play, each over the whole of it, or staggered: ``lag`` (0..1)
-    starts each that fraction of its own length after the previous (all end together). Nestable."""
+    """Run animations side by side inside one play, each over the whole of it or staggered.
+
+    ``lag``, from 0 to 1, starts each that fraction of its own length after the previous; all end together.
+    Together can be nested."""
 
     def __init__(self, *anims, lag: float = 0.0, ease=None, label: str | None = None):
         if not anims or not all(isinstance(a, Animation) for a in anims):
@@ -1562,16 +1629,18 @@ class Together(Animation):
 
 
 class Lagged(Together):
-    """:class:`Together` with a stagger (``lag`` 0.25 by default): a wave of animations, one after another
-    overlapping."""
+    """Run animations as a wave, one after another and overlapping, as :class:`Together` with a stagger.
+
+    ``lag`` is 0.25 by default."""
 
     def __init__(self, *anims, lag: float = 0.25, ease=None, label: str | None = None):
         super().__init__(*anims, lag=lag, ease=ease, label=label)
 
 
 class Chain(Together):
-    """Animations one after another inside one play (``weights``: their shares of its length, equal by
-    default); each starts from what the previous left. Nestable."""
+    """Run animations one after another inside one play, each starting from what the previous left.
+
+    ``weights`` are their shares of its length, equal by default. Chains can be nested."""
 
     def __init__(self, *anims, weights=None, ease=None, label: str | None = None):
         super().__init__(*anims, ease=ease, label=label)
@@ -1639,8 +1708,9 @@ class Chain(Together):
 
 
 class Cycle(Together):
-    """Each drawing moves to where the next one is (the last to where the first is), their centres travelling
-    on arcs turning ``arc`` degrees, so they pass each other; they stay in their new places. ``sx.Swap(a, b)`` is
+    """Move each drawing to where the next one is, and the last to where the first is.
+
+    Their centres travel on arcs turning ``arc`` degrees, so they pass each other; they stay in their new places. ``sx.Swap(a, b)`` is
     the case of two."""
 
     def __init__(self, *objs, arc: float = 90.0, ease=None, label: str | None = None):
@@ -1662,15 +1732,16 @@ class Cycle(Together):
 
 
 class Swap(Cycle):
-    """``a`` and ``b`` trade places, passing each other on arcs (``arc`` degrees)."""
+    """Make ``a`` and ``b`` trade places, passing each other on arcs of ``arc`` degrees."""
 
     def __init__(self, a, b, arc: float = 90.0, ease=None, label: str | None = None):
         super().__init__(a, b, arc=arc, ease=ease, label=label)
 
 
 class ChangeSpeed(Animation):
-    """``anim`` played at changing speed within its play: ``speeds`` maps points of the play (0..1) to relative
-    speeds, joined linearly (``{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}`` slows down through the middle). The animation
+    """Play ``anim`` at a changing speed within its play.
+
+    ``speeds`` maps points of the play (from 0 to 1) to relative speeds, joined linearly (``{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}`` slows down through the middle). The animation
     still runs from its start to its end over the play."""
 
     def __init__(self, anim, speeds: dict, ease=None):
@@ -1720,10 +1791,12 @@ class ChangeSpeed(Animation):
 
 
 class Type(FadeIn):
-    """``obj`` is typed: its shapes (a label's glyphs, a code block's characters) appear one at a time in drawing
+    """Type ``obj`` out shape by shape behind a caret; it stays afterwards.
+
+    Its shapes (a label's glyphs, a code block's characters) appear one at a time in drawing
     order behind a caret on the line being typed (``cursor=False``: none), which goes away at the end. Shapes far
     bigger than a glyph (a code block's panel) are there from the start, with a faint band on the line being
-    typed (``line=False``: none). It stays."""
+    typed (``line=False``: none)."""
 
     def __init__(self, obj, cursor: bool = True, color: str | None = None, line: bool = True, ease=None):
         super().__init__(obj)
@@ -1788,8 +1861,10 @@ class _Step:
 
 
 class Sequence:
-    """Animations in time order. Call it with ``t`` in [0, 1] (as :class:`~splinx.anim.Anim` does) to draw the
-    moment ``t × duration``; :meth:`at` takes seconds."""
+    r"""A timeline of animations in time order, which draws any moment of itself when called.
+
+    Called with $t \in [0, 1]$ (as :class:`~splinx.anim.Anim` does) it draws the moment $t \cdot T$, where $T$ is
+    its duration; :meth:`at` takes seconds."""
 
     def __init__(self):
         self._ops: list = []
@@ -1806,13 +1881,14 @@ class Sequence:
         return self
 
     def add(self, *objs, z: float = 0.0):
-        """Show these drawing functions from now on, drawn after what is already on screen at the same ``z`` (a
-        drawing with a higher ``z`` is drawn over those with lower ones, whenever it was added; animations of it
+        """Show these drawing functions from now on, drawn after what is already on screen at the same ``z``.
+
+        A drawing with a higher ``z`` is drawn over those with lower ones, whenever it was added; animations of it
         keep its ``z``). Adding a drawing that is on screen again moves it to that ``z`` from then on."""
         return self._push(("add", objs, float(z)))
 
     def background(self, color: str):
-        """A backdrop of ``color`` over the whole canvas, under everything (from now on)."""
+        """Put a backdrop of ``color`` over the whole canvas, under everything, from now on."""
         def backdrop():
             from .. import draw as _draw
             _draw._BG = color  # axes drawn on it pick light ink when it is dark
@@ -1829,8 +1905,9 @@ class Sequence:
         return self._push(("remove", objs))
 
     def play(self, *anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None):
-        """Run animations together over ``duration`` seconds, eased (a name from :data:`EASINGS` or a function).
-        ``lag`` in [0, 1): each animation starts that fraction of its length after the previous one."""
+        """Run animations together over ``duration`` seconds, eased.
+
+        The easing is a name from :data:`EASINGS` or a function. With ``lag`` in $[0, 1)$, each animation starts that fraction of its length after the previous one."""
         if not anims:
             raise ValueError("play() needs at least one animation")
         for a in anims:
@@ -1852,7 +1929,9 @@ class Sequence:
         return self._push(("wait", float(seconds), label))
 
     def slide(self, label: str | None = None, loop: bool = False):
-        """A new slide begins now (``label``: its name, default "Slide k"). In a presentation each slide plays
+        """Begin a new slide now.
+
+        ``label`` is its name, by default "Slide k". In a presentation each slide plays
         on a click and then holds its last frame; with ``loop=True`` it plays its span over and over while held
         (an idle animation). Content before the first mark is a slide of its own."""
         if label is not None and not isinstance(label, str):
@@ -1862,8 +1941,9 @@ class Sequence:
     next_slide = slide
 
     def sound(self, path: str, volume: float = 1.0, offset: float = 0.0):
-        """Play the audio file ``path`` from now (``offset`` seconds into the file), at ``volume`` (1: as recorded).
-        It doesn't change the timing: what follows starts now too. MP4, MOV and WebM exports mix every sound into
+        """Play the audio file ``path`` from now, without changing the timing of what follows.
+
+        Playback starts ``offset`` seconds into the file, at ``volume`` (1: as recorded). It doesn't change the timing: what follows starts now too. MP4, MOV and WebM exports mix every sound into
         the video's audio track; :attr:`sounds` lists them."""
         path = _audio_file(path)
         if not (volume >= 0 and math.isfinite(volume)) or not (offset >= 0 and math.isfinite(offset)):
@@ -1873,15 +1953,16 @@ class Sequence:
     @contextmanager
     def voiceover(self, path: str | None = None, text: str | None = None, volume: float = 1.0,
                   voice: str | None = None, rate: float | None = None):
-        """Narration: the audio file ``path`` plays from now, the animations in the ``with`` block run while it
-        speaks, and the sequence then waits until it has finished (no wait when they outlast it). ``text``: what
-        it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer's voice says ``text`` (a
+        """Play a narration clip while the animations in the ``with`` block run, then wait until it has finished.
+
+        The audio file ``path`` plays from now, and the sequence waits for its end (no wait when the animations
+        outlast it). ``text`` is what it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer's voice says ``text`` (a
         draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as :func:`narrator`).
         Yields the clip's length in seconds, to time the block's animations by::
 
-            with seq.voiceover("vo/01-intro.m4a", "A circle of radius r.") as d:
+            with seq.voiceover("vo/01-intro.m4a", "A circle and its radius.") as d:
                 seq.play(sx.Create(circle), duration=d / 2)
-            with seq.voiceover(text="Its area is pi r squared."):   # spoken by the system's voice for now
+            with seq.voiceover(text="Its area grows with the square of the radius."):   # the system's voice for now
                 seq.play(sx.Write(area))
         """
         if path is None:
@@ -2018,37 +2099,44 @@ class Sequence:
 
     @property
     def duration(self) -> float:
-        """Seconds from the first segment's start to the last one's end."""
+        """The length of the sequence in seconds, from the first segment's start to the last one's end."""
         return self._compile()[-1].start
 
     @property
     def sounds(self) -> list[dict]:
-        """``[{"path", "start", "end", "volume", "offset", "text"}]``: the sounds and voiceovers placed with
-        :meth:`sound` and :meth:`voiceover` (seconds; ``end``: where the clip stops playing)."""
+        """The sounds and voiceovers placed with :meth:`sound` and :meth:`voiceover`.
+
+        Each is ``{"path", "start", "end", "volume", "offset", "text"}`` in seconds; ``end`` is where the clip stops
+        playing."""
         self._compile()
         return [{**s, "end": s["start"] + max(0.0, audio_duration(s["path"]) - s["offset"])} for s in self._sounds]
 
     @property
     def segments(self) -> list[dict]:
-        """``[{"label", "start", "end"}]`` in seconds, one per play / wait."""
+        """The segments of the sequence, one per play or wait, as ``[{"label", "start", "end"}]`` in seconds."""
         return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
                 for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
 
     @property
     def slides(self) -> list[dict]:
-        """``[{"label", "start", "end", "start_frame", "hold_frame", "loop"}]``: the slides :meth:`slide` marks
-        (seconds; frames 1-based at 30 fps, :class:`~splinx.anim.Anim` ``.slides`` gives them at its own frame
-        count). Empty when nothing is marked."""
+        """The slides :meth:`slide` marks, empty when nothing is marked.
+
+        Each is ``{"label", "start", "end", "start_frame", "hold_frame", "loop"}`` (seconds; frames counted from 1
+        at 30 fps, :class:`~splinx.anim.Anim` ``.slides`` gives them at its own frame
+        count)."""
         return self.slide_list()
 
     def slide_list(self, n: int | None = None, loop: bool = False) -> list[dict]:
-        """:attr:`slides` with frames counted for ``n`` frames (default 30 per second) of a looping or
-        non-looping animation."""
+        """Return :attr:`slides` with frames counted for ``n`` frames of a looping or non-looping animation.
+
+        ``n`` defaults to 30 frames per second."""
         self._compile()
         return _slides_from_marks(self._marks, self.duration, n, loop)
 
     def prepare(self, W=None, H=None):
-        """Called by Anim before drawing frames: the frame size, and the work every frame shares done once."""
+        """Prepare for drawing frames of the given size, doing once the work every frame shares.
+
+        Anim calls this before drawing frames."""
         if W is not None:
             self.size = (float(W), float(H))
         for st in self._compile():
@@ -2074,7 +2162,7 @@ class Sequence:
         return steps[-1]
 
     def camera_at(self, seconds: float):
-        """``(center, zoom, rotation)`` of the view at that moment (center None: the canvas centre)."""
+        """Return the view at that moment as ``(center, zoom, rotation)``; a None centre is the canvas centre."""
         st = self.step_at(seconds)
         if st.cam_i is None or st.kind != "play":
             return st.cam0 if st.kind == "play" else st.cam1
@@ -2091,8 +2179,9 @@ class Sequence:
         return check._canvas
 
     def _edges(self, st: _Step) -> dict:
-        """When each animation of a play (nested ones too) starts and ends, in seconds: the last moment its
-        progress is still 0 and the first it reaches 1, sampled over the play."""
+        """Return when each animation of a play, nested ones included, starts and ends, in seconds.
+
+        These are the last moment its progress is still 0 and the first it reaches 1, sampled over the play."""
         cache = self.__dict__.setdefault("_edge_cache", {})
         if id(st) in cache:
             return cache[id(st)]
@@ -2125,7 +2214,9 @@ class Sequence:
 
     @contextmanager
     def _values_at(self, anim, edge: str):
-        """Every :class:`Value` as it is when ``anim`` starts or ends (``edge``), restored afterwards. While the
+        """Set every :class:`Value` as it is when ``anim`` starts or ends (``edge``), restored afterwards.
+
+        While the
         sequence is being compiled (a move measuring what it moves) the values stay as they are."""
         if self.__dict__.get("_compiling"):
             yield
@@ -2147,7 +2238,7 @@ class Sequence:
                 v._now = x
 
     def _update_values(self, seconds: float):
-        """Every :class:`Value` as it is at that moment: from its start, through each play up to then."""
+        """Set every :class:`Value` as it is at that moment, from its start through each play up to then."""
         steps = self._compile()
         if self._vals is None:
             self._vals = _values([a for st in steps for a in st.anims])
@@ -2164,16 +2255,18 @@ class Sequence:
                 a.update(1.0 if seconds >= st.end else self._progress(st, seconds, i))
 
     def inset(self, region, window, **kw):
-        """A magnifying inset from now on (see :class:`splinx.inset.Inset`); returns it (``remove`` takes it off;
-        ``z.show()``, ``z.move(to)``, ``z.zoom(k)``, ``z.window_to(box)`` animate it)."""
+        """Add a magnifying inset from now on and return it (see :class:`splinx.inset.Inset`).
+
+        ``remove`` takes it off; ``z.show()``, ``z.move(to)``, ``z.zoom(k)`` and ``z.window_to(box)`` animate it."""
         from .insets import Inset
         i = Inset(region, window, **kw)
         self.add(i, z=1e9)
         return i
 
     def at(self, seconds: float):
-        """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved), and the
-        insets on screen then (each drawing what the moment shows, enlarged)."""
+        """Draw the moment ``seconds`` into the sequence, with the insets on screen then.
+
+        The moment is drawn through the camera when it has moved, and the insets on screen then (each drawing what the moment shows, enlarged)."""
         from .insets import Inset
         insets = [e.obj for e in self.step_at(seconds).before if isinstance(e.obj, Inset)]
         if insets:
@@ -2233,8 +2326,9 @@ _DEFAULT = Sequence()
 
 
 def sequence(reset: bool = False) -> Sequence:
-    """The default sequence that :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build (``reset=True``:
-    start a new one)."""
+    """Return the default sequence that :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build.
+
+    ``reset=True`` starts a new one."""
     global _DEFAULT
     if reset:
         _DEFAULT = Sequence()
@@ -2242,17 +2336,17 @@ def sequence(reset: bool = False) -> Sequence:
 
 
 def play(*anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None) -> Sequence:
-    """:meth:`Sequence.play` on the default sequence."""
+    """Run animations together on the default sequence, as :meth:`Sequence.play`."""
     return _DEFAULT.play(*anims, duration=duration, ease=ease, lag=lag, label=label)
 
 
 def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
-    """:meth:`Sequence.wait` on the default sequence."""
+    """Hold the picture on the default sequence, as :meth:`Sequence.wait`."""
     return _DEFAULT.wait(seconds, label)
 
 
 def slide(label: str | None = None, loop: bool = False) -> Sequence:
-    """:meth:`Sequence.slide` on the default sequence: a new slide begins now."""
+    """Begin a new slide now on the default sequence, as :meth:`Sequence.slide`."""
     return _DEFAULT.slide(label, loop)
 
 
@@ -2260,8 +2354,9 @@ next_slide = slide
 
 
 def _slides_from_marks(marks, duration: float, n: int | None = None, loop: bool = False) -> list[dict]:
-    """Slides from marks ``(seconds, label, loop)`` in time order over ``duration`` seconds (see
-    :attr:`Sequence.slides`); frames counted for ``n`` frames (default 30 per second)."""
+    """Return the slides given by marks ``(seconds, label, loop)`` in time order over ``duration`` seconds.
+
+    See :attr:`Sequence.slides`; frames are counted for ``n`` frames, by default 30 per second."""
     marks = list(marks)
     if not marks:
         return []
@@ -2280,8 +2375,9 @@ def _slides_from_marks(marks, duration: float, n: int | None = None, loop: bool 
 
 
 def _slide_frames(slides: list, n: int, duration: float, loop: bool = False) -> list[dict]:
-    """Slides (``{"label", "start", "end", "loop"}`` in seconds) with ``start_frame`` / ``hold_frame``: the
-    frames (1-based, of ``n``) nearest their start and end, as :class:`~splinx.anim.Anim` numbers them."""
+    """Return the slides with ``start_frame`` and ``hold_frame`` added, the frames nearest their start and end.
+
+    The slides are ``{"label", "start", "end", "loop"}`` in seconds; the frames count from 1, of ``n``, as :class:`~splinx.anim.Anim` numbers them."""
     def frame(sec):
         if duration <= 0:
             return 1
@@ -2296,7 +2392,7 @@ def _slide_frames(slides: list, n: int, duration: float, loop: bool = False) -> 
 
 
 def inset(region, window, **kw):
-    """A magnifying inset in the default sequence (see :meth:`Sequence.inset`)."""
+    """Add a magnifying inset to the default sequence and return it (see :meth:`Sequence.inset`)."""
     return _DEFAULT.inset(region, window, **kw)
 
 
@@ -2314,7 +2410,7 @@ _DURATIONS: dict = {}
 
 
 def audio_duration(path: str) -> float:
-    """The length of the audio file ``path`` in seconds (read with ffprobe; remembered per file and change)."""
+    """Return the length of the audio file ``path`` in seconds, remembered per file and change."""
     p = _audio_file(path)
     key = (p, os.path.getmtime(p), os.path.getsize(p))
     if key not in _DURATIONS:
@@ -2332,24 +2428,24 @@ def audio_duration(path: str) -> float:
 
 
 def sound(path: str, volume: float = 1.0, offset: float = 0.0) -> Sequence:
-    """:meth:`Sequence.sound` on the default sequence."""
+    """Play an audio file from now on the default sequence, as :meth:`Sequence.sound`."""
     return _DEFAULT.sound(path, volume, offset)
 
 
 def voiceover(path: str | None = None, text: str | None = None, volume: float = 1.0, voice: str | None = None,
               rate: float | None = None):
-    """:meth:`Sequence.voiceover` on the default sequence."""
+    """Play a narration clip on the default sequence, as :meth:`Sequence.voiceover`."""
     return _DEFAULT.voiceover(path, text, volume, voice, rate)
 
 
 def narrator(voice: str | None = None, rate: float | None = None):
-    """The computer's voice for ``sx.voiceover(text=…)`` drafts from now on (see :mod:`splinx.anim.speech`)."""
+    """Set the computer's voice for ``sx.voiceover(text=…)`` drafts from now on (see :mod:`splinx.anim.speech`)."""
     from . import speech
     speech.narrator(voice, rate)
 
 
 def speak(text: str, voice: str | None = None, rate: float | None = None) -> str:
-    """An audio file of ``text`` in the computer's voice (cached; see :mod:`splinx.anim.speech`)."""
+    """Return an audio file of ``text`` in the computer's voice, cached (see :mod:`splinx.anim.speech`)."""
     from . import speech
     return speech.speak(text, voice, rate)
 
@@ -2363,8 +2459,9 @@ def drawing() -> bool:
 
 
 def background(color: str):
-    """A backdrop of ``color`` under everything in the default sequence (see :meth:`Sequence.background`); called
-    while a still figure is drawn (``sx.single``, ``sx.doc``), under everything in that figure."""
+    """Put a backdrop of ``color`` under everything, in the default sequence or in a still figure.
+
+    In the default sequence see :meth:`Sequence.background`; called while a still figure is drawn (``sx.single``, ``sx.doc``), under everything in that figure."""
     from .. import draw as _draw
     if _draw._DOC_SIZE is not None:
         return _draw._static_background(color)
@@ -2372,25 +2469,27 @@ def background(color: str):
 
 
 def add(*objs, z: float = 0.0) -> Sequence:
-    """:meth:`Sequence.add` on the default sequence."""
+    """Show drawing functions from now on in the default sequence, as :meth:`Sequence.add`."""
     return _DEFAULT.add(*objs, z=z)
 
 
 def remove(*objs) -> Sequence:
-    """:meth:`Sequence.remove` on the default sequence."""
+    """Take drawings off the screen now in the default sequence, as :meth:`Sequence.remove`."""
     return _DEFAULT.remove(*objs)
 
 
 def camera(center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0,
            ease="smooth", label: str | None = None) -> Sequence:
-    """:meth:`Sequence.camera` on the default sequence."""
+    """Move the view of the default sequence, as :meth:`Sequence.camera`."""
     return _DEFAULT.camera(center, zoom, rotation, duration, ease, label)
 
 
 @contextmanager
 def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
-    """Draw the block through a camera: ``center`` shown at the middle of the canvas, magnified ``zoom`` times,
-    turned ``rotation`` degrees clockwise (for scenes written as a function of t)."""
+    """Draw the block through a camera, for scenes written as a function of time.
+
+    ``center`` is shown at the middle of the canvas, magnified ``zoom`` times and turned ``rotation`` degrees
+    clockwise."""
     from .. import check
     W, H = check._canvas
     with _camera(camera_matrix(center, zoom, rotation, W, H)):
@@ -2399,7 +2498,9 @@ def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
 
 @contextmanager
 def _camera(M):
-    """What the block draws, drawn moved by the 2×3 affine ``M``; the layout check (:mod:`splinx.check`) records
+    r"""Draw what the block draws moved by the affine map ``M``, a $2 \times 3$ matrix.
+
+    The layout check (:mod:`splinx.check`) records
     it where it shows."""
     from .. import check as _check
     from .. import draw as _draw
@@ -2428,9 +2529,11 @@ def _glyph(ch: str):
 
 def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: str = "left", prefix: str = "",
             suffix: str = "", sign: bool = False) -> float:
-    """A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
-    typeset once each and set side by side, and ``prefix`` / ``suffix`` (LaTeX, e.g. ``r"$x = $"``) once per
-    label. ``digits`` after the point; ``sign``: a + for positive numbers. Returns the width."""
+    """Draw a number typeset as LaTeX maths at baseline (x, y), quick enough to change every frame.
+
+    Its characters are typeset once each and set side by side, and ``prefix`` and ``suffix`` (LaTeX, for example
+    a variable name and an equals sign) once per label. ``digits`` is the number of digits after the point;
+    ``sign`` adds a plus sign to positive numbers. Returns the width."""
     from .. import check as _check
     from .. import draw as _draw
     from ..tex import xform

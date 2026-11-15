@@ -1,5 +1,8 @@
-"""Axes through a point of a :class:`~splinx.three.Scene3D` (Manim's ThreeDAxes): three axis lines with cone tips,
-tick marks, numbers, axis names and optional grid planes.
+"""Three-dimensional axes through a point of a 3D scene, with cone tips, ticks, numbers, names and grid planes.
+
+This module adds coordinate axes to a :class:`~splinx.three.Scene3D`: three axis lines with cone tips, tick marks,
+numbers, axis names and optional grid planes. Use :func:`ThreeDAxes` to make a scene whose box is given by axis
+ranges, then call ``S.axes()`` once the surfaces are placed; the axes then respect what the surfaces hide.
 
 Everything is vector and drawn after :meth:`~splinx.three.Scene3D.place`, so the z-buffer decides what shows:
 axis lines and grid lines are cut where a surface hides them; a tick, a number or a name whose anchor point is
@@ -68,7 +71,7 @@ def axes(S, step=None, origin=(0.0, 0.0, 0.0), ticks=None, numbers=True, labels=
          tips=True, color=None, width=0.7, size=None, tick=3.0, gap=2.5, fmt="{:g}", exclude_origin=True,
          grid_color=None, grid_width=0.35, backing=None, tip=6.0, tip_width=4.2, hidden=True, eps=0.012,
          label_size=None, text=None) -> int:
-    """Draw the axes (see the module docs); returns the number of shapes drawn."""
+    """Draw the axes of a scene, as described in the module notes, and return the number of shapes drawn."""
     from .arrows import _geometry, _rgb, _vector
 
     col = color or _d.INK
@@ -255,7 +258,9 @@ def _draw_label(s, x, y, size, col, text):
 
 def ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range=(-3, 3, 1), z_range=(-2, 2, 1), unit_aspect=True, fit="sphere",
                **kw):
-    """A :class:`~splinx.three.Scene3D` whose box is the ranges ``(lo, hi, step)`` (the steps become
+    """Make a 3D scene whose box is given by three axis ranges, ready for axes with ticks.
+
+    The result is a :class:`~splinx.three.Scene3D` whose box is the ranges ``(lo, hi, step)`` (the steps become
     :meth:`~splinx.three.Scene3D.axes`' default ticks). ``unit_aspect``: one unit is as long on every axis
     (else the box is drawn as ``aspect=``). Other keywords go to Scene3D (``camera``, ``az``, ``el``, ``ox``…);
     ``fit`` defaults to "sphere" (a steady size while the camera moves)."""

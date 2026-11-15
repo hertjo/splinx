@@ -1,4 +1,10 @@
-"""A molecule's 2D structure drawing unfolding into its 3D shape (and back).
+"""A molecule's 2D structure drawing unfolding into its 3D shape, and the 3D shape folding back flat.
+
+Lecture slides and explainer videos often need to show that the flat drawing on the board is a shorthand for a
+real shape in space. :class:`Unfold` animates that step for a single molecule, and :meth:`Unfold.from_drawing`
+does it for a drawing already on screen, such as a molecule of a reaction scheme. It uses the same 2D renderer as
+:func:`~splinx.chem.drawing` and the same 3D styles as :func:`~splinx.chem.draw`, so the first and last frames match
+the still pictures.
 
 The 3D conformer is first turned (rigidly, so its chirality stays) to lie as close as possible to the drawing laid
 in the plane, scaled to the conformer's bond lengths and mirrored if that fits better (Kabsch): the drawing stays
@@ -32,8 +38,9 @@ __all__ = ["Unfold", "align2d", "to_2d", "to_3d"]  # DrawnUnfold: what Unfold.fr
 
 
 def align2d(mol: Molecule, mirror: bool = True) -> Molecule:
-    """A copy of ``mol`` turned so its heavy atoms lie as close as possible to its 2D drawing in the xy plane:
-    ``coords`` the turned conformer, ``coords2d`` the drawing (:meth:`Molecule.layout2d`, mirrored if that fits
+    """Return a copy of ``mol`` turned so its heavy atoms lie as close as possible to its 2D drawing.
+
+    The drawing lies in the xy plane. ``coords`` is the turned conformer, ``coords2d`` the drawing (:meth:`Molecule.layout2d`, mirrored if that fits
     better unless ``mirror=False``, with its wedge flags), both in Å and centred on the heavy atoms."""
     L, redrawn = mol._layout()
     heavy = np.array([e != "H" for e in mol.elements], bool)
@@ -50,9 +57,12 @@ def align2d(mol: Molecule, mirror: bool = True) -> Molecule:
 
 
 class Unfold(Animation):
-    """``sx.play(chem.Unfold(m, x, y, size))``: the 2D drawing of ``m`` (``start``: "skeletal" or "structural")
-    turns into the 3D molecule (``style``: "ball-and-stick", "sticks" or "spacefill") seen from ``camera``
-    (default az -90°, el 50°: the drawing tilted back). ``reverse=True``: 3D → 2D.
+    r"""An animation in which a molecule's 2D drawing turns into its 3D shape, or the reverse.
+
+    Play it with ``sx.play(chem.Unfold(m, x, y, size))``: the 2D drawing of ``m`` (``start``: "skeletal" or
+    "structural") turns into the 3D molecule (``style``: "ball-and-stick", "sticks" or "spacefill") seen from
+    ``camera`` (default azimuth $-90^\circ$, elevation $50^\circ$, the drawing tilted back). ``reverse=True`` runs
+    it from 3D to 2D.
 
     ``U.flat`` draws the 2D drawing and ``U.figure(camera=None)`` the 3D molecule, with the same placement: add
     ``U.flat`` to hold the drawing before (the play takes it over); ``U.orbit(turns=1)`` is a ``Camera3D`` turning
@@ -107,8 +117,10 @@ class Unfold(Animation):
                      style: str = "ball-and-stick", reverse: bool = False, charges: str = "badge",
                      keep_scheme: bool | None = None, scale: float = 1.0, color="element", res: float = 3.0,
                      ease=None, label: str | None = None, scheme: bool = False) -> "Unfold":
-        """``sx.play(chem.Unfold.from_drawing(placed), duration=3)``: a 2D drawing already on screen unfolding
-        into the 3D molecule where it is, its first frame exactly that drawing (same atom positions, letters,
+        r"""Unfold a 2D drawing already on screen into the 3D molecule in place, starting from exactly that picture.
+
+        Play it with ``sx.play(chem.Unfold.from_drawing(placed), duration=3)``. The drawing unfolds into the 3D
+        molecule where it is, its first frame exactly that drawing (same atom positions, letters,
         lone pairs, charges, scale).
 
         ``placed``: a :class:`~splinx.chem.Drawing2D` (``rxn.product(0).drawing()``, :func:`~splinx.chem.drawing`)
@@ -118,8 +130,8 @@ class Unfold(Animation):
         drawing's lines thicken into sticks while its letters, lone pairs and lines fade, carbons and letters grow
         into balls, written-out hydrogens move to their 3D places and hidden ones grow out of their atoms;
         ``charges``: "badge" (default: the charge moves to a small sign by its atom and stays) or "fade". An atom
-        alone (Br⁻) becomes one ball. The camera looks straight at the drawing, then tilts to ``camera``
-        (default az -90°, el 50°); ``size``: the side (pt) the largest 3D molecule fills at the end (default: the
+        alone ($\mathrm{Br^-}$) becomes one ball. The camera looks straight at the drawing, then tilts to ``camera``
+        (default azimuth $-90^\circ$, elevation $50^\circ$); ``size``: the side (pt) the largest 3D molecule fills at the end (default: the
         drawing's scale). A molecule of a placed scheme unfolds alone while the rest of the scheme on screen stays
         (``keep_scheme=False``: fades). ``U.figure(camera)`` draws the end, ``U.orbit()`` turns it on."""
         from .placed import Drawing2D
@@ -166,7 +178,7 @@ class Unfold(Animation):
         return S
 
     def state(self, v: float) -> tuple:
-        """Atom positions (N, 3) and ball radii (N,) in Å at unfolding v (0 ≤ v ≤ 1), in ``U.molecule``'s frame."""
+        r"""Atom positions $(N, 3)$ and ball radii $(N,)$ in Å at unfolding $v$ ($0 \le v \le 1$), in ``U.molecule``'s frame."""
         _, k = _scene(self.x, self.y, self.size, self.cam_end, self.center, self.extent, 1.0)
         return _state(self.G, float(v), 0.5 * self._opts["w0"] / k)
 
@@ -186,18 +198,22 @@ class Unfold(Animation):
 
 
 def to_3d(mol: Molecule, x: float, y: float, size: float, **kw) -> Unfold:
-    """``Unfold(mol, x, y, size, **kw)``: the 2D drawing becomes the 3D molecule."""
+    """Return the animation of a molecule's 2D drawing becoming its 3D shape.
+
+    The same as ``Unfold(mol, x, y, size, **kw)``."""
     return Unfold(mol, x, y, size, **kw)
 
 
 def to_2d(mol: Molecule, x: float, y: float, size: float, **kw) -> Unfold:
-    """``Unfold(mol, x, y, size, reverse=True, **kw)``: the 3D molecule folds flat into its 2D drawing."""
+    """Return the animation of a 3D molecule folding flat into its 2D drawing.
+
+    The same as ``Unfold(mol, x, y, size, reverse=True, **kw)``."""
     return Unfold(mol, x, y, size, reverse=True, **kw)
 
 
 # ---------------------------------------------------------------- from a drawing already on screen
 def _kabsch(X, Y, use):
-    """X (N, 3) turned and moved (a rotation: never mirrored) onto Y (N, 3) over the atoms ``use``."""
+    """X $(N, 3)$ turned and moved (a rotation, never mirrored) onto Y $(N, 3)$ over the atoms ``use``."""
     if use.sum() == 0:
         return X - X.mean(0) + Y.mean(0)
     xc, yc = X[use].mean(0), Y[use].mean(0)
@@ -214,7 +230,7 @@ def _fade(v: float, end: float) -> float:
 
 
 class _Part:
-    """One placed drawing unfolding: the drawing's atoms in Å at z = 0 (``P2``, the page's pt scaled by ``k0``
+    """One placed drawing unfolding: the drawing's atoms in Å at $z = 0$ (``P2``, the page's pt scaled by ``k0``
     pt per Å about the point ``C``), the conformer turned onto them (``P3``), and the renderer's geometry."""
 
     def __init__(self, d, style, scale, color, res, charges):
@@ -315,7 +331,9 @@ class _Part:
 
 
 class DrawnUnfold(Unfold):
-    """:meth:`Unfold.from_drawing`: drawings on screen unfolding into 3D in place (see there). ``U.parts`` one
+    """Drawings on screen unfolding into 3D in place, as :meth:`Unfold.from_drawing` returns them.
+
+    ``U.parts`` one
     per drawing (``.molecule`` its turned conformer); ``U.molecule`` the first's."""
 
     def __init__(self, drawings, size=None, camera=None, style="ball-and-stick", reverse=False, charges="badge",
@@ -378,7 +396,7 @@ class DrawnUnfold(Unfold):
                 p.frame(v, cam)
 
     def state(self, v: float, part: int = 0) -> tuple:
-        """Atom positions (N, 3) and ball radii (N,) in Å at unfolding v, in ``U.parts[part].molecule``'s frame."""
+        """Atom positions $(N, 3)$ and ball radii $(N,)$ in Å at unfolding $v$, in ``U.parts[part].molecule``'s frame."""
         p = self.parts[part]
         _, k = p.scene(self.cam_end)
         return p.state(v, k)

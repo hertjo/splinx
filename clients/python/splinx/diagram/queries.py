@@ -1,12 +1,14 @@
-"""Geometric queries on diagram shapes, as Penrose has them: signed distance, the closest point, the closest
-silhouette point (seen from a point), where a ray first hits a shape (and the normal there), and the distance
-between two shapes. Each comes for any shape (``signedDistance(s, p)``) and for raw descriptions
-(``signedDistanceCircle(c, r, p)``…). Differentiable where it can be (see :mod:`splinx.diagram.ad`); "no such
-point" is (∞, ∞), as in Penrose.
+r"""Geometric queries on diagram shapes, such as signed distances, closest points and ray hits.
+
+The queries are the signed distance, the closest point, the closest silhouette point (seen from a point), where a
+ray first hits a shape (and the normal there), and the distance between two shapes. Style programs call them by
+name to place labels, attach arrows and keep shapes apart; the constraint library uses them for general shapes.
+Each comes for any shape (``signedDistance(s, p)``) and for raw descriptions (``signedDistanceCircle(c, r, p)``…).
+Differentiable where it can be (see :mod:`splinx.diagram.ad`); "no such point" is $(\infty, \infty)$.
 
 The functions here read a shape as a :class:`Geom` (kind and numbers in one coordinate frame); signs and
-orientations don't depend on the frame's handedness, so Penrose's frame (y up) and the page's (y down) give the
-same answers.
+orientations don't depend on the frame's handedness, so the Style language's frame (y up) and the page's (y down)
+give the same answers.
 """
 from __future__ import annotations
 
@@ -36,7 +38,7 @@ def _cross(u, v):
 
 
 class Geom:
-    """A shape for queries: ``kind`` (circle, ellipse, box, line, poly, group) and its numbers."""
+    """A shape reduced to what the queries need, its ``kind`` (circle, ellipse, box, line, poly, group) and its numbers."""
 
     def __init__(self, kind, **kw):
         self.kind = kind
@@ -174,7 +176,7 @@ def closest_point(g, p) -> ad.Var:
 
 # ---------------------------------------------------------------- silhouettes
 def _corner(p, a, b, c):
-    """``b`` if it is a silhouette point of the corner a–b–c seen from p, else (∞, ∞)."""
+    r"""``b`` if it is a silhouette point of the corner a–b–c seen from p, else $(\infty, \infty)$."""
     s = float(_cross(b - a, p - a).value) * float(_cross(c - b, p - b).value)
     return b if s < 0 else _inf2()
 
@@ -228,8 +230,10 @@ def closest_silhouette_point(g, p) -> ad.Var:
 
 # ---------------------------------------------------------------- rays
 def ray_hit(g, p, v):
-    """(the first point where the ray p + t v, t ≥ 0, meets ``g``, the unit normal there facing the ray), or
-    ((∞, ∞), (∞, ∞))."""
+    r"""Where a ray first meets a shape, and the unit normal there facing the ray.
+
+    The ray is $p + t v$ for $t \ge 0$. Returns the point and the normal, or two copies of $(\infty, \infty)$ when
+    the ray misses ``g``."""
     p, v = _v(p), _v(v)
     none = (_inf2(), _inf2())
     if g.kind in ("circle", "ellipse"):
@@ -314,7 +318,7 @@ def rect_line_dist(bottomLeft, topRight, start, end):
 
 # ---------------------------------------------------------------- Penrose's names
 def _rect(rect):
-    """Penrose's raw rectangles: [topRight, topLeft, bottomLeft, bottomRight] corners (or a Geom)."""
+    """Raw rectangles of the Style language, given by [topRight, topLeft, bottomLeft, bottomRight] corners (or a Geom)."""
     if isinstance(rect, Geom):
         return rect
     R = _v(rect) if not isinstance(rect, ad.Var) else rect

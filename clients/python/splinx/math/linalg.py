@@ -1,8 +1,15 @@
-"""Linear algebra in the plane: grids that bend under a matrix without ever showing holes, matrix paths that never
-collapse when they don't have to, and a linear map with its basis vectors, unit cell and determinant.
+r"""Linear algebra in the plane, with grids bent by a matrix, smooth paths between matrices and a linear map shown
+with its basis vectors, unit cell and determinant.
+
+A $2 \times 2$ matrix is best understood by what it does to the plane, and this module draws exactly that. The
+grid bends under the matrix without ever showing holes; the images of the basis vectors and of the unit cell
+show the columns and the determinant; eigenlines, matrix–vector products and changes of basis are animated on
+the same picture. Paths between matrices never collapse the plane when they don't have to. Matrices as arrays of
+entries are in :mod:`~splinx.math.matrices`, factorisations in :mod:`~splinx.math.factor` and maps of space in
+:mod:`~splinx.math.space3d`.
 
     P = sx.Plot(40, 15, 400, 240, (-5, 5), (-3, 3))
-    L = sm.LinearMap(P)                         # the plane, î (sky), ĵ (violet), the unit cell, det readout
+    L = sm.LinearMap(P)                         # the plane, the basis vectors (sky, violet), the unit cell, det readout
     sx.add(L)
     sx.play(L.to([[2, 1], [1, 1]]), duration=2) # along a MatrixPath ("auto": linear unless it would go singular,
                                                 # shrink, or the move is a rotation, which turns rigidly)
@@ -29,7 +36,9 @@ __all__ = ["MatrixPath", "LinearPlane", "LinearMap", "Eigen2", "eigen2", "EigenP
 
 # ---------------------------------------------------------------- small dense matrix functions (numpy only)
 def expm(X) -> np.ndarray:
-    """exp of a small square matrix (scaling and squaring, Taylor to 18 terms)."""
+    """Compute the exponential of a small square matrix.
+
+    Returns $e^M$ by scaling and squaring, with a Taylor series of 18 terms."""
     X = np.asarray(X, float)
     n = len(X)
     nrm = np.abs(X).sum(1).max() if X.size else 0.0
@@ -59,8 +68,10 @@ def _sqrtm(A, iters: int = 60) -> np.ndarray:
 
 
 def logm(A) -> np.ndarray:
-    """Principal logarithm of a small square matrix without eigenvalues on (−∞, 0] (inverse scaling and squaring);
-    raises ``LinAlgError`` otherwise."""
+    r"""Compute the principal logarithm of a small square matrix.
+
+    $M$ must have no eigenvalues on $(-\infty, 0]$; the logarithm is found by inverse scaling and squaring. Raises
+    ``LinAlgError`` otherwise."""
     A = np.asarray(A, float)
     n = len(A)
     w = np.linalg.eigvals(A)
@@ -79,13 +90,15 @@ def logm(A) -> np.ndarray:
 
 
 def polar(M):
-    """``(R, S)`` with M = R S, R orthogonal, S symmetric positive semi-definite (from the SVD)."""
+    """Compute the polar decomposition of a matrix into a rotation-or-reflection and a symmetric stretch.
+
+    Returns ``(R, S)`` with $M = R S$, $R$ orthogonal and $S$ symmetric positive semi-definite (from the SVD)."""
     U, s, Vt = np.linalg.svd(np.asarray(M, float))
     return U @ Vt, Vt.T @ np.diag(s) @ Vt
 
 
 def _rotation_log(R) -> np.ndarray:
-    """The skew-symmetric K with exp(K) = R for a rotation R (2×2 or 3×3)."""
+    r"""The skew-symmetric $K$ with $e^K = R$ for a rotation $R$ ($2 \times 2$ or $3 \times 3$)."""
     n = len(R)
     if n == 2:
         th = np.arctan2(R[1, 0], R[0, 0])
@@ -119,17 +132,23 @@ def _as_numeric(M) -> np.ndarray:
 
 # ---------------------------------------------------------------- matrix paths
 class MatrixPath:
-    """A path of matrices from ``start`` (default the identity) to ``M``, called with t in [0, 1].
+    r"""A path of matrices from a start to an end, chosen so the plane does not collapse when it need not.
 
-    ``mode``: ``"linear"`` ((1 − t)·start + t·M: every eigenvector shared by start and M stays put),
-    ``"polar"`` (M = R S: the rotation turns by angle while the stretch S blends; never singular when both ends have
-    det > 0), ``"exp"`` (start · exp(t log(start⁻¹ M)): a one-parameter group, e.g. a rotation turning evenly), or
-    ``"auto"`` (the default): exp when start⁻¹·M is a rotation (orthogonal, det +1: it turns rigidly instead of
-    shrinking half way), else linear when it stays invertible all the way and doesn't shrink the plane on the way
-    (det^(1/n) never more than ``SHRINK`` below its straight blend between the ends), else polar (which never
-    shrinks below that blend) — ``path.note`` then says why. Shears, stretches and the like stay linear.
-    An explicit mode always wins (a linear path through a singular matrix is allowed: the plane flattens and
-    unfolds; a linear quarter turn shrinks half way). Ends of opposite orientation must pass through det = 0
+    The path runs from ``start`` (default the identity, written $A$ below) to ``M``, and is called with
+    $t \in [0, 1]$. ``mode``:
+
+    - ``"linear"``: $(1 - t)A + tM$; every eigenvector shared by $A$ and $M$ stays put;
+    - ``"polar"``: with $M = R S$, the rotation turns by angle while the stretch $S$ blends; never singular when both
+      ends have $\det > 0$;
+    - ``"exp"``: $A \exp\bigl(t \log(A^{-1} M)\bigr)$, a one-parameter group (for example a rotation turning evenly);
+    - ``"auto"`` (the default): exp when $A^{-1} M$ is a rotation (orthogonal with determinant $+1$: it turns rigidly
+      instead of shrinking half way); else linear when it stays invertible all the way and doesn't shrink the plane
+      on the way ($\det^{1/n}$ never more than ``SHRINK`` below its straight blend between the ends); else polar
+      (which never shrinks below that blend), and ``path.note`` then says why. Shears, stretches and the like stay
+      linear.
+
+    An explicit mode always wins: a linear path through a singular matrix is allowed (the plane flattens and
+    unfolds), and a linear quarter turn shrinks half way. Ends of opposite orientation must pass through $\det = 0$
     whatever the mode."""
 
     MODES = ("auto", "linear", "polar", "exp")
@@ -171,7 +190,7 @@ class MatrixPath:
         self.mode = mode
 
     def _linear_ok(self) -> bool:
-        """True when det((1 − t)A + tB) keeps away from 0 for t in (0, 1) (a singular end is fine)."""
+        r"""True when $\det((1 - t)A + tB)$ keeps away from 0 for $t \in (0, 1)$ (a singular end is fine)."""
         ts = np.linspace(0, 1, 257)[1:-1]
         Ms = self.A[None] * (1 - ts)[:, None, None] + self.B[None] * ts[:, None, None]
         d = np.linalg.det(Ms)
@@ -183,7 +202,7 @@ class MatrixPath:
         return bool(np.all(np.sign(d) == np.sign(d0)) and np.sign(d1) == np.sign(d0) and np.abs(d).min() > 1e-9 * scale)
 
     def _relative_rotation(self):
-        """log(start⁻¹·M) (skew-symmetric) when start⁻¹·M is a rotation other than the identity, else None."""
+        r"""$\log(A^{-1} M)$ (skew-symmetric) when $A^{-1} M$ is a rotation other than the identity, else None."""
         try:
             D = np.linalg.solve(self.A, self.B)
         except np.linalg.LinAlgError:
@@ -195,8 +214,8 @@ class MatrixPath:
         return _rotation_log(D)
 
     def _linear_shrinks(self) -> bool:
-        """True when det((1 − t)A + tB)^(1/n) sags more than ``SHRINK`` below the straight blend of the ends'
-        (a rotation-scaling shrinking half way); never for a singular end."""
+        r"""True when $\det((1 - t)A + tB)^{1/n}$ sags more than ``SHRINK`` below the straight blend of the ends' (a
+        rotation-scaling shrinking half way); never for a singular end."""
         d0, d1 = abs(np.linalg.det(self.A)), abs(np.linalg.det(self.B))
         if min(d0, d1) < 1e-12:
             return False
@@ -239,9 +258,11 @@ class MatrixPath:
 
 
 class MatrixTo(Animation):
-    """A matrix :class:`~splinx.anim.Value` moving along a :class:`MatrixPath` from what it is when the play
-    starts to ``target``; ``compose=True``: the applied matrix grows from I to ``target`` along its path while the
-    plane keeps what was there (the value is path(u) · start)."""
+    r"""A matrix value that moves along a matrix path to a target when played.
+
+    It is a :class:`~splinx.anim.Value` moving along a :class:`MatrixPath` from what it is when the play starts to
+    ``target``. With ``compose=True`` the applied matrix grows from $I$ to ``target`` along its path while the plane
+    keeps what was there: the value is $\gamma(u) \cdot A_0$, with $\gamma$ the path and $A_0$ the start."""
 
     def __init__(self, v: Value, target, mode: str = "auto", compose: bool = False, ease=None, label=None):
         self.v, self.target, self.mode, self.compose, self.ease = v, np.asarray(target, float), mode, compose, ease
@@ -276,11 +297,18 @@ class MatrixTo(Animation):
 # ---------------------------------------------------------------- eigen
 @dataclass(frozen=True)
 class Eigen2:
-    """What :func:`eigen2` finds. ``kind``: ``"distinct"`` (two real eigenvalues, two eigenlines), ``"defective"``
-    (one repeated eigenvalue, one eigenline: a shear), ``"scalar"`` (M = λI: every line), ``"complex"`` (λ = r·e^{±iθ},
-    no real eigenline: a rotation-scaling). ``values``: (λ1, λ2), complex for ``"complex"``; ``vectors``: unit
-    eigenvectors (n×2, one per eigenline; empty for complex, the basis for scalar); ``r``, ``theta``: modulus and
-    angle of the complex pair (0 otherwise)."""
+    r"""The eigenvalues and eigenlines of a 2×2 matrix with their classification, as found by :func:`eigen2`.
+
+    ``kind``:
+
+    - ``"distinct"``: two real eigenvalues, two eigenlines;
+    - ``"defective"``: one repeated eigenvalue, one eigenline (a shear);
+    - ``"scalar"``: $M = \lambda I$, every line an eigenline;
+    - ``"complex"``: $\lambda = r e^{\pm i\theta}$, no real eigenline (a rotation-scaling).
+
+    ``values`` are $(\lambda_1, \lambda_2)$, complex for ``"complex"``; ``vectors`` are unit eigenvectors ($n \times 2$,
+    one per eigenline; empty for complex, the basis for scalar); ``r`` and ``theta`` are the modulus and angle of the
+    complex pair (0 otherwise)."""
 
     kind: str
     values: tuple
@@ -290,7 +318,8 @@ class Eigen2:
 
     @property
     def lines(self) -> list:
-        """``[(λ, unit vector)]`` for each real eigenline (none for complex; none for scalar: every line is one)."""
+        r"""A list of (eigenvalue $\lambda$, unit vector) pairs, one for each real eigenline (none for complex; none for
+        scalar: every line is one)."""
         if self.kind in ("complex", "scalar"):
             return []
         if self.kind == "defective":
@@ -299,7 +328,7 @@ class Eigen2:
 
 
 def _kernel_dir(B, scale):
-    """A unit vector v with B v ≈ 0 for a rank-1 (or 0) 2×2 matrix B."""
+    r"""A unit vector $v$ with $Bv \approx 0$ for a rank-1 (or 0) $2 \times 2$ matrix $B$."""
     rows = B[np.argmax(np.abs(B).sum(1))]
     if np.abs(rows).max() <= 1e-12 * scale:
         return np.array([1.0, 0.0])
@@ -309,8 +338,10 @@ def _kernel_dir(B, scale):
 
 
 def eigen2(M, tol: float = 1e-9) -> Eigen2:
-    """Eigenvalues and eigenlines of a 2×2 matrix, classified (see :class:`Eigen2`) from the characteristic
-    polynomial λ² − tr·λ + det with a tolerance relative to the matrix's size."""
+    r"""Find and classify the eigenvalues and eigenlines of a 2×2 matrix.
+
+    The classification (see :class:`Eigen2`) comes from the characteristic polynomial
+    $\lambda^2 - (\operatorname{tr} M)\,\lambda + \det M$, with a tolerance relative to the matrix's size."""
     M = np.asarray(M, float)
     if M.shape != (2, 2):
         raise ValueError("eigen2 takes a 2×2 matrix")
@@ -335,10 +366,12 @@ def eigen2(M, tol: float = 1e-9) -> Eigen2:
 
 
 class EigenProbe:
-    """A ring of ``n`` unit vectors v (faint) and their images M v under a :class:`LinearMap` ``L`` (or a matrix
-    source on a Plot: ``EigenProbe(P, M=…)``), as a drawing function. An image that stays on the line of its v
-    (an eigenvector: M v = λ v) glows sky when λ > 0 and violet when λ < 0; the rest are soft. ``r``: the ring's
-    radius in data units; ``ring``: draw the vs too."""
+    r"""A ring of unit vectors and their images under a matrix, with eigenvectors lit, as a drawing function.
+
+    It draws ``n`` unit vectors $v$ (faint) and their images $Mv$ under a :class:`LinearMap` ``L`` (or a matrix source
+    on a Plot: ``EigenProbe(P, M=…)``). An image that stays on the line of its $v$ (an eigenvector: $Mv = \lambda v$)
+    glows sky when $\lambda > 0$ and violet when $\lambda < 0$; the rest are soft. ``r`` is the ring's radius in data
+    units; ``ring`` draws the vectors $v$ too."""
 
     def __init__(self, L, M=None, n: int = 24, r: float = 1.0, ring: bool = True, width: float = 1.3,
                  head: float = 5.5, tol_deg: float = 1.5, fade_deg: float = 12.0):
@@ -361,7 +394,7 @@ class EigenProbe:
         return np.stack([self.P.X(v[..., 0]), self.P.Y(v[..., 1])], -1)
 
     def alignment(self, M=None):
-        """For each probe: (how far off its line M v points, in radians from the line; sign of M v · v)."""
+        r"""For each probe: (how far off its line $Mv$ points, in radians from the line; the sign of $Mv \cdot v$)."""
         M = self.matrix() if M is None else np.asarray(M, float)
         W = self.V @ M.T
         cross = self.V[:, 0] * W[:, 1] - self.V[:, 1] * W[:, 0]
@@ -412,7 +445,9 @@ def _segments(S, **look):
 
 
 def vector(o, tip, color, width: float = 1.8, head: float = 7.0, opacity=None):
-    """An arrow from ``o`` to ``tip`` (pt) whose head shrinks with it (a short vector stays an arrow)."""
+    """Draw an arrow between two page points whose head shrinks with it, so a short vector stays an arrow.
+
+    The arrow runs from ``o`` to ``tip`` (pt)."""
     o, tip = np.asarray(o, float), np.asarray(tip, float)
     L = float(np.hypot(*(tip - o)))
     if L < 1e-6:
@@ -426,7 +461,9 @@ def vector(o, tip, color, width: float = 1.8, head: float = 7.0, opacity=None):
 
 
 def vectors(O, tips, color, width: float = 1.4, head: float = 6.0, opacity=None):
-    """Many arrows (``O``, ``tips``: n×2 pt) in one colour as two paths (shafts, heads)."""
+    r"""Draw many arrows in one colour as two paths, one for the shafts and one for the heads.
+
+    ``O`` and ``tips`` are $n \times 2$ arrays in pt."""
     O = np.broadcast_to(np.asarray(O, float), np.shape(tips)).reshape(-1, 2)
     tips = np.asarray(tips, float).reshape(-1, 2)
     d = tips - O
@@ -458,14 +495,17 @@ def _to_pt(P):
 
 # ---------------------------------------------------------------- the plane
 class LinearPlane:
-    """A grid of the plane of ``P`` (a :class:`~splinx.draw.Plot`) seen through the matrix ``M`` (an array, a
-    Value, a Matrix or a function giving one; default the identity), as a drawing function. Lines every ``step``
-    (major) with ``minor`` subdivisions, and the two axes; each class one path, clipped to the window. The lines
-    drawn are exactly those whose images cross the window (the preimage of the window is covered); where a family's
-    images crowd closer than ``min_gap`` pt (a nearly singular matrix) its minor lines go and it thins by powers of
-    two, and it never has more than ``cap`` lines. Lines on their way out fade with the spacing (``fade=True``)
-    instead of vanishing in steps: the next finer level is drawn with an opacity rising from 0 where it would go to
-    1 where it becomes the level kept, so the density changes smoothly as the matrix nears singular."""
+    """A grid of the plane seen through a matrix, with no holes and no crowding, as a drawing function.
+
+    The plane of ``P`` (a :class:`~splinx.draw.Plot`) is seen through the matrix ``M`` (an array, a Value, a Matrix
+    or a function giving one; default the identity). Lines are drawn every ``step`` (major) with ``minor``
+    subdivisions, with the two axes; each class is one path, clipped to the window.
+
+    The lines drawn are exactly those whose images cross the window (the preimage of the window is covered). Where a
+    family's images crowd closer than ``min_gap`` pt (a nearly singular matrix) its minor lines go and it thins by
+    powers of two, and it never has more than ``cap`` lines. Lines on their way out fade with the spacing
+    (``fade=True``) instead of vanishing in steps: the next finer level is drawn with an opacity rising from 0 where it
+    would go to 1 where it becomes the level kept, so the density changes smoothly as the matrix nears singular."""
 
     def __init__(self, P, M=None, step: float = 1.0, minor: int = 2, width: float = 0.9, minor_width: float = 0.5,
                  axes: bool = True, color: str | None = None, minor_color: str | None = None,
@@ -482,8 +522,8 @@ class LinearPlane:
         return np.eye(2) if self.M is None else _as_numeric(self.M)
 
     def lines(self, M=None) -> dict:
-        """The segments (pt, n×2×2) of each class under ``M``: ``{"minor", "major", "axes"}``, and under ``"fade"``
-        the lines fading in or out as ``[(class, opacity 0–1, segments)]``."""
+        """The segments (pt, shape (n, 2, 2)) of each class under ``M``: ``{"minor", "major", "axes"}``, and under
+        ``"fade"`` the lines fading in or out, as a list of (class, opacity from 0 to 1, segments)."""
         M = self.matrix() if M is None else np.asarray(M, float)
         P = self.P
         box = (P.xa, P.ya, P.xb, P.yb)
@@ -599,13 +639,16 @@ class LinearPlane:
 
 # ---------------------------------------------------------------- the linear map
 class LinearMap:
-    """The plane of ``P`` under a matrix, as a drawing function: the bent grid (:class:`LinearPlane`), a faint copy
-    of the grid it came from (``ghost``), the images of î (sky) and ĵ (violet), the image of the unit cell filled sky
-    when det > 0 and violet when det < 0 (``cell``), and a ``det`` readout (True: top left of the window, or a point).
+    r"""The plane under a matrix with its basis vectors, unit cell and determinant, as a drawing function.
 
-    ``M`` drives it: a matrix (then ``L.to(A)`` / ``L.apply(A)`` / ``L.reset()`` are animations moving it along a
-    :class:`MatrixPath`), a :class:`~splinx.anim.Value`, or a Matrix of the pack (the map follows its entries as
-    they animate; highlighting a column glows the matching basis vector)."""
+    On the plot ``P`` it draws the bent grid (:class:`LinearPlane`), a faint copy of the grid it came from
+    (``ghost``), the images of $\hat\imath$ (sky) and $\hat\jmath$ (violet), the image of the unit cell filled sky when
+    $\det M > 0$ and violet when $\det M < 0$ (``cell``), and a ``det`` readout (True: top left of the window, or a
+    point).
+
+    ``M`` drives it: a matrix (then ``L.to(A)``, ``L.apply(A)`` and ``L.reset()`` are animations moving it along a
+    :class:`MatrixPath`), a :class:`~splinx.anim.Value`, or a Matrix of the pack (the map follows its entries as they
+    animate; highlighting a column glows the matching basis vector)."""
 
     def __init__(self, P, M=None, mode: str = "auto", ghost: bool = True, basis: bool = True, cell: bool = True,
                  det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0,
@@ -653,8 +696,9 @@ class LinearMap:
         return MatrixTo(self._need_value(), M, mode or self.mode, ease=ease)
 
     def apply(self, M, mode: str | None = None, ease=None) -> Animation:
-        """Compose with ``M`` (what is there now, then M): the applied matrix runs from I to ``M`` along its path
-        (a rotation turns rigidly under "auto", "polar" and "exp"), ending at M · (the matrix when the play starts)."""
+        """Compose with ``M`` (what is there now, then $M$): the applied matrix runs from $I$ to ``M`` along its path
+        (a rotation turns rigidly under "auto", "polar" and "exp"), ending at $M A_0$ with $A_0$ the matrix when the
+        play starts."""
         return MatrixTo(self._need_value(), M, mode or self.mode, compose=True, ease=ease)
 
     def reset(self, mode: str | None = None, ease=None) -> Animation:
@@ -670,7 +714,7 @@ class LinearMap:
 
     # -- geometry
     def pt(self, v) -> np.ndarray:
-        """Data point(s) → pt."""
+        """Convert data point(s) to pt."""
         v = np.asarray(v, float)
         return np.stack([self.P.X(v[..., 0] + self.origin[0]), self.P.Y(v[..., 1] + self.origin[1])], -1)
 
@@ -717,7 +761,8 @@ class LinearMap:
         decimal(d, x, y, self.size, digits=2, color=t.pos if d >= 0 else t.neg, prefix=r"$\det = $")
 
     def draw_eigen(self, M):
-        """The real eigenlines of ``M`` across the window, glowing (sky for λ > 0, violet for λ < 0), with λ."""
+        r"""The real eigenlines of ``M`` across the window, glowing (sky for $\lambda > 0$, violet for $\lambda < 0$),
+        with $\lambda$."""
         lvl = float(self.eigen_level())
         if lvl <= 0.005:
             return
@@ -799,7 +844,8 @@ def _mat(M) -> str:
 
 
 def _parts(parts, x, y, size, anchor="left", backing: bool = True):
-    """LaTeX math pieces ``[(tex, colour, opacity 0–100)]`` (no $) set side by side from x, centred on y."""
+    """LaTeX math pieces, a list of (tex, colour, opacity from 0 to 100), (without dollar signs) set side by side from
+    x, centred on y."""
     from ._glyphs import box
     parts = [(f"${s_}$", c, o) for s_, c, o in parts]
     ws = [box(s_, size)["w"] for s_, _, _ in parts]
@@ -818,10 +864,12 @@ def _parts(parts, x, y, size, anchor="left", backing: bool = True):
 
 
 class MatVec:
-    """A·v built column by column on a :class:`LinearMap` ``L``: A v = v₁·a₁ + v₂·a₂. The columns a₁ (sky) and a₂
-    (violet) appear, a₁ stretches to v₁·a₁, a copy of a₂ slides to its tip and stretches to v₂·a₂ (tip to tail), and
-    A v (lilac) grows from the origin. ``A``: default the map's matrix as it is drawn; ``eq``: (x, middle y) of the
-    equation written alongside (None: none). ``mv.steps()`` → the four animations, to play one by one."""
+    """A matrix–vector product built column by column on a linear map, tip to tail.
+
+    It shows $Av = v_1 a_1 + v_2 a_2$ on the :class:`LinearMap` ``L``. The columns $a_1$ (sky) and $a_2$ (violet)
+    appear, $a_1$ stretches to $v_1 a_1$, a copy of $a_2$ slides to its tip and stretches to $v_2 a_2$ (tip to tail),
+    and $Av$ (lilac) grows from the origin. ``A`` defaults to the map's matrix as it is drawn; ``eq`` is (x, middle
+    y) of the equation written alongside (None: none). ``mv.steps()`` gives the four animations, to play one by one."""
 
     def __init__(self, L, v, A=None, eq=None, size: float = 13.0, width: float = 2.4):
         self.L, self.v, self.A, self.eq = L, np.asarray(v, float), A, eq
@@ -882,10 +930,13 @@ class MatVec:
 
 
 class ChangeOfBasis:
-    """A map ``A`` seen in the basis given by the columns of ``B``: B⁻¹AB, played on a :class:`LinearMap` ``L``.
-    Drawing it shows the basis b₁, b₂ (lilac) with its grid (faint), fading in with ``cb.show()``; ``cb.steps()`` →
-    three animations: B (from b-coordinates to ours), A, then B⁻¹ (back), the acting factor lit in the equation at
-    ``eq`` (x, middle y). After them the map is ``cb.matrix`` = B⁻¹AB."""
+    """A linear map seen in another basis, played as change of basis, map and change back.
+
+    The map ``A`` is seen in the basis given by the columns of ``B``, as $B^{-1} A B$, played on the
+    :class:`LinearMap` ``L``. Drawing it shows the basis $b_1, b_2$ (lilac) with its grid (faint), fading in with
+    ``cb.show()``. ``cb.steps()`` gives three animations: $B$ (from $b$-coordinates to ours), $A$, then $B^{-1}$
+    (back), the acting factor lit in the equation at ``eq`` (x, middle y). After them the map is ``cb.matrix``
+    $= B^{-1} A B$."""
 
     def __init__(self, L, A, B, eq=None, size: float = 13.0, mode: str = "auto"):
         self.L, self.A, self.B = L, np.asarray(A, float), np.asarray(B, float)

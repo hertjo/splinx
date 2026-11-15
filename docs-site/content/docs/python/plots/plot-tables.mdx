@@ -7,20 +7,28 @@ description: "Matrices and tables."
 
 Module `splinx.plot.tables`
 
+A matrix is typeset in LaTeX with each entry tagged, so that single entries can be picked out, coloured or carried
+across a transform to another matrix. A table lays out rows of numbers or LaTeX with labels, lines and highlight
+plates, every cell a drawing function of its own that can be added or animated on its own.
+
+```python
 M = lambda: sx.matrix([[1, 2], [3, 4]], 60, 80, 14)          # a LaTeX matrix; sx.entry(M, 0, 1) is the 2
 T = sx.Table([[1, 2.5], [3, 4]], 150, 40, col_labels=["$a$", "$b$"], row_labels=["first", "second"])
 sx.add(T.grid, *T.cells())                                   # lines, then every entry (each one animatable)
+```
 
 ### Table [#table-c]
 
-A table of `rows` (numbers formatted with `fmt`, or LaTeX) with its top-left at (x, y): columns as wide
-as their widest entry, rows as tall as the tallest, `pad` pt around each. `col_labels` / `row_labels`
-head the columns / rows; `lines` is `"inner"` (between cells, the default), `"all"` (a box too),
-`"header"` (only under the column labels and right of the row labels) or `"none"`.
+A table of numbers or LaTeX with labels, lines and highlight plates, every cell drawable on its own.
 
 ```python
 class sx.Table(rows, x, y, size=9.0, col_labels=None, row_labels=None, pad=6.0, lines='inner', color='#1F1F1F', line_color='#6B6878', width=0.6, fmt='{:g}', header_color=None, font=None, weight='regular')
 ```
+
+The `rows` (numbers formatted with `fmt`, or LaTeX) stand with the top-left at `(x, y)`: columns as wide
+as their widest entry, rows as tall as the tallest, `pad` pt around each. `col_labels` / `row_labels`
+head the columns / rows; `lines` is `"inner"` (between cells, the default), `"all"` (a box too),
+`"header"` (only under the column labels and right of the row labels) or `"none"`.
 
 `T.grid` draws the lines, `T.cell(i, j)` one entry (0-based, data; -1 the label row / column),
 `T.cells()` every entry and label, `T.row(i)` / `T.column(j)` a line of them, `T.box(i, j)`,
@@ -74,14 +82,16 @@ with sx.doc("plot-tables-entry", 240, 110):
 
 ### matrix [#matrix]
 
-A matrix of `rows` (numbers, formatted with `fmt`, or LaTeX) at (x, y), in `brackets` `"["`,
-`"("`, `"|"`, `"||"`, `"{"` or `""`. Each entry is tagged `m{i}_{j}`: `entry` gives its
-glyphs, and a `Transform` between two matrices pairs entries by position.
-Returns the width.
+Typesets a matrix with each entry tagged, and returns its width.
 
 ```python
 sx.matrix(rows, x, y, size=12.0, brackets='[', color='#1F1F1F', anchor='left', valign='middle', fmt='{:g}', colors=None) -> float
 ```
+
+The matrix of `rows` (numbers, formatted with `fmt`, or LaTeX) stands at `(x, y)`, in `brackets` `"["`,
+`"("`, `"|"`, `"||"`, `"{"` or `""`. Each entry is tagged by its row and column, `m0_0`, `m0_1` and so on: `entry` gives its
+glyphs, and a `Transform` between two matrices pairs entries by position.
+Returns the width.
 
 <Example title="matrix">
 

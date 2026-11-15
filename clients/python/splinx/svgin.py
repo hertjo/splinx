@@ -1,6 +1,10 @@
-"""Vector art from SVG files as drawings: read by the engine's SVG import on a headless engine of the package's
-own (the same as for booleans), its shapes kept as paths with their fill, stroke, width and opacity (a gradient as its first colour; clipping
-masks and effects are not kept).
+"""Vector art from SVG files, read as drawings that can be placed, scaled and animated.
+
+Use this module to bring a logo, an icon or a diagram made elsewhere into a figure or an animation. The file is read
+by the engine's SVG import on a headless engine of the package's own (the same as for the booleans of
+:mod:`splinx.geo`); its shapes are kept as paths with their fill, stroke, width and opacity (a gradient as its first
+colour; clipping masks and effects are not kept). The result is a drawing function like any other, so the
+placement helpers of :mod:`splinx.layout` and the transitions of :mod:`splinx.anim` apply to it.
 
     logo = sx.svg("logo.svg", 20, 20, w=120)      # a drawing function: placed, scaled to 120 pt wide
     sx.play(sx.Write(logo))
@@ -89,8 +93,10 @@ def _read(source: str):
 
 
 def svg(source: str, x: float = 0.0, y: float = 0.0, w: float | None = None, h: float | None = None):
-    """A drawing function of the SVG ``source`` (a file path or SVG text) with its top-left corner at (x, y),
-    scaled to ``w`` × ``h`` pt (one of them: keeping its proportions; neither: its own size in pt)."""
+    """Return a drawing function of an SVG file or SVG text, with its top-left corner at ``(x, y)``.
+
+    ``source`` is a file path or SVG text. It is scaled to ``w`` by ``h`` pt; with only one of them given it keeps
+    its proportions, and with neither it keeps its own size in pt."""
     shapes, (x0, y0, x1, y1) = _read(source)
     bw, bh = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
     kx = w / bw if w is not None else (h / bh if h is not None else 1.0)

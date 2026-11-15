@@ -1,17 +1,23 @@
-"""Transport on graphs: Beckmann's problem (1952) — the cheapest flux J on the edges with divergence μ − ν — which on a
-graph with edge lengths equals the Wasserstein-1 distance for the shortest-path metric.
+r"""Transport on graphs through Beckmann's problem, the cheapest flux that moves one node measure onto another.
 
-    G = sp.grid_graph(12, 7)                    # also complete_graph(k), path_graph(n), knn_graph(pos, k), TransportGraph
+Beckmann's problem (1952) asks for the cheapest flux $J$ on the edges of a graph whose divergence is $\mu - \nu$. On
+a graph with edge lengths its optimal cost equals the Wasserstein-1 distance for the shortest-path metric. This
+module builds graphs (grids, complete graphs, paths, nearest-neighbour networks), solves the problem exactly or
+entropically with the solvers of :mod:`ot`, and returns a result that :mod:`fluxes` draws.
+
+    G = sp.grid_graph(12, 7)                    # also complete_graph, path_graph, knn_graph
     res = sp.beckmann(G, mu, nu)                # mu, nu: masses on the nodes (same total)
-    res.J res.cost res.W1 res.plan res.phi     # flux per edge (along its direction), Σ w|J|, W₁, the node plan, a
-                                                # 1-Lipschitz potential certifying the optimum
-    sp.divergence(G, J)                         # B J: out-flow minus in-flow at every node (= μ − ν)
+    res.J res.cost res.W1 res.plan res.phi      # flux per edge (along its direction), its cost, the distance,
+                                                # the node plan, a 1-Lipschitz potential certifying the optimum
+    sp.divergence(G, J)                         # out-flow minus in-flow at every node (equal to mu - nu)
 
-Conventions: edge e = (a, b) points from a to b; J_e > 0 is flow along it. The divergence is out − in, so a
-source (μ > ν) has positive divergence. Exact: optimal transport between the nodes with the shortest-path cost, each
-atom of the plan routed along a shortest path (no cancellation is possible at the optimum, so Σ w|J| = W₁).
-``method="entropic"``: the Sinkhorn plan for that cost, routed the same way — the mass spreads over more routes.
-"""
+Conventions: an edge $e = (a, b)$ points from $a$ to $b$, and $J_e > 0$ is flow along it. The divergence is out-flow
+minus in-flow, so a source ($\mu > \nu$) has positive divergence.
+
+The exact method solves optimal transport between the nodes with the shortest-path cost and routes each atom of the
+plan along a shortest path. No cancellation is possible at the optimum, so $\sum_e w_e \lvert J_e \rvert = W_1$.
+With ``method="entropic"`` the Sinkhorn plan for that cost is routed the same way, and the mass spreads over more
+routes."""
 from __future__ import annotations
 
 import numpy as np
@@ -21,8 +27,10 @@ __all__ = ["TransportGraph", "grid_graph", "complete_graph", "path_graph", "knn_
 
 
 class TransportGraph:
-    """An undirected graph with node positions ``pos`` (V, 2), edges ``edges`` (E, 2) (each with a direction for
-    the sign of the flux, a → b) and positive lengths ``w`` (default: Euclidean lengths of the drawn edges)."""
+    r"""An undirected graph with node positions, oriented edges and positive edge lengths.
+
+    ``pos`` (V, 2) are the node positions and ``edges`` (E, 2) the edges, each with a direction $a \to b$ that fixes
+    the sign of the flux. ``w`` are the positive lengths (default the Euclidean lengths of the drawn edges)."""
 
     def __init__(self, pos, edges, w=None, labels=None):
         self.pos = np.asarray(pos, float)
@@ -50,7 +58,9 @@ class TransportGraph:
         return len(self.edges)
 
     def incidence(self) -> np.ndarray:
-        """B (V × E): +1 at an edge's tail a, −1 at its head b; (B J)_v = out-flow − in-flow."""
+        r"""The incidence matrix $B$ ($V \times E$), with $+1$ at an edge's tail $a$ and $-1$ at its head $b$.
+
+        So $(B J)_v$ is the out-flow minus the in-flow at node $v$."""
         B = np.zeros((self.V, self.E))
         B[self.edges[:, 0], np.arange(self.E)] = 1.0
         B[self.edges[:, 1], np.arange(self.E)] = -1.0
@@ -79,11 +89,11 @@ class TransportGraph:
         return self._D, self._nxt
 
     def distances(self) -> np.ndarray:
-        """The shortest-path metric (V × V); inf between components."""
+        r"""The shortest-path metric as a $V \times V$ matrix, infinite between components."""
         return self._shortest()[0]
 
     def path(self, i: int, j: int) -> list:
-        """The nodes of a shortest path from i to j (inclusive)."""
+        """The nodes of a shortest path from ``i`` to ``j``, both included."""
         D, nxt = self._shortest()
         if not np.isfinite(D[i, j]):
             raise ValueError(f"no path from {i} to {j}")
@@ -93,7 +103,7 @@ class TransportGraph:
         return out
 
     def edge_index(self) -> dict:
-        """{(a, b): (edge, sign)} for both directions of every edge."""
+        """A dictionary mapping ``(a, b)`` to ``(edge, sign)``, for both directions of every edge."""
         idx = {}
         for k, (a, b) in enumerate(self.edges.tolist()):
             idx[(a, b)] = (k, 1.0)
@@ -102,7 +112,9 @@ class TransportGraph:
 
 
 def grid_graph(nx: int, ny: int, spacing: float = 1.0, origin=(0.0, 0.0)) -> TransportGraph:
-    """An nx × ny grid of nodes (node i·nx + j at (origin + spacing·(j, i))), edges right and up."""
+    r"""A grid graph of ``nx`` by ``ny`` nodes with edges to the right and upwards.
+
+    Node $i \cdot n_x + j$ sits at ``origin`` $+$ ``spacing`` $\cdot (j, i)$."""
     j, i = np.meshgrid(np.arange(nx), np.arange(ny))
     pos = np.asarray(origin, float) + spacing * np.c_[j.ravel(), i.ravel()]
     ids = (i * nx + j)
@@ -112,8 +124,10 @@ def grid_graph(nx: int, ny: int, spacing: float = 1.0, origin=(0.0, 0.0)) -> Tra
 
 
 def complete_graph(k: int, radius: float = 1.0, center=(0.0, 0.0), phase: float = np.pi / 2, w=1.0) -> TransportGraph:
-    """The complete graph K_k (the 1-skeleton of the simplex Δ^{k−1}) with its nodes on a circle; every edge of
-    length ``w`` (the simplex's vertices are all equally far apart), not the drawn length."""
+    r"""The complete graph on ``k`` nodes, drawn on a circle, with every edge of the same length ``w``.
+
+    It is $K_k$, the 1-skeleton of the simplex $\Delta^{k-1}$. The edge lengths are ``w``, not the drawn lengths,
+    because the vertices of the simplex are all equally far apart."""
     a = phase + 2 * np.pi * np.arange(k) / k
     pos = np.asarray(center, float) + radius * np.c_[np.cos(a), np.sin(a)]
     E = np.array([(i, j) for i in range(k) for j in range(i + 1, k)], np.int64).reshape(-1, 2)
@@ -121,14 +135,16 @@ def complete_graph(k: int, radius: float = 1.0, center=(0.0, 0.0), phase: float 
 
 
 def path_graph(n: int, spacing: float = 1.0, origin=(0.0, 0.0)) -> TransportGraph:
-    """n nodes on a line, consecutive ones joined."""
+    """A path graph of ``n`` nodes on a line, consecutive nodes joined."""
     pos = np.asarray(origin, float) + spacing * np.c_[np.arange(n), np.zeros(n)]
     return TransportGraph(pos, np.c_[np.arange(n - 1), np.arange(1, n)])
 
 
 def knn_graph(pos, k: int = 5) -> TransportGraph:
-    """Each node joined to its ``k`` nearest neighbours (symmetrised; Euclidean lengths): an irregular network whose
-    shortest paths are unique in general, so routed fluxes look like river networks."""
+    """Join each node to its ``k`` nearest neighbours, giving an irregular network with Euclidean edge lengths.
+
+    The neighbour relation is symmetrised. Shortest paths in such a network are unique in general, so routed fluxes
+    look like river networks."""
     pos = np.asarray(pos, float)
     D = np.linalg.norm(pos[:, None] - pos[None], axis=2)
     np.fill_diagonal(D, np.inf)
@@ -138,7 +154,7 @@ def knn_graph(pos, k: int = 5) -> TransportGraph:
 
 
 def divergence(G: TransportGraph, J) -> np.ndarray:
-    """(B J)_v = out-flow − in-flow at every node, for a flux J (E,) along the edges' directions."""
+    """The divergence $(B J)_v$, out-flow minus in-flow at every node, of a flux ``J`` (E,) along the edges."""
     J = np.asarray(J, float)
     out = np.zeros(G.V)
     np.add.at(out, G.edges[:, 0], J)
@@ -147,10 +163,14 @@ def divergence(G: TransportGraph, J) -> np.ndarray:
 
 
 class BeckmannResult:
-    """Beckmann's problem solved on a graph: ``J`` (E,) the flux, ``cost`` = Σ w|J|, ``W1`` the Wasserstein-1
-    distance for the shortest-path metric (exact; equal to ``cost`` for the exact method, below it for the entropic
-    flux), ``plan`` (V × V masses routed), ``routes`` [(i, j, mass, nodes)], ``phi`` (V,) a 1-Lipschitz potential
-    with Σ φ (μ − ν) = W₁ (the certificate), ``mu``, ``nu``, ``method``."""
+    r"""Beckmann's problem solved on a graph, with the flux, its cost, the distance and a certificate.
+
+    - ``J`` (E,): the flux; ``cost``: $\sum_e w_e \lvert J_e \rvert$.
+    - ``W1``: the Wasserstein-1 distance for the shortest-path metric (exact; equal to ``cost`` for the exact
+      method, below it for the entropic flux).
+    - ``plan``: the routed node plan ($V \times V$ masses); ``routes``: a list of ``(i, j, mass, nodes)``.
+    - ``phi`` (V,): a 1-Lipschitz potential with $\sum_v \varphi_v (\mu_v - \nu_v) = W_1$, the certificate.
+    - ``mu``, ``nu``, ``method``: the inputs."""
 
     def __init__(self, G, mu, nu, J, plan, routes, W1, phi, method, eps=0.0):
         self.G, self.mu, self.nu, self.J, self.plan, self.routes = G, mu, nu, J, plan, routes
@@ -161,18 +181,23 @@ class BeckmannResult:
 
     @property
     def cost(self) -> float:
+        r"""The cost $\sum_e w_e \lvert J_e \rvert$ of the flux."""
         return float((self.G.w * np.abs(self.J)).sum())
 
     def conservation_error(self) -> float:
-        """max |B J − (μ − ν)|."""
+        r"""The conservation error $\max_v \lvert (B J)_v - (\mu_v - \nu_v) \rvert$."""
         return float(np.abs(divergence(self.G, self.J) - (self.mu - self.nu)).max())
 
 
 def beckmann(G: TransportGraph, mu, nu, method: str = "exact", eps=None) -> BeckmannResult:
-    """The cheapest flux J with divergence μ − ν on the graph ``G`` (``mu``, ``nu``: node masses, same total):
-    exact — min Σ w|J| = W₁ for the shortest-path metric, the optimal node plan routed along shortest paths;
-    "entropic" — the Sinkhorn plan for that metric (``eps``, default 5% of the diameter) routed the same way (an
-    admissible flux that spreads the mass, cost ≥ W₁)."""
+    r"""Solve Beckmann's problem on a graph, the cheapest flux $J$ with divergence $\mu - \nu$.
+
+    ``mu`` and ``nu`` are node masses with the same total.
+
+    - ``method="exact"``: the minimum of $\sum_e w_e \lvert J_e \rvert$, which equals $W_1$ for the shortest-path
+      metric, found as the optimal node plan routed along shortest paths.
+    - ``method="entropic"``: the Sinkhorn plan for that metric (``eps``, default 5% of the diameter) routed the same
+      way, an admissible flux that spreads the mass, with cost at least $W_1$."""
     from .ot import ot_exact, sinkhorn
     mu = np.asarray(mu, float).ravel()
     nu = np.asarray(nu, float).ravel()

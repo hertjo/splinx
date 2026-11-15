@@ -1,7 +1,12 @@
-"""Diagram shapes: circles, rectangles, ellipses, lines, arrows, polygons, text and LaTeX, whose parameters may be
-fixed numbers, free (``"?"``: the optimiser chooses them) or formulas of other shapes' parameters (a function of no
-arguments, read each time the energy is computed). Every shape answers the questions constraints ask: its centre and
-size, its bounding box, its signed distance at points (negative inside) and points along its boundary.
+"""The shapes a diagram is made of, whose parameters may be fixed, free or computed from other shapes.
+
+The shapes are circles, rectangles, ellipses, lines, arrows, polygons, paths, images, groups, text and LaTeX. Their
+parameters may be fixed numbers, free (``"?"``: the optimiser chooses them) or formulas of other shapes' parameters
+(a function of no arguments, read each time the energy is computed). You normally make them through the methods of
+:class:`~splinx.diagram.core.Penrose` (``D.circle``, ``D.text``…) rather than directly.
+
+Every shape answers the questions constraints ask: its centre and size, its bounding box, its signed distance at
+points (negative inside) and points along its boundary.
 
 Coordinates are the page's: points, y down.
 """
@@ -17,16 +22,18 @@ FREE = "?"
 
 
 class FreeInit(float):
-    """A free parameter that starts at this value (Penrose's ``?[init]``)."""
+    """A free parameter that starts at this value, written ``?[init]`` in the Style language."""
 
 
 def is_point(key: str) -> bool:
-    """Whether parameter ``key`` is a point (two numbers): centre, ends, a path's points p0, p1…"""
+    """Tell whether parameter ``key`` is a point (two numbers), such as a centre, an end or a path's points p0, p1…"""
     return key in ("center", "start", "end") or (key[:1] == "p" and key[1:].isdigit())
 
 
 class Shape:
-    """A shape of a diagram. ``params``: name → number, tuple, ``"?"`` (free) or a function returning a value;
+    """A shape of a diagram, the base class that answers the geometric questions constraints ask.
+
+    ``params``: a mapping from names to a number, tuple, ``"?"`` (free) or a function returning a value;
     ``style``: how it is drawn (``fill``, ``stroke``, ``stroke_width``, ``opacity``, ``glow``, ``dash``…)."""
 
     kind = "shape"
@@ -84,7 +91,7 @@ class Shape:
         raise NotImplementedError
 
     def _paint(self, draw_fn, fill_default=None, stroke_default=None):
-        """Draw with ``draw_fn(**look)``; a fill with its own opacity (``fill_opacity``, as Penrose's rgba alpha) is
+        """Draw with ``draw_fn(**look)``; a fill with its own opacity (``fill_opacity``, as an rgba alpha) is
         drawn first, faded, and the outline over it at full strength."""
         look = self._look(fill_default, stroke_default)
         fo = self.style.get("fill_opacity")
@@ -123,6 +130,8 @@ def _ring(k: int) -> np.ndarray:
 
 # ---------------------------------------------------------------- shapes
 class Circle(Shape):
+    """A circle with parameters ``center`` and ``r``."""
+
     kind = "circle"
 
     def size_v(self):
@@ -157,6 +166,8 @@ def _turn(shape):
 
 
 class Rect(Shape):
+    """An axis-aligned rectangle with parameters ``center``, ``width`` and ``height``."""
+
     kind = "rect"
 
     def half(self):
@@ -205,6 +216,8 @@ class Rect(Shape):
 
 
 class Ellipse(Shape):
+    """An axis-aligned ellipse with parameters ``center``, ``rx`` and ``ry``."""
+
     kind = "ellipse"
 
     def axes(self):
@@ -240,6 +253,8 @@ class Ellipse(Shape):
 
 
 class Line(Shape):
+    """A straight line segment with parameters ``start`` and ``end``."""
+
     kind = "line"
 
     def center_v(self):
@@ -280,6 +295,8 @@ def _col(t: ad.Var) -> ad.Var:
 
 
 class Arrow(Line):
+    """A line segment from ``start`` to ``end`` with an arrowhead."""
+
     kind = "arrow"
 
     def draw(self):
@@ -292,7 +309,7 @@ class Arrow(Line):
 
 
 class Polygon(Shape):
-    """A polygon of fixed shape (``points`` about its centre, (n, 2)) placed at ``center``, scaled by ``scale``."""
+    """A polygon of fixed shape (``points`` about its centre, (n, 2)), placed at ``center`` and scaled by ``scale``."""
 
     kind = "polygon"
 
@@ -328,14 +345,16 @@ class Polygon(Shape):
 
 
 class Path(Shape):
-    """A path: a polyline through points (``closed``: a polygon), each point fixed, free or computed from other
+    """A path that deforms with other shapes, either a polyline through points or curves in pieces.
+
+    It is a polyline through points (``closed``: a polygon), each point fixed, free or computed from other
     shapes, so it deforms with them, or curves in pieces (a :class:`~splinx.diagram.paths.PathData`: arcs, Béziers,
     ticks). Constraints see its segments."""
 
     kind = "path"
 
     def pieces(self) -> list:
-        """[(points n × 2, closed)], one per piece."""
+        r"""The pieces as [(points, closed)], points $n \times 2$, one per piece."""
         if "data" in self.spec:
             d = self.v("data")
             if hasattr(d, "pieces"):
@@ -448,7 +467,9 @@ class Image(Rect):
 
 
 class Group(Shape):
-    """Shapes drawn together (in their order), optionally clipped to another shape (``clip``): filled ones cut
+    """Shapes drawn together in their order, optionally clipped to another shape.
+
+    With ``clip``, filled shapes are cut
     exactly (the engine's boolean intersection), lines and open paths cut where they leave it. Its members, and its
     clip, aren't drawn on their own."""
 
@@ -566,7 +587,7 @@ def _inside(P: np.ndarray, poly: np.ndarray) -> np.ndarray:
 
 
 class Text(Rect):
-    """Plain text centred at ``center``; its box (measured once) is what constraints see."""
+    """Plain text centred at ``center``, whose box (measured once) is what constraints see."""
 
     kind = "text"
 
@@ -581,7 +602,7 @@ class Text(Rect):
 
 
 class Equation(Text):
-    """LaTeX centred at ``center``."""
+    """A LaTeX formula centred at ``center``, whose box is what constraints see."""
 
     kind = "equation"
 

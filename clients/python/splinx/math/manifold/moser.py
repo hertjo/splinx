@@ -1,13 +1,24 @@
-"""Moser's trick on the flat torus T² = R²/Z²: two area forms ω₀ = dx∧dy and ω₁ = f dx∧dy with the same total
-area are joined by ω_t = (1 − t)ω₀ + tω₁; with dτ = ω₁ − ω₀ and the vector fields X_t defined by ι_{X_t}ω_t = −τ,
-the flow ψ_t satisfies ψ_t*ω_t = ω₀. Concretely τ = ∂ₓφ dy − ∂ᵧφ dx with Δφ = f − 1 (solved by FFT), and
-X_t = −∇φ / ((1 − t) + t f).
+r"""Moser's trick on the flat torus, computed by FFT and drawn as a grid of equal-area cells carried by the flow.
 
-    m = mf.MoserFlow(f, n=64)                 # f on [0, 1)² (periodic) with mean 1 (rescaled if not)
-    m.positions(P0, t)                        # ψ_t of points (k, 2) (rk4, precomputed per point set)
-    m.cell_masses(t, k=8)                      # ω_t-masses of the images of a k×k grid of equal squares: all 1/k²
-    view = mf.MoserView(P, m, k=10); sx.add(view); sx.play(view.run(1))
-"""
+Moser's theorem says that two area forms with the same total area are related by a diffeomorphism, and its proof
+builds that diffeomorphism as the flow of a time-dependent vector field. This module carries out the proof
+numerically on the flat torus $T^2 = \mathbb{R}^2 / \mathbb{Z}^2$ and draws the result: equal squares are carried
+to cells of equal mass for the new density. It is the computational counterpart of the flows in
+:mod:`splinx.math.manifold.flows`.
+
+The two area forms $\omega_0 = dx \wedge dy$ and $\omega_1 = f\, dx \wedge dy$ are joined by
+$\omega_t = (1 - t)\,\omega_0 + t\,\omega_1$. With $d\tau = \omega_1 - \omega_0$ and the vector fields $X_t$
+defined by $\iota_{X_t} \omega_t = -\tau$, the flow $\psi_t$ satisfies $\psi_t^* \omega_t = \omega_0$. Concretely
+
+$$\tau = \partial_x \phi\, dy - \partial_y \phi\, dx, \qquad \Delta \phi = f - 1, \qquad
+X_t = -\frac{\nabla \phi}{(1 - t) + t f},$$
+
+with the Poisson equation solved by FFT.
+
+    m = mf.MoserFlow(f, n=64)                 # f periodic on the unit square with mean 1 (rescaled if not)
+    m.positions(P0, t)                        # the flow at time t of points (k, 2) (rk4, precomputed per point set)
+    m.cell_masses(t, k=8)                     # masses of the images of a k by k grid of equal squares: all equal
+    view = mf.MoserView(P, m, k=10); sx.add(view); sx.play(view.run(1))"""
 from __future__ import annotations
 
 import numpy as np
@@ -20,9 +31,13 @@ __all__ = ["MoserFlow", "MoserView"]
 
 
 class MoserFlow:
-    """Moser's isotopy on the flat torus for the density ``f`` (a function of (x, y) arrays, periodic on [0, 1)²,
-    positive). It is normalised to mean 1. ``n``: the FFT grid. ``X(x, y, t)``: the Moser vector field;
-    ``positions(P0, t)``: the flow ψ_t; ``density(x, y, t)`` = (1 − t) + t f."""
+    r"""Moser's isotopy on the flat torus for a given positive density.
+
+    The density ``f`` is a function of $(x, y)$ arrays, periodic on $[0, 1)^2$ and positive; it is normalised to mean
+    $1$. ``n`` is the size of the FFT grid and ``steps`` the number of Runge–Kutta steps from $t = 0$ to $t = 1$.
+
+    ``X(x, y, t)`` is the Moser vector field $X_t$, ``positions(P0, t)`` the flow $\psi_t$, and ``density(x, y, t)``
+    the density $(1 - t) + t f$ of $\omega_t$."""
 
     def __init__(self, f, n: int = 64, steps: int = 60):
         self.n, self.steps = int(n), int(steps)
@@ -65,7 +80,10 @@ class MoserFlow:
         return -self._interp(self.gx, x, y) / d, -self._interp(self.gy, x, y) / d
 
     def paths(self, P0):
-        """ψ_t(P0) for t = k/steps, k = 0 … steps: (steps + 1, m, 2), cached per point set."""
+        r"""The flow of the points at every step, cached per point set.
+
+        Returns $\psi_t(P_0)$ for $t = k / \mathit{steps}$, $k = 0, \dots, \mathit{steps}$, as an array
+        $(\mathit{steps} + 1, m, 2)$."""
         P0 = np.asarray(P0, float).reshape(-1, 2)
         key = (P0.shape, P0.tobytes())
         if key not in self._cache:
@@ -96,8 +114,11 @@ class MoserFlow:
         return A[k] + u * (A[k + 1] - A[k])
 
     def cell_masses(self, t: float = 1.0, k: int = 8, sub: int = 24, quad: int = 40):
-        """The ω_t-masses of ψ_t(Q) for the k×k squares Q of the grid (each of ω₀-area 1/k²): Moser's theorem says
-        they are all 1/k². Each image cell is a polygon (``sub`` points per side), integrated by a fine grid."""
+        r"""The masses of the images of a grid of equal squares, which Moser's theorem says are all equal.
+
+        For the $k \times k$ squares $Q$ of the grid, each of $\omega_0$-area $1/k^2$, it returns the
+        $\omega_t$-masses $\int_{\psi_t(Q)} \omega_t$; Moser's theorem says they are all $1/k^2$. Each image cell is a
+        polygon with ``sub`` points per side, integrated on a fine grid."""
         out = np.zeros((k, k))
         u = np.linspace(0, 1, sub + 1)[:-1]
         for i in range(k):
@@ -111,7 +132,7 @@ class MoserFlow:
 
 
 def _poly_mass(poly, dens, n):
-    """∫ dens over a simple polygon: a fine grid over its bounding box, masked by an even-odd point test."""
+    """Integrate a density over a simple polygon on a fine grid over its bounding box, masked by an even-odd test."""
     x0, y0 = poly.min(0)
     x1, y1 = poly.max(0)
     xs = x0 + (x1 - x0) * (np.arange(n) + 0.5) / n
@@ -129,9 +150,11 @@ def _poly_mass(poly, dens, n):
 
 
 class MoserView:
-    """Moser's flow on the plot ``P`` (window [0, 1]²): the density f as a raster (or ω_t with ``live_density``),
-    and a k×k grid of equal ω₀-squares carried by ψ_t (``time``, a Value; ``run``) — crowding where f is large, every
-    image cell holding the same ω₁-mass at t = 1. ``tiles``: fill the cells alternately for a checkerboard."""
+    r"""A drawing function for Moser's flow, with the density as a raster and a grid of equal squares carried along.
+
+    It draws on the plot ``P`` (window $[0, 1]^2$) the density $f$ as a raster, and a $k \times k$ grid of equal
+    $\omega_0$-squares carried by $\psi_t$ (``time``, a Value; :meth:`run`). The cells crowd where $f$ is large, and at
+    $t = 1$ every image cell holds the same $\omega_1$-mass. ``tiles`` fills alternate cells as a checkerboard."""
 
     def __init__(self, P, flow: MoserFlow, k: int = 10, sub: int = 10, raster: int = 128, tiles: bool = True,
                  width: float = 0.8):

@@ -1,6 +1,10 @@
-"""Matrix arithmetic played out: products entry by entry (row · column, the dot product written, the entry filling
-in) and determinants (the 2×2 cross rule, Sarrus' diagonals, cofactor expansion along the first row with each minor
-left lit).
+r"""Matrix arithmetic played out step by step, with products entry by entry and determinants by the classical rules.
+
+This module animates the computations students do by hand, so that each entry or term can be followed as it is
+formed. A product fills in entry by entry, each the dot product of a row and a column, written out as it goes.
+A determinant is worked beside its matrix by the $2 \times 2$ cross rule, Sarrus' diagonals for $3 \times 3$, or
+cofactor expansion along the first row with each minor left lit. Results are exact (fractions where the entries
+are). The matrices are :class:`~splinx.math.matrices.Matrix` objects and can be animated further.
 
     AB = sm.MatMul([[1, 2], [3, 4]], [[5, 6], [7, 8]], 40, 120)
     sx.add(AB)
@@ -49,10 +53,16 @@ def _box(b, color, opacity, width, radius, fill=False):
 
 
 class MatMul:
-    """A·B entry by entry: A, B and the product C (blank, filling in) side by side from (x, middle y); each step
-    lights row i of A (sky) and column j of B (violet), writes the dot product term by term under them, and pops
-    c_ij in (lilac). B may be a vector. ``ab.steps()`` → one animation per entry (row by row); ``ab.A``, ``ab.B``,
-    ``ab.C`` are the :class:`Matrix` objects (animate them further as you like); ``ab.value`` the product (exact)."""
+    r"""A matrix product computed entry by entry, each entry written as the dot product of a row and a column.
+
+    $A$, $B$ and the product $C$ (blank, filling in) stand side by side from (x, middle y). Each step lights row $i$
+    of $A$ (sky) and column $j$ of $B$ (violet), writes the dot product
+
+    $$c_{ij} = \sum_k a_{ik} b_{kj}$$
+
+    term by term under them, and pops $c_{ij}$ in (lilac). $B$ may be a vector. ``ab.steps()`` gives one animation
+    per entry (row by row); ``ab.A``, ``ab.B``, ``ab.C`` are the :class:`Matrix` objects (animate them further as you
+    like); ``ab.value`` is the product (exact)."""
 
     def __init__(self, A, B, x: float, y: float, size: float = 14.0, gap: float | None = None, expr=True):
         rows = Matrix._rows
@@ -151,12 +161,19 @@ class MatMul:
 
 
 class Determinant:
-    """det A worked out beside the matrix (drawn with bars, from (x, middle y)): ``method`` "cross" (2×2: the
-    main diagonal in sky, the other in violet, ad − bc), "sarrus" (3×3: the first two columns copied out, three sky
-    diagonals and three violet ones, each product written), "cofactor" (any size: along the first row, each a₁ⱼ
-    boxed with its row and column dimmed so its minor stands out, a₁ⱼ·det(minor) written with its sign), or "auto"
-    (cross for 2×2, sarrus for 3×3, else cofactor). The working is written to the ``where`` "right" or "below".
-    ``d.steps()`` → the animations; ``d.value`` (exact)."""
+    r"""A determinant worked out beside its matrix by the cross rule, Sarrus' rule or cofactor expansion.
+
+    The matrix is drawn with bars from (x, middle y). ``method``:
+
+    - "cross" ($2 \times 2$): the main diagonal in sky, the other in violet, $ad - bc$;
+    - "sarrus" ($3 \times 3$): the first two columns copied out, three sky diagonals and three violet ones, each
+      product written;
+    - "cofactor" (any size): along the first row, each $a_{1j}$ boxed with its row and column dimmed so its minor
+      $M_{1j}$ stands out, and $(-1)^{1+j} a_{1j} \det M_{1j}$ written with its sign;
+    - "auto": cross for $2 \times 2$, Sarrus for $3 \times 3$, else cofactor.
+
+    The working is written to the ``where`` "right" or "below". ``d.steps()`` gives the animations; ``d.value`` is
+    the determinant (exact)."""
 
     def __init__(self, A, x: float, y: float, size: float = 14.0, method: str = "auto", where: str = "right"):
         if where not in ("right", "below"):
