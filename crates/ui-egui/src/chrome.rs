@@ -377,6 +377,7 @@ fn breadcrumbs(app: &mut SplinxApp, ui: &mut Ui) {
 /// and the tool's hint in place of the hint bar.
 pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    expire_status(app, ui);
     let quiet = app.ui.quiet_chrome;
     let (height, fill, text) = if quiet { (24.0, t.app_bar, 11.0) } else { (24.0, t.panel, 11.5) };
     egui::Panel::bottom("status_bar")
@@ -456,6 +457,7 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                         if crate::i18n::current() == crate::i18n::Lang::EN { shown.trim_end_matches(" Tool") } else { shown }
                     })
                     .unwrap_or("");
+                let mut hint = None;
                 if quiet {
                     // The tool and its hint, dim, one line.
                     ui.add_space(14.0);
@@ -469,8 +471,7 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                         let color = if bold { t.text } else { t.text_dim };
                         job.append(&txt, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
                     }
-                    job.wrap = egui::text::TextWrapping::truncate_at_width((ui.available_width() - 260.0).max(0.0));
-                    ui.label(job);
+                    hint = Some(job);
                 } else {
                     ui.separator();
                     ui.label(egui::RichText::new(tool).size(11.5).color(t.text_dim));
@@ -493,10 +494,48 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                         );
                     }
                     status_messages(app, ui, &t);
+                    // The hint takes what the right side (status, position, timings) leaves, never under it.
+                    if let Some(job) = hint {
+                        ui.add_space(16.0);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(job).truncate());
+                        });
+                    }
                 });
             });
         });
 }
+
+/// How long a status message stays (seconds) before the bar clears it.
+const STATUS_SECONDS: f64 = 8.0;
+
+/// Clear a status message once it has shown for [`STATUS_SECONDS`] (a new message starts its own time).
+fn expire_status(app: &mut SplinxApp, ui: &Ui) {
+    let id = egui::Id::new("status-shown-since");
+    let now = ui.input(|i| i.time);
+    if app.ui.status.is_empty() {
+        ui.data_mut(|d| d.remove::<(String, f64)>(id));
+        return;
+    }
+    let seen = ui.data(|d| d.get_temp::<(String, f64)>(id));
+    match seen {
+        Some((text, since)) if text == app.ui.status => {
+            if now - since > STATUS_SECONDS {
+                app.ui.status.clear();
+                ui.data_mut(|d| d.remove::<(String, f64)>(id));
+            } else {
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(STATUS_SECONDS - (now - since) + 0.05));
+            }
+        }
+        _ => {
+            ui.data_mut(|d| d.insert_temp(id, (app.ui.status.clone(), now)));
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(STATUS_SECONDS + 0.05));
+        }
+    }
+}
+
+/// The widest a status message may be (longer ones end in an ellipsis; the full text is its tooltip).
+const STATUS_MAX: f32 = 420.0;
 
 /// Background saves and exports in progress, else the last message (right to left).
 fn status_messages(app: &SplinxApp, ui: &mut Ui, t: &Tokens) {
@@ -506,7 +545,12 @@ fn status_messages(app: &SplinxApp, ui: &mut Ui, t: &Tokens) {
         ui.label(egui::RichText::new(text).size(11.0).color(t.text));
         ui.add(egui::Spinner::new().size(12.0).color(t.accent));
     } else if !app.ui.status.is_empty() {
-        ui.label(egui::RichText::new(&app.ui.status).size(11.0).color(t.text));
+        let mut job = egui::text::LayoutJob::simple_singleline(app.ui.status.clone(), egui::FontId::proportional(11.0), t.text);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(STATUS_MAX);
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        let (r, resp) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+        ui.painter().galley(r.min, galley, t.text);
+        resp.on_hover_text(&app.ui.status);
     }
 }
 
@@ -757,6 +801,50 @@ mod tests {
         if !cfg!(target_os = "macos") {
             assert!(text("zoom").contains("Alt+Click") && text("paintbrush").contains("Ctrl+Shift+/"));
         }
+    }
+
+    /// Frames of the status bar at `width`, at time `time`; returns the texts drawn, with their rects.
+    fn bar_texts(app: &mut crate::SplinxApp, ctx: &egui::Context, width: f32, time: f64) -> Vec<(String, egui::Rect)> {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 200.0));
+        let mut out =
+            ctx.run_ui(egui::RawInput { screen_rect: Some(screen), time: Some(time), ..Default::default() }, |ui| super::status_bar(app, ui));
+        out.textures_delta.clear();
+        let mut v = vec![];
+        fn walk(s: &egui::Shape, v: &mut Vec<(String, egui::Rect)>) {
+            match s {
+                egui::Shape::Text(t) => v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+                egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
+        v
+    }
+
+    #[test]
+    fn a_long_status_never_draws_over_the_tool_hint_and_clears_itself() {
+        let mut app = crate::SplinxApp::new(Session::new(), Default::default());
+        app.ui.quiet_chrome = true;
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.hover_doc = Some(splinx_geom::Point::new(125.05, 157.52));
+        app.ui.status = "Restored 3 recovered document(s): save them to keep them, or they are gone when Splinx quits".into();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut texts = vec![];
+        for k in 0..3 {
+            texts = bar_texts(&mut app, &ctx, 900.0, k as f64 * 0.1);
+        }
+        let row: Vec<&(String, egui::Rect)> = texts.iter().filter(|(s, r)| !s.trim().is_empty() && r.width() > 1.0).collect();
+        for (i, a) in row.iter().enumerate() {
+            for b in &row[i + 1..] {
+                assert!(!a.1.shrink(0.5).intersects(b.1.shrink(0.5)), "{:?} overlaps {:?}", a.0, b.0);
+            }
+        }
+        // still there at 7 s, gone after 8
+        bar_texts(&mut app, &ctx, 900.0, 7.0);
+        assert!(!app.ui.status.is_empty());
+        bar_texts(&mut app, &ctx, 900.0, 8.5);
+        assert!(app.ui.status.is_empty());
     }
 
     /// One headless frame of the status bar; returns the artboard navigator's buttons, left to
