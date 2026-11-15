@@ -27,6 +27,15 @@ fn select(app: &mut SplinxApp, i: usize) {
     }
 }
 
+/// Artboard Options for artboard `i` (the dialog the Artboard tool's double-click opens).
+fn open_options(app: &mut SplinxApp, i: usize) {
+    let Some(a) = app.session.active().and_then(|d| d.doc.artboards.get(i)).map(|a| (a.rect, a.name.clone())) else { return };
+    select(app, i);
+    let (r, name) = a;
+    let p = json!({"index": i, "x": r.x0, "y": r.y0, "width": r.width(), "height": r.height(), "name": name});
+    crate::dialogs::open_tool_dialog(app, "artboardOptions", p);
+}
+
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let abs: Vec<String> = app.session.active().map(|d| d.doc.artboards.iter().map(|a| a.name.clone()).collect()).unwrap_or_default();
@@ -76,9 +85,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 let opt = egui::Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(14.0, 14.0));
                 let oresp = ui.interact(opt, ui.id().with(("ab-opt", i)), Sense::click());
                 icons::paint(ui, "sx-artboard-options", opt, if oresp.hovered() { t.text_strong } else { t.icon });
-                if oresp.on_hover_text(tl!("Artboard Options: edit with the Artboard tool")).clicked() {
-                    app.select_tool("artboard");
-                    select(app, i);
+                if oresp.on_hover_text(tl!("Artboard Options")).clicked() {
+                    open_options(app, i);
                 }
                 if resp.clicked() {
                     select(app, i);
@@ -136,7 +144,7 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     ui.separator();
     menu_item(ui, tl!("Convert to Artboards"), false, false);
     if menu_item(ui, tl!("Artboard Options…"), n > 0, false) {
-        app.select_tool("artboard");
+        open_options(app, sel);
     }
     menu_item(ui, tl!("Rearrange All Artboards…"), false, false);
     ui.separator();
@@ -181,8 +189,8 @@ mod tests {
         assert_eq!(selected(&app, 2), 0, "and the panel follows the navigator");
     }
     /// Double-clicking a row's number goes to its artboard and its name renames it; a row's
-    /// Options button edits that artboard with the Artboard tool, and the tool's artboard is the
-    /// active one.
+    /// Options button opens Artboard Options for that artboard, and the Artboard tool's artboard is
+    /// the active one.
     #[test]
     fn double_clicks_go_to_or_rename_and_options_edits_the_rows_artboard() {
         let mut app = SplinxApp::new(Session::new(), Default::default());
@@ -226,10 +234,16 @@ mod tests {
         assert_eq!(pstate::<Option<usize>>(&ctx, "ab-edit"), Some(1));
         set_pstate::<Option<usize>>(&ctx, "ab-edit", None);
         frame(&mut app, 3.0, vec![]);
-        // Artboard 1's Options button: the Artboard tool, editing Artboard 1.
+        // Artboard 1's Options button: Artboard Options for Artboard 1.
         frame(&mut app, 4.0, events(egui::pos2(row.right() - 14.0, row.center().y), 1));
-        assert_eq!(app.session.tool_id(), "artboard");
-        assert_eq!((app.view().unwrap().artboard, app.session.tool_options()["active"].clone()), (0, json!(0)));
+        let d = app.ui.dialog.take().expect("Artboard Options opened");
+        assert_eq!(
+            (d.kind.as_str(), &d.fields["index"], &d.fields["name"], &d.fields["width"]),
+            ("artboardOptions", &json!(0), &json!("Artboard 1"), &json!(200.0))
+        );
+        assert_eq!(app.view().unwrap().artboard, 0);
+        app.select_tool("artboard");
+        assert_eq!(app.session.tool_options()["active"], json!(0));
         // While the Artboard tool is chosen, clicking a row moves the tool to that artboard too.
         frame(&mut app, 5.0, events(name, 1));
         assert_eq!(app.session.tool_options()["active"], json!(1));
