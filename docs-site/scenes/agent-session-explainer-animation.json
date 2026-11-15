@@ -1,12 +1,12 @@
 {
   "size": [
     1000,
-    640
+    760
   ],
   "fps": 30,
   "start": [
-    560,
-    560
+    30,
+    330
   ],
   "setup": [
     [
@@ -25,6 +25,12 @@
       "document.open",
       {
         "path": "scenes/assets/acp-sample/sessions/explainer-animation/0/fourier-square-wave.splinx"
+      }
+    ],
+    [
+      "window.collapseDock",
+      {
+        "collapsed": true
       }
     ],
     [
@@ -62,7 +68,7 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 3.0
     },
     {
       "run": [
@@ -70,6 +76,12 @@
         {
           "on": false
         }
+      ]
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
       ]
     },
     {
@@ -90,16 +102,25 @@
     },
     {
       "run": [
+        "timeline.seek",
+        {
+          "t": 9
+        }
+      ]
+    },
+    {
+      "run": [
         "view.fitArtboard",
         {}
       ]
     },
     {
+      "wait": 0.1
+    },
+    {
       "run": [
-        "timeline.seek",
-        {
-          "t": 9
-        }
+        "view.fitArtboard",
+        {}
       ]
     },
     {
@@ -120,7 +141,7 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 2.0
     },
     {
       "run": [
@@ -128,6 +149,12 @@
         {
           "on": false
         }
+      ]
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
       ]
     },
     {
@@ -148,16 +175,25 @@
     },
     {
       "run": [
+        "timeline.seek",
+        {
+          "t": 6
+        }
+      ]
+    },
+    {
+      "run": [
         "view.fitArtboard",
         {}
       ]
     },
     {
+      "wait": 0.1
+    },
+    {
       "run": [
-        "timeline.seek",
-        {
-          "t": 6
-        }
+        "view.fitArtboard",
+        {}
       ]
     },
     {
@@ -178,7 +214,7 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 2.0
     },
     {
       "run": [
@@ -186,6 +222,12 @@
         {
           "on": false
         }
+      ]
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
       ]
     },
     {
@@ -206,16 +248,25 @@
     },
     {
       "run": [
+        "timeline.seek",
+        {
+          "t": 9
+        }
+      ]
+    },
+    {
+      "run": [
         "view.fitArtboard",
         {}
       ]
     },
     {
+      "wait": 0.1
+    },
+    {
       "run": [
-        "timeline.seek",
-        {
-          "t": 9
-        }
+        "view.fitArtboard",
+        {}
       ]
     },
     {
@@ -236,7 +287,7 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 2.0
     },
     {
       "run": [
@@ -244,6 +295,12 @@
         {
           "on": false
         }
+      ]
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
       ]
     },
     {
@@ -264,16 +321,25 @@
     },
     {
       "run": [
+        "timeline.seek",
+        {
+          "t": 13
+        }
+      ]
+    },
+    {
+      "run": [
         "view.fitArtboard",
         {}
       ]
     },
     {
+      "wait": 0.1
+    },
+    {
       "run": [
-        "timeline.seek",
-        {
-          "t": 4.45
-        }
+        "view.fitArtboard",
+        {}
       ]
     },
     {
@@ -281,8 +347,8 @@
     },
     {
       "move": [
-        40,
-        620
+        24,
+        110
       ]
     },
     {

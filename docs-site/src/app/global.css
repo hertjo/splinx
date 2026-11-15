@@ -164,7 +164,11 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-tile { display: flex; flex-direction: column; border: 1px solid var(--sx-line); border-radius: 12px; overflow: hidden; background: var(--sx-card); color: var(--sx-ink); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
 .sx-tile:hover { border-color: color-mix(in srgb, var(--sx-accent) 45%, var(--sx-line)); box-shadow: 0 10px 28px -14px rgb(22 20 60 / 0.3); }
 .sx-tile-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; overflow: hidden; padding: 0.7rem; background: #fff; border-bottom: 1px solid var(--sx-line); }
-.sx-tile-frame img { width: 100%; height: 100%; object-fit: contain; }
+.sx-tile-frame img, .sx-tile-frame video { width: 100%; height: 100%; object-fit: contain; }
+.sx-gallery-showcase { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.1rem; }
+.sx-gallery-showcase .sx-tile-frame { aspect-ratio: 16 / 10; padding: 0; }
+.sx-gallery-showcase .sx-tile-frame :is(img, video) { object-fit: cover; }
+.sx-gallery-showcase .sx-tile-whole .sx-tile-frame :is(img, video) { object-fit: contain; }
 .sx-tile-text { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.85rem 0.8rem; }
 .sx-tile-title { font-family: var(--sx-serif); font-size: 1.02rem; line-height: 1.3; }
 .sx-tile-note { font-size: 0.82rem; line-height: 1.45; color: var(--sx-dim); }

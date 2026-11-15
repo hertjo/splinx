@@ -14,326 +14,326 @@
       {
        "title": "Read growth_timecourse.csv",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read SKILL.md",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__python_help",
        "kind": "read",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__find_examples",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__script_run",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 -I - <<'E'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "run_command",
        "kind": "other",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__inspect_document",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "The two-panel figure is built in a new Splinx document, 241 × 300 pt (85 mm wide, single column). I checked it in a screenshot.\n\n- **Panel a:** mean ± SD lines over 0–72 h for Vehicle, Drug 1 µM and Drug 10 µM. Each has round markers and a legend. The x-axis is Time (h) and the y-axis is Fold change (vs. 0 h).\n- **Panel b:** bars of the 72 h values with mean ± SD error bars, using the same condition colours, on the same y-axis.\n- **Labels:** the panels are lettered **a** and **b**, and the axes carry units.\n\nThe 72 h means ± SD are Vehicle 8.45 ± 0.41, Drug 1 µM 4.18 ± 0.17 and Drug 10 µM 1.81 ± 0.04.\n\n- **SD calculation:** SD is the sample SD (n − 1) over the 3 replicates at each time point.\n- **Error bars:** on the 0–10 scale most of them are tiny and close to the marker size, which reflects the data rather than a drawing error.\n- **Colours and fonts:** I used the house palette navy, blue and lavender. Tick and axis labels are plain text at 8–8.5 pt, not LaTeX.\n- **How it was built:** this session is headless, so the Script panel wasn't available (`script_run` failed). I drew the figure with the drawing tools instead, so there is no editable script behind it.\n- **Y-axis label:** \"Fold change (vs. 0 h)\" is my wording, since fold change has no unit. Tell me if you'd rather have a different label.",
@@ -351,42 +351,42 @@
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "In panel a the error bars now sit above the markers, and the markers are smaller (radius 2.1 → 1.5 pt). The caps at 48 h and 72 h are fully visible in the screenshot, with a marker dot showing at the centre of each bar.\n\nI also added the missing caps on the Drug 10 µM bars at 24 h, 48 h and 72 h. Panel b is unchanged.",
@@ -404,57 +404,57 @@
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I made the figure colour-blind safe by changing the colours and adding a second cue, marker shape, in panel a. I checked it only by eye in a screenshot, not with a colour-vision simulator.\n\n- **Colours:** Vehicle is dark navy `#0500B5`, Drug 1 µM is violet `#6B67EE` (was lavender), and Drug 10 µM is bright blue `#1EAAF3`. They step from dark to light in dose order, so they stay apart when hue is lost. The old lavender and blue had nearly the same lightness, which was the weak spot.\n- **Marker shapes:** circle for Vehicle, square for Drug 1 µM and triangle for Drug 10 µM. The legend now shows the same shapes.\n- **Panel b:** the bars use the new colours. Each bar is also labelled on the x-axis, so colour isn't the only cue there.\n- **Limits:** violet and bright blue differ mainly in lightness, which is moderate, so the marker shapes are what keep those two lines separable. I stayed inside your palette, which has no orange.",
@@ -472,17 +472,17 @@
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__export",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I exported the figure to `figure1.pdf`. It is one page, 241 × 300 pt (85 mm wide), and the export returned no warnings. I didn't open the PDF to look at it.\n\nThe text is saved as real, selectable text rather than outlines, so the file stays small (17 KB). The fonts are embedded as subsets.",
@@ -509,32 +509,32 @@
       {
        "title": "Read abstract.txt",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Skill: splinx-slides",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cat > make_deck.py <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd g3bp1_talk/build && (which pdftoppm && pdftoppm -r 40 -png one-phosph…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd /tmp && pdftoppm -r 50 -png g3bp1_talk/build/one-*-handout.pdf s && p…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read sheet.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I built the 5-slide deck from `abstract.txt` with the Splinx lecture template. It's 16:9 with the template's dark theme, header band and footer. I checked all five handout pages and they render without overlaps or overflow.\n\n1. **Title:** \"One phosphorylation site tunes stress-granule phase separation\"\n2. **Question:**\n   - Stress granules are membraneless condensates.\n   - Can one phosphosite on G3BP1 (S149) shift phase separation?\n3. **Approach:**\n   - Purified G3BP1 as wild type, S149E and S149A.\n   - Saturation concentration by turbidity and microscopy at 20 °C.\n   - FRAP for droplet dynamics.\n   - Flory–Huggins fit, plus arsenite stress in cells.\n4. **Key result:**\n   - c_sat is 12.1 µM for S149E versus 3.6 µM for wild type, 3.4× higher.\n   - S149A behaves like wild type.\n   - FRAP half-time is 4 s for S149E versus 19 s for wild type.\n   - The model gives 0.2 kT weaker interaction per sticker.\n5. **Conclusion:**\n   - One phosphosite is a switch.\n   - It sets both threshold and material state.\n   - In cells: fewer, smaller granules.\n\n**Presenter line:** The title slide says \"Group meeting\" as the presenter, with no affiliation. Put your name there before presenting.\n\n**Text size:** The bullet text looks small in the page previews. Say so if you want it larger.\n\n**Figures:** I used text only and added no figures. The key result slide could take a c_sat bar chart if you want one.\n\n**Web version:** The HTML/web version wasn't built, because the `pikepdf` Python module is missing.\n\nFiles are in `g3bp1_talk/`:\n- Slides PDF: `build/one-phosphorylation-site-tunes-stress-granule-phase-separati.pdf`\n- Handout PDF: `build/one-phosphorylation-site-tunes-stress-granule-phase-separati-handout.pdf`\n- Script that builds the deck: `make_deck.py`",
@@ -557,107 +557,107 @@
       {
        "title": "P=clients/python; cat g3bp1_talk/deck.json | head -40; grep -n \"def \" $P…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "P=clients/python; ls $P/splinx | head -40; grep -rn \"def add_animation\\|…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "P=clients/python; ls $P/splinx/deck; grep -n \"def \\|^    \\\"\\\"\\\"\" $P/spli…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "P=clients/python; sed -n 60,200p $P/splinx/deck/frames.py; cat $P/exampl…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "P=clients/python; grep -n \"def tex\\b\" -A30 $P/splinx/*.py | head -60; gr…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cat > fh_eq.py <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "export SPLINX_CLI=bin/splinx-cli PYTHONPATH=clients/python",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "export SPLINX_CLI=bin/splinx-cli PYTHONPATH=clients/python",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd /tmp && rm -f f-*.png && pdfinfo g3bp1_talk/build/one-*[a-z].pdf | gr…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read fsheet.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd ws && sed -i 's/^Y, S = 120, 19/Y, S = 115, 25/; s/x = 18$/x = 58/; s…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read g-6.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd ws && python3 - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read hs.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "export SPLINX_CLI=bin/splinx-cli PYTHONPATH=clients/python",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read ks.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read ms.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read ns.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I added the Flory–Huggins slide \"Free energy of mixing\" as slide 4, right after Approach. It builds up in three clicks, and I checked all three states in the built PDF:\n\n1. **Entropy terms:** f/k_BT = (φ/N) ln φ + (1−φ) ln(1−φ), in blue.\n2. **Interaction term:** + χ φ(1−φ) fades in, in lavender.\n3. **Note on χ:** \"χ: sticker attraction versus solvent; larger χ favours droplets\".\n\nThe deck is now 6 slides: Title, Question, Approach, Free energy of mixing, Key result, Conclusion. The three states fit in the slide at the final size.\n\nI didn't build the web version, because the `pikepdf` Python module is missing. The equation text is on the small side. I had to shrink it to stop the last term running off the edge, and the layout is hard-coded for this equation. Say so if you want it larger.\n\nFiles are in `g3bp1_talk/`:\n- Slides PDF: `build/one-phosphorylation-site-tunes-stress-granule-phase-separati.pdf`\n- Handout PDF: `build/one-phosphorylation-site-tunes-stress-granule-phase-separati-handout.pdf`\n- Equation animation script: `fh_eq.py`",
@@ -675,27 +675,27 @@
       {
        "title": "cd g3bp1_talk && head -5 main.tex; grep -n -i \"fontsize\\|setbeamerfont\\|…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "/opt/homebrew/bin/uv run --no-project --with pymupdf python - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "grep -n \"ANIM_SIZE *=\" ../../../../..clients/python/splinx/deck/frames.p…",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "cd ws && python3 - <<'EOF'",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Read qs.png",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I checked every slide, and the content text now measures 18 pt or more on a 960 pt wide slide. The footer is the one exception, and I left it alone.\n\n| Slide | Text (pt on 960 pt width) |\n|---|---|\n| Title | title 42, presenter line 20 |\n| Question, Approach, Key result, Conclusion | headers 35, bullets 18.2 |\n| Free energy of mixing | main equation about 28, χ note about 21 |\n\n- **Equation slide:** it was the only content that wasn't clearly above 18 pt. The subscript in k_BT sat near 17.5 pt. I shrank the figure's canvas so it scales up about 14%. The subscript is now about 20 pt, and nothing clips on any of the three clicks.\n- **Footer:** the footer (talk title and slide number) is 10 pt, set by the lecture template. I didn't change it, since the template is meant to stay as is. I can enlarge it to 18 pt, but the long talk title won't fit on one line. I'd have to shorten it or drop it from the footer. Say if you want that.\n\nThe equation figures were estimated from the figure's scale, not read from the PDF text, because they are drawn as outlines.\n\nRebuilt files are in `g3bp1_talk/build/`:\n- Slides PDF: `one-phosphorylation-site-tunes-stress-granule-phase-separati.pdf`\n- Handout PDF: `one-phosphorylation-site-tunes-stress-granule-phase-separati-handout.pdf`",
@@ -723,203 +723,203 @@
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "Skill: splinx-animation",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 -c \"",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "python3 -c \"",
        "kind": "execute",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_path",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__anim_placeholder",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I built the 15-second, 16:9 animation (1280×720, 30 fps) in a new document. I checked the opacity keyframes numerically but haven't watched it play.\n\n- **Why keyframes:** this session is the headless engine, which has no script panel. I drew the curves as paths and keyed their opacity on the timeline instead.\n- **What I checked:** at t = 9 s the 3-term curve is fully visible and the 2-term curve is at 0. The screenshot shows only the rest pose, with all four curves and labels stacked, so it can't confirm the one-at-a-time sequence.\n- **Reference:** the square wave is a pale outline held at 28% opacity.\n- **Partial sums:** they appear in blue, one at a time at roughly 3.5 s each. Each one fades out as the next fades in, and the 4-term curve stays on screen to the end.\n- **Labels:** the label sits top-left and swaps with each curve: \"1 term · harmonic 1\", \"2 terms · harmonics 1, 3\", \"3 terms · harmonics 1, 3, 5\" and \"4 terms · harmonics 1, 3, 5, 7\".\n- **Range and style:** the plot covers two periods on a midnight background, using only your palette.\n\nI read \"1, 3, 5 and 7 odd harmonics\" as four partial sums, each stopping at that harmonic, so the counts run 1 to 4.",
@@ -937,102 +937,102 @@
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I re-keyed the timeline with your timing. I checked the keyframes but haven't watched it play.\n\n| Time | What's on screen |\n|---|---|\n| 0–1 s | Only the faint square wave. |\n| 1.0–1.6 s | The 1-term sum fades in. |\n| 4.13–4.73 s | 1 term crossfades to 2 terms. |\n| 7.27–7.87 s | 2 terms crossfade to 3 terms. |\n| 10.4–11.0 s | 3 terms crossfade to 4 terms (harmonics 1, 3, 5, 7). |\n| 11–15 s | The 4-term sum holds for the last 4 s. |\n\nEach sum is fully visible for about 2.5 s between its crossfades. The label for each sum fades in and out with its curve.",
@@ -1050,122 +1050,122 @@
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I added four captions along the bottom. Each fades in and out on the same keyframes as its curve and label, so they never overlap during playback. I only confirmed the placement in a screenshot: it shows the rest pose, with all four captions stacked, and I haven't watched the playback.\n\n| Time | Caption |\n|---|---|\n| 1.0–4.7 s | \"One sine wave already rises and falls like the square wave.\" |\n| 4.1–7.9 s | \"The 3rd harmonic flattens the tops and steepens the edges.\" |\n| 7.3–11 s | \"The 5th harmonic sharpens the corners further.\" |\n| 10.4–15 s | \"With the 7th, the edges are nearly vertical, with a small overshoot at each jump.\" |\n\nThe longest caption ends at about x = 1020, inside the 1280-wide canvas. The first second still shows only the faint square wave, with no caption.",
@@ -1183,102 +1183,102 @@
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I re-keyed the labels and captions so the old text is fully gone before the new text starts. The curves still crossfade over the same 0.6 s windows as before. I checked the keyframe times but haven't watched it play.\n\nEach crossfade now runs in two halves:\n\n| Crossfade | Old text fades out | New text fades in |\n|---|---|---|\n| 1 → 2 terms | 4.13–4.43 s | 4.43–4.73 s |\n| 2 → 3 terms | 7.27–7.57 s | 7.57–7.87 s |\n| 3 → 4 terms | 10.4–10.7 s | 10.7–11.0 s |\n\nThe new text reaches full opacity just as the new curve does. The 4-term text still holds for the last 4 s.",
@@ -1305,249 +1305,249 @@
       {
        "title": "Load Splinx tools",
        "kind": "other",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04,
+       "secs": 0.015,
        "status": "failed"
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__draw_shape",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__add_text",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "The RNA-seq pipeline diagram is in a new 1400×300 document called \"RNA-seq pipeline\". I didn't take a final screenshot after the last nudge, which moved the \"Raw reads\" label 14 pt right to centre it in its box. The earlier screenshot had the other five box labels and the tool notes centred.\n\n- **Boxes:** six rounded boxes run left to right: Raw reads, Quality control, Adapter trimming, Alignment, Quantification, Differential expression. They use the pale fill (#ECE9FF) with a navy outline.\n- **Connectors:** five arrows join the boxes in order. They are live connectors, so they follow the boxes if you move them.\n- **Tool notes:** one word each under the matching box, in violet: FastQC, Cutadapt, STAR, featureCounts, DESeq2. Raw reads has none.\n\nI placed the labels by hand rather than with centred text, so they are close to centred but not exact. \"Differential expression\" fits its box with little room to spare.",
@@ -1565,22 +1565,22 @@
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__set_paint",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "I highlighted the Adapter trimming box. It now has a solid violet fill, a thicker deep-indigo outline and white label text. I also darkened the \"Cutadapt\" note underneath so it stands out. The connectors and the other boxes are unchanged. I checked the result in a screenshot.",
@@ -1598,82 +1598,82 @@
       {
        "title": "mcp__splinx__list_commands",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__run_command",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__screenshot",
        "kind": "read",
-       "secs": 0.04
+       "secs": 0.015
       },
       {
        "title": "mcp__splinx__transform",
        "kind": "edit",
-       "secs": 0.04
+       "secs": 0.015
       }
      ],
      "text": "The diagram now runs top to bottom on a 340×740 artboard. The artboard is narrow, and the layout is still live: the five connectors now run bottom to top between consecutive boxes and follow the boxes if you move them.\n\n- **Notes moved:** in the vertical layout a note under each box would sit across the connector line. Each tool note is now to the right of its box, left-aligned.\n- **Highlight kept:** Adapter trimming stays highlighted, with Cutadapt in dark indigo.\n- **Last nudge not re-checked:** I moved the STAR note 15 pt left to line it up with the others and didn't take a screenshot afterwards.",

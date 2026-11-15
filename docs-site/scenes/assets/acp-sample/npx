@@ -185,7 +185,7 @@ def turn_recorded(sess, t):
     body = t["text"]
     if t.get("suggest"):
         body += "\n\n<!-- next: " + " | ".join(t["suggest"]) + " -->"
-    stream(body, words=6, pause=0.03)
+    stream(body, words=10, pause=0.02)
 
 
 def turn_default(said):

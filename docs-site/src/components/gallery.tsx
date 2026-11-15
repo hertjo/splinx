@@ -1,27 +1,38 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
+import { AutoVideo } from './auto-video';
 
 /** Does `public/media/<file>` exist? */
 const has = (file: string) => existsSync(join(process.cwd(), 'public', 'media', file));
 
-/** A grid of finished results on the home page; each tile links to the page that shows how it was made. */
-export function Gallery({ children }: { children: ReactNode }) {
-  return <div className="sx-gallery not-prose">{children}</div>;
+/**
+ * A grid of finished results on the home page; each tile links to the page that shows how it was made.
+ * `showcase` frames every tile edge to edge at 16:10, for videos and full-bleed renders.
+ */
+export function Gallery({ children, showcase = false }: { children: ReactNode; showcase?: boolean }) {
+  return <div className={`sx-gallery not-prose${showcase ? ' sx-gallery-showcase' : ''}`}>{children}</div>;
 }
 
 /**
  * One result: a picture from `public/media/<name>.webp` (or `.png`), its title, and a line on how it was made.
- * `wide` lets a broad picture span two columns.
+ * With a `<name>.mp4` beside it the tile is a muted loop instead, the picture its poster: it loads nothing until
+ * it scrolls into view, plays only while on screen, and stays on the poster for readers who prefer less motion.
+ * `wide` lets a broad picture span two columns; `whole` keeps all of a picture in a showcase frame instead of filling
+ * it, letterboxed in `bg` (white unless given).
  */
-export function Tile({ name, href, title, children, alt, wide = false }: {
-  name: string; href: string; title: string; children?: ReactNode; alt?: string; wide?: boolean;
+export function Tile({ name, href, title, children, alt, wide = false, whole = false, bg }: {
+  name: string; href: string; title: string; children?: ReactNode; alt?: string; wide?: boolean; whole?: boolean;
+  bg?: string;
 }) {
   const file = ['webp', 'png'].map((x) => `${name}.${x}`).find(has);
+  const video = has(`${name}.mp4`);
   return (
-    <a className={`sx-tile${wide ? ' sx-tile-wide' : ''}`} href={href}>
-      <span className="sx-tile-frame">
-        {file ? (
+    <a className={`sx-tile${wide ? ' sx-tile-wide' : ''}${whole ? ' sx-tile-whole' : ''}`} href={href}>
+      <span className="sx-tile-frame" style={bg ? { background: bg } : undefined}>
+        {video ? (
+          <AutoVideo src={`/media/${name}.mp4`} poster={file ? `/media/${file}` : undefined} label={alt ?? title} />
+        ) : file ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/media/${file}`} alt={alt ?? title} loading="lazy" />
         ) : (

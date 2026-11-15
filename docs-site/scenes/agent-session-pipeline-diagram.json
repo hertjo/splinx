@@ -5,8 +5,8 @@
   ],
   "fps": 30,
   "start": [
-    560,
-    560
+    30,
+    330
   ],
   "setup": [
     [
@@ -25,6 +25,12 @@
       "document.open",
       {
         "path": "scenes/assets/acp-sample/sessions/pipeline-diagram/0/rnaseq-pipeline.splinx"
+      }
+    ],
+    [
+      "window.collapseDock",
+      {
+        "collapsed": true
       }
     ],
     [
@@ -62,7 +68,13 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 3.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
     },
     {
       "run": [
@@ -79,6 +91,15 @@
           "index": 0
         }
       ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.1
     },
     {
       "run": [
@@ -104,7 +125,13 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 2.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
     },
     {
       "run": [
@@ -121,6 +148,15 @@
           "index": 0
         }
       ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.1
     },
     {
       "run": [
@@ -146,7 +182,13 @@
       "key": "Cmd+Enter"
     },
     {
-      "wait": 2.2
+      "wait": 2.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
     },
     {
       "run": [
@@ -171,12 +213,21 @@
       ]
     },
     {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
       "wait": 0.8
     },
     {
       "move": [
-        40,
-        620
+        24,
+        110
       ]
     },
     {

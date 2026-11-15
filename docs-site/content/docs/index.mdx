@@ -18,18 +18,22 @@ scripts, or changed by an agent that uses the app's own commands.
 
 ## Examples
 
-Each picture below was drawn by a script in these pages. A picture links to the page that builds it.
+Larger pieces made with Splinx. Each links to the page that explains the method, and the caption names the script in
+the repository where one made it.
 
-<Gallery>
-  <Tile name="guide/tut-paper-figure-5-export" href="/docs/tutorials/paper-figure" title="Biosensor responses in three panels">Time course with 95 % bands and an inset, peak responses with replicate dots and Welch tests, and a dose–response fit. PDF/X-4, 183 mm wide.</Tile>
-  <Tile name="guide/tut-molecule-5-figure" href="/docs/tutorials/molecular-figure" title="Ubiquitin, ray-traced">Cartoon of PDB 1UBQ coloured by secondary structure, with Lys48, Lys63, the hydrophobic patch and Gly76 as labelled spheres.</Tile>
-  <Tile name="guide/tut-splat-5-figure" href="/docs/tutorials/specimen-from-splats" title="Cluster fly from a splat capture">Side, top and cropped head views of a Gaussian splat capture, with callouts and scale bars.</Tile>
-  <Tile name="guide/tut-lecture-deck-4-handout" href="/docs/tutorials/lecture-deck" title="Fourier series lecture handout">Definition and theorem cards in LaTeX and partial sums converging on a square wave.</Tile>
-  <Tile name="guide/tut-explainer-video-3-full" href="/docs/tutorials/explainer-video" title="Half-life explainer video">A frame from a 57-second narrated video with captions: decaying nuclei beside the exponential law.</Tile>
-  <Tile name="guide/tut-batch-4-contact-sheet" href="/docs/tutorials/batch-figures" title="Forty growth curves">Contact sheet of 40 figures made from a folder of CSV files, slow growers outlined.</Tile>
-  <Tile name="guide/tut-interactive-2-sliders" href="/docs/tutorials/interactive-explainer" title="SIR epidemic with vaccination">Epidemic curves and the share ever infected against the share vaccinated, driven by sliders.</Tile>
-  <Tile name="guide/science-figures-fields-surface" href="/docs/guide/science-figures/fields-and-surfaces" title="Free-energy surface">A 3D surface and its contour map with a reaction path between two minima.</Tile>
-  <Tile name="guide/science-figures-physics-bands" href="/docs/guide/science-figures/physics" title="Graphene band structure">Bands along Γ–K–M–Γ beside the density of states, with the Dirac point marked.</Tile>
+<Gallery showcase>
+  <Tile name="showcase/splat-specimen-loop" href="/docs/tutorials/specimen-from-splats#turning-the-plate-into-a-loop" title="A cluster fly with moving callouts">A Gaussian splat capture by Dany Bittel (CC BY 4.0), orbited once. Each callout is projected through the frame's camera and fades when its point turns away. The tutorial's last step, `tut-splat-6-animated.py`.</Tile>
+  <Tile name="showcase/alexander-horned-sphere" href="/docs/python/three/three-scene#camera_path" title="The Alexander horned sphere">The clasps grow level by level while a key-framed camera dives into them: shaded surfaces in `sx.Scene3D`, the flight from `sx.camera_path`. From `examples/alexander.py`.</Tile>
+  <Tile name="showcase/raytraced-still-life" href="/docs/guide/3d/ray-tracing#glass-and-water-together" title="A ray-traced still life">Hollow glass carafe and tumbler with water inside, a gold sphere and a ceramic bunny, traced at 512 samples per pixel by `examples/three/raytracing_still_life.py`.</Tile>
+  <Tile name="showcase/chem-protein-folding" href="/docs/python/proteins/chem-folding#fold" title="Protein G B1 folding" whole bg="#040520">A Gō model of PDB 1PGA folds from a random coil under Langevin dynamics (`chem.fold`), with its contact map and the Q and RMSD traces. Written in `examples/chem/protein_folding.py`.</Tile>
+  <Tile name="showcase/fig-fourier-portrait" href="/docs/python/animation/anim-timeline#tracedpath-c" title="A portrait from 1,601 rotating vectors" whole bg="#0a081a">A photo is traced into one closed line, which its Fourier series then redraws; `sx.TracedPath` keeps the tip's trail. The script is `examples/fourier_portrait.py`.</Tile>
+  <Tile name="showcase/raytracing-turntable" href="/docs/python/three/three-video#turntable" title="A ray-traced turntable">Five balls in different materials on a slab, turned once round with every frame traced on the GPU by `splinx.three.turntable`. From `examples/three/turntable.py`.</Tile>
+  <Tile name="showcase/talk-ode-vs-sde-3d" href="/docs/guide/decks/building-a-deck#add-frames" title="ODE and SDE paths in 3D">Probability-flow and stochastic paths from the same noise to the same data. An animation from the author's talk slides, added to the deck with `sx.deck.add_animation`; its script is not in the repository.</Tile>
+  <Tile name="showcase/chem-diels-alder-world" href="/docs/python/chemistry/chem-react3d#reaction3d" title="Diels–Alder in 3D" whole bg="#050321">The textbook scheme unfolds into a 3D scene where the same reaction fires again and again (`chem.reaction3d`, `World.add_reaction`). Made by `examples/chem/diels_alder_world_reactions.py`.</Tile>
+  <Tile name="showcase/raytracing-smoke-fog" href="/docs/guide/3d/ray-tracing#fog-and-smoke" title="Smoke and fog in glass cases">Ray-marched smoke rising from a vent in one case and fog rolling in the other, under a single hard light. Rendered by `examples/three/smoke_and_fog.py`.</Tile>
+  <Tile name="showcase/talk-calabi-yau-quintic" href="/docs/guide/decks/building-a-deck#add-frames" title="A slice of the Calabi–Yau quintic" whole>The surface turning in a 3D projection, one sheet at a time highlighted beside the plane it lies over and its branch points. Also from the author's talk slides, script not in the repository.</Tile>
+  <Tile name="showcase/live-equations" href="/docs/guide/text/equations" title="Editing live equations">Recorded in the app: the LaTeX labels of a Klein bottle figure opened in the equation editor and changed. They stay LaTeX in the saved file.</Tile>
+  <Tile name="showcase/splinx-3d-materials" href="/docs/guide/3d/materials-and-lights" title="Materials on a 3D panel">Recorded in the app: the word Splinx over a rounded panel, turned and relit with the mouse, then made glass, a wobbling jelly and water that melts and splashes into the panel.</Tile>
 </Gallery>
 
 ## Reading paths

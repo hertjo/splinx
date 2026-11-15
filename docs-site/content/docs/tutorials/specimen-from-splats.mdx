@@ -1,6 +1,6 @@
 ---
 title: "A specimen plate from a splat capture"
-description: "A cluster fly captured as Gaussian splats, turned into a specimen plate: standard views at a known scale, a cleaned-up capture, the head cropped from the front, callouts and scale bars."
+description: "A cluster fly captured as Gaussian splats, turned into a specimen plate: standard views at a known scale, a cleaned-up capture, the head cropped from the front, callouts and scale bars, and the plate as a turning loop."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -8,7 +8,7 @@ description: "A cluster fly captured as Gaussian splats, turned into a specimen 
 A Gaussian splat capture records a specimen from a few hundred photographs as a 3D scene that can be viewed from
 any angle. For a paper or a field guide it has to become a plate: standard views, a detail at higher
 magnification, structures labelled, and scale bars. This page makes such a plate from a capture of a cluster fly
-(*Pollenia*), in five steps that each end in a complete script and its picture.
+(*Pollenia*), in five steps that each end in a complete script and its picture, and then turns the plate into a short loop.
 
 The capture is by Dany Bittel ([danybittel.ch](https://www.danybittel.ch)), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the licence asks for this credit wherever the pictures
@@ -93,6 +93,29 @@ The plate is an ordinary page: the views stay live, so a camera can still be tur
 leaders are editable vector art. Export it with <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>
 ([Export](/docs/guide/files-and-export/export)); the splat views are rendered at the document's raster resolution.
 
+## Turning the plate into a loop
+
+The capture is a 3D scene, so the plate can also turn. This step makes a 12-second loop: the camera goes once round
+the fly, rising a little over its back, and slows and comes in closer as it passes the head. Six structures are labelled: compound eye, antenna, thorax, wing, abdomen and hind leg, from
+points picked as for the plate. The far side gets its own eye, thorax, wing, abdomen and leg points, the opaque splats
+nearest to the mirror images of the side-view picks, so a label can move to the other side as the fly turns.
+
+Every frame projects the anchor points through that frame's camera, with the same map as the plate, so each leader
+stays on its structure as the body turns. A callout fades out when its point turns to the back (an opaque splat lies
+in front of it), when its label would cover the body or another label, and while it swings across to the other side,
+and comes back when the point is in view again. The labels stand outside the silhouette in the direction away
+from the body's centre. The scale bar is recomputed from the frame's scale, so it grows as the camera comes in.
+
+The camera distance is set explicitly in every frame. Left to itself, the engine fits the view to 98 % of the splats
+and cuts off the tips of the legs. The whole layout is worked out in advance and smoothed over time with a blur that
+wraps round, so the last frame leads straight back into the first.
+
+<PyExample file="tut-splat-6-animated" title="The plate as a turning loop" alt="The cluster fly turning once round on a white page, with the camera coming in close at the head; callouts for compound eye, antenna, thorax, wing, abdomen and hind leg follow their points and fade when they turn away, and a 2 mm scale bar changes length with the zoom" />
+
+In the app the same loop is a script in the Script panel: Run records it on the timeline
+([Animation from scripts](/docs/guide/animation/scripted-animation)), and the Timeline's
+<Click><Ui kind="button">Export…</Ui></Click> writes the MP4 ([Exporting video](/docs/guide/animation/export-video)).
+
 ## Background
 
 <Background>
@@ -119,6 +142,31 @@ $$
 
 where $\mathbf{t}$ is the target and $\mathbf{r}$ and $\mathbf{u}$ are the camera's right and down directions,
 which follow from the azimuth and elevation of the orbit.
+
+### Following points through a turn
+
+The orbit camera at azimuth $\alpha$ and elevation $\varepsilon$ looks along
+
+$$
+\mathbf{f} = \cos\varepsilon\,(\cos\alpha\,\mathbf{e}_z + \sin\alpha\,\mathbf{e}_x) - \sin\varepsilon\,\mathbf{n},
+$$
+
+where $\mathbf{n}$ is the scene's up direction ($-\mathbf{e}_y$ for this capture). Its right and down directions
+are $\mathbf{r} = (-\mathbf{n}\times\mathbf{f}) / \lVert \mathbf{n}\times\mathbf{f} \rVert$ and
+$\mathbf{u} = \mathbf{f}\times\mathbf{r}$, and the projection above applies with the frame's own $\alpha$,
+$\varepsilon$, target $\mathbf{t}$ and scale $K$. The distance follows from the scale as before,
+$d = h / (2K\tan(\varphi/2))$, so a zoom is a change of $K$ and the scale bar's length changes with it.
+
+The depth of a point along the view is $z = (\mathbf{p} - \mathbf{t})\cdot\mathbf{f}$. An anchor $\mathbf{a}$
+counts as visible when no opaque splat in front of it lands near it on the page:
+
+$$
+z(\mathbf{a}) \le \min_{\mathbf{q}\,:\,\lVert \pi(\mathbf{q}) - \pi(\mathbf{a}) \rVert < \rho} z(\mathbf{q}) + \delta,
+$$
+
+with $\pi$ the projection, $\rho = 5$ pt and a small depth tolerance $\delta$ for the anchor's own surface.
+This yes-or-no answer jumps from one frame to the next, so the fade uses it smoothed over a fifth of a second. The
+blur wraps round from the last frame to the first, which keeps the loop seamless.
 
 ### Calibration
 
