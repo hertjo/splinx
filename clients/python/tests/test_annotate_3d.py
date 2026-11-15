@@ -72,6 +72,17 @@ def test_link_lights_the_term_and_the_target():
         capture(lambda: sx.link(eq, "K = 0", (40, 40, 120, 90)))
 
 
+def test_link_to_a_target_below_ends_on_its_top():
+    from splinx.anim.morphs import capture
+    d = capture(lambda: sx.link(eq, "K > 0", (150, 320, 210, 340), glow=False))
+    # the connector and its arrowhead stay above the box: it comes down onto it, never through it
+    curve = [it for it in d.items if it.look.get("stroke") == "#1EAAF3" and float(it.points()[:, 1].min()) < 300]
+    assert curve, "a connector from the equation"
+    lowest = max(float(it.points()[:, 1].max()) for it in d.items if float(it.points()[:, 1].min()) > 250
+                 and it not in curve and float(it.points()[:, 1].max()) < 316)   # its arrowhead
+    assert max(float(it.points()[:, 1].max()) for it in curve) < 320 and lowest < 320
+
+
 def test_link_to_points_of_a_scene():
     from splinx.anim.morphs import capture
     S = ball_scene()

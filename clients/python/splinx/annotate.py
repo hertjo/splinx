@@ -304,11 +304,15 @@ def link(eq, part_name: str, target, amount: float = 1.0, color: str = "#1EAAF3"
             a, out = np.array([eb[0] - pad, ty]), np.array([-1.0, 0.0])
         # stop a clear gap outside the target, arriving square to it from the side the connector set off towards:
         # leaving upwards, it bridges over and comes down onto the target's top (a segment's middle, a box's top);
-        # leaving sideways, it comes in level to the target's near side
+        # leaving downwards, it comes straight down onto the target's top (bridging under it would cross the
+        # target, a label below the equation); leaving sideways, it comes in level to the target's near side
         lo, hi = np.array(box[:2]) - gap, np.array(box[2:]) + gap
-        if out[1] != 0:
-            end = np.array([b[0], lo[1] if out[1] < 0 else hi[1]])
+        if out[1] < 0:
+            end = np.array([b[0], lo[1]])
             into = -out
+        elif out[1] > 0:
+            end = np.array([b[0], lo[1]])
+            into = out
         else:
             end = np.array([lo[0] if out[0] > 0 else hi[0], b[1]])
             into = out
