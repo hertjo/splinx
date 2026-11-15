@@ -291,13 +291,28 @@ def link(eq, part_name: str, target, amount: float = 1.0, color: str = "#1EAAF3"
         s.queue("path.create", d=path_d([sc for it in d.items for sc in it.subs]), closed=False, appearance=ap_t)
     if connector:
         b = np.array([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
-        # from the side of the term that faces the target (above it when the target is above), clear of the glyphs
-        a = np.array([(tb[0] + tb[2]) / 2, tb[1] - 4.0 if b[1] < tb[1] else tb[3] + 4.0])
+        eb = _target_box(eq)[0] or tb   # the whole equation: the connector leaves it without crossing its symbols
+        tx, ty = (tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2
+        pad, gap = 5.0, 7.0
+        if b[1] < eb[1]:                       # target above the equation: leave upwards, above the term
+            a, out = np.array([tx, eb[1] - pad]), np.array([0.0, -1.0])
+        elif b[1] > eb[3]:                     # below: leave downwards
+            a, out = np.array([tx, eb[3] + pad]), np.array([0.0, 1.0])
+        elif b[0] > eb[2]:                     # beside: leave from the equation's side, level with the term
+            a, out = np.array([eb[2] + pad, ty]), np.array([1.0, 0.0])
+        else:
+            a, out = np.array([eb[0] - pad, ty]), np.array([-1.0, 0.0])
+        # stop a clear gap outside the target (a thin target, a line, gets room on every side too)
+        lo, hi = np.array(box[:2]) - gap, np.array(box[2:]) + gap
         v = a - b
         n = float(np.linalg.norm(v)) or 1.0
-        half = np.array([(box[2] - box[0]) / 2, (box[3] - box[1]) / 2])
-        # where the line from the target's centre towards the term leaves its box, a little outside it
-        reach = min(half[0] / max(abs(v[0]) / n, 1e-9), half[1] / max(abs(v[1]) / n, 1e-9)) + 4.0
-        end = b + v / n * min(reach, 0.8 * n)
-        _draw.arrow(a, a + (end - a) * k, color, 1.2, head=5, bend=bend, glow=glow or None)
+        u = v / n
+        with np.errstate(divide="ignore"):
+            t = np.min(np.where(np.abs(u) > 1e-9, np.maximum((lo - b) / np.where(u == 0, 1, u), (hi - b) / np.where(u == 0, 1, u)), np.inf))
+        end = b + u * min(t, 0.85 * n)
+        # bend so the curve sets off in the direction it leaves the equation (positive bends to the left of travel)
+        d = end - a
+        left = np.array([d[1], -d[0]])
+        sign = 1.0 if float(left @ out) >= 0 else -1.0
+        _draw.arrow(a, a + (end - a) * k, color, 1.2, head=5, bend=sign * abs(bend), glow=glow or None)
     return box
