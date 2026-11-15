@@ -142,6 +142,8 @@ swapped, so the backdrop decides. Hue, Saturation, Color and Luminosity are not 
 hue, saturation or lightness with the backdrop's, with the lightness measured as
 $\operatorname{Lum}(c) = 0.3\,r + 0.59\,g + 0.11\,b$.
 
+<Figure file="bg-blend-curves" caption="Six blend modes as functions of the source colour (horizontal) for one backdrop value, 0.3 (dotted). The dashed diagonal is the source alone: Multiply stays below both, Screen above both, Darken and Lighten follow the smaller and the larger." />
+
 Opacity then mixes. With source opacity $\alpha_s$ and backdrop opacity $\alpha_b$, the result has opacity
 $\alpha_o = \alpha_s + \alpha_b (1 - \alpha_s)$ and colour
 
@@ -178,6 +180,8 @@ $$
 central limit theorem their repeated average is already very close to its bell shape. A box average is a running
 sum, one addition and one subtraction per pixel whatever the radius, so a large soft shadow costs no more than a
 small one.
+
+<Figure file="bg-gaussian-boxes" caption="A box blur 9 pixels wide (dashed), three of them applied in a row (blue) and the Gaussian of the same variance (orange). Three passes of a plain average already come close to the bell." />
 
 </Background>
 

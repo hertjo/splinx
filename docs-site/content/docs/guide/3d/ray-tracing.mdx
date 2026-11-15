@@ -235,6 +235,8 @@ $\eta_1 \sin\theta_1 = \eta_2 \sin\theta_2$. Light focused through the glass bal
 **caustic** next to its shadow. Caustics are hard to find by tracing from the eye, so Splinx also traces light
 from the lights into a photon map and gathers it where it lands.
 
+<Figure file="bg-fresnel" caption="The share of light reflected by smooth glass and water, entering from air, against the angle of incidence. Head-on only about 4 and 2 per cent are reflected; towards a grazing angle the share rises to all of it." />
+
 ### Light from an environment
 
 An environment is stored as a latitude–longitude image: the direction at polar angle $\theta$ from straight up and
@@ -284,6 +286,8 @@ $$
 
 which grows with its distance from the focal plane. With **Blades**, the lens point is drawn from a regular polygon
 instead of a disc, which gives out-of-focus highlights the polygon's shape.
+
+<Figure file="bg-thin-lens" caption="The rays of one pixel leave every point of the lens and meet on the focal plane, where a point is sharp. Beyond it they spread again, so a point farther away is smeared over a disc (orange) whose diameter grows in proportion to its distance from the focal plane." />
 
 </Background>
 

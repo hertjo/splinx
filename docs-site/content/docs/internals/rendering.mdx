@@ -128,6 +128,8 @@ strips of pixels that segments actually cross; between two crossings the winding
 pixels there are either entirely inside, filled as one run, or entirely outside and skipped. The cost then grows
 with the length of the outline, not with the area it encloses.
 
+<Figure file="bg-pixel-coverage" caption="An outline over a grid of pixels, each painted in proportion to the share of its square the shape covers. Only the pixels the outline crosses (orange) need that computation; the runs between them are wholly inside or outside." />
+
 ### Compositing: one layer over another
 
 Colours are stored **premultiplied**: a pixel with colour $\mathbf{c}$ and opacity $\alpha$ keeps

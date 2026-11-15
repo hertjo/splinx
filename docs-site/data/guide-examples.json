@@ -86,7 +86,73 @@
  "automate-script-panel": {
   "media": "shot"
  },
+ "bg-affine-maps": {
+  "media": "shot"
+ },
+ "bg-arc-length": {
+  "media": "shot"
+ },
+ "bg-bezier-cubic": {
+  "media": "shot"
+ },
+ "bg-blend-curves": {
+  "media": "shot"
+ },
+ "bg-boolean-regions": {
+  "media": "shot"
+ },
+ "bg-boxes-glue": {
+  "media": "shot"
+ },
+ "bg-curve-fit": {
+  "media": "shot"
+ },
+ "bg-easing-curves": {
+  "media": "shot"
+ },
+ "bg-fresnel": {
+  "media": "shot"
+ },
+ "bg-gaussian-boxes": {
+  "media": "shot"
+ },
+ "bg-offset-joins": {
+  "media": "shot"
+ },
+ "bg-oklab-mix": {
+  "media": "shot"
+ },
+ "bg-page-boxes": {
+  "media": "shot"
+ },
+ "bg-pixel-coverage": {
+  "media": "shot"
+ },
+ "bg-point-and-ask": {
+  "media": "shot"
+ },
+ "bg-projective-grid": {
+  "media": "shot"
+ },
+ "bg-splat-compositing": {
+  "media": "shot"
+ },
+ "bg-srgb-curve": {
+  "media": "shot"
+ },
+ "bg-thin-lens": {
+  "media": "shot"
+ },
+ "bg-trace-staircase": {
+  "media": "shot"
+ },
  "bg-uv-distortion": {
+  "media": "shot"
+ },
+ "bg-uv-squeeze": {
+  "media": "shot"
+ },
+ "bg-voiceover-clock": {
   "media": "shot"
  },
  "colour-and-look-effects": {

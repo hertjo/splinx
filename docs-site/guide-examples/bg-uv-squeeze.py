@@ -26,11 +26,11 @@ with sx.doc("bg-uv-squeeze", 660, 250):
     sx.arc(cx, cy, rho, a0, a1, stroke=ORANGE, width=2.2)
     sx.dot(cx, cy, 2.4, col=INK)
     m = math.radians((a0 + a1) / 2)
-    sx.tex(r"$R\,d\varphi$", cx + 88, cy + 80, 13, BLUE, valign="middle")
-    sx.tex(r"$\rho\,d\varphi$", cx + (rho + 20) * math.cos(m), cy - (rho + 20) * math.sin(m), 13, ORANGE,
+    sx.tex(r"$R\,\mathrm{d}\varphi$", cx + 88, cy + 80, 13, BLUE, valign="middle")
+    sx.tex(r"$\rho\,\mathrm{d}\varphi$", cx + (rho + 20) * math.cos(m), cy - (rho + 20) * math.sin(m), 13, ORANGE,
            anchor="center", valign="middle")
     sx.arc(cx, cy, 16, a0, a1, stroke=INK, width=0.9)
-    sx.tex(r"$d\varphi$", cx + 24, cy - 6, 13, INK, valign="middle")
+    sx.tex(r"$\mathrm{d}\varphi$", cx + 24, cy - 6, 13, INK, valign="middle")
 
     # sphere from the side
     sx_, sy, S = 500, 125, 92

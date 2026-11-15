@@ -41,6 +41,8 @@ $$
 
 for each channel value $V$. The grey `#808080` ($V = 0.502$) emits only $L \approx 0.216$ of white's light.
 
+<Figure file="bg-srgb-curve" caption="Left, linear light against the stored value, with the grey #808080 marked; the dashed diagonal would be a plain proportion. Right, eight equal steps of the stored value, which look evenly spaced, above eight equal steps of linear light, which crowd into the light end." />
+
 Light adds up in linear light, not in encoded values. Splinx therefore works in linear light wherever it simulates
 light: the artboard finish pass (exposure, white balance, bloom, the tone curve), the ray tracer, and the conversion
 to **CIE Lab**, which goes through linear light and the XYZ space. Lab is designed to be perceptually uniform, and

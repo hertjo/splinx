@@ -132,6 +132,8 @@ a loop is a staircase. Each straight run of the staircase is replaced by its mid
 pixels approximate: for a digital straight line, the run midpoints are exactly collinear. A run end is kept as a
 vertex only where the boundary really turns, at the corner of a rectangle for example.
 
+<Figure file="bg-trace-staircase" caption="The crack boundary of a region of pixels and the midpoints of its straight runs (orange). Along a digital straight line the midpoints are exactly collinear; along a curved edge they lie on the curve the pixels approximate, which the fitted curve (blue) then follows." />
+
 **Corners** are found by the turning angle at each point, measured between chords that reach a few pixels back and
 forward, which is robust to the remaining half-pixel jitter. Local maxima above a threshold set by the **Corners**
 control split the loop into sections.

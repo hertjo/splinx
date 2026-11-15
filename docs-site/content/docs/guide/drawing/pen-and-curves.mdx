@@ -90,6 +90,8 @@ The four weights are non-negative and add up to 1, so every point of the curve i
 control points and the curve never leaves their convex hull. At $t = 0$ only $\mathbf{P}_0$ has weight, at $t = 1$
 only $\mathbf{P}_3$: the curve starts and ends on the anchors, and passes near, but not through, the handle ends.
 
+<Figure file="bg-bezier-cubic" caption="Left, a segment inside the convex hull (shaded) of its four control points; the dashed lines are the handles. Right, the four weights as the parameter runs from 0 to 1: they never go negative, always add up to 1, and only the first or the last is non-zero at the ends." />
+
 Differentiating gives the direction the curve leaves its anchors:
 
 $$
