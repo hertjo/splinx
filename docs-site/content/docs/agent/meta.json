@@ -1,6 +1,7 @@
 {
   "title": "AI agent",
   "pages": [
+    "index",
     "setup",
     "asking",
     "point-and-ask",

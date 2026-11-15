@@ -1,6 +1,7 @@
 {
   "title": "Reference",
   "pages": [
+    "index",
     "commands",
     "python-api",
     "mcp-tools",
