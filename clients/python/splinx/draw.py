@@ -1445,7 +1445,7 @@ class Plot:
 
         ``M[i, j]`` has ``i`` along y (bottom row first). ``fmt``
         (a format string or function, as in :meth:`bars`) writes each value in its cell, in white on dark
-        cells. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
+        cells; a function returning ``""`` or ``None`` leaves that cell blank. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
         M = np.atleast_2d(np.asarray(M, float))
         rows, cols = M.shape
         C = cmap(M, lo, hi, stops)
@@ -1459,6 +1459,8 @@ class Plot:
                 rect(x + gap / 2, y + gap / 2, cw - gap, ch - gap, fill=f"#{r:02X}{g:02X}{b:02X}", stroke=None)
                 if fmt:
                     lab = fmt(M[i, j]) if callable(fmt) else f"${fmt.format(M[i, j])}$"
+                    if not lab:
+                        continue  # fmt returned "" or None: this cell stays blank
                     dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 140
                     tex(lab, x + cw / 2, y + ch / 2, size, "#FFFFFF" if dark else INK, "center", valign="middle",
                         maxw=cw - 2)
@@ -1513,7 +1515,7 @@ _PACK_NAMES = {
     ".three.video": ('render_video', 'turntable',),
     ".three.live": ('Solid', 'extrude', 'revolve', 'inflate', 'model', 'solids', 'splat_scene', 'checker', 'decal', 'obj_text', 'export_3d', 'plane', 'material_presets',
                     'MATERIALS', 'LIGHTS', 'BEVELS', 'UNWRAPS', 'ISLANDS',),
-    ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
+    ".anim.timeline": ('EASINGS', 'Animation', 'ValueTo', 'camera_matrix', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
                        'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',
                        'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'slide', 'next_slide', 'Value', 'decimal',
                        'PlotLine', 'PlotArea', 'Riemann', 'Warp', 'ApplyMatrix', 'ApplyComplex', 'Homotopy',
@@ -1528,6 +1530,7 @@ _PACK_NAMES = {
     ".diagram.core": ('Penrose',),
     ".diagram.lang": ('penrose', 'PenroseError',),
     ".anim.lift": ('lift', 'dissolve',),
+    ".anim.insets": ('Inset', 'clip_polygon',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
@@ -1556,7 +1559,8 @@ _PACK_NAMES = {
     ".svgin": ('svg',),
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
-    ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
+    ".anim.morphs": ('Drawing', 'Item', 'Morph', 'capture', 'key', 'lerp_color', 'morph', 'parse_path', 'partial', 'path_d',
+                     'resample',),
     ".math.theme": ('Theme', 'math_theme', 'phase_colors', 'density_lut', 'density_colors',),
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
     ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta', 'taylor_coeffs',

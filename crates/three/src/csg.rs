@@ -273,7 +273,8 @@ fn face(p: Poly) -> Face {
 /// the edge is split there; then the edges two pieces share cancel and the rest chain into the outlines. If they
 /// don't chain cleanly the pieces are kept as they are.
 fn merge(group: Vec<Poly>) -> Vec<Face> {
-    use std::collections::HashMap;
+    // ordered maps: the outlines are walked in the same order on every run (the same document, the same pixels)
+    use std::collections::BTreeMap as HashMap;
     if group.len() < 2 {
         return group.into_iter().map(face).collect();
     }
@@ -530,6 +531,22 @@ mod tests {
             }
         }
         v.abs()
+    }
+
+    #[test]
+    fn a_boolean_gives_the_same_faces_every_run() {
+        // each hash map seeds itself afresh, so repeating the boolean in one process would show an order that
+        // depended on one; the merged faces must come out identical every time
+        let fingerprint = || {
+            let a = cube(0.0, 0.0, 0.0, 10.0);
+            let b = cube(4.0, 4.0, 4.0, 10.0);
+            let m = subtract(&a, &b).unwrap();
+            format!("{:?}", m.faces.iter().map(|f| f.contours.iter().flatten().map(|p| p.map(|x| (x * 1e6).round() as i64)).collect::<Vec<_>>()).collect::<Vec<_>>())
+        };
+        let first = fingerprint();
+        for _ in 0..8 {
+            assert_eq!(fingerprint(), first);
+        }
     }
 
     #[test]

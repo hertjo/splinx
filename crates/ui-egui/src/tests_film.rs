@@ -6,8 +6,11 @@
 //! -- --ignored` (`SX_SCENE=name` films one).
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
-//! `{"move": "Label"}` or `{"move": [x, y]}` (glide there), `{"click": "Label" | [x, y]}`, `{"drag": [[x, y], [x, y]]}`,
-//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"run": [command, params]}`, `{"wait": seconds}`. A label is matched
+//! `{"move": target}` (glide there), `{"click": target}`, `{"drag": [target, target, …]}` (button held through every
+//! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
+//! of the document, where the canvas shows it),
+//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
+//! `{"wait": seconds}`. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
@@ -59,6 +62,17 @@ impl Film {
         }
     }
 
+    /// Move to `to` at a drawing hand's pace (about 600 pt/s), a frame at a time, without easing.
+    fn stroke_to(&mut self, h: &mut H, to: Pos2) {
+        let from = self.pointer;
+        let n = (((to - from).length() as f64 / 600.0) * self.fps).ceil().max(1.0) as usize;
+        for i in 1..=n {
+            self.pointer = from + (to - from) * (i as f32 / n as f32);
+            h.event(Event::PointerMoved(self.pointer));
+            self.frame(h);
+        }
+    }
+
     fn press(&mut self, h: &mut H, pressed: bool) {
         self.down = pressed;
         h.event(Event::PointerButton { pos: self.pointer, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
@@ -68,6 +82,13 @@ impl Film {
 
 /// Where a control is: its centre, found by label (exact, else the start of the label; `Label#n` the n-th).
 fn locate(h: &H, target: &Value) -> Pos2 {
+    // a point of the document: where the canvas shows it now
+    if let Some(d) = target.get("doc").and_then(Value::as_array) {
+        let app = h.state();
+        let (rect, view) = (app.canvas_rect.expect("the canvas is laid out"), app.view().expect("a document is open"));
+        let p = splinx_geom::Point::new(d[0].as_f64().unwrap(), d[1].as_f64().unwrap());
+        return crate::canvas::Xf::new(rect, view).to_screen(p);
+    }
     if let Some(a) = target.as_array() {
         return pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32);
     }
@@ -144,6 +165,9 @@ fn film(scene: &Value, dir: &str, dark: bool) {
     let size =
         scene["size"].as_array().map_or(egui::vec2(1000.0, 640.0), |a| egui::vec2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
     let mut app = SplinxApp::new(Session::new(), Default::default());
+    // the pointer is scripted: the app paints no cursor of its own (film.py draws one steady pointer; two would
+    // flicker as the app's changed shape from frame to frame)
+    app.pointer_synthetic = true;
     for step in scene["setup"].as_array().into_iter().flatten() {
         app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
     }
@@ -180,11 +204,14 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             f.hold(&mut h, 0.06);
             f.press(&mut h, false);
             f.hold(&mut h, 0.25);
-        } else if let Some(d) = step.get("drag") {
-            let (a, b) = (locate(&h, &d[0]), locate(&h, &d[1]));
-            f.glide(&mut h, a);
+        } else if let Some(d) = step.get("drag").and_then(Value::as_array) {
+            // through every point given, button held: a straight drag, or a stroke drawn as a hand would
+            let pts: Vec<Pos2> = d.iter().map(|t| locate(&h, t)).collect();
+            f.glide(&mut h, pts[0]);
             f.press(&mut h, true);
-            f.glide(&mut h, b);
+            for p in &pts[1..] {
+                f.stroke_to(&mut h, *p);
+            }
             f.press(&mut h, false);
         } else if let Some(text) = step.get("type").and_then(Value::as_str) {
             for c in text.chars() {
@@ -202,6 +229,18 @@ fn film(scene: &Value, dir: &str, dark: bool) {
         } else if let Some(r) = step.get("run") {
             h.state_mut().run(r[0].as_str().unwrap(), r.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("run {r}: {e}"));
             f.frame(&mut h);
+        } else if let Some(d) = step.get("scroll").and_then(Value::as_array) {
+            // the wheel over where the pointer is (a long menu, a panel), in points, over a few frames
+            let delta = egui::vec2(d[0].as_f64().unwrap_or(0.0) as f32, d[1].as_f64().unwrap_or(0.0) as f32);
+            for _ in 0..6 {
+                h.event(Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: delta / 6.0,
+                    phase: egui::TouchPhase::Move,
+                    modifiers: Modifiers::NONE,
+                });
+                f.frame(&mut h);
+            }
         } else if let Some(w) = step.get("wait").and_then(Value::as_f64) {
             f.hold(&mut h, w);
         } else {

@@ -162,7 +162,8 @@ fn present(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
 
 /// A round button with an icon in the bar; whether it was clicked.
 fn bar_button(ui: &mut Ui, r: Rect, icon: &str, tip: &str, enabled: bool, on: bool, t: &Tokens) -> bool {
-    let resp = ui.interact(r, ui.id().with(("deck-bar", icon)), if enabled { Sense::click() } else { Sense::hover() });
+    // the tip too: three bar buttons share the "x" icon (close the deck, dismiss, close the editor)
+    let resp = ui.interact(r, ui.id().with(("deck-bar", icon, tip)), if enabled { Sense::click() } else { Sense::hover() });
     if on {
         ui.painter().rect_filled(r, t.cr(), t.tool_active);
     } else if resp.hovered() && enabled {

@@ -34,7 +34,9 @@ def nice_ticks(a: float, b: float, n: int = 5, fmt=None) -> list:
     st = _step(hi - lo, n)
     first = math.ceil(lo / st - 1e-9) * st
     vals = [first + k * st for k in range(int((hi - first) / st + 1e-9) + 1)]
-    dec = max(0, -math.floor(math.log10(st) + 1e-9)) + (1 if round(st / 10 ** math.floor(math.log10(st)), 6) == 2.5 else 0)
+    k = math.floor(math.log10(st) + 1e-9)
+    # 2.5 × 10^k needs one decimal more than 10^k does, but none from 25 up (25, 250: whole numbers)
+    dec = max(0, -k + (1 if round(st / 10 ** k, 6) == 2.5 else 0))
     out = []
     for v in vals:
         v = 0.0 if abs(v) < st * 1e-9 else v

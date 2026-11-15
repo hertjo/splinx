@@ -370,7 +370,56 @@ fn load_stored(d: &Document, p: &Value, key: &str) -> Result<Loaded> {
     Ok(Loaded { name, format, art: Art::Image(img), natural, warnings: vec![], link: None, board: None })
 }
 
+/// Is the file `p` names a Gaussian splat capture (a .splat, .spz or .sog file, or a PLY whose vertices carry splat
+/// properties rather than a mesh's faces)? Only the start of a file on disk is read.
+fn is_splat_capture(p: &Value) -> bool {
+    use std::io::Read;
+    let name = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).unwrap_or_default().to_string();
+    let head: Vec<u8> = if let Some(path) = p.get("path").and_then(Value::as_str) {
+        let mut buf = vec![0u8; 64 * 1024];
+        match std::fs::File::open(path).and_then(|mut f| f.read(&mut buf)) {
+            Ok(n) => {
+                buf.truncate(n);
+                buf
+            }
+            Err(_) => return false,
+        }
+    } else if let Some(b64) = p.get("dataBase64").and_then(Value::as_str) {
+        splinx_format::base64_decode(&b64[..b64.len().min(88 * 1024)]).unwrap_or_default()
+    } else {
+        return false;
+    };
+    match splinx_splat::detect(&name, &head) {
+        Some(splinx_splat::Layout::Ply) => {
+            let end = head.windows(10).position(|w| w == b"end_header").unwrap_or(head.len());
+            let header = String::from_utf8_lossy(&head[..end]);
+            header.contains("f_dc_0") || (header.contains("scale_0") && header.contains("rot_0"))
+        }
+        Some(_) => true,
+        None => false,
+    }
+}
+
 fn place(s: &mut Session, p: &Value) -> Result<Value> {
+    // A splat capture is placed as a live splat scene (orbit it with the canvas's puck and the 3D panel), not as a
+    // mesh: the same file through File › Place as through splats.import.
+    if is_splat_capture(p) {
+        let mut q = serde_json::Map::new();
+        q.insert("style".into(), json!("live"));
+        for k in ["path", "name", "dataBase64", "at"] {
+            if let Some(v) = p.get(k) {
+                q.insert(k.into(), v.clone());
+            }
+        }
+        if let Some(r) = rect_param(p)? {
+            q.insert("width".into(), json!(r.width()));
+            q.insert("height".into(), json!(r.height()));
+            q.insert("at".into(), json!([r.center().x, r.center().y]));
+        }
+        let mut r = s.execute("splats.import", &Value::Object(q))?;
+        r["format"] = json!("splats");
+        return Ok(r);
+    }
     let replace = bool_or(p, "replace", false);
     let template = bool_or(p, "template", false);
     let at = point_param(p, "at");
@@ -636,4 +685,47 @@ pub(crate) fn image_info(s: &mut Session, p: &Value) -> Result<Value> {
         "width": size.width(),
         "height": size.height(),
     }))
+}
+
+#[cfg(test)]
+mod splat_place_tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    /// A minimal binary PLY in the 3D Gaussian Splatting layout: `n` splats in a row.
+    fn splat_ply(n: usize) -> Vec<u8> {
+        let props = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"];
+        let mut out = format!("ply\nformat binary_little_endian 1.0\nelement vertex {n}\n").into_bytes();
+        for p in props {
+            out.extend(format!("property float {p}\n").bytes());
+        }
+        out.extend(b"end_header\n");
+        for i in 0..n {
+            let v = [i as f32 * 0.1, 0.0, 0.0, 0.5, 0.2, 0.1, 2.0, -3.0, -3.0, -3.0, 1.0, 0.0, 0.0, 0.0];
+            for x in v {
+                out.extend(x.to_le_bytes());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn placing_a_splat_capture_makes_a_live_splat_scene() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        let data = splinx_format::base64_encode(&splat_ply(40));
+        let r = s.execute("file.place", &json!({"name": "capture.ply", "dataBase64": data})).unwrap();
+        assert_eq!(r["format"], "splats", "{r}");
+        assert_eq!(r["splats"], 40);
+    }
+
+    #[test]
+    fn a_mesh_ply_is_still_a_model() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        let ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+        let r = s.execute("file.place", &json!({"name": "tri.ply", "dataBase64": splinx_format::base64_encode(ply.as_bytes())})).unwrap();
+        assert_eq!(r["format"], "model", "{r}");
+    }
 }

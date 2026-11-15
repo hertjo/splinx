@@ -146,8 +146,22 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
             if d > tol:
                 what = f"text {_short(it.label)}" if it.kind == "text" else "image"
                 out.append(f"off-canvas: {what} runs past the {edge} edge by {d:.1f} pt ({it.origin})")
+    order = {id(it): k for k, it in enumerate(_items)}
+
+    def plate(t) -> int:
+        """The index of the last shape drawn before label ``t`` that holds it whole (its backdrop, the box it is
+        written in, a graph's vertex dot): what was drawn before that shape lies under it, so it neither crosses
+        nor covers the label. -1 when there is none."""
+        x0, y0, x1, y1 = t.box
+        k = -1
+        for sh in _items[:order[id(t)]]:
+            if sh.kind == "shape" and sh.box[0] <= x0 + tol and sh.box[1] <= y0 + tol \
+                    and sh.box[2] >= x1 - tol and sh.box[3] >= y1 - tol:
+                k = order[id(sh)]
+        return k
+
+    plates = {id(t): plate(t) for t in texts}
     if lines:
-        order = {id(it): k for k, it in enumerate(_items)}
         strokes = [it for it in _items if it.kind == "line"]
         for t in texts:
             x0, y0, x1, y1 = t.box
@@ -157,6 +171,8 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
             for ln in strokes:
                 if t.backed and order[id(ln)] < order[id(t)]:
                     continue  # under the label's backing
+                if order[id(ln)] < plates[id(t)]:
+                    continue  # under a shape that holds the label whole (sx.backdrop)
                 if any(_seg_hits_box(np.asarray(P, float), inner) for P in ln.pieces):
                     out.append(f"crossed: text {_short(t.label)} is crossed by a line ({t.origin}; line {ln.origin})")
                     break
@@ -168,6 +184,8 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
         for sh in _items:
             if sh.kind not in ("shape", "image") or sh.origin == t.origin:
                 continue  # a shape drawn by the label's own call (lone pairs round an atom symbol) is part of it
+            if order[id(sh)] < plates[id(t)]:
+                continue  # under the label's backdrop
             ix = min(x1, sh.box[2]) - max(x0, sh.box[0])
             iy = min(y1, sh.box[3]) - max(y0, sh.box[1])
             if ix <= tol or iy <= tol:

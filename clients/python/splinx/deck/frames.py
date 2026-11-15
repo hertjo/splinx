@@ -24,6 +24,8 @@ _ENDINGS = (r"\closingslide", r"\IfFileExists{figs/intro-final.pdf}{\closingslid
             r"\begin{frame}{References}", r"\end{document}")
 # an animation fills the frame below the header band without spilling into the footer
 ANIM_SIZE = r"\linewidth,height=0.78\textheight,keepaspectratio"
+# the same size for \includegraphics, whose options are key=value (\janim takes a bare width first)
+FIGURE_SIZE = r"width=\linewidth,height=0.78\textheight,keepaspectratio"
 SPEC_KEYS = ("title", "body", "figure", "animation", "base", "section")
 
 
@@ -51,7 +53,7 @@ def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: s
     if anim_tex:
         visual = anim_tex
     elif figure:
-        visual = rf"\includegraphics[{ANIM_SIZE}]{{{figure}}}"
+        visual = rf"\includegraphics[{FIGURE_SIZE}]{{{figure}}}"
     text = _body(body)
     head = rf"\begin{{frame}}{{{_tex(title)}}}" if title else r"\begin{frame}"
     if visual and text:

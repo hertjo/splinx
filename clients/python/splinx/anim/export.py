@@ -159,6 +159,10 @@ def _caption_style(captions):
         if unknown:
             raise ValueError(f"captions: unknown keys {sorted(unknown)} (size, color, plate, margin)")
         style.update(captions)
+    if style["plate"] is True:   # the default plate
+        style["plate"] = "#000000"
+    elif style["plate"] is False:
+        style["plate"] = None    # captions without a plate
     return style
 
 
@@ -173,7 +177,8 @@ def _draw_caption(text: str, W: float, H: float, style: dict):
     w = max(plaintext.textw(line, size) for line in lines) + 2 * pad
     h = lead * (len(lines) - 1) + 1.2 * size + 2 * pad * 0.8
     x, y = (W - w) / 2, H - margin - h
-    draw.rect(x, y, w, h, radius=0.25 * size, fill=style["plate"], stroke=None, opacity=55)
+    if style["plate"]:
+        draw.rect(x, y, w, h, radius=0.25 * size, fill=style["plate"], stroke=None, opacity=55)
     for i, line in enumerate(lines):  # each line centred
         plaintext.text(line, W / 2, y + pad * 0.8 + 0.95 * size + i * lead, size, style["color"], anchor="center")
 
