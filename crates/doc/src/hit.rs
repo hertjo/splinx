@@ -129,7 +129,9 @@ fn hit_children(parent: &Node, p: Point, opt: HitOptions, chain: &mut Vec<NodeId
             NodeKind::Envelope { editing: true, .. } => hit_children(c, p, opt, chain),
             // A blend's key objects first (Direct and Group Selection pick them); its steps hit
             // as the blend.
-            NodeKind::Blend { .. } => hit_children(c, p, opt, chain)
+            // A repeat's source art likewise (isolating a repeat edits it); its instances hit as
+            // the repeat.
+            NodeKind::Blend { .. } | NodeKind::Repeat(_) => hit_children(c, p, opt, chain)
                 .or_else(|| hit_leaf(c, p, opt).map(|kind| Hit { leaf: c.id, ancestry: chain.clone(), kind, contents_of: None, layers: 1 })),
             _ => hit_leaf(c, p, opt).map(|kind| Hit { leaf: c.id, ancestry: chain.clone(), kind, contents_of: None, layers: 1 }),
         };

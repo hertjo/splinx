@@ -118,3 +118,14 @@ fn shortcut_set_old_name_is_accepted() {
     let (set, _) = import_json(&json!({ "set": old, "overrides": {} })).unwrap();
     assert_eq!(set, "Classic Defaults");
 }
+
+#[test]
+fn object_repeat_menu_offers_expand() {
+    let mut app = app();
+    app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 10, "height": 10})).unwrap();
+    app.run("object.repeat.grid", json!({})).unwrap();
+    let entries = menus::menu_entries(&app);
+    let e = entries.iter().find(|e| e.path == ["Object", "Repeat"] && e.label == "Expand").expect("Object › Repeat › Expand");
+    assert_eq!(e.command.as_deref(), Some("object.repeat.expand"));
+    assert!(e.enabled, "a repeat is selected");
+}

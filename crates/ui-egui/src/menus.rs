@@ -2485,6 +2485,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Mirror", "object.repeat.mirror"),
                         Sep,
                         c("Release", "object.repeat.release"),
+                        c("Expand", "object.repeat.expand"),
                         c("Options…", "object.repeat.options"),
                     ],
                 ),
