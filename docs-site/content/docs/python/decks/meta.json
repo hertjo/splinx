@@ -1,0 +1,20 @@
+{
+  "title": "Decks",
+  "icon": "dt-layout",
+  "pages": [
+    "deck",
+    "deck-brand",
+    "deck-builder",
+    "deck-card",
+    "deck-cli",
+    "deck-color",
+    "deck-frames",
+    "deck-generator",
+    "deck-offline",
+    "deck-palettes",
+    "deck-sheet",
+    "deck-theme_use",
+    "deck-webcache",
+    "deck-webstyle"
+  ]
+}

@@ -1,0 +1,385 @@
+"""The Python library reference: every public function and class of the `splinx` package, by block, with examples.
+
+    python scripts/python_reference.py            # read the package, run the examples, write the pages
+    python scripts/python_reference.py --check    # the same, then fail on a missing or failing example
+    python scripts/python_reference.py --try MOD  # run the examples of these modules (comma separated) only
+
+The blocks follow the package's packs (the README's block grid). Each module gets a page: its purpose (the module
+docstring), then every public name with how it is called (`sx.circle(…)`), its signature and its documentation, and
+an example. Examples are script cells in `python/examples/<module>.py`, each starting with `# %% <name>`; a cell
+runs on its own with a headless engine, and the figure it writes (PDF, PNG or video) is shown under its code.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import importlib
+import inspect
+import json
+import os
+import pkgutil
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent
+PKG = REPO / "clients" / "python"
+sys.path.insert(0, str(PKG))
+import splinx  # noqa: E402
+
+PAGES = SITE / "content" / "docs" / "python"
+EXAMPLES = SITE / "python" / "examples"
+MEDIA = SITE / "public" / "media" / "py"
+DATA = SITE / "data"
+PENDING = SITE / "python" / "pending.txt"
+
+# block: (title, description, module prefixes, sidebar icon)
+BLOCKS = [
+    ("core", "Core", "Documents, shapes, text and LaTeX, colour, layout and export: what every figure is made of.",
+     ["splinx.draw", "splinx.layout", "splinx.annotate", "splinx.look", "splinx.palette", "splinx.tex",
+      "splinx.plaintext", "splinx.params", "splinx.check", "splinx.svgin", "splinx.storage", "splinx.compute_cache",
+      "splinx.scratch", "splinx.native", "splinx.headless", "splinx.help", "splinx.client"], "dt-pen"),
+    ("animation", "Animation", "Timelines, easing, morphs, insets, narration and video export.", ["splinx.anim"], "dt-keyframe"),
+    ("plots", "Plots", "Number lines, polar axes, implicit curves, fields, charts and tables.", ["splinx.plot"], "dt-chart"),
+    ("geometry", "Geometry", "Regular polygons, stars, arcs, sectors and boolean operations on drawings.", ["splinx.geo"], "sx-pathfinder"),
+    ("math", "Math", "Calculus, linear algebra, complex functions, dynamics, number theory, meshes and manifolds.",
+     ["splinx.math.calculus", "splinx.math.conformal", "splinx.math.construct", "splinx.math.contour",
+      "splinx.math.curves", "splinx.math.domain", "splinx.math.dynamics", "splinx.math.factor", "splinx.math.gp",
+      "splinx.math.linalg", "splinx.math.matops", "splinx.math.matrices", "splinx.math.mesh", "splinx.math.multivar",
+      "splinx.math.number", "splinx.math.sampling", "splinx.math.series", "splinx.math.space3d", "splinx.math.sphere",
+      "splinx.math.symmetry", "splinx.math.theme", "splinx.math.manifold", "splinx.math"], "dt-equation"),
+    ("transport", "Probability and transport", "Measures, diffusion, flow matching, bridges and optimal transport.",
+     ["splinx.math.prob"], "dt-atom"),
+    ("three", "3D and Materials", "Live solids, materials, ray tracing, surfaces, isosurfaces and splats.", ["splinx.three"], "sx-cube"),
+    ("cs", "Computer science", "Syntax-coloured code and graphs.", ["splinx.cs"], "code"),
+    ("physics", "Physics", "Vector fields, stream lines and simulations.", ["splinx.physics"], "dt-mesh"),
+    ("chemistry", "Chemistry", "Molecules by name or SMILES, reaction schemes, mechanisms, orbitals and surfaces.",
+     ["splinx.chem"], "dt-atom"),
+    ("proteins", "Protein structures", "Structures from the Protein Data Bank, cartoons, folding and trajectories.",
+     ["splinx.chem.proteins", "splinx.chem.cartoon", "splinx.chem.folding", "splinx.chem.foldview",
+      "splinx.chem.foldplots", "splinx.chem.foldtime", "splinx.chem.funnel", "splinx.chem.dynamics",
+      "splinx.chem.mdfiles", "splinx.chem.trajectories"], "dt-atom"),
+    ("diagrams", "Diagrams", "Diagrams from constraints: say what is there and how it relates, and the layout is solved.",
+     ["splinx.diagram"], "dt-connector"),
+    ("decks", "Decks", "Slide decks: palettes, themes, frames and the build pipeline.", ["splinx.deck"], "dt-layout"),
+]
+SKIP = {"splinx.__main__", "splinx._watchdog"}
+
+
+def block_of(mod: str) -> str | None:
+    best, n = None, -1
+    for key, _, _, prefixes, _ in BLOCKS:
+        for p in prefixes:
+            if (mod == p or mod.startswith(p + ".")) and len(p) > n:
+                best, n = key, len(p)
+    return best
+
+
+def modules() -> dict[str, object]:
+    """Every module of the package, once (aliases that are the same module object counted once)."""
+    seen, out = set(), {}
+
+    def walk(pkg, prefix):
+        for m in pkgutil.iter_modules(pkg.__path__):
+            name = prefix + m.name
+            if m.name.startswith("_") or name in SKIP:
+                continue
+            try:
+                mod = importlib.import_module(name)
+            except Exception as e:  # noqa: BLE001
+                print(f"  cannot import {name}: {e}")
+                continue
+            if id(mod) not in seen:
+                seen.add(id(mod))
+                out[mod.__name__] = mod
+            if m.ispkg:
+                walk(mod, name + ".")
+    walk(splinx, "splinx.")
+    return out
+
+
+def public(mod) -> list[tuple[str, object]]:
+    names = getattr(mod, "__all__", None) or [n for n in vars(mod) if not n.startswith("_")]
+    out = []
+    for n in names:
+        o = getattr(mod, n, None)
+        if (inspect.isfunction(o) or inspect.isclass(o)) and getattr(o, "__module__", None) == mod.__name__:
+            out.append((n, o))
+    return out
+
+
+ALIASES = [("splinx.math.prob", "sp", "import splinx.math.prob as sp"),
+           ("splinx.math.manifold", "mf", "import splinx.math.manifold as mf"),
+           ("splinx.math", "sm", "import splinx.math as sm")]
+
+
+def call_name(mod: str, name: str, obj) -> str:
+    """How a reader calls it: `sx.circle` when the drawing namespace has it, else the pack's alias or full path."""
+    from splinx import draw as sx
+    try:
+        if getattr(sx, name, None) is obj:
+            return f"sx.{name}"
+    except Exception:  # noqa: BLE001
+        pass
+    for prefix, alias, _ in ALIASES:
+        if mod == prefix or mod.startswith(prefix + "."):
+            pkg = importlib.import_module(prefix)
+            if getattr(pkg, name, None) is obj:
+                return f"{alias}.{name}"
+    return f"{mod}.{name}"
+
+
+def signature(obj) -> str:
+    try:
+        s = str(inspect.signature(obj))
+    except (TypeError, ValueError):
+        return "(…)"
+    return re.sub(r"<([^>]+?) at 0x[0-9a-f]+>", r"\1", s)
+
+
+ROLE = re.compile(r":(?:func|class|data|meth|attr|mod):`~?([^`]+)`")
+
+
+def doc_md(doc: str) -> str:
+    """A docstring as MDX: reST roles and double backticks to inline code, braces escaped outside code."""
+    doc = ROLE.sub(lambda m: f"`{m.group(1).split('.')[-1]}`", doc)
+    doc = doc.replace("``", "`")
+    out = []
+    for block in re.split(r"(\n\s*\n)", doc):
+        parts = block.split("`")
+        for i in range(0, len(parts), 2):
+            parts[i] = parts[i].replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;").replace(">", "&gt;")
+        if len(parts) % 2 == 0:  # an unclosed backtick: show it plainly
+            out.append(block.replace("`", "'").replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;"))
+        else:
+            out.append("`".join(parts))
+    return "".join(out)
+
+
+def slug(mod: str) -> str:
+    return mod.removeprefix("splinx.").replace(".", "-")
+
+
+def title(mod) -> str:
+    last = mod.__name__.split(".")[-1]
+    return {"draw": "Drawing", "gp": "Geometry processing", "ot": "Optimal transport", "sde": "Stochastic equations",
+            "ad": "Automatic differentiation", "linalg": "Linear algebra", "cs": "Computer science",
+            "md": "Molecular dynamics", "mdfiles": "Trajectory files", "foldview": "Folding views",
+            "foldplots": "Folding plots", "foldtime": "Folding time", "otviz": "Transport plans",
+            "dbtm": "Beckmann transport", "catdiff": "Categorical diffusion", "flowmatch": "Flow matching",
+            "matops": "Matrix operations", "multivar": "Several variables", "space3d": "Linear maps of space",
+            "react3d": "Reactions in 3D", "iso": "Isosurfaces", "axes3d": "3D axes", "live": "Live solids",
+            "webcache": "Web cache", "webstyle": "Web style", "theme_use": "Using a theme",
+            "compute_cache": "Compute cache", "svgin": "SVG input", "plaintext": "Plain text", "tex": "LaTeX",
+            }.get(last, last.replace("_", " ").capitalize())
+
+
+def first_sentence(doc: str) -> str:
+    doc = " ".join((doc or "").strip().split())
+    m = re.match(r"(.+?[.:])(\s|$)", doc)
+    s = (m.group(1) if m else doc)[:200].rstrip(":")
+    return ROLE.sub(lambda m: m.group(1).split(".")[-1], s).replace("``", "")
+
+
+# ------------------------------------------------------------------ examples
+def load_cells() -> dict[str, dict[str, str]]:
+    """{module: {name: code}} from python/examples/<slug>.py (`# %% name` starts a cell)."""
+    out = {}
+    for f in sorted(EXAMPLES.glob("*.py")):
+        mod = "splinx." + f.stem.replace("-", ".")
+        cells, cur, buf = {}, None, []
+        for line in f.read_text().splitlines():
+            m = re.match(r"# %% (\S+)\s*$", line)
+            if m:
+                if cur:
+                    cells[cur] = "\n".join(buf).strip() + "\n"
+                cur, buf = m.group(1), []
+            elif cur:
+                buf.append(line)
+        if cur:
+            cells[cur] = "\n".join(buf).strip() + "\n"
+        out[mod] = cells
+    return out
+
+
+PRELUDE = """import os as _os, splinx.draw as _sx
+_sx.OUT = _os.environ["SX_EXAMPLE_OUT"]
+"""
+
+
+def run_cell(code: str, timeout: int = 600) -> dict:
+    out = Path(tempfile.mkdtemp(prefix="sx-pyex-"))
+    env = dict(os.environ, SX_EXAMPLE_OUT=str(out), PYTHONPATH=str(PKG), MPLBACKEND="Agg")
+    env.setdefault("SPLINX_SUPPORT_DIR", tempfile.mkdtemp(prefix="sx-docs-support-"))
+    try:
+        p = subprocess.run([sys.executable, "-c", PRELUDE + code], cwd=out, env=env, capture_output=True, text=True,
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"timed out after {timeout} s"}
+    if p.returncode != 0:
+        err = (p.stderr or p.stdout).strip().splitlines()
+        return {"ok": False, "error": " | ".join(err[-3:])[:500]}
+    files = sorted((f for f in out.rglob("*") if f.is_file()), key=lambda f: f.stat().st_mtime)
+    pick = lambda exts: next((f for f in reversed(files) if f.suffix.lower() in exts), None)  # noqa: E731
+    return {"ok": True, "video": pick({".mp4"}), "pdf": pick({".pdf"}), "image": pick({".png", ".webp", ".jpg"}),
+            "stdout": p.stdout.strip()[-400:], "dir": out}
+
+
+def to_webp(src: Path, dest: Path):
+    from PIL import Image, ImageChops
+    if src.suffix.lower() == ".pdf":
+        png = src.with_suffix(".render")
+        subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", "-f", "1", "-l", "1", str(src), str(png)], check=True)
+        src = png.with_suffix(".render.png")
+    im = Image.open(src).convert("RGB")
+    if max(im.size) > 1400:
+        im.thumbnail((1400, 1400))
+    box = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
+    if box:
+        m = 18
+        im = im.crop((max(0, box[0] - m), max(0, box[1] - m), min(im.width, box[2] + m), min(im.height, box[3] + m)))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dest, "WEBP", quality=86, method=6)
+
+
+# ------------------------------------------------------------------ pages
+def page(mod, items, cells, results) -> str:
+    md = slug(mod.__name__)
+    doc = inspect.getdoc(mod) or ""
+    lines = [f"---\ntitle: {json.dumps(title(mod))}\ndescription: {json.dumps(first_sentence(doc) or mod.__name__)}\n---\n",
+             "{/* generated by scripts/python_reference.py from the package: do not edit */}\n",
+             f"`{mod.__name__}`\n"]
+    rest = doc.split("\n\n", 1)[1] if "\n\n" in doc else ""
+    if rest.strip():
+        lines.append(doc_md(rest.strip()) + "\n")
+    for name, obj in sorted(items, key=lambda x: (not inspect.isclass(x[1]), x[0].lower())):
+        call = call_name(mod.__name__, name, obj)
+        kind = "class" if inspect.isclass(obj) else ""
+        lines.append(f"### {name} [#{name.lower()}]\n")
+        lines.append("```python\n" + (f"{kind} " if kind else "") + call + signature(obj) + "\n```\n")
+        d = inspect.getdoc(obj)
+        if d:
+            lines.append(doc_md(d) + "\n")
+        code, res = cells.get(name), results.get(f"{mod.__name__}.{name}")
+        if code and res and res.get("ok"):
+            lines.append(f"<Example title={json.dumps(res.get('title') or name)}>\n")
+            lines.append("```python\n" + code.rstrip() + "\n```\n")
+            if res.get("media") == "shot":
+                lines.append(f'<Shot name="py/{md}-{name}" small alt={json.dumps("The figure the example draws with " + name)} />\n')
+            elif res.get("media") == "clip":
+                lines.append(f'<Clip name="py/{md}-{name}" />\n')
+            lines.append("</Example>\n")
+    return "\n".join(lines)
+
+
+def overview(key, ttl, desc, mods) -> str:
+    cards = "\n".join(f'  <Card title={json.dumps(title(m))} href="/docs/python/{key}/{slug(m.__name__)}">{json.dumps(first_sentence(inspect.getdoc(m) or ""))[1:-1]}</Card>' for m in mods)
+    return (f"---\ntitle: {json.dumps(ttl)}\ndescription: {json.dumps(desc)}\n---\n\n"
+            "{/* generated by scripts/python_reference.py: replace with a hand-written overview by removing this line */}\n\n"
+            f'<Clip name="python-{key}" />\n\n## Modules\n\n<Cards>\n{cards}\n</Cards>\n')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--try", dest="try_", help="run the examples of these modules (slugs or names, comma separated)")
+    ap.add_argument("--jobs", type=int, default=4)
+    a = ap.parse_args()
+    os.environ.setdefault("SPLINX_CLI", str(REPO / "target" / "release" / "splinx-cli"))
+    mods = modules()
+    by_block: dict[str, list] = {b[0]: [] for b in BLOCKS}
+    api = {}
+    for name, mod in sorted(mods.items()):
+        items = public(mod)
+        b = block_of(name)
+        if b is None:
+            print(f"  {name} is in no block: add its prefix to BLOCKS")
+            continue
+        if not items and not (inspect.getdoc(mod) or "").strip():
+            continue
+        if items:
+            by_block[b].append(mod)
+            api[name] = items
+    cells = load_cells()
+
+    jobs = [(m, n, c) for m, cs in cells.items() for n, c in cs.items()]
+    if a.try_:
+        want = {("splinx." + x.replace("-", ".")) if not x.startswith("splinx.") else x for x in a.try_.split(",")}
+        jobs = [j for j in jobs if j[0] in want]
+    old = json.loads((DATA / "python-examples.json").read_text()) if (DATA / "python-examples.json").exists() else {}
+    results = {} if a.try_ else dict(old)
+    with cf.ThreadPoolExecutor(a.jobs) as ex:
+        futs = {ex.submit(run_cell, c): (m, n, c) for m, n, c in jobs}
+        for f in cf.as_completed(futs):
+            m, n, c = futs[f]
+            r = f.result()
+            key = f"{m}.{n}"
+            if not r["ok"]:
+                results[key] = {"ok": False, "error": r["error"]}
+                print(f"  FAIL {key}: {r['error']}")
+                continue
+            media = None
+            dest = MEDIA / f"{slug(m)}-{n}"
+            if a.try_ and os.environ.get("SX_TRY_PICTURES"):
+                dest = Path(os.environ["SX_TRY_PICTURES"]) / f"{slug(m)}-{n}"
+            if r["video"]:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(r["video"], dest.with_suffix(".mp4"))
+                media = "clip"
+            elif r["pdf"] or r["image"]:
+                to_webp(r["pdf"] or r["image"], dest.with_suffix(".webp"))
+                media = "shot"
+            shutil.rmtree(r["dir"], ignore_errors=True)
+            results[key] = {"ok": True, "media": media}
+            if a.try_:
+                print(f"  ok   {key}  media={media}")
+    if a.try_:
+        bad = [k for k, v in results.items() if not v["ok"]]
+        names = {f"{m}.{n}" for m in {j[0] for j in jobs} for n, _ in api.get(m, [])}
+        missing = sorted(k for k in names if k not in {f"{m}.{n}" for m, cs in cells.items() for n in cs})
+        print(f"{len(results) - len(bad)} ok, {len(bad)} failing; without an example: {', '.join(missing) or 'none'}")
+        sys.exit(1 if bad else 0)
+    results = {k: v for k, v in results.items() if k.rsplit(".", 1)[0] in cells and k.rsplit(".", 1)[1] in cells[k.rsplit(".", 1)[0]]}
+    DATA.mkdir(exist_ok=True)
+    (DATA / "python-examples.json").write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
+
+    written = {}
+    root_pages = []
+    for key, ttl, desc, _, icon in BLOCKS:
+        ms = by_block[key]
+        if not ms:
+            continue
+        root_pages.append(key)
+        written[f"{key}/meta.json"] = json.dumps({"title": ttl, "icon": icon, "pages": [slug(m.__name__) for m in ms]}, indent=2) + "\n"
+        written[f"{key}/index.mdx"] = overview(key, ttl, desc, ms)
+        for m in ms:
+            written[f"{key}/{slug(m.__name__)}.mdx"] = page(m, api[m.__name__], cells.get(m.__name__, {}), results)
+    written["meta.json"] = json.dumps({"title": "Python", "icon": "code", "root": True,
+                                       "description": "The splinx package, block by block.",
+                                       "pages": ["index", "---Blocks---", *root_pages]}, indent=2) + "\n"
+    for rel, text in written.items():
+        f = PAGES / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if f.exists() and "generated by scripts/python_reference.py" not in f.read_text() and rel.endswith(".mdx"):
+            continue  # a hand-written page stays
+        if not f.exists() or f.read_text() != text:
+            f.write_text(text)
+    total = sum(len(v) for v in api.values())
+    have = {f"{m}.{n}" for m, cs in cells.items() for n in cs}
+    covered = sum(1 for m, its in api.items() for n, _ in its if results.get(f"{m}.{n}", {}).get("ok"))
+    pending = {l.strip() for l in PENDING.read_text().splitlines() if l.strip() and not l.startswith("#")} if PENDING.exists() else set()
+    missing = sorted(f"{m}.{n}" for m, its in api.items() for n, _ in its if f"{m}.{n}" not in have and f"{m}.{n}" not in pending)
+    failing = sorted(k for k, v in results.items() if not v["ok"])
+    print(f"{covered}/{total} public names have a working example; {len(failing)} failing; {len(missing)} missing beyond pending.txt")
+    if a.check and (failing or missing):
+        for k in failing:
+            print("  FAIL", k, results[k]["error"])
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

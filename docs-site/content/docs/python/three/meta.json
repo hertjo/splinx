@@ -1,0 +1,13 @@
+{
+  "title": "3D and Materials",
+  "icon": "sx-cube",
+  "pages": [
+    "three-arrows",
+    "three-axes3d",
+    "three-gaussians",
+    "three-iso",
+    "three-live",
+    "three-scene",
+    "three-video"
+  ]
+}

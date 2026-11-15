@@ -1,0 +1,51 @@
+---
+title: Python
+description: "The splinx package: figures, animations and 3D from Python, on the same engine as the app."
+---
+
+{/* hand-written: the generator leaves this page alone */}
+
+<Clip name="python-blocks" caption="One tile per block of the package." />
+
+`splinx` draws with the Splinx engine from Python. A script makes the same objects you make by hand, so its
+figures open in the app fully editable, and it runs headless (no window) or against the running app, where the
+Script panel shows it live.
+
+```python
+from splinx import draw as sx
+
+with sx.doc("first", 320, 200):            # a 320 × 200 pt document, written to figs/first.pdf
+    sx.circle(160, 100, 60, fill="#DDEFFA", stroke="#3B5BDB")
+    sx.tex(r"$x^2 + y^2 = r^2$", 160, 180, 12)
+```
+
+## Blocks
+
+The package is a core and a set of packs, one per field. Everything is reached through `sx`
+(`from splinx import draw as sx`); a pack is imported the first time one of its names is used. The mathematics
+packs also have their own short names: `import splinx.math as sm`, `import splinx.math.prob as sp`,
+`import splinx.math.manifold as mf`.
+
+<Cards>
+  <Card title="Core" href="/docs/python/core">Documents, shapes, text and LaTeX, colour, layout and export.</Card>
+  <Card title="Animation" href="/docs/python/animation">Timelines, easing, morphs, insets, narration and video.</Card>
+  <Card title="Plots" href="/docs/python/plots">Number lines, polar axes, implicit curves, fields, charts and tables.</Card>
+  <Card title="Geometry" href="/docs/python/geometry">Polygons, stars, arcs, sectors and boolean operations.</Card>
+  <Card title="Math" href="/docs/python/math">Calculus, linear algebra, complex functions, dynamics, meshes, manifolds.</Card>
+  <Card title="Probability and transport" href="/docs/python/transport">Measures, diffusion, flow matching, bridges, optimal transport.</Card>
+  <Card title="3D and Materials" href="/docs/python/three">Live solids, materials, ray tracing, surfaces, splats.</Card>
+  <Card title="Computer science" href="/docs/python/cs">Syntax-coloured code and graphs.</Card>
+  <Card title="Physics" href="/docs/python/physics">Vector fields, stream lines and simulations.</Card>
+  <Card title="Chemistry" href="/docs/python/chemistry">Molecules, reaction schemes, mechanisms, orbitals, surfaces.</Card>
+  <Card title="Protein structures" href="/docs/python/proteins">Structures, cartoons, folding and trajectories.</Card>
+  <Card title="Diagrams" href="/docs/python/diagrams">Diagrams laid out from constraints.</Card>
+  <Card title="Decks" href="/docs/python/decks">Slide decks: palettes, themes, frames and builds.</Card>
+</Cards>
+
+## Running scripts
+
+- **Headless:** `python figure.py` starts an engine of its own (`splinx-cli`, found through `$SPLINX_CLI`, the
+  `PATH` or the repository's build) and writes PDFs.
+- **In the app:** <Click><Ui kind="tab" icon="sx-fx">Script</Ui><Ui kind="key">⌘↩</Ui></Click> runs the script
+  against the app; the figure appears in a document and animations fill the timeline.
+- **Against a running app:** `sx.Session.connect(7980)` with the app started as `splinx --control 7980`.

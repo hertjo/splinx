@@ -1,0 +1,8 @@
+{
+  "title": "Physics",
+  "icon": "dt-mesh",
+  "pages": [
+    "physics-flows",
+    "physics-sim"
+  ]
+}
