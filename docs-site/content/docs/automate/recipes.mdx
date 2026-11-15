@@ -1,10 +1,68 @@
 ---
 title: "Recipes"
-description: "Complete scripts for common jobs."
+description: "Complete scripts for common jobs: a figure for every data file in a folder, a multi-panel figure for a paper, and an animation exported to MP4."
 ---
 
-<Planned>
-- A figure for every result in a folder
-- A paper's figures into slides
-- Data to an animated plot
-</Planned>
+Each recipe is a complete script that runs as it stands: copy it into a file, run it with
+`python recipe.py` (or paste it into the [Script panel](/docs/automate/script-panel)), and adapt the parts marked
+in the comments. They write to `figs/` in the working folder unless told otherwise. The figures under them are what
+the scripts produced when this page was built.
+
+## A figure for every data file in a folder
+
+The common case of a results folder: one CSV per run, one figure per CSV, plus one figure that compares them. The
+script first writes three small CSV files so that it runs anywhere; point `data` at your own folder and drop that
+part.
+
+<PyExample file="automate-recipes-folder" title="One figure per CSV, and all of them together" alt="Training loss over 40 epochs for run-a in blue, run-b in orange and run-c in green, falling at different rates, with a legend" />
+
+How it works:
+
+- `sorted(data.glob("*.csv"))` takes the files in a fixed order, so colours stay with their runs from one build to
+  the next.
+- `sx.doc(path.stem, …)` names each figure after its file: `figs/run-a.pdf`, `figs/run-b.pdf`, `figs/run-c.pdf`.
+- The axes are defined once (`ticks`) and shared, so every figure in the set has the same scale and they can be
+  compared side by side.
+
+## A multi-panel figure for a paper
+
+Four panels on one page, each the same size and labelled (a)–(d), written as a vector PDF and as a 300 ppi PNG for
+slides.
+
+<PyExample file="automate-recipes-panels" title="A 2 × 2 figure across a two-column page" alt="Four panels: (a) two Gaussian densities, (b) a scatter plot with a fitted line, (c) a heat map of a product of sines, (d) a damped oscillation" />
+
+How it works:
+
+- The page is 506 pt wide, the full text width of a two-column paper, and `cells` holds the top-left corner of each
+  panel, so moving or resizing the grid is one change.
+- Each panel is an `sx.Plot` with its own data window; `xt="auto"` and `yt="auto"` choose readable ticks.
+- The panel letters are LaTeX (`\textbf{(a)}`), in the same font as the tick labels.
+- `document.export` with `ppi=300` and `background="white"` writes the PNG from the same document that `sx.doc`
+  writes as a PDF.
+
+The figure can be opened in the app (the PDF reopens as an editable document) for any last change by hand.
+
+## An animation exported to MP4
+
+A short explainer clip: heat spreading along a rod, as the sum of three Fourier modes that decay at different rates.
+`scene(t)` draws one moment, with `t` running from 0 to 1 over the clip; `sx.Anim` turns it into frames.
+
+<PyExample file="automate-recipes-animation" title="Heat diffusion along a rod, to MP4" alt="An orange curve over a shaded area, a sum of sine modes on [0, 1] that flattens as time passes, with the time shown at the top right" />
+
+How it works:
+
+- Each mode $\sin(k\pi x)$ of the heat equation $u_t = \alpha\,u_{xx}$ on $[0, 1]$ decays as
+  $e^{-\alpha (k\pi)^2 t}$, so the higher modes ($k = 3, 5$) vanish first and the profile relaxes to the first
+  mode's arch before it fades.
+- `anim.mp4(scale=2)` renders every frame at twice the size in points (800 × 350 pixels) and encodes it with
+  `ffmpeg`; `.gif()`, `.webm()` and `.frames()` (one vector PDF per frame) write the other formats.
+- Run in the Script panel, the same script records the animation on the panel's timeline instead, to scrub and
+  play before exporting.
+
+## See also
+
+- Python: [drawing](/docs/python/core/draw), [plot axes](/docs/python/plots/plot-axes),
+  [animation export](/docs/python/animation/anim-export).
+- Command reference: [document](/docs/reference/commands/document) (`document.export`),
+  [graph](/docs/reference/commands/graph) for editable charts.
+- [Export](/docs/guide/files-and-export/export) and [Export video](/docs/guide/animation/export-video) in the Guide.

@@ -1,0 +1,20 @@
+{
+  "size": [1000, 640],
+  "fps": 30,
+  "setup": [
+    ["agent.nodePath", {"path": "scenes/assets/acp-sample"}],
+    ["agent.canvas", {"on": false}],
+    ["file.new", {"width": 300, "height": 220}],
+    ["agent.panel", {"on": true}]
+  ],
+  "steps": [
+    {"wait": 0.1},
+    {"run": ["view.fitArtboard", {}]},
+    {"wait": 1.2},
+    {"click": "Ask the agent"},
+    {"type": "/"},
+    {"wait": 0.4},
+    {"key": "Down"},
+    {"wait": 0.8}
+  ]
+}

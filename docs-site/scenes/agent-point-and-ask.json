@@ -1,0 +1,161 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "shape.ellipse",
+      {
+        "x": 25,
+        "y": 40,
+        "width": 70,
+        "height": 70,
+        "appearance": {
+          "fill": "#FFFFFF",
+          "stroke": "#000000",
+          "width": 1.5
+        }
+      }
+    ],
+    [
+      "shape.polygon",
+      {
+        "cx": 245,
+        "cy": 75,
+        "radius": 38,
+        "sides": 6,
+        "appearance": {
+          "fill": "#FFFFFF",
+          "stroke": "#000000",
+          "width": 1.5
+        }
+      }
+    ],
+    [
+      "shape.rectangle",
+      {
+        "x": 120,
+        "y": 40,
+        "width": 70,
+        "height": 70,
+        "appearance": {
+          "fill": "#FFFFFF",
+          "stroke": "#000000",
+          "width": 1.5
+        }
+      }
+    ],
+    [
+      "select.save",
+      {
+        "name": "box"
+      }
+    ],
+    [
+      "select.none",
+      {}
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": [
+        811,
+        578
+      ]
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "drag": [
+        [
+          108,
+          222
+        ],
+        [
+          190,
+          306
+        ]
+      ]
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": "Ask the agent"
+    },
+    {
+      "type": "Make this one blue"
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "select.recall",
+        {
+          "name": "box"
+        }
+      ]
+    },
+    {
+      "run": [
+        "paint.setFill",
+        {
+          "color": "#3B5BDB"
+        }
+      ]
+    },
+    {
+      "run": [
+        "select.none",
+        {}
+      ]
+    },
+    {
+      "wait": 2.5
+    }
+  ]
+}

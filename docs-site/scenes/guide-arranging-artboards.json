@@ -11,23 +11,27 @@
     "width": 300,
     "height": 200
    }
+  ],
+  [
+   "view.setZoom",
+   {
+    "zoom": 100,
+    "center": [
+     150,
+     125
+    ]
+   }
   ]
  ],
  "steps": [
   {
-   "run": [
-    "view.actualSize",
-    {}
-   ]
-  },
-  {
-   "wait": 0.3
+   "wait": 0.4
   },
   {
    "click": "Edit Artboards"
   },
   {
-   "wait": 0.4
+   "wait": 0.5
   },
   {
    "drag": [
@@ -36,13 +40,26 @@
      200
     ],
     [
+     600,
+     260
+    ],
+    [
      650,
      330
     ]
    ]
   },
   {
-   "wait": 0.8
+   "wait": 0.3
+  },
+  {
+   "move": [
+    560,
+    420
+   ]
+  },
+  {
+   "wait": 1.0
   }
  ]
 }

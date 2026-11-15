@@ -1,12 +1,110 @@
 ---
 title: "Home and templates"
-description: "The start screen, templates and Looks, and your own templates."
+description: "The Home screen: the composer that hands a request to the agent, the templates in five Looks, recent files and blank paper sizes; and saving a figure as a template of your own."
 ---
 
-<Clip name="get-started-home-and-templates" />
+The Home screen is where Splinx starts and where you begin each new figure. It offers four ways in: describe the
+figure to the agent, start from a template laid out at a size journals and conferences use, reopen a recent file,
+or take a blank page of a standard paper size. Templates you save yourself appear beside the built-in ones, so a
+lab's house style is one click away.
 
-<Planned>
-- The Home screen and the composer
-- Templates and Looks
-- Saving your own templates
-</Planned>
+<Clip name="get-started-home-and-templates" caption="The composer's shortcuts redraw the line drawing; All templates shows every template, and an animated one plays while the pointer rests on it." />
+
+## Getting to Home
+
+With no document open, Home is showing. With documents open, click the Splinx mark at the left end of the top bar
+(its tooltip reads **Home**); choosing a document's tab goes back to it. The side panel holds
+<Click><Ui icon="plus">New</Ui></Click> (the New Document dialog, <Kbd>⌘N</Kbd>),
+<Click><Ui icon="folder-open">Open…</Ui></Click> (<Kbd>⌘O</Kbd>), the sections **Home**, **Templates** and
+**Recent**, and **Settings** at the bottom (the preferences).
+
+## Describe a figure
+
+The box at the top, **Describe a figure**, sends a request to the [Agent panel](/docs/agent).
+
+<Steps>
+<Step>
+Optionally pick a shortcut to say what kind of thing you want: <Click><Ui kind="option">Plot</Ui></Click>,
+**Diagram**, **Equation**, **Slide**, **Poster**, **Animation** or **3D**. The prompt then asks for it ("Describe a
+plot"), and the line drawing beside it shows what that kind looks like.
+</Step>
+<Step>
+Type the request, for example `a log-log plot of the three scaling curves in results.csv, with a fitted slope`, and
+press <Kbd>↩</Kbd> or click the arrow. The microphone button dictates instead.
+</Step>
+</Steps>
+
+The Agent panel opens with the request as its first message; the agent needs to be set up once
+([Setting up the agent](/docs/agent/setup)).
+
+## Templates and Looks
+
+<Steps>
+<Step>
+Choose a Look from the chips above the row: <Click><Ui kind="option">Splinx</Ui></Click>, **Nature**, **Ink**,
+**Night** or **Pastel**. The previews redraw in it.
+</Step>
+<Step>
+Click a template, for example <Click><Ui kind="option">Two panels</Ui></Click>. It opens as a new, untitled
+document; the template itself never changes.
+</Step>
+</Steps>
+
+The row shows the featured templates first, as many as the window has room for; <Click><Ui>All templates</Ui></Click> at its right end (or **Templates** in the side
+panel) shows all fifteen, and **Back** returns. Under each card are its name and size. The three animated ones,
+**Fourier series**, **Gradient descent** and **Circle to sine**, carry their length on a badge and play while the
+pointer rests on them; they open with real keyframes, ready for the Timeline and for video export.
+[Templates and looks](/docs/guide/science-figures/templates-and-looks) describes every template and Look.
+
+## Recent files and blank pages
+
+**Recent** shows the last four files you worked on as thumbnails; click one to open it. Before there are any, the
+space reads **Drop a file here, or open one**: drop an SVG, PDF, AI, EPS, PNG or Splinx file on it, or click it.
+
+**Blank** opens an empty document of a standard size in one click:
+
+| Size | Points |
+|---|---|
+| ACM column | 241 × 180 pt |
+| ACM full width | 506 × 200 pt |
+| NeurIPS (text width, also ICLR) | 397 × 200 pt |
+| IEEE column | 252 × 180 pt |
+| Beamer (a 16 : 9 slide) | 160 × 90 mm |
+| A0 poster | 841 × 1189 mm |
+
+## Your own templates
+
+A figure you have styled (your lab's colours, fonts, panel letters, logo) can become a template.
+
+<Steps>
+<Step>
+Open the menu behind the ≡ button and choose <Click><Ui kind="menu">File</Ui><Ui>Save to My Templates…</Ui></Click>.
+</Step>
+<Step>
+Type a name in <Click><Ui kind="field">Name</Ui></Click>, `Lab two-panel`, and click
+<Click><Ui>OK</Ui></Click>. A template of the same name is replaced.
+</Step>
+<Step>
+Go Home: it is the first card in the row, marked **Yours**. A click opens a new, untitled copy.
+</Step>
+</Steps>
+
+<Clip name="get-started-home-and-templates-2" caption="File › Save to My Templates…, then Home with Lab two-panel under Yours." />
+
+Your templates are files, `<name>.sxtemplate`, in the `Templates` folder of the Splinx support folder
+([where Splinx keeps its files](/docs/get-started/install#where-splinx-keeps-its-files)): copy one to a colleague's
+folder to share it, delete the file to remove it. <Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click>
+writes a template anywhere you choose, and <Click><Ui kind="menu">File</Ui><Ui>New from Template…</Ui></Click>
+(<Kbd>⇧⌘N</Kbd>) opens one from any folder.
+
+<PyExample file="get-started-home-and-templates" title="Templates from Python" alt="The Two panels template in the Ink look: a grey heat map with a colour bar (a) and a scatter plot with a fitted line and a bar strip above it (b)" />
+
+`template.list` returns the templates, the Looks and your own; `template.new` opens one (`{template, look}`, or
+`{path}` for yours); `template.save {name}` keeps the active document as one of yours and `template.delete {path}`
+removes it.
+
+## See also
+
+- Command reference: [template](/docs/reference/commands/template), [file](/docs/reference/commands/file).
+- Python: [the client](/docs/python/core/client) (`Session.ex`).
+- [Templates and looks](/docs/guide/science-figures/templates-and-looks), [The Insert gallery](/docs/guide/science-figures/insert-gallery).

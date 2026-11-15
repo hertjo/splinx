@@ -76,32 +76,111 @@
      "stroke": null
     }
    }
+  ],
+  [
+   "select.none",
+   {}
   ]
  ],
  "steps": [
   {
+   "wait": 0.4
+  },
+  {
+   "click": {
+    "doc": [
+     90,
+     140
+    ]
+   }
+  },
+  {
+   "wait": 0.5
+  },
+  {
    "click": [
-    149,
-    279
+    52,
+    22
    ]
-  },
-  {
-   "wait": 0.3
-  },
-  {
-   "click": "Search commands, tools and panels"
-  },
-  {
-   "type": "Fill Color"
   },
   {
    "wait": 0.4
   },
   {
-   "click": "Select \u203a Same \u203a Fill Color"
+   "move": [
+    26,
+    22
+   ]
+  },
+  {
+   "move": [
+    26,
+    205
+   ]
+  },
+  {
+   "click": [
+    80,
+    205
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": [
+    300,
+    205
+   ]
+  },
+  {
+   "move": "Same"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "move": [
+    560,
+    441
+   ]
+  },
+  {
+   "click": "Fill Color"
   },
   {
    "wait": 0.8
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      250,
+      140
+     ]
+    },
+    {
+     "doc": [
+      250,
+      180
+     ]
+    },
+    {
+     "doc": [
+      250,
+      215
+     ]
+    }
+   ]
+  },
+  {
+   "move": [
+    620,
+    130
+   ]
+  },
+  {
+   "wait": 1.0
   }
  ]
 }

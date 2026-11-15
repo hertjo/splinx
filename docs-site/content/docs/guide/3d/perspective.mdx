@@ -83,6 +83,127 @@ the text is shown flat to edit, and projected again when you leave.
 **Move Plane to Match Object** (in the same menu) moves the active plane onto a selected object, which is how a
 second wall or a shelf at a different depth gets its own plane.
 
+## Background
+
+<Background>
+
+A perspective grid maps each flat plane onto the page by a projective map. This section derives that map, shows
+how Splinx builds it from the vanishing points and the viewer's position, and explains why art shrinks as it moves
+along a plane.
+
+### The projective map
+
+Unlike the affine transforms of [Transforming](/docs/guide/arranging/transforming), perspective does not keep
+parallel lines parallel: the edges of a box recede towards **vanishing points**. The map
+from a flat plane (the side of the box, in its own coordinates) to the page is a **homography**, a $3 \times 3$
+matrix $H$ whose bottom row is no longer $(0, 0, 1)$, followed by a division:
+
+$$
+\begin{pmatrix} u \\ v \\ w \end{pmatrix} = H \begin{pmatrix} x \\ y \\ 1 \end{pmatrix}, \qquad
+(x', y') = \left( \frac{u}{w}, \frac{v}{w} \right) .
+$$
+
+The division by $w$ is what makes distant things smaller. A family of parallel lines in the plane has a direction
+$(d_x, d_y)$; written as $(d_x, d_y, 0)$, a point "at infinity", it maps to $H (d_x, d_y, 0)^\top$, which is an
+ordinary point of the page whenever its third coordinate is not zero. That point is the family's vanishing point,
+and every line of the family passes through it. One-, two- and three-point perspective differ in how many of the
+grid's principal directions have a finite vanishing point.
+
+<Figure file="bg-projective-grid" caption="A square grid, an affine image of it and a projective one. The affine map keeps parallel lines parallel and equal steps equal; under the homography one family of parallels meets at a vanishing point and the steps shrink towards it." />
+
+$H$ is fixed up to a common factor, so it has eight degrees of freedom: four points of the plane and where they
+land on the page would determine it. Splinx does not ask for four points. It builds each plane's map from what you
+see on the grid, the origin and the vanishing points, together with how far the viewer stands from them.
+
+### The station point
+
+The viewer is the **station point**: a distance $D$ in front of the picture plane, level with the horizon, at the
+**centre of vision** $c_v$. In two- and three-point perspective, the **viewing angle** $\theta$ is the angle between
+the left plane and the picture plane. The two horizontal sides of a box are at a right angle, and each vanishing
+point is where a line of sight parallel to one side meets the picture plane, so the vanishing points sit at
+
+$$
+\mathrm{VP}_L = c_v - D\cot\theta, \qquad \mathrm{VP}_R = c_v + D\tan\theta .
+$$
+
+Since the two lines of sight meet at a right angle, the station point always lies on the circle that has the two
+vanishing points as its diameter (Thales' theorem). This is why **Define Grid** can move the vanishing points when
+you change the viewing angle or distance, and read the angle and distance back when you drag them: with
+$w = \mathrm{VP}_R - \mathrm{VP}_L$, the station point stands at $x = \mathrm{VP}_L + w\cos^2\theta$ and at the
+distance $D = w \sin\theta\cos\theta$. The default viewing angle is $45^\circ$, which puts the viewer midway between
+the vanishing points at half their distance.
+
+<Figure file="bg-persp-station" caption="The station point seen from above, for a viewing angle of 30 degrees. A box turned by that angle has its sides parallel to the two orange lines of sight, which meet the picture plane at the vanishing points. The lines of sight meet at a right angle, so the station point lies on the dashed circle over the two vanishing points." />
+
+### Building a plane's map
+
+Each plane is spanned by two of the grid's axes (left: depth and up; right: width and up; ground: width and depth)
+and its map is written by columns,
+
+$$
+H = \big[\, \mathbf{c}_u \;\; \mathbf{c}_v \;\; \mathbf{O} \,\big] ,
+$$
+
+where $\mathbf{O} = (o_x, o_y, 1)$ is the ground-level origin where the planes meet, and each column $\mathbf{c}$ is
+the image of that axis's point at infinity. For an axis parallel to the picture plane it is a direction, such as
+$(0, -1, 0)$ for straight up; for a receding axis it is the vanishing point, scaled by $1/\ell$:
+
+$$
+\mathbf{c} = \frac{1}{\ell}\,\big(\mathrm{VP}_x,\ \mathrm{VP}_y,\ 1\big) ,
+$$
+
+with $\ell$ the distance from the station point to that vanishing point. A point $u$ points along a receding axis
+then lands at
+
+$$
+\mathbf{p}(u) = \mathbf{O} + (\mathrm{VP} - \mathbf{O})\,\frac{u}{u + \ell} .
+$$
+
+At $u = 0$ it is at the origin; at $u = \ell$ it is half way to the vanishing point; as $u$ grows it approaches the
+vanishing point without reaching it. Equal steps therefore shrink as they recede, and they shrink at the rate a
+real viewer at the station point would see: measuring each axis by the distance to its own vanishing point is what
+keeps the grid's cells square in the scene, whatever the viewing angle. A plane moved along its normal, such as a
+wall slid back, keeps the same columns with a new origin, $\mathbf{O} + \delta\,\mathbf{c}_n$.
+
+<Figure file="bg-persp-grid" caption="A two-point grid computed with these columns: the left plane in blue, the right plane in orange, the ground in green, all from one origin O. Every cell is the same size in the scene; on the page the cells shrink towards the vanishing point of their axis, and the horizon passes through both vanishing points." />
+
+In three-point perspective the vertical axis also recedes, to the third vanishing point, so its column is
+built the same way; in one-point perspective the width axis is parallel to the picture plane and its column is
+$(1, 0, 0)$.
+
+### Moving art on a plane
+
+Moving or scaling art **on** a plane is an affine map $A$ in the plane's own coordinates; on the page it becomes
+
+$$
+H\, A\, H^{-1} ,
+$$
+
+which is why an object dragged along a plane shrinks as it moves towards the vanishing point. Each object attached
+to a plane remembers the plane and its offset $\delta$ along the plane's normal. Moving it by $A$ and pushing it a
+further $\Delta\delta$ along the normal (dragging a wall's art backwards) is the map
+
+$$
+H(\delta + \Delta\delta)\; A \; H(\delta)^{-1} ,
+$$
+
+read from right to left: back from the page into the plane where the art lies, the move in the plane's own units,
+and out onto the page through the plane where it now lies.
+
+### Trade-offs
+
+- **A drawing tool, not a camera.** The grid models one viewer looking at flat planes. Curved surfaces and objects
+  that are not aligned with the grid's axes are not covered; for those, a solid in [3D](/docs/guide/3d/solids) with
+  a perspective camera is the better tool.
+- **Strong distortion near the edges.** Close to a vanishing point, or with a small viewing distance, the map
+  stretches art very unevenly, as a wide-angle lens does. Keeping the art in the middle of the grid, or moving the
+  vanishing points farther apart, keeps the drawing natural.
+- **Older grids.** Grids made before the viewing angle was stored measure every receding axis by the one viewing
+  distance rather than by the distance to its own vanishing point; they still work, and setting a viewing angle in
+  Define Grid brings them up to date.
+
+</Background>
+
 ## See also
 
 - [Perspective commands](/docs/reference/commands/perspective): the grid, its presets, attaching, moving and drawing

@@ -1,10 +1,183 @@
 ---
 title: "Control protocol"
-description: "Drive a running app from any language."
+description: "Drive a running Splinx app, or a headless engine, from any language: one JSON request per line over a local socket or stdin, with batches that run thousands of commands as one undo step."
 ---
 
-<Planned>
-- `splinx --control PORT`
-- Commands, queries and batches
-- UI control: click, key, screenshot
-</Planned>
+The control protocol is how everything outside the app talks to it: the Python package, the Script panel's runs,
+the MCP server and test harnesses. It is deliberately plain: one JSON object per line in, one per line out, over a
+TCP socket on your own computer or over a headless engine's standard input. Any language that can write a line of
+JSON can draw, inspect, export, and drive the app's interface as a person would, which makes it the route for
+custom pipelines, other languages and automated tests of figures.
+
+## Starting the app with a control port
+
+```sh
+splinx --control 7979                       # an installed app (macOS: Splinx.app/Contents/MacOS/splinx)
+cargo run --release -p splinx -- --control 7979     # from the repository
+```
+
+The app then listens on `127.0.0.1:7979`, and only there: other computers cannot connect. The port has no
+password, so turn it on only while you use it. At most 16 connections are served at once. The Script panel opens
+a port of its own for each run, so scripts in the panel need no flag.
+
+## Requests and replies
+
+Each line sent is one request; each line received is its reply.
+
+```json
+{"id": 1, "method": "engine.execute", "params": {"command": "shape.ellipse", "params": {"x": 10, "y": 10, "width": 50, "height": 50}}}
+{"id": 1, "ok": true, "result": {"id": 7}}
+```
+
+`id` is yours and comes back in the reply; `ok: false` brings an `error` message instead of a `result`. A line that
+is not a JSON object with a `method` gets one error reply, and the connection is closed: reconnect after an error of
+that kind.
+
+| Method | Does |
+|---|---|
+| `engine.execute {command, params}` | runs any command: every menu item, tool action and engine command |
+| `engine.commands` | lists every command with its label, menu path, shortcut, parameters and whether it is enabled now |
+| `document.inspect` | the layer tree, the selection, the history and the paint defaults |
+| `batch {calls, stopOnError?, label?, doc?}` | many requests in one, as one undo step (below) |
+| `app.open`, `app.save`, `app.export {path?, format?, …}` | open, save, export; `app.export` without `path` returns the file as `dataBase64` |
+| `ui.render {path?, scale?}` | the artboard as a PNG |
+
+Coordinates are points, with $y$ pointing down and the origin at the first artboard's top-left corner. Every shape
+command takes an `appearance` (`fill`, `stroke`, `width`, `dash`, `opacity`, …), so a script draws a styled
+object in one call without touching the selection or the paint defaults.
+
+**Choosing a document.** A request acts on the active document unless its params name another with `doc`: the
+document's id (returned by `file.new`, `document.open` and `document.list`) or its name. The active document stays
+active, so two scripts can draw into two documents at once.
+
+## Batches
+
+The app answers requests between frames, so a script that sends one request per shape waits one frame for each. A
+**batch** sends many requests in one line and gets all the replies back in one:
+
+```json
+{"id": 2, "method": "batch", "params": {"label": "Grid", "calls": [
+  {"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}}},
+  {"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 10, "y": 0, "width": 5, "height": 5}}}]}}
+```
+
+- The reply holds `results`, one reply per call in order, and `completed`, the number of calls that ran.
+- The whole batch is **one undo step** in each document it edits, named after `label`.
+- A call refused before it changes anything (an unknown command, bad parameters) fails alone; with
+  `stopOnError: true` the batch ends there. A call that fails while changing a document takes the whole batch back
+  and the reply says `rolledBack: true`.
+- Up to 100,000 calls per batch, within a line of at most 256 MiB.
+
+The Python package works this way: drawing calls are queued and sent as one batch per figure or frame.
+
+<PyExample file="automate-control-protocol" title="600 seeds in one batch, over the protocol directly" alt="A sunflower head of 600 blue dots in Vogel's spiral arrangement, with every 21st seed in orange tracing one spiral arm" />
+
+The example speaks the protocol to `splinx-cli serve --stdio`, a headless engine; with a running app, open a
+socket to `127.0.0.1:7979` and send the same lines.
+
+## Driving the interface
+
+The `ui.*` methods act on the window as a person would, for demonstrations and tests of the interface itself:
+
+| Method | Does |
+|---|---|
+| `ui.inspect` | the tool, the view, the canvas's position, the window's size, the open documents |
+| `ui.tool.select {tool}`, `ui.tool.list` | choose a tool; list them |
+| `ui.pointer {events}` | mouse events in document or screen coordinates (`down`, `drag`, `up`, `move`, `doubleclick`) |
+| `ui.press`, `ui.move`, `ui.release` | hold a button, move, let go, one frame per move |
+| `ui.click {x, y, button?}` | a click; `button: "right"` opens the canvas's context menu |
+| `ui.key {key, shift?, alt?, cmd?}`, `ui.text {text}` | keyboard input |
+| `ui.menu.list`, `ui.menu.invoke {command, params}` | the menu tree; run a menu item |
+| `ui.dialog.set {field, value}`, `ui.dialog.confirm`, `ui.dialog.cancel` | fill in and close the open dialog |
+| `ui.screenshot {path?}` | the window as a PNG |
+| `ui.set {brightness?, rulers?, grid?, …}` | the theme and the view options |
+
+These need the window, so they act in a later frame and do not take `doc`.
+
+## Without a window
+
+`splinx-cli` is the engine without the window. It speaks the same protocol, minus the `ui.*` methods that need a
+window, and answers each request as soon as the engine has finished it (about 0.03 ms for a simple shape).
+
+```sh
+splinx-cli serve --stdio                     # one session on stdin and stdout
+splinx-cli serve --port 7990                 # 127.0.0.1:7990, a fresh session per connection (0: any free port)
+splinx-cli commands                          # the command catalogue as JSON
+splinx-cli run --in figure.svg --cmd select.all --cmd paint.setFill --params '{"color": "#3b5bdb"}' --export out.pdf
+splinx-cli convert figure.ai figure.svg      # and info, bench, cache
+```
+
+`run` prints one JSON line per step and stops at the first failure, so it fits into a shell pipeline or a build.
+
+## Background
+
+<Background>
+
+Batches exist because of how the desktop app reads requests, and they are safe because of how a document is
+edited. This section explains both: the timing that makes a batch fast, and the transaction that makes it one
+step.
+
+### Why batches are fast
+
+The desktop app reads the control channel once per frame: at that point it runs every request that is waiting,
+in order, and sends each reply as soon as its request has run. A client that sends the next request only after
+the previous reply finds the queue already read, so its request waits for the next frame, and it gets one reply
+per frame. With a display refreshing every $\Delta$ seconds ($\Delta \approx 16.7$ ms at 60 Hz) and an engine
+that spends $c$ on one call, $N$ separate requests take about
+
+$$
+T_{\text{separate}} \approx N\,(\Delta + c),
+$$
+
+because each one waits for its own frame, while one batch of the same $N$ calls takes
+
+$$
+T_{\text{batch}} \approx \Delta + N\,c .
+$$
+
+<Figure file="bg-batch-timeline" caption="Six calls sent separately (blue) and as one batch (orange), simulated with the app's rule of reading its queue once per frame (dotted lines). Each separate request waits for the next frame after the previous reply, so six take six frames; the batch waits for one frame and runs its calls back to back." />
+
+For the 600 seeds above, with $c$ well under a millisecond, that is ten seconds against a few tens of milliseconds.
+The ratio $T_{\text{separate}} / T_{\text{batch}}$ approaches $\Delta / c + 1$ as $N$ grows, so the cheaper the call, the
+more batching gains. The headless engine has no frames ($\Delta = 0$), so there a batch saves only the cost of
+sending and parsing lines, which is still worth having for thousands of small calls.
+
+The Python package batches without being asked. Each drawing call is queued with the line of the script that
+made it and sent when the figure or frame is finished, or earlier when the queued calls approach the size limit
+of a line; a large picture that would push a batch over the limit goes out in the next one. When a call fails,
+the error names that script line.
+
+### One transaction
+
+A batch runs inside one transaction per document, and that is what makes it cheap as well as atomic. Outside a
+transaction, an edit copies the nodes on the path from the document's root to the object it changes, so the
+previous version stays intact as an undo step ([Architecture](/docs/internals/architecture)). Inside one, the
+version before the batch is kept once, as its single undo step. The first edit to a part of the document copies
+that path; after that, the new version is the only one holding those nodes, so later calls edit them in place
+instead of copying them again. Each call therefore costs about the same however much the document
+already holds, and the batch as a whole is recorded as one step in the document's history, named after `label`,
+or after the command when only one command edited. Undo returns every document the batch touched to its state
+before the batch.
+
+Failures are split by when they happen. A call refused before it changes anything (an unknown command, bad
+parameters, a method a batch cannot run) fails alone, and the calls before it keep their effect; with
+`stopOnError`, the default, the batch ends there, and `completed` counts the calls that ran, the failed one
+included. A call that fails halfway through changing a document (a coordinate out of range, an appearance that
+cannot be applied) would leave the document in a state no single command produces, so the whole transaction is
+rolled back in every document and the batch ends, whatever `stopOnError` says. Either the batch's changes are all
+there, or, when `rolledBack` is true, none of them are.
+
+<Figure file="bg-batch-outcomes" caption="Three batches of five calls with stopOnError on. All succeed: five results, one undo step. The third is refused before changing anything: the first two keep their effect, the batch stops, and completed is 3. The third fails in the middle of an edit: the transaction is rolled back, so calls 1 and 2 are undone too." />
+
+Three methods cannot run inside a batch: another `batch`, `ui.screenshot`, whose picture is taken frames later
+once the window has settled, and `app.quit`. Each call is guarded on its own, so a call that crashes fails alone
+with an internal error rather than ending the batch's reply.
+
+</Background>
+
+## See also
+
+- Command reference: [all commands](/docs/reference/commands), [command](/docs/reference/commands/command)
+  (`command.batch`, the same undo grouping as a single command), [document](/docs/reference/commands/document).
+- Python: [the client](/docs/python/core/client) (`Session`, `Session.connect`), [headless](/docs/python/core/headless).
+- [MCP server](/docs/automate/mcp), which forwards its tool calls over this protocol.

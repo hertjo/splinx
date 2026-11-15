@@ -1,0 +1,194 @@
+---
+title: "Maps, fields and surfaces"
+description: "Heat maps and matrices of values, filled contours with colour bars, vector fields, stream lines and phase portraits, and shaded 3D surfaces with their contour maps."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A quantity over a plane is shown in one of three ways: as colour (a heat map or filled contours, with a colour bar
+that reads the colours back as numbers), as arrows and stream lines (a vector field), or as height (a surface seen
+in 3D). This page builds a figure of each kind from a figure script. All of them sit in an `sx.Plot` window, so
+they share its axes, ticks and labels with ordinary plots.
+
+To run an example, open the Script panel with
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, paste it, and click
+<Click><Ui icon="play">Run</Ui></Click>.
+
+## Heat maps and matrices
+
+A heat map colours each cell of a grid by its value. Two functions draw one, for different amounts of data.
+
+- `heat(array, lo, hi, stops)` draws a large array as one image filling the window, such as a microscope frame or
+  a line scan over time. The first row of the array is the bottom of the window.
+- `cells(matrix, lo, hi, stops, fmt=…)` draws a small matrix as vector cells, each with its value written in it in
+  white or black, whichever reads better on the cell's colour. A `fmt` function that returns an empty string
+  leaves a cell blank.
+
+`sx.colorbar(x, y, w, h, lo, hi, stops)` draws the colour scale beside the map, vertical or horizontal, with round
+tick values.
+
+<PyExample file="science-figures-fields-heatmap" title="A kymograph of a calcium wave and a classifier's confusion matrix" alt="Panel a: a dark purple image with a bright diagonal band, a calcium wave moving at 14 micrometres per second, with a colour bar from black through magenta to pale yellow. Panel b: a six-by-six confusion matrix in blues, the diagonal dark with white percentages, off-diagonal values in black" />
+
+## Filled contours
+
+`sx.iso_bands(P, f, levels, colours)` fills the region where a field is at least each level, lowest first, as one
+path per level, with no seams between bands; `P.implicit(f, level=…)` draws a single contour line on top. Bands are vector shapes, so
+they stay sharp at any zoom and print without banding.
+
+<PyExample file="science-figures-fields-contour" title="The Müller–Brown potential, its minimum energy path, and the energy along it" alt="Left: filled blue contours of a potential energy surface with white contour lines, an orange path from minimum A over the saddle, an open diamond, to minimum B, and a colour bar. Right: the energy along the path, with the barrier height marked by a double arrow" />
+
+The path in this example is found by the string method (see the Background), and the right panel shares its
+colours with the left, so the reader can match the two.
+
+## Vector fields and phase portraits
+
+A vector field is drawn as arrows, as stream lines, or as both. `quiver(X, Y, U, V)` puts an arrow at each grid
+point; `compress="tanh"` shortens long arrows smoothly so that weak and strong regions both stay readable.
+`streamlines(f, density)` traces evenly spaced lines along the field, each stopping before it crowds another.
+Trajectories of a differential equation, computed with scipy and drawn with `line`, turn a field into a phase
+portrait.
+
+<PyExample file="science-figures-fields-phase-portrait" title="The phase portrait of a damped pendulum" alt="Left: pale blue stream lines and arrows of the pendulum's flow in the angle and angular velocity plane, six coloured trajectories spiralling into the stable points at 0 and 2 pi, and open circles at the saddles at plus and minus pi. Right: the angle against time for the same six trajectories, settling at multiples of 2 pi" />
+
+Fixed points are marked by kind: filled for stable spirals, open for saddles. Field lines of electric charges are
+drawn the same way on the [Physics](/docs/guide/science-figures/physics) page.
+
+## Surfaces in 3D
+
+`sx.Scene3D(W, H, az, el, box)` is a 3D view in a panel of the page. `surface(X, Y, Z, colors=Z, stops=…)` draws a
+shaded surface coloured by height, `mesh` draws grid lines on it that are cut where hidden, and `lines` and `dots`
+add curves and points in 3D. The surface beside its filled-contour map, in the same colours, gives both the shape
+and exact positions.
+
+<PyExample file="science-figures-fields-surface" title="A free-energy surface in 3D and as a contour map" alt="Left: a shaded blue surface with a white mesh, three basins in a shallow bowl, an orange path climbing from one basin over a ridge into another. Right: the same surface from above as filled contours, the path and the basins labelled alpha and beta, and a horizontal colour bar" />
+
+The camera is set by its azimuth and elevation in degrees; [Scene3D](/docs/python/three/three-scene) also offers
+numbered 3D axes, lighting, depth of field and orbits for animation.
+
+## Background
+
+<Background>
+
+The figures on this page rest on three pieces of numerical work: turning a sampled field into filled regions,
+finding a path across an energy surface, and drawing a vector field whose arrows differ in length by orders of
+magnitude. This section explains each, with the constants the code uses, and the fixed points of the pendulum
+example.
+
+### Filled contours as nested regions
+
+A filled contour plot is often drawn band by band, each band the region between two levels. Neighbouring bands
+then share an edge that is drawn twice, and the anti-aliased edges leave a hairline seam where the background
+shows through. `iso_bands` instead fills, for each level $c_k$ in increasing order, the whole superlevel set
+
+$$
+S_k = \{\,(x, y) : f(x, y) \ge c_k\,\},
+$$
+
+which contains every set after it: $S_0 \supseteq S_1 \supseteq \dots$. Each set is painted over the one before,
+so the visible part of $S_k$ is exactly the band $c_k \le f < c_{k+1}$, and no edge between two bands is ever
+drawn twice. Nothing underneath a band can show through it either, since every band lies wholly on the set below.
+
+<Figure file="bg-nested-bands" caption="A field with two bumps and its superlevel sets at three levels, each on its own, then all three painted lowest first. Each set holds the next one, so painting in order leaves exactly the bands between the levels, with no seams." />
+
+#### From samples to outlines
+
+A function is sampled on an $n \times n$ grid over the window ($n = 96$ by default; an array is used as it is).
+Every grid cell is cut into two triangles along the same diagonal, and on each triangle the field is taken to be
+linear, the plane through its three corner values. A level $c$ then crosses a triangle edge from a corner with
+value $f_p$ to one with value $f_q$ at the fraction
+
+$$
+t = \frac{c - f_p}{f_q - f_p}
+$$
+
+of the way along it, and the part of each triangle with $f \ge c$ is a polygon cut off by one straight line.
+The sets are cut one after another, each from the triangles of the last, so the regions are nested exactly and
+not merely to within rounding. The triangles' edges along the set's border are then chained into loops, which
+keep the triangles' orientation, so holes come out turning the other way and fill correctly by the non-zero rule.
+Points closer than $0.3$ pt along a loop are merged, and loops enclosing less than $0.4\ \text{pt}^2$ are dropped.
+
+<Figure file="bg-triangle-cell" caption="One grid cell with its four corner values, cut into two triangles along the dashed diagonal. The level 0.5 crosses each edge where the linear interpolation reaches it, and the shaded part is where the field is at least 0.5. In the plain cell the contour bends where it crosses the diagonal. In the saddle cell the two high corners are opposite each other, and the diagonal joins them into one region." />
+
+Triangles rather than square cells settle the one case marching squares cannot: a saddle cell whose two high
+corners are opposite each other. Four corner values do not say whether the high corners are joined across the
+middle or separated, and a square method must pick one with an extra rule. The fixed diagonal makes the choice
+for every cell alike, so neighbouring levels never contradict one another and the sets stay nested. A finer grid
+makes saddle cells smaller, and with them any visible effect of the choice.
+
+### The minimum energy path
+
+The minimum energy path between two minima of a potential $V$ is the path along which the force has no component
+across the path. The string method finds it with a chain of points $\varphi_1, \dots, \varphi_n$ between the two
+minima, which stay fixed. It repeats two steps:
+
+1. Move every inner point downhill: $\varphi_i \leftarrow \varphi_i - \Delta t\,\nabla V(\varphi_i)$.
+2. Re-space the points evenly by arc length along the polyline they form, so they do not all slide into the minima.
+
+The first step alone would let every point roll into the nearer minimum. The second puts them back at equal
+spacing, which undoes, to first order, the component of the motion along the path and keeps the component across it. A
+fixed point of the two steps is therefore a path with no force across it, which is the definition. The string
+settles on the path through the saddle points. The highest point on it is the transition state, and the barrier is
+
+$$
+\Delta V^\ddagger = V(\varphi^\ddagger) - V(\varphi_1) .
+$$
+
+The contour example uses $40$ points, $\Delta t = 2 \times 10^{-4}$ and $3000$ iterations, with central differences
+for the gradient. The step has to be small where the surface is steep: too large a step overshoots and makes the
+string oscillate.
+
+<Figure file="bg-string-method" caption="The string method on the Müller–Brown surface: 40 points start on the straight line between the two minima and are moved downhill and re-spaced. After 30 steps the string has almost found the valley; the highest energy along it falls from 13 to the barrier at about minus 41." />
+
+The string finds the path in the valley it starts in. If two valleys join the minima, start the string near the
+one you want, or start several strings.
+
+### Fixed points of a flow
+
+For the damped pendulum $\dot\theta = \omega$, $\dot\omega = -\gamma\omega - \sin\theta$, the fixed points are
+where both vanish: $\omega = 0$, $\theta = k\pi$. Near a fixed point the flow behaves like its linearisation, and
+the Jacobian there is
+
+$$
+J = \begin{pmatrix} 0 & 1 \\ -\cos\theta & -\gamma \end{pmatrix},
+\qquad
+\lambda = \frac{-\gamma \pm \sqrt{\gamma^2 - 4\cos\theta}}{2}.
+$$
+
+At $\theta = 2k\pi$, $\cos\theta = 1$: for $\gamma < 2$ the eigenvalues are complex with real part $-\gamma/2$, a
+stable spiral, which the example's $\gamma = 0.25$ shows as trajectories winding in slowly. At
+$\theta = (2k + 1)\pi$, $\cos\theta = -1$: the eigenvalues are real and of opposite sign, a saddle, the pendulum
+balanced upside down. The eigenvector of the negative eigenvalue gives the direction of the saddle's stable
+manifold; followed backwards in time, these curves divide the plane into the basins of the different stable points.
+
+### Arrows that stay readable
+
+Arrow lengths in a field can span several orders of magnitude, such as the force near and far from a charge. Drawn
+to scale, either the long arrows run into their neighbours or the short ones vanish. The quiver first chooses a
+spacing from the number of arrows $N$ in a plot of $w \times h$ points, $d = \sqrt{wh/N}$. Without compression,
+the longest arrow is drawn $0.9\,d$ long and the rest in proportion. With `compress="tanh"` an arrow whose length
+at scale would be $\ell$ pt is drawn
+
+$$
+\ell' = c \tanh(\ell / c)
+$$
+
+long, with $c$ the cap, by default $0.9\,d$. The scale is then set so that the 90th percentile of the arrows lands
+at $\ell = 1.2\,c$, drawn at $c \tanh 1.2 \approx 0.83\,c$. Short arrows keep their length, since
+$\tanh u \approx u$ for small $u$, the order of lengths is kept, since $\tanh$ is increasing, and no arrow is longer
+than $c$, so none reaches its neighbour. Directions are always exact.
+
+<Figure file="bg-tanh-compress" caption="Left: the drawn length against the true length. It follows the true length for short arrows and levels off at the cap c. Right: one row of arrows whose lengths grow by a factor of 1.85 each, drawn to scale (top), where the longest runs over its neighbours, and compressed (bottom), where every arrow stays within its own space and the order of lengths is kept." />
+
+Compression gives up proportion: a compressed arrow twice as long as another does not stand for a vector twice as
+long. Colour classes restore some of the lost information. `colors=[…]` splits the arrows into that many classes
+at the quantiles of their length, so each colour holds the same number of arrows. Arrows shorter than $0.6$ pt are
+left out, and heads are at most $0.45$ of an arrow's length, so a short arrow is not all head.
+
+</Background>
+
+## See also
+
+- Python: [`splinx.plot.fields`](/docs/python/plots/plot-fields) (`iso_bands`, `quiver`),
+  [`splinx.plot.charts`](/docs/python/plots/plot-charts) (`colorbar`), [`splinx.physics.flows`](/docs/python/physics/physics-flows)
+  (stream lines) and [`splinx.three.scene`](/docs/python/three/three-scene) (`Scene3D`).
+- [Plots and charts](/docs/guide/science-figures/plots) for the axes and ticks these share.

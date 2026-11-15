@@ -62,7 +62,7 @@ with sx.doc("drawing", 330, 110):
 One drawn shape, holding its subpaths and its look.
 
 ```python
-class splinx.anim.morphs.Item(subs, look, key=None, meta=None, src=None)
+class sx.Item(subs, look, key=None, meta=None, src=None)
 ```
 
 The subpaths are `[(segments, closed)]`; the look is fill, stroke, width, dash, cap and opacity.
@@ -94,7 +94,7 @@ with sx.doc("item", 300, 140):
 The correspondence between two drawings, computed once, from which any in-between is drawn.
 
 ```python
-class splinx.anim.morphs.Morph(a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False, guard: bool = False)
+class sx.Morph(a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False, guard: bool = False)
 ```
 
 `items` gives the in-between at a fraction `s` of the way.
@@ -271,7 +271,7 @@ sx.Anim("morph", 300, 160, scene=scene, duration=2.0, fps=12).mp4()
 Parse SVG path data into a list `[(segments, closed)]` of subpaths.
 
 ```python
-splinx.anim.morphs.parse_path(d: str) -> list
+sx.parse_path(d: str) -> list
 ```
 
 `segments` is an (n, 4, 2) array of cubic Bézier control points. Lines and quadratic curves become cubics;
@@ -306,7 +306,7 @@ with sx.doc("parse-path", 300, 140):
 Return the first fraction `p` (from 0 to 1) of a curve by arc length, as segments with the last one split.
 
 ```python
-splinx.anim.morphs.partial(segs, p: float) -> np.ndarray
+sx.partial(segs, p: float) -> np.ndarray
 ```
 
 <Example title="partial">
@@ -335,7 +335,7 @@ with sx.doc("partial", 470, 110):
 Format a list `[(segments, closed)]` of subpaths as SVG path data with absolute M, C and Z commands.
 
 ```python
-splinx.anim.morphs.path_d(subs, digits: int = 2) -> str
+sx.path_d(subs, digits: int = 2) -> str
 ```
 
 One format string per segment count, so a subpath is formatted in one step (this runs for every shape of every
@@ -368,7 +368,7 @@ with sx.doc("path-d", 300, 160):
 Return the same curve as `m` segments of about equal arc length.
 
 ```python
-splinx.anim.morphs.resample(segs, m: int) -> np.ndarray
+sx.resample(segs, m: int) -> np.ndarray
 ```
 
 `m` must be at least the number of segments the curve has; the curve itself is unchanged, only split.

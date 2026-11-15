@@ -66,6 +66,82 @@ Changing <Ui kind="field">W:</Ui> or <Ui kind="field">H:</Ui> keeps the corners 
 <Click><Ui kind="menu">Object</Ui><Ui>Shape</Ui><Ui>Expand Shape</Ui></Click> turns a live shape into a plain path when
 you want to edit its anchors directly.
 
+## Background
+
+<Background>
+
+Every primitive is built from straight segments and cubic Bézier curves. This section explains how a circle is
+approximated by four cubics, why a live rectangle keeps round corners when it is stretched, and how the Shaper
+tells a rough circle from a rough box.
+
+### Circles from four cubics
+
+No cubic Bézier curve traces an exact circular arc, so an ellipse is drawn as four cubics, one per quarter, each
+with anchors at the ends of the quarter and handles along the tangents of length $\kappa$ times the radius. The
+constant is chosen so that the middle of each quarter lies exactly on the circle: for the quarter from $(r, 0)$ to
+$(0, r)$, the point at $t = \tfrac12$ is $\tfrac{r}{8}(4 + 3\kappa)(1, 1)$, and setting its distance from the centre to
+$r$ gives
+
+$$
+\kappa = \tfrac{4}{3}\left(\sqrt{2} - 1\right) \approx 0.552\,285 .
+$$
+
+Between the ends and the middle the curve runs a little outside the circle, by at most $2.7 \times 10^{-4}$ of the
+radius: 0.03 pt on a circle of 100 pt radius, far below what a screen or a printer shows. An ellipse uses the same
+construction with $\kappa r_x$ for the horizontal handles and $\kappa r_y$ for the vertical ones, which is exactly a
+stretched circle. Rounded corners are quarter circles built the same way.
+
+<Figure file="bg-shape-kappa" caption="One quarter of a circle as Splinx draws it: a cubic whose handles are kappa times the radius long, over the true arc (grey). Right, how far the cubic strays from the radius, in parts per ten thousand: it touches the circle at the ends and in the middle and runs at most 0.027 percent outside it in between." />
+
+### Live rectangles under a stretch
+
+A live rectangle stores its width $w$, height $h$, the four corner radii and a transform $X$ that places it. A
+transform $A$ applied to it is first combined, $M = A\,X$, and then, if $M$ has no shear (its two columns are
+perpendicular), split again: the lengths of its columns,
+
+$$
+s_x = \sqrt{m_{11}^2 + m_{21}^2}, \qquad s_y = \sqrt{m_{12}^2 + m_{22}^2},
+$$
+
+are moved into the size, $w \to s_x w$ and $h \to s_y h$, and $X$ keeps only the rotation, reflection and position.
+The corners are then drawn from the radii in the rectangle's own frame, where no stretch remains, so they stay
+circular. The radii follow the mean scale $\sqrt{s_x s_y}$ when **Scale Corners** is on; off, the default, they keep
+their size. A shear cannot be split off like this, so it stays in $X$ and the corners shear with the shape. Every
+radius is clamped to half the shorter side, where the corners meet and the short sides become semicircles.
+
+<Figure file="bg-shape-live-corners" caption="A rounded square stretched to two and a half times its width. As a plain path the corners stretch into flat quarter ellipses; as a live rectangle they stay circular, keeping their radius, or growing by the square root of the stretch with Scale Corners on. The orange marks show each corner's width and height." />
+
+### How the Shaper recognises a shape
+
+The Shaper turns a rough stroke into a clean shape with a few measurements, all relative to the stroke's size $S$
+(the longer side of its bounding box):
+
+1. **Scribble.** Three or more sharp reversals (turns above $120^\circ$) in a stroke more than three times as long as
+   $S$: the Shaper deletes what it covers.
+2. **Line.** The ends are more than $S/2$ apart, every point lies within 8 % of the chord from it, and the stroke is
+   less than 1.3 times as long as the chord.
+3. **Closed shapes.** The ends must meet, within a quarter of $S$. The stroke is then simplified by Douglas–Peucker at
+   $0.12\,S$, which leaves only its real corners, and its **fill ratio**, area over bounding-box area, is measured.
+   Three corners make a triangle; four make a rectangle above a fill of 0.86 and a diamond between 0.4 and 0.62;
+   five to eight make a regular polygon if the fill is between 0.6 and 0.85 and the points hug the straight edges
+   (mean distance below $0.02\,S$); anything else filling more than 0.6 of its box becomes an ellipse.
+
+Rectangles and ellipses whose sides are within 10 % of each other snap to squares and circles.
+
+<Figure file="bg-shape-shaper-fill" caption="Ideal shapes in their bounding boxes (dashed) with their fill ratios and the rule the Shaper applies. A triangle and a diamond both fill half their box and are told apart by their corners; a hexagon and a circle both fill about three quarters and are told apart by whether the stroke hugs straight edges." />
+
+### Trade-offs
+
+- **Four cubics per circle.** The error of $2.7 \times 10^{-4}$ is invisible, but it is there: measuring a circle's
+  arc length or area from its path gives slightly more than $2\pi r$ and $\pi r^2$. Where an exact value matters,
+  compute it from the radius.
+- **Live until edited.** A live shape keeps its parameters only as long as its anchors are not edited directly;
+  **Expand Shape** or an anchor edit turns it into a plain path, which then stretches like any other path.
+- **Shaper thresholds are fixed.** The fractions above suit strokes drawn at a comfortable size. A very small or very
+  hasty stroke may land just outside a range and be left as it was; drawing it larger or slower helps.
+
+</Background>
+
 ## See also
 
 - [Shape commands](/docs/reference/commands/shape)

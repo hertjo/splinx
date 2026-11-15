@@ -74,6 +74,63 @@ mask without removing it.
 `object.clippingMask.make` works on the selection, like the menu command; `transparency.makeOpacityMask` takes the
 `ids` of the artwork and, last, the mask. `paint.setFill` with a `gradient` gives the mask its ramp.
 
+## Background
+
+<Background>
+
+Both kinds of mask turn something into a coverage between 0 and 1 for every pixel, and the masked artwork is drawn
+with its opacity multiplied by that coverage. They differ in where the coverage comes from: the inside of a shape,
+or the brightness of an artwork.
+
+### Clipping masks: coverage from a shape
+
+A clipping path is filled, invisibly, with its own fill rule (non-zero, or even-odd for a path set that way), and
+the fraction of each pixel it covers is the coverage. Inside it is 1, outside 0, and along the edge in between,
+which anti-aliases the clipped edge the same way the edge of a filled shape is anti-aliased. Text clips by the union
+of its glyph outlines, and a compound path by its subpaths under its fill rule, so holes stay holes. A clip group
+inside another clip group is clipped by both, the coverages multiplying, which amounts to the intersection of the
+two shapes.
+
+### Opacity masks: coverage from brightness
+
+An opacity mask is drawn first, by itself, and every pixel of it is turned into a coverage by its luminance. Splinx
+uses the weights of the sRGB primaries on the stored values, as SVG luminance masks do:
+
+$$
+Y = 0.2126\,R + 0.7152\,G + 0.0722\,B ,
+$$
+
+with $R, G, B$ from 0 to 1. Because the mask is drawn with its own transparency, these are premultiplied values,
+$Y = \alpha\,Y_{\text{colour}}$ for a mask pixel of opacity $\alpha$. White shows the artwork fully and black hides
+it, but colours do not count equally: green carries most of the luminance and blue very little.
+
+<Figure file="bg-mask-luminance" caption="Eight mask colours and an orange square seen through each, with the coverage computed by Splinx's luminance weights. Yellow and green let most of the square through, red and blue little of it, although all four are pure, fully saturated colours." />
+
+Where the mask artwork does not reach, its opacity $\alpha$ is 0, and what happens there is the **Clip** option.
+With Clip on, the area outside the mask artwork is treated as black and hidden. With Clip off, it is treated as
+white and shown, so the mask only affects the artwork where it is drawn. **Invert Mask** then takes the complement:
+
+$$
+m = \begin{cases} Y + (1 - \alpha), & \text{Clip off,} \\ Y, & \text{Clip on,} \end{cases} \qquad
+m_{\text{inverted}} = 1 - m .
+$$
+
+<Figure file="bg-mask-clip" caption="Striped artwork masked by a disc filled with a white-to-black radial gradient (dashed outline), each pixel computed with the formula above. Without Clip the stripes outside the disc show in full; with Clip they are hidden; Invert Mask (without Clip) hides the outside and shows the disc's dark rim most." />
+
+### Trade-offs
+
+- **Colours in a mask are not neutral.** A mask made from a coloured artwork lets its colours through by luminance,
+  not by how bright they look. For a predictable fade, draw masks in greys.
+- **Stored values, not light.** The luminance is taken from the stored sRGB values, so a mask with a linear
+  grey ramp fades the artwork evenly in stored value, which is also what PDF and SVG viewers do with the exported
+  mask. A grey of 50 % lets exactly half the artwork's opacity through.
+- **Masks cost a pass.** An opacity mask is rendered as an image of its own before the artwork is drawn, so many
+  large masks slow drawing more than clipping paths, which are plain geometry.
+- **Clipping hides, it does not delete.** Clipped and masked artwork still exists, adds to the file size, and is
+  exported. To remove what lies outside a shape, use Crop for an image, or a Pathfinder operation for vector art.
+
+</Background>
+
 ## See also
 
 - Command reference: [object](/docs/reference/commands/object) (`object.clippingMask.*`),

@@ -38,7 +38,8 @@ def main():
     results = json.loads(DATA.read_text()) if DATA.exists() and not a.try_ else {}
     bad = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        futs = {ex.submit(pr.run_cell, f.read_text()): f for f in files}
+        assets = tuple(p for p in (SRC / "assets").glob("*") if p.name != "README.md")
+        futs = {ex.submit(pr.run_cell, f.read_text(), 600, assets): f for f in files}
         for fut in cf.as_completed(futs):
             f = futs[fut]
             r = fut.result()

@@ -1,12 +1,106 @@
 ---
 title: "Asking and attachments"
-description: "Writing a request"
+description: "Writing a request, attaching the document, the selection, the script, files, screenshots and snapshots of the canvas, running shell commands, and copying, editing, retrying or branching messages."
 ---
 
-<Clip name="agent-asking" />
+A request is a message in the input at the bottom of the panel, with whatever the agent should look at attached to
+it: the document, the selection, a data file, a screenshot of a figure you want to match. The more of the request
+the agent can read rather than guess (the data, the target journal's column width, the colours), the closer the
+first answer is.
 
-<Planned>
-- Writing a request
-- Attaching the document, the selection, files and screenshots (drop or paste)
-- Copying, editing, retrying and branching messages
-</Planned>
+## Writing a request
+
+<Steps>
+<Step>
+Click the input (its hint reads *Ask the agent… / commands · @ context · ! shell*) and type. <Kbd>↩</Kbd> starts a
+new line.
+</Step>
+<Step>
+Send with <Kbd>⌘↩</Kbd> or the round <Ui icon="arrow-up">Send</Ui> button.
+</Step>
+</Steps>
+
+With the input empty, <Kbd>↑</Kbd> and <Kbd>↓</Kbd> step through the messages you sent before; <Kbd>Esc</Kbd> leaves
+the input. A message that starts with `/` is a [slash command](/docs/agent/suggestions-and-slash); one that starts
+with `!` is a shell command (below).
+
+## Attaching the document, the selection or the script
+
+The <Ui icon="at-sign">@</Ui> button left of the input's bottom row opens a menu of what can go with the next message.
+
+<Steps>
+<Step>
+<Click><Ui icon="at-sign">@</Ui><Ui kind="option" icon="file-text">@document</Ui></Click> attaches the active
+document's layers and objects; <Ui kind="option" icon="mouse-pointer-2">@selection</Ui> the selected objects in full;
+<Ui kind="option" icon="code">@script</Ui> the Script panel's Python script.
+</Step>
+<Step>
+Each shows as a chip in the input's bottom row. Click a chip to remove it.
+</Step>
+</Steps>
+
+Typing `@document`, `@selection` or `@script` in the message works too. The chip is read when the message is sent,
+so attaching the selection and then changing it sends the new selection.
+
+## Attaching files, screenshots and snapshots
+
+<Steps>
+<Step>
+Files: <Click><Ui icon="at-sign">@</Ui><Ui kind="option" icon="dt-attach">Files and images…</Ui></Click> and choose
+them, or drag them onto the panel (it shows **Drop to attach**).
+</Step>
+<Step>
+A screenshot: copy it, click the input and press <Kbd>⌘V</Kbd>. A picture on the clipboard is attached; text pastes
+as text.
+</Step>
+<Step>
+What the canvas shows: <Click><Ui icon="at-sign">@</Ui><Ui kind="option" icon="dt-image">Snapshot of the canvas</Ui></Click>.
+</Step>
+</Steps>
+
+<Clip name="agent-asking" caption="Attaching the document and a snapshot of the canvas, asking about the graph, then the message's tools on hover." />
+
+Attachments wait in a tray above the input and stay visible in the sent message, where a click opens a picture
+large. Up to ten files go with one message. Pictures are sent as images the agent sees, scaled down to 2000 pixels
+on the longer side; other files (PDFs, CSV data, code) are sent as links that the agent opens when it needs them.
+
+## Running a shell command
+
+A message that starts with `!` runs as a shell command in the panel's working folder, for example
+`!head -5 growth.csv` or `!ls figures`. While you type one, the line above the input says where it runs. Its
+output streams into the chat and goes with your next message, so you can ask about it: "plot the second and third
+columns of this".
+
+## Copying, editing, retrying and branching
+
+Hovering a message shows its tools on its top edge:
+
+| Tool | Does |
+|---|---|
+| <Ui icon="copy">Copy</Ui> | copies the whole message as written (Markdown, maths and code included). Dragging over text selects part of it; <Kbd>⌘C</Kbd> copies that. |
+| <Ui icon="pencil">Edit</Ui> | (your messages) takes the chat back to just before the message and puts its text and attachments in the input to change and send again. |
+| <Ui icon="rotate-ccw">Retry</Ui> | takes the chat back to just before the message (for an answer, the message it answers) and sends it again. |
+| <Ui icon="git-branch">Branch from here</Ui> | starts a new chat with the conversation up to and including this message; the chat you were in stays in Past Chats as it was. |
+
+After Edit, Retry or Branch the agent starts a new session that is given the conversation before that point. These
+change the conversation, not the documents: to take back what an answer did to the canvas, use the
+[changes card](/docs/agent/changes).
+
+## From a script or the agent
+
+The panel's actions are app commands, which scripts driving the app and the [MCP server](/docs/automate/mcp) can run:
+
+| Command | Does |
+|---|---|
+| `agent.attach {what: document\|selection\|script, on?}` | attaches (or with `on: false` removes) a context chip |
+| `agent.setInput {text}`, `agent.send {text?}` | fills the input; sends it or the given text |
+| `agent.rewind {index, resend?}` | Edit (`resend: false`) or Retry (`resend: true`) at a chat entry |
+| `agent.branch {index}` | Branch from here |
+| `agent.shell {command}` | runs a `!` command |
+| `agent.status {}` | the panel's state and the chat's entries |
+
+## See also
+
+- [Point and ask](/docs/agent/point-and-ask): attaching part of the canvas
+- [Context meter and voice](/docs/agent/context-and-voice): what an attachment costs
+- [Control protocol](/docs/automate/control-protocol), [MCP server](/docs/automate/mcp)

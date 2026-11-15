@@ -89,6 +89,91 @@ to fill it with the current fill colour. <Ui kind="tool" icon="dt-live-select">L
 </Step>
 </Steps>
 
+## Background
+
+<Background>
+
+The Shape Builder, the Pathfinder operations and Live Paint share one computation: the outlines divide the plane
+into regions, and each region is kept or discarded. This section describes how those regions are found, how a
+region is decided, and how the result is tidied into a path with few anchors.
+
+### Boolean operations on curves
+
+Unite, Minus Front, Intersect, Exclude, Divide and the Shape Builder all start by computing the **arrangement** of
+the shapes' outlines: the pieces of the plane they divide it into. The computation works on the cubic curves
+themselves, without first turning them into polygons. Each curve is split where its $y$ coordinate turns (the
+roots of the quadratic $B_y'(t) = 0$), so every piece runs monotonically downwards. A horizontal line then sweeps
+from top to bottom, keeping the pieces it crosses in left-to-right order; two pieces can only intersect where they
+swap order, so only neighbours need testing, and every crossing found splits both pieces there.
+
+<Figure file="bg-boolean-divide" caption="Three discs cut into the seven faces of their arrangement by Splinx's Divide. Each face is labelled with the discs that cover it; the darker the face, the more discs cover it. Every Pathfinder operation keeps some of these faces." />
+
+### Deciding each region
+
+Each region of the arrangement then gets the **winding number** of every input shape: how many times that shape's
+outline goes round a point of the region, counted with direction,
+
+$$
+w_A(\mathbf{q}) = \frac{1}{2\pi} \oint_{\partial A} d\varphi ,
+$$
+
+where $\varphi$ is the angle at which the point $\mathbf{q}$ sees the outline. The sweep gets it without any angles: crossing an edge from
+left to right adds $+1$ or $-1$ depending on whether the edge runs down or up. Under the non-zero rule a point is
+inside shape $A$ when $w_A \neq 0$, under the even-odd rule when $w_A$ is odd. The two rules differ only where an
+outline overlaps itself or a compound path nests one subpath inside another.
+
+<Figure file="bg-boolean-winding" caption="A star drawn as one path of five crossing edges, with its direction marked. The tips are circled once and the middle twice; the non-zero rule fills both, the even-odd rule leaves the middle empty." />
+
+With an inside flag $a$, $b$, … for every shape, each operation is a truth table on these flags:
+
+$$
+\text{unite: } a \lor b, \qquad \text{intersect: } a \land b, \qquad \text{minus front: } a \land \lnot b, \qquad
+\text{exclude: } a \oplus b .
+$$
+
+<Figure file="bg-boolean-regions" caption="Two overlapping discs and the four operations. Each result keeps the regions whose inside flags pass its truth table; the dashed outlines are the inputs." />
+
+Divide keeps every face as an object of its own, filled like the front-most shape covering it. The Shape Builder
+shows the same faces under the pointer and unites the ones you drag across. Live Paint goes one step further and
+treats every path as an edge, open ones included, so three crossing lines enclose a triangle that can be filled even
+though no shape covers it.
+
+### Tidying the result
+
+The boundary of the result is made of the edges with a kept region on one side and a discarded region on the
+other; walking them gives closed contours, outer boundaries and holes, wound in opposite directions so that the
+result fills the same under either rule. The sweep has cut the curves into many pieces, and they are put back
+together in three ways:
+
+- pieces that all lie on one input cubic are replaced by the exact part of that cubic they span;
+- other smooth joins, for example in the output of a stroke, are merged by a least-squares refit within a
+  precision of $0.01$ pt;
+- straight pieces on one line are merged into one segment.
+
+The inputs' own anchors always survive where they lie on the boundary, and every crossing adds one. Last,
+contours whose mean width $2A/P$ (twice the area over the perimeter) is below the precision are dropped: they are
+numerical slivers, such as the thin lens the sweep can leave between two curves that coincide.
+
+<Figure file="bg-boolean-anchors" caption="Two discs of four anchors each, and their union as Splinx computes it. The anchors of the discs that lie on the result's boundary are kept, the two crossings become anchors, and every piece in between is one exact piece of an input curve." />
+
+### Trade-offs
+
+- **Exact curves, one tolerance.** Working on the curves directly keeps results exact and free of polygon facets,
+  but deciding whether two nearly touching curves cross needs a tolerance. The sweep treats heights closer than
+  $\varepsilon = \max(64\,\epsilon_{\text{mach}}\,|x|_{\max},\ 10^{-6})$ as equal, where $|x|_{\max}$ is the largest
+  coordinate in the drawing and $\epsilon_{\text{mach}} \approx 2.2 \times 10^{-16}$ the precision of a double, and
+  features thinner than the $0.01$ pt precision are removed.
+- **Coincident edges are the hard case.** Two shapes sharing an edge exactly, such as tiles of a grid, meet at
+  every point of it. The sweep handles this, but a lens a hair's breadth wide can remain between curves that are
+  only nearly identical; the sliver filter removes what is thinner than the precision.
+- **Fill rules matter for self-overlapping input.** A path that crosses itself is first resolved under its own
+  fill rule. A shape that looks right under even-odd may unite differently from what the outline suggests if it is
+  set to non-zero.
+- **More anchors on curved crossings.** Every crossing adds an anchor and splits both curves there; results of many
+  overlapping curved shapes have more anchors than their inputs. Simplify reduces them where the shape allows.
+
+</Background>
+
 ## See also
 
 - [Shape Builder commands](/docs/reference/commands/shapeBuilder)

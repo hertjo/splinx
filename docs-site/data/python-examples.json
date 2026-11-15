@@ -3035,11 +3035,19 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.three.live.export_3d": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.three.live.extrude": {
   "media": "shot",
   "ok": true
  },
  "splinx.three.live.inflate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.material_presets": {
   "media": "shot",
   "ok": true
  },
@@ -3051,11 +3059,19 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.three.live.plane": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.three.live.revolve": {
   "media": "shot",
   "ok": true
  },
  "splinx.three.live.solids": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.splat_scene": {
   "media": "shot",
   "ok": true
  },

@@ -1,17 +1,31 @@
 ---
 title: "Automate"
-description: "One engine, many ways in: Python, the Script panel, the control protocol, MCP and plugins."
+description: "One engine, many ways in: the Python library, the Script panel, the control protocol, the MCP server and WebAssembly plug-ins."
 ---
 
-Everything you can do by hand you can do from code. The Python library sits on top of the same Rust engine the app uses, so a script and a click give the same result.
+Every menu item, tool and panel in Splinx is a command of one engine, and every way of reaching that engine sees
+the same commands. A Python script, a request over a socket, an agent's tool call and a click therefore give the
+same result, down to the undo step. Automating is worth it whenever a figure depends on data that changes, when the
+same figure is needed for many inputs, or when an animation is easier to describe than to draw.
 
 ## In this section
 
 <Cards>
   <Card title="Python library" href="/docs/python">The splinx package, block by block: every function with an example.</Card>
-  <Card title="The Script panel" href="/docs/automate/script-panel">Write and run Python inside the app, with live parameters.</Card>
-  <Card title="Control protocol" href="/docs/automate/control-protocol">Drive a running app from any language.</Card>
+  <Card title="The Script panel" href="/docs/automate/script-panel">Write and run Python inside the app, with live parameters, a timeline and links from shapes to lines.</Card>
+  <Card title="Control protocol" href="/docs/automate/control-protocol">Drive a running app, or a headless engine, from any language with JSON lines.</Card>
   <Card title="MCP server" href="/docs/automate/mcp">Use Splinx from any MCP client.</Card>
-  <Card title="Plugins" href="/docs/automate/plugins">Extend Splinx with your own commands and panels.</Card>
-  <Card title="Recipes" href="/docs/automate/recipes">Complete scripts for common jobs.</Card>
+  <Card title="Plugins" href="/docs/automate/plugins">Extend Splinx with WebAssembly object filters and live effects.</Card>
+  <Card title="Recipes" href="/docs/automate/recipes">Complete scripts for common jobs: a figure per data file, a multi-panel figure, an animation to MP4.</Card>
 </Cards>
+
+## Which way in
+
+| You want to | Use |
+|---|---|
+| draw figures from data, in a script you keep | the [Python library](/docs/python), run from a terminal or the [Script panel](/docs/automate/script-panel) |
+| watch a script draw into the open document, with sliders for its parameters | the [Script panel](/docs/automate/script-panel) |
+| drive the app from another language or a test harness | the [control protocol](/docs/automate/control-protocol) |
+| let an agent draw, inspect and export | the [MCP server](/docs/automate/mcp), or the built-in [Agent panel](/docs/agent) |
+| add an operation of your own to the Object or Effect menu | a [plug-in](/docs/automate/plugins) |
+| convert or export files in bulk, without a window | `splinx-cli run`, `convert` and `info` ([control protocol](/docs/automate/control-protocol#without-a-window)) |

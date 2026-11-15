@@ -1,6 +1,6 @@
 ---
 title: "Materials and lights"
-description: "Give a solid a material (plastic, matte, metal, glass, jelly, water) or a named preset, place and colour its light, cast shadows, and print flat art onto its surface."
+description: "Give a solid a material (plastic, matte, metal, glass, jelly, water) or a named preset, place and colour its light, cast shadows, print flat art onto its surface, and melt it into water."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -10,7 +10,7 @@ A solid's look comes from three things: its **colour** (the fill of the shape it
 solid's shape and rotation, and all of them carry over to the ray tracer. **Map art** prints flat artwork onto the
 surface, for labels on apparatus, logos on boxes or a test pattern that shows how a surface is laid out.
 
-<Clip name="guide-3d-materials-and-lights" caption="Moving the light round an inflated ball, then switching its material to metal." />
+<Clip name="guide-3d-materials-and-lights" caption="Moving the light round an inflated ball, switching the lights to Studio, then its material to Metal." />
 
 ## Choose a material
 
@@ -77,6 +77,39 @@ centre to raise it, <Kbd>⌥</Kbd> to put it behind.
 `light_angle` is the angle round the page in degrees, `light_height` the elevation above it (90° is straight from
 the viewer); `lights` picks the rig, `light_color`, `ambient`, `shadow` the rest.
 
+## Water in motion
+
+Water and jelly are materials, but a solid can also move like them. **Melt into water** turns the solid into water
+that falls, splashes and settles, simulated as particles; **Drop and bounce** drops a solid from a height so that it
+lands, bounces lower each time and wobbles as it settles. Both are driven by a time in seconds, so a script or the
+Timeline animates them, and the result stays vector art.
+
+<Steps>
+<Step>
+Select the solid and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+In the **Simulation** section tick <Click><Ui kind="option">Melt into water</Ui></Click> or
+<Click><Ui kind="option">Drop and bounce</Ui></Click> (with its **Drop Height**).
+</Step>
+<Step>
+Move <Click><Ui kind="field">Time</Ui></Click> to see the solid that many seconds after it started. For melting
+water, **Gravity** sets how fast it falls and **Mixing** how quickly the colours of several melting solids blend
+where they meet.
+</Step>
+</Steps>
+
+<PyExample file="3d-materials-and-lights-simulation" title="A cube of water melting into a box" />
+
+`melt=True` and `time=` run the simulation from Python; `box=` gives four corners of a container, whose sides become
+walls and whose bottom becomes the floor, and the water is clipped to its outline. `drop_height=` drops the solid
+instead. Scrubbing back and forth is cheap, since the simulation keeps its state along the way.
+
+In a ray-traced [3D scene](/docs/guide/3d/solids#turn-and-place-a-solid), the melting solids and any water poured in
+with `pour={"at": [x, y, z], "radius": …, "speed": …, "stop": …}` are simulated together in 3D, with the other
+solids as obstacles: the waters meet, merge and settle as one pool, which is then traced as glass-like water
+([Ray tracing](/docs/guide/3d/ray-tracing#glass-and-water-together)).
+
 ## Map art onto a surface
 
 Every solid has a **UV layout**: its surface cut into flat pieces (islands: front, back, sides, surface) on which
@@ -97,6 +130,240 @@ The UV Map panel shows the solid's mesh laid out flat; place the art on the isla
 `maps=[sx.decal(art, island="sides", x=…, y=…)]` centres the art on an island and moves it in the island's own
 coordinates; `sx.checker(size)` is the test pattern whose squares stay square where the layout is even and stretch
 where it is not, as on the bottle's shoulder.
+
+### Choose how the surface is unwrapped
+
+Solids built in Splinx come with a layout that follows how they were made: an extrusion's caps and wall strip, a
+revolve's wrap. A model brought in from a file keeps its own texture coordinates when it has them. Any solid can
+also be laid out again by one of five methods, which matters most for scanned or imported models whose surface
+has no natural seams.
+
+<Steps>
+<Step>
+Select the solid and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">UV Map</Ui></Click>.
+</Step>
+<Step>
+Pick a method under <Click><Ui kind="field">Unwrap</Ui><Ui kind="option">Smart (conformal)</Ui></Click>, or
+Box, Spherical, Cylindrical, Planar; <Click><Ui kind="option">Automatic</Ui></Click> goes back to the solid's own layout.
+</Step>
+</Steps>
+
+<Clip name="guide-3d-materials-and-lights-unwrap" caption="The Stanford bunny with a checker, unwrapped as Smart, Box, Spherical and Cylindrical in the UV Map panel: the bunny and its flat layout change together." />
+
+<PyExample file="3d-materials-and-lights-unwraps" title="The Stanford bunny with a checker under each unwrap method" />
+
+The checker shows what each method does. **Smart** cuts the bunny into charts and flattens each one so that
+angles are kept: the squares stay square everywhere, at the cost of more seams. **Box** projects each face onto the
+side of a box it faces most, which suits boxy objects. **Spherical** and **Cylindrical** wrap the pattern round the
+solid's centre; they need no cuts beyond one seam but stretch the squares near the poles and on faces that turn
+away from the axis. **Planar** projects straight on, so faces seen edge-on are smeared into stripes. In Python it is
+`sx.model(…, unwrap="smart")` (or `"box"`, `"spherical"`, `"cylindrical"`, `"planar"`). The bunny is from the
+Stanford Computer Graphics Laboratory, loaded with `sm.stanford_bunny()`.
+
+## Background
+
+<Background>
+
+The first subsection gives the formula by which vector mode shades a face from its material and the light. The
+rest is about unwrapping, the old problem of the map maker: a curved surface cannot be laid flat without
+stretching or cutting it, so every method chooses which property to keep and where to put the damage. This part
+sets up a way to measure that damage, compares the five methods in a table, and then derives each one.
+
+### Shading vector faces
+
+In vector mode each visible face is drawn as a filled path, back to front, in a colour computed from its outward normal $\mathbf{n}$.
+A light at angle $a$ round the page and height $h$ above it points along
+
+$$
+\mathbf{l} = (\cos h\cos a,\; -\cos h\sin a,\; \sin h),
+$$
+
+and a face of base colour $\mathbf{c}$, with ambient share $k_a$, light strength $I$ and highlight strength $k_s$,
+gets the colour
+
+$$
+\mathbf{c}_{\text{out}} = \mathbf{c}\,\big(k_a + (1 - k_a)\, I \max(\mathbf{n}\cdot\mathbf{l}, 0)\big) + k_s \max(\mathbf{n}\cdot\mathbf{h}, 0)^{s},
+$$
+
+where $\mathbf{h}$ is the unit vector half-way between the light and the viewer and the exponent $s$ grows as
+**Highlight Size** shrinks (a small, sharp highlight is a large exponent). The first term is diffuse light, which
+depends only on how directly the face looks at the light; the second is the highlight, which also depends on the
+viewer. With smooth shading the colour is computed at every vertex from an averaged normal and blended across the
+face, so a revolved ball does not show its facets.
+
+For a Highlight Size $z$ between 0 and 1 the exponent is
+
+$$
+s = 4 + 400\,(1 - z)^2 + 40\,(1 - z) ,
+$$
+
+from 4 at the largest size to 444 at the smallest. For a small angle $\gamma$ between $\mathbf{n}$ and $\mathbf{h}$,
+$\cos^s\!\gamma \approx e^{-s\gamma^2/2}$, a bell of width $1/\sqrt{s}$: halving the highlight's width takes a
+fourfold exponent, which is why $s$ rises steeply towards the small sizes. The default light
+stands at angle $a = 130^\circ$, up and to the left, and height $h = 45^\circ$, with ambient $k_a = 0.5$ and
+highlight strength $k_s = 0.6$. When the same solid is ray traced and its material sets no roughness, the key light's exponent becomes the GGX roughness
+$\alpha = \sqrt{2/(s + 2)}$, the microfacet lobe of about the same width, so the highlight keeps its size when you
+switch to ray tracing.
+
+<Figure file="bg-shade-highlight" caption="The vector shading formula evaluated on a ball, pixel by pixel, with the default light and three settings of Highlight Size. The diffuse shading is the same in all three; as the exponent grows, the highlight becomes smaller and sharper." />
+
+The other materials build on the same two terms. Metal multiplies its colour by the surroundings it reflects (a
+bright sky above fading to a dark floor below) and adds a Fresnel sheen; glass and water show mostly their tint
+head-on and mostly the reflected surroundings at grazing angles, weighted by Schlick's approximation
+$F = F_0 + (1 - F_0)(1 - \cos\theta)^5$ with $F_0 = 0.04$ for glass and $0.02$ for water, and they become more opaque
+where they reflect more. A set **Roughness** $r$ widens the highlight to the exponent $2/\alpha^2 - 2$ of the
+microfacet lobe with $\alpha = r^2$, dims it in proportion, and blurs the reflected surroundings towards their
+average.
+
+### UV coordinates
+
+A UV layout assigns every vertex of the surface a point $(u, v)$ in a flat plane. Inside a triangle the
+coordinates are interpolated linearly, so a point of the surface with barycentric weights
+$(\lambda_1, \lambda_2, \lambda_3)$ takes its colour from the art at
+
+$$
+(u, v) = \lambda_1 (u_1, v_1) + \lambda_2 (u_2, v_2) + \lambda_3 (u_3, v_3).
+$$
+
+### Measuring distortion
+
+Zoom in far enough on one triangle and the layout is a linear map from the triangle's own plane, with coordinates
+$(s, t)$, to the UV plane. Its matrix is the Jacobian
+
+$$
+J = \begin{pmatrix} \partial u / \partial s & \partial u / \partial t \\ \partial v / \partial s & \partial v / \partial t \end{pmatrix}.
+$$
+
+A linear map turns a small circle into an ellipse, and the ellipse's semi-axes are the singular values
+$\sigma_1 \ge \sigma_2$ of $J$. They say everything about the distortion at that point:
+
+- **angles are kept** (the map is *conformal*) when $\sigma_1 = \sigma_2$: circles stay circles, squares of the
+  checker stay square, only their size changes;
+- **areas are kept** when $\sigma_1 \sigma_2 = 1$: squares may turn into long rectangles, but of the same area;
+- **lengths are kept** (the map is an *isometry*) when $\sigma_1 = \sigma_2 = 1$, which needs both at once.
+
+<Figure file="bg-uv-distortion" caption="A small circle on the surface and what the layout makes of it. The solid line is the long semi-axis, the dashed line the short one." />
+
+Gauss showed that only surfaces that are flat already, or can be rolled out flat like a cylinder or a cone, admit
+an isometry. A bunny, a sphere or a face does not, so every method trades one property against another, or cuts
+the surface into pieces so that each piece is nearly flat.
+
+### Comparison
+
+| Method | Angles | Areas | Seams | Suits |
+| --- | --- | --- | --- | --- |
+| Planar | kept only on faces turned to the view | shrunk by $\cos\gamma$ as a face turns away | the silhouette (a front and a back island) | flat labels, reliefs, a face seen head-on |
+| Cylindrical | kept on a cylinder round the axis | scaled by $\rho / R$ with the distance $\rho$ from the axis | one vertical cut at the back | bottles, cans, columns, limbs |
+| Spherical | kept only at the equator | stretched by $1 / \sin\theta$ towards the poles | one cut at the back, two pinched poles | globes, fruit, round heads |
+| Box | kept on faces parallel to a side | shrunk by at most $\sqrt{3}$ on tilted faces | the box's edges (up to six charts) | boxes, buildings, furniture |
+| Smart | nearly kept everywhere | free to vary within a chart | many, along chart borders | scans and organic shapes |
+
+The projections are fast, have few seams and give layouts that are easy to paint by hand, but they only behave on
+the shapes they are named after. Smart works on any shape and keeps the checker square, at the cost of cutting the
+surface into more pieces.
+
+### Planar
+
+Planar projection drops the depth: a vertex $(x, y, z)$ goes to $(u, v) = (x, y)$. Faces turned away from the
+viewer ($n_z < 0$) form a second island, mirrored as $u = 2\bar{x} - x$ about the middle $\bar{x}$ of the solid so
+that their art reads the right way round from behind.
+
+A face whose normal makes the angle $\gamma$ with the viewing direction is foreshortened: lengths along the
+direction in which it tilts are multiplied by $\cos\gamma$, lengths across it are kept, so
+
+$$
+\sigma_1 = 1, \qquad \sigma_2 = \cos\gamma .
+$$
+
+Faces seen head-on ($\gamma = 0$) are mapped exactly; faces seen edge-on ($\gamma = 90^\circ$) collapse to a line,
+which is why the bunny's flanks show stripes.
+
+### Cylindrical
+
+Cylindrical projection measures each vertex, relative to the solid's centre, by its angle round the vertical axis
+and its height:
+
+$$
+u = R\,\varphi, \quad \varphi = \operatorname{atan2}(x, z), \qquad v = y,
+$$
+
+with $R$ the largest distance of a vertex from the axis. On a cylinder of radius $R$ this is exactly how the
+surface unrolls, an isometry. A point at a smaller distance $\rho$ from the axis covers $\rho\,\mathrm{d}\varphi$ on
+the surface for a step $\mathrm{d}\varphi$, but $R\,\mathrm{d}\varphi$ in the layout: the art is squeezed
+horizontally by $\rho / R$ there, and faces that tilt up or down are foreshortened vertically as in the planar
+case. Faces that straddle the back ($\varphi = \pm\pi$) would span the whole layout, so their vertices on one side
+are shifted by one turn $2\pi R$ and the seam runs along a single vertical cut.
+
+### Spherical
+
+Spherical projection uses longitude and polar angle, as a world map does:
+
+$$
+u = R\,\varphi, \qquad v = R\,(\pi - \theta), \qquad \theta = \arccos\frac{y}{\lVert \mathbf{p} \rVert},
+$$
+
+with $R$ the largest distance of a vertex from the centre. On a sphere of radius $R$ a step $\mathrm{d}\theta$
+covers $R\,\mathrm{d}\theta$ both on the surface and in the layout, but a step $\mathrm{d}\varphi$ covers
+$R \sin\theta\,\mathrm{d}\varphi$ on the surface and $R\,\mathrm{d}\varphi$ in the layout. So
+
+$$
+\sigma_1 = \frac{1}{\sin\theta}, \qquad \sigma_2 = 1 ,
+$$
+
+exact at the equator ($\theta = 90^\circ$) and growing without bound at the poles, where a whole row of the
+layout is pressed into a single point. On the bunny the checker rows bunch together on the top of the back and
+the ears for this reason.
+
+<Figure file="bg-uv-squeeze" caption="Left, a cylinder from above: the same angle step is shorter on the surface close to the axis (orange) than in the layout (blue), so the art is squeezed there. Right, a sphere: the circle of latitude at the polar angle shown is smaller than the equator, by the factor of the sine of that angle, so the layout stretches it." />
+
+### Box
+
+Box mapping projects each face onto one of the six sides of a box: the side whose axis is closest to the face
+normal $\mathbf{n}$, that is the $k$ with the largest $\lvert n_k \rvert$. Neighbouring faces that chose the same
+side form one chart, projected onto that side.
+
+Since $n_x^2 + n_y^2 + n_z^2 = 1$, the largest of the three satisfies $\lvert n_k \rvert \ge 1/\sqrt{3}$. The
+projection therefore never sees a face at more than $\gamma = \arccos(1/\sqrt{3}) \approx 54.7^\circ$, and by the
+planar result no length shrinks by more than the factor $\cos\gamma = 1/\sqrt{3}$. This bound is what makes box
+mapping a safe default for objects with flat sides; on curved ones the seams fall wherever the normal crosses from
+one side's region to the next.
+
+### Smart: charts and conformal flattening
+
+Smart works in two stages. First it splits the surface into charts that are nearly flat: starting from the largest
+face, a chart takes in neighbouring faces while their normal stays within $66^\circ$ of the chart's
+area-weighted mean normal. A chart of that kind can be flattened with little distortion.
+
+Each chart is then flattened by least-squares conformal mapping (Lévy et al., 2002). By the measure above, the map
+keeps angles exactly when $\sigma_1 = \sigma_2$, that is when $J$ is a rotation combined with a uniform scale:
+
+$$
+J = \begin{pmatrix} a & -b \\ b & a \end{pmatrix}.
+$$
+
+Reading off the entries gives the Cauchy–Riemann equations
+
+$$
+\frac{\partial u}{\partial s} = \frac{\partial v}{\partial t}, \qquad
+\frac{\partial u}{\partial t} = -\frac{\partial v}{\partial s}.
+$$
+
+On a triangle mesh $u$ and $v$ are linear on each triangle, so these derivatives are constants there, linear in the
+three vertices' unknown coordinates, and each triangle contributes two linear equations. A curved chart cannot
+satisfy them all, so the layout minimises the sum of squared residuals, weighted by triangle area $A_T$:
+
+$$
+E(u, v) = \sum_T A_T \left[ \left( \frac{\partial u}{\partial s} - \frac{\partial v}{\partial t} \right)^2
+  + \left( \frac{\partial u}{\partial t} + \frac{\partial v}{\partial s} \right)^2 \right].
+$$
+
+$E$ does not change if a solution is rotated, scaled or moved, so two vertices far apart are pinned to fix those
+freedoms. What remains is a sparse linear least-squares problem, solved by conjugate gradients on its normal
+equations. Because only angles are asked for, areas can still vary within a chart; each chart is finally scaled
+so that its total area in the layout matches its area on the surface, turned to lie along its length and packed
+with the others in rows.
+
+</Background>
 
 ## See also
 

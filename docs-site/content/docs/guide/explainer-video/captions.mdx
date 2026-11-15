@@ -23,8 +23,8 @@ To show them in the picture, pass `captions=True` to `sx.Anim`. Each line appear
 spoken.
 </Step>
 <Step>
-Export an MP4, MOV or WebM as usual. Whether or not they are burnt in, the captions travel in the file as a
-subtitle track that players can switch on.
+Export an MP4, MOV or WebM as usual. Unless they are burnt in, the captions travel in the file as a subtitle
+track that players can switch on.
 </Step>
 <Step>
 For a platform that takes caption files, write them next to the video: `anim.srt()` for SubRip, `anim.vtt()` for
@@ -52,6 +52,62 @@ with the recording; to split a long caption differently, split the sentence into
 
 Leave room at the bottom of the frame for the plate: keep labels and the subject of each beat above the lowest
 sixth of the picture, or move the caption up with `margin`.
+
+## Background
+
+<Background>
+
+Captions are cut from the narration's text and timed from its audio. This section gives the rule for both, how a
+burnt-in caption is laid out, and where the simple rules fall short.
+
+### Cutting the text into timed cues
+
+Each narration clip carries its text, which is cut into caption cues in two passes. First the words are filled
+greedily into lines: a word goes on the current line if the line stays within $L = 42$ characters, otherwise it
+starts a new one. Then consecutive lines are paired, and each pair (or a last single line) is one cue.
+
+A clip spoken from $t_0$ to $t_1$, whose cues have $n_1, \dots, n_m$ characters, gives cue $k$ the time
+
+$$
+\Delta t_k = (t_1 - t_0)\, \frac{n_k}{\sum_j n_j},
+$$
+
+proportional to its length, the cues following each other from $t_0$ without gaps. Speech takes roughly the same
+time per character, so a cue is on screen about as long as it takes to say, and the cues of a clip end exactly when
+it does: a new recording retimes its captions with it.
+
+<Figure file="bg-caption-cues" caption="One narration line of about ten seconds cut by the export's own rule. The words fill lines of at most 42 characters, two lines make a cue, and each cue gets its share of the time by its number of characters. The cut ignores sentences: the last word of the first sentence and the short second sentence end up in a third cue of under a second." />
+
+### Laying out a burnt-in caption
+
+With `captions=True`, the cue spoken at time $t$ (the one with $t_{\text{start}} \le t < t_{\text{end}}$) is drawn on
+the frame. For a frame $H$ points high the text size is $s = \max(10, 0.042\,H)$ pt unless given, so captions keep
+their proportion to the picture: 45 pt on a 1080-point frame, the 10 pt floor only for small frames. The lines are
+$1.25\,s$ apart and centred; behind them lies a plate with rounded corners of radius $0.25\,s$ and a margin of
+about a third of $s$ around the text, at 55 % opacity, so light text stays readable over any part of the picture. The plate's lower edge sits
+$0.06\,H$ above the bottom of the frame.
+
+### Files and tracks
+
+The same cues are written as SubRip (`.srt`, times as `00:00:04,850`) or WebVTT (`.vtt`, `00:00:04.850`), rounded to
+the millisecond. When the captions are not burnt in, MP4 and MOV exports carry them as a `mov_text` subtitle track and
+WebM as a WebVTT track, marked as English, which a player can switch on; the picture and sound are copied, not
+encoded again. Burnt-in captions are not added as a track as well, so a viewer never sees them twice. Cues that
+would start after the end of the animation are left out.
+
+### Trade-offs
+
+- **Characters, not audio.** The time of a cue follows its length, not the speech itself, so a pause in the middle
+  of a line or a slowly spoken word shifts the cues a little against the voice. Within one line of narration the
+  error stays small, because every clip's cues start and end with the clip.
+- **Greedy cutting.** Lines are filled word by word without regard to sentences or phrases, and a last cue can be
+  a single short line that flashes by. One voiceover per sentence gives every sentence its own cues and the
+  cleanest breaks.
+- **A fixed line length.** 42 characters is the usual limit for comfortable reading at the bottom of a screen; in a
+  narrow, tall frame a line of that length at the default size may be wider than the picture, and a smaller
+  `size` is needed.
+
+</Background>
 
 ## See also
 

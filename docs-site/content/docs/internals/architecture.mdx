@@ -1,9 +1,178 @@
 ---
 title: "Architecture"
-description: "The Rust crates and how they fit together."
+description: "The Rust crates, how they are layered, and how a command travels from a click or a script through the engine to the document."
 ---
 
-<Planned>
-- engine, doc, geom, render, ui-egui, three, agent, mcp…
-- One engine for the app, the CLI, Python and the web
-</Planned>
+Splinx is a Cargo workspace of 27 crates in `crates/`, three applications in `apps/` and the build tool
+`xtask`. The crates are layered: each may only use crates in the layers below it, so the document model knows
+nothing of rendering, the engine nothing of the interface, and the same engine serves every front end. This page
+describes the layers, the main crates and the path a command takes.
+
+## The layers
+
+The layering is checked by `cargo xtask layers` (part of `cargo xtask ci`) against a table in
+`xtask/src/layers.rs`. Nothing below layer 6 may depend on egui, eframe, winit or any other UI or windowing crate.
+
+| Layer | Crates | What they are |
+|---|---|---|
+| 0 | `splinx-geom`, `splinx-color` | Geometry (anchor-based paths, transforms, conversion to Bézier paths) and colour (RGB, CMYK, Gray and Lab paints, blend modes). |
+| 1 | `splinx-doc` | The document model: artboards, layers, objects, appearance, swatches, text, animation. Pure data with serde. |
+| 2 | `splinx-pathops`, `splinx-effects`, `splinx-text`, `splinx-brush`, `splinx-trace`, `splinx-plugins` | Path booleans and offsets, live effects evaluated to geometry, fonts and text layout, brushes, image tracing, and sandboxed WebAssembly plug-ins. |
+| 3 | `splinx-render`, `splinx-format`, `splinx-svg`, `splinx-pdf`, `splinx-eps`, `splinx-cad`, `splinx-metafile` | The renderer (document to pixels) and the file formats: native `.splinx`, SVG, PDF, EPS, DXF, EMF and WMF. |
+| 4 | `splinx-tools` | The tools as state machines: pointer events in, commands and overlays out. |
+| 5 | `splinx-engine` | Sessions, documents, history, selection and the command registry. |
+| 6 | `splinx-ui-egui`, `splinx-mcp`, `splinx-agent` | The interface, the MCP server, and the client that runs coding agents for the Agent panel. |
+| any | `splinx-three`, `splinx-splat`, `splinx-sim`, `splinx-voice` | Standalone crates with no workspace dependencies: 3D solids and the ray tracer, Gaussian splats, simulations, and voice input and output. |
+| 7 | `splinx`, `splinx-cli`, `splinx-web` (in `apps/`), `splinx-gpu`, `xtask` | The desktop app, the command line and the browser build; the GPU back end (`crates/gpu`), which only the applications use; and the build tool. |
+
+`splinx-testkit` holds fixtures, generators and assertions for tests; other crates use it only as a
+dev-dependency.
+
+## The document model
+
+`splinx-doc` defines a document as a tree of nodes behind `Arc` pointers. An edit goes through
+`Document::node_mut`, which copies only the nodes on the path from the root to the edited node and shares
+everything else with the previous version. Keeping the previous `Document` value is therefore a cheap undo
+snapshot, and an unchanged node keeps its address from one version to the next, which the renderer uses to cache
+per-object work (see [Rendering](/docs/internals/rendering)).
+
+Coordinates are points (1/72 inch) with y pointing down. A path is a list of subpaths of anchors with absolute
+handle positions; rendering and the geometry algorithms convert it to Bézier paths. Live objects (shapes,
+equations, graphs, connectors, blends, envelopes, repeats) keep the parameters they are made from next to their
+geometry, which is why they stay editable after saving. The model is saved without loss by `splinx-format`
+([File format](/docs/reference/file-format)).
+
+## Commands and the engine
+
+`splinx-engine` is the one place where documents change. Every user-visible action is a command in
+`crates/engine/src/cmd/`: an id (`object.group`, `shape.rectangle`), a label, a menu path, a default shortcut, a
+description of its parameters, an `enabled` check and a `run` function. Commands that only concern the interface
+(views, windows, panels) live in `crates/ui-egui/src/menus.rs` as `UI_COMMANDS`.
+
+<Steps>
+<Step>
+A front end calls `Session::execute(id, params)`: a menu item, a shortcut, the command palette, a script line,
+a control-channel request or an MCP tool call all end here.
+</Step>
+<Step>
+The engine checks that the command is enabled, runs it on the active document (or the one the request names),
+and records the document before the change as an undo step, with the command and its parameters in the journal.
+</Step>
+<Step>
+The result comes back as JSON (new ids, measurements, warnings), and the next frame draws the new document.
+</Step>
+</Steps>
+
+Tools never change the document themselves. A drag emits `Begin` (snapshot the document), a series of
+`Preview` commands applied on top of that snapshot, and `Commit`, which keeps the last preview as one undo step
+and one journal entry. A gesture is therefore just a sequence of commands: it can be replayed by the control
+channel and tested without a window.
+
+Every entry point runs inside `splinx_engine::guard`: if a bug panics, the document and selection are rolled
+back to their state before the command and the caller gets an internal error instead of a crash.
+
+## Front ends
+
+- **The desktop app** (`apps/splinx`) runs `SplinxApp` from `splinx-ui-egui` in an eframe window: menus, panels,
+  the tool dock and the canvas. With `--control <port>` it also serves the
+  [control protocol](/docs/automate/control-protocol), JSON lines on a loopback port.
+- **The browser build** (`apps/splinx-web`) runs the same `SplinxApp` through eframe's web runner, with WebGPU or
+  WebGL2. It has no control server, since a browser cannot listen on a socket.
+- **The command line** (`apps/splinx-cli`) hosts a headless engine: `serve` speaks the control protocol on stdio or
+  a port, `run` and `convert` are batch jobs, `mcp` runs the MCP server, and `perf` and `bench` measure speed.
+- **The MCP server** (`splinx-mcp`) exposes the engine as MCP tools, resources and prompts over stdio. It forwards
+  to a running app through the control channel, or hosts a headless session itself
+  ([MCP tools](/docs/reference/mcp-tools)).
+- **The Python package** (`clients/python/splinx`) is not part of the app: it sends commands over the control
+  protocol to `splinx-cli serve` or to a running app, and adds the drawing API and the packs on top
+  ([Python API](/docs/reference/python-api)).
+
+Because all of them share the engine, a feature is written once as a command and becomes available everywhere at
+the same time, including in the generated [command reference](/docs/reference/commands).
+
+## Where to find things
+
+| To change | Look in |
+|---|---|
+| A command's behaviour | `crates/engine/src/cmd/<area>.rs` |
+| A tool | `crates/tools/src/` |
+| A panel or dialog | `crates/ui-egui/src/panels/`, `crates/ui-egui/src/dialogs/` |
+| Drawing on the canvas or in raster exports | `crates/render/src/` |
+| An import or export format | `crates/engine/src/cmd/fileio/` and the format's crate |
+| Live effects | `crates/effects/src/` |
+| 3D solids and the ray tracer | `crates/three/src/`, `crates/gpu/src/` |
+| The MCP server | `crates/mcp/src/` |
+| The control channel's methods | `crates/ui-egui/src/control.rs` |
+
+## Background
+
+<Background>
+
+Three ideas carry most of the design: documents are persistent trees, every change is a named command, and a
+gesture is a sequence of commands on a snapshot. This section explains why each was chosen and what it costs.
+
+### Persistent documents
+
+A document is a tree whose children are held by shared pointers (`Arc<Node>`). To change a node, the engine walks
+from the root down to it and, at each step, asks for the node mutably with `Arc::make_mut`: if no other version
+holds the node, it is changed in place; if one does, it is copied first, and the copy points to the same children
+as the original. After an edit, the new version therefore consists of copies of the nodes on the path from the
+root to the edited node, and shares everything else with the version before.
+
+<Figure file="bg-path-copying" caption="One edit to object e. The root, e's layer and e are copied (orange); the new version reaches every other node through the same pointers as the old one (dashed blue). The old root still describes the document exactly as it was." />
+
+Three features fall out of this without code of their own:
+
+- **Undo** keeps the previous root. A step costs the copied path, not a copy of the document.
+- **Caching** in the renderer keys per-object work by a node's address, which stays the same exactly as long as
+  the object does not change ([Rendering](/docs/internals/rendering)).
+- **Comparing** two versions can start with their roots: the same root pointer means the same document, which
+  is how the Agent panel tells at once which documents a turn left alone.
+
+The cost of one edit is the copied path. Copying a node copies its list of child pointers, so an edit to an object
+in a layer of $n$ objects copies $n$ pointers, plus the object itself:
+
+$$
+\text{cost} \approx \sum_{v \in \text{path}} \big(\text{size of } v + \text{children of } v\big).
+$$
+
+This is small for ordinary documents. For a layer of a hundred thousand objects edited many times in a row,
+a script's [batch](/docs/automate/control-protocol) runs in a transaction: the version before it is kept once, and
+after the first copy every later call finds the nodes held by one version only and changes them in place.
+
+### Commands as the only way in
+
+Every change goes through `Session::execute`, which records the document before the change, the command's id and
+its parameters. A menu item, a shortcut, a script line, a control-channel request and an MCP tool call all reach
+the same function, so they are all undoable, all in the journal, and all behave identically. The cost is a little
+ceremony: a feature must be written as a command with declared parameters before any front end can offer it, and
+in return it is reachable from all of them at once.
+
+Every entry point runs inside a guard. If a command panics, the guard catches it, the document and the selection
+are put back as they were before the command, and the caller gets an internal error. Because the previous version
+is just a pointer, this rollback costs nothing.
+
+### Gestures on a snapshot
+
+A drag, a rotation or a pen stroke changes the document continuously, but must end as one undo step. Tools
+therefore never edit the document. A gesture is three kinds of actions:
+
+1. **Begin** keeps the document $D_0$ as it is.
+2. **Preview** applies the gesture's command, with the parameters the pointer gives now, to $D_0$ itself, and shows
+   the result in place of the previous preview.
+3. **Commit** keeps the last preview as one undo step and one journal entry, from $D_0$ to the result.
+
+<Figure file="bg-gesture-previews" caption="A drag as the engine sees it. Each preview applies the command with the current pointer parameters to the snapshot D0, not to the previous preview, and replaces it; Commit keeps the last one, so the whole drag is a single step from D0." />
+
+Applying every preview to $D_0$, rather than to the preview before it, means rounding and snapping never
+accumulate over a long drag: the result depends only on the gesture's parameters when it ends. Since
+a gesture is just a command with changing parameters, the control channel can replay it, and tests can run it
+without a window.
+
+</Background>
+
+## See also
+
+- [Rendering and the GPU](/docs/internals/rendering): how the document becomes pixels.
+- [Development](/docs/internals/development): building, testing and the rules for changes.
+- [Commands](/docs/reference/commands): every command, generated from the engine.

@@ -1,6 +1,7 @@
 {
   "title": "Under the hood",
   "pages": [
+    "index",
     "architecture",
     "rendering",
     "performance",

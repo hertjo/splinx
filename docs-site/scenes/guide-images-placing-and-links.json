@@ -1,7 +1,7 @@
 {
   "size": [
     1000,
-    640
+    760
   ],
   "fps": 30,
   "setup": [
@@ -37,6 +37,9 @@
     ]
   ],
   "steps": [
+    {
+      "wait": 0.6
+    },
     {
       "click": "Search commands, tools and panels\u2026"
     },

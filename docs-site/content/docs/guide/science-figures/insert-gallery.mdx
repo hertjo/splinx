@@ -13,6 +13,9 @@ pieces**: save a styled legend or an annotation block once, and use it in every 
 
 ## The built-in pieces
 
+The built-in pieces fall into four categories: annotations, mathematical drawings, layout pieces and diagrams.
+Each is drawn in units of the document's label size, so it matches the text of the figure it goes into.
+
 | Category | Pieces |
 |---|---|
 | Annotate | label, arrow, labelled arrow, callout, brace, highlight box, numbered marker, scale bar |
@@ -95,6 +98,9 @@ them up or share them like any document.
 
 ## Commands
 
+The gallery is also available as commands, for scripts and automation. They take and return plain values, so a
+script can list the pieces, place one, or save a selection and place it again.
+
 | Command | Does |
 |---|---|
 | `insert.list {}` | the built-in pieces: `[{id, name, category, keywords}]` |
@@ -104,47 +110,73 @@ them up or share them like any document.
 | `insert.item {path, x?, y?}` | places one of yours, at its saved size → `{ids, path}` |
 | `insert.delete {path}` | removes one of yours |
 
-## See also
-
-- Command reference: [insert](/docs/reference/commands/insert).
-- Python: [`splinx.annotate`](/docs/python/core/annotate) for braces, underlines and highlights in figure scripts,
-  and [`splinx.draw`](/docs/python/core/draw) (`sx.legend`).
-- [Templates and looks](/docs/guide/science-figures/templates-and-looks) for whole figures to start from.
+## Background
 
 <Background>
 
-## Background
+The gallery's pieces are built by code, not stored as drawings: each is drawn at the moment you insert it, in units
+of the document's label size, and moved into place in one step. Your own pieces take the other route, through copy
+and paste. This section explains both.
 
 ### Pieces that fit the document
 
 A label on a poster and a label in a two-column paper figure need different sizes. Every document has a
-**label size** $u$ (in points, set in the document's settings), and each piece is drawn in units of it: a box is a
-few $u$ wide, its text is $u$ tall, and its lines are
+**label size** $u$ (in points), and each piece is drawn in units of it: its text is $u$ tall, a flowchart box with
+$c$ characters is $(0.55\,c + 2.4)\,u$ wide and $2.6\,u$ tall, a connector's label is $0.85\,u$, a scale bar is $6\,u$
+long, and its lines are
 
 $$
 w = \max(0.11\,u,\; 0.5\ \text{pt})
 $$
 
 wide. The factor $0.11$ keeps a stroke about as heavy as the strokes of the letters next to it; the floor of half
-a point keeps hairlines visible in print. Change the label size and every piece you insert afterwards matches it.
+a point keeps hairlines visible in print.
+
+A document made from a paper preset takes the label size its venue uses: 8 pt for a one-column figure, 9 pt across
+the text width, 11 pt on a 16 : 9 slide, 28 pt on an A0 poster. Any other document starts from its first
+artboard's shorter side $s$,
+
+$$
+u = 0.55\,\sqrt{s}, \quad \text{kept between 6 and 72 pt and rounded to half a point,}
+$$
+
+so a Letter page gets 13.5 pt and a 1920 × 1080 frame 18 pt. The square root is a compromise: text has to grow
+with the page to stay legible from the distance the page is seen at, but not in proportion, or a poster's labels
+would be as crowded as a column figure's. The label size can be changed in the document's settings; every piece you
+insert afterwards matches it, and the pieces already placed keep their size.
+
+<Figure file="bg-label-size" caption="The label size a document starts with, against the shorter side of its first artboard. The blue steps are the rule for pages without a venue, the square root rounded to half a point; the orange dots are the sizes the paper presets set instead, slightly above the rule for papers and slides." />
 
 ### Landing in the middle
 
 A piece is drawn around its own origin, then moved so the centre of its bounding box $c$ lands on the point you
-asked for, $p$ (the centre of the view when you click):
+asked for, $p$: the centre of the view when you click it in the gallery, or the first artboard's centre when the
+`insert.item` command is given no position.
 
 $$
 \Delta = p - c, \qquad \text{every part moves by } \Delta .
 $$
 
-All of that happens inside one transaction, which is why one undo removes the whole piece.
+All of that happens inside one transaction, which is why one undo removes the whole piece. The new parts are drawn
+in front whatever drawing mode is active, grouped (for most pieces with several parts), and selected.
 
 ### Your pieces are copy and paste, kept on disk
 
-Saving a selection is a **copy** whose clipboard is written into a small document of its own, with a page fitted
-around the art and a margin. Placing it reads that document, copies everything in it and **pastes in place** into
-yours, then moves it by $\Delta$ as above. Because it reuses copy and paste, everything copy and paste already
-carries comes along: images, symbols, patterns, swatches, graphic and text styles. Your own clipboard is set
-aside before and put back after, so it is never changed.
+Saving a selection is a **copy** whose clipboard is pasted into a small document of its own, with a page fitted
+around the art and a margin of 8 pt, and the current label size noted. Placing it reads that document, copies
+everything in it and **pastes in place** into yours, then moves it by $\Delta$ as above. Because it reuses copy and
+paste, everything copy and paste already carries comes along: images, symbols, patterns, swatches, graphic and text
+styles. Your own clipboard is set aside before and put back after, so it is never changed.
+
+Unlike the built-in pieces, your own are placed at the size they were saved, not redrawn for the current label
+size: they are drawings rather than code. A piece saved from a column figure therefore looks small on a poster;
+scale it after placing it, or keep one version per format.
 
 </Background>
+
+## See also
+
+- Command reference: [insert](/docs/reference/commands/insert).
+- Python: [`splinx.annotate`](/docs/python/core/annotate) for braces, underlines and highlights in figure scripts,
+  and [`splinx.draw`](/docs/python/core/draw) (`sx.legend`).
+- [Templates and looks](/docs/guide/science-figures/templates-and-looks) for whole figures to start from.

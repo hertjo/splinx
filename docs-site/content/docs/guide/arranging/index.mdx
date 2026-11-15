@@ -8,8 +8,9 @@ icon: sx-align
 
 Arranging is everything between drawing an object and finishing a figure: selecting the right objects, moving and
 rotating them to exact values, lining them up and spacing them evenly, organising them in layers and groups, and
-laying out the pages (artboards) they print on. Each page shows the feature in the app and from Python; the
-**Background** explains the geometry of transforms and of perspective.
+laying out the pages (artboards) they print on. Each page shows the feature in the app and from Python;
+[Transforming](/docs/guide/arranging/transforming) ends with a **Background** on the geometry of transforms, and
+[Perspective drawing](/docs/guide/3d/perspective) with one on perspective.
 
 <Clip name="guide-arranging-transforming" caption="A petal rotated by 30° with a copy, then Transform Again." />
 
@@ -22,80 +23,3 @@ laying out the pages (artboards) they print on. Each page shows the feature in t
   <Card title="Layers and groups" href="/docs/guide/arranging/layers">Layers, sublayers, groups</Card>
   <Card title="Artboards, guides and grids" href="/docs/guide/arranging/artboards">Artboards for figures, slides and pages</Card>
 </Cards>
-
-<Background>
-
-## Background
-
-### Affine transforms: one matrix for all of them
-
-Moving, rotating, scaling, reflecting and shearing are all **affine** maps: they send straight lines to straight lines
-and keep parallel lines parallel. Each maps a point $(x, y)$ to
-
-$$
-x' = a\,x + c\,y + e, \qquad y' = b\,x + d\,y + f ,
-$$
-
-six numbers that Splinx writes as `[a, b, c, d, e, f]` (the `matrix` of `object.transform`). With a third coordinate
-fixed at 1, the map becomes a single $3 \times 3$ matrix product:
-
-$$
-\begin{pmatrix} x' \\ y' \\ 1 \end{pmatrix} =
-\begin{pmatrix} a & c & e \\ b & d & f \\ 0 & 0 & 1 \end{pmatrix}
-\begin{pmatrix} x \\ y \\ 1 \end{pmatrix} .
-$$
-
-Document coordinates have $y$ pointing down, so a rotation by $\theta$ counter-clockwise on screen, a scaling, a
-horizontal shear by a factor $k$ and a move by $(t_x, t_y)$ are
-
-$$
-R_\theta = \begin{pmatrix} \cos\theta & \sin\theta & 0 \\ -\sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{pmatrix}, \quad
-S = \begin{pmatrix} s_x & 0 & 0 \\ 0 & s_y & 0 \\ 0 & 0 & 1 \end{pmatrix}, \quad
-H_k = \begin{pmatrix} 1 & k & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix}, \quad
-T = \begin{pmatrix} 1 & 0 & t_x \\ 0 & 1 & t_y \\ 0 & 0 & 1 \end{pmatrix} .
-$$
-
-A reflection is a scaling with one factor $-1$. Applying one transform after another multiplies their matrices, so
-any sequence collapses into one matrix. A rotation about a reference point $\mathbf{p}$ rather than the origin is
-three steps, move $\mathbf{p}$ to the origin, rotate, move back:
-
-$$
-M = T(\mathbf{p})\, R_\theta\, T(-\mathbf{p}) .
-$$
-
-**Transform Again** applies the same $M$ once more, so $n$ repeats with copies produce the points $M\mathbf{x}$,
-$M^2\mathbf{x}$, …, $M^n\mathbf{x}$: twelve petals from one, with $\theta = 30^\circ$, close the circle because
-$M^{12}$ is the identity.
-
-The determinant $ad - bc$ is the factor by which areas change; a negative determinant means the transform includes a
-reflection. Because a Bézier curve is a weighted average of its control points with weights that add up to 1,
-transforming the control points transforms the whole curve exactly: no geometry is resampled.
-
-### Perspective grids: the projective map
-
-Perspective does not keep parallel lines parallel: the edges of a box recede towards **vanishing points**. The map
-from a flat plane (the side of the box, in its own coordinates) to the page is a **homography**, a $3 \times 3$
-matrix $H$ whose bottom row is no longer $(0, 0, 1)$, followed by a division:
-
-$$
-\begin{pmatrix} u \\ v \\ w \end{pmatrix} = H \begin{pmatrix} x \\ y \\ 1 \end{pmatrix}, \qquad
-(x', y') = \left( \frac{u}{w}, \frac{v}{w} \right) .
-$$
-
-The division by $w$ is what makes distant things smaller. A family of parallel lines in the plane has a direction
-$(d_x, d_y)$; written as $(d_x, d_y, 0)$, a point "at infinity", it maps to $H (d_x, d_y, 0)^\top$, which is an
-ordinary point of the page whenever its third coordinate is not zero. That point is the family's vanishing point,
-and every line of the family passes through it. One-, two- and three-point perspective differ in how many of the
-grid's principal directions have a finite vanishing point.
-
-$H$ is fixed up to a common factor, so it has eight degrees of freedom and is determined by where four points of the
-plane land on the page: the corners of the grid's plane you see on screen. Moving or scaling art **on** a plane is an
-affine map $A$ in the plane's own coordinates; on the page it becomes
-
-$$
-H\, A\, H^{-1} ,
-$$
-
-which is why an object dragged along a plane shrinks as it moves towards the vanishing point.
-
-</Background>

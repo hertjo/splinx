@@ -1,0 +1,124 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 90,
+    "y": 60,
+    "width": 300,
+    "height": 180,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ],
+  [
+   "object.mesh.create",
+   {
+    "rows": 2,
+    "cols": 2
+   }
+  ],
+  [
+   "object.mesh.setPointColor",
+   {
+    "id": 2,
+    "index": 0,
+    "color": "#1f2a5c"
+   }
+  ],
+  [
+   "object.mesh.setPointColor",
+   {
+    "id": 2,
+    "index": 4,
+    "color": "#F08C00"
+   }
+  ],
+  [
+   "object.mesh.setPointColor",
+   {
+    "id": 2,
+    "index": 8,
+    "color": "#12B886"
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.2
+  },
+  {
+   "click": [
+    154,
+    573
+   ]
+  },
+  {
+   "click": "Mesh Tool"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": {
+    "doc": [
+     165,
+     100
+    ]
+   }
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      240,
+      150
+     ]
+    },
+    {
+     "doc": [
+      285,
+      170
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    640,
+    140
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

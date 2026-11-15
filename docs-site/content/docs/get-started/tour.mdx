@@ -1,13 +1,115 @@
 ---
 title: "A tour of the window"
-description: "The canvas, the tool dock, the panels, the command palette and the agent."
+description: "The parts of the Studio window by name: the top bar, the canvas, the tool dock and the contextual task bar, the panel dock, the status bar, the command palette and the Agent panel."
 ---
 
-<Clip name="get-started-tour" />
+The documentation names the parts of the window as the app labels them. This page shows where each one is in
+**Studio**, the default workspace, which keeps the canvas large for figures and slides: the menus wait behind one
+button, the tools float in a dock under the canvas and the panels share one column at the right. The
+[Classic](/docs/guide/workspace/studio-and-classic) workspace arranges the same parts as a menu bar, a tool column
+and panel icons.
 
-<Planned>
-- Home, documents and tabs
-- The tool dock and the contextual task bar
-- Inspector, Layers, Insert and Script panels
-- The command palette (⇧⌘/) and the agent
-</Planned>
+<Clip name="get-started-tour" caption="The tool dock, the Layers and Insert tabs and back to the Inspector, and the command palette searching for align." />
+
+## The top bar
+
+From left to right:
+
+| Part | What it does |
+|---|---|
+| Splinx mark | **Home**: the start screen with templates, recent files and blank sizes ([Home and templates](/docs/get-started/home-and-templates)) |
+| ≡ button | the menus: Splinx, File, Edit, Object, Type, Select, Effect, View, Window and Help |
+| document name | the active document; a dot after it while it has unsaved changes |
+| search field | **Search commands, tools and panels…**: the command palette (<Kbd>⇧⌘/</Kbd>) |
+| workspace name | **Switch workspace**: Studio, Classic and the others, and your own |
+| theme button | **Theme**: follows the system, or light, or dark; each click moves to the next |
+
+With more than one document open, a strip of tabs under the top bar shows them all;
+<Click><Ui kind="menu">Window</Ui><Ui>Next Document</Ui></Click> (<Kbd>⌥⌘→</Kbd>) and **Previous Document**
+(<Kbd>⌥⌘←</Kbd>) move between them.
+
+## The canvas
+
+The artboard is the page: its size is the figure's size, and an export holds what is on it. Around it lies the
+pasteboard, for pieces you are not using yet.
+
+- Zoom with <Kbd>⌘=</Kbd> and <Kbd>⌘-</Kbd>, fit the artboard with <Kbd>⌘0</Kbd>, show it at actual size with
+  <Kbd>⌘1</Kbd>.
+- Hold <Kbd>Space</Kbd> and drag to move the view.
+
+## The tool dock and the contextual task bar
+
+The **tool dock** floats along the bottom of the canvas. A small triangle at a button's corner marks a group with
+more tools: click the button to open its flyout and click the tool's name in it. Single keys choose tools without
+the dock: <Kbd>V</Kbd> Selection, <Kbd>A</Kbd> Direct Selection, <Kbd>P</Kbd> Pen, <Kbd>M</Kbd> Rectangle,
+<Kbd>T</Kbd> Type. The two squares at the end of the dock are the fill and stroke of the next object.
+
+When something is selected, the **contextual task bar** appears beside it with the next likely steps for that
+kind of object: for text **Label Size**, **Create Outlines** and **Duplicate**; for several shapes
+**Auto-layout**, **Group**, **Align** and **Unite**; for a group **Ungroup** and **Isolate**. Every bar ends with
+**Ask** (the agent, about the selection), the fill, a lock and a menu. Hide it with
+<Click><Ui kind="menu">Window</Ui><Ui>Contextual Task Bar</Ui></Click>.
+
+## The panel dock
+
+The column at the right holds four tabs:
+
+<Steps>
+<Step>
+<Click><Ui kind="tab">Inspector</Ui></Click> follows the selection. With nothing selected it shows the
+document: units, **Document Setup**, **Edit Artboards**, rulers, guides and snapping. With an object selected, its
+transform, type, appearance (fill, stroke, opacity, effects) and the actions that suit it.
+</Step>
+<Step>
+<Click><Ui kind="tab">Layers</Ui></Click> lists the layers and every object in them, to show, hide, lock and
+reorder.
+</Step>
+<Step>
+<Click><Ui kind="tab" icon="sx-new-item">Insert</Ui></Click> is the gallery of ready-made pieces: labels, arrows,
+braces, scale bars, legends, panel grids, diagrams, and your own
+([The Insert gallery](/docs/guide/science-figures/insert-gallery)).
+</Step>
+<Step>
+<Click><Ui kind="tab">Script</Ui></Click> holds a Python script that draws into the document, with its parameters,
+timeline and output ([The Script panel](/docs/automate/script-panel)).
+</Step>
+</Steps>
+
+Every other panel (Swatches, Gradient, Align, Character, 3D and Materials, …) opens from the **Window** menu or
+the command palette and floats over the canvas.
+
+## The status bar
+
+Along the bottom: the zoom, the artboard navigation (first, previous, the artboard's number, next, last), the
+current tool with what its clicks and drags do, and the pointer's position in the document.
+
+## The command palette
+
+Every menu item, tool, panel and command can be found by name.
+
+<Steps>
+<Step>
+Click the search field, **Search commands, tools and panels…**, or press <Kbd>⇧⌘/</Kbd>.
+</Step>
+<Step>
+Type part of a name: `align`. The list shows matching commands with their menu path, tools and panels.
+</Step>
+<Step>
+Press <Kbd>↩</Kbd> to run the first entry or click another; <Kbd>Esc</Kbd> closes the palette.
+</Step>
+</Steps>
+
+[The command palette](/docs/guide/workspace/command-palette) describes the search in detail.
+
+## The agent
+
+The Agent panel is a chat with a coding agent that reads the document and, after you approve each change, edits it.
+Open it with <Click><Ui kind="menu">Window</Ui><Ui>Agent</Ui></Click> (<Kbd>⌘E</Kbd>), with **Ask** on the
+contextual task bar, or by typing a request into the composer on the Home screen. [The agent](/docs/agent)
+section covers it.
+
+## See also
+
+- [Studio and Classic](/docs/guide/workspace/studio-and-classic), [Keyboard shortcuts](/docs/guide/workspace/shortcuts).
+- Command reference: [view](/docs/reference/commands/view), [tool](/docs/reference/commands/tool).
+- Python: [the client](/docs/python/core/client), to drive the same window from a script.

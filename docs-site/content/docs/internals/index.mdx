@@ -1,16 +1,35 @@
 ---
 title: "Under the hood"
-description: "How Splinx is built: the Rust crates, rendering, performance and releases."
+description: "How Splinx is built: the Rust crates and how they fit, how the canvas is drawn, how speed is measured, and how to build, test and release it."
 ---
 
-For contributors: the design of the engine and the rules that keep it fast.
+Splinx is one Rust engine with several front ends: the desktop app, the browser build, the command line, the MCP
+server and the Python package all run the same commands on the same document model. This section is for
+contributors: how the code is divided, how a document becomes pixels, how performance is measured and kept, and
+how to build, test and release the app.
 
 ## In this section
 
 <Cards>
-  <Card title="Architecture" href="/docs/internals/architecture">The Rust crates and how they fit together.</Card>
-  <Card title="Rendering and the GPU" href="/docs/internals/rendering">How the canvas is drawn, fast.</Card>
-  <Card title="Performance" href="/docs/internals/performance">Never lagging: how it is measured and kept.</Card>
-  <Card title="Development" href="/docs/internals/development">Building and testing Splinx.</Card>
-  <Card title="Releasing" href="/docs/internals/releasing">How a release is made.</Card>
+  <Card title="Architecture" href="/docs/internals/architecture">The Rust crates, their layers, and the path from a click to a saved file.</Card>
+  <Card title="Rendering and the GPU" href="/docs/internals/rendering">How the canvas is drawn on the CPU, composited on the GPU, and ray traced on either.</Card>
+  <Card title="Performance" href="/docs/internals/performance">The budgets, the benchmarks that check them, and the rules that keep the app from lagging.</Card>
+  <Card title="Development" href="/docs/internals/development">Building from source, running the tests, and the rules every change follows.</Card>
+  <Card title="Releasing" href="/docs/internals/releasing">Versioning, the release workflow, packaging and signing for each platform.</Card>
 </Cards>
+
+## Principles
+
+A handful of rules shape the whole code base; the pages of this section come back to them.
+
+- **Everything is a command.** Every action a user can take is a command with a stable id and JSON parameters,
+  run by the engine. Menus, shortcuts, tools, scripts, the control channel and the MCP server all go through the
+  same entry point, so anything that can be clicked can also be scripted, replayed and tested.
+- **The UI is thin.** Panels read the engine's state and act through commands; nothing below the interface layer
+  depends on a windowing or UI library, so the engine runs headless and in the browser unchanged.
+- **Never crash.** Shipped code returns errors instead of panicking: files, pasted data and protocol messages are
+  untrusted input, and a crash would lose the user's unsaved work.
+- **Never lag.** The canvas never waits for a slow frame: heavy documents render in the background while the last
+  frame is shown moved to the new view, and every expensive step has a measured budget.
+- **One code base for every platform.** macOS, Windows, Linux and the web build share the code; platform-specific
+  parts are small and isolated.

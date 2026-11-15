@@ -1,0 +1,169 @@
+---
+title: "Checking a figure"
+description: "Find overlapping labels, text running off the page, lines through labels and labels half over shapes from the figure script, without looking at the picture."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A label that collides with a curve or runs off the edge is easy to miss on screen and obvious in print. Splinx can
+check a figure for these faults from the figure script alone. While a script draws, it records the box of every
+label, every stroked line and every filled shape, with the script line that drew it, and `sx.check()` turns that
+record into short messages. Every example in this guide passes the check.
+
+## Run the check
+
+The check runs inside the figure, after everything is drawn, and returns a list of messages; an empty list means
+nothing was found. In the Script panel the messages appear under **Output**, each with links to the lines that
+drew the items.
+
+<Steps>
+<Step>
+Open the script in the Script panel: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Open Script…</Ui></Click>.
+</Step>
+<Step>
+Add `for m in sx.check(): print(m)` as the last line inside the `with sx.doc(…)` block, and run the script with
+<Click><Ui icon="play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Click a line name in **Output**, such as `fig.py:10`, to put the editor on that line, and fix it.
+</Step>
+</Steps>
+
+`sx.single(name, W, H, draw, check=True)` and `sx.frames(…, check=True)` run the check for you; for an animation,
+each distinct issue is printed once with the frames it occurs in.
+
+## What it finds
+
+The check reports six kinds of fault, each with the script lines that drew the items involved. This figure has
+four of them: the legend sits on a grid line and touches a label, the label lies on a curve, and the axis title runs
+past the right edge.
+
+```python
+with sx.doc("decay", 300, 180):
+    p = sx.Plot(40, 20, 240, 130, xlim=(0, 10), ylim=(0, 1.05))
+    p.frame(xt="auto", yt="auto", grid="y", xl="time (s)")
+    for tau, col in [(1, "#3B5BDB"), (3, "#E8590C")]:
+        p.line(t, np.exp(-t / tau), col=col, w=1.2)
+    sx.legend([(r"$\tau = 1$ s", "#3B5BDB", "line"), (r"$\tau = 3$ s", "#E8590C", "line")], 60, 60)
+    p.text(r"$e^{-t/\tau}$", 0.8, 0.62, size=8)
+    for m in sx.check():
+        print(m)
+```
+
+```text
+overlap: text '$\tau = 3$ s' and '$e^{-t/\tau}$' overlap by 0.5 pt (fig.py:10; fig.py:11)
+off-canvas: text 'time (s)' runs past the right edge by 9.8 pt (fig.py:7)
+crossed: text '$\tau = 1$ s' is crossed by a line (fig.py:10; line fig.py:7)
+crossed: text '$e^{-t/\tau}$' is crossed by a line (fig.py:11; line fig.py:9)
+```
+
+| Message | Meaning |
+|---|---|
+| `overlap` | two labels overlap |
+| `off-canvas` | a label or an image runs past an edge of the page |
+| `crossed` | a stroked line or curve passes through a label |
+| `covered` | a label lies partly over a filled shape or an image |
+| `tiny` | a label is smaller than `min_pt` at the size the figure is shown (`scale`) |
+| `empty` | nothing was drawn |
+
+## Fix what it finds
+
+Most faults have a standard fix, and the examples of this guide use all of them. Each keeps the data in view and
+the labels readable.
+
+- Move a legend out of the data, into a row above the plot: `sx.legend(…, row=True)`.
+- Where a legend or label must sit inside the plot, put it on a plate: `sx.backdrop(fn)` before drawing it, or
+  `bg="#FFFFFF"` on a single label. Lines and shapes drawn before the plate lie under it and are not reported.
+- Centre the axis title under the axis instead of at its end.
+
+<PyExample file="science-figures-check" title="The same figure, fixed" alt="Two exponential decays in blue and orange, the legend in a row above the plot, the label x of t equals e to the minus t over tau on a white plate between the curves, and the axis title Time (s) centred below" />
+
+A figure that will be shown smaller than its size, such as a panel shrunk into a slide, is checked at that size:
+`sx.check(scale=0.6)` reports labels that would be smaller than $4.5$ pt as shown. When a report names something
+you have looked at and is right, such as lone-pair dots that touch their atom's letter by convention, a comment
+`# lint-ok: reason` in the script records why.
+
+## Background
+
+<Background>
+
+The check never looks at pixels. Everything it needs is recorded as the figure is drawn, as geometry, and every
+test is a few comparisons of boxes and segments. This section explains what is recorded, the test behind each
+kind of message, and what the approach cannot see.
+
+### Testing geometry instead of pixels
+
+Each label is recorded as its box, from the LaTeX or font metrics; each stroked line as its polylines; each filled
+shape and each image as its bounding box. Every item also keeps the script line that drew it, for the message, and
+its place in the drawing order. When something is drawn through a camera or a transform, the recorded boxes and
+lines are moved with it, and label sizes scaled, so the check sees them where they show.
+
+The tests compare these records pairwise, with a tolerance $\tau = 0.3$ pt that keeps touching from counting as
+overlapping:
+
+- **overlap**: two label boxes intersect by more than $\tau$ in both directions;
+- **off-canvas**: a label or image box runs more than $\tau$ past an edge of the page;
+- **tiny**: a label's size times the display `scale` is below `min_pt`, $4.5$ pt by default;
+- **crossed** and **covered**, below.
+
+### Lines through labels
+
+A line crosses a label when one of its segments meets the label's box shrunk by $\tau$. A whole polyline is first
+compared with the box by its extent, which rules out most lines at once. For the rest there are two cases: either a
+point of the polyline lies in the box, or a segment crosses one of the box's four edges with both its ends
+outside. Two segments $ab$ and $cd$ cross when each separates the ends of the other, which the signs of the
+orientations
+
+$$
+o(p, q, r) = (q_x - p_x)(r_y - p_y) - (q_y - p_y)(r_x - p_x)
+$$
+
+decide: $o(a, b, c)\,o(a, b, d) < 0$ and $o(c, d, a)\,o(c, d, b) < 0$. The orientation is twice the signed area of
+the triangle $pqr$; its sign says on which side of the line through $p$ and $q$ the point $r$ lies. All segments of
+a line are tested against an edge at once, as arrays.
+
+<Figure file="bg-check-crossing" caption="Left: a label's box and four lines tested with the check's own function. Line 1 has a point inside the box and line 2 crosses it with every point outside; both are reported. Line 3 passes just outside the corner and line 4 stops short; both pass. The dashed box is the box shrunk by the tolerance, exaggerated here. Right: the orientation test. The edge cd crosses ab because c and d lie on opposite sides of ab, as the two shaded triangles of opposite orientation show, and a and b lie on opposite sides of cd." />
+
+Because the test uses the segments of the recorded polyline, a curve is tested at the resolution it was drawn
+with, which is the resolution the reader sees.
+
+### Labels half over shapes
+
+A label partly over a filled shape is reported when the overlap covers a fraction
+
+$$
+\phi = \frac{|B_\text{label} \cap B_\text{shape}|}{|B_\text{label}|}
+$$
+
+of the label's box with $0.08 < \phi < 0.92$. The two thresholds encode intent. A label wholly inside a shape is
+that shape's label, written on purpose in its box or on its plate. A label barely touching one is not covered in
+any sense a reader would notice. Only a label half on and half off a shape reads badly, with part of it on one
+background and part on another.
+
+<Figure file="bg-check-covered" caption="Three labels against one filled shape, each with its box dashed and the covered fraction of the box. A label touching the edge and a label wholly inside pass; the label half over the edge is reported." />
+
+### Drawing order
+
+The order of drawing counts. A shape that holds a label's box whole and is drawn before it, such as a backdrop, a
+legend plate or a graph's vertex, sits between the label and everything drawn earlier. Lines and shapes drawn
+before that shape are therefore hidden from the label, and not reported. The same holds for a label given its own
+backing with `bg=`: it covers whatever was drawn before it. A shape drawn by the label's own call, such as the
+lone pairs round an atom symbol, is part of the label and never reported against it.
+
+#### Limits
+
+- **Boxes, not ink.** A filled shape counts as its bounding box. A label beside a circle, inside the box's corner
+  but off the circle, is reported as covered; draw such shapes as polygons near labels, or move the label.
+- **Lines, not fills.** Only stroked lines are tested for crossing. The outline of a filled shape through a label is
+  seen only through the shape's box, by the covered test.
+- **Colour is not seen.** A light label on a light fill passes, though it may be hard to read. Contrast needs a
+  look at the picture.
+- **Pairwise cost.** Label pairs are compared all against all, $O(n^2)$ in the number of labels, which stays
+  quick for the few hundred labels of a figure.
+
+</Background>
+
+## See also
+
+- Python: [`splinx.check`](/docs/python/core/check) and [`sx.backdrop`](/docs/python/core/annotate).
+- [The Script panel](/docs/automate/script-panel) for running scripts and reading their output.

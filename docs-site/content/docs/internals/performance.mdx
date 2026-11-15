@@ -1,9 +1,91 @@
 ---
 title: "Performance"
-description: "Never lagging: how it is measured and kept."
+description: "How speed is measured and kept: the performance budgets, the benchmarks that check them, and the rules for new features."
 ---
 
-<Planned>
-- Benchmarks
-- Rules for new features
-</Planned>
+Splinx must never lag: a stroke follows the pointer, a pan follows the hand, and a large document opens in
+moments. That is kept by design (the canvas never waits for a slow frame) and by measurement: a set of budgets on
+a large synthetic document, benchmarks for the renderer, the GPU, splats and scripts, and live timings in the app.
+This page lists them and the rules a change that touches speed follows.
+
+## The budgets
+
+`splinx-cli perf` builds a document of 50,000 mixed paths (stroked ellipses, translucent rectangles and stroked
+stars on a 1600 × 1200 pt page), times each step as the median of several runs, and fails when one exceeds its
+budget:
+
+| Step | Budget |
+|---|---|
+| Render the whole page at 2880 × 1800 pixels | 100 ms |
+| Render again after a pan (the background refresh) | 100 ms |
+| Render at 400% zoom, 2880 × 1800 pixels | 16 ms |
+| Hit test, per click | 2 ms |
+| Save as `.splinx` | 300 ms |
+| Open the `.splinx` | 300 ms |
+| Export SVG | 500 ms |
+| Pathfinder Unite of 1,000 paths | 150 ms |
+
+The full-page budgets are for the background refresh: while panning or zooming, the canvas shows the last frame
+moved to the new view and never waits for these renders ([Rendering](/docs/internals/rendering)). Zoomed in,
+culling leaves few objects, so that render must fit in one frame at 60 frames a second.
+
+<Steps>
+<Step>
+Build the release command line: `cargo build --release -p splinx-cli`.
+</Step>
+<Step>
+Run the budgets on an idle machine: `target/release/splinx-cli perf` (or `--paths N` for another document size).
+</Step>
+<Step>
+Read the table: each row shows the measured time, the budget and `ok` or `OVER`. The report starts with the core
+count and the load average; when the load is above three quarters of the cores it warns that the timings are
+noise and does not fail.
+</Step>
+</Steps>
+
+Run it before and after any change to the renderer, the file format or the geometry code, and compare.
+
+## Benchmarks
+
+| What | Command | Measures |
+|---|---|---|
+| A real file | `splinx-cli bench FILE [--size WxH] [--iters N]` | Milliseconds per frame rendering the file fitted to the size (default 2880 × 1800), warm, multithreaded and single-threaded. |
+| The renderer alone | `cargo run --release -p splinx-render --example bench [N]` | Render times on a synthetic document of N paths (default 20,000). |
+| The GPU path tracer | `cargo run --release -p splinx-gpu --example bench` | Time per path sample with the ray tracing hardware and with the software walk, against the CPU. |
+| Gaussian splats | `cargo test -p splinx-splat --release --test perf -- --ignored --nocapture` | Renderer throughput on a synthetic scene of a million splats. |
+| Script frames | `python clients/python/benchmarks/frame_bench.py [script.py] [--count N]` | Per-frame cost of animation scripts on a headless engine: Python time, total and 95th percentile, bytes sent. |
+| Batched requests | `python clients/python/benchmarks/batch_bench.py` | Batches creating thousands of paths, and a live animation frame that clears and redraws them. |
+| One script | `python -m splinx profile script.py --count 60` | Where a script's frame time goes. |
+
+`$SPLINX_CLI` picks the engine binary the Python benchmarks use (default: `target/release/splinx-cli`).
+
+## Timings in the app
+
+The status bar shows the last canvas render, the time the interface took and the frame rate
+(`render … ms · ui … ms · … fps`) when the quiet layout does not hide it. The control channel's `ui.inspect`
+returns the same numbers as `perf`, with the graphics adapter in use, so a script can watch them while it drives
+the app.
+
+## Rules for new features
+
+- **Measure first.** Run the budgets and the relevant benchmark before and after, on an idle machine. A change
+  keeps every budget; a feature that is slow by nature gets a benchmark of its own.
+- **Nothing slow on the UI thread.** Work that can take longer than a frame runs on a worker and reports back:
+  the canvas render for heavy documents, LaTeX typesetting (on two worker threads, never inside a frame), background
+  save and export, ray-traced refinement. The interface shows the previous state until the result arrives.
+- **Cache by identity.** Per-object work is cached against the object's `Arc` address, which stays the same as
+  long as the object does not change. New per-object work should use the same scheme instead of recomputing every
+  frame.
+- **Draw only what is visible.** Cull by painted bounds; render progressively when a result can improve over
+  several frames.
+- **Bound everything.** Counts, sizes and allocations that come from a file or a parameter are capped, which keeps
+  both speed and memory predictable on hostile or simply very large input.
+- **Go native where it wins.** Heavy per-frame work in scripts runs in a long-lived native helper with a numpy
+  fallback ([Native](/docs/python/core/native)); the GPU path tracer is used where it is faster and the CPU stays
+  the reference.
+
+## See also
+
+- [Rendering and the GPU](/docs/internals/rendering): the canvas pipeline these budgets measure.
+- [Development](/docs/internals/development): building and running the tests.
+- [Preferences](/docs/reference/preferences#performance): Render Threads, History States and the graphics processor.

@@ -69,6 +69,104 @@ breaks the pair, so the two sides can point in different directions.
 segment of the selected paths, and <Ui>Remove Anchor Points</Ui> in the same menu removes the selected ones without
 opening the path.
 
+## Background
+
+<Background>
+
+The anchors and handles the Pen places are the control points of cubic Bézier curves. This section gives the
+formula for one segment, shows why a handle sets the direction in which the curve leaves its anchor, how a segment
+is split when an anchor is added, and how the Curvature tool finds handles for the points you click.
+
+### Bézier curves
+
+A curved segment in Splinx is a **cubic Bézier curve**. It is fixed by four points: the two anchors
+$\mathbf{P}_0$ and $\mathbf{P}_3$ it connects, and the ends of their handles, $\mathbf{P}_1$ and $\mathbf{P}_2$. As
+the parameter $t$ runs from 0 to 1, the curve traces
+
+$$
+\mathbf{B}(t) = (1-t)^3\,\mathbf{P}_0 + 3(1-t)^2 t\,\mathbf{P}_1 + 3(1-t)\,t^2\,\mathbf{P}_2 + t^3\,\mathbf{P}_3 .
+$$
+
+The four weights are non-negative and add up to 1, so every point of the curve is a weighted average of the four
+control points and the curve never leaves their convex hull. At $t = 0$ only $\mathbf{P}_0$ has weight, at $t = 1$
+only $\mathbf{P}_3$: the curve starts and ends on the anchors, and passes near, but not through, the handle ends.
+
+<Figure file="bg-bezier-cubic" caption="Left, a segment inside the convex hull (shaded) of its four control points; the dashed lines are the handles. Right, the four weights as the parameter runs from 0 to 1: they never go negative, always add up to 1, and only the first or the last is non-zero at the ends." />
+
+Differentiating gives the direction the curve leaves its anchors:
+
+$$
+\mathbf{B}'(0) = 3\,(\mathbf{P}_1 - \mathbf{P}_0), \qquad \mathbf{B}'(1) = 3\,(\mathbf{P}_3 - \mathbf{P}_2) .
+$$
+
+So a handle is the curve's tangent at the anchor: its direction is where the curve heads, its length how far the
+curve keeps that heading before turning. A **smooth** anchor keeps its two handles on one line through it, so the
+tangents of the segments on either side point the same way and the path has no kink there; a **corner** anchor lets
+them differ.
+
+<Figure file="bg-pen-handle-length" caption="The same two anchors with their handles pointing the same way, at three lengths. Every curve leaves its anchors in the handle's direction; the longer the handle, the longer the curve holds that heading and the fuller the arc." />
+
+### Adding an anchor without changing the curve
+
+Clicking a segment with the Pen, or **Add Anchor Points** (which splits every segment at $t = \tfrac12$), cuts one
+cubic into two that together trace exactly the same curve. The cut uses **de Casteljau's construction**: three
+rounds of linear interpolation at the cutting parameter $t$,
+
+$$
+\mathbf{Q}_i = (1-t)\,\mathbf{P}_i + t\,\mathbf{P}_{i+1}, \qquad
+\mathbf{R}_i = (1-t)\,\mathbf{Q}_i + t\,\mathbf{Q}_{i+1}, \qquad
+\mathbf{B}(t) = (1-t)\,\mathbf{R}_0 + t\,\mathbf{R}_1 .
+$$
+
+The last point is the curve's point at $t$, and the points met on the way are the control points of the two
+halves: $\mathbf{P}_0, \mathbf{Q}_0, \mathbf{R}_0, \mathbf{B}(t)$ on the left and
+$\mathbf{B}(t), \mathbf{R}_1, \mathbf{Q}_2, \mathbf{P}_3$ on the right. In path terms, the new anchor sits at
+$\mathbf{B}(t)$ with handles $\mathbf{R}_0$ and $\mathbf{R}_1$, and the handles of the two old anchors shorten to
+$\mathbf{Q}_0$ and $\mathbf{Q}_2$. Because $\mathbf{R}_0$, $\mathbf{B}(t)$ and $\mathbf{R}_1$ lie on one line, the new
+anchor is smooth. A straight segment is split at the point $(1-t)\,\mathbf{P}_0 + t\,\mathbf{P}_3$ and gets a corner
+anchor with no handles, so it stays a line.
+
+<Figure file="bg-pen-decasteljau" caption="Splitting a segment at t = 0.4. The grey lines are the three rounds of interpolation; the blue and the orange half are the two new segments, and they meet at the new anchor with handles on one line, so the curve is unchanged." />
+
+### The Curvature tool's handles
+
+The Curvature tool asks only for the points the curve passes through and works out the handles itself. Each
+clicked point $\mathbf{p}_i$ between two others becomes a smooth anchor whose handles are parallel to the chord
+joining its neighbours, each a sixth of that chord long:
+
+$$
+\mathbf{h}^{\text{in}}_i = \mathbf{p}_i - \tfrac16\,(\mathbf{p}_{i+1} - \mathbf{p}_{i-1}), \qquad
+\mathbf{h}^{\text{out}}_i = \mathbf{p}_i + \tfrac16\,(\mathbf{p}_{i+1} - \mathbf{p}_{i-1}) .
+$$
+
+This is the uniform **Catmull–Rom spline** written in Bézier form. Its tangent at $\mathbf{p}_i$ is half the chord,
+$\tfrac12(\mathbf{p}_{i+1} - \mathbf{p}_{i-1})$, and by the derivative above a handle is a third of the tangent,
+which gives the factor $\tfrac16$. The two end points of an open path, and points switched to corners, get no
+handles, so the curve leaves them straight towards its next handle. Every segment depends on four clicked points
+only, the two it joins and one on each side, so moving a point reshapes the two segments either side of it and the
+two beyond them, and nothing else.
+
+<Figure file="bg-pen-catmull-rom" caption="Points placed with the Curvature tool and the handles it computes. The handles at each smooth point run parallel to the dashed chord between its neighbours, a sixth of the chord long on each side; the end points and the point switched to a corner (squares) have none." />
+
+### Trade-offs
+
+- **Smooth means the same direction, not the same curvature.** A smooth anchor lines its handles up, so the
+  tangent turns continuously, but the two handles may have different lengths and the curvature can jump at the
+  anchor. Highlights and reflections on a shape show such jumps; handles of similar length on both sides keep them
+  small.
+- **Cubics cannot draw a circle exactly.** A circle is drawn as four cubics that miss the true circle by less than
+  three hundredths of a percent of its radius (see the Background of [Shapes](/docs/guide/drawing/shapes)).
+- **Uneven spacing overshoots.** The Curvature tool's handles grow with the distance between a point's neighbours.
+  When a point sits very close to one neighbour and far from the other, its long handle can carry the short segment
+  past where you meant it to go, even into a small loop. Spacing points more evenly, or making that point a corner,
+  avoids it.
+- **Splitting is exact, joining is not.** Any segment can be split without changing its shape. Removing an anchor
+  goes the other way: Splinx samples the two segments either side, 16 points each, and fits one cubic with the
+  same end directions by least squares, searching for the parameter at which it passes the removed point. Two
+  halves of one cubic come back as that cubic; any other pair changes shape slightly.
+
+</Background>
+
 ## See also
 
 - [Path commands](/docs/reference/commands/path) (`path.create`, `path.curvature`, `path.convertAnchor`, `path.insertAnchor`)

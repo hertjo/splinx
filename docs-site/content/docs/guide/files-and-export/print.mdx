@@ -1,6 +1,6 @@
 ---
 title: "Print"
-description: "Printing a figure or poster: print setup, scaling and tiling, printer's marks and bleed, separations, and checking transparency before it is flattened."
+description: "Printing a figure or poster: print setup, scaling and tiling, printer's marks and bleed, separations, checking transparency before it is flattened, and packaging a document with its linked files and fonts."
 ---
 
 The Print dialog lays the document out on paper and sends it to a printer, or writes the job as a print-ready
@@ -100,6 +100,87 @@ PostScript: overlapping see-through art is cut into opaque pieces, and some area
 rasterise or outline before you print; <Click><Ui kind="menu">Edit</Ui><Ui>Transparency Flattener Presets…</Ui></Click>
 manages the presets (High, Medium and Low Resolution, and your own). The print dialog's
 <Click><Ui kind="option">Advanced</Ui></Click> page chooses the preset and how overprints print.
+
+## Package a document with its files
+
+A document that links images, or uses fonts the recipient may not have, is incomplete on its own. **Package** copies
+the saved document into a new folder together with its linked files and the fonts its type uses, and writes a
+report listing them, so a print shop or a co-author receives everything the document needs in one place.
+
+<Steps>
+<Step>
+Save the document; Package asks to save it first if needed.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui>Package…</Ui></Click> (<Kbd>⌥⇧⌘P</Kbd>).
+</Step>
+<Step>
+Set the <Click><Ui kind="field">Location</Ui></Click> (<Click><Ui kind="button">Choose…</Ui></Click>) and the
+<Click><Ui kind="field">Folder Name</Ui></Click>.
+</Step>
+<Step>
+Under **Options** choose what to collect: **Copy Links**, **Collect Links in a Separate Folder** (a `Links`
+folder), **Relink Linked Files to the Document** (the packaged copy points to the copied files), **Copy Fonts Used
+in the Document** (a `Fonts` folder) and **Create Report**. Click <Click><Ui kind="button">Package</Ui></Click>.
+</Step>
+</Steps>
+
+The open document is not changed. Fonts whose licence does not allow embedding are not copied, and the report and the
+final message name any linked file that could not be found.
+
+<PyExample file="files-and-export-package" title="A figure with a linked scan, packaged" />
+
+`file.package {folder, name, copyLinks, linksFolder, relink, copyFonts, report}` does the same from a script and
+returns the files it wrote, the number of links and fonts copied, and the missing links and skipped fonts.
+
+## Background
+
+<Background>
+
+A printed page is larger than the artboard: it carries the bleed and the printer's marks around it. This section
+gives the sizes of the boxes that make up such a page and where each mark goes.
+
+### Page boxes, marks and bleed
+
+Each artboard of a printed or exported PDF becomes one page with three nested boxes. The **trim box** is the
+artboard, where the sheet will be cut; the **bleed box** grows it by the bleed $b$ on each side; the **media box**,
+the page itself, grows it by the band the printer's marks need. Roman trim marks start at the offset $o$ (6 pt
+by default) from the trim box, but never inside the bleed, and are $\ell = 18$ pt long, so for a $w \times h$
+artboard
+
+$$
+\text{bleed box} = (w + 2b) \times (h + 2b), \qquad
+\text{media box} = (w + 2d) \times (h + 2d), \quad d = \max(o, b) + \ell + s ,
+$$
+
+where $s$ is the marks' stroke weight and $b$ the largest of the four bleeds. Page information adds $1.6 \times 7 =
+11.2$ pt below the bottom band for its line of 7 pt type: the file's name, the artboard and the time of the export.
+Art that reaches into the bleed is kept, and everything is clipped to the bleed box.
+
+<Figure file="bg-page-boxes" caption="Left, a printed page: the trim box, the bleed box (dashed) and the media box, with trim marks at the corners and art running into the bleed. Right, the top-left corner enlarged: each mark starts at the larger of the offset and the bleed and is a fixed length long, which sets the width of the band." />
+
+Starting the marks outside the bleed matters: a mark inside the bleed would print on the art that runs past the
+cut, and a slightly misaligned cut would leave a stub of it on the finished page. **Japanese** trim marks instead
+draw two lines at each corner, one at the trim edge and one at the bleed edge (3 mm when there is no bleed), with a
+cross at the middle of each side, so the cutter can see both edges; their band starts at the bleed, so for them
+$d = b + \ell + s$.
+
+### What the band holds
+
+All marks except the colour bars are stroked in **Registration**, a colour that prints on every ink's plate, so
+the printer can check that the plates line up.
+
+- **Registration targets** sit at the middle of each side, centred in the band at $\max(o, b) + \ell/2$ from the
+  trim box: two rings of radius $\ell/3$ and $\ell/6$ with a cross $\ell$ wide through them. When the plates are
+  aligned, the target prints as one sharp black figure; a misaligned plate shows as a coloured fringe.
+- **Colour bars** run along the top band in 10 pt patches. Left of the top target come the solid process inks,
+  cyan, magenta, yellow and black, their overprints in pairs and all three, and then the document's spot inks;
+  right of it come black tints from 10 % to 100 %. Patches that do not fit between the trim corner and the target
+  are left out, so a narrow page shows fewer of them.
+
+<Figure file="bg-print-marks-band" caption="The top band of a printed page with every mark on, drawn from the exporter's own constants: the trim marks at the corners outside the bleed, the registration target at the middle of the band, solid inks and overprints to its left and the tint ramp to its right." />
+
+</Background>
 
 ## See also
 

@@ -1,0 +1,66 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.6
+    },
+    {
+      "move": [
+        450,
+        300
+      ]
+    },
+    {
+      "key": "Cmd+Alt+Shift+K"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": "Search"
+    },
+    {
+      "type": "rect"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "click": [
+        628,
+        272
+      ]
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "key": "Shift+J"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "move": [
+        720,
+        520
+      ]
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

@@ -8,7 +8,7 @@ A talk can be given from the app in two ways: a built deck from the Deck view, o
 a presenter remote, and play their animations live instead of as still pages. The same sources also build the
 files you hand out or upload: the presentation PDF, a handout, a web deck and a video.
 
-<Clip name="guide-decks-presenting" caption="Present from the Deck view, two presses through the animation slide, Esc to leave." />
+<Clip name="guide-decks-presenting" caption="Present from the Deck view: → goes to the animation slide, which plays to its first stop, → again plays on to the next stop, Esc leaves." />
 
 ## Present a deck
 
@@ -58,11 +58,13 @@ Type a slide's number, then <Kbd>↩</Kbd>, to go to it. <Kbd>B</Kbd> blanks the
 </Step>
 </Steps>
 
-<PyExample file="decks-presenting" title="Three slides of the heat kernel, presented live or written as a video" />
+<PyExample file="decks-presenting" title="A three-slide talk on the heat kernel, exported as a video" />
 
-`sx.slide` begins a slide; when the script is presented each one waits for a press. `a.mp4()` renders the same
-timeline to a video, and `a.beamer(...)` (or `sx.deck.add_animation`) puts it into a deck with one overlay per
-slide.
+Each `sx.slide(...)` call starts a slide: here a title, an equation and a plot whose curve spreads as time runs.
+Presented with <Kbd>F5</Kbd>, the talk stops at the start of every slide until you press <Kbd>→</Kbd>, then plays
+that slide's animation; the counter in the corner is ordinary text drawn per slide. `a.mp4()` renders the same
+timeline straight through to a video, `a.web(slides=True)` writes a web page that steps through it with the arrow
+keys, and `a.beamer(...)` (or `sx.deck.add_animation`) puts it into a deck with one overlay per slide.
 
 ## The files of a talk
 

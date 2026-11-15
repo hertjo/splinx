@@ -73,6 +73,46 @@ the Splinx support folder, where it shows with the built-in ones.
 
 `document.formats` lists every format with its extensions and options, and which can be read and written.
 
+## Background
+
+<Background>
+
+A save replaces a file that may hold hours of work. This section explains how Splinx makes sure the previous
+version survives a crash, a full disk or a lost connection during the save.
+
+### Saving without damaging the old file
+
+Writing a file in place overwrites it from the start: until the last byte is written, the file on disk is part
+new and part missing, and a crash in between leaves neither version. Splinx never writes over the old file.
+Every save, of a `.splinx` document as of an export, runs these steps:
+
+1. **A temporary file beside the target.** The new content goes to a hidden file in the same folder, named after
+   the target, the process and a counter, such as `.figure.splinx.4711-0.tmp`, and created fresh so it can never
+   be one that already exists. Being in the same folder keeps it on the same disk, which the last step needs.
+2. **Flush.** After the content is written, the file is flushed to the disk, so it is really stored and not only
+   held in the system's memory.
+3. **Permissions.** The temporary file takes over the permissions of the file it replaces, so a shared or
+   read-only-for-others document keeps them.
+4. **Rename.** The temporary file is renamed to the target's name. Within one disk a rename is atomic: at every
+   moment the folder holds either the complete old file or the complete new one, never a mixture.
+
+If any step fails (the content cannot be produced, the disk is full, the rename is refused), the temporary file
+is removed and the old file is left exactly as it was; the save reports the error. A target that is a symbolic
+link is resolved first, so the link keeps pointing at its file and the file it names is the one replaced.
+
+<Figure file="bg-save-atomic" caption="What the folder holds during a save. Written in place (top), the file is damaged from the moment writing starts until it ends. Written safely (bottom), the new content goes to a temporary file, is flushed, and replaces the old file in one rename; a crash at the dashed line leaves the old file intact." />
+
+### Trade-offs
+
+- **Room for two copies.** For a moment the folder holds the old file and the complete new one, so a save needs
+  free space for both.
+- **Same-disk rename.** The temporary file must be on the same disk as the target. On a network share or a synced
+  folder, the rename is as reliable as that service makes it.
+- **A new file, not the old one changed.** Because the old file is replaced rather than rewritten, anything that
+  tracks the file by its identity (some backup or sync tools) sees a new file with the same name.
+
+</Background>
+
 ## See also
 
 - Commands: [file](/docs/reference/commands/file), [document](/docs/reference/commands/document),

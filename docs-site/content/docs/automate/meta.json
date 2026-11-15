@@ -1,6 +1,7 @@
 {
   "title": "Automate",
   "pages": [
+    "index",
     "script-panel",
     "control-protocol",
     "mcp",

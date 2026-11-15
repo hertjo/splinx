@@ -73,10 +73,10 @@ s.ex("artboard.delete", index=1)
 `artboard.duplicate`
 
 ```text
-{index}
+{index, artwork?: true (copy the objects on it too, shifted with it)}
 ```
 
-copy placed right of the last artboard
+copy placed right of the last artboard → \{index, ids\}
 
 <Example title="Duplicate an artboard with its art">
 
@@ -98,7 +98,7 @@ s.ex("artboard.duplicate", index=0)
 Returns:
 
 ```json
-{"index": 1}
+{"index": 1, "ids": [4, 5]}
 ```
 
 </Example>

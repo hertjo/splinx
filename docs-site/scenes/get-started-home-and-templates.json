@@ -1,0 +1,49 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "move": "Plot"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "move": "Equation"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "move": "3D"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "click": "All templates"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "move": "Circle to sine"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "click": "Back"
+  },
+  {
+   "wait": 0.9
+  }
+ ]
+}

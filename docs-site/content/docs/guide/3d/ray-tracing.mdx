@@ -1,6 +1,6 @@
 ---
 title: Ray tracing
-description: Render any 3D solid or scene with real shadows, reflections, glass and water, as close to a photograph as Splinx gets.
+description: Render any 3D solid or scene with real shadows, reflections, glass and water, lit by a surrounding, with fog, smoke and depth of field.
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -39,22 +39,130 @@ Turning the solid restarts the refinement from a quick preview, so the canvas ne
 is left while keeping edges.
 
 
+## Light from a surrounding
+
+By default a ray-traced solid is lit by the lights of its Lighting section. An **environment** lights it instead
+from every direction at once, as a room or a sky would: matte surfaces take on its overall colour, metal and glass
+reflect it, and a bright sun in it casts sharp shadows. Metal benefits most, since a mirror is only as interesting
+as what it reflects.
+
+<Steps>
+<Step>
+With the renderer set to ray traced, pick a surrounding in the **Render** section:
+<Click><Ui kind="field">Environment</Ui><Ui kind="option">Sunset</Ui></Click> (Lights only, Studio, Sunset, Day,
+Overcast, Night).
+</Step>
+<Step>
+Turn it about the vertical axis with **Turn** (where the sun or the softboxes sit) and set its brightness with
+**Strength**.
+</Step>
+<Step>
+The environment replaces the lights, so the Lighting section is shown inactive. To add the lights on top of it, tick
+<Click><Ui kind="option">Keep lights</Ui></Click>.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-environments" title="Chrome and gold under four surroundings" />
+
+`environment={"preset": "sunset", "rotate": 30, "strength": 120}` sets the same from Python or the
+[effect commands](/docs/reference/commands/effect). `{"file": "courtyard.hdr"}` lights the scene with a 360° photograph
+in the Radiance `.hdr` format instead of a preset.
+
+## Fog and smoke
+
+Fog fills the air of a scene with a medium that scatters light. Distant objects soften, lights glow, and where
+light passes through gaps it shows as beams. Smoke is fog whose density varies through space, in wisps, a rising
+plume or low mist, and it can be held inside the solids that stand on the floor, such as a glass case.
+
+<Steps>
+<Step>
+In the **Render** section tick <Click><Ui kind="option">Fog</Ui></Click>. **Fog density** is how much light the
+fog stops across the scene; **Light rays** is how strongly it scatters light onward, which makes beams bright when
+seen towards the light.
+</Step>
+<Step>
+Shape it with <Click><Ui kind="field">Smoke</Ui><Ui kind="option">Plume</Ui></Click> (Even haze, Wisps, Plume, Low
+mist). Smoke adds **Smoke cover** (how much of the air it fills), **Smoke size** (the size of its swirls),
+**Smoke detail** (finer wisps) and **Smoke drift**.
+</Step>
+<Step>
+Tick <Click><Ui kind="option">Inside the solids</Ui></Click> to keep the fog inside the solids standing on the
+floor instead of round them.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-fog-and-smoke" title="A plume and wisps of smoke in two glass cases" />
+
+**Smoke drift** (`smokeTime`) is how far the smoke has moved, in seconds: animating it from a script, or rendering a
+[3D video](/docs/guide/animation/export-video) with the smoke drifting, makes it rise and swirl. The `fog` option
+takes the same keys as the panel: `density`, `forward`, `color`, `smoke`, `smokeCover`, `smokeScale`,
+`smokeDetail`, `smokeTime` and `inside`.
+
+## Depth of field
+
+A real lens keeps only one depth sharp and blurs what lies in front of it and behind it. Depth of field draws the
+eye to one object in a crowded scene and makes a small model read as a photograph.
+
+<Steps>
+<Step>
+In the **Render** section set <Click><Ui kind="field">Aperture</Ui></Click> above 0. The larger it is, the
+stronger the blur away from the focal plane.
+</Step>
+<Step>
+Set <Click><Ui kind="field">Focus</Ui></Click>: the depth that stays sharp, in points from the centre of the scene
+(positive values are nearer the viewer).
+</Step>
+<Step>
+Optionally set **Blades** (5 to 9, as on real lenses): out-of-focus highlights then take the shape of the iris
+instead of a disc.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-depth-of-field" title="Five balls, only the middle one in focus" />
+
+## Glass and water together
+
+Glass and water are traced as what they are: light bends where it enters and leaves, and what lies behind them is
+tinted and distorted. Where water fills a glass, the boundary between the two is treated as one surface between two
+media, so the water meets the glass as it does in a real glass instead of showing a thin layer of air. Light focused
+through glass, water or polished metal lands as bright **caustics** on the table.
+
+Water can also move. A solid that melts into water, and water poured into a scene with the `pour` option, are
+simulated in 3D with the other solids as obstacles and then traced with the rest; see
+[Water in motion](/docs/guide/3d/materials-and-lights#water-in-motion).
+
+## On the canvas and in exports
+
+A ray-traced render takes time, so the canvas and an export handle it differently.
+
+- **On the canvas** a turn or an edit is answered at once with a coarse image, which refines while the view is
+  still. An edge-aware denoiser removes the remaining grain without blurring edges.
+- **Quality** (<Click><Ui kind="field">Quality</Ui><Ui kind="option">Best</Ui></Click>: Draft, Good, Best) sets
+  how many samples the render refines to (16, 96 or 512 per pixel); **Samples** sets an exact count. Frosted glass,
+  translucent materials and dispersion need more.
+- **Exports** render to the end and carry the result as an image at the document's raster effects resolution, so a
+  PDF stays vector everywhere except in the ray-traced solids.
+- **Video**: <Click><Ui kind="button">Render Video…</Ui></Click> in the Render section, or
+  <Click><Ui kind="menu">File</Ui><Ui>Render 3D Video…</Ui></Click>, traces every frame of the page with its
+  scenes turning or its smoke drifting; see [Export video](/docs/guide/animation/export-video). From Python,
+  `splinx.three.turntable` and `render_video` do the same ([Video](/docs/python/three/three-video)).
+
+Exports render on the CPU by default, which gives the same pixels on every machine. Setting the environment variable
+`SPLINX_GPU_EXPORT=1` renders headless exports and videos on the graphics processor instead, many times faster.
+
 ## Determinism
 
 The same document gives the **same pixels** on every machine and every run: the random numbers come from a fixed,
 seeded sequence, never from the clock or the order threads finish in. An export made today matches one made next
 year.
 
-## See also
-
-- [Effect commands](/docs/reference/commands/effect): `effect.setParams` with `render`, `samples`, `denoise`, `environment`
-- [3D commands](/docs/reference/commands/threeD): material presets and 3D export
-- Python: [Live solids](/docs/python/three/three-live) (`render="raytraced"`) and [Video](/docs/python/three/three-video) for ray-traced animation
-- [Materials and lights](/docs/guide/3d/materials-and-lights), [Exporting video](/docs/guide/animation/export-video) (Render 3D Video)
+## Background
 
 <Background>
 
-## Background
+A ray-traced picture is an average: each pixel sends many random light paths into the scene and averages the light
+they bring back. This section follows one path from the eye, shows how its directions are chosen so that few
+samples go far, how it finds what it hits, how it ends, and how the grain that remains is smoothed away.
 
 ### What a pixel shows
 
@@ -94,7 +202,62 @@ $$
 $$
 
 so four times the samples halve the noise. This is why the canvas starts grainy and clears as samples
-accumulate, and why going from 64 to 256 samples is a visible but moderate improvement.
+accumulate, and why going from 64 to 256 samples is a visible but moderate improvement. **Quality** sets the
+count: 16, 96 or 512 samples per pixel for Draft, Good and Best.
+
+<Figure file="bg-rt-samples" caption="One small scene ray traced with 1, 2, 4, 16 and 128 samples per pixel, without the denoiser. The grain goes first on lit surfaces and last in the soft shadows, where only some of the shadow rays reach the light." />
+
+The random numbers are not independent draws. Each pixel takes its samples from the R2 sequence, the
+two-dimensional generalisation of the golden-ratio sequence,
+
+$$
+(u_k, v_k) = \big(s_1 + k\,a_1,\; s_2 + k\,a_2\big) \bmod 1, \qquad a_1 = 1/\rho,\; a_2 = 1/\rho^2 ,
+$$
+
+with $\rho \approx 1.3247$ the plastic number and $(s_1, s_2)$ a shift hashed from the pixel and from which random
+choice along the path is being made. Successive samples then fill the square evenly instead of clumping, which
+lowers the noise for the same count, and the shift keeps neighbouring pixels from repeating one pattern. Every
+pixel, sample and choice gives the same number on every machine, so a render is reproducible.
+
+### Choosing directions where the light is
+
+The estimator is unbiased for any density $p$, but its noise depends on $p$ a great deal: it vanishes when $p$ is
+proportional to the integrand, and is large when $p$ often picks directions that contribute little. This is
+**importance sampling**, and each material draws its directions to match its own BSDF.
+
+- **Matte** draws **cosine-weighted** directions, $p = \cos\theta / \pi$: a point is drawn evenly on the unit disc
+  and lifted straight up onto the hemisphere. The factor $\cos\theta$ of the rendering equation then cancels, and a
+  white matte surface's weight $f \cos\theta / p$ is exactly 1 for every direction.
+- **Glossy** surfaces (plastic's coat and metal) use the GGX microfacet model. A microfacet normal $\mathbf{h}$ is
+  drawn at polar angle
+  $$
+  \cos\theta_h = \sqrt{\frac{1 - u}{1 + (\alpha^2 - 1)\,u}} ,
+  $$
+  and the view is reflected about it; $\alpha = r^2$ for the roughness $r$, so a small $r$ concentrates the lobe
+  round the mirror direction. Plastic chooses the coat with probability $\min(c/2,\, 0.9)$ for coat strength $c$,
+  and the matte base otherwise; metal always chooses the coat.
+- **Glass and water** have only two possible directions, the reflected and the refracted one, and choose between
+  them with probability equal to the Fresnel reflectance (see below), so the weight is 1 either way.
+
+<Figure file="bg-rt-hemisphere" caption="Seventy-two directions drawn with the ray tracer's own formulas, seen from the side. Uniform directions spend many samples near the horizon, where the cosine makes them count for little; cosine-weighted ones gather near the normal. A glossy coat of roughness 0.5 sends them into a lobe round the mirror direction of the incoming ray (black, dashed)." />
+
+### Light from the lights
+
+A light is small, so a path that bounces at random rarely hits it. At every surface the path therefore also sends
+a **shadow ray** towards each light. A light is a distant disc of $3.5^\circ$ angular radius, and the shadow ray
+aims at a random point of it, so the shadow's edge is soft. If nothing blocks the ray, the light's contribution
+$f\,E\,\langle \mathbf{n}, \boldsymbol{\omega}_i \rangle$ is added at once.
+
+Glowing solids and an environment can be found both ways: by a shadow ray, and by a bounce that happens to hit
+them. Both estimates are kept and weighted by the **power heuristic**,
+
+$$
+w_{\text{light}} = \frac{p_{\text{light}}^2}{p_{\text{light}}^2 + p_{\text{bsdf}}^2} ,
+$$
+
+and $w_{\text{bsdf}} = 1 - w_{\text{light}}$ for the bounce: each direction is credited to the strategy that was
+more likely to find it. A small bright light is found by the shadow ray; a wide one seen in a mirror is found by
+the bounce.
 
 ### Following a path
 
@@ -106,29 +269,211 @@ $$
 \boldsymbol{\beta}_{k+1} = \boldsymbol{\beta}_k \cdot \frac{f\, \langle \mathbf{n}, \boldsymbol{\omega}_i \rangle}{p(\boldsymbol{\omega}_i)} .
 $$
 
-When the path reaches a light, the light's brightness times $\boldsymbol\beta$ is what that path contributes to
-the pixel. A steel ball reflects nearly everything, so $\boldsymbol\beta$ stays high and you see the glass ball in
-it; a dark matte surface shrinks it fast.
+Whatever the path gathers at a surface, from its shadow rays or a glowing surface it meets, is multiplied by
+$\boldsymbol\beta$ before it is added to the pixel. A steel ball reflects nearly everything, so
+$\boldsymbol\beta$ stays high and you see the glass ball in it; a dark matte surface shrinks it fast. Light a
+path gathers after a matte or glossy bounce is capped at 1.5 per channel, so that a rare path which finds a bright
+light by chance does not leave a lone white pixel that would take thousands of samples to average away.
 
 ### Ending paths: Russian roulette
 
-A path could continue indefinitely, and cutting it after a fixed number of bounces would bias the image towards
-dark. Instead, after two bounces a path continues only with probability
+A path ends when it leaves the scene, when its material absorbs it, or at the bounce limit of the quality setting:
+2, 4 or 6 bounces after the first surface for Draft, Good and Best. Passing through glass or water does not count
+against the limit (up to 24 crossings), so a ray can go in and out of a glass on any setting. Before the limit, dim paths are ended early: from the
+third surface on, a path continues only with probability
 
 $$
 q = \min\!\big(\max_c \beta_c,\; 0.95\big),
 $$
 
 and a surviving path's throughput is divided by $q$. Dim paths, which contribute little, usually stop, and the
-survivors are weighted up accordingly. The expected value is unchanged, so the result stays unbiased, while the
-computation is spent on the paths that contribute most.
+survivors are weighted up accordingly, so the expected value is unchanged. After one such step a surviving path's
+throughput is about 1 again, so at each later bounce off a matte surface of albedo $a$ it survives with probability
+about $a$: paths in a dark room end quickly, paths among white walls go on. The bounce limit itself does cut off
+the light of longer paths, a small darkening that the higher settings reduce.
+
+### Finding what a ray hits
+
+Every path segment and every shadow ray asks which triangle a ray meets first. Testing all of them would cost time
+in proportion to the triangle count, so the triangles are sorted into a **bounding volume hierarchy**: a tree of
+boxes, each holding the boxes or triangles below it. A ray that misses a box skips everything inside it.
+
+The tree is built top down. For a set of triangles, the centres are sorted into 12 bins along each axis, and each of
+the 11 cuts between bins is scored by the **surface area heuristic**,
+
+$$
+C = A_L\, N_L + A_R\, N_R ,
+$$
+
+where $A$ is the surface area of each side's box and $N$ its number of triangles. The area is proportional to the
+chance that a random ray passes through the box, so $C$ estimates the triangle tests a ray will need. The cheapest
+cut over the three axes is taken if it beats keeping the set whole ($A\,N$); leaves hold at most two triangles,
+and the tree stops at depth 64.
+
+A ray walks the tree with a stack, opening the nearer child first. Once it has hit a triangle at distance $t$, any
+box that starts beyond $t$ is skipped, so most of the scene is never looked at. Shadow rays stop at the first hit
+of any kind, since they only ask whether something is in the way. Each triangle test is the Möller–Trumbore
+intersection, which finds the distance and the barycentric coordinates of the hit in one step.
+
+<Figure file="bg-rt-bvh" caption="The hierarchy built with the ray tracer's rules over 42 triangles in three clusters, in two dimensions (the box perimeter stands in for the surface area). The ray opens only the blue boxes and tests only the orange triangles. It passes through the box round the middle cluster but misses every box inside it, so none of those triangles is tested." />
 
 ### Glass and caustics
 
 At glass and water a ray splits into a reflected and a refracted part. How much goes each way depends on the angle
 (the **Fresnel** effect: glass is a mirror at grazing angles), and the refracted ray bends by Snell's law,
-$\eta_1 \sin\theta_1 = \eta_2 \sin\theta_2$. Light focused through the glass ball onto the table makes the bright
-**caustic** next to its shadow. Caustics are hard to find by tracing from the eye, so Splinx also traces light
-from the lights into a photon map and gathers it where it lands.
+$\eta_1 \sin\theta_1 = \eta_2 \sin\theta_2$. For unpolarised light the reflected share is the mean of the two
+polarisations,
+
+$$
+F = \tfrac12\big(r_s^2 + r_p^2\big), \qquad
+r_s = \frac{\eta\cos\theta_i - \cos\theta_t}{\eta\cos\theta_i + \cos\theta_t}, \quad
+r_p = \frac{\cos\theta_i - \eta\cos\theta_t}{\cos\theta_i + \eta\cos\theta_t},
+$$
+
+with $\eta = \eta_1/\eta_2$; past the critical angle all of it is reflected. Light that travels a distance $t$
+inside a tinted body is multiplied by $e^{-\sigma_a t}$ per channel, so a thick glass is deeper in colour than a
+thin one. Dispersive glass bends red, green and blue by different amounts; where they would part by more than
+about a quarter of a degree, the path splits into three single-colour paths.
+
+<Figure file="bg-fresnel" caption="The share of light reflected by smooth glass and water, entering from air, against the angle of incidence. Head-on only about 4 and 2 per cent are reflected; towards a grazing angle the share rises to all of it." />
+
+Light focused through the glass ball onto the table makes the bright **caustic** next to its shadow. A path from
+the eye finds it only if, after passing through the glass, it happens to hit the small light, so caustics are
+traced the other way, as a **photon map**. Photons leave each light (100 000, 500 000 or 2 000 000 for the three
+quality settings), each carrying an equal share of the light's power $\Phi$; they are followed through glass,
+water and metal, and stored where they land on a matte surface. When a path from the eye reaches a matte point,
+the photons within a radius $r$ give the light focused there, weighted by a cone filter that favours the nearest:
+
+$$
+E(\mathbf{x}) = \frac{3}{\pi r^2} \sum_{\lVert \mathbf{x}_p - \mathbf{x} \rVert < r}
+  \Big(1 - \frac{\lVert \mathbf{x}_p - \mathbf{x} \rVert}{r}\Big)\, \Phi_p .
+$$
+
+The factor $3/\pi r^2$ makes the filter integrate to one. With caustics on, shadow rays treat glass and water as
+opaque, so the light that passes through them arrives only once, as photons, focus and all.
+
+<Figure file="bg-rt-caustic" caption="A glass ball held above a table, in cross-section, lit from above at 25 degrees. Photons refracted twice by Snell's law converge below the ball. The curve is the light on the table: direct light outside the shadow, and inside the shadow the photons gathered with the cone filter, a peak brighter than the direct light around it." />
+
+### Light from an environment
+
+An environment is stored as a latitude–longitude image: the direction at polar angle $\theta$ from straight up and
+azimuth $\varphi$ is the pixel at $u = \varphi / 2\pi$, $v = \theta / \pi$. Sampling directions uniformly would
+mostly miss a small bright sun, so shadow rays are drawn in proportion to the light each pixel sends, weighted by the
+area the pixel covers on the sphere:
+
+$$
+p(\theta, \varphi) \propto L_{\text{env}}(\theta, \varphi)\, \sin\theta .
+$$
+
+The factor $\sin\theta$ corrects for the image's rows near the poles covering less of the sphere than rows at the
+horizon. The draw uses two tables built once: the running total of each row's weight, and within each row the
+running total of its pixels. One random number picks a row by binary search in the first table, a second picks a
+pixel in that row, and what is left of the two numbers places the direction inside the pixel. A pixel of weight
+$w$, out of a total $W$ in a $w_{\text{img}} \times h_{\text{img}}$ image, is chosen with density
+
+$$
+p(\boldsymbol{\omega}) = \frac{w}{W} \cdot \frac{w_{\text{img}}\, h_{\text{img}}}{2\pi^2 \sin\theta}
+$$
+
+per unit solid angle, which is what the power heuristic needs. Paths that leave the scene after a bounce also pick
+up the environment, and the two estimates are combined, so neither a small sun nor a wide sky makes the image noisy.
+
+<Figure file="bg-rt-environment" caption="A small environment with a bright sky, a dark ground and a one-pixel sun, and 300 shadow-ray directions drawn two ways. Spread evenly over the sphere, none finds the sun and half are wasted on the dark ground; drawn with the ray tracer's tables, more than a quarter find the sun and the rest follow the sky." />
+
+### Fog
+
+Light crossing fog fades exponentially with the distance $s$ it travels (the Beer–Lambert law):
+
+$$
+T(s) = e^{-\sigma_t s} ,
+$$
+
+where $\sigma_t$ is the extinction coefficient. **Fog density** $d$ is the share of light stopped over the size $\ell$
+of the scene, $T(\ell) = 1 - d$, so $\sigma_t = -\ln(1 - d) / \ell$. A path crossing the fog scatters after a
+distance drawn from that same law, $s = -\ln(1 - \xi)/\sigma_t$ for a random $\xi$; if $s$ is past the next
+surface, the path reaches the surface unscattered, which happens with exactly the probability $T$. Of the light it
+stops, the fog scatters most rather than absorbing it; the direction it scatters into follows the
+Henyey–Greenstein phase function
+
+$$
+p(\cos\vartheta) = \frac{1}{4\pi}\, \frac{1 - g^2}{\left(1 + g^2 - 2g\cos\vartheta\right)^{3/2}} ,
+$$
+
+where $\vartheta$ is the angle between the old and the new direction and $g$ is **Light rays** divided by 100,
+held between $-0.95$ and $0.95$: $g = 0$ scatters evenly in all directions, and $g$ near 1 keeps light going
+forward, which makes beams bright when looking towards the light. The function can be inverted, so new directions
+are drawn from it exactly. At each scattering point a shadow ray to each light gathers the beam; for glowing solids
+the point along the ray is drawn by the angle under which it sees the light (equiangular sampling), which puts the
+samples where the scattered light is strongest. For smoke, $\sigma_t$ varies through space as fractal noise that
+drifts upwards as **Smoke drift** increases, and transmittance is found by stepping along the ray in steps of
+1/128 of the fog box's largest side.
+
+<Figure file="bg-rt-phase" caption="The Henyey–Greenstein phase function for three values of g, light arriving from the left. Each curve's distance from the centre in a direction is the share scattered that way, scaled to its own peak. At 0 the fog scatters evenly; at the default 0.3, and more at 0.7, most light keeps going forward." />
+
+### Removing the noise
+
+With few samples, the grain left in the picture is smoothed by an edge-avoiding à-trous filter. It works on the
+lighting alone: each pixel's light is first divided by the colour of the surface it shows, so the filter smooths
+the illumination and not the textures, and multiplied back afterwards. The filter runs five passes of a
+$5 \times 5$ kernel with weights $\tfrac{1}{16}(1, 4, 6, 4, 1)$ along each axis; pass $k$ spaces its taps
+$2^{k-1}$ pixels apart (1, 2, 4, 8 and 16), so the five passes together reach 62 pixels out at the cost of 25
+taps each. Every tap is weighted by how alike the two pixels are:
+
+$$
+w = k_{ij}\, \max(\mathbf{n}_p \cdot \mathbf{n}_q, 0)^{32}\,
+  \exp\!\Big(-\frac{\lvert z_p - z_q \rvert}{4\,h\,2^{k-1}}
+  - \frac{\lVert \mathbf{a}_p - \mathbf{a}_q \rVert^2}{0.02}
+  - \frac{(\ell_p - \ell_q)^2}{\sigma_\ell^2 (\ell_p + 0.05)}\Big) ,
+$$
+
+with $\mathbf{n}$ the normal, $z$ the distance, $h$ the size of a pixel, $\mathbf{a}$ the surface colour and $\ell$
+the lighting's luminance. A tap on another surface (a different normal or distance) or across a shadow edge (a
+different lighting) gets almost no weight, so edges stay sharp. $\sigma_\ell = 0.8/\sqrt{N}$ is the noise to expect
+after $N$ samples and halves with each pass. The filtered image is blended with the plain average by
+$1/(1 + N/64)$: nearly all filter at a few samples, a quarter at 192, and almost none once the render has converged.
+
+Before the filter, a pixel brighter than $1.5 + N/16$ times the median of its neighbours on the same surface is
+brought down to that, since the filter's weights would otherwise keep a lone bright pixel exactly as it is. After
+it, the colour alone (each pixel minus its grey) is averaged over a few pixels, which removes the red, green and
+blue grains of dispersive glass while every edge keeps its brightness.
+
+<Figure file="bg-rt-denoise" caption="The filter on one row of pixels, where two surfaces meet in the middle. Top, the taps of the five passes. Below, a row at 4 samples (dots), the exact lighting (dashed), the same five passes without the weights, which blur the edge (grey), and the denoiser, which keeps the edge sharp (blue). A pixel far darker than its neighbours gets little weight from them and is left as it is." />
+
+### A thin lens
+
+Without an aperture every ray starts at the eye, so everything is sharp. With an aperture of radius $R$, each ray
+starts at a random point of the lens and is aimed at the point where the pinhole ray meets the focal plane. Points on
+that plane are hit by all of these rays and stay sharp; a point at distance $\Delta$ from it, seen from a focal plane
+at distance $D$, is spread over a disc of diameter about
+
+$$
+c = \frac{2R\,\Delta}{D} ,
+$$
+
+which grows with its distance from the focal plane. With **Blades**, the lens point is drawn from a regular polygon
+instead of a disc, which gives out-of-focus highlights the polygon's shape. The lens points come from a separate
+Halton sequence (bases 2 and 3), so the blur fills in evenly and is not tied to where in the pixel the ray starts.
+
+<Figure file="bg-thin-lens" caption="The rays of one pixel leave every point of the lens and meet on the focal plane, where a point is sharp. Beyond it they spread again, so a point farther away is smeared over a disc (orange) whose diameter grows in proportion to its distance from the focal plane." />
+
+### Trade-offs
+
+- **Unbiased in principle, clamped in practice.** Capping bounced light at 1.5 and pulling down fireflies remove a
+  little of the brightest indirect light, in exchange for a clean image at a few dozen samples. Paths that only
+  passed through glass or off mirrors are not capped, so highlights keep their full brightness.
+- **A bounce limit.** Six bounces at Best is enough for almost every figure, but light that needs more, such as
+  the inside of a stack of glasses, comes out a little dark.
+- **Photons are blurred by their radius.** The cone filter trades noise for sharpness: a caustic's finest lines are
+  softened over the gather radius, and more photons (a higher quality) let it be smaller.
+- **The denoiser assumes smooth lighting.** It works well on matte and glossy surfaces at low sample counts; on fine
+  textures of light, such as caustics seen through frosted glass, it can blur detail until enough samples
+  accumulate and its share fades.
 
 </Background>
+
+## See also
+
+- [Effect commands](/docs/reference/commands/effect): `effect.setParams` with `render`, `samples`, `denoise`, `environment`
+- [3D commands](/docs/reference/commands/threeD): material presets and 3D export
+- Python: [Live solids](/docs/python/three/three-live) (`render="raytraced"`) and [Video](/docs/python/three/three-video) for ray-traced animation
+- [Materials and lights](/docs/guide/3d/materials-and-lights), [Exporting video](/docs/guide/animation/export-video) (Render 3D Video)

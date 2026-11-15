@@ -1,0 +1,246 @@
+---
+title: "Symbols"
+description: "Reusable art kept once in the document: place it as instances, edit the master so every instance updates, swap one symbol for another, or break the link."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A symbol is a piece of art stored once in the document and placed any number of times as **instances**. Each
+instance only refers to the symbol and carries its own position, size and rotation, so a figure with fifty identical
+markers, cells or molecules holds the art once. Redefine the symbol and every instance changes with it: one edit
+restyles all the receptors in a pathway diagram or all the sensors on a map. Symbols are managed in the Symbols panel.
+
+<Clip name="guide-drawing-symbols" caption="Edit Symbol turns one instance back into art; after its top point is dragged up, Redefine Symbol updates all three instances and the panel's thumbnail." />
+
+## The Symbols panel
+
+The Symbols panel lists the document's symbols as thumbnails. The highlighted one is the **current symbol**: the one
+the panel's buttons and menu commands act on, and the one the Symbol Sprayer sprays.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="spray-can">Symbols</Ui></Click>. It shares a group with the Swatches
+and Brushes panels.
+</Step>
+<Step>
+<Click><Ui kind="panel">Symbols</Ui><Ui kind="canvas">click a thumbnail</Ui></Click> to make that symbol current;
+hovering shows its name.
+</Step>
+<Step>
+For names instead of thumbnails: <Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>List View</Ui></Click>
+(<Ui>Thumbnail View</Ui> switches back).
+</Step>
+</Steps>
+
+The buttons along the foot of the panel are <Ui icon="sx-place-symbol">Place Symbol Instance</Ui>,
+<Ui icon="link-2-off">Break Link to Symbol</Ui>, <Ui icon="sx-new-item">New Symbol</Ui> and
+<Ui icon="trash-2">Delete Symbol</Ui>. The panel menu has these and the rest: <Ui>Redefine Symbol</Ui>,
+<Ui>Duplicate Symbol</Ui>, <Ui>Edit Symbol</Ui>, <Ui>Replace Symbol</Ui> and <Ui>Select All Instances</Ui>.
+
+## Turning art into a symbol
+
+Any art can become a symbol: a single path, a group, type, or several objects together. The art is stored as the
+symbol, and in its place on the page you get the symbol's first instance.
+
+<Steps>
+<Step>
+Select the art: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click or drag round it</Ui></Click>.
+</Step>
+<Step>
+Click <Click><Ui kind="panel">Symbols</Ui><Ui kind="button" icon="sx-new-item">New Symbol</Ui></Click>, or drag the art
+with the Selection tool off the canvas and drop it on the panel's list.
+</Step>
+</Steps>
+
+The new symbol becomes the current one. It is named **New Symbol**, then **New Symbol 2** and so on; to give it a
+name of your own, make it with `symbol.new` and its `name` parameter from the Script panel, Python or the agent.
+
+## Placing instances
+
+An instance shows the symbol's art at the symbol's own size until you transform it.
+
+- Make the symbol current and click <Click><Ui kind="panel">Symbols</Ui><Ui kind="button" icon="sx-place-symbol">Place Symbol Instance</Ui></Click>:
+  an instance appears at the centre of the artboard.
+- Double-click a thumbnail to place an instance the same way.
+- Drag a thumbnail from the panel onto the canvas: the instance is centred where you drop it.
+
+Instances move, scale, rotate and reflect like any object, and take their own opacity and blend mode. To find them
+all, <Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Select All Instances</Ui></Click> selects
+every instance of the current symbol.
+
+## Editing the master
+
+Editing a symbol changes every instance of it at once. You edit a copy of the art on the page, then write it back
+into the symbol.
+
+<Steps>
+<Step>
+Select one instance: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click an instance</Ui></Click>.
+</Step>
+<Step>
+Choose <Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Edit Symbol</Ui></Click>. That instance
+turns into ordinary art, selected; the other instances stay as they are for now.
+</Step>
+<Step>
+Edit the art with any tool: move anchors with the <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui>,
+recolour it, add or delete parts.
+</Step>
+<Step>
+With the edited art selected and the symbol still highlighted in the panel, choose
+<Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Redefine Symbol</Ui></Click>. The symbol takes
+the new art, every instance updates, and the edited art becomes an instance again.
+</Step>
+</Steps>
+
+**Redefine Symbol** also works without Edit Symbol: select any art, make the symbol to replace current, and choose it.
+Instances keep their position, rotation and scale relative to the symbol's size, so if the new art is twice as wide
+as the old, every instance becomes twice as wide. Because Redefine Symbol acts on the highlighted symbol, check that
+the right one is highlighted first.
+
+## Breaking the link
+
+Breaking the link turns an instance into plain art that no longer follows the symbol: for a one-off variant, or for
+software that has no symbols.
+
+<Steps>
+<Step>
+Select one or more instances.
+</Step>
+<Step>
+Click <Click><Ui kind="panel">Symbols</Ui><Ui kind="button" icon="link-2-off">Break Link to Symbol</Ui></Click>, or choose
+it from the panel menu.
+</Step>
+</Steps>
+
+Each instance is replaced by a copy of the symbol's art, transformed as the instance was and keeping its opacity and
+blend mode. Deleting a symbol with <Ui icon="trash-2">Delete Symbol</Ui> breaks the link of all its instances in the
+same way, so nothing disappears from the page.
+
+## Replacing a symbol
+
+Replacing swaps the symbol that instances show, and keeps where they are: a quick way to mark some cells as dividing,
+or to try another marker shape on a map.
+
+<Steps>
+<Step>
+Select the instances to change.
+</Step>
+<Step>
+<Click><Ui kind="panel">Symbols</Ui><Ui kind="canvas">click the new symbol's thumbnail</Ui></Click> to make it current.
+</Step>
+<Step>
+Choose <Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Replace Symbol</Ui></Click>.
+</Step>
+</Steps>
+
+Each instance keeps its position and rotation, and its size changes in proportion to the two symbols' sizes.
+<Ui>Duplicate Symbol</Ui> makes a copy of the current symbol, named with "copy" after it, to vary without touching the
+original.
+
+## Spraying symbols
+
+The <Ui kind="tool" icon="dt-symbol-sprayer">Symbol Sprayer Tool</Ui> (<Kbd>⇧S</Kbd>) sprays instances of the current
+symbol along a drag, for textures such as particles in a solution or cells in a tissue. The Symbol Shifter, Scruncher,
+Sizer, Spinner, Stainer, Screener and Styler tools then move, gather, resize, turn, tint, fade or restyle the sprayed
+instances under the brush.
+
+## From scripts and the agent
+
+Every action above is a `symbol.*` command; a symbol is addressed by its `name`, and the commands that act on
+instances take their `ids` or the selection.
+
+<PyExample file="drawing-symbols" title="Two symbols, a row of instances, two of them replaced" />
+
+| Command | Does |
+|---|---|
+| [`symbol.new`](/docs/reference/commands/symbol#symbol-new) | makes a symbol from the selection (or `ids`), optionally `name`d, and puts an instance in its place |
+| [`symbol.place`](/docs/reference/commands/symbol#symbol-place) | places an instance centred at (`x`, `y`), by default at the artboard's centre |
+| [`symbol.edit`](/docs/reference/commands/symbol#symbol-edit) | turns the selected instance into art to edit |
+| [`symbol.update`](/docs/reference/commands/symbol#symbol-update) | Redefine Symbol: replaces the symbol's art with the selection; all instances update |
+| [`symbol.breakLink`](/docs/reference/commands/symbol#symbol-breakLink) | turns instances into plain art |
+| [`symbol.replace`](/docs/reference/commands/symbol#symbol-replace) | swaps the symbol of the selected instances |
+| [`symbol.duplicate`](/docs/reference/commands/symbol#symbol-duplicate), [`symbol.delete`](/docs/reference/commands/symbol#symbol-delete) | copy a symbol; delete it (its instances become plain art, or are removed with `expandInstances: false`) |
+| [`symbol.list`](/docs/reference/commands/symbol#symbol-list) | the symbols, their sizes and instance counts, and the current symbol |
+| [`symbol.setCurrent`](/docs/reference/commands/symbol#symbol-setCurrent), [`symbol.selectInstances`](/docs/reference/commands/symbol#symbol-selectInstances) | make a symbol current; select all its instances |
+| [`symbol.spray`](/docs/reference/commands/symbol#symbol-spray), [`symbol.adjust`](/docs/reference/commands/symbol#symbol-adjust) | the Symbol Sprayer and the other symbolism tools |
+
+## Background
+
+<Background>
+
+A symbol is stored once and drawn many times, each instance through its own transform. This section shows how the
+art and the transforms are set up so that resizing, turning and redefining work without touching the art, and how
+the Symbol Sprayer spaces the instances it places.
+
+### Instances as transforms
+
+A symbol's art is stored once, scaled and moved so that its bounding box fills the square from $-10$ to $10$ pt in
+both directions, centred on the origin. Its **natural size** $(w, h)$, the size the art had, is kept beside it. An
+instance stores only the symbol's name and an affine transform $M$, and each point $\mathbf{q}$ of the stored art is
+drawn at
+
+$$
+\mathbf{p} = M\,\mathbf{q} .
+$$
+
+A new instance centred at $\mathbf{c}$ gets $M = T(\mathbf{c})\,S\!\left(\tfrac{w}{20}, \tfrac{h}{20}\right)$, a
+scaling back to the natural size followed by a translation, with $S(s_x, s_y)$ a scaling and $T(\mathbf{c})$ a
+translation. Moving, rotating or scaling the instance multiplies a further transform $A$ on the left, $M \to A\,M$; the
+art itself is never touched. Storing the art at a fixed size means every instance's matrix says directly how it
+relates to the symbol: a matrix with columns of length $w/20$ and $h/20$ is an instance at natural size.
+
+Redefining a symbol with art of natural size $(w', h')$ stores the new art in the same normalised square and updates
+every instance by multiplying on the right:
+
+$$
+M' = M\,S\!\left(\tfrac{w'}{w}, \tfrac{h'}{h}\right) .
+$$
+
+The scaling acts in the symbol's own frame, before the instance's rotation and position, so each instance keeps its
+centre and orientation and grows or shrinks by the ratio of the old and new sizes. Without it, every instance would
+squeeze the new art into the old art's proportions. Replace Symbol does the same with the natural sizes of the two
+symbols. Breaking a link applies $M$ to a copy of the art once, which gives plain paths in document coordinates.
+
+<Figure file="bg-symbol-redefine" caption="A symbol's art in its stored square (left), three instances of it under their own transforms (middle), and the same instances after the symbol is redefined with wider art (right). Each keeps its centre and its turn, and takes the new art's proportions; the dashed outlines are the old art." />
+
+### Spraying
+
+The Symbol Sprayer turns a drag into a set of instances. Each sample $\mathbf{q}_i$ of the drag is moved by a jitter
+of up to half the brush radius $\rho$ in each direction,
+
+$$
+\mathbf{c}_i = \mathbf{q}_i + \tfrac{\rho}{2}\,(\xi_1, \xi_2), \qquad \xi_1, \xi_2 \in [-1, 1] ,
+$$
+
+and an instance is placed there unless it would land closer than the minimum gap
+
+$$
+g = \max(w, h)\cdot k \cdot \max(1.15 - 0.1\,\delta,\ 0.1)
+$$
+
+to the instance placed just before it, where $k$ is the scale and $\delta$ the density from 1 to 10. Each instance's
+size varies by up to 10 % either way. The jitter values $\xi$ come from a hash of the sample's index and position
+rather than from a random generator, so spraying the same drag again gives the same set.
+
+<Figure file="bg-symbol-spray" caption="The same straight drag sprayed by Splinx at three densities. At density 1 an instance needs about its own width of space from the one before it; at density 10 almost every sample of the drag places one, and the instances overlap." />
+
+### Trade-offs
+
+- **Shared art, separate transforms.** Every instance redraws when the symbol changes, which is the point of a
+  symbol, but an instance cannot differ in shape from the others. Breaking the link makes it independent and gives up
+  the link for good.
+- **Proportions follow the symbol.** Redefining with art of other proportions changes every instance's aspect ratio.
+  An instance stretched by hand keeps its stretch on top of the new proportions, because the update multiplies on the
+  right.
+- **Spacing is checked locally.** The sprayer compares each instance only with the one placed before it, which keeps
+  it fast for long drags. Going back over the same place adds instances on top of the ones there; the Symbol Shifter
+  moves them apart afterwards.
+
+</Background>
+
+## See also
+
+- [Shapes](/docs/guide/drawing/shapes): drawing the art for a symbol
+- [Layers](/docs/guide/arranging/layers) and [Selecting](/docs/guide/arranging/selecting): finding and selecting instances
+- [Symbol commands](/docs/reference/commands/symbol) (`symbol.*`)
+- [`splinx.draw`](/docs/python/core/draw)

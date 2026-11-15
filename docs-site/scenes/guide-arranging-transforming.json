@@ -34,19 +34,46 @@
  ],
  "steps": [
   {
-   "click": "Search commands, tools and panels"
+   "click": [
+    52,
+    22
+   ]
   },
   {
-   "type": "Rotate"
+   "wait": 0.3
+  },
+  {
+   "click": [
+    80,
+    147
+   ]
+  },
+  {
+   "wait": 0.1
+  },
+  {
+   "move": [
+    300,
+    147
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": [
+    560,
+    147
+   ]
+  },
+  {
+   "wait": 0.1
+  },
+  {
+   "click": "Rotate\u2026"
   },
   {
    "wait": 0.4
-  },
-  {
-   "click": "Object \u203a Transform \u203a Rotate\u2026"
-  },
-  {
-   "wait": 0.6
   },
   {
    "type": "30"
@@ -79,7 +106,7 @@
    "key": "Cmd+D"
   },
   {
-   "wait": 0.6
+   "wait": 0.8
   }
  ]
 }

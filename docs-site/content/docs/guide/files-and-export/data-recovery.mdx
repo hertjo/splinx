@@ -67,31 +67,63 @@ setting in days, then the oldest while the rest take more than the size limit. T
 - <Click><Ui kind="menu">File</Ui><Ui>Data Recovery</Ui><Ui>Remove All Recovery Data Left Behind</Ui></Click>
   removes every copy a crash left.
 
-<Clip name="guide-files-and-export-data-recovery-2" caption="File › Data Recovery." />
+<Clip name="guide-files-and-export-data-recovery-2" caption="File › Data Recovery: Clean Up Recovery Data and Remove All Recovery Data Left Behind." />
 
 Copies of documents open in this app, and of another Splinx window that is still running, are never touched.
 
-## How the copies are kept
+## Background
 
-Each running app keeps its copies in an area of its own in the recovery folder and holds it while it runs: with
-a file lock where the folder allows one, else with a heartbeat it refreshes every minute. A copy is written for a
-document only if all three hold:
+<Background>
+
+Data Recovery has to answer two questions: when to write a copy, and, after a crash, which copies belong to an app
+that is gone. This section gives the rules for both and for the clean-up that keeps the folder small.
+
+### When a copy is written
+
+Every interval $\Delta$ (2 minutes by default), the app looks at each open document $d$ and writes a copy only if
 
 $$
 \text{dirty}(d) \;\wedge\; \text{changed since its last copy}(d) \;\wedge\; \neg\big(\text{complex}(d) \wedge \text{off for complex}\big) ,
 $$
 
-where complex means more than 20,000 objects. On launch, an area counts as left behind when its lock is free, or
-when its heartbeat is older than
+where complex means more than 20,000 objects. A document that has not changed since its last copy is skipped, so a
+long pause costs nothing, and a copy is written the way a save writes the file, safely and in the background. The
+copy is two entries in the app's area: the document itself, and a small file with its title, its original path
+and format, and when it was written.
+
+<Figure file="bg-recovery-timeline" caption="Ten minutes of work with copies every 2 minutes. Each tick is an edit; at each interval a copy is written if anything changed since the last one (filled) and skipped otherwise (ring). A crash loses only the edits since the last copy written, at most one interval of work." />
+
+The work at risk is therefore what was done since the last copy: at most one interval, plus the few seconds a
+copy takes to write. A shorter interval risks less work at the price of more frequent writes.
+
+### Telling a crashed app from a running one
+
+Each running app keeps its copies in an area of its own in the recovery folder and holds it while it runs: with
+a file lock where the folder allows one, else with a heartbeat, the current time written into the area every
+minute. A copy is removed when its document is saved, reverted or closed, so copies that remain once their app has
+quit are exactly what a crash left behind. On launch, an area counts as left behind when its lock is free, or when
+its heartbeat is older than
 
 $$
-T = \max\big(180\ \text{s},\; 3\,\Delta\big) ,
+T = \max\big(180\ \text{s},\; 3\,\Delta\big) .
 $$
 
-with $\Delta$ the interval between copies. Three missed intervals are enough to tell a crashed app from a busy one,
-and two copies of Splinx started together never both claim the same area. Clean-up then sorts the left-behind
-copies oldest first, removes those older than the day limit, and keeps removing the oldest while the total size is
-above the limit.
+A running app refreshes its heartbeat every 60 s, so it would have to miss at least three in a row to be taken for
+gone; a busy app does not, a crashed one does. While the copies of a left-behind area are restored or discarded,
+the new app holds that area, so two copies of Splinx started together never both claim it, and copies of documents
+open in another running window are never offered or removed.
+
+### Clean-up
+
+Copies whose question was never answered would otherwise pile up. Clean-up runs at launch, once the Recover
+Documents question is answered, and on request. It sorts the left-behind copies oldest first, removes those older
+than the day limit, and then keeps removing the oldest while the rest take more space than the size limit. Age
+comes first because an old copy is unlikely to be wanted; size second, so that one very large recent copy is not
+removed while many small old ones stay.
+
+<Figure file="bg-recovery-cleanup" caption="Clean-up with the default limits of 7 days and 2048 MB. The two copies older than a week go first (dashed); the rest still take 2800 MB, so the oldest of them goes too, which brings the total to 1900 MB, under the limit. The newer copies are kept." />
+
+</Background>
 
 ## See also
 

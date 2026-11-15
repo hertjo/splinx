@@ -59,6 +59,13 @@
    }
   ],
   [
+   "prefs.set",
+   {
+    "key": "recoveryFolder",
+    "value": "/tmp/sx-film-recovery"
+   }
+  ],
+  [
    "select.none",
    {}
   ]
@@ -68,6 +75,12 @@
    "wait": 0.5
   },
   {
+   "move": [
+    640,
+    40
+   ]
+  },
+  {
    "click": [
     52,
     22
@@ -75,6 +88,18 @@
   },
   {
    "wait": 0.4
+  },
+  {
+   "move": [
+    26,
+    22
+   ]
+  },
+  {
+   "move": [
+    26,
+    66
+   ]
   },
   {
    "click": "File"
@@ -92,10 +117,16 @@
    "move": "Data Recovery"
   },
   {
-   "wait": 0.3
+   "wait": 0.6
   },
   {
    "move": "Clean Up Recovery Data"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": "Remove All Recovery Data Left Behind"
   },
   {
    "wait": 1.5

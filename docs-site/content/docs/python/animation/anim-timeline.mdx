@@ -73,7 +73,7 @@ sx.Anim("animate", 300, 160, fps=12).mp4()
 One animation inside `play`, the base class of every transition.
 
 ```python
-class splinx.anim.timeline.Animation()
+class sx.Animation()
 ```
 
 Subclasses set what they take off the screen while they run
@@ -1349,7 +1349,7 @@ sx.Anim("value", 300, 160, fps=12).mp4()
 The animation `to` returns, taking the value from what it is at the start to `target`.
 
 ```python
-class splinx.anim.timeline.ValueTo(v: Value, target, ease=None, relative: bool = False)
+class sx.ValueTo(v: Value, target, ease=None, relative: bool = False)
 ```
 
 <Example title="ValueTo">
@@ -1631,7 +1631,7 @@ sx.Anim("camera", 300, 160, fps=12).mp4()
 Return the affine map (a $2 \times 3$ matrix) of a view of the drawing on a canvas of size `W` by `H`.
 
 ```python
-splinx.anim.timeline.camera_matrix(center, zoom, rotation, W, H)
+sx.camera_matrix(center, zoom, rotation, W, H)
 ```
 
 The view shows `center` at the middle of the canvas, magnified `zoom` times and turned `rotation` degrees

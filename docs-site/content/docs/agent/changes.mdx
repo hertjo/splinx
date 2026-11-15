@@ -1,12 +1,131 @@
 ---
 title: "Changes: compare, undo, redo"
-description: "The changes card under each answer"
+description: "The card under each answer that changed a document: comparing before and after with a slider, and undoing or redoing the whole turn as one step."
 ---
 
-<Clip name="agent-changes" />
+Whatever an answer did to your documents, it can be checked and taken back as a whole. When a turn changes a
+document, a **changes card** appears under the answer, naming the documents it changed, with **Compare** and
+**Undo**. A turn that ran forty commands is still one step to undo, and your own edits before and after it are
+left alone.
 
-<Planned>
-- The changes card under each answer
-- The before/after slider
-- Undoing and redoing a whole turn
-</Planned>
+## The changes card under each answer
+
+When the agent finishes a turn that changed something, the card reads **Changed Untitled-1** (or *Changed 2
+documents*). Answers that only read or explained get no card.
+
+<Clip name="agent-changes" caption="The circle recoloured by the agent, compared before and after with the slider, then undone from the card." />
+
+## Comparing before and after
+
+<Steps>
+<Step>
+Click <Click><Ui>Compare</Ui></Click> on the card. The document, as the turn found it and as it left it, fills the
+window: **Before** on the left, **After the agent** on the right.
+</Step>
+<Step>
+Drag the slider (the handle on the line between them) to wipe from one to the other:
+<Click><Ui kind="canvas">drag the handle left and right</Ui></Click>.
+</Step>
+<Step>
+Press <Kbd>Esc</Kbd> to close the comparison.
+</Step>
+</Steps>
+
+For a turn that changed several documents, the comparison shows one at a time; its title names the document.
+
+## Undoing and redoing a whole turn
+
+<Steps>
+<Step>
+Click <Click><Ui>Undo</Ui></Click> on the card. Every document the turn changed goes back to how it was before the
+turn, and the card reads **Undid the changes to Untitled-1**.
+</Step>
+<Step>
+To bring the agent's version back, click <Click><Ui>Redo</Ui></Click> on the same card, or press <Kbd>⌘Z</Kbd>:
+the card's Undo was an ordinary edit (*Undo Agent Changes*) in each document's history, so undoing it restores the
+agent's version.
+</Step>
+</Steps>
+
+Undo on the card puts the documents back to their state before the turn, including anything you edited while the
+agent was working. For a finer correction, ask the agent ("keep the colours, undo the resizing"), or use
+<Kbd>⌘Z</Kbd> on the individual edits. The card's versions are kept for as long as the chat is open; after that it
+says *those changes are no longer kept*.
+
+## From a script or the agent
+
+| Command | Does |
+|---|---|
+| `agent.changes {}` | the turns that changed something: `{changes: [{id, documents, undone}]}` |
+| `agent.compare {id, document?, on?}` | opens (or with `on: false` closes) the comparison for a turn |
+| `agent.undoTurn {id}`, `agent.redoTurn {id}` | Undo and Redo on the card |
+
+How a turn becomes one step is explained under [Turn checkpoints](/docs/agent#turn-checkpoints-one-answer-one-undo-step).
+
+## Background
+
+<Background>
+
+The changes card treats an answer as one unit, however many commands it ran. This section shows how the panel
+finds the documents a turn changed, why keeping their earlier versions costs almost nothing, and how a single undo
+step reverses them.
+
+### Turn checkpoints: one answer, one undo step
+
+A single answer may run many commands $c_1, \dots, c_k$, so the document after the turn is
+
+$$
+D' = c_k \circ \dots \circ c_1 (D).
+$$
+
+Taking that back command by command would take $k$ undo steps, and would be interleaved with anything you did
+meanwhile. Instead, before the turn starts the panel keeps a **checkpoint**: every open document $D_i$ with its id.
+
+#### Why a checkpoint is cheap
+
+A document is a persistent tree: each layer, group and object is a node held by a shared pointer. An edit does not
+change a node in place when an older version still holds it; it copies the nodes on the path from the root down to
+the one it changes, and the new version points to every other node of the old one. Keeping $D_i$ therefore costs
+one pointer, whatever the size of the document, and each command of the turn copies only as many nodes as the
+object it edits is deep.
+
+<Figure file="bg-path-copying" caption="A document before and after one object, e, is edited. The edit copies e, its layer and the root (orange); the new version shares every other node with the old one (dashed blue). The checkpoint is simply the old root, still pointing to the version the turn found." />
+
+#### Finding what changed
+
+When the turn ends, each open document is compared with its checkpoint, first by pointer and then, only where the
+pointers differ, by value:
+
+$$
+\Delta = \{\, i : D_i' \neq D_i \,\}.
+$$
+
+The pointer test settles every untouched document at once. The value test catches a turn that changed a document
+and changed it back, which leaves a new root with the same content, and so no card. If $\Delta$ is not empty, a
+changes card appears under the answer, and the checkpoint and the documents of $\Delta$ as the turn left them are
+both kept for it.
+
+#### Undo, Redo and Compare
+
+**Undo** replaces each $D_i'$ with $i \in \Delta$ by $D_i$ as one edit per document, named *Undo Agent Changes*,
+and clears the selection there. Because it is an ordinary edit, <Kbd>⌘Z</Kbd> after it brings the agent's version
+back, and **Redo** on the card puts the kept $D_i'$ back as *Redo Agent Changes*. **Compare** renders $D_i$ and
+$D_i'$ to two pictures of the same size and shows them one over the other, with the slider choosing where one
+gives way to the other.
+
+#### Trade-offs
+
+- **Whole documents, not commands.** Undo restores each document as the turn found it. Edits you made to the
+  same document after the turn are replaced as well; they are not lost, since <Kbd>⌘Z</Kbd> brings them back
+  with the agent's version, but the card cannot keep yours and drop the agent's.
+- **Open documents only.** The checkpoint covers the documents open when the turn started. A document the agent
+  opens or creates during the turn is not in it, and files it writes to disk are not tracked.
+- **Memory grows only with what changed.** Each card keeps the old and new roots, which share every unchanged
+  node, so a long chat holds roughly the nodes its turns actually edited.
+
+</Background>
+
+## See also
+
+- [The plan card](/docs/agent/plan-card), [Asking and attachments](/docs/agent/asking) (Edit, Retry, Branch)
+- Commands: [edit](/docs/reference/commands/edit) (undo and redo)

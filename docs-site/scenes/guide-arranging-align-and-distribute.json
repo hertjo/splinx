@@ -15,10 +15,10 @@
   [
    "shape.rectangle",
    {
-    "x": 50,
+    "x": 20,
     "y": 60,
-    "width": 70,
-    "height": 50,
+    "width": 50,
+    "height": 40,
     "appearance": {
      "fill": "#3B5BDB",
      "stroke": null
@@ -28,10 +28,10 @@
   [
    "shape.ellipse",
    {
-    "x": 150,
-    "y": 140,
-    "width": 60,
-    "height": 60,
+    "x": 60,
+    "y": 150,
+    "width": 50,
+    "height": 50,
     "appearance": {
      "fill": "#E8590C",
      "stroke": null
@@ -41,10 +41,10 @@
   [
    "shape.rectangle",
    {
-    "x": 250,
+    "x": 180,
     "y": 90,
-    "width": 50,
-    "height": 90,
+    "width": 36,
+    "height": 80,
     "appearance": {
      "fill": "#2B8A3E",
      "stroke": null
@@ -54,9 +54,9 @@
   [
    "shape.polygon",
    {
-    "cx": 390,
-    "cy": 200,
-    "radius": 38,
+    "cx": 238,
+    "cy": 215,
+    "radius": 26,
     "sides": 6,
     "appearance": {
      "fill": "#AE3EC9",
@@ -83,7 +83,7 @@
    ]
   },
   {
-   "wait": 0.6
+   "wait": 0.8
   },
   {
    "click": [
@@ -96,12 +96,12 @@
   },
   {
    "click": [
-    272,
-    402
+    241,
+    395
    ]
   },
   {
-   "wait": 0.8
+   "wait": 1.0
   }
  ]
 }

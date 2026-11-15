@@ -1,0 +1,158 @@
+---
+title: "Chemistry and proteins"
+description: "Reaction schemes with curly arrows, molecules as skeletal formulas and in 3D, and protein cartoons with contact maps and secondary structure, from names, SMILES and structure files."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Chemistry figures follow strict conventions: skeletal formulas with implicit carbons, curly arrows that start at a
+lone pair or a bond, colours by element, and cartoons of proteins with helices as ribbons and strands as arrows.
+The chemistry pack draws all of them from what a chemist has at hand: a molecule's name, a PubChem number, a SMILES
+string, or a structure file, so a figure never needs atoms placed by hand.
+
+To start in the app, open the **Molecule** template from the Home screen (see
+[Templates and looks](/docs/guide/science-figures/templates-and-looks)). To run the examples below, open the Script
+panel with <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, paste one,
+and click <Click><Ui icon="play">Run</Ui></Click>.
+
+## Reaction mechanisms
+
+A mechanism is a reaction scheme with curly arrows showing where the electron pairs move. `chem.textbook(name)`
+gives bundled mechanisms (S$_\mathrm{N}$2, Diels–Alder, an acid–base reaction, an esterification) with their arrows,
+lone pairs, charges and conditions; `draw(x, y, width)` places one on a single baseline at one bond length.
+
+<PyExample file="science-figures-chemistry-mechanism" title="A nucleophilic substitution (SN2) and a Diels–Alder cycloaddition, with their curly arrows" alt="Panel a: hydroxide with its lone pairs attacking bromomethane from the back, one curly arrow from the oxygen lone pair to carbon and one from the carbon–bromine bond to bromine, giving methanol and bromide with inverted configuration. Panel b: butadiene and ethylene with three curly arrows forming cyclohexene under heat" />
+
+Your own reactions are written as `chem.reaction([reactants], [products], above="…", below="…")`, with molecules by
+name or SMILES, and `chem.curly(from, to)` adds an arrow that routes outside the molecules, clear of their letters.
+Every scheme can also be animated: the bonds break and form and the product glides out (see
+[Mechanisms](/docs/python/chemistry/chem-mechanism)).
+
+## Molecules
+
+`chem.molecule("caffeine")` reads a molecule by name (bundled, cached, or from PubChem), with its 3D conformer and
+bond orders. `chem.draw(m, x, y, size, style=…)` draws it as a skeletal or structural formula in 2D, or in 3D as ball
+and stick, sticks, wireframe or space filling, from any camera; `highlight` marks chosen atoms, such as
+`m.select("N")`, and `color="cpk"` uses the conventional element colours.
+
+<PyExample file="science-figures-chemistry-molecules" title="Caffeine as a skeletal formula, in ball and stick, as sticks and space filling" alt="Four views of caffeine: a skeletal formula with nitrogens and oxygens labelled, a ball-and-stick model with grey carbons, blue nitrogens, red oxygens and white hydrogens, a stick model with the four nitrogens ringed, and a space-filling model, with the formula C8H10N4O2 in the corner" />
+
+Files open the same way: XYZ (also with several frames), SDF and MOL with bond orders, and PDB. Molecular
+surfaces, orbitals and 3D scenes of many molecules are in the [Chemistry](/docs/python/chemistry) reference.
+
+## Protein structures
+
+`chem.protein("1UBQ")` reads an entry of the Protein Data Bank (or a local mmCIF or PDB file) with its chains,
+sequence, secondary structure and ligands. `p.draw(x, y, size, camera, color=…)` draws the cartoon: the backbone as
+a smooth curve through the $C_\alpha$ atoms, helices as ribbons, strands as arrows from N to C terminus, loops as
+tubes. Coloured by secondary structure, it sits well beside plots computed from the same coordinates.
+
+<PyExample file="science-figures-chemistry-protein" title="Ubiquitin: the cartoon, its contact map and its secondary structure" alt="Left: the ubiquitin cartoon, a five-stranded blue beta sheet wrapped around an orange alpha helix, loops in grey. Right: a 76 by 76 map, below the diagonal the distances between C alpha atoms in blues, above it the contacts closer than 8 angstroms in black, a colour bar of distance, and under the map a strip of the secondary structure along the chain" />
+
+The contact map uses `P.heat` for the distances and `P.cells` for the contacts, in one window, and the strip under it
+is one rectangle per residue in the colours of the cartoon. Folding simulations, molecular dynamics trajectories
+and their plots are in the [Protein structures](/docs/python/proteins) reference.
+
+## Background
+
+<Background>
+
+The mechanisms on this page are drawn by hand, but the structures are read from files, and two things have to be
+worked out from bare coordinates: which atoms are bonded, and which parts of a protein form helices and sheets.
+This section explains the chemistry of the curly arrows and then both of those methods.
+
+### Curly arrows
+
+A curly arrow shows the movement of an electron pair: it starts at a lone pair or a bond and ends at an atom or
+between two atoms, where a new bond forms. In the S$_\mathrm{N}$2 reaction a lone pair of the hydroxide forms the
+new $\mathrm{C{-}O}$ bond while the pair of the $\mathrm{C{-}Br}$ bond leaves with bromide; the attack from the back
+inverts the carbon's configuration (the Walden inversion), as the wedges of the product show. In the Diels–Alder
+reaction three arrows move in a ring: the diene's two $\pi$ bonds and the dienophile's $\pi$ bond become two new
+$\sigma$ bonds and one $\pi$ bond in cyclohexene.
+
+### Bonds from coordinates
+
+Files that give only atom positions, such as XYZ, and PDB files without CONECT records, are given bonds by
+distance. Atoms $i$ and $j$ with covalent radii $r_i$ and $r_j$ are bonded when
+
+$$
+\lVert \mathbf x_i - \mathbf x_j \rVert < r_i + r_j + 0.4\ \text{\AA}.
+$$
+
+The covalent radii are those of Cordero and co-workers (2008): $0.76$ Å for carbon, $0.71$ Å for nitrogen,
+$0.66$ Å for oxygen, $0.31$ Å for hydrogen. The sum $r_i + r_j$ is the typical length of a single bond between the
+two elements, so the margin $d - (r_i + r_j)$ of a real bond is close to zero: a little negative for double and
+aromatic bonds, which are shorter, a little positive for a stretched one. Atoms that are not bonded but close, such
+as two hydrogens on one carbon or the 1,3 neighbours across an angle, sit at least about $0.6$ Å further out. The
+$0.4$ Å threshold lies in that gap, so it covers the spread of real bond lengths without joining atoms that are only
+close in space.
+
+<Figure file="bg-bond-margin" caption="Every pair of atoms in caffeine's 3D structure, placed by how much its distance exceeds the sum of the two covalent radii. The bonded pairs (blue) all lie within a few hundredths of an angstrom of zero, the C=O double bonds a little below; the nearest unbonded pairs start at about 0.6 angstrom. The 0.4 angstrom cut (dashed) falls in the empty gap, and the bonds it finds are exactly those the file records." />
+
+Bonds are found by comparing every pair, a block of rows of the distance matrix at a time so a large structure
+does not need the whole matrix in memory. Bond orders are not inferred: bonds found this way are all single, and
+files that record orders, such as SDF and MOL, keep theirs.
+
+### Contacts and secondary structure
+
+The contact map of a protein of $n$ residues is the $n \times n$ matrix of distances $d_{ij}$ between their
+$C_\alpha$ atoms, or its threshold $d_{ij} < 8$ Å. Its patterns read as structure: a helix is a thick band along the
+diagonal (residues $i$ and $i + 3$ or $i + 4$ in contact), parallel strands give bands parallel to it, and
+antiparallel strands bands across it.
+
+#### Hydrogen bonds
+
+Where a file does not record its secondary structure, it is assigned from backbone hydrogen bonds, as DSSP (Kabsch
+and Sander, 1983) does. The amide hydrogen is placed 1 Å from each nitrogen, opposite the previous residue's
+$\mathrm{C{=}O}$ direction, because files rarely contain hydrogens. A bond from the $\mathrm{N{-}H}$ of residue $j$
+to the $\mathrm{C{=}O}$ of residue $i$ is then given the electrostatic energy of partial charges
+$\pm 0.42e$ on C and O and $\pm 0.20e$ on N and H,
+
+$$
+E = 0.084 \cdot 332 \left(\frac{1}{r_{ON}} + \frac{1}{r_{CH}} - \frac{1}{r_{OH}} - \frac{1}{r_{CN}}\right)\ \text{kcal/mol},
+$$
+
+with distances in Å (each floored at $0.5$ Å), and counts as a hydrogen bond when $E < -0.5$ kcal/mol. The factor
+$0.084 = 0.42 \times 0.20$ is the product of the two partial charges and $332$ converts $e^2/\text{Å}$ to kcal/mol.
+The energy depends on direction as well as distance: with the hydrogen pointing straight at the oxygen, a bond
+still counts at $5$ Å, while turned $60^\circ$ away it must be closer than about $3.2$ Å. Only pairs whose
+$C_\alpha$ atoms lie within 9 Å are tried, found through a grid of 9 Å cells, so the cost grows with the length of
+the chain rather than its square.
+
+<Figure file="bg-hbond-energy" caption="The DSSP energy of an N-H to O=C pair against the nitrogen-oxygen distance, with the hydrogen pointing at the oxygen (orange) or turned by 30 and 60 degrees. Below the dashed line at -0.5 kcal/mol the pair counts as hydrogen-bonded: almost any aligned pair up to 5 angstrom does, a badly aligned one only when it is close." />
+
+#### From bonds to helices and strands
+
+The pattern of the bonds then gives the structure:
+
+- **$\alpha$ helix.** A bond from $i$ to $i + 4$ is a turn; two consecutive turns, at $i - 1$ and $i$, make residues
+  $i$ to $i + 3$ helical.
+- **$3_{10}$ helix.** The same with bonds from $i$ to $i + 3$, where no $\alpha$ helix is already assigned.
+- **$\beta$ strand.** Two residues facing each other in two strands form a bridge when the bonds on both sides
+  agree: antiparallel when $i$ and $j$ are bonded both ways, or $i - 1$ to $j + 1$ and $j - 1$ to $i + 1$; parallel
+  when $i - 1$ bonds to $j$ and $j$ to $i + 1$, or the same with $i$ and $j$ swapped. A bridge next to another of its
+  kind is a ladder, and residues in ladders are strands. A single residue between two strand residues, a small
+  bulge, counts as strand too.
+
+DSSP's $\pi$ helices, turns, bends and the longer bulge rules are left out, so the assignment can differ from
+DSSP's by a residue at the ends of an element.
+
+<Figure file="bg-hbond-map" caption="The hydrogen bonds found in ubiquitin, one dot per bond from the C=O of residue i to the N-H of residue j, coloured by the structure assigned from them (strips along the edges). The helix is a short orange line four steps off the diagonal; the strands pair up in ladders, across the diagonal for antiparallel strands and along its direction for parallel ones, here between the first and last strands." />
+
+#### Trade-offs
+
+- **A single distance rule.** Bonds by distance need no templates and work for any element, but they cannot tell a
+  double bond from a single one, and a structure with clashing atoms gains false bonds. Use a file that records its
+  bonds, such as SDF, when orders matter.
+- **Placed hydrogens.** Putting the amide hydrogen where DSSP puts it makes the assignment independent of whether the
+  file has hydrogens, at the cost of ignoring a real hydrogen's slightly different position.
+- **Ends of elements.** Without DSSP's bends and bulge rules, a helix or strand can be one residue longer or shorter
+  than DSSP reports; the file's own assignment is used whenever it has one.
+
+</Background>
+
+## See also
+
+- Python: [Chemistry](/docs/python/chemistry) (molecules, reactions, mechanisms, surfaces, orbitals) and
+  [Protein structures](/docs/python/proteins) (cartoons, folding, trajectories).
+- [Explainer videos](/docs/guide/explainer-video) to animate a mechanism or a protein with narration.

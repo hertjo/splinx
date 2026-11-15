@@ -28,7 +28,7 @@ clear both boxes. `region` may also be a function returning the box (it follows 
 A magnifying inset that draws the content of a region again, enlarged, in a window.
 
 ```python
-class splinx.anim.insets.Inset(region, window, color='#1EAAF3', fill=None, width=1.2, lines=True, shown: bool = True)
+class sx.Inset(region, window, color='#1EAAF3', fill=None, width=1.2, lines=True, shown: bool = True)
 ```
 
 The content of `region` `(x0, y0, x1, y1)` is scaled to fit the window `(x, y, w, h)` (keeping
@@ -68,7 +68,7 @@ sx.Anim("inset-class", 300, 170, fps=12).mp4()
 Return the polygon `P` of shape (n, 2) cut to the box, or an empty array.
 
 ```python
-splinx.anim.insets.clip_polygon(P, x0, y0, x1, y1)
+sx.clip_polygon(P, x0, y0, x1, y1)
 ```
 
 Sutherland–Hodgman clipping, each edge of the box applied to all points at once.

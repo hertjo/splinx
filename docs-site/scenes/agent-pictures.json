@@ -1,0 +1,84 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "click": "Ask the agent"
+    },
+    {
+      "type": "Plot the growth curves"
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 4.8
+    },
+    {
+      "move": [
+        672,
+        370
+      ]
+    },
+    {
+      "wait": 0.25
+    },
+    {
+      "click": "Place on canvas"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "move": [
+        150,
+        90
+      ]
+    },
+    {
+      "wait": 0.8
+    }
+  ]
+}

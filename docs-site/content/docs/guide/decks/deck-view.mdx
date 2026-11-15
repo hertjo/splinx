@@ -94,6 +94,82 @@ The Deck view has app commands of its own, which the panel agent and scripts dri
 | `deck.edit {}`, `deck.rebuild {}` | open the current slide's source; rebuild the PDF |
 | `deck.close {}` | closes the deck |
 
+## Background
+
+<Background>
+
+The Deck view works from the built PDF and a map of its pages. This section shows how pages are matched to frames
+and animation stops, how an animation plays between two stops, and why a rebuild redraws only the pages that
+changed.
+
+### From a deck to pages
+
+Beamer writes one PDF page per **overlay**: a frame that reveals its content in three clicks becomes three pages.
+While it compiles, the deck's theme records for every page $p$ the frame $F(p)$ it belongs to and, if the page
+shows an animation, which one, in `main.pagemap`. The Deck view reads that map, so it knows that pages 2 to 4 are
+one frame, shows "Slide 3 of 9 · 2/3" in its bar, and marks animation slides with ▶ in the strip.
+
+An animation drawn with `sx.slide` marks are **keyframes** $k_1 < k_2 < \dots < k_m$, the frame numbers where each
+of its slides ends, recorded with the frame count and rate in the animation's manifest. `Anim.beamer` writes one
+overlay per slide, and overlay $j$ shows frame $k_j$ as a vector PDF. The printed PDF and the handout therefore
+show the end of each step, never a frame from the middle of a motion. The view only plays an animation whose
+frame has exactly as many overlays as the animation has keyframes; if the two disagree, after an edit that added a
+slide but before the deck was rebuilt, the pages are shown as still pictures rather than played wrongly.
+
+<Figure file="bg-deck-overlays" caption="A deck whose second frame holds an animation of 100 frames with stops at frames 10, 40 and 100. The frame becomes three PDF pages, each showing its stop; going on to a page plays the stretch from the previous stop to its own, starting from frame 1 for the first." />
+
+### Playing between two stops
+
+When you go on to overlay $j$, the view plays the frames between the previous stop and this one at the
+animation's rate $f$ (frames per second, 30 unless the manifest says otherwise). After $\tau$ seconds it shows
+frame
+
+$$
+n(\tau) = \min\!\big(k_{j-1} + \lfloor f\,\tau \rfloor,\; k_j\big), \qquad k_0 = 1 ,
+$$
+
+and holds $k_j$ once it gets there. Until the first frame of the motion is drawn, the slide you came from stays on
+screen, so going on never flashes the end state first.
+
+The clock $\tau$ advances by the time between two screen refreshes, but by at most 250 ms at a time, so a window
+that was hidden or a machine that stalled does not jump ahead. Frames are rendered ahead of the one shown. If the
+next frame is not ready yet, the clock is held at the moment that frame is due,
+
+$$
+\tau \leftarrow \min\!\Big(\tau,\ \frac{n + 1 - k_{j-1}}{f}\Big) ,
+$$
+
+with $n$ the frame on screen, instead of skipping it, so a slow machine plays the motion more slowly but completely.
+A press while it plays jumps to $k_j$ at once; going back shows the previous page at its end, without playing.
+
+<Figure file="bg-deck-playback" caption="The frame shown against the time after the press, from the Deck view's own clock rule, for a stop from frame 10 to frame 40 at 20 frames per second. With every frame ready (blue) the motion takes 1.5 s. When frames 21 to 26 arrive late (orange), the clock waits at each one, and the motion resumes its normal pace once they are there." />
+
+### Rebuilding only what changed
+
+Saving a slide's source starts a rebuild 0.7 s after the last save, so several saves in a row build once. When the
+new PDF arrives, each page $p$ gets a fingerprint
+
+$$
+h_p = H\big(\text{content stream of } p,\ \text{the images and forms it draws}\big),
+$$
+
+a hash of the drawing instructions and of the resources they use, followed four levels deep into forms that draw
+other forms. Only pages with $h_p^{\text{new}} \neq h_p^{\text{old}}$ are rasterised again; the others keep their
+pictures, and the slide you are on stays on screen. Editing one frame of a sixty-page lecture therefore redraws one
+page.
+
+### Trade-offs
+
+- **Stops are vector pages, motion is frames.** The PDF holds only the end of each step, so it prints and projects
+  anywhere, while the motion between stops needs the Deck view, the animated PDF or the web deck.
+- **Late frames slow the motion down.** Waiting for a frame keeps every step of a derivation or a plot visible, at
+  the cost of timing; on a machine that cannot keep up, export the animation as a video for the talk.
+- **Fingerprints, not diffs.** A page whose drawing did not change but whose numbering did (a frame inserted before
+  it changes its page number in the footer) has a new content stream and is redrawn; nothing is redrawn that did
+  not change.
+
+</Background>
+
 ## See also
 
 - [`splinx.deck`](/docs/python/decks/deck), [deck generator](/docs/python/decks/deck-generator),

@@ -14,6 +14,9 @@ of a figure belong together. Everything in a template is ordinary, editable artw
 
 ## Start a figure from a template
 
+Templates are opened from the Home screen, where each is shown as a preview in the look you pick. Opening one
+creates a new, untitled document, so the template itself is never changed.
+
 <Steps>
 <Step>
 Go to the Home screen: click the Splinx mark at the left end of the top bar (its tooltip reads **Home**). With no
@@ -79,6 +82,19 @@ directly. `template.list` also returns `mine`, the templates you saved.
 
 </Example>
 
+## One figure, light and dark
+
+A figure often has to appear twice: in the paper, on white, and in a talk or a video, on a dark ground. Rather
+than keeping two copies, keep one palette with a light and a dark value for each colour and draw the figure from
+it twice. In a figure script, `sx.Palette(light, dark=…)` holds both, and `palette.dark()` swaps every colour for
+its dark value; the axes, ticks and labels take their colour from the same palette.
+
+<PyExample file="science-figures-looks" title="One figure function, drawn for print and for slides" alt="The same plot of a square wave and its Fourier partial sums S1, S3 and S9 twice: in blue, orange and green on white, and in sky blue, apricot and mint on a dark navy ground" />
+
+The palette can also be kept in a file shared by a lab or a paper's figures (`sx.Palette.load("palette.json")`),
+and saved as an SVG that follows a web page's light or dark theme (see
+[`splinx.palette`](/docs/python/core/palette)).
+
 ## Save your own templates
 
 A lab's poster layout or a house style for paper figures can become a template of its own.
@@ -98,6 +114,52 @@ It appears on the Home screen with the built-in templates and opens as a new, un
 Saved templates live in the Splinx support folder, in `Templates`, one file each, so they can be backed up or
 shared. A template of the same name is replaced. Smaller reusable pieces, such as a legend or an annotation block,
 belong in the [Insert gallery](/docs/guide/science-figures/insert-gallery) instead.
+
+## Background
+
+<Background>
+
+A template is drawn by code each time it is opened, on its venue's paper preset and in units of that preset's label
+size (8 pt for a one-column figure, 9 pt across the text width, 11 pt on a slide; see the
+[Insert gallery](/docs/guide/science-figures/insert-gallery) for the rule). Its colours are never written as fixed
+values but taken from the chosen look by role, which is what lets five looks share one set of templates.
+
+### Colour roles
+
+A look is a small set of named roles rather than a palette of arbitrary colours: the **ink** for text and axes, an
+**accent** for the main result, a **second** and a **third** colour for the series that compete with it, two
+**soft** tints for fills and bands, a **muted** grey for secondary text, a **faint** one for grid lines and a
+**dark** ground. Each template asks for roles ("the highlighted curve in the accent, its band in the soft tint"), so
+switching the look recolours every part consistently. Mixed shades, such as a band between a curve's colour and the
+page, are computed from the roles by linear interpolation of the sRGB components. The Night look also turns the
+page dark: its ground is the dark colour with a faint radial glow of the accent in the upper left, and its ink is
+light.
+
+### Contrast and black and white
+
+How well a colour reads against the page is measured by the contrast ratio of their relative luminances,
+
+$$
+C = \frac{L_1 + 0.05}{L_2 + 0.05}, \qquad L = 0.2126\,R + 0.7152\,G + 0.0722\,B ,
+$$
+
+where $L_1$ is the lighter of the two and $R$, $G$, $B$ are the linear (decoded) sRGB components. A ratio of 4.5
+is the usual minimum for small text; thick lines and filled areas can do with about 3. The ink of every look is far
+above that, at 14 to 19; the looks differ in their accents. In Splinx, Nature and Ink the first accent reaches at least
+5.4, so it carries thin lines and labels; Night's accents are all light on dark and read well. Pastel's soft accents
+stay under 3, so they suit fills, thick bars and posters rather than hairlines and small text.
+
+Luminance is also what is left when a figure is printed in black and white. Two accents with nearly the same $L$
+become the same grey, however different their hues. The Ink look spaces its three accents far apart in luminance
+(black, mid grey, light grey), so its series stay distinct in any print; Nature's are fairly well spread; Pastel's
+three accents have almost the same luminance and become one grey.
+
+<Figure file="bg-look-contrast" caption="The five looks on their pages: ink, the three accents and the muted grey, each with its contrast ratio against the page. On the right, the three accents as the greys of the same luminance, which is how they print in black and white: well apart in Ink, close together in Pastel." />
+
+When a figure has to work in greyscale as well as in colour, choose the Ink look, or keep the colours of another
+look and tell the series apart a second way as well, by dashes or markers.
+
+</Background>
 
 ## See also
 

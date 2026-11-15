@@ -9,7 +9,7 @@ icon: dt-pen
 Everything in a vector figure is drawn from paths: straight segments and Bézier curves between anchor points. This
 module covers the tools that make them, from exact geometric shapes to freehand strokes, and the commands that
 reshape and combine them: offsetting an outline, cutting a shape, merging overlapping shapes into one. Each page shows
-the feature in the app and from Python; the **Background** at the end explains the curves and algorithms underneath.
+the feature in the app and from Python, and ends with a **Background** on the curves and algorithms underneath.
 
 <Clip name="guide-drawing-pen-and-curves" caption="The Pen: corner points by clicking, smooth points by dragging." />
 
@@ -21,105 +21,5 @@ the feature in the app and from Python; the **Background** at the end explains t
   <Card title="Pencil and brushes" href="/docs/guide/drawing/pencil-and-brushes">Pencil, smooth and path eraser</Card>
   <Card title="Editing paths" href="/docs/guide/drawing/paths">Join, average, simplify, offset, outline stroke</Card>
   <Card title="Combining shapes" href="/docs/guide/drawing/combining-shapes">Shape builder</Card>
+  <Card title="Symbols" href="/docs/guide/drawing/symbols">Reusable art, instances that update together</Card>
 </Cards>
-
-<Background>
-
-## Background
-
-### Bézier curves
-
-A curved segment in Splinx is a **cubic Bézier curve**. It is fixed by four points: the two anchors
-$\mathbf{P}_0$ and $\mathbf{P}_3$ it connects, and the ends of their handles, $\mathbf{P}_1$ and $\mathbf{P}_2$. As
-the parameter $t$ runs from 0 to 1, the curve traces
-
-$$
-\mathbf{B}(t) = (1-t)^3\,\mathbf{P}_0 + 3(1-t)^2 t\,\mathbf{P}_1 + 3(1-t)\,t^2\,\mathbf{P}_2 + t^3\,\mathbf{P}_3 .
-$$
-
-The four weights are non-negative and add up to 1, so every point of the curve is a weighted average of the four
-control points and the curve never leaves their convex hull. At $t = 0$ only $\mathbf{P}_0$ has weight, at $t = 1$
-only $\mathbf{P}_3$: the curve starts and ends on the anchors, and passes near, but not through, the handle ends.
-
-Differentiating gives the direction the curve leaves its anchors:
-
-$$
-\mathbf{B}'(0) = 3\,(\mathbf{P}_1 - \mathbf{P}_0), \qquad \mathbf{B}'(1) = 3\,(\mathbf{P}_3 - \mathbf{P}_2) .
-$$
-
-So a handle is the curve's tangent at the anchor: its direction is where the curve heads, its length how far the
-curve keeps that heading before turning. A **smooth** anchor keeps its two handles on one line through it, so the
-tangents of the segments on either side point the same way and the path has no kink there; a **corner** anchor lets
-them differ.
-
-The Pencil and the Smooth tool go the other way: from many sampled points to a few curves. For a run of samples
-$\mathbf{q}_1, \dots, \mathbf{q}_m$, Splinx keeps the end points and the end tangents fixed, assigns each sample a
-parameter $t_i$ by its distance along the run, and chooses the two handle lengths that minimise the squared error
-
-$$
-E = \sum_{i=1}^{m} \big\lVert \mathbf{B}(t_i) - \mathbf{q}_i \big\rVert^2 ,
-$$
-
-a linear least-squares problem in two unknowns. A few Newton steps then move each $t_i$ to the curve's closest
-point to $\mathbf{q}_i$ and the fit is repeated. If the largest error still exceeds the fidelity, the run is split
-at its worst sample and each half is fitted on its own.
-
-### Offsetting a path
-
-The curve parallel to $\mathbf{B}$ at distance $d$ moves every point along the unit normal:
-
-$$
-\mathbf{O}(t) = \mathbf{B}(t) + d\,\mathbf{n}(t), \qquad \mathbf{n}(t) = \frac{1}{\lVert \mathbf{B}'(t) \rVert}
-\begin{pmatrix} -B_y'(t) \\ \phantom{-}B_x'(t) \end{pmatrix} .
-$$
-
-Because of the division by the speed $\lVert \mathbf{B}'(t) \rVert$, a square root of a polynomial, the offset of a
-Bézier curve is in general not a Bézier curve. It is approximated by a few cubics, subdividing until the error is
-below a thousandth of a point.
-
-At a corner the normals of the two segments differ by the turning angle $\theta$, and the offsets leave a wedge-shaped
-gap that a **join** fills: a **round** join with an arc of radius $d$, a **bevel** join with a straight line, a
-**miter** join by extending both offset edges until they meet. The miter's tip lies
-
-$$
-\frac{d}{\cos(\theta/2)}
-$$
-
-from the corner, which grows without bound as the corner gets sharper. The **miter limit** caps the ratio
-$1/\cos(\theta/2)$; above it (4 by default, reached at a turn of about $151^\circ$, a corner of $29^\circ$) the join
-falls back to a bevel.
-
-Offset Path does not offset the outline curve by curve. It strokes the outline with width $2d$, which gives the band
-of all points within $d$ of it, and combines that band $S$ with the shape $A$ by a Boolean operation:
-
-$$
-\operatorname{offset}_{+d}(A) = A \cup S, \qquad \operatorname{offset}_{-d}(A) = A \setminus S .
-$$
-
-Where $d$ exceeds the local radius of curvature, the inner offset of a curve folds over itself into small loops;
-the Boolean step, and a final check that every remaining region really lies at distance $d$ or more from the
-original, removes them.
-
-### Boolean operations on curves
-
-Unite, Minus Front, Intersect, Exclude and the Shape Builder all start by computing the **arrangement** of the
-shapes' outlines: the pieces of the plane they divide it into. Each curve is first split where its $y$ coordinate
-turns (the roots of the quadratic $B_y'(t) = 0$), so every piece runs monotonically downwards. A horizontal line
-then sweeps from top to bottom, keeping the pieces it crosses in left-to-right order; two pieces can only intersect
-where they swap order, so only neighbours need testing, and every crossing found splits both pieces there.
-
-Each region of the arrangement then gets the **winding number** of every input shape: how many times that shape's
-outline goes round a point of the region, counted with direction. Under the non-zero rule a point is inside shape
-$A$ when $w_A \neq 0$, under the even-odd rule when $w_A$ is odd. The operation is a truth table on these flags:
-
-$$
-\text{unite: } a \lor b, \qquad \text{intersect: } a \land b, \qquad \text{minus front: } a \land \lnot b, \qquad
-\text{exclude: } a \oplus b .
-$$
-
-The boundary of the result is made of the edges with a kept region on one side and a discarded region on the
-other; walking them gives closed contours, outer boundaries and holes. Finally, the pieces that came from one
-original curve and were split only by the sweep are joined back into a single curve by refitting, so a union of two
-discs has a handful of anchors rather than dozens.
-
-</Background>

@@ -93,6 +93,113 @@ The strip's header sets the animation's **Length** (0.1 to 600 s), its frame rat
 **Loop** (play again from the start at the end). Before a track's first key the property holds the first value;
 after its last, the last. The same settings come from `anim.settings {duration, fps, loop}`.
 
+## Background
+
+<Background>
+
+A Timeline animation is stored as data, not as frames: per object and property a track, per track a list of keys.
+Every frame, the canvas asks each track for its value at the playhead. This section follows that evaluation: which
+key applies, how its ease turns elapsed time into progress, and how two colours are mixed.
+
+### Evaluating a track
+
+A track keeps its keys sorted by time, $t_0 < t_1 < \dots < t_{n-1}$; setting a key within $10^{-4}$ s of an existing
+one replaces that key instead of adding a second. At a time $t$ the track answers in one of three ways:
+
+- before the first key, $t \le t_0$: the first key's value;
+- after the last key, $t \ge t_{n-1}$: the last key's value;
+- otherwise the key $i$ with $t_i \le t < t_{i+1}$ applies, and the value runs from $v_i$ to $v_{i+1}$ along **key
+  $i$'s ease**.
+
+The last rule is why an ease belongs to the stretch that follows its key, and why the last key's ease has no effect.
+Numbers are blended directly and colours through OKLab (below); a pair of keys of different kinds, a number and a
+colour, holds the first value.
+
+<Figure file="bg-keyframe-track" caption="One track with four keys, evaluated with the engine's rules. Each stretch takes the ease of the key at its start: Smooth, then Overshoot, which dips below its target before settling, then Hold, which jumps at the next key. Before the first key and after the last the value stays where it is (dashed)." />
+
+### Easing as a cubic Bézier curve in time
+
+Between keys $i$ and $i+1$, the share of the time that has passed is $x = (t - t_i)/(t_{i+1} - t_i)$, clamped to
+$[0, 1]$. An **ease** maps it to the share of the way the value has gone, $y = e(x)$, and the value is
+
+$$
+v(t) = v_i + (v_{i+1} - v_i)\, e(x).
+$$
+
+Linear is $e(x) = x$. The built-in eases are cubic polynomials: **Smooth** is $3x^2 - 2x^3$ (slow at both ends),
+**Ease in** $x^3$, **Ease out** $1 - (1 - x)^3$, and **Hold** is $0$ until $x = 1$. A custom ease is a cubic Bézier
+curve from $(0, 0)$ to $(1, 1)$ with two handles $\mathbf{P}_1 = (x_1, y_1)$ and $\mathbf{P}_2 = (x_2, y_2)$, the curve
+CSS writes as `cubic-bezier(x1, y1, x2, y2)`:
+
+$$
+\mathbf{B}(s) = 3(1 - s)^2 s\, \mathbf{P}_1 + 3(1 - s)\, s^2\, \mathbf{P}_2 + s^3\, (1, 1), \qquad s \in [0, 1].
+$$
+
+<Figure file="bg-easing-curves" caption="Each ease as the share of the way against the share of the time; the dashed diagonal is Linear. The two Bézier eases on the right leave the range from 0 to 1: Overshoot passes the target before settling, Anticipate first moves back." />
+
+The built-in eases are themselves such curves. With the handles at $x_1 = \tfrac13$ and $x_2 = \tfrac23$ the
+horizontal coordinate collapses to $B_x(s) = s$, and the vertical one becomes a plain cubic: handles at heights
+$0$ and $1$ give $3s^2 - 2s^3$ (Smooth), $0$ and $0$ give $s^3$ (Ease in), $1$ and $1$ give $1 - (1 - s)^3$ (Ease out).
+That is why the ease graph can show a preset as two handles, and dragging one turns it into a custom curve that
+starts out exactly like the preset.
+
+For any other curve the parameter $s$ is not the time. Equal steps of $s$ land at unequal times, so evaluating the
+ease at a time $x$ first solves $B_x(s) = x$, by Newton's method started at $s_0 = x$:
+
+$$
+s_{k+1} = s_k - \frac{B_x(s_k) - x}{B_x'(s_k)}, \qquad
+B_x'(s) = 3x_1 (1 - s)^2 + 6 (x_2 - x_1)\, s (1 - s) + 3 (1 - x_2)\, s^2 .
+$$
+
+It stops once $\lvert B_x(s_k) - x \rvert < 10^{-7}$, usually after two or three steps, and returns $y = B_y(s_k)$.
+If the slope falls below $10^{-6}$, where a tangent would shoot far off, or eight steps do not suffice, 40 steps of
+bisection on $[0, 1]$ finish the job instead.
+
+<Figure file="bg-bezier-newton" caption="A custom ease with handles at (0.75, -0.35) and (0.25, 1.35). Left: the curve and its handles; the orange points are equal steps of its parameter, and their ticks on the time axis bunch up in the middle. Right, magnified: solving for the parameter at time 0.42. Each tangent from the curve to the target gives the next guess, and the third guess is already exact to the width of a line." />
+
+When a custom curve is read in, $x_1$ and $x_2$ are clamped to $[0, 1]$. That keeps $B_x$ increasing, so every time
+has exactly one parameter and Newton's method has one root to find; a handle further out would let the curve run
+backwards in time. $y_1$ and $y_2$ are left free, which is how **Overshoot**, `cubic-bezier(0.34, 1.56, 0.64, 1)`,
+goes past the target before settling and **Anticipate**, `cubic-bezier(0.36, 0, 0.66, -0.56)`, backs up before it
+starts.
+
+### Interpolating colours
+
+Mixing two colours channel by channel in sRGB passes through dull, dark in-betweens (blue to yellow goes through
+grey). Splinx interpolates in **OKLab**, a space built so that equal distances look like equal differences.
+Each colour is linearised, $c_{\text{lin}} = \big((c + 0.055)/1.055\big)^{2.4}$ (or $c/12.92$ for $c \le 0.04045$),
+taken to cone-like responses by a $3 \times 3$ matrix $M_1$, compressed by a cube root and mixed by a second matrix
+$M_2$:
+
+$$
+(L, a, b)^{\top} = M_2 \,\big(M_1\, \mathbf{c}_{\text{lin}}\big)^{1/3}.
+$$
+
+The two keys are mixed on a straight line there, $\mathbf{p}(f) = (1 - f)\,\mathbf{p}_0 + f\,\mathbf{p}_1$ with $f = e(x)$,
+and converted back by the inverse steps; a mix that lands just outside the displayable colours is clamped channel by
+channel. Lightness $L$ then changes evenly and the in-between colours stay clear instead of turning dark and muddy;
+two nearly opposite hues, such as blue and yellow, still pass through a light grey, because the straight line
+between them crosses the neutral axis.
+
+<Figure file="bg-oklab-mix" caption="Two pairs of colours mixed channel by channel in sRGB (top) and on a straight line in OKLab (bottom). The sRGB in-betweens are darker and duller; in OKLab the lightness changes evenly from one end to the other." />
+
+<Figure file="bg-oklab-lightness" caption="The lightness of the same in-betweens, each dot drawn in its own colour. Mixed in OKLab (solid) the lightness is a straight line from one key to the other; mixed in sRGB (dashed) it sags, most for red to blue, where the middle is clearly darker than either end." />
+
+### Trade-offs
+
+- **Keys, not curves through them.** Each stretch is eased on its own, so a value passes through a key with
+  whatever speed the two eases give it: Smooth on both sides stops at every key. For one continuous move, use
+  Linear on the inner keys, or **Follow Path**, which writes many linear keys along a route.
+- **One ease per stretch.** An ease shapes progress between two values; it cannot make a value wander away and
+  come back within one stretch. A bounce or a wiggle needs extra keys.
+- **Clamped handles.** Keeping $x_1, x_2 \in [0, 1]$ rules out curves that loop back in time, which could not be
+  played anyway; overshoot is still possible through $y_1$ and $y_2$.
+- **Straight lines in OKLab.** Hue is not interpolated around the colour wheel, so opposite hues meet in a grey
+  rather than circling through the colours between them. For a rainbow-like change, add a key at a colour in
+  between.
+
+</Background>
+
 ## See also
 
 - [Animation commands](/docs/reference/commands/anim): `anim.setKey`, `anim.setEase`, `anim.moveKey`, `anim.followPath`, `anim.settings`, `anim.list`, `anim.valueAt`

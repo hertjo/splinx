@@ -9,7 +9,7 @@ Almost every command acts on the selection, so selecting precisely is half of ar
 whole objects, single anchors, members of groups, and objects by what they share: every marker of one data series
 (same fill), every leader line (same stroke weight), every label in a font.
 
-<Clip name="guide-arranging-selecting" caption="One blue disc selected, then Select › Same › Fill Color from the command palette selects every blue disc." />
+<Clip name="guide-arranging-selecting" caption="Click one blue disc, choose Select › Same › Fill Color, and all three blue discs are selected (3 Objects): dragged down, they move together while the orange discs stay." />
 
 ## The selection tools
 
@@ -57,6 +57,43 @@ in the document under a name, and the saved selection appears at the bottom of t
 To work inside a group without ungrouping it, double-click the group, or select it and choose <Ui>Isolate</Ui> in the
 task bar (<Ui>Isolate Group</Ui> in the Inspector's Quick Actions). Clicks then select the objects inside the group
 rather than the group as a whole. Press <Kbd>esc</Kbd>, or double-click outside the group, to leave.
+
+## Background
+
+<Background>
+
+Most selection commands compare properties exactly; the Magic Wand compares them within tolerances. This section
+gives the tests it applies and what an RGB distance does and does not measure.
+
+### The Magic Wand's tests
+
+A click with the Magic Wand selects every visible, unlocked path, compound path, text object and image whose
+ticked properties all lie within their tolerances of the clicked object's:
+
+- **Fill Color** and **Stroke Color**: two solid colours $\mathbf{c}_1$, $\mathbf{c}_2$, in RGB from 0 to 255, match when
+  $$
+  \lVert \mathbf{c}_1 - \mathbf{c}_2 \rVert = \sqrt{(r_1 - r_2)^2 + (g_1 - g_2)^2 + (b_1 - b_2)^2} \le \tau ,
+  $$
+  with $\tau = 32$ unless you change it. Gradients, patterns and other non-solid paints match only when they are
+  identical.
+- **Stroke Weight**: within the tolerance in points, 5 pt by default.
+- **Opacity**: within the tolerance in percentage points, 5 by default.
+- **Blending Mode**: the same mode.
+
+Geometrically the colour test accepts every colour inside a ball of radius $\tau$ around the reference in the RGB
+cube.
+
+<Figure file="bg-wand-tolerance" caption="A reference colour changed in one channel at a time by 16, 32 and 48. At the default tolerance of 32 the first two pass (solid outlines) and the last fails (dashed). The same distance is plain to see in green and hard to see in blue." />
+
+### Trade-offs
+
+- **RGB distance is not perceived difference.** The eye is most sensitive to green and least to blue, and more
+  sensitive in dark tones than in light ones, so one tolerance can be too strict for one colour and too loose for
+  another. A smaller tolerance and a second click with <Kbd>⇧</Kbd> to add to the selection handle the hard cases.
+- **Exact or nothing for gradients.** Comparing two gradients by tolerance would need a distance between their
+  stops; the wand matches them only when they are identical, as **Select › Same** does.
+
+</Background>
 
 ## See also
 

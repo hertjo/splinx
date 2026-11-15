@@ -1,0 +1,83 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "template.new",
+   {
+    "template": "results",
+    "look": "splinx"
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.6
+  },
+  {
+   "move": [
+    300,
+    540
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": [
+    560,
+    540
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Layers"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "Insert"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "Inspector"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Search commands, tools and panels…"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "type": "align"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 0.7
+  }
+ ],
+ "start": [
+  560,
+  600
+ ]
+}

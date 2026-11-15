@@ -86,6 +86,135 @@ background, or reduce anchors with <Click><Ui kind="menu">Object</Ui><Ui>Path</U
 <Click><Ui kind="menu">Object</Ui><Ui>Image Trace</Ui><Ui>Make and Expand…</Ui></Click> traces with the 6 Colors
 preset and expands at once. Very large images are traced at a reduced resolution, so a trace stays quick.
 
+## Background
+
+<Background>
+
+Image Trace works in three stages: it groups pixels into regions, traces the boundary of each region, and fits
+Bézier curves to the boundaries. This section describes each stage and where the panel's controls enter it.
+
+### From pixels to regions
+
+A tracer first has to decide which pixels belong together. Splinx does this by **region merging**.
+
+1. **Reduce the colours.** In Black and White mode each pixel is compared with the threshold $\tau$ on its
+   luma $Y = 0.299\,R + 0.587\,G + 0.114\,B$: black if $Y < \tau$, else white. In Grayscale mode the
+   luma histogram is split into the requested number of levels by one-dimensional $k$-means. In Color mode the
+   colours are reduced to seven bits per channel.
+2. **Seed regions.** Neighbouring pixels (left, right, up, down) with the same reduced colour form a seed region.
+   A photograph gives many thousands of them.
+3. **Merge, smallest first.** The smallest region is merged into its most similar neighbour, and this repeats.
+   Similarity is a perceptually weighted distance between mean colours,
+   $\Delta = \sqrt{(2\,\Delta R^2 + 4\,\Delta G^2 + 3\,\Delta B^2)/9}$, which weighs green, to which the eye is most
+   sensitive, the most. Every merge is recorded in a tree. A region that is
+   larger than the **Noise** setting and clearly differs in colour from the region absorbing it becomes a shape of
+   its own; smaller or similar regions simply take the colour of their neighbour. This removes speckle and the
+   gentle shading of a photograph while keeping real details.
+4. **Snap to the palette.** In Color mode the surviving shapes' colours are clustered into **Colors** final
+   colours by weighted $k$-means, started from a median-cut palette, which minimises
+
+$$
+\sum_{i} n_i \,\big\lVert \mathbf{c}_i - \boldsymbol{\mu}_{k(i)} \big\rVert^2 ,
+$$
+
+   the squared distance of each shape's colour $\mathbf{c}_i$ from its palette colour $\boldsymbol{\mu}_{k(i)}$,
+   weighted by its pixel count $n_i$. Shapes that end up with their parent's colour are folded back into it.
+
+The merge tree also explains the two **methods**. **Overlapping** draws each shape as its whole subtree, so a
+large background shape runs underneath the details on top of it; **Abutting** draws only each shape's own pixels,
+and neighbouring shapes share one boundary, fitted once, so they meet without gaps or overlaps.
+
+### From regions to boundaries
+
+The boundary of a region is traced along the cracks between pixels, giving closed loops of horizontal and vertical
+unit steps: outer loops clockwise, holes anticlockwise, so the result fills correctly with either fill rule. Such
+a loop is a staircase. Each straight run of the staircase is replaced by its midpoint, which lies on the edge the
+pixels approximate: for a digital straight line, the run midpoints are exactly collinear. A run end is kept as a
+vertex only where the boundary really turns: between two runs at least 2 pixels long, as at the corner of a
+rectangle, or at the end of a line one pixel thick. The points are then filled in so that none is more than 1.5
+pixels from the next.
+
+<Figure file="bg-trace-staircase" caption="The crack boundary of a region of pixels and the midpoints of its straight runs (orange). Along a digital straight line the midpoints are exactly collinear; along a curved edge they lie on the curve the pixels approximate, which the fitted curve (blue) then follows." />
+
+**Corners** are found by the turning angle $\theta_i$ at each point $\mathbf{p}_i$: the angle between the chord from
+the point 2.5 pixels back along the boundary to $\mathbf{p}_i$ and the chord from $\mathbf{p}_i$ to the point 2.5
+pixels ahead. Chords of a few pixels average away the remaining half-pixel jitter, which would make the angle
+between neighbouring points meaningless. Anti-aliasing rounds a sharp corner over a pixel or so, so the angle is
+measured again with chords twice as long: where that sees almost the same turn (at most 1.4 times as much), the turn
+is concentrated in one spot, a corner, and the longer measure is used; along a curve the turn would roughly double,
+and the short measure stays. A point is a corner when
+
+$$
+\theta_i \ge 120^\circ - 100^\circ \cdot \frac{c}{100},
+$$
+
+with $c$ the **Corners** setting, so the default of 75 keeps turns of $45^\circ$ and more. Run ends kept by the
+staircase step are taken first, then the sharpest remaining points, each one blocking further corners within 2.5
+pixels. The corners split the loop into sections, and each section is smoothed before fitting: $6 + 10\,(1 - f)$
+passes (with $f$ the **Paths** setting as a fraction) that alternately move every point half way towards the
+midpoint of its neighbours and 0.53 of the way back, which removes pixel-scale wiggles without shrinking the shape;
+the corners stay fixed.
+
+<Figure file="bg-trace-corners" caption="Corner detection on a rasterised D shape. Left, the pixels, their crack boundary (grey) and the de-staired boundary (blue), with the corners found (orange). Right, the turning angle along the boundary: the two sharp corners rise to 90 degrees, while the round side, made of short steps, stays below the 45 degree threshold of the default Corners setting." />
+
+### Fitting Bézier curves
+
+Each section between corners is fitted with cubic Bézier curves (Schneider's algorithm). A cubic with end points
+$\mathbf{P}_0$, $\mathbf{P}_3$ and control points $\mathbf{P}_1$, $\mathbf{P}_2$ is
+
+$$
+\mathbf{B}(t) = (1-t)^3\,\mathbf{P}_0 + 3(1-t)^2 t\,\mathbf{P}_1 + 3(1-t)\,t^2\,\mathbf{P}_2 + t^3\,\mathbf{P}_3, \qquad t \in [0, 1].
+$$
+
+The end points are the section's ends, and the directions of the end tangents $\hat{\mathbf{t}}_0$, $\hat{\mathbf{t}}_3$ are
+estimated from the nearby points, so only the two tangent lengths $\alpha_1, \alpha_2$ are unknown:
+$\mathbf{P}_1 = \mathbf{P}_0 + \alpha_1 \hat{\mathbf{t}}_0$ and $\mathbf{P}_2 = \mathbf{P}_3 + \alpha_2 \hat{\mathbf{t}}_3$.
+
+1. Give each boundary point $\mathbf{d}_i$ a parameter $t_i$ in proportion to the distance along the boundary.
+2. Choose $\alpha_1, \alpha_2$ to minimise $\sum_i \lVert \mathbf{B}(t_i) - \mathbf{d}_i \rVert^2$. The curve is linear in
+   the $\alpha$s, so this is a two-by-two linear system.
+3. Improve each $t_i$ by a Newton–Raphson step towards the point of the curve nearest to $\mathbf{d}_i$, and fit
+   again: up to six times, and only when the first error is below $\max(6\varepsilon, 4)$ pixels, with
+   $\varepsilon$ the tolerance, since a fit further off needs a split rather than better parameters.
+4. If the largest distance is still above the tolerance, split the section at the worst point and fit both halves,
+   with a shared tangent, estimated from the points 2.5 pixels either side, so the join stays smooth.
+
+A handle is never made longer than the chord between the ends, which would make loops, and one curve may turn by
+at most $120^\circ$: a single cubic can follow a half circle to within a pixel, but it visibly flattens it, so a
+circle always gets at least three curves. A section that stays within 0.8 pixels of its chord (or three quarters of
+the tolerance, if that is larger) is a straight line whatever the setting, because an anti-aliased straight edge
+wobbles by about half a pixel and a curve following that wobble reads as a bowed edge.
+
+<Figure file="bg-trace-fit" caption="Fitting one section of an S-shaped edge, its boundary points 1.5 pixels apart with half-pixel jitter, as the tracer does it. Left, one cubic with the points placed by chord length; grey lines join each point to where the curve puts it. Middle, after Newton steps the largest distance has fallen from 5.1 to 2.0 pixels, still above the tolerance of 1.25. Right, the section split at its worst points (circles) with shared tangents: three curves within tolerance." />
+
+The tolerance comes from the **Paths** control $f$ (as a fraction):
+
+$$
+\varepsilon = 0.45 + 1.6\,(1 - f) \ \text{pixels},
+$$
+
+so higher fidelity means a smaller tolerance, more curves and more anchors. Finally, neighbouring curves are merged
+back where a single curve still fits their points, and with **Snap Curves To Lines** nearly straight curves become
+straight segments.
+
+<Figure file="bg-trace-sliders" caption="What the two controls set. Left, the fitting tolerance against Paths, from about 2 pixels at 0 to 0.45 at 100. Right, the smallest turn kept as a corner against Corners, from 120 degrees at 0 to 20 at 100. The dots mark the defaults, Paths 50 and Corners 75." />
+
+### Trade-offs
+
+- **Region merging is greedy.** Merging the smallest region first into its most similar neighbour is fast and keeps
+  thin details whose colour stands out, but it never revisits a merge; two similar regions separated by a third
+  can end up in different shapes. The Noise setting and the colour count are the controls that change the outcome.
+- **The palette comes last.** Colours are snapped to the final palette after the regions are formed, so two shapes
+  that end up the same colour can still be separate paths, side by side.
+
+- **Tolerance in pixels.** All distances are in pixels of the source image, so the same settings trace a large scan
+  more finely than a small one; resample the image first if you want a coarser trace of a high-resolution photograph.
+- **Corners by angle alone.** A threshold on the turning angle cannot tell a deliberate rounded corner of small
+  radius from a sharp one blurred by anti-aliasing. Raise Corners to keep more of them sharp, lower it to round them.
+
+
+</Background>
+
 ## See also
 
 - Command reference: [imageTrace](/docs/reference/commands/imageTrace) and [image](/docs/reference/commands/image).

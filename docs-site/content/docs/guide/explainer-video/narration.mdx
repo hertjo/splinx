@@ -70,6 +70,84 @@ The animation follows the recording's real length, so a slower or faster deliver
 the current moment without waiting for it, and `sx.Anim(..., audio="music.m4a")` lays a soundtrack under the whole
 video, all mixed into one audio track on export.
 
+## Background
+
+<Background>
+
+In an explainer video the narration sets the timing. This section shows how a narration block advances the
+clock, how long a draft line lasts, and how narration, sounds and music are mixed into one soundtrack.
+
+### Time is decided by the words
+
+A sequence is a list of steps on one clock. Each `sx.play` occupies its duration, each `sx.wait` its pause, and
+the clock $t$ advances by both. A narration block,
+
+```python
+with sx.voiceover(text="Its area is pi r squared.") as d:
+    sx.play(sx.Write(area), duration=1.2)
+```
+
+starts its audio clip at the clock's current time $t_0$ and measures the clip's length $d$ from the audio file.
+The animations inside the block run from $t_0$ as usual and end at some $t_a$. When the block closes, the clock
+moves on to
+
+$$
+t_1 = \max\big(t_a,\; t_0 + d\big),
+$$
+
+so the next beat never starts while the line is still being spoken: if the animation is shorter than the
+sentence, the picture holds (a step labelled `voiceover` is inserted); if it is longer, the narration simply ends
+first. Using $d$ as the duration of the block's animation, as in `sx.play(..., duration=d)`, makes the motion
+last exactly as long as the sentence.
+
+<Figure file="bg-voiceover-clock" caption="Two narration blocks that start at the same time. Above, the animation ends first and the picture holds until the line has been spoken; below, the animation runs longer and the narration ends first. In both the clock moves on at the later of the two ends." />
+
+### Draft voice and speaking rate
+
+Until a line is recorded, the computer's own voice speaks it, at a rate $r$ in words per minute (about 180 by
+default; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
+
+$$
+d \approx \frac{60\, w}{r}\ \text{s},
+$$
+
+so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. The draft is only for timing:
+replace it with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
+because the clock is computed from the audio, not written by hand.
+
+### Mixing the soundtrack
+
+Every clip (a narration line, a sound effect, the music bed) has a start time $t_s$ on the clock, a volume $g$ and an
+offset into its file. On export each clip is resampled to 48 kHz stereo, delayed by $t_s$ (rounded to the
+millisecond), scaled by $g$, and all clips are summed sample by sample:
+
+$$
+y[n] = \sum_{c} g_c\, x_c\big[n - 48\,\operatorname{round}(1000\, t_{s,c})\big],
+$$
+
+where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
+muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
+out, with a note.
+
+<Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
+
+The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
+adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
+can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
+`volume` below 1.
+
+### Trade-offs
+
+- **Speech decides the timing.** Because the clock waits for each line, the length of a video follows from its
+  recordings. That is what makes re-recording painless, but a beat cannot be shortened without shortening its
+  sentence or splitting it.
+- **Draft lengths are estimates.** The system voice speaks at its own pace, so a real recording usually comes out
+  longer or shorter; the animation adapts, but holds that looked right with the draft may need another look.
+- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
+  the narration stays clear, or prepare the music bed with the dips you want.
+
+</Background>
+
 ## See also
 
 - Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export) (`audio`)

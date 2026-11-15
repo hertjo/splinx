@@ -1,11 +1,42 @@
 ---
 title: "Pictures from the agent"
-description: "Images the agent makes"
+description: "Pictures the agent makes during a turn (a rendered figure, an exported PNG, a plot) shown under its answer, opened large and placed on the canvas."
 ---
 
-<Clip name="agent-pictures" />
+An agent sometimes answers with a picture rather than a change to the document: it runs a plotting script in its
+working folder, renders a figure or exports a PNG. The panel collects the pictures a turn wrote or named and shows
+them under its answer as a gallery, so you can look at them without leaving the app and put the one you want into
+the document.
 
-<Planned>
-- Images the agent makes
-- Placing them on the canvas
-</Planned>
+## Pictures the agent makes
+
+When a turn ends, its last answer shows the PNG, JPEG, GIF and WebP files that the turn wrote, or named in its tool
+calls or its text, and that exist: up to six. A single picture keeps its own shape; several share a row. The file's
+name is under each. Pictures you attached yourself are not repeated.
+
+<Clip name="agent-pictures" caption="The agent plots the growth curves to growth-curve.png; Place on canvas puts the picture into the document." />
+
+Click a picture to open it large; hover it to see its full path.
+
+## Placing them on the canvas
+
+<Steps>
+<Step>
+Hover the picture in the answer: a **Place on canvas** button appears on it.
+</Step>
+<Step>
+Click <Click><Ui icon="plus">Place on canvas</Ui></Click>. The picture is embedded in the active document (a new
+one is made if none is open), scaled down to fit the first artboard with a margin when it is larger, and selected.
+</Step>
+</Steps>
+
+A placed picture is pixels. For a figure you will edit later, ask for it on the canvas instead ("draw it as an
+editable graph"): the agent then builds it from objects and commands, and the [changes card](/docs/agent/changes)
+lets you compare and undo it.
+
+`agent.placeMedia {path}` places a picture from a script or by the agent.
+
+## See also
+
+- [Placing images](/docs/guide/images/placing-and-links), [Plots](/docs/guide/science-figures/plots)
+- Commands: [file](/docs/reference/commands/file) (`file.place`)

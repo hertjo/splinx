@@ -1,9 +1,149 @@
 ---
 title: "File format"
-description: "What a .splinx file holds."
+description: "What a .splinx file holds, how it is versioned, and how older and newer versions of Splinx read it."
 ---
 
-<Planned>
-- The document model
-- Versioning
-</Planned>
+`.splinx` is the native file format: everything a document holds, saved without loss, in UTF-8 JSON. A figure
+saved as `.splinx` opens with every object still live (shapes, LaTeX equations, graphs, connectors, effects and
+animation), so it can be changed later instead of redrawn. Because it is text, a small figure can be read in an
+editor, compared line by line in version control and produced or checked by a script.
+
+## What a file holds
+
+A `.splinx` file is one JSON object. Its members, in the order they are written:
+
+| Member | Always | What it holds |
+|---|---|---|
+| `format` | yes | The string `"splinx"`. A file with anything else here is not opened. |
+| `version` | yes | The format version, `3` today ([Versions](#versions)). |
+| `generator` | yes | The version of Splinx that wrote the file, such as `"Splinx 0.4.0"`. |
+| `preview` | no | A PNG of the first artboard, at most 256 pixels on its longer side, for file browsers. |
+| `profiles` | no | The ICC files of the colour profiles the document is tagged with, by profile name. |
+| `pdf` | no | A PDF of every artboard, for applications that read PDF but not `.splinx`. |
+| `document` | yes | The document itself ([below](#the-document)). |
+| `images` | yes | The pixels of placed images, by key: `{"mime", "data"}` with the bytes in base64. |
+
+Embedded data (`preview`, `profiles`, `pdf` and each image) is an object with a `mime` type and base64 `data`.
+Only images the document uses are written. An image that is only linked is saved as its low-resolution preview
+(marked `"proxy": true`) unless the file is saved with **Include Linked Files**; the linked file is read again when
+the document opens.
+
+### The document
+
+`document` is the document model: plain data, with no rendering state. Its main members:
+
+| Member | What it holds |
+|---|---|
+| `title`, `units`, `color_mode` | The document's name, its ruler units and its colour mode (RGB or CMYK). |
+| `artboards` | Each artboard's id, name and rectangle. |
+| `layers` | The layer tree, bottom layer first: layers hold sublayers, groups and objects. |
+| `swatches`, `swatch_groups`, `graphic_styles` | The document's swatches and graphic styles. |
+| `char_styles`, `para_styles`, `text_threads` | Character and paragraph styles, and area type threaded from frame to frame. |
+| `symbols`, `patterns` | Symbol and pattern definitions that objects refer to. |
+| `guides`, `grid`, `views`, `saved_selections` | Ruler guides, the grid, saved views and saved selections. |
+| `setup`, `raster_effects_ppi`, `print_setup` | Document Setup (bleed, transparency grid, type options), the raster effects resolution and saved print settings. |
+| `tex` | The font preset and preamble new equations are typeset with. |
+| `animation` | Keyframe animation of the document's objects; the document as drawn is its rest pose. |
+| `metadata`, `last_view` | File Info, and the view (zoom, centre, rotation) the document reopens at. |
+
+Every object in `layers` has an `id`, optional `name`, `visible`, `locked`, `opacity` and `blend`, an
+`appearance` (its stack of fills, strokes and live effects) and a `kind`: a layer, group, path, compound path,
+text, image, symbol instance, live blend, envelope, gradient mesh or live repeat. Live objects carry what makes
+them live next to their geometry: a rectangle its `live` shape, an equation its LaTeX source, a graph its data, a
+connector the two objects it joins. Members equal to their default are left out, so files stay small.
+
+Coordinates are in points (1/72 inch) with y pointing down. A path is a list of subpaths, each a list of anchors
+with absolute handle positions. A blue 60 × 40 pt rectangle on a new document, abbreviated:
+
+```json
+{
+  "format": "splinx",
+  "version": 3,
+  "generator": "Splinx 0.4.0",
+  "document": {
+    "title": "Untitled-1",
+    "units": "Points",
+    "color_mode": "Rgb",
+    "artboards": [{ "id": 1, "name": "Artboard 1", "rect": { "x0": 0.0, "y0": 0.0, "x1": 200.0, "y1": 100.0 } }],
+    "layers": [{
+      "id": 1, "name": "Layer 1",
+      "kind": { "type": "layer", "children": [{
+        "id": 2,
+        "appearance": { "items": [
+          { "kind": "fill", "paint": { "type": "solid", "color": { "model": "rgb", "r": 0.231, "g": 0.357, "b": 0.859 } } },
+          { "kind": "stroke", "paint": { "type": "none" }, "width": 1.0 }
+        ] },
+        "kind": { "type": "path", "path": { "subpaths": [{ "anchors": [
+          { "p": [20.0, 20.0] }, { "p": [80.0, 20.0] }, { "p": [80.0, 60.0] }, { "p": [20.0, 60.0] }
+        ], "closed": true }] }, "live": { "shape": "rectangle" } }
+      }] }
+    }]
+  },
+  "images": {}
+}
+```
+
+The whole model of an open document, in the same form, is what the `document.json` command returns.
+
+## Saving
+
+<Steps>
+<Step>
+Save with <Click><Ui kind="menu">File</Ui><Ui>Save</Ui></Click> (<Kbd>⌘S</Kbd>), or choose a new name or place with
+<Click><Ui kind="menu">File</Ui><Ui>Save As…</Ui></Click> (<Kbd>⇧⌘S</Kbd>). <Click><Ui kind="menu">File</Ui><Ui>Save a Copy…</Ui></Click>
+(<Kbd>⌥⌘S</Kbd>) writes a copy and leaves the open document as it is.
+</Step>
+<Step>
+In the Splinx Options that follow Save As, choose what the file carries: <Click><Ui kind="option">Save each artboard to a separate file</Ui></Click>
+(all artboards, or a range, each beside the file as `<name>-<artboard>.splinx`),
+<Click><Ui kind="option">Include Linked Files</Ui></Click>, <Click><Ui kind="option">Embed ICC Profiles</Ui></Click>,
+<Click><Ui kind="option">Create PDF-Compatible File</Ui></Click> and <Click><Ui kind="option">Use Compression</Ui></Click>.
+</Step>
+</Steps>
+
+A file is written to a temporary file beside the old one and then renamed over it, so an interrupted save never
+leaves a damaged file: the old one stays as it was.
+
+**Layout on disk.** Documents of up to 2,000 objects and 20,000 path points are written indented, one value per
+line, which keeps them readable and makes changes show up clearly in version control. Larger ones are written
+compact, where indentation would multiply the size and slow opening down.
+
+**Compression.** With **Use Compression** (or the [`useCompression`](/docs/reference/preferences#file-handling)
+preference for every save) the same JSON is gzip-compressed. Splinx recognises a compressed file by its first two
+bytes, whatever its name, and refuses one that would unpack to more than 512 MB.
+
+**Templates.** <Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click> writes the same format with the
+extension `.sxtemplate` and a `template` flag; opening one starts a new, untitled document from it.
+
+<PyExample file="reference-file-format" title="Saving with options and reading the file back" alt="A blue rectangle and an orange circle, the document saved by the script" />
+
+## Versions
+
+The `version` member says which form of the format the file uses. Each version only adds to the one before:
+
+| Version | What changed |
+|---|---|
+| 1 | The first form: every anchor written as `{p: {x, y}, in: {x, y}, out: {x, y}, kind}`. |
+| 2 | Anchors as `{p: [x, y], in?, out?, kind?}`, with members at their default left out. |
+| 3 | The colour profiles a document is tagged with get a member of their own (`document.color_profiles`); files can be compressed and can carry a preview. |
+
+### Compatibility
+
+- **Older files open.** Every version still loads; a version 1 or 2 file is read as it was written, and saving
+  writes it in today's version. With the preference **Mark Older Files as [Converted] When Opened** on (the
+  default), such a file opens as `<name> [Converted]`, so Save asks for a new name instead of overwriting the
+  original that older versions of Splinx can still read.
+- **Writing for an older Splinx.** `document.save` with `version: 2` or `version: 1` writes a file that version
+  reads. Those files are never compressed, and what that version does not know is left out.
+- **Newer files are refused, not misread.** A file whose `version` is newer than this Splinx supports is not
+  opened; the error names both versions.
+- **Unknown data survives.** Members of the document that a newer version added are kept as they are and written
+  back when the file is saved, and data imported from other formats that Splinx does not model is kept in
+  `document.unknown`. Opening and saving a file never loses what it cannot show.
+
+## See also
+
+- [File commands](/docs/reference/commands/file): `file.open`, `file.save`, `file.saveAs`, `file.formatOptions`.
+- [Document commands](/docs/reference/commands/document): `document.save` with its options, `document.json`.
+- [Preferences](/docs/reference/preferences#file-handling): compression, templates folder, recovery.
+- [Client](/docs/python/core/client): `Session` and `s.ex` in Python.

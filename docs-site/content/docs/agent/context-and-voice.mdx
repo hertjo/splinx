@@ -1,11 +1,147 @@
 ---
 title: "Context meter and voice"
-description: "What goes with each message"
+description: "The context meter, which shows how full the agent's context is and what the next message adds, and talking to the agent and hearing its replies."
 ---
 
-<Clip name="agent-context-and-voice" />
+Everything that goes with a message (your text, the document, pictures, command output) takes up room in the
+agent's context, which has a fixed size. The **context meter** shows how full it is and estimates what the next
+message adds. **Voice** lets you dictate a request instead of typing it, and have the replies read aloud, which helps
+when your hands are on a tablet pen or you are rehearsing a talk.
 
-<Planned>
-- What goes with each message
-- Talking to the agent
-</Planned>
+## What goes with each message
+
+The meter is the small ring in the input's bottom row, left of the microphone. It fills as the agent reports its
+context use, and turns amber above 80 % and red above 95 %.
+
+<Steps>
+<Step>
+Hover the ring: <Click><Ui kind="canvas">hover the context ring</Ui></Click>.
+</Step>
+<Step>
+The tooltip shows **Context** with the tokens in use and the window's size (*9.6k / 200k tokens · 5%*), and under
+*The next message adds about* each part of the next message: your message, `@document`, `@selection` or
+`@script`, pictures, files (read when needed), where you pointed, command output, and the earlier conversation when
+a chat from the history goes to a new session.
+</Step>
+</Steps>
+
+<Clip name="agent-context-and-voice" caption="Hovering the context ring with a typed message and a snapshot attached: the context in use and what the next message adds." />
+
+Before the first message of a chat the agent has not reported anything yet, and the tooltip says so. Pictures cost
+the most: a snapshot of the canvas is a few hundred tokens, a document of many objects can be thousands. When the
+ring nears full, start a [new chat](/docs/agent) or ask the agent to compact the conversation if it offers a command
+for it.
+
+## Talking to the agent
+
+<Steps>
+<Step>
+Click the <Ui icon="mic">microphone</Ui> in the input's bottom row and speak; click it again to stop. The words go
+into the input to check and send.
+</Step>
+<Step>
+Or hold <Kbd>⌥Space</Kbd> while you speak and let go: with **Send when I let go** on (the default), the message is
+sent at once. <Kbd>Esc</Kbd> while recording throws the recording away.
+</Step>
+<Step>
+To hear the answers, turn on <Click><Ui icon="ellipsis">More</Ui><Ui icon="volume-2">Speak Replies</Ui></Click>, or
+click the speaker next to the ring. Replies are read sentence by sentence as they arrive, without code, tables or
+maths; speaking or sending a message stops the reading.
+</Step>
+</Steps>
+
+<Clip name="agent-voice" caption="More › Voice Settings…: the dictation engine, the voice that reads replies, its speed and the API keys." />
+
+<Click><Ui icon="ellipsis">More</Ui><Ui icon="settings">Voice Settings…</Ui></Click> chooses how speech is turned
+into text and how replies sound:
+
+| Setting | Choices |
+|---|---|
+| **Dictation** | **This computer (Whisper, private)**, which works offline after its model is downloaded once (**Model**: three sizes, from fast to most accurate; **Download**), or one of the speech services listed, with its API key |
+| **Send when I let go** | send a held recording at once, or leave it in the input |
+| **Words it should know** | names and terms to spell correctly, comma separated (Splinx's own terms are known already) |
+| **Speak replies**, **Voice**, **Speed** | read replies aloud, in this computer's voice or a service's, at 0.5× to 2× |
+| **API keys** | for the speech services; an environment variable of the same service takes precedence |
+
+Keys stay on this computer, in a file only your user can read. With dictation on this computer, recordings never
+leave it.
+
+## From a script or the agent
+
+`agent.voice.listen {on?, send?}`, `agent.voice.cancel {}`, `agent.voice.speak {on?}`, `agent.voice.say {text}`,
+`agent.voice.settings {…}` and `agent.voice.status {}` drive the same features.
+
+## Background
+
+<Background>
+
+The context meter shows how full the agent's context is and what the next message will add, and the voice reads
+replies while they are still arriving. This section gives the estimates behind the meter and the way a streamed
+reply is cut into sentences.
+
+### Estimating what a message costs
+
+An agent's context window holds a fixed number of tokens. The panel shows how full it is, as the agent reports it
+($u$ tokens used of $s$), as a ring that fills to the fraction $f = u / s$ and changes colour above $f = 0.8$ and
+$f = 0.95$. The agent reports $u$ only after a turn, so for the next message the panel estimates the cost itself,
+part by part.
+
+Text, which covers your message, an attached `@document`, `@selection` or `@script`, the notes of where you
+pointed and attached command output, counts at about four characters per token:
+
+$$
+T_{\text{text}} = \left\lceil \frac{n_{\text{chars}}}{4} \right\rceil .
+$$
+
+Four characters is a fair average for English prose and code; text full of numbers, ids or other scripts costs
+more per character, so the estimate is low there. A picture of $W \times H$ pixels is first scaled down by
+$k = \min(1,\ 2000 / \max(W, H))$ to fit 2000 pixels, as image models do, and then counts one token per 750
+pixels, within a floor and a cap:
+
+$$
+T_{\text{picture}} = \min\!\Big(\max\!\big(k^2\, W H / 750,\ 85\big),\ 1600\Big).
+$$
+
+A picture whose size cannot be read counts as 1000. Other files count 30 tokens each, the cost of naming them:
+the agent reads them only if it needs them, and what it reads then shows in the next report. When a chat from the
+history continues in a new session, the earlier conversation is replayed as text and counted the same way.
+
+<Figure file="bg-picture-tokens" caption="The estimate for one picture against its long side, for a square, a 16 : 9 and a 4 : 1 picture. Below about 250 pixels a picture costs the floor of 85; the cost grows with the area until the cap of 1,600, which a square reaches at about 1,100 pixels. Past 2,000 pixels the picture is scaled down first, so a wide banner stops growing below the cap." />
+
+The cap is why a large snapshot costs about as much as a medium one, and the floor why many small crops cost more
+than one picture of the same total area. These are estimates for planning; the figure the agent reports after the
+turn is the one that counts.
+
+### Reading a reply while it streams
+
+A reply arrives in small pieces, and waiting for the whole of it before speaking would leave a long silence. The
+voice instead cuts the text as it grows, in three steps.
+
+1. **Find a safe cut.** After each piece, the buffered text is searched for the last place it may be cut: just after
+   a full stop, question or exclamation mark followed by a space or a line break, or at a paragraph break, at
+   least 40 characters into the buffer and never inside a code block. Everything before the cut is taken; the rest
+   waits for more text.
+2. **Keep the prose.** The piece taken loses what makes no sense aloud: code blocks, tables, display maths, images
+   and links' addresses. A link reads as its text, short inline code as its words, and list markers and emphasis
+   go.
+3. **Split into sentences.** The prose is split at sentence ends, but a sentence shorter than 40 characters is
+   joined to the next, and abbreviations such as *e.g.* and *vs.* do not end one. A last fragment shorter than 20
+   characters is added to the sentence before it.
+
+A thread makes the sound of each sentence, with the computer's voice or a service's, while the one before it
+plays, and adds an eighth of a second of silence after each so that sentences do not run together. When the turn
+ends, whatever is left in the buffer is read.
+
+<Figure file="bg-voice-sentences" caption="A reply with a code block in the middle, read aloud as it streams in, simulated with the voice's own cutting rules. The orange marks are the moments a sentence is complete; its sound is made at once and plays after the one before. The code block holds back no speech and is never read; the last sentence is read when the reply ends." />
+
+The trade-offs follow from the cut. The 40-character minimum avoids a choppy voice made of fragments such as
+*Done.*, at the cost of a short wait before the first words. Stopping is immediate: speaking or sending a message
+raises a counter, and every sentence made for an earlier reply is dropped when it comes back, so a slow service
+cannot read an old answer over a new one.
+
+</Background>
+
+## See also
+
+- [Asking and attachments](/docs/agent/asking), [Point and ask](/docs/agent/point-and-ask)
+- [Narration](/docs/guide/explainer-video/narration) for recorded voice in explainer videos

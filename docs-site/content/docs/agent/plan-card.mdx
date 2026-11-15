@@ -1,11 +1,51 @@
 ---
 title: "The plan card"
-description: "How the agent shows its plan"
+description: "How the agent shows its plan for a request of several steps, and how to follow its progress step by step."
 ---
 
-<Clip name="agent-plan-card" />
+A request such as "lay out a poster" or "turn these results into a five-slide deck" takes the agent several steps.
+Before it starts, it writes its plan; the panel shows it as a **plan card** at the top of the answer and, while the
+agent works, a progress strip above the input. You can see at once whether the plan matches what you meant, and
+stop the turn early if it does not.
 
-<Planned>
-- How the agent shows its plan
-- Following progress step by step
-</Planned>
+## How the agent shows its plan
+
+<Steps>
+<Step>
+Send a request that needs three or more steps, for example
+<Click><Ui kind="field">/poster protein folding, two figures</Ui><Ui kind="key">⌘↩</Ui></Click>.
+</Step>
+<Step>
+The **Plan** card appears under your message: the steps on a timeline, *1 of 5* at the top right and a progress
+bar. A ringed dot marks a step not started, a spinning one the step under way, a filled tick a step done.
+</Step>
+<Step>
+When every step is done the card reads **Done**.
+</Step>
+</Steps>
+
+<Clip name="agent-plan-card" caption="A five-step poster layout: the plan card, the strip above the input, and the card at the end." />
+
+The panel asks every agent to keep such a plan for any request of three or more steps, three to seven steps of a
+few words each, in your language. An agent that has a planning tool of its own (a to-do list) sends that instead,
+and the card shows it the same way. Requests of one or two steps have no card.
+
+## Following progress step by step
+
+While the agent works through the plan, a slim strip above the input shows **Step 3 of 5** and the step's name, with
+a progress bar. It stays in view when the plan card has scrolled away above the agent's tool calls, and it goes
+when the turn ends.
+
+Under the plan, each tool call the agent makes appears as a row (*Read the selection*, *Edit poster.py*) that opens
+to show its input, output or the lines it changed. When a turn has many of them, they fold into one summary row
+(*5 tool calls · 4 edits · 5.6 s*); click it to open the group. <Ui icon="ellipsis">More</Ui> ›
+**Expand All** / **Collapse All** opens or folds every group.
+
+If the plan goes the wrong way, stop the turn with the square stop button that replaces send while the agent works,
+then say what to change. Whatever the turn had already changed can be [undone as one step](/docs/agent/changes).
+
+## See also
+
+- [Suggestions and slash commands](/docs/agent/suggestions-and-slash): `/poster`, `/diagram`, `/animate`
+- [Good requests](/docs/agent/prompts)
+- App commands: `agent.group {index, open?}`, `agent.expandAll {on?}`, `agent.stop {}`

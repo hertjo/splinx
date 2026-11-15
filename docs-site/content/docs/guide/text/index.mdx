@@ -7,8 +7,8 @@ icon: dt-type
 Every label, panel letter, caption and formula in a figure is text that stays editable: point type for labels,
 area type for captions, character and paragraph styles to keep them consistent, OpenType features for true
 fractions and small capitals, and live LaTeX equations whose source you can edit at any time. The pages below
-show each in the app and from Python; the **Background** at the end explains how text and equations become shapes
-on the canvas.
+show each in the app and from Python; the pages on type, styles and equations end with a **Background** on how text
+and equations become shapes on the canvas.
 
 <Shot name="guide-text-type" alt="A caption typed on the canvas with the Type tool, selected, its size shown in the Inspector" />
 
@@ -20,75 +20,3 @@ on the canvas.
   <Card title="OpenType and glyphs" href="/docs/guide/text/opentype-and-glyphs">Ligatures, fractions, small caps, figures</Card>
   <Card title="Equations and LaTeX" href="/docs/guide/text/equations">Inline LaTeX in labels and slides</Card>
 </Cards>
-
-<Background>
-
-## Background
-
-### From characters to positioned glyphs
-
-A font does not contain "letters" so much as **glyphs**, numbered outlines, plus rules for choosing and placing
-them. Turning a string into glyphs is called **shaping**, and Splinx does it in four steps.
-
-1. **Runs.** The text is cut into runs that share one font, size and set of features. A character the font lacks
-   (a Greek letter in a Latin-only font, say) starts a run in a fallback font that has it.
-2. **Shaping.** Each run goes through an OpenType shaper. It maps characters to glyphs and applies the font's
-   substitution rules (ligatures, fractions, small capitals, the contextual forms of Arabic or Devanagari) and its
-   positioning rules (kerning, mark placement). The result is a list of glyphs, each with an advance $a_i$ and an
-   offset, in font units.
-3. **Scaling and adjustments.** Font units become points by the factor $s/\mathrm{upm}$, where $s$ is the type
-   size and $\mathrm{upm}$ the font's units per em (often 1000 or 2048). Tracking $t$, in thousandths of an em,
-   is added to every advance, and horizontal scale $h$ stretches it:
-
-$$
-a_i' = h\left(a_i\,\frac{s}{\mathrm{upm}} + \frac{t}{1000}\,s\right).
-$$
-
-4. **Placement.** The pen starts at the origin and moves by $a_i'$ after each glyph; point type places the glyphs
-   on one baseline, area type breaks them into lines first, and type on a path places each glyph at its
-   arc-length position along the curve, rotated to the tangent there.
-
-The outlines themselves are quadratic or cubic Bézier curves in the font, transformed into place, so text on the
-canvas is as sharp as any other path and exports to PDF as real text.
-
-### Breaking a paragraph into lines
-
-Area type has to decide where lines end. Breaking each line as soon as it is full (a greedy breaker) is fast but
-can leave one line very loose because the next word did not fit. Justified paragraphs are therefore composed as a
-whole, after Knuth and Plass. Each candidate line $j$ has a natural width $w_j$ and a target width $W$; the spaces
-in it may stretch by up to half their width or shrink by a fifth, and its **adjustment ratio** is
-
-$$
-r_j = \frac{W - w_j}{\text{total stretch (or shrink) of its spaces}} .
-$$
-
-A line's **badness** grows with the cube of how far its spaces are stretched, $b_j = 100\,|r_j|^3$, and its
-**demerits** add a fixed penalty $\ell$ per line and a penalty $p_j$ for ending at a hyphen:
-
-$$
-d_j = (\ell + b_j)^2 + p_j^2 .
-$$
-
-The breaks chosen are those that minimise $\sum_j d_j$ over the whole paragraph, found by dynamic programming over
-the break opportunities (spaces, hyphens, dashes and hyphenation points). Squaring makes one very bad line cost far
-more than several slightly loose ones, so the paragraph comes out evenly grey.
-
-### From LaTeX to vector paths
-
-An equation's source goes into a small standalone LaTeX document: the preamble (the document's equation font and
-your own lines), `\begin{document}`, the source, `\end{document}`. That document is compiled to PDF, and the PDF
-page is converted to SVG, in which every glyph is a path and every fraction bar or root sign a filled rectangle.
-Splinx reads those paths and keeps them as one compound path, with the box's width, height and baseline.
-
-One detail matters for quality. The converter rounds glyph positions to its unit grid, so at one unit per point a
-glyph could move or change size by up to half a point, and the same symbol would look different in two labels.
-The page is therefore typeset ten times larger and the outlines are scaled back by $1/10$, which shrinks that
-rounding to $0.05$ pt, well below what print or screen can show.
-
-The outlines are typeset once at a reference size of 10 pt. An equation at size $s$ is that result scaled by
-$s/10$ and moved so its anchor point (left, centre or right; baseline, top, middle or bottom) lands on the point
-you placed it at. This is why changing size or anchor is instant, and only a new source or a new preamble needs
-LaTeX. Results are remembered by the pair (preamble, source), in memory and on disk, so an equation typeset once,
-by a script or in the app, is ready immediately the next time.
-
-</Background>

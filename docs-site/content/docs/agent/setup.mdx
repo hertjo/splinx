@@ -1,12 +1,182 @@
 ---
 title: "Setup and sign-in"
-description: "Choosing an agent and signing in"
+description: "Choosing the agent the panel talks to, signing in with its own account or an API key, what it can see and change, and where its work is kept."
 ---
 
-<Clip name="agent-setup" />
+The panel talks to an agent program that runs on your computer: **Claude Code** or **Codex** through their ACP
+adapters, or any other program that speaks the Agent Client Protocol. The agent keeps its own login; Splinx starts
+it, passes your messages to it and shows what it does, but never reads, stores or shows your credentials.
 
-<Planned>
-- Choosing an agent and signing in
-- What the agent can see and change
-- Privacy and where work is stored
-</Planned>
+## Choosing an agent
+
+<Steps>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui icon="dt-assistant">Agent</Ui></Click> (<Kbd>⌘E</Kbd>).
+</Step>
+<Step>
+Open the picker at the top left of the panel, which shows the current agent's mark and name:
+<Click><Ui icon="chevron-down">Claude Code</Ui></Click>.
+</Step>
+<Step>
+Choose under **Agent**: <Click><Ui kind="option">Claude Code</Ui></Click>, <Click><Ui kind="option">Codex</Ui></Click>
+or <Click><Ui kind="option">Custom Agent</Ui></Click>. For a custom agent, type the command that starts it in the
+field below the list (for example `my-agent --acp`).
+</Step>
+<Step>
+Under **Model**, choose one of the models the agent offers. The list appears once the agent has started (after the
+first message); the choice is remembered for each agent. When the agent offers modes (such as asking before every
+edit, or planning only), they are listed under **Mode**.
+</Step>
+</Steps>
+
+<Clip name="agent-setup" caption="The agent picker: the agents, the models once a session has started, how the agent signs in, and the Node.js path." />
+
+The Claude Code and Codex adapters run through Node.js: the first time, `npx` fetches the adapter, which needs a
+network connection. Splinx looks for Node.js on the `PATH` and in the folders of the usual version managers (nvm,
+fnm, Volta, asdf, mise, n and Homebrew). If it is installed somewhere else, enter its location under
+**Settings › Node.js (npx) path** in the same picker; the field accepts `npx` itself, the `node` next to it or
+their folder, and checks it.
+
+## Signing in
+
+The account badge next to the picker shows who the agent says is signed in (an email address or a plan name). When
+nobody is, a bar above the input reads **Not signed in** with a **Sign in** button, before anything is sent.
+
+<Steps>
+<Step>
+Click the badge, or the bar's button: <Click><Ui>Sign in with Claude</Ui></Click> for Claude Code,
+<Click><Ui>Sign in with ChatGPT</Ui></Click> for Codex.
+</Step>
+<Step>
+Your browser opens the agent's own sign-in page; approve there. If the page shows a code, paste it into the panel's
+input (its hint changes to *Paste the code from the sign-in page*) and press <Kbd>⌘↩</Kbd>.
+</Step>
+<Step>
+The panel starts the agent again and resends the message that needed the login, without a retry.
+</Step>
+</Steps>
+
+If the sign-in does not work in the panel, the link **Sign in in Terminal instead** on the sign-in card opens
+Terminal with the agent's own login command. **Sign out** in the badge's menu runs the agent's own logout.
+
+### Account or API key
+
+Under **Sign in with** in the picker (or **Use my account** / **Use API key** in the badge's menu) you choose how the
+agent is billed:
+
+| Choice | What happens |
+|---|---|
+| **Claude account (subscription)**, **ChatGPT account** | The agent uses its own login. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` (Claude Code) or `OPENAI_API_KEY` and `CODEX_API_KEY` (Codex) are removed from its environment, so a key you have set for other tools is not used by accident. |
+| **API key** | The key in the environment Splinx was started in is passed through to the agent, unchanged and unseen. |
+
+An app opened from the Dock does not load your shell's start-up files (such as `~/.zshrc`), so a key set there is
+not in its environment; open Splinx from a terminal to use one.
+
+## What the agent can see and change
+
+- **It can read** the open documents through Splinx's MCP server: layers, objects, ids, bounds, styles, the
+  Script panel's script, the timeline, and pictures of the canvas. These queries run without asking.
+- **It can change** a document only through commands, and every tool that changes the canvas asks first with a
+  card in the chat (**Allow the agent to do this?**), unless you chose the option that allows that tool for the
+  rest of the session. Requests the agent makes for its own tools (running a program, editing a file) come with
+  the options it offers, such as allowing once, allowing for the session or denying.
+- **It works in a folder**, shown as the folder chip at the bottom left of the input. By default that is the
+  **Agent Workspace** in Splinx's support folder; click the chip to choose another folder (for example the one with
+  your data and scripts), and right-click it to go back to <Ui>Use the Agent Workspace</Ui>. The next message
+  starts a new session there.
+
+The stop button (the square that replaces the send button while the agent works) ends the turn under way.
+
+## Privacy and where work is kept
+
+The panel passes your messages only to the agent program on your computer. The agent sends them on: what you send in the panel, the attachments
+and context that go with it, and what the agent reads through its tools go to the provider the agent is signed in
+to, under that provider's terms. Speech services in the voice settings receive your recordings only when you choose
+them; the default dictation runs on this computer.
+
+| What | Where |
+|---|---|
+| The Agent Workspace (the agent's default folder) | `Agent Workspace` in the support folder, with `CLAUDE.md` and `AGENTS.md` (what Splinx is, its packs and workflow, a quality checklist and your house style) and Agent Skills for figures, animation, chemistry, maths, slides and 3D, brought up to date when a session starts |
+| The house style | `style.json` in the support folder: named palette colours, backgrounds, fonts, what to avoid and rules. Edit it in <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="tab">Agent Style</Ui></Click> (<Kbd>⌘K</Kbd>) |
+| Pasted pictures and canvas snapshots | `Attachments` in the support folder |
+| Past chats | an `Agent Chats` folder next to Splinx's preferences, one file per chat; the newest 200 are kept, and **Past Chats › Clear History** deletes them |
+| Voice API keys | in the support folder, in a file only your user can read |
+
+The support folder is `~/Library/Application Support/Splinx` on macOS, `%APPDATA%\Splinx` on Windows and
+`~/.config/splinx` (or `$XDG_CONFIG_HOME/splinx`) on Linux.
+
+The workspace's settings for Claude Code also deny searches that would walk your whole home folder and reading private data
+folders (mail, messages, calendars, photos) that figures never need.
+
+<PyExample file="agent-setup-house-style" title="The house style the agent follows, read from Python" />
+
+`sx.style_profile()` without a path reads the same `style.json` the agent is given, so a script and the agent use
+the same named colours: `sx.style_profile().colors().navy`.
+
+## Background
+
+<Background>
+
+The panel and the agent communicate over two open protocols, one for the conversation and one for the canvas.
+This section describes both, follows one tool call from the agent to the document, and shows how reading a
+document is kept apart from changing it.
+
+### Two protocols: one for the conversation, one for the canvas
+
+The panel does not contain a language model. It starts an agent program on your computer and talks to it over the
+**Agent Client Protocol** (ACP): JSON-RPC messages on the program's standard input and output. The panel sends
+your message and what you attached; the agent streams back its answer, its reasoning, the tools it calls, its plan,
+requests for permission and how full its context is. Each of these becomes an entry in the chat.
+
+To act on the canvas, every session is also given Splinx's own **MCP server** (Model Context Protocol). The panel
+names it in the session's configuration as the command `splinx-cli mcp --connect 127.0.0.1:<port>`, where the
+port is the app's control channel, opened on demand; the agent starts that program and talks to it, again over
+standard input and output. The server forwards each tool call to the running app as a line of JSON on the
+loopback port, the same [control protocol](/docs/automate/control-protocol) a script uses, and passes the reply
+back. Along with it the session gets a system prompt: Splinx's guide for agents and the conventions for
+suggestions and plans.
+
+<Figure file="bg-agent-wiring" caption="The three programs of a session. The panel and the control channel live in the app; the agent program and the MCP server run beside it. The panel talks to the agent over ACP, the agent to the MCP server over MCP, and the MCP server to the app over the control protocol on a loopback port." />
+
+Two protocols, rather than one, keep the parts replaceable. Any agent that speaks ACP can run in the panel, and
+the same MCP server serves the panel's agent, an MCP client outside the app and a headless engine alike. The
+loopback port accepts connections from this computer only.
+
+### Reading and changing
+
+The MCP server's tools fall into two groups:
+
+- **Queries** read and never change a document: the document's layers and objects with their ids and bounds, a
+  picture of the canvas, the list of commands and their parameters, the Script panel's script, the timeline, the
+  examples and the help. Tools that only change what the app shows (opening a panel, moving the timeline to a
+  frame, showing a slide) count with them. They run without asking.
+- **Commands** change a document: the same named commands with JSON parameters that the menus, the command
+  palette and the Python package run (`shape.ellipse`, `paint.setFill`, `graph.create`, …), or a Python script.
+  Each asks for your approval first, unless you allowed that tool for the session.
+
+### One tool call, start to finish
+
+When the agent decides to call a Splinx tool, the call passes four stations:
+
+1. **Permission.** The agent asks the panel over ACP whether it may run the tool. A query is approved at once; a
+   command shows a card with the tool and its arguments, and waits for your answer or for an earlier *allow for
+   this session*.
+2. **MCP server.** The approved call reaches `splinx-cli mcp`. Calls that change something run one at a time, in
+   the order they arrived; queries run beside them, so a status check answers while a long script records (see
+   [MCP server](/docs/automate/mcp)).
+3. **App.** The server sends the call to the control channel. The app runs it during its next frame, through
+   the same command as the menus, inside a guard that puts the document back as it was if the command crashes.
+4. **Reply.** The result (new ids, measurements, a picture, or an error the model can read) travels back the same
+   way, and the app draws a new frame at once, so the change shows while the agent reads the reply.
+
+Because the agent works through commands rather than by editing files behind the app's back, its changes appear
+live, follow the document's units and styles, stay editable, and land in the document's history like your own.
+
+</Background>
+
+## See also
+
+- [MCP server](/docs/automate/mcp) and [MCP tools](/docs/reference/mcp-tools): the tools the agent uses
+- Python: [`splinx.palette`](/docs/python/core/palette) (`style_profile`, `Palette`)
+- [Preferences](/docs/guide/workspace/preferences)
+- [Asking and attachments](/docs/agent/asking), [Changes: compare, undo, redo](/docs/agent/changes)

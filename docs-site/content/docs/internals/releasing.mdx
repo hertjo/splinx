@@ -1,8 +1,122 @@
 ---
 title: "Releasing"
-description: "How a release is made."
+description: "How a release is made: the version number, the release workflow, what is built for each platform, signing and the draft release."
 ---
 
-<Planned>
-- Versioning and packaging
-</Planned>
+A release is built by one workflow from the `release` branch: installers for macOS, Windows, Linux and FreeBSD,
+the command line, and the browser build, signed where the certificates are available, collected into a draft
+GitHub Release that a maintainer checks and publishes. User-facing names say **Splinx**; files, binaries and ids
+stay lowercase (`splinx-<version>-<platform>-<arch>.<ext>`, `app.splinx.Splinx`).
+
+## The version
+
+The version lives in one place, `[workspace.package] version` in the root `Cargo.toml`. Every crate inherits it,
+the packaging scripts read it from there, and `splinx --version` and `splinx-cli --version` print it.
+
+```sh
+cargo xtask version                 # prints the current version, e.g. 0.4.0
+cargo xtask version set 0.5.0       # or 0.5.0-rc.1; updates Cargo.toml and Cargo.lock
+```
+
+A version with a suffix such as `-rc.1` is published as a pre-release.
+
+## Cutting a release
+
+<Steps>
+<Step>
+**Bump the version** on `main` with `cargo xtask version set`, and commit `Cargo.toml` and `Cargo.lock` through
+the normal review as a `Release: Splinx v0.5.0` commit whose message says what changed for users.
+</Step>
+<Step>
+**Merge `main` into `release`** (or fast-forward it) and push. The workflow `.github/workflows/release.yml` starts
+by itself.
+</Step>
+<Step>
+**Wait for the draft.** When every job has finished (macOS notarisation is the slow part), the Releases page has a
+draft `Splinx v0.5.0` for the pushed commit, with every artifact, `SHA256SUMS.txt` and notes generated from the
+merged pull requests.
+</Step>
+<Step>
+**Check it.** Download an installer or two and read the job summaries: a warning there means a signing secret was
+missing and that artifact is unsigned.
+</Step>
+<Step>
+**Publish** the draft. Publishing creates the `v0.5.0` tag.
+</Step>
+</Steps>
+
+Pushing to `release` again before publishing rebuilds the same draft and replaces its assets. Once a version is
+published, the workflow refuses to touch it again: bump the version first.
+
+**Test runs.** The workflow can also be started by hand (*Actions › Release › Run workflow*, on the `release`
+branch). Its optional `version` input, such as `0.5.0-rc.1`, overrides `Cargo.toml` for that run only.
+
+## What is built
+
+| Platform | Artifacts | Built on |
+|---|---|---|
+| macOS 11 or newer, universal (Apple silicon and Intel) | `splinx-<v>-macos-universal.dmg`, `splinx-cli-<v>-macos-universal.zip` | `macos-15` |
+| Windows x64, x86 (32-bit) and ARM64 | `splinx-<v>-windows-<arch>.msi`, `splinx-<v>-windows-<arch>-portable.zip` | `windows-latest` (ARM64 cross-compiled) |
+| Linux x86_64 and aarch64 | `splinx-<v>-linux-<arch>.AppImage`, `.deb`, `.rpm`, `.tar.gz` | `ubuntu-22.04`, `ubuntu-22.04-arm` |
+| FreeBSD 14, x86_64 | `splinx-<v>-freebsd-x86_64.tar.gz` | a FreeBSD 14.3 virtual machine on `ubuntu-latest` |
+| Web | `splinx-web-<v>.zip`, a static site | `ubuntu-latest` |
+
+### macOS
+
+`packaging/macos/package.sh` builds for Apple silicon and Intel with a deployment target of macOS 11, joins the
+two with `lipo` and assembles `Splinx.app` (bundle id `app.splinx.Splinx`). It signs inside out with the hardened
+runtime and a secure timestamp, sends the app for notarisation, staples the ticket, puts the app on a DMG with an
+`Applications` link, and signs, notarises and staples the DMG too. The universal `splinx-cli` is signed and its zip
+notarised; a bare executable cannot hold a stapled ticket, so the ticket is looked up online the first time a
+downloaded copy runs.
+
+Without certificates the script signs ad hoc and skips notarisation, which is enough to check the bundle and the
+DMG locally:
+
+```sh
+packaging/macos/package.sh --arch aarch64     # quicker, this Mac's architecture only
+packaging/macos/package.sh --arch universal   # needs both rustup targets
+```
+
+### Windows
+
+`packaging/windows/package.ps1 -Arch x64|x86|arm64` links the C runtime statically, so neither the MSI nor the
+portable zip needs a redistributable. Before packaging it checks each binary's machine type against the
+architecture, that `splinx.exe` is a GUI program and that `splinx-cli.exe` is a console program. The MSI installs
+for all users into Program Files with a Start Menu shortcut. A separate workflow installs the ARM64 MSI on an
+ARM64 runner and runs `splinx-cli --version` natively. `packaging/windows/sign.ps1` signs both executables and the
+MSI with a certificate file or with a cloud signing service, whichever is configured, and otherwise warns and leaves
+them unsigned.
+
+### Linux
+
+`packaging/linux/package.sh` builds the release binaries and packages them as an AppImage, a `.deb` and an `.rpm`
+(from `nfpm.yaml`) and a plain `.tar.gz`. The packages install both programs, the desktop entry, the AppStream
+metadata, the MIME type for Splinx documents, the icons and the licences. Building on Ubuntu 22.04 keeps the
+requirement at glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 and newer); moving to a newer image raises
+that floor, so it is done deliberately. A Flatpak manifest is kept ready in `packaging/linux/flatpak/` but not
+built by the release.
+
+### FreeBSD and the web
+
+The FreeBSD job writes a `/usr/local`-style tree; users install it with
+`tar -xzf splinx-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`. The web job builds `apps/splinx-web`
+with trunk and zips the static site; any path can host it, as long as `.wasm` is served as `application/wasm`
+(`packaging/web/README.md`).
+
+## Signing secrets
+
+The jobs run in the `release` environment, which only the `release` branch can use and which holds the signing
+secrets. Every secret is optional: a missing one gives unsigned artifacts and a warning, never a failed build.
+
+| Secrets | Used for |
+|---|---|
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD` | The Developer ID certificate, imported into a temporary keychain. |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Notarisation (`APPLE_PASSWORD` is an app-specific password). |
+| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | Windows signing with a `.pfx` certificate. |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` | Windows signing through a cloud signing service instead of a certificate file. |
+
+## See also
+
+- [Development](/docs/internals/development): building and testing before a release.
+- [Architecture](/docs/internals/architecture): the applications that are packaged.

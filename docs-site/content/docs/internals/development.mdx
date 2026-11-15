@@ -1,9 +1,152 @@
 ---
 title: "Development"
-description: "Building and testing Splinx."
+description: "Building Splinx from source, running the tests and headless renders, and the rules every change follows."
 ---
 
-<Planned>
-- Building
-- Tests and headless renders
-</Planned>
+Splinx builds with a stable Rust toolchain on macOS, Windows and Linux, and for the browser. This page covers what
+to install, how to build and run the app and the headless engine, how to test a change at every level, and the
+rules the checks enforce.
+
+## What you need
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Rust (stable, 1.95 or newer) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs) | [rustup](https://rustup.rs) |
+| C toolchain | `xcode-select --install` | build-essential and the libraries below | Visual Studio Build Tools, "Desktop development with C++" |
+
+On Debian and Ubuntu, the window and GPU libraries:
+
+```sh
+sudo apt-get install build-essential libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+```
+
+Optional tools, found by the app and the Python package when they are installed: **uv** (Python scripts, the
+Script panel and the examples), **tectonic** and **poppler** (LaTeX equations and labels, slide decks), **ffmpeg**
+(video export, narration and sound) and **node** (the Agent panel).
+
+## Building and running
+
+<Steps>
+<Step>
+Build and start the app: `cargo run --release -p splinx`. Files given after `--` open at start.
+</Step>
+<Step>
+Build the headless engine the Python package and the benchmarks use: `cargo build --release -p splinx-cli`. A
+build from the repository finds the Python package in `clients/python` and the engine in `target/release` by
+itself.
+</Step>
+<Step>
+To drive the app from outside, start it with a control port:
+`cargo run --release -p splinx -- --control 7979`. Requests are JSON lines on `127.0.0.1:7979`
+([Control protocol](/docs/automate/control-protocol)); if the port is taken, pick another.
+</Step>
+</Steps>
+
+**The browser build** runs the same app with WebGPU or WebGL2:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cd apps/splinx-web
+trunk build --release        # writes dist/web: index.html, the JavaScript glue and the .wasm
+trunk serve --release        # a development server on http://127.0.0.1:8766
+```
+
+**The Python package:**
+
+```sh
+cd clients/python
+uv run --no-project --with numpy --with pillow python examples/readme_figures.py
+# or a virtual environment: pip install -e "clients/python[test]"
+```
+
+`target/` grows large, `target/debug` most of all, since test builds go there; `cargo clean` frees it.
+
+## Testing
+
+`cargo xtask ci` runs every check a change must pass, in order, and stops at the first failure:
+
+| Step | What it checks |
+|---|---|
+| `fmt` | `cargo fmt --all -- --check` |
+| `clippy` | `cargo clippy --workspace --all-targets -- -D warnings`, including the lints that ban panics |
+| `test` | `cargo test --workspace` |
+| `assets` | Every icon, image and font is listed with its author and licence in `ASSETS.md`. |
+| `brands` | User-visible text (labels, parameter descriptions, MCP tool definitions, packaging) names no other vendor's products. |
+| `layers` | Crates only depend on the layers below them ([Architecture](/docs/internals/architecture)). |
+| `wasm` | The crates the browser build uses still compile for `wasm32-unknown-unknown`. |
+
+The Python package has its own tests:
+
+```sh
+cd clients/python
+uv run --no-project --with numpy --with pillow --with pytest --with pytest-xdist pytest -q -n auto tests
+```
+
+Some of them skip themselves when ffmpeg, poppler or a speech voice is missing.
+
+While working, run the tests of the crate you change, `cargo test -p splinx-engine`, and `cargo xtask ci` before
+you submit.
+
+### Tests that need no window
+
+- **Engine tests** run commands on a `Session` and check the document; `splinx-testkit` has fixtures (an empty
+  document, selections, a document with most kinds of object) and render comparisons.
+- **Interface tests** drive `SplinxApp` headlessly: one frame at a time with synthetic input, so a panel, a dialog
+  or a shortcut can be tested without a screen. `egui_kittest` renders such frames to images when a test needs
+  the picture.
+- **Renders** of the art itself: `splinx-cli run … --export out.png` from the command line, or `ui.render` on the
+  control channel of a running app, which draws the first artboard without needing a visible window.
+- **Ignored tests** do work that writes files or needs a GPU, and run only when asked, with `-- --ignored`: the
+  clips of this documentation (`film_scenes`), the export of the app's menus and tools for the reference
+  (`export_for_docs`), and performance tests such as the splat renderer's.
+
+### Fuzzing
+
+Everything Splinx reads from outside is untrusted, so the parsers and protocols have property tests that must
+never panic: hostile and mutated SVG, PDF and library files (`crates/engine/tests/import_fuzz.rs`), every command
+with junk parameters (`command_sweep.rs`), garbage and mutated `.splinx` files (`crates/format/tests/prop_format.rs`)
+and malformed MCP messages (`crates/mcp/tests/protocol_props.rs`). `cargo xtask ci` runs a few dozen cases each;
+before changing an importer, search deeper:
+
+```sh
+PROPTEST_CASES=20000 cargo test --release -p splinx-engine --test import_fuzz
+```
+
+When a search finds a panic, fix the code and keep the input as a regular test.
+
+## Rules for changes
+
+- **Everything is a command.** A new user-visible action is a command in `crates/engine/src/cmd/` with its id,
+  label, menu path, shortcut, parameter description, `enabled` check and tests; a UI-only one goes in `UI_COMMANDS`
+  in `crates/ui-egui/src/menus.rs`. That makes it reachable from the menus, the command palette, scripts, the
+  control channel and the MCP server at once, and puts it in the generated reference.
+- **The UI is thin.** Panels read engine state and act through `app.run(id, params)`; colours come from the theme's
+  tokens.
+- **Never panic in shipped code.** Fallible work returns `Result` or `Option` and the caller handles it. The
+  workspace lints deny `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!` and `unimplemented!` outside tests.
+  Avoid the implicit panics too: index with `.get(i)` when the index comes from data, never divide by a value that
+  can be zero, cap sizes read from input and check that floats are finite before casting them.
+- **Never break the browser build.** Platform code stays behind `cfg` gates in the applications; `cargo xtask wasm`
+  checks the rest.
+- **Assets are original or openly licensed.** Every asset has a row in `ASSETS.md` (path, author, source,
+  licence); licence texts sit next to the files and are summarised in `NOTICE`. Defaults such as swatches, brushes,
+  symbols and patterns are best generated in code. No font files beyond those `ASSETS.md` lists: Chinese, Japanese
+  and Korean text uses the installed system fonts.
+- **Strings stay English in code.** The interface is English for now, but text goes through the translation
+  functions (`tl!`) so that a language can be added without code changes.
+- **Large test files are fetched, not committed.** Test corpora are downloaded pinned and checksummed
+  (`cargo xtask corpus`).
+
+## The documentation
+
+The site lives in `docs-site/` (Next.js with Fumadocs; `npm install`, then `npm run dev`). The reference pages are
+generated from the code and must not be edited by hand: `scripts/reference.py` (commands), `scripts/python_reference.py`
+(the Python package) and `scripts/reference_more.py` (shortcuts, preferences, MCP tools), each with `--check` to
+fail on a stale page. Clips are filmed from the app by scenes in `docs-site/scenes/`; `docs-site/README.md` explains
+all of it.
+
+## See also
+
+- [Architecture](/docs/internals/architecture): where code goes.
+- [Performance](/docs/internals/performance): the budgets to check before and after a change.
+- [Releasing](/docs/internals/releasing): from a version bump to published installers.

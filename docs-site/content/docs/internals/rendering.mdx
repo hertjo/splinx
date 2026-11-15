@@ -1,9 +1,250 @@
 ---
 title: "Rendering and the GPU"
-description: "How the canvas is drawn, fast."
+description: "How the canvas is drawn: a CPU rasteriser with caches and a background thread, GPU compositing, and the path tracer on the GPU with a software fallback."
 ---
 
-<Planned>
-- The vector renderer
-- GPU ray queries with a software fallback
-</Planned>
+The canvas is drawn on the CPU and shown on the GPU. `splinx-render` turns the document into premultiplied RGBA
+pixels with `vello_cpu`, a SIMD rasteriser that runs on every platform including the browser; the window's GPU
+(through eframe and wgpu) only composites that image with the interface. The GPU does heavy work in one place:
+ray-traced 3D, where `splinx-gpu` runs the path tracer in a compute shader, with hardware ray queries where the GPU
+has them and the CPU as the reference everywhere.
+
+## From a document to the canvas
+
+Each frame, the canvas builds a key from what decides the picture: the document's revision, the zoom, centre and
+rotation, the canvas size and pixel density, outline mode, the timeline frame and a few view options. Only when
+the key changes is the document drawn again.
+
+<Steps>
+<Step>
+**Light documents render at once.** If the last frame took at most 8 ms, the next one is drawn on the UI thread,
+so the art never lags behind the selection handles and guides drawn over it.
+</Step>
+<Step>
+**Heavy documents render in the background.** Above that, the frame is handed to a render worker thread
+(`render_worker.rs`) and the canvas keeps showing the last image, moved and scaled to the new view, until the new
+one arrives. Panning and zooming therefore stay smooth however large the document is. A switch to another
+document always renders at once, so one document's picture is never shown for another.
+</Step>
+<Step>
+**The image goes to the GPU** as a texture, and eframe draws it with the interface. On the web build the same
+code runs with WebGPU or WebGL2, single-threaded.
+</Step>
+</Steps>
+
+Setting `SPLINX_SYNC_RENDER` keeps every frame on the UI thread, which helps when debugging the renderer.
+
+## Inside the renderer
+
+`Renderer::render(doc, width, height, view, options)` takes a view transform from document points to output
+pixels and draws the visible part of the document:
+
+- **Culling.** Each object's painted bounds (with strokes, brush art, shadows and glows) are compared with the
+  visible rectangle; what lies outside is skipped. Zoomed in on a large document, few objects are drawn at all.
+- **Appearance stacks.** An object can have several fills and strokes, each with its own opacity, blend mode,
+  alignment, dashes and effects. Geometry effects rewrite the path first (`splinx-effects`); raster effects such
+  as blurs and shadows are drawn offscreen and composited.
+- **Groups and transparency.** Clip groups, isolated groups, knockout groups and opacity masks are drawn as
+  layers that are composited back with their blend mode. Documents that blend in CMYK are drawn once per ink
+  plane and converted for the screen.
+- **Text** comes from `splinx-text` as glyph outlines and is drawn like any other path.
+
+The renderer keeps work between frames. Geometry, expanded stroke outlines, text layout, clip regions and decoded
+images are cached per object, keyed by the address of the object's `Arc`. Because an edit copies only the nodes it
+changes, an unchanged object keeps its address, and a match is an exact cache hit with no invalidation logic: the
+cache holds a reference to the node, so its address cannot be reused. Entries not used for a few frames are
+dropped.
+
+The rasteriser runs on worker threads: by default one fewer than the processor's cores, at most four. The
+**Render Threads** preference (`renderThreads`) or the `SPLINX_RENDER_THREADS` environment variable changes the
+number; 0 renders on one thread.
+
+## Exports
+
+Raster exports (PNG, JPEG, TIFF and the others) use the same renderer at the export's resolution, so they match
+the canvas; a raster is limited to 32,768 pixels a side and $2^{28}$ pixels in all. Vector exports do not rasterise:
+`splinx-pdf`, `splinx-svg`, `splinx-eps`, `splinx-cad` and `splinx-metafile` write paths, gradients and text in
+their own formats, drawing as filled outlines only what a format cannot express.
+
+## The graphics processor
+
+The canvas only needs the GPU to show an image, so the desktop app asks wgpu for the **power-saving** adapter,
+the integrated GPU on laptops with two. Presenting frames rendered on a discrete GPU through the integrated one
+made some laptops flicker. **Preferences › Performance › Graphics Processor** (`gpuPreference`) picks the other
+one after a restart, the `WGPU_POWER_PREF` environment variable (`low`, `high` or `none`) overrides both, and
+Help › About shows the adapter in use.
+
+## Ray tracing on the GPU
+
+A ray-traced solid is drawn progressively: the canvas shows a first, noisy picture at once and adds samples on
+the following frames while the view is still (the [ray tracing guide](/docs/guide/3d/ray-tracing) shows it from
+the user's side). `crates/render/src/trace.rs` draws only the solid's visible pixels and asks the GPU first.
+
+`splinx-gpu` runs the same path tracer as the CPU code in `splinx-three`, step for step, in a compute shader
+(`trace.wgsl`, on Metal, Vulkan or DirectX 12) in single precision. The scene, its lights and the view are laid out
+as flat arrays (`trace::flat`), so `splinx-three` itself contains no GPU code and the web build is unchanged. The
+shader writes per-pixel sums into the same film as the CPU, so tone mapping and the denoiser are shared.
+
+- **Hardware ray queries.** Where the GPU has ray tracing hardware and wgpu offers its ray queries (Apple
+  silicon's Metal, recent Vulkan and DirectX 12 GPUs), the rays are traced by the hardware (`walk_rq.wgsl`). This
+  is the only `unsafe` code in Splinx, confined to `crates/gpu`.
+- **Software fallback.** Otherwise, or if any step of setting up the hardware path fails, the shader walks its own
+  bounding volume hierarchy (`walk_bvh.wgsl`). `SPLINX_GPU_SOFTWARE=1` forces this path.
+- **CPU fallback and reference.** Scenes with features the GPU kernel does not cover (caustics, dispersion,
+  translucency, surface detail, texture maps, a shadow catcher) and machines without a usable GPU render on the CPU.
+  Exports render on the CPU by default, so they are the same bit for bit on every machine; with
+  `SPLINX_GPU_EXPORT=1` the headless engine renders them on the GPU too. `SPLINX_NO_GPU=1` turns the GPU off.
+
+Measured on an Apple M5 (880 × 560 pixels, 45,000 triangles; `cargo run --release -p splinx-gpu --example bench`),
+one full path sample takes 5.6 ms with the ray tracing hardware, 71 times the speed of all CPU cores together, and
+88 ms with the software walk. Gaussian splat scenes are composited on the same GPU (`splat.wgsl`), sorted by depth
+and drawn front to back.
+
+## Background
+
+<Background>
+
+Drawing a document fast is mostly a matter of not drawing: not on the UI thread when it is slow, not what is off
+screen, not what has not changed, and not at full resolution while the view moves. This section explains each of
+these, then the two pieces of mathematics underneath every pixel, coverage and compositing.
+
+### Never waiting for a slow frame
+
+The canvas decides per frame where to render. If the last render took at most 8 ms, it renders on the UI thread,
+which keeps the art and the overlays drawn over it (selection handles, guides, the pen's rubber band) in step.
+Above that, it submits a job to the render worker and paints the last finished picture, moved and scaled to the
+current view, until the new one arrives.
+
+The worker takes jobs from a queue, but when it is ready for the next one it empties the queue and keeps only the
+newest: a job for a view that has already moved on is worth nothing. The canvas also does not submit a job it has
+already submitted. During a pan, then, the worker renders as often as it can, always the latest view, and the
+interface keeps its frame rate whatever the document costs.
+
+<Figure file="bg-render-worker" caption="A pan over a heavy document, simulated with the canvas's rules: a new view every frame, a render that takes 45 ms. The worker renders view 0, then skips straight to view 2, then to view 5, dropping the views that were overtaken while it was busy. The interface never waits; it shows the last picture, moved to the current view." />
+
+Moving the old picture is exact for a pan, except that the strip newly brought into view stays empty until the
+new picture arrives; for a zoom it is the right picture at the wrong resolution, briefly soft when zooming in. A
+rotation of the view is not reprojected; it waits for the new picture. A switch to another document always renders at once, so one document's picture is never shown for another.
+
+### Drawing only what is visible
+
+The screen rectangle is mapped back into document coordinates through the inverse of the view transform. On a
+rotated view that gives a turned rectangle, and the renderer replaces it by its axis-aligned bounding box, the
+**visible rectangle**. Each object's painted bounds (its outline with strokes, brushes, shadows and glows) are
+grown by two pixels and tested against it:
+
+$$
+\text{drawn} \iff \big(B \oplus 2p\big) \cap V \neq \varnothing \ \text{ and not }\ \big(w_B < \tfrac{p}{4} \text{ and } h_B < \tfrac{p}{4}\big),
+$$
+
+where $B$ is the object's bounds of width $w_B$ and height $h_B$, $V$ the visible rectangle and $p$ the size of a
+pixel in document units. The second condition is a level of detail rule: a leaf object smaller than a quarter of a
+pixel both ways cannot change any pixel noticeably, so it is skipped. Groups, layers and clip groups are tested
+against the visible rectangle too (the size rule applies to leaves only), and one that misses it is skipped with
+everything inside, without visiting its children.
+
+<Figure file="bg-culling" caption="Culling on a view turned by 24 degrees, in document space. The visible box (dashed blue) bounds the turned screen (dark outline). Objects that meet the box are drawn, including some in its corners that are off screen; the rest are culled, and the group on the right is skipped as a whole." />
+
+Using a box instead of the turned rectangle keeps the test to four comparisons per object; the price is a few
+objects drawn needlessly in the corners of a rotated view. The two-pixel margin covers antialiasing at the edges,
+whose coverage reaches a little beyond the geometric bounds.
+
+### Caching by identity
+
+Per-object work (flattened geometry, expanded stroke outlines, text layout, clip regions, decoded images, blend
+steps, brush stamps) is cached between frames, keyed by the address of the object's node. The document is a
+persistent tree: an edit copies only the nodes on the path to what it changes
+([Architecture](/docs/internals/architecture)). An object that did not change therefore keeps its node and its
+address, and an object that did change gets a new one. A cache hit is an exact answer without comparing any
+content, and no edit needs to tell the cache what it invalidated. Each entry holds a reference to its node, so
+the address cannot be reused by another object while the entry lives.
+
+Each entry is stamped with the frame that last used it, and entries not used for more than three frames are
+dropped. An object scrolled off screen thus loses its cache within a few frames, and memory follows what is
+visible rather than what has ever been drawn.
+
+<Figure file="bg-path-copying" caption="Why an address is a reliable cache key. After an edit to e, only e, its layer and the root are new nodes (orange); every other object keeps its node (dashed blue), so its cached geometry is still valid." />
+
+### Coverage: how a curve becomes pixels
+
+A filled path is a closed curve in the plane. For a pixel, the question is how much of its square the shape
+covers. Let $A$ be the region inside the path and $P$ the unit square of a pixel; the pixel's **coverage** is the
+area of their intersection,
+
+$$
+\alpha = \operatorname{area}(A \cap P), \qquad 0 \le \alpha \le 1 .
+$$
+
+Painting the pixel with opacity $\alpha$ instead of all or nothing is what makes edges smooth (anti-aliasing).
+Whether a point is inside is decided by the **winding number**: the number of times the path turns around the
+point, counting anticlockwise turns as $+1$ and clockwise ones as $-1$. Under the non-zero rule a point is inside
+when its winding number is not zero; under the even-odd rule, when it is odd. The two rules differ for paths that
+overlap themselves and for holes drawn in the same direction as their outline.
+
+A rasteriser computes the coverage without testing points one by one. The curves are first flattened into
+straight segments, finely enough that the error is a fraction of a pixel. Each segment changes the winding number
+of the pixels to its right, so accumulating the signed area each segment sweeps across a row of pixels gives every
+pixel's coverage in one pass. A sparse-strip rasteriser such as `vello_cpu` does this work only for the narrow
+strips of pixels that segments actually cross; between two crossings the winding number is constant, so the
+pixels there are either entirely inside, filled as one run, or entirely outside and skipped. The cost then grows
+with the length of the outline, not with the area it encloses.
+
+<Figure file="bg-pixel-coverage" caption="An outline over a grid of pixels, each painted in proportion to the share of its square the shape covers. Only the pixels the outline crosses (orange) need that computation; the runs between them are wholly inside or outside." />
+
+### Compositing: one layer over another
+
+Colours are stored **premultiplied**: a pixel with colour $\mathbf{c}$ and opacity $\alpha$ keeps
+$(\alpha\mathbf{c}, \alpha)$. Painting a source $(\mathbf{C}_s, \alpha_s)$ over a destination
+$(\mathbf{C}_d, \alpha_d)$, both premultiplied, is then the **over** operator,
+
+$$
+\mathbf{C} = \mathbf{C}_s + (1 - \alpha_s)\,\mathbf{C}_d, \qquad \alpha = \alpha_s + (1 - \alpha_s)\,\alpha_d ,
+$$
+
+where the coverage of the edge and the object's opacity both multiply into $\alpha_s$. Premultiplied colours make
+the operator linear, so a group can be drawn into a layer of its own and composited once as a whole, which is
+exactly what group opacity and isolated blending need. A blend mode replaces the source colour by a function
+$B(\mathbf{c}_s, \mathbf{c}_d)$ of both colours (for Multiply, $B = \mathbf{c}_s\,\mathbf{c}_d$ per channel) before
+the same operator is applied.
+
+### Refining a ray-traced picture
+
+A ray-traced pixel is an average of $N$ random light paths, a Monte Carlo estimate of the light arriving through
+it. Its noise, the standard deviation of the estimate, falls as
+
+$$
+\sigma_N = \frac{\sigma_1}{\sqrt{N}} ,
+$$
+
+so four times the samples halve the noise. That is why the canvas shows a picture after one sample per pixel and
+keeps refining it while the view is still: the first frames improve quickly, the later ones slowly.
+
+While the view moves, the picture would be useless if each new view took seconds, so a new view starts on a
+coarser **film**: each film pixel stands for an $\ell \times \ell$ block of output pixels. With $c$ the recent cost
+of one sample of one pixel and a $w \times h$ view,
+
+$$
+\ell = \operatorname{clamp}\!\left(\sqrt{\frac{w\,h\,c}{P}},\; 1,\; 6\right),
+$$
+
+chosen so that one sample of the whole coarse film, $w h c / \ell^2$, takes about $P$. On the CPU $P = 120$ ms, so a
+turn answers within about a tenth of a second. On the GPU the target is several samples per frame instead, four
+samples in 60 % of the 24 ms a frame may spend refining, $P = 3.6$ ms per sample, because one denoised sample at full resolution shows grain
+while a few at a coarser one look clean. A view that nothing is known about starts from $c = 1.5\ \mu\text{s}$.
+
+<Figure file="bg-trace-coarse" caption="The block side l for a 1600 by 1000 pixel view against the cost of one sample of one pixel. The CPU stays at full resolution up to about 0.08 microseconds and reaches the limit of 6 at about 2.7; the GPU, with a much smaller budget per sample, starts coarsening at about 0.002 microseconds, but its samples are far cheaper." />
+
+Once the view is still, the coarse film collects 8 samples, and then a film at full resolution starts. The coarse
+picture stays on screen until the sharp one has 6 samples and is about as clean, so the picture never gets
+noisier as it gets sharper. When you zoom in, the render at the new resolution starts at once and the old one,
+scaled, stays up until the new one has as many samples as it had (at most 48); zooming out by up to three times
+keeps the existing render, which is fine enough. At most 16 solids keep their renders, each at most 3 million
+pixels on the canvas.
+
+</Background>
+
+## See also
+
+- [Performance](/docs/internals/performance): the budgets the renderer is held to.
+- [Ray tracing](/docs/guide/3d/ray-tracing): rendering a solid ray traced, and the maths of the path tracer.
+- [Preferences](/docs/reference/preferences#performance): Graphics Processor and Render Threads.

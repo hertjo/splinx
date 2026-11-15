@@ -1,0 +1,167 @@
+---
+title: "Annotations and equations"
+description: "Point at the data with arrows, braces, highlights and labels; typeset equations in LaTeX, colour their terms and link them to what they describe; and add tables of values."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+An annotated figure tells the reader where to look: an arrow to a peak, a brace across a width, a circle round the
+point that matters, an equation whose terms are coloured like the curves they describe. In Splinx annotations are
+ordinary objects in the app, and in a figure script they are placed from the data, so they stay on their feature
+when the data change.
+
+## Annotations in the app
+
+The Annotate pieces of the Insert gallery are ready-made labels, arrows, braces, callouts, highlight boxes,
+numbered markers and scale bars, drawn at the document's label size.
+
+<Steps>
+<Step>
+Open the gallery and filter it: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">brace</Ui></Click>.
+</Step>
+<Step>
+Click a piece: <Click><Ui kind="option">Labelled arrow</Ui></Click>. It lands at the centre of the view, grouped and
+selected.
+</Step>
+<Step>
+Move it into place with the <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui></Click>, and edit its text with
+the <Click><Ui kind="tool" icon="dt-type">Type Tool</Ui></Click>.
+</Step>
+</Steps>
+
+An arrow drawn with a connector stays attached to the objects it joins (see
+[Diagrams and connectors](/docs/guide/science-figures/diagrams)).
+
+## Annotations from a script
+
+A script places annotations in the plot's data coordinates, converted to the page with `P.X(x)` and `P.Y(y)`, or by
+the box of what they mark. These functions cover the usual marks:
+
+- `sx.arrow(a, b, bend=…)`: a straight or curved arrow, with `tip` in triangle, stealth, dot or bar style.
+- `sx.brace(box, side, label)`: a curly brace along one side of a box or a drawing, with a label beyond its tip.
+- `sx.surround(box)`, `sx.underline(target)` and `sx.cross(target)`: a rounded frame, a line under, a cross over.
+- `P.text(s, x, y, bg="#FFFFFF")`: a label at a data point, on a white plate where it crosses grid lines.
+
+<PyExample file="science-figures-annotate" title="An annotated resonance curve" alt="The amplitude of a driven oscillator against frequency, a sharp blue peak at omega zero with the band under the half-power width shaded violet, a violet brace marking the width delta omega equals gamma under a dashed level line, a curved arrow pointing to the peak with the formula for the peak frequency, the quality factor in the corner, and a phase panel below whose 90 degree crossing is circled in orange" />
+
+The brace is measured from the box it marks (`sx.Brace` keeps it as a drawing function that follows its target,
+for animation), and the arrow's `bend` curves it into an arc so it does not run along the curve it points to.
+
+## Equations
+
+Equations in Splinx are typeset by LaTeX and drawn as vector outlines. In the app an equation keeps its source and
+can be edited again; in a figure script `sx.tex` takes any LaTeX, including `aligned` environments and fractions.
+
+<Steps>
+<Step>
+Insert an equation: <Click><Ui kind="menu">Type</Ui><Ui icon="dt-equation">Insert Equation</Ui></Click>.
+</Step>
+<Step>
+Type the LaTeX in the editor that opens next to it, for example `$x(t) = A_0 e^{-\gamma t}\cos(\omega_d t)$`, and
+press <Kbd>↩</Kbd>.
+</Step>
+</Steps>
+
+[Equations and LaTeX](/docs/guide/text/equations) covers editing, sizes and the document's equation font.
+
+### Coloured terms linked to the picture
+
+In a script, `sx.tex(s, x, y, size, colors={"part": colour})` colours parts of an equation. `sx.link(eq, "part",
+target)` then lights the part and the thing it stands for in one colour, and joins them with a curved connector
+(`connector=False`: the colour alone). A target is a drawing, a box, or points of a 3D scene.
+
+<PyExample file="science-figures-equations" title="A damped oscillation, its equation linked to the plot, the derivation and the fitted values" alt="The equation x of t equals A zero e to the minus gamma t cosine omega d t at the top, the exponential in orange and omega d in violet; below, a blue damped oscillation between solid orange envelopes, a violet brace over one period with a connector from omega d; on the right, a three-line derivation and a table of fitted values with the omega d row highlighted in violet" />
+
+### Tables of values
+
+`sx.Table(rows, x, y, size, col_labels, lines="header")` sets a table in the figure's fonts: entries are LaTeX, so
+numbers, units and symbols match the rest of the figure. `T.highlight_row(i)` puts a coloured plate behind a row,
+and `T.cell(i, j)` gives one entry as a drawing, to mark or animate it.
+
+## Background
+
+<Background>
+
+The example on this page annotates a resonance curve, and the annotations themselves are built from a little
+geometry: a brace is a centre line of quarter turns given a varying thickness, and a link is a cubic curve whose
+handles are set from the distance it has to cover. This section explains the physics of the example and then the
+two constructions.
+
+### The resonance curve
+
+A driven oscillator $\ddot x + \gamma \dot x + \omega_0^2 x = F \cos\omega t$ settles to an oscillation at the
+driving frequency with amplitude and phase lag
+
+$$
+A(\omega) = \frac{F}{\sqrt{(\omega_0^2 - \omega^2)^2 + \gamma^2\omega^2}},
+\qquad
+\tan\varphi = \frac{\gamma\omega}{\omega_0^2 - \omega^2}.
+$$
+
+Far below $\omega_0$ the spring dominates and the response is the static one, $A \to F/\omega_0^2$, in phase with
+the drive. Far above, the mass dominates: $A \approx F/\omega^2$ falls off and the motion lags by almost
+$180^\circ$. In between, the spring and the inertia cancel at $\omega = \omega_0$ and only the damping limits the
+motion.
+
+The amplitude peaks at $\omega_r = \omega_0\sqrt{1 - \gamma^2/2\omega_0^2}$, just below $\omega_0$, and for light
+damping the peak is $Q$ times the static response, with $Q = \omega_0/\gamma$. The power, proportional to $A^2$,
+falls to half its peak where $A = A_\mathrm{max}/\sqrt 2$; for light damping these two frequencies are
+$\omega_0 \pm \gamma/2$, so the full width is $\Delta\omega = \gamma$, the brace of the example. The phase passes
+$90^\circ$ exactly at $\omega_0$, where the response is in quadrature with the drive, and the sharper the peak, the
+more abruptly the phase turns over.
+
+<Figure file="bg-resonance-q" caption="Amplitude (left, in units of the static response) and phase lag (right) for quality factors 2, 5 and 10. Each peak, marked by a dot, is about Q high and sits just below the natural frequency, closer to it as Q grows; the dashed line is the half-power level of the Q = 5 curve, whose width is gamma. Every phase curve passes 90 degrees at the natural frequency." />
+
+### The shape of a brace
+
+A brace of length $L$ and depth $d$ is built from four quarter turns: from each end a quarter turn of radius
+$r = \min(d/2, L/4)$ down to half depth, then, after a straight run, a quarter turn down to the tip at the middle.
+The cap $r \le L/4$ keeps the four turns from overlapping on a short brace. Unless a depth is given, it grows with
+the length, $d = 0.12\,L$, kept between 4 and 9 pt, so a long brace does not become a deep one.
+
+Drawn filled, its thickness along the arc length $s$ is
+
+$$
+t(s) = w \sin^{0.7}\!\left(\pi\,\phi(s)\right),
+$$
+
+where $\phi$ runs from $0$ at an end to $1$ at the tip and back, and $w$ is $1.9$ times the brace's `width`. Each arm
+is thus thickest in its middle and fine at both ends; the exponent $0.7$ fattens the sine's shoulders, so the
+thickness builds quickly and the arm does not look pinched. At the tip the thickness is set to $0.12\,w$, which
+sharpens it to a point: the look of a typeset brace. The outline is the centre line offset by $\pm t/2$ along its
+normal.
+
+<Figure file="bg-brace-shape" caption="A brace as Splinx builds it. Top left, its centre line: the two blue quarter turns take each end down to half depth, the two orange ones lead into the tip, and straight runs join them. Top right, the thickness along the line, the 0.7th power of a sine (solid) against the plain sine (dashed): fuller in the middle of each arm, still zero at the ends. Below, the filled brace that results." />
+
+### Following the target
+
+A link's connector leaves the whole equation, not just the term, so it never crosses the other symbols. When the
+target is above the equation, it leaves upwards from above the term; when below, downwards; otherwise sideways,
+level with the term. It starts 5 pt clear of the equation and stops 7 pt short of the target: on the target's
+near side when it left sideways, and on the target's top when it left up or down, so a connector that sets off
+upwards bridges over and comes down onto the target.
+
+It is a cubic Bézier curve $B(t) = (1-t)^3 P_0 + 3(1-t)^2 t\,P_1 + 3(1-t)t^2 P_2 + t^3 P_3$, whose inner control
+points lie along the leaving direction $\mathbf u$ and the arriving direction $\mathbf v$:
+
+$$
+P_1 = P_0 + \ell\,\mathbf u, \qquad P_2 = P_3 - \ell\,\mathbf v, \qquad
+\ell = \lVert P_3 - P_0 \rVert \left(0.25 + \frac{\min(\lvert \beta \rvert, 90)}{180}\right),
+$$
+
+with $\beta$ the `bend` (30 by default). The curve therefore sets off and lands at right angles to the equation
+and the target, and since the handles scale with the distance, a link looks the same at any size. A larger bend
+lengthens the handles, so the curve holds its directions longer and swings wider. Because everything is measured
+when drawn, the link follows the equation and the target when either moves; with `amount` below 1 the curve is
+drawn only up to that fraction of its parameter, its arrowhead turned along the tangent there.
+
+<Figure file="bg-link-bend" caption="Link connectors with bend 0, 30 and 90, from an equation to a target beside it (left) and above it (right). The dashed polygon joins the control points of the default bend of 30. Every curve leaves and arrives square to its ends; a larger bend means longer handles and a wider swing." />
+
+</Background>
+
+## See also
+
+- [Equations and LaTeX](/docs/guide/text/equations) for equations in the app.
+- [The Insert gallery](/docs/guide/science-figures/insert-gallery) for ready-made annotations.
+- Python: [`splinx.annotate`](/docs/python/core/annotate) (braces, links, highlights), [`splinx.tex`](/docs/python/core/tex)
+  (LaTeX, preamble) and [`splinx.plot.tables`](/docs/python/plots/plot-tables) (tables and matrices).
