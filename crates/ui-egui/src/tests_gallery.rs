@@ -166,3 +166,32 @@ fn your_pieces_save_from_the_insert_gallery_and_place() {
         let _ = img.save(format!("{dir}/insert-placed.png"));
     }
 }
+
+/// What the documentation's reference needs from the app, as JSON: the menus (the real click path, label and
+/// shortcut of every command), the canvas context menu, the app's own commands, the tools and the panels, with the
+/// icon each shows. Ignored (writes a file): `SX_DOCS_OUT=docs-site/data cargo test -p splinx-ui-egui --lib
+/// export_for_docs -- --ignored`.
+#[test]
+#[ignore]
+fn export_for_docs() {
+    let dir = std::env::var("SX_DOCS_OUT").unwrap_or_else(|_| "/tmp/sx-docs".into());
+    std::fs::create_dir_all(&dir).unwrap();
+    // a document with a selection, so the menus list what they show while working
+    let a = app();
+    let tools: Vec<Value> = splinx_tools::catalog::all_tools()
+        .map(|t| json!({"id": t.id, "label": t.label, "shortcut": t.shortcut, "icon": crate::icons::tool_icon(t.icon)}))
+        .collect();
+    let panels: Vec<Value> = ICON_PANELS.iter().map(|(id, label, icon)| json!({"id": id, "label": label, "icon": icon})).collect();
+    let ui: Vec<Value> = crate::menus::UI_COMMANDS
+        .iter()
+        .map(|(id, label, shortcut, params)| json!({"id": id, "label": label, "shortcut": shortcut, "params": params}))
+        .collect();
+    let out = json!({
+        "menus": crate::menus::menu_entries(&a),
+        "context": crate::menus::context_entries(&a),
+        "uiCommands": ui,
+        "tools": tools,
+        "panels": panels,
+    });
+    std::fs::write(format!("{dir}/app.json"), serde_json::to_string_pretty(&out).unwrap()).unwrap();
+}

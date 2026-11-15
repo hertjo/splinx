@@ -1,0 +1,265 @@
+{
+ "insert.delete": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "path": "/var/folders/3f/780d0zvj1cbc68c99ym3l7800000gn/T/sx-docs-support-vwf8f8i4/Templates/Inserts/Circle.splinx"
+  }
+ },
+ "insert.item": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    4
+   ],
+   "item": "brace"
+  }
+ },
+ "insert.list": {
+  "ok": true,
+  "picture": false,
+  "result": [
+   {
+    "category": "Annotate",
+    "id": "label",
+    "keywords": "text caption note",
+    "name": "Label"
+   },
+   {
+    "category": "Annotate",
+    "id": "arrow",
+    "keywords": "pointer line",
+    "name": "Arrow"
+   },
+   {
+    "category": "Annotate",
+    "id": "labelled-arrow",
+    "keywords": "arrow text annotation",
+    "name": "Labelled arrow"
+   },
+   {
+    "category": "Annotate",
+    "id": "callout",
+    "keywords": "leader line note point annotation",
+    "name": "Callout"
+   },
+   {
+    "category": "Annotate",
+    "id": "brace",
+    "keywords": "curly bracket span range group",
+    "name": "Brace"
+   },
+   {
+    "category": "Annotate",
+    "id": "highlight",
+    "keywords": "frame emphasis region dashed",
+    "name": "Highlight box"
+   },
+   {
+    "category": "Annotate",
+    "id": "marker",
+    "keywords": "step number badge circle",
+    "name": "Numbered marker"
+   },
+   {
+    "category": "Annotate",
+    "id": "scale-bar",
+    "keywords": "microscopy length micrometre ruler",
+    "name": "Scale bar"
+   },
+   {
+    "category": "Math",
+    "id": "axes",
+    "keywords": "coordinate system x y axis ticks",
+    "name": "Axes"
+   },
+   {
+    "category": "Math",
+    "id": "plot",
+    "keywords": "graph curve sine axes",
+    "name": "Function plot"
+   },
+   {
+    "category": "Math",
+    "id": "vector",
+    "keywords": "arrow origin linear algebra",
+    "name": "Vector"
+   },
+   {
+    "category": "Math",
+    "id": "angle",
+    "keywords": "theta arc geometry",
+    "name": "Angle"
+   },
+   {
+    "category": "Math",
+    "id": "grid",
+    "keywords": "graph paper lattice",
+    "name": "Coordinate grid"
+   },
+   {
+    "category": "Layout",
+    "id": "panels-2",
+    "keywords": "subfigure multipanel side by side",
+    "name": "Two panels (a)(b)"
+   },
+   {
+    "category": "Layout",
+    "id": "panels-4",
+    "keywords": "subfigure multipanel 2x2 grid",
+    "name": "Four panels (a)–(d)"
+   },
+   {
+    "category": "Layout",
+    "id": "title",
+    "keywords": "heading",
+    "name": "Title and subtitle"
+   },
+   {
+    "category": "Layout",
+    "id": "legend",
+    "keywords": "key series colours",
+    "name": "Legend"
+   },
+   {
+    "category": "Layout",
+    "id": "colorbar",
+    "keywords": "colormap scale heatmap viridis",
+    "name": "Colour bar"
+   },
+   {
+    "category": "Layout",
+    "id": "table",
+    "keywords": "grid rows columns",
+    "name": "Table"
+   },
+   {
+    "category": "Diagram",
+    "id": "node",
+    "keywords": "node step rounded rectangle",
+    "name": "Box"
+   },
+   {
+    "category": "Diagram",
+    "id": "flow",
+    "keywords": "pipeline process flowchart connectors",
+    "name": "Three-step flow"
+   },
+   {
+    "category": "Diagram",
+    "id": "decision",
+    "keywords": "flowchart branch if yes no diamond",
+    "name": "Decision"
+   },
+   {
+    "category": "Diagram",
+    "id": "cycle",
+    "keywords": "loop circular process feedback",
+    "name": "Cycle"
+   },
+   {
+    "category": "Diagram",
+    "id": "tree",
+    "keywords": "hierarchy org chart children",
+    "name": "Tree"
+   },
+   {
+    "category": "Diagram",
+    "id": "network",
+    "keywords": "layers neurons perceptron mlp ml",
+    "name": "Neural network"
+   }
+  ]
+ },
+ "insert.mine": {
+  "ok": true,
+  "picture": false,
+  "result": [
+   {
+    "modified": 1794707635,
+    "name": "Blue box",
+    "path": "/var/folders/3f/780d0zvj1cbc68c99ym3l7800000gn/T/sx-docs-support-vwf8f8i4/Templates/Inserts/Blue box.splinx"
+   }
+  ]
+ },
+ "insert.save": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "name": "Two shapes",
+   "objects": 2,
+   "path": "/var/folders/3f/780d0zvj1cbc68c99ym3l7800000gn/T/sx-docs-support-vwf8f8i4/Templates/Inserts/Two shapes.splinx"
+  }
+ },
+ "shape.arc": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.ellipse": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.flare": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 16
+  }
+ },
+ "shape.line": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.polarGrid": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 15
+  }
+ },
+ "shape.polygon": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.rectangle": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.rectangularGrid": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 13
+  }
+ },
+ "shape.spiral": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
+ "shape.star": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ }
+}

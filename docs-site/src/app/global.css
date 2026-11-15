@@ -130,3 +130,7 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-ui-key { font-family: var(--sx-mono); font-weight: 400; border-bottom-width: 2px; padding-inline: 0.42rem; }
 .sx-ui-canvas { border-style: dashed; background: transparent; font-weight: 400; color: var(--sx-dim); }
 .sx-ui-accent { color: var(--sx-accent-strong); }
+
+/* Results in the reference: the drawing alone, at a modest size. */
+.sx-media-small { margin: 1rem 0; }
+.sx-media-small img { width: auto; max-width: min(100%, 420px); max-height: 280px; box-shadow: none; background: #fff; }
