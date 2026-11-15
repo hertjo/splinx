@@ -301,3 +301,41 @@ fn a_live_splat_scene_survives_saving_and_opening() {
     assert!(blob.mime.starts_with("splats/"));
     assert_eq!(splinx_doc::links::hash_bytes(&blob.bytes), key.trim_start_matches("splats-"));
 }
+
+/// Reset to Captured View frames the scene as it is now cropped: with the crop turned off, a
+/// "wing" the import's robust crop left out is in the view it resets to.
+#[test]
+fn reset_to_captured_view_fits_the_scene_as_cropped() {
+    // a 20 × 10 grid at z = 0 and one opaque splat far to its right, outside the robust box
+    let mut means: Vec<[f32; 3]> = (0..200).map(|i| [(i % 20) as f32, (i / 20) as f32, 0.0]).collect();
+    means.push([60.0, 5.0, 0.0]);
+    let n = means.len();
+    let bytes = write_gaussians(
+        &means,
+        &vec![[(0.15f32).ln(); 3]; n],
+        &vec![[1.0, 0.0, 0.0, 0.0]; n],
+        &vec![[0.5, 0.0, -0.5]; n],
+        &vec![3.0; n],
+        &BTreeMap::new(),
+    );
+    let mut s = session();
+    let r = s.execute("splats.import", &with(data(&bytes), json!({"style": "live", "width": 300, "height": 200}))).unwrap();
+    let (node, p) = live(&s, &r);
+    let captured = p["captureView"]["distance"].as_f64().unwrap();
+    // cropped as placed: the captured view
+    let v = splinx_render::effects::splat_reset_view(&node).unwrap();
+    let d = v["distance"].as_f64().unwrap();
+    assert!((d / captured - 1.0).abs() < 0.05, "{d} vs {captured}");
+    // uncropped: pulled back and moved over so the far splat is in view
+    s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": {"crop": null}})).unwrap();
+    let (node, p) = live(&s, &r);
+    let v = splinx_render::effects::splat_reset_view(&node).unwrap();
+    assert_eq!((v["rotateX"].clone(), v["rotateY"].clone()), (p["captureView"]["rotateX"].clone(), p["captureView"]["rotateY"].clone()));
+    s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": v})).unwrap();
+    let (node, _) = live(&s, &r);
+    let job = splinx_render::effects::splat_job(&node).unwrap();
+    assert_eq!(job.splats.len(), n);
+    let seen = splinx_splat::project(&job.splats, &job.camera.view(300, 200));
+    let inside = seen.iter().filter(|e| e.mean[0] >= 0.0 && e.mean[0] <= 300.0 && e.mean[1] >= 0.0 && e.mean[1] <= 200.0).count();
+    assert_eq!(inside, n, "every splat in view");
+}

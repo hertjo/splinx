@@ -224,6 +224,31 @@ pub fn splat_job(n: &Node) -> Option<SplatJob> {
     Some(SplatJob { splats, camera, frame, signature })
 }
 
+/// The view Reset to Captured View goes back to: the captured angles and field of view (`captureView`), moved and
+/// pulled back to frame the scene as it is now cleaned up. With a crop, the splats inside it, fitted as the import
+/// fitted them; without one, every splat at least 10% opaque, so nothing the crop no longer cuts away is cut off.
+pub fn reset_view(n: &Node) -> Option<Value> {
+    let fx = effect(n)?;
+    let p = crate::merged_params(&fx.id, &fx.params);
+    let view = p.get("captureView").filter(|v| v.is_object())?.clone();
+    let job = splat_job(n)?;
+    let mut at = p.clone();
+    if let (Some(o), Some(v)) = (at.as_object_mut(), view.as_object()) {
+        o.extend(v.clone());
+    }
+    let cam = camera_of(&at);
+    let aspect = job.frame.width() / job.frame.height();
+    let fitted = if filter_of(&p).crop.is_some() {
+        cam.fit_splats(&job.splats, aspect, 1.05, 0.98)
+    } else {
+        cam.fit(&job.splats.robust_bounds(0.0, 1.0)?, aspect, 1.05)
+    };
+    let mut out = view;
+    out["distance"] = Value::from(fitted.distance);
+    out["target"] = Value::from(fitted.target.to_vec());
+    Some(out)
+}
+
 /// f64 fields as bits, to hash.
 trait MapBits {
     fn map_bits(&self) -> Vec<u64>;
