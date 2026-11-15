@@ -79,6 +79,7 @@ T_A, T_REW = (2.5, 5.5), (7.4, 9.4)
 T_V, T_S, T_U = (10.0, 13.0), (13.8, 16.8), (17.6, 20.6)
 T_LIFT, T_LAND, T_TILT_BACK = (21.6, 23.0), (23.6, 24.8), (25.4, 26.9)
 T_R1, T_BACK = (31.0, 33.4), (34.4, 37.6)
+PANEL_IN, PANEL_OUT = (29.6, 30.8), (37.6, 38.8)
 
 
 def plane_matrix(t):
@@ -108,15 +109,16 @@ CX, CY, PPU = W / 2, 308.0, 80.0
 
 def camera(t):
     tilt = span(t, T_LIFT[0] - 0.4, T_LIFT[1]) - span(t, *T_TILT_BACK)
-    return np.radians(56 * tilt), np.radians(-24 * tilt), 1 - 0.12 * tilt
+    side = span(t, *PANEL_IN) - span(t, *PANEL_OUT)       # the plane moves left while the image panel is out
+    return np.radians(56 * tilt), np.radians(-24 * tilt), 1 - 0.12 * tilt, -150 * side
 
 
 def project(P, cam, z=0.0):
     """Plane points (n, 2) at height z to the page: turned by the yaw, tilted back, orthographic."""
-    tilt, yaw, k = cam
+    tilt, yaw, k, dx = cam
     Q = np.asarray(P, float) @ rot(yaw).T
     y = Q[:, 1] * np.cos(tilt) + z * np.sin(tilt)
-    return np.c_[CX + PPU * k * Q[:, 0], CY - PPU * k * y]
+    return np.c_[CX + dx + PPU * k * Q[:, 0], CY - PPU * k * y]
 
 
 # ---------------------------------------------------------------- drawing helpers
@@ -326,10 +328,71 @@ def caption(t):
         sx.tex(new, W / 2, LINE_Y, LINE_SIZE, INK, "center", valign="middle", opacity=100 * min(1.0, 2 * u - 1))
 
 
+# ---------------------------------------------------------------- the image panel: the app icon at rank k
+def icon_svd(n=256):
+    """The full-colour app icon (assets/app-icon/splinx-1024.png) over the panel colour, at n × n, and the SVD of
+    each of its three channels."""
+    from PIL import Image
+    f = Path(sx.__file__).resolve().parents[3] / "assets" / "app-icon" / "splinx-1024.png"
+    im = Image.open(f).convert("RGBA").resize((n, n), Image.LANCZOS)
+    back = Image.new("RGBA", im.size, PANEL)
+    back.alpha_composite(im)
+    rgb = np.asarray(back.convert("RGB"), float) / 255
+    return [np.linalg.svd(rgb[..., c]) for c in range(3)]
+
+
+ICON = icon_svd()
+K_STEPS = [1, 2, 4, 8, 16, 32, 64, 256]                      # 256: the full rank, the icon itself
+ENERGY = np.sum([s ** 2 for _, s, _ in ICON], axis=0)       # σ_i² summed over the channels
+SHARE = np.cumsum(ENERGY) / ENERGY.sum()
+BARS = np.sqrt(ENERGY[:64])
+_CACHE = {}
+
+
+def icon_at(k):
+    if k not in _CACHE:
+        ch = [(u[:, :k] * s[:k]) @ vt[:k] for u, s, vt in ICON]
+        _CACHE[k] = (np.clip(np.dstack(ch), 0, 1) * 255).astype(np.uint8)
+    return _CACHE[k]
+
+
+def k_at(t):
+    """Full rank, down to k = 1 as the plane collapses to rank 1, back up as it unwinds."""
+    x = 1 - span(t, T_R1[0], T_R1[1] - 0.3) + span(t, T_BACK[0], T_BACK[1] - 0.3)
+    return K_STEPS[int(round(np.clip(x, 0, 1) * (len(K_STEPS) - 1)))]
+
+
+def panel(t):
+    a = span(t, *PANEL_IN) - span(t, *PANEL_OUT)
+    if a < 0.01:
+        return
+    x0, y0, s = 688, 196, 212
+    plate(x0 - 22, 136, s + 44, 316, 86 * a)
+    sx.tex(r"$A_k = \sum_{i \le k} \sigma_i\,\mathbf{u}_i\mathbf{v}_i^{\top}$", x0 + s / 2, 160, 17, INK, "center",
+           valign="middle", opacity=100 * a)
+    k = k_at(t)
+    sx.tex(rf"$k = {k}$", x0, 184, 16, CYAN, valign="middle", opacity=100 * a)
+    sx.tex(rf"$\textstyle\sum_{{i \le k}}\sigma_i^2 \big/ \sum_i \sigma_i^2 = {100 * SHARE[k - 1]:.1f}\%$", x0 + s, 184, 13,
+           DIM, "right", valign="middle", opacity=100 * a)
+    img = icon_at(k)
+    sx.image(np.dstack([img, np.full(img.shape[:2], int(255 * a), np.uint8)]), x0, y0, s, s, "icon", smooth=True)
+    # the singular values (all three channels), log scale, the first k lit
+    n, by, bh = len(BARS), y0 + s + 38, 26
+    lv = np.log10(BARS)
+    hgt = (lv - lv.min() + 0.12) / (lv.max() - lv.min() + 0.12) * bh
+    bw = s / n
+    for i in range(n):
+        sx.rect(x0 + i * bw + 0.4, by - hgt[i], bw - 0.8, hgt[i], fill=COL["V"] if i < k else GRID_MAJOR, stroke=None,
+                opacity=100 * a)
+    sx.tex(r"$\sigma_i$", x0 - 6, by - bh / 2, 13, DIM, "right", valign="middle", opacity=100 * a)
+
+
+
 def scene(t):
     t = t * SECONDS
     sx.rect(0, 0, W, H, fill=BG, stroke=None)
     plane(t)
+    panel(t)
     strip(t)
     caption(t)
 

@@ -14,10 +14,10 @@ scripts, or changed by an agent that uses the app's own commands.
 
 </div>
 
-<Hero name="showcase/hero-svd" alt="A unit sphere is turned, stretched into an ellipsoid and turned again by the three factors of A = UΣVᵀ, then flattened to rank 2 and rank 1 while a picture is rebuilt from its largest singular values.">
-The singular value decomposition of a 3×3 matrix acting on the unit sphere, then truncated to rank 2 and rank 1
-beside a picture rebuilt from its own SVD. Drawn and animated with [`sx.Scene3D`](/docs/python/three/three-scene#scene3d-c)
-and [`sx.Anim`](/docs/python/animation/anim-export#anim-c) by `docs-site/guide-examples/hero-svd.py`.
+<Hero name="showcase/hero-svd" alt="A grid, its basis vectors, the unit circle and the Splinx sphinx are sheared by a 2×2 matrix A, rewound, and carried again by the three factors of A = UΣVᵀ in turn; tilted into 3D, the result of the factors lands exactly on the result of A, and the plane then collapses to rank 1 and returns while the app icon is rebuilt at rank k beside it.">
+The singular value decomposition of a 2×2 matrix acting on the plane, with the Splinx logo drawn on it: $A$ in one go, then
+$V^{\top}$, $\Sigma$ and $U$ one at a time, their product landing on $A$, and the rank-1 approximation, while the
+app icon is rebuilt from $k$ singular values of each colour channel. Drawn and animated with [`sx.Anim`](/docs/python/animation/anim-export#anim-c) by `docs-site/guide-examples/hero-svd.py`.
 </Hero>
 
 ## Examples
