@@ -2190,6 +2190,30 @@ mod tests {
         assert_eq!((t.len(), t.find('X')), (12, Some(caret as usize)), "{t}");
     }
 
+    /// Type › Insert … Character while typing goes in at the caret, as the Glyphs panel does.
+    #[test]
+    fn insert_character_while_typing_goes_in_at_the_caret() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        let id = app.session.execute("text.create", &json!({"x": 100, "y": 150, "text": "Hello world", "size": 24})).unwrap()["id"].as_u64().unwrap();
+        let b = app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
+        app.select_tool("type");
+        let v = app.view_info();
+        for kind in [splinx_tools::PointerKind::Down, splinx_tools::PointerKind::Up] {
+            dispatch(&mut app, &splinx_tools::PointerEvent::new(kind, b.center().x, b.center().y), v);
+        }
+        assert!(app.session.tool_wants_text());
+        let caret = app.session.tool_options()["caret"].as_u64().unwrap() as usize;
+        assert!((1..11).contains(&caret), "caret {caret}");
+        app.run("type.insert", json!({"char": "emDash"})).unwrap();
+        let t = match &app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().kind {
+            NodeKind::Text(t) => t.plain_text(),
+            _ => panic!("not text"),
+        };
+        assert_eq!(t.chars().position(|c| c == '—'), Some(caret), "{t}");
+        assert_eq!(t.chars().count(), 12, "{t}");
+    }
+
     #[test]
     fn a_symbol_dropped_on_the_canvas_is_placed_there() {
         let mut app = SplinxApp::new(Session::new(), Default::default());
