@@ -1,89 +1,63 @@
+import re
+from pathlib import Path
+
 import numpy as np
 from splinx import draw as sx
-# lint-ok: labels follow the moving vectors and the panel sits over the scene's free side on purpose
+# lint-ok: the grid, the logo and the moving labels cross each other on purpose; text sits on its own plates
 
-# The singular value decomposition A = U Σ Vᵀ of a fixed 3×3 matrix, acting on the unit sphere one factor at a time:
-# Vᵀ turns the right singular vectors v_i onto the axes, Σ stretches along them, U turns the ellipsoid into place.
-# Then the smallest singular values go to zero (rank 2, rank 1) while a picture is rebuilt from its own SVD, and the
-# segment opens back into the sphere, so the clip loops. Every number shown is computed here with numpy.
-W, H, FPS, SECONDS = 960, 540, 30, 24.0
-BG, INK, DIM, FAINT = "#080A12", "#ECE7DC", "#8A90A8", "#3A4058"
-WIRE, BODY = "#9FB6DD", (26, 40, 74)
-GOLD, TEAL, IVORY = "#F2A65A", "#55D0C4", "#D9D3C4"
-VEC = [GOLD, TEAL, IVORY]
-GLASS = dict(kd=0.3, ks=0.35, shine=90, fresnel=0.9, rim=0.5, wrap=0.0, ambient=0.2)
+# The singular value decomposition of a 2×2 matrix, shown on the plane: a dense grid, the basis vectors, the unit
+# circle and the Splinx sphinx (the app's own logo line). A acts in one go; then the plane is rewound and A = U Σ Vᵀ is
+# applied one factor at a time (each matrix written out, the active one lit), the result is lifted off in 3D and lands
+# exactly on A's, a few facts follow (σ_i from AᵀA, the determinant as an area), the smallest σ goes to zero (rank 1)
+# and the plane unwinds to where it began, so the clip loops. Every number is computed here with numpy.
+W, H, FPS, SECONDS = 960, 540, 30, 40.0
+# Splinx's own colours (the app's dark theme and the docs): ink-blue ground, muted ink grid, lavender-blue accents
+BG, PANEL, INK, DIM, SOFT = "#0B0A1F", "#141938", "#E8EAF6", "#9AA0C0", "#5A6190"
+GRID_MAJOR, GRID_MINOR, AXIS, REF = "#2A3262", "#1B2046", "#6B7299", "#17193A"
+LOGO_DEEP, LOGO_LIGHT = "#3F61EE", "#5EC3F9"             # the app icon's blues
+CYAN, PALE, BLUE = "#4AE0FF", "#C3CBFF", "#5366E0"        # v1 → σ1 u1, v2 → σ2 u2, the unit square
+COL = {"A": INK, "U": "#7C8CFF", "S": "#E8590C", "V": "#1EAAF3"}   # each factor its own hue
 
-A = np.array([[2.0, 0, 1], [0, 0, -1], [0, 1, 1]])
-
-
-def rot_log(R):
-    """Axis times angle of a rotation matrix."""
-    th = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
-    if th < 1e-9:
-        return np.zeros(3)
-    w = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
-    if np.pi - th < 1e-6:                       # half a turn: the axis from R + I
-        k = np.argmax(np.diag(R))
-        a = (R[:, k] + np.eye(3)[k]) / np.sqrt(2 * (1 + R[k, k]))
-        return a * th
-    return w / (2 * np.sin(th)) * th
+A = np.array([[1.0, 0.0], [1.0, 1.5]])
 
 
-def rot_exp(w):
-    th = np.linalg.norm(w)
-    if th < 1e-12:
-        return np.eye(3)
-    k = w / th
-    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K
+def rot(th):
+    c, s = np.cos(th), np.sin(th)
+    return np.array([[c, -s], [s, c]])
 
 
-def svd_rotations(M):
-    """U, σ, V with U and V proper rotations, the signs of the pairs (u_i, v_i) chosen for the shortest turns."""
+def svd2(M):
+    """U, σ, V as proper rotations (det +1), the sign of the pair (u_i, v_i) chosen for the smaller turns."""
     U, s, Vt = np.linalg.svd(M)
     if np.linalg.det(U) < 0:
-        U[:, 2] *= -1
-        Vt[2] *= -1
-    best = None
-    for f in ([1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]):
-        Uf, Vf = U * f, Vt.T * f
-        cost = max(np.linalg.norm(rot_log(Uf)), np.linalg.norm(rot_log(Vf.T)))
-        if best is None or cost < best[0]:
-            best = (cost, Uf, Vf)
-    return best[1], s, best[2]
+        U[:, 1] *= -1
+        Vt[1] *= -1
+    ang = lambda R: np.arctan2(R[1, 0], R[0, 0])  # noqa: E731
+    flips = [(U * f, Vt.T * f) for f in (1, -1)]
+    U, V = min(flips, key=lambda uv: max(abs(ang(uv[0])), abs(ang(uv[1]))))
+    return U, s, V, ang(U), ang(V.T)
 
 
-U, SIG, V = svd_rotations(A)
-assert np.allclose(U @ np.diag(SIG) @ V.T, A)
-LOG_VT, LOG_U, LOG_BACK = rot_log(V.T), rot_log(U), rot_log(U.T @ V)
+U, SIG, V, TH_U, TH_VT = svd2(A)
+assert np.allclose(U @ np.diag(SIG) @ V.T, A) and np.allclose(rot(TH_U), U) and np.allclose(rot(TH_VT), V.T)
+LAM = np.linalg.eigvalsh(A.T @ A)[::-1]
+assert np.allclose(np.sqrt(LAM), SIG)
 
 
-# ---------------------------------------------------------------- a picture and its SVD, for the side panel
-def mandelbrot(n=192, cx=-0.7453, cy=0.1127, w=0.0065, its=800):
-    """A view of the Mandelbrot set's seahorse valley: the smoothed escape time, on a log scale, in [0, 1]."""
-    x = np.linspace(cx - w / 2, cx + w / 2, n)
-    y = np.linspace(cy + w / 2, cy - w / 2, n)
-    c = x[None, :] + 1j * y[:, None]
-    z, it = np.zeros_like(c), np.zeros(c.shape)
-    alive = np.ones(c.shape, bool)
-    for k in range(its):
-        z[alive] = z[alive] ** 2 + c[alive]
-        out = alive & (np.abs(z) > 4)
-        it[out] = k + 1 - np.log2(np.log(np.abs(z[out])))
-        alive &= ~out
-    it[alive] = it[~alive].max()
-    v = np.log1p(it)
-    return (v - v.min()) / (v.max() - v.min())
+# ---------------------------------------------------------------- the Splinx logo: the sphinx head as one line
+def logo_line():
+    """The app's logo line (crates/ui-egui/src/home.rs, LOGO), centred and scaled to fit inside the unit circle."""
+    src = (Path(sx.__file__).resolve().parents[3] / "crates" / "ui-egui" / "src" / "home.rs").read_text()
+    i = src.index("= [", src.index("const LOGO"))
+    P = np.array(re.findall(r"\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]", src[i:src.index("\n];", i)]), float)
+    P[:, 1] *= -1                                         # y up
+    P -= (P.min(0) + P.max(0)) / 2
+    return P * 0.86 / np.linalg.norm(P, axis=1).max()
 
 
-IMG = mandelbrot()
-IU, IS, IVt = np.linalg.svd(IMG)
-K_FULL = 48
-STOPS = [(0.0, "#0B1022"), (0.35, "#1F4E6E"), (0.62, "#3FB3A8"), (0.85, "#F2A65A"), (1.0, "#FFF2DC")]
-
-
-def rank_k(k):
-    return (IU[:, :k] * IS[:k]) @ IVt[:k]
+LOGO = logo_line()
+CIRCLE = np.c_[np.cos(np.linspace(0, 2 * np.pi, 241)), np.sin(np.linspace(0, 2 * np.pi, 241))]
+SQUARE = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
 
 
 # ---------------------------------------------------------------- timeline (seconds)
@@ -96,246 +70,269 @@ def span(t, a, b):
     return float(ease((t - a) / (b - a)))
 
 
-T_V, T_S, T_U = (2.4, 5.4), (6.6, 9.6), (10.8, 13.8)
-T_R2, T_R1, T_BACK = (15.6, 17.6), (18.8, 20.8), (21.4, 24.0)
-PANEL_IN, PANEL_OUT = (14.6, 15.8), (21.4, 22.6)
+def window(t, a, b, fade=0.6):
+    """1 between a and b, eased in and out over ``fade`` s."""
+    return span(t, a - fade, a) - span(t, b, b + fade)
 
 
-def state(t):
-    """The matrix applied to the sphere at time t, and the factor being applied."""
-    a = span(t, *T_V)
+T_A, T_REW = (2.5, 5.5), (7.4, 9.4)
+T_V, T_S, T_U = (10.0, 13.0), (13.8, 16.8), (17.6, 20.6)
+T_LIFT, T_LAND, T_TILT_BACK = (21.6, 23.0), (23.6, 24.8), (25.4, 26.9)
+T_R1, T_BACK = (31.0, 33.4), (34.4, 37.6)
+
+
+def plane_matrix(t):
+    """The matrix acting on the plane at time t."""
+    if t < T_REW[0]:
+        s = span(t, *T_A)
+        return (1 - s) * np.eye(2) + s * A                # A in one go: the straight blend keeps grid lines even
+    if t < T_V[0]:
+        s = span(t, *T_REW)
+        return (1 - s) * A + s * np.eye(2)
     if t < T_S[0]:
-        return rot_exp(a * LOG_VT), ("V" if a > 0 else None)
-    s = span(t, *T_S)
+        return rot(span(t, *T_V) * TH_VT)
     if t < T_U[0]:
-        return np.diag(1 + (SIG - 1) * s) @ V.T, "S"
-    u = span(t, *T_U)
-    if t < T_R2[0]:
-        return rot_exp(u * LOG_U) @ np.diag(SIG) @ V.T, "U"
+        return np.diag(1 + (SIG - 1) * span(t, *T_S)) @ V.T
+    if t < T_R1[0]:
+        return rot(span(t, *T_U) * TH_U) @ np.diag(SIG) @ V.T
     if t < T_BACK[0]:
-        d = SIG * [1, 1 - span(t, *T_R1), 1 - span(t, *T_R2)]
-        return U @ np.diag(d) @ V.T, "S"
-    b = span(t, *T_BACK)
-    d = np.array([SIG[0], 0, 0]) * (1 - b) + b
-    return U @ rot_exp(b * LOG_BACK) @ np.diag(d) @ V.T, None
+        return U @ np.diag(SIG * [1, 1 - span(t, *T_R1)]) @ V.T
+    s = span(t, *T_BACK)                                  # unwind: both turns undone while σ return to 1
+    d = np.array([SIG[0], 0.0]) * (1 - s) + s
+    return rot((1 - s) * TH_U) @ np.diag(d) @ rot((1 - s) * TH_VT)
 
 
-# ---------------------------------------------------------------- the camera
-L = 2.6                                          # the box is [-L, L]^3
-BOX = ((-L, L),) * 3
-
-
-def ppu(t):
-    """Points per unit length: the sphere close up, the ellipsoid further away."""
-    grow = span(t, *T_S) - span(t, T_BACK[0], T_BACK[1])
-    return 168 - 76 * grow
+# ---------------------------------------------------------------- the camera: a flat plane, tilted into 3D once
+CX, CY, PPU = W / 2, 308.0, 80.0
 
 
 def camera(t):
-    az = -58 + 360 * t / SECONDS
-    el = 22 + 6 * np.sin(2 * np.pi * t / SECONDS)
-    zoom = ppu(t) * 2 * L * 2 * 0.8660254 / (H - 24)
-    side = span(t, *PANEL_IN) - span(t, *PANEL_OUT)
-    return sx.Camera(az, el, zoom, (-150 * side, 22))
+    tilt = span(t, T_LIFT[0] - 0.4, T_LIFT[1]) - span(t, *T_TILT_BACK)
+    return np.radians(56 * tilt), np.radians(-24 * tilt), 1 - 0.12 * tilt
 
 
-# ---------------------------------------------------------------- drawing
-TH = np.linspace(0, 2 * np.pi, 241)
-LATS = [np.radians(a) for a in range(-75, 76, 15)]
-LONS = [np.radians(a) for a in range(0, 180, 15)]
+def project(P, cam, z=0.0):
+    """Plane points (n, 2) at height z to the page: turned by the yaw, tilted back, orthographic."""
+    tilt, yaw, k = cam
+    Q = np.asarray(P, float) @ rot(yaw).T
+    y = Q[:, 1] * np.cos(tilt) + z * np.sin(tilt)
+    return np.c_[CX + PPU * k * Q[:, 0], CY - PPU * k * y]
 
 
-def sphere_curves():
-    out = []
-    for la in LATS:
-        out.append(np.c_[np.cos(la) * np.cos(TH), np.cos(la) * np.sin(TH), np.full_like(TH, np.sin(la))])
-    for lo in LONS:
-        out.append(np.c_[np.cos(TH) * np.cos(lo), np.cos(TH) * np.sin(lo), np.sin(TH)])
-    return out
-
-
-CURVES = sphere_curves()
-GU, GV = np.meshgrid(np.linspace(0, 2 * np.pi, 97), np.linspace(-np.pi / 2, np.pi / 2, 49))
-GRID = np.stack([np.cos(GV) * np.cos(GU), np.cos(GV) * np.sin(GU), np.sin(GV)], -1)
-
-
+# ---------------------------------------------------------------- drawing helpers
 def hexrgb(c):
     return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float)
 
 
 def mix(a, b, u):
-    r = hexrgb(a) + (hexrgb(b) - hexrgb(a)) * u
+    r = hexrgb(a) + (hexrgb(b) - hexrgb(a)) * float(np.clip(u, 0, 1))
     return "#%02X%02X%02X" % tuple(int(round(v)) for v in r)
 
 
-# the arrows' names: v_i, then e_i after Vᵀ, σ_i e_i after Σ, σ_i u_i after U, back to v_i (time each is reached)
-NAMES = [(T_V[1] - 0.2, r"\mathbf{e}_%d"), (T_S[0] + 1.2, r"\sigma_%d\mathbf{e}_%d"),
-         (T_U[1] - 0.2, r"\sigma_%d\mathbf{u}_%d"), (T_BACK[1] - 0.3, r"\mathbf{v}_%d")]
+def grid_segments(M, cam, step, R=16.0, skip=None):
+    segs = []
+    for k in np.arange(-R, R + 1e-9, step):
+        if skip is not None and abs(k / skip - round(k / skip)) < 1e-9:
+            continue
+        for P in (np.array([[k, -R], [k, R]]), np.array([[-R, k], [R, k]])):
+            segs.append(project(P @ M.T, cam))
+    return segs
 
 
-def label_at(t):
-    """(previous name, next name, how far the cross-fade between them is)."""
-    prev = NAMES[-1][1]
+def arrow(p, q, col, w=2.2, op=100, glow=False):
+    d = q - p
+    n = np.hypot(*d)
+    if n < 2:
+        return
+    u = d / n
+    head = min(12.0, 0.4 * n)
+    base = q - u * head * 0.85
+    perp = np.array([-u[1], u[0]])
+    sx.line(*p, *base, stroke=col, width=w, cap="round", opacity=op, glow=glow and {"size": 6, "opacity": 60})
+    sx.poly(np.array([q, q - u * head + perp * head * 0.38, q - u * head - perp * head * 0.38]), closed=True,
+            fill=col, stroke=None, opacity=op)
+
+
+def label_at(p, q, s, col, op, size=17, gap=20):
+    if op < 0.02:
+        return
+    d = q - p
+    n = np.hypot(*d)
+    off = d / n * gap if n > 1 else np.array([0.0, -gap])
+    sx.tex(s, q[0] + off[0], q[1] + off[1] + size * 0.33, size, col, "center", opacity=100 * min(1.0, op))
+
+
+def plate(x, y, w, h, op=88):
+    sx.rect(x, y, w, h, radius=14, fill=PANEL, stroke=None, opacity=op, blur=10)
+
+
+# ---------------------------------------------------------------- the plane
+NAMES = [(T_V[1] - 0.2, r"\mathbf{e}_%d"), (T_S[1] - 0.2, r"\sigma_%d\mathbf{e}_%d"),
+         (T_U[1] - 0.2, r"\sigma_%d\mathbf{u}_%d"), (1e9, None)]
+
+
+def vec_name(t):
+    prev = r"\mathbf{v}_%d"
     for at, name in NAMES:
         if t < at:
-            return prev, name, span(t, at - 0.7, at)
+            return prev, name, span(t, at - 0.6, at) if name else 0.0
         prev = name
     return prev, prev, 0.0
 
 
-def arrow2d(p, q, col, w=2.0, op=100):
-    d = q - p
-    n = np.hypot(*d)
-    if n < 3:
-        return
-    u = d / n
-    head = min(11.0, 0.45 * n)
-    base = q - u * head
-    perp = np.array([-u[1], u[0]])
-    h = sx.line(*p, *base, stroke=col, width=w, cap="round")
-    sx.opacity(h, op)
-    h = sx.poly(np.array([q, base + perp * head * 0.36, base - perp * head * 0.36]), closed=True, fill=col, stroke=None)
-    sx.opacity(h, op)
+def plane(t):
+    M = plane_matrix(t)
+    cam = camera(t)
+    I = np.eye(2)
+    # the faint copy of the original grid, for reference
+    sx.multi(grid_segments(I, cam, 1.0), stroke=REF, width=0.6)
+    # the unit square and its image: area |det M|
+    sq = window(t, -1.0, T_REW[0] + 0.4) + window(t, 28.6, 30.8) + span(t, T_BACK[1] - 1.0, T_BACK[1] + 0.2)
+    if sq > 0.01:
+        sx.poly(project(SQUARE @ M.T, cam), closed=True, fill=BLUE, stroke=BLUE, width=0.8, opacity=22 * sq)
+    # the moving grid: minor lines, major lines, the axes
+    # a plane squeezed towards a line packs its grid lines into a bright band: they thin out as it collapses
+    thin = 0.25 + 0.75 * min(1.0, np.linalg.svd(M, compute_uv=False)[1] / 0.35)
+    sx.multi(grid_segments(M, cam, 0.5, skip=1.0), stroke=GRID_MINOR, width=0.6, opacity=100 * thin)
+    sx.multi(grid_segments(M, cam, 1.0, skip=None), stroke=GRID_MAJOR, width=0.9, opacity=100 * thin)
+    for e in I:
+        P = project(np.array([-16 * e, 16 * e]) @ M.T, cam)
+        sx.line(*P[0], *P[1], stroke=AXIS, width=1.2)
+    # A's result, kept from the first pass as a target the factors must reach; lifted off and landed in 3D
+    target = window(t, T_REW[0], T_BACK[0] - 0.4, 0.8)
+    lift = 1.5 * (span(t, *T_LIFT) - span(t, *T_LAND))
+    if target > 0.01:
+        up = lift / 1.5                                  # 0 on the plane, 1 at the top of the lift
+        sx.poly(project(LOGO @ A.T, cam, lift), stroke=INK, width=1.0 + 0.4 * up, dash=[4, 3],
+                opacity=(32 + 63 * up) * target, glow=up > 0.05 and {"size": 6, "opacity": 60 * up})
+        sx.poly(project(CIRCLE @ A.T, cam, lift), stroke=INK, width=0.8 + 0.4 * up, dash=[4, 3],
+                opacity=(30 + 60 * up) * target)
+    # the unit circle and the logo, carried by M
+    flash = window(t, T_LAND[1] - 0.1, T_LAND[1] + 0.3, 0.4)
+    sx.poly(project(CIRCLE @ M.T, cam), stroke=INK, width=1.1, opacity=85)
+    logo = project(LOGO @ M.T, cam)
+    sx.poly(logo, stroke=LOGO_DEEP, width=3.2 + 1.2 * flash, glow={"size": 10 + 10 * flash, "opacity": 80})
+    sx.poly(logo, stroke=mix(LOGO_LIGHT, "#FFFFFF", 0.6 * flash), width=1.1)
+    o = project(np.zeros((1, 2)), cam)[0]
+    # the basis vectors, quieter while the singular vectors are out
+    vecs = window(t, T_REW[0] + 0.6, T_BACK[0] + 1.2, 0.8)
+    basis_op = 100 - 65 * vecs
+    hat_op = 1 - window(t, T_REW[1], T_BACK[1] - 0.6, 0.6)
+    for k, name in ((0, r"$\hat{\imath}$"), (1, r"$\hat{\jmath}$")):
+        q = project((M @ I[k])[None], cam)[0]
+        arrow(o, q, INK, 2.0, basis_op)
+        label_at(o, q, name, INK, hat_op * basis_op / 100, 18, 17)
+    # the singular vectors: v_i, carried to σ_i u_i
+    if vecs > 0.01:
+        fade = [1.0, 1 - span(t, T_R1[0], T_R1[0] + 1.0)]
+        a_name, b_name, u = vec_name(t)
+        for i, col in ((0, CYAN), (1, PALE)):
+            op = vecs * fade[i]
+            if op < 0.01:
+                continue
+            q = project((M @ V[:, i])[None], cam)[0]
+            arrow(o, q, col, 2.6, 100 * op, glow=True)
+            label_at(o, q, "$" + a_name % ((i + 1,) * a_name.count("%d")) + "$", col, op * (1 - u))
+            if b_name:
+                label_at(o, q, "$" + b_name % ((i + 1,) * b_name.count("%d")) + "$", col, op * u)
+    # the two layers named while they are apart
+    tag = window(t, T_LIFT[0] + 1.1, T_LAND[0], 0.35)       # only while the layers are well apart
+    if tag > 0.01:
+        far = np.array([[np.cos(0.35), np.sin(0.35)]])     # a point of the unit circle, right of the logo
+        p = project(far @ A.T, cam, lift)[0]
+        sx.tex(r"$A\mathbf{x}$", p[0] + 22, p[1], 19, INK, opacity=100 * tag)
+        q = project(far @ M.T, cam)[0]
+        sx.tex(r"$U\Sigma V^{\top}\mathbf{x}$", q[0] + 22, q[1] + 8, 19, LOGO_LIGHT, opacity=100 * tag)
 
 
-def scene3d(t):
-    M, active = state(t)
-    S = sx.Scene3D(W, H, camera=camera(t), box=BOX, aspect=(1, 1, 1), fit="sphere", res=2.0)
-    sv = np.linalg.svd(M, compute_uv=False)
-    thick = min(1.0, sv[2] / 0.3)                        # 0 once the ellipsoid is flat (rank 2 or less)
-    # the body: a dark glassy ellipsoid into the z-buffer (it hides the far lines), placed faint; flat, it hides nothing
-    P = GRID @ M.T
-    S.surface(P[..., 0], P[..., 1], P[..., 2], colors=np.broadcast_to(BODY, P.shape), material=GLASS)
-    S.img[..., 3] = (S.img[..., 3] * 0.55 * thick).astype(np.uint8)
-    # the unit circle for scale, once the sphere is stretched
-    ghost = span(t, T_S[0], T_S[0] + 1.2) - span(t, T_BACK[0], T_BACK[0] + 1.2)
-    o = S.proj(0, 0, 0)
-    if ghost > 0.01:
-        h = sx.circle(o[0], o[1], ppu(t), fill=None, stroke=DIM, width=0.7, dash=[3, 4])
-        sx.opacity(h, 45 * ghost)
-    # world axes, faint
-    reach = 190 / ppu(t)                                # the same length on screen at every zoom
-    for k in range(3):
-        e = np.eye(3)[k] * reach
-        a, b = S.proj(*(-e)), S.proj(*e)
-        h = sx.line(a[0], a[1], b[0], b[1], stroke=FAINT, width=0.7)
-        sx.opacity(h, 70)
-    curves = [c @ M.T for c in CURVES]
-    as_xyz = [(c[:, 0], c[:, 1], c[:, 2]) for c in curves]
-    back = S.lines(as_xyz, WIRE, 0.5, hidden=False)
-    sx.opacity(back, 18)
-    S.place()
-    # the singular vectors: M v_i
-    tips = (M @ V).T
-    fade = [1.0, 1 - span(t, T_R1[0], T_R1[0] + 0.8), 1 - span(t, T_R2[0], T_R2[0] + 0.8)]
-    if t >= T_BACK[0]:
-        fade = [max(f, span(t, T_BACK[1] - 1.4, T_BACK[1])) for f in fade]
-    order = np.argsort([S.proj(*q)[2] for q in tips])
-    for i in order:
-        if fade[i] < 0.02:
-            continue
-        p2, q2 = np.array(o[:2]), np.array(S.proj(*tips[i])[:2])
-        arrow2d(p2, q2, VEC[i], 2.2, 100 * fade[i])
-    # the front lines, bright, with a soft halo
-    h = S.lines(as_xyz, WIRE, 2.4, eps=0.02)
-    sx.opacity(h, 10)
-    h = S.lines(as_xyz, WIRE, 0.75, eps=0.02)
-    sx.opacity(h, 80)
-    # labels at the tips
-    a_name, b_name, u = label_at(t)
-    for i in range(3):
-        if fade[i] < 0.05:
-            continue
-        q = np.array(S.proj(*tips[i])[:2])
-        d = q - np.array(o[:2])
-        n = np.hypot(*d)
-        off = d / n * 22 if n > 1 else np.array([0, -22])
-        for name, op in ((a_name, 1 - u), (b_name, u)):
-            if op > 0.02:
-                s = name % ((i + 1,) * name.count("%d"))
-                sx.tex(f"${s}$", q[0] + off[0], q[1] + off[1] + 6, 18, VEC[i], "center", opacity=100 * op * fade[i])
-    return active
+# ---------------------------------------------------------------- the equation strip: A = U Σ Vᵀ, written out
+def bmat(M, fmt="{:.2f}"):
+    rows = r" \\ ".join(" & ".join(fmt.format(v + 0.0) for v in r) for r in np.round(M, 2))
+    return r"$\begin{bmatrix} " + rows + r" \end{bmatrix}$"
 
 
-# ---------------------------------------------------------------- the equation strip
-EQ = r"$A = U\,\Sigma\,V^{\top}$"
-PARTS = {"V": r"V^{\top}", "S": r"\Sigma", "U": "U"}
-SIGS = ", ".join(f"{s:.2f}" for s in SIG)
-SUBS = [
-    (0.0, r"$\lVert \mathbf{x} \rVert = 1$"),
-    (T_V[0], r"$V^{\top}\mathbf{v}_i = \mathbf{e}_i$"),
-    (T_S[0], rf"$\Sigma = \operatorname{{diag}}({SIGS})$"),
-    (T_U[0], r"$A\mathbf{v}_i = \sigma_i\,\mathbf{u}_i$"),
-    (T_R2[0], r"$A_2 = \sigma_1\mathbf{u}_1\mathbf{v}_1^{\top} + \sigma_2\mathbf{u}_2\mathbf{v}_2^{\top}$"),
-    (T_R1[0], r"$A_1 = \sigma_1\mathbf{u}_1\mathbf{v}_1^{\top}$"),
-    (T_BACK[0] + 0.4, r"$\lVert \mathbf{x} \rVert = 1$"),
+def num(v):
+    return f"{v:g}"
+
+
+MATS = [("A", bmat(A, "{:g}"), "$A$"), ("=", "$=$", None), ("U", bmat(U), "$U$"),
+        ("S", bmat(np.diag(SIG)), r"$\Sigma$"), ("V", bmat(V.T), r"$V^{\top}$")]
+SIZE, GAP = 21, 14
+
+
+def strip(t):
+    # how far the factorisation is written out (it arrives with the rewind and leaves as the plane unwinds)
+    shown = span(t, T_REW[0] - 0.4, T_REW[0] + 1.0) - span(t, T_BACK[0] + 0.6, T_BACK[0] + 2.0)
+    lit = {"A": window(t, T_A[0], T_A[1] + 0.3, 0.5) + window(t, T_LAND[0], T_LAND[1] + 0.6, 0.4),
+           "V": window(t, *T_V, 0.5), "S": window(t, *T_S, 0.5) + window(t, T_R1[0], T_R1[1] + 0.4, 0.5),
+           "U": window(t, *T_U, 0.5)}
+    widths = [sx.texw(m, SIZE) for _, m, _ in MATS]
+    full = sum(widths) + GAP * (len(MATS) - 1)
+    x_full = W / 2 - full / 2
+    x_alone = W / 2 - widths[0] / 2
+    x = x_alone + (x_full - x_alone) * shown
+    plate(x - 26, 12, widths[0] + 52 + (full - widths[0]) * shown, 110, 80)
+    y = 60
+    for (key, m, name), w in zip(MATS, widths):
+        op = 1.0 if key == "A" else float(np.clip((shown - 0.45) / 0.55, 0, 1)) ** 1.5
+        if op > 0.01:
+            glow = min(1.0, lit.get(key, 0.0))
+            hue = COL.get(key, INK)
+            base = INK if key in ("A", "=") else mix(SOFT, hue, 0.55)
+            col = mix(base, hue if key != "A" else "#FFFFFF", glow)
+            sx.tex(m, x + w / 2, y, SIZE, col, "center", valign="middle", opacity=100 * op)
+            if name:
+                sx.tex(name, x + w / 2, y + 43, 17, mix(DIM, COL[key], 0.5 + 0.5 * glow), "center", opacity=100 * op)
+                if glow > 0.02:
+                    sx.line(x + 8, y + 51, x + w - 8, y + 51, stroke=COL[key], width=2.0, cap="round",
+                            opacity=100 * glow * op, glow={"size": 8, "opacity": 80})
+        x += (w + GAP) * (1.0 if key == "A" else shown)
+
+
+# ---------------------------------------------------------------- one line of maths at a time
+S1, S2 = SIG
+LINES = [
+    (0.0, r"$\mathbf{x} \mapsto A\mathbf{x}$"),
+    (T_A[0], r"$A\hat{\imath} = \begin{bmatrix} 1 \\ 1 \end{bmatrix}, \quad A\hat{\jmath} = \begin{bmatrix} 0 \\ 1.5 \end{bmatrix}$"),
+    (T_A[1], r"$\text{area of the square} = \lvert \det A \rvert = 1.5$"),
+    (T_REW[0], r"$A = U\,\Sigma\,V^{\top}, \qquad U^{\top}U = V^{\top}V = I$"),
+    (T_V[0], r"$V^{\top}\ \text{turns}\ \mathbf{v}_i\ \text{onto the axes and keeps every length}$"),
+    (T_S[0], rf"$\Sigma\ \text{{only stretches along the axes:}}\ \ \sigma_1 = {S1:.3f},\ \ \sigma_2 = {S2:.3f}$"),
+    (T_U[0], r"$U\ \text{turns the axes onto}\ \mathbf{u}_i: \qquad A\mathbf{v}_i = \sigma_i\,\mathbf{u}_i$"),
+    (T_LIFT[0], r"$U\,\Sigma\,V^{\top}\mathbf{x} = A\mathbf{x}\ \ \text{for every}\ \mathbf{x}$"),
+    (26.9, rf"$\sigma_i = \sqrt{{\lambda_i(A^{{\top}}A)}}, \qquad \lambda_1 = {LAM[0]:.3f},\ \ \lambda_2 = {LAM[1]:.3f}$"),
+    (28.6, r"$\lvert \det A \rvert = \sigma_1\sigma_2 = 1.5 = \text{area of the image of the square}$"),
+    (T_R1[0], r"$A_1 = \sigma_1\mathbf{u}_1\mathbf{v}_1^{\top}: \ \text{the closest rank-1 matrix}, \ \det A_1 = 0$"),
+    (T_BACK[0] + 1.4, r"$\mathbf{x} \mapsto A\mathbf{x}$"),
 ]
+LINE_SIZE, LINE_Y = 19, 494
 
 
-def sub_at(t):
-    k = max(i for i, (at, _) in enumerate(SUBS) if t >= at)
-    return k, span(t, SUBS[k][0], SUBS[k][0] + 1.0) if k else 1.0
+def line_at(t):
+    k = max(i for i, (at, _) in enumerate(LINES) if t >= at)
+    return k, span(t, LINES[k][0], LINES[k][0] + 1.0) if k else 1.0
 
 
-def strip(t, active):
-    glow = {k: 0.0 for k in PARTS}
-    for key, (a, b) in (("V", T_V), ("S", T_S), ("U", T_U), ("S", (T_R2[0], T_R1[1]))):
-        glow[key] = max(glow[key], span(t, a - 0.5, a) - span(t, b + 0.4, b + 0.9))
-    cols = {PARTS[k]: mix(DIM, GOLD, glow[k]) for k in PARTS}
-    sx.tex(EQ, W / 2, 62, 34, INK, "center", colors=cols)
-    k, u = sub_at(t)
-    y = 100
-    if u < 0.5:                                         # the old line out, then the new one in
-        sx.tex(SUBS[k - 1][1], W / 2, y, 18, DIM, "center", opacity=100 * (1 - 2 * u))
+def caption(t):
+    k, u = line_at(t)
+    old, new = LINES[k - 1][1], LINES[k][1]
+    w = max(sx.texw(old, LINE_SIZE) if u < 0.5 else 0, sx.texw(new, LINE_SIZE) if u >= 0.5 else 0)
+    w_old, w_new = sx.texw(old, LINE_SIZE), sx.texw(new, LINE_SIZE)
+    w = w_old + (w_new - w_old) * u
+    plate(W / 2 - w / 2 - 24, LINE_Y - 36, w + 48, 62, 82)
+    if u < 0.5:                                           # the old line out, then the new one in
+        sx.tex(old, W / 2, LINE_Y, LINE_SIZE, INK, "center", valign="middle", opacity=100 * (1 - 2 * u))
     else:
-        sx.tex(SUBS[k][1], W / 2, y, 18, DIM, "center", opacity=100 * min(1.0, 2 * u - 1))
-
-
-def matrix_label():
-    rows = r"\\".join(" & ".join(f"{int(v)}" for v in r) for r in A)
-    sx.tex(rf"$A = \begin{{pmatrix}} {rows} \end{{pmatrix}}$", 40, 498, 15, DIM)
-
-
-# ---------------------------------------------------------------- the side panel: a picture at rank k
-def k_at(t):
-    down = span(t, T_R2[0], T_R1[1])
-    up = span(t, T_BACK[0], T_BACK[1])
-    x = (1 - down) + up * down
-    return int(round(np.exp(np.log(K_FULL) * min(1.0, x))))
-
-
-def panel(t):
-    a = span(t, *PANEL_IN) - span(t, *PANEL_OUT)
-    if a < 0.01:
-        return
-    x0, y0, s = 640, 152, 236
-    k = k_at(t)
-    img = rank_k(k)
-    rgb = sx.cmap(np.clip(img, 0, 1), 0, 1, STOPS).astype(np.uint8)
-    rgba = np.dstack([rgb, np.full(img.shape, int(255 * a), np.uint8)])
-    sx.image(rgba, x0, y0, s, s, "panel", smooth=True)
-    h = sx.rect(x0, y0, s, s, fill=None, stroke=FAINT, width=0.6)
-    sx.opacity(h, 100 * a)
-    sx.tex(r"$A_k = \sum_{i \le k} \sigma_i\,\mathbf{u}_i\mathbf{v}_i^{\top}$", x0, y0 - 14, 16, DIM, opacity=100 * a)
-    sx.tex(rf"$k = {k}$", x0 + s, y0 - 14, 16, GOLD, "right", opacity=100 * a)
-    # the singular values of the picture, log scale, the first k lit
-    n, bw, by, bh = K_FULL, s / K_FULL, y0 + s + 66, 46
-    lv = np.log10(IS[:n])
-    hgt = (lv - lv.min() + 0.15) / (lv.max() - lv.min() + 0.15) * bh
-    for i in range(n):
-        h = sx.rect(x0 + i * bw + 0.6, by - hgt[i], bw - 1.2, hgt[i], fill=GOLD if i < k else FAINT, stroke=None)
-        sx.opacity(h, 100 * a)
-    sx.tex(r"$\sigma_i$", x0 - 6, by - bh / 2, 14, DIM, "right", opacity=100 * a)
+        sx.tex(new, W / 2, LINE_Y, LINE_SIZE, INK, "center", valign="middle", opacity=100 * min(1.0, 2 * u - 1))
 
 
 def scene(t):
     t = t * SECONDS
     sx.rect(0, 0, W, H, fill=BG, stroke=None)
-    active = scene3d(t)
-    strip(t, active)
-    matrix_label()
-    panel(t)
+    plane(t)
+    strip(t)
+    caption(t)
 
 
-sx.finish("glow", bloom=0.55, bloom_threshold=0.6, bloom_radius=18, vignette=0.35)
+sx.finish("glow", bloom=0.5, bloom_threshold=0.62, bloom_radius=16, vignette=0.4)
 sx.Anim("hero-svd", W, H, scene=scene, duration=SECONDS, fps=FPS, motion_blur=0.5, blur_samples=4).mp4(bg=BG, workers=8, crf=16)

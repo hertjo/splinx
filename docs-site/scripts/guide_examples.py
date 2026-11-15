@@ -40,7 +40,7 @@ def main():
     bad = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         assets = tuple(p for p in (SRC / "assets").glob("*") if p.name != "README.md")
-        futs = {ex.submit(pr.run_cell, f.read_text(), 600, assets): f for f in files}
+        futs = {ex.submit(pr.run_cell, f.read_text(), 1800, assets): f for f in files}  # a narrated video takes minutes
         for fut in cf.as_completed(futs):
             f = futs[fut]
             r = fut.result()
