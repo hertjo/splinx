@@ -372,7 +372,7 @@ fn breadcrumbs(app: &mut SplinxApp, ui: &mut Ui) {
 }
 
 /// The status bar: zoom, view rotation, the artboard navigator, the tool, then the pointer's
-/// position and messages at the right. Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
+/// position and messages at the right (and the frame timings, in debug builds). Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
 /// and dim, without separators or the frame timings, the rotation only while the view is rotated,
 /// and the tool's hint in place of the hint bar.
 pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
@@ -477,7 +477,8 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                     ui.label(egui::RichText::new(tool).size(11.5).color(t.text_dim));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if !quiet {
+                    // Frame timings are a developer readout: debug builds only.
+                    if !quiet && cfg!(debug_assertions) {
                         ui.label(
                             egui::RichText::new(format!(
                                 "render {:.1} ms · ui {:.1} ms · {:.0} fps",
