@@ -1,0 +1,23 @@
+{
+  "title": "Chemistry",
+  "icon": "dt-atom",
+  "pages": [
+    "chem-atommap",
+    "chem-flat",
+    "chem-layout",
+    "chem-marks",
+    "chem-mechanism",
+    "chem-motion",
+    "chem-orbitals",
+    "chem-placed",
+    "chem-react3d",
+    "chem-reactions",
+    "chem-render",
+    "chem-sources",
+    "chem-structures",
+    "chem-surfaces",
+    "chem-textbooks",
+    "chem-unfold",
+    "chem-world"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Protein structures",
+  "icon": "dt-atom",
+  "pages": [
+    "chem-cartoon",
+    "chem-dynamics",
+    "chem-folding",
+    "chem-foldplots",
+    "chem-foldtime",
+    "chem-foldview",
+    "chem-funnel",
+    "chem-mdfiles",
+    "chem-proteins",
+    "chem-trajectories"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Computer science",
+  "icon": "code",
+  "pages": [
+    "cs-codeblock",
+    "cs-graphs"
+  ]
+}

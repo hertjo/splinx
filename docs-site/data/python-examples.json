@@ -1,0 +1,26 @@
+{
+ "splinx.draw.arrow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.circle": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.doc": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.line": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.rect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.tex": {
+  "media": "shot",
+  "ok": true
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "title": "Diagrams",
+  "icon": "dt-connector",
+  "pages": [
+    "diagram-ad",
+    "diagram-core",
+    "diagram-lang",
+    "diagram-paths",
+    "diagram-queries",
+    "diagram-shapes",
+    "diagram-solver"
+  ]
+}

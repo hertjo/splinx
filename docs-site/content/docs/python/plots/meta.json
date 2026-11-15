@@ -1,0 +1,10 @@
+{
+  "title": "Plots",
+  "icon": "dt-chart",
+  "pages": [
+    "plot-axes",
+    "plot-charts",
+    "plot-fields",
+    "plot-tables"
+  ]
+}
