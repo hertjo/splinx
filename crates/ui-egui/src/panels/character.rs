@@ -307,16 +307,20 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        for (kind, tip, key, on, enabled) in [
-            (Glyph::AllCaps, tl!("All Caps"), "allCaps", s.all_caps, true),
-            (Glyph::SmallCaps, tl!("Small Caps (on the roadmap)"), "", false, false),
-            (Glyph::Super, tl!("Superscript (on the roadmap)"), "", false, false),
-            (Glyph::Sub, tl!("Subscript (on the roadmap)"), "", false, false),
-            (Glyph::Underline, tl!("Underline"), "underline", s.underline, true),
-            (Glyph::Strike, tl!("Strikethrough"), "strikethrough", s.strikethrough, true),
+        let sup = matches!(s.position, splinx_doc::CharPosition::Superscript(_));
+        let sub = matches!(s.position, splinx_doc::CharPosition::Subscript(_));
+        let caps = s.small_caps.is_some();
+        // superscript and subscript turn each other off (sizes and offsets from Document Setup → Type)
+        for (kind, tip, on, set) in [
+            (Glyph::AllCaps, tl!("All Caps"), s.all_caps, json!({"allCaps": !s.all_caps})),
+            (Glyph::SmallCaps, tl!("Small Caps"), caps, json!({"smallCaps": !caps})),
+            (Glyph::Super, tl!("Superscript"), sup, json!({"position": if sup { "normal" } else { "superscript" }})),
+            (Glyph::Sub, tl!("Subscript"), sub, json!({"position": if sub { "normal" } else { "subscript" }})),
+            (Glyph::Underline, tl!("Underline"), s.underline, json!({"underline": !s.underline})),
+            (Glyph::Strike, tl!("Strikethrough"), s.strikethrough, json!({"strikethrough": !s.strikethrough})),
         ] {
-            if style_toggle(ui, kind, tip, on, enabled) && !key.is_empty() {
-                format(app, json!({key: !on}));
+            if style_toggle(ui, kind, tip, on, true) {
+                format(app, set);
             }
         }
     });
@@ -394,8 +398,18 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
             format(app, json!({key: !on}));
         }
     }
-    for l in ["Small Caps", "Superscript", "Subscript"] {
-        menu_item(ui, tl!(l), false, false);
+    let pos = s.as_ref().map(|s| s.position.clone()).unwrap_or_default();
+    let caps = s.as_ref().is_some_and(|s| s.small_caps.is_some());
+    let sup = matches!(pos, splinx_doc::CharPosition::Superscript(_));
+    let sub = matches!(pos, splinx_doc::CharPosition::Subscript(_));
+    for (label, on, set) in [
+        (tl!("Small Caps"), caps, json!({"smallCaps": !caps})),
+        (tl!("Superscript"), sup, json!({"position": if sup { "normal" } else { "superscript" }})),
+        (tl!("Subscript"), sub, json!({"position": if sub { "normal" } else { "subscript" }})),
+    ] {
+        if menu_item(ui, label, has, on) {
+            format(app, set);
+        }
     }
     ui.separator();
     for l in ["Standard Vertical Roman Alignment", "Tate-chu-yoko", "Fractional Widths", "System Layout", "No Break"] {
