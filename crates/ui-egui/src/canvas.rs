@@ -246,6 +246,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
 
     // Artwork raster.
     let ppp = ui.ctx().pixels_per_point();
+    let pixel = pixel_area(app, &xf, ppp);
     let (w, h) = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
     let key = CacheKey {
         doc: st.uid as usize,
@@ -263,6 +264,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         compare: comparing,
         refine: app.canvas.refine,
         anim: anim_key,
+        pixel,
     };
     if !app.canvas.worker_started {
         app.canvas.worker_started = true;
@@ -274,7 +276,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if let Some(done) = app.canvas.worker.as_mut().and_then(|w| w.poll())
         && done.key.doc == key.doc
     {
-        upload(app, ui.ctx(), &done.img);
+        upload(app, ui.ctx(), &enlarged(done.img, &done.key));
         app.canvas.key = Some(done.key);
         app.perf.render_ms = done.ms;
         app.canvas.last_ms = done.ms;
@@ -284,10 +286,17 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     if app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none() {
-        let view = Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
-            * Affine::rotate(v.rotation.to_radians())
-            * Affine::scale(v.zoom * ppp as f64)
-            * Affine::translate(-v.center.to_vec2());
+        // Pixel Preview: the page at one pixel per point, on its whole-point grid (enlarged after).
+        let (view, (w, h)) = match pixel {
+            Some([x0, y0, x1, y1]) => (Affine::translate((-x0 as f64, -y0 as f64)), ((x1 - x0) as u32, (y1 - y0) as u32)),
+            None => (
+                Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
+                    * Affine::rotate(v.rotation.to_radians())
+                    * Affine::scale(v.zoom * ppp as f64)
+                    * Affine::translate(-v.center.to_vec2()),
+                (w, h),
+            ),
+        };
         let opts = splinx_render::RenderOptions {
             outline: app.ui.view.outline,
             background: None,
@@ -316,7 +325,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             _ => {
                 let t0 = now_ms();
                 let img = app.canvas.renderer.render(&doc, w, h, view, &opts);
-                upload(app, ui.ctx(), &img);
+                upload(app, ui.ctx(), &enlarged(img, &key));
                 app.canvas.key = Some(key.clone());
                 app.perf.render_ms = now_ms() - t0;
                 app.canvas.last_ms = app.perf.render_ms;
@@ -1454,6 +1463,42 @@ fn kurbo_flatten(p: &BezPath, tol: f64, f: &mut impl FnMut(PathEl)) {
     splinx_geom::kurbo::flatten(p.elements().iter().copied(), tol, f);
 }
 
+/// The page area View › Pixel Preview renders at 1 pixel per point: the visible part, on whole
+/// points. Only when its pixels are larger than the screen's (zoomed in), and not rotated or in
+/// Outline.
+pub(crate) fn pixel_area(app: &SplinxApp, xf: &Xf, ppp: f32) -> Option<[i64; 4]> {
+    if !app.ui.view.pixel_preview || app.ui.view.outline || xf.rot.abs() > 1e-9 || xf.zoom * ppp as f64 <= 1.0 {
+        return None;
+    }
+    let (a, b) = (xf.to_doc(xf.rect.min), xf.to_doc(xf.rect.max));
+    let [x0, y0] = [a.x.min(b.x).floor() as i64, a.y.min(b.y).floor() as i64];
+    let [x1, y1] = [a.x.max(b.x).ceil() as i64, a.y.max(b.y).ceil() as i64];
+    Some([x0, y0, x1.max(x0 + 1), y1.max(y0 + 1)])
+}
+
+/// A Pixel Preview render (1 pixel per point over `key.pixel`) enlarged to the screen frame `key`
+/// describes, each page pixel a square block (nearest neighbour, done here so it doesn't depend on
+/// the GPU's texture filtering); other renders as they are.
+pub(crate) fn enlarged(img: splinx_render::Rendered, key: &CacheKey) -> splinx_render::Rendered {
+    let Some([x0, y0, ..]) = key.pixel else { return img };
+    let (w, h, s) = (key.w as usize, key.h as usize, key.zoom * key.ppp as f64);
+    // The page pixel each screen column and row shows.
+    let at = |i: usize, n: usize, c: f64, o: i64, len: u32| {
+        let doc = c + (i as f64 + 0.5 - n as f64 / 2.0) / s;
+        (doc.floor() as i64 - o).clamp(0, len as i64 - 1) as usize
+    };
+    let cols: Vec<usize> = (0..w).map(|x| at(x, w, key.cx, x0, img.width)).collect();
+    let mut pixels = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let row = at(y, h, key.cy, y0, img.height) * img.width as usize;
+        for &c in &cols {
+            let i = (row + c) * 4;
+            pixels.extend_from_slice(&img.pixels[i..i + 4]);
+        }
+    }
+    splinx_render::Rendered { width: w as u32, height: h as u32, pixels }
+}
+
 fn upload(app: &mut SplinxApp, ctx: &egui::Context, img: &splinx_render::Rendered) {
     let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
     match &mut app.canvas.texture {
@@ -1914,6 +1959,40 @@ mod tests {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| show(app, ui));
         out.textures_delta.clear();
+    }
+
+    /// View › Pixel Preview renders the page at 1 pixel per point and shows each pixel enlarged
+    /// (zoomed in); off, the canvas renders at screen resolution.
+    #[test]
+    fn pixel_preview_shows_the_page_at_one_pixel_per_point() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
+        app.session.execute("shape.ellipse", &json!({"x": 10.5, "y": 10.5, "width": 30, "height": 30})).unwrap();
+        app.run("view.setZoom", json!({"zoom": 800, "center": [25, 25]})).unwrap();
+        let ctx = egui::Context::default();
+        frame(&mut app, &ctx, vec![]);
+        let size = |app: &SplinxApp| app.canvas.texture.as_ref().unwrap().size();
+        let screen = size(&app);
+        assert!(app.canvas.key.as_ref().unwrap().pixel.is_none());
+        app.run("view.pixelPreview", json!({})).unwrap();
+        frame(&mut app, &ctx, vec![]);
+        let k = app.canvas.key.clone().unwrap();
+        let [x0, _, x1, _] = k.pixel.expect("rendered at 1 pixel per point");
+        // the visible page at 8×: an eighth of the screen's pixels across, shown at screen size
+        assert!(((x1 - x0) as f64 - screen[0] as f64 / 8.0).abs() <= 2.0, "{:?} vs {screen:?}", [x0, x1]);
+        assert_eq!(size(&app), screen);
+        // each page pixel a block of 8 × 8 screen pixels: a 1-pixel render of a 2 × 1 page
+        // area enlarges to two flat halves
+        let img = splinx_render::Rendered { width: 2, height: 1, pixels: vec![0, 0, 0, 255, 255, 255, 255, 255] };
+        let key = crate::CacheKey { w: 16, h: 8, zoom: 8.0, ppp: 1.0, cx: 1.0, cy: 0.5, pixel: Some([0, 0, 2, 1]), ..k };
+        let big = enlarged(img, &key);
+        assert_eq!((big.width, big.height), (16, 8));
+        let px = |x: usize, y: usize| big.pixels[(y * 16 + x) * 4];
+        assert!((0..8).all(|y| (0..8).all(|x| px(x, y) == 0) && (8..16).all(|x| px(x, y) == 255)));
+        // zoomed out (a page pixel smaller than a screen pixel) it renders as usual
+        app.run("view.setZoom", json!({"zoom": 50, "center": [25, 25]})).unwrap();
+        frame(&mut app, &ctx, vec![]);
+        assert!(app.canvas.key.as_ref().unwrap().pixel.is_none());
     }
 
     /// The Artboard tool's label holds the artboard's name (never translated); the tools' own
