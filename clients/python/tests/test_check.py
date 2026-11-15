@@ -120,3 +120,21 @@ def test_a_label_inside_its_box_or_over_a_backdrop_is_fine():
         sx.rect(40, 30, 120, 40, fill="#DDEFFA", stroke=None)  # a box
         sx.text("label", 80, 55, 10)                           # its label, inside
     assert report(draw) == []
+
+
+def test_a_backdrop_hides_the_lines_and_shapes_drawn_before_it():
+    x = np.linspace(0, 200, 100)
+    key = lambda: sx.legend([("data", "#3B5BDB", "line"), ("fit", "#212529", "dash")], 60, 40)  # noqa: E731
+
+    def under():
+        sx.rect(50, 20, 120, 60, fill="#DDEFFA", stroke=None)                       # a band partly under the key
+        sx.poly(np.c_[x, 37 + 0 * x], stroke="#CCCCCC", fill=None)                  # a grid line through it
+        sx.backdrop(key, pad=3)
+        key()
+    assert report(under) == []
+
+    def over():
+        sx.backdrop(key, pad=3)
+        key()
+        sx.poly(np.c_[x, 37 + 0 * x], stroke="#CCCCCC", fill=None)                  # drawn after: on top
+    assert kinds(report(over)) == ["crossed"]

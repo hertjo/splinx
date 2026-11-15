@@ -1445,7 +1445,7 @@ class Plot:
 
         ``M[i, j]`` has ``i`` along y (bottom row first). ``fmt``
         (a format string or function, as in :meth:`bars`) writes each value in its cell, in white on dark
-        cells. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
+        cells; a function returning ``""`` or ``None`` leaves that cell blank. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
         M = np.atleast_2d(np.asarray(M, float))
         rows, cols = M.shape
         C = cmap(M, lo, hi, stops)
@@ -1459,6 +1459,8 @@ class Plot:
                 rect(x + gap / 2, y + gap / 2, cw - gap, ch - gap, fill=f"#{r:02X}{g:02X}{b:02X}", stroke=None)
                 if fmt:
                     lab = fmt(M[i, j]) if callable(fmt) else f"${fmt.format(M[i, j])}$"
+                    if not lab:
+                        continue  # fmt returned "" or None: this cell stays blank
                     dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 140
                     tex(lab, x + cw / 2, y + ch / 2, size, "#FFFFFF" if dark else INK, "center", valign="middle",
                         maxw=cw - 2)

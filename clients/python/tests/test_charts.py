@@ -48,6 +48,8 @@ def test_nice_tick_labels():
     assert [lab for _, lab in sx.nice_ticks(0, 0.1)][:2] == ["$0.00$", "$0.02$"]
     assert [lab for _, lab in sx.nice_ticks(0, 10, 4)] == ["$0.0$", "$2.5$", "$5.0$", "$7.5$", "$10.0$"]
     assert [lab for _, lab in sx.nice_ticks(-1, 1)][2] == "$0.0$", "no -0"
+    assert [lab for _, lab in sx.nice_ticks(0, 100, 4)][:2] == ["$0$", "$25$"], "no decimals on steps of 25"
+    assert [lab for _, lab in sx.nice_ticks(0, 1, 4)][:2] == ["$0.00$", "$0.25$"]
     assert sx.nice_ticks(1, 1) == [] and sx.nice_ticks(0, float("nan")) == []
     assert sx.nice_ticks(0, 4, fmt="{:.0f}%")[1][1] == "$1%$"
 
@@ -101,6 +103,15 @@ def test_cells_colours(engine):
     sx.single("cells", 100, 50, draw)
     assert seen[0] == "#FFFFFF" and seen[1] == "#1F1F1F", "light cell, dark label"
     assert seen[2] == "#29377F" and seen[3] == "#FFFFFF", "dark cell, white label"
+
+
+def test_cells_blank_where_fmt_gives_nothing():
+    def draw():
+        P = sx.Plot(0, 0, 120, 40, (0, 3), (0, 1))
+        P.cells([[0.0, 0.5, 1.0]], 0, 1, fmt=lambda v: f"${v:g}$" if v > 0 else "")
+    r = run(draw, 120, 40)
+    assert [it.label for it in r["texts"]] == ["$0.5$", "$1$"], "no empty label in the blank cell"
+    assert r["check"] == []
 
 
 def test_colorbar_vertical_and_horizontal():
