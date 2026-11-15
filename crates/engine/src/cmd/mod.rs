@@ -16,6 +16,7 @@ pub(crate) mod distortcmds;
 mod docinfo;
 mod docmenu;
 pub use docmenu::MAX_SAVED_SELECTIONS;
+pub use typemenu::special_char;
 pub(crate) mod animation;
 pub(crate) mod connectors;
 pub mod insert;

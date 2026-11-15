@@ -416,7 +416,8 @@ fn fill_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(ids_json(&ids))
 }
 
-pub(crate) fn special_char(name: &str) -> Option<&'static str> {
+/// The character a Type › Insert … Character name stands for (`emDash` → "—").
+pub fn special_char(name: &str) -> Option<&'static str> {
     Some(match name {
         "bullet" => "•",
         "copyright" => "©",

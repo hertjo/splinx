@@ -605,6 +605,22 @@ impl SplinxApp {
         if fileio::SaveMode::of(id).is_some() {
             io::remember_view(self);
         }
+        // Type › Insert … Character while typing: at the Type tool's caret (as the Glyphs panel
+        // inserts), not at the end of the selected objects
+        if id == "type.insert"
+            && params.get("ids").is_none()
+            && self.session.tool_wants_text()
+            && let Some(text) = match (params.get("char").and_then(Value::as_str), params.get("text").and_then(Value::as_str)) {
+                (Some(c), _) => splinx_engine::cmd::special_char(c),
+                (None, t) => t,
+            }
+        {
+            let text = text.to_string();
+            let v = self.view_info();
+            let r = self.session.tool_text(&text, v).map(|_| serde_json::json!({"typed": text})).map_err(|e| e.to_string());
+            self.sync_views();
+            return r;
+        }
         // text selected in a label (the agent's chat): Copy (from the menu too) copies that text
         if id == "edit.copy" && self.text_selected {
             self.synthetic.push(egui::Event::Copy);
