@@ -26,3 +26,20 @@ Every section and every Guide module has an overview (`index.mdx`) and a page pe
 - **Wording:** plain and professional; no slogans or taglines.
 - `<Steps>`/`<Step>`, `<Tabs>`/`<Tab>`, `<Cards>`/`<Card>`, `<Kbd>⌘Z</Kbd>`; `<Planned>` lists what a page not yet
   written will cover.
+
+## The command reference
+
+`content/docs/reference/commands/` is generated; do not edit it. To update it:
+
+```sh
+# the app's menus, tools and commands (from the repository root)
+SX_DOCS_OUT=docs-site/data cargo test -p splinx-ui-egui --lib export_for_docs -- --ignored
+# the engine's commands, every example run headlessly, the pages written
+SPLINX_CLI=target/release/splinx-cli python docs-site/scripts/reference.py --check
+```
+
+Examples live in `reference/examples/<area>.py` as data: a fixture to start from (`blank`, `shapes`, `text`, `none`)
+and the calls to make. `$name` refers to an id a fixture or an earlier call kept (`("saved:path", cmd, params)` keeps
+the result's `path`). The page shows the same calls as Python, the picture they draw and the result.
+`--check` fails on a failing example, an example for an unknown command, or a command with no example that is not
+in `reference/pending.txt`. That list only shrinks.

@@ -1,0 +1,416 @@
+"""The command reference: exported from Splinx, its examples run, its pages written, its coverage checked.
+
+    python scripts/reference.py            # export, run every example, write the pages
+    python scripts/reference.py --check    # the same, then fail on a command without an example (beyond
+                                           # reference/pending.txt), a failing example or stale pages
+
+Inputs: the engine's commands (`engine.commands` of a headless `splinx-cli`), the app's menus, tools and own
+commands (`data/app.json`, from the ignored test `export_for_docs` in crates/ui-egui), and the examples in
+`reference/examples/*.py`. An example is data: a starting fixture and the calls to make, so the same example runs
+here and is shown on the page as Python. Outputs: `data/commands.json`, `data/examples.json`, pictures in
+`public/media/ref/`, and one page per area in `content/docs/reference/commands/`.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent.parent
+REPO = SITE.parent
+sys.path.insert(0, str(REPO / "clients" / "python"))
+from splinx import Session  # noqa: E402
+
+DATA = SITE / "data"
+MEDIA = SITE / "public" / "media" / "ref"
+PAGES = SITE / "content" / "docs" / "reference" / "commands"
+EXAMPLES = SITE / "reference" / "examples"
+PENDING = SITE / "reference" / "pending.txt"
+
+# ---------------------------------------------------------------- areas: how the reference is grouped
+GROUPS = [
+    ("Documents and files", ["file", "document", "artboard", "print", "pdf", "links", "assets", "webExport", "css",
+                             "clipboard", "prefs", "plugin", "command", "template"]),
+    ("Selecting and editing", ["select", "edit", "magicWand", "view", "guide", "tool"]),
+    ("Shapes and paths", ["shape", "path", "brush", "livePaint", "shapeBuilder", "connector", "node", "eyedropper"]),
+    ("Objects and layers", ["object", "layer", "symbol", "attributes", "slice", "image", "imageTrace", "transparency",
+                            "flattener"]),
+    ("Colour and appearance", ["paint", "swatch", "color", "colorTheme", "recolor", "gradient", "pattern", "stroke",
+                               "appearance", "effect", "graphicStyle"]),
+    ("Text and equations", ["text", "type", "charStyle", "paraStyle", "equation"]),
+    ("Figures", ["insert", "graph", "diagram"]),
+    ("3D and animation", ["threeD", "perspective", "splats", "anim"]),
+]
+AREA_TITLES = {
+    "file": "File", "document": "Document", "artboard": "Artboards", "print": "Print", "pdf": "PDF", "links": "Links",
+    "assets": "Asset export", "webExport": "Web export", "css": "CSS", "clipboard": "Clipboard", "prefs": "Preferences",
+    "plugin": "Plugins", "command": "Commands", "template": "Templates", "select": "Select", "edit": "Edit",
+    "magicWand": "Magic wand", "view": "View", "guide": "Guides", "tool": "Tools", "shape": "Shapes", "path": "Paths",
+    "brush": "Brushes", "livePaint": "Live paint", "shapeBuilder": "Shape builder", "connector": "Connectors",
+    "node": "Nodes", "eyedropper": "Eyedropper", "object": "Objects", "layer": "Layers", "symbol": "Symbols",
+    "attributes": "Attributes", "slice": "Slices", "image": "Images", "imageTrace": "Image trace",
+    "transparency": "Transparency", "flattener": "Flattener", "paint": "Paint", "swatch": "Swatches", "color": "Colour",
+    "colorTheme": "Colour themes", "recolor": "Recolour", "gradient": "Gradients", "pattern": "Patterns",
+    "stroke": "Stroke", "appearance": "Appearance", "effect": "Effects", "graphicStyle": "Graphic styles",
+    "text": "Text", "type": "Type", "charStyle": "Character styles", "paraStyle": "Paragraph styles",
+    "equation": "Equations", "insert": "Insert", "graph": "Graphs", "diagram": "Diagrams", "threeD": "3D",
+    "perspective": "Perspective", "splats": "Splats", "anim": "Animation",
+}
+
+# ---------------------------------------------------------------- fixtures: where an example starts
+# Each is a list of (variable or None, command, params). Variables hold the new object's id.
+FIXTURES: dict[str, list[tuple[str | None, str, dict]]] = {
+    "none": [],
+    "blank": [(None, "file.new", {"width": 320, "height": 200})],
+    "shapes": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("rect", "shape.rectangle", {"x": 40, "y": 50, "width": 100, "height": 70}),
+        (None, "paint.setFill", {"color": "#3B5BDB"}),
+        ("circle", "shape.ellipse", {"x": 180, "y": 50, "width": 80, "height": 80}),
+        (None, "paint.setFill", {"color": "#1EAAF3"}),
+        (None, "select.set", {"ids": []}),
+    ],
+    "text": [
+        (None, "file.new", {"width": 320, "height": 200}),
+        ("label", "text.create", {"x": 40, "y": 100, "text": "Results"}),
+        (None, "select.set", {"ids": []}),
+    ],
+}
+FIXTURE_NOTES = {"blank": "a new 320 × 200 pt document", "shapes": "a document with a blue rectangle and a sky circle",
+                 "text": "a document with the label “Results”"}
+
+
+def resolve(v, env):
+    """`"$rect"` → the id the fixture or an earlier call stored; lists and dicts resolved inside."""
+    if isinstance(v, str) and v.startswith("$") and v[1:] in env:
+        return env[v[1:]]
+    if isinstance(v, list):
+        return [resolve(x, env) for x in v]
+    if isinstance(v, dict):
+        return {k: resolve(x, env) for k, x in v.items()}
+    return v
+
+
+def py(v) -> str:
+    """A value as Python source, `$name` as the variable."""
+    if isinstance(v, str) and v.startswith("$"):
+        return v[1:]
+    if isinstance(v, bool) or v is None:
+        return repr(v)
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, list):
+        return "[" + ", ".join(py(x) for x in v) + "]"
+    if isinstance(v, dict):
+        if all(k.isidentifier() for k in v):
+            return "dict(" + ", ".join(f"{k}={py(x)}" for k, x in v.items()) + ")"
+        return "{" + ", ".join(f"{json.dumps(k)}: {py(x)}" for k, x in v.items()) + "}"
+    return repr(v)
+
+
+def var_key(var: str) -> tuple[str, str]:
+    """`"saved:path"` keeps the result's `path` in `saved`; a bare name keeps its `id`."""
+    name, _, key = var.partition(":")
+    return name, key or "id"
+
+
+def call_src(var, cmd, params) -> str:
+    args = ", ".join([json.dumps(cmd)] + [f"{k}={py(x)}" if k.isidentifier() else f"**{{{json.dumps(k)}: {py(x)}}}" for k, x in params.items()])
+    line = f's.ex({args})'
+    if len(line) + (len(var) + 10 if var else 0) > 92:
+        parts = [json.dumps(cmd)] + [f"{k}={py(x)}" if k.isidentifier() else f"**{{{json.dumps(k)}: {py(x)}}}" for k, x in params.items()]
+        line = "s.ex(\n    " + ",\n    ".join(parts) + ",\n)"
+    if var:
+        name, key = var_key(var)
+        line = f'{name} = {line}[{json.dumps(key)}]'
+    return line
+
+
+def code_for(ex) -> str:
+    lines = ["from splinx import Session", "", "s = Session()"]
+    fx = FIXTURES[ex.get("fixture", "blank")]
+    if fx:
+        note = FIXTURE_NOTES.get(ex.get("fixture", "blank"))
+        if note:
+            lines.append(f"# {note}")
+        lines += [call_src(v, c, p) for v, c, p in fx]
+        lines.append("")
+    for step in ex["calls"]:
+        var, cmd, params = (step if len(step) == 3 else (None, *step))
+        lines.append(call_src(var, cmd, params))
+    return "\n".join(lines)
+
+
+def load_examples() -> dict[str, dict]:
+    out = {}
+    for f in sorted(EXAMPLES.glob("*.py")):
+        spec = importlib.util.spec_from_file_location(f"ex_{f.stem}", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for k, v in mod.EXAMPLES.items():
+            if k in out:
+                raise SystemExit(f"{f.name}: {k} has an example already")
+            out[k] = v
+    return out
+
+
+def run_example(cli: str, cid: str, ex: dict) -> dict:
+    """Run one example in a fresh engine → {ok, result | error, picture (png bytes) | None}."""
+    s = Session(cli=cli)
+    env: dict = {}
+    try:
+        for var, cmd, params in FIXTURES[ex.get("fixture", "blank")]:
+            r = s.ex(cmd, **resolve(params, env))
+            if var:
+                env[var] = r["id"]
+        result = None
+        for step in ex["calls"]:
+            var, cmd, params = (step if len(step) == 3 else (None, *step))
+            r = s.ex(cmd, **resolve(params, env))
+            if var:
+                name, key = var_key(var)
+                env[name] = r[key]
+            if cmd == cid:
+                result = r
+        if not any((st if len(st) == 3 else (None, *st))[1] == cid for st in ex["calls"]):
+            return {"ok": False, "error": f"the example never calls {cid}"}
+        pic = None
+        if ex.get("picture", True):
+            try:
+                e = s.ex("document.export", format="png", scale=2)
+                pic = base64.b64decode(e["dataBase64"])
+            except Exception:  # no document: nothing to show
+                pic = None
+        return {"ok": True, "result": result, "picture": pic}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e).split(" failed at ")[-1][:400]}
+    finally:
+        try:
+            s.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def webp(png: bytes) -> bytes:
+    """The picture cropped to what was drawn (a margin round it), as WebP."""
+    from PIL import Image, ImageChops
+    im = Image.open(io.BytesIO(png)).convert("RGBA")
+    flat = Image.new("RGBA", im.size, (255, 255, 255, 255))
+    flat.alpha_composite(im)
+    box = ImageChops.difference(flat.convert("RGB"), Image.new("RGB", im.size, (255, 255, 255))).getbbox()
+    if box:
+        m = 28
+        box = (max(0, box[0] - m), max(0, box[1] - m), min(im.width, box[2] + m), min(im.height, box[3] + m))
+        im = flat.crop(box)
+    out = io.BytesIO()
+    im.save(out, "WEBP", quality=86, method=6)
+    return out.getvalue()
+
+
+# ---------------------------------------------------------------- MDX writing
+def esc(text: str) -> str:
+    """Prose for MDX: braces and angle brackets escaped outside `code` spans."""
+    parts = text.split("`")
+    for i in range(0, len(parts), 2):
+        parts[i] = parts[i].replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;").replace(">", "&gt;")
+    return "`".join(parts) if len(parts) % 2 == 1 else text.replace("`", "'").replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;")
+
+
+def split_params(spec: str) -> tuple[str, str]:
+    """`{a, b?} what it does → {result}` → (the parameter block, the rest)."""
+    spec = (spec or "").strip()
+    if not spec.startswith("{"):
+        return "", spec
+    depth = 0
+    for i, ch in enumerate(spec):
+        depth += ch == "{"
+        depth -= ch == "}"
+        if depth == 0:
+            return spec[: i + 1], spec[i + 1:].strip()
+    return spec, ""
+
+
+def attr(s: str) -> str:
+    return s.replace('"', "&quot;")
+
+
+def click_path(entry, tools_by_icon) -> str:
+    steps = [f'<Ui kind="menu">{esc(p)}</Ui>' for p in entry["path"]]
+    steps.append(f"<Ui>{esc(entry['label'])}</Ui>")
+    return "<Click>" + "".join(steps) + "</Click>"
+
+
+def keys(sc: str) -> str:
+    sc = sc.replace("Cmd+", "⌘").replace("Shift+", "⇧").replace("Alt+", "⌥").replace("Ctrl+", "⌃")
+    return "<Kbd>{" + json.dumps(sc, ensure_ascii=False) + "}</Kbd>"
+
+
+def tool_for(c, tools):
+    """The tool that draws what a shape command makes (`shape.rectangle` → the Rectangle Tool)."""
+    if c["id"].split(".")[0] not in ("shape",):
+        return None
+    want = c["label"].lower()
+    for t in tools:
+        if t["label"].lower().removesuffix(" tool") == want:
+            return t
+    return None
+
+
+def anchor(cid: str) -> str:
+    return cid.replace(".", "-")
+
+
+def page_for(area, cmds, menus, examples, results, tools=()) -> str:
+    title = AREA_TITLES.get(area, area)
+    out = [f"---\ntitle: {json.dumps(title)}\ndescription: {json.dumps(f'The {area}.* commands: what each takes and returns, where it is in the app, with an example.')}\n---\n",
+           "{/* generated by scripts/reference.py from the engine and the app: do not edit */}\n"]
+    for c in sorted(cmds, key=lambda c: c["id"]):
+        cid = c["id"]
+        out.append(f"### {esc(c['label'])} [#{anchor(cid)}]\n")
+        meta = [f"`{cid}`"]
+        m = menus.get(cid)
+        if m:
+            meta.append(click_path(m, None))
+        t = tool_for(c, tools)
+        if t:
+            meta.append(f'<Ui kind="tool" icon="{t["icon"]}">{esc(t["label"])}</Ui>' + (" " + keys(t["shortcut"]) if t.get("shortcut") else ""))
+        sc = (m or {}).get("shortcut") or c.get("shortcut")
+        if sc:
+            meta.append(keys(sc))
+        out.append(" · ".join(meta) + "\n")
+        sig, rest = split_params(c.get("params") or "")
+        if sig:
+            out.append("```text\n" + sig + "\n```\n")
+        if rest:
+            out.append(esc(rest) + "\n")
+        ex, res = examples.get(cid), results.get(cid)
+        if ex and res and res.get("ok"):
+            out.append(f'<Example title={json.dumps(ex.get("title", c["label"]))}>\n')
+            out.append("```python\n" + code_for(ex) + "\n```\n")
+            if res.get("picture"):
+                out.append(f'<Shot name="ref/{anchor(cid)}" small alt={json.dumps("The result of " + cid)} />\n')
+            if res.get("result") not in (None, {}, []):
+                txt = json.dumps(res["result"], ensure_ascii=False)
+                if len(txt) > 600:
+                    txt = txt[:600] + " …"
+                out.append("Returns:\n\n```json\n" + txt + "\n```\n")
+            out.append("</Example>\n")
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--only", help="run the examples of these areas only (comma separated)")
+    a = ap.parse_args()
+    cli = os.environ.get("SPLINX_CLI") or str(REPO / "target" / "release" / "splinx-cli")
+    # examples that save (templates, inserts, preferences) write into a scratch support folder, never the reader's
+    import tempfile
+    os.environ["SPLINX_SUPPORT_DIR"] = tempfile.mkdtemp(prefix="sx-docs-support-")
+
+    s = Session(cli=cli)
+    cmds = s.call("engine.commands", {})
+    s.close()
+    app = json.loads((DATA / "app.json").read_text())
+    DATA.mkdir(exist_ok=True)
+    (DATA / "commands.json").write_text(json.dumps([{k: c[k] for k in ("id", "label", "menu", "shortcut", "params")} for c in cmds], indent=1, ensure_ascii=False) + "\n")
+    menus = {}
+    for e in app["menus"]:
+        if e.get("command") and not e.get("params") and e["command"] not in menus:
+            menus[e["command"]] = e
+    for e in app["menus"]:
+        if e.get("command") and e["command"] not in menus:
+            menus[e["command"]] = e
+
+    examples = load_examples()
+    only = set(a.only.split(",")) if a.only else None
+    old = json.loads((DATA / "examples.json").read_text()) if (DATA / "examples.json").exists() else {}
+    results, failures = {}, []
+    MEDIA.mkdir(parents=True, exist_ok=True)
+    for cid, ex in sorted(examples.items()):
+        if only and cid.split(".")[0] not in only and cid in old:
+            results[cid] = old[cid]
+            continue
+        r = run_example(cli, cid, ex)
+        if not r["ok"]:
+            failures.append((cid, r["error"]))
+            results[cid] = {"ok": False, "error": r["error"]}
+            continue
+        pic = r.pop("picture")
+        if pic:
+            data = webp(pic)
+            f = MEDIA / f"{anchor(cid)}.webp"
+            if not f.exists() or f.read_bytes() != data:
+                f.write_bytes(data)
+        results[cid] = {"ok": True, "result": r["result"], "picture": bool(pic)}
+    (DATA / "examples.json").write_text(json.dumps(results, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+
+    # pages
+    by_area: dict[str, list] = {}
+    for c in cmds:
+        by_area.setdefault(c["id"].split(".")[0], []).append(c)
+    grouped = [ar for _, ars in GROUPS for ar in ars]
+    for ar in sorted(by_area):
+        if ar not in grouped:
+            raise SystemExit(f"area {ar} is in no group: add it to GROUPS in scripts/reference.py")
+    PAGES.mkdir(parents=True, exist_ok=True)
+    written = {}
+    for ar, cs in by_area.items():
+        written[f"{ar}.mdx"] = page_for(ar, cs, menus, examples, results, app["tools"])
+    pages = []
+    for g, ars in GROUPS:
+        present = [x for x in ars if x in by_area]
+        if present:
+            pages.append(f"---{g}---")
+            pages += present
+    written["meta.json"] = json.dumps({"title": "Commands", "pages": pages}, indent=2) + "\n"
+    total = len(cmds)
+    covered = sum(1 for c in cmds if results.get(c["id"], {}).get("ok"))
+    rows = "\n".join(
+        f"| {g} | " + ", ".join(f"[{AREA_TITLES.get(x, x)}](/docs/reference/commands/{x})" for x in ars if x in by_area) + " |"
+        for g, ars in GROUPS)
+    written["index.mdx"] = (
+        "---\ntitle: \"Commands\"\ndescription: \"Every command of the engine: what it takes, what it returns, where it is in the app, with an example.\"\n---\n\n"
+        "{/* generated by scripts/reference.py: do not edit */}\n\n"
+        "Everything Splinx does is a command: the menus, the panels, the tools, Python and the agent all run the same ones. "
+        "Each entry gives the command's id, its place in the menus with its shortcut, its parameters and result, and an example "
+        "that runs in a headless engine; the picture is what that example draws.\n\n"
+        f"{covered} of {total} commands have an example so far.\n\n| Area | Commands |\n|---|---|\n{rows}\n")
+    stale = []
+    for name, text in written.items():
+        f = PAGES / name
+        if not f.exists() or f.read_text() != text:
+            stale.append(name)
+            f.write_text(text)
+    for f in PAGES.glob("*.mdx"):
+        if f.name not in written:
+            f.unlink()
+            stale.append(f.name)
+
+    pending = {l.strip() for l in PENDING.read_text().splitlines() if l.strip() and not l.startswith("#")} if PENDING.exists() else set()
+    missing = sorted(c["id"] for c in cmds if c["id"] not in examples and c["id"] not in pending)
+    unknown = sorted(k for k in examples if k not in {c["id"] for c in cmds})
+    print(f"{covered}/{total} commands have a working example; {len(failures)} failing; {len(missing)} missing beyond pending.txt")
+    for cid, err in failures:
+        print(f"  FAIL {cid}: {err}")
+    for k in unknown:
+        print(f"  UNKNOWN example for {k}")
+    if a.check:
+        bad = failures or missing or unknown
+        if missing:
+            print("  missing an example: " + ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
+        if bad:
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

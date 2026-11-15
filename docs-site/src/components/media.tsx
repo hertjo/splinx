@@ -32,12 +32,12 @@ export function Clip({ name, caption, alt }: { name: string; caption?: string; a
 }
 
 /** A screenshot of Splinx (`<name>.png`, and `<name>-dark.png` for the dark theme). */
-export function Shot({ name, caption, alt }: { name: string; caption?: string; alt: string }) {
+export function Shot({ name, caption, alt, small = false }: { name: string; caption?: string; alt: string; small?: boolean }) {
   const file = ['webp', 'png'].map((x) => `${name}.${x}`).find(has);
   if (!file) return <Pending kind="shot" name={name} caption={caption} />;
   const darkFile = ['webp', 'png'].map((x) => `${name}-dark.${x}`).find(has);
   return (
-    <figure className="sx-media not-prose">
+    <figure className={`sx-media not-prose ${small ? 'sx-media-small' : ''}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/media/${file}`} alt={alt} loading="lazy" className={darkFile ? 'sx-light' : ''} />
       {darkFile && (
