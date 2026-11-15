@@ -116,6 +116,18 @@
  "bg-gaussian-boxes": {
   "media": "shot"
  },
+ "bg-morph-centre-path": {
+  "media": "shot"
+ },
+ "bg-morph-correspondence": {
+  "media": "shot"
+ },
+ "bg-morph-glyphs": {
+  "media": "shot"
+ },
+ "bg-morph-twist": {
+  "media": "shot"
+ },
  "bg-offset-joins": {
   "media": "shot"
  },

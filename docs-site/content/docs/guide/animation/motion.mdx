@@ -104,19 +104,125 @@ $\theta = \operatorname{atan2}(B_y', B_x')$.
 
 ### Morphing one shape into another
 
-A morph needs to know which part of one outline becomes which part of the other. Both shapes are captured as
-cubic Bézier subpaths and paired, closed with closed and open with open, by position. Each pair is brought to the
-same number of segments by splitting the longer segments (the curves stay exactly as they were, they only gain
-points), spread by arc length. For closed outlines the starting point of one is rotated round the other (and the
-direction reversed if their windings differ) to the alignment that moves the points least:
+A morph has to decide which part of one drawing becomes which part of the other. Once that correspondence is
+fixed, every in-between is a simple blend; almost all of the work, and every visible difference between a good and
+a bad morph, lies in finding it. Splinx finds it in four steps: it pairs the objects of the two drawings, pairs the
+subpaths inside each pair of objects, gives each pair of subpaths the same number of points, and lines those
+points up. The subsections below follow these steps, then the blend, then the special case of equations.
+
+#### Pairing objects and subpaths
+
+Both drawings are first captured: the code that draws them runs once, and every shape it makes is recorded as a
+list of cubic Bézier subpaths with its fill and stroke. Shapes drawn inside `with sx.key(name):` pair with the
+shapes of the same key in the other drawing; the rest pair in drawing order. LaTeX glyphs pair by what they are
+(see [Equations](#equations-glyph-by-glyph) below).
+
+Inside a pair of shapes, subpaths are paired by kind first: closed with closed, open with open, and for filled
+shapes outer outlines with outer outlines and holes with holes, which is told by the sign of the enclosed area.
+Among subpaths of the same kind, the cheapest pairs are taken first, with the cost
 
 $$
-k^{*} = \arg\min_k \sum_i \big\lVert \mathbf{p}_i - \mathbf{q}_{(i + k) \bmod n} \big\rVert^2 .
+c(a, b) = \left\lVert \frac{\bar{\mathbf{g}}_a - \mathbf{c}_A}{S_A} - \frac{\bar{\mathbf{g}}_b - \mathbf{c}_B}{S_B} \right\rVert
+  + \tfrac12 \left\lvert \log \frac{L_a / S_A}{L_b / S_B} \right\rvert ,
 $$
 
-The in-between shape blends the points about each shape's centre while the centre itself travels on a straight
-line (or an arc), so a shape that also moves does not shrink on the way. A subpath without a partner grows out of,
-or shrinks into, a point.
+where $\bar{\mathbf{g}}$ is a subpath's centroid, $L$ its length, and $\mathbf{c}$ and $S$ the centre and size of the
+shape it belongs to. The first term asks that the two subpaths sit in the same place relative to their shapes,
+the second that they are about as large; dividing by the shape sizes makes a small letter and a large one
+comparable. A subpath left without a partner shrinks into a point, or grows out of one, where it sits.
+
+#### The same number of points
+
+Two outlines can only be blended point by point if they have the same number of points. Each subpath is
+therefore split into $m$ segments, with $m$ the larger of the two segment counts and at least 16. Segment $j$ of
+length $L_j$ receives about $m \, L_j / L$ of them, at least one, so the points end up spread evenly by arc
+length; each segment is cut at equal parameter steps with de Casteljau's construction, which leaves the curve
+exactly as it was. Two exceptions keep corners on corners: two polygons with as many sides, and two copies of the
+same outline at another position or size, keep their own segments.
+
+<Figure file="bg-morph-correspondence" caption="A square and a circle, each split into 16 segments of equal arc length. Each grey line joins the two points that become each other; the rings mark where each outline starts. On the left the circle's start is turned to the alignment of least total distance, on the right it is three steps further on, and the lines cross." />
+
+#### Lining the points up
+
+A closed outline has no natural first point, so the same two outlines can be paired in $m$ ways, one for each
+choice of where the second one starts. Splinx tries them all and keeps the shift with the least summed squared
+distance between corresponding points:
+
+$$
+k^{*} = \arg\min_{k} \sum_{i=0}^{m-1} \big\lVert \mathbf{p}_i - \mathbf{q}_{(i + k) \bmod m} \big\rVert^2 .
+$$
+
+If the two outlines run in opposite directions, one of them is also tried reversed, and the better of the two is
+kept. Open paths have two ends, so only the two directions are compared. Trying every shift costs $O(m^2)$
+distance evaluations, a few hundred for typical outlines.
+
+<Figure file="bg-morph-twist" caption="The in-betweens of the square and the circle at five moments. Lined up (top), every point travels a short way and the square rounds off. Three steps off (bottom), every point has to travel round the outline, and the shape twists on the way." />
+
+#### The blend
+
+With the points paired, the in-between at a fraction $s$ of the way blends each point about its own shape's centre,
+while the centre itself travels separately:
+
+$$
+\mathbf{P}_i(s) = (1 - s)\,(\mathbf{p}_i - \mathbf{c}_A) + s\,(\mathbf{q}_i - \mathbf{c}_B) + \mathbf{c}(s).
+$$
+
+Separating the two motions lets the centre follow a straight line or an arc while the outline changes form. With
+`arc` set to an angle $\theta$, $\mathbf{c}(s)$ runs along the circular arc from $\mathbf{c}_A$ to $\mathbf{c}_B$ that
+turns through $\theta$; with `arc="auto"`, the angle grows with the distance $d$ travelled, measured in sizes $S$
+of the shape (for a glyph, its font size):
+
+$$
+\theta = 90^\circ \cdot \min\!\left(1, \frac{d}{3S}\right),
+$$
+
+so a small nudge stays straight and a term crossing an equation swings clear of the others. The blend is not
+limited to $0 \le s \le 1$: an easing that overshoots carries the outline a little past its target and back.
+Colours are mixed in OKLab, as on the Timeline, and stroke width and opacity linearly; a fill or a stroke that only
+one side has fades in or out.
+
+<Figure file="bg-morph-centre-path" caption="A square travelling to become a circle far away, drawn at seven moments with Splinx's own blend. With a straight centre path (grey outlines) it slides along the baseline; with the automatic arc (filled) it swings over a 90 degree arc, because it travels more than three of its own sizes." />
+
+#### Equations glyph by glyph
+
+An equation is a row of glyphs, and a rewrite should keep the glyphs that stay and move the ones that move. Each
+glyph is first reduced to a signature: its outline, centred and scaled to unit size, sampled at 32 evenly spaced
+points per subpath. Two glyphs count as the same symbol when their signatures agree to within 5 % of their size,
+for any starting point and either direction, so a 2 in an exponent matches a 2 on the line. The glyphs of both
+equations are then paired along the longest common subsequence of symbols, so whatever keeps its order stays
+together; identical glyphs first, then glyphs of the same shape, then the same symbol out of order, which flies to
+its new place. Parts tagged with `\morphid` in the LaTeX, or named in `match=`, pair among themselves before
+anything else. A glyph left over fades, or, after an expansion such as $(a + b)^2 \to a^2 + 2ab + b^2$, is copied out
+of the matching glyph on the other side.
+
+<Figure file="bg-morph-glyphs" caption="The real pairing of (x + y) = z with y + x = z. The plus, equals sign and z keep their order and drop straight down (blue); x and y are the same symbols out of order and swap (orange); the parentheses have no partner and fade (dashed boxes)." />
+
+When fewer than half of the glyphs carry over, the two equations are different statements rather than one
+rewritten, and letters flying about would only confuse. `sx.Transform` then shows the old equation lifting away
+and the new one rising into its place instead, and says so in its advice; `force=True` morphs anyway.
+
+#### Trade-offs
+
+Each of these choices favours predictable, fast results over the best possible correspondence for every pair of
+shapes:
+
+- **Arc length, not features.** Points are spread evenly along each outline, not matched by features, so the
+  corners of a square do not necessarily land on the tips of a star. Drawing both shapes with the same number of
+  anchors (then they keep corner to corner), or splitting them into keyed parts, gives the correspondence you
+  want.
+- **Rigid alignment.** The least-distance shift is the best rotation of the starting point, but it cannot stop two
+  very different outlines, such as a C becoming an O, from crossing themselves half way. An intermediate shape
+  between them is the remedy.
+- **Straight blends shrink turning shapes.** Points move on straight lines, so a shape and its copy turned by
+  $180^\circ$ pass through a point at $s = \tfrac12$. For a turn, rotate the object (`sx.Rotate`) and morph only
+  what changes form.
+- **Greedy pairing.** Subpaths are paired cheapest first rather than by a globally optimal assignment. It is
+  quick and easy to predict, and `sx.key` overrides it wherever the drawing order or the cost guesses wrong.
+- **Sixteen segments at least.** More points give a smoother correspondence for curved outlines at a small cost;
+  fewer would let a circle morph as a lumpy polygon.
+
+Pictures take a simpler route: the same image moves and resizes its box, and two different images cross-fade in
+that box, the old one staying opaque under the new one until half way so the picture does not dip.
 
 </Background>
 
