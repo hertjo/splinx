@@ -6,7 +6,7 @@
     "tour",
     "home-and-templates"
   ],
-  "icon": "Rocket",
+  "icon": "dt-play",
   "root": true,
   "description": "Install Splinx and make your first figure."
 }

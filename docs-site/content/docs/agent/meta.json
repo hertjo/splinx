@@ -11,7 +11,7 @@
     "context-and-voice",
     "prompts"
   ],
-  "icon": "Sparkles",
+  "icon": "dt-assistant",
   "root": true,
   "description": "Ask for figures, edit with words."
 }

@@ -18,13 +18,17 @@ colours.
 
 <Steps>
 <Step>
-Select a 3D solid or scene and open its options in the Inspector.
+Select the solid or scene: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">click the solid</Ui></Click>
 </Step>
 <Step>
-Set **Render** to **Ray traced**. The canvas shows a first, noisy frame at once and refines it while the view is still.
+Open its 3D options: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>
 </Step>
 <Step>
-Pick a material (metal, glass, water, plastic…), or a preset such as chrome, frosted glass or marble.
+Switch the renderer: <Click><Ui kind="field">Render</Ui><Ui kind="option">Ray traced</Ui></Click>. The canvas shows a
+first, noisy frame at once and refines it while the view is still.
+</Step>
+<Step>
+Choose a material (metal, glass, water, plastic) or a preset such as chrome, frosted glass or marble in the same panel.
 </Step>
 </Steps>
 
@@ -63,16 +67,16 @@ The same document gives the **same pixels** on every machine and every run: the 
 seeded sequence, never from the clock or the order threads finish in. An export made today matches one made next
 year.
 
-<HowItWorks>
+<Background>
 
-## How it works
+## Background
 
 ### What a pixel shows
 
-Look at one point on the table. The light it sends towards your eye is all the light arriving at it, from every
-direction above it, each bit weighted by two things: how much the material sends that way (a mirror sends nearly
-all of it in one direction, matte wood a little in every direction), and how steeply it arrives (light at a
-grazing angle is spread over more surface, so each bit of surface gets less). That sentence, written down, is the
+Consider one point on the table. The light it sends towards the eye is the sum of all light arriving at it from
+the directions above it, each contribution weighted by two factors: how much the material scatters towards the eye
+(a mirror sends nearly all of it in one direction, matte wood a little in every direction), and the angle of
+arrival (light at a grazing angle is spread over more surface, so each unit of area receives less). This is the
 **rendering equation**:
 
 $$
@@ -84,28 +88,28 @@ $L_o$ is the light leaving point $\mathbf{x}$ towards the eye $\boldsymbol{\omeg
 hemisphere $\Omega$ of directions $\boldsymbol{\omega}_i$ above the surface; $f$ is the material (its **BSDF**);
 $\langle \mathbf{n}, \boldsymbol{\omega}_i \rangle$ is the cosine of the angle to the surface normal.
 
-The catch: the incoming light $L_i$ from a direction is the outgoing light of whatever you would see looking that
-way. The equation contains itself. Light bounces.
+The incoming light $L_i$ from a direction is the outgoing light $L_o$ of the surface seen in that direction, so
+the equation is recursive: light that has been scattered once is scattered again.
 
-### Estimating it by sampling
+### Estimating the integral by sampling
 
-There is no formula for the answer, so we **estimate** it. Pick one incoming direction at random, with probability
+The integral has no closed form, so it is **estimated** by sampling. Pick one incoming direction at random, with probability
 density $p$, and compute
 
 $$
 \hat{L}_o = \frac{f\, L_i\, \langle \mathbf{n}, \boldsymbol{\omega}_i \rangle}{p(\boldsymbol{\omega}_i)} .
 $$
 
-Dividing by $p$ is what makes it fair: directions we pick often count for less, rare ones for more, so on average
-the estimate is exactly right, $\mathbb{E}[\hat{L}_o] = L_o$. One sample is very noisy; the average of $N$ is less
+Dividing by $p$ makes the estimate unbiased: frequently chosen directions count for less and rare ones for more,
+so its expected value is exact, $\mathbb{E}[\hat{L}_o] = L_o$. One sample is very noisy; the average of $N$ is less
 so. Its noise (standard deviation) falls as
 
 $$
 \sigma_N = \frac{\sigma_1}{\sqrt{N}} ,
 $$
 
-so **four times the samples give half the noise**. That is why the canvas starts grainy and clears up as it keeps
-adding samples, and why going from 64 to 256 samples is a visible but not dramatic improvement.
+so four times the samples halve the noise. This is why the canvas starts grainy and clears as samples
+accumulate, and why going from 64 to 256 samples is a visible but moderate improvement.
 
 ### Following a path
 
@@ -121,18 +125,18 @@ When the path reaches a light, the light's brightness times $\boldsymbol\beta$ i
 the pixel. A steel ball reflects nearly everything, so $\boldsymbol\beta$ stays high and you see the glass ball in
 it; a dark matte surface shrinks it fast.
 
-### Stopping fairly: Russian roulette
+### Ending paths: Russian roulette
 
-Paths could bounce forever. Cutting them after a fixed number of bounces would make the picture slightly too dark.
-Instead, after two bounces a path continues only with probability
+A path could continue indefinitely, and cutting it after a fixed number of bounces would bias the image towards
+dark. Instead, after two bounces a path continues only with probability
 
 $$
 q = \min\!\big(\max_c \beta_c,\; 0.95\big),
 $$
 
-and if it survives, its throughput is divided by $q$. Dim paths, which would add little, usually stop; the few that
-survive count for more. On average nothing changes, so the result stays exact, but the time goes to the paths that
-matter.
+and a surviving path's throughput is divided by $q$. Dim paths, which contribute little, usually stop, and the
+survivors are weighted up accordingly. The expected value is unchanged, so the result stays unbiased, while the
+computation is spent on the paths that contribute most.
 
 ### Glass and caustics
 
@@ -142,4 +146,4 @@ $\eta_1 \sin\theta_1 = \eta_2 \sin\theta_2$. Light focused through the glass bal
 **caustic** next to its shadow. Caustics are hard to find by tracing from the eye, so Splinx also traces light
 from the lights into a photon map and gathers it where it lands.
 
-</HowItWorks>
+</Background>

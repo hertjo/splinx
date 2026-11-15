@@ -2,9 +2,10 @@ import defaultMdxComponents from 'fumadocs-ui/mdx';
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
-import { BookOpen, Code, Cpu, Library, Rocket, Sparkles } from 'lucide-react';
+import { Click, Ui } from './click';
+import { AppIcon } from './app-icon';
 import { Clip, Shot } from './media';
-import { Example, HowItWorks, Kbd, Planned } from './blocks';
+import { Background, Example, Kbd, Planned } from './blocks';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -16,15 +17,12 @@ export function getMDXComponents(components?: MDXComponents) {
     Clip,
     Shot,
     Example,
-    HowItWorks,
+    Background,
     Planned,
     Kbd,
-    BookOpen,
-    Code,
-    Cpu,
-    Library,
-    Rocket,
-    Sparkles,
+    Click,
+    Ui,
+    AppIcon,
     ...components,
   } satisfies MDXComponents;
 }

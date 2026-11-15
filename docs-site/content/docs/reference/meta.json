@@ -8,7 +8,7 @@
     "preferences",
     "file-format"
   ],
-  "icon": "Library",
+  "icon": "library",
   "root": true,
   "description": "Every command, function and setting."
 }

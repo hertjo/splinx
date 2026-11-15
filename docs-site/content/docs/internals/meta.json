@@ -7,7 +7,7 @@
     "development",
     "releasing"
   ],
-  "icon": "Cpu",
+  "icon": "dt-sliders",
   "root": true,
   "description": "Architecture, rendering, performance."
 }

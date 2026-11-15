@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { Clapperboard, ImageIcon } from 'lucide-react';
 import { AutoVideo } from './auto-video';
 
 /** Does `public/media/<file>` exist (media are filmed by the capture tool, `docs/scenes`)? */
@@ -8,11 +7,9 @@ const has = (file: string) => existsSync(join(process.cwd(), 'public', 'media', 
 
 /** What a page will show once its scene is filmed: the scene's name, framed like the media it stands for. */
 function Pending({ kind, name, caption }: { kind: 'clip' | 'shot'; name: string; caption?: string }) {
-  const Icon = kind === 'clip' ? Clapperboard : ImageIcon;
   return (
     <figure className="sx-media not-prose">
       <div className="sx-pending">
-        <Icon size={22} strokeWidth={1.5} aria-hidden />
         <span className="sx-pending-name">{name}</span>
         <span className="sx-pending-note">{kind === 'clip' ? 'clip' : 'screenshot'} filmed by the capture tool</span>
       </div>
