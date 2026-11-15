@@ -45,7 +45,7 @@ def test_a_two_slide_deck_is_one_call(tmp_path):
                     slides=[{"title": "A loxodromic flow", "figure": "figs/flow.pdf"}])
     main = open(os.path.join(d, "main.tex")).read()
     assert _frames(main) == [r"\begin{frame}[plain]", r"\begin{frame}{A loxodromic flow}"], main
-    assert r"\titlepage" in main and r"\includegraphics[\linewidth,height=0.78\textheight,keepaspectratio]{figs/flow.pdf}" in main
+    assert r"\titlepage" in main and r"\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{figs/flow.pdf}" in main
     for gone in (r"\thanksslide", r"\closingslide", "The one idea", "intro-slides"):
         assert gone not in main, gone
     assert "figs/intro.py" not in r["files"] and not r["sample_rendered"]
