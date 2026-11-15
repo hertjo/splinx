@@ -398,7 +398,7 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
             format(app, json!({key: !on}));
         }
     }
-    let pos = s.as_ref().map(|s| s.position.clone()).unwrap_or_default();
+    let pos = s.as_ref().map(|s| s.position).unwrap_or_default();
     let caps = s.as_ref().is_some_and(|s| s.small_caps.is_some());
     let sup = matches!(pos, splinx_doc::CharPosition::Superscript(_));
     let sub = matches!(pos, splinx_doc::CharPosition::Subscript(_));
