@@ -350,8 +350,10 @@ pub fn warp_point(style: WarpStyle, b: f64, dh: f64, dv: f64, x: f64, y: f64) ->
         Fish => (x, y * (1.0 + 0.5 * b * (0.75 * PI * (x + 1.0)).sin())),
         Rise => (x, y - b * ((x + 1.0) / 2.0).powi(2) * 2.0 + b),
         Fisheye => {
-            let r2 = x * x + y * y;
-            let s = if r2 < 1.0 { 1.0 + 0.5 * b * (1.0 - r2) } else { 1.0 };
+            // Swells from the centre, fading to nothing at the corners (radius 1 there, not at the
+            // edges' midpoints: else the box's whole outline stayed put and a rectangle didn't change).
+            let r2 = (x * x + y * y) / 2.0;
+            let s = 1.0 + 0.5 * b * (1.0 - r2).max(0.0);
             (x * s, y * s)
         }
         Inflate => (x * (1.0 + 0.5 * b * (1.0 - y * y)), y * (1.0 + 0.5 * b * par)),
@@ -1671,6 +1673,25 @@ mod tests {
 
     fn rect_node(x: f64, y: f64, w: f64, h: f64, c: Color) -> Arc<Node> {
         Arc::new(Node::path(NodeId(1), shapes::rectangle(Rect::new(x, y, x + w, y + h)), Appearance::basic(Paint::solid(c), Paint::None, 0.0)))
+    }
+
+    /// Fisheye swells a box from its centre (its edges bulge out) and leaves its corners where
+    /// they are; at 40 % a rectangle's outline visibly changes.
+    #[test]
+    fn fisheye_bulges_a_box_and_keeps_its_corners() {
+        let w = |x: f64, y: f64| warp_point(WarpStyle::Fisheye, 0.4, 0.0, 0.0, x, y);
+        assert_eq!(w(0.0, 0.0), (0.0, 0.0), "the centre stays");
+        for (x, y) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            let (a, b) = w(x, y);
+            assert!((a - x).abs() < 1e-12 && (b - y).abs() < 1e-12, "corner ({x}, {y}) moved to ({a}, {b})");
+        }
+        // the edges' midpoints bulge out by 10 %
+        let (a, b) = w(1.0, 0.0);
+        assert!((a - 1.1).abs() < 1e-9 && b == 0.0, "{a}, {b}");
+        let (a, b) = w(0.0, -1.0);
+        assert!(a == 0.0 && (b + 1.1).abs() < 1e-9, "{a}, {b}");
+        // and the swelling fades smoothly towards the corners
+        assert!(w(1.0, 0.5).0 > 1.0 && w(1.0, 0.5).0 < 1.1);
     }
 
     #[test]
