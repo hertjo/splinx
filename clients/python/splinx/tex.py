@@ -163,6 +163,32 @@ def _with_graphicx(head: str) -> str:
     return head if i < 0 else head[:i] + "\\usepackage{graphicx}\n" + head[i:]
 
 
+# The document writes its box's height and depth to the log on a line of its own (``splinx-box <ht>pt,<dp>pt``): the
+# baseline, which the glyphs alone don't give (an equation may start with a fraction, whose numerator comes first). It is
+# kept on the cached page as ``data-baseline`` (in its units, PDF points). The engine (crates/engine/src/tex.rs) does the
+# same.
+BOX_LINE = "splinx-box"
+
+
+def _baseline_from_log(log: str):
+    """The baseline (the box's height in PDF points) from a LaTeX log's :data:`BOX_LINE`, or None."""
+    for line in log.splitlines():
+        line = line.strip()
+        if line.startswith(BOX_LINE):
+            ht = line[len(BOX_LINE):].strip().split(",")[0]
+            if ht.endswith("pt"):
+                try:
+                    return float(ht[:-2]) * 72 / 72.27  # TeX points -> PDF points
+                except ValueError:
+                    return None
+    return None
+
+
+def _with_baseline(svg: str, baseline: float) -> str:
+    """The page's SVG with its baseline recorded on the root (``data-baseline``)."""
+    return svg.replace("<svg ", f'<svg data-baseline="{baseline:.4f}" ', 1)
+
+
 def _cache_key(tex: str, size: float) -> str:
     return hashlib.sha1(f"{PREAMBLE}|{size}|x{PAGE_SCALE}|{tex}".encode()).hexdigest()[:16]
 
@@ -215,13 +241,20 @@ def _typeset(tex: str, size: float, key: str, entry: Path):
     tag = f"{key}-{os.getpid()}-{threading.get_ident()}-{os.urandom(4).hex()}"
     src = CACHE / f"{tag}.tex"
     src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
-                   f"\\scalebox{{{PAGE_SCALE}}}{{{tex}}}\n\\end{{document}}\n")
+                   f"\\sbox0{{\\scalebox{{{PAGE_SCALE}}}{{{tex}}}}}\\immediate\\write-1{{{BOX_LINE} \\the\\ht0,\\the\\dp0}}"
+                   "\\usebox0\n\\end{document}\n")
     try:
-        r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
+        r = subprocess.run(["tectonic", "-X", "compile", "--keep-logs", str(src)], cwd=CACHE, capture_output=True, text=True)
         if r.returncode:
             raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
         part = CACHE / f"{tag}.svg"
         subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(part)], check=True)
+        try:
+            baseline = _baseline_from_log(src.with_suffix(".log").read_text(errors="replace"))
+        except OSError:
+            baseline = None
+        if baseline is not None:
+            part.write_text(_with_baseline(part.read_text(), baseline))
         root = _page(part)
         if root is None:
             raise RuntimeError(f"pdftocairo wrote no readable SVG for {tex!r}")
@@ -229,7 +262,7 @@ def _typeset(tex: str, size: float, key: str, entry: Path):
         storage.note_write(CACHE, storage.cap(storage.TEX))  # a counter; now and then a sweep on another thread
         return root
     finally:
-        for ext in (".tex", ".pdf", ".svg"):
+        for ext in (".tex", ".pdf", ".svg", ".log"):
             src.with_suffix(ext).unlink(missing_ok=True)
 
 
@@ -240,7 +273,7 @@ def _svg_root(tex: str, size: float):
     key = _cache_key(tex, size)
     entry = CACHE / f"{key}.svg"
     root = _page(entry)
-    if root is None:
+    if root is None or root.get("data-baseline") is None:  # broken, or from before TeX's baseline was kept
         return _typeset(tex, size, key, entry)
     storage.touch(entry)  # recently used, for the size cap (a stat; a write at most once a day)
     return root
@@ -387,7 +420,8 @@ def render(tex: str, size: float = 10.0) -> dict:
     walk(root, "#000000")
     k = 1.0 / PAGE_SCALE
     paths = [(xform(d, k, 0, 0, k, 0, 0), f) for d, f in paths]
-    out = {"paths": paths, "glyphs": info, "width": vb[2] * k, "height": vb[3] * k,
-           "baseline": (baselines[0] if baselines else vb[3]) * k}
+    reported = root.get("data-baseline")
+    baseline = float(reported) if reported else (baselines[0] if baselines else vb[3])
+    out = {"paths": paths, "glyphs": info, "width": vb[2] * k, "height": vb[3] * k, "baseline": baseline * k}
     _MEMO[key] = out
     return out

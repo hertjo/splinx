@@ -77,6 +77,20 @@ def test_a_broken_entry_is_typeset_again(cache, damage):
     assert tex._page(entry) is not None, "the entry was repaired"
 
 
+def test_the_baseline_is_texs_not_the_first_glyphs(cache):
+    """An equation starting with a fraction (its numerator comes first) sits on the same baseline as one ending in it."""
+    a, b = tex.render(r"$\frac{1}{2}x$", 10), tex.render(r"$x\frac{1}{2}$", 10)
+    assert a["baseline"] == pytest.approx(b["baseline"], abs=0.2)
+    assert a["baseline"] == pytest.approx(8.4, abs=0.2)
+    # an entry from before the baseline was kept is typeset again
+    entry = cache / f"{tex._cache_key(r'$x$', 10)}.svg"
+    tex.render(r"$x$", 10)
+    entry.write_text(entry.read_text().replace("data-baseline=", "data-old="))
+    tex._MEMO.clear()
+    tex.render(r"$x$", 10)
+    assert tex._page(entry).get("data-baseline")
+
+
 def test_a_failed_label_leaves_no_entry(cache):
     with pytest.raises(tex.LatexError):
         tex.render(r"$\frac{1}{$", 10)

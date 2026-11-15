@@ -715,7 +715,7 @@ mod tests {
         let d = scratch("hits");
         let runner = TectonicRunner { cache: d.clone() };
         let key = TexKey::new("\\documentclass{standalone}\\begin{document}", "x");
-        let page = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0L1 0L1 1Z\"/></svg>";
+        let page = "<svg data-baseline=\"8\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0L1 0L1 1Z\"/></svg>";
         std::fs::write(d.join(format!("{}.svg", key.cache_name())), page).unwrap();
         for _ in 0..200 {
             assert!(runner.svg(&key).is_ok());
