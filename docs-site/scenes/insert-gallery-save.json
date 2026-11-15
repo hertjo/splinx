@@ -1,0 +1,24 @@
+{
+  "size": [1000, 640],
+  "fps": 30,
+  "setup": [
+    ["file.new", {"width": 400, "height": 260}],
+    ["shape.rectangle", {"x": 60, "y": 60, "width": 14, "height": 14, "appearance": {"fill": "#3B5BDB", "stroke": null}}],
+    ["text.create", {"x": 82, "y": 71, "text": "Ours"}],
+    ["shape.rectangle", {"x": 60, "y": 84, "width": 14, "height": 14, "appearance": {"fill": "#E8590C", "stroke": null}}],
+    ["text.create", {"x": 82, "y": 95, "text": "Baseline"}],
+    ["select.all", {}]
+  ],
+  "steps": [
+    {"click": "Insert"},
+    {"wait": 0.4},
+    {"click": "Save selection to Yours"},
+    {"type": "Lab legend"},
+    {"key": "Enter"},
+    {"wait": 0.6},
+    {"run": ["file.new", {"width": 400, "height": 260}]},
+    {"wait": 0.4},
+    {"click": "Lab legend"},
+    {"wait": 1.0}
+  ]
+}

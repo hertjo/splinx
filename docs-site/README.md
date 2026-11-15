@@ -57,3 +57,16 @@ Examples are cells in `python/examples/<module>.py` (`draw.py` for `splinx.draw`
 `splinx.math.calculus`), each starting with `# %% <name>`. A cell runs on its own with a headless engine; the PDF,
 image or MP4 it writes is shown under it. `--try <modules>` runs only those and writes nothing.
 `python/pending.txt` lists the names still without an example and only shrinks.
+
+## Clips
+
+Clips are filmed from the app itself, headlessly. A scene in `scenes/<name>.json` sets a document up with commands
+and then moves the pointer to controls found by their label, clicks, types and presses keys:
+
+```sh
+SX_SCENES=docs-site/scenes SX_FILM_OUT=/tmp/film cargo test -p splinx-ui-egui --lib film_scenes -- --ignored
+python docs-site/scripts/film.py /tmp/film          # → public/media/<scene>.mp4, -dark.mp4 and posters
+```
+
+`SX_SCENE=<name>` films one scene. The pointer, click ripples and key chips are drawn by `film.py`; each scene is
+filmed in the light and the dark theme, and `<Clip name="<scene>">` shows the one that matches the reader's theme.

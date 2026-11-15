@@ -1,0 +1,238 @@
+//! Filming the documentation's clips: a scene (JSON) sets a document up with commands, then moves the pointer to
+//! controls found by their label, clicks, types and waits, frame by frame in an offscreen window. Each frame is
+//! written as a PNG with the pointer's position and what was pressed (`timeline.json`); `docs-site/scripts/film.py`
+//! draws the pointer, click ripples and key chips over them and encodes the clip. Ignored (renders on the GPU,
+//! writes files): `SX_SCENES=docs-site/scenes SX_FILM_OUT=/tmp/film cargo test -p splinx-ui-egui --lib film_scenes
+//! -- --ignored` (`SX_SCENE=name` films one).
+//!
+//! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
+//! `{"move": "Label"}` or `{"move": [x, y]}` (glide there), `{"click": "Label" | [x, y]}`, `{"drag": [[x, y], [x, y]]}`,
+//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"run": [command, params]}`, `{"wait": seconds}`. A label is matched
+//! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
+
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
+use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
+use splinx_engine::Session;
+
+use crate::SplinxApp;
+
+struct Film {
+    frames: Vec<Value>,
+    dir: String,
+    pointer: Pos2,
+    down: bool,
+    key: Option<String>,
+    fps: f64,
+}
+
+type H<'a> = egui_kittest::Harness<'a, SplinxApp>;
+
+impl Film {
+    /// Run one frame and write it with the pointer's state.
+    fn frame(&mut self, h: &mut H) {
+        h.step();
+        let n = self.frames.len();
+        if let Ok(img) = h.render() {
+            img.save(format!("{}/frame-{n:05}.png", self.dir)).unwrap();
+        }
+        self.frames.push(json!({"x": self.pointer.x, "y": self.pointer.y, "down": self.down, "key": self.key}));
+    }
+
+    fn hold(&mut self, h: &mut H, seconds: f64) {
+        for _ in 0..((seconds * self.fps).round() as usize).max(1) {
+            self.frame(h);
+        }
+    }
+
+    /// Glide the pointer to `to` (ease in and out, about 0.45 s, longer for far targets).
+    fn glide(&mut self, h: &mut H, to: Pos2) {
+        let from = self.pointer;
+        let d = (to - from).length();
+        let n = ((0.25 + d as f64 / 1800.0) * self.fps).round().max(2.0) as usize;
+        for i in 1..=n {
+            let t = i as f32 / n as f32;
+            let e = t * t * (3.0 - 2.0 * t);
+            self.pointer = from + (to - from) * e;
+            h.event(Event::PointerMoved(self.pointer));
+            self.frame(h);
+        }
+    }
+
+    fn press(&mut self, h: &mut H, pressed: bool) {
+        self.down = pressed;
+        h.event(Event::PointerButton { pos: self.pointer, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        self.frame(h);
+    }
+}
+
+/// Where a control is: its centre, found by label (exact, else the start of the label; `Label#n` the n-th).
+fn locate(h: &H, target: &Value) -> Pos2 {
+    if let Some(a) = target.as_array() {
+        return pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32);
+    }
+    let s = target.as_str().expect("a label or [x, y]");
+    let (label, nth) = match s.rsplit_once('#') {
+        Some((l, n)) if n.parse::<usize>().is_ok() => (l, n.parse::<usize>().unwrap().max(1) - 1),
+        _ => (s, 0),
+    };
+    // what the app draws as text (custom controls carry no accessibility label), with where
+    fn walk(s: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+        match s {
+            egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut drawn = vec![];
+    h.output().shapes.iter().for_each(|c| walk(&c.shape, &mut drawn));
+    let found: Vec<Pos2> = [
+        h.query_all_by_label(label).map(|n| n.rect().center()).collect::<Vec<_>>(),
+        drawn.iter().filter(|(t, _)| t.trim() == label).map(|(_, r)| r.center()).collect(),
+        h.query_all_by_label_contains(label).map(|n| n.rect().center()).collect(),
+        drawn.iter().filter(|(t, _)| t.contains(label)).map(|(_, r)| r.center()).collect(),
+    ]
+    .into_iter()
+    .find(|v| !v.is_empty())
+    .unwrap_or_default();
+    *found.get(nth).unwrap_or_else(|| panic!("nothing labelled or reading {label:?} (match {})", nth + 1))
+}
+
+fn chord(s: &str) -> (Modifiers, Key, String) {
+    let mut m = Modifiers::NONE;
+    let mut shown = String::new();
+    let mut key = None;
+    for part in s.split('+') {
+        match part {
+            "Cmd" => {
+                m.mac_cmd = true;
+                m.command = true;
+                shown.push('⌘');
+            }
+            "Shift" => {
+                m.shift = true;
+                shown.push('⇧');
+            }
+            "Alt" => {
+                m.alt = true;
+                shown.push('⌥');
+            }
+            "Ctrl" => {
+                m.ctrl = true;
+                shown.push('⌃');
+            }
+            k => {
+                key = Key::from_name(k);
+                shown.push_str(match k {
+                    "Enter" => "↩",
+                    "Escape" => "esc",
+                    "Backspace" | "Delete" => "⌫",
+                    "Tab" => "⇥",
+                    other => other,
+                });
+            }
+        }
+    }
+    (m, key.unwrap_or_else(|| panic!("unknown key in {s:?}")), shown)
+}
+
+fn film(scene: &Value, dir: &str, dark: bool) {
+    std::fs::create_dir_all(dir).unwrap();
+    for f in std::fs::read_dir(dir).unwrap().flatten() {
+        let _ = std::fs::remove_file(f.path());
+    }
+    let size =
+        scene["size"].as_array().map_or(egui::vec2(1000.0, 640.0), |a| egui::vec2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    for step in scene["setup"].as_array().into_iter().flatten() {
+        app.run(step[0].as_str().unwrap(), step.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("setup {step}: {e}"));
+    }
+    let mut styled = false;
+    let mut h = egui_kittest::Harness::builder().with_size(size).with_pixels_per_point(2.0).wgpu().build_ui_state(
+        move |ui, app: &mut SplinxApp| {
+            let ctx = ui.ctx().clone();
+            if !styled {
+                crate::theme::install_fonts(&ctx);
+                egui_extras::install_image_loaders(&ctx);
+                styled = true;
+                return;
+            }
+            crate::theme::apply(&ctx, dark);
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(10);
+    let start =
+        scene["start"].as_array().map_or(pos2(size.x * 0.62, size.y * 0.55), |a| pos2(a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32));
+    let mut f = Film { frames: vec![], dir: dir.to_string(), pointer: start, down: false, key: None, fps: scene["fps"].as_f64().unwrap_or(30.0) };
+    h.event(Event::PointerMoved(start));
+    f.hold(&mut h, 0.4);
+    for step in scene["steps"].as_array().into_iter().flatten() {
+        if let Some(t) = step.get("move") {
+            let to = locate(&h, t);
+            f.glide(&mut h, to);
+        } else if let Some(t) = step.get("click") {
+            let to = locate(&h, t);
+            f.glide(&mut h, to);
+            f.press(&mut h, true);
+            f.hold(&mut h, 0.06);
+            f.press(&mut h, false);
+            f.hold(&mut h, 0.25);
+        } else if let Some(d) = step.get("drag") {
+            let (a, b) = (locate(&h, &d[0]), locate(&h, &d[1]));
+            f.glide(&mut h, a);
+            f.press(&mut h, true);
+            f.glide(&mut h, b);
+            f.press(&mut h, false);
+        } else if let Some(text) = step.get("type").and_then(Value::as_str) {
+            for c in text.chars() {
+                h.event(Event::Text(c.to_string()));
+                f.hold(&mut h, 0.06);
+            }
+        } else if let Some(k) = step.get("key").and_then(Value::as_str) {
+            let (m, key, shown) = chord(k);
+            f.key = Some(shown);
+            h.event(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: m });
+            f.frame(&mut h);
+            h.event(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: m });
+            f.hold(&mut h, 0.6);
+            f.key = None;
+        } else if let Some(r) = step.get("run") {
+            h.state_mut().run(r[0].as_str().unwrap(), r.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("run {r}: {e}"));
+            f.frame(&mut h);
+        } else if let Some(w) = step.get("wait").and_then(Value::as_f64) {
+            f.hold(&mut h, w);
+        } else {
+            panic!("unknown step {step}");
+        }
+    }
+    f.hold(&mut h, 0.8);
+    let timeline = json!({"fps": f.fps, "scale": 2.0, "size": [size.x, size.y], "frames": f.frames});
+    std::fs::write(format!("{dir}/timeline.json"), timeline.to_string()).unwrap();
+}
+
+#[test]
+#[ignore]
+fn film_scenes() {
+    let scenes = std::env::var("SX_SCENES").expect("SX_SCENES: the folder of scene .json files");
+    let out = std::env::var("SX_FILM_OUT").unwrap_or_else(|_| "/tmp/sx-film".into());
+    let only = std::env::var("SX_SCENE").ok();
+    for e in std::fs::read_dir(&scenes).unwrap().flatten() {
+        let p = e.path();
+        if p.extension().is_none_or(|x| x != "json") {
+            continue;
+        }
+        let name = p.file_stem().unwrap().to_string_lossy().to_string();
+        if only.as_deref().is_some_and(|o| o != name) {
+            continue;
+        }
+        let scene: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        for (theme, dark) in [("light", false), ("dark", true)] {
+            // a thread of its own: caches of textures (gallery thumbnails) are per thread and per window
+            let (scene, dir) = (scene.clone(), format!("{out}/{name}/{theme}"));
+            std::thread::spawn(move || film(&scene, &dir, dark)).join().unwrap();
+        }
+    }
+}
