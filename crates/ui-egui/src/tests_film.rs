@@ -212,6 +212,8 @@ fn film(scene: &Value, dir: &str, dark: bool) {
                     return;
                 }
                 crate::theme::apply(&ctx, dark);
+                // a steady text caret: blinking, it flickers at the clip's frame rate
+                ctx.all_styles_mut(|s| s.visuals.text_cursor.blink = false);
                 app.logic(ui.ctx());
                 app.ui(ui);
             },
