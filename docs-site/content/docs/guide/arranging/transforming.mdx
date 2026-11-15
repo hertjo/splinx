@@ -234,9 +234,9 @@ without moving it.
 <Background>
 
 Every affine transform on this page is one matrix applied to the control points of a path; an envelope is a
-map that is not affine. This section writes out the matrices, shows how they combine and why their order matters,
-explains why Transform Again closes a circle of copies, and describes the maps an envelope pushes its content
-through.
+map that is not affine. This section explains the homogeneous coordinates that make a move a matrix too, writes
+out the matrices, shows how they combine and why their order matters, explains why Transform Again closes a circle
+of copies, and describes the maps an envelope pushes its content through.
 
 ### Affine transforms: one matrix for all of them
 
@@ -247,14 +247,72 @@ $$
 x' = a\,x + c\,y + e, \qquad y' = b\,x + d\,y + f ,
 $$
 
-six numbers that Splinx writes as `[a, b, c, d, e, f]` (the `matrix` of `object.transform`). With a third coordinate
-fixed at 1, the map becomes a single $3 \times 3$ matrix product:
+six numbers that Splinx writes as `[a, b, c, d, e, f]` (the `matrix` of `object.transform`).
+
+### Homogeneous coordinates
+
+The four numbers $a, b, c, d$ on their own form a linear map, a $2 \times 2$ matrix $A$, and every linear map keeps
+the origin where it is: $A\,\mathbf{0} = \mathbf{0}$. A move $\mathbf{x} \mapsto \mathbf{x} + \mathbf{t}$ sends the
+origin to $\mathbf{t}$, so no $2 \times 2$ matrix can do it, and a chain of turns and moves would have to be carried
+as a matrix plus a separate offset, merged by hand at every step.
+
+The way out is one more dimension. Lift the page into 3D space as the plane $w = 1$, so that $(x, y)$ becomes
+$(x, y, 1)$; each point of the page is then also the ray from the origin $O$ of space through it. Now shear space:
+slide every level $w$ sideways by $w\,\mathbf{t}$. The floor $w = 0$ stays put, the level halfway up moves by
+$\tfrac12\mathbf{t}$, and the page $w = 1$ slides along itself by exactly $\mathbf{t}$. Rays through $O$ stay rays
+through $O$, and $O$ itself does not move, so the shear is linear: a $3 \times 3$ matrix that, on the page, is the
+move.
+
+<Figure file="bg-homogeneous" caption="Left, the page as the plane w = 1 above the origin O of 3D space: each point (x, y) is the ray from O through (x, y, 1). Middle, a move by (e, f) as the shear of space with the matrix shown: O stays, the rays tilt, the dashed F at w = ½ moves half as far, and the F on the page moves by exactly (e, f). Right, a bottom row (g, 0, 1) lifts the page onto the tilted plane w = 1 + g x; sliding each point back along its ray to w = 1 gives the blue F in perspective, whose edges along x meet at (1/g, 0). Computed with e = 1, f = 0.3 and g = 0.6." />
+
+In general Splinx's six numbers are this matrix, acting on column vectors with $y$ pointing down:
 
 $$
-\begin{pmatrix} x' \\ y' \\ 1 \end{pmatrix} =
-\begin{pmatrix} a & c & e \\ b & d & f \\ 0 & 0 & 1 \end{pmatrix}
-\begin{pmatrix} x \\ y \\ 1 \end{pmatrix} .
+\begin{pmatrix} x' \\ y' \\ 1 \end{pmatrix} = M \begin{pmatrix} x \\ y \\ 1 \end{pmatrix}, \qquad
+M = \begin{pmatrix} a & c & e \\ b & d & f \\ 0 & 0 & 1 \end{pmatrix}
+  = \begin{pmatrix} A & \mathbf{t} \\ \mathbf{0}^\top & 1 \end{pmatrix} .
 $$
+
+Its columns say what it does. The first two are the images of the directions $(1, 0, 0)$ and $(0, 1, 0)$; these
+have $w = 0$, so a move leaves them alone, as it should leave an arrow, a tangent or a Bézier handle. The third is
+where the origin $(0, 0, 1)$ lands: $(e, f)$. Applying $M_1$ and then $M_2$ is the single product $M_2 M_1$, read
+from right to left, and multiplying the blocks shows that it is affine again:
+
+$$
+M_2 M_1 = \begin{pmatrix} A_2 A_1 & A_2\,\mathbf{t}_1 + \mathbf{t}_2 \\ \mathbf{0}^\top & 1 \end{pmatrix} .
+$$
+
+The term $A_2\,\mathbf{t}_1$ is why order matters: a move made before a rotation is turned by it, a move made
+after it is not. Whenever $\det A = ad - bc \neq 0$ the inverse undoes the linear part and then the move it carried,
+
+$$
+M^{-1} = \begin{pmatrix} A^{-1} & -A^{-1}\,\mathbf{t} \\ \mathbf{0}^\top & 1 \end{pmatrix} ,
+$$
+
+so the inverse of a move by $\mathbf{t}$ is the move by $-\mathbf{t}$.
+
+Nothing in the 3D picture needs the bottom row to be $(0, 0, 1)$. With a bottom row $(g, h, i)$, the point
+$(x, y, 1)$ lands at the height $w' = g\,x + h\,y + i$, which changes from point to point: the page is carried onto
+a tilted plane. To read off a page point again, slide each image back along its ray to $w = 1$, that is, divide by
+$w'$: the image $(u, v, w')$ is the page point $(u / w', v / w')$. Points lifted higher shrink more towards $O$,
+which is foreshortening. A direction $(d_x, d_y, 0)$ now lands at the height $g\,d_x + h\,d_y$, in general not zero,
+so it becomes an ordinary point of the page, the **vanishing point** where every line with that direction meets.
+Points that land at $w' \le 0$ would be behind the viewer, and Splinx rejects them as beyond the horizon. This is
+the homography of the [perspective grid](/docs/guide/3d/perspective#the-projective-map); an affine map is the case
+whose bottom row is $(0, 0, 1)$.
+
+Splinx stores transforms this way for three reasons:
+
+- **One representation.** Every move, rotation, scaling, reflection and shear is the same six numbers, with the
+  bottom row $(0, 0, 1)$ left implicit. A perspective plane is the same kind of matrix with all nine numbers, and
+  an affine map joins it by writing in that row.
+- **Cheap composition.** A chain of steps multiplies into one matrix, applied once to each control point. A rotation
+  about a reference point (move it to the origin, rotate, move back) is a single matrix with the centre built in,
+  and that matrix is what Transform Again stores and repeats.
+- **Exact inverses.** The inverse has the closed form above, with no iteration. Moving art on a perspective plane
+  relies on it: a move $A$ in the plane's own coordinates is $H A H^{-1}$ on the page.
+
+### The matrices
 
 Document coordinates have $y$ pointing down, so a rotation by $\theta$ counter-clockwise on screen, a scaling, a
 horizontal shear by a factor $k$ and a move by $(t_x, t_y)$ are
