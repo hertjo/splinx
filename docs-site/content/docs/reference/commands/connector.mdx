@@ -15,6 +15,33 @@ description: "The connector.* commands: what each takes and returns, where it is
 
 a connector from one object to the other: a path that follows them when they move; elbows route round objects in the way → \{id, label: text id|null\}
 
+<Example title="Connect two shapes with a labelled arrow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("connector.create", from=rect, to=circle, label="next")
+```
+
+<Shot name="ref/connector-create" small alt="The result of connector.create" />
+
+Returns:
+
+```json
+{"id": 4, "label": 5}
+```
+
+</Example>
+
 ### List Connectors [#connector-list]
 
 `connector.list`
@@ -25,6 +52,32 @@ a connector from one object to the other: a path that follows them when they mov
 
 → [\{id, from, to, route, fromSide, toSide, label, labelAt\}] every connector in the document
 
+<Example title="The connectors in the document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("connector.create", from=rect, to=circle)
+s.ex("connector.list")
+```
+
+Returns:
+
+```json
+[{"id": 4, "from": 2, "to": 3, "route": "straight", "fromSide": "auto", "toSide": "auto", "label": null, "labelAt": null}]
+```
+
+</Example>
+
 ### Connector Options [#connector-set]
 
 `connector.set`
@@ -34,3 +87,31 @@ a connector from one object to the other: a path that follows them when they mov
 ```
 
 change connectors (one undo step) → \{changed\}
+
+<Example title="Route a connector with elbows">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+link = s.ex("connector.create", from=rect, to=circle)["id"]
+s.ex("connector.set", ids=[link], route="elbow", fromSide="bottom", toSide="bottom")
+```
+
+<Shot name="ref/connector-set" small alt="The result of connector.set" />
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>

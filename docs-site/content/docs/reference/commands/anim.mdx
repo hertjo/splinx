@@ -15,6 +15,30 @@ description: "The anim.* commands: what each takes and returns, where it is in t
 
 remove those objects' tracks (all of them: the animation)
 
+<Example title="Remove an object's animation">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.clear", ids=[ball])
+```
+
+Returns:
+
+```json
+{"removed": 1}
+```
+
+</Example>
+
 ### Follow Path [#anim-followPath]
 
 `anim.followPath`
@@ -24,6 +48,38 @@ remove those objects' tracks (all of them: the animation)
 ```
 
 the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → \{keys\}
+
+<Example title="Move a dot along a curve">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+route = s.ex(
+    "shape.arc",
+    x1=40,
+    y1=160,
+    x2=280,
+    y2=40,
+    appearance=dict(stroke="#ADB5BD", width=1.5, fill=None),
+)["id"]
+dot = s.ex("shape.ellipse", x=30, y=150, width=20, height=20)["id"]
+s.ex("paint.setFill", color="#E8590C")
+s.ex("anim.followPath", ids=[dot], path=route, from=0, to=2)
+```
+
+<Shot name="ref/anim-followPath" small alt="The result of anim.followPath" />
+
+Returns:
+
+```json
+{"keys": 32}
+```
+
+</Example>
 
 ### List Animation [#anim-list]
 
@@ -35,6 +91,30 @@ the objects travel along the path between the two times (x and y keys, and rotat
 
 → \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}]\}]\}
 
+<Example title="List the keyframes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.list")
+```
+
+Returns:
+
+```json
+{"duration": 5.0, "fps": 30.0, "loop": false, "tracks": [{"id": 2, "prop": "x", "keys": [{"t": 0.0, "value": 0.0, "ease": "smooth"}, {"t": 2.0, "value": 200.0, "ease": "smooth"}]}]}
+```
+
+</Example>
+
 ### Move Keyframe [#anim-moveKey]
 
 `anim.moveKey`
@@ -44,6 +124,30 @@ the objects travel along the path between the two times (x and y keys, and rotat
 ```
 
 move the keyframes at one time to another → \{moved\}
+
+<Example title="Make the move take three seconds">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.moveKey", ids=[ball], prop="x", from=2, to=3)
+```
+
+Returns:
+
+```json
+{"moved": 1}
+```
+
+</Example>
 
 ### Remove Keyframe [#anim-removeKey]
 
@@ -55,6 +159,30 @@ move the keyframes at one time to another → \{moved\}
 
 remove the keyframes at that time (within a frame) → \{removed\}
 
+<Example title="Remove the last key">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.removeKey", ids=[ball], prop="x", t=2)
+```
+
+Returns:
+
+```json
+{"removed": 1}
+```
+
+</Example>
+
 ### Set Keyframe Ease [#anim-setEase]
 
 `anim.setEase`
@@ -64,6 +192,30 @@ remove the keyframes at that time (within a frame) → \{removed\}
 ```
 
 how the value moves on from the keyframes at t → \{changed\}
+
+<Example title="Ease the start of a move">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setEase", ids=[ball], prop="x", t=0, ease="cubic-bezier(0.4,0,0.2,1)")
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
 
 ### Set Keyframe [#anim-setKey]
 
@@ -75,6 +227,28 @@ how the value moves on from the keyframes at t → \{changed\}
 
 set a keyframe on each object (one undo step) → \{keys\}
 
+<Example title="Key a fade-in">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+ball = s.ex("shape.ellipse", x=140, y=80, width=40, height=40)["id"]
+s.ex("anim.setKey", ids=[ball], prop="opacity", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="opacity", t=1, value=1, ease="out")
+```
+
+Returns:
+
+```json
+{"keys": 1}
+```
+
+</Example>
+
 ### Animation Settings [#anim-settings]
 
 `anim.settings`
@@ -85,6 +259,30 @@ set a keyframe on each object (one undo step) → \{keys\}
 
 the timeline's length, frame rate and looping (one undo step); no params → the settings
 
+<Example title="A four-second loop at 30 fps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.settings", duration=4, fps=30, loop=True)
+```
+
+Returns:
+
+```json
+{"duration": 4.0, "fps": 30.0, "loop": true}
+```
+
+</Example>
+
 ### Animated Value [#anim-valueAt]
 
 `anim.valueAt`
@@ -94,3 +292,27 @@ the timeline's length, frame rate and looping (one undo step); no params → the
 ```
 
 → the property's value at that time (its rest value when it has no keys)
+
+<Example title="Where the ball is after one second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.valueAt", id=ball, prop="x", t=1)
+```
+
+Returns:
+
+```json
+100.0
+```
+
+</Example>

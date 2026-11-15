@@ -15,6 +15,46 @@ description: "The links.* commands: what each takes and returns, where it is in 
 
 where each linked file is and whether it changed since it was read → \{links: [\{name, path, status: ok|modified|missing, ids, found?: path (found away from its path: relative to the document, or by name in its folder), preview: true (showing the low-resolution preview, not the file)\}], missing, modified\}
 
+<Example title="Where each linked file is">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.check")
+```
+
+Returns:
+
+```json
+{"links": [{"name": "sx-docs-photo.png", "path": "/tmp/sx-docs-photo.png", "status": "ok", "ids": [4]}], "missing": 0, "modified": 0}
+```
+
+</Example>
+
 ### Embed Image [#links-embed]
 
 `links.embed`
@@ -24,6 +64,46 @@ where each linked file is and whether it changed since it was read → \{links: 
 ```
 
 keep the linked files' pixels in the document and drop the links (an image whose file can't be found and that shows the saved preview stays linked: relink it first). One undo step → \{embedded: [ids], missing: [ids]\}
+
+<Example title="Embed the linked picture">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.embed")
+```
+
+Returns:
+
+```json
+{"embedded": [4], "missing": []}
+```
+
+</Example>
 
 ### Go To Link [#links-goTo]
 
@@ -35,6 +115,46 @@ keep the linked files' pixels in the document and drop the links (an image whose
 
 select image `id` (default: the first selected image); the Links panel scrolls it into view → \{id, bounds: [x0, y0, x1, y1]\}
 
+<Example title="Select the linked image">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.goTo")
+```
+
+Returns:
+
+```json
+{"id": 4, "bounds": [60.0, 37.5, 260.0, 162.5]}
+```
+
+</Example>
+
 ### Link Info [#links-info]
 
 `links.info`
@@ -44,6 +164,46 @@ select image `id` (default: the first selected image); the Links panel scrolls i
 ```
 
 an image's Link Info (default: the one selected) → image.info's fields (id, name, linked, link, colorMode, pixelWidth, pixelHeight, width, height) and status: ok|modified|missing|embedded, format, ppi: [x, y] (the file's), effectivePpi: [x, y] (at its placed size), scale: [x%, y%] (of its 100% size), rotation (degrees, counter-clockwise), placement: \{preserve, align, clip\}; linked images also fileName, location (its folder), page?, fileSize? (bytes), modified?, created? (ms since the Unix epoch)
+
+<Example title="The selected image's link info">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.info")
+```
+
+Returns:
+
+```json
+{"id": 4, "name": "sx-docs-photo.png", "linked": true, "link": "/tmp/sx-docs-photo.png", "colorMode": "RGB", "pixelWidth": 320, "pixelHeight": 200, "ppi": [72.0, 72.0], "width": 200.0, "height": 125.0, "effectivePpi": [115.2, 115.2], "scale": [62.5, 62.5], "rotation": 0.0, "format": "PNG", "placement": {"preserve": "bounds", "align": "center", "clip": false}, "status": "ok", "path": "/tmp/sx-docs-photo.png", "fileName": "sx-docs-photo.png", "location": "/tmp", "fileSize": 2510, "modified": 1794708241135, "created": 1794708241135}
+```
+
+</Example>
 
 ### Links [#links-list]
 
@@ -55,6 +215,46 @@ an image's Link Info (default: the one selected) → image.info's fields (id, na
 
 every image object in the layers, as the Links panel lists them → \{links: [\{id, name, linked, status: ok|modified|missing|embedded, format, pixelWidth, pixelHeight, path?, found?: path (found away from its path), page?, preview?: true (showing the saved preview)\}], missing, modified, embedded\}
 
+<Example title="Every image, as the Links panel lists them">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.list")
+```
+
+Returns:
+
+```json
+{"links": [{"id": 4, "name": "sx-docs-photo.png", "linked": true, "status": "ok", "format": "PNG", "pixelWidth": 320, "pixelHeight": 200, "path": "/tmp/sx-docs-photo.png"}], "missing": 0, "modified": 0, "embedded": 0}
+```
+
+</Example>
+
 ### Placement Options [#links-placementOptions]
 
 `links.placementOptions`
@@ -64,6 +264,46 @@ every image object in the layers, as the Links panel lists them → \{links: [\{
 ```
 
 how a file read again (links.relink, links.update) takes each image's place: transforms keeps its scale (relative to each file's 100% size), rotation and position; bounds stretches it into the old bounds; fileDimensions puts it at 100%, unrotated; fit and fill scale it proportionally to fit inside or cover the old bounds. Without options → \{placement\} of the first image; else one undo step → \{ids, placement\}
+
+<Example title="Fit a picture read again to the old bounds">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.placementOptions", preserve="fit", align="center")
+```
+
+Returns:
+
+```json
+{"ids": [4], "placement": {"preserve": "fit", "align": "center", "clip": false}}
+```
+
+</Example>
 
 ### Relink [#links-relink]
 
@@ -75,6 +315,68 @@ how a file read again (links.relink, links.update) takes each image's place: tra
 
 link images to the file at path, or each to the file of its link's name in folder; embedded images become linked; each keeps its bounds. One undo step → \{relinked: [ids], notFound: [file names]\}
 
+<Example title="Link the image to another file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#F2EBDD", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=160,
+    cy=104,
+    radius1=80,
+    radius2=34,
+    points=5,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-star.png", scale=1)
+s.ex("document.activate", index=0)
+s.ex("links.relink", path="/tmp/sx-docs-star.png")
+```
+
+<Shot name="ref/links-relink" small alt="The result of links.relink" />
+
+Returns:
+
+```json
+{"relinked": [4], "notFound": []}
+```
+
+</Example>
+
 ### Unembed [#links-unembed]
 
 `links.unembed`
@@ -85,6 +387,47 @@ link images to the file at path, or each to the file of its link's name in folde
 
 write the image's pixels to the file at path (PNG, JPEG, GIF or WebP as stored, other images as PNG; a path ending in .png/.jpg/.jpeg/.gif/.webp/.tif/.tiff/.bmp converts them) and link the image to it, keeping its bounds. One undo step → \{id, path\}; no path → \{name, dataBase64\} (nothing changes: there is no file to link to)
 
+<Example title="Write an embedded picture out and link to it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("links.embed")
+s.ex("links.unembed", path="/tmp/sx-docs-unembedded.png")
+```
+
+Returns:
+
+```json
+{"id": 4, "path": "/tmp/sx-docs-unembedded.png"}
+```
+
+</Example>
+
 ### Update Links [#links-update]
 
 `links.update`
@@ -94,3 +437,65 @@ write the image's pixels to the file at path (PNG, JPEG, GIF or WebP as stored, 
 ```
 
 read their linked files again; each image keeps its bounds. One undo step → \{updated: [ids], missing: [ids]\}
+
+<Example title="Read a changed picture again">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the picture /tmp/sx-docs-photo.png placed as a link, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#DDEFFA", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("file.place", path="/tmp/sx-docs-photo.png", rect=[60, 30, 200, 140])
+
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=200,
+    appearance=dict(fill="#F2EBDD", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=160,
+    cy=104,
+    radius1=80,
+    radius2=34,
+    points=5,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("document.export", path="/tmp/sx-docs-photo.png", scale=1)
+s.ex("document.activate", index=0)
+s.ex("links.update")
+```
+
+<Shot name="ref/links-update" small alt="The result of links.update" />
+
+Returns:
+
+```json
+{"updated": [4], "missing": []}
+```
+
+</Example>

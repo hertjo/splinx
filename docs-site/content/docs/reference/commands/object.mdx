@@ -13,6 +13,47 @@ description: "The object.* commands: what each takes and returns, where it is in
 {horizontal?: "left"|"center"|"right", vertical?: "top"|"center"|"bottom", to?: "selection"|"artboard"|"key", bounds?: "preview"|"geometric" (default: the Use Preview Bounds preference; preview bounds take in strokes)}
 ```
 
+<Example title="Align three shapes along their tops">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle, a circle and a hexagon in a row, selected
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=60,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=120,
+    y=80,
+    width=70,
+    height=70,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.polygon",
+    cx=260,
+    cy=110,
+    radius=35,
+    sides=6,
+    appearance=dict(fill="#F08C00", stroke=None),
+)["id"]
+s.ex("select.set", ids=[a, b, c])
+
+s.ex("object.align", vertical="top")
+```
+
+<Shot name="ref/object-align" small alt="The result of object.align" />
+
+</Example>
+
 ### Bring Forward [#object-arrange-bringForward]
 
 `object.arrange.bringForward` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Bring Forward</Ui></Click> · <Kbd>{"⌘]"}</Kbd>
@@ -20,6 +61,48 @@ description: "The object.* commands: what each takes and returns, where it is in
 ```text
 {}
 ```
+
+<Example title="Bring the back square forward one step">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a])
+s.ex("object.arrange.bringForward")
+```
+
+<Shot name="ref/object-arrange-bringForward" small alt="The result of object.arrange.bringForward" />
+
+</Example>
 
 ### Bring to Front [#object-arrange-bringToFront]
 
@@ -29,6 +112,48 @@ description: "The object.* commands: what each takes and returns, where it is in
 {}
 ```
 
+<Example title="Bring the back square to the front">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a])
+s.ex("object.arrange.bringToFront")
+```
+
+<Shot name="ref/object-arrange-bringToFront" small alt="The result of object.arrange.bringToFront" />
+
+</Example>
+
 ### Send Backward [#object-arrange-sendBackward]
 
 `object.arrange.sendBackward` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Send Backward</Ui></Click> · <Kbd>{"⌘["}</Kbd>
@@ -36,6 +161,48 @@ description: "The object.* commands: what each takes and returns, where it is in
 ```text
 {}
 ```
+
+<Example title="Send the front square back one step">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[c])
+s.ex("object.arrange.sendBackward")
+```
+
+<Shot name="ref/object-arrange-sendBackward" small alt="The result of object.arrange.sendBackward" />
+
+</Example>
 
 ### Send to Back [#object-arrange-sendToBack]
 
@@ -45,6 +212,48 @@ description: "The object.* commands: what each takes and returns, where it is in
 {}
 ```
 
+<Example title="Send the front square to the back">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[c])
+s.ex("object.arrange.sendToBack")
+```
+
+<Shot name="ref/object-arrange-sendToBack" small alt="The result of object.arrange.sendToBack" />
+
+</Example>
+
 ### Send to Current Layer [#object-arrange-sendToCurrentLayer]
 
 `object.arrange.sendToCurrentLayer` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Send to Current Layer</Ui></Click>
@@ -52,6 +261,50 @@ description: "The object.* commands: what each takes and returns, where it is in
 ```text
 {}
 ```
+
+<Example title="Move the back square to a new top layer">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a])
+top = s.ex("layer.new", name="Top")["id"]
+s.ex("layer.setCurrent", id=top)
+s.ex("object.arrange.sendToCurrentLayer")
+```
+
+<Shot name="ref/object-arrange-sendToCurrentLayer" small alt="The result of object.arrange.sendToCurrentLayer" />
+
+</Example>
 
 ### Expand [#object-blend-expand]
 
@@ -63,6 +316,47 @@ description: "The object.* commands: what each takes and returns, where it is in
 
 replace the selected blends by groups of their keys and steps, each keeping the blend's id, name, transparency (knockout and isolation included), opacity mask and appearance → \{ids\}
 
+<Example title="Expand a blend into a group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.expand")
+```
+
+<Shot name="ref/object-blend-expand" small alt="The result of object.blend.expand" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Blend Info [#object-blend-info]
 
 `object.blend.info`
@@ -72,6 +366,45 @@ replace the selected blends by groups of their keys and steps, each keeping the 
 ```
 
 the options of the first selected blend, else those new blends start with → \{target: blend|defaults, id?, spacing: smooth|steps|distance, steps, distance, orientation: page|path, keys?: [ids], starts?: [anchor|null], spine?: \{anchors: [\{x, y, in: [x, y], out: [x, y]\}], closed, keyAnchors: [anchor each key sits on] | null (keys spread evenly: a spine from Replace Spine), explicit: false for the straight lines between the key centres\}\}
+
+<Example title="Read a blend's options">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.info")
+```
+
+Returns:
+
+```json
+{"spacing": "steps", "steps": 6, "distance": 10.0, "orientation": "page", "target": "blend", "id": 4, "starts": [null, null], "keys": [2, 3], "spine": {"anchors": [{"x": 50.0, "y": 100.0, "in": [50.0, 100.0], "out": [50.0, 100.0]}, {"x": 270.0, "y": 100.0, "in": [270.0, 100.0], "out": [270.0, 100.0]}], "closed": false, "keyAnchors": [0, 1], "explicit": false}}
+```
+
+</Example>
 
 ### Make [#object-blend-make]
 
@@ -83,6 +416,45 @@ the options of the first selected blend, else those new blends start with → \{
 
 blend the selected objects (paint order) into a live blend; a blend among them takes the others in as more key objects (keeping its options, name and transparency) instead of nesting → \{id\}
 
+<Example title="Blend a circle into a square in 6 steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small red circle and a larger blue square, selected
+s.ex("file.new", width=320, height=200)
+left = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+right = s.ex(
+    "shape.rectangle",
+    x=220,
+    y=50,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[left, right])
+
+s.ex("object.blend.make", steps=6)
+```
+
+<Shot name="ref/object-blend-make" small alt="The result of object.blend.make" />
+
+Returns:
+
+```json
+{"id": 4}
+```
+
+</Example>
+
 ### Blend Options… [#object-blend-options]
 
 `object.blend.options` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Blend</Ui><Ui>Blend Options…</Ui></Click>
@@ -92,6 +464,41 @@ blend the selected objects (paint order) into a live blend; a blend among them t
 ```
 
 set the options of the selected blends; with no blend selected, the options new blends start with (a tool setting, not an undo step) → \{defaults?: true\}
+
+<Example title="Set a blend to 3 steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.options", spacing="steps", steps=3)
+```
+
+<Shot name="ref/object-blend-options" small alt="The result of object.blend.options" />
+
+</Example>
 
 ### Release [#object-blend-release]
 
@@ -103,6 +510,47 @@ set the options of the selected blends; with no blend selected, the options new 
 
 release the selected blends: the key objects come back and the spine stays as a path with no fill or stroke, below them; a blend with a name, opacity, blend mode, isolation, opacity mask or appearance of its own comes back as a group keeping them (and its knockout) → \{ids (the keys), spines: [ids], groups: [ids]\}
 
+<Example title="Release a blend">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.release")
+```
+
+<Shot name="ref/object-blend-release" small alt="The result of object.blend.release" />
+
+Returns:
+
+```json
+{"ids": [2, 3], "spines": [5], "groups": []}
+```
+
+</Example>
+
 ### Replace Spine [#object-blend-replaceSpine]
 
 `object.blend.replaceSpine` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Blend</Ui><Ui>Replace Spine</Ui></Click>
@@ -112,6 +560,46 @@ release the selected blends: the key objects come back and the spine stays as a 
 ```
 
 use the selected path as the spine of the selected blend (the path is consumed)
+
+<Example title="Run a blend along a curve">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+curve = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=160, out=[120, 0]), dict(x=270, y=100, in=[180, 200])],
+    appearance=dict(stroke="#000000", width=1, fill=None),
+)["id"]
+s.ex("select.set", ids=[blend, curve])
+s.ex("object.blend.replaceSpine")
+```
+
+<Shot name="ref/object-blend-replaceSpine" small alt="The result of object.blend.replaceSpine" />
+
+</Example>
 
 ### Reverse Front to Back [#object-blend-reverseFrontToBack]
 
@@ -123,6 +611,40 @@ use the selected path as the spine of the selected blend (the path is consumed)
 
 reverse the stacking order of the selected blends
 
+<Example title="Reverse the stacking of a blend">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#E03131", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=170,
+    y=50,
+    width=110,
+    height=110,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("select.all")
+s.ex("object.blend.make", steps=4)
+s.ex("object.blend.reverseFrontToBack")
+```
+
+<Shot name="ref/object-blend-reverseFrontToBack" small alt="The result of object.blend.reverseFrontToBack" />
+
+</Example>
+
 ### Reverse Spine [#object-blend-reverseSpine]
 
 `object.blend.reverseSpine` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Blend</Ui><Ui>Reverse Spine</Ui></Click>
@@ -132,6 +654,41 @@ reverse the stacking order of the selected blends
 ```
 
 reverse the order of the key objects along the spine
+
+<Example title="Swap the ends of a blend">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.reverseSpine")
+```
+
+<Shot name="ref/object-blend-reverseSpine" small alt="The result of object.blend.reverseSpine" />
+
+</Example>
 
 ### Add Spine Point [#object-blend-spine-addAnchor]
 
@@ -143,6 +700,45 @@ reverse the order of the key objects along the spine
 
 add a point to the blend's spine where it passes nearest (x, y) → \{anchor\}
 
+<Example title="Add a point to a blend's spine">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.spine.addAnchor", x=150, y=100)
+```
+
+Returns:
+
+```json
+{"anchor": 1}
+```
+
+</Example>
+
 ### Move Spine Point [#object-blend-spine-moveAnchor]
 
 `object.blend.spine.moveAnchor`
@@ -152,6 +748,42 @@ add a point to the blend's spine where it passes nearest (x, y) → \{anchor\}
 ```
 
 move a point of the blend's spine (its handles along), or with `handle` place that handle's end at (x, y) (a smooth point keeps the other handle in line unless `independent`). A key object sitting on the point moves with it. The first edit turns the straight spine into a path
+
+<Example title="Bend a blend's spine">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.spine.addAnchor", x=150, y=100)
+s.ex("object.blend.spine.moveAnchor", anchor=1, x=150, y=30)
+```
+
+<Shot name="ref/object-blend-spine-moveAnchor" small alt="The result of object.blend.spine.moveAnchor" />
+
+</Example>
 
 ### Delete Spine Point [#object-blend-spine-removeAnchor]
 
@@ -163,6 +795,40 @@ move a point of the blend's spine (its handles along), or with `handle` place th
 
 delete a point of the blend's spine that no key object sits on
 
+<Example title="Remove a point from a blend's spine">
+
+```python
+from splinx import Session
+
+s = Session()
+# a red circle blended into a blue square in 6 steps
+s.ex("file.new", width=320, height=200)
+start = s.ex(
+    "shape.ellipse",
+    x=30,
+    y=80,
+    width=40,
+    height=40,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+end = s.ex(
+    "shape.rectangle",
+    x=230,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[start, end])
+blend = s.ex("object.blend.make", steps=6)["id"]
+
+s.ex("select.set", ids=[blend])
+s.ex("object.blend.spine.addAnchor", x=150, y=100)
+s.ex("object.blend.spine.removeAnchor", anchor=1)
+```
+
+</Example>
+
 ### Edit Contents [#object-clippingMask-editContents]
 
 `object.clippingMask.editContents` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Clipping Mask</Ui><Ui>Edit Contents</Ui></Click>
@@ -172,6 +838,68 @@ delete a point of the blend's spine that no key object sits on
 ```
 
 select the clipped art of the selected clip groups → \{count\}
+
+<Example title="Select the clipped art">
+
+```python
+from splinx import Session
+
+s = Session()
+# four colour stripes with a circle on top, all selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=35,
+    appearance=dict(fill="#E03131", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=65,
+    width=200,
+    height=35,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=100,
+    width=200,
+    height=35,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=135,
+    width=200,
+    height=35,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+disc = s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.all")
+
+s.ex("object.clippingMask.make")
+s.ex("object.clippingMask.editContents")
+```
+
+Returns:
+
+```json
+{"count": 4}
+```
+
+</Example>
 
 ### Edit Clipping Path [#object-clippingMask-editMask]
 
@@ -183,6 +911,68 @@ select the clipped art of the selected clip groups → \{count\}
 
 select the clipping paths of the selected clip groups → \{count\}
 
+<Example title="Select the clipping path">
+
+```python
+from splinx import Session
+
+s = Session()
+# four colour stripes with a circle on top, all selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=35,
+    appearance=dict(fill="#E03131", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=65,
+    width=200,
+    height=35,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=100,
+    width=200,
+    height=35,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=135,
+    width=200,
+    height=35,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+disc = s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.all")
+
+s.ex("object.clippingMask.make")
+s.ex("object.clippingMask.editMask")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Make [#object-clippingMask-make]
 
 `object.clippingMask.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Clipping Mask</Ui><Ui>Make</Ui></Click> · <Kbd>{"⌘7"}</Kbd>
@@ -192,6 +982,69 @@ select the clipping paths of the selected clip groups → \{count\}
 ```
 
 the topmost selected object (a path, compound path or text, which loses its paint) clips the others: compound holes, even-odd fills and glyph outlines clip as drawn. Paint given to the clipping path later (paint commands with its id) shows: its fill behind the clipped art, its stroke over it → \{id\} of the clip group
+
+<Example title="Clip stripes to a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# four colour stripes with a circle on top, all selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=35,
+    appearance=dict(fill="#E03131", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=65,
+    width=200,
+    height=35,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=100,
+    width=200,
+    height=35,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=135,
+    width=200,
+    height=35,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+disc = s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.all")
+
+s.ex("object.clippingMask.make")
+```
+
+<Shot name="ref/object-clippingMask-make" small alt="The result of object.clippingMask.make" />
+
+Returns:
+
+```json
+{"id": 7}
+```
+
+</Example>
 
 ### Release [#object-clippingMask-release]
 
@@ -203,6 +1056,64 @@ the topmost selected object (a path, compound path or text, which loses its pain
 
 the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)
 
+<Example title="Release a clipping mask">
+
+```python
+from splinx import Session
+
+s = Session()
+# four colour stripes with a circle on top, all selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=35,
+    appearance=dict(fill="#E03131", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=65,
+    width=200,
+    height=35,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=100,
+    width=200,
+    height=35,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=135,
+    width=200,
+    height=35,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+disc = s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.all")
+
+s.ex("object.clippingMask.make")
+s.ex("object.clippingMask.release")
+```
+
+<Shot name="ref/object-clippingMask-release" small alt="The result of object.clippingMask.release" />
+
+</Example>
+
 ### Make [#object-compoundPath-make]
 
 `object.compoundPath.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Compound Path</Ui><Ui>Make</Ui></Click> · <Kbd>{"⌘8"}</Kbd>
@@ -210,6 +1121,46 @@ the selected clip groups become plain groups; their clipping path (path, compoun
 ```text
 {}
 ```
+
+<Example title="Punch a hole with a compound path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=80,
+    y=30,
+    width=160,
+    height=140,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex("select.all")
+s.ex("object.compoundPath.make")
+s.ex("path.setFillRule", rule="evenOdd")
+```
+
+<Shot name="ref/object-compoundPath-make" small alt="The result of object.compoundPath.make" />
+
+Returns:
+
+```json
+{"id": 4}
+```
+
+</Example>
 
 ### Release [#object-compoundPath-release]
 
@@ -219,11 +1170,72 @@ the selected clip groups become plain groups; their clipping path (path, compoun
 {}
 ```
 
+<Example title="Release a compound path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=80,
+    y=30,
+    width=160,
+    height=140,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+hole = s.ex(
+    "shape.ellipse",
+    x=120,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.all")
+s.ex("object.compoundPath.make")
+s.ex("object.compoundPath.release")
+s.ex("select.set", ids=[hole])
+s.ex("paint.setFill", color="#FAB005")
+```
+
+<Shot name="ref/object-compoundPath-release" small alt="The result of object.compoundPath.release" />
+
+</Example>
+
 ### Convert Document Color Mode [#object-convertDocumentColorMode]
 
 `object.convertDocumentColorMode`
 
 same as file.documentColorMode: \{mode: "cmyk"|"rgb", convert?: true, intent?\} → \{changed\} (an alias kept for older scripts; the command palette leaves it out)
+
+<Example title="Switch the document to CMYK">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("object.convertDocumentColorMode", mode="cmyk")
+```
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
 
 ### Create Object Mosaic… [#object-createObjectMosaic]
 
@@ -235,6 +1247,64 @@ same as file.documentColorMode: \{mode: "cmyk"|"rgb", convert?: true, intent?\} 
 
 a group of rectangles coloured by the selected image's average tile colours → \{id, tiles\}
 
+<Example title="Turn an image into a 16 \u00d7 12 tile mosaic">
+
+```python
+from splinx import Session
+
+s = Session()
+# a landscape drawn with shapes, rasterized to an image
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=140,
+    appearance=dict(fill="#74C0FC", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=180,
+    y=45,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M60 170 L60 120 C110 95 160 105 200 135 L200 170 Z",
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M120 170 C160 125 220 115 260 125 L260 170 Z",
+    appearance=dict(fill="#66A80F", stroke=None),
+)
+s.ex("select.all")
+photo = s.ex("object.rasterize", ppi=72)["id"]
+
+s.ex("select.set", ids=[photo])
+s.ex(
+    "object.createObjectMosaic",
+    columns=16,
+    rows=12,
+    spacingX=1,
+    spacingY=1,
+    deleteRaster=True,
+)
+```
+
+<Shot name="ref/object-createObjectMosaic" small alt="The result of object.createObjectMosaic" />
+
+Returns:
+
+```json
+{"id": 199, "tiles": 192}
+```
+
+</Example>
+
 ### Create Trim Marks [#object-createTrimMarks]
 
 `object.createTrimMarks` · <Click><Ui kind="menu">Object</Ui><Ui>Create Trim Marks</Ui></Click>
@@ -244,6 +1314,34 @@ a group of rectangles coloured by the selected image's average tile colours → 
 ```
 
 trim marks stroked in [Registration] (printing on every plate) around the selection, or around every artboard, one group each, as one undo step → \{id: the first group, ids\}
+
+<Example title="Trim marks round a rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.createTrimMarks", offset=6, length=14, weight=0.5)
+```
+
+<Shot name="ref/object-createTrimMarks" small alt="The result of object.createTrimMarks" />
+
+Returns:
+
+```json
+{"id": 12, "ids": [12]}
+```
+
+</Example>
 
 ### Crop Image [#object-cropImage]
 
@@ -255,6 +1353,57 @@ trim marks stroked in [Registration] (printing on every plate) around the select
 
 crop the selected image (default: to the artboard it sits on) → \{id, width, height\}
 
+<Example title="Crop an image to its right half">
+
+```python
+from splinx import Session
+
+s = Session()
+# a landscape drawn with shapes, rasterized to an image
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=140,
+    appearance=dict(fill="#74C0FC", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=180,
+    y=45,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M60 170 L60 120 C110 95 160 105 200 135 L200 170 Z",
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M120 170 C160 125 220 115 260 125 L260 170 Z",
+    appearance=dict(fill="#66A80F", stroke=None),
+)
+s.ex("select.all")
+photo = s.ex("object.rasterize", ppi=72)["id"]
+
+s.ex("select.set", ids=[photo])
+s.ex("object.cropImage", rect=[160, 30, 100, 140])
+```
+
+<Shot name="ref/object-cropImage" small alt="The result of object.cropImage" />
+
+Returns:
+
+```json
+{"id": 6, "width": 100, "height": 140}
+```
+
+</Example>
+
 ### Free Distort [#object-distort]
 
 `object.distort`
@@ -265,6 +1414,41 @@ crop the selected image (default: to the artboard it sits on) → \{id, width, h
 
 projective warp of anchors and handles
 
+<Example title="Distort an arrow into a trapezoid">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.distort", corners=[[115, 75], [205, 50], [205, 150], [115, 125]])
+```
+
+<Shot name="ref/object-distort" small alt="The result of object.distort" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Distribute [#object-distribute]
 
 `object.distribute`
@@ -273,6 +1457,47 @@ projective warp of anchors and handles
 {horizontal?: "left"|"center"|"right", vertical?: "top"|"center"|"bottom", bounds?: "preview"|"geometric" (default: the Use Preview Bounds preference; preview bounds take in strokes)}
 ```
 
+<Example title="Distribute three shapes by their vertical centres">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle, a circle and a hexagon in a row, selected
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=60,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=120,
+    y=80,
+    width=70,
+    height=70,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.polygon",
+    cx=260,
+    cy=110,
+    radius=35,
+    sides=6,
+    appearance=dict(fill="#F08C00", stroke=None),
+)["id"]
+s.ex("select.set", ids=[a, b, c])
+
+s.ex("object.distribute", vertical="center")
+```
+
+<Shot name="ref/object-distribute" small alt="The result of object.distribute" />
+
+</Example>
+
 ### Distribute Spacing [#object-distributeSpacing]
 
 `object.distributeSpacing`
@@ -280,6 +1505,47 @@ projective warp of anchors and handles
 ```text
 {axis: "horizontal"|"vertical", spacing?: pt, bounds?: "preview"|"geometric" (default: the Use Preview Bounds preference; preview bounds take in strokes)}
 ```
+
+<Example title="Space three shapes 20 pt apart">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle, a circle and a hexagon in a row, selected
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=60,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=120,
+    y=80,
+    width=70,
+    height=70,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.polygon",
+    cx=260,
+    cy=110,
+    radius=35,
+    sides=6,
+    appearance=dict(fill="#F08C00", stroke=None),
+)["id"]
+s.ex("select.set", ids=[a, b, c])
+
+s.ex("object.distributeSpacing", axis="horizontal", spacing=20)
+```
+
+<Shot name="ref/object-distributeSpacing" small alt="The result of object.distributeSpacing" />
+
+</Example>
 
 ### Edit Contents [#object-envelope-editContents]
 
@@ -291,6 +1557,38 @@ projective warp of anchors and handles
 
 toggle Edit Contents / Edit Envelope → \{editing\}
 
+<Example title="Switch to editing the contents">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="arc", bend=40)
+s.ex("object.envelope.editContents", editing=True)
+```
+
+Returns:
+
+```json
+{"editing": true}
+```
+
+</Example>
+
 ### Expand [#object-envelope-expand]
 
 `object.envelope.expand` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Envelope Distort</Ui><Ui>Expand</Ui></Click>
@@ -300,6 +1598,40 @@ toggle Edit Contents / Edit Envelope → \{editing\}
 ```
 
 replace the selected envelopes by groups of their distorted content (type outlined), keeping name, opacity, blend mode, isolation, knockout and opacity mask → \{ids\}
+
+<Example title="Expand an envelope into paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="fisheye", bend=50)
+s.ex("object.envelope.expand")
+```
+
+<Shot name="ref/object-envelope-expand" small alt="The result of object.envelope.expand" />
+
+Returns:
+
+```json
+{"ids": [14]}
+```
+
+</Example>
 
 ### Envelope Info [#object-envelope-info]
 
@@ -311,6 +1643,38 @@ replace the selected envelopes by groups of their distorted content (type outlin
 
 the selected envelope's settings, or with none selected the defaults new envelopes get → \{id: n|null, type: warp|mesh|topObject, style, bend, h, v, horizontal, rows, cols, fidelity, antiAlias, preserveShape: clippingMask|transparency, distortAppearance, distortLinearGradients, distortPatternFills, editing\}
 
+<Example title="Read an envelope's settings">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="wave", bend=30)
+s.ex("object.envelope.info")
+```
+
+Returns:
+
+```json
+{"type": "warp", "style": "wave", "bend": 30.0, "h": 0.0, "v": 0.0, "horizontal": true, "fidelity": 50.0, "antiAlias": true, "preserveShape": "clippingMask", "distortAppearance": true, "distortLinearGradients": false, "distortPatternFills": false, "id": 14, "editing": false}
+```
+
+</Example>
+
 ### Make with Mesh… [#object-envelope-makeWithMesh]
 
 `object.envelope.makeWithMesh` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Envelope Distort</Ui><Ui>Make with Mesh…</Ui></Click> · <Kbd>{"⌘⌥M"}</Kbd>
@@ -320,6 +1684,40 @@ the selected envelope's settings, or with none selected the defaults new envelop
 ```
 
 envelope the selected objects with a mesh of rows × cols patches → \{id\}
+
+<Example title="Envelope a grid with a mesh and pull its centre">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+env = s.ex("object.envelope.makeWithMesh", rows=2, cols=2)["id"]
+s.ex("object.envelope.setMeshPoint", id=env, index=4, x=190, y=70)
+```
+
+<Shot name="ref/object-envelope-makeWithMesh" small alt="The result of object.envelope.makeWithMesh" />
+
+Returns:
+
+```json
+{"id": 14}
+```
+
+</Example>
 
 ### Make with Top Object [#object-envelope-makeWithTopObject]
 
@@ -331,6 +1729,48 @@ envelope the selected objects with a mesh of rows × cols patches → \{id\}
 
 the topmost selected path becomes the envelope of the others → \{id\}
 
+<Example title="Fit a grid into an ellipse">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex(
+    "shape.ellipse",
+    x=70,
+    y=30,
+    width=180,
+    height=140,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+s.ex("select.all")
+s.ex("object.envelope.makeWithTopObject")
+```
+
+<Shot name="ref/object-envelope-makeWithTopObject" small alt="The result of object.envelope.makeWithTopObject" />
+
+Returns:
+
+```json
+{"id": 15}
+```
+
+</Example>
+
 ### Make with Warp… [#object-envelope-makeWithWarp]
 
 `object.envelope.makeWithWarp` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Envelope Distort</Ui><Ui>Make with Warp…</Ui></Click> · <Kbd>{"⌘⌥⇧W"}</Kbd>
@@ -340,6 +1780,39 @@ the topmost selected path becomes the envelope of the others → \{id\}
 ```
 
 envelope the selected objects with a warp (Envelope Options from object.envelope.options with nothing selected) → \{id\}
+
+<Example title="Bend a grid with an arc warp">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="arc", bend=40)
+```
+
+<Shot name="ref/object-envelope-makeWithWarp" small alt="The result of object.envelope.makeWithWarp" />
+
+Returns:
+
+```json
+{"id": 14}
+```
+
+</Example>
 
 ### Envelope Options… [#object-envelope-options]
 
@@ -351,6 +1824,32 @@ envelope the selected objects with a warp (Envelope Options from object.envelope
 
 set the selected envelopes' options; with no envelope selected, the options new envelopes get (see object.envelope.info)
 
+<Example title="Set an envelope's fidelity">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="arc", bend=40)
+s.ex("object.envelope.options", fidelity=80, antiAlias=True)
+```
+
+</Example>
+
 ### Release [#object-envelope-release]
 
 `object.envelope.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Envelope Distort</Ui><Ui>Release</Ui></Click>
@@ -360,6 +1859,40 @@ set the selected envelopes' options; with no envelope selected, the options new 
 ```
 
 release the selected envelopes into their content and their shape (a grey gradient mesh for warp and mesh envelopes, the path for a top-object envelope; the content keeps the envelope's opacity, blend mode and opacity mask) → \{ids\}
+
+<Example title="Release an envelope">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="arc", bend=40)
+s.ex("object.envelope.release")
+```
+
+<Shot name="ref/object-envelope-release" small alt="The result of object.envelope.release" />
+
+Returns:
+
+```json
+{"ids": [13, 15]}
+```
+
+</Example>
 
 ### Reset with Mesh… [#object-envelope-resetWithMesh]
 
@@ -371,6 +1904,34 @@ release the selected envelopes into their content and their shape (a grey gradie
 
 make the selected envelopes mesh envelopes, keeping their content
 
+<Example title="Turn a warp envelope into a mesh">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="bulge", bend=40)
+s.ex("object.envelope.resetWithMesh", rows=3, cols=3, maintainShape=True)
+```
+
+<Shot name="ref/object-envelope-resetWithMesh" small alt="The result of object.envelope.resetWithMesh" />
+
+</Example>
+
 ### Reset with Warp… [#object-envelope-resetWithWarp]
 
 `object.envelope.resetWithWarp`
@@ -380,6 +1941,34 @@ make the selected envelopes mesh envelopes, keeping their content
 ```
 
 make the selected envelopes warp envelopes, keeping their content
+
+<Example title="Change an arc warp to a flag">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex("object.envelope.makeWithWarp", style="arc", bend=40)
+s.ex("object.envelope.resetWithWarp", style="flag", bend=40)
+```
+
+<Shot name="ref/object-envelope-resetWithWarp" small alt="The result of object.envelope.resetWithWarp" />
+
+</Example>
 
 ### Move Envelope Mesh Point [#object-envelope-setMeshPoint]
 
@@ -391,6 +1980,34 @@ make the selected envelopes warp envelopes, keeping their content
 
 move a point of a mesh envelope (its handles follow), or with `handle` place that handle end at (x, y); object.mesh.movePoint, addLine and deletePoint edit mesh envelopes too
 
+<Example title="Pull a corner of a mesh envelope">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+env = s.ex("object.envelope.makeWithMesh", rows=2, cols=2)["id"]
+s.ex("object.envelope.setMeshPoint", id=env, index=0, x=40, y=15)
+```
+
+<Shot name="ref/object-envelope-setMeshPoint" small alt="The result of object.envelope.setMeshPoint" />
+
+</Example>
+
 ### Exit Isolation Mode [#object-exitIsolation]
 
 `object.exitIsolation`
@@ -398,6 +2015,28 @@ move a point of a mesh envelope (its handles follow), or with `handle` place tha
 ```text
 {}
 ```
+
+<Example title="Leave isolation mode">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+group = s.ex("object.group")["id"]
+s.ex("object.isolate", id=group)
+s.ex("object.exitIsolation")
+```
+
+</Example>
 
 ### Expand… [#object-expand]
 
@@ -409,6 +2048,35 @@ move a point of a mesh envelope (its handles follow), or with `handle` place tha
 
 one undo step → \{ids\}
 
+<Example title="Expand a stroke into a filled outline">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.ellipse",
+    x=100,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=10),
+)
+s.ex("select.all")
+s.ex("object.expand", stroke=True)
+```
+
+Returns:
+
+```json
+{"ids": [7]}
+```
+
+</Example>
+
 ### Expand Options [#object-expand-info]
 
 `object.expand.info`
@@ -418,6 +2086,32 @@ one undo step → \{ids\}
 ```
 
 what each Expand option would change in the selection → \{object, fill, stroke\} (true: something to expand)
+
+<Example title="See what Expand would change">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.expand.info")
+```
+
+Returns:
+
+```json
+{"object": true, "fill": false, "stroke": true}
+```
+
+</Example>
 
 ### Expand Brush Strokes [#object-expandBrush]
 
@@ -429,6 +2123,34 @@ what each Expand option would change in the selection → \{object, fill, stroke
 
 replace brushed paths (in the selection) with groups of the brush art → \{ids\}
 
+<Example title="Expand a brushed path into art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.curvature",
+    points=[dict(x=40, y=140), dict(x=120, y=60), dict(x=200, y=140), dict(x=280, y=60)],
+)
+s.ex("select.all")
+s.ex("brush.apply", name="Arrow")
+s.ex("object.expandBrush")
+```
+
+<Shot name="ref/object-expandBrush" small alt="The result of object.expandBrush" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Expand Shape [#object-expandShape]
 
 `object.expandShape` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Shape</Ui><Ui>Expand Shape</Ui></Click>
@@ -438,6 +2160,26 @@ replace brushed paths (in the selection) with groups of the brush art → \{ids\
 ```
 
 convert live shapes to plain paths
+
+<Example title="Turn a live rectangle into a plain path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.expandShape")
+```
+
+</Example>
 
 ### Flatten Transparency… [#object-flattenTransparency]
 
@@ -449,6 +2191,55 @@ convert live shapes to plain paths
 
 overlapping transparent objects become one group of flat-colour regions (CMYK colours composited ink by ink in CMYK documents), plus an image where gradients, patterns, images, masks or raster effects reach; objects without transparency stay → \{ids, rasterized: images made, vector: regions made, options\}
 
+<Example title="Flatten a transparent overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("object.setProps", ids=[b], opacity=60)
+s.ex("select.all")
+s.ex("object.flattenTransparency", preset="high")
+```
+
+<Shot name="ref/object-flattenTransparency" small alt="The result of object.flattenTransparency" />
+
+Returns:
+
+```json
+{"ids": [11], "rasterized": 0, "vector": 6, "options": {"balance": 100.0, "lineArtPpi": 1200.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": true, "antiAlias": false, "preserveAlpha": false, "preserveOverprints": true}}
+```
+
+</Example>
+
 ### Group [#object-group]
 
 `object.group` · <Click><Ui kind="menu">Object</Ui><Ui>Group</Ui></Click> · <Kbd>{"⌘G"}</Kbd>
@@ -459,6 +2250,34 @@ overlapping transparent objects become one group of flat-colour regions (CMYK co
 
 → \{id\}
 
+<Example title="Group a rectangle and a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("object.group")
+```
+
+<Shot name="ref/object-group" small alt="The result of object.group" />
+
+Returns:
+
+```json
+{"id": 4}
+```
+
+</Example>
+
 ### Selection [#object-hide]
 
 `object.hide` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Hide</Ui><Ui>Selection</Ui></Click> · <Kbd>{"⌘3"}</Kbd>
@@ -466,6 +2285,28 @@ overlapping transparent objects become one group of flat-colour regions (CMYK co
 ```text
 {}
 ```
+
+<Example title="Hide the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("object.hide")
+```
+
+<Shot name="ref/object-hide" small alt="The result of object.hide" />
+
+</Example>
 
 ### All Artwork Above [#object-hide-above]
 
@@ -477,6 +2318,54 @@ overlapping transparent objects become one group of flat-colour regions (CMYK co
 
 hide objects in the same layer that are above and overlap the selection → \{count\}
 
+<Example title="Hide the squares above the back one">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a])
+s.ex("object.hide.above")
+```
+
+<Shot name="ref/object-hide-above" small alt="The result of object.hide.above" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Other Layers [#object-hide-otherLayers]
 
 `object.hide.otherLayers` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Hide</Ui><Ui>Other Layers</Ui></Click>
@@ -487,6 +2376,36 @@ hide objects in the same layer that are above and overlap the selection → \{co
 
 hide every layer that holds no selected object → \{count\}
 
+<Example title="Hide every other layer">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("layer.new", name="Notes")
+note = s.ex("text.create", x=40, y=30, text="Draft")["id"]
+s.ex("select.set", ids=[note])
+s.ex("object.hide.otherLayers")
+```
+
+<Shot name="ref/object-hide-otherLayers" small alt="The result of object.hide.otherLayers" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Enter Isolation Mode [#object-isolate]
 
 `object.isolate`
@@ -494,6 +2413,27 @@ hide every layer that holds no selected object → \{count\}
 ```text
 {id}
 ```
+
+<Example title="Isolate a group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+group = s.ex("object.group")["id"]
+s.ex("object.isolate", id=group)
+```
+
+</Example>
 
 ### Liquify [#object-liquify]
 
@@ -503,6 +2443,46 @@ hide every layer that holds no selected object → \{count\}
 {tool: warp|twirl|pucker|bloat|scallop|crystallize|wrinkle, points: [[x,y,pressure?]…] (the brush stroke; pen pressure 0..1, default 1), diameter?|width?, height? (pt, default 100), angle?, intensity? (0..1 or %), usePressure? (each point's pressure is the intensity there), detail? (1..10), simplify? (0..100) and simplifyOn? (default true; warp, twirl, pucker, bloat), rate? (twirl °), complexity? (0..15), horizontal?, vertical? (wrinkle, 0..1 or %), affectAnchors?, affectIn?, affectOut? (scallop, crystallize, wrinkle; default true), ids? (default: selection, else every path the brush touches)}
 ```
 
+<Example title="Twirl a grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a 4 × 6 rectangular grid, selected
+s.ex("file.new", width=320, height=200)
+grid = s.ex(
+    "shape.rectangularGrid",
+    x=70,
+    y=40,
+    width=180,
+    height=120,
+    rows=4,
+    columns=6,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("select.set", ids=[grid])
+
+s.ex(
+    "object.liquify",
+    tool="twirl",
+    points=[[160, 100], [160, 100], [160, 100], [160, 100]],
+    diameter=160,
+    intensity=1,
+    rate=90,
+)
+```
+
+<Shot name="ref/object-liquify" small alt="The result of object.liquify" />
+
+Returns:
+
+```json
+{"ids": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "skipped": []}
+```
+
+</Example>
+
 ### Selection [#object-lock]
 
 `object.lock` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Lock</Ui><Ui>Selection</Ui></Click> · <Kbd>{"⌘2"}</Kbd>
@@ -510,6 +2490,30 @@ hide every layer that holds no selected object → \{count\}
 ```text
 {}
 ```
+
+<Example title="Lock the rectangle, then move everything">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.lock")
+s.ex("select.all")
+s.ex("object.move", dx=0, dy=50)
+```
+
+<Shot name="ref/object-lock" small alt="The result of object.lock" />
+
+</Example>
 
 ### All Artwork Above [#object-lock-above]
 
@@ -521,6 +2525,52 @@ hide every layer that holds no selected object → \{count\}
 
 lock objects in the same layer that are above and overlap the selection → \{count\}
 
+<Example title="Lock the squares above the back one">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a])
+s.ex("object.lock.above")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Other Layers [#object-lock-otherLayers]
 
 `object.lock.otherLayers` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Lock</Ui><Ui>Other Layers</Ui></Click>
@@ -530,6 +2580,34 @@ lock objects in the same layer that are above and overlap the selection → \{co
 ```
 
 lock every layer that holds no selected object → \{count\}
+
+<Example title="Lock every other layer">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("layer.new", name="Notes")
+note = s.ex("text.create", x=40, y=30, text="Draft")["id"]
+s.ex("select.set", ids=[note])
+s.ex("object.lock.otherLayers")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
 
 ### Make Pixel Perfect [#object-makePixelPerfect]
 
@@ -541,6 +2619,35 @@ lock every layer that holds no selected object → \{count\}
 
 snap each object's edges to the pixel grid (odd stroke weights on half pixels) and round stroke weights
 
+<Example title="Snap a rectangle to the pixel grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=40.3,
+    y=50.7,
+    width=100.4,
+    height=70.2,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+s.ex("select.all")
+s.ex("object.makePixelPerfect")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Add Mesh Line [#object-mesh-addLine]
 
 `object.mesh.addLine`
@@ -550,6 +2657,35 @@ snap each object's edges to the pixel grid (odd stroke weights on half pixels) a
 ```
 
 add a row and a column through (x, y) to a gradient mesh (new point in `color`) or a mesh envelope → \{index\}
+
+<Example title="Add a yellow mesh point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=1, cols=1)
+s.ex("object.mesh.addLine", id=rect, x=100, y=80, color="#FAB005")
+```
+
+<Shot name="ref/object-mesh-addLine" small alt="The result of object.mesh.addLine" />
+
+Returns:
+
+```json
+{"index": 4}
+```
+
+</Example>
 
 ### Create Gradient Mesh… [#object-mesh-create]
 
@@ -561,6 +2697,34 @@ add a row and a column through (x, y) to a gradient mesh (new point in `color`) 
 
 convert filled paths into gradient meshes in their fill colour (a gradient fill: the colour it paints at each point), lightened per `appearance` (with `at`: 1×1 mesh plus lines through that point) → \{ids, index?\}
 
+<Example title="Turn a rectangle into a gradient mesh with a highlight">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=3, cols=3, appearance="center", highlight=80)
+```
+
+<Shot name="ref/object-mesh-create" small alt="The result of object.mesh.create" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Delete Mesh Point [#object-mesh-deletePoint]
 
 `object.mesh.deletePoint`
@@ -570,6 +2734,31 @@ convert filled paths into gradient meshes in their fill colour (a gradient fill:
 ```
 
 delete the mesh lines through a point of a gradient mesh or mesh envelope
+
+<Example title="Delete the lines through the yellow mesh point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=3, cols=3)
+s.ex("object.mesh.setPointColor", id=rect, index=5, color="#FAB005")
+s.ex("object.mesh.setPointColor", id=rect, index=10, color="#E03131")
+s.ex("object.mesh.deletePoint", id=rect, index=5)
+```
+
+<Shot name="ref/object-mesh-deletePoint" small alt="The result of object.mesh.deletePoint" />
+
+</Example>
 
 ### Expand Gradient Mesh [#object-mesh-expand]
 
@@ -581,6 +2770,35 @@ delete the mesh lines through a point of a gradient mesh or mesh envelope
 
 replace the selected meshes by groups of flat-coloured pieces → \{ids\}
 
+<Example title="Expand a mesh into flat pieces">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=3, cols=3, appearance="center", highlight=80)
+s.ex("object.mesh.expand")
+```
+
+<Shot name="ref/object-mesh-expand" small alt="The result of object.mesh.expand" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Move Mesh Point [#object-mesh-movePoint]
 
 `object.mesh.movePoint`
@@ -590,6 +2808,30 @@ replace the selected meshes by groups of flat-coloured pieces → \{ids\}
 ```
 
 move a point of a gradient mesh or mesh envelope (its handles follow), or with `handle` place that handle end at (x, y)
+
+<Example title="Move the centre point of a mesh">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=2, cols=2)
+s.ex("object.mesh.setPointColor", id=rect, index=4, color="#FAB005")
+s.ex("object.mesh.movePoint", id=rect, index=4, x=110, y=70)
+```
+
+<Shot name="ref/object-mesh-movePoint" small alt="The result of object.mesh.movePoint" />
+
+</Example>
 
 ### Set Mesh Point Color [#object-mesh-setPointColor]
 
@@ -601,6 +2843,29 @@ move a point of a gradient mesh or mesh envelope (its handles follow), or with `
 
 colour of one mesh point
 
+<Example title="Colour the centre point of a mesh">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.mesh.create", rows=2, cols=2)
+s.ex("object.mesh.setPointColor", id=rect, index=4, color="#FAB005")
+```
+
+<Shot name="ref/object-mesh-setPointColor" small alt="The result of object.mesh.setPointColor" />
+
+</Example>
+
 ### Move… [#object-move]
 
 `object.move` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Move…</Ui></Click> · <Kbd>{"⌘⇧M"}</Kbd>
@@ -608,6 +2873,41 @@ colour of one mesh point
 ```text
 {dx, dy, copy?}
 ```
+
+<Example title="Move an arrow 50 pt right and 30 pt down">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.move", dx=50, dy=30)
+```
+
+<Shot name="ref/object-move" small alt="The result of object.move" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Nudge [#object-nudge]
 
@@ -619,6 +2919,41 @@ colour of one mesh point
 
 arrow-key nudge by the keyboard increment
 
+<Example title="Nudge an arrow by ten increments">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.nudge", dx=1, dy=1, big=True)
+```
+
+<Shot name="ref/object-nudge" small alt="The result of object.nudge" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Add Anchor Points [#object-path-addAnchorPoints]
 
 `object.path.addAnchorPoints` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Add Anchor Points</Ui></Click>
@@ -628,6 +2963,32 @@ arrow-key nudge by the keyboard increment
 ```
 
 → \{ids\}
+
+<Example title="Add an anchor between each pair">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.path.addAnchorPoints")
+```
+
+Returns:
+
+```json
+{"ids": [2], "before": 4, "after": 8}
+```
+
+</Example>
 
 ### Clean Up… [#object-path-cleanUp]
 
@@ -639,6 +3000,40 @@ arrow-key nudge by the keyboard increment
 
 → \{removed\}
 
+<Example title="Remove stray points and unpainted objects">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("path.create", anchors=[dict(x=50, y=50)])
+s.ex(
+    "shape.rectangle",
+    x=200,
+    y=40,
+    width=60,
+    height=60,
+    appearance=dict(fill=None, stroke=None),
+)
+s.ex("object.path.cleanUp")
+```
+
+Returns:
+
+```json
+{"removed": 2}
+```
+
+</Example>
+
 ### Divide Objects Below [#object-path-divideObjectsBelow]
 
 `object.path.divideObjectsBelow` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Divide Objects Below</Ui></Click>
@@ -648,6 +3043,39 @@ arrow-key nudge by the keyboard increment
 ```
 
 cut the objects below with the selected path (which is removed) → \{ids\}
+
+<Example title="Cut two shapes along a zigzag">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+cut = s.ex(
+    "path.create",
+    anchors=[dict(x=20, y=80), dict(x=100, y=120), dict(x=180, y=70), dict(x=300, y=110)],
+    appearance=dict(stroke="#000000", width=1, fill=None),
+)["id"]
+s.ex("select.set", ids=[cut])
+s.ex("object.path.divideObjectsBelow")
+```
+
+<Shot name="ref/object-path-divideObjectsBelow" small alt="The result of object.path.divideObjectsBelow" />
+
+Returns:
+
+```json
+{"ids": [5, 9, 10, 13]}
+```
+
+</Example>
 
 ### Offset Path… [#object-path-offsetPath]
 
@@ -659,6 +3087,37 @@ cut the objects below with the selected path (which is removed) → \{ids\}
 
 → \{ids\} (new objects above the originals)
 
+<Example title="Offset a rectangle outwards by 14 pt">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+outer = s.ex("object.path.offsetPath", offset=14, joins="round")["ids"]
+s.ex("select.set", ids=outer)
+s.ex("paint.setFill", color="#DDEFFA")
+s.ex("object.arrange.sendToBack")
+```
+
+<Shot name="ref/object-path-offsetPath" small alt="The result of object.path.offsetPath" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Outline Stroke [#object-path-outlineStroke]
 
 `object.path.outlineStroke` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Outline Stroke</Ui></Click>
@@ -668,6 +3127,40 @@ cut the objects below with the selected path (which is removed) → \{ids\}
 ```
 
 replace stroked paths with filled outlines → \{ids\}
+
+<Example title="Outline a thick stroke and repaint it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.spiral",
+    cx=160,
+    cy=100,
+    radius=80,
+    decay=80,
+    segments=10,
+    appearance=dict(stroke="#3B5BDB", width=12, fill=None),
+)
+s.ex("select.all")
+s.ex("object.path.outlineStroke")
+s.ex("paint.setFill", color="#DDEFFA")
+s.ex("paint.setStroke", color="#3B5BDB")
+```
+
+<Shot name="ref/object-path-outlineStroke" small alt="The result of object.path.outlineStroke" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Simplify… [#object-path-simplify]
 
@@ -679,6 +3172,39 @@ replace stroked paths with filled outlines → \{ids\}
 
 → \{ids, before, after\} anchor counts
 
+<Example title="Smooth a noisy line (grey: before)">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.create",
+    anchors=[dict(x=30, y=96), dict(x=40, y=92), dict(x=50, y=72), dict(x=60, y=70), dict(x=70, y=54), dict(x=80, y=57), dict(x=90, y=46), dict(x=100, y=55), dict(x=110, y=51), dict(x=120, y=65), dict(x=130, y=66), dict(x=140, y=85), dict(x=150, y=89), dict(x=160, y=109), dict(x=170, y=114), dict(x=180, y=133), dict(x=190, y=134), dict(x=200, y=149), dict(x=210, y=145), dict(x=220, y=154), dict(x=230, y=144), dict(x=240, y=147), dict(x=250, y=131), dict(x=260, y=129), dict(x=270, y=110), dict(x=280, y=106), dict(x=290, y=85)],
+    appearance=dict(stroke="#ADB5BD", width=1.5, fill=None),
+)
+line = s.ex(
+    "path.create",
+    anchors=[dict(x=30, y=96), dict(x=40, y=92), dict(x=50, y=72), dict(x=60, y=70), dict(x=70, y=54), dict(x=80, y=57), dict(x=90, y=46), dict(x=100, y=55), dict(x=110, y=51), dict(x=120, y=65), dict(x=130, y=66), dict(x=140, y=85), dict(x=150, y=89), dict(x=160, y=109), dict(x=170, y=114), dict(x=180, y=133), dict(x=190, y=134), dict(x=200, y=149), dict(x=210, y=145), dict(x=220, y=154), dict(x=230, y=144), dict(x=240, y=147), dict(x=250, y=131), dict(x=260, y=129), dict(x=270, y=110), dict(x=280, y=106), dict(x=290, y=85)],
+    appearance=dict(stroke="#3B5BDB", width=2, fill=None),
+)["id"]
+s.ex("select.set", ids=[line])
+s.ex("object.path.simplify", tolerance=8, cornerAngle=180)
+```
+
+<Shot name="ref/object-path-simplify" small alt="The result of object.path.simplify" />
+
+Returns:
+
+```json
+{"ids": [3], "before": 27, "after": 3}
+```
+
+</Example>
+
 ### Split Into Grid… [#object-path-splitIntoGrid]
 
 `object.path.splitIntoGrid` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Split Into Grid…</Ui></Click>
@@ -688,6 +3214,37 @@ replace stroked paths with filled outlines → \{ids\}
 ```
 
 → \{ids\}
+
+<Example title="Split a rectangle into a 2 \u00d7 3 grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=40,
+    y=30,
+    width=240,
+    height=140,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("select.all")
+s.ex("object.path.splitIntoGrid", rows=2, columns=3, gutter=10)
+```
+
+<Shot name="ref/object-path-splitIntoGrid" small alt="The result of object.path.splitIntoGrid" />
+
+Returns:
+
+```json
+{"ids": [3, 4, 5, 6, 7, 8]}
+```
+
+</Example>
 
 ### Crop [#object-pathfinder-crop]
 
@@ -699,6 +3256,45 @@ replace stroked paths with filled outlines → \{ids\}
 
 operate on the selected objects (back → front) → \{ids\}
 
+<Example title="Crop the rectangle to the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.crop")
+```
+
+<Shot name="ref/object-pathfinder-crop" small alt="The result of object.pathfinder.crop" />
+
+Returns:
+
+```json
+{"ids": [5]}
+```
+
+</Example>
+
 ### Divide [#object-pathfinder-divide]
 
 `object.pathfinder.divide`
@@ -708,6 +3304,47 @@ operate on the selected objects (back → front) → \{ids\}
 ```
 
 operate on the selected objects (back → front) → \{ids\}
+
+<Example title="Divide two shapes into pieces, pulled apart">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.divide")
+s.ex("object.ungroup")
+s.ex("object.transformEach", scaleH=88, scaleV=88)
+```
+
+<Shot name="ref/object-pathfinder-divide" small alt="The result of object.pathfinder.divide" />
+
+Returns:
+
+```json
+{"ids": [7]}
+```
+
+</Example>
 
 ### Exclude [#object-pathfinder-exclude]
 
@@ -719,6 +3356,45 @@ operate on the selected objects (back → front) → \{ids\}
 
 operate on the selected objects (back → front) → \{ids\}
 
+<Example title="Remove where the shapes overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.exclude")
+```
+
+<Shot name="ref/object-pathfinder-exclude" small alt="The result of object.pathfinder.exclude" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Intersect [#object-pathfinder-intersect]
 
 `object.pathfinder.intersect`
@@ -728,6 +3404,45 @@ operate on the selected objects (back → front) → \{ids\}
 ```
 
 operate on the selected objects (back → front) → \{ids\}
+
+<Example title="Keep where the shapes overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.intersect")
+```
+
+<Shot name="ref/object-pathfinder-intersect" small alt="The result of object.pathfinder.intersect" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
 
 ### Merge [#object-pathfinder-merge]
 
@@ -739,6 +3454,45 @@ operate on the selected objects (back → front) → \{ids\}
 
 operate on the selected objects (back → front) → \{ids\}
 
+<Example title="Merge two shapes">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.merge")
+```
+
+<Shot name="ref/object-pathfinder-merge" small alt="The result of object.pathfinder.merge" />
+
+Returns:
+
+```json
+{"ids": [6]}
+```
+
+</Example>
+
 ### Minus Back [#object-pathfinder-minusBack]
 
 `object.pathfinder.minusBack`
@@ -748,6 +3502,45 @@ operate on the selected objects (back → front) → \{ids\}
 ```
 
 operate on the selected objects (back → front) → \{ids\}
+
+<Example title="Subtract the rectangle from the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.minusBack")
+```
+
+<Shot name="ref/object-pathfinder-minusBack" small alt="The result of object.pathfinder.minusBack" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
 
 ### Minus Front [#object-pathfinder-minusFront]
 
@@ -759,6 +3552,45 @@ operate on the selected objects (back → front) → \{ids\}
 
 operate on the selected objects (back → front) → \{ids\}
 
+<Example title="Subtract the circle from the rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.minusFront")
+```
+
+<Shot name="ref/object-pathfinder-minusFront" small alt="The result of object.pathfinder.minusFront" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Outline [#object-pathfinder-outline]
 
 `object.pathfinder.outline`
@@ -768,6 +3600,45 @@ operate on the selected objects (back → front) → \{ids\}
 ```
 
 operate on the selected objects (back → front) → \{ids\}
+
+<Example title="Outline two shapes into segments">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.outline")
+```
+
+<Shot name="ref/object-pathfinder-outline" small alt="The result of object.pathfinder.outline" />
+
+Returns:
+
+```json
+{"ids": [8]}
+```
+
+</Example>
 
 ### Trim [#object-pathfinder-trim]
 
@@ -779,6 +3650,47 @@ operate on the selected objects (back → front) → \{ids\}
 
 operate on the selected objects (back → front) → \{ids\}
 
+<Example title="Trim hidden parts, pulled apart">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.trim")
+s.ex("object.ungroup")
+s.ex("object.transformEach", scaleH=88, scaleV=88)
+```
+
+<Shot name="ref/object-pathfinder-trim" small alt="The result of object.pathfinder.trim" />
+
+Returns:
+
+```json
+{"ids": [6]}
+```
+
+</Example>
+
 ### Unite [#object-pathfinder-unite]
 
 `object.pathfinder.unite`
@@ -788,6 +3700,45 @@ operate on the selected objects (back → front) → \{ids\}
 ```
 
 operate on the selected objects (back → front) → \{ids\}
+
+<Example title="Unite a rectangle and a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# an overlapping rectangle and circle, selected
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=40,
+    width=120,
+    height=120,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+
+s.ex("object.pathfinder.unite")
+```
+
+<Shot name="ref/object-pathfinder-unite" small alt="The result of object.pathfinder.unite" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
 
 ### Cancel [#object-pattern-cancel]
 
@@ -799,6 +3750,38 @@ operate on the selected objects (back → front) → \{ids\}
 
 leave pattern editing mode, discarding changes
 
+<Example title="Discard pattern edits">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small dot, selected, and a panel
+s.ex("file.new", width=320, height=200)
+dot = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=90,
+    width=20,
+    height=20,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+panel = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=240,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[dot])
+
+s.ex("object.pattern.make", name="Dots", width=24, height=24)
+s.ex("object.pattern.cancel")
+```
+
+</Example>
+
 ### Done [#object-pattern-done]
 
 `object.pattern.done`
@@ -808,6 +3791,48 @@ leave pattern editing mode, discarding changes
 ```
 
 leave pattern editing mode, saving the tile art into the pattern
+
+<Example title="Finish editing a pattern">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small dot, selected, and a panel
+s.ex("file.new", width=320, height=200)
+dot = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=90,
+    width=20,
+    height=20,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+panel = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=240,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[dot])
+
+s.ex("object.pattern.make", name="Dots", width=24, height=24)
+s.ex("object.pattern.done")
+s.ex("select.set", ids=[panel])
+s.ex("paint.setFill", swatch="Dots")
+```
+
+<Shot name="ref/object-pattern-done" small alt="The result of object.pattern.done" />
+
+Returns:
+
+```json
+{"name": "Dots"}
+```
+
+</Example>
 
 ### Edit Pattern [#object-pattern-edit]
 
@@ -819,6 +3844,44 @@ leave pattern editing mode, saving the tile art into the pattern
 
 edit a pattern (default: the selected object's fill pattern) in pattern editing mode
 
+<Example title="Open a pattern for editing">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small dot, selected, and a panel
+s.ex("file.new", width=320, height=200)
+dot = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=90,
+    width=20,
+    height=20,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+panel = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=240,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[dot])
+
+s.ex("object.pattern.make", name="Dots", width=24, height=24, edit=False)
+s.ex("object.pattern.edit", name="Dots")
+```
+
+Returns:
+
+```json
+{"name": "Dots"}
+```
+
+</Example>
+
 ### Make [#object-pattern-make]
 
 `object.pattern.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Pattern</Ui><Ui>Make</Ui></Click>
@@ -828,6 +3891,48 @@ edit a pattern (default: the selected object's fill pattern) in pattern editing 
 ```
 
 make a pattern swatch from the selection and enter pattern editing mode → \{name\}
+
+<Example title="Fill a panel with a dot pattern">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small dot, selected, and a panel
+s.ex("file.new", width=320, height=200)
+dot = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=90,
+    width=20,
+    height=20,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+panel = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=240,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[dot])
+
+s.ex("object.pattern.make", name="Dots", width=24, height=24, edit=False)
+s.ex("edit.clear", ids=[dot])
+s.ex("select.set", ids=[panel])
+s.ex("paint.setFill", swatch="Dots")
+```
+
+<Shot name="ref/object-pattern-make" small alt="The result of object.pattern.make" />
+
+Returns:
+
+```json
+{"name": "Dots"}
+```
+
+</Example>
 
 ### Save a Copy [#object-pattern-saveCopy]
 
@@ -839,6 +3944,45 @@ make a pattern swatch from the selection and enter pattern editing mode → \{na
 
 while editing, save the current tile as a new pattern swatch → \{name\}
 
+<Example title="Save the pattern being edited as a copy">
+
+```python
+from splinx import Session
+
+s = Session()
+# a small dot, selected, and a panel
+s.ex("file.new", width=320, height=200)
+dot = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=90,
+    width=20,
+    height=20,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+panel = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=40,
+    width=240,
+    height=120,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[dot])
+
+s.ex("object.pattern.make", name="Dots", width=24, height=24)
+s.ex("object.pattern.saveCopy", name="Dots copy")
+s.ex("object.pattern.done")
+```
+
+Returns:
+
+```json
+{"name": "Dots copy"}
+```
+
+</Example>
+
 ### Puppet Warp [#object-puppetWarp]
 
 `object.puppetWarp`
@@ -848,6 +3992,45 @@ while editing, save the current tile as a new pattern swatch → \{name\}
 ```
 
 as-rigid-as-possible mesh warp of anchors and handles. rest: true = the Puppet Warp tool's pins: `pins` are points on the shape the pins started from (object.puppetWarp.pins), each must be on its mesh, the warp replaces the previous one instead of adding to it, and the pins are kept with the document for Undo (an empty list removes them all, leaving the art as it is)
+
+<Example title="Bend an arrow's head down with pins">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex(
+    "object.puppetWarp",
+    pins=[[110, 100], [160, 100], [205, 100]],
+    moved=[[110, 100], [160, 100], [195, 140]],
+)
+```
+
+<Shot name="ref/object-puppetWarp" small alt="The result of object.puppetWarp" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Puppet Warp Pins [#object-puppetWarp-pins]
 
@@ -859,6 +4042,39 @@ as-rigid-as-possible mesh warp of anchors and handles. rest: true = the Puppet W
 
 → \{ids, pins, moved, angles, expand, rest: true, auto\} the Puppet Warp pins on the art: pins = where each sits on the shape they started from, moved = where it is now, angles = the turn it holds (deg, null = free); auto: none placed yet (the tool's automatic pins: the centre and the end of each limb). Change moved/angles (or add/remove pins) and pass it back to object.puppetWarp
 
+<Example title="Read the automatic pins">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.puppetWarp.pins")
+```
+
+Returns:
+
+```json
+{"rest": true, "ids": [3], "pins": [[158.3107499999999, 99.54199999999993], [110.30082352941179, 99.7125882352941], [195.98485714285715, 102.16580952380951], [185.317, 119.11700000000002], [184.75311111111105, 80.85311111111113]], "moved": [[158.3107499999999, 99.54199999999993], [110.30082352941179, 99.7125882352941], [195.98485714285715, 102.16580952380951], [185.317, 119.11700000000002], [184.75311111111105, 80.85311111111113]], "angles": [null, null, null, null, null], "expand": 3.0, "auto": true}
+```
+
+</Example>
+
 ### Rasterize… [#object-rasterize]
 
 `object.rasterize` · <Click><Ui kind="menu">Object</Ui><Ui>Rasterize…</Ui></Click>
@@ -869,6 +4085,34 @@ as-rigid-as-possible mesh warp of anchors and handles. rest: true = the Puppet W
 
 replace the selection with an embedded PNG image; each defaults to document.rasterEffectsSettings → \{id (the image, or its clip group), width, height\}
 
+<Example title="Rasterize two shapes at 36 ppi">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("object.rasterize", ppi=36)
+```
+
+<Shot name="ref/object-rasterize" small alt="The result of object.rasterize" />
+
+Returns:
+
+```json
+{"id": 4, "width": 111, "height": 41}
+```
+
+</Example>
+
 ### Reflect… [#object-reflect]
 
 `object.reflect` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Reflect…</Ui></Click>
@@ -876,6 +4120,41 @@ replace the selection with an embedded PNG image; each defaults to document.rast
 ```text
 {axis: "vertical"|"horizontal"|deg, origin?, copy?}
 ```
+
+<Example title="Reflect an arrow across a vertical axis">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.reflect", axis="vertical")
+```
+
+<Shot name="ref/object-reflect" small alt="The result of object.reflect" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Expand Repeat [#object-repeat-expand]
 
@@ -887,6 +4166,38 @@ replace the selection with an embedded PNG image; each defaults to document.rast
 
 replace the selected repeats by groups of their instances → \{ids\}
 
+<Example title="Expand a radial repeat into a group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.radial", instances=10, radius=55)
+s.ex("object.repeat.expand")
+```
+
+<Shot name="ref/object-repeat-expand" small alt="The result of object.repeat.expand" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Grid [#object-repeat-grid]
 
 `object.repeat.grid` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Grid</Ui></Click>
@@ -896,6 +4207,37 @@ replace the selected repeats by groups of their instances → \{ids\}
 ```
 
 grid repeat of the selection → \{id\}
+
+<Example title="Repeat a petal in a 3 \u00d7 4 grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.grid", rows=3, cols=4, hSpacing=20, vSpacing=10)
+```
+
+<Shot name="ref/object-repeat-grid" small alt="The result of object.repeat.grid" />
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
 
 ### Mirror [#object-repeat-mirror]
 
@@ -907,6 +4249,37 @@ grid repeat of the selection → \{id\}
 
 mirror repeat of the selection → \{id\}
 
+<Example title="Mirror a petal">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.mirror", angle=60, offset=10)
+```
+
+<Shot name="ref/object-repeat-mirror" small alt="The result of object.repeat.mirror" />
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
+
 ### Options… [#object-repeat-options]
 
 `object.repeat.options` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Options…</Ui></Click>
@@ -916,6 +4289,32 @@ mirror repeat of the selection → \{id\}
 ```
 
 set the options of the selected repeats
+
+<Example title="Change a radial repeat to 16 instances">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.radial", instances=10, radius=55)
+s.ex("object.repeat.options", instances=16)
+```
+
+<Shot name="ref/object-repeat-options" small alt="The result of object.repeat.options" />
+
+</Example>
 
 ### Radial [#object-repeat-radial]
 
@@ -927,6 +4326,37 @@ set the options of the selected repeats
 
 radial repeat of the selection (or switch the selected repeat to radial) → \{id\}
 
+<Example title="Repeat a petal round a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.radial", instances=10, radius=55)
+```
+
+<Shot name="ref/object-repeat-radial" small alt="The result of object.repeat.radial" />
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
+
 ### Release [#object-repeat-release]
 
 `object.repeat.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Release</Ui></Click>
@@ -936,6 +4366,38 @@ radial repeat of the selection (or switch the selected repeat to radial) → \{i
 ```
 
 release the selected repeats back to their source art → \{ids\}
+
+<Example title="Release a radial repeat">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.radial", instances=10, radius=55)
+s.ex("object.repeat.release")
+```
+
+<Shot name="ref/object-repeat-release" small alt="The result of object.repeat.release" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Reset Bounding Box [#object-resetBoundingBox]
 
@@ -947,6 +4409,42 @@ release the selected repeats back to their source art → \{ids\}
 
 square the bounding box of the selected objects to the page again after a rotation (their geometry stays; one undo step, none when no box is rotated) → \{changed: objects reset\}
 
+<Example title="Square a rotated arrow's bounding box">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.rotate", angle=30)
+s.ex("object.resetBoundingBox")
+```
+
+<Shot name="ref/object-resetBoundingBox" small alt="The result of object.resetBoundingBox" />
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Rotate… [#object-rotate]
 
 `object.rotate` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Rotate…</Ui></Click>
@@ -956,6 +4454,41 @@ square the bounding box of the selected objects to the page again after a rotati
 ```
 
 → \{ids\}
+
+<Example title="Rotate an arrow by 30\u00b0">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.rotate", angle=30)
+```
+
+<Shot name="ref/object-rotate" small alt="The result of object.rotate" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Scale… [#object-scale]
 
@@ -967,6 +4500,41 @@ square the bounding box of the selected objects to the page again after a rotati
 
 (strokes/corners default to the preferences)
 
+<Example title="Scale an arrow to 70%">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.scale", sx=70)
+```
+
+<Shot name="ref/object-scale" small alt="The result of object.scale" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Set Bounds [#object-setBounds]
 
 `object.setBounds`
@@ -977,6 +4545,41 @@ square the bounding box of the selected objects to the page again after a rotati
 
 (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)
 
+<Example title="Stretch an arrow to 180 pt wide">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.setBounds", width=180, reference=4, proportional=False)
+```
+
+<Shot name="ref/object-setBounds" small alt="The result of object.setBounds" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Live Shape Properties [#object-setLiveShape]
 
 `object.setLiveShape`
@@ -984,6 +4587,28 @@ square the bounding box of the selected objects to the page again after a rotati
 ```text
 {id?, radius?: pt (all corners), sides?: n}
 ```
+
+<Example title="Round a rectangle's corners">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.setLiveShape", radius=18)
+```
+
+<Shot name="ref/object-setLiveShape" small alt="The result of object.setLiveShape" />
+
+</Example>
 
 ### Overprint [#object-setOverprint]
 
@@ -995,6 +4620,32 @@ square the bounding box of the selected objects to the page again after a rotati
 
 make fills and/or strokes overprint (Overprint Preview, Separations Preview) or knock out: item's, else every fill or stroke of the painted objects (groups: their contents; type: its characters too). Without item and ids, the Appearance panel's active item stands in when it is of that kind → \{changed: objects\}
 
+<Example title="Make the circle's fill overprint">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("object.setOverprint", fill=True)
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Object Properties [#object-setProps]
 
 `object.setProps`
@@ -1002,6 +4653,47 @@ make fills and/or strokes overprint (Overprint Preview, Separations Preview) or 
 ```text
 {ids?|id?, name?, visible?, locked?, opacity?: 0..100, blend?: "Multiply"…, isolate?, knockout?: "on"|"off"|"neutral"|bool (true = on, false = neutral), knockoutShape?: bool}
 ```
+
+<Example title="Make the middle square 60% opaque and multiply">
+
+```python
+from splinx import Session
+
+s = Session()
+# three overlapping squares: red at the back, yellow, blue in front
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=90,
+    height=90,
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=115,
+    y=60,
+    width=90,
+    height=90,
+    appearance=dict(fill="#FAB005", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=160,
+    y=80,
+    width=90,
+    height=90,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("object.setProps", ids=[b], name="Overlay", opacity=60, blend="Multiply")
+```
+
+<Shot name="ref/object-setProps" small alt="The result of object.setProps" />
+
+</Example>
 
 ### Convert to Shape [#object-shape-convertToShape]
 
@@ -1013,6 +4705,33 @@ make fills and/or strokes overprint (Overprint Preview, Separations Preview) or 
 
 turn paths that are rectangles (any rotation) or axis-aligned ellipses into live shapes → \{converted\}
 
+<Example title="Turn a rectangular path into a live rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "path.create",
+    anchors=[dict(x=60, y=50), dict(x=260, y=50), dict(x=260, y=150), dict(x=60, y=150)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+s.ex("select.all")
+s.ex("object.shape.convertToShape")
+```
+
+Returns:
+
+```json
+{"converted": 1}
+```
+
+</Example>
+
 ### Shear… [#object-shear]
 
 `object.shear` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Shear…</Ui></Click>
@@ -1021,6 +4740,41 @@ turn paths that are rectangles (any rotation) or axis-aligned ellipses into live
 {angle: deg, axis?: "horizontal"|"vertical", origin?, copy?}
 ```
 
+<Example title="Shear an arrow by 25\u00b0">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.shear", angle=25, axis="horizontal")
+```
+
+<Shot name="ref/object-shear" small alt="The result of object.shear" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Show All [#object-showAll]
 
 `object.showAll` · <Click><Ui kind="menu">Object</Ui><Ui>Show All</Ui></Click> · <Kbd>{"⌘⌥3"}</Kbd>
@@ -1028,6 +4782,35 @@ turn paths that are rectangles (any rotation) or axis-aligned ellipses into live
 ```text
 {}
 ```
+
+<Example title="Show every hidden object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("object.hide")
+s.ex("object.showAll")
+```
+
+<Shot name="ref/object-showAll" small alt="The result of object.showAll" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
 
 ### Clip to Artboard [#object-slice-clipToArtboard]
 
@@ -1039,6 +4822,26 @@ turn paths that are rectangles (any rotation) or axis-aligned ellipses into live
 
 toggle (or set) Clip to Artboard: on, slices are clipped to the artboards and auto slices fill them; off, auto slices cover the art and the slices → \{on\}
 
+<Example title="Turn off Clip to Artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.clipToArtboard", on=False)
+```
+
+Returns:
+
+```json
+{"on": false}
+```
+
+</Example>
+
 ### Combine Slices [#object-slice-combine]
 
 `object.slice.combine` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Slice</Ui><Ui>Combine Slices</Ui></Click>
@@ -1048,6 +4851,29 @@ toggle (or set) Clip to Artboard: on, slices are clipped to the artboards and au
 ```
 
 replace the two or more selected slices with one user slice over their bounds (the first one's options; object slices are released) → \{id\}
+
+<Example title="Combine two slices">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s1 = s.ex("object.slice.create", x=20, y=20, width=100, height=60)["id"]
+s2 = s.ex("object.slice.create", x=140, y=60, width=100, height=60)["id"]
+s.ex("object.slice.select", slices=[s1, s2])
+s.ex("object.slice.combine")
+```
+
+Returns:
+
+```json
+{"id": 4}
+```
+
+</Example>
 
 ### Create Slice [#object-slice-create]
 
@@ -1059,6 +4885,26 @@ replace the two or more selected slices with one user slice over their bounds (t
 
 a user slice over that rectangle, selected (the Slice tool's drag) → \{id\}
 
+<Example title="Draw a user slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.create", x=20, y=20, width=100, height=60)
+```
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Delete Slices [#object-slice-delete]
 
 `object.slice.delete`
@@ -1068,6 +4914,27 @@ a user slice over that rectangle, selected (the Slice tool's drag) → \{id\}
 ```
 
 delete the user slices and release the object slices (their objects stay) → \{count\}
+
+<Example title="Delete a slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+slice = s.ex("object.slice.create", x=20, y=20, width=100, height=60)["id"]
+s.ex("object.slice.delete", slices=[slice])
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
 
 ### Delete All [#object-slice-deleteAll]
 
@@ -1079,6 +4946,28 @@ delete the user slices and release the object slices (their objects stay) → \{
 
 delete every user slice and release every object slice → \{count\}
 
+<Example title="Delete every slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.create", x=20, y=20, width=100, height=60)
+s.ex("object.slice.create", x=140, y=60, width=100, height=60)
+s.ex("object.slice.deleteAll")
+```
+
+Returns:
+
+```json
+{"count": 2}
+```
+
+</Example>
+
 ### Divide Slices… [#object-slice-divide]
 
 `object.slice.divide` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Slice</Ui><Ui>Divide Slices…</Ui></Click>
@@ -1088,6 +4977,27 @@ delete every user slice and release every object slice → \{count\}
 ```
 
 cut each selected slice into a grid of user slices (evenly by count, or by size with a smaller last one; an object slice is released); the pieces are selected → \{ids\}
+
+<Example title="Divide a slice into a 2 \u00d7 3 grid">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.create", x=20, y=20, width=240, height=120)
+s.ex("object.slice.divide", rows=2, columns=3)
+```
+
+Returns:
+
+```json
+{"ids": [3, 4, 5, 6, 7, 8]}
+```
+
+</Example>
 
 ### Duplicate Slice [#object-slice-duplicate]
 
@@ -1099,6 +5009,27 @@ cut each selected slice into a grid of user slices (evenly by count, or by size 
 
 copy the selected slices as user slices with their options, offset by dx, dy; the copies are selected → \{ids\}
 
+<Example title="Duplicate a slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.create", x=20, y=20, width=100, height=60)
+s.ex("object.slice.duplicate", dx=120, dy=0)
+```
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Create from Guides [#object-slice-fromGuides]
 
 `object.slice.fromGuides` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Slice</Ui><Ui>Create from Guides</Ui></Click>
@@ -1108,6 +5039,30 @@ copy the selected slices as user slices with their options, offset by dx, dy; th
 ```
 
 replace the user slices with the grid the ruler guides cut the artboards into (two vertical and two horizontal guides give 9) → \{ids\}
+
+<Example title="Slice the artboard along guides">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("guide.add", vertical=True, pos=110)
+s.ex("guide.add", vertical=True, pos=210)
+s.ex("guide.add", vertical=False, pos=70)
+s.ex("guide.add", vertical=False, pos=130)
+s.ex("object.slice.fromGuides")
+```
+
+Returns:
+
+```json
+{"ids": [2, 3, 4, 5, 6, 7, 8, 9, 10]}
+```
+
+</Example>
 
 ### Create from Selection [#object-slice-fromSelection]
 
@@ -1119,6 +5074,32 @@ replace the user slices with the grid the ruler guides cut the artboards into (t
 
 a user slice over the visual bounds of the selected objects (or ids), selected → \{id\}
 
+<Example title="A slice over the selection">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("object.slice.fromSelection")
+```
+
+Returns:
+
+```json
+{"id": 4}
+```
+
+</Example>
+
 ### Make [#object-slice-make]
 
 `object.slice.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Slice</Ui><Ui>Make</Ui></Click>
@@ -1128,6 +5109,32 @@ a user slice over the visual bounds of the selected objects (or ids), selected �
 ```
 
 make each selected object (or ids) an object slice: its slice follows the object's bounds → \{ids: the new object slices\}
+
+<Example title="Make the rectangle an object slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.slice.make")
+```
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Move Slices [#object-slice-move]
 
@@ -1139,6 +5146,27 @@ make each selected object (or ids) an object slice: its slice follows the object
 
 move the slices: user slices move, object slices move their objects → \{ids\}
 
+<Example title="Move a slice 30 pt right">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+slice = s.ex("object.slice.create", x=20, y=20, width=100, height=60)["id"]
+s.ex("object.slice.move", slices=[slice], dx=30, dy=0)
+```
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Slice Options… [#object-slice-options]
 
 `object.slice.options` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Slice</Ui><Ui>Slice Options…</Ui></Click>
@@ -1148,6 +5176,27 @@ move the slices: user slices move, object slices move their objects → \{ids\}
 ```
 
 set the selected slices' options as one undo step; no options: read them → the first slice's \{kind, name, url, target, message, alt, text, background, hAlign, vAlign, htmlText: whether HTML Text applies\}
+
+<Example title="Name a slice and give it a link">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("object.slice.create", x=20, y=20, width=100, height=60)
+s.ex("object.slice.options", name="header", url="https://example.com", alt="Header")
+```
+
+Returns:
+
+```json
+{"kind": "image", "name": "header", "url": "https://example.com", "target": "", "message": "", "alt": "Header", "text": "", "background": "", "hAlign": "default", "vAlign": "default", "htmlText": false}
+```
+
+</Example>
 
 ### Release [#object-slice-release]
 
@@ -1159,6 +5208,34 @@ set the selected slices' options as one undo step; no options: read them → the
 
 release the selected slices: an object slice leaves its object as it was, a user slice becomes an unpainted rectangle; the objects end up selected → \{ids\}
 
+<Example title="Release a slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.slice.make")
+s.ex("select.object.slices")
+s.ex("object.slice.release")
+```
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Select Slices [#object-slice-select]
 
 `object.slice.select`
@@ -1168,6 +5245,28 @@ release the selected slices: an object slice leaves its object as it was, a user
 ```
 
 select slices as the Slice Selection tool does; the objects are deselected → \{selected: [id…]\}
+
+<Example title="Select a slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+slice = s.ex("object.slice.create", x=20, y=20, width=100, height=60)["id"]
+s.ex("select.none")
+s.ex("object.slice.select", slices=[slice])
+```
+
+Returns:
+
+```json
+{"selected": [2]}
+```
+
+</Example>
 
 ### Set Slice Rectangle [#object-slice-setRect]
 
@@ -1179,6 +5278,27 @@ select slices as the Slice Selection tool does; the objects are deselected → \
 
 move or resize a user slice (an object slice follows its object) → \{id\}
 
+<Example title="Resize a user slice">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+slice = s.ex("object.slice.create", x=20, y=20, width=100, height=60)["id"]
+s.ex("object.slice.setRect", id=slice, x=40, y=40, width=200, height=80)
+```
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Make [#object-textWrap-make]
 
 `object.textWrap.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Text Wrap</Ui><Ui>Make</Ui></Click>
@@ -1188,6 +5308,46 @@ move or resize a user slice (an object slice follows its object) → \{id\}
 ```
 
 area type below the selected objects (same layer) wraps around them → \{ids\}
+
+<Example title="Wrap text round a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# area type filled with placeholder text, and a circle above it, selected
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    text="",
+    size=9,
+    area=dict(width=260, height=140),
+)["id"]
+s.ex("type.fillPlaceholder", ids=[story])
+disc = s.ex(
+    "shape.ellipse",
+    x=115,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[disc])
+
+s.ex("object.textWrap.make", offset=8)
+```
+
+<Shot name="ref/object-textWrap-make" small alt="The result of object.textWrap.make" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Text Wrap Options… [#object-textWrap-options]
 
@@ -1199,6 +5359,47 @@ area type below the selected objects (same layer) wraps around them → \{ids\}
 
 set the options of the selected wrap objects; no options → the current \{offset, invert\}
 
+<Example title="Widen the wrap offset to 18 pt">
+
+```python
+from splinx import Session
+
+s = Session()
+# area type filled with placeholder text, and a circle above it, selected
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    text="",
+    size=9,
+    area=dict(width=260, height=140),
+)["id"]
+s.ex("type.fillPlaceholder", ids=[story])
+disc = s.ex(
+    "shape.ellipse",
+    x=115,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[disc])
+
+s.ex("object.textWrap.make", offset=8)
+s.ex("object.textWrap.options", offset=18)
+```
+
+<Shot name="ref/object-textWrap-options" small alt="The result of object.textWrap.options" />
+
+Returns:
+
+```json
+{"offset": 18.0, "invert": false}
+```
+
+</Example>
+
 ### Release [#object-textWrap-release]
 
 `object.textWrap.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Text Wrap</Ui><Ui>Release</Ui></Click>
@@ -1208,6 +5409,47 @@ set the options of the selected wrap objects; no options → the current \{offse
 ```
 
 → \{ids\}
+
+<Example title="Stop wrapping text round a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# area type filled with placeholder text, and a circle above it, selected
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    text="",
+    size=9,
+    area=dict(width=260, height=140),
+)["id"]
+s.ex("type.fillPlaceholder", ids=[story])
+disc = s.ex(
+    "shape.ellipse",
+    x=115,
+    y=60,
+    width=80,
+    height=80,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[disc])
+
+s.ex("object.textWrap.make", offset=8)
+s.ex("object.textWrap.release")
+```
+
+<Shot name="ref/object-textWrap-release" small alt="The result of object.textWrap.release" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
 
 ### Transform [#object-transform]
 
@@ -1219,6 +5461,41 @@ set the options of the selected wrap objects; no options → the current \{offse
 
 apply an affine to the selection (or ids); strokes/corners: Scale Strokes & Effects / Scale Corners (default: the preferences); typeAreas: area type among them (not type inside a group) reshapes its frame by the matrix and its text reflows at its size, as a bounding-box handle drag does (default: the type transforms too)
 
+<Example title="Shear an arrow with a matrix">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.transform", matrix=[1, 0, -0.4, 1, 40, 0])
+```
+
+<Shot name="ref/object-transform" small alt="The result of object.transform" />
+
+Returns:
+
+```json
+{"ids": [3]}
+```
+
+</Example>
+
 ### Transform Again [#object-transformAgain]
 
 `object.transformAgain` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Transform Again</Ui></Click> · <Kbd>{"⌘D"}</Kbd>
@@ -1226,6 +5503,43 @@ apply an affine to the selection (or ids); strokes/corners: Scale Strokes & Effe
 ```text
 {}
 ```
+
+<Example title="Repeat a rotated copy twice">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arrow, selected, over a dashed outline of where it starts
+s.ex("file.new", width=320, height=200)
+ghost = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill=None, stroke="#ADB5BD", width=1, dash=[4, 3]),
+)["id"]
+arrow = s.ex(
+    "path.create",
+    anchors=[dict(x=105, y=85), dict(x=175, y=85), dict(x=175, y=62), dict(x=215, y=100), dict(x=175, y=138), dict(x=175, y=115), dict(x=105, y=115)],
+    closed=True,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[arrow])
+
+s.ex("object.rotate", angle=20, copy=True)
+s.ex("object.transformAgain")
+s.ex("object.transformAgain")
+```
+
+<Shot name="ref/object-transformAgain" small alt="The result of object.transformAgain" />
+
+Returns:
+
+```json
+{"ids": [6]}
+```
+
+</Example>
 
 ### Transform Each… [#object-transformEach]
 
@@ -1237,6 +5551,53 @@ apply an affine to the selection (or ids); strokes/corners: Scale Strokes & Effe
 
 transform every selected object about its own reference point → \{ids\}
 
+<Example title="Rotate and shrink each object about its own centre">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle, a circle and a hexagon in a row, selected
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=60,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=120,
+    y=80,
+    width=70,
+    height=70,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+c = s.ex(
+    "shape.polygon",
+    cx=260,
+    cy=110,
+    radius=35,
+    sides=6,
+    appearance=dict(fill="#F08C00", stroke=None),
+)["id"]
+s.ex("select.set", ids=[a, b, c])
+
+s.ex("object.transformEach", scaleH=75, scaleV=75, rotate=30)
+```
+
+<Shot name="ref/object-transformEach" small alt="The result of object.transformEach" />
+
+Returns:
+
+```json
+{"ids": [2, 3, 4]}
+```
+
+</Example>
+
 ### Ungroup [#object-ungroup]
 
 `object.ungroup` · <Click><Ui kind="menu">Object</Ui><Ui>Ungroup</Ui></Click> · <Kbd>{"⌘⇧G"}</Kbd>
@@ -1245,6 +5606,29 @@ transform every selected object about its own reference point → \{ids\}
 {}
 ```
 
+<Example title="Ungroup a group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("object.group")
+s.ex("object.ungroup")
+```
+
+<Shot name="ref/object-ungroup" small alt="The result of object.ungroup" />
+
+</Example>
+
 ### Unlock All [#object-unlockAll]
 
 `object.unlockAll` · <Click><Ui kind="menu">Object</Ui><Ui>Unlock All</Ui></Click> · <Kbd>{"⌘⌥2"}</Kbd>
@@ -1252,6 +5636,33 @@ transform every selected object about its own reference point → \{ids\}
 ```text
 {}
 ```
+
+<Example title="Unlock every locked object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("object.lock")
+s.ex("object.unlockAll")
+```
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
 
 ### Vector Halftone… [#object-vectorHalftone]
 
@@ -1262,3 +5673,54 @@ transform every selected object about its own reference point → \{ids\}
 ```
 
 the selection as vector halftone dots sized by its tone, a group of one path per screen (CMYK screens multiply), as one undo step → \{id, dots\}
+
+<Example title="Turn an image into halftone dots">
+
+```python
+from splinx import Session
+
+s = Session()
+# a landscape drawn with shapes, rasterized to an image
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=30,
+    width=200,
+    height=140,
+    appearance=dict(fill="#74C0FC", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=180,
+    y=45,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M60 170 L60 120 C110 95 160 105 200 135 L200 170 Z",
+    appearance=dict(fill="#2F9E44", stroke=None),
+)
+s.ex(
+    "path.create",
+    d="M120 170 C160 125 220 115 260 125 L260 170 Z",
+    appearance=dict(fill="#66A80F", stroke=None),
+)
+s.ex("select.all")
+photo = s.ex("object.rasterize", ppi=72)["id"]
+
+s.ex("select.set", ids=[photo])
+s.ex("object.vectorHalftone", shape="circle", frequency=18, color="#1B2A4A")
+```
+
+<Shot name="ref/object-vectorHalftone" small alt="The result of object.vectorHalftone" />
+
+Returns:
+
+```json
+{"id": 8, "dots": 1835}
+```
+
+</Example>

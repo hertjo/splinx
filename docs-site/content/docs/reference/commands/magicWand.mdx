@@ -15,6 +15,23 @@ description: "The magicWand.* commands: what each takes and returns, where it is
 
 → the Magic Wand settings
 
+<Example title="Read the Magic Wand settings">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("magicWand.options")
+```
+
+Returns:
+
+```json
+{"fillColor": true, "fillTolerance": 32.0, "strokeColor": false, "strokeTolerance": 32.0, "strokeWeight": false, "weightTolerance": 5.0, "opacity": false, "opacityTolerance": 5.0, "blendingMode": false}
+```
+
+</Example>
+
 ### Magic Wand Options [#magicWand-set]
 
 `magicWand.set`
@@ -24,3 +41,30 @@ description: "The magicWand.* commands: what each takes and returns, where it is
 ```
 
 → the settings
+
+<Example title="Match fill colour within a wide tolerance">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "magicWand.set",
+    fillColor=True,
+    fillTolerance=60,
+    strokeColor=False,
+    strokeWeight=False,
+    opacity=False,
+)
+```
+
+Returns:
+
+```json
+{"fillColor": true, "fillTolerance": 60.0, "strokeColor": false, "strokeTolerance": 32.0, "strokeWeight": false, "weightTolerance": 5.0, "opacity": false, "opacityTolerance": 5.0, "blendingMode": false}
+```
+
+</Example>

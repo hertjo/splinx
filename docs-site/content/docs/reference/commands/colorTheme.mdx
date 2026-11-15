@@ -15,6 +15,27 @@ description: "The colorTheme.* commands: what each takes and returns, where it i
 
 add a saved theme's colours to the Swatches panel as a colour group named after it (as swatch.newGroup), as one undo step → \{name: the group's, swatches: [names]\}
 
+<Example title="Add a theme to the swatches">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("colorTheme.save", colors=["#3B5BDB", "#1EAAF3", "#FAB005"], name="Brand")
+s.ex("colorTheme.addToSwatches", name="Brand")
+```
+
+Returns:
+
+```json
+{"name": "Brand", "swatches": ["R=59 G=91 B=219", "R=30 G=170 B=243", "R=250 G=176 B=5"]}
+```
+
+</Example>
+
 ### Delete Theme [#colorTheme-delete]
 
 `colorTheme.delete`
@@ -24,6 +45,27 @@ add a saved theme's colours to the Swatches panel as a colour group named after 
 ```
 
 delete a saved colour theme → \{deleted\}
+
+<Example title="Delete a theme">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("colorTheme.save", colors=["#3B5BDB", "#1EAAF3", "#FAB005"], name="Brand")
+s.ex("colorTheme.delete", name="Brand")
+```
+
+Returns:
+
+```json
+{"deleted": "Brand"}
+```
+
+</Example>
 
 ### Color Themes [#colorTheme-list]
 
@@ -35,6 +77,27 @@ delete a saved colour theme → \{deleted\}
 
 the saved colour themes, in order → \{themes: [\{name, colors: ["#rrggbb"], keys: [colour keys, exact in each colour's model], rule?\}]\}
 
+<Example title="The saved themes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("colorTheme.save", colors=["#3B5BDB", "#1EAAF3", "#FAB005"], name="Brand")
+s.ex("colorTheme.list")
+```
+
+Returns:
+
+```json
+{"themes": [{"name": "Brand", "colors": ["#3b5bdb", "#1eaaf3", "#fab005"], "keys": ["rgb 59 91 219", "rgb 30 170 243", "rgb 250 176 5"]}]}
+```
+
+</Example>
+
 ### Save Theme [#colorTheme-save]
 
 `colorTheme.save`
@@ -44,3 +107,23 @@ the saved colour themes, in order → \{themes: [\{name, colors: ["#rrggbb"], ke
 ```
 
 save a colour theme to the local theme library (the preferences) → \{name, count: themes saved\}
+
+<Example title="Save a theme from a harmony rule">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("colorTheme.save", color="#3B5BDB", rule="analogous", name="Cool blues")
+```
+
+Returns:
+
+```json
+{"name": "Cool blues", "count": 1}
+```
+
+</Example>

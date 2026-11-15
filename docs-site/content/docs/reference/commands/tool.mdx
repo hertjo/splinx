@@ -15,6 +15,26 @@ description: "The tool.* commands: what each takes and returns, where it is in t
 
 e.g. selection, directSelection, pen, rectangle, ellipse, polygon, star, lineSegment
 
+<Example title="Switch to the Pen tool">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("tool.select", tool="pen")
+```
+
+Returns:
+
+```json
+{"tool": "pen"}
+```
+
+</Example>
+
 ### Tool Option [#tool-setOption]
 
 `tool.setOption`
@@ -24,3 +44,24 @@ e.g. selection, directSelection, pen, rectangle, ellipse, polygon, star, lineSeg
 ```
 
 | \{values: \{key: value…\}\}, tool?: id (default: the active tool) → the tool's options (`{}` reads them); kept options last across tool switches
+
+<Example title="Set the Warp tool's brush">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("tool.select", tool="warp")
+s.ex("tool.setOption", values=dict(width=64, detail=6))
+```
+
+Returns:
+
+```json
+{"tool": "warp", "width": 64.0, "height": 100.0, "angle": 0.0, "intensity": 0.5, "detail": 6.0, "simplify": 50.0, "simplifyOn": true, "rate": 40.0, "complexity": 1.0, "horizontal": 0.0, "vertical": 1.0, "usePressure": false, "affectAnchors": true, "affectIn": true, "affectOut": true, "showBrush": true}
+```
+
+</Example>

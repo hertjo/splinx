@@ -14,3 +14,64 @@ description: "The diagram.* commands: what each takes and returns, where it is i
 ```
 
 lay out the objects by the connectors between them, keeping the top-left corner where it was; the connectors follow (one undo step) → \{moved, width, height\}
+
+<Example title="Lay out a small tree">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+a = s.ex(
+    "shape.rectangle",
+    x=10,
+    y=10,
+    width=70,
+    height=32,
+    radius=6,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+b = s.ex(
+    "shape.rectangle",
+    x=200,
+    y=150,
+    width=70,
+    height=32,
+    radius=6,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+c = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=120,
+    width=70,
+    height=32,
+    radius=6,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=220,
+    y=20,
+    width=70,
+    height=32,
+    radius=6,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=1.5),
+)["id"]
+s.ex("connector.create", from=a, to=b)
+s.ex("connector.create", from=a, to=c)
+s.ex("connector.create", from=b, to=d)
+s.ex("diagram.layout", kind="tree", direction="down", gap=30, layerGap=40)
+```
+
+<Shot name="ref/diagram-layout" small alt="The result of diagram.layout" />
+
+Returns:
+
+```json
+{"moved": 4, "width": 170.0, "height": 176.0}
+```
+
+</Example>

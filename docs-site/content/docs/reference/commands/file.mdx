@@ -13,6 +13,21 @@ description: "The file.* commands: what each takes and returns, where it is in t
 {index?}
 ```
 
+<Example title="Close the second of two documents">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.new", name="Draft", width=320, height=200)
+s.ex("file.close", index=1)
+```
+
+</Example>
+
 ### Close All [#file-closeAll]
 
 `file.closeAll` · <Click><Ui kind="menu">File</Ui><Ui>Close All</Ui></Click> · <Kbd>{"⌘⌥W"}</Kbd>
@@ -22,6 +37,27 @@ description: "The file.* commands: what each takes and returns, where it is in t
 ```
 
 → \{closed\}
+
+<Example title="Close every open document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.new", name="Second", width=320, height=200)
+s.ex("file.closeAll")
+```
+
+Returns:
+
+```json
+{"closed": 2}
+```
+
+</Example>
 
 ### Document Color Mode [#file-documentColorMode]
 
@@ -33,6 +69,33 @@ description: "The file.* commands: what each takes and returns, where it is in t
 
 → \{changed\}
 
+<Example title="Convert a document to CMYK">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.documentColorMode", mode="cmyk")
+```
+
+<Shot name="ref/file-documentColorMode" small alt="The result of file.documentColorMode" />
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
+
 ### Export… [#file-export]
 
 `file.export`
@@ -42,6 +105,31 @@ description: "The file.* commands: what each takes and returns, where it is in t
 ```
 
 = document.export (no path → dataBase64)
+
+<Example title="Export a PNG at twice the size">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.export", path="/tmp/sx-docs-shapes.png", scale=2)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.png", "bytes": 6057, "format": "png", "warnings": []}
+```
+
+</Example>
 
 ### Export for Screens… [#file-exportForScreens]
 
@@ -53,6 +141,36 @@ description: "The file.* commands: what each takes and returns, where it is in t
 
 = document.exportForScreens (no folder → the files, or one zip, as dataBase64)
 
+<Example title="Export the artboard at 1x and 2x">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex(
+    "file.exportForScreens",
+    folder="/tmp",
+    prefix="sx-docs-",
+    formats=[dict(format="png", scale=1), dict(format="png", scale=2)],
+)
+```
+
+Returns:
+
+```json
+{"files": ["/tmp/sx-docs-Artboard-1.png", "/tmp/sx-docs-Artboard-1@2x.png"]}
+```
+
+</Example>
+
 ### Format Options [#file-formatOptions]
 
 `file.formatOptions`
@@ -62,6 +180,26 @@ description: "The file.* commands: what each takes and returns, where it is in t
 ```
 
 → \{id, label, extensions, mime, read, write, raster, options: \{name: \{type, default, description, value\}\}, saveFormats: [\{id, label, extensions\}]\}; value = the document's option as last saved in that format, else the default
+
+<Example title="The options of SVG">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.formatOptions", format="svg")
+```
+
+Returns:
+
+```json
+{"id": "svg", "label": "SVG", "extensions": ["svg"], "mime": "image/svg+xml", "read": true, "write": true, "raster": false, "options": {"artboard": {"type": "integer", "default": 0, "description": "0-based artboard to export (`artboards: [i]` or `range: \"n\"` naming one artboard work too)", "value": 0}, "artboards": {"type": "array", "default": null, "description": "0-based artboards (PDF: one page each, default all; SVG, and raster formats with useArtboards: one file each)", "value": null}, "range": {"type": "string", "default": null, "description": "1-based artboards such as \"1-3, 5\", or  …
+```
+
+</Example>
 
 ### File Info… [#file-info]
 
@@ -73,6 +211,34 @@ description: "The file.* commands: what each takes and returns, where it is in t
 
 set the File Info in one undo step (SVG with metadata, PDF and PNG exports carry it); no params → \{title, author, authorTitle, description, keywords, rating, copyrightStatus, copyrightNotice, copyrightUrl, created, modified (ISO 8601 UTC or null; read-only), colorMode, units, artboards, objects\}
 
+<Example title="Set the title, author and keywords">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "file.info",
+    title="Results",
+    author="A. Author",
+    keywords=["figure", "results"],
+    copyrightStatus="copyrighted",
+    copyrightNotice="© 2026 A. Author",
+)
+s.ex("file.info")
+```
+
+Returns:
+
+```json
+{"title": "Results", "author": "A. Author", "authorTitle": "", "description": "", "keywords": ["figure", "results"], "rating": 0, "copyrightStatus": "copyrighted", "copyrightNotice": "© 2026 A. Author", "copyrightUrl": "", "created": "2026-11-15T02:04:00Z", "modified": null, "colorMode": "rgb", "units": "Points", "artboards": 1, "objects": 1}
+```
+
+</Example>
+
 ### New… [#file-new]
 
 `file.new`
@@ -82,6 +248,34 @@ set the File Info in one undo step (SVG with metadata, PDF and PNG exports carry
 ```
 
 → \{index, doc: its id (a control request's `doc`), previewMode\}; the size is remembered in file.newPresets' Recent
+
+<Example title="A new A5 landscape document">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("file.new", name="Poster", width="210 mm", height="148 mm", units="Millimeters")
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=20,
+    width=555,
+    height=380,
+    radius=12,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+```
+
+<Shot name="ref/file-new" small alt="The result of file.new" />
+
+Returns:
+
+```json
+{"index": 0, "doc": 1, "previewMode": "default"}
+```
+
+</Example>
 
 ### New from Template… [#file-newFromTemplate]
 
@@ -93,6 +287,34 @@ set the File Info in one undo step (SVG with metadata, PDF and PNG exports carry
 
 or \{name, dataBase64\}: open a template (or any readable file) as a new untitled document → \{index, title, format, warnings\}
 
+<Example title="Start a new document from a template">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.saveAsTemplate", path="/tmp/sx-docs-shapes.sxtemplate")
+s.ex("file.newFromTemplate", path="/tmp/sx-docs-shapes.sxtemplate")
+```
+
+<Shot name="ref/file-newFromTemplate" small alt="The result of file.newFromTemplate" />
+
+Returns:
+
+```json
+{"index": 1, "doc": 2, "title": "Untitled-2", "format": "template", "warnings": [], "restored": false, "missingLinks": [], "modifiedLinks": [], "updatedLinks": []}
+```
+
+</Example>
+
 ### New Document Presets [#file-newPresets]
 
 `file.newPresets`
@@ -102,6 +324,26 @@ or \{name, dataBase64\}: open a template (or any readable file) as a new untitle
 ```
 
 the New Document presets by category (Recent: the last sizes used; Saved: the user's presets) → \{categories: [\{name, presets: [\{name, size: "1920 × 1080 px", width: pt, height: pt, units, orientation, artboards, artboardLayout: \{layout, columns, spacing, rightToLeft\}, bleed, backgroundContents, colorMode, rasterEffectsPpi, previewMode\}]\}]\}; file.new \{preset: name\} starts from one
+
+<Example title="The print presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.newPresets", category="Print")
+```
+
+Returns:
+
+```json
+{"categories": [{"name": "Print", "presets": [{"name": "Letter", "size": "612 × 792 pt", "width": 612.0, "height": 792.0, "units": "Points", "orientation": "portrait", "artboards": 1, "artboardLayout": {"layout": "gridByRow", "columns": 1, "spacing": 20.0, "rightToLeft": false}, "bleed": [0.0, 0.0, 0.0, 0.0], "backgroundContents": "transparent", "colorMode": "cmyk", "rasterEffectsPpi": 300.0, "previewMode": "default"}, {"name": "Legal", "size": "612 × 1008 pt", "width": 612.0, "height": 1008.0, "units": "Points", "orientation": "portrait", "artboards": 1, "artboardLayout": {"layout": "gridByRo …
+```
+
+</Example>
 
 ### Delete Preset [#file-newPresets-delete]
 
@@ -113,6 +355,27 @@ the New Document presets by category (Recent: the last sizes used; Saved: the us
 
 delete a saved New Document preset → \{deleted\}
 
+<Example title="Delete a saved document size">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.newPresets.save", name="Square 600", width=600, height=600, units="Pixels")
+s.ex("file.newPresets.delete", name="Square 600")
+```
+
+Returns:
+
+```json
+{"deleted": "Square 600"}
+```
+
+</Example>
+
 ### Save Preset [#file-newPresets-save]
 
 `file.newPresets.save`
@@ -122,6 +385,26 @@ delete a saved New Document preset → \{deleted\}
 ```
 
 save New Document settings as a user preset (the Saved category; same name = replace) in the preferences → \{name, count\}
+
+<Example title="Save a square document size">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.newPresets.save", name="Square 600", width=600, height=600, units="Pixels")
+```
+
+Returns:
+
+```json
+{"name": "Square 600", "count": 1}
+```
+
+</Example>
 
 ### Open… [#file-open]
 
@@ -133,6 +416,34 @@ save New Document settings as a user preset (the Saved category; same name = rep
 
 open any readable file (see document.formats) as a new document; templates open untitled
 
+<Example title="Open an SVG file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.export", path="/tmp/sx-docs-shapes.svg")
+s.ex("file.open", path="/tmp/sx-docs-shapes.svg")
+```
+
+<Shot name="ref/file-open" small alt="The result of file.open" />
+
+Returns:
+
+```json
+{"index": 1, "doc": 2, "title": "sx-docs-shapes.svg", "format": "svg", "warnings": [], "restored": false, "missingLinks": [], "modifiedLinks": [], "updatedLinks": []}
+```
+
+</Example>
+
 ### Package [#file-package]
 
 `file.package`
@@ -142,6 +453,29 @@ open any readable file (see document.formats) as a new document; templates open 
 ```
 
 copy the saved document as it is now into folder/name as &lt;document&gt;.splinx with its linked files and fonts; the open document doesn't change → \{folder, files: [paths relative to folder/name], links, fonts (counts copied), missingLinks: [file names not found], skippedFonts: [\{font, reason\}]\}; no folder → the same with \{name: "&lt;name&gt;.zip", dataBase64\} (a zip of the files in &lt;name&gt;/) instead of folder
+
+<Example title="Package a document with its files">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle, saved as /tmp/sx-docs-saved.splinx
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("document.save", path="/tmp/sx-docs-saved.splinx")
+
+s.ex("file.package", folder="/tmp", name="sx-docs-package")
+```
+
+Returns:
+
+```json
+{"files": ["sx-docs-saved.splinx", "sx-docs-saved Report.txt"], "links": 0, "fonts": 0, "missingLinks": [], "skippedFonts": [], "folder": "/tmp/sx-docs-package"}
+```
+
+</Example>
 
 ### Place… [#file-place]
 
@@ -153,6 +487,35 @@ copy the saved document as it is now into folder/name as &lt;document&gt;.splinx
 
 → \{ids, name, format, linked, width, height, warnings, image? (a raster image's key), opacity? (as given)\}. Raster images come in at 100% of their physical size (the file's ppi, else 72); SVG, DXF, PDF/.ai, EMF/WMF (clipped to the picture's frame), EPS (clipped to its bounding box; as document.open reads it) and native documents as one group, with the images, symbols, patterns and swatches they use. One undo step; selects what it placed (unless on a template layer); never touches the clipboard
 
+<Example title="Place an exported picture">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.export", path="/tmp/sx-docs-picture.png", scale=1)
+s.ex("file.new", width=320, height=200)
+s.ex("file.place", path="/tmp/sx-docs-picture.png", rect=[20, 20, 280, 160])
+```
+
+<Shot name="ref/file-place" small alt="The result of file.place" />
+
+Returns:
+
+```json
+{"ids": [2], "name": "sx-docs-picture.png", "format": "png", "linked": true, "width": 256.0, "height": 160.0, "warnings": [], "image": "img2dc6658c4ceb098a"}
+```
+
+</Example>
+
 ### Placed File Info [#file-place-info]
 
 `file.place.info`
@@ -162,6 +525,32 @@ copy the saved document as it is now into folder/name as &lt;document&gt;.splinx
 ```
 
 what file.place would place, without placing it → \{name, format, width, height (pt at 100%), pixelWidth?, pixelHeight?, ppi?: [x, y], colorMode?: RGB|Grayscale|CMYK (raster images), warnings, thumbnailBase64?: PNG of at most `thumbnail` (≤ 512) px on its longer side\}
+
+<Example title="What a picture would place as">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.export", path="/tmp/sx-docs-picture.png", scale=2)
+s.ex("file.place.info", path="/tmp/sx-docs-picture.png")
+```
+
+Returns:
+
+```json
+{"name": "sx-docs-picture.png", "format": "png", "width": 320.0, "height": 200.0, "warnings": [], "pixelWidth": 640, "pixelHeight": 400, "ppi": [144.0, 144.0], "colorMode": "RGB"}
+```
+
+</Example>
 
 ### Load Place Cursor [#file-place-queue]
 
@@ -173,6 +562,32 @@ what file.place would place, without placing it → \{name, format, width, heigh
 
 load the place cursor (the `place` tool) with up to 100 files (as file.place reads them): a click places the current file at 100% with its top-left corner there, a drag places it at the dragged size (aspect kept), ←/→ and ↑/↓ cycle the files, Esc discards the current one; each placement is a file.place, and the previous tool returns after the last → \{count, files: [\{name, format, width, height, thumbnailBase64?\}], skipped: [\{name, error\}]\}
 
+<Example title="Load the place cursor with a picture">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.export", path="/tmp/sx-docs-picture.png", scale=1)
+s.ex("file.place.queue", paths=["/tmp/sx-docs-picture.png"])
+```
+
+Returns:
+
+```json
+{"count": 1, "files": [{"name": "sx-docs-picture.png", "format": "png", "width": 320.0, "height": 200.0}], "skipped": []}
+```
+
+</Example>
+
 ### Print [#file-print]
 
 `file.print` · <Click><Ui kind="menu">File</Ui><Ui>Print…</Ui></Click> · <Kbd>{"⌘P"}</Kbd>
@@ -182,6 +597,31 @@ load the place cursor (the `place` tool) with up to 100 files (as file.place rea
 ```
 
 print the document, one page per sheet of paper (per tile, per ink, per copy) → \{pages, format, path, bytes, warnings\}; no path → \{dataBase64, bytes, pages, format, warnings\}. Raster effects print at the document's raster effects resolution; a PDF leaves halftone screens and flatness to the output device
+
+<Example title="Print to a PDF file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.print", path="/tmp/sx-docs-print.pdf", settings=dict(media="a4", scaling="fit"))
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-print.pdf", "bytes": 2192, "pages": 1, "format": "pdf", "warnings": []}
+```
+
+</Example>
 
 ### Clean Up Recovery Data [#file-recovery-clean]
 
@@ -243,6 +683,32 @@ write a recovery copy of every modified document changed since its last copy, in
 
 discard the changes: reload the saved file into the same tab (history cleared; the tab keeps its place and view). Saved, modified documents only; if the file can't be read the document is left as it is → \{path\}. The app asks first (a confirm dialog) unless confirmed: true
 
+<Example title="Go back to the saved file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle, saved as /tmp/sx-docs-saved.splinx
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("document.save", path="/tmp/sx-docs-saved.splinx")
+
+s.ex("shape.ellipse", x=180, y=50, width=80, height=80)
+s.ex("file.revert", confirmed=True)
+```
+
+<Shot name="ref/file-revert" small alt="The result of file.revert" />
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-saved.splinx"}
+```
+
+</Example>
+
 ### Save [#file-save]
 
 `file.save` · <Click><Ui kind="menu">File</Ui><Ui>Save</Ui></Click> · <Kbd>{"⌘S"}</Kbd>
@@ -252,6 +718,31 @@ discard the changes: reload the saved file into the same tab (history cleared; t
 ```
 
 = document.save: .splinx, .ai (a PDF that reopens editable), .pdf, .svg or .svgz (default: the document's own path and format)
+
+<Example title="Save as a Splinx document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.save", path="/tmp/sx-docs-shapes.splinx")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.splinx", "bytes": 27833, "format": "splinx", "warnings": []}
+```
+
+</Example>
 
 ### Save As… [#file-saveAs]
 
@@ -263,6 +754,31 @@ discard the changes: reload the saved file into the same tab (history cleared; t
 
 the document takes on the new path, name and format (except a template, which is always a copy) → \{path, format, bytes, warnings\}; no path → \{dataBase64, format, name, folder?, warnings\}
 
+<Example title="Save as SVG under a new name">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.saveAs", path="/tmp/sx-docs-shapes.svg")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.svg", "bytes": 562, "format": "svg", "warnings": ["SVG keeps the artwork but not everything a Splinx document holds (editable effects, symbols, swatches, styles): save as Splinx to keep it all editable"]}
+```
+
+</Example>
+
 ### Save as Template… [#file-saveAsTemplate]
 
 `file.saveAsTemplate` · <Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click>
@@ -273,6 +789,31 @@ the document takes on the new path, name and format (except a template, which is
 
 a native template (.sxtemplate) that opens as a new untitled document; the document is unchanged → \{path, format, bytes, warnings\}; no path → \{dataBase64, format, name: "&lt;name&gt; template.sxtemplate", folder: the Templates folder (preference templatesFolder), warnings\}
 
+<Example title="Save as a template file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.saveAsTemplate", path="/tmp/sx-docs-shapes.sxtemplate")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes.sxtemplate", "bytes": 27849, "format": "template", "warnings": []}
+```
+
+</Example>
+
 ### Save a Copy… [#file-saveCopy]
 
 `file.saveCopy` · <Click><Ui kind="menu">File</Ui><Ui>Save a Copy…</Ui></Click> · <Kbd>{"⌘⌥S"}</Kbd>
@@ -282,3 +823,28 @@ a native template (.sxtemplate) that opens as a new untitled document; the docum
 ```
 
 (as file.saveAs) write a copy; the document keeps its path, title and modified state → \{path, format, bytes, warnings\}; no path → \{dataBase64, format, name: "&lt;name&gt; copy.&lt;ext&gt;", folder?, warnings\}
+
+<Example title="Save a PDF copy">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.saveCopy", path="/tmp/sx-docs-shapes copy.pdf")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/sx-docs-shapes copy.pdf", "bytes": 4430, "format": "pdf", "warnings": ["PDF keeps the artwork but not everything a Splinx document holds (editable effects, symbols, swatches, styles): save as Splinx to keep it all editable"]}
+```
+
+</Example>

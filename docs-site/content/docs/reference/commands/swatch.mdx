@@ -15,6 +15,31 @@ description: "The swatch.* commands: what each takes and returns, where it is in
 
 add a swatch for each colour used (fills, strokes, text, gradient stops, mesh points) that no solid swatch has yet, as one undo step → \{added: [names], linked\}
 
+<Example title="Add the artwork's colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.addUsedColors", global=True)
+```
+
+Returns:
+
+```json
+{"added": ["R=59 G=91 B=219", "R=30 G=170 B=243"], "linked": 2}
+```
+
+</Example>
+
 ### Delete Swatch [#swatch-delete]
 
 `swatch.delete`
@@ -25,6 +50,32 @@ add a swatch for each colour used (fills, strokes, text, gradient stops, mesh po
 
 delete in one undo step → \{deleted, unlinked: paints unlinked\}
 
+<Example title="Delete a swatch">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.delete", name="Brand")
+```
+
+Returns:
+
+```json
+{"deleted": ["Brand"], "unlinked": 2}
+```
+
+</Example>
+
 ### Duplicate Swatch [#swatch-duplicate]
 
 `swatch.duplicate`
@@ -32,6 +83,32 @@ delete in one undo step → \{deleted, unlinked: paints unlinked\}
 ```text
 {name}
 ```
+
+<Example title="Duplicate a swatch">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.duplicate", name="Brand")
+```
+
+Returns:
+
+```json
+{"name": "Brand copy"}
+```
+
+</Example>
 
 ### Swatch Options [#swatch-edit]
 
@@ -43,6 +120,34 @@ delete in one undo step → \{deleted, unlinked: paints unlinked\}
 
 edit a swatch in any colour group, as one undo step. Fills, strokes, text, gradient stops and tint swatches linked to a global swatch take its new colour (at their own tint) and name; turning Global off unlinks them (they keep their colour). Colour, mode and spot apply to solid colours only; a tint swatch only takes a new name (edit its base) → \{name, relinked: paints changed\}
 
+<Example title="Edit a global swatch: both shapes follow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.edit", name="Brand", color="#E8590C")
+```
+
+<Shot name="ref/swatch-edit" small alt="The result of swatch.edit" />
+
+Returns:
+
+```json
+{"name": "Brand", "relinked": 2}
+```
+
+</Example>
+
 ### Edit Color Group [#swatch-editGroup]
 
 `swatch.editGroup`
@@ -52,6 +157,35 @@ edit a swatch in any colour group, as one undo step. Fills, strokes, text, gradi
 ```
 
 rewrite a colour group as one undo step; art linked to its global swatches takes their new colours (and keeps its colour, unlinked, when its swatch goes) → \{name, swatches: [names], relinked\}
+
+<Example title="Rewrite a group: the shapes linked to it follow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("shape.rectangle", x=40, y=50, width=100, height=70)
+s.ex("paint.setFill", swatch="Brand blue")
+s.ex("shape.ellipse", x=180, y=50, width=80, height=80)
+s.ex("paint.setFill", swatch="Brand sky")
+s.ex("swatch.editGroup", group="Brand", colors=["#2B8A3E", "#FAB005"])
+```
+
+<Shot name="ref/swatch-editGroup" small alt="The result of swatch.editGroup" />
+
+Returns:
+
+```json
+{"name": "Brand", "swatches": ["Brand blue", "Brand sky"], "relinked": 2}
+```
+
+</Example>
 
 ### Add to Swatches [#swatch-library-add]
 
@@ -63,6 +197,34 @@ rewrite a colour group as one undo step; art linked to its global swatches takes
 
 copy library swatches into the document as one undo step. A swatch the document already has (same name and paint) isn't added again; a name taken by another swatch gets a number ("Clay 1 2") → \{library, added: [names in the document], existing: [names already there], applied?: name\}
 
+<Example title="Fill with a library swatch">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("swatch.library.add", library="pastels", names=["Pastel Teal"], apply="fill")
+```
+
+<Shot name="ref/swatch-library-add" small alt="The result of swatch.library.add" />
+
+Returns:
+
+```json
+{"library": "pastels", "added": ["Pastel Teal"], "existing": [], "applied": "Pastel Teal"}
+```
+
+</Example>
+
 ### Swatch Library [#swatch-library-get]
 
 `swatch.library.get`
@@ -72,6 +234,26 @@ copy library swatches into the document as one undo step. A swatch the document 
 ```
 
 → \{id, name, category, swatches: [\{name, kind, group, global, spot, color?, hex?, gradient?\}] (as swatch.list), groups: [\{name, swatches: [names]\}]\}
+
+<Example title="The swatches in one library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.library.get", library="brights")
+```
+
+Returns:
+
+```json
+{"id": "brights", "name": "Brights", "category": "builtIn", "swatches": [{"name": "Vivid Red", "group": "Vivid", "global": false, "spot": false, "kind": "color", "color": {"model": "rgb", "r": 1.0, "g": 0.4431372582912445, "b": 0.41960784792900085}, "hex": "#ff716b"}, {"name": "Vivid Orange", "group": "Vivid", "global": false, "spot": false, "kind": "color", "color": {"model": "rgb", "r": 0.9647058844566345, "g": 0.501960813999176, "b": 0.0}, "hex": "#f68000"}, {"name": "Vivid Amber", "group": "Vivid", "global": false, "spot": false, "kind": "color", "color": {"model": "rgb", "r": 0.8588235378 …
+```
+
+</Example>
 
 ### Swatch Libraries [#swatch-library-list]
 
@@ -83,6 +265,26 @@ copy library swatches into the document as one undo step. A swatch the document 
 
 → \{libraries: [\{id, name, category: "builtIn"|"gradients"|"user" (User Defined: the library files in the user library folder, rescanned now)|"loaded" (swatch.library.load), count, path?\}], userFolder\} every library the library panel opens, in menu order
 
+<Example title="The swatch libraries">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.library.list")
+```
+
+Returns:
+
+```json
+{"libraries": [{"id": "web-safe-216", "name": "Web Safe 216", "category": "builtIn", "count": 216, "path": null}, {"id": "grays-neutrals", "name": "Grays and Neutrals", "category": "builtIn", "count": 47, "path": null}, {"id": "earth-tones", "name": "Earth Tones", "category": "builtIn", "count": 42, "path": null}, {"id": "skin-tone-ramps", "name": "Skin Tone Ramps", "category": "builtIn", "count": 32, "path": null}, {"id": "pastels", "name": "Pastels", "category": "builtIn", "count": 24, "path": null}, {"id": "brights", "name": "Brights", "category": "builtIn", "count": 24, "path": null}, {"id …
+```
+
+</Example>
+
 ### Other Library… [#swatch-library-load]
 
 `swatch.library.load`
@@ -92,6 +294,30 @@ copy library swatches into the document as one undo step. A swatch the document 
 ```
 
 load a .sxswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Swatch Libraries lists it until the app quits) → \{library: id, name, count\}
+
+<Example title="Load a palette file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("swatch.library.save", path="/tmp/sx-docs/brand.gpl", names=["Brand"], name="Brand")
+s.ex("swatch.library.load", path="/tmp/sx-docs/brand.gpl")
+```
+
+Returns:
+
+```json
+{"library": "loaded//tmp/sx-docs/brand.gpl", "name": "Brand", "count": 2}
+```
+
+</Example>
 
 ### Save Swatch Library… [#swatch-library-save]
 
@@ -103,6 +329,29 @@ load a .sxswatches or .gpl library, or the swatches of any document Splinx opens
 
 save the document's swatches as a library → \{path, format, count, library?: id when saved to the user folder\}; without path or user → \{data: the file's text, format, count\}
 
+<Example title="Save a colour group as a GIMP palette">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("swatch.library.save", path="/tmp/sx-docs/brand.gpl", names=["Brand"], name="Brand")
+```
+
+Returns:
+
+```json
+{"format": "gpl", "count": 2, "path": "/tmp/sx-docs/brand.gpl"}
+```
+
+</Example>
+
 ### Swatches [#swatch-list]
 
 `swatch.list`
@@ -112,6 +361,29 @@ save the document's swatches as a library → \{path, format, count, library?: i
 ```
 
 → \{swatches: [\{name, kind: "none"|"color"|"gradient"|"pattern", group, global, spot, color?, hex?, tintOf?: base swatch of a tint swatch, tint?: its %, gradient?, pattern?\}] (the built-in [Registration] after None: it prints on every plate and can't be edited, moved or deleted), groups: [\{name, swatches: [names]\}]\}
+
+<Example title="The swatches of one colour group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("swatch.list", group="Brand")
+```
+
+Returns:
+
+```json
+{"swatches": [{"name": "Brand blue", "group": "Brand", "global": true, "spot": false, "kind": "color", "color": {"model": "rgb", "r": 0.23137255012989044, "g": 0.35686275362968445, "b": 0.8588235378265381}, "hex": "#3b5bdb"}, {"name": "Brand sky", "group": "Brand", "global": true, "spot": false, "kind": "color", "color": {"model": "rgb", "r": 0.11764705926179886, "g": 0.6666666865348816, "b": 0.9529411792755127}, "hex": "#1eaaf3"}], "groups": [{"name": "Brand", "swatches": ["Brand blue", "Brand sky"]}]}
+```
+
+</Example>
 
 ### Merge Swatches [#swatch-merge]
 
@@ -123,6 +395,37 @@ save the document's swatches as a library → \{path, format, count, library?: i
 
 keep the first (its name and colour) and delete the others; paints linked to them take its colour and link to it (or unlink when it isn't global), as one undo step → \{name, merged: [deleted names], relinked\}
 
+<Example title="Merge two swatches">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.new", name="Accent", color="#E64980", global=True)
+s.ex("select.set", ids=[circle])
+s.ex("paint.setFill", swatch="Accent")
+s.ex("swatch.merge", names=["Accent", "Brand"])
+```
+
+<Shot name="ref/swatch-merge" small alt="The result of swatch.merge" />
+
+Returns:
+
+```json
+{"name": "Accent", "merged": ["Brand"], "relinked": 1}
+```
+
+</Example>
+
 ### Move Swatch [#swatch-move]
 
 `swatch.move`
@@ -132,6 +435,30 @@ keep the first (its name and colour) and delete the others; paints linked to the
 ```
 
 reorder swatches or move them into or out of colour groups, as one undo step → \{moved\}
+
+<Example title="Move a swatch into a colour group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("swatch.new", name="Ink", color="#212529")
+s.ex("swatch.move", name="Ink", group="Brand", to=0)
+```
+
+Returns:
+
+```json
+{"moved": 1}
+```
+
+</Example>
 
 ### New Swatch [#swatch-new]
 
@@ -143,6 +470,30 @@ reorder swatches or move them into or out of colour groups, as one undo step →
 
 save a colour, gradient or pattern as a swatch. A tint of a global or spot colour (below 100%, without mode, global or spot) becomes a tint swatch, "Name 40%", linked to its base: it follows edits to the base and applies as that tint of it. Names are unique ("Sky 2"); a colour's default name is its values ("C=10 M=20 Y=30 K=0", "R=255 G=128 B=0", "Gray K=40", "L=55 a=60 b=40") → \{name, names: [every new swatch]\}
 
+<Example title="Save a colour and fill with it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.new", name="Deep teal", color="#0B7285", global=True)
+s.ex("shape.rectangle", x=60, y=50, width=200, height=100, radius=12)
+s.ex("paint.setFill", swatch="Deep teal")
+```
+
+<Shot name="ref/swatch-new" small alt="The result of swatch.new" />
+
+Returns:
+
+```json
+{"name": "Deep teal", "names": ["Deep teal"]}
+```
+
+</Example>
+
 ### New Color Group [#swatch-newGroup]
 
 `swatch.newGroup`
@@ -152,6 +503,26 @@ save a colour, gradient or pattern as a swatch. A tint of a global or spot colou
 ```
 
 → \{name, swatches: [names in the group], linked: paints linked\}
+
+<Example title="A colour group of three colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.newGroup", name="Brand", colors=["#3B5BDB", "#1EAAF3", "#FAB005"])
+```
+
+Returns:
+
+```json
+{"name": "Brand", "swatches": ["R=59 G=91 B=219", "R=30 G=170 B=243", "R=250 G=176 B=5"], "linked": 0}
+```
+
+</Example>
 
 ### Default Swatches [#swatch-resetDefaults]
 
@@ -163,6 +534,27 @@ save a colour, gradient or pattern as a swatch. A tint of a global or spot colou
 
 bring back the default swatches and colour groups of the document's colour mode that are missing (by name), as one undo step; replace: true makes the swatches exactly the defaults (art linked to a removed global swatch keeps its colour, unlinked) → \{added: [names]\}
 
+<Example title="Bring back the default swatches">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.delete", names=["Red", "Orange"])
+s.ex("swatch.resetDefaults")
+```
+
+Returns:
+
+```json
+{"added": ["Red", "Orange"]}
+```
+
+</Example>
+
 ### Spot Color [#swatch-setSpot]
 
 `swatch.setSpot`
@@ -172,6 +564,32 @@ bring back the default swatches and colour groups of the document's colour mode 
 ```
 
 make a swatch a spot colour (prints on its own plate; spot swatches are global) → \{name, spot\}
+
+<Example title="Make a swatch a spot colour">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.setSpot", name="Brand")
+```
+
+Returns:
+
+```json
+{"name": "Brand", "spot": true}
+```
+
+</Example>
 
 ### Sort by Kind [#swatch-sortByKind]
 
@@ -183,6 +601,20 @@ make a swatch a spot colour (prints on its own plate; spot swatches are global) 
 
 order the swatches of each list by kind (None first, then process colours, spot colours, gradients, patterns; colour groups stay after them), keeping their order within a kind, as one undo step
 
+<Example title="Sort the swatches by kind">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.sortByKind")
+```
+
+</Example>
+
 ### Sort by Name [#swatch-sortByName]
 
 `swatch.sortByName`
@@ -190,6 +622,20 @@ order the swatches of each list by kind (None first, then process colours, spot 
 ```text
 {}
 ```
+
+<Example title="Sort the swatches by name">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.sortByName")
+```
+
+</Example>
 
 ### Spot Colors [#swatch-spotOptions]
 
@@ -201,6 +647,26 @@ order the swatches of each list by kind (None first, then process colours, spot 
 
 the document's Spot Colors options: spot colours defined in Lab show, print and export from their Lab values (true, the default: PDF Separation spaces get a Lab alternate) or from their working-CMYK equivalents (false: a DeviceCMYK alternate, matching older files). Art, gradient stops and tint swatches linked to Lab spot swatches take the chosen colour at their tint, as one undo step → \{useLab, relinked: paints changed\}
 
+<Example title="Show spot colours from their CMYK values">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.spotOptions", useLab=False)
+```
+
+Returns:
+
+```json
+{"useLab": false, "relinked": 0}
+```
+
+</Example>
+
 ### Ungroup Color Group [#swatch-ungroup]
 
 `swatch.ungroup`
@@ -211,6 +677,29 @@ the document's Spot Colors options: spot colours defined in Lab show, print and 
 
 move its swatches to the end of the ungrouped swatches and remove the group, as one undo step → \{swatches: [names]\}
 
+<Example title="Ungroup a colour group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
+
+s.ex("swatch.ungroup", name="Brand")
+```
+
+Returns:
+
+```json
+{"swatches": ["Brand blue", "Brand sky"]}
+```
+
+</Example>
+
 ### Select All Unused [#swatch-unused]
 
 `swatch.unused`
@@ -220,3 +709,29 @@ move its swatches to the end of the ungrouped swatches and remove the group, as 
 ```
 
 → \{names: [the swatches nothing uses, in panel order]\}: a colour is used when a paint links to it or an unlinked paint, gradient stop or mesh point has its colour; a gradient when a gradient links to it or has its stops; a pattern when it fills or strokes anything (art, symbols, pattern tiles and graphic styles count). None is never listed
+
+<Example title="Swatches nothing uses">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rectangle and a circle filled with the global swatch “Brand”
+s.ex("file.new", width=320, height=200)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", swatch="Brand")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", swatch="Brand")
+s.ex("select.set", ids=[])
+
+s.ex("swatch.unused")
+```
+
+Returns:
+
+```json
+{"names": ["Red", "Orange", "Yellow", "Yellow Green", "Lime", "Green", "Emerald", "Teal", "Aqua", "Cyan Green", "Cyan", "Azure", "Blue", "Violet", "Purple", "Magenta", "Rose", "Pink", "Brown", "Tan", "Coffee", "Chocolate", "Sand", "Copper", "Rust", "Walnut", "Espresso", "White, Black", "Radial White, Black", "Sunset", "Ocean", "K=90", "K=80", "K=70", "K=60", "K=50", "K=40", "K=30", "K=20", "K=10", "Bright Red", "Bright Yellow", "Bright Green", "Bright Blue", "Bright Violet"]}
+```
+
+</Example>

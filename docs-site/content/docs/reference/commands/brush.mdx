@@ -15,6 +15,34 @@ description: "The brush.* commands: what each takes and returns, where it is in 
 
 apply a brush to the strokes of the selected paths (adds a stroke if missing) and make it current → \{ids\}
 
+<Example title="Stroke a path with an art brush">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("brush.apply", name="Charcoal", ids=[wave])
+```
+
+<Shot name="ref/brush-apply" small alt="The result of brush.apply" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Delete Brush [#brush-delete]
 
 `brush.delete`
@@ -24,6 +52,29 @@ apply a brush to the strokes of the selected paths (adds a stroke if missing) an
 ```
 
 delete a brush; strokes using it become plain strokes
+
+<Example title="Delete a brush in use">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("brush.apply", name="Charcoal", ids=[wave])
+s.ex("brush.delete", name="Charcoal")
+```
+
+<Shot name="ref/brush-delete" small alt="The result of brush.delete" />
+
+</Example>
 
 ### Duplicate Brush [#brush-duplicate]
 
@@ -35,6 +86,26 @@ delete a brush; strokes using it become plain strokes
 
 → \{name\}
 
+<Example title="Copy a brush under a new name">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.duplicate", name="3 pt. Round", newName="My round")
+```
+
+Returns:
+
+```json
+{"name": "My round"}
+```
+
+</Example>
+
 ### Paintbrush [#brush-freehand]
 
 `brush.freehand`
@@ -44,6 +115,32 @@ delete a brush; strokes using it become plain strokes
 ```
 
 paint a freehand stroke with a brush → \{id\}
+
+<Example title="Paint a stroke with the Paintbrush">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "brush.freehand",
+    points=[[40, 120], [70, 80], [100, 70], [130, 100], [160, 130], [190, 130], [220, 100], [250, 70], [280, 80]],
+    brush="Tapered Stroke",
+)
+```
+
+<Shot name="ref/brush-freehand" small alt="The result of brush.freehand" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
 
 ### Brush Definition [#brush-get]
 
@@ -55,6 +152,26 @@ paint a freehand stroke with a brush → \{id\}
 
 → the brush definition (JSON)
 
+<Example title="The definition of a brush">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.get", name="3 pt. Round")
+```
+
+Returns:
+
+```json
+{"name": "3 pt. Round", "type": "calligraphic", "angle": 0.0, "roundness": 100.0, "size": 3.0, "variation": [0.0, 0.0, 0.0]}
+```
+
+</Example>
+
 ### Brushes [#brush-list]
 
 `brush.list`
@@ -64,6 +181,26 @@ paint a freehand stroke with a brush → \{id\}
 ```
 
 → \{brushes: [\{name, type\}], current\}
+
+<Example title="The brushes in the document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.list")
+```
+
+Returns:
+
+```json
+{"brushes": [{"name": "3 pt. Round", "type": "calligraphic"}, {"name": "6 pt. Flat", "type": "calligraphic"}, {"name": "10 pt. Oval", "type": "calligraphic"}, {"name": "Charcoal", "type": "art"}, {"name": "Tapered Stroke", "type": "art"}, {"name": "Arrow", "type": "art"}, {"name": "Dots", "type": "scatter"}, {"name": "Confetti", "type": "scatter"}, {"name": "Leaves", "type": "scatter"}, {"name": "Chain", "type": "pattern"}, {"name": "Stitches", "type": "pattern"}, {"name": "Diamonds", "type": "pattern"}, {"name": "Bristle Round", "type": "bristle"}, {"name": "Bristle Flat Fan", "type": "bristl …
+```
+
+</Example>
 
 ### New Brush… [#brush-new]
 
@@ -75,6 +212,40 @@ paint a freehand stroke with a brush → \{id\}
 
 new brush; art/scatter/pattern brushes take the selected art (pattern: side tile) unless params give it → \{name\}
 
+<Example title="A new calligraphic brush">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex(
+    "brush.new",
+    type="calligraphic",
+    name="Wide nib",
+    params=dict(angle=30, roundness=20, size=12),
+)
+s.ex("brush.apply", name="Wide nib", ids=[wave])
+```
+
+<Shot name="ref/brush-new" small alt="The result of brush.new" />
+
+Returns:
+
+```json
+{"name": "Wide nib"}
+```
+
+</Example>
+
 ### Brush Options… [#brush-options]
 
 `brush.options`
@@ -84,6 +255,36 @@ new brush; art/scatter/pattern brushes take the selected art (pattern: side tile
 ```
 
 edit a brush definition (strokes using it update) → \{name\}
+
+<Example title="Make a brush wider">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("brush.duplicate", name="3 pt. Round", newName="Round")
+s.ex("brush.apply", name="Round", ids=[wave])
+s.ex("brush.options", name="Round", params=dict(size=10))
+```
+
+<Shot name="ref/brush-options" small alt="The result of brush.options" />
+
+Returns:
+
+```json
+{"name": "Round"}
+```
+
+</Example>
 
 ### Remove Brush Stroke [#brush-remove]
 
@@ -95,6 +296,36 @@ edit a brush definition (strokes using it update) → \{name\}
 
 remove brushes from the selected strokes → \{ids\}
 
+<Example title="Back to a plain stroke">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("brush.apply", name="Charcoal", ids=[wave])
+s.ex("select.set", ids=[wave])
+s.ex("brush.remove")
+```
+
+<Shot name="ref/brush-remove" small alt="The result of brush.remove" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Current Brush [#brush-setCurrent]
 
 `brush.setCurrent`
@@ -104,3 +335,17 @@ remove brushes from the selected strokes → \{ids\}
 ```
 
 the brush the Paintbrush tool paints with (not an undo step)
+
+<Example title="Choose the brush the Paintbrush paints with">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.setCurrent", name="Dots")
+```
+
+</Example>

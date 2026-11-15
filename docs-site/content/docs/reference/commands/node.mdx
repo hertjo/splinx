@@ -14,3 +14,37 @@ description: "The node.* commands: what each takes and returns, where it is in t
 ```
 
 put a row at `index` (0 = bottom) of `parent` (layers only at the top level or in layers)
+
+<Example title="Send the circle to the bottom of its layer">
+
+```python
+from splinx import Session
+
+s = Session()
+# a layer “Art” with a sky circle overlapping a blue rectangle
+s.ex("file.new", width=320, height=200)
+layer = s.ex("layer.new", name="Art")["id"]
+rect = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=140,
+    y=60,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("node.move", id=circle, parent=layer, index=0)
+```
+
+<Shot name="ref/node-move" small alt="The result of node.move" />
+
+</Example>

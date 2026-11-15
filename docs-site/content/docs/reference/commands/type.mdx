@@ -15,6 +15,29 @@ description: "The type.* commands: what each takes and returns, where it is in t
 
 → \{ids\}
 
+<Example title="Change to upper case">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.changeCase", case="upper", ids=[word])
+```
+
+<Shot name="ref/type-changeCase" small alt="The result of type.changeCase" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Convert To Area Type [#type-convertToAreaType]
 
 `type.convertToAreaType` · <Click><Ui kind="menu">Type</Ui><Ui>Convert To Area Type</Ui></Click>
@@ -24,6 +47,29 @@ description: "The type.* commands: what each takes and returns, where it is in t
 ```
 
 point type → area type framed by its current layout bounds → \{ids\}
+
+<Example title="Point type to area type">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.convertToAreaType", ids=[word])
+```
+
+<Shot name="ref/type-convertToAreaType" small alt="The result of type.convertToAreaType" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Convert To Point Type [#type-convertToPointType]
 
@@ -35,6 +81,36 @@ point type → area type framed by its current layout bounds → \{ids\}
 
 area type → point type; soft line wraps become line breaks → \{ids\}
 
+<Example title="Area type to point type">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+box = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="Wrapped lines become line breaks",
+    size=20,
+    area=dict(width=180, height=100),
+)["id"]
+s.ex("type.convertToPointType", ids=[box])
+```
+
+<Shot name="ref/type-convertToPointType" small alt="The result of type.convertToPointType" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Create Outlines [#type-createOutlines]
 
 `type.createOutlines` · <Click><Ui kind="menu">Type</Ui><Ui>Create Outlines</Ui></Click> · <Kbd>{"⌘⇧O"}</Kbd>
@@ -44,6 +120,30 @@ area type → point type; soft line wraps become line breaks → \{ids\}
 ```
 
 convert the selected text to groups of compound paths (one per glyph) → \{ids\}
+
+<Example title="Turn text into outlines">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.createOutlines")
+s.ex("paint.setFill", color="#3B5BDB")
+```
+
+<Shot name="ref/type-createOutlines" small alt="The result of type.createOutlines" />
+
+Returns:
+
+```json
+{"ids": [14]}
+```
+
+</Example>
 
 ### Fill with Placeholder Text [#type-fillPlaceholder]
 
@@ -55,6 +155,36 @@ convert the selected text to groups of compound paths (one per glyph) → \{ids\
 
 replace selected text with placeholder text (area type is filled to its frame) → \{ids\}
 
+<Example title="Fill a frame with placeholder text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+box = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="",
+    size=11,
+    area=dict(width=240, height=120),
+)["id"]
+s.ex("type.fillPlaceholder", ids=[box])
+```
+
+<Shot name="ref/type-fillPlaceholder" small alt="The result of type.fillPlaceholder" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Fit Headline [#type-fitHeadline]
 
 `type.fitHeadline`
@@ -64,6 +194,36 @@ replace selected text with placeholder text (area type is filled to its frame) �
 ```
 
 track the first line of area type so it fills the frame width → \{ids, tracking\}
+
+<Example title="Fit a headline to its frame width">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+head = s.ex(
+    "text.create",
+    x=40,
+    y=60,
+    text="SUMMER",
+    size=32,
+    area=dict(width=240, height=60),
+)["id"]
+s.ex("type.fitHeadline", ids=[head])
+```
+
+<Shot name="ref/type-fitHeadline" small alt="The result of type.fitHeadline" />
+
+Returns:
+
+```json
+{"ids": [2], "tracking": [628.4499999999995]}
+```
+
+</Example>
 
 ### Insert Character [#type-insert]
 
@@ -75,6 +235,29 @@ track the first line of area type so it fills the frame width → \{ids, trackin
 
 append to the selected text objects
 
+<Example title="Append a registered sign">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.insert", char="registered")
+```
+
+<Shot name="ref/type-insert" small alt="The result of type.insert" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Horizontal [#type-orientation-horizontal]
 
 `type.orientation.horizontal` · <Click><Ui kind="menu">Type</Ui><Ui kind="menu">Type Orientation</Ui><Ui>Horizontal</Ui></Click>
@@ -84,6 +267,29 @@ append to the selected text objects
 ```
 
 set horizontal writing
+
+<Example title="Back to horizontal writing">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+word = s.ex("text.create", x=60, y=110, text="Horizontal", size=32, vertical=True)["id"]
+s.ex("type.orientation.horizontal", ids=[word])
+```
+
+<Shot name="ref/type-orientation-horizontal" small alt="The result of type.orientation.horizontal" />
+
+Returns:
+
+```json
+{"vertical": false, "ids": [2]}
+```
+
+</Example>
 
 ### Vertical [#type-orientation-vertical]
 
@@ -95,6 +301,29 @@ set horizontal writing
 
 set vertical writing
 
+<Example title="Vertical writing">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+word = s.ex("text.create", x=160, y=20, text="縦書きの文字", size=24)["id"]
+s.ex("type.orientation.vertical", ids=[word])
+```
+
+<Shot name="ref/type-orientation-vertical" small alt="The result of type.orientation.vertical" />
+
+Returns:
+
+```json
+{"vertical": true, "ids": [2]}
+```
+
+</Example>
+
 ### Type on a Path Options… [#type-pathOptions]
 
 `type.pathOptions` · <Click><Ui kind="menu">Type</Ui><Ui kind="menu">Type on a Path</Ui><Ui>Rainbow</Ui></Click>
@@ -102,6 +331,36 @@ set vertical writing
 ```text
 {start?: 0..1 (fraction of the path length), flip?: bool (reverse the path), effect?: rainbow|skew|3dRibbon|stairStep|gravity, ids?}
 ```
+
+<Example title="Skewed type on a curve">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+wave = s.ex("shape.arc", x1=30, y1=150, x2=290, y2=50)["id"]
+onpath = s.ex(
+    "text.createInPath",
+    path=wave,
+    mode="onPath",
+    text="Type rides the curve",
+    size=20,
+)["id"]
+s.ex("type.pathOptions", ids=[onpath], start=0.1, effect="skew")
+```
+
+<Shot name="ref/type-pathOptions" small alt="The result of type.pathOptions" />
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
 
 ### Smart Punctuation… [#type-smartPunctuation]
 
@@ -112,3 +371,26 @@ set vertical writing
 ```
 
 → \{changed\}
+
+<Example title="Curly quotes and dashes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+quote = s.ex("text.create", x=30, y=110, text="\"Pages 10--12...\"", size=28)["id"]
+s.ex("type.smartPunctuation", scope="document")
+```
+
+<Shot name="ref/type-smartPunctuation" small alt="The result of type.smartPunctuation" />
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>

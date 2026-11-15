@@ -15,6 +15,38 @@ description: "The text.* commands: what each takes and returns, where it is in t
 
 set the selected area type's options; width and height size the type area from its top-left corner, along the type's own axes, and the text reflows at its size (none given: query) → the first object's options
 
+<Example title="Two columns of area type">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a paragraph of area type
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=240, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[story])
+s.ex("text.areaOptions", ids=[story], columns=2, gutter=16, height=140)
+```
+
+<Shot name="ref/text-areaOptions" small alt="The result of text.areaOptions" />
+
+Returns:
+
+```json
+{"rows": 1, "columns": 2, "gutter": 16.0, "inset": 0.0, "firstBaseline": "ascent", "firstBaselineMin": 0.0, "width": 240.0, "height": 140.0}
+```
+
+</Example>
+
 ### Create Text [#text-create]
 
 `text.create`
@@ -24,6 +56,36 @@ set the selected area type's options; width and height size the type area from i
 ```
 
 → \{id\}
+
+<Example title="A headline">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "text.create",
+    x=40,
+    y=110,
+    text="Annual Report",
+    size=40,
+    font="Source Serif 4",
+    color="#1F2A44",
+)
+```
+
+<Shot name="ref/text-create" small alt="The result of text.create" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
 
 ### Area / Path Type [#text-createInPath]
 
@@ -35,6 +97,35 @@ set the selected area type's options; width and height size the type area from i
 
 turn a path into an area-type frame or a type-on-a-path baseline (the path's paint is dropped) → \{id\}
 
+<Example title="Type along a circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+ring = s.ex("shape.ellipse", x=90, y=30, width=140, height=140)["id"]
+s.ex(
+    "text.createInPath",
+    path=ring,
+    mode="onPath",
+    text="Around the circle we go, again and again ·",
+    size=14,
+)
+```
+
+<Shot name="ref/text-createInPath" small alt="The result of text.createInPath" />
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
+
 ### Discard Empty Type [#text-discardEmpty]
 
 `text.discardEmpty`
@@ -44,6 +135,27 @@ turn a path into an area-type frame or a type-on-a-path baseline (the path's pai
 ```
 
 remove text object `id` if it has no characters (what the Type tool does with point type it placed when editing ends). When nothing but that text changed since the step that created it, the steps since are dropped instead, leaving no trace in the history → \{removed\}
+
+<Example title="Remove an empty text object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+empty = s.ex("text.create", x=40, y=100, text="")["id"]
+s.ex("text.discardEmpty", id=empty)
+```
+
+Returns:
+
+```json
+{"removed": true}
+```
+
+</Example>
 
 ### Edit Text [#text-editRange]
 
@@ -55,6 +167,31 @@ remove text object `id` if it has no characters (what the Type tool does with po
 
 replace bytes start..end of the plain text (inserted text takes the replaced text's style unless styled `runs` are given) → \{id, caret\}
 
+<Example title="Insert words at the start">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.setStyle", ids=[label], size=32)
+s.ex("text.editRange", id=label, start=0, end=0, insert="Final ")
+```
+
+<Shot name="ref/text-editRange" small alt="The result of text.editRange" />
+
+Returns:
+
+```json
+{"id": 2, "caret": 6}
+```
+
+</Example>
+
 ### Fit Headline [#text-fitHeadline]
 
 `text.fitHeadline` · <Click><Ui kind="menu">Type</Ui><Ui>Fit Headline</Ui></Click>
@@ -64,6 +201,36 @@ replace bytes start..end of the plain text (inserted text takes the replaced tex
 ```
 
 track the first line of area type so it fills the frame width → \{tracking\}
+
+<Example title="Track a headline to fill its frame">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+head = s.ex(
+    "text.create",
+    x=40,
+    y=60,
+    text="Field Notes",
+    size=28,
+    area=dict(width=240, height=60),
+)["id"]
+s.ex("text.fitHeadline", ids=[head])
+```
+
+<Shot name="ref/text-fitHeadline" small alt="The result of text.fitHeadline" />
+
+Returns:
+
+```json
+{"tracking": 1999.9}
+```
+
+</Example>
 
 ### Font List [#text-fontList]
 
@@ -75,6 +242,26 @@ track the first line of area type so it fills the frame width → \{tracking\}
 
 → \{families: [names]\} sorted: the bundled fonts, fonts added and the fonts installed on the system (none on the web), as the font menus list them (without the system's hidden families, whose names start with a dot; they still resolve by name); with family: \{family, styles: [names]\} (upright styles by weight, then italics; an error when the family isn't available)
 
+<Example title="The styles of a font family">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("text.fontList", family="Source Sans 3")
+```
+
+Returns:
+
+```json
+{"family": "Source Sans 3", "styles": ["Regular", "Semibold", "Bold", "Italic"]}
+```
+
+</Example>
+
 ### Fonts in Document [#text-fonts]
 
 `text.fonts`
@@ -84,6 +271,28 @@ track the first line of area type so it fills the frame width → \{tracking\}
 ```
 
 → [\{family, style, runs, objects, missing, status: exact|substitute|missing, resolved: \{family, style\}, missingGlyphs\}] sorted by name. A font is found by any of its names (ヒラギノ角ゴシック = Hiragino Sans) among the loaded and installed fonts; substitute: the family is there but not the style (resolved names the stand-in); missing: the family is unknown (the fallback family stands in); missingGlyphs: characters of its text the resolved font lacks (drawn by a fallback font)
+
+<Example title="Fonts used in the document">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.fonts")
+```
+
+Returns:
+
+```json
+[{"family": "Source Sans 3", "style": "Regular", "runs": 1, "objects": 1, "missing": false, "status": "exact", "resolved": {"family": "Source Sans 3", "style": "Regular"}, "missingGlyphs": 0}]
+```
+
+</Example>
 
 ### Get Text Range [#text-getRange]
 
@@ -95,6 +304,28 @@ track the first line of area type so it fills the frame width → \{tracking\}
 
 → \{text, runs: [\{text, style\}], length\}
 
+<Example title="Read part of a text and its styles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.getRange", id=label, start=0, end=3)
+```
+
+Returns:
+
+```json
+{"text": "Res", "runs": [{"text": "Res", "style": {"font_family": "Source Sans 3", "font_style": "Regular", "size": 12.0, "tracking": 0.0, "baseline_shift": 0.0, "h_scale": 100.0, "v_scale": 100.0, "rotation": 0.0, "fill": {"type": "solid", "color": {"model": "rgb", "r": 0.0, "g": 0.0, "b": 0.0}}, "stroke": {"type": "none"}, "stroke_width": 0.0, "underline": false, "strikethrough": false, "all_caps": false}}], "length": 7}
+```
+
+</Example>
+
 ### Replace Font [#text-replaceFont]
 
 `text.replaceFont`
@@ -104,6 +335,35 @@ track the first line of area type so it fills the frame width → \{tracking\}
 ```
 
 (style omitted: every style of the family / keep the closest style) → \{runs\}
+
+<Example title="Swap one font for another">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.setStyle", ids=[label], size=40)
+s.ex(
+    "text.replaceFont",
+    from=dict(family="Source Sans 3"),
+    to=dict(family="Source Serif 4"),
+)
+```
+
+<Shot name="ref/text-replaceFont" small alt="The result of text.replaceFont" />
+
+Returns:
+
+```json
+{"runs": 1}
+```
+
+</Example>
 
 ### Refresh Font List [#text-rescanFonts]
 
@@ -115,6 +375,23 @@ track the first line of area type so it fills the frame width → \{tracking\}
 
 scan the system font folders again, for fonts installed or removed since the app started; text in a font that became available redraws in it (no fonts are installed on the web) → \{families, faces\} (families listed, installed faces found)
 
+<Example title="Look for newly installed fonts">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("text.rescanFonts")
+```
+
+Returns:
+
+```json
+{"families": 308, "faces": 2610}
+```
+
+</Example>
+
 ### Reshape Type Area [#text-reshapeArea]
 
 `text.reshapeArea`
@@ -125,6 +402,31 @@ scan the system font folders again, for fonts installed or removed since the app
 
 move anchors of area type's frame (the type area) by dx, dy points, with their handles; the text reflows at its size, through its thread too (what Direct Selection does dragging a frame corner or edge)
 
+<Example title="Narrow a type area by its right edge">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a paragraph of area type
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=240, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.reshapeArea", id=story, anchors=[[0, 1], [0, 2]], dx=-60, dy=0)
+```
+
+<Shot name="ref/text-reshapeArea" small alt="The result of text.reshapeArea" />
+
+</Example>
+
 ### Character / Paragraph [#text-setFormat]
 
 `text.setFormat`
@@ -132,6 +434,31 @@ move anchors of area type's frame (the type area) by dx, dy points, with their h
 ```text
 {ids?|id?, kerning?: 1/1000 em|"auto", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: "normal"|"superscript"|"subscript" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt, hyphenate?: bool, mojikumi?: "none"|"lineEndHalf" (Japanese punctuation spacing)}
 ```
+
+<Example title="Small capitals, set wide">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.setStyle", ids=[label], size=36)
+s.ex("text.setFormat", ids=[label], smallCaps=True, hScale=120)
+```
+
+<Shot name="ref/text-setFormat" small alt="The result of text.setFormat" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Character [#text-setRangeStyle]
 
@@ -143,6 +470,31 @@ move anchors of area type's frame (the type area) by dx, dy points, with their h
 
 style a character range (runs are split at the range ends) → \{id, runs\}
 
+<Example title="Colour and enlarge the first letter">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.setStyle", ids=[label], size=32)
+s.ex("text.setRangeStyle", id=label, start=0, end=1, size=48, fill="#E8590C")
+```
+
+<Shot name="ref/text-setRangeStyle" small alt="The result of text.setRangeStyle" />
+
+Returns:
+
+```json
+{"id": 2, "runs": 2}
+```
+
+</Example>
+
 ### Character [#text-setStyle]
 
 `text.setStyle` · <Click><Ui kind="menu">Type</Ui><Ui kind="menu">Font</Ui><Ui>Academy Engraved LET</Ui></Click>
@@ -150,6 +502,37 @@ style a character range (runs are split at the range ends) → \{id, runs\}
 ```text
 {ids?|id?, font?, style?, size?: pt, leading?: pt|"auto", tracking?: 1/1000 em, justify?: "left"|"center"|"right"|"justifyAll", fill?: colour, features?: ["dlig", "-liga", …] OpenType}
 ```
+
+<Example title="Font, size, tracking and colour">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex(
+    "text.setStyle",
+    ids=[label],
+    font="Source Serif 4",
+    size=40,
+    tracking=120,
+    fill="#3B5BDB",
+)
+```
+
+<Shot name="ref/text-setStyle" small alt="The result of text.setStyle" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
 
 ### Set Text [#text-setText]
 
@@ -161,6 +544,31 @@ style a character range (runs are split at the range ends) → \{id, runs\}
 
 replace the contents of text objects (keeps the first run's style)
 
+<Example title="Replace the words of a label">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.setStyle", ids=[label], size=32)
+s.ex("text.setText", id=label, text="Results 2026")
+```
+
+<Shot name="ref/text-setText" small alt="The result of text.setText" />
+
+Returns:
+
+```json
+{"ids": [2]}
+```
+
+</Example>
+
 ### Clear All Tabs [#text-tabs-clear]
 
 `text.tabs.clear`
@@ -168,6 +576,30 @@ replace the contents of text objects (keeps the first run's style)
 ```text
 {ids?}
 ```
+
+<Example title="Clear the tab stops">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+menu = s.ex("text.create", x=40, y=100, text="Coffee\t3.50", size=20)["id"]
+s.ex("text.tabs.set", ids=[menu], stops=[dict(position=200, align="right")])
+s.ex("text.tabs.clear", ids=[menu])
+```
+
+<Shot name="ref/text-tabs-clear" small alt="The result of text.tabs.clear" />
+
+Returns:
+
+```json
+{"stops": 0}
+```
+
+</Example>
 
 ### Tab Stops [#text-tabs-get]
 
@@ -179,6 +611,28 @@ replace the contents of text objects (keeps the first run's style)
 
 → \{stops\} of the first selected text object
 
+<Example title="Read the tab stops">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+menu = s.ex("text.create", x=40, y=40, text="Coffee\t3.50", size=16)["id"]
+s.ex("text.tabs.set", ids=[menu], stops=[dict(position=160, align="decimal", alignOn=".")])
+s.ex("text.tabs.get", ids=[menu])
+```
+
+Returns:
+
+```json
+{"stops": [{"position": 160.0, "align": "decimal", "alignOn": "."}]}
+```
+
+</Example>
+
 ### Set Tab Stops [#text-tabs-set]
 
 `text.tabs.set`
@@ -188,6 +642,36 @@ replace the contents of text objects (keeps the first run's style)
 ```
 
 replace the tab stops of the selected text
+
+<Example title="A price list with dot leaders">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+menu = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="Coffee\t3.50\nTea\t2.80\nCake\t4.20",
+    size=16,
+    area=dict(width=240, height=120),
+)["id"]
+s.ex("text.tabs.set", ids=[menu], stops=[dict(position=220, align="right", leader=". ")])
+```
+
+<Shot name="ref/text-tabs-set" small alt="The result of text.tabs.set" />
+
+Returns:
+
+```json
+{"stops": 1}
+```
+
+</Example>
 
 ### Create [#text-thread-create]
 
@@ -199,6 +683,46 @@ replace the tab stops of the selected text
 
 thread the selected area type (and closed paths, which become frames) in stacking order → \{ids\}
 
+<Example title="Flow text from one frame into the next">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two text frames side by side, the left one overfull
+s.ex("file.new", width=320, height=200)
+left = s.ex(
+    "text.create",
+    x=30,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+right = s.ex(
+    "text.create",
+    x=170,
+    y=40,
+    text="",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[left, right])
+s.ex("text.thread.create")
+```
+
+<Shot name="ref/text-thread-create" small alt="The result of text.thread.create" />
+
+Returns:
+
+```json
+{"ids": [2, 3]}
+```
+
+</Example>
+
 ### Threads [#text-thread-info]
 
 `text.thread.info`
@@ -208,6 +732,45 @@ thread the selected area type (and closed paths, which become frames) in stackin
 ```
 
 → [[id…]] every thread in order
+
+<Example title="List the threads">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two text frames side by side, the left one overfull
+s.ex("file.new", width=320, height=200)
+left = s.ex(
+    "text.create",
+    x=30,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+right = s.ex(
+    "text.create",
+    x=170,
+    y=40,
+    text="",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[left, right])
+s.ex("text.thread.create")
+s.ex("text.thread.info")
+```
+
+Returns:
+
+```json
+[[2, 3]]
+```
+
+</Example>
 
 ### Release Selection [#text-thread-releaseSelection]
 
@@ -219,6 +782,42 @@ thread the selected area type (and closed paths, which become frames) in stackin
 
 take the selected frames out of their threads (the story re-flows through the rest)
 
+<Example title="Take a frame out of its thread">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two text frames side by side, the left one overfull
+s.ex("file.new", width=320, height=200)
+left = s.ex(
+    "text.create",
+    x=30,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+right = s.ex(
+    "text.create",
+    x=170,
+    y=40,
+    text="",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[left, right])
+s.ex("text.thread.create")
+s.ex("select.set", ids=[right])
+s.ex("text.thread.releaseSelection")
+```
+
+<Shot name="ref/text-thread-releaseSelection" small alt="The result of text.thread.releaseSelection" />
+
+</Example>
+
 ### Remove Threading [#text-thread-remove]
 
 `text.thread.remove` · <Click><Ui kind="menu">Type</Ui><Ui kind="menu">Threaded Text</Ui><Ui>Remove Threading</Ui></Click>
@@ -228,3 +827,38 @@ take the selected frames out of their threads (the story re-flows through the re
 ```
 
 break the selected frames' threads; each frame keeps the text it shows
+
+<Example title="Break a thread, keeping the text in place">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two text frames side by side, the left one overfull
+s.ex("file.new", width=320, height=200)
+left = s.ex(
+    "text.create",
+    x=30,
+    y=40,
+    text="Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size. Splinx sets type along a path, in frames and in columns. Text flows from one frame to the next and reflows when a frame changes size.",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+right = s.ex(
+    "text.create",
+    x=170,
+    y=40,
+    text="",
+    size=12,
+    area=dict(width=120, height=120),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[left, right])
+s.ex("text.thread.create")
+s.ex("text.thread.remove")
+```
+
+<Shot name="ref/text-thread-remove" small alt="The result of text.thread.remove" />
+
+</Example>

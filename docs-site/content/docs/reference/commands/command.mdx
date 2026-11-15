@@ -14,3 +14,29 @@ description: "The command.* commands: what each takes and returns, where it is i
 ```
 
 run several commands as ONE undo step (one in each document they edit: steps may open, switch, close or revert documents); stops at the first error and rolls everything back, documents included
+
+<Example title="Draw and colour a badge in one undo step">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "command.batch",
+    label="Badge",
+    commands=[dict(command="shape.ellipse", params=dict(x=110, y=50, width=100, height=100)), dict(command="paint.setFill", params=dict(color="#3B5BDB")), dict(command="shape.star", params=dict(cx=160, cy=102, radius1=36, radius2=15, points=5)), dict(command="paint.setFill", params=dict(color="#FFFFFF"))],
+)
+```
+
+<Shot name="ref/command-batch" small alt="The result of command.batch" />
+
+Returns:
+
+```json
+{"results": [{"id": 2}, null, {"id": 3}, null]}
+```
+
+</Example>

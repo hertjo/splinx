@@ -15,6 +15,38 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 
 → \{count\}
 
+<Example title="Centre the paragraphs of a frame">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+```
+
+<Shot name="ref/paraStyle-apply" small alt="The result of paraStyle.apply" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Delete Paragraph Style [#paraStyle-delete]
 
 `paraStyle.delete`
@@ -24,6 +56,33 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 ```
 
 (text keeps its look)
+
+<Example title="Delete a style, keeping the look">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+s.ex("paraStyle.delete", name="Centered")
+```
+
+<Shot name="ref/paraStyle-delete" small alt="The result of paraStyle.delete" />
+
+</Example>
 
 ### Duplicate Paragraph Style [#paraStyle-duplicate]
 
@@ -35,6 +94,36 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 
 → \{name\}
 
+<Example title="Copy a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.duplicate", name="Centered")
+```
+
+Returns:
+
+```json
+{"name": "Centered copy"}
+```
+
+</Example>
+
 ### Paragraph Styles [#paraStyle-list]
 
 `paraStyle.list`
@@ -44,6 +133,37 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 ```
 
 → \{styles: [\{name, attrs, uses\}]\}
+
+<Example title="The paragraph styles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+s.ex("paraStyle.list")
+```
+
+Returns:
+
+```json
+{"styles": [{"name": "[Normal Paragraph Style]", "attrs": {}, "uses": 0}, {"name": "Centered", "attrs": {"justify": "Center", "space_after": 8.0}, "uses": 1}]}
+```
+
+</Example>
 
 ### New Paragraph Style [#paraStyle-new]
 
@@ -55,6 +175,38 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 
 (default attrs: the selected text's) → \{name\}
 
+<Example title="A centred style with space after">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+```
+
+<Shot name="ref/paraStyle-new" small alt="The result of paraStyle.new" />
+
+Returns:
+
+```json
+{"name": "Centered"}
+```
+
+</Example>
+
 ### Redefine Paragraph Style [#paraStyle-redefine]
 
 `paraStyle.redefine`
@@ -65,6 +217,34 @@ description: "The paraStyle.* commands: what each takes and returns, where it is
 
 from the selected text; users keep their overrides
 
+<Example title="Update a style from a paragraph">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+s.ex("text.setFormat", ids=[story], spaceAfter=14)
+s.ex("paraStyle.redefine", name="Centered", id=story, start=0)
+```
+
+<Shot name="ref/paraStyle-redefine" small alt="The result of paraStyle.redefine" />
+
+</Example>
+
 ### Rename Paragraph Style [#paraStyle-rename]
 
 `paraStyle.rename`
@@ -72,6 +252,30 @@ from the selected text; users keep their overrides
 ```text
 {name, to}
 ```
+
+<Example title="Rename a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.rename", name="Centered", to="Body centred")
+```
+
+</Example>
 
 ### Paragraph Style Options [#paraStyle-setAttrs]
 
@@ -82,3 +286,30 @@ from the selected text; users keep their overrides
 ```
 
 replace the style's attributes; users keep their overrides
+
+<Example title="Right-align every paragraph that uses a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a frame of three paragraphs
+s.ex("file.new", width=320, height=200)
+story = s.ex(
+    "text.create",
+    x=30,
+    y=30,
+    size=14,
+    area=dict(width=260, height=150),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
+s.ex("paraStyle.apply", name="Centered", ids=[story])
+s.ex("paraStyle.setAttrs", name="Centered", attrs=dict(justify="Right", space_after=8))
+```
+
+<Shot name="ref/paraStyle-setAttrs" small alt="The result of paraStyle.setAttrs" />
+
+</Example>

@@ -15,6 +15,40 @@ description: "The transparency.* commands: what each takes and returns, where it
 
 keep the mask but stop applying it
 
+<Example title="Stop applying the mask">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.disableOpacityMask", id=masked)
+```
+
+<Shot name="ref/transparency-disableOpacityMask" small alt="The result of transparency.disableOpacityMask" />
+
+</Example>
+
 ### Edit Opacity Mask [#transparency-editOpacityMask]
 
 `transparency.editOpacityMask`
@@ -25,6 +59,44 @@ keep the mask but stop applying it
 
 edit the mask art of `id` (default: the first selected object with a mask) in place, as clicking the mask thumbnail in the Transparency panel does → \{layer\}
 
+<Example title="Edit the mask art in place">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.editOpacityMask", id=masked)
+```
+
+Returns:
+
+```json
+{"layer": 4}
+```
+
+</Example>
+
 ### Enable Opacity Mask [#transparency-enableOpacityMask]
 
 `transparency.enableOpacityMask`
@@ -32,6 +104,41 @@ edit the mask art of `id` (default: the first selected object with a mask) in pl
 ```text
 {id?|ids?}
 ```
+
+<Example title="Apply a disabled mask again">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.disableOpacityMask", id=masked)
+s.ex("transparency.enableOpacityMask", id=masked)
+```
+
+<Shot name="ref/transparency-enableOpacityMask" small alt="The result of transparency.enableOpacityMask" />
+
+</Example>
 
 ### Transparency Info [#transparency-info]
 
@@ -43,6 +150,44 @@ edit the mask art of `id` (default: the first selected object with a mask) in pl
 
 → \{ids, opacity: 0..100, blend, isolate, knockout: "on"|"off"|"neutral", knockoutShape, editingMask, pageIsolatedBlending, pageKnockoutGroup\} the Transparency panel's values for `ids`, the selection, or the object whose mask is being edited. A value is null where those objects differ (or there are none); editingMask is the id of the object whose mask is being edited, or null; the page values are the document's
 
+<Example title="The Transparency panel's values">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a sky circle overlapping a blue rectangle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=140,
+    y=60,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.set", ids=[circle], opacity=70, blend="multiply")
+s.ex("transparency.info", id=circle)
+```
+
+Returns:
+
+```json
+{"ids": [3], "opacity": 70.0, "blend": "Multiply", "isolate": false, "knockout": "neutral", "knockoutShape": false, "editingMask": null, "pageIsolatedBlending": false, "pageKnockoutGroup": false}
+```
+
+</Example>
+
 ### Link Opacity Mask [#transparency-linkOpacityMask]
 
 `transparency.linkOpacityMask`
@@ -50,6 +195,39 @@ edit the mask art of `id` (default: the first selected object with a mask) in pl
 ```text
 {id?|ids?}
 ```
+
+<Example title="Link the mask again">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.unlinkOpacityMask", id=masked)
+s.ex("transparency.linkOpacityMask", id=masked)
+```
+
+</Example>
 
 ### Make Opacity Mask [#transparency-makeOpacityMask]
 
@@ -61,6 +239,44 @@ edit the mask art of `id` (default: the first selected object with a mask) in pl
 
 the topmost of the selected objects (or of `ids`) becomes the mask of the others (grouped if several). One object gets an empty mask and enters mask editing: draw the mask, then transparency.stopEditingOpacityMask → \{id, editing\}
 
+<Example title="A white circle masks the rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+s.ex("transparency.makeOpacityMask", ids=[rect, mask])
+```
+
+<Shot name="ref/transparency-makeOpacityMask" small alt="The result of transparency.makeOpacityMask" />
+
+Returns:
+
+```json
+{"id": 2, "editing": false}
+```
+
+</Example>
+
 ### Opacity Mask Info [#transparency-opacityMaskInfo]
 
 `transparency.opacityMaskInfo`
@@ -70,6 +286,44 @@ the topmost of the selected objects (or of `ids`) becomes the mask of the others
 ```
 
 → [\{id, clip, invert, disabled, linked, art\}] the opacity masks of `ids`, the selection, or the object whose mask is being edited
+
+<Example title="The options of a mask">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.opacityMaskInfo", id=masked)
+```
+
+Returns:
+
+```json
+[{"id": 2, "clip": true, "invert": false, "disabled": false, "linked": true, "art": 3}]
+```
+
+</Example>
 
 ### Release Opacity Mask [#transparency-releaseOpacityMask]
 
@@ -81,6 +335,40 @@ the topmost of the selected objects (or of `ids`) becomes the mask of the others
 
 put the mask art back above each masked object (default: the selection, or the object whose mask is being edited, which leaves mask editing)
 
+<Example title="Release the mask back to art">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.releaseOpacityMask", id=masked)
+```
+
+<Shot name="ref/transparency-releaseOpacityMask" small alt="The result of transparency.releaseOpacityMask" />
+
+</Example>
+
 ### Transparency [#transparency-set]
 
 `transparency.set`
@@ -90,6 +378,39 @@ put the mask art back above each masked object (default: the selection, or the o
 ```
 
 for `ids`, the selection, or the object whose opacity mask is being edited; opacity and blend go to the targeted fill/stroke item (omitted: the Appearance panel's active item, else the objects)
+
+<Example title="Multiply the circle at 70% opacity">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a sky circle overlapping a blue rectangle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=70,
+    y=40,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=140,
+    y=60,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.set", ids=[circle], opacity=70, blend="multiply")
+```
+
+<Shot name="ref/transparency-set" small alt="The result of transparency.set" />
+
+</Example>
 
 ### Opacity Mask Options [#transparency-setOpacityMask]
 
@@ -101,6 +422,40 @@ for `ids`, the selection, or the object whose opacity mask is being edited; opac
 
 change the opacity masks of `ids`, the selection, or the object whose mask is being edited
 
+<Example title="Invert the mask">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.setOpacityMask", id=masked, invert=True)
+```
+
+<Shot name="ref/transparency-setOpacityMask" small alt="The result of transparency.setOpacityMask" />
+
+</Example>
+
 ### Stop Editing Opacity Mask [#transparency-stopEditingOpacityMask]
 
 `transparency.stopEditingOpacityMask`
@@ -110,6 +465,45 @@ change the opacity masks of `ids`, the selection, or the object whose mask is be
 ```
 
 leave mask editing (the object thumbnail) → \{id\}
+
+<Example title="Leave mask editing">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.editOpacityMask", id=masked)
+s.ex("transparency.stopEditingOpacityMask")
+```
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
 
 ### New Opacity Masks Are Clipping [#transparency-toggleNewMasksClipping]
 
@@ -121,6 +515,26 @@ leave mask editing (the object thumbnail) → \{id\}
 
 → \{value\}
 
+<Example title="New masks don't clip">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("transparency.toggleNewMasksClipping", value=False)
+```
+
+Returns:
+
+```json
+{"value": false}
+```
+
+</Example>
+
 ### New Opacity Masks Are Inverted [#transparency-toggleNewMasksInverted]
 
 `transparency.toggleNewMasksInverted`
@@ -130,6 +544,26 @@ leave mask editing (the object thumbnail) → \{id\}
 ```
 
 → \{value\}
+
+<Example title="New masks are inverted">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("transparency.toggleNewMasksInverted", value=True)
+```
+
+Returns:
+
+```json
+{"value": true}
+```
+
+</Example>
 
 ### Page Isolated Blending [#transparency-togglePageIsolatedBlending]
 
@@ -141,6 +575,26 @@ leave mask editing (the object thumbnail) → \{id\}
 
 make the page an isolated group (default: toggle): blend modes of top-level objects don't blend with what lies under the page; saved with the document and written to PDF → \{value\}
 
+<Example title="Isolate the page's blending">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("transparency.togglePageIsolatedBlending", value=True)
+```
+
+Returns:
+
+```json
+{"value": true}
+```
+
+</Example>
+
 ### Page Knockout Group [#transparency-togglePageKnockoutGroup]
 
 `transparency.togglePageKnockoutGroup`
@@ -150,6 +604,26 @@ make the page an isolated group (default: toggle): blend modes of top-level obje
 ```
 
 make the page a knockout group (default: toggle): its layers (the contents of neutral layers) hide what they cover instead of showing it through their transparency; saved with the document and written to PDF → \{value\}
+
+<Example title="Make the page a knockout group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("transparency.togglePageKnockoutGroup", value=True)
+```
+
+Returns:
+
+```json
+{"value": true}
+```
+
+</Example>
 
 ### Unlink Opacity Mask [#transparency-unlinkOpacityMask]
 
@@ -161,6 +635,38 @@ make the page a knockout group (default: toggle): its layers (the contents of ne
 
 the object moves without its mask
 
+<Example title="Unlink the mask from its object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.unlinkOpacityMask", id=masked)
+```
+
+</Example>
+
 ### View Opacity Mask [#transparency-viewOpacityMask]
 
 `transparency.viewOpacityMask`
@@ -170,3 +676,43 @@ the object moves without its mask
 ```
 
 show only the opacity mask of `id` (default: the object whose mask is edited, else the first selected object with a mask) on the canvas, as greyscale coverage, and edit it, as Alt-clicking the mask thumbnail does; off shows the artwork again (still editing) → \{on, id\}
+
+<Example title="Show only the mask">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a white circle as its opacity mask
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=40,
+    width=200,
+    height=120,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+mask = s.ex(
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#FFFFFF", stroke=None),
+)["id"]
+masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("transparency.viewOpacityMask", on=True, id=masked)
+```
+
+<Shot name="ref/transparency-viewOpacityMask" small alt="The result of transparency.viewOpacityMask" />
+
+Returns:
+
+```json
+{"on": true, "id": 2}
+```
+
+</Example>

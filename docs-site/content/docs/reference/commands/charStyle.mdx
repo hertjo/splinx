@@ -15,6 +15,31 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 
 → \{count\}
 
+<Example title="Style one word">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+```
+
+<Shot name="ref/charStyle-apply" small alt="The result of charStyle.apply" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
+
 ### Delete Character Style [#charStyle-delete]
 
 `charStyle.delete`
@@ -24,6 +49,26 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 ```
 
 (text keeps its look)
+
+<Example title="Delete a style, keeping the look">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+s.ex("charStyle.delete", name="Emphasis")
+```
+
+<Shot name="ref/charStyle-delete" small alt="The result of charStyle.delete" />
+
+</Example>
 
 ### Duplicate Character Style [#charStyle-duplicate]
 
@@ -35,6 +80,29 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 
 → \{name\}
 
+<Example title="Copy a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.duplicate", name="Emphasis")
+```
+
+Returns:
+
+```json
+{"name": "Emphasis copy"}
+```
+
+</Example>
+
 ### Character Styles [#charStyle-list]
 
 `charStyle.list`
@@ -44,6 +112,30 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 ```
 
 → \{styles: [\{name, attrs, uses\}]\}
+
+<Example title="The character styles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+s.ex("charStyle.list")
+```
+
+Returns:
+
+```json
+{"styles": [{"name": "[Normal Character Style]", "attrs": {}, "uses": 1}, {"name": "Emphasis", "attrs": {"size": 40.0, "all_caps": true}, "uses": 1}]}
+```
+
+</Example>
 
 ### New Character Style [#charStyle-new]
 
@@ -55,6 +147,31 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 
 (default attrs: the selected text's) → \{name\}
 
+<Example title="A style made from its attributes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+```
+
+<Shot name="ref/charStyle-new" small alt="The result of charStyle.new" />
+
+Returns:
+
+```json
+{"name": "Emphasis"}
+```
+
+</Example>
+
 ### Redefine Character Style [#charStyle-redefine]
 
 `charStyle.redefine`
@@ -65,6 +182,27 @@ description: "The charStyle.* commands: what each takes and returns, where it is
 
 from the selected text; users keep their overrides
 
+<Example title="Update a style from styled text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+s.ex("text.setRangeStyle", id=line, start=8, end=13, tracking=100)
+s.ex("charStyle.redefine", name="Emphasis", id=line, start=8)
+```
+
+<Shot name="ref/charStyle-redefine" small alt="The result of charStyle.redefine" />
+
+</Example>
+
 ### Rename Character Style [#charStyle-rename]
 
 `charStyle.rename`
@@ -72,6 +210,23 @@ from the selected text; users keep their overrides
 ```text
 {name, to}
 ```
+
+<Example title="Rename a style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.rename", name="Emphasis", to="Highlight")
+```
+
+</Example>
 
 ### Character Style Options [#charStyle-setAttrs]
 
@@ -82,3 +237,27 @@ from the selected text; users keep their overrides
 ```
 
 replace the style's attributes; users keep their overrides
+
+<Example title="Change a style everywhere it is used">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the line “Ship it today” in 32 pt
+s.ex("file.new", width=320, height=200)
+line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
+s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+s.ex(
+    "charStyle.setAttrs",
+    name="Emphasis",
+    attrs=dict(size=40, all_caps=False, tracking=150),
+)
+```
+
+<Shot name="ref/charStyle-setAttrs" small alt="The result of charStyle.setAttrs" />
+
+</Example>

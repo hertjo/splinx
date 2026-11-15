@@ -15,6 +15,48 @@ description: "The imageTrace.* commands: what each takes and returns, where it i
 
 keep only the traced paths (drop the source image) → \{ids\}
 
+<Example title="Keep only the traced paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a coarse 24 ppi image of a rectangle and a circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+img = s.ex("object.rasterize", ppi=24, background="white")["id"]
+s.ex("select.set", ids=[])
+
+trace = s.ex("imageTrace.make", id=img, preset="Logo")["id"]
+s.ex("imageTrace.expand", id=trace)
+```
+
+<Shot name="ref/imageTrace-expand" small alt="The result of imageTrace.expand" />
+
+Returns:
+
+```json
+{"ids": [12]}
+```
+
+</Example>
+
 ### Make [#imageTrace-make]
 
 `imageTrace.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Image Trace</Ui><Ui>Make…</Ui></Click>
@@ -25,11 +67,93 @@ keep only the traced paths (drop the source image) → \{ids\}
 
 → \{id, paths, anchors, colors\}. Abutting shapes share their edges exactly (no gaps or overlaps). Presets for flat artwork: "Logo"; for drawings photographed on a board or paper: "Whiteboard and Scan"
 
+<Example title="Trace an image in four colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a coarse 24 ppi image of a rectangle and a circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+img = s.ex("object.rasterize", ppi=24, background="white")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("imageTrace.make", id=img, params=dict(mode="color", colors=4))
+```
+
+<Shot name="ref/imageTrace-make" small alt="The result of imageTrace.make" />
+
+Returns:
+
+```json
+{"id": 10, "paths": 5, "anchors": 24, "colors": 3}
+```
+
+</Example>
+
 ### Make and Expand [#imageTrace-makeAndExpand]
 
 `imageTrace.makeAndExpand` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Image Trace</Ui><Ui>Make and Expand…</Ui></Click>
 
 same as imageTrace.make, then expand → \{id, paths, anchors, colors\}
+
+<Example title="Trace an image and keep the paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a coarse 24 ppi image of a rectangle and a circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+img = s.ex("object.rasterize", ppi=24, background="white")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("imageTrace.makeAndExpand", id=img, params=dict(mode="color", colors=4))
+```
+
+<Shot name="ref/imageTrace-makeAndExpand" small alt="The result of imageTrace.makeAndExpand" />
+
+Returns:
+
+```json
+{"id": 10, "paths": 5, "anchors": 24, "colors": 3}
+```
+
+</Example>
 
 ### Image Trace Presets [#imageTrace-presets]
 
@@ -41,6 +165,26 @@ same as imageTrace.make, then expand → \{id, paths, anchors, colors\}
 
 → \{presets: [\{name, params\}]\}
 
+<Example title="The tracing presets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("imageTrace.presets")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "Default", "params": {"mode": "blackAndWhite", "threshold": 128, "colors": 6, "paths": 50.0, "corners": 75.0, "noise": 25, "method": "abutting", "palette": "limited", "layerDifference": 0.0, "ignoreWhite": false, "snapCurvesToLines": false, "removeBackground": false}}, {"name": "High Fidelity Photo", "params": {"mode": "color", "threshold": 128, "colors": 64, "paths": 90.0, "corners": 25.0, "noise": 4, "method": "overlapping", "palette": "limited", "layerDifference": 0.0, "ignoreWhite": false, "snapCurvesToLines": false, "removeBackground": false}}, {"name": "Low Fidelity …
+```
+
+</Example>
+
 ### Release [#imageTrace-release]
 
 `imageTrace.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Image Trace</Ui><Ui>Release</Ui></Click>
@@ -50,3 +194,45 @@ same as imageTrace.make, then expand → \{id, paths, anchors, colors\}
 ```
 
 put the source image back in place of Image Trace groups → \{ids\}
+
+<Example title="Put the source image back">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a coarse 24 ppi image of a rectangle and a circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex(
+    "shape.rectangle",
+    x=60,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect, circle])
+img = s.ex("object.rasterize", ppi=24, background="white")["id"]
+s.ex("select.set", ids=[])
+
+trace = s.ex("imageTrace.make", id=img, params=dict(mode="color", colors=4))["id"]
+s.ex("imageTrace.release", id=trace)
+```
+
+<Shot name="ref/imageTrace-release" small alt="The result of imageTrace.release" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>

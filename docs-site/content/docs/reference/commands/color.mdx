@@ -15,6 +15,26 @@ description: "The color.* commands: what each takes and returns, where it is in 
 
 → \{model, values, hex, lab: [L,a,b], outOfGamut, deltaE\}
 
+<Example title="An RGB colour in CMYK">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("color.convert", color="#1EAAF3", to="cmyk")
+```
+
+Returns:
+
+```json
+{"model": "cmyk", "values": [0.6747747659683228, 0.12095153331756592, 0.0, 0.0], "hex": "#1eaaf3", "lab": [65.387939453125, -16.316801071166992, -47.116600036621094], "outOfGamut": true, "deltaE": 2.9474096298217773}
+```
+
+</Example>
+
 ### Gamut Warning [#color-gamutCheck]
 
 `color.gamutCheck`
@@ -25,6 +45,26 @@ description: "The color.* commands: what each takes and returns, where it is in 
 
 colours that can't be printed in the working CMYK (selection, or the whole document when nothing is selected) → \{checked, outOfGamut: [\{hex, deltaE, count\}]\}
 
+<Example title="Colours that can't be printed">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("color.gamutCheck", colors=["#00FF00", "#3B5BDB", "#F08C00"])
+```
+
+Returns:
+
+```json
+{"checked": 3, "outOfGamut": [{"hex": "#00ff00", "deltaE": 19.205482482910156, "count": 1}, {"hex": "#3b5bdb", "deltaE": 11.873770713806152, "count": 1}]}
+```
+
+</Example>
+
 ### Color Guide [#color-harmony]
 
 `color.harmony`
@@ -34,6 +74,26 @@ colours that can't be printed in the working CMYK (selection, or the whole docum
 ```
 
 the Color Guide for a base colour → \{rule, colors: ["#rrggbb", the base first], grid: [per colour, 2·steps+1 variations from shades/cool/muted to tints/warm/vivid with the colour itself in the centre]\}
+
+<Example title="A triad from a blue">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("color.harmony", color="#3B5BDB", rule="triad", steps=2)
+```
+
+Returns:
+
+```json
+{"rule": "triad", "colors": ["#3b5bdb", "#db3b5b", "#5bdb3b"], "grid": [["#1e2e6e", "#2c44a4", "#3b5bdb", "#6c84e4", "#9daded"], ["#6e1d2d", "#a42c44", "#db3b5b", "#e46c84", "#ed9dad"], ["#2e6e1d", "#44a42c", "#5bdb3b", "#84e46c", "#aded9d"]]}
+```
+
+</Example>
 
 ### Load Color Profile… [#color-loadProfile]
 
@@ -54,3 +114,24 @@ register an ICC profile (native only) → \{name, kind\}
 ```
 
 → \{on, plates: [\{name, spot, visible, rgb\}]\}
+
+<Example title="The separation plates">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("swatch.new", name="Brand spot", color=dict(c=90, m=60, y=0, k=0), spot=True)
+s.ex("color.plates")
+```
+
+Returns:
+
+```json
+{"on": false, "plates": [{"name": "Cyan", "spot": false, "visible": true, "rgb": [0.0, 0.6452921032905579, 0.9461889863014221]}, {"name": "Magenta", "spot": false, "visible": true, "rgb": [0.9221689701080322, 0.04168621450662613, 0.5343440175056458]}, {"name": "Yellow", "spot": false, "visible": true, "rgb": [1.0, 0.9533849358558655, 0.0]}, {"name": "Black", "spot": false, "visible": true, "rgb": [0.20355457067489624, 0.1987244188785553, 0.20198404788970947]}, {"name": "Brand spot", "spot": true, "visible": true, "rgb": [0.11644645780324936, 0.36208730936050415, 0.663262128829956]}]}
+```
+
+</Example>

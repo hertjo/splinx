@@ -15,6 +15,45 @@ description: "The shapeBuilder.* commands: what each takes and returns, where it
 
 → \{ids, merged, regions\}
 
+<Example title="Merge the left circle with the overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("shapeBuilder.merge", ids=[a, b], points=[[90, 95], [160, 95]], fill="#1EAAF3")
+```
+
+<Shot name="ref/shapeBuilder-merge" small alt="The result of shapeBuilder.merge" />
+
+Returns:
+
+```json
+{"ids": [4, 5], "merged": 4, "regions": 2}
+```
+
+</Example>
+
 ### Shape Builder Regions [#shapeBuilder-regions]
 
 `shapeBuilder.regions`
@@ -24,3 +63,40 @@ description: "The shapeBuilder.* commands: what each takes and returns, where it
 ```
 
 → \{regions: [\{bounds: [x0,y0,x1,y1], area, sources: [id…]\}]\} faces of the planar arrangement
+
+<Example title="The regions two circles make">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("shapeBuilder.regions", ids=[a, b])
+```
+
+Returns:
+
+```json
+{"regions": [{"bounds": [160.00000000003175, 30.0, 260.0, 160.0], "area": 8640.51092831562, "sources": [3]}, {"bounds": [60.0, 30.0, 160.00000000003175, 160.0], "area": 8640.510928318712, "sources": [2]}, {"bounds": [130.0, 40.21817912506306, 190.0, 149.78182087493695], "area": 4636.434677155032, "sources": [2, 3]}]}
+```
+
+</Example>

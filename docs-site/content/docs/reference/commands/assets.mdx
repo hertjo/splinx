@@ -15,6 +15,31 @@ description: "The assets.* commands: what each takes and returns, where it is in
 
 collect art as assets for Window › Asset Export and Export for Screens' Assets tab, named after the object (else Asset 1, Asset 2…); art already collected as such an asset keeps it → \{assets: [asset id…] (in order), added: n\}. Assets follow their art: moving it moves the crop, deleting it removes it from the asset
 
+<Example title="Collect both shapes as assets">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("assets.add", ids=[rect, circle])
+```
+
+Returns:
+
+```json
+{"assets": [4, 5], "added": 2}
+```
+
+</Example>
+
 ### Export Assets [#assets-export]
 
 `assets.export`
@@ -24,6 +49,37 @@ collect art as assets for Window › Asset Export and Export for Screens' Assets
 ```
 
 each asset's art alone, cropped to it, in every format row: document.exportForScreens \{assets\} at the document's export settings (document.exportSettings) under the ones given → what document.exportForScreens returns (no folder: the files, or one zip, as dataBase64). Leaves the remembered settings as they are (assets.settings.set changes them)
+
+<Example title="Export every asset as PNG at 2x">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("assets.add", ids=[rect, circle])
+s.ex(
+    "assets.export",
+    folder="/tmp",
+    prefix="sx-docs-",
+    formats=[dict(format="png", scale=2)],
+)
+```
+
+Returns:
+
+```json
+{"files": ["/tmp/sx-docs-Asset-1@2x.png", "/tmp/sx-docs-Asset-2@2x.png"]}
+```
+
+</Example>
 
 ### Assets [#assets-list]
 
@@ -35,6 +91,32 @@ each asset's art alone, cropped to it, in every format row: document.exportForSc
 
 → \{assets: [\{id, name, nodes: [id…], bounds: [x, y, width, height] | null (the crop: the visual bounds of its art)\}]\} the Asset Export panel's assets, in order
 
+<Example title="The assets in the panel">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("assets.add", ids=[rect, circle])
+s.ex("assets.list")
+```
+
+Returns:
+
+```json
+{"assets": [{"id": 4, "name": "Asset 1", "nodes": [2], "bounds": [39.5, 49.5, 101.0, 71.0]}, {"id": 5, "name": "Asset 2", "nodes": [3], "bounds": [179.5, 49.5, 81.0, 81.0]}]}
+```
+
+</Example>
+
 ### Remove Asset [#assets-remove]
 
 `assets.remove`
@@ -44,6 +126,32 @@ each asset's art alone, cropped to it, in every format row: document.exportForSc
 ```
 
 take assets out of the Asset Export panel (their art stays) → \{removed: n\}
+
+<Example title="Take an asset out of the panel">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+added = s.ex("assets.add", ids=[rect, circle])["assets"]
+s.ex("assets.remove", assets=added)
+```
+
+Returns:
+
+```json
+{"removed": 2}
+```
+
+</Example>
 
 ### Rename Asset [#assets-rename]
 
@@ -55,6 +163,26 @@ take assets out of the Asset Export panel (their art stays) → \{removed: n\}
 
 rename an asset (its files' names)
 
+<Example title="Name an asset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("assets.add", ids=[circle])
+s.ex("assets.rename", asset=4, name="logo-circle")
+```
+
+</Example>
+
 ### Asset Export Settings [#assets-settings-set]
 
 `assets.settings.set`
@@ -64,3 +192,28 @@ rename an asset (its files' names)
 ```
 
 change the export settings the Asset Export panel and Export for Screens share (document.exportSettings; the values of document.exportForScreens; null removes one): formats replace a preset, a preset replaces the formats → \{settings\}. Not an undo step
+
+<Example title="Export assets at 1x, 2x and 3x">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("assets.settings.set", preset="mobile")
+```
+
+Returns:
+
+```json
+{"settings": {"preset": "mobile"}}
+```
+
+</Example>

@@ -15,6 +15,72 @@ description: "The recolor.* commands: what each takes and returns, where it is i
 
 recolour the selection (gradients, text, meshes, image pixels and pattern tiles included; each new colour keeps the model of the one it replaces) and the group, as one undo step → \{changed\}
 
+<Example title="Swap the blues for greens">
+
+```python
+from splinx import Session
+
+s = Session()
+# five selected circles: two blues, a light blue, amber and orange
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=20,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=80,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=140,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#4DABF7", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=200,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=260,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("select.all")
+
+s.ex(
+    "recolor.apply",
+    map={"#3b5bdb": "#2B8A3E", "#1eaaf3": "#40C057", "#4dabf7": "#8CE99A"},
+)
+```
+
+<Shot name="ref/recolor-apply" small alt="The result of recolor.apply" />
+
+Returns:
+
+```json
+{"changed": 3}
+```
+
+</Example>
+
 ### Artwork Colors [#recolor-colors]
 
 `recolor.colors`
@@ -24,6 +90,67 @@ recolour the selection (gradients, text, meshes, image pixels and pattern tiles 
 ```
 
 → \{colors: [\{key: colour identity ("rgb 255 0 0", "cmyk 0 100 100 0", "gray 40", "lab 55 60 -40"), hex, count, swatch?: the global swatch it is linked to\}]\} unique colours used by the selection (fills, strokes, gradient stops, text, mesh points and the tiles of pattern fills and strokes), most used first
+
+<Example title="The colours of the selection">
+
+```python
+from splinx import Session
+
+s = Session()
+# five selected circles: two blues, a light blue, amber and orange
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=20,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=80,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=140,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#4DABF7", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=200,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=260,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("select.all")
+
+s.ex("recolor.colors")
+```
+
+Returns:
+
+```json
+{"colors": [{"key": "rgb 30 170 243", "hex": "#1eaaf3", "count": 1}, {"key": "rgb 59 91 219", "hex": "#3b5bdb", "count": 1}, {"key": "rgb 77 171 247", "hex": "#4dabf7", "count": 1}, {"key": "rgb 232 89 12", "hex": "#e8590c", "count": 1}, {"key": "rgb 250 176 5", "hex": "#fab005", "count": 1}]}
+```
+
+</Example>
 
 ### Randomize Colors [#recolor-randomize]
 
@@ -35,6 +162,74 @@ recolour the selection (gradients, text, meshes, image pixels and pattern tiles 
 
 → \{map: the rows with their new colours as keys\}
 
+<Example title="Shuffle the colours, then apply them">
+
+```python
+from splinx import Session
+
+s = Session()
+# five selected circles: two blues, a light blue, amber and orange
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=20,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=80,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=140,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#4DABF7", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=200,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=260,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("select.all")
+
+shuffled = s.ex(
+    "recolor.randomize",
+    map=[dict(from=["#3b5bdb"], to="#3b5bdb"), dict(from=["#1eaaf3"], to="#1eaaf3"), dict(from=["#4dabf7"], to="#4dabf7"), dict(from=["#fab005"], to="#fab005"), dict(from=["#e8590c"], to="#e8590c")],
+    seed=4,
+)["map"]
+s.ex("recolor.apply", map=shuffled)
+```
+
+<Shot name="ref/recolor-randomize" small alt="The result of recolor.randomize" />
+
+Returns:
+
+```json
+{"map": [{"from": ["#3b5bdb"], "to": "rgb 250 176 5"}, {"from": ["#1eaaf3"], "to": "rgb 232 89 12"}, {"from": ["#4dabf7"], "to": "rgb 59 91 219"}, {"from": ["#fab005"], "to": "rgb 77 171 247"}, {"from": ["#e8590c"], "to": "rgb 30 170 243"}]}
+```
+
+</Example>
+
 ### Reduce Colors [#recolor-reduce]
 
 `recolor.reduce`
@@ -44,3 +239,64 @@ recolour the selection (gradients, text, meshes, image pixels and pattern tiles 
 ```
 
 group the selection's colours into rows of similar colours (k-means in Lab, weighted by use) → \{map: [\{from: [keys, the row's colour first], to: key\}], preserved: [keys], method\}
+
+<Example title="Group the colours into two rows">
+
+```python
+from splinx import Session
+
+s = Session()
+# five selected circles: two blues, a light blue, amber and orange
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=20,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=80,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=140,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#4DABF7", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=200,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#FAB005", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=260,
+    y=70,
+    width=50,
+    height=50,
+    appearance=dict(fill="#E8590C", stroke=None),
+)
+s.ex("select.all")
+
+s.ex("recolor.reduce", colors=2)
+```
+
+Returns:
+
+```json
+{"map": [{"from": ["rgb 59 91 219", "rgb 30 170 243", "rgb 77 171 247"], "to": "rgb 59 91 219"}, {"from": ["rgb 232 89 12", "rgb 250 176 5"], "to": "rgb 232 89 12"}], "preserved": [], "method": "scaleTints"}
+```
+
+</Example>

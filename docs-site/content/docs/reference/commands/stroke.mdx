@@ -15,6 +15,31 @@ description: "The stroke.* commands: what each takes and returns, where it is in
 
 Without a stroke item, type takes weight, cap, join, miterLimit and the dash options as its characters' stroke (every run; text.setRangeStyle `strokeOptions` styles a range), and images and symbol instances (also in groups) are left alone. With nothing selected (and no ids) they set up the next object drawn (appearance.newArt; weight always does)
 
+<Example title="A thick dashed stroke with round caps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.rectangle",
+    x=50,
+    y=40,
+    width=220,
+    height=120,
+    radius=16,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)
+s.ex("stroke.set", weight=8, cap="round", join="round", dash=[16, 12], alignDashes=True)
+```
+
+<Shot name="ref/stroke-set" small alt="The result of stroke.set" />
+
+</Example>
+
 ### Stroke Options [#stroke-setAdvanced]
 
 `stroke.setAdvanced`
@@ -24,6 +49,31 @@ Without a stroke item, type takes weight, cap, join, miterLimit and the dash opt
 ```
 
 Stroke panel extras (with nothing selected, all but brush set up the next object drawn)
+
+<Example title="Arrowheads at different scales">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.line",
+    x1=50,
+    y1=100,
+    x2=270,
+    y2=100,
+    appearance=dict(stroke="#3B5BDB", width=4),
+)
+s.ex("stroke.set", startArrow="Circle", endArrow="Arrow")
+s.ex("stroke.setAdvanced", arrowScale=[60, 160])
+```
+
+<Shot name="ref/stroke-setAdvanced" small alt="The result of stroke.setAdvanced" />
+
+</Example>
 
 ### Copy Width Point [#stroke-widthPoint-copy]
 
@@ -35,6 +85,34 @@ Stroke panel extras (with nothing selected, all but brush set up the next object
 
 → \{index\} (Alt-drag with the Width tool). Landing on another point makes a discontinuous point, as a stroke.widthPoint.set move does
 
+<Example title="Copy a width point along the path">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+w = s.ex("stroke.widthPoint.set", id=curve, t=0.2, left=16, right=16)["index"]
+s.ex("stroke.widthPoint.copy", id=curve, index=w, t=0.8)
+```
+
+<Shot name="ref/stroke-widthPoint-copy" small alt="The result of stroke.widthPoint.copy" />
+
+Returns:
+
+```json
+{"index": 2}
+```
+
+</Example>
+
 ### Delete Width Point [#stroke-widthPoint-remove]
 
 `stroke.widthPoint.remove`
@@ -44,6 +122,29 @@ Stroke panel extras (with nothing selected, all but brush set up the next object
 ```
 
 remove width points (removing the last one leaves a uniform stroke)
+
+<Example title="Remove a width point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.widthPoint.set", id=curve, t=0.25, left=16, right=16)
+w = s.ex("stroke.widthPoint.set", id=curve, t=0.75, left=2, right=2)["index"]
+s.ex("stroke.widthPoint.remove", id=curve, index=w)
+```
+
+<Shot name="ref/stroke-widthPoint-remove" small alt="The result of stroke.widthPoint.remove" />
+
+</Example>
 
 ### Width Point [#stroke-widthPoint-set]
 
@@ -55,6 +156,33 @@ remove width points (removing the last one leaves a uniform stroke)
 
 → \{index\}. Without index a point already at t is replaced; a point moved onto another one's t joins it as a discontinuous point (on the side it came from), so the width steps there. Creates a uniform profile first if needed
 
+<Example title="Widen one side at the middle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.widthPoint.set", id=curve, t=0.5, left=18, right=4)
+```
+
+<Shot name="ref/stroke-widthPoint-set" small alt="The result of stroke.widthPoint.set" />
+
+Returns:
+
+```json
+{"index": 1}
+```
+
+</Example>
+
 ### Add to Profiles [#stroke-widthProfile-add]
 
 `stroke.widthProfile.add`
@@ -64,6 +192,34 @@ remove width points (removing the last one leaves a uniform stroke)
 ```
 
 save the selected stroke's variable width to the Profile list (kept with the preferences) under `name` (default "Width Profile N"; unique, not a built-in's) → \{name\}
+
+<Example title="Save a width profile">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.widthProfile.set", points=[[0, 0.2, 0.2], [0.5, 1.5, 1.5], [1, 0.2, 0.2]])
+s.ex("stroke.widthProfile.add", name="Swell")
+```
+
+<Shot name="ref/stroke-widthProfile-add" small alt="The result of stroke.widthProfile.add" />
+
+Returns:
+
+```json
+{"name": "Swell"}
+```
+
+</Example>
 
 ### Delete Profile [#stroke-widthProfile-delete]
 
@@ -75,6 +231,33 @@ save the selected stroke's variable width to the Profile list (kept with the pre
 
 remove a saved profile from the Profile list (default: the selected stroke's); built-in profiles can't be deleted, and strokes keep their widths → \{deleted\}
 
+<Example title="Delete a saved profile">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.widthProfile.set", points=[[0, 0.2, 0.2], [0.5, 1.5, 1.5], [1, 0.2, 0.2]])
+s.ex("stroke.widthProfile.add", name="Swell")
+s.ex("stroke.widthProfile.delete", name="Swell")
+```
+
+Returns:
+
+```json
+{"deleted": "Swell"}
+```
+
+</Example>
+
 ### Width Profiles [#stroke-widthProfile-list]
 
 `stroke.widthProfile.list`
@@ -84,6 +267,32 @@ remove a saved profile from the Profile list (default: the selected stroke's); b
 ```
 
 → \{profiles: [\{id (stroke.set `profile`), label, builtIn, points: [[t, left, right]…]\}], current: the selected stroke's profile id or name (nothing selected: the next object drawn's), "custom" when it isn't listed, null without a stroke\}
+
+<Example title="The width profiles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.set", profile="taperEnd")
+s.ex("stroke.widthProfile.list")
+```
+
+Returns:
+
+```json
+{"profiles": [{"id": "uniform", "label": "Uniform", "builtIn": true, "points": [[0.0, 1.0, 1.0], [1.0, 1.0, 1.0]]}, {"id": "lens", "label": "Lens", "builtIn": true, "points": [[0.0, 0.0, 0.0], [0.5, 1.0, 1.0], [1.0, 0.0, 0.0]]}, {"id": "taperStart", "label": "Taper Start", "builtIn": true, "points": [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]}, {"id": "taperEnd", "label": "Taper End", "builtIn": true, "points": [[0.0, 1.0, 1.0], [1.0, 0.0, 0.0]]}, {"id": "pinch", "label": "Pinch", "builtIn": true, "points": [[0.0, 1.0, 1.0], [0.5, 0.25, 0.25], [1.0, 1.0, 1.0]]}, {"id": "teardrop", "label": "Teardrop",  …
+```
+
+</Example>
 
 ### Reset Profiles [#stroke-widthProfile-reset]
 
@@ -95,6 +304,33 @@ remove a saved profile from the Profile list (default: the selected stroke's); b
 
 remove every saved profile, leaving the built-ins → \{removed: count\}
 
+<Example title="Remove every saved profile">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex("stroke.widthProfile.set", points=[[0, 0.2, 0.2], [0.5, 1.5, 1.5], [1, 0.2, 0.2]])
+s.ex("stroke.widthProfile.add", name="Swell")
+s.ex("stroke.widthProfile.reset")
+```
+
+Returns:
+
+```json
+{"removed": 1}
+```
+
+</Example>
+
 ### Width Profile [#stroke-widthProfile-set]
 
 `stroke.widthProfile.set`
@@ -102,3 +338,27 @@ remove every saved profile, leaving the built-ins → \{removed: count\}
 ```text
 {ids?|id?, points: [[t, left, right]…] (width factors, 1 = the stroke weight) | null = uniform}
 ```
+
+<Example title="A stroke that swells and tapers">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a 14 pt blue curve, selected
+s.ex("file.new", width=320, height=200)
+curve = s.ex(
+    "path.create",
+    d="M 40 120 C 100 40 160 40 160 100 S 220 160 280 80",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=14),
+)["id"]
+
+s.ex(
+    "stroke.widthProfile.set",
+    points=[[0, 0.1, 0.1], [0.3, 1.4, 1.4], [0.7, 0.5, 0.5], [1, 0.05, 0.05]],
+)
+```
+
+<Shot name="ref/stroke-widthProfile-set" small alt="The result of stroke.widthProfile.set" />
+
+</Example>

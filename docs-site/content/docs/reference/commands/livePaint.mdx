@@ -15,6 +15,48 @@ description: "The livePaint.* commands: what each takes and returns, where it is
 
 turn Live Paint groups into plain groups of their painted faces and edges → \{ids\}
 
+<Example title="Expand a Live Paint group into plain shapes">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[a, b])["id"]
+s.ex("livePaint.fill", group=group, point=[90, 95], color="#DDEFFA")
+s.ex("livePaint.fill", group=group, point=[160, 95], color="#1EAAF3")
+s.ex("livePaint.expand", id=group)
+```
+
+<Shot name="ref/livePaint-expand" small alt="The result of livePaint.expand" />
+
+Returns:
+
+```json
+{"ids": [12]}
+```
+
+</Example>
+
 ### Live Paint Bucket [#livePaint-fill]
 
 `livePaint.fill`
@@ -24,6 +66,45 @@ turn Live Paint groups into plain groups of their painted faces and edges → \{
 ```
 
 fill the face containing point → \{group, face\}
+
+<Example title="Fill the face where two circles overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("livePaint.fill", ids=[a, b], point=[160, 95], color="#1EAAF3")
+```
+
+<Shot name="ref/livePaint-fill" small alt="The result of livePaint.fill" />
+
+Returns:
+
+```json
+{"group": 12, "face": 7}
+```
+
+</Example>
 
 ### Live Paint Info [#livePaint-info]
 
@@ -35,6 +116,44 @@ fill the face containing point → \{group, face\}
 
 → \{faces: [\{id, fill, bounds\}], edges: [\{id, stroke, width\}], sources\}
 
+<Example title="The faces and edges of a Live Paint group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[a, b])["id"]
+s.ex("livePaint.info", group=group)
+```
+
+Returns:
+
+```json
+{"faces": [{"id": 5, "fill": "None", "bounds": [60.0, 30.0, 160.0000000000444, 160.0]}, {"id": 6, "fill": "None", "bounds": [160.0000000000403, 29.999999999999996, 260.0, 160.0]}, {"id": 7, "fill": "None", "bounds": [130.0, 40.21817912506851, 190.0, 149.78182087493153]}], "edges": [{"id": 8, "stroke": "#3b5bdb", "width": 2.0}, {"id": 9, "stroke": "#3b5bdb", "width": 2.0}, {"id": 10, "stroke": "#3b5bdb", "width": 2.0}, {"id": 11, "stroke": "#3b5bdb", "width": 2.0}], "sources": 2}
+```
+
+</Example>
+
 ### Make [#livePaint-make]
 
 `livePaint.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Live Paint</Ui><Ui>Make</Ui></Click> · <Kbd>{"⌘⌥X"}</Kbd>
@@ -44,6 +163,47 @@ fill the face containing point → \{group, face\}
 ```
 
 build a Live Paint group from the selected paths → \{id, faces, edges\}
+
+<Example title="Make a Live Paint group and fill the overlap">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[a, b])
+group = s.ex("livePaint.make")["id"]
+s.ex("livePaint.fill", group=group, point=[160, 95], color="#1EAAF3")
+```
+
+<Shot name="ref/livePaint-make" small alt="The result of livePaint.make" />
+
+Returns:
+
+```json
+{"id": 12, "faces": 3, "edges": 4}
+```
+
+</Example>
 
 ### Merge [#livePaint-merge]
 
@@ -55,6 +215,56 @@ build a Live Paint group from the selected paths → \{id, faces, edges\}
 
 add the other selected paths (and Live Paint groups) to the first Live Paint group, keeping its paint → \{id, faces, edges\}
 
+<Example title="Add a line to a Live Paint group">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[a, b])["id"]
+line = s.ex(
+    "shape.line",
+    x1=40,
+    y1=95,
+    x2=280,
+    y2=95,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[group, line])
+s.ex("livePaint.merge")
+s.ex("livePaint.fill", group=group, point=[160, 70], color="#1EAAF3")
+```
+
+<Shot name="ref/livePaint-merge" small alt="The result of livePaint.merge" />
+
+Returns:
+
+```json
+{"id": 12, "faces": 6, "edges": 17}
+```
+
+</Example>
+
 ### Release [#livePaint-release]
 
 `livePaint.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Live Paint</Ui><Ui>Release</Ui></Click>
@@ -65,6 +275,47 @@ add the other selected paths (and Live Paint groups) to the first Live Paint gro
 
 replace Live Paint groups with their original paths → \{ids\}
 
+<Example title="Release a Live Paint group to its paths">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[a, b])["id"]
+s.ex("livePaint.fill", group=group, point=[160, 95], color="#1EAAF3")
+s.ex("livePaint.release", id=group)
+```
+
+<Shot name="ref/livePaint-release" small alt="The result of livePaint.release" />
+
+Returns:
+
+```json
+{"ids": [2, 3]}
+```
+
+</Example>
+
 ### Live Paint Bucket (Stroke) [#livePaint-strokeEdge]
 
 `livePaint.strokeEdge`
@@ -74,3 +325,43 @@ replace Live Paint groups with their original paths → \{ids\}
 ```
 
 paint the edge nearest point → \{group, edge\}
+
+<Example title="Paint one edge red">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two overlapping unfilled circles
+s.ex("file.new", width=320, height=200)
+a = s.ex(
+    "shape.ellipse",
+    x=60,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=130,
+    y=30,
+    width=130,
+    height=130,
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[a, b])["id"]
+s.ex("livePaint.strokeEdge", group=group, point=[125, 31], color="#E03131", width=5)
+```
+
+<Shot name="ref/livePaint-strokeEdge" small alt="The result of livePaint.strokeEdge" />
+
+Returns:
+
+```json
+{"group": 12, "edge": 8}
+```
+
+</Example>

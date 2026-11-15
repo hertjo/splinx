@@ -15,6 +15,46 @@ description: "The pattern.* commands: what each takes and returns, where it is i
 
 delete a pattern swatch (objects painted with it lose that paint)
 
+<Example title="Delete a pattern swatch">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rounded rectangle filled with the pattern swatch “Dots”, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=0,
+    y=0,
+    width=10,
+    height=10,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("object.pattern.make", name="Dots", width=20, height=20, edit=False)
+s.ex("edit.clear")
+rect = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=260,
+    height=120,
+    radius=12,
+    appearance=dict(stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("paint.setFill", swatch="Dots")
+
+s.ex("pattern.delete", name="Dots")
+```
+
+Returns:
+
+```json
+{"unpainted": 1}
+```
+
+</Example>
+
 ### List Patterns [#pattern-list]
 
 `pattern.list`
@@ -25,6 +65,46 @@ delete a pattern swatch (objects painted with it lose that paint)
 
 → \{patterns: [\{name, tileType, width, height, ...\}], editing?\}
 
+<Example title="The pattern swatches">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rounded rectangle filled with the pattern swatch “Dots”, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=0,
+    y=0,
+    width=10,
+    height=10,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("object.pattern.make", name="Dots", width=20, height=20, edit=False)
+s.ex("edit.clear")
+rect = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=260,
+    height=120,
+    radius=12,
+    appearance=dict(stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("paint.setFill", swatch="Dots")
+
+s.ex("pattern.list")
+```
+
+Returns:
+
+```json
+{"patterns": [{"name": "Dots", "tileType": "grid", "brickOffset": 0.5, "tile": [-5.0, -5.0, 20.0, 20.0], "width": 20.0, "height": 20.0, "hSpacing": 0.0, "vSpacing": 0.0, "sizeTileToArt": false, "overlap": {"h": "left", "v": "top"}, "copies": 5, "dimCopies": 70.0, "showTileEdge": true, "showSwatchBounds": false, "artCount": 1}], "editing": null}
+```
+
+</Example>
+
 ### Pattern Options [#pattern-options]
 
 `pattern.options`
@@ -32,6 +112,48 @@ delete a pattern swatch (objects painted with it lose that paint)
 ```text
 {name? (default: the pattern being edited), newName?, tileType?, brickOffset?, width?, height?, hSpacing?, vSpacing?, sizeTileToArt?: bool, overlap?: {h: left|right, v: top|bottom}, copies?: 3|5|7|9, dimCopies?: %, showTileEdge?: bool, showSwatchBounds?: bool (outline the part of the tiling the swatch repeats, dashed)}
 ```
+
+<Example title="Space the dots out in a brick layout">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rounded rectangle filled with the pattern swatch “Dots”, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=0,
+    y=0,
+    width=10,
+    height=10,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("object.pattern.make", name="Dots", width=20, height=20, edit=False)
+s.ex("edit.clear")
+rect = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=260,
+    height=120,
+    radius=12,
+    appearance=dict(stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("paint.setFill", swatch="Dots")
+
+s.ex("pattern.options", name="Dots", tileType="brickByRow", width=28, height=22)
+```
+
+<Shot name="ref/pattern-options" small alt="The result of pattern.options" />
+
+Returns:
+
+```json
+{"name": "Dots"}
+```
+
+</Example>
 
 ### Transform Patterns [#pattern-transform]
 
@@ -42,3 +164,45 @@ delete a pattern swatch (objects painted with it lose that paint)
 ```
 
 transform only the pattern placement of the objects' pattern paints (Transform Patterns)
+
+<Example title="Scale and rotate the pattern only">
+
+```python
+from splinx import Session
+
+s = Session()
+# a rounded rectangle filled with the pattern swatch “Dots”, selected
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.ellipse",
+    x=0,
+    y=0,
+    width=10,
+    height=10,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("object.pattern.make", name="Dots", width=20, height=20, edit=False)
+s.ex("edit.clear")
+rect = s.ex(
+    "shape.rectangle",
+    x=30,
+    y=40,
+    width=260,
+    height=120,
+    radius=12,
+    appearance=dict(stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("paint.setFill", swatch="Dots")
+
+s.ex("pattern.transform", matrix=[1.06, 1.06, -1.06, 1.06, 0, 0])
+```
+
+<Shot name="ref/pattern-transform" small alt="The result of pattern.transform" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>

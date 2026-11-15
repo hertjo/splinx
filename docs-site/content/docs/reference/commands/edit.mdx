@@ -15,6 +15,26 @@ description: "The edit.* commands: what each takes and returns, where it is in t
 
 tag the document with profiles (colour numbers are kept) → \{rgb, cmyk\}
 
+<Example title="Tag the document with sRGB">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("edit.assignProfile", rgb="sRGB IEC61966-2.1")
+```
+
+Returns:
+
+```json
+{"rgb": "sRGB IEC61966-2.1", "cmyk": null}
+```
+
+</Example>
+
 ### Clear [#edit-clear]
 
 `edit.clear` · <Click><Ui kind="menu">Edit</Ui><Ui>Clear</Ui></Click> · <Kbd>{"Delete"}</Kbd>
@@ -22,6 +42,28 @@ tag the document with profiles (colour numbers are kept) → \{rgb, cmyk\}
 ```text
 {ids?}
 ```
+
+<Example title="Delete an object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("edit.clear")
+```
+
+<Shot name="ref/edit-clear" small alt="The result of edit.clear" />
+
+</Example>
 
 ### Color Settings… [#edit-colorSettings]
 
@@ -33,6 +75,26 @@ tag the document with profiles (colour numbers are kept) → \{rgb, cmyk\}
 
 set the working spaces → \{rgb, cmyk, intent, bpc, profiles: [\{name, kind, builtin\}]\}
 
+<Example title="Use relative colorimetric rendering">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("edit.colorSettings", intent="relative", bpc=True)
+```
+
+Returns:
+
+```json
+{"rgb": "sRGB IEC61966-2.1", "cmyk": "Splinx Generic CMYK (SWOP-like)", "intent": "relative", "bpc": true, "profiles": [{"name": "sRGB IEC61966-2.1", "kind": "rgb", "builtin": true}, {"name": "Wide Gamut RGB (1998 primaries)", "kind": "rgb", "builtin": true}, {"name": "Display P3", "kind": "rgb", "builtin": true}, {"name": "ProPhoto RGB", "kind": "rgb", "builtin": true}, {"name": "Splinx Generic CMYK (SWOP-like)", "kind": "cmyk", "builtin": true}, {"name": "Device CMYK (uncalibrated)", "kind": "cmyk", "builtin": true}]}
+```
+
+</Example>
+
 ### Adjust Color Balance… [#edit-colors-adjustBalance]
 
 `edit.colors.adjustBalance`
@@ -42,6 +104,55 @@ set the working spaces → \{rgb, cmyk, intent, bpc, profiles: [\{name, kind, bu
 ```
 
 reaching what edit.colors.invert does → \{changed\}
+
+<Example title="Shift the colours towards red">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle, an orange ellipse and a green star with a navy stroke
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=260,
+    cy=100,
+    radius1=50,
+    radius2=22,
+    points=5,
+    appearance=dict(fill="#2F9E44", stroke="#1B2A6B", width=3),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.adjustBalance", r=40, g=-10, b=-30)
+```
+
+<Shot name="ref/edit-colors-adjustBalance" small alt="The result of edit.colors.adjustBalance" />
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
 
 ### Blend Front to Back [#edit-colors-blendFrontToBack]
 
@@ -53,6 +164,70 @@ reaching what edit.colors.invert does → \{changed\}
 
 ≥3 filled objects (solid fills or gradient meshes, which keep their shading): intermediate fills graded between the frontmost and backmost fill → \{changed\}
 
+<Example title="Grade the fills from front to back">
+
+```python
+from splinx import Session
+
+s = Session()
+# five squares running down a diagonal: blue first, orange last, grey between
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=15,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=80,
+    y=50,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=140,
+    y=85,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=200,
+    y=120,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=260,
+    y=135,
+    width=50,
+    height=50,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.blendFrontToBack")
+```
+
+<Shot name="ref/edit-colors-blendFrontToBack" small alt="The result of edit.colors.blendFrontToBack" />
+
+Returns:
+
+```json
+{"changed": 3}
+```
+
+</Example>
+
 ### Blend Horizontally [#edit-colors-blendHorizontally]
 
 `edit.colors.blendHorizontally` · <Click><Ui kind="menu">Edit</Ui><Ui kind="menu">Edit Colors</Ui><Ui>Blend Horizontally</Ui></Click>
@@ -62,6 +237,70 @@ reaching what edit.colors.invert does → \{changed\}
 ```
 
 ≥3 filled objects or meshes: fills graded between the leftmost and rightmost → \{changed\}
+
+<Example title="Grade the fills from left to right">
+
+```python
+from splinx import Session
+
+s = Session()
+# five squares running down a diagonal: blue first, orange last, grey between
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=15,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=80,
+    y=50,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=140,
+    y=85,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=200,
+    y=120,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=260,
+    y=135,
+    width=50,
+    height=50,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.blendHorizontally")
+```
+
+<Shot name="ref/edit-colors-blendHorizontally" small alt="The result of edit.colors.blendHorizontally" />
+
+Returns:
+
+```json
+{"changed": 3}
+```
+
+</Example>
 
 ### Blend Vertically [#edit-colors-blendVertically]
 
@@ -73,6 +312,70 @@ reaching what edit.colors.invert does → \{changed\}
 
 ≥3 filled objects or meshes: fills graded between the topmost and bottommost → \{changed\}
 
+<Example title="Grade the fills from top to bottom">
+
+```python
+from splinx import Session
+
+s = Session()
+# five squares running down a diagonal: blue first, orange last, grey between
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=15,
+    width=50,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=80,
+    y=50,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=140,
+    y=85,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=200,
+    y=120,
+    width=50,
+    height=50,
+    appearance=dict(fill="#CED4DA", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=260,
+    y=135,
+    width=50,
+    height=50,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.blendVertically")
+```
+
+<Shot name="ref/edit-colors-blendVertically" small alt="The result of edit.colors.blendVertically" />
+
+Returns:
+
+```json
+{"changed": 3}
+```
+
+</Example>
+
 ### Invert Colors [#edit-colors-invert]
 
 `edit.colors.invert` · <Click><Ui kind="menu">Edit</Ui><Ui kind="menu">Edit Colors</Ui><Ui>Invert Colors</Ui></Click>
@@ -82,6 +385,55 @@ reaching what edit.colors.invert does → \{changed\}
 ```
 
 replace each colour by its RGB inverse (keeps the colour model) in fills, strokes, text, gradient meshes (with fills), embedded images (a recoloured copy) and pattern tiles (a new pattern swatch; the original stays), as one undo step → \{changed\}
+
+<Example title="Invert the colours">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle, an orange ellipse and a green star with a navy stroke
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=260,
+    cy=100,
+    radius1=50,
+    radius2=22,
+    points=5,
+    appearance=dict(fill="#2F9E44", stroke="#1B2A6B", width=3),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.invert")
+```
+
+<Shot name="ref/edit-colors-invert" small alt="The result of edit.colors.invert" />
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
 
 ### Overprint Black… [#edit-colors-overprintBlack]
 
@@ -93,6 +445,28 @@ replace each colour by its RGB inverse (keeps the colour model) in fills, stroke
 
 make the black fills and/or strokes of the selection (or ids; groups: their contents; type: its characters) overprint, or stop (remove). Black: K ≥ percentage with no C, M or Y (any with includeCmyBlacks), not linked to a spot swatch (unless includeSpotBlacks); a gradient is black when every stop is → \{changed: objects\}
 
+<Example title="Make black fills overprint">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("shape.rectangle", x=60, y=50, width=200, height=100)
+s.ex("paint.setFill", color=dict(c=0, m=0, y=0, k=100))
+s.ex("edit.colors.overprintBlack")
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Saturate… [#edit-colors-saturate]
 
 `edit.colors.saturate`
@@ -102,6 +476,55 @@ make the black fills and/or strokes of the selection (or ids; groups: their cont
 ```
 
 scale saturation by (1 + intensity/100), reaching what edit.colors.invert does → \{changed\}
+
+<Example title="Take most of the saturation out">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle, an orange ellipse and a green star with a navy stroke
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=260,
+    cy=100,
+    radius1=50,
+    radius2=22,
+    points=5,
+    appearance=dict(fill="#2F9E44", stroke="#1B2A6B", width=3),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.saturate", intensity=-70)
+```
+
+<Shot name="ref/edit-colors-saturate" small alt="The result of edit.colors.saturate" />
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
 
 ### Convert to CMYK [#edit-colors-toCMYK]
 
@@ -113,6 +536,53 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 
 (as edit.colors.invert) → \{changed\}
 
+<Example title="Convert the colours to CMYK">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle, an orange ellipse and a green star with a navy stroke
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=260,
+    cy=100,
+    radius1=50,
+    radius2=22,
+    points=5,
+    appearance=dict(fill="#2F9E44", stroke="#1B2A6B", width=3),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.toCMYK")
+```
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
+
 ### Convert to Grayscale [#edit-colors-toGrayscale]
 
 `edit.colors.toGrayscale` · <Click><Ui kind="menu">Edit</Ui><Ui kind="menu">Edit Colors</Ui><Ui>Convert to Grayscale</Ui></Click>
@@ -122,6 +592,55 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 ```
 
 (as edit.colors.invert) → \{changed\}
+
+<Example title="Convert the colours to greyscale">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle, an orange ellipse and a green star with a navy stroke
+s.ex("file.new", width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.ellipse",
+    x=120,
+    y=50,
+    width=80,
+    height=100,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.star",
+    cx=260,
+    cy=100,
+    radius1=50,
+    radius2=22,
+    points=5,
+    appearance=dict(fill="#2F9E44", stroke="#1B2A6B", width=3),
+)
+s.ex("select.set", ids=[])
+
+s.ex("select.all")
+s.ex("edit.colors.toGrayscale")
+```
+
+<Shot name="ref/edit-colors-toGrayscale" small alt="The result of edit.colors.toGrayscale" />
+
+Returns:
+
+```json
+{"changed": 4}
+```
+
+</Example>
 
 ### Convert to RGB [#edit-colors-toRGB]
 
@@ -133,6 +652,28 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 
 (as edit.colors.invert) → \{changed\}
 
+<Example title="Convert a CMYK fill to RGB">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("shape.rectangle", x=60, y=50, width=200, height=100)
+s.ex("paint.setFill", color=dict(c=80, m=50, y=0, k=0))
+s.ex("edit.colors.toRGB")
+```
+
+Returns:
+
+```json
+{"changed": 1}
+```
+
+</Example>
+
 ### Copy [#edit-copy]
 
 `edit.copy` · <Click><Ui kind="menu">Edit</Ui><Ui>Copy</Ui></Click> · <Kbd>{"⌘C"}</Kbd>
@@ -141,6 +682,32 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 {}
 ```
 
+<Example title="Copy the rectangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("edit.copy")
+```
+
+Returns:
+
+```json
+{"copied": 1}
+```
+
+</Example>
+
 ### Cut [#edit-cut]
 
 `edit.cut` · <Click><Ui kind="menu">Edit</Ui><Ui>Cut</Ui></Click> · <Kbd>{"⌘X"}</Kbd>
@@ -148,6 +715,28 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 ```text
 {}
 ```
+
+<Example title="Cut the circle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("edit.cut")
+```
+
+<Shot name="ref/edit-cut" small alt="The result of edit.cut" />
+
+</Example>
 
 ### Duplicate [#edit-duplicate]
 
@@ -159,6 +748,35 @@ scale saturation by (1 + intensity/100), reaching what edit.colors.invert does �
 
 duplicate the selection in place (offset optional)
 
+<Example title="Duplicate with an offset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("edit.duplicate", dx=30, dy=30)
+s.ex("paint.setFill", color="#F08C00")
+```
+
+<Shot name="ref/edit-duplicate" small alt="The result of edit.duplicate" />
+
+Returns:
+
+```json
+{"ids": [4]}
+```
+
+</Example>
+
 ### Find Next [#edit-findNext]
 
 `edit.findNext` · <Click><Ui kind="menu">Edit</Ui><Ui>Find Next</Ui></Click>
@@ -168,6 +786,29 @@ duplicate the selection in place (offset optional)
 ```
 
 select the next text object (after the selected one, wrapping) containing `find` → \{id|null\}
+
+<Example title="Find the next text object with a word">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.create", x=40, y=140, text="Methods")
+s.ex("edit.findNext", find="method")
+```
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
 
 ### Find and Replace… [#edit-findReplace]
 
@@ -179,6 +820,31 @@ select the next text object (after the selected one, wrapping) containing `find`
 
 replace in every text object (or ids) → \{count\}. Matches never span style runs.
 
+<Example title="Replace a word in every text object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.create", x=40, y=140, text="Results by region")
+s.ex("edit.findReplace", find="Results", replace="Findings")
+```
+
+<Shot name="ref/edit-findReplace" small alt="The result of edit.findReplace" />
+
+Returns:
+
+```json
+{"count": 2}
+```
+
+</Example>
+
 ### Paste [#edit-paste]
 
 `edit.paste` · <Click><Ui kind="menu">Edit</Ui><Ui>Paste</Ui></Click> · <Kbd>{"⌘V"}</Kbd>
@@ -188,6 +854,39 @@ replace in every text object (or ids) → \{count\}. Matches never span style ru
 ```
 
 paste centred on `center` (the app passes the view centre), else offset by dx/dy (default: the Paste Offset preference). Pasting brings the image blobs, symbols, patterns, global and spot swatches (with the tint swatches of the tints used), gradient swatches, graphic styles, character and paragraph styles and brushes the objects use; one of the same name that differs comes in renamed. swatchConflict, for a swatch whose name the document gives another colour (clipboard.conflicts): "merge" (default: the objects take the document's swatch) | "add" (the pasted swatch comes in renamed) | \{name: "merge"|"add"\}. With Paste Remembers Layers on (layer.pasteRemembersLayers), objects go back into the layers they came from (by name; made when missing) → \{ids, added: resources added, merged: conflicts merged, renamed: [\{kind, from, to\}]\}
+
+<Example title="Paste a copy centred on a point">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "shape.star",
+    cx=70,
+    cy=100,
+    radius1=45,
+    radius2=20,
+    points=5,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("edit.copy")
+s.ex("edit.paste", center=[160, 100])
+s.ex("edit.paste", center=[250, 100])
+```
+
+<Shot name="ref/edit-paste" small alt="The result of edit.paste" />
+
+Returns:
+
+```json
+{"ids": [4], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
 
 ### Paste in Back [#edit-pasteInBack]
 
@@ -199,6 +898,49 @@ paste centred on `center` (the app passes the view centre), else offset by dx/dy
 
 paste in place just below the bottom selected object, or at the bottom of the current layer when nothing is selected (resources and layers as edit.paste) → \{ids, added, merged, renamed\}
 
+<Example title="Paste a copy behind as a shadow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a sky circle overlapping it in front
+s.ex("file.new", width=320, height=200)
+back = s.ex(
+    "shape.rectangle",
+    x=50,
+    y=40,
+    width=150,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+front = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=60,
+    width=100,
+    height=100,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[front])
+s.ex("edit.copy")
+s.ex("edit.pasteInBack")
+s.ex("paint.setFill", color="#1B2A6B")
+s.ex("object.move", dx=8, dy=8)
+```
+
+<Shot name="ref/edit-pasteInBack" small alt="The result of edit.pasteInBack" />
+
+Returns:
+
+```json
+{"ids": [4], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
+
 ### Paste in Front [#edit-pasteInFront]
 
 `edit.pasteInFront` · <Click><Ui kind="menu">Edit</Ui><Ui>Paste in Front</Ui></Click> · <Kbd>{"⌘F"}</Kbd>
@@ -208,6 +950,50 @@ paste in place just below the bottom selected object, or at the bottom of the cu
 ```
 
 paste in place just above the top selected object, or on top of the current layer when nothing is selected (resources and layers as edit.paste) → \{ids, added, merged, renamed\}
+
+<Example title="Paste a copy in front of the selected object">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a sky circle overlapping it in front
+s.ex("file.new", width=320, height=200)
+back = s.ex(
+    "shape.rectangle",
+    x=50,
+    y=40,
+    width=150,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+front = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=60,
+    width=100,
+    height=100,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[back])
+s.ex("edit.copy")
+s.ex("select.set", ids=[front])
+s.ex("edit.pasteInFront")
+s.ex("paint.setFill", color="#F08C00")
+s.ex("object.move", dx=70, dy=50)
+```
+
+<Shot name="ref/edit-pasteInFront" small alt="The result of edit.pasteInFront" />
+
+Returns:
+
+```json
+{"ids": [4], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
 
 ### Paste in Place [#edit-pasteInPlace]
 
@@ -219,6 +1005,49 @@ paste in place just above the top selected object, or on top of the current laye
 
 paste where the objects were copied (resources and layers as edit.paste) → \{ids, added, merged, renamed\}
 
+<Example title="Paste a copy where the original was">
+
+```python
+from splinx import Session
+
+s = Session()
+# a blue rectangle with a sky circle overlapping it in front
+s.ex("file.new", width=320, height=200)
+back = s.ex(
+    "shape.rectangle",
+    x=50,
+    y=40,
+    width=150,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+front = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=60,
+    width=100,
+    height=100,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[front])
+s.ex("edit.copy")
+s.ex("object.move", dx=50, dy=0)
+s.ex("edit.pasteInPlace")
+s.ex("paint.setFill", color="#F08C00")
+```
+
+<Shot name="ref/edit-pasteInPlace" small alt="The result of edit.pasteInPlace" />
+
+Returns:
+
+```json
+{"ids": [4], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
+
 ### Paste on All Artboards [#edit-pasteOnAllArtboards]
 
 `edit.pasteOnAllArtboards` · <Click><Ui kind="menu">Edit</Ui><Ui>Paste on All Artboards</Ui></Click> · <Kbd>{"⌘⌥⇧V"}</Kbd>
@@ -228,6 +1057,38 @@ paste where the objects were copied (resources and layers as edit.paste) → \{i
 ```
 
 paste a copy on every artboard at the offset the objects had to the artboard they were copied from (resources and layers as edit.paste) → \{ids, added, merged, renamed\}
+
+<Example title="Paste on every artboard">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("artboard.new", x=0, y=230, width=320, height=200)
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=20,
+    width=120,
+    height=30,
+    radius=6,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex("edit.copy")
+s.ex("edit.clear")
+s.ex("edit.pasteOnAllArtboards")
+```
+
+Returns:
+
+```json
+{"ids": [3, 4], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
 
 ### Paste without Formatting [#edit-pasteWithoutFormatting]
 
@@ -239,6 +1100,38 @@ paste a copy on every artboard at the offset the objects had to the artboard the
 
 paste as edit.paste; pasted text takes the default character style (one run) and leaves its character and paragraph styles behind → \{ids, added, merged, renamed\}
 
+<Example title="Paste text in the default style">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "text.create",
+    x=30,
+    y=70,
+    text="Styled heading",
+    size=28,
+    font="Source Serif 4",
+    appearance=dict(fill="#3B5BDB"),
+)
+s.ex("edit.copy")
+s.ex("edit.pasteWithoutFormatting", center=[160, 140])
+```
+
+<Shot name="ref/edit-pasteWithoutFormatting" small alt="The result of edit.pasteWithoutFormatting" />
+
+Returns:
+
+```json
+{"ids": [3], "added": 0, "merged": 0, "renamed": []}
+```
+
+</Example>
+
 ### Redo [#edit-redo]
 
 `edit.redo` · <Click><Ui kind="menu">Edit</Ui><Ui>Redo</Ui></Click> · <Kbd>{"⌘⇧Z"}</Kbd>
@@ -247,6 +1140,36 @@ paste as edit.paste; pasted text takes the default character style (one run) and
 {}
 ```
 
+<Example title="Redo what was undone">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.setFill", color="#F08C00")
+s.ex("edit.undo")
+s.ex("edit.redo")
+```
+
+<Shot name="ref/edit-redo" small alt="The result of edit.redo" />
+
+Returns:
+
+```json
+{"redone": "Fill Color"}
+```
+
+</Example>
+
 ### Undo [#edit-undo]
 
 `edit.undo` · <Click><Ui kind="menu">Edit</Ui><Ui>Undo Rectangle</Ui></Click> · <Kbd>{"⌘Z"}</Kbd>
@@ -254,3 +1177,32 @@ paste as edit.paste; pasted text takes the default character style (one run) and
 ```text
 {}
 ```
+
+<Example title="Undo a fill change">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("paint.setFill", color="#F08C00")
+s.ex("edit.undo")
+```
+
+<Shot name="ref/edit-undo" small alt="The result of edit.undo" />
+
+Returns:
+
+```json
+{"undone": "Fill Color"}
+```
+
+</Example>

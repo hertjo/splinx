@@ -15,6 +15,33 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 
 → \{swatches: [\{name, document, clipboard, spot\}]\} the global or spot swatches the copied objects use whose name the active document gives another colour (`document`/`clipboard`: #rrggbb): Paste asks Merge or Add for each (pass the answer as edit.paste* \{swatchConflict\}). Pasting back into the document the objects came from raises none
 
+<Example title="Swatch names that clash on paste">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("edit.copy")
+s.ex("clipboard.conflicts")
+```
+
+Returns:
+
+```json
+{"swatches": []}
+```
+
+</Example>
+
 ### Clipboard as PDF [#clipboard-exportPdf]
 
 `clipboard.exportPdf`
@@ -24,6 +51,33 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 ```
 
 → \{dataBase64\} a one-page PDF of the copied objects, the page their visual bounds (null when the clipboard is empty)
+
+<Example title="The copied objects as a one-page PDF">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("edit.copy")
+s.ex("clipboard.exportPdf")
+```
+
+Returns:
+
+```json
+{"dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9U …
+```
+
+</Example>
 
 ### Clipboard as PNG [#clipboard-exportPng]
 
@@ -35,6 +89,33 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 
 → \{dataBase64, width, height (px)\} the copied objects cropped to their visual bounds, transparent around them (dataBase64 null when the clipboard is empty)
 
+<Example title="The copied objects as a PNG">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("edit.copy")
+s.ex("clipboard.exportPng", scale=0.25)
+```
+
+Returns:
+
+```json
+{"dataBase64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAEHRFWHRUaXRsZQBVbnRpdGxlZC0xle/Z3wAAAAlwSFlzAAACxQAAAsUBidZ/7wAAAhRJREFUeJytlE1IFGEYx59533UcnXC33F0301YM1gpSPERQBmXS0aBbUUJBl6CLEUQdRTyE3exSSEGHolMQddlOHdb8QPzWw66fqDu7uDsrO+/OzofOs6Lgsguuzu8088L7n+ed5/m9HBSmgvdfeUmd7lbq9JylLp+PE0SHEV+TDFnaMORYmKzP9TPGVvM3cvkLwrmmdlp3sd/V1dtCPX6u0Nd2WArkH30RderfgLo88b5YIC8Erg6Itx53ih1PvHAEsgshJfmtJ0QWx7oURVk/FGiFfTzzYvCpo6aBQAnsZBnE3z0cYhPBNuvVoHvHDNwR7z57IzTfPgUlwtEyEBpbvVp4rFLf2ghiYEX55bbvzkc9F+CYkCo3NVPxBlMK/6VWN19XP//wgIguDk5AedO1KjYerCe50SjSzdLKpECra2sJzhnYhMNz3ktwaMEmrF7UEDQAbAKzCOoENpFdGJII …
+```
+
+</Example>
+
 ### Clipboard as SVG [#clipboard-exportSvg]
 
 `clipboard.exportSvg`
@@ -44,6 +125,33 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 ```
 
 → \{svg\} the copied objects as standalone SVG (null when the clipboard is empty)
+
+<Example title="The copied circle as SVG">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("edit.copy")
+s.ex("clipboard.exportSvg")
+```
+
+Returns:
+
+```json
+{"svg": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"81\" height=\"81\" viewBox=\"0 0 81 81\">\n  <title>Untitled-1</title>\n  <g>\n    <path d=\"M0.5 40.5 C0.5 18.409 18.409 0.5 40.5 0.5 C62.591 0.5 80.5 18.409 80.5 40.5 C80.5 62.591 62.591 80.5 40.5 80.5 C18.409 80.5 0.5 62.591 0.5 40.5 Z\" fill=\"#1eaaf3\" stroke=\"#000000\" stroke-miterlimit=\"10\"/>\n  </g>\n</svg>\n"}
+```
+
+</Example>
 
 ### Clipboard as Text [#clipboard-exportText]
 
@@ -55,6 +163,30 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 
 → \{text\} the copied type objects' text, one object per line (null unless every copied object is type, or a group of type)
 
+<Example title="The copied label as plain text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[label])
+s.ex("edit.copy")
+s.ex("clipboard.exportText")
+```
+
+Returns:
+
+```json
+{"text": "Results"}
+```
+
+</Example>
+
 ### Clipboard Formats [#clipboard-flavours]
 
 `clipboard.flavours`
@@ -64,6 +196,33 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 ```
 
 → \{flavours: [mime…]\} what Copy offers other apps for the current clipboard, best first, by the Clipboard Handling preferences: text/plain (a type-only copy's text, else the SVG markup with copyAsSvg), image/svg+xml (copyAsSvg), application/pdf (copyAsPdf), image/png (always; PDF and PNG only for objects with an area); the app publishes them on Copy and Cut
+
+<Example title="What Copy offers other apps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect, circle])
+s.ex("edit.copy")
+s.ex("clipboard.flavours")
+```
+
+Returns:
+
+```json
+{"flavours": ["text/plain", "image/svg+xml", "image/png"]}
+```
+
+</Example>
 
 ### Load Metafile into Clipboard [#clipboard-importEmf]
 
@@ -75,6 +234,37 @@ description: "The clipboard.* commands: what each takes and returns, where it is
 
 replace the clipboard with the picture's objects (paths, clipping groups, images, point type; the images they use), centred on `center` (default: the first artboard) → \{count, warnings\}; records Splinx doesn't read are skipped with one warning; then run edit.paste
 
+<Example title="Paste a Windows metafile">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+emf = s.ex("document.serialize", format="emf")["dataBase64"]
+s.ex("select.all")
+s.ex("edit.clear")
+s.ex("clipboard.importEmf", dataBase64=emf, center=[160, 100])
+s.ex("edit.pasteInPlace")
+```
+
+<Shot name="ref/clipboard-importEmf" small alt="The result of clipboard.importEmf" />
+
+Returns:
+
+```json
+{"count": 4, "warnings": []}
+```
+
+</Example>
+
 ### Load Image into Clipboard [#clipboard-importImage]
 
 `clipboard.importImage`
@@ -84,6 +274,37 @@ replace the clipboard with the picture's objects (paths, clipping groups, images
 ```
 
 replace the clipboard with the image, embedded at 100% of its physical size (its resolution, else 72 ppi), centred on `center` (default: the first artboard) → \{count, width, height (pt), pixelWidth, pixelHeight\}; then run edit.paste
+
+<Example title="Paste a picture copied as PNG">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[circle])
+s.ex("edit.copy")
+png = s.ex("clipboard.exportPng", scale=1)["dataBase64"]
+s.ex("clipboard.importImage", dataBase64=png, center=[100, 150])
+s.ex("edit.pasteInPlace")
+```
+
+<Shot name="ref/clipboard-importImage" small alt="The result of clipboard.importImage" />
+
+Returns:
+
+```json
+{"count": 1, "width": 81.0, "height": 81.0, "pixelWidth": 81, "pixelHeight": 81}
+```
+
+</Example>
 
 ### Load PDF into Clipboard [#clipboard-importPdf]
 
@@ -95,6 +316,37 @@ replace the clipboard with the image, embedded at 100% of its physical size (its
 
 replace the clipboard with the objects of one PDF page (with the images, patterns and swatches they use), centred on `center` (default: the first artboard) → \{count, warnings\}; then run edit.paste
 
+<Example title="Paste a PDF copied in another app">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[rect])
+s.ex("edit.copy")
+pdf = s.ex("clipboard.exportPdf")["dataBase64"]
+s.ex("clipboard.importPdf", dataBase64=pdf, center=[90, 160])
+s.ex("edit.pasteInPlace")
+```
+
+<Shot name="ref/clipboard-importPdf" small alt="The result of clipboard.importPdf" />
+
+Returns:
+
+```json
+{"count": 1, "warnings": []}
+```
+
+</Example>
+
 ### Load SVG into Clipboard [#clipboard-importSvg]
 
 `clipboard.importSvg`
@@ -105,6 +357,33 @@ replace the clipboard with the objects of one PDF page (with the images, pattern
 
 replace the clipboard with the SVG's objects (and the images, patterns and symbols they use), centred on `center` (default: the first artboard) → \{count\}; then run edit.pasteInPlace
 
+<Example title="Paste SVG markup from another app">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "clipboard.importSvg",
+    svg="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\"><circle cx=\"60\" cy=\"60\" r=\"50\" fill=\"#1EAAF3\"/><rect x=\"35\" y=\"35\" width=\"50\" height=\"50\" fill=\"#3B5BDB\"/></svg>",
+    center=[160, 100],
+)
+s.ex("edit.pasteInPlace")
+```
+
+<Shot name="ref/clipboard-importSvg" small alt="The result of clipboard.importSvg" />
+
+Returns:
+
+```json
+{"count": 2}
+```
+
+</Example>
+
 ### Load Text into Clipboard [#clipboard-importText]
 
 `clipboard.importText`
@@ -114,3 +393,26 @@ replace the clipboard with the SVG's objects (and the images, patterns and symbo
 ```
 
 replace the clipboard with point text of `text` (one paragraph per line; trailing line breaks dropped) in the default type style, centred on `center` (default: the first artboard) → \{count\}; then run edit.paste
+
+<Example title="Paste two lines of text">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("clipboard.importText", text="First line\nSecond line", center=[160, 100])
+s.ex("edit.pasteInPlace")
+```
+
+<Shot name="ref/clipboard-importText" small alt="The result of clipboard.importText" />
+
+Returns:
+
+```json
+{"count": 1}
+```
+
+</Example>
