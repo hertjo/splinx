@@ -1,7 +1,0 @@
-{"size":[1000,640],"fps":30,
-"setup":[["agent.nodePath",{"path":"scenes/assets/acp-sample"}],["agent.canvas",{"on":false}],
- ["file.open",{"path":"scenes/assets/acp-sample/sessions/s1-0.splinx"}],
- ["file.saveAs",{"path":"/tmp/sx-film-s1.splinx"}],
- ["agent.panel",{"on":true}]],
-"steps":[{"wait":0.3},{"run":["view.fitArtboard",{}]},{"wait":0.3},
- {"run":["agent.setInput",{"text":"test"}]},{"wait":0.3},{"run":["file.revert",{"confirmed":true}]},{"wait":0.5}]}

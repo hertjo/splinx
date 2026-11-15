@@ -1,0 +1,186 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "start": [
+    560,
+    560
+  ],
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "document.open",
+      {
+        "path": "scenes/assets/acp-sample/sessions/pipeline-diagram/0/rnaseq-pipeline.splinx"
+      }
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Draw a pipeline diagram for our RNA-seq analysis: raw reads, quality control, adapter trimming, alignment, quantification, differential expression. Boxes with live connectors between them, left to right, and a short one-line note under each box naming the tool (FastQC, Cutadapt, STAR, featureCounts, DESeq2; none for raw reads)."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/pipeline-diagram/1/rnaseq-pipeline.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Highlight step 3, adapter trimming: it is the step we changed this year."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/pipeline-diagram/2/rnaseq-pipeline.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Make it vertical, top to bottom, so it fits a narrow column."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/pipeline-diagram/3/rnaseq-pipeline.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "move": [
+        40,
+        620
+      ]
+    },
+    {
+      "wait": 0.6
+    }
+  ]
+}

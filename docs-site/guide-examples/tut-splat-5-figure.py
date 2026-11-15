@@ -69,23 +69,28 @@ def callout(to_page, q, text, lx, ly, side="left"):
     sx.tex(text, lx, ly, 6.5, color=INK, anchor=side)
 
 
-with sx.doc("tut-splat-5-figure", 560, 440):
+with sx.doc("tut-splat-5-figure", 560, 452):
     # a: the side view, 1000 pt per unit
-    side = view(0, 0, 70, 22, 300, 190, 1000)
+    side = view(0, 0, 80, 22, 300, 190, 1000)
     sx.tex(r"\textbf{a}", 12, 18, 9)
-    for name, (u, v), (lx, ly, al) in [("compound eye", (-108, -17), (40, 60, "right")),
-                                       ("thorax", (-45, -10), (40, 140, "right")),
-                                       ("calypter", (-25, -25), (395, 66, "left")),
-                                       ("wing", (70, -50), (395, 40, "left")),
-                                       ("abdomen", (45, 10), (395, 128, "left")),
-                                       ("hind leg", (110, 75), (395, 182, "left"))]:
+    for name, (u, v), (lx, ly, al) in [("compound eye", (-108, -17), (62, 62, "right")),
+                                       ("thorax", (-45, -10), (130, 30, "left")),
+                                       ("calypter", (-25, -25), (405, 66, "left")),
+                                       ("wing", (70, -50), (405, 40, "left")),
+                                       ("abdomen", (45, 10), (405, 128, "left")),
+                                       ("hind leg", (110, 75), (405, 182, "left"))]:
         callout(side, pick(0, 0, u, v, 1000), name, lx, ly, al)
-    scale_bar(70, 222, 2, 1000)
+    scale_bar(80, 222, 2, 1000)
 
-    # b: the top view at the same scale; c: the head from the front, cropped to it, at 2.6 times the scale
+    # b: the top view; c: the head from the front, cropped to it, at twice the scale of a
     view(0, 89.9, 30, 250, 250, 165, 760)
     sx.tex(r"\textbf{b}", 12, 252, 9)
     scale_bar(40, 424, 2, 760)
-    front = view(90, 0, 360, 250, 170, 165, 2000, target=HEAD_T, crop=HEAD)
+    front = view(90, 0, 380, 250, 170, 165, 2000, target=HEAD_T, crop=HEAD)
     sx.tex(r"\textbf{c}", 300, 252, 9)
-    scale_bar(470, 424, 0.5, 2000)
+    for name, (u, v), ly in [("compound eye", (-68, -6), 310), ("antenna", (-15, 4), 352),
+                             ("mouthparts", (4, 52), 392)]:
+        callout(front, pick(90, 0, u, v, 2000, target=HEAD_T), name, 360, ly, "right")
+    scale_bar(490, 424, 0.5, 2000)
+    sx.tex(r"Capture: Dany Bittel (danybittel.ch), CC BY 4.0. Scale from an assumed body length of 8 mm.", 12, 446,
+           6, color=GREY)

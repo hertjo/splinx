@@ -1,0 +1,228 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "start": [
+    560,
+    560
+  ],
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "document.open",
+      {
+        "path": "scenes/assets/acp-sample/sessions/paper-figure/0/growth-figure.splinx"
+      }
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Make a two-panel journal figure from growth_timecourse.csv (in this folder: fold change over 72 h, three conditions, three replicates each). Single column, 85 mm wide. Panel a: mean ± SD lines over time, one per condition. Panel b: bar chart of the 72 h values, mean ± SD. Label the panels a and b, axes with units."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/paper-figure/1/growth-figure.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "The round markers hide the error bars at 48 and 72 h. Draw the error bars above the markers and make the markers smaller."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/paper-figure/2/growth-figure.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Make the colours colour-blind safe."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/paper-figure/3/growth-figure.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Export it as a PDF, figure1.pdf in this folder."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.2
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/paper-figure/4/growth-figure.splinx"
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "move": [
+        40,
+        620
+      ]
+    },
+    {
+      "wait": 0.6
+    }
+  ]
+}

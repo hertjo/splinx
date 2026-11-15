@@ -872,6 +872,93 @@
  "text-type": {
   "media": "shot"
  },
+ "tut-batch-1-one-figure": {
+  "media": "shot"
+ },
+ "tut-batch-2-all-figures": {
+  "media": "shot"
+ },
+ "tut-batch-3-protocol": {
+  "media": "shot"
+ },
+ "tut-batch-4-contact-sheet": {
+  "media": "shot"
+ },
+ "tut-explainer-video-1-scene": {
+  "media": "clip"
+ },
+ "tut-explainer-video-2-narration": {
+  "media": "clip"
+ },
+ "tut-explainer-video-3-full": {
+  "media": "clip"
+ },
+ "tut-interactive-1-model": {
+  "media": "shot"
+ },
+ "tut-interactive-2-sliders": {
+  "media": "shot"
+ },
+ "tut-interactive-3-sweep": {
+  "media": "clip"
+ },
+ "tut-lecture-deck-1-equations": {
+  "media": "shot"
+ },
+ "tut-lecture-deck-2-build-up": {
+  "media": "shot"
+ },
+ "tut-lecture-deck-3-animated-slide": {
+  "media": "clip"
+ },
+ "tut-lecture-deck-4-handout": {
+  "media": "shot"
+ },
+ "tut-molecule-1-view": {
+  "media": "shot"
+ },
+ "tut-molecule-2-cartoon": {
+  "media": "shot"
+ },
+ "tut-molecule-3-materials": {
+  "media": "shot"
+ },
+ "tut-molecule-4-focus": {
+  "media": "shot"
+ },
+ "tut-molecule-5-figure": {
+  "media": "shot"
+ },
+ "tut-paper-figure-1-data": {
+  "media": "shot"
+ },
+ "tut-paper-figure-2-time-course": {
+  "media": "shot"
+ },
+ "tut-paper-figure-3-panels": {
+  "media": "shot"
+ },
+ "tut-paper-figure-4-style": {
+  "media": "shot"
+ },
+ "tut-paper-figure-5-export": {
+  "media": "shot"
+ },
+ "tut-splat-1-place": {
+  "media": "shot"
+ },
+ "tut-splat-2-views": {
+  "media": "shot"
+ },
+ "tut-splat-3-clean": {
+  "media": "shot"
+ },
+ "tut-splat-4-crop": {
+  "media": "shot"
+ },
+ "tut-splat-5-figure": {
+  "media": "shot"
+ },
  "workspace-command-palette": {
   "media": "shot"
  },

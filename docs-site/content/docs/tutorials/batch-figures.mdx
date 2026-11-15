@@ -1,0 +1,179 @@
+---
+title: "Batch figures from a folder of data"
+description: "Forty growth-curve figures from forty CSV files with one Python function: a shared style, a fitted model, the layout check on every figure, PDF/X-4 and 300 ppi files made over the control protocol, and a contact sheet to review them."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A screen of forty bacterial strains gives forty plate-reader files, and the supplement of the paper needs a
+figure for each: the optical density over 24 hours, the three replicate wells, a fitted growth curve and its
+parameters. Made by hand, forty figures drift apart in scale and style; made by one function, they are identical
+in everything but the data, and they can be made again in a minute when a file changes.
+
+This tutorial writes that function, runs it over the folder, exports the files a journal asks for through a
+Splinx engine driven over the control protocol, and ends with a contact sheet for reviewing all forty at once.
+As in the other tutorials, every script runs by itself and repeats the steps before it; the new part starts at the
+comment that names its step.
+
+## Writing one figure function
+
+The script first simulates the folder: forty CSV files named `strain-01.csv` to `strain-40.csv`, each with the
+time in hours and three replicate wells, as a plate reader exports them. Delete that part and point `plates` at
+your own folder to use real data.
+
+Everything a figure needs is in one function, `growth_figure(path)`. It reads the file, subtracts the blank well,
+fits a growth model, and draws the figure into its own document named after the file. Three choices make the
+figures comparable:
+
+- **One style dictionary.** `STYLE` holds the page size (single column, $252 \times 150$ pt), the colours and the type
+  sizes. The function reads only from it.
+- **Fixed axes.** Every figure spans 0 to 24 h and an optical density of 0 to 1.6, so a reader can compare two
+  figures by eye. Axes scaled to each file's data would make a slow strain look like a fast one.
+- **Numbers from the fit.** The heading of each figure gives the fitted top growth rate $\mu_{\max}$ and lag time
+  $\lambda$, and the dashed tangent shows them: it has slope $\mu_{\max}$ and meets the time axis at $\lambda$.
+
+The model is the logistic curve in the form of Zwietering and colleagues, whose parameters are the quantities
+biologists report (see Background):
+
+$$
+y(t) = \frac{K}{1 + \exp\!\left(\dfrac{4\mu_{\max}}{K}(\lambda - t) + 2\right)}.
+$$
+
+<PyExample file="tut-batch-1-one-figure" title="One file, one figure" alt="A growth curve for strain-01: grey replicate points and a teal fitted logistic curve rising from zero after a lag of about 5 hours to a plateau near 0.68, a dashed tangent at the steepest point, and the fitted top rate 0.098 per hour and lag 5.0 hours in the heading" />
+
+The function returns the fitted values and the messages of the layout check, so the caller can collect both. Fit
+it to two or three files first and look at them: a starting guess or a bound that does not suit the data shows up
+here, not in figure 37.
+
+## Running it over the folder
+
+With the function written, the batch is one line: a list comprehension over the sorted files. Each figure is
+written as `figs/<strain>.pdf`, with the editable document embedded, and the fits go into `growth-summary.csv`
+for the paper's table. The script stops if any figure has a layout problem, so a long label or an extreme value
+that pushes text into a curve cannot pass unnoticed.
+
+```text
+40 figures, 0 layout problems
+```
+
+A batch also invites an overview that no single figure gives. The script ends with the growth rates of all forty
+strains, sorted, each with the 95 % interval of its fit.
+
+<PyExample file="tut-batch-2-all-figures" title="Forty figures and an overview of the growth rates" alt="A dot plot of the top growth rate of 40 strains sorted from strain-39 at about 0.25 per hour down to strain-24 at about 0.05 per hour, each teal dot with a grey bar for its 95 percent interval" />
+
+In the app, run the script from the Script panel (<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Open Script…</Ui></Click>,
+then <Click><Ui icon="dt-play">Run</Ui></Click>). Messages of the check appear under **Output**, each linked to the
+line that drew the item; see [The Script panel](/docs/automate/script-panel).
+
+## Exporting the submission files over the control protocol
+
+Journals ask for supplementary figures as PDF, often PDF/X, and their submission systems for a raster preview.
+Rather than drawing again, the script reopens each figure from its own PDF, which Splinx restores as an editable
+document, and exports it twice. This step uses the [control protocol](/docs/automate/control-protocol) directly:
+it starts a headless engine with `splinx-cli serve --stdio` and sends JSON requests line by line. The same
+requests drive a running app started with `splinx --control 7979`, where each figure appears in the window as it
+is processed.
+
+All 160 calls, four per figure (open, export PDF/X-4, export PNG at 300 ppi, close), go in one `batch` request.
+One request costs one round trip instead of 160, and the reply lists the result of every call, so failures and
+warnings can be counted at the end:
+
+```text
+160 calls, 0 failed, 0 warnings
+```
+
+<PyExample file="tut-batch-3-protocol" title="PDF/X-4 and 300 ppi PNG files for submission" alt="The figure of strain-40 as exported: a slow, almost linear growth curve with a top rate of 0.050 per hour and a lag of 1.6 hours" />
+
+### The same calls over MCP
+
+The control protocol suits a pipeline that runs without supervision. To hand the job to an assistant program that
+speaks the Model Context Protocol instead, start `splinx-cli mcp` and let it call the `run_command` tool with the
+same commands and parameters, one call per step:
+
+```python
+tool("run_command", command="document.open", params={"path": "/data/figs/strain-01.pdf"})
+tool("run_command", command="document.exportPdf",
+     params={"path": "/data/submission/strain-01.pdf", "standard": "pdfX4"})
+tool("run_command", command="file.close", params={})
+```
+
+`tool` is the small JSON-RPC helper of the [MCP](/docs/automate/mcp) page; the
+[MCP tools reference](/docs/reference/mcp-tools) lists every tool. Over MCP the client decides what to do next
+from each result, which is useful when the work needs judgement, such as fixing a figure that the check flags.
+
+## Reviewing the batch on a contact sheet
+
+Forty figures are too many to open one by one, and problems in a batch are often visible only side by side: one
+figure with a different scale, a fit that misses its points, a strain that did not grow. The contact sheet places
+the forty PNG files that will be submitted, not the drafts, in a grid of five columns. Each picture is reduced to
+three pixels per point, sharp on screen while keeping the sheet small, and placed with `sx.image`. Strains growing
+slower than $0.08$ h$^{-1}$ are outlined in orange for a second look.
+
+<PyExample file="tut-batch-4-contact-sheet" title="The contact sheet of the submitted files" alt="Forty small growth-curve figures in a grid of five columns and eight rows, each with its strain name and fitted parameters; strains 06, 17, 22, 24 and 40, whose curves rise slowly and almost linearly, are outlined in orange, as the legend at the top right explains" />
+
+The sheet answers the questions of a review at a glance: all figures share their axes, every fit follows its
+points, and the five slow strains are slow because they grow slowly, not because a fit failed. Strains 24 and 40
+have not reached their plateau after 24 hours, so their plateau $K$ is an extrapolation; the table should say so.
+
+## Background
+
+<Background>
+
+The figures report a top growth rate and a lag time, read from a curve fitted to all three wells at once. This
+section explains the model and how the fit's uncertainty becomes the intervals of the overview.
+
+### The growth model
+
+Logistic growth is usually written $y = K / \left(1 + e^{-r(t - t_m)}\right)$ with a rate constant $r$ and a
+midpoint $t_m$. Those are not the quantities a microbiologist reports. Zwietering and colleagues rewrote the
+curve in terms of three that are: the plateau $K$, the top growth rate $\mu_{\max}$ (the slope at the inflection),
+and the lag time $\lambda$ (where the tangent at the inflection crosses $y = 0$). For the logistic curve the
+slope at the midpoint is $rK/4$, so $r = 4\mu_{\max}/K$; the tangent through $(t_m, K/2)$ meets zero at
+$\lambda = t_m - K/(2\mu_{\max})$. Substituting both gives the form fitted here,
+
+$$
+y(t) = \frac{K}{1 + \exp\!\left(\dfrac{4\mu_{\max}}{K}(\lambda - t) + 2\right)},
+$$
+
+whose inflection lies at $t_m = \lambda + K/(2\mu_{\max})$, the point the dashed tangent touches. Fitting these
+parameters directly gives their errors directly, without propagating them through a change of variables.
+
+Optical density is roughly proportional to cell density only while it is low, and many groups fit
+$\ln(y/y_0)$ instead of $y$; the same reparametrisation then applies to the logarithm.
+
+### Fitting and its intervals
+
+The fit minimises the sum of squared residuals over all $3 \times 49$ points by the trust-region method of
+`scipy.optimize.curve_fit`, with bounds that keep the parameters positive. Near the minimum, the residuals are
+approximately linear in the parameters, $r(\theta) \approx r(\hat\theta) + J\,(\theta - \hat\theta)$, and the
+covariance of the estimate is
+
+$$
+\operatorname{Cov}(\hat\theta) \approx \hat\sigma^2 \left(J^{\mathsf T} J\right)^{-1},
+\qquad \hat\sigma^2 = \frac{\lVert r(\hat\theta) \rVert^2}{N - p},
+$$
+
+with $N$ points and $p = 3$ parameters. The square root of its diagonal is the standard error of each parameter,
+and the overview draws $\hat\mu_{\max} \pm 1.96\,\mathrm{SE}$. The approximation is good when the data constrain
+the curve well. A strain that has not reached its plateau within the experiment leaves $K$ and $\mu_{\max}$
+correlated, since a higher plateau with a slightly lower rate fits nearly as well, and its interval widens.
+
+### Trade-offs
+
+- **Replicates pooled in one fit.** Fitting the three wells together treats them as samples of one curve. To
+  report the spread between wells, fit each well and give the mean and standard deviation of the three
+  $\mu_{\max}$ values instead.
+- **Fixed axes cost resolution.** A strain with a plateau of 0.6 uses less than half of the height. That is the
+  price of comparability; a supplement can add a second set of figures scaled to each strain if detail matters.
+- **A contact sheet of rasters.** The sheet shows the PNG files exactly as submitted, at a resolution reduced for
+  review. For print, use the PDF files.
+
+</Background>
+
+## See also
+
+- [A multi-panel figure for a paper](/docs/tutorials/paper-figure) for one figure taken to its final form.
+- [Recipes](/docs/automate/recipes) for shorter batch scripts: a figure per file, a multi-panel figure, an animation.
+- [Control protocol](/docs/automate/control-protocol) and [MCP](/docs/automate/mcp) for the two ways to drive Splinx from outside.
+- [Checking a figure](/docs/guide/science-figures/checking-a-figure) for the layout check run on every figure.
+- [Export](/docs/guide/files-and-export/export) for PDF/X and raster export.

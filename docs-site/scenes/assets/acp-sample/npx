@@ -11,9 +11,10 @@ a fixed turn chosen by words in the user's message:
 - anything else: a short answer with suggested next steps
 
 Recorded sessions (sessions.json next to this script) replay real agent turns: when the message contains a turn's
-`match` text, the panel shows that turn's plan, tool calls, answer and suggestions as the real agent sent them, and
-the stand-in writes the document as the real turn left it (`state`, a .splinx saved after the turn) over the file
-the scene opened (`doc`). The scene then runs `file.revert {confirmed: true}`, so the canvas shows the real result.
+`match` text, the panel shows that turn's plan, tool calls (in order, with their real names), answer and suggestions
+as the real agent sent them. The document as the real turn left it is saved next to it (sessions/<state>); the
+filmed app has no control channel this script could reach, so the scene opens that state (`document.open`) once
+the turn has played, and the canvas shows the real result.
 
 It reports a context usage figure, a model option and two commands of its own, like a real adapter.
 """
@@ -174,13 +175,10 @@ def turn_recorded(sess, t):
         content = [{"type": "content", "content": {"type": "text", "text": call["detail"]}}] if call.get("detail") else None
         tool(tid, call["title"], call.get("kind", "other"))
         time.sleep(call.get("secs", 0.25) * SLOW)
-        done(tid, content=content)
+        done(tid, status=call.get("status", "completed"), content=content)
         if steps and (k + 1) % per_step == 0 and at < len(steps) - 1:
             at += 1
             plan(steps, at)
-    if t.get("state"):
-        doc = Path(sess["doc"])
-        shutil.copy(HERE / "sessions" / t["state"], doc)
     if steps:
         plan(steps, len(steps))
     usage(t.get("usage", 20000))

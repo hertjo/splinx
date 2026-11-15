@@ -1,0 +1,173 @@
+---
+title: "A lecture deck on Fourier series"
+description: "A complete lecture: derivation slides typeset in LaTeX, a figure that builds up over four clicks, an animated slide, presenting from the Deck view, and a handout and a video for the course page."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+This project builds lecture 7 of a course on mathematical methods: how a square wave is assembled from sines. The
+deck has a title slide, two slides of derivation set as a definition and a theorem, a figure that adds one partial
+sum per click, an animated slide in which the harmonics are added continuously, and a summary. It ends as a
+presentation PDF, a handout with one page per slide, and a video of the animation for the course page.
+
+A Splinx deck is a folder: the slides are LaTeX frames in `main.tex`, the figures and animations are Python, and a
+build compiles them with the lecture template's theme. Each step below is a script that runs on its own, so the
+first three make a small deck of their own; the fourth is the whole lecture in one script. Run them in the
+[Script panel](/docs/guide/animation/scripted-animation) (<Kbd>⌘↩</Kbd>) or from a terminal.
+
+## Writing the derivation slides
+
+`sx.deck.new` writes the deck folder from the lecture template: title slide, header band, footer and slide
+numbers, in a palette (here `navy` on a light background). Each entry of `slides` becomes a frame. A frame's
+`body` is LaTeX, so the derivation is written as it would be in a paper, with `amsmath` and the template's
+numbered cards: `definition`, `theorem`, `lemma` and `proof` boxes take the palette's colours and share one
+counter.
+
+<PyExample file="tut-lecture-deck-1-equations" title="The title slide and two slides of derivation" alt="Three slides side by side: the title slide Fourier series, Building a square wave from sines, with the presenter and the course; a slide with Definition 1, the Fourier series of a 2 pi periodic function with its coefficient integrals; a slide computing the coefficients of the square wave, with Theorem 2 giving the partial sums S_N" />
+
+The coefficients on the second slide follow from the symmetry of the square wave $f(x) = \operatorname{sign}(\sin x)$:
+it is odd, so every $a_n$ vanishes, and
+
+$$
+b_n = \frac{2}{\pi}\int_0^\pi \sin nx \,\mathrm{d}x = \frac{2\,(1 - \cos n\pi)}{n\pi},
+$$
+
+which is $4/(n\pi)$ for odd $n$ and $0$ for even $n$. The theorem card states the partial sums the rest of the
+lecture draws. `sx.deck.build(deck, only="pdf")` compiles the deck into `build/fourier-series.pdf`; the last lines
+put its pages side by side, a quick way to look a deck over before opening it.
+
+The [Equations](/docs/guide/text/equations) page covers LaTeX in figures; inside a deck, frames are plain
+Beamer, so any LaTeX the template loads can be used.
+
+## Building up a figure across clicks
+
+A figure that appears all at once asks the audience to read everything at once. Here the figure is drawn in four
+stages, each its own PDF on the same canvas: the square wave alone, then $S_1$, then $S_3$ with $S_1$ greyed, then
+$S_{25}$ with the overshoot at the jump marked. Because every stage has the same size and axes, the slide does not
+move between clicks; only the new curve appears.
+
+<PyExample file="tut-lecture-deck-2-build-up" title="One frame, four overlays" alt="Four overlays of the slide Partial sums approach the square wave: the grey square wave from minus pi to 2 pi; the first harmonic S_1 as a smooth sine; S_3 with ripples and S_1 greyed behind it; S_25 hugging the square wave with a small overshoot at each jump, labelled overshoot about 9 percent" />
+
+Three choices make the figure work on a slide:
+
+- **The deck's palette.** `sx.deck.use(pal)` makes the drawing defaults (ink, hairlines) follow the deck, and the
+  curves take the palette's `accent`, `main` and `title` colours, so the figure belongs to the slide.
+- **Sizes for projection.** Tick labels are 10 pt and the curve labels 12 pt, about twice a paper figure's, since
+  the slide is seen from the back of a room.
+- **Earlier stages fade.** Each new partial sum is drawn in colour and the ones before it in the hairline grey,
+  so the eye goes to what changed.
+
+The frame itself uses Beamer overlays: `\only<2|handout:0>{…}` shows a stage on the second click and leaves it out
+of the handout, and the last stage carries `handout:1`, so the handout prints the finished figure once.
+`sx.deck.add_frame` appends the frame to `main.tex` before the closing slides.
+
+## Adding the animated slide
+
+Some ideas are clearer in motion: as terms are added, the ripples crowd towards the jumps while their height
+stays the same. An animation slide shows this directly. The animation is an ordinary `sx.Anim` with
+`sx.slide` marks, and each mark becomes one click in the deck: the PDF holds the end of each step as a vector page,
+and the Deck view and the web deck play the motion between them.
+
+<PyExample file="tut-lecture-deck-3-animated-slide" title="Partial sums with a growing number of terms" alt="An animation of the partial sum of a square wave: one sine wave is drawn, then the number of terms N counts up through 3 and 9 to 25 and the curve sharpens towards the grey square wave, with ripples gathering at the jumps" />
+
+The number of terms is a `sx.Value` that the plays move from 1 to 3, 9 and 25. Between whole numbers the newest
+term is faded in with the fractional part of $N$, so the curve changes smoothly instead of jumping. The counter is
+drawn with `sx.decimal`, which sets a changing number from cached glyphs and stays fast at every frame.
+
+`sx.deck.add_animation` renders the frames into the deck's `figs/` folder and appends a frame that shows them,
+with one overlay per `sx.slide`. The same `anim.mp4()` call writes the animation as a video, for the course page
+or for anyone who missed the lecture.
+
+## Presenting from the Deck view
+
+The deck is presented from the app. The Deck view shows the built PDF with a thumbnail strip, plays the animation
+slide in place and opens the source of any slide for a quick correction.
+
+<Steps>
+<Step>
+Open the deck: <Click><Ui kind="menu">File</Ui><Ui>Open Deck…</Ui></Click> and choose `fourier/deck.json` or the
+built PDF in `fourier/build/`.
+</Step>
+<Step>
+Rehearse in the view: <Kbd>→</Kbd> steps through the four stages of the figure and then the four steps of the
+animation, which plays from one stop to the next. To fix a typo, press <Kbd>E</Kbd> on the slide, edit the frame
+in the pane that opens and save with <Click><Ui icon="save">Save and rebuild (⌘S)</Ui></Click>; only the pages that
+changed are drawn again.
+</Step>
+<Step>
+Present: <Kbd>F5</Kbd>, or <Click><Ui icon="monitor">Present (F5)</Ui></Click> in the Deck view's bar. The slide
+fills the screen; a presenter remote's page keys work as they are. <Kbd>B</Kbd> blanks the screen during a
+question, and <Kbd>Esc</Kbd> ends the presentation.
+</Step>
+</Steps>
+
+[The deck view](/docs/guide/decks/deck-view) and [Presenting](/docs/guide/decks/presenting) list every key and
+the deck commands that scripts and the agent use.
+
+## Exporting the handout and the video
+
+The last script is the whole lecture: the two derivation slides, the figure in four stages, the animated slide
+and a summary slide of bullet points. Its final lines build two outputs at once: the presentation PDF, with one
+page per click, and the handout, with one page per slide.
+
+<PyExample file="tut-lecture-deck-4-handout" title="The complete lecture, built as presentation and handout" alt="The six handout pages: the title slide; the definition of a Fourier series; the coefficients of the square wave and the theorem on partial sums; the finished figure with S_25 and the overshoot label; the last frame of the animation with N equal to 25; and a summary slide of three bullet points" />
+
+In the handout each build-up shows its last stage and the animation its last frame, so the twelve pages of the
+presentation become six. The bullet points of the summary are passed as a list; text with inline maths, such as
+`$1/N$`, is kept as LaTeX.
+
+The other outputs of a talk come from the same folder:
+
+- **Video.** The animation's MP4 comes from `anim.mp4()` in the third step. In the app, run its script in the
+  Script panel and choose <Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>, then
+  <Click><Ui kind="field">Format</Ui><Ui kind="option">MP4 · 1080p</Ui></Click> and
+  <Click><Ui kind="button">Export</Ui></Click>.
+- **Web deck.** `sx.deck.build(deck)` with no `only` also writes the web deck, vector slides with every animation
+  as a video, and an offline HTML file for a laptop without network.
+- **Rebuilding.** After an edit, `python -m splinx deck build fourier` from a terminal, or
+  <Click><Ui icon="rotate-cw">Rebuild the PDF</Ui></Click> in the Deck view, builds again.
+
+## Background
+
+<Background>
+
+The figure's label, an overshoot of about $9\%$, is the Gibbs phenomenon: near a jump the partial sums of a
+Fourier series overshoot by a fixed share of the jump, however many terms are taken. This section derives the
+number from the partial sums used in the lecture.
+
+### The height of the first peak
+
+Differentiating the partial sum term by term and summing the cosines gives
+
+$$
+S_N'(x) = \frac{4}{\pi}\sum_{k=1}^{N} \cos\bigl((2k-1)x\bigr) = \frac{2}{\pi}\,\frac{\sin 2Nx}{\sin x},
+$$
+
+so the first maximum to the right of the jump at $0$ lies at $x_N = \pi/(2N)$. Its height is
+
+$$
+S_N(x_N) = \frac{2}{\pi}\int_0^{\pi/2N} \frac{\sin 2Nx}{\sin x}\,\mathrm{d}x
+\;\longrightarrow\; \frac{2}{\pi}\int_0^{\pi} \frac{\sin u}{u}\,\mathrm{d}u = \frac{2}{\pi}\operatorname{Si}(\pi) \approx 1.1790
+\qquad (N \to \infty),
+$$
+
+with the substitution $u = 2Nx$ and $\sin x \approx x$ for small $x$. The square wave jumps from $-1$ to $1$, a jump
+of $2$, so the overshoot of $0.179$ is $8.95\%$ of the jump.
+
+### What converges and what does not
+
+The peak moves towards the jump as $x_N = \pi/(2N)$, so at any fixed $x$ away from the jumps the partial sums do
+converge to $f(x)$, as the theorem on the slide states. The largest error, however, stays near $0.18$ for every
+$N$: the convergence is pointwise, not uniform. This is what the animated slide shows, ripples narrowing into
+the jump while keeping their height.
+
+</Background>
+
+## See also
+
+- [The deck view](/docs/guide/decks/deck-view) and [Presenting](/docs/guide/decks/presenting)
+- Python: [`splinx.deck`](/docs/python/decks/deck), [deck frames](/docs/python/decks/deck-frames),
+  [deck build](/docs/python/decks/deck-builder), [timeline](/docs/python/animation/anim-timeline) and
+  [export](/docs/python/animation/anim-export)
+- [Equations](/docs/guide/text/equations) for LaTeX in figures
+- [A 60-second explainer video](/docs/tutorials/explainer-video) for the same tools with narration

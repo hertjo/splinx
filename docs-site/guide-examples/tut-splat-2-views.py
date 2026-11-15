@@ -42,7 +42,7 @@ def pick(az, el, u, v, r=4.0):
     return solid[np.flatnonzero(near)[np.argmin(Q[near] @ az_)]]
 
 
-# points picked once in the side view (in points from its centre), then found in every view
+# points picked once in the side view (in points from its centre at 1000 pt per unit), then found in every view
 FEATURES = {"eye": (-108, -17), "calypter": (-25, -25), "wing": (70, -50), "abdomen": (45, 10)}
 points = {name: pick(0, 0, u * K / 1000, v * K / 1000) for name, (u, v) in FEATURES.items()}
 for name, q in points.items():

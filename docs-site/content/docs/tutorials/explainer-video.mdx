@@ -1,0 +1,144 @@
+---
+title: "A 60-second explainer video on half-life"
+description: "An explainer video from one Python script: scenes on a long timeline, narration timed by a draft voice, captions made from the spoken text, and an MP4 with a subtitle file."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+This project makes a one-minute video on why radioactive decay follows an exponential. A hundred nuclei decay one
+by one at random, their count is plotted as it falls, the exponential law and the half-life are drawn over the
+count, and the video ends on carbon-14 dating. The narration is twelve sentences read by a draft voice, the
+captions are made from the same sentences, and the result is a 1280 × 720 MP4 with a SubRip file beside it.
+
+In Splinx the script is the storyboard. Each sentence of the narration wraps the animation that goes with it, so
+when the wording or the recording changes, the picture follows without retiming. The project starts with one
+scene, silent, adds narration to it, and then writes the whole video. Every script runs on its own in the
+[Script panel](/docs/guide/animation/scripted-animation) (<Kbd>⌘↩</Kbd>) or from a terminal.
+
+## Laying out one scene on the timeline
+
+The decay scene is the heart of the video, so it is written first. Every element is a drawing function: the grid
+of nuclei, the heading, the count and the clock. The nuclei read a `sx.Value`, the clock in half-lives, so one
+`t.to(END)` drives the whole decay. Each nucleus has a decay time drawn once from an exponential distribution; it
+is blue before that moment, orange for a short time as it decays, and pale afterwards.
+
+<PyExample file="tut-explainer-video-1-scene" title="A hundred nuclei decaying, without sound" alt="A ten by ten grid of blue dots fades in under the heading 100 unstable nuclei; a large counter N = 100 and a clock t = 0.0 half-lives appear beside it; as the clock runs to 4 half-lives the dots flash orange and turn pale one by one at random until N = 7" />
+
+`sx.slide("nuclei")` marks a scene, and every `sx.play` and `sx.wait` carries a `label`. In the Script panel the
+**Script playback** strip shows the labelled spans under its scrubber, so in a minute of video you can click
+<Click><Ui kind="option">decay</Ui></Click> to jump to the start of that beat instead of scrubbing for it. The
+`anim.scene.segments` list printed by the script is what the strip draws. While working on the motion, put
+`sx.quick()` at the top of the script: the panel then records every third frame at half resolution.
+
+## Timing the narration with a draft voice
+
+A sentence of narration takes a known time to say, and the animation it goes with should take the same time. With
+`with sx.voiceover(text=…) as d:` around a beat, `d` is the sentence's length in seconds. Until the lines are
+recorded, the computer's own voice reads them, which gives the real pacing at once.
+
+<PyExample file="tut-explainer-video-2-narration" title="The same scene with three lines of narration" alt="The decay scene again, now about 14 seconds long, with a spoken soundtrack: the nuclei fade in during the first sentence, the counter appears during the second, and the decay runs during the third" />
+
+Three patterns cover most beats:
+
+- **Match the sentence.** `duration=d` makes an animation last exactly as long as its line, as for the nuclei
+  fading in.
+- **A short motion under a long line.** The counter fades in over 0.8 s and the picture holds until the second
+  sentence ends.
+- **A motion that sets its own pace.** `duration=max(d, 6.0)` keeps the decay at least six seconds long, however
+  fast the line is read; the next sentence waits for it.
+
+`sx.narrator(rate=170)` sets the draft voice's speed in words a minute for every line after it. The lines are
+made once and cached by their text, voice and rate, so running the script again costs nothing. When the real
+recordings arrive, each block takes its file as well, `sx.voiceover("vo/03-decay.m4a", "Watch them go…")`, and
+the whole video retimes to the recorded lengths. [Narration](/docs/guide/explainer-video/narration) covers
+voices, rates and recorded files.
+
+## Writing the whole video
+
+The finished script has five scenes: the title, the nuclei, the count falling as they decay, the exponential law
+with the half-life, and carbon-14. The drawing functions come first, the scenes after them, each a short run of
+`sx.voiceover` blocks.
+
+<PyExample file="tut-explainer-video-3-full" title="Half-life in five scenes, narrated and captioned" alt="A one-minute explainer: the title Half-life, a grid of a hundred nuclei that decay at random while a blue staircase plot of the nuclei left falls beside it; an orange exponential curve is drawn over the staircase, the equation N(t) = N_0 e^(-lambda t) is written, dashed lines mark one half, one quarter and one eighth at one, two and three half-lives, and t_1/2 = ln 2 / lambda is added; the video ends on Carbon-14, t_1/2 about 5730 years and N/N_0 = 2^(-t/t_1/2). The spoken sentences appear as captions on a dark plate at the bottom." />
+
+A few decisions shape the result:
+
+- **One clock for two views.** The grid and the plot both read the same `t`, so the staircase of the count is
+  drawn in step with the nuclei turning pale; `counted()` recomputes it every frame from the decay times.
+- **The law drawn over the data.** `sx.PlotLine` reveals the exponential from left to right over the staircase,
+  so the viewer sees the model fit the count rather than replace it.
+- **Room for the captions.** Captions sit on a plate in the lowest sixth of the frame, so every label, the plot's
+  axis title included, stays above it.
+- **A clean exit.** One `sx.play` fades out every element of the previous scenes before carbon-14 comes in, and a
+  last `sx.wait(1.5)` holds the closing frame.
+
+The video runs about 57 s at 24 frames a second. Rendering it takes `anim.mp4(workers=4)`, four frames at a time.
+
+## Adding captions and exporting
+
+Captions come from the narration itself: `captions={"plate": INK}` on `sx.Anim` burns each sentence into the
+frames while it is spoken, on a plate in the video's ink colour. Each sentence is cut into cues of at most two
+lines of about 42 characters, with the words shared evenly between the cues, and each cue is shown for its share
+of the sentence's time. `anim.srt()` writes the same cues as `half-life.srt` for a video platform that takes
+caption files; `anim.vtt()` writes WebVTT. Without burnt-in captions, the MP4 carries them as a subtitle track
+that players can switch on.
+
+To export from the app instead of the script:
+
+<Steps>
+<Step>
+Run the script in the <Click><Ui kind="tab">Script</Ui></Click> panel and check the scenes on the playback strip.
+</Step>
+<Step>
+On the **Script playback** strip click <Click><Ui kind="button">Export…</Ui></Click>, or choose
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>.
+</Step>
+<Step>
+Choose <Click><Ui kind="field">Format</Ui><Ui kind="option">MP4 · 1080p</Ui></Click>, keep the frame rate, pick
+the file with <Click><Ui kind="button">Choose…</Ui></Click> and click <Click><Ui kind="button">Export</Ui></Click>.
+The narration and the captions are mixed in; the status bar shows the frames done.
+</Step>
+</Steps>
+
+The same script is also a talk: <Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click> (<Kbd>F5</Kbd>) plays it
+full screen one scene per click, stopping at each `sx.slide`.
+
+## Background
+
+<Background>
+
+The video makes two claims: that nuclei decaying independently at random give an exponential count, and that the
+half-life is $\ln 2/\lambda$. This section derives both and shows how the script draws the random decay times.
+
+### From a constant chance to an exponential
+
+Each nucleus has the same probability $\lambda\,\mathrm{d}t$ of decaying in a short time $\mathrm{d}t$, whatever its
+age. Of $N$ nuclei, on average $\lambda N\,\mathrm{d}t$ decay, so
+
+$$
+\frac{\mathrm{d}N}{\mathrm{d}t} = -\lambda N, \qquad N(t) = N_0\, e^{-\lambda t}.
+$$
+
+The half-life is the time after which half remain, $e^{-\lambda t_{1/2}} = 1/2$, so $t_{1/2} = \ln 2/\lambda$, and
+in units of half-lives the law reads $N/N_0 = 2^{-t/t_{1/2}}$, the form on the last slide.
+
+### Drawing the decay times
+
+A single nucleus survives to time $t$ with probability $P(T > t) = e^{-\lambda t}$, so its decay time $T$ is
+exponentially distributed with mean $1/\lambda$. With time measured in half-lives, $\lambda = \ln 2$, and
+`rng.exponential(1 / np.log(2), 100)` draws the hundred decay times at once. The count at time $t$ is then the
+number of decay times greater than $t$, which is what the counter and the staircase show. With only a hundred
+nuclei the staircase scatters about the exponential: the count after time $t$ is binomial with mean
+$N_0 e^{-\lambda t}$ and standard deviation $\sqrt{N_0\, p\,(1-p)}$, $p = e^{-\lambda t}$, which is $5$ nuclei
+at one half-life.
+
+</Background>
+
+## See also
+
+- [Explainer video](/docs/guide/explainer-video): [Narration](/docs/guide/explainer-video/narration),
+  [Captions](/docs/guide/explainer-video/captions) and [Long timelines](/docs/guide/explainer-video/long-timeline)
+- [Exporting video](/docs/guide/animation/export-video)
+- Python: [Timeline](/docs/python/animation/anim-timeline), [Speech](/docs/python/animation/anim-speech) and
+  [Export](/docs/python/animation/anim-export)
+- [A lecture deck on Fourier series](/docs/tutorials/lecture-deck) for the same animation tools in a deck
