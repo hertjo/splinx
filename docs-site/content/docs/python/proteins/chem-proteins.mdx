@@ -27,7 +27,7 @@ HIS+LYS`, `name CA`, `element N`, `protein`, `ligand`, `water`, `nucleic`, `back
 `sidechain`, `helix` / `strand` / `coil`, `all`, `within 4.5 of <sel>`, `byres <sel>`, combined with
 `and`, `or`, `not` and parentheses.
 
-### Ligand [#ligand]
+### Ligand [#ligand-c]
 
 ```python
 class splinx.chem.proteins.Ligand(name: str, chain: str, number: int, atoms: np.ndarray, molecule: Molecule)
@@ -36,7 +36,33 @@ class splinx.chem.proteins.Ligand(name: str, chain: str, number: int, atoms: np.
 A hetero group that is neither a polymer residue nor water: `name` (residue name), `chain`,
 `number`, `atoms` (indices into the protein's atoms) and `molecule` (its atoms, bonds by distance).
 
-### Protein [#protein]
+<Example title="Ligand">
+
+```python
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+p = chem.protein(str(DATA / "1hsg.cif.gz"))          # HIV-1 protease with the drug indinavir (MK1)
+drug = p.ligands[0]                                  # a Ligand: name, chain, number, atoms, molecule
+
+with sx.doc("chem-ligand", 560, 300):
+    sx.rect(0, 0, 560, 300, fill="#08072A", stroke=None)
+    p.draw(10, 30, 260, color="chain", ligands=[drug], sticks=p.pocket(drug), atom_color="palette")
+    drug.molecule.draw(290, 30, 260, camera=sx.Camera(-60, 25))
+    sx.text("the dimer, the drug and its pocket", 20, 22, 10, "#ECE9FF")
+    sx.text(f"Ligand {drug.name}, chain {drug.chain}, number {drug.number}: {len(drug.atoms)} atoms", 300, 22, 10,
+            "#ECE9FF")
+```
+
+<Shot name="py/chem-proteins-ligand-c" small alt="The figure the example draws with Ligand" />
+
+</Example>
+
+### Protein [#protein-c]
 
 ```python
 class sx.Protein(atoms: 'dict', ss_records=(), info=None, name: 'str' = '')
@@ -50,6 +76,37 @@ without a break). `ligands` [`Ligand`] (`ADDITIVES` such as sulfate or glycerol 
 drawn unless asked for), `waters` and `nucleic` (atom indices: DNA / RNA is read, not drawn as a cartoon),
 `title`, `id`.
 
+<Example title="Protein">
+
+```python
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+atoms, ss_records, info = chem.read_structure(str(DATA / "1ubq.cif.gz"))
+p = chem.Protein(atoms, ss_records, info, name="ubiquitin")   # what chem.protein builds from a file
+
+helix = p.select("helix")                                       # atom indices, from the selection language
+lys48 = p.residue("A", 48)                                      # residue index of Lys48
+COL = {"H": "#1EAAF3", "G": "#1EAAF3", "E": "#9C9AE8", "C": "#3A3870"}
+
+with sx.doc("chem-protein-class", 420, 400):
+    sx.rect(0, 0, 420, 400, fill="#08072A", stroke=None)
+    p.draw(50, 30, 320, highlight=[lys48], highlight_sticks=True, labels=[lys48])
+    sx.text("secondary structure per residue (p.ss)", 20, 362, 9, "#9C9AE8")
+    w = 380 / len(p)
+    for i, c in enumerate(p.ss):
+        sx.rect(20 + i * w, 370, w, 12, fill=COL[c], stroke=None)
+    sx.text(f"{p.label(lys48)} highlighted; {len(p.residues_of(helix))} residues in helices", 20, 22, 10, "#ECE9FF")
+```
+
+<Shot name="py/chem-proteins-protein-c" small alt="The figure the example draws with Protein" />
+
+</Example>
+
 ### protein [#protein]
 
 ```python
@@ -60,6 +117,28 @@ A `Protein` from a PDB ID (`"1UBQ"`: RCSB's mmCIF, else its PDB file, kept in
 `chem/pdb` in the cache folder, see `storage`; `refresh`: fetch again) or a file (`.cif`, `.mmcif`, `.pdb`, `.ent`,
 `.gro`, gzipped or not) or the text of one. `model`: which model of a multi-model (NMR) file.
 
+<Example title="protein">
+
+```python
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+p = chem.protein(str(DATA / "1ubq.cif.gz"))         # ubiquitin; chem.protein("1UBQ") reads the same entry
+
+with sx.doc("chem-protein", 360, 360):
+    sx.rect(0, 0, 360, 360, fill="#08072A", stroke=None)
+    p.draw(20, 40, 320, color="ss")
+    sx.text(f"Ubiquitin (1UBQ): {len(p)} residues, chains {', '.join(p.chains)}", 20, 26, 11, "#ECE9FF")
+```
+
+<Shot name="py/chem-proteins-protein" small alt="The figure the example draws with protein" />
+
+</Example>
+
 ### read_structure [#read_structure]
 
 ```python
@@ -67,3 +146,31 @@ splinx.chem.proteins.read_structure(source, model: 'int' = 1)
 ```
 
 (atoms, secondary-structure records, info) of an mmCIF, PDB or GRO file (a path, its text, or gzipped).
+
+<Example title="read_structure">
+
+```python
+from collections import Counter
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+atoms, ss_records, info = chem.read_structure(str(DATA / "1l2y.pdb.gz"))   # Trp-cage, an NMR structure: model 1
+count = Counter(atoms["element"])
+
+with sx.doc("chem-read-structure", 360, 220):
+    sx.text(f"Atoms of 1L2Y by element ({len(atoms['element'])} in all)", 20, 24, 12, "#16143C")
+    top = max(count.values())
+    for i, (el, n) in enumerate(sorted(count.items(), key=lambda kv: -kv[1])):
+        h = 140 * n / top
+        sx.rect(40 + i * 70, 190 - h, 44, h, fill="#3B5BDB", stroke=None)
+        sx.text(el, 62 + i * 70, 206, 11, "#16143C", "center")
+        sx.text(str(n), 62 + i * 70, 184 - h, 9, "#16143C", "center")
+```
+
+<Shot name="py/chem-proteins-read_structure" small alt="The figure the example draws with read_structure" />
+
+</Example>

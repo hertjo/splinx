@@ -37,3 +37,22 @@ placed as one image (not for transitions that capture shapes). Returns the `Scen
 "skeletal" / "structural" its `.unfold(**kw)` unfolds exactly this picture into 3D
 (`from_drawing>`). Lone pairs, charges and written-out hydrogens
 the way reaction schemes draw them: `drawing`.
+
+<Example title="draw">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+m = chem.example("caffeine")
+styles = ["ball-and-stick", "sticks", "spacefill", "wireframe", "skeletal"]
+with sx.doc("chem-render-draw", 660, 160):
+    for i, style in enumerate(styles):
+        chem.draw(m, 10 + 130 * i, 10, 120, style=style, camera=sx.Camera(-60, 55),
+                  highlight=m.select("N") if i == 0 else None)
+        sx.text(style, 70 + 130 * i, 150, 9.5, anchor="center", color="#16143C")
+```
+
+<Shot name="py/chem-render-draw" small alt="The figure the example draws with draw" />
+
+</Example>

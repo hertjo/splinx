@@ -22,7 +22,7 @@ full head for an electron pair (`kind="pair"`) or a one-barbed fish-hook for a s
 A curly arrow is a drawing function too, so `sx.Create(arrow)`, `sx.Write(arrow)` and `sx.FadeOut(arrow)`
 work on it.
 
-### Curly [#curly]
+### Curly [#curly-c]
 
 ```python
 class sx.Curly(from_, to, kind='pair', bend=1.0, side=None, color=None, width=None)
@@ -30,6 +30,29 @@ class sx.Curly(from_, to, kind='pair', bend=1.0, side=None, color=None, width=No
 
 A curly arrow (see `curly`); call it to draw it. `c.points()` gives its Bézier control points
 (pt) as drawn now, `c.animate()` an animation drawing it in from its tail.
+
+<Example title="Curly">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+sn2 = chem.textbook("sn2").place(20, 20, 560)
+c = sn2.reaction.reactant(1)                  # bromomethane as placed
+arrow = chem.Curly(c.bond(1, 0), c.atom(0))   # the C–Br bond's pair moves onto bromine
+with sx.doc("chem-mechanism-Curly", 300, 150):
+    sn2.reaction.draw(show=("reactants",))
+    arrow.draw()
+    P = arrow.points()                        # its Bézier control points (pt)
+    sx.poly(P, stroke="#9C9AE8", width=0.6, dash=[3, 2])
+    for x, y in P:
+        sx.circle(x, y, 2, fill="#1EAAF3")
+    sx.text("arrow.points(): its Bézier control points", 150, 140, 9, anchor="center", color="#6C6A8E")
+```
+
+<Shot name="py/chem-mechanism-curly-c" small alt="The figure the example draws with Curly" />
+
+</Example>
 
 ### curly [#curly]
 
@@ -42,3 +65,26 @@ A curly arrow from `from_` (`m.lone_pair(i)`, `m.bond(i, j)` or `m.atom(i)` of a
 between them, where a bond forms). `kind`: "pair" (full head: two electrons move) or "single" (fish-hook:
 one). `bend`: × the default bulge; `side`: +1 / -1 picks the side it bulges to (default: away from the
 molecules); `color`, `width` (pt; default the bond lines' width).
+
+<Example title="curly">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+# a proton transfer drawn by hand: hydroxide's lone pair takes acetic acid's proton, the O–H pair goes to oxygen
+acid, oh = chem.example("acetic acid"), chem.example("hydroxide")
+rxn = chem.reaction([acid, oh], [chem.example("acetate"), chem.example("water")])
+a, h = rxn.reactant(0), rxn.reactant(1)
+arrows = [chem.curly(h.lone_pair(0), a.atom(7)),                  # lone pair → the proton
+          chem.curly(a.bond(0, 7), a.atom(0), color="#1EAAF3")]   # O–H bond → its oxygen
+with sx.doc("chem-mechanism-curly", 600, 150):
+    rxn.place(20, 30, 560, lone_pairs=[a.atom(0), h.atom(0)], hydrogens=[a.atom(7), h.atom(1)], plus=False)
+    rxn.draw()
+    for c in arrows:
+        c()
+```
+
+<Shot name="py/chem-mechanism-curly" small alt="The figure the example draws with curly" />
+
+</Example>

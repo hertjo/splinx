@@ -23,7 +23,7 @@ Drawing calls are queued with `queue` and sent together as one `batch` request w
 needed (`flush`, any `call`, or a queue that grows past `max_batch_bytes`). A failed
 call raises `SplinxError` naming the command, its params and the line of *your* code that queued it.
 
-### Pending [#pending]
+### Pending [#pending-c]
 
 ```python
 class sx.Pending(session: "'Session'", method: 'str', params: 'dict', origin: 'str')
@@ -31,7 +31,26 @@ class sx.Pending(session: "'Session'", method: 'str', params: 'dict', origin: 's
 
 A queued call. `.result` (or `.id`) sends the queue if it hasn't gone yet.
 
-### Session [#session]
+<Example title="Pending">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("client-pending", 320, 130):
+    h = sx.rect(20, 25, 80, 60, fill="#DDEFFA", stroke="#3B5BDB")    # a Pending: queued, not sent yet
+    queued = repr(h)
+    sx.opacity(h, 50)                                   # changed for free while it waits
+    oid = h.id                                          # asking for its id sends the queue
+    sx.text(f"before: {queued}", 115, 45, 9)
+    sx.text(f"after h.id: {h!r}", 115, 65, 9)
+    sx.text(f"object id {oid}", 115, 85, 9, color="#6C6A8E")
+```
+
+<Shot name="py/client-pending-c" small alt="The figure the example draws with Pending" />
+
+</Example>
+
+### Session [#session-c]
 
 ```python
 class sx.Session(cli: 'str | None' = None, max_batch_bytes: 'int' = 3000000, doc: 'int | str | None' = None)
@@ -39,13 +58,57 @@ class sx.Session(cli: 'str | None' = None, max_batch_bytes: 'int' = 3000000, doc
 
 One engine: a headless `splinx-cli serve` process (default) or a running desktop app (`connect`).
 
-### SplinxError [#splinxerror]
+<Example title="Session">
+
+```python
+from splinx import draw as sx
+from splinx.client import Session
+
+with Session() as s:                                    # a headless engine of its own, no window
+    sx.use(s)
+    with sx.doc("client-session", 320, 140):
+        for i in range(5):
+            s.queue("shape.ellipse", x=20 + 58 * i, y=30, width=50, height=50,      # raw engine commands, batched
+                    appearance={"fill": "#3B5BDB", "stroke": None, "opacity": 100 - 18 * i})
+        s.flush()                                       # one batch request for all five
+        docs = s.ex("document.list")                    # a request answered now
+        sx.text(f"{s.kind} engine, {len(docs)} open document, {s.requests} round trips so far", 160, 115, 9,
+                anchor="center", color="#6C6A8E")
+```
+
+<Shot name="py/client-session-c" small alt="The figure the example draws with Session" />
+
+</Example>
+
+### SplinxError [#splinxerror-c]
 
 ```python
 class sx.SplinxError(…)
 ```
 
 A request the engine refused or failed, with the command, its params and where it was issued.
+
+<Example title="SplinxError">
+
+```python
+from splinx import draw as sx
+from splinx.client import SplinxError
+
+with sx.doc("client-splinx-error", 340, 110):
+    try:
+        sx.session().ex("shape.nosuchshape", x=0)       # a command the engine doesn't have
+        msg = "no error"
+    except SplinxError as e:
+        msg = str(e)
+    sx.rect(10, 20, 320, 70, radius=6, fill="#FDECEA", stroke="#C0392B", width=0.8)
+    sx.text("SplinxError", 22, 42, 11, color="#C0392B", weight="semibold")
+    sx.text(msg.split(" {")[0] + " failed:", 22, 62, 9)
+    sx.text(msg.rsplit(": ", 1)[-1], 22, 78, 9, color="#6C6A8E", maxw=296)
+```
+
+<Shot name="py/client-splinxerror-c" small alt="The figure the example draws with SplinxError" />
+
+</Example>
 
 ### find_cli [#find_cli]
 
@@ -56,6 +119,23 @@ sx.find_cli() -> 'str'
 The `splinx-cli` binary: `$SPLINX_CLI`, then `splinx-cli` on the PATH, then this repository's
 `target/release` or `target/debug` build (the package lives in `clients/python` of the repo).
 
+<Example title="find_cli">
+
+```python
+import os
+from splinx import draw as sx
+from splinx.client import find_cli
+
+cli = find_cli()                                        # $SPLINX_CLI, the PATH, or the repository's build
+with sx.doc("client-find-cli", 360, 90):
+    sx.text("the engine binary drawing this figure", 20, 35, 10, color="#6C6A8E")
+    sx.text(os.path.basename(cli), 20, 60, 14, weight="semibold")
+```
+
+<Shot name="py/client-find_cli" small alt="The figure the example draws with find_cli" />
+
+</Example>
+
 ### source_of [#source_of]
 
 ```python
@@ -64,3 +144,23 @@ splinx.client.source_of(src: 'dict | None')
 
 Objects created inside the block record `src` (a `source` result) instead of the line that
 creates them: a drawing captured earlier and drawn later keeps the line that drew it first.
+
+<Example title="source_of">
+
+```python
+from splinx import draw as sx
+from splinx import client
+
+with sx.doc("client-source-of", 340, 130):
+    here = client.source()                              # the line that would be recorded now
+    with client.source_of({"file": "figure.py", "line": 12}):
+        sx.circle(60, 60, 30, fill="#3B5BDB", stroke=None)   # recorded as drawn by figure.py:12
+    sx.text("objects made inside source_of(...) record", 110, 50, 9)
+    sx.text("the given line as where they came from", 110, 66, 9)
+    sx.text(f"(without it: {here['file']}:{here['line']})" if here else "(recorded only when drawing in the app)", 110, 90, 8,
+            color="#6C6A8E", maxw=220)
+```
+
+<Shot name="py/client-source_of" small alt="The figure the example draws with source_of" />
+
+</Example>

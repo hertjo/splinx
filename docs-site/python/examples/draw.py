@@ -42,3 +42,320 @@ with sx.doc("arrows", 320, 200):
     sx.circle(250, 100, 26, fill="#3B5BDB")
     sx.arrow((100, 92), (220, 92), col="#16143C", w=1.4, bend=0.25)
     sx.arrow((220, 112), (100, 112), col="#6C6A8E", w=1.0, dash=[4, 3])
+
+# %% paint
+from splinx import draw as sx
+
+with sx.doc("paint", 320, 160):
+    sx.paint(fill="#DDEFFA", stroke="#3B5BDB", weight=2)          # the default look from here on
+    for i in range(4):
+        sx.circle(55 + 70 * i, 70, 26)
+    sx.paint(fill=None, stroke="#16143C", weight=1, dash=[4, 3])
+    sx.line(25, 125, 295, 125)
+    sx.text("sx.paint sets the look of the shapes that follow", 160, 148, 9, anchor="center", color="#6C6A8E")
+
+# %% style
+from splinx import draw as sx
+
+with sx.doc("style", 320, 150):
+    sx.rect(20, 30, 80, 70)                                       # the default look
+    with sx.style(stroke="#3B5BDB", width=3, fill="#DDEFFA"):     # only inside the block
+        sx.rect(120, 30, 80, 70, radius=10)
+    sx.rect(220, 30, 80, 70)                                      # back to the default
+    for x, s in ((60, "default"), (160, "with sx.style(…)"), (260, "default again")):
+        sx.text(s, x, 125, 9, anchor="center", color="#6C6A8E")
+
+# %% poly
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("poly", 320, 180):
+    t = np.linspace(0, 2 * np.pi, 6)[:-1] - np.pi / 2
+    sx.poly(np.c_[90 + 60 * np.cos(t), 95 + 60 * np.sin(t)], closed=True, fill="#DDEFFA", stroke="#3B5BDB", width=1.5)
+    x = np.linspace(170, 300, 80)
+    sx.poly(np.c_[x, 95 - 45 * np.sin((x - 170) / 20)], stroke="#E8862A", width=2)
+
+# %% multi
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("multi", 320, 180):
+    x = np.linspace(20, 300, 120)
+    waves = [np.c_[x, 40 + 25 * k + 10 * np.sin(x / 15 + k)] for k in range(5)]
+    sx.multi(waves, stroke="#3B5BDB", width=1.2)      # five polylines, one path
+
+# %% polyline
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("polyline", 320, 160):
+    rng = np.random.default_rng(3)
+    y = 80 + np.cumsum(rng.normal(0, 6, 40))
+    sx.polyline(np.c_[np.linspace(20, 300, 40), y], color="#3B5BDB", width=1.5)
+
+# %% dot
+from splinx import draw as sx
+
+with sx.doc("dot", 320, 120):
+    sx.line(30, 60, 290, 60, color="#9AA0B5")
+    for i, x in enumerate(range(50, 291, 60)):
+        sx.dot(x, 60, 3 + 2 * i, fill="#3B5BDB" if i % 2 else "#E8862A", stroke="#16143C" if i == 2 else None)
+
+# %% dots
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("dots", 320, 200):
+    rng = np.random.default_rng(1)
+    P = rng.normal(0, 1, (2000, 2)) * [55, 30] + [160, 100]
+    sx.dots(P, r=1.2, col="#3B5BDB", opacity=45)      # 2000 dots, sent as a few compound paths
+
+# %% opacity
+from splinx import draw as sx
+
+with sx.doc("opacity", 320, 170):
+    for i, pct in enumerate([100, 70, 40, 15]):
+        h = sx.circle(60 + 65 * i, 80, 40, fill="#3B5BDB", stroke=None)
+        sx.opacity(h, pct)
+        sx.text(f"{pct} %", 60 + 65 * i, 150, 9, anchor="center", color="#6C6A8E")
+
+# %% effect
+from splinx import draw as sx
+
+with sx.doc("effect", 340, 160):
+    looks = [("distort.roughen", {"size": 5}), ("stylize.feather", {}), ("warp.flag", {})]
+    for i, (fx, params) in enumerate(looks):
+        sx.rect(25 + 105 * i, 25, 85, 85, radius=6, fill="#3B5BDB", stroke=None, effects=[sx.effect(fx, **params)])
+        sx.text(fx, 67 + 105 * i, 140, 8, anchor="center", color="#6C6A8E")
+
+# %% glow_effects
+from splinx import draw as sx
+
+with sx.doc("glow-effects", 320, 160):
+    sx.background("#16143C")
+    sx.circle(90, 80, 30, fill=None, stroke="#56C2FF", width=2, effects=sx.glow_effects("#56C2FF"))
+    sx.poly([(170, 110), (210, 50), (250, 110), (290, 50)], stroke="#FFB347", width=2,
+            effects=sx.glow_effects(True, {"stroke": "#FFB347", "width": 2}))
+
+# %% glow_effect
+from splinx import draw as sx
+
+with sx.doc("glow-effect", 320, 160):
+    sx.background("#16143C")
+    sx.circle(90, 80, 30, fill=None, stroke="#56C2FF", width=2, effects=[sx.glow_effect({"color": "#56C2FF", "size": 14})])
+    sx.circle(230, 80, 30, fill=None, stroke="#56C2FF", width=2)
+    sx.text("one wide halo", 90, 140, 9, anchor="center", color="#ECEAF6")
+    sx.text("no glow", 230, 140, 9, anchor="center", color="#ECEAF6")
+
+# %% ink
+from splinx import draw as sx
+
+with sx.doc("ink", 320, 150):
+    sx.background("#16143C")
+    ink, muted, hair = sx.ink()          # light ink on a dark background
+    for i, (c, name) in enumerate(((ink, "ink"), (muted, "muted"), (hair, "hairline"))):
+        sx.rect(30 + 95 * i, 30, 70, 50, radius=6, fill=c, stroke=None)
+        sx.text(f"{name} {c}", 65 + 95 * i, 105, 8, anchor="center", color=ink)
+
+# %% type_scale
+from splinx import draw as sx
+
+with sx.doc("type-scale", 640, 220):
+    k = sx.type_scale()                  # 640 × 220: the short side is under 300 pt, so 1.0
+    sx.text(f"type_scale() = {k:g} on a 640 × 220 pt canvas", 320, 90, 16, anchor="center")
+    sx.text("on a 960 × 540 video it is 1.8, and default label sizes grow with it", 320, 130, 11, anchor="center",
+            color="#6C6A8E")
+
+# %% label_size
+from splinx import draw as sx
+
+with sx.doc("label-size", 320, 130):
+    s = sx.label_size()                  # the default size of axis numbers here
+    sx.text(f"label_size() = {s:g} pt", 160, 50, s, anchor="center")
+    sx.text(f"label_size(base=11) = {sx.label_size(base=11):g} pt", 160, 90, sx.label_size(base=11), anchor="center")
+
+# %% texbox
+from splinx import draw as sx
+
+with sx.doc("texbox", 320, 120):
+    s = r"$g(x) = x^2 + \sqrt{x}$"
+    b = sx.texbox(s, 18)                 # measure first: w, h, ascent, descent
+    x, y = 160 - b["w"] / 2, 75
+    sx.rect(x, y - b["ascent"], b["w"], b["h"], fill="#DDEFFA", stroke="#3B5BDB", width=0.6)
+    sx.line(x - 10, y, x + b["w"] + 10, y, color="#E8862A", width=0.8, dash=[3, 2])
+    sx.tex(s, x, y, 18)
+    sx.text(f"w = {b['w']:.1f} pt, h = {b['h']:.1f} pt (dashed: the baseline)", 160, 108, 8, anchor="center", color="#6C6A8E")
+
+# %% texw
+from splinx import draw as sx
+
+with sx.doc("texw", 320, 110):
+    x = 30
+    for s in (r"$a$", r"$a+b$", r"$a+b+c$"):
+        w = sx.texw(s, 16)                # the width before drawing
+        sx.rect(x, 30, w, 24, fill="#DDEFFA", stroke=None)
+        sx.tex(s, x, 48, 16)
+        sx.text(f"{w:.1f} pt", x + w / 2, 80, 8, anchor="center", color="#6C6A8E")
+        x += w + 40
+
+# %% tex_row
+from splinx import draw as sx
+
+with sx.doc("tex-row", 320, 80):
+    end = sx.tex_row([r"$x$", r"$\to$", r"$x^2$", r"$\to$", r"$\sin(x^2)$"], 30, 45, 16, gap=10)
+    sx.line(30, 58, end, 58, color="#3B5BDB")
+
+# %% image
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("image", 320, 170):
+    y, x = np.mgrid[0:24, 0:24]
+    checker = (((x // 4 + y // 4) % 2) * 200 + 30).astype(np.uint8)
+    sx.image(np.dstack([checker] * 3), 20, 20, 130, 130)                       # crisp pixels
+    v = np.sin(x / 3.0) * np.cos(y / 4.0)
+    sx.image(sx.cmap(v, -1, 1, sx.DIV), 170, 20, 130, 130, smooth=True)        # blended
+
+# %% cmap
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("cmap", 320, 140):
+    vals = np.linspace(0, 1, 200)[None, :].repeat(10, 0)
+    sx.image(sx.cmap(vals, 0, 1, sx.SEQ), 20, 30, 280, 30, smooth=True)
+    stops = [(0, "#2F6690"), (0.5, "#FFFFFF"), (1, "#C0392B")]
+    sx.image(sx.cmap(vals, 0, 1, stops), 20, 85, 280, 30, smooth=True)
+    sx.text("sx.SEQ", 20, 22, 8, color="#6C6A8E")
+    sx.text("three custom stops", 20, 77, 8, color="#6C6A8E")
+
+# %% Plot
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("plot-class", 340, 220):
+    P = sx.Plot(45, 25, 270, 160, (0, 2 * np.pi), (-1.2, 1.2))
+    P.frame(xt=[(0, "$0$"), (np.pi, r"$\pi$"), (2 * np.pi, r"$2\pi$")], yt=[(-1, "$-1$"), (0, "$0$"), (1, "$1$")],
+            xl="$x$", yl="$y$")
+    x = np.linspace(0, 2 * np.pi, 200)
+    P.area(x, 0 * x, np.sin(x), "#3B5BDB", op=15)
+    P.line(x, np.sin(x), col="#3B5BDB", w=1.5)
+    P.line(x, np.cos(x), col="#E8862A", w=1.5, dash=[4, 3])
+
+# %% legend
+import numpy as np
+from splinx import draw as sx
+
+with sx.doc("legend", 320, 200):
+    P = sx.Plot(40, 20, 180, 150, (0, 1), (0, 1))
+    P.frame(xt="auto", yt="auto")
+    x = np.linspace(0, 1, 50)
+    P.line(x, x ** 2, col="#3B5BDB")
+    P.line(x, np.sqrt(x), col="#E8862A", dash=[3, 2])
+    P.dots(x[::5], x[::5], col="#16143C")
+    sx.legend([("$x^2$", "#3B5BDB", "line"), (r"$\sqrt{x}$", "#E8862A", "dash"), ("$x$", "#16143C", "dot")], 235, 40, size=9, gap=20)
+
+# %% check
+from splinx import draw as sx
+
+with sx.doc("check", 340, 170):
+    sx.line(20, 40, 320, 40, color="#3B5BDB")
+    sx.text("a label on a line", 120, 44, 12)
+    sx.text("overlapping", 30, 75, 12)
+    sx.text("labels", 90, 78, 12)
+    msgs = sx.check()                     # what the layout check finds, without rendering
+    for i, m in enumerate(msgs):
+        sx.text(m.split(" (")[0], 20, 110 + 16 * i, 8, color="#C0392B", maxw=300)
+
+# %% single
+from splinx import draw as sx
+
+def figure():
+    sx.circle(80, 70, 40, fill="#DDEFFA", stroke="#3B5BDB")
+    sx.tex(r"$r = 40$", 140, 75, 14)
+
+sx.single("single-figure", 240, 140, figure)   # draws it and writes single-figure.pdf
+
+# %% frames
+import numpy as np
+from splinx import draw as sx
+
+def frame(k):                          # frame k of 6, drawn from scratch
+    t = (k - 1) / 5
+    sx.rect(0, 0, 200, 120, fill="#F5F5FA", stroke=None)
+    sx.circle(30 + 140 * t, 60 - 35 * np.sin(np.pi * t), 12, fill="#3B5BDB", stroke=None)
+
+sx.frames("bounce", 6, 200, 120, frame)        # bounce-1.pdf … bounce-6.pdf
+sheet = sx.sheet("bounce", [1, 3, 6], out=sx.OUT, dpi=72)
+from PIL import Image
+im = np.asarray(Image.open(sheet).convert("RGB"))
+with sx.doc("frames-sheet", 360, 360 * im.shape[0] / im.shape[1]):
+    sx.image(im, 0, 0, 360, 360 * im.shape[0] / im.shape[1], smooth=True)
+
+# %% sheet
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+
+sx.frames("spin", 9, 120, 120, lambda k: sx.poly(
+    [(60 + 45 * np.cos(a + k / 3), 60 + 45 * np.sin(a + k / 3)) for a in np.linspace(0, 2 * np.pi, 4)[:-1]],
+    closed=True, fill="#3B5BDB", stroke=None))
+path = sx.sheet("spin", [1, 3, 5, 7, 9], cols=5, dpi=60)   # one PNG of chosen frames, each labelled
+im = np.asarray(Image.open(path).convert("RGB"))
+with sx.doc("sheet", 400, 400 * im.shape[0] / im.shape[1]):
+    sx.image(im, 0, 0, 400, 400 * im.shape[0] / im.shape[1], smooth=True)
+
+# %% session
+from splinx import draw as sx
+
+with sx.doc("session", 320, 130):
+    s = sx.session()                       # this process's engine (a headless one here)
+    h = sx.rect(30, 30, 80, 60, fill="#DDEFFA", stroke="#3B5BDB")
+    s.flush()                              # send what is queued
+    sx.text(f"the rectangle is object {h.id}", 130, 55, 11)
+    sx.text(f"engine: {type(s).__name__}, queued now: {len(s._queue)}", 130, 75, 9, color="#6C6A8E")
+
+# %% use
+from splinx import draw as sx
+from splinx.client import Session
+
+with Session() as s:                       # an engine of our own (Session.connect(port) for the app)
+    sx.use(s)                              # draw with it from now on
+    with sx.doc("use", 280, 110):
+        sx.circle(60, 55, 30, fill="#3B5BDB", stroke=None)
+        sx.text("drawn with sx.use(s)", 110, 60, 12)
+
+# %% live
+from splinx import draw as sx
+
+with sx.doc("live", 320, 110):
+    on = sx.live()                         # True only when the app's Script panel runs the script
+    sx.rect(20, 25, 60, 60, radius=30, fill="#2E9E5B" if on else "#9AA0B5", stroke=None)
+    sx.text(f"sx.live() = {on}", 100, 52, 13)
+    sx.text("from the Script panel figures redraw in place in the app", 100, 72, 8, color="#6C6A8E")
+
+# %% quick
+from splinx import draw as sx
+
+with sx.doc("quick", 320, 120):
+    before = sx.quick_settings()
+    now = sx.quick(4, scale=0.25)          # previews: every 4th frame, rasters at a quarter resolution
+    sx.text(f"before: {before}", 20, 45, 11)
+    sx.text(f"after sx.quick(4, scale=0.25): {now}", 20, 70, 11)
+    sx.quick(False)
+    sx.text(f"after sx.quick(False): {sx.quick_settings()}", 20, 95, 11)
+
+# %% use_palette
+from splinx import draw as sx
+
+pal = sx.Palette({"blue": "#3B5BDB", "orange": "#E8862A"}, ink="#1F1F1F")
+sx.use_palette(pal)
+with sx.doc("use-palette", 300, 120, svg=True):        # also writes use-palette.svg, themed
+    sx.circle(70, 60, 35, fill=pal.blue, stroke=None)
+    sx.rect(140, 25, 70, 70, fill=pal.orange, stroke="#1F1F1F")
+import os, re
+svg = open(os.path.join(sx.OUT, "use-palette.svg")).read()
+found = sorted(set(re.findall(r"var\(--c-\w+\)|currentColor", svg)))
+with sx.doc("use-palette-svg", 300, 150):
+    sx.circle(70, 60, 35, fill=pal.blue, stroke=None)
+    sx.rect(140, 25, 70, 70, fill=pal.orange, stroke="#1F1F1F")
+    sx.text("the SVG's colours: " + ", ".join(found), 150, 130, 8, anchor="center", color="#6C6A8E")

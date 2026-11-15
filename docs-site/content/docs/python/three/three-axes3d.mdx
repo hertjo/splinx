@@ -18,7 +18,7 @@ that colour, so they stay readable over lines and surfaces). An axis seen end-on
     S.place()
     S.axes(planes="xy")                        # steps from the ranges; labels "$x$", "$y$", "$z$"
 
-### ThreeDAxes [#threedaxes]
+### ThreeDAxes [#threedaxes-c]
 
 ```python
 sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range=(-3, 3, 1), z_range=(-2, 2, 1), unit_aspect=True, fit='sphere', **kw)
@@ -28,3 +28,23 @@ A `Scene3D` whose box is the ranges `(lo, hi, step)` (the steps become
 `axes`' default ticks). `unit_aspect`: one unit is as long on every axis
 (else the box is drawn as `aspect=`). Other keywords go to Scene3D (`camera`, `az`, `el`, `ox`…);
 `fit` defaults to "sphere" (a steady size while the camera moves).
+
+<Example title="ThreeDAxes">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+T = np.linspace(-2, 2, 300)
+with sx.doc("three-axes3d-threedaxes", 320, 260):
+    S = sx.ThreeDAxes(320, 260, x_range=(-3, 3, 1), y_range=(-3, 3, 1), z_range=(-2, 2, 1),
+                      camera=sx.Camera(-55, 22, 1.25), margin=6)
+    S.sphere((0, 0, 0), 1.0, color="#3B5BDB", n=28)
+    S.place()
+    S.axes(planes="xy", size=7)                         # ticks, numbers, names and the xy grid
+    S.lines([(1.6 * np.cos(4 * T), 1.6 * np.sin(4 * T), T)], "#E8862A", 1.2)   # a helix, cut where hidden
+```
+
+<Shot name="py/three-axes3d-threedaxes-c" small alt="The figure the example draws with ThreeDAxes" />
+
+</Example>

@@ -1,5 +1,1281 @@
 {
+ "splinx.anim.export.Anim": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.insets.Inset": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.insets.clip_polygon": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.lift.dissolve": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.lift.lift": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.morphs.Drawing": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.Item": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.Morph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.capture": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.key": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.morphs.lerp_color": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.morph": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.morphs.parse_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.partial": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.path_d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.morphs.resample": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.profiler.Profile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.profiler.profile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.narrator": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.speak": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.Animate": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Animation": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ApplyComplex": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ApplyMatrix": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Blink": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Broadcast": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Camera3D": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.CameraMove": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Chain": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ChangeSpeed": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Circumscribe": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Create": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.CrossFade": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Cycle": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.FadeIn": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.FadeOut": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Flash": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.FocusOn": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Grow": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.GrowArrow": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Homotopy": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Indicate": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Lagged": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.MoveAlongPath": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.MoveTo": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.PassingFlash": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.PlotArea": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.PlotLine": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Riemann": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Rotate": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Scale": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Sequence": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Shrink": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.SpinIn": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Swap": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Together": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.TracedPath": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Transform": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.TransformMatchingShapes": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.TransformMatchingTex": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Type": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Uncreate": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Unwrite": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Value": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ValueTo": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ValueTracker": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Warp": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Wave": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Wiggle": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.Write": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.add": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.audio_duration": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.background": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.camera": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.camera_matrix": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.decimal": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.ease": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.inset": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.narrator": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.next_slide": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.play": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.remove": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.sequence": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.slide": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.sound": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.speak": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.squish": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.timeline.view": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.voiceover": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.wait": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.updaters.Updated": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.updaters.always_redraw": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.updaters.now": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.updaters.updated": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.annotate.Brace": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.BraceBetweenPoints": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.backdrop": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.bbox": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.brace": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.cross": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.link": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.part": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.surround": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.annotate.underline": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.Item": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.advise": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.begin": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.items": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.report": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.atommap.Graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.atommap.atom_map": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.atommap.changes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.atommap.cost": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.cartoon.ProteinItem": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.cartoon.cartoon_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.cartoon.hydropathy_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.dynamics.MD": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.dynamics.md": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.Flat": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.State": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.bond_lines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.charge_place": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.paint": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.pair_distance": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.segment": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.sizes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.text": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.flat.trim": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.folding.FoldHBonds": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.folding.Folding": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.folding.fold": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldplots.contact_map": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldplots.fold_landscape": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldplots.fold_series": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldplots.nucleus_strip": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldtime.FoldClock": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldtime.Transition": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldtime.fold_transition": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.BurialGlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.ContactLines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.FoldItem": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.HBondMarks": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.LockInGlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.MDAtoms": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.NativeGhost": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.WaterCloud": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.nucleus_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.foldview.nucleus_reveal": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.funnel.FoldFunnel": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.better": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.bond_length": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.crossings": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.fit_to_drawing": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.is_bad": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.layout_problems": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.neighbours": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.relaxed_layout": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.ring_through": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.small_rings": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.stereo_bonds": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.layout.stereocentres": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.marks.Marks": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.DCDFile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.TRRFile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.TrajectoryFile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.XTCFile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.box_vectors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.load_topology": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.open_trajectory": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.unwrap": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.write_dcd": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.write_trr": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mdfiles.write_xtc": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mechanism.Curly": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.mechanism.curly": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.motion.ReactionMorph": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.chem.orbitals.AtomicOrbital": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.orbitals.Huckel": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.orbitals.MolecularOrbital": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.orbitals.huckel": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.orbitals.orbital": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.placed.Drawing2D": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.placed.drawing": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.proteins.Ligand": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.proteins.Protein": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.proteins.protein": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.proteins.read_structure": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.react3d.Reaction3D": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.react3d.reaction3d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.reactions.Reaction": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.reactions.reaction": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.render.draw": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.sources.example": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.sources.molecule": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.Atom": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.Molecule": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.infer_bonds": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.read_pdb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.read_sdf": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.structures.read_xyz": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.Surface": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.Volume": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.cube": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.density": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.surface": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.surfaces.write_cube": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.textbooks.Mechanism": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.textbooks.textbook": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.trajectories.Trajectory": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.trajectories.trajectory": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.chem.unfold.Unfold": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.chem.unfold.align2d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.unfold.to_2d": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.chem.unfold.to_3d": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.chem.world.Eye": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.world.World": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.world.eye_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.chem.world.turn": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.client.Pending": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.client.Session": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.client.SplinxError": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.client.find_cli": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.client.source_of": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.compute_cache.cached": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.cs.codeblock.code": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.cs.codeblock.tokens": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.cs.graphs.Graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.cs.graphs.layout": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.brand.brand_palette": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.builder.animate_pdf": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.builder.build": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.builder.main": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.builder.variant": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.card.card": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.cli.add_parser": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.contrast": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.hex_rgb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.in_gamut": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.is_hex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.luminance": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.mix": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.normalize_hex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.oklab": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.oklab_rgb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.oklch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.oklch_hex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.color.rgb_hex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.frames.add_animation": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.frames.add_frame": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.frames.frame_tex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.generator.new": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.install_theme": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.offline.cache_dir": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.offline.offline_html": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.DeckPalette": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.derive": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.infer": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.logo_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.named": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.palettes.palette": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.preview": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.sheet.preview": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.theme_file": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.theme_use.current": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.theme_use.use": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.webcache.Fingerprints": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.webcache.fetch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.webcache.key": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.webcache.store": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.webstyle.deck_style": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.Var": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.amin": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.atan2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.concat": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.const": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.cos": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.dot": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.exp": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.lift": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.log": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.matmul": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.maximum": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.minimum": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.norm": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.relu": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.sin": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.sqrt": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.stack": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.ad.where_less": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.core.Penrose": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.core.Solution": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.PenroseError": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.bundled": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.parse_domain": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.parse_style": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.parse_substance": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.lang.penrose": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.paths.PathBuilder": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.paths.PathData": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.paths.Seg": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.queries.Geom": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Arrow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Circle": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Ellipse": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Equation": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.FreeInit": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Group": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Image": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Line": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Polygon": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Rect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Shape": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.Text": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.shapes.is_point": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.solver.lbfgs": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.diagram.solver.solve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.Plot": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.arrow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.check": {
   "media": "shot",
   "ok": true
  },
@@ -7,7 +1283,51 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.cmap": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.doc": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.dot": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.dots": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.effect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.frames": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.glow_effect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.glow_effects": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.image": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.ink": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.label_size": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.legend": {
   "media": "shot",
   "ok": true
  },
@@ -15,12 +1335,1752 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.live": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.multi": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.opacity": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.paint": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.poly": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.polyline": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.quick": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.rect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.session": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.sheet": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.single": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.style": {
   "media": "shot",
   "ok": true
  },
  "splinx.draw.tex": {
   "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.tex_row": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.texbox": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.texw": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.type_scale": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.use": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.use_palette": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.Boolean": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.Difference": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.Exclusion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.Intersection": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.Union": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.boolean": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.difference": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.exclusion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.intersection": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.booleans.union": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.angle": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.annulus": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.arc": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.ellipse": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.polygon": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.sector": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.shapes.star": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.headless.main": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.headless.run_script": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.help.HelpMiss": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.help.help": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.help.packs_with": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.help.resolve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.align_to": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.arrange": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.grid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.group": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.move_to": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.next_to": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.rotate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.scale": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.shift": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.layout.to_edge": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.look.finish": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.Accumulation": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.Darboux": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.calculus.EpsilonDelta": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.Tangent": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.calculus.TaylorSeries": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.convergence_radius": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.darboux": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.derivative": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.epsilon_delta": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.fplot": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.integrate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.calculus.taylor_coeffs": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.conformal.ApplyConformal": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.conformal.ConformalGrid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.conformal.cderiv": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.conformal.critical_points": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.conformal.power_path": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.construct.Construction": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.contour.ContourIntegral": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.contour.circle_contour": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.contour.contour_integral": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.contour.ellipse_contour": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.contour.residue": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.contour.winding_number": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.SpaceCurve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.evolute": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.frenet_arrows": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.geodesic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.involute": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.curves.osculating_circle": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.colouring": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.domain_color": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.domain_color_vector": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.domain_rgb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.phase_net": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.phase_sectors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.Cobweb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.attractor_trails": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.bifurcation": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.bifurcation_rgb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.complex_window": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.escape_time": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.fractal": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.fractal_rgb": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.ifs": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.logistic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.trajectories": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.dynamics.zoom_width": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.factor.EigenDecomposition": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.factor.Factorization": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.factor.SVD": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.gp.DirectionField": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.HeatMethod": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.Sparse": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.angle_distortion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.checkerboard": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.conformal_flatten": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.direction_field": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.divergence": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.edge_length": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.eigenmodes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.fill_holes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.fit_sphere": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.geodesic_distance": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.geodesic_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.gradient": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.heat_method": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.laplacian": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.locate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.mass": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.mean_curvature_flow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.neighbours": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.on_surface": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.singularities": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.smooth": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.solve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.sphere_coordinates": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.stereographic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.streamlines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.gp.tangent_frames": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.ChangeOfBasis": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.linalg.Eigen2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.EigenProbe": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.LinearMap": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.LinearPlane": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.MatVec": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.linalg.MatrixPath": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.linalg.eigen2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.BumpBuild": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.PartitionOfUnity": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.StackedBumps": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.flat_exp": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.radial_bump": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.smooth_step": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.bump.standard_bump": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.Atlas": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.Chart": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.ChartPair": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.IntegralBars": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.angle_chart": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.chart_grid_3d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.charts.stereographic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.cohomology.Diagram": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.cohomology.DiagramToken": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.cohomology.FibreIntegral": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.degree.SignedPreimages": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.degree.circle_degree": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.degree.preimages": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.flows.FormTransport": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.flows.divergence2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.flows.flow_map": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.flows.flow_paths2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.CirculationSquare": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.FormTiles": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.PullbackGrid": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.SignedFan": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.circulation": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.covector_strokes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.curl2": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.jacobian": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.jacobian_det": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.oriented_parallelogram": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.forms.signed_area": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.gauss.angle_defects": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.gauss.euler_characteristic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.gauss.gauss_curvature": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.gauss.normal_patch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.gauss.total_curvature": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.homotopy.CubeLemma": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.homotopy.SweptRibbon": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.homotopy.loop_integral": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.homotopy.ray_potential": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.moser.MoserFlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.moser.MoserView": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.stokes.CellCirculation": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.stokes.ColumnCollapse": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.stokes.Planimeter": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.manifold.stokes.line_integral": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.stokes.oriented_boundary": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.surfaces.ParamSurface": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.surfaces.blend_metrics": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.surfaces.metric_ellipse": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.manifold.surfaces.tissot": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.matops.Determinant": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.matops.MatMul": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.matrices.Matrix": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.mesh.Papercraft": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.Unfolding": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.Unroll": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.angle_defect": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.curvature_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.developability": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.developable_flow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.draw_mesh": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.euler_characteristic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.face_normals": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.flatten_patch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.gauss_bonnet": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.gaussian_curvature": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.load_mesh": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.match_shape": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.mean_curvature": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.papercraft": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.patch_stretch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.principal_curvatures": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.principal_directions": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.segment_mesh": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.smooth_values": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.smoothing_flow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.unfold": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.unroll": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.vertex_areas": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.mesh.vertex_normals": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.GradientFlow": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.multivar.flow_paths": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.gradient": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.gradient_field": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.level_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.level_sets": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.planar": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.multivar.surface_with_levels": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.euclid_squares": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.gaussian_primes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.hardy_z": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.is_prime": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.polar_spiral": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.primes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.riemann_siegel_theta": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.sacks": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.times_table": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.ulam": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.zeta": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.number.zeta_zeros": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bands.density": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bands.density_levels": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bands.density_raster": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bands.particles": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bands.trails": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bridge.I2SBToy": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bridge.SchrodingerBridge": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bridge.brownian_bridge": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.bridge.path_length": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.catdiff.CategoricalCTMC": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.catdiff.DirichletPath": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.catdiff.WrightFisher": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.dbtm.CoarseToFine": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.prob.dbtm.CommitmentPlot": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.dbtm.DBTMField": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.dbtm.HierarchicalCode": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.DensityEvolution": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.Diffusion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.ForwardNoising": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.ProbabilityFlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.ReverseSDE": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.ScoreField": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.diffusion.mode_masses": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.FlowMatching": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.FlowPaths": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.RectifiedFlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.cond_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.flow_paths_ode": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.kernel_velocity": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.ot_pairs": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.path_energy": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.flowmatch.straightness": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.fluxes.BeckmannFlow": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.fluxes.MassPackets": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.BeckmannResult": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.TransportGraph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.beckmann": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.complete_graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.divergence": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.grid_graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.knn_graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.graphs.path_graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.measures.Cloud": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.measures.GMM": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.OTPlan": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.brenier_gaussian": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.c_transform": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.cost_matrix": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.gaussian_geodesic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.ot_exact": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.sinkhorn": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.sqrtm_psd": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.w2_gaussian": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.wasserstein": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.ot.wp_1d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.CouplingLines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.CouplingMatrix": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.GaussianBrenier": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.KantorovichPotentials": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.McCann": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.QuantileView": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.SinkhornAnneal": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.ellipse_points": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.otviz.mass_classes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.sde.Schedule": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.sde.integrate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.Dirichlet": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.ProductSimplex": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.Ternary": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.Tetrahedron": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.View3": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.barycentric": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.fisher_rao": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.fisher_rao_geodesic": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.hellinger": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.simplex_lattice": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.simplex_mesh": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.prob.simplex.sqrt_lift": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sampling.clip_polyline": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sampling.clip_segments": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sampling.sample_function": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.series.GeometricSquares": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.series.PartialSums": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.series.PowerSeriesDisc": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.space3d.LinearSpace3D": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.sphere.LiftToSphere": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.sphere.MobiusFlow": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.math.sphere.RiemannSphere": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sphere.SphereMap": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sphere.mobius": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sphere.stereo": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.sphere.stereo_inv": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.Dihedral": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.cayley_graph": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.draw_polyhedron": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.rotate_about": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.rotation_axes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.symmetry.wallpaper": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.theme.Theme": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.theme.density_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.theme.density_lut": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.theme.math_theme": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.theme.phase_colors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.ambient_occlusion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.available": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.depth_of_field": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.liquid2d": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.rasterize": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.sparse_eigen": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.native.sparse_solve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.palette.Palette": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.palette.StyleProfile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.palette.profile_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.palette.style_profile": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.checkbox": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.color": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.param": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.params": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.set_overrides": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.params.slider": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.flows.Flow": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.physics.flows.streamlines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.flows.vector_field": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.Boids": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.Cloth": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.DoublePendulum": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.Gas": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.Liquid2D": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.NBody": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.physics.sim.Particles": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plaintext.fonts": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plaintext.text": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plaintext.textbox": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plaintext.textw": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.axes.NumberLine": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.axes.contour_lines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.axes.implicit": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.axes.polar": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.charts.Broken": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.charts.colorbar": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.charts.nice_ticks": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.fields.iso_band_paths": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.fields.iso_bands": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.fields.mesh_band_paths": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.fields.quiver": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.tables.Table": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.tables.entry": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.plot.tables.matrix": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.scratch.tempdir": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.cache_dir": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.cache_root": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.cap": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.evict": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.folder_size": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.note_write": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.storage.touch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.svgin.svg": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.LatexError": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.escape": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.render": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.set_preamble": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.strip_morphid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.tag_parts": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tex.xform": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.arrows.arrows": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.arrows.field": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.axes3d.ThreeDAxes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.covariances": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.ellipse_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.levels": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.rasterize": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.splats": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.gaussians.svg_splat": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.iso.Grid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.iso.Mesh": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.iso.isosurface": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.Solid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.checker": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.decal": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.extrude": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.inflate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.model": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.obj_text": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.revolve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.live.solids": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.scene.Camera": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.scene.Scene3D": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.scene.camera_path": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.scene.orbit": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.three.video.render_video": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.three.video.turntable": {
+  "media": "clip",
   "ok": true
  }
 }

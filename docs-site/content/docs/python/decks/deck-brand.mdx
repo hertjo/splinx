@@ -29,3 +29,18 @@ splinx.deck.brand.brand_palette(colors, name: 'str' = '', sources=(), mode: 'str
 A full deck palette from a few brand colours (`colors`: hex strings, primary first). `name`: the
 organisation, shown on the card; `sources`: where the colours come from (URLs, cited on the card and in
 `markdown`); `mode`: `"light"` (white slides) or `"dark"`. See the module doc.
+
+<Example title="brand_palette">
+
+```python
+from splinx import draw as sx
+
+# two brand colours, primary first; the missing accents are filled near the brand's own hues
+p = sx.deck.brand_palette(["#A31F34", "#8A8B8C"], name="Northfield Institute", mode="light")
+print(p.markdown())
+p.card("northfield-palette.png")
+```
+
+<Shot name="py/deck-brand-brand_palette" small alt="The figure the example draws with brand_palette" />
+
+</Example>

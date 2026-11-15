@@ -19,7 +19,7 @@ Convention: projection from the north pole N = (0, 0, 1) onto the equatorial pla
 Lifting moves every point p of the plane on the straight line through N towards its image on the sphere (p, its
 image and N are collinear), so the picture is the projection run backwards.
 
-### LiftToSphere [#lifttosphere]
+### LiftToSphere [#lifttosphere-c]
 
 ```python
 class sx.LiftToSphere(R: 'RiemannSphere', down: 'bool' = False, ease=None)
@@ -28,7 +28,29 @@ class sx.LiftToSphere(R: 'RiemannSphere', down: 'bool' = False, ease=None)
 The plane rising onto the Riemann sphere `R`: every point slides along its projection ray from N to its
 image (`R.lift` 0 → 1; `down=True`: back to the plane).
 
-### MobiusFlow [#mobiusflow]
+<Example title="LiftToSphere">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+W, H = 480, 270
+R = sm.RiemannSphere(0, 0, W, H, f=lambda z: z**2, az=-60, el=24, lift=0.0, n=40)
+sx.background(t.bg)
+sx.add(R)
+sx.wait(0.3)
+sx.play(sm.LiftToSphere(R), duration=2.2)   # every point slides up its projection ray from N
+sx.wait(0.4)
+sx.Anim("math-sphere-LiftToSphere", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
+```
+
+<Clip name="py/math-sphere-lifttosphere-c" />
+
+</Example>
+
+### MobiusFlow [#mobiusflow-c]
 
 ```python
 class sx.MobiusFlow(target, a=-1.0, b=1.0, kind: 'str' = 'loxodromic', rho: 'float | None' = None, theta: 'float | None' = None, n: 'int' = 160, trail: 'float' = 0.35, color: 'str | None' = None, size: 'float' = 1.7, seeds=None)
@@ -45,7 +67,27 @@ A drawing function: particles (`n` seeds spread evenly over the sphere) at M_t(s
 its window); the fixed points dotted lilac. `flow.t` is a Value; `flow.run(T)` an animation to t = T;
 `flow.map(z, t)` = M_t(z); `flow.matrix(t)` its matrix.
 
-### RiemannSphere [#riemannsphere]
+<Example title="MobiusFlow">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+W, H = 480, 270
+R = sm.RiemannSphere(0, 0, W, H, az=-60, el=24)
+flow = sm.MobiusFlow(R, a=-1, b=1, kind="loxodromic", n=160)   # particles spiral out of −1 into 1
+sx.background(t.bg)
+sx.add(R, flow)
+sx.play(flow.run(2.5), duration=2.8)
+sx.Anim("math-sphere-MobiusFlow", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
+```
+
+<Clip name="py/math-sphere-mobiusflow-c" />
+
+</Example>
+
+### RiemannSphere [#riemannsphere-c]
 
 ```python
 class sx.RiemannSphere(x, y, w, h, f=None, az: 'float' = -60.0, el: 'float' = 22.0, unit: 'float | None' = None, lift: 'float' = 1.0, grid: 'bool' = True, poles: 'bool' = True, n: 'int' = 56, res='auto', plane_extent: 'float | None' = None, color: 'str | None' = None, shade: 'float' = 0.38, net=None, grid_opacity: 'float' = 55.0, opacity=100.0, stops=None, modulus=None, base: 'float | None' = None, line_width: 'float | None' = None, strength: 'float | None' = None, phase_lines: 'int | None' = None, brightness: 'float | None' = None, colouring=None)
@@ -70,7 +112,25 @@ Colouring (as `domain_color`): `stops` (the phase loop's colours), `brightness`,
 lines), `base`, `line_width`, `strength`, `phase_lines`, or `colouring=sm.colouring(…)` shared with
 the plane's colouring. Lines painted on the surface show when it is a sphere or the plane, not while lifting.
 
-### SphereMap [#spheremap]
+<Example title="RiemannSphere">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-sphere-RiemannSphere", 480, 270):
+    sx.background(t.bg)
+    # the phase colours of (z² − 1)/(z² + 1) on the sphere: zeros at ±1, poles at ±i, 0 (S) and ∞ (N) marked
+    R = sm.RiemannSphere(0, 0, 480, 270, f=lambda z: (z**2 - 1) / (z**2 + 1), az=-45, el=12)
+    R()
+```
+
+<Shot name="py/math-sphere-riemannsphere-c" small alt="The figure the example draws with RiemannSphere" />
+
+</Example>
+
+### SphereMap [#spheremap-c]
 
 ```python
 class sx.SphereMap(x, y, w, h, f, net=True, grid: 'bool' = False, **kw)
@@ -79,6 +139,26 @@ class sx.SphereMap(x, y, w, h, f, net=True, grid: 'bool' = False, **kw)
 A complex function painted on the Riemann sphere: the phase colours of `f` with its net (modulus lines
 |f| = 2^k, darker, and isochromatic lines arg f = kπ/6) on the sphere, ∞ included — z² shows the colour loop
 twice round 0 and twice round ∞. A `RiemannSphere` with `f` and `net=True` (levels: a list).
+
+<Example title="SphereMap">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-sphere-SphereMap", 480, 270):
+    sx.background(t.bg)
+    # z² with its net: the colour loop runs twice round 0 (front) and twice round ∞ (back)
+    sm.SphereMap(0, 0, 240, 270, lambda z: z**2, az=-60, el=-40)()
+    sm.SphereMap(240, 0, 240, 270, lambda z: z**2, az=-60, el=50)()
+    sx.text("round 0", 120, 258, 10, t.soft, anchor="center")
+    sx.text("round ∞", 360, 258, 10, t.soft, anchor="center")
+```
+
+<Shot name="py/math-sphere-spheremap-c" small alt="The figure the example draws with SphereMap" />
+
+</Example>
 
 ### mobius [#mobius]
 
@@ -89,6 +169,30 @@ sx.mobius(M, z)
 The Möbius transformation of the 2×2 complex matrix `M` = [[a, b], [c, d]]: (az + b)/(cz + d), on the
 extended plane (∞ ↦ a/c, −d/c ↦ ∞).
 
+<Example title="mobius">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+M = np.array([[1, -0.5j], [0.5j, 1]])            # (z − i/2) / (i z/2 + 1)
+with sx.doc("math-sphere-mobius", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 480, 270, (-2.4, 2.4), (-1.35, 1.35))
+    s = np.linspace(-6, 6, 400)
+    for c in np.arange(-2, 2.01, 0.5):            # vertical and horizontal lines map to circles
+        for line, col in ((c + 1j * s, t.sky), (s + 1j * c, t.violet)):
+            w = sm.mobius(M, line)
+            sx.polyline([(P.X(z.real), P.Y(z.imag)) for z in w if abs(z) < 6], stroke=col, width=0.8)
+    sx.tex(r"$w = \frac{z - i/2}{iz/2 + 1}$", 14, 30, 13, t.ink, bg=t.bg)
+```
+
+<Shot name="py/math-sphere-mobius" small alt="The figure the example draws with mobius" />
+
+</Example>
+
 ### stereo [#stereo]
 
 ```python
@@ -98,6 +202,35 @@ sx.stereo(P)
 Points of the unit sphere (…, 3) → complex numbers, projected from N = (0, 0, 1) onto the plane z = 0
 (N itself → complex ∞).
 
+<Example title="stereo">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-sphere-stereo", 480, 270):
+    sx.background(t.bg)
+    # side view: points on the unit circle (a meridian) projected from N onto the line z = 0
+    P = sx.Plot(20, 20, 440, 230, (-4.0, 4.0), (-1.4, 2.8))
+    ang = np.linspace(-np.pi / 2, 3 * np.pi / 2, 200)
+    sx.poly([(P.X(np.cos(a)), P.Y(np.sin(a))) for a in ang], closed=True, fill=None, stroke=t.soft, width=1.2)
+    sx.line(P.X(-4), P.Y(0), P.X(4), P.Y(0), stroke=t.major, width=0.8)
+    N = (P.X(0), P.Y(1))
+    for a in np.linspace(-np.pi / 2 - 2.3, -np.pi / 2 + 2.3, 9):
+        p3 = np.array([np.cos(a), 0.0, np.sin(a)])
+        z = sm.stereo(p3)                          # the complex number it projects to
+        sx.line(*N, P.X(z.real), P.Y(0), stroke=t.violet, width=0.6, opacity=60)
+        sx.dot(P.X(p3[0]), P.Y(p3[2]), 2.6, col=t.sky)
+        sx.dot(P.X(z.real), P.Y(0), 2.6, col=t.lilac)
+    sx.dot(*N, 3, col=t.ink); sx.text("N", N[0] + 6, N[1] - 4, 10, t.ink)
+```
+
+<Shot name="py/math-sphere-stereo" small alt="The figure the example draws with stereo" />
+
+</Example>
+
 ### stereo_inv [#stereo_inv]
 
 ```python
@@ -105,3 +238,29 @@ sx.stereo_inv(z)
 ```
 
 Complex numbers (∞ allowed) → points of the unit sphere (…, 3): (2x, 2y, |z|² − 1) / (|z|² + 1).
+
+<Example title="stereo_inv">
+
+```python
+import numpy as np
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+R = sm.RiemannSphere(0, 0, 480, 270, az=-60, el=24, grid=True)
+with sx.doc("math-sphere-stereo_inv", 480, 270):
+    sx.background(t.bg)
+    R()
+    # a square grid of plane points lifted onto the sphere
+    xs = np.linspace(-1.5, 1.5, 13)
+    Z = (xs[None, :] + 1j * xs[:, None]).ravel()
+    pts, vis = R.project(sm.stereo_inv(Z))
+    for (x, y), v in zip(pts, vis):
+        if v:
+            sx.dot(x, y, 2.0, col=t.sky)
+    sx.tex(r"$(x, y) \mapsto \frac{(2x,\,2y,\,|z|^2-1)}{|z|^2+1}$", 14, 30, 12, t.ink)
+```
+
+<Shot name="py/math-sphere-stereo_inv" small alt="The figure the example draws with stereo_inv" />
+
+</Example>

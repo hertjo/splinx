@@ -7,7 +7,7 @@ description: "The drawing API on one screen, for people and for agents (sx.help(
 
 `splinx.help`
 
-### HelpMiss [#helpmiss]
+### HelpMiss [#helpmiss-c]
 
 ```python
 class splinx.help.HelpMiss(message: 'str', at: 'str', missing: 'str', names: 'list', packs: 'list')
@@ -15,6 +15,27 @@ class splinx.help.HelpMiss(message: 'str', at: 'str', missing: 'str', names: 'li
 
 A help topic that names nothing (`resolve`): the message, and for tools where the lookup stopped
 (`at`), the name missing there (`missing`), the names there (`names`) and the packs that have it.
+
+<Example title="HelpMiss">
+
+```python
+from splinx import draw as sx
+from splinx.help import HelpMiss, resolve
+
+try:
+    resolve("sx.Plot.heatmap")                          # a misspelt topic
+except HelpMiss as e:
+    miss = e
+with sx.doc("help-help-miss", 360, 110):
+    sx.rect(10, 15, 340, 80, radius=6, fill="#FDF3E7", stroke="#E8862A", width=0.8)
+    sx.text(str(miss), 22, 38, 9, maxw=316)
+    sx.text(f"stopped at {miss.at}, missing {miss.missing!r}", 22, 60, 8, color="#6C6A8E")
+    sx.text(f"{len(miss.names)} names there", 22, 78, 8, color="#6C6A8E")
+```
+
+<Shot name="py/help-helpmiss-c" small alt="The figure the example draws with HelpMiss" />
+
+</Example>
 
 ### help [#help]
 
@@ -26,6 +47,29 @@ Print the core API sheet (with the list of packs), a pack's sheet (`sx.help("ani
 sheet), or one object's signature and docstring (an object, or its name: `sx.help("FoldFunnel")` finds it in
 whichever pack has it, see `resolve`); return the text.
 
+<Example title="help">
+
+```python
+import contextlib
+import io
+from splinx import draw as sx
+
+with contextlib.redirect_stdout(io.StringIO()):         # sx.help prints the text and returns it
+    sheet = sx.help()
+    one = sx.help("circle")
+heads = [l for l in sheet.splitlines() if l and l == l.upper() and not l.startswith(" ")][:10]
+with sx.doc("help-help", 360, 220):
+    sx.text("sx.help(): the API on one screen, in sections", 20, 25, 10, weight="semibold")
+    for i, h in enumerate(heads):
+        sx.text(h.split("  ")[0], 30, 45 + 14 * i, 8, color="#3B5BDB")
+    sx.text('sx.help("circle"):', 180, 45, 9, weight="semibold")
+    sx.text(one.splitlines()[0], 180, 62, 8, maxw=170)
+```
+
+<Shot name="py/help-help" small alt="The figure the example draws with help" />
+
+</Example>
+
 ### packs_with [#packs_with]
 
 ```python
@@ -33,6 +77,23 @@ splinx.help.packs_with(name: 'str') -> 'list'
 ```
 
 The packs (`"chem"`, `"math.prob"` …) that have a public `name`.
+
+<Example title="packs_with">
+
+```python
+from splinx import draw as sx
+from splinx.help import packs_with
+
+names = ["Graph", "molecule", "sinkhorn", "NumberLine"]
+with sx.doc("help-packs-with", 320, 30 + 24 * len(names)):
+    for i, n in enumerate(names):
+        sx.text(n, 20, 30 + 24 * i, 11, weight="semibold")
+        sx.text(", ".join(packs_with(n)) or "(only on sx)", 130, 30 + 24 * i, 10, color="#3B5BDB")
+```
+
+<Shot name="py/help-packs_with" small alt="The figure the example draws with packs_with" />
+
+</Example>
 
 ### resolve [#resolve]
 
@@ -45,3 +106,22 @@ The object a help topic names, found wherever it lives: `"FoldFunnel"` (a pack's
 The first part is looked up on sx, then as a module or alias, then among every pack's public names; the
 rest are attributes. Raises LookupError (a `HelpMiss`) saying where the lookup stopped, the closest
 names there and the packs that have the missing name.
+
+<Example title="resolve">
+
+```python
+import inspect
+from splinx import draw as sx
+from splinx.help import resolve
+
+topics = ["sx.Plot.heat", "sm.domain_color", "nice_ticks"]
+with sx.doc("help-resolve", 360, 40 + 34 * len(topics)):
+    for i, t in enumerate(topics):
+        obj = resolve(t)                                # found wherever it lives
+        sx.text(t, 20, 30 + 34 * i, 11, weight="semibold")
+        sx.text(f"{obj.__module__}.{obj.__qualname__}", 30, 46 + 34 * i, 8, color="#6C6A8E", maxw=320)
+```
+
+<Shot name="py/help-resolve" small alt="The figure the example draws with resolve" />
+
+</Example>

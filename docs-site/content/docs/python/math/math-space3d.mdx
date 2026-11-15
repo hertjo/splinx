@@ -12,7 +12,7 @@ S = sm.LinearSpace3D(40, 20, 400, 240)            # a panel at (x, y, w, h)
     sx.play(S.to([[1, 1, 0], [0, 1, 0], [0, 0, 1]]))  # along a 3×3 MatrixPath (polar when it must)
     sx.play(S.turn(az=30), duration=2)                 # move the camera
 
-### LinearSpace3D [#linearspace3d]
+### LinearSpace3D [#linearspace3d-c]
 
 ```python
 class sx.LinearSpace3D(x, y, w, h, M=None, az: 'float' = -55.0, el: 'float' = 22.0, n: 'int' = 2, scale=None, mode: 'str' = 'auto', lattice: 'bool' = True, cube: 'bool' = True, basis: 'bool' = True, det=True, eigen: 'bool' = False, axes: 'bool' = True, size: 'float' = 11.0, labels: 'bool' = True)
@@ -26,3 +26,24 @@ faint axes, and a `det` readout (True: top left, or a point). `eigen=True`: real
 `M`: a matrix (then `S.to` / `S.apply` / `S.reset` animate it along a `MatrixPath`), a Value or a
 function. The camera (azimuth, elevation in degrees, as `Camera`) is `S.camera`, a Value
 `[az, el]`: `S.turn(az=…, el=…)` moves it. `scale`: pt per unit (default: [−n, n]³ fits the panel).
+
+<Example title="LinearSpace3D">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+W, H = 480, 270
+S = sm.LinearSpace3D(0, 0, W, H, n=2, det=(16, 26), size=12)   # the lattice, the unit cube, î ĵ k̂ and det
+sx.background(t.bg)
+sx.add(S)
+sx.wait(0.2)
+sx.play(S.to([[1, 0.8, 0], [0, 1, 0.3], [0, 0, 0.8]]), S.turn(az=-30), duration=2.4)
+sx.wait(0.3)
+sx.Anim("math-space3d-LinearSpace3D", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
+```
+
+<Clip name="py/math-space3d-linearspace3d-c" />
+
+</Example>

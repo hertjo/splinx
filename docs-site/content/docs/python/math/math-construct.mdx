@@ -21,7 +21,7 @@ G = sm.Construction(P)                       # on plot P (data coordinates, y up
 Each object computes its geometry from its parents when it is drawn (or `obj.value()`), so a moving point drags
 the whole figure along; an object whose construction fails (two lines that don't meet) draws nothing.
 
-### Construction [#construction]
+### Construction [#construction-c]
 
 ```python
 class sx.Construction(P=None, scale: 'float' = 1.0)
@@ -31,3 +31,33 @@ A dynamic construction on plot `P` (data coordinates, y up; None: page points, y
 size of points, lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself
 when called (pass it to `sx.add`, `sx.Create`, `sx.FadeIn`…) and has `value()`; objects take `label`
 (math text) and style keywords (`col`, `w`, `dash`, `glow`, `fill`, `r`, `size`…).
+
+<Example title="Construction">
+
+```python
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+W, H = 480, 270
+P = sx.Plot(100, 10, 320, 250, (-2.4, 2.4), (-1.6, 2.15))
+G = sm.Construction(P, scale=0.6)
+x = sx.Value(-1.2)
+A = G.point(-1.6, -1.0, "A")
+B = G.point(1.6, -1.0, "B")
+C = G.point(lambda: (x(), 1.5), "C", col=t.sky)               # a free point that moves when x does
+tri = G.polygon(A, B, C, col=t.ink, w=1.2)
+circ = G.circumcircle(A, B, C, col=t.violet)
+O = G.circumcenter(A, B, C, "O", col=t.violet)
+Hh = G.orthocenter(A, B, C, "H", col=t.lilac)
+F = G.foot(C, G.line(A, B), "F")
+alt = G.segment(C, F, col=t.lilac, dash=[4, 3])
+sx.background(t.bg)
+sx.add(circ, tri, alt, O, Hh, F, A, B, C)
+sx.play(x.to(1.0), duration=2.6)                    # everything built from C follows
+sx.Anim("math-construct-Construction", W, H, fps=20).mp4(scale=1.3, bg=t.bg)
+```
+
+<Clip name="py/math-construct-construction-c" />
+
+</Example>

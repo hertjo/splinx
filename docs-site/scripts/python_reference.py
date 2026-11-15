@@ -160,6 +160,12 @@ def doc_md(doc: str) -> str:
     return "".join(out)
 
 
+def safe(name: str) -> str:
+    """A name for files and anchors that stays distinct on case-insensitive disks: `Union` → `union-c`, `union`
+    stays `union`."""
+    return name.lower() + ("-c" if any(c.isupper() for c in name) else "")
+
+
 def slug(mod: str) -> str:
     return mod.removeprefix("splinx.").replace(".", "-")
 
@@ -259,7 +265,7 @@ def page(mod, items, cells, results) -> str:
     for name, obj in sorted(items, key=lambda x: (not inspect.isclass(x[1]), x[0].lower())):
         call = call_name(mod.__name__, name, obj)
         kind = "class" if inspect.isclass(obj) else ""
-        lines.append(f"### {name} [#{name.lower()}]\n")
+        lines.append(f"### {name} [#{safe(name)}]\n")
         lines.append("```python\n" + (f"{kind} " if kind else "") + call + signature(obj) + "\n```\n")
         d = inspect.getdoc(obj)
         if d:
@@ -269,9 +275,9 @@ def page(mod, items, cells, results) -> str:
             lines.append(f"<Example title={json.dumps(res.get('title') or name)}>\n")
             lines.append("```python\n" + code.rstrip() + "\n```\n")
             if res.get("media") == "shot":
-                lines.append(f'<Shot name="py/{md}-{name}" small alt={json.dumps("The figure the example draws with " + name)} />\n')
+                lines.append(f'<Shot name="py/{md}-{safe(name)}" small alt={json.dumps("The figure the example draws with " + name)} />\n')
             elif res.get("media") == "clip":
-                lines.append(f'<Clip name="py/{md}-{name}" />\n')
+                lines.append(f'<Clip name="py/{md}-{safe(name)}" />\n')
             lines.append("</Example>\n")
     return "\n".join(lines)
 
@@ -323,9 +329,9 @@ def main():
                 print(f"  FAIL {key}: {r['error']}")
                 continue
             media = None
-            dest = MEDIA / f"{slug(m)}-{n}"
+            dest = MEDIA / f"{slug(m)}-{safe(n)}"
             if a.try_ and os.environ.get("SX_TRY_PICTURES"):
-                dest = Path(os.environ["SX_TRY_PICTURES"]) / f"{slug(m)}-{n}"
+                dest = Path(os.environ["SX_TRY_PICTURES"]) / f"{slug(m)}-{safe(n)}"
             if r["video"]:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(r["video"], dest.with_suffix(".mp4"))

@@ -18,7 +18,7 @@ preserving, linear or cosine; variance exploding, geometric). `method`: "em" (Eu
 the same noise; second order for the ODE part). The calculus pack's `sm.flow_paths` (gradient and Langevin flows
 in the plane) is the 2D special case drift = field, g = √(2·noise), with its own random stream.
 
-### Schedule [#schedule]
+### Schedule [#schedule-c]
 
 ```python
 class sx.Schedule(kind: 'str', **params)
@@ -32,6 +32,34 @@ forward SDE dx = f(t) x dt + g(t) dW, f = d log α / dt, g² = dσ²/dt − 2 f 
 π/2), σ² = 1 − α² (α clipped near t = 1).  `Schedule.ve_geometric(sigma_min=0.01, sigma_max=10)`: variance
 exploding, α = 1, σ = σ_min (σ_max / σ_min)^t.
 
+<Example title="Schedule">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+ts = np.linspace(0, 1, 200)
+scheds = [("VP linear", sp.Schedule.vp_linear(), t.sky), ("VP cosine", sp.Schedule.vp_cosine(), t.violet)]
+P = sx.Plot(40, 20, 320, 180, (0, 1), (0, 1.05))
+with sx.doc("math-prob-sde-Schedule", 480, 230):
+    sx.background(t.bg)
+    for i, (name, s, col) in enumerate(scheds):
+        P.line(ts, s.alpha(ts), col=col, w=1.6)                  # signal α(t)
+        P.line(ts, s.sigma(ts), col=col, w=1.2, dash=[4, 3])     # noise σ(t)
+        sx.text(name, 385, 40 + 14 * i, 9, col)
+    sx.text("solid: α(t)", 385, 76, 8, t.soft)
+    sx.text("dashed: σ(t)", 385, 88, 8, t.soft)
+    P.frame(xt="auto", yt="auto", xl="$t$")
+```
+
+<Shot name="py/math-prob-sde-schedule-c" small alt="The figure the example draws with Schedule" />
+
+</Example>
+
 ### integrate [#integrate]
 
 ```python
@@ -40,3 +68,30 @@ sx.integrate(x0, drift, g=0.0, ts=None, seed: 'int' = 0, method: 'str' = 'em', p
 
 Integrate dX = drift(X, t) dt + noise on the grid `ts` from `x0` (n, d) (see the module docs); returns
 every state, (len(ts), n, d). The grid may run backwards in time (a reverse-time SDE).
+
+<Example title="integrate">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+import splinx.math as sm
+import splinx.math.prob as sp
+
+t = sm.math_theme()
+ts = np.linspace(0, 4, 401)
+x0 = np.full((12, 1), 2.0)
+ou = sp.integrate(x0, lambda x, s: -x, 0.7, ts, seed=1)       # Ornstein–Uhlenbeck: dX = −X dt + 0.7 dW
+ode = sp.integrate(x0[:1], lambda x, s: -x, 0.0, ts)           # g = 0: the deterministic solution
+P = sx.Plot(40, 20, 400, 180, (0, 4), (-2, 2.6))
+with sx.doc("math-prob-sde-integrate", 480, 230):
+    sx.background(t.bg)
+    for i in range(ou.shape[1]):
+        P.line(ts, ou[:, i, 0], col=t.violet, w=0.7)
+    P.line(ts, ode[:, 0, 0], col=t.sky, w=1.8)
+    P.frame(xt="auto", yt="auto", xl="$t$", yl="$X_t$")
+```
+
+<Shot name="py/math-prob-sde-integrate" small alt="The figure the example draws with integrate" />
+
+</Example>

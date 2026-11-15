@@ -21,7 +21,7 @@ sn2 = chem.textbook("sn2").place(20, 60, 560)
 * `"esterification"`: Fischer esterification, acetic acid + ethanol ⇌ ethyl acetate + water (H₂SO₄, heat): the
   scheme, with the atom mapping the labelling experiments found (the ester's oxygen is ethanol's).
 
-### Mechanism [#mechanism]
+### Mechanism [#mechanism-c]
 
 ```python
 class sx.Mechanism(name: 'str', rxn, arrows: 'list', look: 'dict', ts: 'bool' = False, text: 'str' = '')
@@ -31,6 +31,24 @@ A textbook reaction: `reaction` (a `Reaction`), its curly `arrows`, whether it
 holds its transition state (`ts`) and how it is placed by default. `place` / `draw` like a reaction's
 (the arrows drawn on the reactants); `play()` adds the whole story to the animation.
 
+<Example title="Mechanism">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+ab = chem.textbook("acid-base")  # a Mechanism: its reaction, curly arrows and default look
+with sx.doc("chem-textbooks-Mechanism", 600, 230):
+    ab.place(20, 30, 560)
+    ab.draw()
+    sx.text(f"{ab.reaction.name}: {ab.text}  ·  {len(ab.arrows)} curly arrows", 300, 215, 10, anchor="center",
+            color="#6C6A8E")
+```
+
+<Shot name="py/chem-textbooks-mechanism-c" small alt="The figure the example draws with Mechanism" />
+
+</Example>
+
 ### textbook [#textbook]
 
 ```python
@@ -39,3 +57,19 @@ sx.textbook(name: 'str') -> 'Mechanism'
 
 A bundled textbook reaction with its mechanism: "sn2", "diels-alder", "acid-base" or "esterification"
 (see `textbooks`).
+
+<Example title="textbook">
+
+```python
+from splinx import chem
+from splinx import draw as sx
+
+# bundled reactions with their curly arrows: "sn2", "diels-alder", "acid-base", "esterification"
+with sx.doc("chem-textbooks-textbook", 600, 300):
+    chem.textbook("sn2").draw(20, 20, 560)
+    chem.textbook("diels-alder").draw(80, 160, 440)
+```
+
+<Shot name="py/chem-textbooks-textbook" small alt="The figure the example draws with textbook" />
+
+</Example>
