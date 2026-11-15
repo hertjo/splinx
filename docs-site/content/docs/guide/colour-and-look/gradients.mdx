@@ -70,6 +70,126 @@ A gradient is given as `kind`, `stops` (each an `offset` from 0 to 1 and a `colo
 `midpoint`) and an `angle`, or `start` and `end` points in document coordinates. `paint.editGradient` changes a
 gradient in place; its `strokeMode` is `within`, `along` or `across`.
 
+## Background
+
+<Background>
+
+A gradient is two things: a placement, which gives every point of the shape a number $t$, and a list of stops,
+which turns that number into a colour. This section explains both for the three kinds, and why a gradient between
+two saturated colours can look darker in the middle.
+
+### From a point to the gradient parameter
+
+A linear gradient is placed by its start $\mathbf{s}$ and end $\mathbf{e}$, which the Gradient tool's drag sets. A
+point $\mathbf{p}$ gets the length of its projection onto the vector, as a fraction of the vector's length:
+
+$$
+t(\mathbf{p}) = \frac{(\mathbf{p} - \mathbf{s}) \cdot (\mathbf{e} - \mathbf{s})}{\lVert \mathbf{e} - \mathbf{s} \rVert^2} .
+$$
+
+Every line at right angles to the vector therefore has one colour. Before $t = 0$ and after $t = 1$ the end colours
+continue (the gradient is padded, not repeated). With no placement of its own, a gradient spans the object's
+bounding box through its centre at the chosen angle $\varphi$: the half length is
+$\tfrac12 (w \lvert\cos\varphi\rvert + h \lvert\sin\varphi\rvert)$, the box's corners projected onto the
+direction, so the first and last colours just reach the farthest corners.
+
+A radial gradient's $t$ is the distance from its centre in units of its radius, so its colours are circles. The
+**Aspect Ratio** squashes the circle across the vector into an ellipse: the point is first mapped into a frame in
+which that ellipse is the unit circle, then $t = \lVert \mathbf{q} \rVert$. A **focal point** $\mathbf{f}$ moves where
+the first stop sits without moving the outer circle. In the unit frame, level $t$ is the circle of radius $t$
+about $\mathbf{f}(1 - t)$, so $t$ at a point $\mathbf{q}$ is the root $t \ge 0$ of
+
+$$
+\lVert \mathbf{q} - \mathbf{f}\,(1 - t) \rVert = t .
+$$
+
+The circles shrink onto the focal point and crowd on its side, which reads as light falling on a sphere from that
+side. The focal point is kept inside the ellipse, at most 0.99 of the way to its edge; on the edge the equation
+would have no solution beyond it.
+
+<Figure file="bg-grad-geometry" caption="Lines and circles of equal colour. Linear: a point takes the colour of the foot of its perpendicular on the gradient vector. Radial: circles about the centre. With a focal point: circles of growing radius whose centres slide from the focal point to the centre, so they crowd on the focal point's side." />
+
+When an object is scaled or skewed, its gradient follows exactly. A linear gradient keeps its lines of equal colour:
+the new vector is the normal to the mapped lines, reaching the line the old end maps to. A radial gradient maps its
+ellipse, and the new vector and aspect ratio are read off the mapped ellipse's axes (an eigen-decomposition of
+$MM^{\mathsf T}$, with $M$ the mapped radius vectors).
+
+### From the parameter to a colour
+
+The stops are sorted by offset. Between two neighbouring stops at offsets $o_a < o_b$, the local position is
+$u = (t - o_a)/(o_b - o_a)$, and the **midpoint** $m$ (the diamond above the ramp, 13 to 87 %) bends it
+piecewise linearly so that $u = m$ gives the half-way colour:
+
+$$
+v(u) = \begin{cases} \dfrac{u}{2m}, & u < m, \\[6pt] \dfrac12 + \dfrac{u - m}{2(1 - m)}, & u \ge m. \end{cases}
+$$
+
+The colour is then $(1 - v)\,\mathbf{c}_a + v\,\mathbf{c}_b$, and the opacity is mixed the same way. Because $v$ is
+piecewise linear, a midpoint is the same as one extra stop at $o_a + m\,(o_b - o_a)$ carrying the half-way colour,
+and that is how it is written to PDF and SVG, which have no midpoints of their own.
+
+<Figure file="bg-grad-midpoint" caption="The midpoint between two stops. Left, the mapped fraction against the position between the stops: a straight line at 50 %, two lines with a kink at the diamond otherwise. Right, the ramps they give: a midpoint at 25 % reaches the half-way colour early and spends the rest of the distance on the lighter half." />
+
+### Which values are mixed
+
+The two stop colours are mixed in their display values, the stored sRGB numbers, not in linear light. This is what
+the PDF and SVG specifications prescribe for gradients, so the canvas, an exported PDF and an SVG agree. Between a
+dark and a light colour of one hue it makes little difference. Between two saturated colours of different hues,
+both of which are bright, the middle is darker than either end: the encoding spends more values on dark tones, so
+the average of two encoded values stands for less light than the average of the two lights.
+
+<Figure file="bg-grad-mixing" caption="Red to green mixed in stored values, as Splinx does (top), and in linear light (bottom). The vertical lines mark the middle. Right, the relative luminance along each: the first dips to well below both ends, the second runs straight." />
+
+Where a gradient should stay even in brightness, add a stop in the middle with the colour you want there, for example
+one picked from the lower strip's middle, or choose two stops that differ mainly in lightness.
+
+### Freeform gradients
+
+A freeform gradient has no single parameter: every colour point is a source, and the colour at a point
+$\mathbf{x}$ is a weighted mean of all of them. Outside the discs of pure colour, a point's weight falls with the
+square of its distance from its disc,
+
+$$
+\mathbf{c}(\mathbf{x}) = \frac{\sum_i w_i\,\mathbf{c}_i}{\sum_i w_i}, \qquad
+w_i = \frac{1}{\big(\lVert \mathbf{x} - \mathbf{p}_i \rVert - r_i\big)^2},
+$$
+
+which is inverse-distance weighting. Each point's disc has radius $r_i$ equal to its **Spread** times half the
+longer side of the shape's bounding box. Inside one or more discs, only the discs count, each with the weight
+$r_i - d_i$, which grows towards its centre, so the colour stays pure in a disc and is continuous across its edge.
+A line through points is a Catmull-Rom curve, cut into 16 pieces per segment; each piece acts as a source at its
+nearest spot, with the colour and spread interpolated between the line's points there, and weighted by its share
+of the line's length, so a whole line pulls as much as one point does from far away.
+
+<Figure file="bg-grad-freeform" caption="The colour field of three colour points, computed with Splinx's weights. Left, no spread: each colour is pure only at its point and blends outwards. Right, the orange point's spread is 0.35: its colour fills the dashed disc and the blend starts from the disc's edge." />
+
+Evaluating every source at every pixel would be slow, so the field is sampled on a grid of about one cell per
+four device pixels, in power-of-two steps from 8 to 256 cells along the longer side (so zooming reuses grids),
+and the grid is drawn as an image with bilinear smoothing between cell centres.
+
+### Gradients on strokes
+
+**Within** a stroke the gradient is placed on the page like a fill. **Along** and **across** need the path's own
+coordinates: the stroke is cut into slices by cross-sections (ribs) through the flattened path, set on the bisector
+of each gentle turn so that neighbouring slices agree where they meet. Each slice is painted with its own short linear
+piece of the gradient, from one rib's centre to the next (along) or from the stroke's left edge to its right edge
+(across), and clipped to the stroke's outline. A turn sharper than about $74^\circ$ gets a fan of ribs round its
+outside, painted in the corner's colour.
+
+### Trade-offs
+
+- **Display values, not light.** Mixing the stored values keeps every output identical, at the cost of the dark band
+  between saturated hues shown above. An extra stop fixes it where it matters.
+- **Padding, not repeating.** Colours beyond the ends continue unchanged. A repeating pattern of bands is made with
+  repeated stops or with a pattern swatch.
+- **Freeform as a weighted mean.** Inverse-distance weighting needs no triangulation and stays smooth whatever the
+  points' arrangement, but its colours flatten towards the mean of all points far from every point, and a point's
+  influence reaches across the whole shape. Spread, or more points, keeps a colour local.
+- **A grid for freeform.** The sampling grid keeps the cost per frame bounded; very sharp transitions between two
+  close points are softened to the grid's cell size.
+
+</Background>
+
 ## See also
 
 - [Gradient mesh](/docs/guide/colour-and-look/gradient-mesh): colour that varies in every direction, from points on a grid

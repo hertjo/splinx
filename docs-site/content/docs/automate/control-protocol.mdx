@@ -113,10 +113,16 @@ splinx-cli convert figure.ai figure.svg      # and info, bench, cache
 
 <Background>
 
+Batches exist because of how the desktop app reads requests, and they are safe because of how a document is
+edited. This section explains both: the timing that makes a batch fast, and the transaction that makes it one
+step.
+
 ### Why batches are fast
 
-The desktop app reads requests once per frame and answers each at the end of the frame in which it arrived. A client
-that sends the next request only after the previous reply therefore gets one reply per frame. With a display refreshing every $\Delta$ seconds ($\Delta \approx 16.7$ ms at 60 Hz) and an engine
+The desktop app reads the control channel once per frame: at that point it runs every request that is waiting,
+in order, and sends each reply as soon as its request has run. A client that sends the next request only after
+the previous reply finds the queue already read, so its request waits for the next frame, and it gets one reply
+per frame. With a display refreshing every $\Delta$ seconds ($\Delta \approx 16.7$ ms at 60 Hz) and an engine
 that spends $c$ on one call, $N$ separate requests take about
 
 $$
@@ -129,21 +135,43 @@ $$
 T_{\text{batch}} \approx \Delta + N\,c .
 $$
 
+<Figure file="bg-batch-timeline" caption="Six calls sent separately (blue) and as one batch (orange), simulated with the app's rule of reading its queue once per frame (dotted lines). Each separate request waits for the next frame after the previous reply, so six take six frames; the batch waits for one frame and runs its calls back to back." />
+
 For the 600 seeds above, with $c$ well under a millisecond, that is ten seconds against a few tens of milliseconds.
-The headless engine has no frames ($\Delta = 0$), so there a batch saves only the cost of sending and parsing
-lines.
+The ratio $T_{\text{separate}} / T_{\text{batch}}$ approaches $\Delta / c + 1$ as $N$ grows, so the cheaper the call, the
+more batching gains. The headless engine has no frames ($\Delta = 0$), so there a batch saves only the cost of
+sending and parsing lines, which is still worth having for thousands of small calls.
+
+The Python package batches without being asked. Each drawing call is queued with the line of the script that
+made it and sent when the figure or frame is finished, or earlier when the queued calls approach the size limit
+of a line; a large picture that would push a batch over the limit goes out in the next one. When a call fails,
+the error names that script line.
 
 ### One transaction
 
-A batch runs inside one transaction per document. Its calls edit the document in place, so each call costs about
-the same however much the document already holds, and the batch as a whole is recorded as one step in the
-document's history. Undo returns every document the batch touched to its state before the batch.
+A batch runs inside one transaction per document, and that is what makes it cheap as well as atomic. Outside a
+transaction, an edit copies the nodes on the path from the document's root to the object it changes, so the
+previous version stays intact as an undo step ([Architecture](/docs/internals/architecture)). Inside one, the
+version before the batch is kept once, as its single undo step. The first edit to a part of the document copies
+that path; after that, the new version is the only one holding those nodes, so later calls edit them in place
+instead of copying them again. Each call therefore costs about the same however much the document
+already holds, and the batch as a whole is recorded as one step in the document's history, named after `label`,
+or after the command when only one command edited. Undo returns every document the batch touched to its state
+before the batch.
 
-Failures are split by when they happen. A call refused before it changes anything fails alone, and the calls before
-it keep their effect. A call that fails halfway through changing a document (a coordinate out of range, an
-appearance that cannot be applied) would leave the document in a state no single command produces, so the whole
-transaction is rolled back in every document and the batch ends. Either the batch's changes are all there, or, when
-`rolledBack` is true, none of them are.
+Failures are split by when they happen. A call refused before it changes anything (an unknown command, bad
+parameters, a method a batch cannot run) fails alone, and the calls before it keep their effect; with
+`stopOnError`, the default, the batch ends there, and `completed` counts the calls that ran, the failed one
+included. A call that fails halfway through changing a document (a coordinate out of range, an appearance that
+cannot be applied) would leave the document in a state no single command produces, so the whole transaction is
+rolled back in every document and the batch ends, whatever `stopOnError` says. Either the batch's changes are all
+there, or, when `rolledBack` is true, none of them are.
+
+<Figure file="bg-batch-outcomes" caption="Three batches of five calls with stopOnError on. All succeed: five results, one undo step. The third is refused before changing anything: the first two keep their effect, the batch stops, and completed is 3. The third fails in the middle of an edit: the transaction is rolled back, so calls 1 and 2 are undone too." />
+
+Three methods cannot run inside a batch: another `batch`, `ui.screenshot`, whose picture is taken frames later
+once the window has settled, and `app.quit`. Each call is guarded on its own, so a call that crashes fails alone
+with an internal error rather than ending the batch's reply.
 
 </Background>
 

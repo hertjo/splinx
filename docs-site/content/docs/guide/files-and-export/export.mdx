@@ -111,7 +111,8 @@ shows the CSS of the selected objects (colours, borders, shadows, sizes) and
 <Background>
 
 An export writes the document's own geometry into the target format, so little has to be approximated. This
-section shows how curves, text and resolution carry over into PDF, SVG and pixel formats.
+section shows how curves, strokes, text, placed images and resolution carry over into PDF, SVG and pixel formats,
+and where an approximation is needed.
 
 ### Vectors stay vectors
 
@@ -124,9 +125,28 @@ $$
 
 and PDF, SVG and EPS describe curves with exactly these segments. A vector export therefore writes the four
 points of each segment, not a sampled polyline: the curve in the file is the curve on the canvas, sharp at any
-zoom and small on disk. The only change is the frame of reference. Splinx measures from an artboard's top-left
-corner downwards; a PDF page measures from its bottom-left corner upwards, so a point $(x, y)$ on an artboard of
-height $h$ is written at $(x,\; h - y)$.
+zoom and small on disk. A sampled curve would cut every bend short, by an amount that does not shrink when the
+reader zooms in.
+
+<Figure file="bg-export-polyline" caption="One cubic segment written exactly, as a vector export does, and the same curve sampled as eight chords. The chords cut inside the curve, most where it bends fastest; enlarged, the gap is plain to see, while the exact segment stays smooth at any zoom." />
+
+The only change is the frame of reference. Splinx measures from an artboard's top-left corner downwards; a PDF page
+measures from its bottom-left corner upwards, so a point $(x, y)$ on an artboard of height $h$ is written at
+$(x,\; h - y)$. SVG measures downwards like Splinx, so its coordinates are the artboard's own, written with three
+decimals by default (a thousandth of a point).
+
+<Figure file="bg-export-yflip" caption="The same point on an artboard and on the PDF page it becomes. The origin moves from the top-left to the bottom-left corner and the y axis turns round, so the distance from the top becomes the distance from the bottom." />
+
+### Strokes the formats cannot express
+
+PDF and SVG only know strokes centred on the path. An **inside** stroke of width $w$ is therefore written as a
+centred stroke of width $2w$, clipped to the path's own shape, so only its inner half shows; an **outside** stroke as
+the same wider stroke with the shape's interior masked away. Both look exactly like the canvas, and both come back
+as a clip group or a masked stroke when the file is opened again. Arrowheads, width profiles, dashes fitted to
+corners and brushed strokes are written as the filled outlines the canvas paints, since no format has them as
+stroke settings.
+
+<Figure file="bg-export-stroke-align" caption="An aligned stroke written with centred strokes only. Left, a centred stroke twice as wide straddles the outline (dashed). Middle, clipped to the shape, its inner half is the inside stroke. Right, with the interior masked, its outer half is the outside stroke." />
 
 ### Text: outlines or real fonts
 
@@ -134,7 +154,26 @@ By default text is written as the outlines of its glyphs: each letter becomes fi
 looks the same on every computer, with no fonts needed. With **Convert text to outlines** turned off (Save PDF,
 Advanced) text stays text. The font is embedded as a **subset**, only the glyphs the document uses, and a
 *ToUnicode* map is written that takes each glyph back to its character, so the PDF can be searched and copied
-from. Fonts whose licence forbids embedding stay outlines, with a warning.
+from. Fonts whose licence allows only whole-font embedding stay outlines, with a warning. SVG can likewise keep
+text as `<text>` elements, optionally with the fonts embedded as subsets.
+
+### Placed images in a PDF
+
+A placed image has a resolution that depends on how large it is placed: $n$ pixels across a width of $w$ points
+give
+
+$$
+\rho = \frac{72\, n}{w} \ \text{ppi}.
+$$
+
+The Compression settings name a target $\rho_t$ and a threshold $\rho_a$. An image whose resolution along either
+side is above $\rho_a$ is resampled so that each side above $\rho_t$ comes down to it, with
+$n' = \operatorname{round}(n\,\rho_t/\rho)$ pixels; below the threshold it is written as it is. The gap between
+threshold and target avoids resampling an image that is only slightly too fine, which would cost quality for
+almost no saving. Bicubic resampling is used by the presets (Average and Subsample are the alternatives), and
+monochrome images are thresholded back to pure black and white afterwards, since resampling greys their edges.
+
+<Figure file="bg-export-downsample" caption="The resolution an image is written at against its resolution as placed, for the print presets (down to 300 ppi above 450 ppi) and for Smallest File Size (down to 100 ppi above 150 ppi). Below its threshold an image keeps every pixel; above it, the resolution drops to the target." />
 
 ### Pixels from points
 
@@ -145,7 +184,26 @@ N_x = \operatorname{round}\!\Big(w \cdot \frac{r}{72}\Big) \text{ pixels wide}, 
 $$
 
 A single journal column of 85 mm is $85 \cdot 72 / 25.4 \approx 241$ pt, so at 300 ppi it is 1004 pixels
-wide; the resolution is also written into the file, so the image prints at 85 mm.
+wide; the resolution is also written into the file, so the image prints at 85 mm. The scale is kept between
+$0.01$ and $64$ pixels per point, and an image may have at most 32,768 pixels a side and $2^{28}$ (about 268
+million) pixels in all.
+
+An edge rarely runs along pixel boundaries, so its pixels are partly covered. **Anti-aliasing: Art Optimized** paints each
+pixel with the share $c$ of it that the shape covers, blending its colour over what is behind by that share;
+**None** paints a pixel fully when $c \ge \tfrac12$ and not at all otherwise, which gives hard edges for pixel-exact
+icons and masks; **Type Optimized** is the same with text snapped to the pixel grid, for crisper small labels.
+
+<Figure file="bg-export-antialias" caption="A disc and a thin slanted bar rasterised on a coarse grid, with the exact outlines over them. Painted only where at least half covered (left), edges become steps and the thin bar breaks into blocks; painted by the share covered (right), the eye reads the true edge from the grey levels." />
+
+### Trade-offs
+
+- **Outlines by default.** Outlined text always looks right but cannot be searched or edited in the PDF; real
+  text needs the font's licence to allow subsetting.
+- **Approximations come back as groups.** Aligned strokes, arrowheads and brushes look exact in the file but
+  reopen as clip groups and filled paths, not as the original stroke settings. Keep the `.splinx` file, or use
+  Preserve Editing Capabilities, to edit them later.
+- **Resampling is one-way.** A downsampled image in a PDF has lost its extra pixels; the original stays in the
+  document.
 
 </Background>
 

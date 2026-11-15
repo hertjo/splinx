@@ -132,27 +132,37 @@ of the math pack.
 
 <Background>
 
+The plot helpers make a handful of numerical decisions on your behalf: where the ticks go, how densely a function
+is sampled, and where its graph is cut. The examples on this page add the usual statistics of a paper figure. This
+section explains each of them, with the constants the code uses.
+
 ### Nice tick values
 
 An axis from $0$ to $4.6$ could be ticked every $0.92$, but nobody reads such labels easily. Readers expect steps
 of one, two or five units of some power of ten. Given the range $[a, b]$ and a wanted number of intervals $n$
-(five by default), the step is chosen in three moves.
+(five by default), `nice_ticks` chooses the step in three moves.
 
 1. The raw step is $r = (b - a)/n$, here $4.6/5 = 0.92$.
 2. Its order of magnitude is $m = 10^{\lfloor \log_{10} r \rfloor}$, here $10^{-1} = 0.1$, so $r = 9.2\,m$.
 3. The step is the smallest "nice" multiple of $m$ that is at least $r$:
 
 $$
-s = \min\{\,k\,m : k \in \{1, 2, 2.5, 5, 10\},\; k\,m \ge r\,\} .
+s = \min\{\,k\,m : k \in \{1, 2, 2.5, 5, 10\},\; k\,m \ge 0.999\,r\,\} .
 $$
 
-Here $9.2\,m$ rounds up to $10\,m = 1$. The axis then runs from $\lfloor a/s \rfloor s$ to $\lceil b/s \rceil s$,
-so it encloses the data and starts and ends on a tick: $0$ to $5$ in steps of $1$. Because $s \ge r$, the data span
-at most $n$ steps, and more than $n/2$ of them, since consecutive nice factors differ by at most a factor of $2$.
+Here $9.2\,m$ rounds up to $10\,m = 1$. The factor $0.999$ only absorbs rounding, so that a raw step of exactly
+$0.2$ stays $0.2$. Each nice factor is at most twice the one before it, so the step always lies between $r$ and
+$2r$: the range holds at most $n$ steps and more than $n/2$ of them.
+
+<Figure file="bg-nice-ticks" caption="Left: the step chosen for every raw step across one decade, on logarithmic axes. It is a staircase of the factors 2, 2.5, 5 and 10, always between the dashed lines s = r and s = 2r. Right: three ranges and the ticks they get. The ticks are the multiples of the step inside the range, so a range that does not start on a multiple has no tick at its ends." />
+
+The ticks are the multiples of $s$ that lie inside $[a, b]$, from $\lceil a/s \rceil s$ up to $\lfloor b/s \rfloor s$.
+The window itself is not widened to the next tick: it stays the range you gave the plot, so a range of
+$[0.013, 0.37]$ has ticks only at $0.1$, $0.2$ and $0.3$. Give round limits when the axis should end on a tick.
 
 The labels have as many decimals as the step needs: none for a step of $1$, $25$ or $500$, one for $0.5$ or
-$2.5$, two for $0.25$. With the step written $s = k \cdot 10^{e}$, that is $\max(0, -e)$ decimals, one more when
-$k = 2.5$.
+$2.5$, two for $0.25$. With the step written $s = k \cdot 10^{e}$ and $1 \le k < 10$, that is $\max(0, -e)$
+decimals, one more when $k = 2.5$. A value within $10^{-9}\,s$ of zero is written $0$, never $-0$.
 
 ### The confidence band of a regression line
 
@@ -162,33 +172,88 @@ $\hat\sigma^2 (X^\top X)^{-1}$, with $\hat\sigma^2$ the residual sum of squares 
 $g = (1, x_0)^\top$, the fitted mean has the standard error
 
 $$
-\operatorname{se}(x_0) = \hat\sigma \sqrt{g^\top (X^\top X)^{-1} g},
+\operatorname{se}(x_0) = \hat\sigma \sqrt{g^\top (X^\top X)^{-1} g}
+  = \hat\sigma \sqrt{\frac{1}{n} + \frac{(x_0 - \bar x)^2}{\sum_i (x_i - \bar x)^2}},
 $$
 
-and the band is $\hat y(x_0) \pm t_{0.975,\,n-2}\,\operatorname{se}(x_0)$. It is narrowest at the mean of the data
-and widens towards the ends, as in the regression example. On log axes the fit is a power law,
-$\log B = \beta_0 + \beta_1 \log M$, that is $B = 10^{\beta_0} M^{\beta_1}$.
+and the band is $\hat y(x_0) \pm t_{0.975,\,n-2}\,\operatorname{se}(x_0)$. The second form shows its shape: the
+uncertainty of the level, $\hat\sigma/\sqrt n$, is the same everywhere, and the uncertainty of the slope adds a
+part that grows with the distance from $\bar x$. The band is therefore narrowest at the mean of the data and opens
+as a hyperbola towards the ends, which is why extrapolating a fit is so much less certain than interpolating it.
+
+<Figure file="bg-regression-band" caption="Left: twenty points, their least-squares line and its 95 percent confidence band. Right: the band's half-width against x. It is smallest at the mean of the data, marked in orange, and grows on both sides, slowly at first and then almost linearly." />
+
+The band is for the mean, not for new observations: a prediction band adds a $1$ under the root, for the scatter
+of a single point about the mean, and is much wider. The regression example uses $t_{0.975,\,113} \approx 1.98$ for its $115$ points. On log axes the fit
+is a power law, $\log B = \beta_0 + \beta_1 \log M$, that is $B = 10^{\beta_0} M^{\beta_1}$, and its band is
+straight-line arithmetic in the logarithms.
 
 ### Densities and distribution functions
 
-A histogram normalised as a density divides each bin's count by $n$ times the bin width, so its area is $1$. A
-Gaussian kernel density estimate replaces each sample $x_i$ by a narrow normal curve and averages them,
+A histogram normalised as a density divides each bin's count by $n$ times the bin width, so its area is $1$. Its
+shape depends on where the bins start and how wide they are. A Gaussian kernel density estimate removes the bins:
+it replaces each sample $x_i$ by a narrow normal curve and averages them,
 
 $$
 \hat f(x) = \frac{1}{n h} \sum_{i=1}^{n} \varphi\!\left(\frac{x - x_i}{h}\right),
 $$
 
-with $\varphi$ the standard normal density and $h$ the bandwidth (by Scott's rule, proportional to $n^{-1/5}$). The
-empirical distribution function $\hat F(x)$ is the fraction of samples at most $x$, and the Kolmogorov–Smirnov
-statistic of two samples is the largest vertical gap between their functions, $D = \sup_x |\hat F_1(x) - \hat F_2(x)|$.
+with $\varphi$ the standard normal density and $h$ the bandwidth. The distributions example computes it with
+SciPy's `gaussian_kde`, whose default is Scott's rule, $h = \hat\sigma\, n^{-1/5}$ for one variable, with
+$\hat\sigma$ the sample standard deviation. The bandwidth trades bias for variance. A small $h$ follows every clump
+of samples, noise included; a large one smooths real structure away. Scott's rule is the best choice when the data
+are close to normal, and it oversmooths data with several modes; pass `bw_method=` a smaller factor when two
+groups should stay apart.
+
+<Figure file="bg-kde-bandwidth" caption="One sample of 120 values from two overlapping groups, its density histogram, and its kernel density estimate at three bandwidths. A third of Scott's bandwidth shows spurious bumps, Scott's rule shows the two groups, and three times Scott's merges them into one hump." />
+
+The empirical distribution function $\hat F(x)$ is the fraction of samples at most $x$, a staircase that rises by
+$1/n$ at each sample and needs no bandwidth at all. The Kolmogorov–Smirnov statistic of two samples is the largest
+vertical gap between their functions, $D = \sup_x |\hat F_1(x) - \hat F_2(x)|$; the gap is always taken at a
+sample, so it is found exactly by evaluating both staircases at the pooled samples.
 
 ### Adaptive sampling and poles
 
-`sm.fplot` starts from $96$ even samples and halves every interval whose midpoint lies more than $0.25$ pt (on the
-page) off the chord between its ends, up to twelve times. Straight stretches keep few points and tight bends get
-many. A step between neighbouring samples taller than a third of the plot is inspected with ten more samples: if one
-of the small steps carries at least $90\%$ of the total change, the graph has a pole or a jump there and is cut, so
-$\Gamma(x)$ is drawn as separate branches between its poles.
+`sm.fplot` has to choose where to evaluate $f$. Even samples waste points on straight stretches and are too
+sparse in tight bends, and joining them straight draws a near-vertical line across every pole. The sampler
+avoids both in two passes.
+
+**Refining.** It starts from $96$ even intervals. On each pass it evaluates the midpoint of every interval still
+marked and compares it with the chord between the interval's ends, vertically and measured in points on the page:
+
+$$
+\delta = \left| f\!\left(\tfrac{x_a + x_b}{2}\right) - \tfrac12\bigl(f(x_a) + f(x_b)\bigr) \right| \cdot \frac{h_\text{plot}}{y_b - y_a} .
+$$
+
+An interval with $\delta > 0.25$ pt, or with a value that is not finite, is split in two at the midpoint and both
+halves are checked on the next pass, up to twelve passes. All intervals of a pass are evaluated in one call of
+$f$ on an array, so a pass costs one vectorised evaluation however many intervals it holds. An interval whose ends
+and midpoint all lie more than a window height beyond the same edge is not refined, since none of it shows, and
+sampling stops at $20\,000$ points. Measuring the error on the page rather than in data units makes the tolerance
+mean the same thing at every zoom: a curve is accurate to a quarter of a point wherever it is drawn.
+
+**Cutting.** A step between neighbouring samples taller than a third of the plot is suspicious. It is inspected
+with ten more samples across it: if the largest of the ten small steps carries at least $90\%$ of the total change,
+the change happens in one place, a pole or a jump, and the graph is cut there. Otherwise the function is steep but
+continuous, or oscillating faster than the samples resolve, such as $\sin(1/x)$ near $0$, and the samples are kept
+joined. The graph is also cut wherever $f$ is not finite. The pieces are finally clipped to the window with exact
+crossing points (the Liang–Barsky algorithm, all segments at once), so $\Gamma(x)$ and $\tan x$ are drawn as
+separate branches that leave the window cleanly.
+
+<Figure file="bg-adaptive-sampling" caption="tan x drawn from 25 even samples joined straight (left), and by the adaptive sampler (right). The even samples cut corners and join across the poles, marked by dashed lines. The adaptive sampler puts most of its samples where the graph is steep, as the bars underneath count, and cuts the graph at each pole." />
+
+#### Trade-offs
+
+- **Vertical error only.** The test measures how far the midpoint is above or below the chord, not its
+  perpendicular distance. On steep parts this is stricter than needed, so they get more samples than a
+  perpendicular test would give them. The test is cheaper, and it never under-samples.
+- **Features narrower than the start grid.** A spike narrower than $1/96$ of the range whose midpoint test happens
+  to pass can be missed altogether. Narrow the range or pass a smaller `tol` for such functions.
+- **Steep is not a pole.** A continuous rise narrower than the finest samples, such as $\tanh(10^6 x)$ on a range
+  of a few units, puts nearly all of its change into one step and is cut as a jump. At the scale of the page the
+  two cannot be told apart.
+- **Ticks inside the range.** Ticks never widen the window, so the data keep the exact range you chose, at the
+  cost of an axis that may not end on a tick.
 
 </Background>
 

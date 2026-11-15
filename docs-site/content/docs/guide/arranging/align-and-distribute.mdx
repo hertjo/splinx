@@ -55,8 +55,9 @@ and <Ui icon="sx-dist-right">Horizontal Distribute Right</Ui>. The outermost obj
 
 <Ui kind="option">Distribute Spacing:</Ui> makes the **gaps** equal instead, which is usually what objects of
 different sizes need. <Ui icon="sx-dist-vspace">Vertical Distribute Space</Ui> and
-<Ui icon="sx-dist-hspace">Horizontal Distribute Space</Ui> use the spacing in the field beside them; with a key
-object, that exact gap is laid out from it.
+<Ui icon="sx-dist-hspace">Horizontal Distribute Space</Ui> use the spacing in the field beside them when a key
+object is set, and otherwise the even gap the current span allows; either way the boxes are laid out from the
+leftmost (or topmost) one.
 
 <PyExample file="arranging-align-and-distribute" title="Centre a row and space it evenly" />
 
@@ -65,6 +66,98 @@ object, that exact gap is laid out from it.
 When three or more objects are joined by connectors (a flowchart, a pipeline, a tree), the task bar offers
 <Ui icon="dt-layout">Auto-layout</Ui>: it arranges them by their connections, in layers from top to bottom, with even
 gaps. `diagram.layout` does the same from code, with `kind` (`layered`, `tree`, `force`), `direction` and the gaps.
+
+## Background
+
+<Background>
+
+Aligning and distributing move objects by their bounding boxes with simple formulas; auto-layout places a whole
+diagram from its connections. This section gives the formulas for the first two and walks through the layered
+layout step by step.
+
+### Distributing
+
+Align moves each object so that the chosen edge or centre of its box meets the same edge or centre of the
+reference. Distribute works along one axis with the objects sorted by the chosen key $x_i$ (left edge, centre or
+right edge). The first and last keep their places, and object $i$ of $n$ moves so that
+
+$$
+x_i' = x_0 + \frac{i}{n - 1}\,(x_{n-1} - x_0) .
+$$
+
+Equal steps between centres leave unequal gaps when the objects differ in size. Distribute Spacing therefore
+sorts by left edge and spaces the boxes, of widths $w_i$, so the **gaps** are equal. Without a value, the gap is
+what the current span allows,
+
+$$
+g = \frac{(r_{n-1} - l_0) - \sum_i w_i}{n - 1} ,
+$$
+
+with $l_0$ the left edge of the first box and $r_{n-1}$ the right edge of the last; with Align to Key Object the value
+in the field is used instead. The boxes are then laid out from the first one's left edge, each $w_i + g$ after the
+one before.
+
+<Figure file="bg-distribute-modes" caption="Four boxes of different widths as drawn, distributed by their centres, and distributed by their spacing. With even centres (orange marks) the gaps between boxes still differ; with even spacing the gaps (orange lines) are equal. The outer boxes stay put in both." />
+
+### Layered auto-layout
+
+The layered layout, for pipelines, flowcharts and dependency graphs, places boxes in rows (layers) so that every
+connector points on to a later row, with few crossings and short, straight connectors. It works going down; the
+other directions turn the boxes, lay them out going down and turn the result back. It runs in five steps:
+
+1. **Break cycles.** A depth-first walk finds every connector that closes a cycle and turns it round for the layout,
+   so the graph has a direction everywhere.
+2. **Assign layers.** Each box goes into the layer given by the longest path into it from a box with no incoming
+   connector; those start in layer 0.
+3. **Split long connectors.** A connector that skips layers gets a point of zero width in every layer it passes, so
+   later steps treat it as a chain of short links and keep room for it.
+4. **Order each layer.** The first order is the one in which a depth-first walk from the sources meets the boxes,
+   so a box's children start out together. Then 16 sweeps alternate down and up: each box gets the **barycentre**,
+   the mean position of its neighbours in the layer just placed, and the layer is sorted by it. The order with the
+   fewest crossings seen is kept.
+5. **Place.** Layers are stacked with the layer gap between their tallest boxes. Across, 48 sweeps pull every box
+   towards the mean position of its neighbours (only the layer above or below at first, both from the ninth sweep
+   on), while keeping the layer's order and the gap between neighbours.
+
+<Figure file="bg-layout-order" caption="The ordering step on a graph of eight boxes. Left, layers by longest path in the order a depth-first walk meets the boxes, with three crossings; the circles are the points the two long connectors get in the layer they pass. Right, the order after the barycentre sweeps, with none." />
+
+The placement in step 5 is a small optimisation problem in each layer. With $\hat{x}_j$ the position box $j$ is pulled
+towards, $\omega_j$ its weight and $o_j$ the least distance from the first box that the widths and gaps allow,
+
+$$
+\min_{x} \sum_j \omega_j\,(x_j - \hat{x}_j)^2 \quad \text{subject to} \quad x_{j+1} - x_j \ge o_{j+1} - o_j .
+$$
+
+Writing $x_j = o_j + s_j$ turns the constraints into $s_1 \le s_2 \le \dots$, an **isotonic regression**, which the
+pool-adjacent-violators method solves exactly in one pass: walking left to right, whenever a box wants to start
+further left than the one before allows, the two are merged into a block placed at their weighted mean. Links to a
+long connector's points pull eight times as hard as ordinary ones, and those points hold their place with eight
+times the weight, so long connectors run straight and the boxes they pass make way.
+
+<Figure file="bg-layout-place" caption="The placement step on the same graph. Left, each layer packed with its gaps and centred, in the chosen order. Right, after the sweeps: each box sits between its neighbours as far as the gaps allow, and the points of the two long connectors (orange) line up so the connectors run nearly straight." />
+
+The **tree** layout centres each box over its children, with subtrees side by side; connectors that are not part
+of the first breadth-first spanning tree are left out of the placement. The **force** layout treats connectors as
+springs and boxes as charges: with an ideal length $k$ (the mean box size plus the larger gap), connected boxes
+attract with a force $d^2/k$ and every pair repels with $k^2/d$ at distance $d$. It runs 300 steps whose length is
+capped by a temperature that starts at $2k$ and cools by 1.5 % per step, then pushes overlapping boxes apart. It
+starts from the boxes' current positions, so running it again tidies a layout rather than reshuffling it.
+
+### Trade-offs
+
+- **Bounding boxes only.** Align and distribute see objects as rectangles: a circle and a triangle with the same
+  box align the same, even when the eye would place them differently. Use Preview Bounds decides whether strokes
+  count.
+- **Heuristic crossing reduction.** Finding the order with the fewest crossings is NP-hard, so the layout sorts by
+  barycentres and keeps the best of 16 sweeps. Most diagrams come out without crossings, but a dense graph can keep
+  some that a different order would avoid.
+- **Longest-path layers are tall.** Putting every box as low as its longest incoming path needs makes a graph with
+  one long chain much taller than wide. Splitting a diagram into parts, or the tree layout, gives a more compact
+  result.
+- **Force layouts settle, they do not converge to one answer.** The result depends on the start, so the same graph
+  drawn differently can lay out differently; it is always the same for the same start.
+
+</Background>
 
 ## See also
 

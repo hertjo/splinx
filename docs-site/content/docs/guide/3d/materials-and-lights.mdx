@@ -191,6 +191,30 @@ depends only on how directly the face looks at the light; the second is the high
 viewer. With smooth shading the colour is computed at every vertex from an averaged normal and blended across the
 face, so a revolved ball does not show its facets.
 
+For a Highlight Size $z$ between 0 and 1 the exponent is
+
+$$
+s = 4 + 400\,(1 - z)^2 + 40\,(1 - z) ,
+$$
+
+from 4 at the largest size to 444 at the smallest. For a small angle $\gamma$ between $\mathbf{n}$ and $\mathbf{h}$,
+$\cos^s\!\gamma \approx e^{-s\gamma^2/2}$, a bell of width $1/\sqrt{s}$: halving the highlight's width takes a
+fourfold exponent, which is why $s$ rises steeply towards the small sizes. The default light
+stands at angle $a = 130^\circ$, up and to the left, and height $h = 45^\circ$, with ambient $k_a = 0.5$ and
+highlight strength $k_s = 0.6$. When the same solid is ray traced and its material sets no roughness, the key light's exponent becomes the GGX roughness
+$\alpha = \sqrt{2/(s + 2)}$, the microfacet lobe of about the same width, so the highlight keeps its size when you
+switch to ray tracing.
+
+<Figure file="bg-shade-highlight" caption="The vector shading formula evaluated on a ball, pixel by pixel, with the default light and three settings of Highlight Size. The diffuse shading is the same in all three; as the exponent grows, the highlight becomes smaller and sharper." />
+
+The other materials build on the same two terms. Metal multiplies its colour by the surroundings it reflects (a
+bright sky above fading to a dark floor below) and adds a Fresnel sheen; glass and water show mostly their tint
+head-on and mostly the reflected surroundings at grazing angles, weighted by Schlick's approximation
+$F = F_0 + (1 - F_0)(1 - \cos\theta)^5$ with $F_0 = 0.04$ for glass and $0.02$ for water, and they become more opaque
+where they reflect more. A set **Roughness** $r$ widens the highlight to the exponent $2/\alpha^2 - 2$ of the
+microfacet lobe with $\alpha = r^2$, dims it in proportion, and blurs the reflected surroundings towards their
+average.
+
 ### UV coordinates
 
 A UV layout assigns every vertex of the surface a point $(u, v)$ in a flat plane. Inside a triangle the

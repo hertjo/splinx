@@ -63,6 +63,9 @@ and line numbers, in the same figure.
 
 <Background>
 
+The three examples on this page each rest on one classical result, and the figures compute it rather than draw it.
+This section explains the result, how Splinx evaluates it, and what limits the evaluation.
+
 ### Domain colouring and the argument principle
 
 Domain colouring shows a complex function $f$ on the plane by giving each point $z$ the colour of the phase
@@ -70,44 +73,92 @@ $\arg f(z)$, a colour that runs once round a colour circle as the phase goes onc
 sets $|f(z)| = 2^k$, which close up around zeros and poles. Near a zero of order $m$ the phase turns $m$ times round
 anticlockwise along a small circle; near a pole of order $m$ it turns $m$ times clockwise.
 
-The argument principle makes this count exact: for $f$ meromorphic inside a closed contour $\gamma$, with no zeros or
+#### How a pixel is coloured
+
+`sm.domain_color` evaluates $f$ once per pixel, on a grid of one pixel per point while previewing and up to
+$2.5$ for a file. The phase is looked up in a table of $256$ colours round the loop and dimmed to $92\%$, so the
+lines and marks drawn on top stand out. For the modulus lines it takes $q = \log_2 |f|$, which is a whole number
+exactly on a line, and darkens a pixel by how close $q$ is to the nearest whole number. Dividing that distance by
+the gradient $\lvert \nabla q \rvert$, measured per pixel, turns it into a distance in pixels, so every line comes
+out $1.1$ pixels wide wherever it lies, crowded near a pole or spread out far from it. The same gradient serves for
+the phase lines: by the Cauchy–Riemann equations $\lvert \nabla \arg f \rvert = \lvert \nabla \ln |f| \rvert$, so
+one gradient computation gives both.
+
+#### Counting zeros and poles
+
+The argument principle makes the count exact: for $f$ meromorphic inside a closed contour $\gamma$, with no zeros or
 poles on it,
 
 $$
 \frac{1}{2\pi i} \oint_\gamma \frac{f'(z)}{f(z)}\,dz = Z - P,
 $$
 
-where $Z$ and $P$ are the zeros and poles inside, counted with their order. The left side is also the winding number
-of the image curve $f \circ \gamma$ around $0$. In the example $Z = 4$ (the zeros $\pm 1$ and the double zero
-$1 + i$) and $P = 1$, so both are $3$. On a closed contour the trapezoidal rule converges exponentially fast for
-such integrands, which is why a few hundred points give the integer to many digits.
+where $Z$ and $P$ are the zeros and poles inside, counted with their order. Since $f'/f$ is the derivative of
+$\log f$, the integral adds up the change of $\log f$ round the contour. Its real part, $\ln|f|$, comes back to
+where it started, and its imaginary part, the phase, comes back changed by a whole number of turns. The left side
+is therefore the winding number of the image curve $f \circ \gamma$ around $0$. In the example $Z = 4$ (the zeros
+$\pm 1$ and the double zero $1 + i$) and $P = 1$, so both are $3$.
+
+<Figure file="bg-argument-phase" caption="Left: the example's contour, a circle round the zeros minus 1, 1 and the double zero 1 + i (rings) and the pole minus i (cross). Right: the phase of f along the contour, unwrapped and counted in turns, as the contour is walked once. It does not rise steadily, but it ends exactly three turns higher than it began: four zeros minus one pole." />
+
+`sm.winding_number` counts the turns directly: it sums the angle between successive points of the image curve as
+seen from $0$, each angle in $(-\pi, \pi]$, and rounds the total to a whole number of turns. This is exact as long
+as no step of the curve swings by half a turn or more round $0$; enough points along the contour guarantee it.
+
+`sm.contour_integral` evaluates the integral itself, with the trapezoidal rule on $n = 256$ equal steps of a closed
+contour. For a smooth periodic integrand this rule is far better than its reputation: its error falls
+geometrically,
+
+$$
+\lvert I_n - I \rvert \sim \rho^{\,n},
+\qquad
+\rho = \max_k \frac{\lvert z_k - c \rvert}{r} \quad \text{(singularities inside)},
+$$
+
+for a circle of centre $c$ and radius $r$, with $z_k$ the singularities of $f'/f$ inside it (the zeros and poles of
+$f$). Singularities outside the circle add a factor $r / \lvert z_k - c \rvert$ in the same way. The rate is set by
+the singularity nearest the contour, as seen from its centre.
+
+<Figure file="bg-trapezoid-error" caption="The error of the trapezoidal rule for the example's integral against the number of points on the circle, on a logarithmic scale. It falls along the dashed line rho to the n, with rho = 0.85 set by the zero at minus 1, the one closest to the circle, and reaches the limit of double precision near 200 points." />
+
+The trade-off is that a zero or pole close to the contour makes $\rho$ close to $1$, and convergence slow. Moving
+the contour away from the nearest zero or pole, or raising $n$, restores it. With a zero or pole on the contour the
+integral does not exist.
 
 ### The Euler line
 
 For a triangle with circumcentre $O$, centroid $G$ and orthocentre $H$, taking $O$ as the origin,
 
 $$
-\overrightarrow{OH} = \overrightarrow{OA} + \overrightarrow{OB} + \overrightarrow{OC} = 3\,\overrightarrow{OG},
+\overrightarrow{OH} = \overrightarrow{OA} + \overrightarrow{OB} + \overrightarrow{OC} = 3\,\overrightarrow{OG}.
 $$
 
-so $O$, $G$ and $H$ lie on one line with $OG : GH = 1 : 2$. The nine-point circle, through the midpoints of the
-sides, the feet of the altitudes and the midpoints from each vertex to $H$, has its centre $N$ halfway between $O$
-and $H$ and radius $R/2$, half the circumradius. The example computes $O$ from the vertices and the rest from these
-relations.
+The first equality holds because the point $A + B + C$ (with $O$ at the origin) lies on every altitude: from $A$
+it is $B + C$ further on, and $(B + C) \cdot (B - C) = |B|^2 - |C|^2 = 0$, since $B$ and $C$ are equally far from
+$O$, so the step is perpendicular to the side $BC$. The second is the centroid's definition,
+$G = \tfrac13(A + B + C)$. Hence $O$, $G$ and $H$ lie on one line with $OG : GH = 1 : 2$. The nine-point circle,
+through the midpoints of the sides, the feet of the altitudes and the midpoints from each vertex to $H$, has its
+centre $N$ halfway between $O$ and $H$ and radius $R/2$, half the circumradius. The example computes $O$ from the
+vertices and the rest from these relations, so every point lies on the line to rounding.
 
 ### Dijkstra's algorithm
 
 Dijkstra's algorithm finds the shortest distances $d(v)$ from a source $s$ in a graph with non-negative weights
-$w(u, v)$. It keeps a priority queue of tentative distances and repeatedly takes the vertex $u$ with the smallest
-one; that distance is final, because any other route to $u$ would leave the finished vertices through an edge of
-non-negative weight. Each neighbour is then relaxed:
+$w(u, v)$. It starts with $d(s) = 0$ and $d(v) = \infty$ elsewhere, keeps a priority queue of tentative distances,
+and repeatedly takes the vertex $u$ with the smallest one. That distance is final: any other route to $u$ must leave
+the finished vertices somewhere, through a vertex whose tentative distance is already at least $d(u)$, and the rest
+of the route can only add non-negative weight. Each neighbour is then relaxed:
 
 $$
 d(v) \leftarrow \min\bigl(d(v),\ d(u) + w(u, v)\bigr).
 $$
 
+<Figure file="bg-dijkstra-steps" caption="Dijkstra's algorithm after each of its first four vertices is taken from the queue. Finished vertices are blue with their final distance; tentative ones are orange, infinity where no route is known yet. The thick edges are the best route found so far to each vertex. Taking b lowers a from 4 to 3, and taking c lowers t from 7 to 6." />
+
 With a binary heap it takes $O((|V| + |E|) \log |V|)$ time. Remembering which $u$ last lowered $d(v)$ gives the
-shortest path back from any vertex.
+shortest path back from any vertex: the thick edges in the figure form a tree, the shortest-path tree. A negative
+weight breaks the argument for finality, since a later detour could still lower a finished distance; graphs with
+negative weights need the Bellman–Ford algorithm instead.
 
 </Background>
 

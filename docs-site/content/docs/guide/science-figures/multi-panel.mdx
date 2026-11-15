@@ -75,6 +75,11 @@ it appears. See [Insets](/docs/python/animation/anim-insets) in the Python refer
 
 <Background>
 
+A live inset draws part of the picture a second time, larger, in every frame. It does so with the shapes
+themselves rather than a magnified screenshot, which keeps it sharp at any zoom and cheap enough to animate. This
+section explains the map from region to window, how shapes are carried through it, and which joining lines are
+drawn.
+
 ### Mapping a region into an inset
 
 An inset shows the region $[x_0, x_1] \times [y_0, y_1]$ of the page in a window of width $W$ and height $H$
@@ -90,10 +95,44 @@ $$
 o = (c_x, c_y) - k \left(\frac{x_0 + x_1}{2},\ \frac{y_0 + y_1}{2}\right)
 $$
 
-puts the region's centre on the window's centre. Shapes wholly inside the region are drawn again through this map
-as exact outlines; shapes that cross its edge are cut to the window, so the inset is sharp at any magnification.
-In a figure script with two plots the same holds by construction: the inset's window is a data range, and its
-`Plot` maps that range onto its box.
+puts the region's centre on the window's centre. Taking the smaller of the two ratios keeps the proportions:
+nothing is stretched, and when the region's shape differs from the window's, the region fills the window in one
+direction and leaves margins in the other. The margins are not empty. They show whatever lies just beside the
+region, since the inset cuts the drawing to the window, not to the region.
+
+<Figure file="bg-inset-map" caption="A region of a drawing (left box) shown in a window (right box). The region is taller than the window's shape, so its height sets the magnification; its image, shaded, sits in the middle, and the curve beside the region fills the margins. The point p appears at k p + o. Of the four lines joining corresponding corners, the two solid ones pass through neither box and are drawn; the dotted ones are not." />
+
+### Carrying shapes through the map
+
+Every shape whose bounding box, widened by half its stroke width, misses the region is skipped. A shape wholly
+inside the region is transformed whole: its Bézier outline goes through the map, which only scales and shifts, so
+curves stay exact curves and the inset is sharp at any magnification. Stroke widths are multiplied by $k$ too, so a
+line looks as heavy, relative to the drawing, as it does outside.
+
+A shape that crosses the region's edge has to be cut. Its curved segments are first sampled into $12$ straight
+steps each (straight segments stay as they are), then mapped. A filled shape is clipped to the window as a polygon
+by the Sutherland–Hodgman algorithm, one window edge at a time, applied to all points at once; a stroke is clipped
+as a polyline by the Liang–Barsky algorithm, which finds for each segment the parameter range $[t_0, t_1]$ inside
+the box. In a figure script with two plots the same holds by construction: the inset's window is a data range, and
+its `Plot` maps that range onto its box.
+
+### Joining lines
+
+The region and the window are joined at their corners. There are four pairs of corresponding corners, and a line
+joining a pair that passes through either box would cross the content. Each candidate line is therefore sampled at
+$24$ points between its ends, and kept only if none of them lies strictly inside either box. For a window beside the
+region this leaves the two outer lines, which together with the two boxes outline a single shape, the familiar
+look of a magnifier. The test is repeated every frame, so as the window moves the lines switch corners.
+
+#### Trade-offs
+
+- **Cut shapes are sampled.** A shape across the region's edge is cut as a polygon with 12 steps per curved segment.
+  At magnifications above about ten its curves can show facets; a shape wholly inside never does. Draw the detail
+  as separate shapes, or choose a region that holds it whole.
+- **Widths scale with the content.** Stroke widths grow by $k$, which keeps proportions but makes hairlines heavy
+  at a high magnification. A static inset in a figure script, drawn as its own `Plot`, keeps its own widths.
+- **Bounding boxes decide what is drawn.** A large shape whose box overlaps the region is processed even if none
+  of its ink falls inside, which costs time but never drops anything.
 
 </Background>
 

@@ -168,6 +168,10 @@ instances take their `ids` or the selection.
 
 <Background>
 
+A symbol is stored once and drawn many times, each instance through its own transform. This section shows how the
+art and the transforms are set up so that resizing, turning and redefining work without touching the art, and how
+the Symbol Sprayer spaces the instances it places.
+
 ### Instances as transforms
 
 A symbol's art is stored once, scaled and moved so that its bounding box fills the square from $-10$ to $10$ pt in
@@ -182,7 +186,8 @@ $$
 A new instance centred at $\mathbf{c}$ gets $M = T(\mathbf{c})\,S\!\left(\tfrac{w}{20}, \tfrac{h}{20}\right)$, a
 scaling back to the natural size followed by a translation, with $S(s_x, s_y)$ a scaling and $T(\mathbf{c})$ a
 translation. Moving, rotating or scaling the instance multiplies a further transform $A$ on the left, $M \to A\,M$; the
-art itself is never touched.
+art itself is never touched. Storing the art at a fixed size means every instance's matrix says directly how it
+relates to the symbol: a matrix with columns of length $w/20$ and $h/20$ is an instance at natural size.
 
 Redefining a symbol with art of natural size $(w', h')$ stores the new art in the same normalised square and updates
 every instance by multiplying on the right:
@@ -192,9 +197,44 @@ M' = M\,S\!\left(\tfrac{w'}{w}, \tfrac{h'}{h}\right) .
 $$
 
 The scaling acts in the symbol's own frame, before the instance's rotation and position, so each instance keeps its
-centre and orientation and grows or shrinks by the ratio of the old and new sizes. Replace Symbol does the same with
-the natural sizes of the two symbols. Breaking a link applies $M$ to a copy of the art once, which gives plain paths in
-document coordinates.
+centre and orientation and grows or shrinks by the ratio of the old and new sizes. Without it, every instance would
+squeeze the new art into the old art's proportions. Replace Symbol does the same with the natural sizes of the two
+symbols. Breaking a link applies $M$ to a copy of the art once, which gives plain paths in document coordinates.
+
+<Figure file="bg-symbol-redefine" caption="A symbol's art in its stored square (left), three instances of it under their own transforms (middle), and the same instances after the symbol is redefined with wider art (right). Each keeps its centre and its turn, and takes the new art's proportions; the dashed outlines are the old art." />
+
+### Spraying
+
+The Symbol Sprayer turns a drag into a set of instances. Each sample $\mathbf{q}_i$ of the drag is moved by a jitter
+of up to half the brush radius $\rho$ in each direction,
+
+$$
+\mathbf{c}_i = \mathbf{q}_i + \tfrac{\rho}{2}\,(\xi_1, \xi_2), \qquad \xi_1, \xi_2 \in [-1, 1] ,
+$$
+
+and an instance is placed there unless it would land closer than the minimum gap
+
+$$
+g = \max(w, h)\cdot k \cdot \max(1.15 - 0.1\,\delta,\ 0.1)
+$$
+
+to the instance placed just before it, where $k$ is the scale and $\delta$ the density from 1 to 10. Each instance's
+size varies by up to 10 % either way. The jitter values $\xi$ come from a hash of the sample's index and position
+rather than from a random generator, so spraying the same drag again gives the same set.
+
+<Figure file="bg-symbol-spray" caption="The same straight drag sprayed by Splinx at three densities. At density 1 an instance needs about its own width of space from the one before it; at density 10 almost every sample of the drag places one, and the instances overlap." />
+
+### Trade-offs
+
+- **Shared art, separate transforms.** Every instance redraws when the symbol changes, which is the point of a
+  symbol, but an instance cannot differ in shape from the others. Breaking the link makes it independent and gives up
+  the link for good.
+- **Proportions follow the symbol.** Redefining with art of other proportions changes every instance's aspect ratio.
+  An instance stretched by hand keeps its stretch on top of the new proportions, because the update multiplies on the
+  right.
+- **Spacing is checked locally.** The sprayer compares each instance only with the one placed before it, which keeps
+  it fast for long drags. Going back over the same place adds instances on top of the ones there; the Symbol Shifter
+  moves them apart afterwards.
 
 </Background>
 

@@ -66,12 +66,39 @@ $$
 x_{\text{doc}} = \frac{x_{\text{screen}} - o_x}{z}, \qquad y_{\text{doc}} = \frac{y_{\text{screen}} - o_y}{z},
 $$
 
-and the agent receives both the objects whose bounds meet the box and a picture of it. For a box of width $w$ and
-height $h$ the picture shows a margin of $m = \max(0.35\,\max(w, h),\ 12\ \text{pt})$ around it, rendered at a
-scale of $s = \min\!\big(\max(1400 / L,\ 0.5),\ 8\big)$ pixels per point, where $L$ is the longer side of the padded
-region; the box is outlined and the margin dimmed.
+where $(o_x, o_y)$ is where the document's origin lies on screen. On a rotated view the offset from the canvas
+centre is also turned back by the view's angle before it is divided by $z$; two opposite corners of the box are
+converted, and the box in the document is the rectangle they span. The agent receives both the structure and a
+picture of that box.
+
+**The structure.** The objects whose bounds meet the box, at the top level and inside groups, are listed by name
+and id (or by kind when they have no name), up to 24 of them, together with the box itself in document points.
+With that list the agent can address exactly what was pointed at instead of guessing from the picture.
+
+**The picture.** A box drawn tightly around an object shows the object but not what it sits next to, and
+"align this with its neighbour" needs the neighbour. The region rendered is therefore the box grown by a margin
+proportional to its size, but never less than a few points,
+
+$$
+m = \max\!\big(0.35\,\max(w, h),\ 12\ \text{pt}\big),
+$$
+
+for a box of width $w$ and height $h$. The padded region, of long side $L$, is rendered at
+
+$$
+s = \min\!\big(\max(1400 / L,\ 0.5),\ 8\big)
+$$
+
+pixels per point. Over a wide middle range this makes every picture 1400 pixels long, whatever the zoom you
+pointed at: enough to read a 6 pt label, and a fixed, predictable cost in the agent's context. A tiny box would
+otherwise give a picture too small to read, so magnification is capped at 8 pixels per point; a very large one
+would cost more than it shows, so the scale never drops below half a pixel per point. In the picture the box is
+outlined in the accent colour and the margin dimmed toward a cool grey, so the agent sees both where you pointed
+and what surrounds it.
 
 <Figure file="bg-point-and-ask" caption="Left, the view on screen with the document origin at the dot and the box you drag (dashed). Right, the picture the agent receives: the same box in document points, outlined, with a dimmed margin around it." />
+
+<Figure file="bg-point-scale" caption="The long side of the picture the agent receives against the long side of the padded region, on a logarithmic scale. Boxes under about 175 points are magnified eight times, regions over 2,800 points are halved, and everything between becomes a picture 1,400 pixels long." />
 
 </Background>
 

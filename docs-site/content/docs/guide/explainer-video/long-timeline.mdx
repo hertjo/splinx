@@ -70,6 +70,58 @@ The script runs again in the background at full resolution, rendering frames in 
 captions are mixed in. The status bar shows the frames done; the app stays usable while it renders. From Python,
 `anim.mp4(workers=8)` does the same.
 
+## Background
+
+<Background>
+
+The strip under the Script panel's scrubber is computed from the sequence itself, not from the frames. This section
+shows how plays, waits and slide marks become segments and scenes, how they are matched to frames, and how the
+frame budget is kept.
+
+### Segments and scenes from the clock
+
+Compiling a sequence walks through its steps on one clock. Each `sx.play` and `sx.wait` becomes a step from its
+start to its end; a narration block that outlasts its animations adds a hold labelled `voiceover`. The steps of
+positive length are the **segments**, labelled with their `label=` or, without one, with the names of their
+animations joined by "+" (a wait is just "wait").
+
+Each `sx.slide` marks the clock at the moment it is called. A **scene** runs from one mark to the next, the last one
+to the end of the animation; anything played before the first mark is a scene of its own. To show a scene, its start
+and end are turned into frames, the frame nearest to each moment $\tau$:
+
+$$
+k(\tau) = 1 + \left\lfloor \frac{\tau}{T}\,(n - 1) + \tfrac12 \right\rfloor
+$$
+
+for an animation of $n$ frames over $T$ seconds played once ($n$ in place of $n - 1$ when it loops). Present mode
+plays a scene from its first frame and holds its last, the **hold frame**. Since scenes meet, the frame at a mark is
+both the hold frame of one scene and the first frame of the next: the hand-over is seamless.
+
+<Figure file="bg-timeline-strip" caption="The example on this page, compiled with the library: its two scenes with their first and hold frames, the six labelled segments, the 113 frames of the full recording at 24 fps and the 38 of a quick preview over the same 4.7 s. Clicking a segment shows the frame nearest its start." />
+
+### The frame budget
+
+The app keeps at most 5,400 frames per animation, three minutes at 30 fps. A recording asks for
+$n = \operatorname{round}(T \cdot \mathrm{fps})$ frames, capped at that limit; an app that holds fewer gets the same
+duration in as many frames as it takes, at the lower rate $n / T$, so the timing never changes, only the smoothness.
+A quick preview takes every third frame in the same way. Exports are not limited: they render the full frame count
+outside the app.
+
+A re-run records the frames again into the same document. While it does, the app keeps showing the previous
+recording, and when it ends, the playhead returns to the moment it was on, so you can change one beat and see it in
+place.
+
+### Trade-offs
+
+- **Labels are the plan.** Segments are only as useful as their labels; generated ones list the animations, which
+  is precise but long. A short `label=` per beat makes the strip read like a script.
+- **Nearest frames.** A mark that falls between two frames is moved to the nearer one, at most half a frame away;
+  at 30 fps that is under 17 ms and invisible, but a scene shorter than a frame shows as a single frame.
+- **One recording, one budget.** Longer than 5,400 frames, a video has to be split into several animations for
+  previewing in the app; render each part and join them, or export the whole from Python, which has no limit.
+
+</Background>
+
 ## See also
 
 - Python: [Timeline](/docs/python/animation/anim-timeline) (`Sequence`, `play`, `wait`, `slide`), [Export](/docs/python/animation/anim-export) and [Profiler](/docs/python/animation/anim-profiler) for slow frames

@@ -68,8 +68,8 @@ Choose where it goes with <Click><Ui kind="button">Choose…</Ui></Click> next t
 </Step>
 </Steps>
 
-Narration and sounds in the script are mixed into the audio track of MP4, MOV and WebM files, and captions travel
-with them as a subtitle track (see [Captions](/docs/guide/explainer-video/captions)).
+Narration and sounds in the script are mixed into the audio track of MP4, MOV and WebM files, and captions not burnt
+into the frames travel with them as a subtitle track (see [Captions](/docs/guide/explainer-video/captions)).
 
 ## Export from Python
 
@@ -92,6 +92,84 @@ unless you give `bg`. GIFs use one palette for all frames (`colors`, 128 by defa
 
 For smooth motion keep 30 fps (24 for a filmic look); lowering the frame rate of fast motion makes it judder,
 while `motion_blur` on `sx.Anim` smears fast moves across a frame as a camera would.
+
+## Background
+
+<Background>
+
+Exporting a script's animation renders every frame with the engine and hands the frames to an encoder. This
+section follows a frame from the scene to the file: how frames are shared out, how motion blur is made, how a GIF
+gets its colours, and how the picture is encoded.
+
+### Rendering the frames
+
+An animation of duration $T$ at a frame rate $\mathrm{fps}$ has $n = \max\!\big(2, \operatorname{round}(T \cdot \mathrm{fps})\big)$
+frames, each drawn at its own moment (see [Animation from scripts](/docs/guide/animation/scripted-animation)) and
+rendered at `scale` pixels per point onto a transparent canvas. Frames do not depend on each other, so `workers`
+renders them in parallel, each worker with an engine of its own. The frames are dealt out in turn: with $w$ workers,
+frame $k$ goes to worker $(k - 1) \bmod w$.
+
+Dealing them out in turn, rather than in blocks of consecutive frames, balances the work. The cost of a frame
+follows the scene, and scenes get busy in stretches: a block of the busiest seconds would land on one worker, and the
+export would wait for it while the others sit idle.
+
+<Figure file="bg-worker-frames" caption="48 frames of a scene that gets busier half way (top, cost per frame), shared among four workers. Dealt out in turn (middle), every worker gets a similar mix and they finish together. In blocks (bottom), the last worker gets all the busy frames and the export takes far longer." />
+
+### Motion blur
+
+A frame is a single moment, so a fast move jumps from one frame to the next and seems to stutter. A camera's shutter
+stays open for part of the time between frames instead, and smears the move. `motion_blur` sets that share, the
+shutter $\beta \in [0, 1]$ ($0.5$ is a film camera's $180^\circ$ shutter). For frame $k$ at time $t_k$ and the
+spacing $\Delta t$ between frames, $m$ moments (`blur_samples`, 8 by default, 2 to 64) are spread evenly over the
+open shutter, which closes at the frame's own time:
+
+$$
+t_{k,j} = t_k - \beta\, \Delta t \left(1 - \frac{j + \tfrac12}{m}\right), \qquad j = 0, \dots, m - 1 .
+$$
+
+Each moment is drawn and rendered, and the renders are averaged in **premultiplied** colour, each pixel's colour
+weighted by its opacity $\alpha$:
+
+$$
+\bar{\alpha} = \frac1m \sum_j \alpha_j, \qquad \bar{\mathbf{c}} = \frac{1}{\bar{\alpha}} \cdot \frac1m \sum_j \alpha_j\, \mathbf{c}_j .
+$$
+
+Weighting by opacity matters at the edges of a moving shape: a pixel that is transparent in most samples has no
+meaningful colour there, and an unweighted average would mix that colour in as a dark fringe.
+
+<Figure file="bg-motion-blur" caption="A disc that moves fast from one frame to the next, exported with the shutter closed, half open and fully open. The orange box is the open shutter on the time between two frames, the dots the moments averaged. With the default eight moments a move this fast still shows separate copies; 32 moments (right) blend them into a smooth streak." />
+
+### One palette for a GIF
+
+A GIF stores at most 256 colours. If each frame chose its own, colours would shift from frame to frame and flat areas
+would flicker. The export therefore builds one palette for the whole animation: it takes every
+$\lfloor N/8 \rfloor$-th of the $N$ frames, eight or a few more spread over the animation, stacks them into one
+image and reduces their colours with **median cut** to `colors` (128 by default). Median cut puts all colours in one
+box in RGB space and repeatedly splits a box in two at the median of its longest side, so that each half holds as
+many pixels as the other, until there are as many boxes as palette entries; each box's average becomes one entry. Every frame is then mapped to that
+palette without dithering, because dither patterns that change from frame to frame crawl visibly.
+
+### Encoding
+
+For MP4 the transparent frames are laid over the background colour and encoded as H.264 with a constant quality of
+`crf` 18, close to visually lossless, and the index at the front of the file so it starts playing before it has
+fully loaded. The picture's width and height are rounded down to even numbers of pixels, because the 4:2:0 colour
+format stores colour for blocks of $2 \times 2$ pixels. ProRes 4444 and VP9 (WebM) keep the alpha channel. Narration,
+sounds and captions are added afterwards in a second pass that copies the picture without encoding it again.
+
+### Trade-offs
+
+- **Workers multiply memory.** Each worker runs an engine of its own and holds its own copy of the scene, so more
+  workers than processor cores, or than memory allows, make an export slower rather than faster.
+- **Motion blur multiplies the work.** Each blurred frame is $m$ renders. Use it for the final export, keep the
+  preview sharp, and raise `blur_samples` only for moves that cover more than a few times their own size per frame.
+- **A shared palette is a compromise.** Colours that appear only between the sampled frames get the nearest entry,
+  which can band a gradient that appears briefly; WebP keeps full colour (lossy at `quality` 80 by default, or
+  `lossless=True`) and is the better loop wherever it plays.
+- **Lossy video.** H.264 at `crf` 18 is visually clean for diagrams, but thin coloured lines lose some colour to the
+  $2 \times 2$ colour blocks. PNG frames keep every pixel exactly.
+
+</Background>
 
 ## See also
 

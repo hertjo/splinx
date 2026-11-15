@@ -84,6 +84,61 @@ subscripts can be set from a script with `text.setFormat` (`position="superscrip
 Document Setup), or written as an equation when the label is mathematics (see
 [Equations and LaTeX](/docs/guide/text/equations)).
 
+## Background
+
+<Background>
+
+OpenType features are rules inside the font. Splinx decides which of them are on for each run of characters, and
+the shaper then applies them; nothing about the typed text changes. This section explains what the two kinds of
+rules do and how the on/off list is put together.
+
+### Substitution and positioning
+
+A font's features live in two tables. **Substitution** rules replace glyphs: one for one (a digit by its tabular
+or oldstyle form, a lowercase letter by its small capital), many for one (f and f by the ff ligature, 1, / and 2 by
+a fraction), or one for many. **Positioning** rules move glyphs: kerning between pairs, the placement of accents
+on their letters. Each rule belongs to a feature named by a four-letter tag, such as `liga` or `tnum`, and is only
+applied when that feature is on. A feature the font does not have is simply ignored, which is why the same setting
+can change one font and leave another as it was.
+
+Substitution happens before positioning, and both before Splinx scales the advances to points and adds tracking.
+The glyphs that came from one group of characters, such as the two letters of a ligature, form a **cluster**;
+tracking is added once per cluster, so a ligature is never pulled apart, and selecting or copying text works on
+the characters, not on the glyphs.
+
+### Which features are on
+
+The list handed to the shaper starts from the defaults (standard ligatures `liga` and `clig`, contextual
+alternates `calt`, kerning `kern`), then applies the layout-wide settings of the OpenType panel, then the
+characters' own feature tags, which win. Three character settings change it further:
+
+- **Tracking** other than zero turns `liga` and `clig` off. Spaced-out letters with a ligature in the middle would
+  look like a mistake, since the joined pair cannot be spaced.
+- **Manual kerning** turns the font's `kern` off for those characters, so the value typed replaces the font's
+  pairs rather than adding to them.
+- **All Caps** turns `case` on, which raises hyphens, brackets and similar marks to suit capitals.
+
+<Figure file="bg-otf-features" caption="Two features on real text. Left, right-aligned numbers with the font's default proportional figures and with tabular figures: only the tabular ones line up digit under digit. Right, the word office with each glyph in alternating colours: untracked, the font's ff ligature is one glyph; tracked, ligatures are off and each letter is a glyph of its own." />
+
+### Figures
+
+Digits come in two independent choices: **lining** (all of capital height) or **oldstyle** (with ascenders and
+descenders, like lowercase letters), and **proportional** (each as wide as its shape) or **tabular** (all as wide as
+each other). Tabular digits make the width of a number depend only on how many digits it has, so right-aligned or
+decimal-aligned columns line up. With proportional digits, the default of many fonts, a 1 is narrower than an 8,
+and a column of numbers drifts, as in the figure. Fonts that default to tabular lining digits, as Source Sans 3
+does, line up without any setting.
+
+### Trade-offs
+
+- **Fonts decide.** A feature only does something if the font has it; Fractions in a font without `frac`, for
+  example, leaves `1/2` as typed. The bundled Source Sans 3 has fractions, small capitals and oldstyle
+  figures.
+- **Ligatures and tracking.** Turning ligatures off for tracked text is a fixed rule, not a setting: tracked text
+  never shows a standard ligature, even where the font's designer would have kept it.
+
+</Background>
+
 ## See also
 
 - Command reference: [text](/docs/reference/commands/text) (`text.setStyle`, `text.setRangeStyle`, `text.setFormat`)

@@ -87,6 +87,74 @@ The dialog lists the art's <Ui>Current Colors</Ui>, one row each. Give a row a n
 print. **Edit Colors** also converts the selection to CMYK, RGB or greyscale, inverts it, adjusts the colour balance
 or saturation, and blends colours front to back, horizontally or vertically.
 
+## Background
+
+<Background>
+
+Harmony rules, the Color Guide's variations and colour themes are all built from one base colour with a few fixed
+operations on its hue, saturation and brightness. This section gives those operations and their limits.
+
+### Harmony rules as turns of the hue circle
+
+The base colour is expressed in HSB: a hue $h$ in degrees round the colour circle (red at $0^\circ$, green at
+$120^\circ$, blue at $240^\circ$), a saturation $s$ and a brightness $b$, both from 0 to 1. Each colour of a rule is
+the base turned by an angle $\Delta h$, with its saturation and brightness scaled by fixed factors:
+
+$$
+(h_k, s_k, b_k) = \big(h + \Delta h_k,\; \sigma_k\, s,\; \beta_k\, b\big) .
+$$
+
+For most rules $\sigma_k = \beta_k = 1$ and only the turns differ: Complementary turns by $180^\circ$, Split
+Complementary by $150^\circ$ and $210^\circ$, Analogous by $\pm 30^\circ$, Triad by $120^\circ$ and $240^\circ$,
+Tetrad 2 by $90^\circ$, $180^\circ$ and $270^\circ$, Compound by $40^\circ$, $160^\circ$ and $200^\circ$, and
+Pentagram by multiples of $72^\circ$. The numbered variants add softer partners ($\sigma = 0.5$) or deeper ones
+($\beta = 0.6$); Monochromatic and Shades keep the hue and step the saturation or brightness. The High Contrast
+rules flip the brightness instead of scaling it: a light base ($b \ge 0.5$) gets the partner brightness $0.3\,b$,
+a dark one $0.7 + 0.3\,b$. The base colour always comes first and unchanged, and every colour is returned in the
+base's colour model, so a CMYK base gives CMYK colours.
+
+<Figure file="bg-harmony-wheel" caption="Four rules from the same blue base (large disc), drawn on the hue circle. Each spoke is one of the rule's turns; the discs carry the resulting colours, at the base's saturation and brightness, which is why they are all a little muted." />
+
+When you drag a colour on the Color Guide's wheel with the colours linked, the others keep their relation to it:
+they turn by the same hue angle, scale their saturation by the same ratio and shift their brightness by the same
+amount.
+
+### Variations, and themes of five
+
+The grid under the rule shows, for each colour, $n$ steps (4 by default, up to 20) on either side. Step $j$ goes the
+fraction
+
+$$
+f_j = \frac{\lvert j \rvert}{n}\,\rho, \qquad \rho = 0.1 + 0.8\,\frac{A}{100},
+$$
+
+of the way to its target, where $A$ is the **Amount** slider (so the outermost step reaches between 10 % and 90 %).
+Tints and shades mix the RGB values towards white or black by $f_j$; warm and cool mix towards a fixed orange
+(1, 0.55, 0.1) or blue (0.2, 0.45, 1) by $0.6\,f_j$; vivid and muted move the HSB saturation towards 1 or 0 by
+$f_j$, keeping hue and brightness.
+
+<Figure file="bg-harmony-guide" caption="The Color Guide grid for a triad from the same blue, with 4 steps and Amount 50, computed with Splinx's formulas. The outlined column holds the rule's colours. Below, the base colour's warm and cool, and vivid and muted, rows: towards warm the blue turns a greyish violet rather than orange, because the mix is a straight line in RGB." />
+
+A colour theme has exactly five colours. When a rule has fewer, the free places are filled with variations three
+steps out, taken in turn from the rule's colours, alternating lighter and darker, so the base gets the first extra
+colour. **Limit to Library** replaces every colour of the guide by the nearest colour of the chosen swatch library,
+measured by the CIEDE2000 difference $\Delta E_{00}$ in Lab.
+
+### Trade-offs
+
+- **HSB, not perceived lightness.** HSB is a simple rearrangement of the RGB values, so the rules are quick,
+  exact and reversible, and a turn of $180^\circ$ is the RGB complement. But equal HSB brightness is not equal
+  lightness: a fully saturated yellow and blue have the same $b$ and very different lightness (see
+  [Colour and look](/docs/guide/colour-and-look#lab-and-lightness)). Colours of one rule can therefore differ
+  sharply in how light they look, which matters when they mark categories in a chart; check them in greyscale, or
+  use a Perceptual Scales library.
+- **Straight mixes in RGB.** Tints, shades, warm and cool are straight lines in RGB. They are predictable and
+  print-safe, but a mix towards a target of another hue passes through greyer colours on the way.
+- **Fixed turns.** The rules know nothing of the colours already in your document. Recolor Artwork and Limit to
+  Library are the steps that bring them back to colours you have.
+
+</Background>
+
 ## See also
 
 - [Swatch commands](/docs/reference/commands/swatch)

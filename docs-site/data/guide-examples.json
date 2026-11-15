@@ -86,34 +86,238 @@
  "automate-script-panel": {
   "media": "shot"
  },
+ "bg-adaptive-sampling": {
+  "media": "shot"
+ },
  "bg-affine-maps": {
+  "media": "shot"
+ },
+ "bg-agent-wiring": {
   "media": "shot"
  },
  "bg-arc-length": {
   "media": "shot"
  },
+ "bg-argument-phase": {
+  "media": "shot"
+ },
+ "bg-batch-outcomes": {
+  "media": "shot"
+ },
+ "bg-batch-timeline": {
+  "media": "shot"
+ },
  "bg-bezier-cubic": {
+  "media": "shot"
+ },
+ "bg-bezier-newton": {
+  "media": "shot"
+ },
+ "bg-blend-contrast": {
   "media": "shot"
  },
  "bg-blend-curves": {
   "media": "shot"
  },
+ "bg-blend-hsl": {
+  "media": "shot"
+ },
+ "bg-blur-edge": {
+  "media": "shot"
+ },
+ "bg-bond-margin": {
+  "media": "shot"
+ },
+ "bg-boolean-anchors": {
+  "media": "shot"
+ },
+ "bg-boolean-divide": {
+  "media": "shot"
+ },
  "bg-boolean-regions": {
+  "media": "shot"
+ },
+ "bg-boolean-winding": {
   "media": "shot"
  },
  "bg-boxes-glue": {
   "media": "shot"
  },
+ "bg-brace-shape": {
+  "media": "shot"
+ },
+ "bg-brush-art-warp": {
+  "media": "shot"
+ },
+ "bg-brush-nib": {
+  "media": "shot"
+ },
+ "bg-caption-cues": {
+  "media": "shot"
+ },
+ "bg-check-covered": {
+  "media": "shot"
+ },
+ "bg-check-crossing": {
+  "media": "shot"
+ },
+ "bg-colormap-interp": {
+  "media": "shot"
+ },
+ "bg-culling": {
+  "media": "shot"
+ },
  "bg-curve-fit": {
+  "media": "shot"
+ },
+ "bg-dash-fit": {
+  "media": "shot"
+ },
+ "bg-deck-overlays": {
+  "media": "shot"
+ },
+ "bg-deck-playback": {
+  "media": "shot"
+ },
+ "bg-dijkstra-steps": {
+  "media": "shot"
+ },
+ "bg-distribute-modes": {
   "media": "shot"
  },
  "bg-easing-curves": {
   "media": "shot"
  },
+ "bg-elbow-route": {
+  "media": "shot"
+ },
+ "bg-envelope-coons": {
+  "media": "shot"
+ },
+ "bg-envelope-warps": {
+  "media": "shot"
+ },
+ "bg-eq-anchors": {
+  "media": "shot"
+ },
+ "bg-eq-rounding": {
+  "media": "shot"
+ },
+ "bg-export-antialias": {
+  "media": "shot"
+ },
+ "bg-export-downsample": {
+  "media": "shot"
+ },
+ "bg-export-polyline": {
+  "media": "shot"
+ },
+ "bg-export-stroke-align": {
+  "media": "shot"
+ },
+ "bg-export-yflip": {
+  "media": "shot"
+ },
+ "bg-follow-keys": {
+  "media": "shot"
+ },
+ "bg-frame-times": {
+  "media": "shot"
+ },
  "bg-fresnel": {
   "media": "shot"
  },
+ "bg-gas-relax": {
+  "media": "shot"
+ },
  "bg-gaussian-boxes": {
+  "media": "shot"
+ },
+ "bg-gesture-previews": {
+  "media": "shot"
+ },
+ "bg-grad-freeform": {
+  "media": "shot"
+ },
+ "bg-grad-geometry": {
+  "media": "shot"
+ },
+ "bg-grad-midpoint": {
+  "media": "shot"
+ },
+ "bg-grad-mixing": {
+  "media": "shot"
+ },
+ "bg-graphene-zone": {
+  "media": "shot"
+ },
+ "bg-harmony-guide": {
+  "media": "shot"
+ },
+ "bg-harmony-wheel": {
+  "media": "shot"
+ },
+ "bg-hbond-energy": {
+  "media": "shot"
+ },
+ "bg-hbond-map": {
+  "media": "shot"
+ },
+ "bg-inset-map": {
+  "media": "shot"
+ },
+ "bg-kde-bandwidth": {
+  "media": "shot"
+ },
+ "bg-keyframe-track": {
+  "media": "shot"
+ },
+ "bg-lab-lightness": {
+  "media": "shot"
+ },
+ "bg-label-size": {
+  "media": "shot"
+ },
+ "bg-layer-pack": {
+  "media": "shot"
+ },
+ "bg-layered-steps": {
+  "media": "shot"
+ },
+ "bg-layout-order": {
+  "media": "shot"
+ },
+ "bg-layout-place": {
+  "media": "shot"
+ },
+ "bg-linebreak-badness": {
+  "media": "shot"
+ },
+ "bg-linebreak-compare": {
+  "media": "shot"
+ },
+ "bg-link-bend": {
+  "media": "shot"
+ },
+ "bg-look-contrast": {
+  "media": "shot"
+ },
+ "bg-mask-clip": {
+  "media": "shot"
+ },
+ "bg-mask-luminance": {
+  "media": "shot"
+ },
+ "bg-mcp-lanes": {
+  "media": "shot"
+ },
+ "bg-mesh-colour": {
+  "media": "shot"
+ },
+ "bg-mesh-coons": {
+  "media": "shot"
+ },
+ "bg-mesh-create": {
   "media": "shot"
  },
  "bg-morph-centre-path": {
@@ -128,34 +332,232 @@
  "bg-morph-twist": {
   "media": "shot"
  },
+ "bg-motion-blur": {
+  "media": "shot"
+ },
+ "bg-nested-bands": {
+  "media": "shot"
+ },
+ "bg-nice-ticks": {
+  "media": "shot"
+ },
+ "bg-offset-inner-loops": {
+  "media": "shot"
+ },
  "bg-offset-joins": {
+  "media": "shot"
+ },
+ "bg-offset-miter-ratio": {
+  "media": "shot"
+ },
+ "bg-oklab-lightness": {
   "media": "shot"
  },
  "bg-oklab-mix": {
   "media": "shot"
  },
+ "bg-otf-features": {
+  "media": "shot"
+ },
  "bg-page-boxes": {
+  "media": "shot"
+ },
+ "bg-path-copying": {
+  "media": "shot"
+ },
+ "bg-pen-catmull-rom": {
+  "media": "shot"
+ },
+ "bg-pen-decasteljau": {
+  "media": "shot"
+ },
+ "bg-pen-handle-length": {
+  "media": "shot"
+ },
+ "bg-penalty-stages": {
+  "media": "shot"
+ },
+ "bg-pencil-fidelity": {
+  "media": "shot"
+ },
+ "bg-pencil-pipeline": {
+  "media": "shot"
+ },
+ "bg-persp-grid": {
+  "media": "shot"
+ },
+ "bg-persp-station": {
+  "media": "shot"
+ },
+ "bg-picture-tokens": {
   "media": "shot"
  },
  "bg-pixel-coverage": {
   "media": "shot"
  },
+ "bg-place-fit": {
+  "media": "shot"
+ },
+ "bg-place-ppi": {
+  "media": "shot"
+ },
+ "bg-place-sampling": {
+  "media": "shot"
+ },
  "bg-point-and-ask": {
+  "media": "shot"
+ },
+ "bg-point-scale": {
+  "media": "shot"
+ },
+ "bg-print-marks-band": {
   "media": "shot"
  },
  "bg-projective-grid": {
   "media": "shot"
  },
+ "bg-recovery-cleanup": {
+  "media": "shot"
+ },
+ "bg-recovery-timeline": {
+  "media": "shot"
+ },
+ "bg-regression-band": {
+  "media": "shot"
+ },
+ "bg-render-worker": {
+  "media": "shot"
+ },
+ "bg-resonance-q": {
+  "media": "shot"
+ },
+ "bg-rt-bvh": {
+  "media": "shot"
+ },
+ "bg-rt-caustic": {
+  "media": "shot"
+ },
+ "bg-rt-denoise": {
+  "media": "shot"
+ },
+ "bg-rt-environment": {
+  "media": "shot"
+ },
+ "bg-rt-hemisphere": {
+  "media": "shot"
+ },
+ "bg-rt-phase": {
+  "media": "shot"
+ },
+ "bg-rt-samples": {
+  "media": "shot"
+ },
+ "bg-run-diff": {
+  "media": "shot"
+ },
+ "bg-save-atomic": {
+  "media": "shot"
+ },
+ "bg-shade-highlight": {
+  "media": "shot"
+ },
+ "bg-shape-kappa": {
+  "media": "shot"
+ },
+ "bg-shape-live-corners": {
+  "media": "shot"
+ },
+ "bg-shape-shaper-fill": {
+  "media": "shot"
+ },
+ "bg-simplify-tolerance": {
+  "media": "shot"
+ },
+ "bg-smooth-speed": {
+  "media": "shot"
+ },
+ "bg-solid-bevels": {
+  "media": "shot"
+ },
+ "bg-solid-csg": {
+  "media": "shot"
+ },
+ "bg-solid-inflate": {
+  "media": "shot"
+ },
+ "bg-solid-revolve": {
+  "media": "shot"
+ },
+ "bg-soundtrack-mix": {
+  "media": "shot"
+ },
+ "bg-splat-bounds": {
+  "media": "shot"
+ },
  "bg-splat-compositing": {
+  "media": "shot"
+ },
+ "bg-splat-jacobian": {
   "media": "shot"
  },
  "bg-srgb-curve": {
   "media": "shot"
  },
+ "bg-streamline-cells": {
+  "media": "shot"
+ },
+ "bg-string-method": {
+  "media": "shot"
+ },
+ "bg-symbol-redefine": {
+  "media": "shot"
+ },
+ "bg-symbol-spray": {
+  "media": "shot"
+ },
+ "bg-tanh-compress": {
+  "media": "shot"
+ },
  "bg-thin-lens": {
   "media": "shot"
  },
+ "bg-timeline-strip": {
+  "media": "shot"
+ },
+ "bg-trace-coarse": {
+  "media": "shot"
+ },
+ "bg-trace-corners": {
+  "media": "shot"
+ },
+ "bg-trace-fit": {
+  "media": "shot"
+ },
+ "bg-trace-sliders": {
+  "media": "shot"
+ },
  "bg-trace-staircase": {
+  "media": "shot"
+ },
+ "bg-transform-again": {
+  "media": "shot"
+ },
+ "bg-transform-order": {
+  "media": "shot"
+ },
+ "bg-trapezoid-error": {
+  "media": "shot"
+ },
+ "bg-triangle-cell": {
+  "media": "shot"
+ },
+ "bg-type-frame-lines": {
+  "media": "shot"
+ },
+ "bg-type-path-placement": {
+  "media": "shot"
+ },
+ "bg-type-scale": {
   "media": "shot"
  },
  "bg-uv-distortion": {
@@ -164,7 +566,19 @@
  "bg-uv-squeeze": {
   "media": "shot"
  },
+ "bg-voice-sentences": {
+  "media": "shot"
+ },
  "bg-voiceover-clock": {
+  "media": "shot"
+ },
+ "bg-wand-tolerance": {
+  "media": "shot"
+ },
+ "bg-worker-frames": {
+  "media": "shot"
+ },
+ "bg-write-stagger": {
   "media": "shot"
  },
  "colour-and-look-effects": {

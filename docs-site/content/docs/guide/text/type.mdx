@@ -128,34 +128,98 @@ frames can be hidden with <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads<
 
 <Background>
 
-Point, area and path type all start from the same step: turning characters into positioned glyphs. This section
-describes that step, from runs and OpenType shaping to the placement on a line or along a path.
+Point, area and path type all start from the same step: turning characters into positioned glyphs. They differ
+only in where those glyphs go: on one baseline, into the lines of a frame, or along a curve. This section follows
+the shaping step and then the two placements that need geometry: fitting lines into a frame and setting glyphs
+along a path.
 
 ### From characters to positioned glyphs
 
 A font does not contain "letters" so much as **glyphs**, numbered outlines, plus rules for choosing and placing
 them. Turning a string into glyphs is called **shaping**, and Splinx does it in four steps.
 
-1. **Runs.** The text is cut into runs that share one font, size and set of features. A character the font lacks
-   (a Greek letter in a Latin-only font, say) starts a run in a fallback font that has it.
-2. **Shaping.** Each run goes through an OpenType shaper. It maps characters to glyphs and applies the font's
-   substitution rules (ligatures, fractions, small capitals, the contextual forms of Arabic or Devanagari) and its
+1. **Runs and fallback.** The text is cut into runs that share one character style. Within a run, every character
+   the font lacks (a Greek letter in a Latin-only font, say) is given to a fallback font that has it, and a new
+   segment starts there; combining accents stay in the segment of the letter they sit on, so an accented letter
+   is never split between two fonts.
+2. **Shaping.** Each segment goes through an OpenType shaper, left to right. It maps characters to glyphs and
+   applies the font's substitution rules (ligatures, fractions, small capitals, contextual forms) and its
    positioning rules (kerning, mark placement). The result is a list of glyphs, each with an advance $a_i$ and an
-   offset, in font units.
+   offset, in font units, and the **cluster** of characters each glyph came from.
 3. **Scaling and adjustments.** Font units become points by the factor $s/\mathrm{upm}$, where $s$ is the type
-   size and $\mathrm{upm}$ the font's units per em (often 1000 or 2048). Tracking $t$, in thousandths of an em,
-   is added to every advance, and horizontal scale $h$ stretches it:
+   size and $\mathrm{upm}$ the font's units per em (often 1000 or 2048). Horizontal scale $h$ stretches the
+   shaped advance; tracking $t$ and manual kerning $\kappa$, both in thousandths of an em, are then added once per
+   cluster, after its last glyph:
 
 $$
-a_i' = h\left(a_i\,\frac{s}{\mathrm{upm}} + \frac{t}{1000}\,s\right).
+a_i' = h\,a_i\,\frac{s}{\mathrm{upm}} + \frac{t + \kappa}{1000}\,s .
 $$
 
-4. **Placement.** The pen starts at the origin and moves by $a_i'$ after each glyph; point type places the glyphs
-   on one baseline, area type breaks them into lines first, and type on a path places each glyph at its
-   arc-length position along the curve, rotated to the tangent there.
+   Tracking is therefore not scaled by $h$, and the two glyphs of a ligature, or a letter and its accent, are
+   never pulled apart. Superscripts, subscripts and synthesised small capitals shrink $s$ for the glyphs but keep
+   the full size for the line's ascent, descent and leading, so a raised digit does not push the lines apart.
+4. **Placement.** The pen starts at the origin and moves by $a_i'$ after each glyph. Point type places the glyphs
+   on one baseline and moves down by the leading, $1.2\,s$ unless set, at each line break; area type breaks them
+   into lines that fit its frame; type on a path places each glyph along the curve.
 
 The outlines themselves are quadratic or cubic Bézier curves in the font, transformed into place, so text on the
-canvas is as sharp as any other path and exports to PDF as real text.
+canvas is as sharp as any other path. A PDF export writes them as outlines, or as real text in an embedded font
+when asked (see [Export](/docs/guide/files-and-export/export)).
+
+### Fitting lines into a frame
+
+Area type has to know, for each line, how much room the frame leaves at that height. A line occupies a **band**
+from its baseline $b$ up by the ascent $A$ and down by the descent $D$. For a rectangle every height gives the
+same answer, so the frame's width is used directly. For any other outline, the band is cut by five horizontal
+lines at
+
+$$
+y_k = (b - A) + \frac{k}{4}\,(A + D), \qquad k = 0, \dots, 4 ,
+$$
+
+each cut gives the intervals that are inside the frame (by the even-odd rule, so a frame with a hole leaves a gap),
+and the line gets the part that is inside at all five. A line whose span is narrower than one ascent is not used:
+the baseline moves down by one leading and the test runs again. The first baseline sits one ascent below the top
+of the frame, moved in by the inset, unless Area Type Options says otherwise.
+
+<Figure file="bg-type-frame-lines" caption="Area type in a circle, laid out by this rule. Each line's band (shaded) is as wide as the frame is at the narrowest of its five cuts, so the text follows the outline and no letter crosses it. On the right one band is enlarged: in the top half of a circle the top cut is the narrowest and sets where the line starts." />
+
+Objects with text wrap are subtracted from these intervals, grown by their wrap offset sideways and, by extra cuts
+half and one offset above and below, vertically too. A wrap object in the middle of a frame can split a band into
+two or more spans, and they are filled one after another, left to right.
+
+### Setting glyphs along a path
+
+Type on a path measures the curve by arc length, as in [Follow Path](/docs/guide/animation/motion), so a glyph's
+position does not depend on how the path's anchors are spaced. The text starts at the arc length $s_0$ set by
+the start bracket (moved on by half or all of the free length for centred or right-aligned text), and glyph $i$,
+with pen position $x_i$ and advance $a_i'$, is placed by its middle:
+
+$$
+s_i = s_0 + x_i + \tfrac12 a_i' , \qquad \mathbf{p}_i = \mathbf{B}(s_i), \qquad \theta_i = \operatorname{atan2}(B_y', B_x') .
+$$
+
+Placing the middle rather than the left edge keeps each glyph symmetric about the curve, so letters fan out evenly
+on the outside of a bend and crowd evenly on the inside. The effects differ only in the frame the glyph is drawn
+in at $\mathbf{p}_i$: **Rainbow** turns the glyph through $\theta_i$; **Skew** turns only its $x$ axis to the tangent and
+keeps its uprights vertical, like a sign painted on a ribbon; **3D Ribbon** keeps $x$ horizontal and turns $y$;
+**Stair Step** only moves the glyph, to the point of its left edge; **Gravity** turns the uprights towards the
+centre of the path's bounding box, but never closer than about $17^\circ$ to the baseline, so the letters stay
+legible on tight curves. On a closed path the arc length wraps round, and text longer than the path is overset.
+
+<Figure file="bg-type-path-placement" caption="The same string on the same arch with two path effects, placed from the real glyph advances. The dots mark where each glyph's middle lands. Rainbow turns each glyph to the tangent; Skew keeps the uprights vertical and slants the glyphs instead." />
+
+### Trade-offs
+
+- **Five cuts per band.** Enough for circles, ellipses and smooth blobs at text sizes. A frame with a spike thinner
+  than a fifth of a line's height can poke between two cuts into the text; Area Type Options › Inset keeps text
+  clear of such an edge.
+- **One span per line in plain frames.** Without wrap objects, a concave frame that leaves two separate intervals
+  at one height (a U shape) uses only the widest one; the other side stays empty.
+- **Left-to-right shaping.** Glyphs are shaped and placed left to right, which covers Latin, Greek, Cyrillic and
+  CJK text set horizontally; vertical CJK has its own layout.
+- **Glyphs are rigid on a path.** A glyph is moved and turned, not bent, so a long glyph on a tight curve sticks
+  out at its ends. Larger tracking or a gentler curve helps.
 
 </Background>
 

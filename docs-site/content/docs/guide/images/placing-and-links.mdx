@@ -77,6 +77,86 @@ the micrograph's contrast), its status becomes **Modified**; when the file canno
 When a document is opened and a linked file is missing, Splinx also looks for it next to the document and by name
 in its folder, and shows a saved low-resolution preview until it is found.
 
+## Background
+
+<Background>
+
+A placed raster image is a grid of pixels with a transform that puts it on the page. This section explains how that
+transform is chosen when you place or relink a file, what the effective resolution measures, and how the pixels
+are sampled when the image is drawn.
+
+### Physical size and effective resolution
+
+A file that stores a resolution of $r$ pixels per inch comes in with each pixel $72 / r$ points wide, so it has its
+physical size at 100 %; a file without one is read as 72 ppi, one point per pixel. From then on the image is an
+affine map from pixel coordinates to the page, $\mathbf{x} = A\,\mathbf{p} + \mathbf{t}$. The length of the first
+column of $A$ is how many points one pixel step along a row covers, and the **Effective PPI** along that direction is
+
+$$
+\text{PPI}_{\text{eff}} = \frac{72}{\lVert A\,\mathbf{e}_x \rVert} = \frac{r}{s} ,
+$$
+
+with $s$ the scale relative to 100 %, and the same for columns with $A\,\mathbf{e}_y$. Rotation does not change it,
+only scaling does; an image scaled unevenly has two different values. This is the number that decides whether a
+print looks sharp: at the usual viewing distance of a journal page the eye resolves about 300 dots per inch, so
+below that the pixels start to show.
+
+<Figure file="bg-place-ppi" caption="The same 5 millimetre detail of a micrograph printed at four effective resolutions, each averaged down to as many pixels as that resolution gives across 5 millimetres. Between 600 and 300 ppi little changes at reading size; at 150 and 75 ppi the fine lines are lost and the pixels show." />
+
+### Fitting a file into a box
+
+A drag with the place cursor, and `rect` in `file.place`, fit the image inside the box with its aspect ratio kept:
+with the file's natural size $w \times h$ and the box $W \times H$, the scale is
+
+$$
+k = \min\!\left( \frac{W}{w}, \frac{H}{h} \right) ,
+$$
+
+and the image is centred in the box. `stretch` scales the two directions separately instead, $W / w$ and $H / h$.
+
+Relinking to a file of another size follows the image's **Placement Options**. *Transforms* keeps the scale,
+rotation and position, so the new file appears at the old scale of its own size; *Bounds*, the default, stretches
+the new file to the old image's frame; *File Dimensions* places it at its own 100 % size. *Fit* scales it by the smaller ratio, as
+above, and *Fill* by the larger, $k = \max(W/w, H/h)$, which covers the frame and overflows it in one direction.
+The alignment (one of nine positions) places the result in the old frame, and with **Clip to Bounding Box** the
+overflow is hidden by a clipping mask the size of the old frame.
+
+<Figure file="bg-place-fit" caption="A square file relinked into the frame of a wider image (dashed), under three Placement Options. Bounds stretches it to the frame, turning the disc into an ellipse; Fit scales it by the smaller ratio and leaves space either side; Fill scales it by the larger ratio and, clipped, crops the top and bottom." />
+
+### Drawing the pixels
+
+When the image is drawn, every pixel on the screen or in a raster export is mapped back through the inverse of the
+image's transform to a point $(u, v)$ in the image, and its colour is read there by **bilinear** interpolation of the
+four nearest pixel centres:
+
+$$
+c(u, v) = (1 - \beta)\big[(1 - \alpha)\,c_{00} + \alpha\,c_{10}\big] + \beta\big[(1 - \alpha)\,c_{01} + \alpha\,c_{11}\big],
+$$
+
+with $\alpha$ and $\beta$ the fractional parts of $u - \tfrac12$ and $v - \tfrac12$. When the image is placed at
+exactly its pixel size and on whole pixels, the lookup is replaced by a plain copy. An enlarged image therefore
+looks smooth rather than made of squares. A reduced one is sampled, not averaged: each screen pixel reads four
+image pixels however many it covers.
+
+<Figure file="bg-place-sampling" caption="Left pair: an 8 by 8 pixel image enlarged 15 times, as squares and with the bilinear interpolation used on the canvas. Right pair: a fine pattern of rings, 600 pixels across, shown 60 pixels across. Bilinear sampling reads only a few of the pixels each screen pixel covers, and the rings turn into a coarse false pattern; an average over all of them comes out as a nearly even tint." />
+
+
+### Trade-offs
+
+- **Bilinear without averaging.** Reading four pixels keeps drawing fast at any zoom and needs no stored copies at
+  smaller sizes, but an image shown far smaller than its pixel size, such as a large scan zoomed out, can shimmer
+  or show false patterns on the canvas. It is a display effect: the file's pixels are unchanged, and a PDF export
+  embeds them, or resamples them by averaging or bicubic interpolation when the export's downsampling is set.
+- **Resolution follows scaling.** Enlarging an image in the layout lowers its effective resolution, and no
+  interpolation adds detail that the file does not have. Watch Effective PPI in the Links panel rather than how the
+  image looks on screen.
+- **Fit and Fill keep the aspect ratio, Bounds does not.** Bounds is the default because a relinked file is usually
+  a new version of the same picture. Relinking to a file of another shape with it distorts the picture, which is
+  seldom wanted for a micrograph or a photograph; choose Fit or Fill first.
+
+
+</Background>
+
 ## See also
 
 - Command reference: [file](/docs/reference/commands/file) (`file.place`, `file.place.info`),

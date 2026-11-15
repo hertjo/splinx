@@ -68,6 +68,50 @@ answers while `script_run` records an animation. A client can cancel a call (`no
 script run or an export wait) and ask for progress (`script_run` reports seconds and frames recorded,
 `timeline_export` frames rendered).
 
+## Background
+
+<Background>
+
+An agent rarely waits politely for one call to finish before the next: it checks on a long script, takes a
+screenshot or looks up a command while something else runs. This section explains how the server keeps such
+calls fast without letting two edits race.
+
+### Order for changes, concurrency for reads
+
+The server reads requests on one thread and sorts each into one of two lanes:
+
+- **The serial lane.** Every call that can change a document, the timeline or the app runs here, one at a time,
+  in the order it arrived. Two edits therefore never interleave, and a script sees the document exactly as the
+  calls before it left it.
+- **The concurrent lane.** Calls that only read, look something up or wait on work the app does in the background
+  (`inspect_document`, `screenshot`, `list_commands`, `script_status`, `python_help`, `timeline_export`'s wait,
+  and a few others) start at once on a thread of their own, with a connection to the app of their own, taken
+  from a small pool so that connections are reused. At most four run at a time; a fifth joins the serial lane.
+
+<Figure file="bg-mcp-lanes" caption="A stream of tool calls as the server schedules them. draw_shape arrives while script_run is still recording, and waits for it in the serial lane. The reads arrive meanwhile and are answered at once in the concurrent lane, each on its own connection." />
+
+Replies go out as each call finishes, so they can come back in another order than the requests; JSON-RPC matches
+them by id. A headless server has no app to open more connections to, so there only the lookups that need no
+engine (`python_help`, `find_examples`, `get_example`, `propose_palette`) run concurrently.
+
+### Cancelling and progress
+
+Each request in flight carries a cancellation flag. `notifications/cancelled` sets it: a call still waiting in the
+serial lane is dropped without running, a running script or export wait stops at its next check, and no reply is
+sent for it. A request that carries a progress token gets `notifications/progress` from the tools that report it,
+so a client can show frames recorded or rendered instead of a spinner.
+
+### Trade-offs
+
+- **Serial edits are slower than parallel ones could be,** but they are predictable: no locking inside the
+  engine, no partially applied calls, and the same result as running the calls one after another by hand. A
+  client that wants many edits fast sends them as one `script_run` or one batch rather than in parallel.
+- **A read can see the document mid-script.** A screenshot taken while a script runs shows the document as the
+  script has left it so far. That is usually what an agent wants while watching progress; for a final check,
+  wait for the script to end.
+
+</Background>
+
 ## See also
 
 - [MCP tools reference](/docs/reference/mcp-tools): every tool, resource and prompt.

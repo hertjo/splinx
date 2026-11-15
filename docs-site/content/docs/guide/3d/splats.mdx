@@ -101,7 +101,8 @@ to match, and put labels, arrows and scale bars over it as ordinary objects.
 
 A splat capture describes a scene by its appearance alone: there are no surfaces, only many small, soft, coloured
 blobs that together look like the scene from the cameras it was photographed with. Drawing it is a matter of
-projecting each blob onto the screen and blending the blobs in depth order, which this section follows step by step.
+projecting each blob onto the screen and blending the blobs in depth order, which this section follows step by
+step, followed by how a capture is framed and cleaned up and how it becomes vector art.
 
 ### One splat
 
@@ -113,21 +114,49 @@ $$
 \Sigma_i = R\,S\,S^{\top} R^{\top}.
 $$
 
+Writing the covariance this way, rather than storing its six numbers directly, guarantees that it is a valid one
+(symmetric with no negative axis) whatever values the capture's training arrived at. PLY files store the opacity as a
+logit, read back through the logistic function $o = 1/(1 + e^{-x})$, and the colour as the first term of a
+spherical-harmonic expansion.
+
 ### Projecting it to the screen
 
-To draw it, the camera's rotation $W$ and the Jacobian $J$ of the perspective projection at $\boldsymbol\mu_i$ map
-the ellipsoid to an ellipse on the screen with $2 \times 2$ covariance
+A perspective projection is not linear, so it does not map an ellipsoid to an exact ellipse. Near the splat's
+centre, though, it is close to its linearisation: the camera's rotation $W$ and the Jacobian $J$ of the perspective
+projection at $\boldsymbol\mu_i$ map the ellipsoid to an ellipse on the screen with $2 \times 2$ covariance
 
 $$
-\Sigma_i' = J\,W\,\Sigma_i\,W^{\top} J^{\top},
+\Sigma_i' = J\,W\,\Sigma_i\,W^{\top} J^{\top} + 0.3\,I .
 $$
 
-and the splat's opacity at a pixel $\mathbf{x}$ falls off as a Gaussian of the distance from its projected centre
+For a centre at $(x, y, z)$ in camera coordinates and a focal length $f$ in pixels, the Jacobian is
+
+$$
+J = \begin{pmatrix} f/z & 0 & -f x / z^2 \\ 0 & f/z & -f y / z^2 \end{pmatrix}.
+$$
+
+The $1/z$ makes far splats small. The third column says that a splat off the axis is also stretched along the
+line from the image's centre: a round splat at $x/z$ is longer by $\sqrt{1 + (x/z)^2}$ in that direction, the
+familiar stretching at the edges of a wide-angle photograph. The $0.3\,\mathrm{px}^2$ added to the diagonal is a
+low-pass filter: it keeps every splat at least about half a pixel wide, so very thin splats do not flicker in and
+out between pixels.
+
+<Figure file="bg-splat-jacobian" caption="Three equal round splats at the same depth, seen from above (left) and on the image (right), with the default 50 degree field of view on a wide image. The ellipses are drawn at three standard deviations from the projected covariance. The farther a splat is from the centre, the more it is stretched sideways; the dashed lines mark where the stretching stops growing." />
+
+Two guards keep the linearisation from failing. The Jacobian is evaluated with $x/z$ and $y/z$ held within 1.3
+times the field of view, since at the edge of the view the stretching would grow without bound; and splats behind
+the near plane, with a degenerate footprint, fainter than $1/255$, or whose $3\sigma$ footprint misses the image
+altogether are dropped before drawing.
+
+The splat's opacity at a pixel $\mathbf{x}$ falls off as a Gaussian of the distance from its projected centre
 $\mathbf{m}_i$:
 
 $$
-\alpha_i(\mathbf{x}) = o_i \exp\!\Big(-\tfrac12 (\mathbf{x} - \mathbf{m}_i)^{\top} \Sigma_i'^{-1} (\mathbf{x} - \mathbf{m}_i)\Big).
+\alpha_i(\mathbf{x}) = \min\!\Big(o_i \exp\!\Big(-\tfrac12 (\mathbf{x} - \mathbf{m}_i)^{\top} \Sigma_i'^{-1} (\mathbf{x} - \mathbf{m}_i)\Big),\; 0.99\Big).
 $$
+
+It is evaluated only within the $3\sigma$ ellipse, where the exponent is at most $4.5$, and capped at $0.99$ so that
+no single splat is fully opaque and hides everything behind it.
 
 ### Blending in depth order
 
@@ -137,11 +166,48 @@ $$
 C(\mathbf{x}) = \sum_i \mathbf{c}_i\, \alpha_i(\mathbf{x}) \prod_{j < i} \big(1 - \alpha_j(\mathbf{x})\big).
 $$
 
-The product is the transmittance $T_i$: how much light still passes the splats in front of splat $i$. The weight
-$\alpha_i T_i$ summed over a splat's pixels measures how much it contributes to the picture, which is how Splinx
-chooses the splats worth keeping when it turns a capture into a limited number of vector ellipses.
+The product is the transmittance $T_i$: how much light still passes the splats in front of splat $i$.
 
 <Figure file="bg-splat-compositing" caption="One pixel's ray through three splats, front to back. Each takes its opacity's share of the light that is still left; the bar shows the resulting weights and, in white, what remains for the background." />
+
+The image is cut into tiles of $16 \times 16$ pixels, and each splat is listed in every tile its $3\sigma$ box
+touches, so a tile only looks at the splats that can reach it, and tiles are drawn in parallel. Going front to back
+has a second benefit: once a pixel's transmittance falls below $10^{-4}$, nothing behind it can show, so the pixel
+stops, and a tile stops when all its pixels have.
+
+The depth order is the order of the splats' centres, one order for the whole image. Two large splats that pass
+through each other cannot be in front of each other in one place and behind in another, so where they cross the
+order can be briefly wrong; captures are trained with the same rule, so they look right from the cameras they were
+trained for.
+
+### Framing and cleaning up
+
+A capture usually carries stray splats far from the scene, floaters in the sky or behind the cameras. A box round
+every centre would make room for all of them and leave the scene small in the middle of the frame. Splinx frames a
+capture with **robust bounds** instead: along each axis, the box from the 1 % to the 99 % quantile of the centres of
+splats at least 10 % opaque. The camera is fitted to the 98 % quantile of those centres, not to the box's corners.
+**Crop to the scene** keeps the splats inside that box grown by 10 % of its size each way, and **Crop Size** scales
+the box about its centre, from 20 % to 200 %.
+
+<Figure file="bg-splat-bounds" caption="The centres of a capture seen from above, with a few stray splats far out and faint ones (light grey, under 10 per cent opacity). The box round every centre (grey) is set by the strays. The box of the 1 to 99 per cent quantiles of the opaque splats (blue) holds the scene, and the crop keeps that box grown by 10 per cent each way (orange)." />
+
+**Faint Splats** drops splats below an opacity, and **Big Blobs** drops the given share of the largest, measured by
+each splat's largest variance along an axis. These filters work on the loaded scene and leave the file unchanged.
+
+### From splats to vector ellipses
+
+Each projected splat is an ellipse already: its covariance's eigenvectors give the axes and the square roots of its
+eigenvalues the standard deviations, drawn at $3\sigma$ with a Gaussian gradient fill. A capture has far too many
+for a figure, so only the most important are kept. The weight $\alpha_i T_i$ summed over a splat's pixels measures
+how much it contributes to the picture after everything in front of it has been taken into account; Splinx renders
+the capture once, accumulating that weight per splat, and keeps the ones with the largest totals, drawn back to
+front.
+
+A few hundred ellipses on their own look paler and thinner than the full render, because the many splats left out
+also contributed colour and coverage. With matching (`match`, on by default for vector art), the kept ellipses are fitted to the picture: for three
+rounds, the kept ones are rendered alone, each one's colour is moved by the difference between the full picture
+and that render under its footprint, and its opacity is scaled by the ratio of the two coverages there (held to
+between 0.5 and 3 per round, and below 0.99). The few then stand in for the many.
 
 ### Why far views break up
 
@@ -149,6 +215,16 @@ Training only constrains a capture where photographs saw it. Seen from close to 
 into continuous surfaces; from a direction no camera covered, the same splats appear as the long, thin ellipsoids
 they really are, and the picture breaks into streaks. **Reset to Captured View** returns to the camera the capture
 was made for.
+
+### Trade-offs
+
+- **A linear projection.** The Jacobian is exact at a splat's centre only; large splats near the edge of a
+  wide-angle view are drawn a little off. The clamp at 1.3 times the field of view trades accuracy there for
+  stability.
+- **One depth order.** Sorting by centres is fast and needs no per-pixel lists, at the cost of brief popping where
+  big splats cross as the camera moves.
+- **Few ellipses for a figure.** Vector output keeps the splats that matter most from the chosen view; seen from
+  another direction, a different set would matter, so turn the camera before converting, not after.
 
 </Background>
 

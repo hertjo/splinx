@@ -69,37 +69,84 @@ numbered 3D axes, lighting, depth of field and orbits for animation.
 
 <Background>
 
+The figures on this page rest on three pieces of numerical work: turning a sampled field into filled regions,
+finding a path across an energy surface, and drawing a vector field whose arrows differ in length by orders of
+magnitude. This section explains each, with the constants the code uses, and the fixed points of the pendulum
+example.
+
 ### Filled contours as nested regions
 
 A filled contour plot is often drawn band by band, each band the region between two levels. Neighbouring bands
-then share an edge that is drawn twice, and the anti-aliased edges leave a hairline seam. `iso_bands` instead fills,
-for each level $c_k$ in increasing order, the whole superlevel set
+then share an edge that is drawn twice, and the anti-aliased edges leave a hairline seam where the background
+shows through. `iso_bands` instead fills, for each level $c_k$ in increasing order, the whole superlevel set
 
 $$
 S_k = \{\,(x, y) : f(x, y) \ge c_k\,\},
 $$
 
 which contains every set after it: $S_0 \supseteq S_1 \supseteq \dots$. Each set is painted over the one before,
-so the visible part of $S_k$ is exactly the band $c_k \le f < c_{k+1}$, and no edge is ever drawn twice. The
-boundary of each set is traced by marching squares on the sampled grid, with the crossing on each cell edge placed
-by linear interpolation between the two corner values.
+so the visible part of $S_k$ is exactly the band $c_k \le f < c_{k+1}$, and no edge between two bands is ever
+drawn twice. Nothing underneath a band can show through it either, since every band lies wholly on the set below.
+
+<Figure file="bg-nested-bands" caption="A field with two bumps and its superlevel sets at three levels, each on its own, then all three painted lowest first. Each set holds the next one, so painting in order leaves exactly the bands between the levels, with no seams." />
+
+#### From samples to outlines
+
+A function is sampled on an $n \times n$ grid over the window ($n = 96$ by default; an array is used as it is).
+Every grid cell is cut into two triangles along the same diagonal, and on each triangle the field is taken to be
+linear, the plane through its three corner values. A level $c$ then crosses a triangle edge from a corner with
+value $f_p$ to one with value $f_q$ at the fraction
+
+$$
+t = \frac{c - f_p}{f_q - f_p}
+$$
+
+of the way along it, and the part of each triangle with $f \ge c$ is a polygon cut off by one straight line.
+The sets are cut one after another, each from the triangles of the last, so the regions are nested exactly and
+not merely to within rounding. The triangles' edges along the set's border are then chained into loops, which
+keep the triangles' orientation, so holes come out turning the other way and fill correctly by the non-zero rule.
+Points closer than $0.3$ pt along a loop are merged, and loops enclosing less than $0.4\ \text{pt}^2$ are dropped.
+
+<Figure file="bg-triangle-cell" caption="One grid cell with its four corner values, cut into two triangles along the dashed diagonal. The level 0.5 crosses each edge where the linear interpolation reaches it, and the shaded part is where the field is at least 0.5. In the plain cell the contour bends where it crosses the diagonal. In the saddle cell the two high corners are opposite each other, and the diagonal joins them into one region." />
+
+Triangles rather than square cells settle the one case marching squares cannot: a saddle cell whose two high
+corners are opposite each other. Four corner values do not say whether the high corners are joined across the
+middle or separated, and a square method must pick one with an extra rule. The fixed diagonal makes the choice
+for every cell alike, so neighbouring levels never contradict one another and the sets stay nested. A finer grid
+makes saddle cells smaller, and with them any visible effect of the choice.
 
 ### The minimum energy path
 
 The minimum energy path between two minima of a potential $V$ is the path along which the force has no component
 across the path. The string method finds it with a chain of points $\varphi_1, \dots, \varphi_n$ between the two
-minima. It repeats two steps:
+minima, which stay fixed. It repeats two steps:
 
 1. Move every inner point downhill: $\varphi_i \leftarrow \varphi_i - \Delta t\,\nabla V(\varphi_i)$.
 2. Re-space the points evenly by arc length along the polyline they form, so they do not all slide into the minima.
 
-The string settles on the path through the saddle points. The highest point on it is the transition state, and the
-barrier is $\Delta V^\ddagger = V(\varphi^\ddagger) - V(\varphi_1)$.
+The first step alone would let every point roll into the nearer minimum. The second puts them back at equal
+spacing, which undoes, to first order, the component of the motion along the path and keeps the component across it. A
+fixed point of the two steps is therefore a path with no force across it, which is the definition. The string
+settles on the path through the saddle points. The highest point on it is the transition state, and the barrier is
+
+$$
+\Delta V^\ddagger = V(\varphi^\ddagger) - V(\varphi_1) .
+$$
+
+The contour example uses $40$ points, $\Delta t = 2 \times 10^{-4}$ and $3000$ iterations, with central differences
+for the gradient. The step has to be small where the surface is steep: too large a step overshoots and makes the
+string oscillate.
+
+<Figure file="bg-string-method" caption="The string method on the Müller–Brown surface: 40 points start on the straight line between the two minima and are moved downhill and re-spaced. After 30 steps the string has almost found the valley; the highest energy along it falls from 13 to the barrier at about minus 41." />
+
+The string finds the path in the valley it starts in. If two valleys join the minima, start the string near the
+one you want, or start several strings.
 
 ### Fixed points of a flow
 
 For the damped pendulum $\dot\theta = \omega$, $\dot\omega = -\gamma\omega - \sin\theta$, the fixed points are
-where both vanish: $\omega = 0$, $\theta = k\pi$. The Jacobian there is
+where both vanish: $\omega = 0$, $\theta = k\pi$. Near a fixed point the flow behaves like its linearisation, and
+the Jacobian there is
 
 $$
 J = \begin{pmatrix} 0 & 1 \\ -\cos\theta & -\gamma \end{pmatrix},
@@ -107,21 +154,35 @@ J = \begin{pmatrix} 0 & 1 \\ -\cos\theta & -\gamma \end{pmatrix},
 \lambda = \frac{-\gamma \pm \sqrt{\gamma^2 - 4\cos\theta}}{2}.
 $$
 
-At $\theta = 2k\pi$, $\cos\theta = 1$: for $\gamma < 2$ the eigenvalues are complex with negative real part, a stable
-spiral. At $\theta = (2k + 1)\pi$, $\cos\theta = -1$: the eigenvalues are real and of opposite sign, a saddle. Its
-stable directions divide the plane into the basins of the different stable points.
+At $\theta = 2k\pi$, $\cos\theta = 1$: for $\gamma < 2$ the eigenvalues are complex with real part $-\gamma/2$, a
+stable spiral, which the example's $\gamma = 0.25$ shows as trajectories winding in slowly. At
+$\theta = (2k + 1)\pi$, $\cos\theta = -1$: the eigenvalues are real and of opposite sign, a saddle, the pendulum
+balanced upside down. The eigenvector of the negative eigenvalue gives the direction of the saddle's stable
+manifold; followed backwards in time, these curves divide the plane into the basins of the different stable points.
 
 ### Arrows that stay readable
 
-Arrow lengths in a field can span several orders of magnitude. With `compress="tanh"` an arrow whose length would
-be $\ell$ pt is drawn
+Arrow lengths in a field can span several orders of magnitude, such as the force near and far from a charge. Drawn
+to scale, either the long arrows run into their neighbours or the short ones vanish. The quiver first chooses a
+spacing from the number of arrows $N$ in a plot of $w \times h$ points, $d = \sqrt{wh/N}$. Without compression,
+the longest arrow is drawn $0.9\,d$ long and the rest in proportion. With `compress="tanh"` an arrow whose length
+at scale would be $\ell$ pt is drawn
 
 $$
 \ell' = c \tanh(\ell / c)
 $$
 
-long, with $c$ the cap. Short arrows keep their length, since $\tanh u \approx u$ for small $u$, and long ones
-approach $c$ without overlapping their neighbours. Directions are always exact.
+long, with $c$ the cap, by default $0.9\,d$. The scale is then set so that the 90th percentile of the arrows lands
+at $\ell = 1.2\,c$, drawn at $c \tanh 1.2 \approx 0.83\,c$. Short arrows keep their length, since
+$\tanh u \approx u$ for small $u$, the order of lengths is kept, since $\tanh$ is increasing, and no arrow is longer
+than $c$, so none reaches its neighbour. Directions are always exact.
+
+<Figure file="bg-tanh-compress" caption="Left: the drawn length against the true length. It follows the true length for short arrows and levels off at the cap c. Right: one row of arrows whose lengths grow by a factor of 1.85 each, drawn to scale (top), where the longest runs over its neighbours, and compressed (bottom), where every arrow stays within its own space and the order of lengths is kept." />
+
+Compression gives up proportion: a compressed arrow twice as long as another does not stand for a vector twice as
+long. Colour classes restore some of the lost information. `colors=[…]` splits the arrows into that many classes
+at the quantiles of their length, so each colour holds the same number of arrows. Arrows shorter than $0.6$ pt are
+left out, and heads are at most $0.45$ of an arrow's length, so a short arrow is not all head.
 
 </Background>
 

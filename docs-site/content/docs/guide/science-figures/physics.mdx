@@ -54,6 +54,10 @@ elastically: started with every disc at the same speed, its speeds relax to the 
 
 <Background>
 
+The three examples on this page are computed rather than drawn: a band structure from a tight-binding model,
+field lines from Coulomb's law, and a speed distribution from a simulated gas. This section gives the physics
+behind each and how the figure is obtained from it.
+
 ### The tight-binding bands of graphene
 
 Graphene's carbon atoms form a honeycomb of two sublattices. Each atom has three neighbours, at the vectors
@@ -67,11 +71,22 @@ f(\mathbf k) = 1 + e^{i \mathbf k \cdot \mathbf a_1} + e^{i \mathbf k \cdot \mat
 $$
 
 with $\mathbf a_{1,2} = a\,(3/2, \pm\sqrt 3/2)$ the lattice vectors. Its eigenvalues are $E = \pm t\,|f(\mathbf k)|$:
-the $\pi$ band below and the $\pi^*$ band above. At the corners $K$ of the Brillouin zone $f = 0$, so the bands
-touch, and near $K$ they are cones, $E \approx \pm \tfrac{3}{2} t a\,|\mathbf q|$ for $\mathbf k = K + \mathbf q$:
-the Dirac point. A hopping $t'$ to second neighbours adds $-t'|f|^2$ (up to a constant), which makes the bands
-asymmetric. The density of states is the histogram of $E(\mathbf k)$ over the whole zone; it vanishes linearly at
-the Dirac point and diverges logarithmically at $M$, where $\nabla_{\mathbf k} E = 0$: the van Hove singularities.
+the $\pi$ band below and the $\pi^*$ band above. So the whole band structure is the landscape of $|f|$ over the
+$\mathbf k$-plane, which repeats with the reciprocal lattice; one copy of it is the hexagonal Brillouin zone.
+
+The landscape has three kinds of special point. At the centre $\Gamma$ the three phases agree and $|f| = 3$, its
+maximum: the bottom of the $\pi$ band at $-3t$. At the corners $K$ the three phases are $120^\circ$ apart and cancel,
+$f = 0$, so the bands touch; near $K$ they are cones, $E \approx \pm \tfrac{3}{2} t a\,|\mathbf q|$ for
+$\mathbf k = K + \mathbf q$: the Dirac point. At the middles $M$ of the edges $f = -1$, and $|f|$ has a saddle there,
+rising towards $\Gamma$ and falling towards the two neighbouring corners.
+
+<Figure file="bg-graphene-zone" caption="The modulus of f over the k-plane, the band energy in units of t, with the Brillouin zone outlined in black. It is 3 at the centre Gamma and zero at the six corners K, where the two bands touch. The orange level |f| = 1 is not a closed curve: it crosses itself at the saddle points M, which is where the density of states diverges." />
+
+A hopping $t'$ to second neighbours adds $-t'|f|^2$ (up to a constant), which makes the bands asymmetric. The
+density of states is the histogram of $E(\mathbf k)$ over the whole zone; it vanishes linearly at the Dirac point,
+where the cone's circles of constant energy shrink to nothing, and diverges logarithmically at $M$, where
+$\nabla_{\mathbf k} E = 0$ and the level curve through the saddle is unusually long: the van Hove singularities. The
+example estimates it from $700 \times 700$ points of the zone, smoothed with a small Gaussian.
 
 ### Fields of point charges
 
@@ -86,7 +101,30 @@ $$
 For $+2q$ at $x = -1$ and $-q$ at $x = +1$, the field vanishes on the axis beyond the negative charge where
 $2/(x + 1)^2 = 1/(x - 1)^2$, that is at $x = (\sqrt 2 + 1)/(\sqrt 2 - 1) \approx 5.83$. The zero equipotential,
 where $2/r_+ = 1/r_-$, is the set of points twice as far from the positive charge as from the negative one: a
-circle of Apollonius around the negative charge.
+circle of Apollonius around the negative charge. Half of the positive charge's flux ends on the negative charge;
+the other half leaves for infinity.
+
+#### Tracing field lines evenly
+
+`Plot.streamlines` draws lines that follow the field and are spread evenly over the window. The window is cut
+into $n \times n$ cells with $n = 30\,d$ for the density $d$. Seeds are taken at cell centres, row by row; a seed in
+a cell already held by a line is skipped. From each seed the line is traced forwards and backwards along the unit
+direction $\mathbf E/\lVert \mathbf E \rVert$ with the midpoint rule,
+
+$$
+\mathbf x_{k+1} = \mathbf x_k + h\,\hat{\mathbf E}\!\left(\mathbf x_k + \tfrac{h}{2}\,\hat{\mathbf E}(\mathbf x_k)\right),
+$$
+
+a second-order step of $h = 0.004$ of the window's size, and stops when it enters a cell another line holds, leaves
+the window or reaches a point where the field vanishes. Lines shorter than $0.05$ of the window are dropped. The
+lines of a field are kept once traced, so an animation that redraws them every frame does not trace them again.
+
+<Figure file="bg-streamline-cells" caption="Field lines of +2q and -q traced at density 0.5, so on a 15 by 15 grid of cells. Left, the first seven lines, seeded at the centres of free cells along the bottom row, each claiming the cells it passes through (shaded). Right, all 57 lines: every cell is claimed, and no two lines come closer than about a cell." />
+
+Following the unit direction rather than $\mathbf E$ itself keeps the step the same length where the field is
+weak, and the cells give an even spacing everywhere. The price is that the density of the lines does not show the
+strength of the field, as Faraday's lines do: near a charge they are no closer together than far away. The
+equipotentials of the example carry that information instead.
 
 ### Speeds in a two-dimensional gas
 
@@ -100,6 +138,27 @@ $$
 a Rayleigh distribution, with mean $\sqrt{\pi a/2}$ and peak at $\sqrt a$. Elastic collisions keep the total
 kinetic energy, so $a$ follows from the mean square speed, $a = \langle v^2 \rangle / 2$, and the curve in the
 example has no free parameter.
+
+`sx.Gas` simulates the discs directly. Each frame is split into four substeps; in each, the discs move in a
+straight line, bounce off the walls by reflection, and every pair closer than a diameter and still approaching
+exchanges the component of their relative velocity along the line of centres,
+
+$$
+\mathbf v_i \leftarrow \mathbf v_i - \big((\mathbf v_i - \mathbf v_j) \cdot \hat{\mathbf n}\big)\,\hat{\mathbf n},
+\qquad
+\mathbf v_j \leftarrow \mathbf v_j + \big((\mathbf v_i - \mathbf v_j) \cdot \hat{\mathbf n}\big)\,\hat{\mathbf n},
+$$
+
+which is the elastic collision of equal masses. Overlapping pairs are pushed apart along $\hat{\mathbf n}$. Several
+collisions in one substep do not share their impulses exactly, so the speeds are rescaled after each substep to
+keep the total energy where it started.
+
+<Figure file="bg-gas-relax" caption="Speed histograms of 300 simulated discs that all start at 100 pt/s, against the Maxwell-Boltzmann curve with the same mean energy (orange). The single starting speed spreads within a fraction of a second, and after half a second the histogram already follows the curve; pooled over two seconds, it matches it closely." />
+
+Why the start does not matter: each collision mixes the energy of two discs at a random angle, and the
+distribution that such mixing leaves unchanged is the one that maximises entropy at fixed energy, the
+Maxwell–Boltzmann distribution. Every disc starting at the same speed is about as far from it as a gas can be,
+which is why the example starts there.
 
 </Background>
 

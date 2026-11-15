@@ -67,7 +67,8 @@ How a turn becomes one step is explained under [Turn checkpoints](/docs/agent#tu
 <Background>
 
 The changes card treats an answer as one unit, however many commands it ran. This section shows how the panel
-finds the documents a turn changed and how a single undo step reverses them.
+finds the documents a turn changed, why keeping their earlier versions costs almost nothing, and how a single undo
+step reverses them.
 
 ### Turn checkpoints: one answer, one undo step
 
@@ -79,18 +80,48 @@ $$
 
 Taking that back command by command would take $k$ undo steps, and would be interleaved with anything you did
 meanwhile. Instead, before the turn starts the panel keeps a **checkpoint**: every open document $D_i$ with its id.
-Documents share their unchanged parts between versions, so keeping one costs a pointer, independent of its size.
-When the turn ends the panel compares each document with its checkpoint (first by pointer, then by value) and
-collects the changed ones,
+
+#### Why a checkpoint is cheap
+
+A document is a persistent tree: each layer, group and object is a node held by a shared pointer. An edit does not
+change a node in place when an older version still holds it; it copies the nodes on the path from the root down to
+the one it changes, and the new version points to every other node of the old one. Keeping $D_i$ therefore costs
+one pointer, whatever the size of the document, and each command of the turn copies only as many nodes as the
+object it edits is deep.
+
+<Figure file="bg-path-copying" caption="A document before and after one object, e, is edited. The edit copies e, its layer and the root (orange); the new version shares every other node with the old one (dashed blue). The checkpoint is simply the old root, still pointing to the version the turn found." />
+
+#### Finding what changed
+
+When the turn ends, each open document is compared with its checkpoint, first by pointer and then, only where the
+pointers differ, by value:
 
 $$
 \Delta = \{\, i : D_i' \neq D_i \,\}.
 $$
 
-If $\Delta$ is not empty, a changes card appears under the answer. **Undo** replaces each $D_i'$ with $i \in \Delta$
-by $D_i$ as one edit per document, named *Undo Agent Changes*; because it is an ordinary edit, <Kbd>⌘Z</Kbd> after
-it brings the agent's version back, and **Redo** on the card does the same. **Compare** renders $D_i$ and $D_i'$
-side by side.
+The pointer test settles every untouched document at once. The value test catches a turn that changed a document
+and changed it back, which leaves a new root with the same content, and so no card. If $\Delta$ is not empty, a
+changes card appears under the answer, and the checkpoint and the documents of $\Delta$ as the turn left them are
+both kept for it.
+
+#### Undo, Redo and Compare
+
+**Undo** replaces each $D_i'$ with $i \in \Delta$ by $D_i$ as one edit per document, named *Undo Agent Changes*,
+and clears the selection there. Because it is an ordinary edit, <Kbd>⌘Z</Kbd> after it brings the agent's version
+back, and **Redo** on the card puts the kept $D_i'$ back as *Redo Agent Changes*. **Compare** renders $D_i$ and
+$D_i'$ to two pictures of the same size and shows them one over the other, with the slider choosing where one
+gives way to the other.
+
+#### Trade-offs
+
+- **Whole documents, not commands.** Undo restores each document as the turn found it. Edits you made to the
+  same document after the turn are replaced as well; they are not lost, since <Kbd>⌘Z</Kbd> brings them back
+  with the agent's version, but the card cannot keep yours and drop the agent's.
+- **Open documents only.** The checkpoint covers the documents open when the turn started. A document the agent
+  opens or creates during the turn is not in it, and files it writes to disk are not tracked.
+- **Memory grows only with what changed.** Each card keeps the old and new roots, which share every unchanged
+  node, so a long chat holds roughly the nodes its turns actually edited.
 
 </Background>
 

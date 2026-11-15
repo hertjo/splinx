@@ -118,7 +118,8 @@ the same named colours: `sx.style_profile().colors().navy`.
 <Background>
 
 The panel and the agent communicate over two open protocols, one for the conversation and one for the canvas.
-This section describes both and how they separate reading a document from changing it.
+This section describes both, follows one tool call from the agent to the document, and shows how reading a
+document is kept apart from changing it.
 
 ### Two protocols: one for the conversation, one for the canvas
 
@@ -127,18 +128,49 @@ The panel does not contain a language model. It starts an agent program on your 
 your message and what you attached; the agent streams back its answer, its reasoning, the tools it calls, its plan,
 requests for permission and how full its context is. Each of these becomes an entry in the chat.
 
-To act on the canvas, every session is also given Splinx's own **MCP server** (Model Context Protocol), connected
-to the running app. Its tools fall into two groups:
+To act on the canvas, every session is also given Splinx's own **MCP server** (Model Context Protocol). The panel
+names it in the session's configuration as the command `splinx-cli mcp --connect 127.0.0.1:<port>`, where the
+port is the app's control channel, opened on demand; the agent starts that program and talks to it, again over
+standard input and output. The server forwards each tool call to the running app as a line of JSON on the
+loopback port, the same [control protocol](/docs/automate/control-protocol) a script uses, and passes the reply
+back. Along with it the session gets a system prompt: Splinx's guide for agents and the conventions for
+suggestions and plans.
 
-- **Queries** read and never change anything: the document's layers and objects with their ids and bounds, a
-  picture of the canvas, the list of commands and their parameters, the Script panel's script, the timeline.
-  They run without asking.
+<Figure file="bg-agent-wiring" caption="The three programs of a session. The panel and the control channel live in the app; the agent program and the MCP server run beside it. The panel talks to the agent over ACP, the agent to the MCP server over MCP, and the MCP server to the app over the control protocol on a loopback port." />
+
+Two protocols, rather than one, keep the parts replaceable. Any agent that speaks ACP can run in the panel, and
+the same MCP server serves the panel's agent, an MCP client outside the app and a headless engine alike. The
+loopback port accepts connections from this computer only.
+
+### Reading and changing
+
+The MCP server's tools fall into two groups:
+
+- **Queries** read and never change a document: the document's layers and objects with their ids and bounds, a
+  picture of the canvas, the list of commands and their parameters, the Script panel's script, the timeline, the
+  examples and the help. Tools that only change what the app shows (opening a panel, moving the timeline to a
+  frame, showing a slide) count with them. They run without asking.
 - **Commands** change a document: the same named commands with JSON parameters that the menus, the command
   palette and the Python package run (`shape.ellipse`, `paint.setFill`, `graph.create`, …), or a Python script.
   Each asks for your approval first, unless you allowed that tool for the session.
 
+### One tool call, start to finish
+
+When the agent decides to call a Splinx tool, the call passes four stations:
+
+1. **Permission.** The agent asks the panel over ACP whether it may run the tool. A query is approved at once; a
+   command shows a card with the tool and its arguments, and waits for your answer or for an earlier *allow for
+   this session*.
+2. **MCP server.** The approved call reaches `splinx-cli mcp`. Calls that change something run one at a time, in
+   the order they arrived; queries run beside them, so a status check answers while a long script records (see
+   [MCP server](/docs/automate/mcp)).
+3. **App.** The server sends the call to the control channel. The app runs it during its next frame, through
+   the same command as the menus, inside a guard that puts the document back as it was if the command crashes.
+4. **Reply.** The result (new ids, measurements, a picture, or an error the model can read) travels back the same
+   way, and the app draws a new frame at once, so the change shows while the agent reads the reply.
+
 Because the agent works through commands rather than by editing files behind the app's back, its changes appear
-live, follow the document's units and styles, and stay editable.
+live, follow the document's units and styles, stay editable, and land in the document's history like your own.
 
 </Background>
 

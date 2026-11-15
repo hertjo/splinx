@@ -83,8 +83,9 @@ From a script: `template.list` marks the animated ones, and `template.new {templ
 
 <Background>
 
-Moving along a path and morphing both need a correspondence: a point of the path for each moment, and a point of
-one outline for each point of the other. This section explains how both are found.
+Moving along a path, drawing a shape on and morphing all need a correspondence: a point of the path for each
+moment, a length of outline for each moment, and a point of one outline for each point of the other. This section
+explains how each is found.
 
 ### Moving at even speed along a path
 
@@ -95,14 +96,80 @@ $$
 s(u) = \int_0^u \lVert \mathbf{B}'(w) \rVert \, dw ,
 $$
 
-is accumulated over a fine sampling, and the position at time $t$ is the point whose arc length is the share
-$(t - t_0)/(t_1 - t_0)$ of the total. **Follow Path** writes these positions as $x$ and $y$ keys (one every four
-frames, linear in between) and, when the object turns with the path, a rotation key from the tangent's angle
-$\theta = \operatorname{atan2}(B_y', B_x')$.
+has no closed form for a cubic, so it is accumulated over a fine sampling: the path is replaced by a polyline, and
+the distance along it is the running sum of its pieces' lengths. The position at a share $f$ of the journey is then
+the point at distance $f \, L$, with $L$ the total length, found by a search in the running sums and a linear blend
+inside one piece.
 
 <Figure file="bg-arc-length" caption="One path sampled at equal steps of its parameter (left) and at equal steps of arc length (right). The parameter crowds its points where a handle is short, here at the start; arc length spaces them evenly, so the object moves at a steady speed." />
 
+#### Follow Path on the Timeline
+
+**Follow Path** turns this into ordinary keys. The route is flattened into straight pieces that stay within
+$0.05$ pt of the curve. For a journey from $t_0$ to $t_1$ it writes $n + 1$ keys, with
+
+$$
+n = \operatorname{clamp}\!\Big(\operatorname{round}\big((t_1 - t_0)\,\mathrm{fps} / 4\big),\ 4,\ 240\Big),
+$$
+
+so about one key every four frames. Key $k$ sits at time $t_0 + (t_1 - t_0)\,k/n$ and holds the offset that takes
+the centre of the object's box to the point at distance $L\,k/n$; all keys are Linear. When the object turns with
+the path, a rotation key holds the tangent's direction there, $\theta = \operatorname{atan2}(-\Delta y, \Delta x)$
+(counter-clockwise on the page, whose $y$ axis points down), minus the direction at the start, so the object keeps
+the attitude it was drawn in at the start.
+
+Between two keys the object moves on a straight line, the chord of that stretch of the route, and turns at a
+steady rate. With a key every four frames the chords hug the route; with the fewest keys, the object visibly cuts
+corners.
+
+<Figure file="bg-follow-keys" caption="Follow Path's keys on one route (thick grey). With only five keys (left) the object travels the straight chords between them and cuts the bends; with the default of a key about every four frames (right) the chords follow the route closely. The triangles are the object turned by its rotation keys." />
+
+#### Moving along a path in a script
+
+`sx.MoveAlongPath` needs no keys, because a script draws every frame afresh. The track (points, a function of
+$u$, or the first outline of a drawing) becomes a polyline of about 400 points, its running lengths are kept, and
+at eased progress $u$ the object's centre goes to the point at distance $u\,L$, interpolated on the polyline. With
+`rotate=True` it turns by the direction of the polyline piece it is on, less the direction of the first piece.
+
+#### Trade-offs
+
+- **Flattening.** Both methods measure a polyline, not the curve. At $0.05$ pt (Timeline) or 400 points (scripts)
+  the difference in length is far below a pixel, and the cost is paid once.
+- **Linear keys.** Follow Path's keys can be edited, eased and moved like any others, but between them the motion
+  is straight. Give the journey more time, or pass `keys` to `anim.followPath`, for a tighter fit on a tight curve.
+- **Half turns.** Rotation keys are stored between $-180^\circ$ and $180^\circ$ from the start direction. On a route
+  that turns further, such as a full orbit, the one stretch where the angle wraps from $180^\circ$ to $-180^\circ$
+  is interpolated the long way round, and the object spins once between two keys. Split such a route into two
+  Follow Path journeys, or animate it from a script, where every frame takes the direction directly.
+
+### Drawing a shape on
+
+`sx.Create` grows each outline from its start: at progress $v$ it draws the first share $v$ of the outline's
+length. The segment lengths are summed, the segment where the running sum passes $v\,L$ is found, and that segment is
+cut with de Casteljau's construction at the matching share of its own parameter; every segment before it is drawn
+whole. Since the parameter does not run quite evenly inside one segment, the tip moves at a nearly, not exactly,
+constant speed.
+
+Several shapes can start one after another. With a lag $\ell$ and $n$ shapes, each shape gets the same share of
+the animation,
+
+$$
+\sigma = \frac{1}{1 + \ell\,(n - 1)}, \qquad v_i(u) = \operatorname{clamp}\!\left(\frac{u - i\,\ell\,\sigma}{\sigma},\ 0,\ 1\right),
+$$
+
+so shape $i$ starts $\ell$ of its own duration after shape $i - 1$, and the last one ends exactly at $u = 1$. The
+same windows serve `sx.Lagged` and `lag=` on `sx.play`.
+
+`sx.Write` adds a pen. Its lag defaults to $\ell = \min(0.2,\, 4/n)$, so a long equation does not take for ever to
+start its last glyph: as $n$ grows, $\sigma$ tends to $\tfrac15$, and every glyph still gets a fifth of the time. A
+filled glyph is traced with a line in its fill colour, $\min\!\big(1.5,\ \max(0.25,\ 0.035\,\min(w, h))\big)$ pt wide
+for a box of $w$ by $h$, over the first 60 % of its window; its fill fades in over the second half, while the line
+fades out. A stroked shape keeps its own stroke and simply traces. Pictures have no outline and fade in.
+
+<Figure file="bg-write-stagger" caption="Write on an equation of eight glyphs, drawn by the library at four moments (left), and each glyph's window (right). Blue bars are the outline being traced, orange bars the fill fading in; they overlap so the glyph never looks empty. Each glyph starts a fixed step after the previous one, and all are finished at the end." />
+
 ### Morphing one shape into another
+
 
 A morph has to decide which part of one drawing becomes which part of the other. Once that correspondence is
 fixed, every in-between is a simple blend; almost all of the work, and every visible difference between a good and

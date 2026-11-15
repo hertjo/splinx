@@ -96,31 +96,76 @@ Decimal tabs are the quickest way to align a column of measured values in a tabl
 <Background>
 
 The Every-line Composer chooses the line breaks of a justified paragraph together rather than one line at a time.
-This section gives the measure it minimises and how the best breaks are found.
+This section gives the measure it minimises, how the best breaks are found, and where the hyphenation points it
+may use come from.
 
 ### Breaking a paragraph into lines
 
-Area type has to decide where lines end. Breaking each line as soon as it is full (a greedy breaker) is fast but
-can leave one line very loose because the next word did not fit. Justified paragraphs are therefore composed as a
-whole, after Knuth and Plass. Each candidate line $j$ has a natural width $w_j$ and a target width $W$; the spaces
-in it may stretch by up to half their width or shrink by a fifth, and its **adjustment ratio** is
+Area type has to decide where lines end. Breaking each line as soon as the next word does not fit (a greedy
+breaker, the Single-line Composer) is fast but can leave one line very loose because the next word was just too
+long. Justified paragraphs are therefore composed as a whole, after Knuth and Plass. The paragraph is a row of
+**boxes**, the glyphs, and **glue**, the word spaces. Each candidate line $j$ has a natural width $w_j$ and a
+target width $W$; a space of width $g$ may stretch by up to $g/2$ (to 150 %) or shrink by up to $g/5$ (to 80 %),
+and the line's **adjustment ratio** is
 
 $$
-r_j = \frac{W - w_j}{\text{total stretch (or shrink) of its spaces}} .
+r_j = \begin{cases} \dfrac{W - w_j}{\tfrac12 \sum g} & w_j < W ,\\[2ex] \dfrac{W - w_j}{\tfrac15 \sum g} & w_j > W , \end{cases}
 $$
+
+summed over the spaces of the line, with the spaces at its end dropped. At $r_j = 1$ every space is half as wide
+again, at $r_j = -1$ every space is at its narrowest; a line that would need $r_j < -1$ is too long and is not
+considered.
 
 <Figure file="bg-boxes-glue" caption="One line as boxes (the words) and glue (the spaces). At its natural width it falls short of the measure; justified, every space stretches by the same share of its stretchability, the adjustment ratio." />
 
-A line's **badness** grows with the cube of how far its spaces are stretched, $b_j = 100\,|r_j|^3$, and its
-**demerits** add a fixed penalty $\ell$ per line and a penalty $p_j$ for ending at a hyphen:
+A line's **badness** grows with the cube of its ratio, $b_j = \min\!\big(100\,|r_j|^3,\ 10\,000\big)$, and its
+**demerits** add a line penalty $\ell = 10$ and, for a line ending at a hyphen, a penalty $p_j = 50$:
 
 $$
-d_j = (\ell + b_j)^2 + p_j^2 .
+d_j = (\ell + b_j)^2 + p_j^2 \;\big(+\,3000 \text{ if the line before also ended at a hyphen}\big).
 $$
 
-The breaks chosen are those that minimise $\sum_j d_j$ over the whole paragraph, found by dynamic programming over
-the break opportunities (spaces, hyphens, dashes and hyphenation points). Squaring makes one very bad line cost far
-more than several slightly loose ones, so the paragraph comes out evenly grey.
+<Figure file="bg-linebreak-badness" caption="Badness against the adjustment ratio, with the width of a word space at each ratio below. Badness stays small while spaces are within a quarter of their width and then climbs steeply. Lines beyond a ratio of 1 are only tried when no set of breaks fits otherwise; lines that would shrink their spaces below 80 % are never used." />
+
+The cube makes small deviations almost free and large ones very costly; squaring once more in $d_j$ makes one very
+bad line cost far more than several slightly loose ones, and the line penalty $\ell$ makes fewer lines slightly
+better than more, all else equal. The extra 3000 for consecutive hyphens keeps ladders of hyphens down the right
+edge rare.
+
+### Finding the best breaks
+
+The breaks chosen are those that minimise $\sum_j d_j$ over the whole paragraph. They are found by dynamic
+programming over the break opportunities, in order: after each space, after hyphens and dashes, between CJK
+characters where line-breaking rules allow it, and at hyphenation points. For each opportunity the composer keeps
+the cheapest way to end a line there, one for each line number (lines may differ in width in a shaped frame), and
+remembers which earlier break it came from. An earlier break stops being considered once a line from it would
+already be too long, so only a short window of recent breaks is active at any time, and the cost grows roughly
+linearly with the length of the paragraph. The best chain of breaks is read back from the end of the paragraph.
+
+The first pass accepts lines with $r_j \le 1$. When no set of breaks fits within that, for example in a narrow
+column with a long word, a second pass allows $r_j \le 4$; if even that fails, the paragraph falls back to the greedy
+breaker. The last line is set at its natural width unless the paragraph is **Justify All**.
+
+<Figure file="bg-linebreak-compare" caption="The same paragraph justified to the same measure, with the real word widths. Line by line (left), two lines end up with spaces more than twice their width (ratios above 1, in orange). Composed as a whole (right), several lines give a little and some shrink slightly, and no ratio exceeds 0.84." />
+
+### Hyphenation points
+
+With **Hyphenate** on, words of at least six letters may break between syllables, never leaving fewer than three
+letters on either side. The points are found from the letters alone, without a dictionary: a break goes before a
+single consonant that is followed by a vowel (*ty-po*), or between two consonants that stand between vowels
+(*hap-pen*), except that pairs which begin syllables together, such as *ch*, *th*, *pr*, *bl* and *qu*, are kept
+together (*gra-phy*). Words in capitals only and words with digits or other non-letters are not hyphenated. The
+hyphen's width is added to the line's natural width when the composer considers breaking there.
+
+### Trade-offs
+
+- **Uniform lines only.** The composer runs when every glyph of the paragraph has the same line metrics, so that
+  line widths are known before the breaks are; a paragraph that mixes type sizes or leadings is broken line by line.
+- **Rules, not a dictionary.** The syllable rules find most English breaks but miss some and allow the odd wrong
+  one, especially in compounds and in other languages. A discretionary hyphen typed into the word fixes a single
+  case.
+- **Spaces only.** Only word spaces stretch and shrink; letter spacing and glyph widths are never changed to
+  justify a line, so a line with one or two spaces can still come out loose.
 
 </Background>
 

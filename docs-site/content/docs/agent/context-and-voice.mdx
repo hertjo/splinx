@@ -75,27 +75,69 @@ leave it.
 
 <Background>
 
-The context meter shows how full the agent's context is and what the next message will add. This section gives
-the estimates behind it.
+The context meter shows how full the agent's context is and what the next message will add, and the voice reads
+replies while they are still arriving. This section gives the estimates behind the meter and the way a streamed
+reply is cut into sentences.
 
 ### Estimating what a message costs
 
 An agent's context window holds a fixed number of tokens. The panel shows how full it is, as the agent reports it
 ($u$ tokens used of $s$), as a ring that fills to the fraction $f = u / s$ and changes colour above $f = 0.8$ and
-$f = 0.95$. For the next message it estimates the cost itself: text at about four characters per token,
+$f = 0.95$. The agent reports $u$ only after a turn, so for the next message the panel estimates the cost itself,
+part by part.
+
+Text, which covers your message, an attached `@document`, `@selection` or `@script`, the notes of where you
+pointed and attached command output, counts at about four characters per token:
 
 $$
-T_{\text{text}} = \left\lceil \frac{n_{\text{chars}}}{4} \right\rceil ,
+T_{\text{text}} = \left\lceil \frac{n_{\text{chars}}}{4} \right\rceil .
 $$
 
-and a picture of $W \times H$ pixels, first scaled down by $k = \min(1,\ 2000 / \max(W, H))$ to fit 2000 pixels,
-at
+Four characters is a fair average for English prose and code; text full of numbers, ids or other scripts costs
+more per character, so the estimate is low there. A picture of $W \times H$ pixels is first scaled down by
+$k = \min(1,\ 2000 / \max(W, H))$ to fit 2000 pixels, as image models do, and then counts one token per 750
+pixels, within a floor and a cap:
 
 $$
 T_{\text{picture}} = \min\!\Big(\max\!\big(k^2\, W H / 750,\ 85\big),\ 1600\Big).
 $$
 
-These are estimates for planning; the figure the agent reports after the turn is the one that counts.
+A picture whose size cannot be read counts as 1000. Other files count 30 tokens each, the cost of naming them:
+the agent reads them only if it needs them, and what it reads then shows in the next report. When a chat from the
+history continues in a new session, the earlier conversation is replayed as text and counted the same way.
+
+<Figure file="bg-picture-tokens" caption="The estimate for one picture against its long side, for a square, a 16 : 9 and a 4 : 1 picture. Below about 250 pixels a picture costs the floor of 85; the cost grows with the area until the cap of 1,600, which a square reaches at about 1,100 pixels. Past 2,000 pixels the picture is scaled down first, so a wide banner stops growing below the cap." />
+
+The cap is why a large snapshot costs about as much as a medium one, and the floor why many small crops cost more
+than one picture of the same total area. These are estimates for planning; the figure the agent reports after the
+turn is the one that counts.
+
+### Reading a reply while it streams
+
+A reply arrives in small pieces, and waiting for the whole of it before speaking would leave a long silence. The
+voice instead cuts the text as it grows, in three steps.
+
+1. **Find a safe cut.** After each piece, the buffered text is searched for the last place it may be cut: just after
+   a full stop, question or exclamation mark followed by a space or a line break, or at a paragraph break, at
+   least 40 characters into the buffer and never inside a code block. Everything before the cut is taken; the rest
+   waits for more text.
+2. **Keep the prose.** The piece taken loses what makes no sense aloud: code blocks, tables, display maths, images
+   and links' addresses. A link reads as its text, short inline code as its words, and list markers and emphasis
+   go.
+3. **Split into sentences.** The prose is split at sentence ends, but a sentence shorter than 40 characters is
+   joined to the next, and abbreviations such as *e.g.* and *vs.* do not end one. A last fragment shorter than 20
+   characters is added to the sentence before it.
+
+A thread makes the sound of each sentence, with the computer's voice or a service's, while the one before it
+plays, and adds an eighth of a second of silence after each so that sentences do not run together. When the turn
+ends, whatever is left in the buffer is read.
+
+<Figure file="bg-voice-sentences" caption="A reply with a code block in the middle, read aloud as it streams in, simulated with the voice's own cutting rules. The orange marks are the moments a sentence is complete; its sound is made at once and plays after the one before. The code block holds back no speech and is never read; the last sentence is read when the reply ends." />
+
+The trade-offs follow from the cut. The 40-character minimum avoids a choppy voice made of fragments such as
+*Done.*, at the cost of a short wait before the first words. Stopping is immediate: speaking or sending a message
+raises a counter, and every sentence made for an earlier reply is dropped when it comes back, so a slow service
+cannot read an old answer over a new one.
 
 </Background>
 

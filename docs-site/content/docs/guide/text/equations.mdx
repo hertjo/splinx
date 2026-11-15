@@ -97,20 +97,58 @@ the compound path on the canvas, and explains why resizing or re-anchoring an eq
 ### From LaTeX to vector paths
 
 An equation's source goes into a small standalone LaTeX document: the preamble (the document's equation font and
-your own lines), `\begin{document}`, the source, `\end{document}`. That document is compiled to PDF, and the PDF
-page is converted to SVG, in which every glyph is a path and every fraction bar or root sign a filled rectangle.
-Splinx reads those paths and keeps them as one compound path, with the box's width, height and baseline.
+your own lines, with `graphicx` added if it is missing), `\begin{document}`, a size switch to 10 pt on 12 pt
+leading, the source inside `\scalebox{10}{…}`, and `\end{document}`. That document is compiled to PDF, and the PDF
+page is converted to SVG, in which every glyph is a path defined once and placed by reference, and every fraction
+bar or root sign a filled or stroked rule. Splinx reads those paths, turns each stroked rule into a filled
+rectangle of the rule's thickness, and keeps the result as one compound path, with the box's width $w$, height $h$
+and the depth of its baseline below the top, $\beta$, taken from the position of the first glyph.
 
-One detail matters for quality. The converter rounds glyph positions to its unit grid, so at one unit per point a
-glyph could move or change size by up to half a point, and the same symbol would look different in two labels.
-The page is therefore typeset ten times larger and the outlines are scaled back by $1/10$, which shrinks that
-rounding to $0.05$ pt, well below what print or screen can show.
+### Why the page is ten times larger
 
-The outlines are typeset once at a reference size of 10 pt. An equation at size $s$ is that result scaled by
-$s/10$ and moved so its anchor point (left, centre or right; baseline, top, middle or bottom) lands on the point
-you placed it at. This is why changing size or anchor is instant, and only a new source or a new preamble needs
-LaTeX. Results are remembered by the pair (preamble, source), in memory and on disk, so an equation typeset once,
-by a script or in the app, is ready immediately the next time.
+The converter places glyphs on its unit grid. At one unit per point, a glyph could move or change size by up to
+half a point, so the same symbol came out differently in two labels, or a subscript sat a little high in one
+place and low in another. The page is therefore typeset ten times larger and the outlines are scaled back by
+$1/10$, which shrinks that rounding to $0.05$ pt, well below what print or screen can show.
+
+<Figure file="bg-eq-rounding" caption="The same 10 pt label with each glyph moved to the nearest point of a 1 pt grid (top) and of a 0.1 pt grid (bottom), enlarged eight times over the exact glyphs in light blue. On the coarse grid the subscripts and the plus sign visibly jump; on the fine grid every glyph sits where TeX put it." />
+
+### Size and anchor without LaTeX
+
+The outlines are typeset once at a reference size of 10 pt, in "typeset space": points, $y$ down, the box's
+top-left corner at the origin. An equation of size $s$ whose anchor sits at $(a_x, a_y)$ on its box is placed by
+
+$$
+M = X \cdot S\!\left(\tfrac{s}{10}\right) \cdot T(-a_x, -a_y), \qquad
+a_x \in \left\{0,\ \tfrac{w}{2},\ w\right\}, \quad a_y \in \left\{0,\ \tfrac{h}{2},\ \beta,\ h\right\},
+$$
+
+where $T$ moves the anchor point to the origin, $S$ scales, and $X$ is the equation's own transform: where you put
+it, and any rotation or scaling it took since. Changing the size changes only the factor $s/10$, and changing the
+anchor only $(a_x, a_y)$; the anchor point stays where it is on the page and the equation grows or shrinks about
+it. This is why changing size or anchor is instant, and only a new source or a new preamble needs LaTeX.
+
+<Figure file="bg-eq-anchors" caption="The box TeX reports for an equation, with its width, height and the depth of its baseline, and the twelve anchor points: left, centre or right, combined with top, middle, baseline or bottom. Anchoring on the baseline lines an equation up with ordinary text beside it." />
+
+### Remembering results
+
+Results are remembered by the pair (preamble, source), in memory and on disk. The file name in the cache is the
+first 16 hexadecimal digits of the SHA-1 hash of the preamble, the reference size, the scale and the source, the
+same name the Python package uses, so an equation typeset once, by a script or in the app, is ready immediately
+the next time in either. The app never runs LaTeX on its drawing thread: an equation that is not cached yet is
+typeset in the background and appears when it is ready. A source LaTeX rejects is remembered as failed, with the
+first error of the log, so it is not compiled again; a missing tool is not remembered, so installing it is enough.
+
+### Trade-offs
+
+- **A LaTeX run per new source.** The first typesetting of a new source takes a full compile; after that it is
+  cached, for the app and for scripts alike.
+- **Paths, not text.** The equation on the canvas is outlines, so it is exact in every export but cannot be
+  searched or copied as text from a PDF.
+- **The baseline comes from the first glyph.** For most equations the first glyph sits on the line, and the
+  baseline anchor lines the equation up with text. An equation that starts with a fraction, a root or an integral
+  begins with a glyph that is not on the line (the numerator, the radical sign, the integral sign), so its
+  baseline anchor lands too high; anchor such an equation by its top, middle or bottom instead.
 
 </Background>
 

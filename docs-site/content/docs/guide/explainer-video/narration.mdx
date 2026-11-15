@@ -117,15 +117,34 @@ because the clock is computed from the audio, not written by hand.
 
 ### Mixing the soundtrack
 
-Every clip (narration, sound effects, a music bed) has a start time $t_s$, a volume $g$ and an offset into its file.
-On export each clip is resampled to 48 kHz stereo, delayed by $t_s$, scaled by $g$ and summed sample by sample:
+Every clip (a narration line, a sound effect, the music bed) has a start time $t_s$ on the clock, a volume $g$ and an
+offset into its file. On export each clip is resampled to 48 kHz stereo, delayed by $t_s$ (rounded to the
+millisecond), scaled by $g$, and all clips are summed sample by sample:
 
 $$
-y[n] = \sum_{c} g_c\, x_c\big[n - \lfloor 48000\, t_{s,c} \rfloor\big],
+y[n] = \sum_{c} g_c\, x_c\big[n - 48\,\operatorname{round}(1000\, t_{s,c})\big],
 $$
 
-then padded or trimmed to the animation's length and muxed with the picture, which is copied without
-re-encoding.
+where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
+muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
+out, with a note.
+
+<Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
+
+The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
+adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
+can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
+`volume` below 1.
+
+### Trade-offs
+
+- **Speech decides the timing.** Because the clock waits for each line, the length of a video follows from its
+  recordings. That is what makes re-recording painless, but a beat cannot be shortened without shortening its
+  sentence or splitting it.
+- **Draft lengths are estimates.** The system voice speaks at its own pace, so a real recording usually comes out
+  longer or shorter; the animation adapts, but holds that looked right with the draft may need another look.
+- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
+  the narration stays clear, or prepare the music bed with the dips you want.
 
 </Background>
 

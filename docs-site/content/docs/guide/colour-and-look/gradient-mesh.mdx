@@ -162,6 +162,11 @@ mesh's id; the other commands take that `id` and, where needed, a point's `index
 
 <Background>
 
+A gradient mesh stores colours at the points of a grid of curves, and has to answer two questions everywhere in
+between: where a point of the patch lies, and what colour it has. Splinx answers the first with a Coons patch and
+the second with a bilinear mix in the patch's own coordinates. This section explains both, then how a mesh is
+created from a shape, drawn and edited.
+
 ### Coons patches: the shape of a patch
 
 Each patch is bounded by four cubic Bézier curves: the mesh lines between its corner points, with the points'
@@ -181,12 +186,16 @@ The first line interpolates between opposite sides in each direction; adding bot
 bilinear term in brackets takes them out again. On the edges the formula gives back the boundary curves exactly, for
 instance $\mathbf{S}(u, 0) = \mathbf{T}(u)$, so neighbouring patches that share a line join without a gap.
 
+<Figure file="bg-mesh-coons" caption="One patch with four curved sides, computed with the formula above. Blending only the top and bottom curves (left) gives straight lines between them that miss the curved left and right sides; blending only the left and right (middle) misses the top and bottom. Their sum less the bilinear blend of the corners (right) follows all four sides." />
+
 Create Gradient Mesh uses the same construction once more for the whole shape. The outline is split into four sides
 at the points nearest the corners of its bounding box, each side is resampled at 65 evenly spaced points, and the
 Coons surface of those four sides is evaluated at $u = j/c$ and $v = i/r$ to place the points. Each point's handles
 come from the surface's partial derivatives $\partial\mathbf{S}/\partial u$ and $\partial\mathbf{S}/\partial v$,
 estimated by central differences and scaled by a third of the step to the neighbouring line, which is how far a
 cubic's handle reaches along its tangent.
+
+<Figure file="bg-mesh-create" caption="Create Gradient Mesh with 4 rows and 4 columns on a circle and on a teardrop. The circled points, nearest the corners of the dashed bounding box, split the outline into four sides; the mesh points lie on the Coons surface of those sides. On the teardrop the narrow end becomes most of the left side, so the rows bunch together there." />
 
 ### How the colour is interpolated
 
@@ -203,6 +212,8 @@ on the page, bending a line bends the colour with it: moving a point drags its c
 becomes a curved contour of colour. Along a shared edge both neighbouring patches mix the same two colours with the
 same weights, so the colour is continuous across the whole mesh. Its rate of change is not: it can turn at a mesh
 line, which is why lines bunched close together give a sharper transition.
+
+<Figure file="bg-mesh-colour" caption="A two by two mesh with an orange middle point, drawn as Splinx draws it: each patch cut into 16 by 16 small quadrilaterals, each filled with the bilinear mix of its corner colours. Moving the middle point (right) takes its colour along, and the colour bends with the mesh lines." />
 
 ### Drawing, adding lines and expanding
 
@@ -221,6 +232,23 @@ The Center and Edge appearances measure a point's distance from the middle of th
 $d = 2 \max\big(\lvert u - \tfrac12 \rvert, \lvert v - \tfrac12 \rvert\big)$, which is 0 at the centre and 1 on the
 outline, and mix the point's colour towards white by the weight $w = (1 - d)\,h$ for Center or $w = d\,h$ for Edge,
 with $h$ the Highlight as a fraction.
+
+### Trade-offs
+
+- **Colour by patch coordinates.** Mixing in $(u, v)$ makes colour follow the mesh lines, which is the point of a
+  mesh, but it also means a patch that is strongly stretched on one side and squeezed on the other changes colour
+  unevenly across the page. Adding a line where the change should be faster is the remedy.
+- **Continuous colour, kinked slope.** Neighbouring patches agree on colour but not on its rate of change, so a
+  mesh with few lines can show faint ridges along them. More lines, or colours that change evenly across a line,
+  hide them.
+- **Display values.** The corner colours are mixed in their stored sRGB values, like gradients, so a mesh between
+  two saturated hues darkens in the middle as a gradient does.
+- **Four corners from the bounding box.** Splitting the outline at the points nearest the box's corners works well
+  for roughly rectangular and round shapes. For a long, thin or curled shape the four sides can be very unequal
+  and the mesh lines crowd at one end, as on the teardrop above; drawing the mesh on a simpler shape and then
+  reshaping the points gives a cleaner grid.
+- **Flat pieces.** Each small quadrilateral has one colour. On the canvas the pieces are smaller than the eye can
+  resolve; an expanded mesh or a PDF export uses $n = 8$, which can show steps when it is enlarged a great deal.
 
 </Background>
 

@@ -87,19 +87,47 @@ you have looked at and is right, such as lone-pair dots that touch their atom's 
 
 <Background>
 
+The check never looks at pixels. Everything it needs is recorded as the figure is drawn, as geometry, and every
+test is a few comparisons of boxes and segments. This section explains what is recorded, the test behind each
+kind of message, and what the approach cannot see.
+
 ### Testing geometry instead of pixels
 
 Each label is recorded as its box, from the LaTeX or font metrics; each stroked line as its polylines; each filled
-shape as its box. Two labels overlap when their boxes intersect by more than a tolerance $\tau = 0.3$ pt in both
-directions. A line crosses a label when one of its segments meets the label's box shrunk by $\tau$: either an end of the segment
-lies in the box, or the segment crosses one of the box's four edges. Two segments $ab$ and $cd$ cross when each
-separates the ends of the other, which the signs of the orientations
+shape and each image as its bounding box. Every item also keeps the script line that drew it, for the message, and
+its place in the drawing order. When something is drawn through a camera or a transform, the recorded boxes and
+lines are moved with it, and label sizes scaled, so the check sees them where they show.
+
+The tests compare these records pairwise, with a tolerance $\tau = 0.3$ pt that keeps touching from counting as
+overlapping:
+
+- **overlap**: two label boxes intersect by more than $\tau$ in both directions;
+- **off-canvas**: a label or image box runs more than $\tau$ past an edge of the page;
+- **tiny**: a label's size times the display `scale` is below `min_pt`, $4.5$ pt by default;
+- **crossed** and **covered**, below.
+
+### Lines through labels
+
+A line crosses a label when one of its segments meets the label's box shrunk by $\tau$. A whole polyline is first
+compared with the box by its extent, which rules out most lines at once. For the rest there are two cases: either a
+point of the polyline lies in the box, or a segment crosses one of the box's four edges with both its ends
+outside. Two segments $ab$ and $cd$ cross when each separates the ends of the other, which the signs of the
+orientations
 
 $$
 o(p, q, r) = (q_x - p_x)(r_y - p_y) - (q_y - p_y)(r_x - p_x)
 $$
 
-decide: $o(a, b, c)\,o(a, b, d) < 0$ and $o(c, d, a)\,o(c, d, b) < 0$. All segments of a line are tested at once.
+decide: $o(a, b, c)\,o(a, b, d) < 0$ and $o(c, d, a)\,o(c, d, b) < 0$. The orientation is twice the signed area of
+the triangle $pqr$; its sign says on which side of the line through $p$ and $q$ the point $r$ lies. All segments of
+a line are tested against an edge at once, as arrays.
+
+<Figure file="bg-check-crossing" caption="Left: a label's box and four lines tested with the check's own function. Line 1 has a point inside the box and line 2 crosses it with every point outside; both are reported. Line 3 passes just outside the corner and line 4 stops short; both pass. The dashed box is the box shrunk by the tolerance, exaggerated here. Right: the orientation test. The edge cd crosses ab because c and d lie on opposite sides of ab, as the two shaded triangles of opposite orientation show, and a and b lie on opposite sides of cd." />
+
+Because the test uses the segments of the recorded polyline, a curve is tested at the resolution it was drawn
+with, which is the resolution the reader sees.
+
+### Labels half over shapes
 
 A label partly over a filled shape is reported when the overlap covers a fraction
 
@@ -107,9 +135,31 @@ $$
 \phi = \frac{|B_\text{label} \cap B_\text{shape}|}{|B_\text{label}|}
 $$
 
-with $0.08 < \phi < 0.92$: a label wholly inside a shape is its box's label on purpose, and a label barely touching
-one is not covered. The order of drawing counts: a shape that holds a label whole and is drawn before it, such as a
-backdrop or a graph's vertex, hides every line and shape drawn before it, so those are not reported.
+of the label's box with $0.08 < \phi < 0.92$. The two thresholds encode intent. A label wholly inside a shape is
+that shape's label, written on purpose in its box or on its plate. A label barely touching one is not covered in
+any sense a reader would notice. Only a label half on and half off a shape reads badly, with part of it on one
+background and part on another.
+
+<Figure file="bg-check-covered" caption="Three labels against one filled shape, each with its box dashed and the covered fraction of the box. A label touching the edge and a label wholly inside pass; the label half over the edge is reported." />
+
+### Drawing order
+
+The order of drawing counts. A shape that holds a label's box whole and is drawn before it, such as a backdrop, a
+legend plate or a graph's vertex, sits between the label and everything drawn earlier. Lines and shapes drawn
+before that shape are therefore hidden from the label, and not reported. The same holds for a label given its own
+backing with `bg=`: it covers whatever was drawn before it. A shape drawn by the label's own call, such as the
+lone pairs round an atom symbol, is part of the label and never reported against it.
+
+#### Limits
+
+- **Boxes, not ink.** A filled shape counts as its bounding box. A label beside a circle, inside the box's corner
+  but off the circle, is reported as covered; draw such shapes as polygons near labels, or move the label.
+- **Lines, not fills.** Only stroked lines are tested for crossing. The outline of a filled shape through a label is
+  seen only through the shape's box, by the covered test.
+- **Colour is not seen.** A light label on a light fill passes, though it may be hard to read. Contrast needs a
+  look at the picture.
+- **Pairwise cost.** Label pairs are compared all against all, $O(n^2)$ in the number of labels, which stays
+  quick for the few hundred labels of a figure.
 
 </Background>
 

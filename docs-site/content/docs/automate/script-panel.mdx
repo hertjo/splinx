@@ -113,6 +113,66 @@ The panel starts the app's control port for its run and sets `SPLINX_PORT` and `
 the same with a running app: start it with `splinx --control 7980`, then `SPLINX_PORT=7980 python fig.py` draws
 into it. Without `SPLINX_PORT` the script starts a headless engine of its own and only writes files.
 
+## Background
+
+<Background>
+
+Two features of the panel rest on small algorithms: linking an object to the line that drew it, and telling what a
+run changed when every run draws the figure anew. This section explains both.
+
+### From an object to its line
+
+When the Python package creates an object, it walks up the interpreter's call stack from the drawing call to the
+first frame outside the package: that is the line of your script that asked for the object. It keeps walking and
+collects every further frame of the main script, so a shape drawn inside a helper function remembers both the
+line in the helper and the lines that called it. The engine stores this as the object's source, and the editor
+bands the innermost line strongly and the callers faintly. Only the latest run's objects link to the editor, since
+its text is the one that run executed.
+
+### Matching objects across runs
+
+A run in live mode deletes the figure and draws it again, so every object gets a new id each time, and ids cannot
+say which object became which. The panel matches them by what they look like instead. Every object of the
+document before and after the run (a group, compound path or text counts as one) gets five fingerprints, hashes of:
+
+| Fingerprint | What it hashes | Survives |
+|---|---|---|
+| full | geometry (anchors to 0.01 pt) and appearance | nothing: an identical object |
+| geometry | geometry alone, in place | a change of colour or stroke |
+| content | a text object's characters | a restyled or moved text |
+| shape | structure (kinds, subpaths, anchor counts, text) and size to 0.5 pt, with appearance | a move |
+| style | appearance alone | a change of form |
+
+The objects are then paired in passes, each looking only at what the passes before left over:
+
+1. **Identical.** Objects with equal `full` fingerprints are paired as unchanged, duplicates counted, so ten equal
+   dots before and eleven after leave one added.
+2. **Changed.** Among the rest, objects are paired by equal `geometry`, then `content`, then `shape`, then `style`.
+   Inside a group of candidates with the same fingerprint, pairs are taken closest first, by the distance between
+   their centres. The `style` pass also requires the two to overlap or lie within half the larger one's diagonal,
+   since many objects share a style and only a nearby one is plausibly the same.
+3. **Last resort.** If at most 256 objects are left on each side, objects of the same kind that overlap are
+   paired as changed.
+4. **Added and removed.** Whatever is still unpaired was added (after) or removed (before).
+
+<Figure file="bg-run-diff" caption="Two runs of a script, compared with the panel's passes. The circle is identical; the rectangle kept its geometry and changed colour; the triangle kept its shape and moved; the ellipse kept its style nearby and changed form; the grey square is gone and the dot is new. Changed objects show their old outline dashed, the removed one a dashed ghost." />
+
+Fingerprints are hashed into buckets, so the passes cost one sweep over the objects, not a comparison of every
+pair. Inside one bucket every pair is looked at only while there are at most 4096 pairs; a larger bucket, such as
+a grid of dots that all moved, is paired in reading order, top to bottom and left to right. The comparison reads
+at most 500,000 objects per document.
+
+#### Trade-offs
+
+- **Look, not identity.** Two objects that swap places and colours at once are reported as the two changes the
+  passes find first, not as the swap the script made. For a figure that is what the eye sees, which is the point.
+- **Coarse quantisation.** Coordinates rounded to 0.01 pt and sizes to 0.5 pt keep floating-point noise between
+  runs from reporting changes, but a move of less than about 0.01 pt goes unreported.
+- **Snapshots are free.** The document before the run is kept as its list of layers, which share their nodes with
+  the document, so no art is copied whatever its size.
+
+</Background>
+
 ## See also
 
 - Command reference: [document](/docs/reference/commands/document) (`document.sourceOf`, `document.objectsOf`,

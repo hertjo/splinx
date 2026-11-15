@@ -65,6 +65,10 @@ paper's figures. Following them in your own scripts keeps a set of figures consi
 
 <Background>
 
+Two rules run through every plot of this module: the default label sizes, which depend on the canvas, and the
+colour maps, which turn numbers into colours. Both are simple formulas, and knowing them explains why a figure looks
+right on paper and on a slide without changes.
+
 ### Label sizes that follow the canvas
 
 A paper figure is printed at about its own size; a slide or a video frame is not. Unless a size is given, axis
@@ -75,9 +79,17 @@ $$
 k = \max\!\left(1,\ \frac{s}{300\ \text{pt}}\right),
 $$
 
-and a label of base size $b$ is drawn at $k\,b$; the axis numbers' base is $6.5$ pt. A figure up to $300$ pt on its
-short side (a journal column is about $240$ pt wide) keeps the base sizes, and a $960 \times 540$ video frame draws
-them $1.8$ times larger, so they read the same at the size the frame is shown. Sizes given explicitly are kept.
+and a label of base size $b$ is drawn at $k\,b$; the axis numbers' base is $6.5$ pt, and axis titles are $1$ pt
+larger than the numbers. A figure up to $300$ pt on its short side (a journal column is about $240$ pt wide) keeps
+the base sizes, and a $960 \times 540$ video frame draws them $1.8$ times larger, so they read the same at the size
+the frame is shown. Sizes given explicitly are kept.
+
+<Figure file="bg-type-scale" caption="The default size of axis numbers against the shorter side of the canvas. It stays at 6.5 pt up to 300 pt, the size of a figure printed in a paper, and grows in proportion beyond it: 11.7 pt on a 960 by 540 video frame and 23.4 pt on a 1920 by 1080 one." />
+
+A video frame is shown at the width of a screen, far larger than its size in points, and a paper figure at the
+width of a column, about its own size. Scaling the labels with the canvas keeps their size as seen about the same.
+Using the shorter side gives a landscape frame and the same frame turned upright the same sizes. The knee at $300$ pt
+keeps small figures at the base sizes, which are chosen for print.
 
 ### Colour maps
 
@@ -88,9 +100,30 @@ $$
 t = \min\!\left(1,\ \max\!\left(0,\ \frac{v - \ell}{h - \ell}\right)\right),
 $$
 
-and its colour is interpolated linearly, channel by channel, between the two stops on either side of $t$. The heat
-maps, filled contours, colour bars and 3D surfaces of this module all use the same rule, so a colour bar always
-matches the picture it explains.
+and its colour is interpolated linearly, channel by channel, between the two stops on either side of $t$:
+
+$$
+c(t) = c_i + \frac{t - t_i}{t_{i+1} - t_i}\,\bigl(c_{i+1} - c_i\bigr), \qquad t_i \le t \le t_{i+1},
+$$
+
+with each channel rounded to a whole byte at the end. A whole array of values is mapped at once, one interpolation
+per channel, so a heat map of a million cells costs three vectorised calls.
+
+<Figure file="bg-colormap-interp" caption="The default sequential colour map: its red, green and blue channels against t, each a straight line between the four stops (dots), and the bar painted from them. A value of 62 on a range from 0 to 100 scales to t = 0.62 and takes the colour where the dashed line meets the bar." />
+
+Values outside the range take the colour of the nearest end, so a few outliers saturate rather than stretch the
+map. The heat maps, filled contours, colour bars and 3D surfaces of this module all use the same rule, so a colour
+bar always matches the picture it explains.
+
+#### Trade-offs
+
+- **Interpolation in stored values.** The channels are interpolated as stored sRGB numbers, not in a perceptual
+  space. Between two stops of similar lightness that is close to even; between two saturated stops of different hue
+  the middle can turn dull. More stops, taken from a perceptual map, keep the steps even.
+- **Linear scaling.** The map is linear in $v$. For data spanning orders of magnitude, map $\log v$ instead and
+  label the colour bar in powers of ten.
+- **Clipping hides outliers.** A value beyond the range is shown at the end colour, indistinguishable from the
+  range's end. Choose $[\ell, h]$ from the data, or mark the clipped cells.
 
 </Background>
 

@@ -89,6 +89,63 @@ its own paint, weight, opacity and effects; drag the rows to change their order 
 <Ui>Reduce to Basic Appearance</Ui> keeps only the top fill and stroke; <Ui>Clear Appearance</Ui> removes them all.
 <Click><Ui kind="menu">Object</Ui><Ui>Expand Appearance</Ui></Click> turns each item into an object of its own.
 
+## Background
+
+<Background>
+
+A stroke's weight, caps and joins decide the outline that is painted (see
+[Paths](/docs/guide/drawing/paths) for how that outline is built); a dash pattern decides which parts of the path
+are stroked at all. This section explains how a pattern is laid along a path, and how the fitted option keeps
+dashes on the corners.
+
+### Laying a pattern along a path
+
+A dash pattern is a list of lengths, alternately dash and gap. A list of odd length repeats with the roles swapped,
+so $[4]$ means 4 on, 4 off and $[6, 2, 2]$ means $6$ on, $2$ off, $2$ on, $6$ off, $2$ on, $2$ off, as in PDF and
+SVG. The period $P$ is the sum of the doubled list's entries. The pattern follows the path's arc length, so dashes
+keep their length on curves as on straight lines; it starts afresh on every subpath, and on a closed subpath the
+last dash runs on through the starting point into the first.
+
+A dash of length 0 is a **dot**: with a round cap it paints a disc of the stroke's weight, with a projecting cap a
+square turned along the path, with a butt cap nothing. Caps are added to every dash, so with round or projecting
+caps each dash grows by the weight $w$ (half of it at each end) and each gap shrinks by as much. A pattern of
+$[0, w]$ with round caps therefore gives touching dots, and $[0, 2w]$ dots one weight apart.
+
+### Dashes fitted to corners
+
+With **Exact dash lengths** the pattern starts at the beginning of the path and runs on regardless of the shape, so
+a corner can fall in a gap or cut a dash short, and two sides of the same shape can look different. **Fit dashes to
+corners and ends** works run by run instead. The path is cut at its corners (where two segments meet at a kink) and,
+for a closed path, started at a corner. Each run of length $L$ between two corners or ends then gets a whole number
+of periods, scaled to fill it exactly:
+
+$$
+k = \max\!\Big(1, \operatorname{round}\frac{L}{P}\Big), \qquad
+\lambda = \frac{L}{k\,P},
+$$
+
+and every entry of the pattern is multiplied by $\lambda$ on that run. The run starts and ends in the middle of the
+first dash, so the half dashes on either side of a corner join into one dash centred on it, and an open path gets
+half a dash at each end. Because $k$ is rounded to the nearest whole number, $\lambda$ stays between $\tfrac12$
+and $\tfrac32$ for runs longer than half a period and comes closer to 1 the longer the run; a run shorter than half
+a period gets one whole period squeezed into it.
+
+
+<Figure file="bg-dash-fit" caption="The pattern 12 on, 10 off on a rectangle and a triangle (corners in orange). Top, exact lengths: the pattern runs on from the start, so several corners fall in gaps. Bottom, fitted: each side holds a whole number of periods, slightly stretched or squeezed, and every corner carries one dash bent round it." />
+
+### Trade-offs
+
+- **Fitted dashes are not all the same length.** Each run is scaled on its own, so dashes on a long side and on a short
+  one differ slightly. Where the pattern measures something, such as a dashed line marking a scale, use exact
+  lengths.
+- **The offset only applies to exact dashes.** Fitted dashes ignore it, since their phase is fixed by the corners.
+- **Very fine patterns draw solid.** A pattern that would put more than 200,000 dashes on the object, or whose longest
+  entry is below about $10^{-6}$ pt, is drawn as a solid line rather than stalling the drawing.
+- **Smooth points are not corners.** Fitting looks for kinks only; a run along a smooth curve, such as a whole
+  circle, is one run with one stretch.
+
+</Background>
+
 ## See also
 
 - [Paint commands](/docs/reference/commands/paint) (`paint.setFill`, `paint.setStroke`, `paint.swap`, `paint.default`)

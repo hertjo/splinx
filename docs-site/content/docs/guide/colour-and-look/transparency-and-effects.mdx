@@ -136,13 +136,55 @@ $$
 $$
 
 Multiply can only darken (both factors are at most 1), which is why overlapping translucent regions in Multiply look
-like overlapping filters; Screen is Multiply applied to the complements and can only lighten. **Hard Light** is
-Multiply with $2s$ where $s \le \tfrac12$ and Screen with $2s - 1$ above; **Overlay** is Hard Light with $b$ and $s$
-swapped, so the backdrop decides. Hue, Saturation, Color and Luminosity are not per channel: they mix the source's
-hue, saturation or lightness with the backdrop's, with the lightness measured as
-$\operatorname{Lum}(c) = 0.3\,r + 0.59\,g + 0.11\,b$.
+like overlapping filters; Screen is Multiply applied to the complements and can only lighten.
 
 <Figure file="bg-blend-curves" caption="Six blend modes as functions of the source colour (horizontal) for one backdrop value, 0.3 (dotted). The dashed diagonal is the source alone: Multiply stays below both, Screen above both, Darken and Lighten follow the smaller and the larger." />
+
+#### The contrast modes
+
+**Hard Light** multiplies where the source is dark and screens where it is light, each with the source doubled so
+that the two halves meet at $s = \tfrac12$, where the backdrop shows unchanged. **Overlay** is Hard Light with $b$ and
+$s$ swapped, so the backdrop decides which half applies. **Soft Light** moves the backdrop by a smaller amount in the
+same directions, towards a curve $D(b)$ instead of all the way to 0 or 1; **Color Dodge** and **Color Burn** divide
+by the complement of the source or by the source, and so reach white or black quickly:
+
+$$
+\begin{aligned}
+\text{Hard Light: } & B = \begin{cases} b \cdot 2s, & s \le \tfrac12, \\ \operatorname{Screen}(b,\, 2s - 1), & s > \tfrac12, \end{cases} \qquad
+\text{Overlay: } B = \operatorname{HardLight}(s, b), \\[4pt]
+\text{Soft Light: } & B = \begin{cases} b - (1 - 2s)\, b\,(1 - b), & s \le \tfrac12, \\ b + (2s - 1)\big(D(b) - b\big), & s > \tfrac12, \end{cases}
+\qquad D(b) = \begin{cases} \big((16b - 12)\,b + 4\big)\, b, & b \le \tfrac14, \\ \sqrt{b}, & b > \tfrac14, \end{cases} \\[4pt]
+\text{Color Dodge: } & B = \min\!\Big(1, \frac{b}{1 - s}\Big), \qquad
+\text{Color Burn: } B = 1 - \min\!\Big(1, \frac{1 - b}{s}\Big) ,
+\end{aligned}
+$$
+
+with the limits taken where a denominator is 0 (a black backdrop stays black under Color Dodge, a white one white
+under Color Burn).
+
+<Figure file="bg-blend-contrast" caption="The contrast modes as functions of the source (horizontal) for a dark backdrop, 0.3 (top), and a light one, 0.7 (bottom); the dotted line is the backdrop, the dashed diagonal the source alone. Overlay keeps the backdrop's side of one half, Hard Light follows the source's, Soft Light is the gentlest, and Dodge and Burn run into white and black." />
+
+#### Hue, Saturation, Color and Luminosity
+
+These four are not per channel. They split a colour into a luminance,
+$\operatorname{Lum}(c) = 0.3\,r + 0.59\,g + 0.11\,b$, a saturation, $\operatorname{Sat}(c) = \max(c) - \min(c)$, and
+what remains, the hue, and assemble the result from parts of each:
+
+$$
+\begin{aligned}
+\text{Hue: } & B = \operatorname{SetLum}\big(\operatorname{SetSat}(s, \operatorname{Sat}(b)), \operatorname{Lum}(b)\big), &
+\text{Saturation: } & B = \operatorname{SetLum}\big(\operatorname{SetSat}(b, \operatorname{Sat}(s)), \operatorname{Lum}(b)\big), \\
+\text{Color: } & B = \operatorname{SetLum}\big(s, \operatorname{Lum}(b)\big), &
+\text{Luminosity: } & B = \operatorname{SetLum}\big(b, \operatorname{Lum}(s)\big).
+\end{aligned}
+$$
+
+$\operatorname{SetLum}(c, l)$ adds $l - \operatorname{Lum}(c)$ to every channel, and where that leaves the range
+$[0, 1]$ pulls the channels towards the luminance until they fit, so the luminance is kept exactly.
+$\operatorname{SetSat}(c, s)$ stretches the channels so that the smallest becomes 0 and the largest $s$, the middle
+one keeping its proportion.
+
+<Figure file="bg-blend-hsl" caption="A solid orange source over a backdrop running from blue to cream across and from dark to light downwards, in the four modes. Color keeps the backdrop's lightness and takes the orange's hue and saturation, so the shading survives; Luminosity keeps the backdrop's colour at the orange's lightness. Saturation shows the weak spot of these modes: where the backdrop is nearly grey, its hue is barely defined and full saturation turns it into a vivid, arbitrary colour." />
 
 Opacity then mixes. With source opacity $\alpha_s$ and backdrop opacity $\alpha_b$, the result has opacity
 $\alpha_o = \alpha_s + \alpha_b (1 - \alpha_s)$ and colour
@@ -182,6 +224,30 @@ sum, one addition and one subtraction per pixel whatever the radius, so a large 
 small one.
 
 <Figure file="bg-gaussian-boxes" caption="A box blur 9 pixels wide (dashed), three of them applied in a row (blue) and the Gaussian of the same variance (orange). Three passes of a plain average already come close to the bell." />
+
+Choosing $\sigma$ as half the radius fixes what the radius means. A shadow is the object's silhouette, blurred: across
+a straight edge its opacity falls from full to none along the curve $\tfrac12 \big(1 - \operatorname{erf}(x / \sigma\sqrt2)\big)$,
+which is one half on the edge itself and about $0.023$ at $x = 2\sigma$. So the radius is how far the shadow visibly
+reaches beyond the outline, and equally how far into the shape its softening starts.
+
+<Figure file="bg-blur-edge" caption="A hard edge blurred with a radius of 16 pixels as Splinx blurs shadows and glows, three box passes with widths chosen for a sigma of 8 (blue), over the exact Gaussian result (faint orange). The opacity is one half on the edge and has nearly vanished one radius outside it." />
+
+The blurred silhouette of a shadow or glow is kept with its object: scrolling the view or editing another object
+reuses it, and a change of the object, of the effect's settings or of the zoom blurs again.
+
+### Trade-offs
+
+- **Blending stored values.** The modes act on the stored sRGB values, as the PDF and SVG specifications define them,
+  so the canvas, PDF, SVG and print agree. The price is that they are not physical: Screen of two lights is not the
+  sum of their light, and a 50 % mix of black and white is darker than half the light.
+- **Clipping in the non-separable modes.** Keeping the luminance exact means bending the hue where a colour would
+  leave the gamut, and Saturation on nearly grey backdrops amplifies hue that is barely there.
+- **Box passes, not a true Gaussian.** Three running averages are a close but not exact bell, slightly flatter at
+  the top with tails that end abruptly at about three times the box radius. At shadow sizes the difference is below
+  one level of 8-bit colour.
+- **Raster effects are pixels.** Shadows, glows and blurs are computed for the pixels being drawn, with the radius
+  converted from points at that scale, so a zoomed view or a high-resolution export blurs afresh rather than
+  enlarging a stored image; in a vector PDF or SVG they stay filters or images, not paths.
 
 </Background>
 

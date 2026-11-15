@@ -80,25 +80,126 @@ selected), leaving real geometry.
 
 <Background>
 
-A freehand stroke arrives as many sampled points and is kept as a few cubic Bézier curves. This section
-describes the least-squares fit that chooses those curves.
+A freehand stroke arrives as many sampled points and is kept as a few cubic Bézier curves; a brush then paints
+along that path. This section follows a Pencil stroke from samples to curves, describes the least-squares fit that
+chooses the curves, and shows how a calligraphic nib and an Art brush turn a path into a shape.
+
+### From samples to a path
+
+The Pencil (`path.freehand`) works with one number, the **fidelity** $\varepsilon$ in points (1.5 by default): the
+largest distance the result may stray from the samples. A stroke goes through four steps:
+
+1. **Drop jitter.** A sample closer than $\max(0.3\,\varepsilon,\ 0.05)$ pt to the last one kept is dropped; the last
+   sample always ends the stroke. A slow hand produces many samples a fraction of a point apart, and their noise
+   would otherwise read as wiggles.
+2. **Find corners.** Where two consecutive steps $\mathbf{a}$ and $\mathbf{b}$ between kept samples satisfy
+   $\cos\angle(\mathbf{a}, \mathbf{b}) < -0.2$, the hand turned back by more than about $101^\circ$, and the sample
+   becomes a corner.
+3. **Interpolate.** A Catmull–Rom spline runs through the kept samples, the same construction the Curvature tool
+   uses (see the Background of [The pen and curves](/docs/guide/drawing/pen-and-curves)): one smooth anchor per
+   sample with handles $\pm\tfrac16(\mathbf{p}_{i+1} - \mathbf{p}_{i-1})$, no handles at corners.
+4. **Fit.** That spline, with its hundreds of anchors, is simplified to within $\varepsilon$ by the fit below, keeping
+   every anchor where it turns by more than $60^\circ$ as a corner.
+
+<Figure file="bg-pencil-pipeline" caption="One stroke through the Pencil's four steps at its default fidelity of 1.5 pt. A few of the slow start's samples are dropped, the sharp turn back becomes a corner (square), the spline passes through every kept sample, and the fit leaves five anchors that stay within 1.5 pt of it." />
 
 ### Fitting curves to the samples
 
-The Pencil and the Smooth tool go from many sampled points to a few cubic Bézier curves $\mathbf{B}(t)$, the
-curve explained in the Background of [The pen and curves](/docs/guide/drawing/pen-and-curves). For a run of samples
-$\mathbf{q}_1, \dots, \mathbf{q}_m$, Splinx keeps the end points and the end tangents fixed, assigns each sample a
-parameter $t_i$ by its distance along the run, and chooses the two handle lengths that minimise the squared error
+The fit goes from many points to a few cubic Bézier curves $\mathbf{B}(t)$, the curve explained in the Background
+of [The pen and curves](/docs/guide/drawing/pen-and-curves); Simplify uses it too. For a run of points
+$\mathbf{q}_1, \dots, \mathbf{q}_m$ between two corners, Splinx keeps the end points and the end directions
+$\hat{\mathbf{t}}_0$, $\hat{\mathbf{t}}_1$ fixed, so the only unknowns are the two handle lengths $\alpha$ and $\beta$:
 
 $$
-E = \sum_{i=1}^{m} \big\lVert \mathbf{B}(t_i) - \mathbf{q}_i \big\rVert^2 ,
+\mathbf{B}(t) = B_0(t)\,\mathbf{q}_1 + B_1(t)\,(\mathbf{q}_1 + \alpha\,\hat{\mathbf{t}}_0)
+  + B_2(t)\,(\mathbf{q}_m - \beta\,\hat{\mathbf{t}}_1) + B_3(t)\,\mathbf{q}_m ,
 $$
 
-a linear least-squares problem in two unknowns. A few Newton steps then move each $t_i$ to the curve's closest
-point to $\mathbf{q}_i$ and the fit is repeated. If the largest error still exceeds the fidelity, the run is split
-at its worst sample and each half is fitted on its own.
+with $B_k$ the four weights of the cubic. Each point gets a parameter $t_i$ by its distance along the run (its
+share of the run's total length), and $\alpha$, $\beta$ minimise the squared error
+
+$$
+E(\alpha, \beta) = \sum_{i=1}^{m} \big\lVert \mathbf{B}(t_i) - \mathbf{q}_i \big\rVert^2 .
+$$
+
+$\mathbf{B}$ is linear in $\alpha$ and $\beta$, so setting both partial derivatives to zero gives a $2 \times 2$ linear
+system, solved directly. If it is singular or gives a handle that is negative or nearly zero, both handles fall back
+to a third of the chord $\lVert \mathbf{q}_m - \mathbf{q}_1 \rVert$; a handle longer than four times the chord is cut
+to that length.
+
+The chord-length parameters are only a first guess: the point of the curve nearest to $\mathbf{q}_i$ usually sits at
+a slightly different $t$. A Newton step on the distance moves each $t_i$ towards it,
+
+$$
+t_i \leftarrow t_i - \frac{(\mathbf{B}(t_i) - \mathbf{q}_i) \cdot \mathbf{B}'(t_i)}
+  {\lVert \mathbf{B}'(t_i) \rVert^2 + (\mathbf{B}(t_i) - \mathbf{q}_i) \cdot \mathbf{B}''(t_i)} ,
+$$
+
+and the handles are solved again, up to six rounds, as long as the largest error keeps falling. If the largest
+error still exceeds $\varepsilon$, the run is split at its worst point, with a direction there taken from that
+point's two neighbours, and each half is fitted on its own. Both halves share that direction, so the path stays
+smooth across the split.
 
 <Figure file="bg-curve-fit" caption="Samples of a freehand stroke (dots) and the cubic fitted to them. The end points and the directions of the dashed handles are fixed; the handle lengths are chosen so that the squared lengths of the orange segments add up to as little as possible." />
+
+The fidelity is the one control over the result: a small value follows every tremor of the hand, a large one
+keeps only the gesture.
+
+<Figure file="bg-pencil-fidelity" caption="The same stroke drawn with the Pencil at three fidelities, as Splinx fits it. At 0.5 pt the curve follows the hand's tremor with dozens of anchors; at 5 pt a handful remain and the curve strays visibly from the stroke (grey) where it smooths a wobble away." />
+
+### Calligraphic brushes
+
+A Calligraphic brush sweeps an elliptical **nib** along the path. The nib has semi-axes $a$ (half the brush size)
+and $b = a \cdot \text{roundness}$, along unit vectors $\mathbf{u}$ at the nib angle and $\mathbf{v}$ square to it. At each
+point of the path, the edge of the swept shape is the nib's **support point** in the direction of the normal
+$\mathbf{n}$, the point of the ellipse farthest out that way:
+
+$$
+\mathbf{s}(\mathbf{n}) = \frac{a^2 (\mathbf{u}\cdot\mathbf{n})\,\mathbf{u} + b^2 (\mathbf{v}\cdot\mathbf{n})\,\mathbf{v}}
+  {\sqrt{a^2 (\mathbf{u}\cdot\mathbf{n})^2 + b^2 (\mathbf{v}\cdot\mathbf{n})^2}} ,
+\qquad
+w(\mathbf{n}) = 2\sqrt{a^2 (\mathbf{u}\cdot\mathbf{n})^2 + b^2 (\mathbf{v}\cdot\mathbf{n})^2} .
+$$
+
+The stroke's width $w$ therefore depends on the direction of travel: $2b$ when the path runs along the nib's long
+axis, $2a$ when it runs across it, as with a broad pen held at a fixed angle. At a corner, extra directions are
+fanned in every $10^\circ$ so the outer edge follows the nib round the turn.
+
+<Figure file="bg-brush-nib" caption="A flat nib at 30 degrees swept round a circle (left), with the nib drawn at four places, and the stroke's width against the direction of travel (right). The stroke is thinnest where the path runs along the nib and thickest where it runs across it." />
+
+### Art brushes
+
+An Art brush bends one piece of art along the path. The art is laid out with $x$ running along the stroke and $y$
+across it, and each of its points is sent to
+
+$$
+\mathbf{p}(x, y) = \mathbf{C}\big(s(x)\big) + (y - y_c)\,k\,\mathbf{n}\big(s(x)\big) ,
+$$
+
+where $\mathbf{C}(s)$ is the point of the path at arc length $s$, $\mathbf{n}$ its normal, $y_c$ the art's centre line,
+$k$ the scale across the stroke, and $s(x)$ maps the art's width $W$ onto the path's length $L$. With **Stretch**
+it is simply $s(x) = L\,x / W$; **Proportional** also scales across by the same $L / W$; **Between Guides** keeps the
+art outside two guides at their own length and stretches only the part between them, so an arrowhead or a
+flourish at the ends keeps its shape. Straight edges of the art would cut corners if only their ends were mapped, so the art is
+first flattened and cut into pieces no longer than 1.5 pt along the path, each of which is mapped point by point.
+
+<Figure file="bg-brush-art-warp" caption="An arrow and its coordinate grid (left) bent along a curve as an Art brush does it (right). Each vertical grid line of the art lands on one normal of the path, so the arrow keeps its proportions across the stroke while it is stretched along it." />
+
+The Blob Brush takes the simplest route of all: it outlines the dragged polyline with round caps and joins at the
+brush size, then unites the result with every touching shape of the same fill.
+
+### Trade-offs
+
+- **Fidelity is a single knob.** One tolerance decides both how much tremor is removed and how far the curve may
+  stray from the stroke. A stroke with fine detail in one place and shaky lines in another gets either too many
+  anchors or too few; the Smooth tool can then smooth just the shaky part.
+- **Corners come from one rule.** A turn of more than about $101^\circ$ between samples is a corner. A gentle hairpin
+  drawn quickly may cross that line and stay sharp, a deliberate corner drawn slowly through a small arc may not.
+- **Least squares favours the average.** Every sample counts the same, so a single stray sample pulls the curve
+  slightly towards it rather than being ignored; the split at the worst point then gives it a curve of its own if
+  it is far enough out.
+- **Bending distorts.** An Art brush keeps the art's proportions across the stroke only where the path's radius of
+  curvature is large compared with the stroke's width; on a tighter bend the inner edge is compressed and can fold.
 
 </Background>
 

@@ -75,9 +75,10 @@ stroke options: <Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Stroke
 
 <Background>
 
-Offset Path and the joins of an outlined stroke rest on the geometry of parallel curves. This section shows why
-an offset is approximated by cubics, how joins fill the corners, and how Offset Path uses a Boolean operation to
-remove the loops an inner offset can form.
+Offset Path, Outline Stroke and the joins of a stroke rest on the geometry of parallel curves; Simplify rests on
+fitting curves to points. This section shows why an offset is approximated by cubics, how joins fill the corners,
+how Offset Path uses a Boolean operation to remove the loops an inner offset forms, and how Simplify decides which
+anchors a path can do without.
 
 ### Offsetting a path
 
@@ -100,22 +101,78 @@ $$
 \frac{d}{\cos(\theta/2)}
 $$
 
-from the corner, which grows without bound as the corner gets sharper. The **miter limit** caps the ratio
-$1/\cos(\theta/2)$; above it (4 by default, reached at a turn of about $151^\circ$, a corner of $29^\circ$) the join
-falls back to a bevel.
+from the corner, which grows without bound as the corner gets sharper.
 
 <Figure file="bg-offset-joins" caption="One corner of a stroke and the three joins. The orange wedge is what each join adds on the outside of the turn; the miter tip lies farther out the sharper the turn." />
 
-Offset Path does not offset the outline curve by curve. It strokes the outline with width $2d$, which gives the band
-of all points within $d$ of it, and combines that band $S$ with the shape $A$ by a Boolean operation:
+The **miter limit** caps the ratio $1/\cos(\theta/2)$, the length of the miter in units of $d$ (for a stroke, the
+miter's length over the stroke weight, which is the same ratio). Where a corner would need more, its join falls back
+to a bevel. Offset Path uses a limit of 4 unless you change it, which is reached at a turn of about $151^\circ$, a
+corner of $29^\circ$; a new stroke has a limit of 10, reached at a turn of about $169^\circ$, so only corners sharper
+than about $11^\circ$ are bevelled.
+
+<Figure file="bg-offset-miter-ratio" caption="How far a miter tip reaches, in units of the offset distance, against the turning angle at the corner. It stays near 1 for gentle turns and shoots up for sharp ones; the dashed lines mark where the two default limits switch the join to a bevel." />
+
+Offset Path does not offset the outline curve by curve. It strokes the outline with width $2d$ and butt caps, which
+gives the band $S$ of all points within $d$ of it, and combines that band with the filled shape $A$ by a Boolean
+operation:
 
 $$
 \operatorname{offset}_{+d}(A) = A \cup S, \qquad \operatorname{offset}_{-d}(A) = A \setminus S .
 $$
 
-Where $d$ exceeds the local radius of curvature, the inner offset of a curve folds over itself into small loops;
-the Boolean step, and a final check that every remaining region really lies at distance $d$ or more from the
-original, removes them.
+Open subpaths have no inside; when growing, their band is added to the result, so an open line becomes a closed
+outline around it, and when insetting they contribute nothing.
+
+Where $d$ exceeds the local radius of curvature, the inner offset of a curve folds over itself into a small
+swallowtail loop, and at every convex corner the two inner offsets cross. The loops wind the other way round, so
+under the non-zero rule they can cancel and leave a stray hole or island. After the Boolean step, Splinx therefore
+picks a point deep inside every hole of a grown shape and every island of an inset one (the middle of the widest
+horizontal span through it) and measures its distance to the original path. A true part of the offset lies at
+least $d$ away; a region whose point is nearer than $d$ is a leftover of a loop and is dropped, along with
+everything nested inside it.
+
+<Figure file="bg-offset-inner-loops" caption="A shape inset by more than the radius of its tight bump. Moving every point a fixed distance along the normal (orange, dashed) folds the curve into a loop at the tip and crosses itself at the bottom corners; Offset Path (blue) leaves a clean inset that comes to a point where the bump was." />
+
+**Outline Stroke** uses the same stroker with the stroke's own weight, cap, join and miter limit, then resolves the
+overlaps of the result under the non-zero rule, so a stroke that crosses itself becomes one clean compound path.
+
+### Simplifying a path
+
+Simplify replaces a path with fewer cubics that stay within a **tolerance** of it (1 pt unless you set it). It works
+in four steps:
+
+1. **Find the corners.** An anchor where the path turns by more than the corner angle (30° unless you set it) stays a
+   corner and an anchor of the result; the ends of an open path always do. The path is cut into runs between
+   corners.
+2. **Sample each run.** Every segment of length $L$ is sampled at $m = \lceil L / (\varepsilon / 2) \rceil$ even
+   parameter steps, at least 4 and at most 256, so the samples lie about half a tolerance $\varepsilon$ apart.
+3. **Fit cubics.** The samples of a run are fitted by least squares with the run's end directions fixed, split at
+   the worst sample until every sample lies within $\varepsilon$ (the method is described in the Background of
+   [Pencil and brushes](/docs/guide/drawing/pencil-and-brushes)). A fitted cubic whose handles lie on its chord
+   within $0.02\,\varepsilon$ becomes a straight segment.
+4. **Keep the better path.** If the result has more anchors than the original, the original is kept.
+
+The tolerance trades anchors for accuracy: the smaller it is, the shorter the span each cubic may cover. On a gently
+curved run a single cubic covers a long span even at a small tolerance, while every wave of a wiggly run needs a
+cubic or two of its own.
+
+<Figure file="bg-simplify-tolerance" caption="A path of 120 sampled points simplified by Splinx at three tolerances. The faint grey line is the original under each result; the dots are the anchors that remain, fewer as the tolerance grows." />
+
+### Trade-offs
+
+- **Approximate, not exact, offsets.** The offset of a cubic is not a cubic, so every offset is a fit within a
+  thousandth of a point, refitted after the Boolean step. The result has more anchors than the original, most of them
+  on tight curves.
+- **Sharp insets lose detail.** An inset by more than a feature's radius removes the feature for good: insetting and
+  then growing by the same distance rounds every convex corner to radius $d$ and closes narrow parts. This is the
+  behaviour of a true offset, not an error, but it means the two operations do not undo each other.
+- **The miter limit is a cliff.** Just below the limit a corner gets a long spike, just above it a flat bevel. A
+  shape with corners near the limit angle can change look abruptly when it is rotated or edited; round joins avoid
+  the jump.
+- **Simplify keeps corners it should perhaps smooth.** Every turn above the corner angle stays a corner, so a noisy
+  polyline with many small zigzags keeps many anchors. Raising the corner angle, or smoothing the path first, lets
+  the fit absorb them.
 
 </Background>
 

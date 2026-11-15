@@ -28,6 +28,9 @@ colour spaces all of them work in; the formulas for blend modes and blurs end th
 
 <Background>
 
+A colour is three numbers, but which three depends on the question: what the file stores, how much light the screen
+emits, or how light the colour looks. This section explains the three spaces Splinx uses and where each one applies.
+
 ### Colour spaces: sRGB and linear light
 
 A colour on screen is stored as three numbers, red, green and blue, from 0 to 1 (or 0 to 255). These **sRGB** values
@@ -45,9 +48,30 @@ for each channel value $V$. The grey `#808080` ($V = 0.502$) emits only $L \appr
 
 Light adds up in linear light, not in encoded values. Splinx therefore works in linear light wherever it simulates
 light: the artboard finish pass (exposure, white balance, bloom, the tone curve), the ray tracer, and the conversion
-to **CIE Lab**, which goes through linear light and the XYZ space. Lab is designed to be perceptually uniform, and
-colour differences in it ($\Delta E_{2000}$) are what the Color Guide and the swatch libraries use to find a nearest
-colour.
+to **CIE Lab** described next.
+
+### Lab and lightness
+
+Neither the stored values nor linear light say how light a colour looks: the eye is far more sensitive to green
+than to blue. **CIE Lab** is built to follow perception. Splinx reaches it from linear light through the XYZ space,
+adapted to the D50 white that print uses; its lightness depends only on the luminance $Y$,
+
+$$
+Y = 0.2225\,R + 0.7169\,G + 0.0606\,B, \qquad
+L^{*} = 116\, f\!\left(\frac{Y}{Y_n}\right) - 16, \qquad
+f(x) = \begin{cases} \sqrt[3]{x}, & x > (6/29)^3, \\[2pt] \dfrac{x\,(29/3)^3 + 16}{116}, & \text{otherwise}, \end{cases}
+$$
+
+with $R, G, B$ in linear light and $Y_n = 1$ for white. The cube root plays the part the sRGB encoding plays for
+stored values: equal steps of $L^{*}$ look like equal steps of lightness. The other two coordinates, $a^{*}$ and
+$b^{*}$, run from green to red and from blue to yellow. Distances in Lab, refined as the CIEDE2000 difference
+$\Delta E_{00}$, are what the Color Guide's Limit to Library, Recolor Artwork and the swatch libraries use to find a
+nearest colour; a $\Delta E_{00}$ of about 1 is the smallest difference most people notice side by side.
+
+<Figure file="bg-lab-lightness" caption="Twelve hues at full saturation and brightness, which HSB counts as equally bright, and their Lab lightness L-star as Splinx computes it. Yellow, green and cyan are nearly white in lightness, blue is close to black." />
+
+This is why colours picked by hue alone, at one saturation and brightness, can look very unequal, and why the
+Perceptual Scales library spaces its colours evenly in $L^{*}$ rather than in RGB.
 
 Blend modes and opacity (see [Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects)),
 on the other hand, combine the **encoded** sRGB values. The PDF and SVG specifications

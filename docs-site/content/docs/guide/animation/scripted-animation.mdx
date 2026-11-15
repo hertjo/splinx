@@ -66,6 +66,77 @@ the script's defaults.
 Run outside the app, the controls take their defaults, so the same script still renders a figure or a video. The
 values you set in the panel are kept per script.
 
+## Background
+
+<Background>
+
+A scripted animation is a function from time to a drawing, and everything else, the playback strip, quick
+previews and exports, samples that function. This section shows where the samples fall, and how a sequence of
+transitions turns the clock into the progress of each animation.
+
+### Frames are samples of time
+
+`sx.Anim` asks for $n = \max\!\big(2, \operatorname{round}(T \cdot \mathrm{fps})\big)$ frames for a duration $T$, and
+draws frame $k = 1, \dots, n$ at the moment
+
+$$
+t_k = \begin{cases} \dfrac{k - 1}{n} & \text{looping,} \\[2ex] \dfrac{k - 1}{n - 1} & \text{played once,} \end{cases}
+$$
+
+of the scene's time $t \in [0, 1]$. Played once, the first and last frames show both ends. Looping, $t = 1$ is the
+same picture as $t = 0$, so the last frame stops one step short of it: the loop then plays without a doubled frame
+at the seam. A sequence called with $t$ draws its moment $t \cdot T$ in seconds.
+
+<Figure file="bg-frame-times" caption="The moments of 12 frames on the scene's time from 0 to 1. Looping (top), the frames are spaced so that the next one after the last would be the first again (dashed). Played once (middle), they run from end to end. A quick preview (bottom) takes every third frame over the same span, so it still plays in real time." />
+
+Every frame is drawn from scratch by calling the scene, so frames can be drawn in any order and on several
+processes at once, which is what exports do. In the Script panel, each drawn frame is recorded into the
+animation's document as one batch and kept, up to 5,400 frames; scrubbing then shows a stored frame instead of
+running the script again.
+
+A **quick preview** (`sx.quick()`) records only every third frame, $n' = \max\!\big(2, \lceil n/3 \rceil\big)$, at the
+frame rate $n'/T$, so the strip still plays in real time, only more coarsely; images inside the frames are rendered
+at half resolution. The script's own exports are skipped while it is on.
+
+### From the clock to each animation's progress
+
+A sequence is a list of steps on one clock: `sx.play` occupies its duration (1 s unless given), `sx.wait` its pause.
+At a time $\tau$ inside a play that runs from $\tau_0$ to $\tau_1$, the raw progress is
+$r = (\tau - \tau_0)/(\tau_1 - \tau_0)$. With $n$ animations and a lag $\ell$, animation $i$ gets its window,
+
+$$
+\sigma = \frac{1}{1 + \ell\,(n - 1)}, \qquad r_i = \operatorname{clamp}\!\left(\frac{r - i\,\ell\,\sigma}{\sigma},\ 0,\ 1\right),
+$$
+
+and only then its ease, $u_i = e(r_i)$, so each animation in a wave starts and ends gently on its own. The
+animation draws itself at $u_i$: a fade at opacity $u_i$, a morph at blend $u_i$, a move at the point $u_i$ of the way.
+
+The default ease of a play, `smooth`, is the quintic
+
+$$
+e(u) = 6u^5 - 15u^4 + 10u^3 ,
+$$
+
+whose speed and acceleration are both zero at the ends. The Timeline's Smooth is the cubic $3u^2 - 2u^3$, which
+starts and stops at rest but with a sudden change of acceleration. The quintic is slower to leave and to arrive and
+makes up for it in the middle, at $\tfrac{15}{8}$ of the average speed instead of $\tfrac32$; motion that starts and
+stops this way reads as calm in a long sequence. Over 40 other eases are available by name (`linear`, `out`, `back`,
+`there_and_back`, the families `in_quad` to `in_out_bounce`), or any function of $u$.
+
+<Figure file="bg-smooth-speed" caption="The Timeline's Smooth (blue) and the scripts' smooth (orange): progress against time (left) and speed (right). Both start and end at rest, but the quintic's speed leaves zero flat, so there is no jolt, and it peaks higher in the middle to cover the same distance." />
+
+### Trade-offs
+
+- **Drawing every frame.** Re-running the scene for each frame keeps scripts simple and frames independent, but
+  costs one full draw per frame. Work shared by all frames belongs outside the scene function, or in a value
+  computed once.
+- **Fixed sampling.** Frames are taken at fixed moments, so a very fast move can jump between frames. Motion blur
+  on export (see [Exporting video](/docs/guide/animation/export-video)) averages moments inside each frame instead.
+- **Quick previews skip frames.** Every third frame is enough to judge timing and layout, not to check a fast
+  detail; a full run replaces the quick preview on the strip.
+
+</Background>
+
 ## See also
 
 - Python: [Export](/docs/python/animation/anim-export) (`Anim`), [Timeline](/docs/python/animation/anim-timeline) (`play`, `wait`, `Value`), [Params](/docs/python/core/params) (`slider`, `checkbox`)

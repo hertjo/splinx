@@ -104,6 +104,73 @@ the same time, including in the generated [command reference](/docs/reference/co
 | The MCP server | `crates/mcp/src/` |
 | The control channel's methods | `crates/ui-egui/src/control.rs` |
 
+## Background
+
+<Background>
+
+Three ideas carry most of the design: documents are persistent trees, every change is a named command, and a
+gesture is a sequence of commands on a snapshot. This section explains why each was chosen and what it costs.
+
+### Persistent documents
+
+A document is a tree whose children are held by shared pointers (`Arc<Node>`). To change a node, the engine walks
+from the root down to it and, at each step, asks for the node mutably with `Arc::make_mut`: if no other version
+holds the node, it is changed in place; if one does, it is copied first, and the copy points to the same children
+as the original. After an edit, the new version therefore consists of copies of the nodes on the path from the
+root to the edited node, and shares everything else with the version before.
+
+<Figure file="bg-path-copying" caption="One edit to object e. The root, e's layer and e are copied (orange); the new version reaches every other node through the same pointers as the old one (dashed blue). The old root still describes the document exactly as it was." />
+
+Three features fall out of this without code of their own:
+
+- **Undo** keeps the previous root. A step costs the copied path, not a copy of the document.
+- **Caching** in the renderer keys per-object work by a node's address, which stays the same exactly as long as
+  the object does not change ([Rendering](/docs/internals/rendering)).
+- **Comparing** two versions can start with their roots: the same root pointer means the same document, which
+  is how the Agent panel tells at once which documents a turn left alone.
+
+The cost of one edit is the copied path. Copying a node copies its list of child pointers, so an edit to an object
+in a layer of $n$ objects copies $n$ pointers, plus the object itself:
+
+$$
+\text{cost} \approx \sum_{v \in \text{path}} \big(\text{size of } v + \text{children of } v\big).
+$$
+
+This is small for ordinary documents. For a layer of a hundred thousand objects edited many times in a row,
+a script's [batch](/docs/automate/control-protocol) runs in a transaction: the version before it is kept once, and
+after the first copy every later call finds the nodes held by one version only and changes them in place.
+
+### Commands as the only way in
+
+Every change goes through `Session::execute`, which records the document before the change, the command's id and
+its parameters. A menu item, a shortcut, a script line, a control-channel request and an MCP tool call all reach
+the same function, so they are all undoable, all in the journal, and all behave identically. The cost is a little
+ceremony: a feature must be written as a command with declared parameters before any front end can offer it, and
+in return it is reachable from all of them at once.
+
+Every entry point runs inside a guard. If a command panics, the guard catches it, the document and the selection
+are put back as they were before the command, and the caller gets an internal error. Because the previous version
+is just a pointer, this rollback costs nothing.
+
+### Gestures on a snapshot
+
+A drag, a rotation or a pen stroke changes the document continuously, but must end as one undo step. Tools
+therefore never edit the document. A gesture is three kinds of actions:
+
+1. **Begin** keeps the document $D_0$ as it is.
+2. **Preview** applies the gesture's command, with the parameters the pointer gives now, to $D_0$ itself, and shows
+   the result in place of the previous preview.
+3. **Commit** keeps the last preview as one undo step and one journal entry, from $D_0$ to the result.
+
+<Figure file="bg-gesture-previews" caption="A drag as the engine sees it. Each preview applies the command with the current pointer parameters to the snapshot D0, not to the previous preview, and replaces it; Commit keeps the last one, so the whole drag is a single step from D0." />
+
+Applying every preview to $D_0$, rather than to the preview before it, means rounding and snapping never
+accumulate over a long drag: the result depends only on the gesture's parameters when it ends. Since
+a gesture is just a command with changing parameters, the control channel can replay it, and tests can run it
+without a window.
+
+</Background>
+
 ## See also
 
 - [Rendering and the GPU](/docs/internals/rendering): how the document becomes pixels.

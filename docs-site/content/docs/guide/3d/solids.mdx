@@ -133,44 +133,134 @@ format and the number of solids and triangles. The engine command is `threeD.exp
 <Background>
 
 Each kind of solid turns flat art into a mesh of flat faces, and booleans combine those meshes. This section
-shows how extrude, revolve and inflate build their faces and how a union, difference or intersection is
-computed.
+shows how extrude, revolve and inflate build their faces, why each is shaped the way it is, and how a union,
+difference or intersection is computed.
 
-### From a flat shape to triangles
+### From a flat shape to faces
 
 A solid starts as the outline of your art: closed polygons $c_k$ in the page's plane, $z = 0$, with $x$ to the
-right, $y$ down and $z$ towards the viewer. Each kind of solid turns them into flat faces in its own way.
+right, $y$ down and $z$ towards the viewer. Curves are flattened into polygons first, and a solid has at most
+20 000 faces: finer art is thinned before it is built, so a traced photograph cannot stall the canvas.
 
-- **Extrude** copies every outline to $z = -d$, where $d$ is the depth. The front cap ($z = 0$) and the back cap
-  ($z = -d$) are the outlines themselves, holes included; each edge $(p_i, p_{i+1})$ of an outline becomes one
-  rectangular wall with corners $(p_i, 0)$, $(p_{i+1}, 0)$, $(p_{i+1}, -d)$, $(p_i, -d)$. A bevel insets each cap by
-  its width and joins it to the walls with the facets of the bevel's profile.
-- **Revolve** sweeps a profile, a polyline of points $(r_j, y_j)$ measured from the axis, round the vertical axis
-  in $n$ steps. The point $j$ at step $k$ is
-  $$
-  \mathbf{P}_{jk} = \big(r_j \cos\varphi_k,\; y_j,\; r_j \sin\varphi_k\big), \qquad \varphi_k = \frac{2\pi k}{n},
-  $$
-  and neighbouring points make the quads $\mathbf{P}_{jk}\,\mathbf{P}_{j+1,k}\,\mathbf{P}_{j+1,k+1}\,\mathbf{P}_{j,k+1}$.
-  A profile that starts and ends on the axis ($r = 0$) closes the body, like a ball or a bottle.
-- **Inflate** meshes the inside of the outline as triangles (a constrained Delaunay triangulation of the outline
-  plus a grid of interior points) and lifts each point by its distance $s$ from the outline. With $R$ the
-  largest such distance (where the art is widest), the height is a quarter circle:
-  $$
-  h(s) = d\,\sqrt{1 - \big(1 - \min(s/R,\,1)\big)^2}.
-  $$
-  It is vertical at the outline and flat in the middle, which gives the cushion its rounded rim.
+#### Extrude and bevel
+
+**Extrude** copies every outline to $z = -d$, where $d$ is the depth. The front cap ($z = 0$) and the back cap
+($z = -d$) are the outlines themselves, holes included; each edge $(p_i, p_{i+1})$ of an outline becomes one
+rectangular wall with corners $(p_i, 0)$, $(p_{i+1}, 0)$, $(p_{i+1}, -d)$, $(p_i, -d)$. Its normal is the edge's
+normal in the page turned out of the solid, so the walls of a hole face into the hole.
+
+A **bevel** replaces the sharp edge where a cap meets the walls. Its profile is a polyline from the wall, $(0, 0)$,
+to the cap, $(1, 1)$, in fractions of the bevel's width $b_w$ (how far it reaches into the art) and height $b_h$
+(how far along the depth). A profile point $(s, t)$ becomes a copy of the outline inset by $s\,b_w$ and placed
+$(1 - t)\,b_h$ behind the cap, and consecutive copies are joined by a ring of facets. The four profiles are a straight
+chamfer, a quarter ellipse bulging out $(1 - \cos\phi,\ \sin\phi)$, the same curving in
+$(\sin\phi,\ 1 - \cos\phi)$, each in 8 facets, and two terraces. The height is at most half the depth, so the
+bevels of the two caps never meet.
+
+<Figure file="bg-solid-bevels" caption="The four bevel profiles as the extrusion builds them, each the corner of a solid cut through: the wall on the left, the cap on top. The orange points are the profile's points; each becomes one inset copy of the outline, and each segment between them one ring of facets." />
+
+Insetting an outline is the same operation as offsetting a path inwards, and it has the same limit: a bevel wider
+than half the narrowest part of the art makes the inset outline cross itself. Each corner moves along its miter,
+the direction that moves both neighbouring edges inwards by the same amount, and the miter is limited to four times
+the inset at sharp corners so the inset stays finite; a very wide bevel on thin art still folds over.
+
+#### Revolve
+
+**Revolve** sweeps a profile, a polyline of points $(r_j, y_j)$ measured from the axis, round the vertical axis in
+$n$ steps (64 unless set). The point $j$ at step $k$ is
+
+$$
+\mathbf{P}_{jk} = \big(r_j \cos\varphi_k,\; y_j,\; -r_j \sin\varphi_k\big), \qquad \varphi_k = \frac{\alpha\,k}{n},
+$$
+
+for a sweep through the angle $\alpha$ ($360^\circ$ for a full turn), and neighbouring points make the quads
+$\mathbf{P}_{jk}\,\mathbf{P}_{j+1,k}\,\mathbf{P}_{j+1,k+1}\,\mathbf{P}_{j,k+1}$. The axis is the left edge of the
+art's bounds (or the right, with the offset you set), and the art itself is the profile: a closed shape drawn
+against the axis, half a silhouette, makes a closed body, and its edge lying on the axis is skipped, since it
+would sweep no surface. A partial sweep leaves the body open at its two ends.
+
+Each step turns a circle into a straight edge, so a revolved body is a polygon in cross-section. The largest gap
+between the $n$-gon and the true circle of radius $r$ is
+
+$$
+r\,\big(1 - \cos(\pi / n)\big) \approx \frac{\pi^2 r}{2 n^2} ,
+$$
+
+which falls with the square of the step count: doubling $n$ makes it four times smaller. Smooth shading hides the
+facets inside the outline, but the silhouette shows them, which is why a large ball needs more steps than a small
+one.
+
+<Figure file="bg-solid-revolve" caption="One profile point swept round the axis in 6, 8, 16 and 64 steps, from above. The orange mark is the largest gap between the polygon and the circle, given as a share of the radius: 13 per cent at 6 steps, 0.12 per cent at the default 64." />
+
+Texture coordinates come with the sweep: $u$ is the distance round at the widest radius, $u = \varphi\, r_{\max}$,
+and $v$ the distance down the profile. Art therefore keeps its size where the body is widest and narrows towards
+the axis, as a label on a bottle's neck does.
+
+#### Inflate
+
+**Inflate** puffs the art up like a cushion. The inside of the outline is meshed as triangles: a constrained
+Delaunay triangulation of the outline, so every edge of the art is an edge of the mesh, plus two rings of points
+just inside the outline (a quarter and 0.7 of a grid cell in) and a grid of points about `resolution` cells
+across (8 to 96, 40 unless set). Each point is lifted by a height computed from its distance $s$ to the outline.
+With $R$ the largest such distance, where the art is widest, the height is a quarter circle:
+
+$$
+h(s) = d\,\sqrt{1 - \big(1 - \min(s/R,\,1)\big)^2}.
+$$
+
+The distance alone would rise in straight lines from the outline and meet in a sharp crease along the art's
+middle, where the nearest side of the outline changes. The quarter circle turns that into a rim that is vertical at
+the outline, so the cushion meets its back edge-on, and flattens near the top. Before lifting, the distances are
+averaged with their neighbours' in six rounds (the outline and the rim's rings held fixed), which rounds off the
+crease. The rings exist because the rim rises steeply: without points at even distances all round, its silhouette
+would wobble. With both sides on, the back is the front mirrored, $z = -h$.
+
+<Figure file="bg-solid-inflate" caption="Inflate as a height field over a star. Left, the height (darker is higher). Right, a cut along the dashed line: the distance to the outline (grey) rises in straight lines and meets in a crease; the quarter circle (blue) makes the rim vertical at the outline and flattens the top. Shown before the smoothing rounds." />
 
 Every face keeps the normal $\mathbf{n}$ that points out of the solid; turning the solid (rotations about $x$, $y$
 and $z$) and the perspective camera act on these points before they are projected back onto the page.
 
 ### Booleans
 
-A union, difference or intersection of solids is computed on their meshes by binary space partitioning. The
-faces of one solid define planes that split space; every face of the other solid is cut by those planes into
-pieces that lie either inside or outside the first. A union keeps the pieces of each that lie outside the other,
-an intersection the pieces inside both, and a difference the outside of the base together with the inside of the
-cutter, turned inside out to line the cavity. Because the result is recomputed from the source solids, the
-boolean stays live: move the ball and the hole follows it.
+A union, difference or intersection of solids is computed on their meshes by **binary space partitioning**. The
+faces of a solid build a tree: the first face's plane splits space into a front and a back, the faces in front are
+sorted into the front subtree by the next plane, those behind into the back subtree, and a face that straddles a
+plane is cut in two along it. In the finished tree, a point that ends up behind a leaf plane is inside the solid.
+
+Clipping a set of faces by another solid's tree drops the pieces that end up inside it. With $A$ the base and $B$
+the other solid, the three operations are short sequences of clipping and inverting (turning a solid inside out by
+flipping every plane and face):
+
+- **Union:** clip $A$ by $B$ and $B$ by $A$, keeping the outside of each; faces the two share are kept once.
+- **Difference:** keep the part of $A$ outside $B$ and the part of $B$ inside $A$, turned inside out so that it
+  lines the cavity.
+- **Intersection:** keep the part of each inside the other.
+
+A point counts as lying on a plane within $10^{-5}$ pt, so faces that touch exactly, such as two boxes side by side,
+are classed consistently instead of flickering between inside and outside. The pieces of each original face are
+merged back into one face at the end (with holes where a cutter went through), and they keep the face's part, UV
+island and texture coordinates, interpolated where they were cut, so materials and mapped art carry over. With
+more than two solids, the operation is applied in order: the first is the base, and each next one is united with
+it, cut from it or intersected with it.
+
+<Figure file="bg-solid-csg" caption="A boolean in cross-section: box A and ball B. Every edge of each is cut where the other crosses it, and each piece is classed as inside or outside the other solid. Union keeps both outsides, difference keeps the outside of A and the inside of B, intersection both insides. Kept pieces are solid, the rest dotted, the result shaded." />
+
+Because the result is recomputed from the source solids, the boolean stays live: move the ball and the hole follows
+it.
+
+### Trade-offs
+
+- **Flat faces, not curves.** Every solid is a polygon mesh, so its precision is set by the step count of a revolve,
+  the resolution of an inflate and the flattening of curves. More of each gives smoother silhouettes at the cost of
+  more faces, within the 20 000 limit.
+- **Inflate rises by distance, not by physics.** The cushion's height depends only on the distance to the outline,
+  so it is quick and predictable, but it does not model a membrane under pressure: narrow arms rise less than the
+  wide middle, by design, and the crest follows the shape's medial axis.
+- **Booleans need closed solids.** An open surface has no inside, so a partial revolve or an open profile is left out
+  of a boolean. The trees are walked with explicit stacks, so a finely revolved solid, whose tree can be thousands
+  of faces deep, does not overflow.
+- **Cuts add faces.** Each boolean splits faces along the other solid's planes; booleans of booleans grow the mesh,
+  which is why they are best done once on the final shapes.
 
 </Background>
 

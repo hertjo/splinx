@@ -85,8 +85,10 @@ without moving it.
 
 <Background>
 
-Every transform on this page is one matrix applied to the control points of a path. This section writes out
-those matrices, shows how they combine, and explains why Transform Again closes a circle of copies.
+Every affine transform on this page is one matrix applied to the control points of a path; an envelope is a
+map that is not affine. This section writes out the matrices, shows how they combine and why their order matters,
+explains why Transform Again closes a circle of copies, and describes the maps an envelope pushes its content
+through.
 
 ### Affine transforms: one matrix for all of them
 
@@ -124,15 +126,88 @@ $$
 M = T(\mathbf{p})\, R_\theta\, T(-\mathbf{p}) .
 $$
 
+Matrix products do not commute, so the order of two transforms matters whenever they are not both rotations about
+one point, or both scalings. Rotating and then stretching, $S\,R_\theta$, stretches along the page's axes a shape
+that is already turned, which shears it; stretching first, $R_\theta\,S$, turns a stretched shape as a whole.
+
+<Figure file="bg-transform-order" caption="The same rotation by 30 degrees and stretch to 1.8 times the width, applied in the two orders about the dot. Rotating first and then stretching shears the letter; stretching first and then rotating keeps its right angles." />
+
 **Transform Again** applies the same $M$ once more, so $n$ repeats with copies produce the points $M\mathbf{x}$,
 $M^2\mathbf{x}$, …, $M^n\mathbf{x}$: twelve petals from one, with $\theta = 30^\circ$, close the circle because
-$M^{12}$ is the identity.
+$M^{12}$ is the identity. If $M$ also scales by a factor $k$ about the same point, every copy is $k$ times as far
+from it as the one before, and the copies run along a logarithmic spiral: the distance after $n$ steps is $k^n$
+times the first, while the angle grows by $\theta$ each step. Transform Again stores the whole matrix, centre
+included, and applies exactly that matrix again: a rotation is repeated about the same point even if the
+selection has moved away from it.
 
 The determinant $ad - bc$ is the factor by which areas change; a negative determinant means the transform includes a
 reflection. Because a Bézier curve is a weighted average of its control points with weights that add up to 1,
 transforming the control points transforms the whole curve exactly: no geometry is resampled.
 
 <Figure file="bg-affine-maps" caption="The unit square and a letter F under the identity, a rotation, a scaling, a shear and a reflection, each about the dot at the origin. The dashed square is the original; the determinant gives the change in area, and its sign turns negative where the F is mirrored." />
+
+<Figure file="bg-transform-again" caption="Transform Again with copies. Left, a rotation by 30 degrees about the dot, applied eleven times after the first petal (dark): the twelfth application lands on the start. Right, the same rotation combined with a scaling by 0.9: each copy is closer to the centre, and the tips (dashed) trace a logarithmic spiral." />
+
+**Transform Each** applies a separate matrix to every selected object,
+
+$$
+M_i = T(\mathbf{m})\,T(\mathbf{c}_i)\,R_\theta\,F\,S\,T(-\mathbf{c}_i) ,
+$$
+
+with $\mathbf{c}_i$ the object's own reference point, $S$ the scaling, $F$ the reflection and $R_\theta$ the rotation
+from the dialog, and $\mathbf{m}$ its move. Each object scales, flips and turns in place rather than about the centre
+of the whole selection, then moves. With **Random**, each object gets its own amounts, drawn evenly
+between none and the values set (between minus and plus the value for moves and the angle).
+
+### Envelopes
+
+An envelope is not affine: it bends straight lines. Its content's bounding box is mapped onto the unit square,
+$(u, v) \in [0, 1]^2$, and each point is sent to a surface $\mathbf{S}(u, v)$:
+
+- **Make with Warp** uses a formula per style, on coordinates $x = 2u - 1$ and $y = 2v - 1$ running from $-1$ to $1$
+  across the box, and a bend $b$ between $-1$ and $1$. Flag, for example, moves each point by
+  $\tfrac12 b \sin(\pi x)$ vertically; Arc bends the centre line into a circular arc of the same length,
+  sweeping $|b| \cdot 180^\circ$, with radius $r_0 = 2 / (|b|\,\pi)$ in box units, and keeps every row at its
+  distance $r_0 - y$ from the arc's centre; Fisheye scales points inside the unit circle by $1 + \tfrac12 b(1 - x^2 - y^2)$.
+- **Make with Mesh** interpolates a grid of points: with no handles of its own the mesh runs Catmull–Rom curves
+  through the points, once along the rows and once along the columns, and with handles each cell is a Coons patch bounded by the curves between its four points.
+- **Make with Top Object** splits the top path's outline at the four points nearest its bounding box's corners,
+  resamples each side to 65 points by arc length, and fills in between with a **Coons patch**:
+
+$$
+\mathbf{S}(u, v) = (1 - v)\,\mathbf{T}(u) + v\,\mathbf{B}(u) + (1 - u)\,\mathbf{L}(v) + u\,\mathbf{R}(v)
+  - \big[(1-u)(1-v)\,\mathbf{P}_{00} + u(1-v)\,\mathbf{P}_{10} + (1-u)v\,\mathbf{P}_{01} + uv\,\mathbf{P}_{11}\big] .
+$$
+
+The first four terms blend the top and bottom sides, and the left and right ones; each blend alone already gets
+two sides right, and adding both counts the corners twice, which the bilinear term in brackets takes away. The
+result meets all four sides exactly.
+
+<Figure file="bg-envelope-warps" caption="The same grid of content through four Warp envelopes at a bend of 50 percent, computed with Splinx's own formulas. Arc turns the rows into concentric arcs, Flag and Twist bend them in waves and a swirl, and Fisheye enlarges the middle while leaving the corners where they were." />
+
+<Figure file="bg-envelope-coons" caption="Make with Top Object. The content box (left) and its grid mapped onto the Coons patch of a banner-shaped top object (right). The blue sides become the top and bottom of the content, the orange ones its left and right; the grid lines in between blend smoothly from one side to the other." />
+
+Curves in the content are cut into pieces before they are mapped, because a non-affine map does not send a cubic
+to a cubic. **Fidelity** (50 by default, from 0 to 100) sets the piece length to the box's diagonal divided by
+$8 + 56\,f$, with $f$ the fidelity as a fraction: about a thirty-sixth of the diagonal by default, and at most 64 pieces per segment. Each piece is cut out of
+its segment with de Casteljau's construction and its four control points are sent through the map; a straight
+segment first gets handles at a third and two thirds of its length, so it can bend. Mapping control points is
+exact for an affine map and approximates a curved one with an error that falls with the square of the piece
+length, so halving the pieces quarters the error.
+
+### Trade-offs
+
+- **Affine maps are exact, envelopes approximate.** Transforming control points transforms a curve exactly, so moves,
+  rotations, scalings and shears never resample. An envelope cuts curves into pieces, so its result has more
+  anchors, and a higher fidelity buys accuracy with more of them.
+- **Stroke weights scale by one number.** When strokes scale with their objects, the weight is multiplied by
+  $\sqrt{|\det M|}$, the mean scale. A non-uniform scaling or a shear would really need a stroke that is thicker in
+  one direction than the other; outline the stroke first when that matters.
+- **Order and centre are part of a transform.** The same two operations in another order, or about another point,
+  give another result; Transform Again repeats the stored matrix exactly, centre included.
+- **Warps change the weight of text.** A warp stretches its content unevenly, so the strokes of letters inside it
+  get thicker where it stretches and thinner where it squeezes. That is usually what the effect is for; when it is
+  not, a gentler bend or a mesh with evenly spaced points keeps the weight more even.
 
 </Background>
 
