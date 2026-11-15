@@ -48,7 +48,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["shapeBuilder", "livePaintBucket", "livePaintSelection", "blend"],
         ],
     ),
-    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType", "touchType"]]),
+    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType"]]),
     ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"]]),
     ("Color", &[&["gradient", "mesh"], &["eyedropper", "measure"]]),
 ];
@@ -587,6 +587,13 @@ pub(crate) mod tests {
         assert!(app.ui.dialog.is_none());
         let o = app.session.tool_options_of("symbolSprayer");
         assert_eq!((o["diameter"].as_f64(), o["intensity"].as_f64()), (Some(120.0), Some(3.0)), "shared by the Symbolism tools");
+    }
+
+    /// The Touch Type tool isn't implemented: it is neither in the toolbar nor on a shortcut.
+    #[test]
+    fn the_unimplemented_touch_type_tool_is_hidden() {
+        assert!(BASIC.iter().all(|(_, slots)| slots.iter().all(|s| !s.contains(&"touchType"))));
+        assert_eq!(splinx_tools::tool_info("touchType").and_then(|t| t.shortcut), None);
     }
 
     /// One headless frame of the toolbar; returns the tool buttons' rects, top to bottom.
