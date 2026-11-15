@@ -86,10 +86,16 @@
  "automate-script-panel": {
   "media": "shot"
  },
+ "bg-uv-distortion": {
+  "media": "shot"
+ },
  "colour-and-look-effects": {
   "media": "shot"
  },
  "colour-and-look-fill-and-stroke": {
+  "media": "shot"
+ },
+ "colour-and-look-gradient-mesh": {
   "media": "shot"
  },
  "colour-and-look-gradients": {
@@ -120,6 +126,9 @@
   "media": "shot"
  },
  "drawing-shapes": {
+  "media": "shot"
+ },
+ "drawing-symbols": {
   "media": "shot"
  },
  "explainer-video-captions": {
@@ -173,13 +182,97 @@
  "ray-tracing-glass-and-steel": {
   "media": "shot"
  },
+ "science-figures-annotate": {
+  "media": "shot"
+ },
+ "science-figures-check": {
+  "media": "shot"
+ },
+ "science-figures-chemistry-mechanism": {
+  "media": "shot"
+ },
+ "science-figures-chemistry-molecules": {
+  "media": "shot"
+ },
+ "science-figures-chemistry-protein": {
+  "media": "shot"
+ },
+ "science-figures-cs-graph": {
+  "media": "shot"
+ },
  "science-figures-diagrams": {
+  "media": "shot"
+ },
+ "science-figures-diagrams-architecture": {
+  "media": "shot"
+ },
+ "science-figures-diagrams-penrose": {
+  "media": "shot"
+ },
+ "science-figures-equations": {
+  "media": "shot"
+ },
+ "science-figures-fields-contour": {
+  "media": "shot"
+ },
+ "science-figures-fields-heatmap": {
+  "media": "shot"
+ },
+ "science-figures-fields-phase-portrait": {
+  "media": "shot"
+ },
+ "science-figures-fields-surface": {
+  "media": "shot"
+ },
+ "science-figures-looks": {
+  "media": "shot"
+ },
+ "science-figures-maths-commutative": {
+  "media": "shot"
+ },
+ "science-figures-maths-complex": {
+  "media": "shot"
+ },
+ "science-figures-maths-geometry": {
+  "media": "shot"
+ },
+ "science-figures-multi-panel": {
+  "media": "shot"
+ },
+ "science-figures-multi-panel-inset": {
+  "media": "shot"
+ },
+ "science-figures-physics-bands": {
+  "media": "shot"
+ },
+ "science-figures-physics-feynman": {
+  "media": "shot"
+ },
+ "science-figures-physics-field": {
+  "media": "shot"
+ },
+ "science-figures-physics-gas": {
   "media": "shot"
  },
  "science-figures-plots": {
   "media": "shot"
  },
- "science-figures-plots-2": {
+ "science-figures-plots-bands": {
+  "media": "shot"
+ },
+ "science-figures-plots-broken-axis": {
+  "media": "shot"
+ },
+ "science-figures-plots-distributions": {
+  "media": "shot"
+ },
+ "science-figures-plots-functions": {
+  "media": "shot"
+ },
+ "science-figures-plots-polar": {
+  "media": "shot"
+ },
+ "science-figures-plots-regression": {
   "media": "shot"
  },
  "text-equations": {

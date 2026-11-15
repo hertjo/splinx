@@ -1,10 +1,17 @@
 {
   "title": "Science figures",
   "pages": [
-    "insert-gallery",
     "templates-and-looks",
+    "insert-gallery",
     "plots",
-    "diagrams"
+    "fields-and-surfaces",
+    "multi-panel",
+    "annotations-and-equations",
+    "diagrams",
+    "physics",
+    "chemistry-and-proteins",
+    "mathematics-and-computing",
+    "checking-a-figure"
   ],
   "icon": "dt-chart"
 }

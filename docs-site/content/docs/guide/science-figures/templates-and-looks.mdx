@@ -14,6 +14,9 @@ of a figure belong together. Everything in a template is ordinary, editable artw
 
 ## Start a figure from a template
 
+Templates are opened from the Home screen, where each is shown as a preview in the look you pick. Opening one
+creates a new, untitled document, so the template itself is never changed.
+
 <Steps>
 <Step>
 Go to the Home screen: click the Splinx mark at the left end of the top bar (its tooltip reads **Home**). With no
@@ -78,6 +81,19 @@ pdf = s.ex("document.export", format="pdf")               # {dataBase64, bytes, 
 directly. `template.list` also returns `mine`, the templates you saved.
 
 </Example>
+
+## One figure, light and dark
+
+A figure often has to appear twice: in the paper, on white, and in a talk or a video, on a dark ground. Rather
+than keeping two copies, keep one palette with a light and a dark value for each colour and draw the figure from
+it twice. In a figure script, `sx.Palette(light, dark=…)` holds both, and `palette.dark()` swaps every colour for
+its dark value; the axes, ticks and labels take their colour from the same palette.
+
+<PyExample file="science-figures-looks" title="One figure function, drawn for print and for slides" alt="The same plot of a square wave and its Fourier partial sums S1, S3 and S9 twice: in blue, orange and green on white, and in sky blue, apricot and mint on a dark navy ground" />
+
+The palette can also be kept in a file shared by a lab or a paper's figures (`sx.Palette.load("palette.json")`),
+and saved as an SVG that follows a web page's light or dark theme (see
+[`splinx.palette`](/docs/python/core/palette)).
 
 ## Save your own templates
 

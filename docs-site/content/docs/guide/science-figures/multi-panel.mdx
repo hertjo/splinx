@@ -1,0 +1,105 @@
+---
+title: "Multi-panel figures and insets"
+description: "Lay out figures of several panels with bold panel letters and shared axes, in the app or from a script, and magnify a detail in a zoomed inset."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Most figures in a paper have several panels: different views of one experiment, lettered (a), (b), (c) so the text
+can refer to them. Splinx lays panels out from the Insert gallery in the app, or as plot boxes in a figure script,
+where every panel is placed in points on one page. A zoomed inset shows a detail of a panel at a larger scale
+without a panel of its own.
+
+## Panel grids in the app
+
+The Layout pieces of the Insert gallery are empty panel grids with their letters, sized for the document. Plots,
+images and drawings are then placed into the panels.
+
+<Steps>
+<Step>
+Insert a grid: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">panels</Ui><Ui kind="option">Four panels (a)–(d)</Ui></Click>.
+It arrives loose and selected: four frames and four letters, each an ordinary object.
+</Step>
+<Step>
+Place the content of each panel into its frame, and size it with the <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui></Click>.
+</Step>
+<Step>
+Line the panels up: select them and click <Click><Ui icon="sx-al-hcenter">Align</Ui></Click> in the task bar to
+share edges and spacing.
+</Step>
+</Steps>
+
+A grid of two panels side by side is **Two panels (a)(b)**; **Title and subtitle**, **Legend** and **Colour bar**
+complete a figure. See [Align and distribute](/docs/guide/arranging/align-and-distribute) for equal gaps between
+panels.
+
+## Panel grids from a script
+
+In a figure script every panel is an `sx.Plot` placed in its own box of the page, so a grid is a list of boxes.
+Keeping the boxes in one dictionary, with each letter drawn at the same offset from its box, gives aligned panels
+and letters in a few lines. Panels on one row share their height, and panels in one column their width, so their
+axes line up.
+
+<PyExample file="science-figures-multi-panel" title="A simulated neuron in four panels" alt="Four panels: a, a raster of spike times in 30 trials; b, the trial-averaged firing rate as a filled histogram with a dashed orange mean of 30 per second; c, the distribution of intervals between spikes with its coefficient of variation; d, firing rate against input current, blue measured points and an orange fitted power law" />
+
+For panels that are drawings rather than plots, the layout helpers place drawing functions relative to each
+other, measuring them first: `sx.arrange(a, b, c, direction="right", buff=12)` puts them in a row, `sx.grid(fns,
+cols=2)` in a grid, and `sx.next_to(label, panel, "above")` beside another (see
+[`splinx.layout`](/docs/python/core/layout)).
+
+### Panels that share an axis
+
+Two plots with the same `xlim` and the same `x` and `w` share their horizontal axis exactly; the upper one is drawn
+without tick labels (`xt=[(v, "") …]`) and the lower one carries them. The regression figure on the
+[Plots and charts](/docs/guide/science-figures/plots) page uses this for its residuals, and the band-structure
+figure on the [Physics](/docs/guide/science-figures/physics) page shares an energy axis between two panels side by side.
+
+## Zoomed insets
+
+An inset shows a small region of a plot again, magnified, in a box of its own inside the figure, with the region
+outlined and joined to the box. In a figure script, an inset is a second `sx.Plot` with a narrower window over the
+same data, drawn on a white plate so it reads over the main plot.
+
+<PyExample file="science-figures-multi-panel-inset" title="A Raman spectrum with a zoom on the silicon line" alt="A Raman spectrum from 100 to 1000 per centimetre with a tall silicon peak near 520 and two weak features; a grey box around the base of the peak is joined by dashed lines to an inset that shows the peak's shoulder resolved into the silicon line, a weaker strained-silicon line and their sum" />
+
+The connecting lines are drawn before the inset's white plate, so the plate covers their ends and they appear to
+run behind the inset. The inset's legend explains the fitted components, which the main plot is too small to show.
+
+### Insets in animations
+
+For animations, `sx.inset(region, window)` makes a live inset: the content of the region is drawn again, magnified,
+in every frame, and the region, the magnification and the window can move. The window grows out of the region when
+it appears. See [Insets](/docs/python/animation/anim-insets) in the Python reference.
+
+## Background
+
+<Background>
+
+### Mapping a region into an inset
+
+An inset shows the region $[x_0, x_1] \times [y_0, y_1]$ of the page in a window of width $W$ and height $H$
+centred at $(c_x, c_y)$. The magnification is the largest that fits the whole region,
+
+$$
+k = \min\!\left(\frac{W}{x_1 - x_0},\ \frac{H}{y_1 - y_0}\right),
+$$
+
+and a point $p$ of the region appears at $k\,p + o$, where the offset
+
+$$
+o = (c_x, c_y) - k \left(\frac{x_0 + x_1}{2},\ \frac{y_0 + y_1}{2}\right)
+$$
+
+puts the region's centre on the window's centre. Shapes wholly inside the region are drawn again through this map
+as exact outlines; shapes that cross its edge are cut to the window, so the inset is sharp at any magnification.
+In a figure script with two plots the same holds by construction: the inset's window is a data range, and its
+`Plot` maps that range onto its box.
+
+</Background>
+
+## See also
+
+- [The Insert gallery](/docs/guide/science-figures/insert-gallery) for panel grids, titles, legends and colour bars.
+- Python: [`splinx.layout`](/docs/python/core/layout) (`arrange`, `grid`, `next_to`) and
+  [`splinx.anim.insets`](/docs/python/animation/anim-insets).
+- [Checking a figure](/docs/guide/science-figures/checking-a-figure) to find labels that collide across panels.

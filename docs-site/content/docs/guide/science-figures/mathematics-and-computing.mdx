@@ -1,0 +1,119 @@
+---
+title: "Mathematics and computer science"
+description: "The math pack for functions, linear maps and complex analysis; geometric constructions with angle marks; commutative diagrams; and graphs with algorithms and syntax-coloured code."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Mathematical figures are exact constructions: a circle through three points, a curve with its poles, a square of
+arrows that commutes. They are best drawn from their definitions, so that every point lies where the mathematics
+puts it. This page shows the math pack, geometric constructions, commutative diagrams, and the figures of computer
+science: graphs, the steps of an algorithm, and its code.
+
+To run an example, open the Script panel with
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, paste it, and click
+<Click><Ui icon="play">Run</Ui></Click>.
+
+## The math pack
+
+The math pack (`import splinx.math as sm`) adds what lectures and papers in mathematics draw again and again. It
+has its own colour theme for dark slides, and every function also takes explicit colours for a white page.
+
+- **Functions**: `sm.fplot` draws $y = f(x)$ sampled adaptively and cut at poles and jumps (see
+  [Plots and charts](/docs/guide/science-figures/plots#functions-with-poles)).
+- **Linear algebra**: `sm.LinearMap` bends the plane's grid by a matrix, with its basis vectors, determinant and
+  eigenlines; `sm.Matrix` animates row operations, products, determinants and factorisations.
+- **Complex analysis**: `sm.domain_color` colours the plane by the phase of $f(z)$, `sm.ConformalGrid` maps a grid
+  through $f$, and `sm.ContourIntegral` traces $\oint_\gamma f\,dz$ as the contour is drawn.
+- **Further topics**: the Riemann sphere and Möbius flows, number theory, fractals, curves with their Frenet
+  frames, curvature of meshes, probability and optimal transport.
+
+<PyExample file="science-figures-maths-complex" title="The argument principle, read off a domain colouring" alt="Left: the complex plane coloured by the phase of a rational function, with dark lines of constant modulus, open rings at the zeros minus 1, 1 and the double zero 1 plus i, a cross at the pole minus i, and a white circle contour enclosing all of them. Right: the function, the argument principle as a formula, its numerical value 3, and the count of zeros and poles inside" />
+
+Each colour cycle around a point counts one zero (anticlockwise) or one pole (clockwise), so the picture already
+shows the count that the contour integral computes.
+
+## Geometric constructions
+
+Constructions are computed, then drawn. The geometry pack adds the marks of a textbook figure: `sx.angle(vertex, a,
+b, right=True)` for angle arcs and right-angle squares, `sx.arc`, `sx.sector`, regular polygons and exact Boolean
+operations on shapes.
+
+<PyExample file="science-figures-maths-geometry" title="The Euler line and the nine-point circle of a triangle" alt="A triangle ABC inside its grey circumcircle, the altitudes dashed with right-angle marks at their feet, a violet nine-point circle through the midpoints of the sides and the feet of the altitudes, and an orange line through the orthocentre H, the nine-point centre N, the centroid G and the circumcentre O, with the relations between them written below" />
+
+## Commutative diagrams
+
+A commutative diagram is a grid of objects joined by arrows with labels. Two small functions of a figure script are
+enough: one sets an object in LaTeX at a grid point and measures it with `sx.texbox`, the other draws an arrow
+between two objects, stopping short of their labels, with its label at the middle on one side. Dashed arrows,
+coloured arrows and corner marks follow from `sx.arrow` and `sx.poly`.
+
+<PyExample file="science-figures-maths-commutative" title="A pullback and a morphism of short exact sequences" alt="Panel a: a pullback square with X times over Z Y, X, Y and Z, its projections, the maps f and g, a corner mark, and an object Q with blue maps a and b and a dashed blue unique map into the pullback. Panel b: two rows of a short exact sequence from 0 through A, B, C and A prime, B prime, C prime to 0, joined by vertical maps alpha, beta, gamma, with the connecting map from ker gamma to coker alpha written below" />
+
+## Graphs, algorithms and code
+
+`sx.Graph(vertices, edges, x, y, w, h, layout=…)` draws a graph laid out by springs, on a circle, as a tree, on a grid,
+in shells, or at positions you give. Its edges and vertices are addressable, so a path can be drawn over the edges
+and chosen vertices filled in another colour. `sx.code(source, x, y, size)` sets source code with syntax colours
+and line numbers, in the same figure.
+
+<PyExample file="science-figures-cs-graph" title="Dijkstra's algorithm: the shortest path, every distance, and the code" alt="Left: a weighted graph of eight vertices with the shortest path from s to t drawn thick in orange through b, a, c, d and e, its vertices orange, edge weights on white plates and the distance from s beside each vertex. Right: the Python code of Dijkstra's algorithm with syntax colours and line numbers" />
+
+## Background
+
+<Background>
+
+### Domain colouring and the argument principle
+
+Domain colouring shows a complex function $f$ on the plane by giving each point $z$ the colour of the phase
+$\arg f(z)$, a colour that runs once round a colour circle as the phase goes once round. The lines are the level
+sets $|f(z)| = 2^k$, which close up around zeros and poles. Near a zero of order $m$ the phase turns $m$ times round
+anticlockwise along a small circle; near a pole of order $m$ it turns $m$ times clockwise.
+
+The argument principle makes this count exact: for $f$ meromorphic inside a closed contour $\gamma$, with no zeros or
+poles on it,
+
+$$
+\frac{1}{2\pi i} \oint_\gamma \frac{f'(z)}{f(z)}\,dz = Z - P,
+$$
+
+where $Z$ and $P$ are the zeros and poles inside, counted with their order. The left side is also the winding number
+of the image curve $f \circ \gamma$ around $0$. In the example $Z = 4$ (the zeros $\pm 1$ and the double zero
+$1 + i$) and $P = 1$, so both are $3$. On a closed contour the trapezoidal rule converges exponentially fast for
+such integrands, which is why a few hundred points give the integer to many digits.
+
+### The Euler line
+
+For a triangle with circumcentre $O$, centroid $G$ and orthocentre $H$, taking $O$ as the origin,
+
+$$
+\overrightarrow{OH} = \overrightarrow{OA} + \overrightarrow{OB} + \overrightarrow{OC} = 3\,\overrightarrow{OG},
+$$
+
+so $O$, $G$ and $H$ lie on one line with $OG : GH = 1 : 2$. The nine-point circle, through the midpoints of the
+sides, the feet of the altitudes and the midpoints from each vertex to $H$, has its centre $N$ halfway between $O$
+and $H$ and radius $R/2$, half the circumradius. The example computes $O$ from the vertices and the rest from these
+relations.
+
+### Dijkstra's algorithm
+
+Dijkstra's algorithm finds the shortest distances $d(v)$ from a source $s$ in a graph with non-negative weights
+$w(u, v)$. It keeps a priority queue of tentative distances and repeatedly takes the vertex $u$ with the smallest
+one; that distance is final, because any other route to $u$ would leave the finished vertices through an edge of
+non-negative weight. Each neighbour is then relaxed:
+
+$$
+d(v) \leftarrow \min\bigl(d(v),\ d(u) + w(u, v)\bigr).
+$$
+
+With a binary heap it takes $O((|V| + |E|) \log |V|)$ time. Remembering which $u$ last lowered $d(v)$ gives the
+shortest path back from any vertex.
+
+</Background>
+
+## See also
+
+- Python: [Math](/docs/python/math) (functions, linear maps, complex analysis and more),
+  [Geometry](/docs/python/geometry) (`angle`, `arc`, Booleans), [`splinx.cs.graphs`](/docs/python/cs/cs-graphs)
+  and [`splinx.cs.codeblock`](/docs/python/cs/cs-codeblock).
+- [Diagrams and connectors](/docs/guide/science-figures/diagrams) for diagrams laid out from declared facts.

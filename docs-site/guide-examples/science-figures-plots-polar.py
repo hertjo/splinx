@@ -14,17 +14,17 @@ def pattern_db(N, steer):
 dirs = np.radians(np.arange(0, 360, 30))
 rate = 4 + 22 * np.exp(2.2 * (np.cos(dirs - np.radians(60)) - 1)) + 9 * np.exp(2.2 * (np.cos(dirs - np.radians(240)) - 1))
 
-with sx.doc("science-figures-plots-polar", 440, 236):
+with sx.doc("science-figures-plots-polar", 440, 240):
     a = sx.Plot(30, 30, 170, 170, xlim=(-44, 44), ylim=(-44, 44))
     a.polar(rings=4, spokes=12, rmax=40, labels=True)
     for N, col, dash in [(8, "#3B5BDB", None), (4, "#E8590C", [3, 1.5])]:
         r = pattern_db(N, 20) + 40                                   # 0 dB on the outer ring, −40 dB at the centre
         a.line(r * np.cos(th), r * np.sin(th), col=col, w=1.2, dash=dash, decimate=False)
-    c, s = np.cos(np.radians(195)), np.sin(np.radians(195))         # ring values between two spokes
-    for r in (10, 20, 30, 40):
-        a.text(f"${r - 40}$ dB" if r < 40 else "$0$ dB", r * c, r * s, size=5.5, col="#868E96", anchor="center",
-               dy=2, bg="#FFFFFF")
-    sx.legend([("$N = 8$ elements", "#3B5BDB", "line"), ("$N = 4$ elements", "#E8590C", "dash")], 40, 226, row=True)
+    c, s = np.cos(np.radians(195)), np.sin(np.radians(195))         # ring values in the gap where both patterns are low
+    for r in (10, 20, 30):
+        a.text(f"${r - 40}$", r * c, r * s, size=6, col="#868E96", anchor="center", dy=2, bg="#FFFFFF")
+    sx.legend([("$N = 8$ elements", "#3B5BDB", "line"), ("$N = 4$ elements", "#E8590C", "dash")], 30, 222, row=True)
+    sx.tex("gain in dB, 0 on the outer ring", 115, 233, 6.5, "#868E96", anchor="center")
 
     b = sx.Plot(260, 30, 170, 170, xlim=(-35, 35), ylim=(-35, 35))
     b.polar(rings=3, spokes=12, rmax=30, labels=True)

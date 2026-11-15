@@ -1,6 +1,6 @@
 ---
 title: "Diagrams and connectors"
-description: "Boxes, flows, decisions, trees and networks with connectors that stay attached, route around obstacles and carry labels, and diagrams that lay themselves out."
+description: "Boxes, flows, decisions, trees and networks with connectors that stay attached, route around obstacles and carry labels; diagrams that lay themselves out; network architectures; and diagrams laid out from declared facts."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -30,6 +30,9 @@ Edit the text in each box with the <Click><Ui kind="tool" icon="dt-type">Type To
 </Steps>
 
 ## Join objects with connectors
+
+A connector is drawn from one object to another with the Connector tool. It is attached at both ends, so it keeps
+joining the two objects however they are moved or resized.
 
 <Steps>
 <Step>
@@ -70,6 +73,9 @@ The sides a connector uses, its gap and where its label sits are in
 
 ## Lay a diagram out automatically
 
+A diagram whose boxes are joined by connectors can be placed by Splinx from those connectors alone: in layers along
+the arrows, as a tree, or as a network. The arrangement keeps the diagram where it was on the page.
+
 <Steps>
 <Step>
 Select the boxes (three or more): <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">drag a marquee around them</Ui></Click>
@@ -96,10 +102,114 @@ Connectors and auto-layout together are Splinx's smart diagrams. A practical way
 Every later edit (renaming a step, adding a branch, resizing a box) redraws the connectors, so the diagram stays
 consistent without redrawing arrows. The same commands are available to scripts and to the agent.
 
+## Network architectures
+
+A model architecture is a diagram whose boxes carry meaning in their size: a feature map's height can show its
+resolution and its width its number of channels. In a figure script the blocks are rectangles placed from those
+numbers, the operations are arrows between them, and the long skip connections are connectors (`sx.connect`), which
+stay joined to their blocks if the diagram is edited afterwards in the app.
+
+<PyExample file="science-figures-diagrams-architecture" title="A U-Net, drawn from its layer sizes" alt="A U-shaped diagram: pairs of blue blocks descending on the left with channel counts 64 to 512, orange pooling arrows between levels, a pair of orange blocks of 1024 channels at the bottom, green blocks rising on the right with green up-convolution arrows, violet dashed skip connections across each level, a teal output arrow, and a legend of the four kinds of arrow" />
+
+For a fully connected network drawn as layers of neurons, the **Neural network** piece of the Insert gallery is a
+ready-made start, and [`splinx.cs.graphs`](/docs/python/cs/cs-graphs) lays out any graph of nodes and edges.
+
+## Diagrams from declared facts
+
+Some diagrams are defined by relations rather than positions: one set inside another, two sets disjoint, a point the
+midpoint of a segment, an angle a right angle. `sx.penrose(domain, substance)` takes such facts, written in a
+small language, and finds a layout in which all of them hold, by numerical optimisation. A program has three
+parts: the **Domain** names the kinds of object and relation, the **Substance** states the facts, and the **Style**
+says how each object is drawn and what must hold on the page (`ensure contains(…)`, `encourage near(…)`).
+
+<PyExample file="science-figures-diagrams-penrose" title="Sets and a directed graph, laid out from their facts" alt="Two diagrams: a Venn diagram where B and C lie inside A and apart, D lies outside A, and E overlaps both A and D; and a directed graph of seven nodes laid out downwards from its orange root a" />
+
+The Styles here are written for a white page, with labels at 13 pt and a canvas the size of each panel. Splinx
+also bundles domains with their styles for sets, graphs, linear algebra, geometry and simplicial complexes, so for
+those only the Substance is needed: `sx.penrose("sets", substance, theme="light")`. A seed picks one of the many
+layouts that satisfy the facts; `D.variations(n)` gives several to choose from, and `D.settle(t)` plays the
+optimiser's path for an animation (see [Diagrams](/docs/python/diagrams) in the Python reference).
+
+## Background
+
+<Background>
+
+### Laying out trees and layered graphs
+
+A **tree** layout places each node above its children. Working from the leaves up, a subtree is as wide as its
+children placed side by side with a gap $g$ between them (or as wide as its root, if that is wider):
+
+$$
+W(v) = \max\Big(w_v,\; \sum_{c \in \mathrm{children}(v)} W(c) + g\,(k_v - 1)\Big),
+$$
+
+where $w_v$ is the node's own width and $k_v$ its number of children. Each node is then centred over the span of
+its children, and each level sits one layer gap below the last.
+
+A **layered** layout (Sugiyama's method) handles any directed graph, such as a pipeline with branches and merges.
+
+1. **Remove cycles.** Edges that close a cycle are reversed for the layout, found by a depth-first search.
+2. **Assign layers.** Each node's layer is the length of the longest path into it, so every edge points down.
+   An edge that spans several layers gets an invisible point in each layer it crosses.
+3. **Order each layer** to reduce crossings: each node moves to the **barycentre**, the mean position of its
+   neighbours in the adjacent layer,
+
+$$
+\beta(v) = \frac{1}{|N(v)|} \sum_{u \in N(v)} \operatorname{pos}(u),
+$$
+
+   sweeping down and up the layers sixteen times and keeping the order with the fewest crossings.
+4. **Place nodes horizontally** as close to the mean of their neighbours as the gaps allow. With $o_i$ the least
+   offset of node $i$ from the first node of its layer, the free coordinates $x_i - o_i$ must not decrease from left
+   to right. The least-squares fit of those coordinates to the wanted positions under that ordering constraint is
+   an isotonic regression, solved exactly by pooling adjacent violators: whenever two neighbours would be out of
+   order, they are merged into one block placed at their mean.
+
+Links to the invisible points of long edges weigh more, so a long edge runs nearly straight. The whole layout
+keeps the top-left corner of the selection fixed.
+
+### Routing connectors around boxes
+
+An elbow connector consists of horizontal and vertical segments. It leaves its start box square to the chosen side
+for a short stub, and enters the end box the same way. Between the two stubs it must avoid every other box,
+padded by a margin. The candidate turning points are the grid formed by the padded boxes' edges and the stubs:
+with $n$ obstacles there are $(2n + 2)^2$ grid points.
+
+The route is the cheapest path on that grid found by the A* search. A state is a grid point together with the
+direction it was reached in, so turning can be charged for. The cost of a path is its length plus a fixed cost per
+bend,
+
+$$
+C = \sum_{\text{segments}} \ell_i + n_{\text{bends}} \cdot 0.15\,(d + 40)\ \text{pt},
+$$
+
+where $d$ is the distance between the stubs; the search is guided by the Manhattan distance to the goal, which
+never overestimates the remaining length, so the first route found is optimal. Charging for bends makes the
+connector prefer one clean sweep around an obstacle to a staircase of small steps. When nothing is in the way the
+result is the plain elbow, out from each side and across at half way.
+
+### Layouts as optimisation
+
+A declarative diagram has unknowns $x$: centres, radii, sizes and points left free. Each fact becomes a function of
+them. A constraint (one set inside another) is a function $g_j(x)$ that is at most zero exactly when the fact
+holds; an objective (two labels near each other) is a function $f_i(x)$ to make small. The layout minimises
+
+$$
+E(x) = \sum_i f_i(x) + \mu \sum_j \max\bigl(0,\ g_j(x)\bigr)^2
+$$
+
+by L-BFGS with exact gradients from automatic differentiation. The weight $\mu$ starts at $1$ and grows tenfold
+from stage to stage, each stage starting where the last ended, until every constraint holds to a fraction of a
+point. For a disk $B$ of centre $c_B$ and radius $r_B$ inside a disk $A$, for example,
+$g = \lVert c_A - c_B \rVert + r_B - r_A$; for two disjoint disks, $g = r_A + r_B - \lVert c_A - c_B \rVert$.
+
+</Background>
+
 ## See also
 
 - Command reference: [connector](/docs/reference/commands/connector), [diagram](/docs/reference/commands/diagram) and
   [insert](/docs/reference/commands/insert).
 - Python: [`splinx.draw`](/docs/python/core/draw) (`sx.connect`, `sx.layout`), the
-  [diagrams](/docs/python/diagrams) package for diagrams laid out by constraints, and
+  [diagrams](/docs/python/diagrams) package for diagrams laid out from declared facts
+  ([its language](/docs/python/diagrams/diagram-lang), [the optimiser](/docs/python/diagrams/diagram-solver)), and
   [`splinx.cs.graphs`](/docs/python/cs/cs-graphs) for graphs and networks in computer-science figures.

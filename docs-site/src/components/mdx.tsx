@@ -8,6 +8,7 @@ import { AppIcon } from './app-icon';
 import { Clip, Shot } from './media';
 import { Example, Kbd, Planned } from './blocks';
 import { Background } from './background';
+import { Figure } from './figure';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -20,6 +21,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Shot,
     Example,
     Background,
+    Figure,
     Planned,
     Kbd,
     Click,

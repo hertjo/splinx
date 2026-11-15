@@ -14,20 +14,22 @@ with sx.doc("science-figures-equations", 470, 250):
     p = sx.Plot(40, 96, 260, 120, xlim=(0, 12), ylim=(-1.1, 1.1))
     p.frame(xt="auto", yt="auto", grid="y", xl="$t$ (s)", yl="$x$ (mm)")
     p.line(t, x, col=BLUE, w=1.2)
-    env = lambda: p.line(t, A0 * np.exp(-gam * t), col=ORANGE, w=1.0, dash=[3, 1.5])
+    env = lambda: p.lines([(t, A0 * np.exp(-gam * t)), (t, -A0 * np.exp(-gam * t))], col=ORANGE, w=1.0, dash=[3, 1.5])
     env()
-    p.line(t, -A0 * np.exp(-gam * t), col=ORANGE, w=1.0, dash=[3, 1.5])
     # one period, between two successive maxima, marked so the frequency term can point at it
     T = 2 * np.pi / w
     period = (float(p.X(T)), float(p.Y(0.95)), float(p.X(2 * T)), float(p.Y(0.95)) + 2)
-    sx.brace(period, "top", None, color=VIOLET)
-    sx.link(eq, r"e^{-\gamma t}", env, color=ORANGE, glow=False)
-    sx.link(eq, r"\omega_d", period, color=VIOLET, glow=False)
+    B = sx.Brace(period, "top", color=VIOLET, width=0.6)
+    B()
+    sx.tex(r"$T_d = 2\pi/\omega_d$", period[2] + 6, period[1] - 4, 7, VIOLET, valign="middle", bg="#FFFFFF")
+    sx.link(eq, r"e^{-\gamma t}", env, color=ORANGE, connector=False, glow=False)   # the colour alone ties them
+    sx.link(eq, r"\omega_d", B.brace, color=VIOLET, glow=False)                   # and a connector to the period
 
     # the derivation beside it, aligned at the equals signs
-    sx.tex(r"$\begin{aligned} \ddot x + 2\gamma\dot x + \omega_0^2 x &= 0 \\"
-           r" x &= e^{\lambda t}\ \Rightarrow\ \lambda = -\gamma \pm i\,\omega_d \\"
-           r" \omega_d &= \sqrt{\omega_0^2 - \gamma^2} \end{aligned}$", 330, 30, 8.5)
+    sx.tex(r"$\begin{aligned} & \ddot x + 2\gamma\dot x + \omega_0^2 x = 0 \\"
+           r" \Rightarrow\ & \lambda^2 + 2\gamma\lambda + \omega_0^2 = 0 \\"
+           r" \Rightarrow\ & \lambda = -\gamma \pm i\,\omega_d, \quad \omega_d = \sqrt{\omega_0^2 - \gamma^2}"
+           r" \end{aligned}$", 318, 24, 8, valign="top")
 
     # fitted parameters as a table
     T_ = sx.Table([["$A_0$", "$1.003$", "$0.004$", "mm"], [r"$\gamma$", "$0.219$", "$0.002$", r"s$^{-1}$"],

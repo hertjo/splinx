@@ -1,0 +1,232 @@
+---
+title: "Gradient mesh"
+description: "A grid of coloured points over a shape, with colour blending smoothly between them: made with the Mesh tool or Object › Create Gradient Mesh, edited point by point."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A gradient mesh lays a grid of curved lines over a shape. Every point where two lines cross carries a colour, and
+the colour blends smoothly across each four-sided **patch** between neighbouring points. A linear or radial gradient
+varies in one direction only; a mesh can vary in any direction and follow the shape: the shading of a schematic
+organ or cell, a field that peaks off-centre, a soft highlight on a curved surface. Moving a point bends its lines,
+and its colour moves with it.
+
+<Clip name="guide-colour-and-look-gradient-mesh" caption="The Mesh tool on a mesh of two rows and two columns: a click adds a row and a column with a new point in the current fill colour (white), and dragging the centre point carries its orange with it." />
+
+## Making a mesh
+
+A mesh is made from a filled path or compound path, which it replaces, keeping its name, opacity and blend mode.
+There are two ways, both starting from the shape's own fill: a dialog for an even grid of rows and columns, and the
+Mesh tool for lines exactly where you click.
+
+### Object › Create Gradient Mesh
+
+The dialog makes an even grid. The mesh's outline follows the shape, and the grid lines inside it bend with the
+outline.
+
+<Steps>
+<Step>
+Select one or more filled paths: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click the shape</Ui></Click>.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Object</Ui><Ui>Create Gradient Mesh…</Ui></Click>.
+</Step>
+<Step>
+Set <Click><Ui kind="field">Rows:</Ui><Ui kind="field">Cols:</Ui></Click> (4 each by default; a mesh of $r$ rows and
+$c$ columns has $(r+1)(c+1)$ points), then <Ui kind="option">Appearance:</Ui> and <Ui kind="field">Highlight:</Ui>, and
+click <Click><Ui kind="button">OK</Ui></Click>.
+</Step>
+</Steps>
+
+<Ui kind="option">Appearance:</Ui> decides the starting colours. <Ui>Flat</Ui> gives every point the fill colour.
+<Ui>Center</Ui> lightens the points towards white the nearer they are to the middle of the grid, for a highlight;
+<Ui>Edge</Ui> lightens them towards the outline instead, for a glow round the rim. <Ui kind="field">Highlight:</Ui> is
+the strongest lightening, in per cent (100 by default: the middle, or the rim, turns white). A shape filled with a
+linear, radial or freeform gradient keeps its look: each point takes the colour the gradient painted at that spot.
+
+### The Mesh tool
+
+The Mesh tool makes a mesh by clicking: each click puts a row and a column through the point clicked.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-mesh">Mesh Tool</Ui></Click> (<Kbd>U</Kbd>). It shares a slot in the toolbar
+with the Gradient tool.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click inside a filled shape</Ui></Click>: the shape becomes a mesh with one line across and one
+line down through that point.
+</Step>
+<Step>
+Click again inside the mesh for more lines, as described in the next section.
+</Step>
+</Steps>
+
+## Adding and removing mesh lines
+
+More lines give more points, and so finer control over the colour. Lines are added and removed with the Mesh tool
+on an existing mesh.
+
+- <Click><Ui kind="tool" icon="dt-mesh">Mesh Tool</Ui><Ui kind="canvas">click inside a mesh</Ui></Click> adds a row and a
+  column through the click. The point where they cross takes the **current fill colour** (the fill swatch at the foot
+  of the toolbar), so choose that colour first.
+- <Kbd>⇧</Kbd>-click adds the lines without recolouring: the new point keeps the colour the mesh already had there,
+  and the look does not change. Use it for points you will move later.
+- A click very close to an existing line (within 2% of the patch) adds only the other line.
+- <Kbd>⌥</Kbd>-click a point removes the row and the column through it. Lines on the outline cannot be removed.
+
+The other new points, where the added lines cross the existing lines and the outline, take the colours the mesh
+already had at those spots, so adding lines never changes the look by itself.
+
+## Colouring points and patches
+
+Each point's colour spreads into the patches around it and fades out towards the neighbouring points. A patch has
+no colour of its own: it shows a blend of its four corners, so colouring a patch means colouring its corners.
+
+- **A new point in a chosen colour**: set the fill colour, then click with the Mesh tool where the colour should
+  peak, as in the clip above.
+- **Every point at once**: the commands under <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui></Click> (Recolor
+  Artwork…, Adjust Color Balance…, Invert Colors, Convert to Grayscale) change all of a mesh's points
+  together and keep the shading. Blend Front to Back, Horizontally and Vertically treat a mesh by the average of its
+  points and shift them all by the same amount.
+- **One existing point**: `object.mesh.setPointColor` sets a point's colour, and optionally its opacity, by its index.
+  Points are numbered row by row from the top left, so in a mesh with $c$ columns the point in row $i$ and column
+  $j$ (both counted from 0) has index $i\,(c+1) + j$. Run it from the Script panel, Python or the agent.
+
+A point's **opacity** blends like its colour, so a mesh can fade to transparent on one side.
+
+## Moving points and handles
+
+The points and lines of a mesh are edited like anchors and Bézier curves. Every point has up to four handles, one
+along each line that leaves it; they set how the lines curve, and so where the colour flows.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-mesh">Mesh Tool</Ui></Click> (<Kbd>U</Kbd>) or
+<Click><Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui></Click> (<Kbd>A</Kbd>). While the mesh is selected,
+its lines and points are drawn over it.
+</Step>
+<Step>
+<Click><Ui kind="canvas">drag a point</Ui></Click>: it moves with its handles, the lines through it bend, and its colour
+goes with it.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click a point</Ui></Click> to show its handles, then <Click><Ui kind="canvas">drag a handle's end</Ui></Click>
+to change the curve of that one line.
+</Step>
+</Steps>
+
+The whole mesh moves, scales and rotates like any other object, with the Selection tool or the Transform fields in
+the Inspector.
+
+## Expanding a mesh
+
+Expanding replaces a mesh by ordinary flat-coloured shapes, for software that does not read meshes or to edit the
+pieces one by one. The result can no longer be edited as a mesh.
+
+<Steps>
+<Step>
+Select the mesh.
+</Step>
+<Step>
+Click <Click><Ui kind="field">Search commands, tools and panels…</Ui></Click> at the top of the window (<Kbd>⇧⌘/</Kbd>),
+type `Expand Gradient Mesh`, and choose <Click><Ui>Object › Expand Gradient Mesh</Ui></Click>.
+</Step>
+</Steps>
+
+Each patch becomes an $8 \times 8$ grid of small four-sided paths, each filled with the colour at its centre, grouped
+in place of the mesh. **Object › Expand…** does not expand a mesh: it handles type, live shapes, blends, envelopes and
+gradient fills, and its **Expand Gradient To: Gradient Mesh** option goes the other way, turning gradient fills into
+meshes.
+
+## From scripts and the agent
+
+Every step above is an engine command, so a mesh can be built exactly from Python, the Script panel or the agent.
+`object.mesh.create` takes `rows`, `cols`, `appearance` (`flat`, `center` or `edge`) and `highlight`, and returns the
+mesh's id; the other commands take that `id` and, where needed, a point's `index`.
+
+
+| Command | Does |
+|---|---|
+| [`object.mesh.create`](/docs/reference/commands/object#object-mesh-create) | turns the selected filled paths into meshes; with `at`, one row and one column through that point, like the Mesh tool's first click |
+| [`object.mesh.addLine`](/docs/reference/commands/object#object-mesh-addLine) | adds a row and a column through (`x`, `y`), the new point in `color` if given; returns its `index` |
+| [`object.mesh.deletePoint`](/docs/reference/commands/object#object-mesh-deletePoint) | removes the lines through a point |
+| [`object.mesh.setPointColor`](/docs/reference/commands/object#object-mesh-setPointColor) | sets a point's `color` and `opacity` |
+| [`object.mesh.movePoint`](/docs/reference/commands/object#object-mesh-movePoint) | moves a point to (`x`, `y`), or with `handle` (0 right, 1 left, 2 down, 3 up) puts that handle's end there |
+| [`object.mesh.expand`](/docs/reference/commands/object#object-mesh-expand) | replaces the selected meshes by groups of flat-coloured pieces |
+
+`movePoint`, `addLine` and `deletePoint` also edit the grid of a mesh envelope
+(**Object › Envelope Distort › Make with Mesh…**), which bends art instead of colouring it.
+
+## Background
+
+<Background>
+
+### Coons patches: the shape of a patch
+
+Each patch is bounded by four cubic Bézier curves: the mesh lines between its corner points, with the points'
+handles as the inner control points. Splinx fills the inside with a **Coons patch**, the surface that blends the four
+boundary curves. For local coordinates $(u, v) \in [0, 1]^2$, with top and bottom curves $\mathbf{T}(u)$ and
+$\mathbf{B}(u)$, left and right curves $\mathbf{L}(v)$ and $\mathbf{R}(v)$, and corners $\mathbf{P}_{00}$ (top left),
+$\mathbf{P}_{10}$ (top right), $\mathbf{P}_{01}$ (bottom left) and $\mathbf{P}_{11}$ (bottom right):
+
+$$
+\begin{aligned}
+\mathbf{S}(u, v) ={} & (1-v)\,\mathbf{T}(u) + v\,\mathbf{B}(u) + (1-u)\,\mathbf{L}(v) + u\,\mathbf{R}(v) \\
+& - \big[ (1-u)(1-v)\,\mathbf{P}_{00} + u(1-v)\,\mathbf{P}_{10} + (1-u)\,v\,\mathbf{P}_{01} + u\,v\,\mathbf{P}_{11} \big] .
+\end{aligned}
+$$
+
+The first line interpolates between opposite sides in each direction; adding both counts the corners twice, and the
+bilinear term in brackets takes them out again. On the edges the formula gives back the boundary curves exactly, for
+instance $\mathbf{S}(u, 0) = \mathbf{T}(u)$, so neighbouring patches that share a line join without a gap.
+
+Create Gradient Mesh uses the same construction once more for the whole shape. The outline is split into four sides
+at the points nearest the corners of its bounding box, each side is resampled at 65 evenly spaced points, and the
+Coons surface of those four sides is evaluated at $u = j/c$ and $v = i/r$ to place the points. Each point's handles
+come from the surface's partial derivatives $\partial\mathbf{S}/\partial u$ and $\partial\mathbf{S}/\partial v$,
+estimated by central differences and scaled by a third of the step to the neighbouring line, which is how far a
+cubic's handle reaches along its tangent.
+
+### How the colour is interpolated
+
+Colour is interpolated not in the plane but in the patch's own coordinates $(u, v)$. The point $\mathbf{S}(u, v)$
+gets the **bilinear** mix of the corner colours $\mathbf{c}_{00}$, $\mathbf{c}_{10}$, $\mathbf{c}_{01}$ and
+$\mathbf{c}_{11}$:
+
+$$
+\mathbf{c}(u, v) = (1-u)(1-v)\,\mathbf{c}_{00} + u(1-v)\,\mathbf{c}_{10} + (1-u)\,v\,\mathbf{c}_{01} + u\,v\,\mathbf{c}_{11} ,
+$$
+
+for each RGB channel, and for opacity in the same way. Because the weights belong to $(u, v)$ and not to positions
+on the page, bending a line bends the colour with it: moving a point drags its colour along, and a curved mesh line
+becomes a curved contour of colour. Along a shared edge both neighbouring patches mix the same two colours with the
+same weights, so the colour is continuous across the whole mesh. Its rate of change is not: it can turn at a mesh
+line, which is why lines bunched close together give a sharper transition.
+
+### Drawing, adding lines and expanding
+
+On the canvas each patch is cut into an $n \times n$ grid of small quadrilaterals by evaluating $\mathbf{S}$ at
+$u, v = 0, \tfrac1n, \dots, 1$, and each piece is filled with $\mathbf{c}$ at its centre. $n$ follows the zoom: the
+pieces are about 5 pixels across, with $2 \le n \le 32$, so the steps are too small to see. Expanding, and export to
+PDF, use $n = 8$.
+
+The Mesh tool's click first finds where it landed in patch coordinates: it samples $\mathbf{S}$ on a $17 \times 17$
+grid in every patch, takes the nearest sample, and refines $(u, v)$ by a local search with halving steps. The new row
+splits each vertical line of that patch row at $v$ by de Casteljau subdivision, which leaves the curves' shape
+unchanged, and the new column does the same at $u$. New points get the colour $\mathbf{c}(u, v)$ already painted
+there, except the clicked point, which takes the fill colour.
+
+The Center and Edge appearances measure a point's distance from the middle of the grid as
+$d = 2 \max\big(\lvert u - \tfrac12 \rvert, \lvert v - \tfrac12 \rvert\big)$, which is 0 at the centre and 1 on the
+outline, and mix the point's colour towards white by the weight $w = (1 - d)\,h$ for Center or $w = d\,h$ for Edge,
+with $h$ the Highlight as a fraction.
+
+</Background>
+
+## See also
+
+- [Gradients](/docs/guide/colour-and-look/gradients): linear, radial and freeform gradients
+- [The pen and curves](/docs/guide/drawing/pen-and-curves): anchors, handles and Bézier curves
+- [Object commands](/docs/reference/commands/object) (`object.mesh.*`, `object.expand`, `object.envelope.*`)
+- [`splinx.draw`](/docs/python/core/draw)

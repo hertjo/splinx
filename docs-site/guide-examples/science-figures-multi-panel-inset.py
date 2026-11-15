@@ -24,17 +24,17 @@ with sx.doc("science-figures-multi-panel-inset", 440, 230):
     # the zoom: the same data in a second plot, its region marked and joined to it
     x0, x1, y0, y1 = 498, 536, -0.01, 0.3
     r = (float(p.X(x0)), float(p.Y(y1)), float(p.X(x1)), float(p.Y(y0)))
-    z = sx.Plot(232, 40, 160, 100, xlim=(x0, x1), ylim=(y0, y1))
-    sx.rect(z.x0 - 30, z.y0 - 12, z.w + 44, z.h + 34, fill="#FFFFFF", stroke=None)
+    z = sx.Plot(272, 30, 140, 90, xlim=(x0, x1), ylim=(y0, y1))
     sx.rect(r[0], r[1], r[2] - r[0], r[3] - r[1], fill=None, stroke=GREY, width=0.6)
-    for (ax, ay), (bx, by) in [((r[2], r[1]), (z.x0, z.y0)), ((r[2], r[3]), (z.x0, z.y0 + z.h))]:
-        sx.line(ax, ay, bx, by, color=GREY, width=0.5, dash=[2, 1.5])
+    for (ax, ay), (bx, by) in [((r[0], r[1]), (z.x0, z.y0 + z.h)), ((r[2], r[1]), (z.x0 + z.w, z.y0 + z.h))]:
+        sx.line(ax, ay, bx, by, color=GREY, width=0.5, dash=[2, 1.5])     # drawn first: the panel covers their ends
+    sx.rect(z.x0 - 24, z.y0 - 8, z.w + 30, z.h + 48, fill="#FFFFFF", stroke=None)
     z.frame(xt=[(500, "$500$"), (510, "$510$"), (520, "$520$"), (530, "$530$")],
-            yt=[(0, "$0$"), (0.1, "$0.1$"), (0.2, "$0.2$")], grid=False, box=True)
+            yt=[(0.1, "$0.1$"), (0.2, "$0.2$")], grid=False, box=True)
     kk = k[(k > x0) & (k < x1)]
     z.dots(kk[::3], spec[(k > x0) & (k < x1)][::3], r=0.8, col="#343A40", opacity=70)
     z.line(k, lor(520.7, 3.0, 1.0), col=BLUE, w=1.0)
     z.line(k, lor(514.5, 3.4, 0.16), col=ORANGE, w=1.0)
     z.line(k, clean, col=GREEN, w=0.8, dash=[3, 1.5])
-    z.text(r"Si, $520.7$", 524, 0.26, size=6, col=BLUE)
-    z.text(r"strained, $514.5$", 512.5, 0.19, size=6, col=ORANGE, anchor="right")
+    sx.legend([("Si", BLUE, "line"), ("strained Si", ORANGE, "line"), ("sum", GREEN, "dash")], 262, 146, size=6,
+              row=True)

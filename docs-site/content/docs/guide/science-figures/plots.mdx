@@ -1,18 +1,21 @@
 ---
-title: "Plots and graphs"
-description: "Column, bar, line, area, scatter, pie and radar graphs that keep their data, function plots and axes from the Insert gallery, and publication plots from Python."
+title: "Plots and charts"
+description: "Graph objects that keep their data, and plots from figure scripts: lines with confidence bands, scatter plots with regressions, histograms and densities, broken axes, polar plots and functions with poles."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 Splinx makes plots in two ways. **Graph objects**, drawn with the graph tools, keep their data: you can change the
-numbers or the chart type later and the bars, points, axes and legend are drawn again. **Plots from Python** are
-drawn by a script from your data or a function, with round tick values and LaTeX labels, and are redrawn whenever
-the script runs. For axes or a function plot to annotate by hand, the Insert gallery has ready-made pieces.
+numbers or the chart type later and the bars, points, axes and legend are drawn again. **Plots from a figure
+script** are drawn from your data or a function with `sx.Plot`, with round tick values and LaTeX labels, and are
+redrawn whenever the script runs; they cover the plot kinds papers use, from confidence bands to polar plots.
 
 <Clip name="guide-science-figures-plots" caption="Drawing a column graph, then renaming its two series in the Graph Data box." />
 
 ## Draw a graph
+
+A graph object is drawn like a rectangle and filled with example data, which you then replace. It suits a chart
+that is edited by hand, such as a bar chart on a poster.
 
 <Steps>
 <Step>
@@ -36,7 +39,8 @@ into the **Csv:** box. The graph updates as you edit.
 
 ## Change the data or the chart type
 
-Select the graph. The task bar offers **Data…** and **Type…**; the same commands are in the menu.
+A graph keeps its data and its settings, so neither has to be decided when it is drawn. Select the graph: the task
+bar offers **Data…** and **Type…**, and the same commands are in the menu.
 
 - **Data**: <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Data…</Ui></Click> opens the Graph Data box with the current values.
 - **Type and options**: <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Type…</Ui></Click> switches between column, stacked
@@ -50,27 +54,148 @@ New graphs start in black and greys, which print well; set your colours after th
 
 ## Axes, ticks and gridlines
 
-The value axis of a graph runs between round numbers that enclose the values, in steps of 1, 2, 2.5 or 5 times a power of ten (see the Background of this module). **Type…** sets how many ticks
-it aims for and can fix the ends of the axis, for example to start at zero or to give two graphs the same range.
+The value axis of a graph runs between round numbers that enclose the values, in steps of 1, 2, 2.5 or 5 times a
+power of ten (see the Background at the end of this page). **Type…** sets how many ticks it aims for and can fix
+the ends of the axis, for example to start at zero or to give two graphs the same range.
 
 For an empty set of axes to draw on, a function plot to annotate, or a coordinate grid, use the Math pieces of the
 [Insert gallery](/docs/guide/science-figures/insert-gallery): <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="option">Axes</Ui></Click>.
 They arrive sized to the document's label size and are ordinary, editable paths and text.
 
-## Function and data plots from Python
+## Plots from a figure script
 
-Figure scripts use `sx.Plot`: a data window placed in a box of the page, with $y$ pointing up. `frame` draws the
-axes, ticks and gridlines (`"auto"` picks round tick values), and `line`, `dots`, `bars`, `area`, `heat` and
-`quiver` draw into it. Tick labels and axis names are LaTeX, so they match the equations of the figure.
+A figure script places a plot with `sx.Plot(x, y, w, h, xlim, ylim)`: a data window drawn in a box of the page, with
+$y$ pointing up. `frame` draws the axes, ticks and gridlines (`"auto"` picks round tick values), and `line`, `area`,
+`dots`, `steps`, `bars`, `heat`, `cells` and `quiver` draw into it. Tick labels and axis titles are LaTeX, so they
+match the equations of the figure. Run the examples below in the Script panel
+(<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, then
+<Click><Ui icon="play">Run</Ui></Click>).
 
-<PyExample file="science-figures-plots-2" title="A damped oscillation with its envelope" alt="A blue damped cosine between two dashed grey envelope curves, with axes labelled t and x(t)" />
+### Lines with confidence bands
 
-The plots modules add number lines, polar grids, implicit curves, colour bars, broken axes and fields drawn as
-bands and arrows.
+A mean with its uncertainty is drawn as a line over a band: `area(x, lower, upper, colour, op=…)` fills between two
+curves, and `line` draws the mean over it. A second panel shows the individual measurements behind the means, as
+jittered points with mean and standard deviation and brackets marking significant differences.
+
+<PyExample file="science-figures-plots-bands" title="Calcium responses of three groups, with a 95 % band and the cells behind them" alt="Panel a: three mean calcium traces after a stimulus, blue, orange and green, each in a pale band, the stimulus window shaded grey, a legend in a row above. Panel b: the peak response of every cell as jittered dots per group, with mean and standard deviation bars and two significance brackets" />
+
+The legend sits in a row above the plot (`row=True`), where it can never cover data. Axis titles are centred on
+their axes; the vertical one is turned with `sx.rotate`.
+
+### Scatter plots and regressions
+
+A scatter plot is `dots`; a fitted line with its confidence band is a `line` over an `area`. Logarithmic axes are
+plotted as the logarithms of the data, with ticks labelled $10^k$. A residual panel under the main one shares its
+$x$ axis, so a trend left in the residuals is easy to see.
+
+<PyExample file="science-figures-plots-regression" title="Kleiber's law: metabolic rate against body mass, on log axes" alt="Log-log scatter plot of metabolic rate against body mass for mammals in blue, birds in orange and reptiles in green, with a black fitted line and grey confidence band, the fitted power law and R squared in the lower right, and a residual panel below" />
+
+The legend inside the plot stands on `sx.backdrop`, a white plate drawn under it, which keeps the grid lines out of
+the labels; the fitted law is typeset from the fit's numbers.
+
+### Histograms and densities
+
+A histogram is `steps(edges, heights, fill=…)`: a piecewise-constant line over its bins, filled below. Normalised
+as a density, it can be overlaid with a kernel density estimate. The empirical distribution function, drawn as
+steps too, shows the same data without choosing bins.
+
+<PyExample file="science-figures-plots-distributions" title="Particle sizes from two syntheses: histograms, densities and distribution functions" alt="Panel a: two overlapping histograms in blue and orange with smooth density curves and dashed medians. Panel b: the two cumulative distribution functions as steps, with a double arrow at their largest gap and the Kolmogorov–Smirnov distance written in the corner" />
+
+### Bars with error bars and a broken axis
+
+When one or two values are far larger than the rest, a broken axis keeps the small ones readable.
+`sx.Broken(x, y, w, h, xlim, [(lo, hi), (lo, hi)])` stacks two plots with the same $x$ axis and draws break marks
+on the cut; `bars`, `lines` and `dots` draw into every part, and each value lands in the part that holds it.
+
+<PyExample file="science-figures-plots-broken-axis" title="qPCR fold changes on a broken axis" alt="Grouped blue and orange bars for five genes with error bars and replicate dots; the y axis is cut between 8 and 20 with slanted marks, so the two tall bars continue in an upper part; a dashed grey line marks no change" />
+
+### Polar plots
+
+`polar(rings, spokes, rmax, labels=True)` draws a polar grid about the data origin, with the angles written round
+it. Data are drawn as $x = r\cos\theta$, $y = r\sin\theta$; sectors (`sx.sector`) give a rose diagram of
+directional data.
+
+<PyExample file="science-figures-plots-polar" title="An antenna pattern in decibels and a direction-tuning rose" alt="Panel a: the far-field patterns of 8-element and 4-element arrays on a polar grid in decibels, the ring values in the quiet gap at 195 degrees, the main beam towards 20 degrees. Panel b: violet sectors showing a neuron's firing rate in twelve directions, largest towards 60 degrees" />
+
+### Functions with poles
+
+`sm.fplot(P, f)` from the math pack draws $y = f(x)$ sampled adaptively, densely where it bends, and cuts the graph
+at poles and jumps instead of joining $+\infty$ to $-\infty$ with a vertical line. It takes any function of numpy
+arrays, including the special functions of scipy.
+
+<PyExample file="science-figures-plots-functions" title="The gamma function and Bessel functions" alt="Panel a: the gamma function in blue with its branches between the poles at 0, −1, −2, −3 and −4 marked by dashed lines, and 1 over gamma as a dashed orange curve. Panel b: the Bessel functions J0 to J3 in four colours, with the zeros of J0 marked" />
+
+The [Mathematics and computer science](/docs/guide/science-figures/mathematics-and-computing) page shows the rest
+of the math pack.
+
+## Background
+
+<Background>
+
+### Nice tick values
+
+An axis from $0$ to $4.6$ could be ticked every $0.92$, but nobody reads such labels easily. Readers expect steps
+of one, two or five units of some power of ten. Given the range $[a, b]$ and a wanted number of intervals $n$
+(five by default), the step is chosen in three moves.
+
+1. The raw step is $r = (b - a)/n$, here $4.6/5 = 0.92$.
+2. Its order of magnitude is $m = 10^{\lfloor \log_{10} r \rfloor}$, here $10^{-1} = 0.1$, so $r = 9.2\,m$.
+3. The step is the smallest "nice" multiple of $m$ that is at least $r$:
+
+$$
+s = \min\{\,k\,m : k \in \{1, 2, 2.5, 5, 10\},\; k\,m \ge r\,\} .
+$$
+
+Here $9.2\,m$ rounds up to $10\,m = 1$. The axis then runs from $\lfloor a/s \rfloor s$ to $\lceil b/s \rceil s$,
+so it encloses the data and starts and ends on a tick: $0$ to $5$ in steps of $1$. Because $s \ge r$, the data span
+at most $n$ steps, and more than $n/2$ of them, since consecutive nice factors differ by at most a factor of $2$.
+
+The labels have as many decimals as the step needs: none for a step of $1$, $25$ or $500$, one for $0.5$ or
+$2.5$, two for $0.25$. With the step written $s = k \cdot 10^{e}$, that is $\max(0, -e)$ decimals, one more when
+$k = 2.5$.
+
+### The confidence band of a regression line
+
+For a straight-line fit $\hat y = \beta_0 + \beta_1 x$ by least squares, with design matrix $X$ (a column of ones
+and a column of $x$), the coefficients are $\hat\beta = (X^\top X)^{-1} X^\top y$ and their covariance is
+$\hat\sigma^2 (X^\top X)^{-1}$, with $\hat\sigma^2$ the residual sum of squares over $n - 2$. At a point $x_0$, with
+$g = (1, x_0)^\top$, the fitted mean has the standard error
+
+$$
+\operatorname{se}(x_0) = \hat\sigma \sqrt{g^\top (X^\top X)^{-1} g},
+$$
+
+and the band is $\hat y(x_0) \pm t_{0.975,\,n-2}\,\operatorname{se}(x_0)$. It is narrowest at the mean of the data
+and widens towards the ends, as in the regression example. On log axes the fit is a power law,
+$\log B = \beta_0 + \beta_1 \log M$, that is $B = 10^{\beta_0} M^{\beta_1}$.
+
+### Densities and distribution functions
+
+A histogram normalised as a density divides each bin's count by $n$ times the bin width, so its area is $1$. A
+Gaussian kernel density estimate replaces each sample $x_i$ by a narrow normal curve and averages them,
+
+$$
+\hat f(x) = \frac{1}{n h} \sum_{i=1}^{n} \varphi\!\left(\frac{x - x_i}{h}\right),
+$$
+
+with $\varphi$ the standard normal density and $h$ the bandwidth (by Scott's rule, proportional to $n^{-1/5}$). The
+empirical distribution function $\hat F(x)$ is the fraction of samples at most $x$, and the Kolmogorov–Smirnov
+statistic of two samples is the largest vertical gap between their functions, $D = \sup_x |\hat F_1(x) - \hat F_2(x)|$.
+
+### Adaptive sampling and poles
+
+`sm.fplot` starts from $96$ even samples and halves every interval whose midpoint lies more than $0.25$ pt (on the
+page) off the chord between its ends, up to twelve times. Straight stretches keep few points and tight bends get
+many. A step between neighbouring samples taller than a third of the plot is inspected with ten more samples: if one
+of the small steps carries at least $90\%$ of the total change, the graph has a pole or a jump there and is cut, so
+$\Gamma(x)$ is drawn as separate branches between its poles.
+
+</Background>
 
 ## See also
 
 - Command reference: [graph](/docs/reference/commands/graph) and [insert](/docs/reference/commands/insert).
-- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.Plot`), [`splinx.plot.charts`](/docs/python/plots/plot-charts)
-  (tick values, colour bars, broken axes), [`splinx.plot.axes`](/docs/python/plots/plot-axes) and
-  [`splinx.plot.fields`](/docs/python/plots/plot-fields).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.Plot`, `sx.legend`), [`splinx.plot.charts`](/docs/python/plots/plot-charts)
+  (tick values, colour bars, broken axes), [`splinx.plot.axes`](/docs/python/plots/plot-axes) (polar grids, number
+  lines, implicit curves) and [`splinx.math.calculus`](/docs/python/math/math-calculus) (`sm.fplot`).
+- [Multi-panel figures and insets](/docs/guide/science-figures/multi-panel) to combine plots into one figure.

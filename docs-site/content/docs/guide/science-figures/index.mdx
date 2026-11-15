@@ -1,99 +1,101 @@
 ---
 title: "Science figures"
-description: "Plots, diagrams, legends, scale bars, templates and ready-made pieces for papers, posters and talks."
+description: "Plots, maps and fields, multi-panel figures, annotations and equations, diagrams, and figures for physics, chemistry, proteins, mathematics and computer science."
 icon: dt-chart
 ---
 
-The pieces a scientific figure is made of: labels, arrows, braces, scale bars and legends from the Insert gallery;
-complete figures to start from, in a consistent colour look; graphs that keep their data and plots drawn from
-code; and diagrams whose connectors stay attached and lay themselves out. The **Background** at the end explains
-how tick values are chosen, how diagrams are laid out and how connectors find their way around boxes.
+A scientific figure in Splinx is built from the same parts a journal figure is made of: plots with round tick
+values and LaTeX labels, colour maps and fields, panels lettered (a), (b), (c), annotations that point at the data,
+equations typeset by LaTeX, and diagrams whose connectors stay attached. Each part can be drawn by hand in the
+app, inserted from the gallery, or drawn by a figure script in the Script panel, so a figure can be rebuilt from
+new data at any time. This module shows every part with a worked example in the style of a paper figure.
 
-<Shot name="guide-science-figures-templates-and-looks" alt="The results-plot template opened in the Nature look: three accuracy curves with bands, a legend and a +10.3 gain label" />
+<Shot name="guide/science-figures-multi-panel" alt="A four-panel figure of a simulated neuron: a spike raster, the firing rate over time, the distribution of intervals between spikes, and the firing rate against input current with a fitted curve" />
 
 ## In this section
 
+The pages run from starting points (templates and ready-made pieces) through plots, maps and whole figures to
+diagrams and the figures of particular fields. The last page explains how to check a figure for clashing labels
+without looking at it.
+
 <Cards>
+  <Card title="Templates and looks" href="/docs/guide/science-figures/templates-and-looks">Figures to start from, colour looks, light and dark versions of one figure</Card>
   <Card title="The Insert gallery" href="/docs/guide/science-figures/insert-gallery">Ready-made labels, arrows, braces, scale bars, legends and diagrams</Card>
-  <Card title="Templates and looks" href="/docs/guide/science-figures/templates-and-looks">Results plots, two panels, pipelines, networks, posters, slides</Card>
-  <Card title="Plots and graphs" href="/docs/guide/science-figures/plots">Function plots and data plots</Card>
-  <Card title="Diagrams and connectors" href="/docs/guide/science-figures/diagrams">Boxes, flows, decisions, trees, networks</Card>
+  <Card title="Plots and charts" href="/docs/guide/science-figures/plots">Graph objects, error bands, regressions, distributions, broken axes, polar plots, functions with poles</Card>
+  <Card title="Maps, fields and surfaces" href="/docs/guide/science-figures/fields-and-surfaces">Heat maps, filled contours, colour bars, vector fields, phase portraits, 3D surfaces</Card>
+  <Card title="Multi-panel figures and insets" href="/docs/guide/science-figures/multi-panel">Panel grids with labels, shared axes, zoomed insets</Card>
+  <Card title="Annotations and equations" href="/docs/guide/science-figures/annotations-and-equations">Arrows, braces, highlights, LaTeX equations linked to the picture, tables</Card>
+  <Card title="Diagrams and connectors" href="/docs/guide/science-figures/diagrams">Flows, network architectures, automatic and declarative layouts</Card>
+  <Card title="Physics" href="/docs/guide/science-figures/physics">Band structures, Feynman diagrams, field lines, simulations</Card>
+  <Card title="Chemistry and proteins" href="/docs/guide/science-figures/chemistry-and-proteins">Reaction mechanisms, molecules, protein cartoons and contact maps</Card>
+  <Card title="Mathematics and computer science" href="/docs/guide/science-figures/mathematics-and-computing">The math pack, geometry, commutative diagrams, complex functions, graphs and code</Card>
+  <Card title="Checking a figure" href="/docs/guide/science-figures/checking-a-figure">Overlapping labels, text off the page and lines through labels, found from the script</Card>
 </Cards>
+
+## Two ways to make a figure
+
+Every page shows both routes where both exist. Drawing in the app suits a figure you arrange by eye; a figure
+script suits a figure that follows data, has many similar parts, or must be redrawn when the numbers change.
+
+- **In the app**: draw with the tools, insert pieces from the Insert gallery, start from a template, and edit
+  everything as ordinary artwork.
+- **From a script**: open the Script panel with
+  <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, paste one of the
+  examples of this module, and run it with <Click><Ui icon="play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>). The figure
+  appears in a document of its own, and each later run redraws it in place.
+  <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Show Source Line</Ui></Click> (<Kbd>⌥⌘L</Kbd>)
+  then shows the script line that drew a selected shape.
+
+The examples use the Python package that comes with Splinx (`from splinx import draw as sx`) together with numpy
+and, where they fit data, scipy. They are run each time this guide is built, so every picture on these pages is
+exactly what its script draws.
+
+## A consistent figure style
+
+The examples of this module share one set of conventions, which make figures from different scripts look like one
+paper's figures. Following them in your own scripts keeps a set of figures consistent.
+
+- One palette across all panels: blue, orange, green and violet for data series, greys for references and grids.
+- Units in brackets in every axis title, with symbols in LaTeX: $\Delta F/F_0$ (%), Raman shift
+  ($\mathrm{cm}^{-1}$).
+- Legends outside the data, in a row above the plot, or on a white plate where they must sit inside it.
+- Panel letters in bold, all at the same offset from their plot.
 
 ## Background
 
 <Background>
 
-### Nice tick values
+### Label sizes that follow the canvas
 
-An axis from $0$ to $4.6$ could be ticked every $0.92$, but nobody reads such labels easily. Readers expect steps
-of one, two or five units of some power of ten. Given the range $[a, b]$ and a wanted number of intervals $n$
-(five by default), the step is chosen in three moves.
-
-1. The raw step is $r = (b - a)/n$, here $4.6/5 = 0.92$.
-2. Its order of magnitude is $m = 10^{\lfloor \log_{10} r \rfloor}$, here $10^{-1} = 0.1$, so $r = 9.2\,m$.
-3. The step is the smallest "nice" multiple of $m$ that is at least $r$:
+A paper figure is printed at about its own size; a slide or a video frame is not. Unless a size is given, axis
+numbers, axis titles and legend labels are drawn at a size that grows with the canvas. With $s$ the shorter side of
+the canvas in points, the type scale is
 
 $$
-s = \min\{\,k\,m : k \in \{1, 2, 2.5, 5, 10\},\; k\,m \ge r\,\} .
+k = \max\!\left(1,\ \frac{s}{300\ \text{pt}}\right),
 $$
 
-Here $9.2\,m$ rounds up to $10\,m = 1$. The axis then runs from $\lfloor a/s \rfloor s$ to $\lceil b/s \rceil s$,
-so it encloses the data and starts and ends on a tick: $0$ to $5$ in steps of $1$. Because $s \ge r$, the data span at
-most $n$ steps, and more than $n/2$ of them, since consecutive nice factors differ by at most a factor of $2$. The label precision follows from the step: one decimal for $s = 0.5$, two for $s = 0.25$.
+and a label of base size $b$ is drawn at $k\,b$; the axis numbers' base is $6.5$ pt. A figure up to $300$ pt on its
+short side (a journal column is about $240$ pt wide) keeps the base sizes, and a $960 \times 540$ video frame draws
+them $1.8$ times larger, so they read the same at the size the frame is shown. Sizes given explicitly are kept.
 
-### Laying out trees and layered graphs
+### Colour maps
 
-A **tree** layout places each node above its children. Working from the leaves up, a subtree is as wide as its
-children placed side by side with a gap $g$ between them (or as wide as its root, if that is wider):
-
-$$
-W(v) = \max\Big(w_v,\; \sum_{c \in \mathrm{children}(v)} W(c) + g\,(k_v - 1)\Big),
-$$
-
-where $w_v$ is the node's own width and $k_v$ its number of children. Each node is then centred over the span of
-its children, and each level sits one layer gap below the last.
-
-A **layered** layout (Sugiyama's method) handles any directed graph, such as a pipeline with branches and merges.
-
-1. **Remove cycles.** Edges that close a cycle are reversed for the layout, found by a depth-first search.
-2. **Assign layers.** Each node's layer is the length of the longest path into it, so every edge points down.
-   An edge that spans several layers gets an invisible point in each layer it crosses.
-3. **Order each layer** to reduce crossings: each node moves to the **barycentre**, the mean position of its
-   neighbours in the adjacent layer,
+A colour map turns a value into a colour. It is given by stops $(t_i, c_i)$: positions $t_i \in [0, 1]$, each with
+a colour. A value $v$ in the range $[\ell, h]$ is first scaled and clipped,
 
 $$
-\beta(v) = \frac{1}{|N(v)|} \sum_{u \in N(v)} \operatorname{pos}(u),
+t = \min\!\left(1,\ \max\!\left(0,\ \frac{v - \ell}{h - \ell}\right)\right),
 $$
 
-   sweeping down and up the layers sixteen times and keeping the order with the fewest crossings.
-4. **Place nodes horizontally** as close to the mean of their neighbours as the gaps allow. With $o_i$ the least
-   offset of node $i$ from the first node of its layer, the free coordinates $x_i - o_i$ must not decrease from left
-   to right. The least-squares fit of those coordinates to the wanted positions under that ordering constraint is
-   an isotonic regression, solved exactly by pooling adjacent violators: whenever two neighbours would be out of
-   order, they are merged into one block placed at their mean.
-
-Links to the invisible points of long edges weigh more, so a long edge runs nearly straight. The whole layout
-keeps the top-left corner of the selection fixed.
-
-### Routing connectors around boxes
-
-An elbow connector consists of horizontal and vertical segments. It leaves its start box square to the chosen side
-for a short stub, and enters the end box the same way. Between the two stubs it must avoid every other box,
-padded by a margin. The candidate turning points are the grid formed by the padded boxes' edges and the stubs:
-with $n$ obstacles there are $(2n + 2)^2$ grid points.
-
-The route is the cheapest path on that grid found by the A* search. A state is a grid point together with the
-direction it was reached in, so turning can be charged for. The cost of a path is its length plus a fixed cost per
-bend,
-
-$$
-C = \sum_{\text{segments}} \ell_i + n_{\text{bends}} \cdot 0.15\,(d + 40)\ \text{pt},
-$$
-
-where $d$ is the distance between the stubs; the search is guided by the Manhattan distance to the goal, which
-never overestimates the remaining length, so the first route found is optimal. Charging for bends makes the
-connector prefer one clean sweep around an obstacle to a staircase of small steps. When nothing is in the way the
-result is the plain elbow, out from each side and across at half way.
+and its colour is interpolated linearly, channel by channel, between the two stops on either side of $t$. The heat
+maps, filled contours, colour bars and 3D surfaces of this module all use the same rule, so a colour bar always
+matches the picture it explains.
 
 </Background>
+
+## See also
+
+- [Python reference](/docs/python) for every function the examples use.
+- [Equations and LaTeX](/docs/guide/text/equations) for equations drawn in the app.
+- [Scripted animation](/docs/guide/animation/scripted-animation) to animate a figure script.

@@ -4,6 +4,7 @@
     "fill-and-stroke",
     "swatches-and-themes",
     "gradients",
+    "gradient-mesh",
     "transparency-and-effects"
   ],
   "icon": "sx-gradient"

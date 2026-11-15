@@ -12,7 +12,9 @@ export function Background({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    setTopics([...el.querySelectorAll('.sx-bg-body > h3')].map((h) => h.textContent ?? '').filter(Boolean));
+    // a heading's own text is its anchor link; the copy-link button next to it carries a hidden label
+    const title = (h: Element) => (h.querySelector(':scope > a') ?? h).textContent?.trim() ?? '';
+    setTopics([...el.querySelectorAll('.sx-bg-body > h3')].map(title).filter(Boolean));
     const openFor = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
       if (!id) return;

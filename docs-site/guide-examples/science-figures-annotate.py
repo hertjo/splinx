@@ -29,8 +29,8 @@ with sx.doc("science-figures-annotate", 440, 290):
     lvl = Amax / np.sqrt(2)
     p.line([half[0], half[-1]], [lvl, lvl], col=VIOLET, w=0.8, dash=[3, 1.5])
     width_box = (float(p.X(half[0])), float(p.Y(lvl)) - 1, float(p.X(half[-1])), float(p.Y(lvl)) + 1)
-    sx.brace(width_box, "top", r"$\Delta\omega = \gamma$", size=7, color=VIOLET)
-    p.text(r"$A_\mathrm{max}/\sqrt{2}$", 0.62, lvl, size=6.5, col=VIOLET, dy=2.5, bg="#FFFFFF")
+    sx.brace(width_box, "bottom", r"$\Delta\omega = \gamma$", size=7, color=VIOLET)
+    p.text(r"$A_\mathrm{max}/\sqrt{2}$", half[0] - 0.02, lvl, size=6.5, col=VIOLET, anchor="right", dy=-3)
 
     # the phase lag below, sharing the frequency axis; the point where it crosses 90° is circled
     q = sx.Plot(52, 214, 340, 56, xlim=(0.4, 1.6), ylim=(0, 180))
@@ -39,4 +39,4 @@ with sx.doc("science-figures-annotate", 440, 290):
     sx.surround((float(q.X(1)) - 4, float(q.Y(90)) - 4, float(q.X(1)) + 4, float(q.Y(90)) + 4), pad=1,
                 color=ORANGE, width=0.8, radius=4)
     q.text(r"in quadrature at $\omega_0$", 1.04, 70, size=6.5, col=ORANGE)
-    sx.tex(r"$Q = \omega_0/\gamma = 8.3$", 384, 22, 7.5, anchor="right")
+    p.text(r"$Q = \omega_0/\gamma = 8.3$", 0.45, 8.4, size=7.5, bg="#FFFFFF")

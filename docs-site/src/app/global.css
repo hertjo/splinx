@@ -122,7 +122,7 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-planned-body ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
 .sx-planned-body li { margin: 0.2rem 0; }
 
-.sx-kbd { display: inline-block; min-width: 1.5em; padding: 0.05em 0.42em; border: 1px solid var(--sx-line); border-bottom-width: 2px; border-radius: 6px; background: var(--sx-card); font-size: 0.8em; line-height: 1.5; text-align: center; color: var(--sx-ink); }
+.sx-kbd { display: inline-block; min-width: 1.4em; padding: 0 0.38em; border: 1px solid var(--sx-line); border-radius: 5px; background: color-mix(in srgb, var(--sx-soft) 60%, transparent); font-family: var(--sx-mono); font-size: 0.78em; font-weight: 500; line-height: 1.6; text-align: center; color: var(--sx-ink); vertical-align: 0.08em; white-space: nowrap; }
 
 /* The app's icons: ink outline, sky fill, as in the app. */
 .sx-icon { display: inline-flex; flex: none; color: var(--sx-ink); }
@@ -130,23 +130,30 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-icon [data-layer='fill'] { color: var(--sx-sky); }
 .sx-icon [data-layer='line'] { color: var(--sx-ink); }
 
-/* Click paths: each step looks like the control it names. */
-.sx-click { display: inline-flex; flex-wrap: wrap; align-items: center; row-gap: 0.4rem; vertical-align: middle; }
-.sx-click-step { display: inline-flex; align-items: center; }
-.sx-click-sep { margin: 0 0.4rem; color: var(--sx-dim); font-size: 1.05em; }
-.sx-ui { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.12rem 0.55rem; border-radius: 7px; border: 1px solid var(--sx-line);
-  background: var(--sx-card); color: var(--sx-ink); font-size: 0.86em; font-weight: 500; line-height: 1.55; white-space: nowrap; vertical-align: middle;
-  box-shadow: 0 1px 0 rgb(22 20 60 / 0.04); }
-.sx-ui-menu { background: transparent; border-color: transparent; padding-inline: 0.2rem; font-weight: 600; }
-.sx-ui-tab { border-color: transparent; border-radius: 0; background: transparent; padding-inline: 0.15rem; box-shadow: inset 0 -2px 0 var(--sx-accent); font-weight: 600; }
-.sx-ui-panel { background: var(--sx-paper); }
-.sx-ui-tool { padding: 0.18rem 0.42rem; background: var(--sx-soft); border-color: transparent; }
-.sx-ui-option { background: var(--sx-soft); border-color: color-mix(in srgb, var(--sx-accent) 35%, transparent); color: var(--sx-accent-strong); }
-.sx-ui-field { background: var(--sx-paper); font-family: var(--sx-mono); font-weight: 400; }
-.sx-ui-key { font-family: var(--sx-mono); font-weight: 400; border-bottom-width: 2px; padding-inline: 0.42rem; }
-.sx-ui-canvas { border-style: dashed; background: transparent; font-weight: 400; color: var(--sx-dim); }
-.sx-ui-accent { color: var(--sx-accent-strong); }
 
 /* Results in the reference: the drawing alone, at a modest size. */
 .sx-media-small { margin: 1rem 0; }
 .sx-media-small img { width: auto; max-width: min(100%, 420px); max-height: 280px; box-shadow: none; background: #fff; }
+
+/* figures inside a Background: numbered, captioned, quiet */
+.sx-bg-body { counter-reset: sx-fig; }
+.sx-fig { counter-increment: sx-fig; margin: 1.6rem auto 1.8rem; max-width: 40rem; }
+.sx-fig-frame { padding: 0.9rem; border-radius: 10px; background: #fff; border: 1px solid var(--sx-line); }
+.sx-fig-frame img, .sx-fig-frame video { display: block; width: 100%; height: auto; margin: 0 auto; }
+.sx-fig figcaption { margin-top: 0.6rem; padding: 0 0.25rem; font-family: var(--sx-serif); font-size: 0.93rem; line-height: 1.55; color: var(--sx-dim); }
+.sx-fig figcaption::before { content: "Figure " counter(sx-fig) ". "; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--sx-accent-strong); margin-right: 0.3rem; }
+@media (min-width: 1100px) {
+  .sx-fig-side { float: right; clear: right; width: 15.5rem; margin: 0.3rem 0 1rem 1.6rem; }
+  .sx-bg-body h3 { clear: both; }
+}
+
+/* click paths: one bold run of labels with light chevrons, the app's icon before a label that has one */
+.sx-click { font-weight: 600; color: var(--sx-ink); }
+.sx-click-step { white-space: nowrap; }
+.sx-click-sep { margin: 0 0.32em; font-weight: 400; color: var(--sx-dim); }
+.sx-ui { white-space: nowrap; }
+.sx-ui > .sx-icon { display: inline-block; width: 1em !important; height: 1em !important; margin-right: 0.28em; vertical-align: -0.12em; color: var(--sx-accent-strong); }
+.sx-ui-canvas { font-weight: 400; font-style: italic; }
+.sx-ui-key { font-weight: 500; }
+.prose kbd.sx-kbd, kbd.sx-kbd { box-shadow: none; border: 1px solid var(--sx-line); border-bottom-width: 1px; color: var(--sx-ink); }

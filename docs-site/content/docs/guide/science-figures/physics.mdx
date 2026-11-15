@@ -1,0 +1,111 @@
+---
+title: "Physics"
+description: "Band structures with a density of states, Feynman diagrams, field lines and equipotentials of charges, and simulations whose statistics are plotted against theory."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Physics figures combine plots with drawings that follow conventions of their own: band structures along a path
+through the Brillouin zone, Feynman diagrams with their line types, field lines that start and end on charges. This
+page builds one of each from a figure script, using the plotting functions of the earlier pages, the drawing
+functions of the core package, and the simulations of the physics pack.
+
+To run an example, open the Script panel with
+<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, paste it, and click
+<Click><Ui icon="play">Run</Ui></Click>.
+
+## Band structures
+
+A band structure plots energy against the wave vector along a path between the high-symmetry points of the
+Brillouin zone, with the density of states beside it on the same energy axis. Both are ordinary plots: the path's
+corners become the $x$ ticks (labelled $\Gamma$, $K$, $M$ in LaTeX) with grid lines through them, and the density
+of states is a plot turned on its side, filled with `sx.poly`.
+
+<PyExample file="science-figures-physics-bands" title="Graphene in the tight-binding model, with its density of states" alt="Left: the pi band in blue and the pi star band in orange along the path Gamma, K, M, Gamma, touching at the Dirac point at K on the dashed Fermi level. Right: the density of states as a grey filled curve, zero at the Fermi level and peaking at the van Hove singularities" />
+
+## Feynman diagrams
+
+A Feynman diagram is drawn from three kinds of line: fermions as straight lines with an arrow at the middle, photons
+as waves and gluons as curls. Each is a short function of its end points built on `sx.poly` and `sx.arrow`, so a
+diagram is written as its vertices and the lines between them, with LaTeX labels for the particles.
+
+<PyExample file="science-figures-physics-feynman" title="Electron–positron annihilation, Compton scattering and gluon exchange" alt="Three Feynman diagrams: a, an electron and positron meeting at a vertex, an orange wavy virtual photon, and a muon pair leaving; b, an electron line with an incoming and an outgoing orange wavy photon at two vertices; c, a quark and an antiquark exchanging a green curly gluon between two vertices" />
+
+The photon is a sine wave along the line, and the gluon a prolate cycloid, a circle rolled along the line with
+the pen outside its rim, which draws the loops.
+
+## Field lines and equipotentials
+
+The field of point charges is the sum of their Coulomb fields. Evenly spaced stream lines of the field
+(`P.streamlines`) are its field lines, and level curves of the potential (`P.implicit`) are the equipotentials,
+which cross the field lines at right angles.
+
+<PyExample file="science-figures-physics-field" title="The field of a charge +2q and a charge −q" alt="Grey field lines leaving a red charge plus 2q and partly ending on a blue charge minus q, dashed red and blue equipotentials around them, the violet zero equipotential a circle around the negative charge, and the null point where the field vanishes marked to the right" />
+
+## Simulations against theory
+
+The physics pack simulates gases, particles, gravitating bodies, pendulums, cloth, flocks and fluids, and keeps every frame, so a
+figure can show a moment of a simulation and plot its statistics. `sx.Gas` is a gas of hard discs colliding
+elastically: started with every disc at the same speed, its speeds relax to the Maxwell–Boltzmann distribution.
+
+<PyExample file="science-figures-physics-gas" title="A two-dimensional gas relaxing to the Maxwell–Boltzmann distribution" alt="Left: 300 discs in a box coloured from blue for slow to orange for fast, with a colour bar of speed. Right: a histogram of their speeds over the last three seconds with the two-dimensional Maxwell–Boltzmann density as an orange curve over it, and a dashed line at the speed every disc starts with" />
+
+## Background
+
+<Background>
+
+### The tight-binding bands of graphene
+
+Graphene's carbon atoms form a honeycomb of two sublattices. Each atom has three neighbours, at the vectors
+$\delta_j$ of length $a$ (the bond length). Keeping only the hopping $t$ between neighbours, the Bloch Hamiltonian
+for one $p_z$ orbital per atom is
+
+$$
+H(\mathbf k) = \begin{pmatrix} 0 & -t f(\mathbf k) \\ -t f(\mathbf k)^* & 0 \end{pmatrix},
+\qquad
+f(\mathbf k) = 1 + e^{i \mathbf k \cdot \mathbf a_1} + e^{i \mathbf k \cdot \mathbf a_2},
+$$
+
+with $\mathbf a_{1,2} = a\,(3/2, \pm\sqrt 3/2)$ the lattice vectors. Its eigenvalues are $E = \pm t\,|f(\mathbf k)|$:
+the $\pi$ band below and the $\pi^*$ band above. At the corners $K$ of the Brillouin zone $f = 0$, so the bands
+touch, and near $K$ they are cones, $E \approx \pm \tfrac{3}{2} t a\,|\mathbf q|$ for $\mathbf k = K + \mathbf q$:
+the Dirac point. A hopping $t'$ to second neighbours adds $-t'|f|^2$ (up to a constant), which makes the bands
+asymmetric. The density of states is the histogram of $E(\mathbf k)$ over the whole zone; it vanishes linearly at
+the Dirac point and diverges logarithmically at $M$, where $\nabla_{\mathbf k} E = 0$: the van Hove singularities.
+
+### Fields of point charges
+
+Charges $q_i$ at $\mathbf r_i$ give the potential and field, in units where $1/4\pi\varepsilon_0 = 1$,
+
+$$
+V(\mathbf r) = \sum_i \frac{q_i}{|\mathbf r - \mathbf r_i|},
+\qquad
+\mathbf E(\mathbf r) = -\nabla V = \sum_i q_i \frac{\mathbf r - \mathbf r_i}{|\mathbf r - \mathbf r_i|^3}.
+$$
+
+For $+2q$ at $x = -1$ and $-q$ at $x = +1$, the field vanishes on the axis beyond the negative charge where
+$2/(x + 1)^2 = 1/(x - 1)^2$, that is at $x = (\sqrt 2 + 1)/(\sqrt 2 - 1) \approx 5.83$. The zero equipotential,
+where $2/r_+ = 1/r_-$, is the set of points twice as far from the positive charge as from the negative one: a
+circle of Apollonius around the negative charge.
+
+### Speeds in a two-dimensional gas
+
+In equilibrium each velocity component of a particle of mass $m$ is normally distributed with variance $a = kT/m$.
+In two dimensions the speed $v = |\mathbf v|$ then has the density
+
+$$
+p(v) = \frac{v}{a}\, e^{-v^2/2a},
+$$
+
+a Rayleigh distribution, with mean $\sqrt{\pi a/2}$ and peak at $\sqrt a$. Elastic collisions keep the total
+kinetic energy, so $a$ follows from the mean square speed, $a = \langle v^2 \rangle / 2$, and the curve in the
+example has no free parameter.
+
+</Background>
+
+## See also
+
+- Python: [`splinx.physics.sim`](/docs/python/physics/physics-sim) (gases, particles, gravitating bodies, cloth, fluids) and
+  [`splinx.physics.flows`](/docs/python/physics/physics-flows) (vector fields and stream lines).
+- [Maps, fields and surfaces](/docs/guide/science-figures/fields-and-surfaces) for vector fields and phase portraits.
+- [Explainer videos](/docs/guide/explainer-video) to turn a figure into an animation with narration.
