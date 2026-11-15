@@ -211,3 +211,10 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-lightbox-close:hover { background: rgb(255 255 255 / 0.22); }
 @keyframes sx-lb-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sx-lightbox { animation: none; } }
+
+/* voice samples: a name and a player per row */
+.sx-voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.6rem 1.2rem; margin: 1.2rem 0 1.6rem; }
+.sx-voice { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.85rem; border: 1px solid var(--sx-line); border-radius: 10px; background: var(--sx-paper); }
+.sx-voice-name { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.9rem; }
+.sx-voice-name span { color: var(--sx-dim); }
+.sx-voice audio { width: 100%; height: 32px; }

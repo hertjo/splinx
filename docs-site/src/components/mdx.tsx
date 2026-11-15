@@ -9,6 +9,7 @@ import { Clip, Hero, Shot } from './media';
 import { Example, Kbd, Planned } from './blocks';
 import { Background } from './background';
 import { Figure } from './figure';
+import { VoiceSamples } from './voices';
 import { Gallery, Path, Paths, Tile } from './gallery';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -24,6 +25,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Example,
     Background,
     Figure,
+    VoiceSamples,
     Gallery,
     Tile,
     Paths,
