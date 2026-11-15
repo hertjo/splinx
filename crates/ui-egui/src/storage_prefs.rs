@@ -168,38 +168,42 @@ pub fn show(ui: &mut egui::Ui, _d: &mut Dialog) {
     let mut clicked = None;
     let mut confirmed = None;
     let mut cancelled = false;
-    egui::Grid::new("sx-storage-grid").num_columns(3).spacing([12.0, 6.0]).show(ui, |ui| {
-        for (i, item) in items.iter().enumerate() {
-            ui.vertical(|ui| {
-                ui.label(egui::RichText::new(tl!(item.label)).color(t.text));
-                ui.label(egui::RichText::new(item.path.display().to_string()).color(t.text_dim).size(10.5));
+    // Name and folder take what the size and Clear leave; a long folder is cut short (hover shows it).
+    let home = home_dir();
+    for (i, item) in items.iter().enumerate() {
+        ui.horizontal(|ui| {
+            let w = (ui.available_width() - 170.0).max(140.0);
+            ui.allocate_ui_with_layout(egui::vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(w);
+                ui.add(egui::Label::new(egui::RichText::new(tl!(item.label)).color(t.text)).truncate());
+                let path = shown_path(&item.path, home.as_deref());
+                ui.add(egui::Label::new(egui::RichText::new(path).color(t.text_dim).size(10.5)).truncate());
             });
             let size = match sizes.get(i).copied().flatten() {
                 _ if clearing == Some(item.id) => tl!("Clearing…").to_string(),
                 Some(n) => storage::human_size(n),
                 None => tl!("Calculating…").to_string(),
             };
-            ui.label(egui::RichText::new(size).color(t.text));
+            ui.add_sized([96.0, 20.0], egui::Label::new(egui::RichText::new(size).color(t.text)).truncate());
             let empty = sizes.get(i).copied().flatten() == Some(0);
             let enabled = clearing.is_none() && !empty && sizes.get(i).copied().flatten().is_some();
             if ui.add_enabled(enabled, egui::Button::new(tl!("Clear"))).clicked() {
                 clicked = Some(item.id);
             }
-            ui.end_row();
-            if confirm == Some(item.id) {
-                ui.label(egui::RichText::new(confirm_text(item.id)).color(t.text_strong).size(11.0));
-                ui.horizontal(|ui| {
-                    if widgets::primary_button(ui, tl!("Delete")).clicked() {
-                        confirmed = Some(item.id);
-                    }
-                    if widgets::secondary_button(ui, tl!("Cancel")).clicked() {
-                        cancelled = true;
-                    }
-                });
-                ui.end_row();
-            }
+        });
+        if confirm == Some(item.id) {
+            ui.add(egui::Label::new(egui::RichText::new(confirm_text(item.id)).color(t.text_strong).size(11.0)).wrap());
+            ui.horizontal(|ui| {
+                if widgets::primary_button(ui, tl!("Delete")).clicked() {
+                    confirmed = Some(item.id);
+                }
+                if widgets::secondary_button(ui, tl!("Cancel")).clicked() {
+                    cancelled = true;
+                }
+            });
         }
-    });
+        ui.add_space(6.0);
+    }
     let total: u64 = sizes.iter().flatten().sum();
     ui.add_space(6.0);
     let note = if scanning { tl!("Calculating…").to_string() } else { format!("{} {}", tl!("Total:"), storage::human_size(total)) };
@@ -215,6 +219,20 @@ pub fn show(ui: &mut egui::Ui, _d: &mut Dialog) {
     }
     if cancelled {
         lock(&p).confirm = None;
+    }
+}
+
+/// The home folder (`HOME`, else `USERPROFILE`).
+fn home_dir() -> Option<std::path::PathBuf> {
+    ["HOME", "USERPROFILE"].iter().filter_map(std::env::var_os).find(|v| !v.is_empty()).map(std::path::PathBuf::from)
+}
+
+/// `path` for display, the home folder written as `~`.
+fn shown_path(path: &std::path::Path, home: Option<&std::path::Path>) -> String {
+    match home.and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
+        None => path.display().to_string(),
     }
 }
 
@@ -270,6 +288,42 @@ mod tests {
         std::fs::write(d.join("venv/pyvenv.cfg"), "home = /x\n").unwrap();
         std::fs::write(d.join("venv/bin/python3"), vec![b'p'; 2048]).unwrap();
         d
+    }
+
+    #[test]
+    fn paths_show_the_home_folder_as_a_tilde() {
+        let home = std::path::Path::new("/Users/ada");
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(shown_path(&home.join("Library/Caches/Splinx/tex"), Some(home)), format!("~{sep}Library/Caches/Splinx/tex"));
+        assert_eq!(shown_path(home, Some(home)), "~");
+        assert_eq!(shown_path(std::path::Path::new("/Users/adam/x"), Some(home)), "/Users/adam/x");
+        assert_eq!(shown_path(std::path::Path::new("/opt/x"), None), "/opt/x");
+    }
+
+    /// Each name stays on one line, whatever the folder's length (the layout used to squash the
+    /// name column to a few letters per line).
+    #[test]
+    fn names_keep_one_line_beside_long_folders() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let long = PathBuf::from("/a-very/long/folder/that/keeps/going/and/going/and/going/and/going/and/going/and/going/tex");
+        set_source(&ctx, move || vec![Item { id: "tex", label: "LaTeX cache", path: long.clone(), confirm: false }]);
+        let mut dialog = Dialog { kind: "preferences".into(), fields: Default::default() };
+        until(&ctx, &mut dialog, |s| s.iter().any(|t| t.starts_with("Total:")));
+        fn rows(s: &egui::Shape, label: &str, out: &mut Vec<usize>) {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == label => out.push(t.galley.rows.len()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| rows(s, label, out)),
+                _ => {}
+            }
+        }
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| show(ui, &mut dialog));
+        });
+        out.textures_delta.clear();
+        let mut found = vec![];
+        out.shapes.iter().for_each(|c| rows(&c.shape, "LaTeX cache", &mut found));
+        assert_eq!(found, vec![1], "the name on one line");
     }
 
     #[test]
