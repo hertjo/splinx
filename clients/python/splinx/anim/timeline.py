@@ -1956,13 +1956,15 @@ class Sequence:
         """Play a narration clip while the animations in the ``with`` block run, then wait until it has finished.
 
         The audio file ``path`` plays from now, and the sequence waits for its end (no wait when the animations
-        outlast it). ``text`` is what it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer's voice says ``text`` (a
-        draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as :func:`narrator`).
+        outlast it). ``text`` is what it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer says
+        ``text``, offline: the neural voice when ``splinx[voice]`` is installed, else the system's (a narration in its
+        own right, or a draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as
+        :func:`narrator`).
         Yields the clip's length in seconds, to time the block's animations by::
 
             with seq.voiceover("vo/01-intro.m4a", "A circle and its radius.") as d:
                 seq.play(sx.Create(circle), duration=d / 2)
-            with seq.voiceover(text="Its area grows with the square of the radius."):   # the system's voice for now
+            with seq.voiceover(text="Its area grows with the square of the radius."):   # the computer's voice for now
                 seq.play(sx.Write(area))
         """
         if path is None:
@@ -2446,16 +2448,16 @@ def voiceover(path: str | None = None, text: str | None = None, volume: float = 
     return _DEFAULT.voiceover(path, text, volume, voice, rate)
 
 
-def narrator(voice: str | None = None, rate: float | None = None):
-    """Set the computer's voice for ``sx.voiceover(text=…)`` drafts from now on (see :mod:`splinx.anim.speech`)."""
+def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):
+    """Set the voice, rate and engine of ``sx.voiceover(text=…)`` narration from now on (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    speech.narrator(voice, rate)
+    speech.narrator(voice, rate, engine)
 
 
-def speak(text: str, voice: str | None = None, rate: float | None = None) -> str:
-    """Return an audio file of ``text`` in the computer's voice, cached (see :mod:`splinx.anim.speech`)."""
+def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str:
+    """Return an audio file of ``text`` spoken by the computer, offline and cached (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    return speech.speak(text, voice, rate)
+    return speech.speak(text, voice, rate, engine)
 
 
 _DRAWING = [0]  # > 0 while a moment of a sequence is being drawn
