@@ -7,7 +7,8 @@
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
 //! `{"move": "Label"}` or `{"move": [x, y]}` (glide there), `{"click": "Label" | [x, y]}`, `{"drag": [[x, y], [x, y]]}`,
-//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"run": [command, params]}`, `{"wait": seconds}`. A label is matched
+//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
+//! `{"wait": seconds}`. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
@@ -202,6 +203,18 @@ fn film(scene: &Value, dir: &str, dark: bool) {
         } else if let Some(r) = step.get("run") {
             h.state_mut().run(r[0].as_str().unwrap(), r.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("run {r}: {e}"));
             f.frame(&mut h);
+        } else if let Some(d) = step.get("scroll").and_then(Value::as_array) {
+            // the wheel over where the pointer is (a long menu, a panel), in points, over a few frames
+            let delta = egui::vec2(d[0].as_f64().unwrap_or(0.0) as f32, d[1].as_f64().unwrap_or(0.0) as f32);
+            for _ in 0..6 {
+                h.event(Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: delta / 6.0,
+                    phase: egui::TouchPhase::Move,
+                    modifiers: Modifiers::NONE,
+                });
+                f.frame(&mut h);
+            }
         } else if let Some(w) = step.get("wait").and_then(Value::as_f64) {
             f.hold(&mut h, w);
         } else {
