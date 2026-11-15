@@ -4,7 +4,8 @@
 //!   caps/joins/miter/dashes, inside/outside alignment as clips, non-zero/even-odd; arrowheads,
 //!   width profiles, fitted or dotted dashes as the canvas's filled outlines and brushed strokes
 //!   as their brush art), opacity and blend modes (transparency groups),
-//!   clip groups, linear/radial gradients (shadings), pattern fills and strokes as their tiles and
+//!   clip groups, linear/radial gradients (shadings), gradient meshes (Coons patch mesh shadings),
+//!   pattern fills and strokes as their tiles and
 //!   freeform gradients as images (clipped to what they paint), embedded images (resampled and
 //!   compressed as the Compression settings say) and text as outlined glyph paths, or as real
 //!   text in embedded subset fonts (Advanced). Colours are converted, tagged with ICC profiles and
@@ -54,6 +55,7 @@ mod import_text;
 mod lab_spot;
 mod linearize;
 mod marks;
+mod mesh;
 mod output;
 mod pages;
 mod patch;
@@ -237,6 +239,8 @@ mod tests_layers;
 mod tests_live_text;
 #[cfg(test)]
 mod tests_marks;
+#[cfg(test)]
+mod tests_mesh;
 #[cfg(test)]
 mod tests_output;
 #[cfg(test)]

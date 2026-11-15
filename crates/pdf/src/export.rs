@@ -17,7 +17,7 @@ use krilla::surface::Surface;
 use krilla::text::{GlyphId, KrillaGlyph};
 use kurbo::{PathEl, Shape, Vec2};
 use splinx_color::{BlendMode, Color, GradientKind, Paint};
-use splinx_doc::{AppearanceItem, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
+use splinx_doc::{AppearanceItem, Document, GradientMesh, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
 use splinx_effects::stroke::{self, WrittenShape};
 use splinx_geom::{Affine, BezPath, FillRule, Rect};
 use splinx_text::TextLayout;
@@ -26,6 +26,7 @@ use splinx_text::embed::Embedding;
 use crate::forms::Mark;
 use crate::lab_spot::{find, rfind};
 use crate::marks::PageBoxes;
+use crate::mesh::MeshSpace;
 use crate::output::ColorOut;
 use crate::{Compatibility, ExportReport, PdfError, PdfOptions, Standard};
 
@@ -462,6 +463,9 @@ pub(crate) struct Exporter<'a> {
     pub overprint: bool,
     /// An overprinting fill or stroke was drawn so.
     pub overprinted: bool,
+    /// Gradient meshes may be smooth shadings, embedded as pages of their own: not in PDF/A or
+    /// PDF/X (which refuse embedded pages) nor in a flat PDF 1.3 file (the pages are groups).
+    native_mesh: bool,
 }
 
 impl<'a> Exporter<'a> {
@@ -488,6 +492,7 @@ impl<'a> Exporter<'a> {
             in_layer: false,
             overprint: false,
             overprinted: false,
+            native_mesh: set.standard == Standard::None && !set.pdf13(),
         }
     }
 
@@ -981,11 +986,13 @@ impl Exporter<'_> {
                     self.node(s, &art, page, true);
                 }
             }
-            // Live blends/envelopes/meshes export their evaluated (expanded) form.
+            // A gradient mesh as a smooth shading where it can be one.
+            NodeKind::Mesh(m) if self.mesh(s, m) => {}
+            // Live blends/envelopes/meshes export their evaluated (expanded) form, one level at a
+            // time, so the meshes a blend or envelope makes can be shadings too.
             NodeKind::Blend { .. } | NodeKind::Envelope { .. } | NodeKind::Mesh(_) | NodeKind::Repeat(_) => {
-                let g = splinx_effects::expand_live_deep(Some(self.doc), n);
-                for c in g.children().into_iter().flatten() {
-                    self.node(s, c, page, false);
+                for c in splinx_effects::expand_live(Some(self.doc), n) {
+                    self.node(s, &c, page, false);
                 }
             }
         }
@@ -993,6 +1000,92 @@ impl Exporter<'_> {
         for _ in 0..pushes {
             s.pop();
         }
+    }
+
+    /// Gradient mesh `m` as one Coons patch mesh shading ([`crate::mesh`]), embedded as a page of
+    /// its own; translucent points paint through a luminosity soft mask of their opacities, a
+    /// grey shading over the same patches. `false` when it can't be one here (see
+    /// [`Self::native_mesh`]; with tagged colours, too, since the page's colours would be device
+    /// colours): the caller writes its tessellation.
+    fn mesh(&mut self, s: &mut Surface, m: &GradientMesh) -> bool {
+        if !self.native_mesh || self.out.tagged || !m.is_valid() {
+            return false;
+        }
+        let (space, colors) = self.mesh_colors(m);
+        let embedded = |space: MeshSpace, colors: &[Vec<f32>]| {
+            let (bytes, bx) = crate::mesh::shading_pdf(m, space, colors)?;
+            let pdf = krilla::pdf::Pdf::new(bytes).ok()?;
+            Some((krilla::pdf::PdfDocument::new(Arc::new(pdf)), bx))
+        };
+        let Some((paint, bx)) = embedded(space, &colors) else { return false };
+        let alpha = if m.points.iter().any(|p| p.opacity < 1.0) {
+            let opacities: Vec<Vec<f32>> = m.points.iter().map(|p| vec![p.opacity]).collect();
+            match embedded(MeshSpace::Gray, &opacities) {
+                Some((a, _)) => Some(a),
+                None => return false,
+            }
+        } else {
+            None
+        };
+        let Some(size) = Size::from_wh(bx.width() as f32, bx.height() as f32) else { return false };
+        // The page is the box, y up; drawn from its top-left corner it lands on the mesh.
+        let draw = |s: &mut Surface, doc: &krilla::pdf::PdfDocument| {
+            s.push_transform(&Transform::from_translate(bx.x0 as f32, bx.y0 as f32));
+            s.draw_pdf_page(doc, size, 0);
+            s.pop();
+        };
+        if let Some(alpha) = &alpha {
+            let mask = {
+                let mut sb = s.stream_builder();
+                let mut ms = sb.surface();
+                draw(&mut ms, alpha);
+                ms.finish();
+                krilla::mask::Mask::new(sb.finish(), krilla::mask::MaskType::Luminosity)
+            };
+            s.push_mask(mask);
+        }
+        draw(s, &paint);
+        if alpha.is_some() {
+            s.pop();
+        }
+        true
+    }
+
+    /// The colour space of mesh `m`'s shading and each point's colour in it, written as the
+    /// Output settings say ([`ColorOut::color`]). As for gradient stops: points of mixed models
+    /// go through RGB, or stay CMYK in a CMYK document, where the rest are separated.
+    fn mesh_colors(&mut self, m: &GradientMesh) -> (MeshSpace, Vec<Vec<f32>>) {
+        use splinx_color::cms::Model;
+        let cmyk_doc = self.doc.color_mode == splinx_doc::ColorMode::Cmyk;
+        let mixed = m.points.windows(2).any(|w| w[0].color.model() != w[1].color.model());
+        let written: Vec<Color> = m
+            .points
+            .iter()
+            .map(|p| {
+                let c = match p.color {
+                    c @ Color::Cmyk { .. } if cmyk_doc => c,
+                    c if mixed => c.in_model(Model::Rgb),
+                    c => c,
+                };
+                self.out.color(&c, self.intent, cmyk_doc, self.convert)
+            })
+            .collect();
+        let model = written.iter().map(Color::model).reduce(|a, b| if a == b { a } else { Model::Rgb });
+        let space = match model {
+            Some(Model::Gray) => MeshSpace::Gray,
+            Some(Model::Cmyk) => MeshSpace::Cmyk,
+            _ => MeshSpace::Rgb,
+        };
+        let colors = written
+            .into_iter()
+            .map(|c| match (space, c) {
+                // Splinx grey is ink coverage; DeviceGray is lightness.
+                (MeshSpace::Gray, Color::Gray { k }) => vec![1.0 - k],
+                (MeshSpace::Cmyk, Color::Cmyk { c, m, y, k }) => vec![c, m, y, k],
+                (_, c) => c.to_rgb().to_vec(),
+            })
+            .collect();
+        (space, colors)
     }
 
     fn shape(&mut self, s: &mut Surface, n: &Node, bp: &BezPath, r: FillRule, page: Rect) {
