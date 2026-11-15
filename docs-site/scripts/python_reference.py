@@ -343,14 +343,15 @@ def to_webp(src: Path, dest: Path):
     from PIL import Image, ImageChops
     if src.suffix.lower() == ".pdf":
         png = src.with_suffix(".render")
-        subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", "-f", "1", "-l", "1", str(src), str(png)], check=True)
+        subprocess.run(["pdftoppm", "-r", "288", "-png", "-singlefile", "-f", "1", "-l", "1", str(src), str(png)], check=True)
         src = png.with_suffix(".render.png")
     im = Image.open(src).convert("RGB")
-    if max(im.size) > 1400:
-        im.thumbnail((1400, 1400))
+    # sharp when a reader enlarges it (click to view large): up to 2600 px on the long side
+    if max(im.size) > 2600:
+        im.thumbnail((2600, 2600))
     box = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
     if box:
-        m = 18
+        m = max(18, round(0.012 * max(im.size)))
         im = im.crop((max(0, box[0] - m), max(0, box[1] - m), min(im.width, box[2] + m), min(im.height, box[3] + m)))
     dest.parent.mkdir(parents=True, exist_ok=True)
     im.save(dest, "WEBP", quality=86, method=6)

@@ -180,3 +180,16 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-path-body li { margin: 0.15rem 0; }
 .sx-path-body a { color: var(--sx-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--sx-accent) 40%, transparent); text-underline-offset: 2px; }
 .sx-path-body a:hover { color: var(--sx-accent-strong); }
+
+/* click to enlarge: pictures and clips in pages */
+.sx-media img, .sx-media video, .sx-fig img, .sx-fig video, .sx-example img, .sx-example video { cursor: zoom-in; }
+.sx-lightbox { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 3vh 3vw;
+  background: color-mix(in srgb, #0b0a1f 82%, transparent); backdrop-filter: blur(3px); cursor: zoom-out; animation: sx-lb-in 0.16s ease-out; }
+.sx-lightbox img, .sx-lightbox video { max-width: 94vw; max-height: 92vh; width: auto; height: auto; object-fit: contain; border-radius: 10px;
+  background: #fff; box-shadow: 0 24px 80px -20px rgb(0 0 0 / 0.6); }
+.sx-lightbox video { cursor: default; background: #000; }
+.sx-lightbox-close { position: fixed; top: 18px; right: 18px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px;
+  color: #fff; background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.2); cursor: pointer; }
+.sx-lightbox-close:hover { background: rgb(255 255 255 / 0.22); }
+@keyframes sx-lb-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sx-lightbox { animation: none; } }

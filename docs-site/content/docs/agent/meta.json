@@ -10,7 +10,10 @@
     "suggestions-and-slash",
     "pictures",
     "context-and-voice",
-    "prompts"
+    "prompts",
+    "examples",
+    "capabilities",
+    "troubleshooting"
   ],
   "icon": "dt-assistant",
   "root": true,

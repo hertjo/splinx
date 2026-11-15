@@ -80,7 +80,17 @@
       "run": [
         "document.open",
         {
-          "path": "scenes/assets/acp-sample/sessions/lecture-deck/1/phase-separation-talk.splinx"
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/1/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
         }
       ]
     },
@@ -137,7 +147,17 @@
       "run": [
         "document.open",
         {
-          "path": "scenes/assets/acp-sample/sessions/lecture-deck/2/phase-separation-talk.splinx"
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/2/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
         }
       ]
     },
@@ -194,7 +214,17 @@
       "run": [
         "document.open",
         {
-          "path": "scenes/assets/acp-sample/sessions/lecture-deck/3/phase-separation-talk.splinx"
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/3/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
         }
       ]
     },
@@ -223,6 +253,9 @@
     },
     {
       "wait": 0.8
+    },
+    {
+      "wait": 1.2
     },
     {
       "move": [

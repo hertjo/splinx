@@ -1,0 +1,49 @@
+---
+title: "Worked sessions"
+description: "Four recorded multi-turn sessions with the agent: a journal figure from data, a lecture deck from an abstract, an explainer animation and a pipeline diagram, with the result after every turn."
+---
+
+Each page here follows one session from the first request to the finished piece. The prompts are quoted as they
+were sent, every picture is the document as that turn left it, and the lists of what the agent did come from the
+recorded tool calls. Where the agent got something wrong, the page says so and shows the turn that fixed it.
+
+<Cards>
+  <Card title="A journal figure from data" href="/docs/agent/examples/paper-figure">Two panels from a CSV of replicates, refined and exported as PDF (4 turns)</Card>
+  <Card title="A lecture deck from an abstract" href="/docs/agent/examples/lecture-deck">Five slides, an equation built in three steps, a type-size check (3 turns)</Card>
+  <Card title="An explainer animation" href="/docs/agent/examples/explainer-animation">How a Fourier series builds a square wave, retimed and captioned (4 turns)</Card>
+  <Card title="A pipeline diagram" href="/docs/agent/examples/pipeline-diagram">Live connectors, one step highlighted, then turned vertical (3 turns)</Card>
+</Cards>
+
+## How the sessions were recorded
+
+Each session was one continuous conversation: later turns were sent to the same session and worked on the same
+document. The agent had the same instructions the panel gives it (Splinx's guide for agents, the conventions for
+plans and suggested next steps, and the Agent Workspace with its skills), and Splinx's MCP server for the canvas.
+
+The MCP server ran on Splinx's **headless engine** instead of the open app. The headless engine has the document,
+the commands and screenshots, but no Script panel, timeline player, Deck view or question card. One paragraph was
+added to the agent's instructions to say so: which tools were unavailable, to build with document commands
+instead, and to make its own choices and state them rather than ask. That changed how the agent worked in two
+ways:
+
+- In the app, the agent writes most data-driven figures and animations as Python scripts in the Script panel. Here
+  it built them from document commands instead: paths, text, keyframes and connectors. The results are ordinary,
+  editable objects, but the figure is not tied to a script you can rerun on new data.
+- The deck was built with the `splinx` slides package from the command line in the agent's working folder, which
+  writes a PDF; the pictures show its pages.
+
+After every turn the document was saved and rendered to the pictures on these pages; for the animation, frames were
+rendered at chosen times from the document's own keyframes. The agent's answers are quoted with file paths
+shortened.
+
+## The clips
+
+Each session page ends with a clip of the session replayed in the panel: the recorded prompts, the agent's tool
+calls in their real order and its answers, with the canvas switching to the recorded document after each turn. The
+replay uses a stand-in agent that plays back the transcript, so no account or network is involved; the stand-in
+signs in as `you@example.org`.
+
+## See also
+
+- [What the agent does well](/docs/agent/capabilities): what these sessions show about the agent's strengths and limits
+- [Good requests](/docs/agent/prompts), [Troubleshooting](/docs/agent/troubleshooting)

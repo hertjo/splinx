@@ -1,0 +1,87 @@
+---
+title: "An explainer animation"
+description: "A recorded four-turn session: a 15-second animation of a Fourier series building a square wave, retimed, captioned, and corrected where the captions overlapped."
+---
+
+A Fourier series writes a square wave as a sum of odd sine harmonics,
+
+$$
+f(x) = \frac{4}{\pi}\sum_{k=1,3,5,\dots} \frac{\sin kx}{k},
+$$
+
+and each added harmonic squares off the corners a little more. The session asked for that idea as a short
+animation and refined it over three more turns. The headless engine has no Script panel, so the agent animated the
+document itself with keyframes on the timeline (`anim.setKey`); each picture below shows frames rendered from those
+keyframes at the times named.
+
+## A first version with keyframed opacity
+
+> Make a 15-second animation of how a Fourier series builds a square wave. Show the square wave as a faint
+> reference, then the partial sums with 1, 3, 5 and 7 odd harmonics, one after another, each replacing the last,
+> with a label saying how many terms are in. 16:9.
+
+<Shot name="agent/explainer-animation-1" alt="Four frames: one sine wave, then sums of two, three and four odd harmonics over a faint square wave" caption="Frames at 1, 5.5, 9 and 13 s of the first version: each partial sum over the faint square wave, with its label." />
+
+The agent planned five steps, read the animation skill and the list of `anim.*` commands, and started a
+1280 × 720 pt document. It computed the four partial sums over two periods with a short Python command and drew
+them as paths, with the square wave as a pale outline, a midnight background and four labels ("1 term · harmonic 1"
+up to "4 terms · harmonics 1, 3, 5, 7"). It set the timeline to 15 s at 30 fps and keyed each curve's opacity, with
+its label, so that one sum fades out as the next fades in, about 3.5 s each. Along the way it called a tool that
+does not exist, once, and moved on.
+
+It read "1, 3, 5 and 7 odd harmonics" as four sums ending at those harmonics, and said so. The curves are correct:
+the overshoot near each jump stays as harmonics are added. The agent checked two keyframe values numerically and
+said plainly that it had not watched the animation play: a screenshot shows the document at rest, with all four
+curves on top of each other.
+
+## Retiming to a given schedule
+
+> Refine the timing: start with 1 s of only the faint square wave, give each partial sum about 2.5 s with 0.6 s
+> crossfades, and hold the 7-harmonic sum for the last 4 s.
+
+<Shot name="agent/explainer-animation-2" alt="Frames at 0.5, 3, 9 and 13 s: the square wave alone, then one, three and four terms" caption="Frames at 0.5, 3, 9 and 13 s after retiming: the opening second shows only the square wave." />
+
+Twenty `run_command` calls: it cleared the old tracks and keyed the new times, then answered with a table of what
+is on screen when. The schedule adds up: the first sum fades in from 1.0 to 1.6 s, the crossfades start at 4.13,
+7.27 and 10.4 s, each sum is fully visible for about 2.5 s, and the four-term sum holds from 11 to 15 s.
+
+## Captions, and a claim that did not hold
+
+> Add captions along the bottom, one short sentence per stage, timed with the curves: what the viewer should notice
+> at that moment.
+
+<Shot name="agent/explainer-animation-3" alt="Four frames with captions; the frame at 4.43 s shows two labels and two captions overlapping" caption="Frames at 3, 4.43, 9 and 13 s. At 4.43 s, halfway through a crossfade, the old and new labels and captions are drawn over each other." />
+
+The agent wrote four captions ("One sine wave already rises and falls like the square wave.", "The 3rd harmonic
+flattens the tops and steepens the edges.", "The 5th harmonic sharpens the corners further.", "With the 7th, the
+edges are nearly vertical, with a small overshoot at each jump.") and gave each the same opacity keys as its curve.
+The captions are accurate. Its answer said they "never overlap during playback". That was wrong: during each 0.6 s
+crossfade both captions and both labels are half visible on top of each other, as the frame at 4.43 s shows. The
+agent had checked only the placement, in a screenshot of the document at rest.
+
+## Fading the text out before the next comes in
+
+> During each crossfade the old and new label and caption sit on top of each other and can't be read. Keep the
+> curves crossfading, but fade the old text out completely before the new text fades in.
+
+<Shot name="agent/explainer-animation-4" alt="Frames at 4.3, 4.43 and 4.6 s of a crossfade, and the final frame at 13 s" caption="The same crossfade at 4.3, 4.43 and 4.6 s, and the end at 13 s: the old text is gone at 4.43 s, before the new text appears; the curves still crossfade." />
+
+It re-keyed only the labels and captions, splitting each crossfade in two halves: the old text fades out in the
+first 0.3 s, the new text fades in during the second, so the new text is fully visible when its curve is. The
+curves kept their 0.6 s crossfades. The frames confirm it.
+
+## What to take from it
+
+- The agent turned an exact timing request into exact keyframes and reported them in a table that is easy to check.
+- It could not watch the animation in this session, and one of its claims about playback was wrong. In the app, the
+  agent reviews an animation with a contact sheet of its frames; still, scrub through a crossfade before you trust
+  "never overlap".
+- Pointing at the problem in plain words ("the old and new label sit on top of each other") was enough for a precise
+  fix that left the rest untouched.
+
+<Clip name="agent-session-explainer-animation" caption="The four turns replayed in the panel; after each, the canvas shows the recorded document at a moment of its timeline (9, 6, 9 and 13 s)." />
+
+## See also
+
+- [Worked sessions](/docs/agent/examples)
+- [The timeline](/docs/guide/animation/timeline), [Explainer videos](/docs/guide/explainer-video)

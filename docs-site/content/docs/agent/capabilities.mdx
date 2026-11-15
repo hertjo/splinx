@@ -1,0 +1,84 @@
+---
+title: "What the agent does well"
+description: "What the agent handled well and where it needed help in fourteen recorded turns of figures, decks, animations and diagrams, with the request habits that follow."
+---
+
+This page draws on the four [worked sessions](/docs/agent/examples): fourteen turns, each recorded with its tool
+calls and its result. It describes what happened in them, so it is a sample, not a benchmark; the agent's model and
+your own requests will move the results either way. The sessions ran on the headless engine, without the Script
+panel; where that matters, it is said.
+
+## Figures from data
+
+The agent read a long-format CSV, computed means and sample standard deviations correctly (checked against the
+data), and drew a two-panel, 85 mm figure with lettered panels, units on the axes and a legend inside the plot, in
+one turn. Follow-up changes (smaller markers drawn under the error bars, colour-blind safe colours with a second cue
+in marker shape, a PDF export) each took one short turn and touched only what was asked.
+
+It needed help with what it could not see at a glance: in the first version the round markers hid the short error
+bars, and some caps were missing. It mentioned the first only indirectly, as error bars "close to the marker size".
+A look at the figure and a one-sentence request fixed both.
+
+**Follows from it:** give the width, the panels and the statistics in the first request; then look at the figure at
+its real size and ask for one change at a time. In the app, ask for a script ("as a Python figure I can rerun")
+when the data will change; without the Script panel the figure is drawn from numbers computed once.
+
+## Decks and talks
+
+From a short abstract the agent made a five-slide deck in the lecture template in under half a minute, with every
+number taken correctly from the text. A custom slide (an equation revealed in three steps) took two minutes: it
+read the slides package's source to learn how a stepped slide is made, then rendered and adjusted the equation six
+times until it fitted.
+
+It flagged small text and a placeholder presenter line itself, but left "c_sat" with a literal underscore. Asked to
+find text under 18 pt, it measured every text span in the PDF and stated its reference, a 960 pt wide slide; the
+measure is only meaningful with that stated.
+
+**Follows from it:** expect template slides to be right and custom ones to take iterations; proofread formulas and
+subscripts; say what a size check is relative to.
+
+## Animations
+
+Given an exact schedule ("1 s of only the square wave, about 2.5 s per sum, 0.6 s crossfades, hold the last 4 s"),
+the agent produced exactly those keyframes and answered with a table of what is on screen when. Its mathematics was
+right, and it said how it read an ambiguous phrase ("1, 3, 5 and 7 odd harmonics" as four partial sums).
+
+The weak point was checking motion. In these sessions it could not play the animation, said so, and checked
+keyframe values instead; one claim about playback, that the captions "never overlap", was false, because the old
+and new captions were both half visible during each crossfade. Naming the problem fixed it in one turn. In the app,
+the agent's instructions have it review an animation with a contact sheet of frames and an animation check, which
+catches more of this, but not every in-between moment.
+
+**Follows from it:** give timings in seconds; scrub through the transitions yourself; describe what you see wrong
+("the old and new label sit on top of each other") rather than how to fix it.
+
+## Diagrams
+
+The agent drew boxes with live connectors, highlighted a step in three calls, and turned a left-to-right diagram
+into a top-to-bottom one by moving the boxes and changing the connector sides, which kept the connectors attached.
+It moved the tool notes beside the boxes so they would not cross the connectors, and said why.
+
+It placed and nudged labels by hand instead of centring them in their boxes, and moved objects one by one rather
+than using the diagram layout command, so alignment was close rather than exact. It said so in its answer.
+
+**Follows from it:** ask for labels grouped with their boxes and centred, and name the layout ("use the diagram
+layout, top to bottom") when exact spacing matters.
+
+## In every kind of task
+
+- **It plans and reports.** Requests of several steps got a plan card; every answer ended with what was done, what
+  was chosen on your behalf, and what was not checked. The "not checked" lines were accurate each time; the one
+  wrong claim was a positive statement about something it had not checked.
+- **It recovers from its own tool errors.** Across the sessions about a dozen calls failed: a tool called before
+  its parameters were loaded, a guessed command name, a document named by a number written as text, a tool that
+  does not exist. Each time it read the error and corrected the call; none of them reached the result.
+- **Small requests are fast.** A highlight or an export took under ten seconds, a recolour or a retiming 20 to 35
+  seconds, and a first version from scratch one to two minutes.
+- **Questions were not part of these runs.** Without the app there is no question card, so the agent was told to
+  choose and to say what it chose; it did, in every answer. In the panel, a request that leaves real choices open
+  gets a card first, as described in [Good requests](/docs/agent/prompts).
+
+## See also
+
+- [Worked sessions](/docs/agent/examples), [Good requests](/docs/agent/prompts)
+- [Troubleshooting](/docs/agent/troubleshooting), [Changes: compare, undo, redo](/docs/agent/changes)
