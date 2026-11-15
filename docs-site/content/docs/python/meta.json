@@ -1,0 +1,23 @@
+{
+  "title": "Python",
+  "icon": "code",
+  "root": true,
+  "description": "The splinx package, block by block.",
+  "pages": [
+    "index",
+    "---Blocks---",
+    "core",
+    "animation",
+    "plots",
+    "geometry",
+    "math",
+    "transport",
+    "three",
+    "cs",
+    "physics",
+    "chemistry",
+    "proteins",
+    "diagrams",
+    "decks"
+  ]
+}

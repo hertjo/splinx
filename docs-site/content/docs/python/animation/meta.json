@@ -1,0 +1,14 @@
+{
+  "title": "Animation",
+  "icon": "dt-keyframe",
+  "pages": [
+    "anim-export",
+    "anim-insets",
+    "anim-lift",
+    "anim-morphs",
+    "anim-profiler",
+    "anim-speech",
+    "anim-timeline",
+    "anim-updaters"
+  ]
+}

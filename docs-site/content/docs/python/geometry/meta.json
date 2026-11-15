@@ -1,0 +1,8 @@
+{
+  "title": "Geometry",
+  "icon": "sx-pathfinder",
+  "pages": [
+    "geo-booleans",
+    "geo-shapes"
+  ]
+}

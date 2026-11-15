@@ -43,3 +43,17 @@ and the calls to make. `$name` refers to an id a fixture or an earlier call kept
 the result's `path`). The page shows the same calls as Python, the picture they draw and the result.
 `--check` fails on a failing example, an example for an unknown command, or a command with no example that is not
 in `reference/pending.txt`. That list only shrinks.
+
+## The Python reference
+
+`content/docs/python/<block>/` is generated from the `splinx` package (module pages and block overviews; a block
+overview without the generated marker is kept as written):
+
+```sh
+SPLINX_CLI=target/release/splinx-cli python docs-site/scripts/python_reference.py --check
+```
+
+Examples are cells in `python/examples/<module>.py` (`draw.py` for `splinx.draw`, `math-calculus.py` for
+`splinx.math.calculus`), each starting with `# %% <name>`. A cell runs on its own with a headless engine; the PDF,
+image or MP4 it writes is shown under it. `--try <modules>` runs only those and writes nothing.
+`python/pending.txt` lists the names still without an example and only shrinks.

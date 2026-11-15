@@ -1,0 +1,23 @@
+{
+  "title": "Core",
+  "icon": "dt-pen",
+  "pages": [
+    "annotate",
+    "check",
+    "client",
+    "compute_cache",
+    "draw",
+    "headless",
+    "help",
+    "layout",
+    "look",
+    "native",
+    "palette",
+    "params",
+    "plaintext",
+    "scratch",
+    "storage",
+    "svgin",
+    "tex"
+  ]
+}

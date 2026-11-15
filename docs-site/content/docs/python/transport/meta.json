@@ -1,0 +1,19 @@
+{
+  "title": "Probability and transport",
+  "icon": "dt-atom",
+  "pages": [
+    "math-prob-bands",
+    "math-prob-bridge",
+    "math-prob-catdiff",
+    "math-prob-dbtm",
+    "math-prob-diffusion",
+    "math-prob-flowmatch",
+    "math-prob-fluxes",
+    "math-prob-graphs",
+    "math-prob-measures",
+    "math-prob-ot",
+    "math-prob-otviz",
+    "math-prob-sde",
+    "math-prob-simplex"
+  ]
+}
