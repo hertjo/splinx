@@ -17,7 +17,7 @@ mod trace;
 pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use splats::{
     MIME_PLY as SPLATS_MIME_PLY, MIME_SPLAT as SPLATS_MIME_SPLAT, SPLATS, SplatJob, camera_of as splat_camera, filter_of as splat_filter, has_splats,
-    is_splats, register_splats, render_region as splat_render_region, splat_image, splat_job, splats_of,
+    is_splats, register_splats, render_region as splat_render_region, reset_view as splat_reset_view, splat_image, splat_job, splats_of,
 };
 pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job};
 
@@ -1483,11 +1483,8 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
                 out.push(ExportSolid { name: name_of(c, k), mesh: b.mesh.clone(), color: b.base, material: b.material, turn: Some(camera), pivot });
             }
             Member::Flat(c) => {
-                let rings: Vec<Vec<P2>> = outline(c)
-                    .iter()
-                    .flat_map(|(path, _)| crate::stylize::flatten(path))
-                    .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
-                    .collect();
+                let rings: Vec<Vec<P2>> =
+                    outline(c).iter().flat_map(|(path, _)| crate::stylize::flatten(path)).map(|r| r.iter().map(|q| [q.x, q.y]).collect()).collect();
                 let mesh = splinx_three::flat(&rings);
                 if !mesh.faces.is_empty() {
                     let material = Material::of(MaterialKind::Matte);

@@ -64,17 +64,20 @@ pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use raster::{RasterFx, outset, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
+/// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
+pub use splinx_three::{
+    ExportOptions as ThreeDExportOptions, ExportSolid as ThreeDExportSolid, to_glb as three_d_to_glb, to_gltf as three_d_to_gltf,
+    to_obj as three_d_to_obj,
+};
+pub use three::export_solids as three_d_export_solids;
+pub use three::lights_replaced as three_d_lights_replaced;
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, RayJob,
     SCENE as THREE_D_SCENE, SPLATS as THREE_D_SPLATS, SPLATS_MIME_PLY, SPLATS_MIME_SPLAT, SplatJob, UvMap, bake_three_d, faces_on_page, has_model,
     has_splats, has_three_d, is_raytraced, is_splats, is_three_d, model_size, ray_image, ray_job, register_model, register_splats, splat_camera,
-    splat_filter, splat_image, splat_job, splat_render_region, splats_of, three_d_art, uv_map,
+    splat_filter, splat_image, splat_job, splat_render_region, splat_reset_view, splats_of, three_d_art, uv_map,
 };
-pub use three::lights_replaced as three_d_lights_replaced;
 pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
-pub use three::export_solids as three_d_export_solids;
-/// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
-pub use splinx_three::{ExportOptions as ThreeDExportOptions, ExportSolid as ThreeDExportSolid, to_glb as three_d_to_glb, to_gltf as three_d_to_gltf, to_obj as three_d_to_obj};
 pub use warp::{WarpStyle, warp_point};
 
 /// Catalogue entry for one effect.
