@@ -183,7 +183,7 @@ Their dialogs have one field per parameter the plug-in declares, with the same P
 <Background>
 
 The colour adjustments are functions applied to each channel value $v \in [0, 1]$, and the distortions are
-functions applied to each point of the path. This section gives three of them.
+functions applied to each point of the path. This section gives five of them.
 
 ### Levels
 
@@ -196,13 +196,25 @@ v' = b_o + (w_o - b_o)\, t^{1/\gamma}.
 $$
 
 A gamma above 1 makes the exponent $1/\gamma$ smaller than 1, which lifts the midtones while $t = 0$ and $t = 1$
-stay in place.
+stay in place. The function is sampled at 256 inputs once, and each colour is looked up in that table.
+
+<Figure file="bg-fx-levels" caption="Levels with input black 40, input white 215, output black 20 and output white 235, at three gammas. Inputs below the input black all become the output black, inputs above the input white the output white; a gamma of 2 lifts the midtones and 0.5 darkens them. Right: a grey ramp before and after." />
 
 ### Curves
 
 Curves draws a monotone cubic through the points: between two neighbouring points the curve is a cubic whose slopes
 are chosen so that it never overshoots, so a curve through rising points never falls. Past the first and the last
-point it is flat.
+point it is flat. With $s_i$ the slope of the straight line from point $i$ to point $i + 1$, the slope at an inner
+point is the harmonic mean of its two neighbours,
+
+$$
+m_i = \begin{cases} \dfrac{2\, s_{i-1} s_i}{s_{i-1} + s_i}, & s_{i-1} s_i > 0,\\[4pt] 0, & \text{otherwise,} \end{cases}
+$$
+
+and the end points take the slope of their one interval. Between two points the curve is the cubic with those values
+and slopes at its ends.
+
+<Figure file="bg-fx-curves" caption="One set of Curves points. The engine's monotone cubic (blue) rises between every pair of rising points; an ordinary cubic spline through the same points (dashed) overshoots the third point and falls back between the third and the fourth, which would reverse the tones there." />
 
 ### Twist
 
@@ -215,6 +227,34 @@ $$
 
 so the centre turns by the whole angle and the corners not at all. Each segment is cut into short pieces first, so
 that the twisted outline stays smooth.
+
+<Figure file="bg-fx-twist" caption="A square grid as one path, before and with Twist at 120 degrees. The dashed circle has radius R, half the diagonal: the corners lie on it and stay put, and the turn grows towards the centre, which turns the full angle." />
+
+### Pucker & Bloat
+
+Pucker & Bloat moves every anchor $p$ towards or away from the centre $c$ of the bounds, and its handles $h$ the
+opposite way. With the amount $a$ as a fraction, from $-2$ (Pucker $-200\,\%$) to $2$ (Bloat $200\,\%$),
+
+$$
+p' = p + \tfrac{a}{2}\,(c - p), \qquad h' = h - \tfrac{a}{2}\,(c - h).
+$$
+
+Straight segments first get handles at a third and two thirds of their length, so that they bend too. Under Bloat
+the anchors draw in and the handles reach out, and every side bulges; under Pucker the sides are drawn in to points.
+
+### Zig Zag
+
+Zig Zag puts $r$ (Ridges) extra points on each segment, at $t_j = j/(r + 1)$ for $j = 0, \dots, r$, and moves the
+$k$-th point of the whole path by
+
+$$
+q_k = B(t_j) + (-1)^k\, s\, \mathbf{n}(t_j),
+$$
+
+with $s$ the Size and $\mathbf{n}$ the unit normal of the segment; at an anchor the normals of the two segments
+meeting there are averaged. **Corner** joins the points with straight lines, **Smooth** with a curve through them.
+
+<Figure file="bg-fx-distort" caption="The live effects on a square, the square itself dashed. Pucker draws the sides in and pushes the corners out; Bloat does the reverse. Zig Zag with five ridges puts six points on each side and moves them alternately to either side of it, joined by straight lines (corner) or a smooth curve." />
 
 </Background>
 

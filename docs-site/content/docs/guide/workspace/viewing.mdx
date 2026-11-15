@@ -191,6 +191,18 @@ $(0, 1, 0)$ becomes $(0.86, 0.67, 0.04)$, a brighter olive: the two differ in li
 of $M$ sums to about $1$, so white, black and greys are left unchanged. The results are clipped to $[0, 1]$ and
 encoded back to sRGB.
 
+<Figure file="bg-cvd-palette" caption="A red and a green, and a blue and an orange, through the two colour-blindness proofs, with the CIE lightness L* of each swatch. The red and the green both become olives of similar lightness and can no longer be told apart; the blue and the orange stay blue and olive yellow, because the blue–yellow contrast survives both deficiencies." />
+
+For protanopia the matrix is
+
+$$
+M_{\text{prot}} = \begin{pmatrix} 0.152 & 1.053 & -0.205 \\ 0.115 & 0.786 & 0.099 \\ -0.004 & -0.048 & 1.052 \end{pmatrix},
+$$
+
+which darkens reds further: without the long-wavelength cones, a red sends less light to the eye.
+
+<Figure file="bg-cvd-wheel" caption="The hue circle at full saturation, unrolled from 0 to 360 degrees, as it looks and through the two proofs. Both deficiencies fold the circle onto a line from blue to yellow: reds, oranges and greens become yellows and olives, and cyan and magenta turn nearly neutral. Protanopia also darkens the reds." />
+
 The conversion is evaluated once on a $17 \times 17 \times 17$ grid of colours, and the canvas pixels are looked up
 in that table with interpolation, so proofing costs little while you work.
 

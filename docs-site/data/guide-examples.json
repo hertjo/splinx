@@ -128,6 +128,12 @@
  "bg-blend-hsl": {
   "media": "shot"
  },
+ "bg-blend-match": {
+  "media": "shot"
+ },
+ "bg-blend-spine": {
+  "media": "shot"
+ },
  "bg-blur-edge": {
   "media": "shot"
  },
@@ -174,6 +180,12 @@
   "media": "shot"
  },
  "bg-curve-fit": {
+  "media": "shot"
+ },
+ "bg-cvd-palette": {
+  "media": "shot"
+ },
+ "bg-cvd-wheel": {
   "media": "shot"
  },
  "bg-dash-fit": {
@@ -224,6 +236,9 @@
  "bg-export-yflip": {
   "media": "shot"
  },
+ "bg-fill-rings": {
+  "media": "shot"
+ },
  "bg-follow-keys": {
   "media": "shot"
  },
@@ -231,6 +246,18 @@
   "media": "shot"
  },
  "bg-fresnel": {
+  "media": "shot"
+ },
+ "bg-fx-curves": {
+  "media": "shot"
+ },
+ "bg-fx-distort": {
+  "media": "shot"
+ },
+ "bg-fx-levels": {
+  "media": "shot"
+ },
+ "bg-fx-twist": {
   "media": "shot"
  },
  "bg-gas-relax": {
@@ -267,6 +294,9 @@
   "media": "shot"
  },
  "bg-hbond-map": {
+  "media": "shot"
+ },
+ "bg-info-angle": {
   "media": "shot"
  },
  "bg-inset-map": {
@@ -339,6 +369,9 @@
   "media": "shot"
  },
  "bg-motion-blur": {
+  "media": "shot"
+ },
+ "bg-navigator-zoom": {
   "media": "shot"
  },
  "bg-nested-bands": {
@@ -422,6 +455,9 @@
  "bg-projective-grid": {
   "media": "shot"
  },
+ "bg-raster-ppi": {
+  "media": "shot"
+ },
  "bg-recovery-cleanup": {
   "media": "shot"
  },
@@ -432,6 +468,12 @@
   "media": "shot"
  },
  "bg-render-worker": {
+  "media": "shot"
+ },
+ "bg-repeat-grid": {
+  "media": "shot"
+ },
+ "bg-repeat-radial": {
   "media": "shot"
  },
  "bg-resonance-q": {
@@ -513,6 +555,9 @@
   "media": "shot"
  },
  "bg-string-method": {
+  "media": "shot"
+ },
+ "bg-svg-decimals": {
   "media": "shot"
  },
  "bg-symbol-redefine": {

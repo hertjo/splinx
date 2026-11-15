@@ -269,6 +269,8 @@ the path crosses it.
 
 For the star in the example above, the centre is wound around twice, $w = 2$: filled under non-zero, empty under even-odd.
 
+<Figure file="bg-fill-rings" caption="One compound path of two nested squares, filled by the renderer under each rule; the numbers are the winding numbers of the ring and the middle. With both squares running the same way the middle has winding number 2, filled under non-zero; with the inner square reversed it is 0, a hole under both rules. Even-odd makes a hole either way." />
+
 ### Distance and angle in the Info panel
 
 With the selection's centre at $c = (c_x, c_y)$ and the pointer at $p = (x, y)$, the panel shows
@@ -279,7 +281,9 @@ A = \operatorname{atan2}\bigl(-(y - c_y),\; x - c_x\bigr).
 $$
 
 The minus sign turns the document's downward $y$ axis into the usual upward one, so that $A$ grows anticlockwise
-and $A = 90^\circ$ points straight up.
+and $A = 90^\circ$ points straight up. The centre is that of the selection's bounding box.
+
+<Figure file="bg-info-angle" caption="The distance and angle the Info panel shows for a pointer p up and to the right of a selection with centre c. The angle is measured anticlockwise from the horizontal, although the document's y axis points down." />
 
 ### The Navigator's zoom slider
 
@@ -289,6 +293,11 @@ multiplies the zoom by the same factor. A slider position $t \in [0, 1]$ gives
 $$
 z(t) = 3.13 \cdot \left(\frac{64\,000}{3.13}\right)^{t} \,\%.
 $$
+
+On a logarithmic zoom axis this is a straight line. $100\,\%$ sits at $t = \ln(100/3.13) / \ln(64\,000/3.13) \approx 0.35$,
+so a third of the slider covers the zooms below actual size.
+
+<Figure file="bg-navigator-zoom" caption="The Navigator slider's zoom against its position, on a logarithmic zoom axis: a straight line from 3.13 % to 64 000 %. The dots are the preset steps of Zoom In and Zoom Out, crowded where they go up by factors of 1.5 and 4/3 and sparser at the top." />
 
 </Background>
 

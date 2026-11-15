@@ -137,8 +137,9 @@ group of separate copies that can be edited one by one.
 
 <Background>
 
-A blend is computed afresh whenever a key or the spine changes. This section gives the rules for how many steps
-there are, where they sit and what they look like.
+A blend is computed afresh whenever a key or the spine changes, and a repeat whenever its source art or its
+options do. This section gives the rules for how many steps a blend has, where they sit and what they look like,
+and then where the instances of a repeat go.
 
 ### How many steps
 
@@ -154,9 +155,10 @@ $$
 n = \left\lceil \frac{255\,\Delta}{2} \right\rceil ,
 $$
 
-so that neighbouring steps differ by at most two levels out of 255, too little to see as a band. A blend from
-black to white therefore gets $128$ steps. When the colours are equal, the count follows the distance between the
-keys instead, one step per two points.
+so that neighbouring steps differ by at most two levels out of 255, too little to see as a band, and at most
+$256$ steps. A blend from black to white therefore gets $128$ steps. When the colours differ by no more than one
+level, the count follows the distance between the keys instead: $n = \lceil \delta / 2 \rceil$, with $\delta$ the
+largest shift in points of any edge of their bounding boxes, so about one step per two points.
 
 ### Where the steps go
 
@@ -171,13 +173,66 @@ interpolated quantity $q$ (an anchor position, a colour component, a stroke weig
 $q(t) = (1 - t)\, q_A + t\, q_B$. Rotations take the shorter way round, and gradients with different numbers of
 stops are first resampled to a common set of stops.
 
+<Figure file="bg-blend-spine" caption="A blend of two discs with five steps on a bent spine, as the engine expands it. Step k sits at the share k/6 of the spine's length, so the steps are evenly spaced along the curve, and its colour is the same share of the way from blue to orange." />
+
 ### Matching two shapes
 
-Interpolating anchors only works when both paths have the same number of anchors and start at corresponding points.
-The path with fewer anchors is given more by splitting its longest segments, which leaves its shape unchanged. For
-closed paths, every rotation of the start point of $B$ is tried and the one with the least total squared distance
-between corresponding anchors is kept, both shapes centred and scaled to unit size. This keeps a circle blending
-into a square from twisting.
+Interpolating anchors only works when both paths have the same number of anchors, run the same way round and
+start at corresponding points. When two closed paths run in opposite directions, $B$ is reversed. The path with
+fewer anchors is given more by splitting, one at a time, the segment with the longest chord at its middle, which
+leaves its shape unchanged. Then, unless start anchors were clicked with the Blend Tool, every rotation of the
+start point of $B$ is tried for closed paths, and the one with the least total squared distance between
+corresponding anchors is kept,
+
+$$
+r^\ast = \arg\min_{r} \sum_{j=0}^{m-1} \bigl\lVert \hat a_j - \hat b_{(j + r) \bmod m} \bigr\rVert^2 ,
+$$
+
+where $\hat a_j$ and $\hat b_j$ are the anchors of the two shapes, each shape centred on its bounding box and scaled
+so that its longer side is $1$. This keeps a circle blending into a square from twisting.
+
+<Figure file="bg-blend-match" caption="A triangle blended into a square with two steps. The triangle gets a fourth anchor (hollow dot) by splitting its longest side; the dashed trails join each anchor to the one it becomes, and the circled pair are the start points. With the start of least squared distance (left) the steps stay simple; with the start forced two anchors on (right) they twist." />
+
+### Placing the instances of a repeat
+
+A repeat keeps its source art once, and each instance is that art under one transform.
+
+**Radial.** The source is first moved along the line from the repeat's centre $c$ through its own centre until it is
+the Radius $\rho$ from $c$. Instance $k = 0, \dots, n - 1$ is then turned about $c$ by
+
+$$
+\alpha_k = \alpha_0 + k\,\delta, \qquad
+\delta = \begin{cases} (\alpha_1 - \alpha_0)/n, & \text{a full circle},\\ (\alpha_1 - \alpha_0)/(n - 1), & \text{otherwise,} \end{cases}
+$$
+
+with $\alpha_0$ and $\alpha_1$ the Start and End Angle and $n$ the number of instances, from $1$ to $1000$; positive
+angles turn clockwise on the page. On a full circle an instance at $\alpha_1$ would cover the first, so the circle is
+cut into $n$ equal steps; on part of a circle both ends get an instance. Reverse Overlap reverses the paint order.
+
+<Figure file="bg-repeat-radial" caption="Two radial repeats as the engine expands them, the first instance in orange. Eight instances round a full circle are 360/8 = 45 degrees apart; five instances from 0 to 180 degrees are 180/4 = 45 degrees apart, so that both ends of the half circle get one." />
+
+**Grid.** The tile is the source's bounding box plus the spacing, $w = b_w + s_h$ and $h = b_h + s_v$, and the
+instance in column $i$ and row $j$ is moved by
+
+$$
+\mathbf{o}_{ij} = \begin{cases}
+(i\,w,\ j\,h), & \text{Grid},\\
+\bigl(i\,w + \operatorname{frac}(j/2)\,w,\ j\,h\bigr), & \text{Brick by Row},\\
+\bigl(\tfrac34\, i\,w,\ j\,h + \tfrac12 h\,[\,i \text{ odd}\,]\bigr), & \text{Hex by Column}.
+\end{cases}
+$$
+
+Brick by Column and Hex by Row swap the roles of rows and columns. Flip Rows and Flip Cols first reflect every odd
+row or column about the source's centre.
+
+<Figure file="bg-repeat-grid" caption="A grid repeat of 4 by 3 under three grid types, as the engine expands it, the first instance in orange. Brick by Row shifts every other row by half a tile; Hex by Column packs the columns three quarters of a tile apart and moves every other one down by half a tile, so flat-topped hexagons fit together." />
+
+**Mirror.** There are two instances: the source, and its reflection in the axis through the point $c$ at the
+angle $\varphi$ ($90^\circ$ is a vertical axis),
+
+$$
+\mathbf{p}' = \mathbf{c} + \begin{pmatrix} \cos 2\varphi & \sin 2\varphi \\ \sin 2\varphi & -\cos 2\varphi \end{pmatrix} (\mathbf{p} - \mathbf{c}).
+$$
 
 ### Trade-offs
 

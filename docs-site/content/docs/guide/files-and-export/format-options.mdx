@@ -257,10 +257,28 @@ $$
 n = \operatorname{round}\!\left(\frac{w \, r}{72}\right)
 $$
 
-pixels wide: a 3.5 in (252 pt) column figure at 300 ppi is $252 \cdot 300 / 72 = 1050$ pixels. The
-PDF downsampling rule works on the same quantity: an image placed at an effective resolution above the "above"
-threshold is resampled to the target, and images below it are left alone, so a downsampling of 300 ppi above
-450 ppi only touches images with at least half as many pixels again as the page needs.
+pixels wide: a 3.5 in (252 pt) column figure at 300 ppi is $252 \cdot 300 / 72 = 1050$ pixels.
+
+<Figure file="bg-raster-ppi" caption="One 24 pt square artboard exported as PNG at 72, 150 and 300 ppi and shown at the same size, each pixel a square. The files are 24, 50 and 100 pixels wide: at 72 ppi one pixel is one point, and the thin stroke is only a row of half-tinted pixels." />
+
+The PDF downsampling rule works on the same quantity. An image of $N$ pixels across, placed $w$ points wide, has
+the effective resolution $\rho = 72\,N / w$. When $\rho$ is above the "above" threshold along either side, each
+side above the target $r$ is resampled to $\operatorname{round}(N\,r / \rho)$ pixels; images below the threshold
+are left alone. A downsampling to 300 ppi above 450 ppi therefore only touches images with more than half as many
+pixels again as the page needs.
+
+An SVG writes every coordinate with the chosen number $d$ of decimals, dropping trailing zeros, so each coordinate
+moves by at most
+
+$$
+\varepsilon = \tfrac12 \cdot 10^{-d} \ \text{pt},
+$$
+
+$0.05$ pt at one decimal and $0.0005$ pt at three. Each extra decimal adds about one character per coordinate, so
+the file grows by a steady step for as long as the coordinates have that many digits to give. Minify only drops the line breaks and the indentation,
+a few bytes per element.
+
+<Figure file="bg-svg-decimals" caption="A figure of a 600-point line and 150 dots exported as SVG at each Decimal setting: every extra decimal adds about 5 kB, and Minify saves under 1 kB at any setting. Right: two neighbouring points of the line magnified 330 times on a 0.1 pt grid; with one decimal each written point snaps to the grid, at most 0.05 pt from the exact one in each direction." />
 
 Download times in Save for Web are the file size divided by the connection speed: $t = 8 s / v$ for $s$ bytes at
 $v$ bits per second.
