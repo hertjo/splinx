@@ -396,6 +396,7 @@ pub(super) fn humanize(k: &str) -> String {
         "Sx" => "Horizontal %".into(),
         "Sy" => "Vertical %".into(),
         "Cols" => "Columns:".into(),
+        "By Column" => "Arrange by Column:".into(),
         "Radius1" => "Radius 1".into(),
         "Radius2" => "Radius 2".into(),
         "Include Cmy Blacks" => "Include Blacks with CMY:".into(),
