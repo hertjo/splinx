@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add by DOI…",
             [],
             None,
-            "{doi} fetch a work's metadata from doi.org (the one network request citations make, only when asked) and add it → {key, entry}",
+            "{doi, entry?: its CSL-JSON when already fetched (the app fetches off its UI thread)} fetch a work's metadata from doi.org (the one network request citations make, only when asked) and add it; a work with that DOI already there is updated → {key, entry}",
             has_doc,
             add_doi
         ),
@@ -284,7 +284,13 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
 fn add_doi(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "bib.addDoi";
     let doi = str_param(p, "doi").ok_or_else(|| bad(C, "missing `doi`"))?;
-    let mut it = splinx_cite::doi::fetch(doi).map_err(|e| bad(C, e))?;
+    let mut it = match p.get("entry") {
+        Some(e) => {
+            let doi = splinx_cite::doi::normalize(doi).ok_or_else(|| bad(C, format!("`{doi}` is not a DOI")))?;
+            splinx_cite::doi::clean_fetched(e.clone(), &doi).map_err(|e| bad(C, e))?
+        }
+        None => splinx_cite::doi::fetch(doi).map_err(|e| bad(C, e))?,
+    };
     add_fetched(s, &mut it)
 }
 

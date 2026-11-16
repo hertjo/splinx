@@ -16,6 +16,7 @@ splinx-render = { workspace = true }
 splinx-text = { workspace = true }
 splinx-tools = { workspace = true }
 splinx-engine = { workspace = true }
+splinx-cite = { workspace = true }
 splinx-svg = { workspace = true }
 splinx-effects = { workspace = true }
 splinx-three = { workspace = true }

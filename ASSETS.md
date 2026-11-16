@@ -103,6 +103,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/sx-arrow-up.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-artboard-options.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-artboards.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-bibliography.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-blend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-bloat.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-cap-butt.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
@@ -154,6 +155,10 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/sx-knife.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-line-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-line.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-list-bullet.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-list-indent.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-list-number.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-list-outdent.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-list-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-live-bucket.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-live-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |

@@ -5763,6 +5763,7 @@ dependencies = [
  "serde_json",
  "splinx-agent",
  "splinx-cad",
+ "splinx-cite",
  "splinx-color",
  "splinx-doc",
  "splinx-effects",

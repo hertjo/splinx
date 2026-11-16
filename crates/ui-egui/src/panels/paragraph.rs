@@ -1,4 +1,5 @@
-//! Paragraph panel: seven alignment buttons, indents, space before/after and Hyphenate.
+//! Paragraph panel: seven alignment buttons, indents, space before/after, Hyphenate, and lists
+//! (bulleted, numbered, levels, marker format, start and continue numbering, indent).
 
 use egui::{Ui, vec2};
 use serde_json::{Value, json};
@@ -93,6 +94,96 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         // Already translated: shown as they are.
         if let Some(i) = widgets::dropdown_names(ui, "pa-mojikumi", current, &sets, ui.available_width() - 4.0) {
             format(app, json!({"mojikumi": if i == 1 { "lineEndHalf" } else { "none" }}));
+        }
+    });
+    ui.add_space(6.0);
+    lists(app, ui, &para);
+}
+
+/// Bullets offered, each with the bullets of the deeper levels.
+pub const BULLETS: [&str; 6] = ["•", "–", "◦", "▪", "‣", "→"];
+/// Number formats offered: the first level's, with the deeper levels' after it.
+pub const NUMBER_FORMATS: [[&str; 3]; 7] =
+    [["1.", "a)", "i."], ["1)", "a)", "i)"], ["(1)", "(a)", "(i)"], ["a)", "i.", "1."], ["A.", "1.", "a)"], ["i.", "a)", "1."], ["I.", "A.", "1."]];
+
+/// The bullets of a list starting with `b`: then the defaults it isn't.
+fn bullet_levels(b: &str) -> Vec<&str> {
+    std::iter::once(b).chain(["•", "–", "◦"].into_iter().filter(|x| *x != b)).take(3).collect()
+}
+
+/// Make the paragraphs one level deeper (`delta` 1) or shallower (-1): those the Type tool's
+/// selection touches, else all of the selected text.
+fn list_level(app: &mut SplinxApp, delta: i64) {
+    let mut p = json!({ "delta": delta });
+    let editing = super::character::text_editing(app);
+    if let Some((id, a, b)) = editing {
+        super::character::end_typing(app);
+        p = json!({ "ids": [id.0], "start": a, "end": b, "delta": delta });
+    }
+    match app.run("text.list.indent", p) {
+        Ok(r) if editing.is_some() => {
+            app.session.set_tool_option("select", &json!({ "start": r["start"], "end": r["end"] }));
+            app.sync_views();
+        }
+        Ok(_) => {}
+        Err(e) => app.status(e),
+    }
+}
+
+fn lists(app: &mut SplinxApp, ui: &mut Ui, para: &splinx_doc::ParaStyle) {
+    use splinx_doc::text::ListKind;
+    let kind = para.list.as_ref().map(|l| l.kind);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        widgets::dim_label(ui, tl!("List"));
+        ui.add_space(6.0);
+        if widgets::icon_button(ui, "sx-list-bullet", tl!("Bulleted list"), kind == Some(ListKind::Bullet), 28.0).clicked() {
+            let cmd = if kind == Some(ListKind::Bullet) { "text.list.none" } else { "text.list.bullets" };
+            para_cmd(app, cmd, json!({}));
+        }
+        if widgets::icon_button(ui, "sx-list-number", tl!("Numbered list"), kind == Some(ListKind::Number), 28.0).clicked() {
+            let cmd = if kind == Some(ListKind::Number) { "text.list.none" } else { "text.list.numbers" };
+            para_cmd(app, cmd, json!({}));
+        }
+        ui.add_space(6.0);
+        if widgets::icon_button(ui, "sx-list-outdent", tl!("Decrease list level"), false, 28.0).clicked() {
+            list_level(app, -1);
+        }
+        if widgets::icon_button(ui, "sx-list-indent", tl!("Increase list level (Tab at an item's start)"), false, 28.0).clicked() {
+            list_level(app, 1);
+        }
+    });
+    let Some(l) = para.list.as_ref() else { return };
+    let unit = app.session.general_unit();
+    ui.add_space(2.0);
+    ui.horizontal(|ui| match l.kind {
+        ListKind::Bullet => {
+            widgets::dim_label(ui, tl!("Bullet"));
+            let cur = l.bullets.first().map_or("•", String::as_str);
+            if let Some(i) = widgets::dropdown_names(ui, "pa-bullet", cur, &BULLETS, 64.0) {
+                para_cmd(app, "text.list.set", json!({ "bullets": bullet_levels(BULLETS[i]) }));
+            }
+        }
+        ListKind::Number => {
+            widgets::dim_label(ui, tl!("Format"));
+            let cur = l.numbers.first().map_or("1.", String::as_str);
+            let names: Vec<&str> = NUMBER_FORMATS.iter().map(|f| f[0]).collect();
+            if let Some(i) = widgets::dropdown_names(ui, "pa-numbers", cur, &names, 64.0) {
+                para_cmd(app, "text.list.set", json!({ "numbers": NUMBER_FORMATS[i] }));
+            }
+            widgets::dim_label(ui, tl!("Start"));
+            if let Some(v) = widgets::spin_plain(ui, "pa-list-start", f64::from(l.first_number()), "", 0, 48.0, 1.0, 0.0, &[]) {
+                para_cmd(app, "text.list.set", json!({ "start": v.round().max(0.0), "continue": false }));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        widgets::dim_label(ui, tl!("Indent"));
+        if let Some(v) = widgets::spin_field(ui, "pa-list-indent", l.indent, unit, 80.0, 1.0, 0.0, &[]) {
+            para_cmd(app, "text.list.set", json!({ "indent": v }));
+        }
+        if l.kind == ListKind::Number && widgets::check(ui, tl!("Continue numbering"), l.continue_numbering, true) {
+            para_cmd(app, "text.list.set", json!({ "continue": !l.continue_numbering }));
         }
     });
 }
