@@ -38,5 +38,12 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) notFound();
-  return { title: page.data.title, description: page.data.description };
+  const og = { url: '/og.png', width: 1200, height: 630 };
+  return {
+    title: page.data.title,
+    description: page.data.description,
+    // each page's own title and summary in a shared link, over the site's picture
+    openGraph: { type: 'article', siteName: 'Splinx', title: page.data.title, description: page.data.description, images: [og] },
+    twitter: { card: 'summary_large_image', images: [og.url] },
+  };
 }
