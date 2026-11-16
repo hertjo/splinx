@@ -5313,6 +5313,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "rfd",
  "serde_json",
+ "splinx-audio",
  "splinx-engine",
  "splinx-gpu",
  "splinx-mcp",
@@ -5331,6 +5332,13 @@ dependencies = [
  "log",
  "portable-pty",
  "serde_json",
+]
+
+[[package]]
+name = "splinx-audio"
+version = "0.4.0"
+dependencies = [
+ "cpal",
 ]
 
 [[package]]
@@ -5762,6 +5770,7 @@ dependencies = [
  "serde",
  "serde_json",
  "splinx-agent",
+ "splinx-audio",
  "splinx-cad",
  "splinx-cite",
  "splinx-color",
@@ -5780,6 +5789,7 @@ dependencies = [
  "splinx-three",
  "splinx-tools",
  "splinx-voice",
+ "tempfile",
  "wat",
 ]
 

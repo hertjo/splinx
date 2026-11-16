@@ -65,6 +65,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("three", Class::Standalone),
     ("sim", Class::Standalone),
     ("voice", Class::Standalone),
+    // the timeline's audio: decoding, waveform peaks, the mixer and its transport (no workspace dependencies)
+    ("audio", Class::Standalone),
     // citations: BibTeX/CSL-JSON reading and CSL formatting (no workspace dependencies)
     ("cite", Class::Standalone),
     // the GPU path tracer and splat compositor (wgpu): desktop only, used by the apps alone

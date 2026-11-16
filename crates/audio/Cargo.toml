@@ -1,0 +1,15 @@
+[package]
+name = "splinx-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Splinx audio: WAV and AIFF decoding, waveform peaks at every zoom, a sample-accurate mixer, pitch-keeping speed changes and a transport whose clock drives the frames"
+
+[dependencies]
+
+# the speakers (Core Audio, WASAPI, ALSA/PulseAudio) on the desktop
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = "0.18"
+
+[lints]
+workspace = true
