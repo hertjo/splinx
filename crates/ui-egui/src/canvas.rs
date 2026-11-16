@@ -292,7 +292,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             ui.ctx().request_repaint();
         }
     }
-    if app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none() {
+    // Performance › Real-time Drawing and Editing off: while a tool drags, the art isn't drawn again
+    // (the selection's outlines show the edit); it is when the drag ends.
+    let frozen = !app.session.prefs.real_time_drawing && app.session.tool_busy() && app.canvas.key.as_ref().is_some_and(|k| same_view(k, &key));
+    if (app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none()) && !(frozen && app.canvas.texture.is_some()) {
         // Pixel Preview: the page at one pixel per point, on its whole-point grid (enlarged after).
         let (view, (w, h)) = match pixel {
             Some([x0, y0, x1, y1]) => (Affine::translate((-x0 as f64, -y0 as f64)), ((x1 - x0) as u32, (y1 - y0) as u32)),
@@ -311,6 +314,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             progressive: true,
             ..Default::default()
         };
+        let (gpu, smooth_images) = canvas_render_flags(&app.session.prefs, pixel.is_some());
         let opts = splinx_render::RenderOptions {
             proof: splinx_render::proof::active_proof(),
             overprint_preview: splinx_render::proof::overprint_preview_on(),
@@ -322,6 +326,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             mask_view,
             highlight_substitutions: true,
             anti_alias: canvas_anti_alias(&app.session.prefs),
+            progressive_gpu: gpu,
+            smooth_images,
             ..opts
         };
         // Light documents render synchronously (no lag vs overlays); heavy ones go to the worker.
@@ -483,7 +489,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             let focused = ui.input(|i| i.focused);
             let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none() && focused && !app.pointer_synthetic && !app.filming;
             match ui.input(|i| i.pointer.hover_pos()) {
-                Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => egui::CursorIcon::None,
+                Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => {
+                    // User Interface › Scale Cursor Proportional to UI off: the painted cursor keeps
+                    // its size whatever the UI scaling.
+                    let s = if app.session.prefs.scale_cursor_with_ui { 1.0 } else { 1.0 / ui.ctx().zoom_factor().max(0.1) };
+                    let xf = egui::emath::TSTransform::new(hp.to_vec2() * (1.0 - s), s);
+                    ui.ctx().set_transform_layer(painter.layer_id(), xf);
+                    egui::CursorIcon::None
+                }
                 _ => cursor_icon(c),
             }
         } else {
@@ -545,8 +558,16 @@ fn cursor_icon(c: Cursor) -> egui::CursorIcon {
 }
 
 fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect) {
-    let (pointer, m, space, scroll, zoom_delta) =
-        ui.input(|i| (i.pointer.clone(), i.modifiers, i.key_down(egui::Key::Space), i.smooth_scroll_delta, i.zoom_delta()));
+    let (pointer, m, space, scroll, zoom_delta, gesture) = ui.input(|i| {
+        // The part of the zoom a pinch made (trackpad or touch screen), not a Cmd-scroll.
+        let pinch = match i.multi_touch() {
+            Some(t) => t.zoom_delta,
+            None => i.events.iter().map(|e| if let egui::Event::Zoom(f) = e { *f } else { 1.0 }).product(),
+        };
+        (i.pointer.clone(), i.modifiers, i.key_down(egui::Key::Space), i.smooth_scroll_delta, i.zoom_delta(), pinch)
+    });
+    // Devices › Enable Touch Gestures off: pinches don't zoom.
+    let zoom_delta = if app.session.prefs.touch_gestures || gesture <= 0.0 { zoom_delta } else { zoom_delta / gesture };
     let v = *app.view().unwrap_or(&View::default());
     let xf = Xf::new(rect, &v);
     let hover = pointer.hover_pos().filter(|p| rect.contains(*p));
@@ -799,6 +820,18 @@ pub(crate) fn checker_texture(ctx: &egui::Context, setup: &splinx_doc::DocSetup)
         t
     });
     (tex, setup.grid_size.cell())
+}
+
+/// (GPU ray tracing, smooth images) for the canvas render: Performance › GPU Performance, and
+/// File Handling › Display Bitmaps as Anti-aliased Images in Pixel Preview (`pixel`: Pixel
+/// Preview's 1 pixel per point render).
+pub(crate) fn canvas_render_flags(p: &splinx_engine::Prefs, pixel: bool) -> (bool, bool) {
+    (p.gpu_performance, !pixel || p.anti_aliased_bitmaps)
+}
+
+/// Do `a` and `b` show the same view of the same document (the art may differ)?
+fn same_view(a: &CacheKey, b: &CacheKey) -> bool {
+    CacheKey { revision: b.revision, ..a.clone() } == *b
 }
 
 /// General › Anti-aliased Artwork: smooth edges on screen, or hard ones.
@@ -3117,5 +3150,78 @@ mod tests {
         let mut v = vec![];
         out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
         v
+    }
+
+    #[test]
+    fn real_time_drawing_off_keeps_the_art_still_while_a_tool_drags() {
+        for live in [true, false] {
+            let mut app = doc_app();
+            // Render in the frame (no worker), as a light document does.
+            app.canvas.worker = None;
+            app.session.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 80})).unwrap();
+            app.run("prefs.set", json!({"key": "realTimeDrawing", "value": live})).unwrap();
+            painted_lines(&mut app, None);
+            let before = app.canvas.key.clone().unwrap().revision;
+            // A Selection-tool drag of the rectangle, still held.
+            let v = app.view_info();
+            for (k, x) in [(PointerKind::Down, 150.0), (PointerKind::Drag, 180.0), (PointerKind::Drag, 200.0)] {
+                app.session.pointer(&PointerEvent::new(k, x, 140.0), v).unwrap();
+            }
+            assert!(app.session.tool_busy());
+            painted_lines(&mut app, None);
+            let drawn = app.canvas.key.clone().unwrap().revision;
+            assert_eq!(drawn != before, live, "real-time drawing {live}: the art redrawn mid-drag");
+            app.session.pointer(&PointerEvent::new(PointerKind::Up, 200.0, 140.0), v).unwrap();
+            painted_lines(&mut app, None);
+            assert_eq!(app.canvas.key.clone().unwrap().revision, app.session.active().unwrap().revision, "drawn when the drag ends");
+        }
+    }
+
+    #[test]
+    fn gpu_performance_and_anti_aliased_bitmaps_reach_the_canvas_render() {
+        // The options the canvas renders with ([`canvas_render_flags`]).
+        let p = splinx_engine::Prefs::default();
+        assert_eq!(canvas_render_flags(&p, false), (true, true));
+        assert_eq!(canvas_render_flags(&p, true), (true, false), "Pixel Preview: bitmaps not smoothed by default");
+        let p = splinx_engine::Prefs { gpu_performance: false, anti_aliased_bitmaps: true, ..Default::default() };
+        assert_eq!(canvas_render_flags(&p, true), (false, true));
+    }
+
+    #[test]
+    fn touch_gestures_off_stops_pinch_zoom() {
+        for on in [true, false] {
+            let mut app = doc_app();
+            app.run("prefs.set", json!({"key": "touchGestures", "value": on})).unwrap();
+            let ctx = egui::Context::default();
+            frame(&mut app, &ctx, vec![egui::Event::PointerMoved(pos2(400.0, 300.0))]);
+            let before = app.view().unwrap().zoom;
+            frame(&mut app, &ctx, vec![egui::Event::PointerMoved(pos2(400.0, 300.0)), egui::Event::Zoom(1.5)]);
+            let after = app.view().unwrap().zoom;
+            assert_eq!((after - before * 1.5).abs() < 1e-6, on, "touch gestures {on}: {before} → {after}");
+        }
+    }
+
+    #[test]
+    fn scale_cursor_with_ui_decides_whether_the_painted_cursor_scales() {
+        for on in [true, false] {
+            let mut app = doc_app();
+            app.select_tool("pen");
+            app.run("prefs.set", json!({"key": "scaleCursorWithUi", "value": on})).unwrap();
+            let ctx = egui::Context::default();
+            ctx.set_zoom_factor(2.0);
+            for _ in 0..2 {
+                let raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                    focused: true,
+                    events: vec![egui::Event::PointerMoved(pos2(200.0, 150.0))],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(raw, |ui| show(&mut app, ui));
+                out.textures_delta.clear();
+            }
+            let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tool-cursor"));
+            let s = ctx.layer_transform_to_global(layer).map_or(1.0, |t| t.scaling);
+            assert_eq!((s - 1.0).abs() < 1e-6, on, "scale with UI {on}: {s}");
+        }
     }
 }

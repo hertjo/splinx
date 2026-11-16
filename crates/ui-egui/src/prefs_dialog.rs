@@ -103,6 +103,10 @@ struct Applied {
     threads: i32,
     /// General › Anti-aliased Artwork (the canvas redraws when it changes).
     anti_aliased: bool,
+    /// Performance › GPU Performance and File Handling › Display Bitmaps as Anti-aliased Images
+    /// (the canvas redraws when they change).
+    gpu: bool,
+    smooth_bitmaps: bool,
 }
 
 /// Per frame: push UI-side preferences into egui / the renderer when they change.
@@ -115,7 +119,14 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     // Cheap per-frame check: the palette is re-applied only when the resolved value changes.
     let dark = app.ui.brightness.is_dark(ctx.system_theme());
-    let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads, anti_aliased: p.anti_aliased_artwork };
+    let want = Applied {
+        dark,
+        white_canvas: p.canvas_color == "white",
+        threads: p.render_threads,
+        anti_aliased: p.anti_aliased_artwork,
+        gpu: p.gpu_performance,
+        smooth_bitmaps: p.anti_aliased_bitmaps,
+    };
     let id = egui::Id::new("sx-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {

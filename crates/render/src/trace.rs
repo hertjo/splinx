@@ -145,7 +145,8 @@ impl Renderer {
         let mut passes = 0u32;
         // on the canvas the GPU renders, when there is one and it takes the scene (exports: the CPU, the same pixels
         // on every machine, unless GPU exports are on); several samples a call, as many as about fit the frame
-        let mut gpu = if progressive || f.opts.gpu || splinx_three::trace::gpu_exports() { splinx_three::trace::accelerator() } else { None };
+        let canvas_gpu = progressive && f.opts.progressive_gpu;
+        let mut gpu = if canvas_gpu || f.opts.gpu || splinx_three::trace::gpu_exports() { splinx_three::trace::accelerator() } else { None };
         // an export's time per sample on the GPU (whole film)
         let mut export_cost = 0.0f64;
         while entry.film.samples < job.samples {

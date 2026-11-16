@@ -242,6 +242,14 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
     };
     let tall = (screen.height() - FLYOUT_TOP - 26.0 - 20.0 - 40.0).clamp(160.0, 560.0);
     let mut open = true;
+    // User Interface › Auto-Collapse Iconic Panels: a click on the canvas puts the panel away.
+    if app.session.prefs.auto_collapse_icon_panels
+        && let Some(at) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
+        && app.canvas_rect.is_some_and(|r| r.contains(at))
+        && ctx.layer_id_at(at).is_none_or(|l| l.order == egui::Order::Background)
+    {
+        open = false;
+    }
     let area = egui::Area::new(egui::Id::new("icon-panel")).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_TOP);
     area.fixed_pos(egui::pos2(right, FLYOUT_TOP)).show(ctx, |ui| {
         egui::Frame::popup(ui.style())
@@ -535,5 +543,20 @@ mod tests {
         assert!(!app.ui.dock_collapsed, "Essentials shows the panels");
         app.run("window.workspace", json!({"name": "Icons"})).unwrap();
         assert!(app.ui.dock_collapsed, "the user workspace keeps them collapsed");
+    }
+
+    #[test]
+    fn auto_collapse_iconic_panels_puts_a_panel_away_on_a_canvas_click() {
+        for on in [false, true] {
+            let mut h = Harness::new();
+            h.app.run("prefs.set", json!({"key": "autoCollapseIconPanels", "value": on})).unwrap();
+            let id = ICON_PANELS[0].0.to_string();
+            h.app.ui.open_panel = Some(id.clone());
+            h.settle();
+            // The canvas is the window's left part here (the harness draws only the dock).
+            h.app.canvas_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(150.0, SCREEN.y)));
+            h.click(egui::pos2(60.0, 300.0));
+            assert_eq!(h.app.ui.open_panel.is_none(), on, "auto-collapse {on}");
+        }
     }
 }
