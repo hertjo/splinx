@@ -1131,11 +1131,18 @@ impl Session {
     /// selection boxes and hit testing would use the rough estimate until each text is edited.
     fn refresh_text_bounds(doc: &mut Document) {
         let mut texts = vec![];
+        let mut families = std::collections::BTreeSet::new();
         doc.walk(|n| {
-            if matches!(n.kind, NodeKind::Text(_)) {
+            if let NodeKind::Text(t) = &n.kind {
                 texts.push(n.id);
+                families.extend(t.runs.iter().map(|r| r.style.font_family.clone()));
             }
         });
+        // Type in a font the app doesn't have: maybe one a TikZ figure fetched (Latin Modern, from
+        // tectonic's bundle) in an earlier session. Those are added before the type is laid out.
+        if families.iter().any(|f| !splinx_text::FontDb::global().has_family(f)) {
+            tikz::register_cached_fonts();
+        }
         for id in texts {
             if let Some(NodeKind::Text(t)) = doc.node_mut(id).map(|n| &mut n.kind)
                 && t.cached_bounds.is_none()
