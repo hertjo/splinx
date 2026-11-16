@@ -689,27 +689,56 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
 
 ## TikZ figures
 
-`file.importTikz` compiles TikZ code with tectonic and places the figure as one group of editable paths (named
-`TikZ figure`) at its natural size, 1 TikZ pt to 1 pt. The PDF LaTeX makes is read by the PDF importer, so fills,
-strokes, dashes, line widths, caps and joins, colours, opacity, arrow tips, clipping and shadings come through; text
-comes in as glyph outlines, one path named `Text` per label. Compiled figures are cached as `tikz-<hash>.pdf` in the
-`tex` cache folder. Like equations, the desktop app compiles in the background: a request that needs a figure waits
-until it is compiled, then runs.
+`file.importTikz` compiles TikZ code with tectonic and places the figure as one group (named `TikZ figure`) at its
+natural size, 1 TikZ pt to 1 pt. The PDF LaTeX makes is read by the PDF importer, so fills, strokes, dashes, line
+widths, caps and joins, colours, opacity, arrow tips, clipping and shadings come through. Compiled figures are cached
+as `tikz-<hash>.pdf` in the `tex` cache folder. Like equations, the desktop app compiles in the background: a request
+that needs a figure waits until it is compiled, then runs.
 
-- `file.importTikz {code | path | name+dataBase64, preamble?, libraries?: [name…], at?: [x, y], anchor?: center|topLeft,
-  rect?: [x, y, w, h], width?, scale?: 1, name?}` → `{id, ids, name, width, height, bounds, paths, warnings}`. `code`
-  is a `tikzpicture` or `tikzcd` environment, bare TikZ commands (put in a picture) or a whole document (used as it
-  is). Otherwise it is wrapped in `\documentclass[tikz,border=0pt]{standalone}` with amsmath, amssymb, the common
-  TikZ libraries, and pgfplots (compat 1.18) or tikz-cd when the code uses them; `\usepackage` and `\usetikzlibrary`
-  lines before the picture move to the preamble, and `preamble` adds lines of its own. `rect` fits the figure inside
-  (aspect kept), `width` scales it to that width, `at` places its centre (or its top-left corner with
-  `anchor: "topLeft"`). A LaTeX error names the line of the code: `LaTeX can't compile the TikZ figure: line 3:
-  Undefined control sequence (\drwa (0,0) circle (1);)` (`preamble line N` for the preamble). Without tectonic:
-  `LaTeX isn't installed: TikZ figures need tectonic. …`.
-- `file.place` of a `.tikz` or `.tex` file runs `file.importTikz` on it.
-- In the app: File › Import TikZ… (dialog `importTikz`, fields `code` and `preamble`) has a monospace code box, a
-  preamble box, Preview (⌘↩) and Place, which puts the figure at the centre of the view; pasting text that holds a
-  `tikzpicture` opens the dialog with it. Python: `sx.tikz(code, x, y, w=None, preamble=None)`.
+- `file.importTikz {code | path | name+dataBase64, preamble?, libraries?: [name…], labels?: text|outlines,
+  replace?: id, at?: [x, y], anchor?: center|topLeft, rect?: [x, y, w, h], width?, scale?: 1, name?}` →
+  `{id, ids, name, width, height, bounds, paths, labels: {text, equations, outlines}, warnings}`. `code` is a
+  `tikzpicture`, `tikzcd` or `circuitikz` environment, bare TikZ commands (put in a picture) or a whole document (used
+  as it is). Otherwise it is wrapped in `\documentclass[tikz,border=0pt]{standalone}` with amsmath, amssymb, the
+  common TikZ libraries, and pgfplots (compat 1.18), tikz-cd or circuitikz when the code uses them; `\usepackage`,
+  `\usetikzlibrary`, `\definecolor` and `\tikzset` lines before the picture move to the preamble, and `preamble`
+  adds lines of its own. `rect` fits the figure inside (aspect kept), `width` scales it to that width, `at` places its
+  centre (or its top-left corner with `anchor: "topLeft"`).
+- **Labels** (`labels: "text"`, the default): plain labels (words, no macros) come in as point type in the font
+  LaTeX set them in (Latin Modern, fetched from tectonic's bundle and added to the fonts), at their size, on their
+  baseline; other labels LaTeX can typeset alone (maths, `\textbf{…}`, tikz-cd cells and arrow labels, `\foreach`
+  labels with their values) come in as live equations carrying LaTeX's own glyphs, so they look exactly as they did
+  and can be edited (`equation.edit`). Generated labels (pgfplots' tick numbers and legend entries) and boxes of
+  several lines stay outlines. The compile records each node's source, font and box with a hook that changes nothing
+  on the page; when the hook meets code it can't follow, the figure comes in with outlines and a warning.
+  `labels: "outlines"` keeps every glyph as a path (one path named `Text` per label).
+- **Edit in place**: the group keeps its source. `replace: id` compiles new code and puts it where that figure is: the
+  same id, layer and stacking order, the same transform (scale and rotation), its centre (or top-left corner with
+  `anchor: "topLeft"`) where it was; `width`/`scale` resize it. One undo step, labelled Edit TikZ. A figure from a file
+  keeps its folder (`dir` in `tikz.inspect`; pass `dir` back with `replace` to keep reading its files).
+- `tikz.inspect {id?}` → `{id, code, preamble, libraries, labels, dir, size, center, topLeft, scale, rotation}`.
+  `tikz.examples {}` → `[{id, label, code}]`: the dialog's Examples (Transformer encoder–decoder, function plot,
+  pgfplots with a legend, tikz-cd, flowchart, neural network, 3D cube, RC circuit).
+- Errors name the line of the code: `LaTeX can't compile the TikZ figure: line 3: Undefined control sequence
+  (\drwa (0,0) circle (1);)` (`preamble line N` for the preamble). A missing package says so: packages are downloaded
+  the first time a figure uses them, and one that isn't in the TeX Live bundle is named. A run that takes longer than
+  two minutes is stopped with a message. Without tectonic: `LaTeX isn't installed: TikZ figures need tectonic. …`.
+- **Speed**: tectonic first runs on its cache alone (with its network calls turned off, which saves seconds per
+  figure); a figure that needs a package not downloaded yet runs again online, once. The app warms the cache when the
+  dialog first opens, and remembers results, so a figure compiled before comes back at once.
+- `file.place` of a `.tikz` or `.tex` file runs `file.importTikz` on it, compiled in its own folder, so relative
+  `\input` files and pgfplots data files are found. In the app, File › Place loads the place cursor once the figure is
+  compiled: a click puts it there, a drag sizes it.
+- In the app: File › Import TikZ… (dialog `importTikz`; fields `code`, `preamble`, `size`: natural|width|scale|keep,
+  `width`, `scale` (%), `labels`, `live`, and `replace` when editing) has a code editor with line numbers and LaTeX
+  colours, the line of a LaTeX error marked with its message, an Examples menu, a live preview (about 0.7 s after
+  typing stops; a stale compile is stopped; Compiling… shows the time), the size the figure comes in at (natural, fit
+  to width, scale %) and Labels as: Editable text | Outlines. It remembers the last code and options. Pasting text
+  that holds a `tikzpicture` opens it. Object › Edit TikZ… (`object.editTikz {id?}`), a double-click on the figure or
+  the task bar's Edit TikZ opens the dialog on a placed figure; Update replaces it in place.
+- Python: `fig = sx.tikz(code, x, y, w=None, preamble=None, labels=None, replace=None)` returns a `TikzFigure`;
+  `fig.code = …` or `fig.update(code=…, preamble=…, anchor="center")` compiles it again in place, and
+  `sx.tikz(code, replace=fig)` does the same. `sx.tikz_examples()` → `{id: code}`.
 
 ## Drawing from scripts: appearance on create
 

@@ -24,6 +24,7 @@ pub mod target;
 pub mod temp_sweep;
 pub mod tex;
 pub mod tikz;
+pub mod tikz_examples;
 mod tooling;
 pub mod units;
 

@@ -71,10 +71,10 @@ def _paint(node, what):
 
 
 def test_tikz_places_the_figure_as_editable_paths(session):
-    p = sx.tikz(FIGURE, 10, 20, w=200)
+    p = sx.tikz(FIGURE, 10, 20, w=200, labels="outlines")
     r = p.result
     assert r["bounds"][:3] == pytest.approx([10, 20, 200])
-    assert r["paths"] == 4 and r["warnings"] == []
+    assert r["paths"] == 4 and all("downloaded" in w for w in r["warnings"])
     assert p.id == r["id"]
     doc = session.ex("document.json")
     group = next(g for g in (_find(layer, p.id) for layer in doc["layers"]) if g)
@@ -84,10 +84,37 @@ def test_tikz_places_the_figure_as_editable_paths(session):
         ("#FF0000", None), (None, "#0000FF"), (None, "#0000FF"), ("#000000", None)]
     assert paths[3]["name"] == "Text"
     # Its natural size: 1 TikZ pt is 1 pt (a 2 cm disc and a line to 4 cm, about 143 pt with half the line's width).
-    natural = sx.tikz(FIGURE, 0, 0).result
+    natural = sx.tikz(FIGURE, 0, 0, labels="outlines").result
     assert natural["width"] == pytest.approx(5 * 72.27 / 2.54 + 0.2, abs=0.6)
 
 
 def test_tikz_errors_name_the_line(session):
     with pytest.raises(SplinxError, match="line 2: Undefined control sequence"):
         sx.tikz("\\begin{tikzpicture}\n\\drwa (0,0) circle (1);\n\\end{tikzpicture}", 0, 0).result
+
+
+def test_labels_come_in_as_type_and_live_equations(session):
+    fig = sx.tikz(r"\begin{tikzpicture}\node[draw] at (0,0) {input layer}; \node at (2,0) {$x^2$};\end{tikzpicture}", 0, 0)
+    counts = fig.result["labels"]
+    assert counts["equations"] >= 1 and counts["text"] + counts["equations"] == 2
+    eqs = session.ex("equation.list")
+    assert any(e["latex"] == "$x^2$" for e in eqs)
+
+
+def test_a_figure_updates_in_place(session):
+    fig = sx.tikz(r"\draw (0,0) rectangle (2,1);", 50, 60, labels="outlines")
+    first = session.ex("tikz.inspect", id=fig.id)
+    assert first["code"] == r"\draw (0,0) rectangle (2,1);"
+    fid = fig.id
+    fig.code = r"\draw[red] (0,0) rectangle (4,1);"
+    after = session.ex("tikz.inspect", id=fig.id)
+    assert fig.id == fid and after["code"] == fig.code
+    assert after["center"] == pytest.approx(first["center"])
+    assert after["size"][0] > first["size"][0] * 1.8
+    # replace= does the same from a new call, keeping the top-left corner when asked.
+    again = sx.tikz(r"\draw[blue] (0,0) circle (1);", replace=fig)
+    assert again is fig and fig.result["id"] == fid
+    fig.update(anchor="topLeft", code=r"\draw (0,0) -- (1,1);")
+    assert session.ex("tikz.inspect", id=fid)["code"] == r"\draw (0,0) -- (1,1);"
+    ex = sx.tikz_examples()
+    assert "transformer" in ex and r"\begin{tikzpicture}" in ex["transformer"]

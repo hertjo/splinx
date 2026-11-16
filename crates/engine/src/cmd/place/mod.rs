@@ -48,8 +48,8 @@ const MAX_THUMBNAIL: f64 = 512.0;
 const TEXT_FRAME: Rect = Rect::new(0.0, 0.0, 468.0, 648.0);
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![
-        tikz::spec(),
+    let mut v = tikz::specs();
+    v.extend(vec![
         cmd!(
             "file.place",
             "Place…",
@@ -86,7 +86,8 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             queue
         ),
-    ]
+    ]);
+    v
 }
 
 // ---------- reading the file ----------
@@ -406,7 +407,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     // A TikZ file (.tikz, .tex) is compiled with LaTeX and placed as File › Import TikZ places it.
     if tikz::is_tikz_file(p) {
         let mut q = serde_json::Map::new();
-        for k in ["path", "name", "dataBase64", "at", "rect"] {
+        for k in ["path", "name", "dataBase64", "at", "rect", "anchor", "width", "scale", "labels", "replace"] {
             if let Some(v) = p.get(k) {
                 q.insert(k.into(), v.clone());
             }
@@ -591,7 +592,8 @@ fn queue(s: &mut Session, p: &Value) -> Result<Value> {
                 q[k] = v.clone();
             }
         }
-        match load(&q, QUEUE, None) {
+        let loaded = if tikz::is_tikz_file(&q) { tikz::loaded(s, &q, QUEUE) } else { load(&q, QUEUE, None) };
+        match loaded {
             Ok(l) => {
                 let (w, h) = (l.natural.width(), l.natural.height());
                 let mut f = json!({ "name": l.name, "format": l.format.id, "width": w, "height": h });
@@ -648,8 +650,8 @@ fn thumbnail_png(l: Loaded, px: f64) -> Result<String> {
     Ok(splinx_format::base64_encode(&png))
 }
 
-fn info(_: &mut Session, p: &Value) -> Result<Value> {
-    let mut l = load(p, "file.place.info", None)?;
+fn info(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut l = if tikz::is_tikz_file(p) { tikz::loaded(s, p, "file.place.info")? } else { load(p, "file.place.info", None)? };
     let natural = l.natural;
     let mut out = json!({
         "name": l.name,

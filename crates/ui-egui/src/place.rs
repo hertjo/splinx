@@ -129,23 +129,35 @@ pub fn import_tikz(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     let mut params = p.clone();
     let id = if p.get("code").is_some() || !tikz_file(p) { "file.importTikz" } else { "file.place" };
-    if ["at", "rect"].iter().all(|k| p.get(k).is_none())
+    if ["at", "rect", "replace"].iter().all(|k| p.get(k).is_none_or(Value::is_null))
         && let Some(v) = app.view()
     {
         params["at"] = json!([v.center.x, v.center.y]);
     }
+    // A file from File › Place (no place given): the place cursor once compiled, so a click puts it.
+    let from_place = tikz_file(p) && ["at", "rect", "replace"].iter().all(|k| p.get(k).is_none_or(Value::is_null));
     let src = splinx_engine::tikz::source_of(&params)?;
     let compiler = app.session.tikz.clone();
+    let Some(doc) = app.session.active().map(|d| d.uid) else { return Err("no active document".into()) };
+    let ctx = app.equations.ctx.clone().unwrap_or_default();
+    if from_place && compiler.available() {
+        let mut q = params.clone();
+        q["__queue"] = json!(true);
+        if let Some(o) = q.as_object_mut() {
+            o.remove("at");
+        }
+        crate::tikz::wait_and_place(app, &ctx, doc, q, src);
+        app.status(tl!("Compiling the TikZ figure…"));
+        return Ok(json!({ "compiling": true }));
+    }
     if compiler.cached(&src).is_some_and(|r| r.is_ok() || matches!(r, Err(splinx_engine::tikz::TikzFailure::Latex(_)))) {
         return engine(app, id, &params);
     }
-    let Some(doc) = app.session.active().map(|d| d.uid) else { return Err("no active document".into()) };
-    let ctx = app.equations.ctx.clone().unwrap_or_default();
-    if !app.tikz.jobs.submit(&compiler, &ctx, src, false) {
+    if !compiler.available() {
         // Nothing compiles in the background (the web): the engine says why.
         return engine(app, id, &params);
     }
-    app.tikz.place = Some((doc, params));
+    crate::tikz::wait_and_place(app, &ctx, doc, params, src);
     app.status(tl!("Compiling the TikZ figure…"));
     Ok(json!({ "compiling": true }))
 }

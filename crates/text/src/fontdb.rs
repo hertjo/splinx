@@ -997,6 +997,14 @@ impl FontDb {
         self.add_font_from(bytes, None)
     }
 
+    /// [`FontDb::add_font`] that also names what the bytes hold: the family and style of their first
+    /// face (whether it was added now or earlier). `None` when the bytes aren't a font.
+    pub fn add_font_named(&self, bytes: Vec<u8>) -> Option<(String, String)> {
+        let first = enumerate_faces(&bytes).into_iter().next().map(|(_, s)| (s.family, s.style))?;
+        self.add_font(bytes);
+        Some(first)
+    }
+
     /// [`FontDb::add_font`] for the bytes of the file at `path` (when known).
     fn add_font_from(&self, bytes: Vec<u8>, path: Option<&Path>) -> usize {
         let data = Arc::new(bytes);

@@ -19,6 +19,13 @@ pub fn open_tool_dialog(app: &mut SplinxApp, kind: &str, p: Value) {
             }
             return;
         }
+        // Double-click on a TikZ figure: its code in Edit TikZ.
+        "editTikz" => {
+            if let Err(e) = crate::tikz::edit_command(app, &p) {
+                app.status(e);
+            }
+            return;
+        }
         "rectangle" | "ellipse" => Dialog::new(kind, json!({"x": x, "y": y, "width": "100 pt", "height": "100 pt"})),
         "roundedRectangle" => Dialog::new(kind, json!({"x": x, "y": y, "width": "100 pt", "height": "100 pt", "radius": "12 pt"})),
         "polygon" => Dialog::new(kind, json!({"x": x, "y": y, "radius": "50 pt", "sides": 6})),

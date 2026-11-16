@@ -138,6 +138,10 @@ impl Tool for SelectionTool {
                     if cx.doc.node(top).is_some_and(|n| n.equation.is_some()) {
                         return vec![Action::Dialog("editEquation".into(), json!({ "id": top.0 }))];
                     }
+                    // A TikZ figure: its code opens in Edit TikZ (Isolate still edits inside it).
+                    if cx.doc.node(top).is_some_and(|n| n.tikz.is_some()) {
+                        return vec![Action::Dialog("editTikz".into(), json!({ "id": top.0 }))];
+                    }
                     // A group, or a repeat (its source art: the instances follow the edits).
                     if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. } | splinx_doc::NodeKind::Repeat(_))) {
                         return vec![Action::Exec("object.isolate".into(), json!({ "id": top.0 }))];
