@@ -431,6 +431,8 @@ class Anim:
         self.loop = (not seq) if loop is None else loop
         self._marks = _slide_marks(slides)
         self._audio = _audio_clips(audio)
+        self._narration: list[dict] = []  # lines from the app's Narration panel (see narrate)
+        self._tracks: dict = {}  # the app's track levels: {"narration"|"sound"|"music": {"db", "mute"}}
         self._burn = _caption_style(captions)
         self._previewed = False
         if not (0.0 <= float(motion_blur) <= 1.0):
@@ -449,18 +451,58 @@ class Anim:
 
     @property
     def sounds(self) -> list[dict]:
-        """Every sound the exports mix, from the ``audio`` soundtrack and the sequence's sound and voiceover clips.
+        """Every sound the exports mix: the ``audio`` soundtrack, the sequence's sound and voiceover clips, and the
+        lines of the app's Narration panel (see :meth:`narrate`).
 
-        Each is ``{"path", "start", "end", "volume", "offset", "text"}`` (seconds)."""
+        Each is ``{"path", "start", "end", "volume", "offset", "text", "kind", "tempo"}`` (seconds); ``kind`` is
+        ``"voice"``, ``"sound"`` or ``"music"`` (the soundtrack), ``tempo`` how many times as fast the clip plays."""
         own = self.scene.sounds if isinstance(self.scene, transitions.Sequence) else []
-        clips = [{**c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"])}
+        clips = [{"kind": "music", **c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"])}
                  for c in self._audio]
-        return sorted(clips + own, key=lambda c: c["start"])
+        lines = [{**c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"]) / c["tempo"]}
+                 for c in self._narration]
+        return sorted([{"tempo": 1.0, **c} for c in clips + own + lines], key=lambda c: c["start"])
+
+    def narrate(self, narration: dict) -> "Anim":
+        """Add the narration of the app's Narration panel: ``{"clips": [{"path", "start", "text", "volume", "tempo"}],
+        "holds": [{"segment", "occurrence", "seconds"}], "tracks": {"narration"|"sound"|"music": {"db", "mute"}}}``.
+
+        The clips are its lines' sounds at their places (output seconds), ``tempo`` a line sped up to fit its segment
+        (pitch kept); the holds hold segments' last frames longer so the animation waits for the narration (see
+        :meth:`~splinx.transitions.Sequence.set_holds`); the tracks' levels and mutes apply to every sound of their
+        kind. The app's exports call this with the panel's narration, so a video carries it and its captions."""
+        if not isinstance(narration, dict):
+            raise SplinxError(f"narration must be an object, not {type(narration).__name__}")
+        clips = []
+        for c in narration.get("clips") or []:
+            tempo = float(c.get("tempo", 1.0))
+            if not (0.25 <= tempo <= 4.0):
+                raise SplinxError(f"narration: tempo must be from 0.25 to 4, not {tempo}")
+            clip = {"path": transitions._audio_file(c.get("path")), "start": float(c.get("start", 0.0)),
+                    "volume": float(c.get("volume", 1.0)), "offset": 0.0, "text": c.get("text"), "kind": "voice",
+                    "tempo": tempo}
+            if clip["start"] < 0 or clip["volume"] < 0:
+                raise SplinxError(f"narration: start and volume must be ≥ 0: {c}")
+            clips.append(clip)
+        self._narration = clips
+        if narration.get("holds") and isinstance(self.scene, transitions.Sequence):
+            self.scene.set_holds(narration["holds"])
+        tracks = narration.get("tracks") or {}
+        self._tracks = {k: tracks[k] for k in ("narration", "sound", "music") if isinstance(tracks.get(k), dict)}
+        return self
+
+    def _track_gain(self, kind: str) -> float:
+        """The gain the app's track level gives sounds of ``kind`` (0 when the track is muted)."""
+        t = self._tracks.get({"voice": "narration", "sound": "sound", "music": "music"}.get(kind, "sound")) or {}
+        if t.get("mute"):
+            return 0.0
+        return 10 ** (float(t.get("db", 0.0)) / 20)
 
     def _with_audio(self, video: str, seconds: float, codec: list[str]):
         """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long."""
-        clips = [c for c in self.sounds if c["start"] < seconds]
-        late = len(self.sounds) - len(clips)
+        sounds = [c for c in self.sounds if self._track_gain(c.get("kind", "sound")) > 0]
+        clips = [c for c in sounds if c["start"] < seconds]
+        late = len(sounds) - len(clips)
         if late and not draw.QUIET:
             print(f"{late} sound(s) start after the animation's end ({seconds:g} s) and are left out", flush=True)
         if not clips:
@@ -472,8 +514,11 @@ class Anim:
             if c["offset"] > 0:
                 cmd += ["-ss", f"{c['offset']:.6f}"]
             cmd += ["-i", c["path"]]
-            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,"
-                         f"adelay={round(c['start'] * 1000)}:all=1,volume={c['volume']:g}[a{i}]")
+            k = c.get("tempo", 1.0)
+            gain = c["volume"] * self._track_gain(c.get("kind", "sound"))
+            # the delay goes before the tempo, stretched by it (ffmpeg loses a delay that follows atempo)
+            delay = f"adelay={round(c['start'] * 1000 * k)}:all=1" + (f",atempo={k:g}" if abs(k - 1.0) > 1e-9 else "")
+            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{delay},volume={gain:g}[a{i}]")
             labels += f"[a{i}]"
         mix = f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0" if len(clips) > 1 else "anull"
         parts.append(f"{labels}{mix},apad,atrim=0:{seconds:.6f}[out]")
@@ -606,6 +651,8 @@ class Anim:
         spec = export_spec()
         if spec is not None:
             # Export mode: the animation shown in the app's timeline (by name) is exported; others do nothing.
+            if not self._previewed and spec.get("name") in (None, "", self.name) and spec.get("narration"):
+                self.narrate(spec["narration"])
             if not self._previewed and spec.get("name") in (None, "", self.name):
                 self._previewed = True
                 self.export(spec)
@@ -639,6 +686,12 @@ class Anim:
         if isinstance(self.scene, transitions.Sequence):
             # the sequence's plays and waits, for the timeline to show as labelled spans
             params["segments"] = self.scene.segments
+        try:
+            # its narration, sounds and music, for the app to play with the frames and show as tracks
+            params["sounds"] = [{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")}
+                                for c in self.sounds]
+        except (RuntimeError, ValueError, OSError):
+            pass  # no ffprobe to measure them: the timeline plays silent
         if quick:
             params["quick"] = {**quick, "full_frames": full}
             params["segments"] = _quick_segments(params.get("segments"), self.duration, quick, full, n)

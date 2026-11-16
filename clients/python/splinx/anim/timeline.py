@@ -44,6 +44,9 @@ __all__ = [
 ]
 
 
+# The label of the waits set_holds inserts (narration from the app's Narration panel holding a segment longer).
+HOLD_LABEL = "narration hold"
+
 # Set while a transparent export renders: ``background()`` backdrops draw nothing (see splinx.anim.export).
 SKIP_BACKGROUND = False
 
@@ -1872,6 +1875,7 @@ class Sequence:
         self._vals: list | None = None
         self._now = 0.0
         self.size = None  # (W, H) of the frames, set by Anim before drawing
+        self._holds: list = []  # segments whose last frame is held longer (the app's narration; see set_holds)
 
     # ------------------------------------------------------------ building
     def _push(self, op):
@@ -1948,7 +1952,7 @@ class Sequence:
         path = _audio_file(path)
         if not (volume >= 0 and math.isfinite(volume)) or not (offset >= 0 and math.isfinite(offset)):
             raise ValueError(f"sound(): volume and offset must be finite numbers ≥ 0, not {volume!r}, {offset!r}")
-        return self._push(("sound", path, float(volume), float(offset), None))
+        return self._push(("sound", path, float(volume), float(offset), None, "sound"))
 
     @contextmanager
     def voiceover(self, path: str | None = None, text: str | None = None, volume: float = 1.0,
@@ -1978,11 +1982,30 @@ class Sequence:
         if text is not None and not isinstance(text, str):
             raise TypeError(f"voiceover text must be text, not {type(text).__name__}")
         length = audio_duration(path)
-        self._push(("sound", path, float(volume), 0.0, text))
+        self._push(("sound", path, float(volume), 0.0, text, "voice"))
         key = object()
         self._push(("voice", key, None))
         yield length
         self._push(("voice", key, length))
+
+    def set_holds(self, holds) -> "Sequence":
+        """Hold segments' last frames longer: ``[{"segment": label, "occurrence": k, "seconds": s}]``.
+
+        After the ``k``-th segment labelled ``label`` (1 for the first) the picture holds for ``s`` seconds more, and
+        everything after it starts that much later; ``{"segment": "", "occurrence": 0}`` holds the first frame before
+        anything plays. This is how narration placed in the app's Narration panel stretches an animation to fit its
+        lines (exports from the app pass them); each hold is a wait labelled ``"narration hold"``."""
+        out = []
+        for h in holds or []:
+            secs = float(h.get("seconds", 0.0))
+            if not (math.isfinite(secs) and secs >= 0):
+                raise ValueError(f"set_holds(): seconds must be a finite number ≥ 0, not {secs!r}")
+            if secs > 0:
+                out.append((str(h.get("segment", "")), int(h.get("occurrence", 1)), secs))
+        self._holds = out
+        self._steps = self._vals = None
+        self.__dict__.pop("_edge_cache", None)
+        return self
 
     # ------------------------------------------------------------ compiling
     def _compile(self) -> list:
@@ -2009,6 +2032,31 @@ class Sequence:
         marks: list = []  # (seconds, label, loop) of each slide mark
         sounds: list = []  # {"path", "start", "volume", "offset", "text"} of each sound
         voices: dict = {}  # when each open voiceover began
+        held: dict = {}  # (segment label, occurrence) -> seconds held after it (set_holds)
+        for label, occ, secs in self._holds:
+            held[(label, occ)] = held.get((label, occ), 0.0) + secs
+        seen: dict = {}  # segments so far, by label
+
+        def hold_after(st):
+            """Hold the picture after segment ``st`` when the narration asks for it."""
+            nonlocal t
+            if st.end <= st.start:
+                return
+            k = seen[st.label] = seen.get(st.label, 0) + 1
+            extra = held.get((st.label, k), 0.0)
+            if extra > 1e-9:
+                h = _Step("wait", t, t + extra, HOLD_LABEL)
+                h.before = h.after = list(screen)
+                h.cam0 = h.cam1 = cam
+                steps.append(h)
+                t += extra
+
+        if held.get(("", 0), 0.0) > 1e-9:
+            first = _Step("wait", 0.0, held[("", 0)], HOLD_LABEL)
+            first.before = first.after = []
+            first.cam0 = first.cam1 = cam
+            steps.append(first)
+            t += held[("", 0)]
 
         def put(scr, e):
             """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
@@ -2043,7 +2091,8 @@ class Sequence:
             elif op[0] == "slide":
                 marks.append((t, op[1], op[2]))
             elif op[0] == "sound":
-                sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4]})
+                sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4],
+                               "kind": op[5] if len(op) > 5 else "sound"})
             elif op[0] == "voice":
                 if op[2] is None:
                     voices[op[1]] = t
@@ -2055,12 +2104,14 @@ class Sequence:
                         st.cam0 = st.cam1 = cam
                         steps.append(st)
                         t += pad
+                        hold_after(st)
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
                 st.before = st.after = list(screen)
                 st.cam0 = st.cam1 = cam
                 steps.append(st)
                 t += op[1]
+                hold_after(st)
             else:
                 _, anims, dur, ease_name, lag, label = op
                 st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
@@ -2090,6 +2141,7 @@ class Sequence:
                 cam = st.cam1
                 steps.append(st)
                 t += dur
+                hold_after(st)
         final = _Step("end", t, t, "end")
         final.before = final.after = list(screen)
         final.cam0 = final.cam1 = cam
@@ -2108,8 +2160,8 @@ class Sequence:
     def sounds(self) -> list[dict]:
         """The sounds and voiceovers placed with :meth:`sound` and :meth:`voiceover`.
 
-        Each is ``{"path", "start", "end", "volume", "offset", "text"}`` in seconds; ``end`` is where the clip stops
-        playing."""
+        Each is ``{"path", "start", "end", "volume", "offset", "text", "kind"}`` in seconds; ``end`` is where the clip
+        stops playing, ``kind`` is ``"voice"`` for a voiceover and ``"sound"`` for a sound."""
         self._compile()
         return [{**s, "end": s["start"] + max(0.0, audio_duration(s["path"]) - s["offset"])} for s in self._sounds]
 
