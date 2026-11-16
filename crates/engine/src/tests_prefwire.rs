@@ -237,3 +237,67 @@ fn hyphenation_exceptions_reach_the_layout() {
     set(&mut s, "hyphenationExceptions", json!(""));
     assert!(!hyphen_points("abracadabra").is_empty());
 }
+
+// ---------- Guides & Grid, Smart Guides ----------
+
+/// Drag with the Rectangle tool from (200, 200) to `to` and leave the button held: the overlays.
+fn drawing_overlays(s: &mut Session, to: (f64, f64)) -> Vec<splinx_tools::Overlay> {
+    let v = ViewInfo::default();
+    s.select_tool("rectangle", v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Down, 200.0, 200.0), v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Drag, to.0, to.1), v).unwrap();
+    let o = s.overlays(v);
+    s.pointer(&PointerEvent::new(PointerKind::Up, to.0, to.1), v).unwrap();
+    o
+}
+
+#[test]
+fn smart_guide_colour_labels_and_measurements_follow_their_preferences() {
+    use splinx_tools::Overlay;
+    let mut s = session();
+    rect(&mut s, 10.0, 10.0);
+    // 1 point from the rectangle's corner anchor at (50, 50).
+    let o = drawing_overlays(&mut s, (51.0, 51.0));
+    let pink = [0xff, 0x4a, 0xf0];
+    assert!(o.iter().any(|o| matches!(o, Overlay::Label { text, color, .. } if text == "anchor" && *color == pink)), "{o:?}");
+    assert!(o.iter().any(|o| matches!(o, Overlay::Measure { .. })));
+    set(&mut s, "smartGuideColor", json!("#00ff00"));
+    let o = drawing_overlays(&mut s, (51.0, 51.0));
+    assert!(o.iter().any(|o| matches!(o, Overlay::Label { color, .. } if *color == [0, 255, 0])), "{o:?}");
+    set(&mut s, "anchorPathLabels", json!(false));
+    set(&mut s, "measurementLabels", json!(false));
+    let o = drawing_overlays(&mut s, (51.0, 51.0));
+    assert!(!o.iter().any(|o| matches!(o, Overlay::Label { .. } | Overlay::Measure { .. })), "{o:?}");
+}
+
+#[test]
+fn snapping_tolerance_and_alignment_guides_decide_what_a_drawn_point_snaps_to() {
+    // A rectangle drawn from (200, 200) to `to` next to a 40 × 40 one at (10, 10), with `prefs`:
+    // where its left edge lands.
+    let left = |prefs: Value, to: (f64, f64)| {
+        let mut s = session();
+        if prefs.as_object().is_some_and(|o| !o.is_empty()) {
+            run(&mut s, "prefs.set", json!({ "values": prefs }));
+        }
+        rect(&mut s, 10.0, 10.0);
+        drawing_overlays(&mut s, to);
+        let st = s.doc().unwrap();
+        st.doc.node(*st.selection.objects.first().unwrap()).unwrap().geometric_bounds().unwrap().x0
+    };
+    // 6 points right of the anchor at (50, 50): out of reach of the default 4.
+    assert_eq!(left(json!({}), (56.0, 50.0)), 56.0);
+    assert_eq!(left(json!({"snappingTolerance": 8}), (56.0, 50.0)), 50.0, "8 points: onto the anchor");
+    // Into line with the rectangle's right edge (x = 50), away from its anchors.
+    assert_eq!(left(json!({}), (52.0, 120.0)), 50.0, "alignment guides on: lined up");
+    assert_eq!(left(json!({"alignmentGuides": false}), (52.0, 120.0)), 52.0, "off: not lined up");
+}
+
+#[test]
+fn new_and_opened_documents_take_the_grid_preferences() {
+    let mut s = Session::new();
+    set(&mut s, "gridlineEvery", json!(50));
+    set(&mut s, "gridSubdivisions", json!(5));
+    run(&mut s, "file.new", json!({}));
+    let g = &s.doc().unwrap().doc.grid;
+    assert_eq!((g.spacing, g.subdivisions), (50.0, 5));
+}

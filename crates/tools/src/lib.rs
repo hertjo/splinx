@@ -289,6 +289,12 @@ pub struct ToolPrefs {
     pub pen_rubber_band: bool,
     /// Selection & Anchor Display › Enable Rubber Band for › Curvature Tool.
     pub curvature_rubber_band: bool,
+    /// Smart Guides › Snapping Tolerance: how near (screen points) a smart guide pulls.
+    pub snapping_tolerance: f64,
+    /// Smart Guides › Alignment Guides: snapping into line with other objects' edges and centres.
+    pub alignment_guides: bool,
+    /// Smart Guides › Transform Tools: guides while scaling with a bounding box.
+    pub transform_guides: bool,
 }
 
 impl Default for ToolPrefs {
@@ -304,6 +310,9 @@ impl Default for ToolPrefs {
             hide_corner_above: 177.0,
             pen_rubber_band: true,
             curvature_rubber_band: true,
+            snapping_tolerance: 4.0,
+            alignment_guides: true,
+            transform_guides: true,
         }
     }
 }
@@ -312,6 +321,10 @@ impl ToolContext<'_> {
     /// Tolerance in document units for `px` screen pixels.
     pub fn tol(&self, px: f64) -> f64 {
         px / self.zoom.max(1e-9)
+    }
+    /// How near a smart guide pulls, in document units (Smart Guides › Snapping Tolerance).
+    pub fn snap_tol(&self) -> f64 {
+        self.tol(self.prefs.snapping_tolerance)
     }
     /// A length as measurement labels show it, in the General unit (`12.50 mm`).
     pub fn len(&self, v: f64) -> String {

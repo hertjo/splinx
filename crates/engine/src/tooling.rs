@@ -138,6 +138,9 @@ impl Session {
             hide_corner_above: p.hide_corner_widget_above,
             pen_rubber_band: p.pen_rubber_band,
             curvature_rubber_band: p.curvature_rubber_band,
+            snapping_tolerance: p.snapping_tolerance,
+            alignment_guides: p.alignment_guides,
+            transform_guides: p.transform_tools_guides,
         }
     }
 
@@ -284,12 +287,34 @@ impl Session {
 
     pub fn overlays(&mut self, view: ViewInfo) -> Vec<Overlay> {
         let mut v = self.with_tool_cx(view, |t, cx| t.overlays(cx));
+        self.smart_guide_look(&mut v);
         if let Some(d) = self.active() {
             let w = self.prefs.perspective_widget;
             let place = w.show.then_some(WidgetPlace { screen: view.screen.as_ref(), corner: w.position });
             v.splice(0..0, splinx_tools::distort::perspective::grid_overlays_in(&d.doc, 1.0 / view.zoom.max(1e-9), place));
         }
         v
+    }
+
+    /// The Smart Guides preferences on the tools' overlays: guides (drawn in
+    /// [`splinx_tools::guides::MAGENTA`]) take Smart Guides › Color, their labels go without
+    /// Anchor/Path Labels, and the measurement readouts without Measurement Labels.
+    fn smart_guide_look(&self, v: &mut Vec<Overlay>) {
+        let p = &self.prefs;
+        const M: [u8; 3] = splinx_tools::guides::MAGENTA;
+        v.retain(|o| match o {
+            Overlay::Label { color, .. } if *color == M => p.anchor_path_labels,
+            Overlay::Measure { .. } => p.measurement_labels,
+            _ => true,
+        });
+        let Some(c) = splinx_color::Color::from_hex(&p.smart_guide_color) else { return };
+        let [r, g, b, _] = c.to_rgba8(1.0);
+        for o in v.iter_mut() {
+            match o {
+                Overlay::Line { color, .. } | Overlay::Label { color, .. } | Overlay::Path { color, .. } if *color == M => *color = [r, g, b],
+                _ => {}
+            }
+        }
     }
 
     pub fn cursor(&mut self, p: Point, mods: Mods, view: ViewInfo) -> Cursor {

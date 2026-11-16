@@ -82,10 +82,10 @@ impl ArtboardTool {
                 Some(a) if art_moves => cx.doc.art_on_artboard(a.rect),
                 _ => vec![],
             };
-            Targets::for_artboard(cx.doc, index, &art)
+            Targets::for_artboard(cx.doc, index, &art).aligning(cx)
         });
         // Nothing to skip: no artboard has this index.
-        self.copy_targets = cx.smart_guides.then(|| Targets::for_artboard(cx.doc, usize::MAX, &[]));
+        self.copy_targets = cx.smart_guides.then(|| Targets::for_artboard(cx.doc, usize::MAX, &[]).aligning(cx));
     }
 
     /// Snap a dragged handle: to whole pixels, the grid, or Smart Guides (in that order, as when
@@ -100,7 +100,7 @@ impl ArtboardTool {
         }
         let Some(t) = &self.targets else { return p };
         let offsets: &[Vec2] = if bleed == Vec2::ZERO { &[] } else { &[bleed] };
-        let (q, ov) = t.snap_point_with(p, offsets, cx.tol(5.0));
+        let (q, ov) = t.snap_point_with(p, offsets, cx.snap_tol());
         self.guides = ov;
         q
     }
@@ -119,9 +119,9 @@ impl ArtboardTool {
         let Some(t) = (if copy { &self.copy_targets } else { &self.targets }) else { return d };
         let moved = rect + d;
         let (adj, ov) = if cx.doc.setup.has_bleed() {
-            t.snap_rects(&[moved, cx.doc.setup.bleed_rect(moved)], cx.tol(5.0))
+            t.snap_rects(&[moved, cx.doc.setup.bleed_rect(moved)], cx.snap_tol())
         } else {
-            t.snap_rect(moved, cx.tol(5.0))
+            t.snap_rect(moved, cx.snap_tol())
         };
         self.guides = ov;
         d + adj

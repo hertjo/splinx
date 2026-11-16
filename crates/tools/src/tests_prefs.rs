@@ -118,3 +118,31 @@ fn type_object_selection_by_path_only_picks_type_by_its_frame() {
     let mut t = crate::create("selection");
     assert!(selects(&down(t.as_mut(), &c, 360.0, 300.5, Mods::default()), id), "on: on its frame");
 }
+
+#[test]
+fn transform_tools_guides_snap_a_bounding_box_resize() {
+    // The selected 100 × 100 square at (100, 100) and another object whose left edge is x = 300.
+    let (mut d, a) = doc_with_rect();
+    let l = d.layers[0].id;
+    let b = d.alloc_id();
+    d.insert(Some(l), 1, Node::path(b, shapes::rectangle(Rect::new(300.0, 0.0, 340.0, 40.0)), Appearance::default_art())).unwrap();
+    let mut s = Selection::default();
+    s.add(a);
+    let p = paint();
+    // Drag the right handle to x = 298: 2 px short of the edge.
+    let width_scale = |c: &ToolContext| {
+        let mut t = crate::create("selection");
+        down(t.as_mut(), c, 200.0, 150.0, Mods::default());
+        let acts = t.pointer(c, &PointerEvent::new(PointerKind::Drag, 298.0, 150.0));
+        acts.iter()
+            .find_map(|a| match a {
+                Action::Preview(_, v) => v["matrix"][0].as_f64(),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let mut c = cx(&d, &s, &p);
+    assert!((width_scale(&c) - 2.0).abs() < 1e-9, "on: the edge lands on x = 300");
+    c.prefs.transform_guides = false;
+    assert!((width_scale(&c) - 1.98).abs() < 1e-9, "off: where the pointer is");
+}

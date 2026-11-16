@@ -1148,6 +1148,9 @@ impl Session {
     /// Add a document and make it active.
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
         Self::refresh_text_bounds(&mut doc);
+        // The grid is the preferences' (Guides & Grid), whatever the file kept.
+        doc.grid.spacing = self.prefs.gridline_every;
+        doc.grid.subdivisions = self.prefs.grid_subdivisions;
         self.reset_tool_for_doc_switch();
         let mut st = DocState::new(doc, path);
         st.history.limit = self.prefs.history_states as usize;

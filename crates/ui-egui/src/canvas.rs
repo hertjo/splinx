@@ -245,8 +245,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             painter.add(Shape::convex_polygon(xf.quad(ab.rect), Color32::WHITE, Stroke::NONE));
         }
     }
-    if app.ui.view.grid {
-        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions);
+    let grid_look = GridLook::of(&app.session.prefs);
+    // Guides & Grid › Grids In Back: the grid under the art (else over it, below).
+    if app.ui.view.grid && grid_look.in_back {
+        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions, &grid_look);
     }
 
     // Artwork raster.
@@ -358,6 +360,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         crate::present::paint_over(app, ui, rect);
         return;
     }
+    if app.ui.view.grid && !grid_look.in_back {
+        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions, &grid_look);
+    }
+    // Guides & Grid › Show Pixel Grid (Above 600% Zoom), in Pixel Preview.
+    if app.ui.view.pixel_preview && app.session.prefs.show_pixel_grid && xf.zoom > 6.0 && xf.rot.abs() < 1e-9 {
+        pixel_grid(&painter, &xf);
+    }
     // Artboard edges and names.
     let active_ab = 0;
     let tool_names = artboard_tool_names(app);
@@ -376,6 +385,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     if app.ui.view.guides {
+        // Guides & Grid › Guides: their colour and style (lines or dots).
+        let prefs = &app.session.prefs;
+        let guide = splinx_color::Color::from_hex(&prefs.guide_color).map_or(t.guide, |c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            Color32::from_rgb(r, g, b)
+        });
+        let dots = prefs.guide_style == "dots";
         for g in &doc.guides {
             let (a, b) = if g.vertical {
                 let x = xf.to_screen(Point::new(g.pos, 0.0)).x;
@@ -384,7 +400,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 let y = xf.to_screen(Point::new(0.0, g.pos)).y;
                 (pos2(rect.left(), y), pos2(rect.right(), y))
             };
-            painter.line_segment([a, b], Stroke::new(1.0, t.guide));
+            if dots {
+                painter.extend(Shape::dashed_line(&[a, b], Stroke::new(1.0, guide), 1.0, 3.0));
+            } else {
+                painter.line_segment([a, b], Stroke::new(1.0, guide));
+            }
         }
     }
 
@@ -811,7 +831,28 @@ fn checker(p: &egui::Painter, quad: &[Pos2], ab: Rect, zoom: f64, tex: egui::Tex
     p.add(Shape::mesh(mesh));
 }
 
-fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32) {
+/// How the document grid is drawn (Preferences › Guides & Grid).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct GridLook {
+    /// Gridlines; subdivisions are drawn fainter.
+    pub color: Color32,
+    /// Dots where the lines cross, instead of lines.
+    pub dots: bool,
+    /// Under the art (Grids In Back), else over it.
+    pub in_back: bool,
+}
+
+impl GridLook {
+    pub(crate) fn of(p: &splinx_engine::Prefs) -> Self {
+        let color = splinx_color::Color::from_hex(&p.grid_color).map_or(Color32::from_gray(200), |c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            Color32::from_rgb(r, g, b)
+        });
+        Self { color, dots: p.grid_style == "dots", in_back: p.grids_in_back }
+    }
+}
+
+fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32, look: &GridLook) {
     let r = xf.rect;
     let a = xf.to_doc(r.min);
     let b = xf.to_doc(r.max);
@@ -820,19 +861,58 @@ fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32) {
     if step * xf.zoom < 4.0 {
         return;
     }
-    let mut x = (a.x / step).floor() * step;
-    while x <= b.x {
-        let major = (x / spacing).round() * spacing == x || (x / spacing - (x / spacing).round()).abs() < 1e-6;
-        let sx = xf.to_screen(Point::new(x, 0.0)).x;
-        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, Color32::from_black_alpha(if major { 60 } else { 22 })));
+    let is_major = |v: f64| (v / spacing - (v / spacing).round()).abs() < 1e-6;
+    let minor = look.color.gamma_multiply(0.45);
+    let first = |v: f64| (v / step).floor() * step;
+    let (mut xs, mut ys) = (vec![], vec![]);
+    let mut x = first(a.x);
+    while x <= b.x && xs.len() < 4096 {
+        xs.push((xf.to_screen(Point::new(x, 0.0)).x, is_major(x)));
         x += step;
     }
-    let mut y = (a.y / step).floor() * step;
-    while y <= b.y {
-        let major = (y / spacing - (y / spacing).round()).abs() < 1e-6;
-        let sy = xf.to_screen(Point::new(0.0, y)).y;
-        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, Color32::from_black_alpha(if major { 60 } else { 22 })));
+    let mut y = first(a.y);
+    while y <= b.y && ys.len() < 4096 {
+        ys.push((xf.to_screen(Point::new(0.0, y)).y, is_major(y)));
         y += step;
+    }
+    if look.dots {
+        // A dot where gridlines cross: the subdivisions' too when there aren't too many.
+        let all = xs.len() * ys.len() <= 40_000;
+        for (sx, mx) in &xs {
+            for (sy, my) in &ys {
+                let major = *mx && *my;
+                if major || all {
+                    let d = if major { 2.0 } else { 1.0 };
+                    p.rect_filled(egui::Rect::from_center_size(pos2(*sx, *sy), vec2(d, d)), 0.0, if major { look.color } else { minor });
+                }
+            }
+        }
+        return;
+    }
+    for (sx, major) in xs {
+        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, if major { look.color } else { minor }));
+    }
+    for (sy, major) in ys {
+        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, if major { look.color } else { minor }));
+    }
+}
+
+/// The pixel grid (Pixel Preview zoomed in past 600%): a hairline between whole points.
+fn pixel_grid(p: &egui::Painter, xf: &Xf) {
+    let r = xf.rect;
+    let (a, b) = (xf.to_doc(r.min), xf.to_doc(r.max));
+    let c = Color32::from_black_alpha(28);
+    let mut x = a.x.floor();
+    while x <= b.x {
+        let sx = xf.to_screen(Point::new(x, 0.0)).x;
+        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, c));
+        x += 1.0;
+    }
+    let mut y = a.y.floor();
+    while y <= b.y {
+        let sy = xf.to_screen(Point::new(0.0, y)).y;
+        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, c));
+        y += 1.0;
     }
 }
 
@@ -1123,6 +1203,10 @@ fn panel_drop(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
 }
 
 fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
+    // Smart Guides › Object Highlighting (with Smart Guides on).
+    if !(app.ui.view.smart_guides && app.session.prefs.object_highlighting) {
+        return;
+    }
     let Some(h) = app.hover_doc else { return };
     if app.session.tool_busy() || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
         return;
@@ -2088,6 +2172,8 @@ mod tests {
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("shape.ellipse", &json!({"x": 10.5, "y": 10.5, "width": 30, "height": 30})).unwrap();
         app.run("view.setZoom", json!({"zoom": 800, "center": [25, 25]})).unwrap();
+        // Render in the frame, however long it takes (a busy machine would hand it to the worker).
+        app.canvas.worker_started = true;
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
         let size = |app: &SplinxApp| app.canvas.texture.as_ref().unwrap().size();
@@ -2908,5 +2994,128 @@ mod tests {
         assert!(big(&mut app));
         set(&mut app, "highlightAnchorsOnHover", json!(false));
         assert!(!big(&mut app));
+    }
+
+    /// The line segments one canvas frame painted, as (colour, from, to).
+    fn painted_lines(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> Vec<(Color32, Pos2, Pos2)> {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, v: &mut Vec<(Color32, Pos2, Pos2)>) {
+            match s {
+                Shape::LineSegment { points, stroke } => v.push((stroke.color, points[0], points[1])),
+                Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
+        v
+    }
+
+    fn doc_app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        // One frame lays the canvas out.
+        painted_lines(&mut app, None);
+        app
+    }
+
+    #[test]
+    fn the_grid_follows_its_colour_style_and_place() {
+        let mut app = doc_app();
+        app.ui.view.grid = true;
+        let set = |app: &mut SplinxApp, k: &str, v: Value| app.run("prefs.set", json!({"key": k, "value": v})).unwrap();
+        set(&mut app, "gridColor", json!("#ff0000"));
+        let red = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_rgb(255, 0, 0)).count();
+        assert!(red(&mut app) > 4, "gridlines in the grid colour");
+        // Dots: no gridlines, a dot where they cross.
+        set(&mut app, "gridStyle", json!("dots"));
+        assert_eq!(red(&mut app), 0);
+        let (_, rects) = painted_marks(&mut app);
+        assert!(rects.iter().filter(|r| r.fill == Color32::from_rgb(255, 0, 0)).count() > 4);
+        set(&mut app, "gridStyle", json!("lines"));
+        // Grids In Back: painted before the art (its image); off, after it.
+        let grid_after_art = |app: &mut SplinxApp| {
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+            out.textures_delta.clear();
+            fn flat(s: &Shape, v: &mut Vec<Shape>) {
+                match s {
+                    Shape::Vec(x) => x.iter().for_each(|s| flat(s, v)),
+                    s => v.push(s.clone()),
+                }
+            }
+            let mut v = vec![];
+            out.shapes.iter().for_each(|c| flat(&c.shape, &mut v));
+            let art = v.iter().position(|s| matches!(s, Shape::Mesh(m) if m.texture_id != egui::TextureId::default())).unwrap();
+            let grid = v.iter().position(|s| matches!(s, Shape::LineSegment { stroke, .. } if stroke.color == Color32::from_rgb(255, 0, 0))).unwrap();
+            grid > art
+        };
+        assert!(!grid_after_art(&mut app), "in back (the default)");
+        set(&mut app, "gridsInBack", json!(false));
+        assert!(grid_after_art(&mut app), "over the art");
+    }
+
+    #[test]
+    fn guides_take_their_colour_and_style() {
+        let mut app = doc_app();
+        app.run("guide.add", json!({"vertical": true, "pos": 100})).unwrap();
+        app.run("prefs.set", json!({"key": "guideColor", "value": "#00ff00"})).unwrap();
+        let green = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_rgb(0, 255, 0)).count();
+        assert_eq!(green(&mut app), 1, "one line");
+        app.run("prefs.set", json!({"key": "guideStyle", "value": "dots"})).unwrap();
+        assert!(green(&mut app) > 20, "dots: many short dashes");
+    }
+
+    #[test]
+    fn the_pixel_grid_shows_in_pixel_preview_past_600_percent() {
+        let mut app = doc_app();
+        app.run("view.setZoom", json!({"zoom": 800, "center": [25, 25]})).unwrap();
+        app.run("view.pixelPreview", json!({})).unwrap();
+        let hairlines = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_black_alpha(28)).count();
+        assert!(hairlines(&mut app) > 50);
+        app.run("prefs.set", json!({"key": "showPixelGrid", "value": false})).unwrap();
+        assert_eq!(hairlines(&mut app), 0);
+    }
+
+    #[test]
+    fn object_highlighting_outlines_the_object_under_the_pointer() {
+        let mut app = doc_app();
+        app.session.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 80})).unwrap();
+        app.session.execute("select.none", &json!({})).unwrap();
+        let at = Some(splinx_geom::Point::new(150.0, 140.0));
+        let outlined = |app: &mut SplinxApp| !painted_paths(app, at).is_empty();
+        assert!(outlined(&mut app), "on (the default)");
+        app.run("prefs.set", json!({"key": "objectHighlighting", "value": false})).unwrap();
+        assert!(!outlined(&mut app));
+    }
+
+    /// The stroked polylines (path outlines) one canvas frame painted with the pointer at `at`.
+    fn painted_paths(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> Vec<Shape> {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, v: &mut Vec<Shape>) {
+            match s {
+                Shape::Path(p) if p.stroke.width >= 1.4 => v.push(s.clone()),
+                Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
+        v
     }
 }
