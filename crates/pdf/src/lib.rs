@@ -226,6 +226,8 @@ mod tests_focal;
 #[cfg(test)]
 mod tests_fx;
 #[cfg(test)]
+mod tests_glyph_positions;
+#[cfg(test)]
 mod tests_import_color;
 #[cfg(test)]
 mod tests_import_fidelity;
