@@ -195,3 +195,23 @@ fn export_for_docs() {
     });
     std::fs::write(format!("{dir}/app.json"), serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+/// Each page of Edit › Preferences as a picture (light theme), for checking what a page shows. Ignored (GPU, writes
+/// files): `SX_UI_OUT=dir cargo test -p splinx-ui-egui --lib render_preferences_pages -- --ignored`; one
+/// `prefs-{category}.png` per category the dialog lists.
+#[test]
+#[ignore]
+fn render_preferences_pages() {
+    let dir = std::env::var("SX_UI_OUT").unwrap_or_else(|_| "/tmp/sx-ui".into());
+    let _ = std::fs::create_dir_all(&dir);
+    let mut cats: Vec<String> = splinx_engine::cmd::prefscmds::PREF_CATEGORIES.iter().map(|c| c.to_string()).collect();
+    cats.extend([crate::agent::style_prefs::CATEGORY, crate::storage_prefs::CATEGORY].map(str::to_string));
+    for c in cats {
+        let mut a = app();
+        crate::prefs_dialog::open(&mut a, Some(&c));
+        // A category the dialog doesn't list opens on General: no picture for it.
+        if a.ui.dialog.as_ref().is_some_and(|d| d.str("__category") == c) {
+            shot(a, false, &format!("{dir}/prefs-{}.png", name(&c)));
+        }
+    }
+}
