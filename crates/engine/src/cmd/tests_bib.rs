@@ -92,6 +92,7 @@ fn citations_number_by_first_appearance_and_renumber_when_moved() {
     s.execute("bib.setStyle", &json!({"style": "apa"})).unwrap();
     assert_eq!(plain(&s, a), "First (Smith et al., 2021)");
     s.execute("bib.setStyle", &json!({"style": "nature"})).unwrap();
+    // Raised, it touches the word: no space.
     let r = &obj(&s, a).runs;
     let c = r.iter().find(|r| r.field.is_some()).unwrap();
     assert_eq!(c.text, "3");
@@ -109,11 +110,11 @@ fn citations_edit_as_one_character() {
     let mut s = session();
     let t = text(&mut s, 20.0, 40.0, "Proteins fold.");
     let r = cite(&mut s, t, Some(13), &["smith2021"]);
-    assert_eq!(plain(&s, t), "Proteins fold[1].");
+    assert_eq!(plain(&s, t), "Proteins fold\u{a0}[1].", "a no-break space ties it to the word");
     let caret = r["caret"].as_u64().unwrap();
     // Typing after it isn't part of it (nor raised); a range cutting into it takes all of it.
     s.execute("text.editRange", &json!({"id": t, "start": caret, "end": caret, "insert": "!"})).unwrap();
-    assert_eq!(plain(&s, t), "Proteins fold[1]!.");
+    assert_eq!(plain(&s, t), "Proteins fold\u{a0}[1]!.");
     let o = obj(&s, t);
     assert_eq!(o.runs.iter().filter(|r| r.field.is_some()).count(), 1);
     s.execute("text.editRange", &json!({"id": t, "start": 14, "end": 15, "insert": ""})).unwrap();
@@ -122,10 +123,10 @@ fn citations_edit_as_one_character() {
     let t2 = text(&mut s, 20.0, 80.0, "x");
     cite(&mut s, t2, None, &["doe2019"]);
     s.execute("text.editRange", &json!({"id": t2, "start": 2, "end": 2, "insert": "y"})).unwrap();
-    assert_eq!(plain(&s, t2), "x[1]y");
+    assert_eq!(plain(&s, t2), "x\u{a0}[1]y");
     // Editing a citation's works.
     s.execute("text.editField", &json!({"id": t2, "at": 2, "keys": ["doe2019", "knuth1984"]})).unwrap();
-    assert_eq!(plain(&s, t2), "x[1,2]y");
+    assert_eq!(plain(&s, t2), "x\u{a0}[1,2]y");
     let f = s.execute("text.editField", &json!({"id": t2, "at": 3})).unwrap();
     assert_eq!(f["keys"], json!(["doe2019", "knuth1984"]));
 }

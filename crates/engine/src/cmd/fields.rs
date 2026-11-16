@@ -227,6 +227,14 @@ fn citations(d: &mut Document, order: &[Txt]) {
         let text = label.unwrap_or_else(|| format!("[{}?]", keys.join(", ")));
         let position = if sup { CharPosition::Superscript(setup_sup) } else { CharPosition::Normal };
         let Some(t) = text_mut(d, *id) else { continue };
+        // A citation in the line follows a word with a no-break space ("model [1]"); a raised one
+        // touches it. A space or an opening bracket typed before it is enough.
+        let before = t.runs.get(..*ri).and_then(|r| r.iter().rev().find_map(|r| r.text.chars().next_back()));
+        let text = if !sup && before.is_some_and(|c| !c.is_whitespace() && !matches!(c, '(' | '[' | '{' | '\u{a0}')) {
+            format!("\u{a0}{text}")
+        } else {
+            text
+        };
         let Some(r) = t.runs.get_mut(*ri) else { continue };
         if r.text != text || r.style.position != position {
             r.text = text;
