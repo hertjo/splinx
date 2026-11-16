@@ -23,6 +23,12 @@ result with screenshot.
 **TikZ figures**: `file.importTikz {code}` places TikZ as editable art; `tikz.inspect {id}` gives its code and
 `file.importTikz {code, replace: id}` recompiles it in place. `tikz.examples` lists examples.
 
+**Citations, footnotes, lists**: `bib.import {path|text}` reads BibTeX or CSL-JSON (`bib.addDoi` asks doi.org, only
+when asked); `bib.list {query}` finds keys; `text.insertCitation {id, keys}`, `text.insertFootnote {id, note}` and
+`bib.insertList` keep numbers and the reference list up to date; `bib.setStyle {style: numeric|apa|nature|ieee}`.
+Lists: `text.list.set {ids, kind: bullet|number}`. Scripts: `sx.bibliography`, `sx.cite("key")` in `sx.text`/`sx.tex`
+strings, `sx.references`.
+
 **Animations, sliders, data-driven, repetitive or iterative figures**: write a Python script with the `splinx`
 package and run it with `script_run`. The code appears in the app's Script panel, where the user can read and edit
 it, and the figure draws into a document named after it. An animation records into the panel's timeline and plays
