@@ -411,7 +411,7 @@ fn meta_row(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, clip:
         });
         // a recording instead of the voice
         let rec = line.file.as_deref().and_then(|f| std::path::Path::new(f).file_name()).map(|f| f.to_string_lossy().into_owned());
-        let rr = chip(ui, ("rec", line.id), rec.as_deref().unwrap_or(tl!("voice")), if rec.is_some() { t.track_voice } else { t.text_dim }, t)
+        let rr = chip(ui, ("rec", line.id), rec.as_deref().unwrap_or(tl!("recording…")), if rec.is_some() { t.track_voice } else { t.text_dim }, t)
             .on_hover_text(tl!("Read by the voice, or a recording of the line"));
         egui::Popup::menu(&rr).show(|ui| {
             if ui.button(tl!("Use a recording…")).clicked() {
