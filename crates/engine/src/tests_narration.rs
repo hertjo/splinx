@@ -1,0 +1,167 @@
+//! Window › Narration: the narration script's commands, their undo steps, and the timing they compute.
+
+use serde_json::{Value, json};
+
+use super::*;
+
+fn session() -> Session {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"width": 960, "height": 540})).unwrap();
+    s
+}
+
+fn ids(s: &mut Session) -> Vec<u64> {
+    s.execute("narration.list", &json!({})).unwrap()["lines"].as_array().unwrap().iter().map(|l| l["id"].as_u64().unwrap()).collect()
+}
+
+/// A timeline of three segments: intro 0–3 s, spread 3–6 s, end 6–8 s.
+fn timeline() -> Value {
+    json!({
+        "segments": [{"label": "intro", "start": 0, "end": 3}, {"label": "spread", "start": 3, "end": 6}, {"label": "end", "start": 6, "end": 8}],
+        "scenes": [{"label": "one", "start": 0, "end": 6}, {"label": "two", "start": 6, "end": 8}],
+    })
+}
+
+fn with(mut base: Value, extra: Value) -> Value {
+    for (k, v) in extra.as_object().unwrap() {
+        base[k] = v.clone();
+    }
+    base
+}
+
+#[test]
+fn lines_are_added_edited_reordered_and_removed_with_undo() {
+    let mut s = session();
+    assert!(s.doc().unwrap().doc.narration.is_none());
+    let a = s.execute("narration.add", &json!({"text": "First line."})).unwrap()["id"].as_u64().unwrap();
+    let c = s.execute("narration.add", &json!({"text": "Third line."})).unwrap()["id"].as_u64().unwrap();
+    let b = s.execute("narration.add", &json!({"text": "Second line.", "after": a, "voice": "bm_george", "rate": 150})).unwrap();
+    assert_eq!(b["index"], 2);
+    let b = b["id"].as_u64().unwrap();
+    assert_eq!(ids(&mut s), [a, b, c]);
+    let l = s.execute("narration.list", &json!({})).unwrap();
+    assert_eq!(l["lines"][1]["voice"], "bm_george");
+    assert_eq!(l["lines"][1]["signature"], "bm_george|150|Second line.");
+    // a new text makes the sound stale; a pause doesn't
+    assert_eq!(s.execute("narration.edit", &json!({"id": b, "text": "The second line."})).unwrap()["stale"], true);
+    assert_eq!(s.execute("narration.edit", &json!({"id": b, "pause": 1.2})).unwrap()["stale"], false);
+    assert_eq!(s.execute("narration.edit", &json!({"id": b, "voice": null})).unwrap()["stale"], true);
+    // reorder: the third first
+    assert_eq!(s.execute("narration.move", &json!({"id": c, "to": 0})).unwrap()["order"], json!([c, a, b]));
+    s.execute("narration.remove", &json!({"ids": [a]})).unwrap();
+    assert_eq!(ids(&mut s), [c, b]);
+    // each was one undo step
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(ids(&mut s), [c, a, b]);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(ids(&mut s), [a, b, c]);
+    for _ in 0..4 {
+        s.execute("edit.undo", &json!({})).unwrap();
+    }
+    assert_eq!(ids(&mut s), [a, c]);
+    s.execute("edit.redo", &json!({})).unwrap();
+    assert_eq!(ids(&mut s), [a, b, c]);
+    // a new id after an undo never reuses one in the document
+    let d = s.execute("narration.add", &json!({"text": "Fourth."})).unwrap()["id"].as_u64().unwrap();
+    assert!(![a, b, c].contains(&d));
+}
+
+#[test]
+fn bad_params_are_refused() {
+    let mut s = session();
+    for (c, p) in [
+        ("narration.add", json!({})),
+        ("narration.add", json!({"text": "  "})),
+        ("narration.add", json!({"text": "x", "rate": 9})),
+        ("narration.add", json!({"text": "x", "voice": "a;rm -rf"})),
+        ("narration.add", json!({"text": "x", "after": 99})),
+        ("narration.edit", json!({"id": 99, "text": "x"})),
+        ("narration.edit", json!({"id": 1, "tempo": 3})),
+        ("narration.move", json!({"id": 5})),
+        ("narration.hold", json!({"segment": "x", "seconds": -1})),
+        ("narration.track", json!({"track": "voice", "db": 0})),
+        ("narration.track", json!({"track": "music", "db": 40})),
+        ("narration.fit", json!({"id": 1, "how": "shrink"})),
+    ] {
+        assert!(s.execute(c, &p).is_err(), "{c} {p}");
+    }
+    assert!(s.doc().unwrap().doc.narration.is_none(), "refusals change nothing");
+}
+
+#[test]
+fn a_pinned_line_overflows_and_is_fitted_either_way() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "This line runs long.", "pin": {"segment": "spread"}})).unwrap()["id"].as_u64().unwrap();
+    let lengths = json!({"lengths": {id.to_string(): 4.5}});
+    let l = s.execute("narration.layout", &with(timeline(), lengths.clone())).unwrap();
+    assert_eq!(l["lines"][0]["start"], 3.0);
+    assert_eq!(l["lines"][0]["overflow"], 1.5);
+    // extend the segment: its last frame holds 1.5 s; the next segment starts 1.5 s later
+    let r = s.execute("narration.fit", &with(with(timeline(), lengths.clone()), json!({"id": id, "how": "extend"}))).unwrap();
+    assert_eq!(r["hold"]["segment"], "spread");
+    let l = s.execute("narration.layout", &with(timeline(), lengths.clone())).unwrap();
+    assert_eq!(l["lines"][0]["overflow"], 0.0);
+    assert_eq!(l["held"], 1.5);
+    s.execute("edit.undo", &json!({})).unwrap();
+    // or speed it up: 4.5 s into 3 s is 1.5×
+    let r = s.execute("narration.fit", &with(with(timeline(), lengths.clone()), json!({"id": id, "how": "speed"}))).unwrap();
+    assert_eq!(r["tempo"], 1.5);
+    let l = s.execute("narration.layout", &with(timeline(), lengths.clone())).unwrap();
+    assert_eq!(l["lines"][0]["overflow"], 0.0);
+    // more than twice as fast is refused
+    s.execute("edit.undo", &json!({})).unwrap();
+    let long = json!({"lengths": {id.to_string(): 7.0}});
+    assert!(s.execute("narration.fit", &with(with(timeline(), long), json!({"id": id, "how": "speed"}))).is_err());
+}
+
+#[test]
+fn dragging_a_pinned_line_ripples_its_segment() {
+    let mut s = session();
+    let a = s.execute("narration.add", &json!({"text": "During the spread.", "pin": {"segment": "spread"}})).unwrap()["id"].as_u64().unwrap();
+    let b = s.execute("narration.add", &json!({"text": "At the end.", "pin": {"segment": "end"}})).unwrap()["id"].as_u64().unwrap();
+    let c = s.execute("narration.add", &json!({"text": "Placed."})).unwrap()["id"].as_u64().unwrap();
+    s.execute("narration.retime", &with(timeline(), json!({"id": c, "start": 7.0}))).unwrap();
+    // drag the spread line 2 s later: the intro's last frame holds 2 s, spread and everything after follow
+    let r = s.execute("narration.retime", &with(timeline(), json!({"id": a, "start": 5.0}))).unwrap();
+    assert_eq!(r["start"], 5.0);
+    assert_eq!(r["holds"], json!([{"segment": "intro", "occurrence": 1, "seconds": 2.0}]));
+    let l = s.execute("narration.layout", &timeline()).unwrap();
+    let start = |id: u64| l["lines"].as_array().unwrap().iter().find(|x| x["id"] == id).unwrap()["start"].as_f64().unwrap();
+    assert_eq!(start(b), 8.0, "the end segment moved 2 s");
+    assert_eq!(start(c), 9.0, "and so did the line placed after the hold");
+    // dragging back past where it was recorded stops there (holds can't be negative)
+    s.execute("narration.retime", &with(timeline(), json!({"id": a, "start": 1.0}))).unwrap();
+    let l = s.execute("narration.layout", &timeline()).unwrap();
+    assert_eq!(l["held"], 0.0);
+    // slip: only the offset in its segment changes
+    s.execute("narration.retime", &with(timeline(), json!({"id": a, "start": 4.0, "slip": true}))).unwrap();
+    let l = s.execute("narration.list", &json!({})).unwrap();
+    assert_eq!(l["lines"][0]["pin"]["offset"], 1.0);
+    assert_eq!(s.execute("narration.layout", &timeline()).unwrap()["held"], 0.0);
+    // one undo step per drag
+    s.execute("edit.undo", &json!({})).unwrap();
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.execute("narration.layout", &timeline()).unwrap()["held"], 2.0);
+}
+
+#[test]
+fn pins_tracks_and_the_narrator_are_saved_with_the_document() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "Pinned to a scene."})).unwrap()["id"].as_u64().unwrap();
+    s.execute("narration.pin", &json!({"id": id, "scene": "two", "offset": 0.25})).unwrap();
+    s.execute("narration.narrator", &json!({"voice": "af_heart", "rate": 150})).unwrap();
+    s.execute("narration.track", &json!({"track": "music", "db": -12, "mute": false})).unwrap();
+    s.execute("narration.hold", &json!({"segment": "intro", "seconds": 0.5})).unwrap();
+    let l = s.execute("narration.layout", &timeline()).unwrap();
+    assert_eq!(l["lines"][0]["start"], 6.75, "scene two starts at 6, after the intro's 0.5 s hold");
+    // saved and opened again: all there
+    let doc = s.doc().unwrap().doc.clone();
+    let bytes = splinx_format::save(&doc, false);
+    let back = splinx_format::load(&bytes).unwrap();
+    assert_eq!(back.narration, doc.narration);
+    let n = back.narration.unwrap();
+    assert_eq!((n.voice.as_deref(), n.rate, n.tracks.music.db), (Some("af_heart"), Some(150.0), -12.0));
+    // unpinned again: it flows
+    s.execute("narration.pin", &json!({"id": id})).unwrap();
+    assert_eq!(s.execute("narration.layout", &timeline()).unwrap()["lines"][0]["start"], 0.0);
+}

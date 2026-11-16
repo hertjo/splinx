@@ -2031,3 +2031,5 @@ mod tests_widthprofiles;
 mod tests_widthtool;
 #[cfg(test)]
 mod tests_xform;
+#[cfg(test)]
+mod tests_narration;
