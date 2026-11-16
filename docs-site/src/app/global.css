@@ -218,3 +218,9 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-voice-name { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.9rem; }
 .sx-voice-name span { color: var(--sx-dim); }
 .sx-voice audio { width: 100%; height: 32px; }
+
+/* a video the browser would not start by itself (Low Power Mode, reduced motion): a quiet play button */
+.sx-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 56px; height: 56px;
+  border-radius: 999px; color: #fff; background: rgb(11 10 31 / 0.55); border: 1px solid rgb(255 255 255 / 0.35); backdrop-filter: blur(6px); cursor: pointer; }
+.sx-play:hover { background: rgb(11 10 31 / 0.7); }
+.sx-play svg { margin-left: 3px; }

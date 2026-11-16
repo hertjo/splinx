@@ -54,7 +54,7 @@ export function Hero({ name, alt, children }: { name: string; alt: string; child
   if (!has(`${name}.mp4`)) return <Pending kind="clip" name={name} />;
   return (
     <figure className="sx-media sx-hero not-prose">
-      <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt} sound={hasSound(`${name}.mp4`)} />
+      <AutoVideo src={`/media/${name}.mp4`} poster={has(`${name}.webp`) ? `/media/${name}.webp` : undefined} label={alt} sound={hasSound(`${name}.mp4`)} eager />
       {children && <figcaption>{children}</figcaption>}
     </figure>
   );
