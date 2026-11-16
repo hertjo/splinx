@@ -184,7 +184,17 @@ impl Tool for SelectionTool {
                         None => {}
                     }
                 }
-                // 2. Objects.
+                // 2. Cmd-click on the selection (Command Click to Select Objects Behind): the object
+                // behind it there.
+                if m.cmd
+                    && cx.prefs.cmd_click_behind
+                    && hit_test(cx.doc, p, cx.hit_options()).is_some_and(|h| cx.selection.contains(h.top_object(cx.isolation)))
+                    && let Some(h) = splinx_doc::hit::hit_test_skipping(cx.doc, p, cx.hit_options(), &cx.selection.objects)
+                {
+                    self.state = State::Moving { start: p, began: false, deselect: None };
+                    return vec![Action::Exec("select.set".into(), json!({ "ids": [h.top_object(cx.isolation).0] }))];
+                }
+                // 3. Objects.
                 match hit_test(cx.doc, p, cx.hit_options()) {
                     Some(h) => {
                         let top = h.top_object(cx.isolation);

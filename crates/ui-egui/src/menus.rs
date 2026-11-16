@@ -300,23 +300,68 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Cmd+Alt+Left",
         "{} make the previous open document (tab) the current one, wrapping around → {index}",
     ),
-    ("timeline.show", "Timeline", "Alt+Cmd+T", "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted"),
+    (
+        "timeline.show",
+        "Timeline",
+        "Alt+Cmd+T",
+        "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted",
+    ),
     ("timeline.seek", "Move Playhead", "", "{t: s} move the Timeline's playhead (opens it); the canvas shows the document then"),
-    ("timeline.play", "Play Animation", "", "{on?: bool} play or pause the keyframe animation from the playhead (from the start when at the end) → playing"),
-    ("timeline.record", "Record Keyframes", "", "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted"),
+    (
+        "timeline.play",
+        "Play Animation",
+        "",
+        "{on?: bool} play or pause the keyframe animation from the playhead (from the start when at the end) → playing",
+    ),
+    (
+        "timeline.record",
+        "Record Keyframes",
+        "",
+        "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted",
+    ),
     ("timeline.status", "Timeline Status", "", "{} → {open, t, playing, record}"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
-    ("agent.rewind", "Edit Agent Message", "", "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}"),
-    ("agent.placeMedia", "Place Agent Picture", "", "{path} place a picture the agent made on the canvas, embedded, scaled down to fit the artboard when larger, selected"),
-    ("agent.point", "Point at the Canvas", "", "{on?: bool} or {x0, y0, x1, y1: document points} point the agent at part of the canvas: with a box, its picture (the box marked) and what is in it go with the next message; else the canvas waits for a box to be dragged (Esc cancels) → on, or {pointed}"),
+    (
+        "agent.rewind",
+        "Edit Agent Message",
+        "",
+        "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}",
+    ),
+    (
+        "agent.placeMedia",
+        "Place Agent Picture",
+        "",
+        "{path} place a picture the agent made on the canvas, embedded, scaled down to fit the artboard when larger, selected",
+    ),
+    (
+        "agent.point",
+        "Point at the Canvas",
+        "",
+        "{on?: bool} or {x0, y0, x1, y1: document points} point the agent at part of the canvas: with a box, its picture (the box marked) and what is in it go with the next message; else the canvas waits for a box to be dragged (Esc cancels) → on, or {pointed}",
+    ),
     ("agent.changes", "Agent Changes", "", "{} what the agent's turns changed → {changes: [{id, documents: [titles], undone}]}"),
-    ("agent.undoTurn", "Undo Agent Changes", "", "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)"),
+    (
+        "agent.undoTurn",
+        "Undo Agent Changes",
+        "",
+        "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)",
+    ),
     ("agent.redoTurn", "Redo Agent Changes", "", "{id: agent.changes} put back the agent's version of the documents a turn changed"),
-    ("agent.compare", "Compare Agent Changes", "", "{id: agent.changes, document?: n, on?: bool} show the documents a turn changed before and after, a slider between (Esc closes)"),
-    ("agent.branch", "Branch Agent Chat", "", "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}"),
+    (
+        "agent.compare",
+        "Compare Agent Changes",
+        "",
+        "{id: agent.changes, document?: n, on?: bool} show the documents a turn changed before and after, a slider between (Esc closes)",
+    ),
+    (
+        "agent.branch",
+        "Branch Agent Chat",
+        "",
+        "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}",
+    ),
     ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
     (
         "agent.status",
@@ -343,16 +388,41 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)",
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
-    ("agent.voice.listen", "Talk to the Agent", "", "{on?: true, send?: false} start listening (dictation into the Agent panel's input), or with on: false stop and transcribe, sending the text when send"),
+    (
+        "agent.voice.listen",
+        "Talk to the Agent",
+        "",
+        "{on?: true, send?: false} start listening (dictation into the Agent panel's input), or with on: false stop and transcribe, sending the text when send",
+    ),
     ("agent.voice.cancel", "Cancel Dictation", "", "{} stop listening and throw the recording away"),
     ("agent.voice.speak", "Speak Replies", "", "{on?} read the agent's replies aloud as they stream in (toggles without on) → on"),
     ("agent.voice.hush", "Stop Speaking", "", "{} stop reading the reply aloud"),
     ("agent.voice.say", "Say", "", "{text} say text (Markdown: only its prose) in the reading voice"),
-    ("agent.voice.status", "Voice Status", "", "{} → {listening, transcribing, speaking, error, dictation, voice, speak, sendOnRelease, keys: {wispr, openai, elevenlabs: \"env\"|\"saved\"|null}}"),
-    ("agent.voice.settings", "Voice Settings", "", "{dictation?: \"local\"|\"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", localModel?: \"fast\"|\"good\"|\"best\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status"),
-    ("agent.voice.download", "Download Speech Model", "", "{model?: \"fast\"|\"good\"|\"best\" (the chosen one)} download a local Whisper model for dictation on this computer (agent.voice.status reports its progress) → {model}"),
+    (
+        "agent.voice.status",
+        "Voice Status",
+        "",
+        "{} → {listening, transcribing, speaking, error, dictation, voice, speak, sendOnRelease, keys: {wispr, openai, elevenlabs: \"env\"|\"saved\"|null}}",
+    ),
+    (
+        "agent.voice.settings",
+        "Voice Settings",
+        "",
+        "{dictation?: \"local\"|\"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", localModel?: \"fast\"|\"good\"|\"best\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status",
+    ),
+    (
+        "agent.voice.download",
+        "Download Speech Model",
+        "",
+        "{model?: \"fast\"|\"good\"|\"best\" (the chosen one)} download a local Whisper model for dictation on this computer (agent.voice.status reports its progress) → {model}",
+    ),
     ("agent.voice.cancelDownload", "Stop Speech Model Download", "", "{} stop the model download under way"),
-    ("agent.voice.setKey", "Save Voice API Key", "", "{service: \"wispr\"|\"openai\"|\"elevenlabs\", key} save a speech service's API key (empty: forget it; an environment variable wins)"),
+    (
+        "agent.voice.setKey",
+        "Save Voice API Key",
+        "",
+        "{service: \"wispr\"|\"openai\"|\"elevenlabs\", key} save a speech service's API key (empty: forget it; an environment variable wins)",
+    ),
     ("ui.voiceSettings", "Voice Settings…", "", "{} the Voice Settings dialog: dictation engine, voice, speed, API keys, test"),
     (
         "agent.ask",
@@ -1394,9 +1464,14 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "view.snapToPoint" => flag(&mut app.ui.view.snap_to_point),
         "view.zoomIn" | "view.zoomOut" => {
             let up = id == "view.zoomIn";
+            // Selection & Anchor Display › Zoom to Selection: around the selection's centre.
+            let around = app.session.prefs.zoom_to_selection.then(|| selection_centre(app)).flatten();
             match app.view_mut() {
                 Some(v) => {
                     v.zoom = next_zoom(v.zoom, up);
+                    if let Some(c) = around {
+                        v.center = c;
+                    }
                     Ok(json!({"zoom": v.zoom * 100.0}))
                 }
                 None => Err("no document".into()),
@@ -3221,6 +3296,15 @@ fn render_items(app: &SplinxApp, ui: &mut egui::Ui, items: &[Item], checks: bool
     }
 }
 
+/// The centre of the selected objects' bounds (none without a selection).
+fn selection_centre(app: &SplinxApp) -> Option<splinx_geom::Point> {
+    let st = app.session.active()?;
+    if st.selection.objects.is_empty() {
+        return None;
+    }
+    app.session.transform_box(&st.selection.objects).map(|b| b.center())
+}
+
 /// What the Home screen remembers when it opens (`app.home`): the active document and the
 /// document count. When either changes, the Home screen gives way to the document.
 pub(crate) fn home_key(app: &SplinxApp) -> (Option<u64>, usize) {
@@ -4180,5 +4264,20 @@ mod tests {
         let tall = rect(3000.0);
         assert!(tall.height() > short.height() + 100.0, "{} vs {}", tall.height(), short.height());
         assert!(tall.bottom() < 3000.0);
+    }
+
+    #[test]
+    fn zoom_to_selection_zooms_around_the_selection() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
+        app.run("shape.rectangle", json!({"x": 600, "y": 400, "width": 100, "height": 100})).unwrap();
+        let centre = |app: &SplinxApp| app.view().unwrap().center;
+        let before = centre(&app);
+        app.run("prefs.set", json!({"key": "zoomToSelection", "value": false})).unwrap();
+        app.run("view.zoomIn", json!({})).unwrap();
+        assert_eq!(centre(&app), before, "off: around the view's centre");
+        app.run("prefs.set", json!({"key": "zoomToSelection", "value": true})).unwrap();
+        app.run("view.zoomIn", json!({})).unwrap();
+        assert_eq!(centre(&app), splinx_geom::Point::new(650.0, 450.0), "on: around the selection");
     }
 }

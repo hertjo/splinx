@@ -1031,9 +1031,15 @@ fn walk_drawn<'a>(n: &'a Node, f: &mut impl FnMut(&'a Node)) {
     }
 }
 
-/// The topmost editable object under document point `p` at `zoom` (3 px tolerance).
+/// The topmost editable object under document point `p` at `zoom` (the Selection Tolerance and
+/// Object Selection by Path Only preferences, as the selection tools hit).
 pub(crate) fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc::hit::Hit> {
-    let opt = splinx_doc::hit::HitOptions { tol: 3.0 / zoom, outline: app.ui.view.outline, path_only: false };
+    let prefs = &app.session.prefs;
+    let opt = splinx_doc::hit::HitOptions {
+        tol: prefs.selection_tolerance / zoom.max(1e-9),
+        outline: app.ui.view.outline,
+        path_only: prefs.object_selection_by_path_only,
+    };
     splinx_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
 }
 
@@ -1135,6 +1141,47 @@ fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
 /// Selected anchors are drawn slightly deeper than the layer colour (#4f80ff → #3d82ff for Layer 1).
 fn selected_anchor(c: Color32) -> Color32 {
     if c == Color32::from_rgb(0x4f, 0x80, 0xff) { Color32::from_rgb(0x3d, 0x82, 0xff) } else { c }
+}
+
+/// How anchors and handles look (Selection & Anchor Display › Anchor Points, Handle, and Bounding
+/// Box Display).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct AnchorLook {
+    /// The anchor square's side with the Direct Selection family (one less otherwise).
+    pub size: f32,
+    /// The handle dot's radius.
+    pub handle: f32,
+    /// Handles drawn as rings (Hollow) rather than dots.
+    pub hollow: bool,
+    /// Enlarge the anchor under the pointer.
+    pub hover: bool,
+    /// Show handles when more than one anchor is selected.
+    pub many_handles: bool,
+}
+
+impl AnchorLook {
+    pub(crate) fn of(p: &splinx_engine::Prefs) -> Self {
+        // Size 3 (the default) is the 5-point square and 2.75-point dot drawn before.
+        let k = (p.anchor_size.clamp(1, 7) as f32 + 2.0) / 5.0;
+        let large = p.handle_style == "large";
+        Self {
+            size: 5.0 * k,
+            handle: 2.75 * k * if large { 1.6 } else { 1.0 },
+            hollow: p.handle_style == "hollow",
+            hover: p.highlight_anchors_on_hover,
+            many_handles: p.show_handles_multiple_anchors,
+        }
+    }
+
+    /// A handle at `c` in `color`.
+    fn paint_handle(&self, p: &egui::Painter, c: Pos2, color: Color32) {
+        if self.hollow {
+            p.circle_filled(c, self.handle, Color32::WHITE);
+            p.circle_stroke(c, self.handle, Stroke::new(1.0, color));
+        } else {
+            p.circle_filled(c, self.handle, color);
+        }
+    }
 }
 
 fn anchor_square(p: &egui::Painter, c: Pos2, color: Color32, filled: bool, size: f32) {
@@ -1299,6 +1346,23 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let tool = app.session.tool_id();
     let direct = matches!(tool, "directSelection" | "pen" | "addAnchor" | "deleteAnchor" | "anchorPoint" | "curvature");
+    let look = AnchorLook::of(&app.session.prefs);
+    let (big, small) = (look.size, look.size - 1.0);
+    // Show handles when multiple anchors are selected (off: handles only with one anchor selected).
+    let anchors_selected: usize = st
+        .selection
+        .objects
+        .iter()
+        .map(|id| match st.selection.partial(*id) {
+            Some(set) => set.len(),
+            None if direct => st.doc.node(*id).and_then(|n| n.path_data()).map_or(0, |pd| pd.anchor_count()),
+            None => 0,
+        })
+        .sum();
+    let handles = look.many_handles || anchors_selected <= 1;
+    // Highlight anchors on mouse over: the anchor under the pointer, within the selection tolerance.
+    let hover_tol = app.session.prefs.selection_tolerance + 1.0;
+    let hovered = |sp: Pos2| look.hover && direct && app.hover_doc.is_some_and(|h| xf.to_screen(h).distance(sp) <= hover_tol as f32);
     for id in &st.selection.objects {
         let Some(n) = st.doc.node(*id) else { continue };
         let color = c32(st.doc.layer_color(*id));
@@ -1314,7 +1378,7 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         walk_drawn(n, &mut |c| {
             if let Some((_, Some(grid))) = splinx_doc::live::envelope_overlay(c) {
                 for q in &grid.points {
-                    anchor_square(p, xf.to_screen(q.p), color, false, if direct { 5.0 } else { 4.0 });
+                    anchor_square(p, xf.to_screen(q.p), color, false, if direct { big } else { small });
                 }
                 return;
             }
@@ -1325,21 +1389,22 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
                     None => !direct || c.id == *id,
                 };
                 let sp = xf.to_screen(a.p);
-                if sel && (direct || partial.is_some()) {
+                if sel && handles && (direct || partial.is_some()) {
                     for h in [a.h_in, a.h_out] {
                         if h.distance(a.p) > 1e-6 {
                             let hp = xf.to_screen(h);
                             p.line_segment([sp, hp], Stroke::new(1.0, color));
-                            p.circle_filled(hp, 2.75, color);
+                            look.paint_handle(p, hp, color);
                         }
                     }
                 }
+                let size = if partial.is_some() || direct { big } else { small };
                 anchor_square(
                     p,
                     sp,
                     if sel && partial.is_some() { selected_anchor(color) } else { color },
                     sel,
-                    if partial.is_some() || direct { 5.0 } else { 4.0 },
+                    if hovered(sp) { size + 3.0 } else { size },
                 );
             }
         });
@@ -1371,16 +1436,16 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         let color = c32(st.doc.layer_color(b));
         stroke_path(p, &path.to_bezpath(), xf, Stroke::new(1.0, color));
         for (_, _, a) in path.anchors() {
-            anchor_square(p, xf.to_screen(a.p), color, false, if direct { 5.0 } else { 4.0 });
+            anchor_square(p, xf.to_screen(a.p), color, false, if direct { big } else { small });
         }
     }
     // Live Corners widgets (Selection / Direct Selection on a single live rectangle).
     if matches!(tool, "selection" | "directSelection")
         && app.ui.view.corner_widgets
-        && let Some(w) = splinx_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom)
+        && let Some(w) = splinx_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom, app.session.prefs.hide_corner_widget_above)
     {
         let color = c32(st.doc.layer_color(w.id));
-        for sp in w.points.map(|q| xf.to_screen(q)) {
+        for sp in w.points.iter().zip(w.shown).filter(|(_, shown)| *shown).map(|(q, _)| xf.to_screen(*q)) {
             p.circle_filled(sp, 3.0, Color32::WHITE);
             p.circle_stroke(sp, 3.0, Stroke::new(1.0, color));
             p.circle_filled(sp, 1.0, color);
@@ -2770,5 +2835,77 @@ mod tests {
         app.run("prefs.set", json!({"key": "antiAliasedArtwork", "value": false})).unwrap();
         crate::prefs_dialog::apply_runtime(&mut app, &ctx);
         assert!(app.canvas.key.is_none(), "the canvas renders again, with hard edges");
+    }
+
+    /// The circles and squares (rects) one canvas frame painted.
+    fn painted_marks(app: &mut SplinxApp) -> (Vec<egui::epaint::CircleShape>, Vec<egui::epaint::RectShape>) {
+        painted_marks_at(app, None)
+    }
+
+    /// [`painted_marks`] with the pointer at document point `at`.
+    fn painted_marks_at(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> (Vec<egui::epaint::CircleShape>, Vec<egui::epaint::RectShape>) {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, c: &mut Vec<egui::epaint::CircleShape>, r: &mut Vec<egui::epaint::RectShape>) {
+            match s {
+                Shape::Circle(x) => c.push(*x),
+                Shape::Rect(x) => r.push(x.clone()),
+                Shape::Vec(v) => v.iter().for_each(|s| walk(s, c, r)),
+                _ => {}
+            }
+        }
+        let (mut c, mut r) = (vec![], vec![]);
+        out.shapes.iter().for_each(|x| walk(&x.shape, &mut c, &mut r));
+        (c, r)
+    }
+
+    /// An ellipse selected whole with the Direct Selection tool: four anchors, eight handles.
+    fn direct_ellipse() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        app.session.execute("shape.ellipse", &json!({"x": 100, "y": 100, "width": 200, "height": 100})).unwrap();
+        app.select_tool("directSelection");
+        app
+    }
+
+    #[test]
+    fn anchor_and_handle_display_follow_their_preferences() {
+        let mut app = direct_ellipse();
+        let set = |app: &mut SplinxApp, k: &str, v: Value| app.run("prefs.set", json!({"key": k, "value": v})).unwrap();
+        let dots = |app: &mut SplinxApp| painted_marks(app).0;
+        // The anchors' squares are the largest small squares (the centre mark is 4 points).
+        let anchor_side = |app: &mut SplinxApp| painted_marks(app).1.iter().map(|r| r.rect.width()).filter(|w| *w < 20.0).fold(0.0f32, f32::max);
+        // Defaults: 5-point squares, solid 2.75-point handle dots.
+        let d = dots(&mut app);
+        assert!(d.len() >= 8 && d.iter().all(|c| (c.radius - 2.75).abs() < 1e-3 && c.fill != Color32::WHITE), "{d:?}");
+        assert_eq!(anchor_side(&mut app), 5.0);
+        // Size 7: larger anchors and handles.
+        set(&mut app, "anchorSize", json!(7));
+        assert_eq!(anchor_side(&mut app), 9.0);
+        assert!(dots(&mut app).iter().all(|c| (c.radius - 4.95).abs() < 1e-3));
+        set(&mut app, "anchorSize", json!(3));
+        // Hollow handles: white rings; Large: bigger dots.
+        set(&mut app, "handleStyle", json!("hollow"));
+        let d = dots(&mut app);
+        assert!(d.iter().all(|c| c.fill == Color32::WHITE || c.fill == Color32::TRANSPARENT) && d.iter().any(|c| c.stroke.width > 0.0), "{d:?}");
+        set(&mut app, "handleStyle", json!("large"));
+        assert!(dots(&mut app).iter().all(|c| c.radius > 4.0));
+        set(&mut app, "handleStyle", json!("solid"));
+        // Four anchors selected: with Show handles when multiple anchors are selected off, none.
+        set(&mut app, "showHandlesMultipleAnchors", json!(false));
+        assert!(dots(&mut app).is_empty());
+        set(&mut app, "showHandlesMultipleAnchors", json!(true));
+        // The anchor under the pointer is drawn larger, unless the preference is off.
+        let anchor = app.session.active().unwrap().doc.layers[0].children().unwrap()[0].path_data().unwrap().anchors().next().unwrap().2.p;
+        let big = |app: &mut SplinxApp| painted_marks_at(app, Some(anchor)).1.iter().any(|r| r.rect.width() > 7.0 && r.rect.width() < 20.0);
+        assert!(big(&mut app));
+        set(&mut app, "highlightAnchorsOnHover", json!(false));
+        assert!(!big(&mut app));
     }
 }

@@ -334,7 +334,9 @@ pub fn snap_pick(cx: &ToolContext, p: Point) -> (Point, Vec<Overlay>) {
     if !(cx.snap_to_point || cx.smart_guides) {
         return (p, vec![]);
     }
-    let tol = cx.tol(5.0);
+    // As near as Snap to Point's preference says, or the Smart Guides' if they reach further.
+    let px = if cx.snap_to_point { cx.prefs.snap_point_tolerance } else { 0.0 };
+    let tol = cx.tol(if cx.smart_guides { px.max(5.0) } else { px });
     let mut roots = cx.selection.objects.clone();
     roots.extend(hit_test(cx.doc, p, HitOptions { tol, ..cx.hit_options() }).map(|h| h.leaf));
     let near = Rect::new(p.x - tol, p.y - tol, p.x + tol, p.y + tol);

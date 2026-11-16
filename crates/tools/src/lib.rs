@@ -269,11 +269,36 @@ pub struct ToolPrefs {
     /// General › Double Click To Isolate: double-clicking a group with the Selection tool enters
     /// isolation mode.
     pub double_click_isolate: bool,
+    /// Selection & Anchor Display › Tolerance: how near (screen pixels) a click must land on a
+    /// path, or an anchor, to pick it.
+    pub selection_tolerance: f64,
+    /// Selection & Anchor Display › Object Selection by Path Only: fills don't select objects.
+    pub path_only: bool,
+    /// Selection & Anchor Display › Snap to Point (screen pixels): how near View › Snap to Point
+    /// pulls a picked point onto an anchor.
+    pub snap_point_tolerance: f64,
+    /// Selection & Anchor Display › Command Click to Select Objects Behind.
+    pub cmd_click_behind: bool,
+    /// Selection & Anchor Display › Hide Corner Widget for angles greater than (degrees).
+    pub hide_corner_above: f64,
+    /// Selection & Anchor Display › Enable Rubber Band for › Pen Tool.
+    pub pen_rubber_band: bool,
+    /// Selection & Anchor Display › Enable Rubber Band for › Curvature Tool.
+    pub curvature_rubber_band: bool,
 }
 
 impl Default for ToolPrefs {
     fn default() -> Self {
-        Self { double_click_isolate: true }
+        Self {
+            double_click_isolate: true,
+            selection_tolerance: 3.0,
+            path_only: false,
+            snap_point_tolerance: 2.0,
+            cmd_click_behind: true,
+            hide_corner_above: 177.0,
+            pen_rubber_band: true,
+            curvature_rubber_band: true,
+        }
     }
 }
 
@@ -295,7 +320,7 @@ impl ToolContext<'_> {
         format!("dX: {}\ndY: {}", self.len(dx), self.len(dy))
     }
     pub fn hit_options(&self) -> splinx_doc::hit::HitOptions {
-        splinx_doc::hit::HitOptions { tol: self.tol(3.0), outline: self.outline, path_only: false }
+        splinx_doc::hit::HitOptions { tol: self.tol(self.prefs.selection_tolerance), outline: self.outline, path_only: self.prefs.path_only }
     }
 }
 
@@ -491,6 +516,9 @@ impl Tool for NoopTool {
 pub(crate) fn json_ids(ids: &[NodeId]) -> Value {
     Value::Array(ids.iter().map(|i| Value::from(i.0)).collect())
 }
+
+#[cfg(test)]
+mod tests_prefs;
 
 #[cfg(test)]
 pub(crate) mod testutil {

@@ -127,7 +127,16 @@ impl Session {
     /// The preferences the tools follow, from [`Session::prefs`].
     pub fn tool_prefs(&self) -> splinx_tools::ToolPrefs {
         let p = &self.prefs;
-        splinx_tools::ToolPrefs { double_click_isolate: p.double_click_to_isolate }
+        splinx_tools::ToolPrefs {
+            double_click_isolate: p.double_click_to_isolate,
+            selection_tolerance: p.selection_tolerance,
+            path_only: p.object_selection_by_path_only,
+            snap_point_tolerance: p.snap_to_point_tolerance,
+            cmd_click_behind: p.ctrl_click_selects_behind,
+            hide_corner_above: p.hide_corner_widget_above,
+            pen_rubber_band: p.pen_rubber_band,
+            curvature_rubber_band: p.curvature_rubber_band,
+        }
     }
 
     pub(crate) fn with_tool_cx<R>(&mut self, view: ViewInfo, f: impl FnOnce(&mut dyn splinx_tools::Tool, &ToolContext) -> R) -> R

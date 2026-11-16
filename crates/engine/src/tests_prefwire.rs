@@ -117,3 +117,44 @@ fn transform_pattern_tiles_moves_pattern_fills_with_the_object() {
     run(&mut s, "object.move", json!({"dx": 15, "dy": 0, "patterns": false}));
     assert!((placement(&s).x - before.x - 15.0).abs() < 1e-9);
 }
+
+// ---------- Selection & Anchor Display ----------
+
+/// Two clicks with `tool` start a path; the pointer then rests at (150, 80). Whether the tool
+/// shows the next segment to it.
+fn rubber_band(s: &mut Session, tool: &str) -> bool {
+    let v = ViewInfo::default();
+    s.select_tool(tool, v).unwrap();
+    for (x, y) in [(10.0, 10.0), (100.0, 10.0)] {
+        s.pointer(&PointerEvent::new(PointerKind::Down, x, y), v).unwrap();
+        s.pointer(&PointerEvent::new(PointerKind::Up, x, y), v).unwrap();
+    }
+    s.pointer(&PointerEvent::new(PointerKind::Move, 150.0, 80.0), v).unwrap();
+    s.overlays(v).iter().any(|o| matches!(o, splinx_tools::Overlay::Path { .. }))
+}
+
+#[test]
+fn rubber_band_preferences_show_the_pen_and_curvature_tools_next_segment() {
+    for (tool, key) in [("pen", "penRubberBand"), ("curvature", "curvatureRubberBand")] {
+        let mut s = session();
+        assert!(rubber_band(&mut s, tool), "{tool}: on (the default), the next segment follows the pointer");
+        let mut s = session();
+        set(&mut s, key, json!(false));
+        assert!(!rubber_band(&mut s, tool), "{tool}: off, no rubber band");
+    }
+}
+
+#[test]
+fn move_locked_artwork_with_artboard_takes_locked_art_along() {
+    let x0 = |s: &Session, id: NodeId| s.doc().unwrap().doc.node(id).unwrap().geometric_bounds().unwrap().x0;
+    for on in [false, true] {
+        let mut s = session();
+        set(&mut s, "moveLockedWithArtboard", json!(on));
+        let (free, locked) = (rect(&mut s, 10.0, 10.0), rect(&mut s, 100.0, 10.0));
+        run(&mut s, "select.set", json!({"ids": [locked.0]}));
+        run(&mut s, "object.lock", json!({}));
+        run(&mut s, "artboard.move", json!({"index": 0, "dx": 50, "dy": 0, "moveArt": true}));
+        assert_eq!(x0(&s, free), 60.0);
+        assert_eq!(x0(&s, locked), if on { 150.0 } else { 100.0 }, "on: {on}");
+    }
+}
