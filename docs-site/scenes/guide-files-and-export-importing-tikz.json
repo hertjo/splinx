@@ -1,0 +1,173 @@
+{
+  "size": [
+    1280,
+    820
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 640,
+        "height": 440
+      }
+    ],
+    [
+      "view.fitArtboard",
+      {}
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.5
+    },
+    {
+      "run": [
+        "file.importTikz",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "click": "Examples"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Transformer (encoder–decoder)"
+    },
+    {
+      "wait": 2.5
+    },
+    {
+      "click": [
+        177,
+        158
+      ]
+    },
+    {
+      "type": "\\drwa "
+    },
+    {
+      "wait": 2.5
+    },
+    {
+      "key": "Cmd+Z"
+    },
+    {
+      "key": "Cmd+Z"
+    },
+    {
+      "key": "Cmd+Z"
+    },
+    {
+      "wait": 1.5
+    },
+    {
+      "click": "Fit to width:"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "click": "Natural size (1 pt = 1 pt)"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "move": "Outlines"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "move": "Editable text"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Place"
+    },
+    {
+      "wait": 1.8
+    },
+    {
+      "click": "Edit TikZ"
+    },
+    {
+      "wait": 1.2
+    },
+    {
+      "click": "Fit to width:"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "click": "Update"
+    },
+    {
+      "wait": 1.8
+    },
+    {
+      "click": "Isolate"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "run": [
+        "tool.select",
+        {
+          "tool": "type"
+        }
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": {
+        "doc": [
+          245,
+          210
+        ]
+      }
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "key": "Cmd+A"
+    },
+    {
+      "type": "FFN"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "key": "Escape"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "Escape"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "Escape"
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

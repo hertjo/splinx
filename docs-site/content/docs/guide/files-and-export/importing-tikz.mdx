@@ -1,0 +1,192 @@
+---
+title: "Importing TikZ"
+description: "Bring TikZ figures (diagrams, pgfplots plots, commutative diagrams, circuits) into a document as editable art with editable labels, and edit their code later."
+---
+
+Many figures in papers and lecture notes are written in TikZ. Splinx compiles TikZ code with LaTeX and places the
+result as one group, at the size TikZ gives it: 1 pt in TikZ is 1 pt in Splinx. Lines, fills, dashes, arrow tips
+and colours come in as paths you can select, restyle and move. Labels come in as editable type in LaTeX's own font,
+and maths as live equations. The group keeps its code, so you can open it again, change it and update the figure
+in place.
+
+<Clip name="guide-files-and-export-importing-tikz" caption="The Transformer example in Import TikZ: a typo marked on its line and undone, the size and labels options, Place, Edit TikZ to fit it to a width in place, then a label retyped as ordinary type." />
+
+## Import a figure
+
+<Steps>
+<Step>
+Open the dialog: <Click><Ui kind="menu">File</Ui><Ui>Import TikZ…</Ui></Click>.
+</Step>
+<Step>
+Paste your code into the code box, or pick a starting point from **Examples**. The code can be a `tikzpicture`,
+`tikzcd` or `circuitikz` environment, just the drawing commands (`\draw (0,0) -- (1,1);`), or a whole LaTeX
+document with `\documentclass`.
+</Step>
+<Step>
+If the figure needs packages or macros of its own, add them in **Preamble** (for example `\usepackage{siunitx}` or
+`\newcommand{\R}{\mathbb{R}}`).
+</Step>
+<Step>
+Watch the preview: it compiles about 0.7 s after you stop typing. Turn **Live preview** off to compile only with
+<Kbd>⌘↩</Kbd>.
+</Step>
+<Step>
+Choose the **Size** and **Labels as**, then click **Place**. The figure lands in the centre of the view, selected,
+as one group named *TikZ figure*.
+</Step>
+</Steps>
+
+Other ways in:
+
+- <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click> (<Kbd>⇧⌘P</Kbd>) accepts `.tikz` and `.tex` files. Once
+  the figure is compiled, the place cursor holds it: click to put it there, or drag to size it. The file is compiled
+  in its own folder, so relative `\input` files and pgfplots data files are found.
+- Pasting text that holds a `tikzpicture` onto the canvas opens Import TikZ with that code.
+
+## The code editor
+
+The code box is a code editor:
+
+- line numbers, and colours for commands, braces and brackets, comments and maths;
+- <Kbd>Tab</Kbd> indents and <Kbd>⌘/</Kbd> comments lines out;
+- when LaTeX reports an error, its line is marked and the message shows at the end of that line, for example
+  `Undefined control sequence` on line 3. The same goes for the preamble.
+
+The dialog remembers the code, preamble and options you used last, and opens with them next time.
+
+## Size and labels
+
+**Size**
+
+| Option | What it does |
+|---|---|
+| Natural size (1 pt = 1 pt) | The figure as large as TikZ makes it |
+| Fit to width | Scales it to the width you type, keeping its proportions |
+| Scale | Scales it by a percentage |
+
+**Labels as**
+
+| Option | Labels come in as |
+|---|---|
+| Editable text | Plain labels as type in LaTeX's font and size, on the same baseline; maths and other LaTeX as live equations |
+| Outlines | Every glyph as a path, one path named *Text* per label |
+
+With **Editable text**, a label such as `input layer` becomes point type in Latin Modern (the font LaTeX set it in;
+Splinx fetches it from the LaTeX engine and adds it to your fonts). A label such as `$f(x) = x^2$` becomes a live
+equation that shows LaTeX's own glyphs and keeps its source: double-click it to edit the LaTeX. Labels in
+`\foreach` loops come in with their values (`$x_1$`, `$x_2$`, …), and the cells and arrow labels of a tikz-cd
+diagram become equations too. Both kinds sit exactly where LaTeX put them.
+
+Some labels stay outlines: labels made by code (pgfplots' tick numbers and legend entries), and boxes of several
+lines (`text width`, `\\`).
+
+## Edit a placed figure
+
+<Steps>
+<Step>
+Select the figure and choose <Click><Ui kind="menu">Object</Ui><Ui>Edit TikZ…</Ui></Click>. Double-clicking the
+figure, or **Edit TikZ** in the task bar under it, does the same.
+</Step>
+<Step>
+Change the code in the dialog. The preview follows as you type.
+</Step>
+<Step>
+Click **Update**. The figure is compiled again and replaces the old one in place.
+</Step>
+</Steps>
+
+The new version keeps the old one's place: the same layer and position in the stack, the same scale and rotation,
+and the same centre. **Keep its size and place** is the default; the other size options resize it. Update is one
+step: <Kbd>⌘Z</Kbd> brings the earlier version back. To edit the paths inside the figure instead, use **Isolate** in
+the task bar.
+
+## Examples
+
+**Examples** inserts a finished figure to start from. Each one uses Splinx's colours and compiles as it is:
+
+- the Transformer encoder–decoder architecture;
+- axes with a function plot;
+- a pgfplots plot with a legend;
+- a commutative diagram (tikz-cd);
+- a flowchart with styled nodes;
+- a neural network;
+- a 3D cube with coordinate axes;
+- an RC circuit (circuitikz).
+
+## What the figure is compiled with
+
+Code that is not a whole document is wrapped in a `standalone` document with:
+
+- `amsmath` and `amssymb`;
+- the TikZ libraries most figures use: `arrows.meta`, `calc`, `positioning`, `shapes.geometric`, `shapes.misc`,
+  `decorations.pathreplacing`, `decorations.markings`, `patterns`, `fit`, `backgrounds`, `matrix`,
+  `intersections`, `angles`, `quotes`, `3d`, `perspective` and a few more;
+- `pgfplots` (with `compat=1.18`) when the code draws an `axis`, `tikz-cd` when it uses `tikzcd`, and `circuitikz`
+  when it draws a circuit;
+- the `\usepackage`, `\usetikzlibrary`, `\definecolor` and `\tikzset` lines your code has before its picture, then
+  the **Preamble** box.
+
+A whole document is compiled as it is. If it uses another class than `standalone`, the figure is cut to the bounds
+of what the page draws.
+
+## What comes through
+
+| Comes through | As |
+|---|---|
+| strokes: colour, width, dashes, caps, joins | the path's stroke |
+| fills, even–odd fills | the path's fill and fill rule |
+| arrow tips | their own small paths (filled or stroked as TikZ draws them) |
+| opacity and blend modes | the path's opacity and blend mode |
+| clipping (`\clip`, pgfplots axes) | clip groups |
+| shadings (`shade`, `ball color`, colour maps) | gradients |
+| plain labels | point type in LaTeX's font (or outlines) |
+| maths and other LaTeX in labels | live equations (or outlines) |
+| patterns (`pattern=north east lines`) | pattern fills |
+| the code itself | kept with the group, for Edit TikZ |
+
+What does not come through:
+
+- **The TikZ structure.** Nodes, styles, coordinates and `\foreach` loops become plain paths. To change them, edit
+  the code with Edit TikZ.
+- **Shading resolution.** Smooth shadings become gradients; a mesh shading that has no gradient equivalent is
+  approximated.
+
+## Speed and errors
+
+LaTeX runs in the background, so the window stays responsive while a figure compiles; the dialog shows
+*Compiling…* with the time it is taking. A figure usually compiles in under a second. Splinx prepares LaTeX when
+the dialog first opens, and remembers compiled figures, so code you have compiled before shows again at once.
+
+- **A LaTeX error** shows in the preview with its line: `line 3: Undefined control sequence (\drwa (0,0) circle (1);)`.
+- **A missing package** says so. LaTeX downloads the packages a figure needs the first time it uses them (that
+  first compile needs a network connection and takes longer); a package that LaTeX's bundle doesn't have is named,
+  so you can check its spelling.
+- **A figure that never finishes** (a `\foreach` over a huge range, a macro that calls itself) is stopped after two
+  minutes, with a message.
+
+## From Python
+
+`sx.tikz(code, x, y, w=None, preamble=None, labels="text", replace=None)` places a figure with its top-left corner at
+`(x, y)`, scaled to `w` pt wide when given, and returns a `TikzFigure`. Setting `fig.code`, or calling
+`fig.update(code=…)`, compiles the figure again in place; `sx.tikz(code, replace=fig)` does the same.
+`sx.tikz_examples()` returns the dialog's examples by name.
+
+<PyExample file="files-and-export-tikz" title="The Transformer encoder–decoder, imported from TikZ with editable labels" alt="The Transformer architecture: an encoder stack on the left and a decoder stack on the right in lavender blocks, with multi-head attention, add and norm, and feed forward boxes, embeddings and positional encodings below, and linear, softmax and output probabilities above, beside the caption Imported from TikZ" />
+
+## For agents and scripts
+
+The command is `file.importTikz`, with the code as `code` (or a file as `path`), and optional `preamble`,
+`libraries`, `labels`, `at`, `rect`, `width` and `scale`. `tikz.inspect {id}` reads a placed figure's code;
+`file.importTikz {code, replace: id}` compiles a new version in place. `tikz.examples` lists the examples. The
+desktop app's agent and the MCP server use the same commands.
+
+## Requirements
+
+Import TikZ needs [tectonic](https://tectonic-typesetting.github.io), the same LaTeX engine
+[equations](/docs/guide/text/equations) use. Without tectonic, Import TikZ says that LaTeX isn't installed.
+
+## See also
+
+- [Formats](/docs/guide/files-and-export/formats): the other files Splinx opens and places
+- [Equations](/docs/guide/text/equations): live LaTeX labels that keep their source
+- Commands: [file](/docs/reference/commands/file)
