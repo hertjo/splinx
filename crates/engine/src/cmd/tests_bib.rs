@@ -302,3 +302,15 @@ fn bbl_order_and_format_queries() {
     assert!(s.execute("bib.setStyle", &json!({"locale": "xx-YY"})).is_err());
     assert!(s.execute("bib.setStyle", &json!({"csl": "<style/>"})).is_err());
 }
+
+#[test]
+fn a_batch_sets_the_fields_it_makes() {
+    let mut s = session();
+    let t = text(&mut s, 20.0, 40.0, "A ");
+    let steps = json!([
+        {"command": "text.insertCitation", "params": {"id": t, "keys": ["knuth1984"]}},
+        {"command": "text.insertCitation", "params": {"id": t, "keys": ["doe2019"], "at": 0}},
+    ]);
+    s.execute("command.batch", &json!({"commands": steps})).unwrap();
+    assert_eq!(plain(&s, t), "[1]A [2]");
+}
