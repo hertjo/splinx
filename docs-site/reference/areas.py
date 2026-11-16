@@ -54,6 +54,7 @@ INTROS = {
     "swatch": "The Swatches panel: saved colours, gradients and patterns, global and spot colours, colour groups and swatch libraries.",
     "symbol": "Symbols are reusable artwork: place many instances of one definition, and editing the symbol updates them all.",
     "template": "Templates are starting documents: the built-in figures, posters and slides, and templates of your own saved from a document.",
+    "tikz": "Importing TikZ: compile TikZ code or a LaTeX document and place it as an editable figure, list the built-in examples, and read a placed figure's code back to edit it.",
     "text": "Type objects: creating and editing text, character and area options, type on a path, threading text between frames, tabs, and the fonts a document uses.",
     "threeD": "Live 3D: combining solids with booleans, materials from a preset library, and exporting solids and scenes as 3D files for other apps.",
     "tool": "Tools and their options: choosing the active tool and reading or setting what it does.",

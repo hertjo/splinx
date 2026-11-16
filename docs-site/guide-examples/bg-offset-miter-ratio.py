@@ -25,5 +25,5 @@ with sx.doc("bg-offset-miter-ratio", 640, 320):
         sx.line(X(a), Y(lim), X(a), y0 + h, stroke=col, width=1.0, dash=[2, 3])
         sx.dot(X(a), Y(lim), 3.2, col)
         sx.text(f"{name}: limit {lim}, bevel past {a:.0f}°", X(a) - 10, Y(lim) - 9, 13, col, anchor="right")
-    sx.tex(r"$\dfrac{1}{\cos(\theta/2)}$", X(70), Y(3.4), 14, INK, anchor="center")
+    sx.tex(r"$\dfrac{1}{\cos(\theta/2)}$", X(62), Y(2.6), 14, INK, anchor="center")
     sx.text("turning angle at the corner", x0 + w / 2, y0 + h + 44, 13, DIM, anchor="center")

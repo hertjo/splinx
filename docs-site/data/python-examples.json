@@ -3110,5 +3110,17 @@
  "splinx.three.video.turntable": {
   "media": "clip",
   "ok": true
+ },
+ "splinx.tikzin.TikzFigure": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tikzin.tikz": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tikzin.tikz_examples": {
+  "media": "shot",
+  "ok": true
  }
 }
