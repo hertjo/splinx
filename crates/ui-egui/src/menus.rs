@@ -900,6 +900,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{latex?: \"$x^2$\", x?, y?: the view's centre, size?: 24, color?} a new live equation, then its editor",
     ),
     (
+        "object.editTikz",
+        "Edit TikZ…",
+        "",
+        "{id?: a TikZ figure (default: the selected one)} the Import TikZ dialog on a placed figure's code: Update compiles it again and replaces the figure in place (file.importTikz with replace) → {dialog, replace}",
+    ),
+    (
         "equation.editor",
         "Edit Equation in Window",
         "",
@@ -1281,6 +1287,8 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         }
         "file.recentFiles" => Ok(json!(io::recent_files(app))),
         "file.place" => crate::place::run(app, p),
+        "file.importTikz" => crate::place::import_tikz(app, p),
+        "object.editTikz" => crate::tikz::edit_command(app, p),
         "file.place.queue" => crate::place::queue(app, p),
         "file.export.svg" if p.as_object().is_none_or(|o| o.is_empty()) => {
             crate::dialogs::svg_options::open(app, crate::dialogs::svg_options::Mode::Export, None);
@@ -2213,6 +2221,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.equationSettingsDialog" | "ui.equationInsert" => app.session.active().is_some(),
         "ui.equationEdit" => crate::equations::selected(app).is_some(),
         "equation.editor" => app.equations.editor.is_some() || crate::equations::selected(app).is_some(),
+        "object.editTikz" => crate::tikz::selected_figure(app).is_some(),
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
@@ -2301,6 +2310,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 ),
                 Sep,
                 c("Place…", "file.place"),
+                c("Import TikZ…", "file.importTikz"),
                 Sep,
                 sub(
                     "Export",
@@ -2415,6 +2425,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 c("Group", "object.group"),
                 c("Ungroup", "object.ungroup"),
+                c("Edit TikZ…", "object.editTikz"),
                 sub(
                     "Lock",
                     vec![c("Selection", "object.lock"), c("All Artwork Above", "object.lock.above"), c("Other Layers", "object.lock.otherLayers")],

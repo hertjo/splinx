@@ -13,6 +13,7 @@ dependencies = ["numpy", "pillow"]
 [project.optional-dependencies]
 test = ["pytest", "pytest-xdist"]  # pytest -n auto: the suite on every core
 deck = ["pikepdf"]  # the web deck build (page fingerprints) and the animated PDF
+voice = ["kokoro-onnx>=0.6.1"]  # the neural narration voice, offline (sx.voiceover(text=...)); its model downloads on first use
 
 [tool.setuptools.packages.find]
 include = ["splinx*"]

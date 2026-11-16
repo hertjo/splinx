@@ -4,8 +4,9 @@
 //! LaTeX never runs on the UI thread. [`TexJobs`] typesets on worker threads into the session's
 //! shared [`Typesetter`] memo, and the equation commands run once what they need is there
 //! (`Session::tex_blocking` is off in the app):
-//! - control requests that would typeset ([`Session::tex_needs`]) wait in a queue, in order, and
-//!   run when their sources are typeset ([`park`], [`poll`]);
+//! - control requests that would typeset ([`Session::tex_needs`]) or compile a TikZ figure
+//!   ([`Session::tikz_needs`], [`crate::tikz`]) wait in a queue, in order, and run when their
+//!   sources are typeset ([`park`], [`poll`]);
 //! - the editor ([`Editor`]) typesets what is typed ~0.35 s after typing pauses, shows each result
 //!   as a live preview of one interaction (the last good render stays while LaTeX works or fails),
 //!   and keeps it as one undo step (Enter or a click elsewhere) or rolls it back (Esc);
@@ -259,12 +260,15 @@ pub fn park(app: &mut SplinxApp, ctx: &egui::Context, req: ControlRequest) -> Op
         return None;
     }
     let needs = request_needs(app, &req);
-    if needs.is_empty() {
+    let figures = crate::tikz::request_needs(app, &req);
+    if needs.is_empty() && figures.is_empty() {
         return Some(req);
     }
     let ts = app.session.typesetter.clone();
-    if !app.equations.jobs.submit(&ts, ctx, needs) {
-        // Nothing can typeset here: the command reports that itself.
+    // Nothing can typeset or compile here: the command reports that itself.
+    let typesetting = !needs.is_empty() && app.equations.jobs.submit(&ts, ctx, needs);
+    let compiling = crate::tikz::submit_needs(app, ctx, figures);
+    if !typesetting && !compiling {
         return Some(req);
     }
     app.equations.parked.push_back(req);
@@ -283,6 +287,11 @@ fn ready_requests(app: &mut SplinxApp, ctx: &egui::Context) -> Vec<ControlReques
             app.equations.jobs.submit(&ts, ctx, waiting);
             break;
         }
+        // TikZ figures compiling (those lost are compiled again).
+        let figures = crate::tikz::request_needs(app, front);
+        if crate::tikz::submit_needs(app, ctx, figures) {
+            break;
+        }
         if let Some(r) = app.equations.parked.pop_front() {
             out.push(r);
         }
@@ -299,6 +308,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         app.equations.ctx = Some(ctx.clone());
     }
     app.equations.jobs.collect();
+    crate::tikz::poll(app, ctx);
     for req in ready_requests(app, ctx) {
         let reply = req.reply.clone();
         let outcome = splinx_engine::guard::catch_panic(|| crate::control::handle(app, ctx, &req))

@@ -596,6 +596,11 @@ pub fn newline(text: &str, start: usize, end: usize) -> Edited {
 /// ⌘/: comment out the lines the selection touches (`# ` at their common indentation), or
 /// uncomment them when every non-blank one is a comment already.
 pub fn toggle_comment(text: &str, start: usize, end: usize) -> Edited {
+    toggle_comment_with(text, start, end, '#')
+}
+
+/// [`toggle_comment`] with another comment mark (`%` for LaTeX).
+pub fn toggle_comment_with(text: &str, start: usize, end: usize, mark: char) -> Edited {
     let (sb, eb) = (byte_of(text, start), byte_of(text, end));
     let lines = touched_lines(text, sb, eb);
     let body = |r: &Range<usize>| text.get(r.clone()).unwrap_or("");
@@ -603,7 +608,7 @@ pub fn toggle_comment(text: &str, start: usize, end: usize) -> Edited {
     if code_lines.is_empty() {
         return Edited { text: text.to_string(), start, end };
     }
-    let all_comments = code_lines.iter().all(|l| l.trim_start().starts_with('#'));
+    let all_comments = code_lines.iter().all(|l| l.trim_start().starts_with(mark));
     let column = code_lines.iter().map(|l| leading_spaces(l)).min().unwrap_or(0);
     rewrite_lines(text, start, end, |line| {
         if line.trim().is_empty() {
@@ -616,7 +621,7 @@ pub fn toggle_comment(text: &str, start: usize, end: usize) -> Edited {
             (format!("{}{}", line.get(..at).unwrap_or(""), line.get(at + n..).unwrap_or("")), -(n as isize), at)
         } else {
             let at = column.min(line.len());
-            (format!("{}# {}", line.get(..at).unwrap_or(""), line.get(at..).unwrap_or("")), 2, at)
+            (format!("{}{mark} {}", line.get(..at).unwrap_or(""), line.get(at..).unwrap_or("")), 2, at)
         }
     })
 }
@@ -748,6 +753,8 @@ pub struct Decor<'a> {
     pub counts: Option<&'a std::collections::BTreeMap<u32, usize>>,
     /// The text is LaTeX (its colours and `%` comments), not Python.
     pub latex: bool,
+    /// A message shown at the end of a 1-based line (a compile error's), in the error colour.
+    pub note: Option<(usize, &'a str)>,
 }
 
 /// What happened in the editor this frame.
@@ -802,7 +809,7 @@ fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens, latex: bool) -> Arc
 
 /// Apply the code editor's keys to `text` before the text edit sees them (only while it has the
 /// keyboard). Returns (changed, run, save).
-fn handle_keys(ui: &Ui, id: egui::Id, text: &mut String) -> (bool, bool, bool) {
+fn handle_keys(ui: &Ui, id: egui::Id, text: &mut String, comment: char) -> (bool, bool, bool) {
     let ctx = ui.ctx();
     if !ctx.memory(|m| m.has_focus(id)) {
         return (false, false, false);
@@ -826,7 +833,7 @@ fn handle_keys(ui: &Ui, id: egui::Id, text: &mut String) -> (bool, bool, bool) {
                 Some(newline(text, start, end))
             }
             egui::Event::Key { key: Key::Slash, pressed: true, modifiers, .. } if modifiers.command && !modifiers.shift => {
-                Some(toggle_comment(text, start, end))
+                Some(toggle_comment_with(text, start, end, comment))
             }
             egui::Event::Key { key: Key::S, pressed: true, modifiers, .. } if modifiers.command && !modifiers.shift && !modifiers.alt => {
                 save = true;
@@ -864,7 +871,7 @@ fn handle_keys(ui: &Ui, id: egui::Id, text: &mut String) -> (bool, bool, bool) {
 pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], goto: Option<(usize, bool)>, decor: &Decor) -> EditorResponse {
     let t = Tokens::get(ui.ctx());
     let id = editor_id(ui, id_salt);
-    let (changed_by_keys, run, save) = handle_keys(ui, id, text);
+    let (changed_by_keys, run, save) = handle_keys(ui, id, text, if decor.latex { '%' } else { '#' });
     if let Some((line, focus)) = goto {
         let at = line_start(text, line);
         let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
@@ -953,6 +960,25 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
         let painter = ui.painter_at(view);
         painter.rect_filled(gutter, 0.0, t.code_gutter);
         painter.line_segment([gutter.right_top() + vec2(-0.5, 0.0), gutter.right_bottom() + vec2(-0.5, 0.0)], Stroke::new(1.0, t.divider));
+        // A note at the end of its line (past the text, inside the view).
+        if let Some((note_line, note)) = decor.note {
+            let mut line = 1;
+            for row in &galley.rows {
+                if line == note_line {
+                    let r = row_rect(row);
+                    let x = (r.right() + 24.0).max(gutter.right() + 40.0);
+                    let galley = painter.layout_no_wrap(format!("\u{2190} {note}"), theme::mono(11.0), t.error);
+                    let pill =
+                        egui::Rect::from_min_size(egui::pos2(x - 6.0, r.center().y - galley.size().y / 2.0 - 2.0), galley.size() + vec2(12.0, 4.0));
+                    painter.rect_filled(pill, egui::CornerRadius::same(3), t.error.gamma_multiply(if t.dark { 0.18 } else { 0.10 }));
+                    painter.galley(pill.min + vec2(6.0, 2.0), galley, t.error);
+                    break;
+                }
+                if row.ends_with_newline {
+                    line += 1;
+                }
+            }
+        }
         let mut line = 1;
         for (n, row) in galley.rows.iter().enumerate() {
             let starts_line = n == 0 || galley.rows.get(n - 1).is_some_and(|r| r.ends_with_newline);

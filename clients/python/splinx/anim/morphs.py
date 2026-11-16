@@ -392,11 +392,14 @@ class _Capture:
 
     kind = "capture"
 
-    def __init__(self):
+    def __init__(self, forward: tuple = ()):
         self.items: list[Item] = []
         self._queue: list = []
         self.prelude = None
         self.requests = 0
+        # commands that aren't shapes, kept as they are to be sent on afterwards (a camera's redraw forwards the
+        # frame's finish pass, which applies to the whole frame and doesn't move with the view)
+        self.forward, self.forwarded = tuple(forward), []
 
     hints: list = []
 
@@ -425,6 +428,9 @@ class _Capture:
             for i in p.get("ids") or []:
                 if isinstance(i, int) and 1 <= i <= len(self.items):
                     self.items[i - 1].look["opacity"] = p.get("opacity", 100)
+            d = None
+        elif command in self.forward:
+            self.forwarded.append((command, p))
             d = None
         else:
             raise NotImplementedError(f"transitions can't capture `{command}`; draw it with sx.add() instead")

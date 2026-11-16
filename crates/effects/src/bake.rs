@@ -200,6 +200,7 @@ fn piece(d: &mut Document, n: &Node, path: PathData, rule: FillRule, item: Appea
         graph: None,
         equation: None,
         connector: None,
+        tikz: None,
         // The group keeps the URL (one link around the pieces).
         attrs: None,
         kind,

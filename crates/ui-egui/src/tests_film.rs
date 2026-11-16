@@ -6,7 +6,7 @@
 //! -- --ignored` (`SX_SCENE=name` films one).
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
-//! `{"move": target}` (glide there), `{"click": target}`, `{"drag": [target, target, …]}` (button held through every
+//! `{"move": target}` (glide there), `{"click": target}`, `{"doubleClick": target}`, `{"drag": [target, target, …]}` (button held through every
 //! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
 //! of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
@@ -235,6 +235,16 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             f.press(&mut h, true);
             f.hold(&mut h, 0.06);
             f.press(&mut h, false);
+            f.hold(&mut h, 0.25);
+        } else if let Some(t) = step.get("doubleClick") {
+            let to = locate(&h, t);
+            f.glide(&mut h, to);
+            for _ in 0..2 {
+                f.press(&mut h, true);
+                f.hold(&mut h, 0.03);
+                f.press(&mut h, false);
+                f.hold(&mut h, 0.05);
+            }
             f.hold(&mut h, 0.25);
         } else if let Some(d) = step.get("drag").and_then(Value::as_array) {
             // through every point given, button held: a straight drag, or a stroke drawn as a hand would

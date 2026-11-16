@@ -1956,13 +1956,15 @@ class Sequence:
         """Play a narration clip while the animations in the ``with`` block run, then wait until it has finished.
 
         The audio file ``path`` plays from now, and the sequence waits for its end (no wait when the animations
-        outlast it). ``text`` is what it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer's voice says ``text`` (a
-        draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as :func:`narrator`).
+        outlast it). ``text`` is what it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer says
+        ``text``, offline: the neural voice when ``splinx[voice]`` is installed, else the system's (a narration in its
+        own right, or a draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as
+        :func:`narrator`).
         Yields the clip's length in seconds, to time the block's animations by::
 
             with seq.voiceover("vo/01-intro.m4a", "A circle and its radius.") as d:
                 seq.play(sx.Create(circle), duration=d / 2)
-            with seq.voiceover(text="Its area grows with the square of the radius."):   # the system's voice for now
+            with seq.voiceover(text="Its area grows with the square of the radius."):   # the computer's voice for now
                 seq.play(sx.Write(area))
         """
         if path is None:
@@ -2197,7 +2199,7 @@ class Sequence:
         saved = [v._now for v in self._vals]
         try:
             for k, t in enumerate(ts):
-                self._update_values(float(t))
+                self._update_values(float(t), always=True)   # also without Values: each one's progress
         finally:
             for a in anims:
                 del a.update
@@ -2225,24 +2227,32 @@ class Sequence:
         if self._vals is None:
             self._vals = _values([a for st in steps for a in st.anims])
         st = next((st for st in steps if st.kind == "play" and any(a is anim for a in _all_anims(st.anims))), None)
-        if not self._vals or st is None:
+        if st is None:
             yield
             return
+        from .updaters import _CURRENT
         t = self._edges(st)[id(anim)][0 if edge == "start" else 1]
         saved = [v._now for v in self._vals]
+        # the scene clock too (sx.now()), so a drawing that reads it is captured at that moment, not at 0
+        clock = (_CURRENT[0], self.__dict__.get("_now", 0.0))
+        _CURRENT[0], self._now = self, t
         self._update_values(t)
         try:
             yield
         finally:
             for v, x in zip(self._vals, saved):
                 v._now = x
+            _CURRENT[0], self._now = clock
 
-    def _update_values(self, seconds: float):
-        """Set every :class:`Value` as it is at that moment, from its start through each play up to then."""
+    def _update_values(self, seconds: float, always: bool = False):
+        """Set every :class:`Value` as it is at that moment, from its start through each play up to then.
+
+        ``always``: update the animations even without a Value to set (to see their progress, as :meth:`_edges`
+        does)."""
         steps = self._compile()
         if self._vals is None:
             self._vals = _values([a for st in steps for a in st.anims])
-        if not self._vals:
+        if not self._vals and not always:
             return
         for v in self._vals:
             v._now = v.initial
@@ -2438,16 +2448,16 @@ def voiceover(path: str | None = None, text: str | None = None, volume: float = 
     return _DEFAULT.voiceover(path, text, volume, voice, rate)
 
 
-def narrator(voice: str | None = None, rate: float | None = None):
-    """Set the computer's voice for ``sx.voiceover(text=…)`` drafts from now on (see :mod:`splinx.anim.speech`)."""
+def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):
+    """Set the voice, rate and engine of ``sx.voiceover(text=…)`` narration from now on (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    speech.narrator(voice, rate)
+    speech.narrator(voice, rate, engine)
 
 
-def speak(text: str, voice: str | None = None, rate: float | None = None) -> str:
-    """Return an audio file of ``text`` in the computer's voice, cached (see :mod:`splinx.anim.speech`)."""
+def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str:
+    """Return an audio file of ``text`` spoken by the computer, offline and cached (see :mod:`splinx.anim.speech`)."""
     from . import speech
-    return speech.speak(text, voice, rate)
+    return speech.speak(text, voice, rate, engine)
 
 
 _DRAWING = [0]  # > 0 while a moment of a sequence is being drawn
@@ -2505,7 +2515,7 @@ def _camera(M):
     from .. import check as _check
     from .. import draw as _draw
     from .morphs import Drawing, _Capture, emit
-    rec = _Capture()
+    rec = _Capture(forward=("artboard.finish",))   # the finish pass is the frame's, not the view's
     saved, start = _draw._S, len(_check._items)
     _draw._S = rec
     try:
@@ -2514,6 +2524,8 @@ def _camera(M):
         _draw._S = saved
     _check.transform(start, M)
     emit(Drawing(rec.items).transformed(M).items)
+    for command, params in rec.forwarded:
+        saved.queue(command, **params)
 
 
 # ---------------------------------------------------------------- numbers that count

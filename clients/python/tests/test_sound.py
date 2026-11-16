@@ -146,10 +146,12 @@ def test_exports_carry_captions_as_a_track_or_burned_in(engine):
     assert bottom(burned, 1.5) < 120, "gone once the line has ended"
 
 
-@pytest.mark.skipif(__import__("splinx.anim.speech", fromlist=["engine"]).engine() is None, reason="no speech engine")
+@pytest.mark.skipif(__import__("splinx.anim.speech", fromlist=["engine"]).engine("system") is None,
+                    reason="no system speech engine")
 def test_a_voiceover_without_a_file_speaks_its_text(engine, monkeypatch):
     from splinx.anim import speech
     monkeypatch.setenv("SPLINX_CACHE_DIR", str(engine / "cache"))
+    monkeypatch.setattr(speech, "ENGINE", "system")
     seq = sx.Sequence()
     c = dot(seq)
     with seq.voiceover(text="One, two, three.") as d:
@@ -167,6 +169,59 @@ def test_a_voiceover_without_a_file_speaks_its_text(engine, monkeypatch):
         sx.narrator(rate=5)
 
 
+def test_narration_picks_the_best_engine_installed(monkeypatch):
+    from splinx.anim import speech
+    monkeypatch.setattr(speech, "ENGINE", None)
+    monkeypatch.setattr(speech, "_neural", lambda: "kokoro")
+    monkeypatch.setattr(speech, "_system", lambda: "say")
+    assert speech.engines() == ["kokoro", "say"]
+    assert speech.engine() == "kokoro", "the neural voice when it is installed"
+    assert speech.engine(voice="bm_george") == "kokoro" and speech.engine(voice="Daniel") == "say", "the voice's own"
+    assert speech.engine("neural") == "kokoro" and speech.engine("system") == "say"
+    monkeypatch.setattr(speech, "ENGINE", "system")
+    assert speech.engine() == "say", "sx.narrator(engine=...) is kept"
+    monkeypatch.setattr(speech, "ENGINE", None)
+    monkeypatch.setattr(speech, "_neural", lambda: None)
+    assert speech.engines() == ["say"] and speech.engine() == "say", "else the system's voice"
+    assert speech.engine(voice="af_heart") is None
+    with pytest.raises(RuntimeError, match=r"splinx\[voice\]"):
+        speech.speak("Hello.", engine="kokoro")
+    monkeypatch.setattr(speech, "_system", lambda: None)
+    assert speech.engine() is None
+    with pytest.raises(RuntimeError, match="no speech engine"):
+        speech.speak("Hello.")
+    with pytest.raises(ValueError, match="engine"):
+        sx.narrator(engine="robot")
+    sx.narrator()
+
+
+def _neural_voice_ready():
+    from splinx.anim import speech
+    return speech._neural() is not None and speech._kokoro_ready()
+
+
+@pytest.mark.skipif(not _neural_voice_ready(), reason="the neural voice (splinx[voice] and its model) isn't installed")
+def test_the_neural_voice_speaks_a_line_at_its_rate(engine, monkeypatch):
+    import wave
+
+    from splinx.anim import speech
+    models = speech.model_dir()
+    monkeypatch.setattr(speech, "model_dir", lambda: models)  # the installed model; the lines in a fresh cache
+    monkeypatch.setenv("SPLINX_CACHE_DIR", str(engine / "cache"))
+    seq = sx.Sequence()
+    with seq.voiceover(text="Half of them are left after one half-life.", voice="af_heart", rate=160) as d:
+        assert 1.5 < d < 6, d
+    (s,) = seq.sounds
+    with wave.open(s["path"]) as w:
+        assert w.getnchannels() == 1 and w.getframerate() == 24000
+        a = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+    assert 0.1 < np.abs(a).max() < 0.999, "audible and not clipped"
+    slow = sx.audio_duration(speech.speak("Half of them are left after one half-life.", "af_heart", 120))
+    assert slow > d * 1.2, "a lower rate speaks slower"
+    with pytest.raises(ValueError, match="neural voice"):
+        speech.speak("Hello.", voice="xx_nobody", engine="kokoro")
+
+
 def test_caption_cues_share_the_words_evenly():
     from splinx.anim.export import _cues
     # 85 characters: greedily that is two full lines and "is." alone on a third cue
@@ -179,3 +234,20 @@ def test_caption_cues_share_the_words_evenly():
     assert " ".join(q["text"].replace("\n", " ") for q in cues) == line
     assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(4.0)
     assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short."}]
+
+
+def test_a_motion_blurred_frame_keeps_its_own_caption(engine, monkeypatch):
+    from splinx.anim import export
+    seq = sx.Sequence()
+    dot(seq)
+    with seq.voiceover(tone(engine / "a.wav", 1.0), "First."):
+        pass
+    with seq.voiceover(tone(engine / "b.wav", 1.0), "Second."):
+        pass
+    a = sx.Anim("blurcap", 64, 36, seq, fps=10, captions=True, motion_blur=0.5)
+    drawn = []
+    monkeypatch.setattr(export, "_draw_caption", lambda text, *args: drawn.append(text))
+    from splinx.morph import capture
+    capture(lambda: a.draw_frame(0.49))                  # a moment of the shutter just before the cut …
+    capture(lambda: a.draw_frame(0.49, caption_t=0.51))  # … in a frame just after it: that frame's caption
+    assert drawn == ["First.", "Second."]

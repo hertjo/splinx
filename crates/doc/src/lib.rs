@@ -39,6 +39,7 @@ pub mod slices;
 pub mod style_libs;
 pub mod swatches;
 pub mod text;
+pub mod tikz;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

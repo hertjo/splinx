@@ -512,13 +512,15 @@ class Anim:
             f.write(_captions_text(self.captions, fmt))
         return path
 
-    def draw_frame(self, t: float):
+    def draw_frame(self, t: float, caption_t: float | None = None):
         r"""Draw the moment ``t`` of the animation, with $t \in [0, 1]$.
 
-        This draws its scene, and the caption spoken then when ``captions`` burns them in."""
+        This draws its scene, and the caption spoken then when ``captions`` burns them in (or the one spoken at
+        ``caption_t``: a motion-blurred frame keeps its frame's caption in every moment it averages, so a caption
+        never smears into the next)."""
         self.scene(t)
         if self._burn is not None:
-            sec = t * self.duration
+            sec = (t if caption_t is None else caption_t) * self.duration
             for c in self.captions:
                 if c["start"] <= sec < c["end"]:
                     _draw_caption(c["text"], self.W, self.H, self._burn)
@@ -1530,7 +1532,7 @@ def _blurred_frame(anim, s, k: int, n: int, scale: float, path: str):
         tj = tj % 1.0 if anim.loop else max(0.0, tj)
         r = s.ex("file.new", name=f"{anim.name}-{k}-{j}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
         draw._check.begin(anim.W, anim.H)
-        anim.draw_frame(tj)
+        anim.draw_frame(tj, caption_t=t)
         s.flush()
         png = base64.b64decode(s.call("ui.render", {"scale": scale, "transparent": True})["pngBase64"])
         s.ex("file.close", index=r["index"])
