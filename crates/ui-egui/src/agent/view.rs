@@ -164,6 +164,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             // the plan and suggestions comments never show ([`super::plan`], [`super::suggest`])
             let (unplanned, _) = super::plan::split(text);
             let (body, steps) = super::suggest::split(&unplanned);
+            let body: &str = &body;
             if body.trim().is_empty() {
                 return;
             }

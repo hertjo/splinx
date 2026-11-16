@@ -200,10 +200,26 @@ pub struct ModelChoice {
     pub description: Option<String>,
 }
 
+/// A message sent while the agent was still answering: it waits, shown as pending under the
+/// chat, and goes out (as a message of the chat) when the turn ends.
+#[derive(Clone, Debug)]
+pub struct Queued {
+    pub text: String,
+    /// The chips the message shows (`Entry::User`'s).
+    pub chips: Vec<String>,
+    /// The prompt as it was put together when the user sent it (its context, files, the text).
+    pub parts: Vec<splinx_agent::PromptPart>,
+}
+
 /// The panel's live state (not saved): the chat, the input and where ↑ is in the history.
 #[derive(Default)]
 pub struct Runtime {
     pub entries: Vec<Entry>,
+    /// Messages waiting for the turn under way to end, oldest first ([`Queued`]).
+    pub queued: Vec<Queued>,
+    /// The agent's answer so far is over (its turn ended, or a new prompt went out): the next
+    /// text starts an answer of its own instead of running on into the last one.
+    pub answer_done: bool,
     /// What the input box holds.
     pub input: String,
     /// The history line ↑ / ↓ put in the input (an index into `AgentPrefs::history`).
@@ -319,6 +335,7 @@ impl Runtime {
     /// Start over with an empty chat.
     pub fn new_chat(&mut self) {
         self.entries.clear();
+        self.queued.clear();
         self.md.clear();
         self.heights.clear();
         self.history_pos = None;
