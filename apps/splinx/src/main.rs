@@ -198,6 +198,13 @@ fn services() -> Services {
         // The Python they run with: one that has numpy and Pillow, looked for off the UI thread.
         find_python: Some(Box::new(python_finder::spawn_find)),
         python_command: Some(Box::new(scripts::python_command)),
+        // The timeline's narration, sounds and music on the speakers.
+        open_audio: Some(Box::new(|| {
+            let d = splinx_audio::device::open()?;
+            let name = d.name.clone();
+            let transport = d.transport.clone();
+            Ok((transport, Box::new(d) as Box<dyn std::any::Any>, name))
+        })),
         ..Default::default()
     }
 }

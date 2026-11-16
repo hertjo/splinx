@@ -35,6 +35,10 @@
 //! ([`crate::present`]) plays them one at a time, full screen; `script.timeline.seek {slide}`
 //! (1-based) shows a slide's last frame.
 //!
+//! Sounds come with it too: `script.timeline.begin {sounds: [{path, start, end, volume, offset, text, kind}]}`
+//! (seconds; `kind` is `voice` for `sx.voiceover`, `sound` for `sx.sound`, `music` for `Anim(audio=…)`). The app
+//! plays them with the frames ([`crate::narration`]): the audio is then the clock playback follows.
+//!
 //! A quick preview (`sx.quick()`, `$SPLINX_QUICK`) sends `script.timeline.begin {quick: {stride,
 //! scale, full_frames}}`: the strip marks it with a "quick preview" badge (its tooltip says what was
 //! left out) until a full recording replaces it.
@@ -78,6 +82,23 @@ pub struct SlideSpan {
     pub hold: usize,
     pub looping: bool,
 }
+
+/// A sound the script placed (`sx.voiceover`, `sx.sound`, `Anim(audio=…)`), in the animation's seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScriptSound {
+    pub path: String,
+    pub start: f64,
+    pub end: f64,
+    pub volume: f64,
+    /// Seconds into the file it starts at.
+    pub offset: f64,
+    /// What a voiceover says.
+    pub text: Option<String>,
+    pub track: splinx_audio::mix::Track,
+}
+
+/// Sounds kept at most.
+pub const MAX_SOUNDS: usize = 2000;
 
 /// A labelled span of an animation (a play or a wait of a sequence), in seconds.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,6 +162,8 @@ pub struct Timeline {
     pub segments: Vec<Segment>,
     /// Its slides, in time order (none: no slides marked).
     pub slides: Vec<Slide>,
+    /// The sounds the script placed, in time order.
+    pub sounds: Vec<ScriptSound>,
     /// Recorded as a quick preview (none: a full recording).
     pub quick: Option<Quick>,
     /// A re-recording under way while this recording stays shown.
@@ -533,6 +556,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
     let segments = parse_segments(p.get("segments"), duration)?;
     let slides = parse_slides(p.get("slides"), duration)?;
+    let sounds = parse_sounds(p.get("sounds"));
     let quick = parse_quick(p.get("quick"));
     // The same animation, recorded before: it stays shown while the new one records.
     let cur = &app.script.timeline;
@@ -549,6 +573,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             reported: true,
             segments,
             slides,
+            sounds,
             quick,
             ..Default::default()
         };
@@ -579,6 +604,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         reported: true,
         segments,
         slides,
+        sounds,
         quick,
         ..Default::default()
     };
@@ -638,6 +664,38 @@ fn parse_segments(v: Option<&Value>, duration: f64) -> Result<Vec<Segment>, Stri
     }
     out.sort_by(|a, b| a.start.total_cmp(&b.start));
     Ok(out)
+}
+
+/// `sounds: [{path, start, end, volume, offset, text, kind}]` (seconds): what can be read of them, in time order
+/// (a sound without a path or a time is left out).
+fn parse_sounds(v: Option<&Value>) -> Vec<ScriptSound> {
+    let Some(list) = v.and_then(Value::as_array) else { return Vec::new() };
+    let mut out: Vec<ScriptSound> = list
+        .iter()
+        .take(MAX_SOUNDS)
+        .filter_map(|s| {
+            let path = s.get("path").and_then(Value::as_str).filter(|p| !p.is_empty() && p.len() < 4096)?.to_string();
+            let start = num(s, "start").filter(|x| *x >= 0.0)?;
+            let end = num(s, "end").filter(|e| *e >= start)?;
+            let track = match s.get("kind").and_then(Value::as_str) {
+                Some("voice") => splinx_audio::mix::Track::Narration,
+                Some("music") => splinx_audio::mix::Track::Music,
+                _ => splinx_audio::mix::Track::Sound,
+            };
+            let text = s.get("text").and_then(Value::as_str).map(|t| t.chars().take(2000).collect::<String>()).filter(|t| !t.trim().is_empty());
+            Some(ScriptSound {
+                path,
+                start,
+                end,
+                volume: num(s, "volume").filter(|v| (0.0..=16.0).contains(v)).unwrap_or(1.0),
+                offset: num(s, "offset").filter(|o| *o >= 0.0).unwrap_or(0.0),
+                text,
+                track,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.start.total_cmp(&b.start));
+    out
 }
 
 /// `slides: [{label, start, end, loop?}]` (seconds): kept in time order, clamped to the animation;
@@ -973,6 +1031,22 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     if tl.recording || !tl.ready() {
         return;
     }
+    // the audio clock drives playback: the frame being heard is the frame shown
+    match crate::narration::drive(app) {
+        Some(crate::narration::Drive::Frame(k)) => {
+            if k != app.script.timeline.current {
+                let _ = show_frame(app, k);
+            }
+            ctx.request_repaint();
+            return;
+        }
+        Some(crate::narration::Drive::Ended) => {
+            app.script.timeline.playing = None;
+            return;
+        }
+        None => {}
+    }
+    let tl = &app.script.timeline;
     let speed = app.ui.script.timeline_speed;
     let Some((k, ended)) = tl.play_frame(crate::now_ms(), speed) else { return };
     if k != tl.current && show_frame(app, k).is_err() {

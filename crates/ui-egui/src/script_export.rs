@@ -69,6 +69,11 @@ impl Format {
         matches!(self, Format::Webp | Format::Frames | Format::Mov | Format::Webm)
     }
 
+    /// It carries sound (and captions): the narration is mixed into it.
+    pub fn has_sound(self) -> bool {
+        matches!(self, Format::Mp4 | Format::Mov | Format::Webm)
+    }
+
     /// A format made for transparency: its background is transparent unless asked otherwise.
     pub fn alpha_video(self) -> bool {
         matches!(self, Format::Mov | Format::Webm)
@@ -138,6 +143,9 @@ pub struct ExportSpec {
     pub path: String,
     /// The animation (the timeline's).
     pub name: String,
+    /// The Narration panel's lines, holds and track levels ([`crate::narration::export_spec`]); none: no panel
+    /// narration.
+    pub narration: Option<Value>,
 }
 
 impl ExportSpec {
@@ -146,6 +154,9 @@ impl ExportSpec {
         let mut v = json!({"format": self.format.id(), "fps": self.fps, "bg": self.bg.id(), "path": self.path, "name": self.name});
         if let Some(w) = self.width {
             v["width"] = json!(w);
+        }
+        if let Some(n) = &self.narration {
+            v["narration"] = n.clone();
         }
         v.to_string()
     }
@@ -236,7 +247,10 @@ pub fn spec_from(app: &SplinxApp, p: &Value) -> Result<ExportSpec, String> {
         Some(path) => normalize_path(path, format),
         None => default_path(&tl.name, format),
     };
-    Ok(ExportSpec { format, width, fps, bg, path, name: tl.name.clone() })
+    // the panel's narration is mixed in with the script's own sounds and captions
+    // (formats without sound keep the holds: the animation waits for the narration all the same)
+    let narration = crate::narration::export_spec(app, format.has_sound())?;
+    Ok(ExportSpec { format, width, fps, bg, path, name: tl.name.clone(), narration })
 }
 
 /// An export under way.

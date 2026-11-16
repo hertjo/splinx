@@ -150,6 +150,11 @@ pub struct Tokens {
     pub diff_removed: Color32,
     /// The second colour of duotone icons: the flat shape set off register behind the outline.
     pub icon_fill: Color32,
+    /// The audio tracks (narration, sound, music, captions): each track's clips and waveforms.
+    pub track_voice: Color32,
+    pub track_sound: Color32,
+    pub track_music: Color32,
+    pub track_caption: Color32,
 }
 
 impl Tokens {
@@ -213,6 +218,10 @@ impl Tokens {
             diff_changed: hex(0x6b7cff),
             diff_removed: hex(0xde6576),
             icon_fill: hex(0x2fb4f5),
+            track_voice: hex(0x93a0ff),
+            track_sound: hex(0xf0a65e),
+            track_music: hex(0x4fc7ae),
+            track_caption: hex(0xa7acc8),
         }
     }
 
@@ -271,6 +280,10 @@ impl Tokens {
             diff_changed: hex(0x3b5bdb),
             diff_removed: hex(0xd0566b),
             icon_fill: hex(0x1eaaf3),
+            track_voice: hex(0x4757d6),
+            track_sound: hex(0xc4701f),
+            track_music: hex(0x1f8f7a),
+            track_caption: hex(0x7d8199),
         }
     }
 

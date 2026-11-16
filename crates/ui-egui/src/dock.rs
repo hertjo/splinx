@@ -106,7 +106,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     // Main tabbed group, unless it is collapsed to icons.
     if !app.ui.dock_collapsed {
         // The Script tab keeps a width of its own: code wants more room than the other panels.
-        let script = app.ui.dock_tab == DockTab::Script;
+        let script = matches!(app.ui.dock_tab, DockTab::Script | DockTab::Narration);
         let dock = egui::Panel::right(if script { "dock-script" } else { "dock" })
             .resizable(true)
             .default_size(if script { SCRIPT_WIDTH } else { DOCK_WIDTH })
@@ -147,9 +147,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 }
                 let menu_id = app.ui.dock_tab.info().0;
                 panels::panel_menu(app, ui, menu_id, egui::Rect::from_center_size(strip.right_center() - vec2(18.0, 0.0), vec2(16.0, 16.0)));
-                if script {
+                if app.ui.dock_tab == DockTab::Script {
                     // The editor runs edge to edge.
                     crate::script::show(app, ui);
+                    return;
+                }
+                if app.ui.dock_tab == DockTab::Narration {
+                    crate::narration::panel::show(app, ui);
                     return;
                 }
                 egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 14, top: 14, bottom: 10 }).show(ui, |ui| match app.ui.dock_tab {
@@ -159,6 +163,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                     DockTab::Layers => panels::layers::show(app, ui),
                     DockTab::Libraries => panels::libraries(app, ui),
                     DockTab::Script => crate::script::show(app, ui),
+                    DockTab::Narration => crate::narration::panel::show(app, ui),
                 });
             });
         if !column_shown {
@@ -236,7 +241,7 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
     // that keeps the flyout on screen.
     // The tabbed group's panels keep the width the dock gives them; icon panels are 256 points.
     let width = match tab {
-        Some(DockTab::Script) => SCRIPT_WIDTH,
+        Some(DockTab::Script | DockTab::Narration) => SCRIPT_WIDTH,
         Some(_) => DOCK_WIDTH,
         None => 256.0,
     };
@@ -303,6 +308,10 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
                         Some(DockTab::Script) => {
                             let (rect, _) = ui.allocate_exact_size(vec2(width - 26.0, tall), Sense::hover());
                             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| crate::script::show(app, ui));
+                        }
+                        Some(DockTab::Narration) => {
+                            let (rect, _) = ui.allocate_exact_size(vec2(width - 26.0, tall), Sense::hover());
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| crate::narration::panel::show(app, ui));
                         }
                         None => {
                             // A tall panel (3D and Materials) scrolls within the window rather than running
@@ -473,7 +482,7 @@ mod tests {
         assert!(h.app.ui.dock_collapsed, "the » collapses the dock");
         assert!(h.column_left() > SCREEN.x - ICON_COL - 2.0, "collapsed: only the icon column is left: {}", h.column_left());
         let icons = h.icons();
-        assert_eq!(icons.len(), icon_panel_count() + 4, "Inspector, Layers, Libraries and Script became icons");
+        assert_eq!(icons.len(), icon_panel_count() + 5, "Inspector, Layers, Libraries, Script and Narration became icons");
         assert!(icons[0].top() > HEADER, "the icons sit under the « strip");
         h.click(h.arrow());
         assert!(!h.app.ui.dock_collapsed, "the « expands the dock again");

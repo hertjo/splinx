@@ -708,7 +708,45 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "F5",
         "{on?, slide?: 1-based (held), step?: \"next\"|\"back\"|\"first\"|\"last\"|\"blank\"} Present mode: the Script panel's animation full screen, panels hidden, one slide (sx.slide) at a time: each plays on → / Space / PageDown / a click and holds its last frame (a looping slide plays its span while held); ← / PageUp back to the slide before's end, Home / End, digits + Enter, B blanks, Esc or F5 leave (default: toggle) → {presenting, status: {slide, slides, phase: ready|playing|held, blank}}",
     ),
-    ("script.timeline.play", "Play Script Timeline", "", "{on?} play or pause the animation at its frame rate (default: toggle) → {playing}"),
+    (
+        "script.timeline.play",
+        "Play Script Timeline",
+        "",
+        "{on?} play or pause the animation with its sound (narration, sounds, music: the audio is the clock the frames follow) (default: toggle) → {playing}",
+    ),
+    (
+        "narration.status",
+        "Narration Status",
+        "",
+        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, status: made|making|stale|failed, error, measured, path, pinned: {kind, index}, overflow, lost, fromScript}], captions: [{start, end, text, source}], segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
+    ),
+    (
+        "narration.generate",
+        "Make Narration",
+        "",
+        "{ids?: [line id] (default: every line)} make the lines' sounds now (in the background, with the Script panel's Python and the voices of sx.voiceover; a line made before comes from the speech cache; lines that failed are tried again) → {queued, making}",
+    ),
+    (
+        "narration.select",
+        "Select Narration Line",
+        "",
+        "{line?: id | script?: n (1-based, narration.status)} select a line: its card in the Narration panel and its clip on the tracks (neither: none) → {selected}",
+    ),
+    ("narration.play", "Play Narration Line", "", "{line: id | script: n} play one line from its start to its end, with the animation → {from, to}"),
+    ("narration.tracks", "Audio Tracks", "", "{on?} show or hide the audio tracks under the canvas (default: toggle) → {open}"),
+    (
+        "narration.view",
+        "Tracks View",
+        "",
+        "{fit?: true, zoom?: points a second (0.5–4000), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}} the tracks' view → {zoom, scroll, snap, height, collapsed}",
+    ),
+    (
+        "narration.solo",
+        "Solo Track",
+        "",
+        "{track: narration|sound|music, on?} hear only the soloed tracks while listening (exports ignore solo) → {track, solo}",
+    ),
+    ("narration.loop", "Loop Range", "", "{from, to: output seconds} loop that range while playing (and turn looping on); {} clears it → {loop}"),
     ("script.timeline.loop", "Loop Script Timeline", "", "{on?} wrap around at the end when playing (default: toggle) → {loop}"),
     (
         "script.timeline.speed",
@@ -1305,6 +1343,9 @@ fn normalize_panel(input: &str) -> Option<&'static str> {
     if name.eq_ignore_ascii_case("script") {
         return Some("script");
     }
+    if name.eq_ignore_ascii_case("narration") {
+        return Some("narration");
+    }
     for &(id, label, _) in ICON_PANELS.iter() {
         if name.eq_ignore_ascii_case(id) || name.eq_ignore_ascii_case(label) {
             return Some(id);
@@ -1332,6 +1373,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         .or_else(|| crate::deck::command(app, id, p))
         .or_else(|| crate::video::command(app, id, p))
         .or_else(|| crate::timeline::command(app, id, p))
+        .or_else(|| crate::narration::command(app, id, p))
         .or_else(|| crate::three_export::command(app, id, p))
     {
         return Some(r);
@@ -3033,6 +3075,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("Insert", "libraries"),
                 panel("Links", crate::panels::links::ID),
                 panel("Magic Wand", "magicWand"),
+                panel("Narration", "narration"),
+                c("Audio Tracks", "narration.tracks"),
                 panel("Navigator", "navigator"),
                 panel("Pathfinder", "pathfinder"),
                 panel("Pattern Options", "patternOptions"),
