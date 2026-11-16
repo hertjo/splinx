@@ -48,7 +48,7 @@ Execute any Splinx command by id with JSON params (see list_commands for ids and
 |---|---|---|
 | `command` (required) | `string` | Command id, e.g. shape.rectangle, object.group, paint.setFill |
 | `params` | `object` | Command parameters |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `invoke_menu` [#invoke-menu]
 
@@ -60,7 +60,7 @@ Invoke a menu item by its command id (same ids as list_commands, including UI-on
 |---|---|---|
 | `command` (required) | `string` | Menu command id |
 | `params` | `object` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `undo` [#undo]
 
@@ -70,7 +70,7 @@ Undo the last change (Edit → Undo).
 
 | Argument | Type | Description |
 |---|---|---|
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `redo` [#redo]
 
@@ -80,7 +80,7 @@ Redo the last undone change (Edit → Redo).
 
 | Argument | Type | Description |
 |---|---|---|
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 ### Looking
 
@@ -92,7 +92,7 @@ Summary of the active document: artboards, layer tree (ids, names, kinds, bounds
 
 | Argument | Type | Description |
 |---|---|---|
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `inspect_ui` [#inspect-ui]
 
@@ -114,7 +114,7 @@ Render the active artboard to PNG and return it as an image (optionally also sav
 | `scale` | `number` | Pixels per point (default 1) |
 | `artboard` | `integer` | Artboard index (default 0). At least 0. |
 | `window` | `boolean` | Capture the app window (desktop app only) |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 ### Drawing and editing
 
@@ -146,7 +146,7 @@ Create a live shape and apply optional paint. rectangle/ellipse: x, y, width, he
 | `fill` | `string \| number[] \| object` | Fill: "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
 | `stroke` | `string \| number[] \| object` | Stroke: "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
 | `strokeWidth` | `number` | Stroke weight in pt |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `draw_path` [#draw-path]
 
@@ -162,7 +162,7 @@ Create a path from points ([[x,y],…] or [\{x,y,in?:[x,y],out?:[x,y]\},…] wit
 | `fill` | `string \| number[] \| object` | Fill: "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
 | `stroke` | `string \| number[] \| object` | Stroke: "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
 | `strokeWidth` | `number` | Stroke weight in pt |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `set_paint` [#set-paint]
 
@@ -176,7 +176,7 @@ Set fill, stroke and/or stroke weight on the selection (or `ids`) and as the def
 | `stroke` | `string \| number[] \| object` | Stroke: "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
 | `strokeWidth` | `number` | Stroke weight in pt |
 | `ids` | `integer[]` | Object ids (default: the selection) |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `add_text` [#add-text]
 
@@ -197,7 +197,7 @@ Create point type at (x, y) (the first baseline), area type when width/height ar
 | `size` | `number` | Font size in pt |
 | `font` | `string` | Font family |
 | `color` | `string \| number[] \| object` | Text colour (#rrggbb): "#rrggbb", "none", [r,g,b] (0..1), \{"c","m","y","k"\}, \{"gray"\}, or a full paint.setFill params object (\{"gradient":…\} / \{"swatch":name\}) |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `apply_effect` [#apply-effect]
 
@@ -210,7 +210,7 @@ Append a live effect (Effect menu) to the selection or `ids`. Omit `effect` to g
 | `effect` | `string` | Effect id (see the catalogue) |
 | `params` | `object` | Effect parameters; missing keys take the dialog defaults |
 | `ids` | `integer[]` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `pathfinder` [#pathfinder]
 
@@ -222,7 +222,7 @@ Combine the selected (or `ids`) objects destructively, back to front: unite, min
 |---|---|---|
 | `operation` (required) | `"unite" \| "minusFront" \| "intersect" \| "exclude" \| "divide" \| "trim" \| "merge" \| "crop" \| "outline" \| "minusBack"` |  |
 | `ids` | `integer[]` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `transform` [#transform]
 
@@ -243,7 +243,7 @@ Move, rotate, scale, reflect or shear the selection (or `ids`); several may be c
 | `shear` | `number` | Shear angle in degrees (horizontal axis) |
 | `origin` | `number[]` |  |
 | `copy` | `boolean` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `create_graph` [#create-graph]
 
@@ -262,7 +262,7 @@ Create a graph (graph tools) in the plot rectangle. Data as `csv` (first row: em
 | `series` | `string[]` |  |
 | `categories` | `string[]` |  |
 | `rows` | `number[][]` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `text_wrap` [#text-wrap]
 
@@ -276,7 +276,7 @@ Make the selected (or `ids`) objects wrap objects: area type below them in the s
 | `offset` | `number` | Gap between text and object (default 6 pt) |
 | `invert` | `boolean` |  |
 | `release` | `boolean` |  |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 ### Pointer, keyboard and panels
 
@@ -301,7 +301,7 @@ Drive the active tool with mouse events in document coordinates, exactly like th
 | `tool` | `string` | Optional tool to select before the gesture |
 | `events` (required) | `object[]` | Each item: `kind`, `x`, `y`, `mods`, `pressure`, `holdMs`. |
 | `mods` | `object` | Modifier keys held (cmd = Command on macOS / Ctrl elsewhere; alt = Option) |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `press_key` [#press-key]
 
@@ -355,7 +355,7 @@ Save the active document with the engine's document.save: by default to its own 
 | Argument | Type | Description |
 |---|---|---|
 | `path` | `string` | Destination; its extension picks the format (default: the document's own file) |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 #### `export` [#export]
 
@@ -373,7 +373,7 @@ Export the active document with the engine's document.export (the same bytes in 
 | `selection` | `boolean` | Export only the selection, cropped to it |
 | `outlineText` | `boolean` | SVG: text as outlines (viewable without the fonts) |
 | `options` | `object` | More format options, passed through (see run_command document.formats), e.g. \{"quality": 80\} for jpg |
-| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way |
+| `doc` | `integer \| string` | The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like "2" or "doc 2") or its name, tab title, path or file name. Default: the active document, which stays active either way |
 
 ### Scripts and animation
 

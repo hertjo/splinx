@@ -120,4 +120,4 @@ sx.wait(1.0, label="hold")
 anim = sx.Anim("the-law", W, H, fps=30)
 for s in anim.sounds:                                 # where each line falls on the timeline
     print(f"{s['start']:5.2f}–{s['end']:5.2f} s  {s['text']}")
-anim.mp4(workers=8, bg=BG)                           # the draft voice is the video's audio track
+anim.mp4(workers=8, bg=BG)                           # the narration is the video's audio track

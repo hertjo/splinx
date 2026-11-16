@@ -74,6 +74,19 @@ If the answer *says* it did something that you cannot see, look before you rely 
 agent once stated that captions "never overlap"; frames from the timeline showed that they did during each
 crossfade. Agents report what they checked and what they did not; read those lines.
 
+## Two answers run together, or a `<!-- next: … -->` line shows
+
+**You see:** in a chat from an older version, the answer to a message sent while the previous answer was still
+streaming continues inside that previous answer, and a line such as `<!-- next: Add error bars | Export as PDF -->`
+appears in the text.
+
+**Cause:** the second message went out while the first turn was still running, so both answers streamed into the same
+entry. The line is the hidden comment the agent ends an answer with to [suggest next steps](/docs/agent/suggestions-and-slash).
+
+**Fix:** update Splinx. A message sent during an answer now waits as **Pending** above the input and goes out when
+the turn ends (see [Sending while the agent answers](/docs/agent/asking#sending-while-the-agent-answers)), and every
+answer has its suggestions comment removed, also in older chats where two answers ran together.
+
 ## The context meter is full
 
 **You see:** the ring left of the microphone turns amber (above 80 %) or red (above 95 %); answers get slower,

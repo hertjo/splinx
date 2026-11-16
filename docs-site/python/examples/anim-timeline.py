@@ -806,7 +806,7 @@ sx.Anim("sound", 300, 160, fps=12).mp4()
 from splinx import draw as sx
 
 circle = lambda: sx.circle(150, 70, 40, fill=None, stroke="#3B5BDB", width=3)
-with sx.voiceover(text="A circle of radius r.") as d:      # a draft in the computer's voice; d: its length
+with sx.voiceover(text="A circle of radius r.") as d:      # spoken by the computer's voice; d: its length
     sx.play(sx.Create(circle), duration=d)
 sx.Anim("voiceover", 300, 160, fps=12, captions=True).mp4()   # sound and the caption it speaks
 

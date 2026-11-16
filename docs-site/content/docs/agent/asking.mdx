@@ -24,6 +24,22 @@ With the input empty, <Kbd>↑</Kbd> and <Kbd>↓</Kbd> step through the message
 the input. A message that starts with `/` is a [slash command](/docs/agent/suggestions-and-slash); one that starts
 with `!` is a shell command (below).
 
+## Sending while the agent answers
+
+While an answer is still coming in, the Send button turns into <Ui icon="square">Stop</Ui>, and <Kbd>⌘↩</Kbd> still
+sends. A message sent then does not interrupt the answer: it waits above the input, marked **Pending**, and goes out
+by itself as soon as the agent's turn ends. Several messages wait in the order you sent them, and each gets an answer
+of its own.
+
+- To send the pending message sooner, click <Ui icon="square">Stop</Ui>: the current turn ends and the pending
+  message goes out next.
+- To take a pending message back, click the <Ui icon="x">✕</Ui> next to it. Its text returns to the input to change
+  or send later.
+- **New Chat**, Edit, Retry and Branch drop pending messages. If the agent quits, their text returns to the input.
+
+Attachments and chips are read when you send, so a pending message takes the selection and the canvas as they were
+at that moment.
+
 ## Attaching the document, the selection or the script
 
 The <Ui icon="at-sign">@</Ui> button left of the input's bottom row opens a menu of what can go with the next message.
@@ -93,11 +109,11 @@ The panel's actions are app commands, which scripts driving the app and the [MCP
 | Command | Does |
 |---|---|
 | `agent.attach {what: document\|selection\|script, on?}` | attaches (or with `on: false` removes) a context chip |
-| `agent.setInput {text}`, `agent.send {text?}` | fills the input; sends it or the given text |
+| `agent.setInput {text}`, `agent.send {text?}` | fills the input; sends it or the given text (while the agent answers, it waits: the result has `queued`, the number waiting) |
 | `agent.rewind {index, resend?}` | Edit (`resend: false`) or Retry (`resend: true`) at a chat entry |
 | `agent.branch {index}` | Branch from here |
 | `agent.shell {command}` | runs a `!` command |
-| `agent.status {}` | the panel's state and the chat's entries |
+| `agent.status {}` | the panel's state, the chat's entries and the pending messages (`queued`) |
 
 ## See also
 

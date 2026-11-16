@@ -21,7 +21,7 @@ for k, (x, y) in enumerate(dots):
     sx.play(sx.FadeIn(lambda x=x, y=y: sx.circle(x, y, 18, fill="#3B5BDB", stroke=None), shift=(0, -30)),
             duration=0.5)
     sx.wait(0.3)
-with sx.voiceover(text="Four samples, one click each."):
+with sx.voiceover(text="Four samples, and a click for each one."):
     sx.play(sx.FadeIn(lambda: sx.text("n = 4", 200, 180, 16, "#16143C", anchor="center")), duration=0.6)
 
 # the music bed under the whole video, kept low so the narration stays clear

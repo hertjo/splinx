@@ -20,6 +20,13 @@ A deck's build writes every output its `deck.json` asks for into `build/`:
 | offline HTML | `<slug>.html` | the whole web deck in one file, for a laptop without network |
 | animated PDF | `<slug>-animated.pdf` | the presentation PDF with each animation playing on a click in full-screen PDF readers |
 
+`<slug>` is the `slug` in `deck.json`. A deck made with `sx.deck.new` gets one from its title: lowercase words joined
+by hyphens, at most 60 characters, cut after the last whole word that fits. *Liquid-liquid phase separation of
+intrinsically disordered proteins in living cells* becomes
+`liquid-liquid-phase-separation-of-intrinsically-disordered.pdf`. A single word longer than 60 characters is cut at
+60. A deck built from a folder without a `slug` uses the folder's name. To name the files yourself, set `slug` in
+`deck.json`.
+
 ```python
 sx.deck.build("talk")                      # everything deck.json asks for
 sx.deck.build("talk", only="handout")      # pdf | handout | web | animated

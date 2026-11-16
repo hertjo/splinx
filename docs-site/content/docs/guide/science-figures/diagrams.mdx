@@ -114,6 +114,14 @@ stay joined to their blocks if the diagram is edited afterwards in the app.
 For a fully connected network drawn as layers of neurons, the **Neural network** piece of the Insert gallery is a
 ready-made start, and [`splinx.cs.graphs`](/docs/python/cs/cs-graphs) lays out any graph of nodes and edges.
 
+## Diagrams already written in TikZ
+
+A diagram from a paper or lecture notes that exists as TikZ code does not need to be redrawn.
+<Click><Ui kind="menu">File</Ui><Ui>Import TikZ…</Ui></Click> compiles the code and places the figure at its
+natural size: its lines and fills become paths you can restyle, plain labels become type, and maths becomes live
+equations. The code stays with the figure, so **Edit TikZ** changes it later and updates the figure in place. See
+[Importing TikZ](/docs/guide/files-and-export/importing-tikz).
+
 ## Diagrams from declared facts
 
 Some diagrams are defined by relations rather than positions: one set inside another, two sets disjoint, a point the
@@ -279,6 +287,7 @@ $\mu$ reaches $10^7$, or when from $\mu = 100$ on a heavier weight no longer bri
 
 ## See also
 
+- [Importing TikZ](/docs/guide/files-and-export/importing-tikz), for diagrams that already exist as TikZ code.
 - Command reference: [connector](/docs/reference/commands/connector), [diagram](/docs/reference/commands/diagram) and
   [insert](/docs/reference/commands/insert).
 - Python: [`splinx.draw`](/docs/python/core/draw) (`sx.connect`, `sx.layout`), the
