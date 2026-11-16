@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use kurbo::{Affine, BezPath, ParamCurve, ParamCurveArclen, PathEl, PathSeg, Point, Rect, Shape, Vec2};
+use splinx_doc::text::ListStyle;
 use splinx_doc::{CharStyle, Justify, Mojikumi, ParaStyle, PathEffect, TextKind, TextObject};
 
 use crate::composer::{Breakpoint, compose};
@@ -104,6 +105,7 @@ impl Ctx<'_> {
             font_id,
             gid: g.gid,
             xf: m,
+            marker: g.marker.then_some(g.ch),
         });
     }
 }
@@ -915,9 +917,77 @@ fn compose_para(cx: &Ctx<'_>, sg: &[SGlyph], para: &ParaStyle, pen: &Pen<'_>) ->
     compose(sg, &width, &cands, justify_last, 1.0).or_else(|| compose(sg, &width, &cands, justify_last, 4.0))
 }
 
-fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para: &ParaStyle, regions: Option<&[Region]>) {
+/// A list item's marker, shaped, and where it goes.
+struct Marker {
+    glyphs: Vec<SGlyph>,
+    /// The marker's left edge, from the frame's left edge (point type: the origin).
+    x: f64,
+}
+
+/// A paragraph of a list: its level from the tabs it starts with (which are not set), its marker
+/// (none for an empty item), and the paragraph style hanging it from its level's indent.
+fn list_item(
+    cx: &Ctx<'_>,
+    pr: &Range<usize>,
+    para: &ParaStyle,
+    list: &ListStyle,
+    counters: &mut Vec<u32>,
+) -> (Range<usize>, ParaStyle, Option<Marker>) {
+    let tabs = cx.text.get(pr.clone()).map_or(0, |s| s.bytes().take_while(|b| *b == b'\t').count());
+    let level = tabs.min(splinx_doc::text::MAX_LIST_LEVELS - 1);
+    let content = pr.start + tabs..pr.end;
+    let st = cx.style_at(content.start).clone();
+    let indent = list.indent.filter(|v| v.is_finite()).unwrap_or(1.6 * st.size).clamp(0.0, 1000.0);
+    let mut eff = para.clone();
+    eff.first_line_indent = 0.0;
+    eff.left_indent = para.left_indent + (level + 1) as f64 * indent;
+    if content.is_empty() {
+        return (content, eff, None);
+    }
+    if counters.len() <= level {
+        counters.resize(level + 1, 0);
+    }
+    counters.truncate(level + 1);
+    if let Some(c) = counters.get_mut(level) {
+        *c = c.saturating_add(1);
+    }
+    let n = counters.get(level).copied().unwrap_or(1);
+    let label = list.marker(level, n);
+    // The marker in the item's first character's style, on the baseline.
+    let st = CharStyle { position: splinx_doc::text::CharPosition::Normal, underline: false, strikethrough: false, ..st };
+    let mut glyphs = Vec::with_capacity(label.len());
+    shape_range(cx.db, &label, 0..label.len(), &[(0..label.len(), &st)], &cx.opts.features, &mut glyphs);
+    let run = cx.runs.iter().position(|(r, _)| r.start <= content.start && content.start < r.end).unwrap_or(0);
+    for g in &mut glyphs {
+        g.byte = content.start;
+        g.len = 0;
+        g.run = run;
+        g.marker = true;
+    }
+    (content, eff, Some(Marker { glyphs, x: para.left_indent + level as f64 * indent }))
+}
+
+fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para_style: &ParaStyle, regions: Option<&[Region]>) {
     let mut pen = Pen { regions, ri: 0, prev: None, pending: 0.0, fb: cx.opts.first_baseline, fb_min: cx.opts.first_baseline_min, queued: vec![] };
-    'paras: for (pi, pr) in paras.iter().enumerate() {
+    // Lists (horizontal type): item numbers per level, the top level's from the list's start.
+    let list = para_style.list.as_ref().filter(|_| !cx.vertical);
+    let mut counters: Vec<u32> = list.map(|l| vec![l.first_number().saturating_sub(1)]).unwrap_or_default();
+    'paras: for (pi, full) in paras.iter().enumerate() {
+        let (pr, item_style, marker) = match list {
+            Some(l) => {
+                let (content, eff, m) = list_item(cx, full, para_style, l, &mut counters);
+                (content, Some(eff), m)
+            }
+            None => (full.clone(), None, None),
+        };
+        let pr = &pr;
+        let para = item_style.as_ref().unwrap_or(para_style);
+        // A marker wider than its indent pushes the item's first line along.
+        let marker_push = marker.as_ref().map_or(0.0, |m| {
+            let w: f64 = m.glyphs.iter().map(|g| g.adv).sum();
+            let gap = m.glyphs.first().map_or(0.0, |g| (g.ascent + g.descent) * 0.3);
+            (m.x + w + gap - para.left_indent).max(0.0)
+        });
         let mut sg = cx.shape_para(pr.clone());
         // Japanese composition: consecutive punctuation shares one half-em space.
         let compressed = if para.mojikumi == Mojikumi::LineEndHalf { compress_punctuation(&mut sg) } else { vec![] };
@@ -938,7 +1008,7 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para: &ParaStyle, regions: Opt
         loop {
             let est = if i < n { Metrics::of(&sg[i]) } else { pm };
             let first_line = li_para == 0;
-            let ind_l = para.left_indent + if first_line { para.first_line_indent } else { 0.0 };
+            let ind_l = para.left_indent + if first_line { para.first_line_indent + marker_push } else { 0.0 };
             // Place, break, then settle the baseline on the line's real metrics (moving on to the
             // next row/column if it no longer fits).
             let (baseline, x0, x1, end, hyph, m) = loop {
@@ -1045,6 +1115,14 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para: &ParaStyle, regions: Opt
             };
             let li = cx.out.lines.len();
             let glyph_start = cx.out.glyphs.len();
+            if let (true, Some(m)) = (first_line, &marker) {
+                // The marker at its level's indent, as far left of the text as the indents say.
+                let mut mx = start_x - (ind_l - m.x);
+                for g in &m.glyphs {
+                    cx.emit(g, Affine::translate((mx, baseline)), Point::new(mx, baseline), 0.0, g.adv, li);
+                    mx += g.adv;
+                }
+            }
             let mut x = start_x;
             let mut x_end = start_x;
             // Tab stops are measured from the frame's left edge (point type: the origin).
@@ -1086,7 +1164,14 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para: &ParaStyle, regions: Opt
                 x1: x_end,
                 ascent: m.asc,
                 descent: m.desc,
-                start: if i < n { sg[i].byte } else { pr.start },
+                // A list item's first line holds the tabs that set its level.
+                start: if first_line && item_style.is_some() {
+                    full.start
+                } else if i < n {
+                    sg[i].byte
+                } else {
+                    pr.start
+                },
                 end: if last_of_para { pr.end } else { sg[end].byte },
                 glyph_start,
                 glyph_end: cx.out.glyphs.len(),

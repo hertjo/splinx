@@ -9,6 +9,7 @@ pub mod animation;
 pub mod appearance;
 pub mod assets;
 pub mod autolayout;
+pub mod bib;
 pub mod blend;
 pub mod clipnest;
 pub mod connector;
@@ -63,6 +64,7 @@ pub use appearance::{
     StrokeLayer, WidthProfile,
 };
 pub use assets::ExportAsset;
+pub use bib::{Bibliography, CiteNumbering, NoteFormat};
 pub use equation::{EqAnchor, EqBox, EqVAlign, Equation, TexSettings};
 pub use graph::{GraphKind, GraphSpec};
 pub use hit::{Hit, HitKind};
@@ -706,6 +708,10 @@ pub struct Document {
     /// The size of a label in this document (pt), set by a paper preset; [`Document::label_size`] says what applies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_size: Option<f64>,
+    /// Window › Bibliography: the works the text cites, the citation style and the footnote marks
+    /// ([`bib`]).
+    #[serde(default, skip_serializing_if = "Bibliography::is_default")]
+    pub bibliography: Bibliography,
 }
 
 fn ppi72() -> f64 {
@@ -790,6 +796,7 @@ impl Document {
             puppet: None,
             animation: None,
             label_size: None,
+            bibliography: Bibliography::default(),
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));

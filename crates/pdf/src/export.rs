@@ -511,8 +511,10 @@ struct GlyphLine {
     /// The glyph space (krilla's, y down, at `size`) → text space, at the line's start.
     frame: Affine,
     /// Glyph id, pen position and advance along the line (in glyph space), and the characters it
-    /// stands for (bytes of the plain text).
+    /// stands for (bytes of the plain text, or of `own_text`).
     glyphs: Vec<(u32, f64, f64, std::ops::Range<usize>)>,
+    /// The characters of a list marker's glyphs (they aren't in the plain text).
+    own_text: Option<String>,
 }
 
 /// Most pixels along a side of a freeform gradient's image (its colour field is smooth).
@@ -1455,8 +1457,8 @@ impl Exporter<'_> {
         let mut rest = BezPath::new();
         let mut line: Option<GlyphLine> = None;
         for g in layout.glyphs.iter().filter(|g| g.run == run) {
-            let range = g.byte..g.byte + g.len;
-            let ch = text.get(range.clone()).and_then(|t| t.chars().next());
+            let mut range = g.byte..g.byte + g.len;
+            let ch = g.marker.or_else(|| text.get(range.clone()).and_then(|t| t.chars().next()));
             // Spaces are written too (text extraction needs them); control characters and soft
             // hyphens draw nothing.
             let blank = g.outline.elements().is_empty();
@@ -1475,25 +1477,34 @@ impl Exporter<'_> {
             };
             let size = upem * sy;
             let frame = g.xf * Affine::scale(1.0 / sy);
-            // Its pen position along the frame's baseline, when it continues the line.
-            let x = line.as_ref().filter(|l| l.face == g.font_id && (l.size - size).abs() < 1e-6).and_then(|l| {
-                let [a, b, c, d, e, f] = (l.frame.inverse() * frame).as_coeffs();
-                let same = (a - 1.0).abs() < 1e-6 && b.abs() < 1e-6 && c.abs() < 1e-6 && (d - 1.0).abs() < 1e-6 && f.abs() < 1e-4;
-                same.then_some(e)
-            });
+            // Its pen position along the frame's baseline, when it continues the line (list
+            // markers, whose characters aren't in the text, are lines of their own).
+            let x = line
+                .as_ref()
+                .filter(|l| l.face == g.font_id && (l.size - size).abs() < 1e-6 && l.own_text.is_some() == g.marker.is_some())
+                .and_then(|l| {
+                    let [a, b, c, d, e, f] = (l.frame.inverse() * frame).as_coeffs();
+                    let same = (a - 1.0).abs() < 1e-6 && b.abs() < 1e-6 && c.abs() < 1e-6 && (d - 1.0).abs() < 1e-6 && f.abs() < 1e-4;
+                    same.then_some(e)
+                });
             let x = match x {
                 Some(x) => x,
                 None => {
                     if let Some(l) = line.take() {
                         self.draw_glyph_line(s, l, text, fill, layout.bounds);
                     }
-                    line = Some(GlyphLine { face: g.font_id, font, size, frame, glyphs: vec![] });
+                    line = Some(GlyphLine { face: g.font_id, font, size, frame, glyphs: vec![], own_text: g.marker.map(|_| String::new()) });
                     0.0
                 }
             };
             // The glyph's advance in frame units (the last one's ends the line).
             let advance = g.advance * sy / sx;
             if let Some(l) = line.as_mut() {
+                if let (Some(own), Some(c)) = (l.own_text.as_mut(), g.marker) {
+                    let at = own.len();
+                    own.push(c);
+                    range = at..own.len();
+                }
                 l.glyphs.push((g.gid, x, advance, range));
             }
         }
@@ -1520,6 +1531,7 @@ impl Exporter<'_> {
         s.push_transform(&xf(line.frame));
         s.set_stroke(None);
         s.set_fill(Some(Fill { paint, opacity: NormalizedF32::ONE, rule: krilla::paint::FillRule::NonZero }));
+        let text = line.own_text.as_deref().unwrap_or(text);
         s.draw_glyphs(krilla::geom::Point::from_xy(0.0, 0.0), &glyphs, line.font, text, size as f32, false);
         s.pop();
     }

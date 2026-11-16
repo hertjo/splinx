@@ -180,7 +180,7 @@ fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
         for id in &ids {
             let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
             let style = t.first_style();
-            t.runs = vec![splinx_doc::TextRun { text: text.clone(), style }];
+            t.runs = vec![splinx_doc::TextRun::new(text.clone(), style)];
             refresh_bounds(t);
         }
         Ok(())
@@ -557,9 +557,7 @@ mod headline_tests {
     fn a_single_word_headline_is_tracked_to_the_frame_not_past_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
-        let id = s
-            .execute("text.create", &json!({"x": 10, "y": 10, "text": "Fit", "size": 24, "area": {"width": 300, "height": 60}}))
-            .unwrap()["id"]
+        let id = s.execute("text.create", &json!({"x": 10, "y": 10, "text": "Fit", "size": 24, "area": {"width": 300, "height": 60}})).unwrap()["id"]
             .as_u64()
             .unwrap();
         let tr = s.execute("text.fitHeadline", &json!({"ids": [id]})).unwrap()["tracking"].as_f64().unwrap();

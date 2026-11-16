@@ -292,6 +292,139 @@ pub struct ParaStyle {
     /// it and imported text (already set) keep [`Mojikumi::None`].
     #[serde(default, skip_serializing_if = "Mojikumi::is_none")]
     pub mojikumi: Mojikumi,
+    /// Bulleted or numbered list (Paragraph panel, Type › Lists): every paragraph is an item,
+    /// nested one level per tab it starts with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<ListStyle>,
+}
+
+/// Bullets or numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListKind {
+    #[default]
+    Bullet,
+    Number,
+}
+
+/// Most nesting levels a list has.
+pub const MAX_LIST_LEVELS: usize = 9;
+
+/// A bulleted or numbered list: the paragraphs of the text are its items. A paragraph's level is
+/// the number of tabs it starts with (Tab at the start of an item nests it, the Lists commands
+/// change it); the tabs indent instead of being set. Empty paragraphs have no marker.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ListStyle {
+    pub kind: ListKind,
+    /// Bullet per level (the last repeats for deeper levels).
+    pub bullets: Vec<String>,
+    /// Number format per level: `1`, `a`, `A`, `i` or `I` with what comes around it (`1.`,
+    /// `a)`, `(i)`).
+    pub numbers: Vec<String>,
+    /// Indent per level, which is also the hanging indent (pt); None: 1.6 em of the text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indent: Option<f64>,
+    /// The first item's number.
+    pub start: u32,
+    /// Continue numbering from the previous list (the frame before in a thread, else the
+    /// numbered list before it in reading order on the same artboard).
+    #[serde(skip_serializing_if = "crate::skip::is_default")]
+    pub continue_numbering: bool,
+    /// The number continuing lists start at, found by the engine after each edit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub continued_at: Option<u32>,
+}
+
+impl Default for ListStyle {
+    fn default() -> Self {
+        Self {
+            kind: ListKind::Bullet,
+            bullets: vec!["•".into(), "–".into(), "◦".into()],
+            numbers: vec!["1.".into(), "a)".into(), "i.".into()],
+            indent: None,
+            start: 1,
+            continue_numbering: false,
+            continued_at: None,
+        }
+    }
+}
+
+impl ListStyle {
+    pub fn numbered() -> Self {
+        Self { kind: ListKind::Number, ..Self::default() }
+    }
+    /// The number the first top-level item gets.
+    pub fn first_number(&self) -> u32 {
+        if self.continue_numbering { self.continued_at.unwrap_or(self.start) } else { self.start }
+    }
+    /// The marker of an item at `level` whose number (at its level) is `n`.
+    pub fn marker(&self, level: usize, n: u32) -> String {
+        let pick = |v: &[String]| v.get(level).or(v.last()).cloned().unwrap_or_default();
+        match self.kind {
+            ListKind::Bullet => pick(&self.bullets),
+            ListKind::Number => number_label(&pick(&self.numbers), n as usize),
+        }
+    }
+}
+
+/// A number written in a format: the first of `1 a A i I` in `template` stands for the number
+/// (`a)` → "c)" for 3); a template without one is followed by the number in digits.
+pub fn number_label(template: &str, n: usize) -> String {
+    let Some((at, c)) = template.char_indices().find(|(_, c)| matches!(c, '1' | 'a' | 'A' | 'i' | 'I')) else {
+        return format!("{template}{n}");
+    };
+    let num = match c {
+        'a' => alpha(n, false),
+        'A' => alpha(n, true),
+        'i' => roman(n, false),
+        'I' => roman(n, true),
+        _ => n.to_string(),
+    };
+    format!("{}{num}{}", &template[..at], &template[at + c.len_utf8()..])
+}
+
+/// a, b, …, z, aa, ab… (from 1).
+pub fn alpha(n: usize, upper: bool) -> String {
+    let mut n = n.max(1);
+    let mut s = String::new();
+    while n > 0 {
+        n -= 1;
+        s.insert(0, char::from(if upper { b'A' } else { b'a' } + (n % 26) as u8));
+        n /= 26;
+    }
+    s
+}
+
+/// Roman numerals (from 1; numbers past 3999 in digits).
+pub fn roman(n: usize, upper: bool) -> String {
+    if n == 0 || n > 3999 {
+        return n.to_string();
+    }
+    const R: [(usize, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    let mut n = n;
+    let mut s = String::new();
+    for (v, r) in R {
+        while n >= v {
+            s.push_str(r);
+            n -= v;
+        }
+    }
+    if upper { s.to_uppercase() } else { s }
 }
 
 /// How Japanese punctuation is spaced (JLREQ 3.1). Full-width punctuation is half a glyph and half
@@ -423,6 +556,50 @@ pub struct TextStyleDef {
 pub struct TextRun {
     pub text: String,
     pub style: CharStyle,
+    /// A live field: the run's text is what the engine writes for it (a citation's label, a
+    /// footnote's mark). Edits treat a field as one character.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<TextField>,
+}
+
+impl TextRun {
+    pub fn new(text: impl Into<String>, style: CharStyle) -> Self {
+        Self { text: text.into(), style, field: None }
+    }
+}
+
+/// A live field in text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TextField {
+    /// A citation of the works `keys` (the bibliography's citation keys), set in the document's
+    /// citation style.
+    Cite { keys: Vec<String> },
+    /// A footnote: the run is its mark, `note` its text (set at the bottom of the frame, or of
+    /// the artboard for point type).
+    Footnote { note: String },
+}
+
+/// Text the engine writes and keeps up to date.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum GeneratedText {
+    /// The reference list: the cited works (every work with `all`, plus `keys`), in the
+    /// document's citation style.
+    Bibliography {
+        #[serde(default, skip_serializing_if = "crate::skip::is_default")]
+        all: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        keys: Vec<String>,
+    },
+    /// The footnotes of area type `source`, or of the point type on artboard `artboard` (by
+    /// [`crate::Artboard::id`]).
+    Footnotes {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<crate::NodeId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        artboard: Option<u32>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -457,6 +634,9 @@ pub struct TextObject {
     /// Wrap objects above this area type, resolved by the engine after each edit (text space).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wrap: Vec<WrapShape>,
+    /// Text the engine writes (a reference list, footnotes): it is set again after each edit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated: Option<GeneratedText>,
     /// Cached layout bounds in text space, filled in by the layout engine (not serialized).
     #[serde(skip)]
     pub cached_bounds: Option<Rect>,
@@ -468,13 +648,18 @@ impl TextObject {
             vertical: false,
             kind: TextKind::Point,
             xf: Affine::translate(origin.to_vec2()),
-            runs: vec![TextRun { text: text.into(), style }],
+            runs: vec![TextRun::new(text, style)],
             para: ParaStyle::default(),
             area: AreaOptions::default(),
             path_effect: PathEffect::default(),
             wrap: Vec::new(),
+            generated: None,
             cached_bounds: None,
         }
+    }
+    /// Does the text hold live fields (citations, footnotes)?
+    pub fn has_fields(&self) -> bool {
+        self.runs.iter().any(|r| r.field.is_some())
     }
     pub fn plain_text(&self) -> String {
         self.runs.iter().map(|r| r.text.as_str()).collect()

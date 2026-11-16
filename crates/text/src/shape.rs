@@ -45,6 +45,8 @@ pub(crate) struct SGlyph {
     /// Japanese composition: the space taken off before the glyph (an opening bracket after
     /// another, see [`crate::layout`]); the glyph is drawn that much earlier on the line.
     pub lead: f64,
+    /// A list marker's glyph: `ch` is not in the plain text.
+    pub marker: bool,
 }
 
 /// A glyph's place in a tate-chu-yoko block: the block takes one em of the column, its glyphs side
@@ -339,6 +341,7 @@ fn shape_segment(text: &str, seg: &Segment, feats: &OtFeatures, out: &mut Vec<SG
             ch,
             tcy: None,
             lead: 0.0,
+            marker: false,
         });
     }
 }

@@ -808,7 +808,7 @@ fn assemble(cells: &[Cell], breaks: &[Break]) -> (Runs, Vec<usize>) {
             r.text.push(ch);
             return;
         }
-        runs.push(TextRun { text: ch.into(), style });
+        runs.push(TextRun::new(ch.to_string(), style));
         keys.push(key);
     }
     let mut out: Runs = (vec![], vec![]);

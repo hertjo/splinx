@@ -91,9 +91,9 @@ fn real_text_lands_within_half_a_point_of_the_outlines() {
     turned.xf *= Affine::rotate(-0.5) * Affine::skew(0.2, 0.0);
     let mut mixed = TextObject::point(Point::new(200.0, 60.0), "", style(20.0));
     mixed.runs = vec![
-        TextRun { text: "x".into(), style: style(20.0) },
-        TextRun { text: "2".into(), style: CharStyle { baseline_shift: 8.0, v_scale: 140.0, ..style(12.0) } },
-        TextRun { text: " ok".into(), style: CharStyle { rotation: 20.0, ..style(20.0) } },
+        TextRun::new("x", style(20.0)),
+        TextRun::new("2", CharStyle { baseline_shift: 8.0, v_scale: 140.0, ..style(12.0) }),
+        TextRun::new(" ok", CharStyle { rotation: 20.0, ..style(20.0) }),
     ];
     let mut on_path = TextObject::point(Point::ZERO, "along the arc", style(18.0));
     on_path.kind = TextKind::OnPath { path: arc(), start: 0.0 };
@@ -227,4 +227,19 @@ fn a_variable_font_instance_comes_back_in_its_own_style() {
         }
     });
     assert_eq!(styles, ["Bold"]);
+}
+
+#[test]
+fn list_markers_are_written_as_real_text() {
+    let mut t = TextObject::point(Point::new(40.0, 60.0), "Apples\nPears\n\tWilliams\nPlums", style(14.0));
+    t.para.list = Some(splinx_doc::text::ListStyle::numbered());
+    let r = pdf(&doc(vec![t]), false);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    // Reopened, the numbers are there as text, each before its item.
+    let back = texts(&import_as(&r.bytes, TextAs::Text)).join(" | ");
+    for want in ["1.", "Apples", "2.", "Pears", "a)", "Williams", "3.", "Plums"] {
+        assert!(back.contains(want), "{want}: {back}");
+    }
+    let order: Vec<usize> = ["1.", "Apples", "2.", "Pears", "a)", "Williams", "3.", "Plums"].iter().map(|w| back.find(w).unwrap()).collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{back}");
 }
