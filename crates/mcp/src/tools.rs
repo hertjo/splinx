@@ -97,7 +97,7 @@ pub const DOC_TOOLS: &[&str] = &[
 
 fn doc_schema() -> Value {
     json!({
-        "description": "The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way",
+        "description": "The document to act on: its id (`doc` in document.list / file.new results; a number, or a string like \"2\" or \"doc 2\") or its name, tab title, path or file name. Default: the active document, which stays active either way",
         "anyOf": [{"type": "integer"}, {"type": "string"}]
     })
 }
