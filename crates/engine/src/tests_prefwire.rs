@@ -1,0 +1,119 @@
+//! Preferences that change what the engine does: each test changes one and checks the behaviour
+//! follows (Edit › Preferences ▸ General).
+
+use serde_json::{Value, json};
+use splinx_doc::{LiveShape, NodeKind};
+use splinx_tools::{PointerEvent, PointerKind};
+
+use super::*;
+
+fn session() -> Session {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
+    s
+}
+
+fn run(s: &mut Session, id: &str, p: Value) -> Value {
+    s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"))
+}
+
+fn rect(s: &mut Session, x: f64, y: f64) -> NodeId {
+    NodeId(run(s, "shape.rectangle", json!({"x": x, "y": y, "width": 40, "height": 40}))["id"].as_u64().unwrap())
+}
+
+fn set(s: &mut Session, key: &str, value: Value) {
+    run(s, "prefs.set", json!({"key": key, "value": value}));
+}
+
+fn drag(s: &mut Session, from: (f64, f64), to: (f64, f64)) {
+    let v = ViewInfo::default();
+    s.pointer(&PointerEvent::new(PointerKind::Down, from.0, from.1), v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Drag, to.0, to.1), v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Up, to.0, to.1), v).unwrap();
+}
+
+/// The corner radius of the live rectangle last drawn.
+fn last_radius(s: &Session) -> f64 {
+    let st = s.doc().unwrap();
+    let id = *st.selection.objects.first().unwrap();
+    match &st.doc.node(id).unwrap().kind {
+        NodeKind::Path { live: Some(LiveShape::Rectangle { radii, .. }), .. } => radii[0],
+        k => panic!("not a live rectangle: {k:?}"),
+    }
+}
+
+#[test]
+fn corner_radius_is_the_rounded_rectangle_tools_radius() {
+    let mut s = session();
+    set(&mut s, "cornerRadius", json!(5));
+    s.select_tool("roundedRectangle", ViewInfo::default()).unwrap();
+    drag(&mut s, (10.0, 10.0), (110.0, 80.0));
+    assert!((last_radius(&s) - 5.0).abs() < 1e-9);
+    // Changed while the tool is chosen: the next rectangle takes it.
+    set(&mut s, "cornerRadius", json!("3 mm"));
+    drag(&mut s, (150.0, 150.0), (250.0, 220.0));
+    assert!((last_radius(&s) - 3.0 * 72.0 / 25.4).abs() < 1e-6);
+}
+
+#[test]
+fn double_click_to_isolate_decides_what_a_double_click_on_a_group_does() {
+    let mut s = session();
+    let (a, b) = (rect(&mut s, 10.0, 10.0), rect(&mut s, 60.0, 10.0));
+    run(&mut s, "select.set", json!({"ids": [a.0, b.0]}));
+    run(&mut s, "object.group", json!({}));
+    run(&mut s, "select.none", json!({}));
+    s.select_tool("selection", ViewInfo::default()).unwrap();
+    let dbl = PointerEvent::new(PointerKind::DoubleClick, 30.0, 30.0);
+    set(&mut s, "doubleClickToIsolate", json!(false));
+    s.pointer(&dbl, ViewInfo::default()).unwrap();
+    assert!(s.doc().unwrap().isolation.is_none(), "off: no isolation mode");
+    set(&mut s, "doubleClickToIsolate", json!(true));
+    s.pointer(&dbl, ViewInfo::default()).unwrap();
+    assert!(s.doc().unwrap().isolation.is_some(), "on: the group is isolated");
+}
+
+#[test]
+fn select_same_tint_percent_decides_whether_tints_must_match() {
+    let mut s = session();
+    run(&mut s, "swatch.new", json!({"name": "Ink", "color": "#cc0066", "spot": true}));
+    let (a, b, c) = (rect(&mut s, 10.0, 10.0), rect(&mut s, 60.0, 10.0), rect(&mut s, 110.0, 10.0));
+    run(&mut s, "paint.setFill", json!({"ids": [a.0], "swatch": "Ink", "tint": 40}));
+    run(&mut s, "paint.setFill", json!({"ids": [b.0], "swatch": "Ink", "tint": 80}));
+    run(&mut s, "paint.setFill", json!({"ids": [c.0], "color": "#00ff00"}));
+    let same = |s: &mut Session| {
+        run(s, "select.set", json!({"ids": [a.0]}));
+        run(s, "select.same.fillColor", json!({}));
+        let mut ids: Vec<u64> = s.doc().unwrap().selection.objects.iter().map(|i| i.0).collect();
+        ids.sort();
+        ids
+    };
+    // Off (the default): any tint of the spot colour.
+    assert_eq!(same(&mut s), vec![a.0, b.0]);
+    set(&mut s, "selectSameTintPercent", json!(true));
+    assert_eq!(same(&mut s), vec![a.0], "on: the tint must match too");
+}
+
+#[test]
+fn transform_pattern_tiles_moves_pattern_fills_with_the_object() {
+    let mut s = session();
+    let tile = rect(&mut s, 300.0, 300.0);
+    run(&mut s, "select.set", json!({"ids": [tile.0]}));
+    run(&mut s, "object.pattern.make", json!({"name": "Dots", "width": 20, "height": 20}));
+    run(&mut s, "object.pattern.done", json!({}));
+    let r = rect(&mut s, 10.0, 10.0);
+    run(&mut s, "paint.setFill", json!({"ids": [r.0], "swatch": "Dots"}));
+    run(&mut s, "select.set", json!({"ids": [r.0]}));
+    let placement = |s: &Session| match s.doc().unwrap().doc.node(r).unwrap().appearance.fill_paint() {
+        splinx_color::Paint::Pattern { xf, .. } => xf.translation(),
+        p => panic!("not a pattern: {p:?}"),
+    };
+    let before = placement(&s);
+    run(&mut s, "object.move", json!({"dx": 15, "dy": 0}));
+    assert_eq!(placement(&s), before, "off (the default): the tiles stay on the page");
+    set(&mut s, "transformPatternTiles", json!(true));
+    run(&mut s, "object.move", json!({"dx": 15, "dy": 0}));
+    assert!((placement(&s).x - before.x - 15.0).abs() < 1e-9, "on: the tiles move along");
+    // A transform's own `patterns` param wins over the preference.
+    run(&mut s, "object.move", json!({"dx": 15, "dy": 0, "patterns": false}));
+    assert!((placement(&s).x - before.x - 15.0).abs() < 1e-9);
+}

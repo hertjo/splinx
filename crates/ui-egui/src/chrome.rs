@@ -38,7 +38,7 @@ pub fn app_bar(app: &mut SplinxApp, ui: &mut Ui) {
             .horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 // The brand mark is the Home button.
-                let on_home = app.ui.home.is_some() || app.session.active().is_none();
+                let on_home = app.ui.home.is_some() || (app.session.active().is_none() && app.session.prefs.show_home_screen);
                 let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
                 if on_home || resp.hovered() {
                     ui.painter().rect_filled(r, t.cr(), if on_home { t.tool_active } else { t.hover });

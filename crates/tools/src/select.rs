@@ -142,8 +142,11 @@ impl Tool for SelectionTool {
                     if cx.doc.node(top).is_some_and(|n| n.tikz.is_some()) {
                         return vec![Action::Dialog("editTikz".into(), json!({ "id": top.0 }))];
                     }
-                    // A group, or a repeat (its source art: the instances follow the edits).
-                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. } | splinx_doc::NodeKind::Repeat(_))) {
+                    // A group, or a repeat (its source art: the instances follow the edits), unless
+                    // General › Double Click To Isolate is off.
+                    if cx.prefs.double_click_isolate
+                        && cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. } | splinx_doc::NodeKind::Repeat(_)))
+                    {
                         return vec![Action::Exec("object.isolate".into(), json!({ "id": top.0 }))];
                     }
                     if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Text(_))) {

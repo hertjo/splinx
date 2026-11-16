@@ -92,12 +92,17 @@ pub fn restore(app: &mut SplinxApp) {
     app.session.apply_prefs(p);
 }
 
+/// How long the pointer rests on a control before its tooltip shows (egui's default).
+const TOOLTIP_DELAY: f32 = 0.5;
+
 #[derive(Clone, Copy, PartialEq)]
 struct Applied {
     /// The resolved palette (System follows the operating system's appearance).
     dark: bool,
     white_canvas: bool,
     threads: i32,
+    /// General › Anti-aliased Artwork (the canvas redraws when it changes).
+    anti_aliased: bool,
 }
 
 /// Per frame: push UI-side preferences into egui / the renderer when they change.
@@ -110,7 +115,7 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     // Cheap per-frame check: the palette is re-applied only when the resolved value changes.
     let dark = app.ui.brightness.is_dark(ctx.system_theme());
-    let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads };
+    let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads, anti_aliased: p.anti_aliased_artwork };
     let id = egui::Id::new("sx-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {
@@ -128,6 +133,11 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
         }
         app.canvas.key = None;
         ctx.data_mut(|d| d.insert_temp(id, Some(want)));
+    }
+    // General › Show Tool Tips: off, no tooltip waits long enough to show.
+    let delay = if app.session.prefs.show_tool_tips { TOOLTIP_DELAY } else { f32::INFINITY };
+    if ctx.global_style().interaction.tooltip_delay != delay {
+        ctx.all_styles_mut(|s| s.interaction.tooltip_delay = delay);
     }
     let z = app.session.prefs.ui_scaling.clamp(0.75, 2.0) as f32;
     if (ctx.zoom_factor() - z).abs() > 1e-3 {
@@ -588,5 +598,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn show_tool_tips_switches_every_tooltip_off_and_on() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        apply_runtime(&mut a, &ctx);
+        assert_eq!(ctx.global_style().interaction.tooltip_delay, TOOLTIP_DELAY);
+        a.run("prefs.set", json!({"key": "showToolTips", "value": false})).unwrap();
+        apply_runtime(&mut a, &ctx);
+        assert_eq!(ctx.global_style().interaction.tooltip_delay, f32::INFINITY);
+        // A hovered button with a tooltip: shown only with the preference on.
+        let clock = std::cell::Cell::new(0.0);
+        let shows = |ctx: &egui::Context| {
+            let mut shown = false;
+            for i in 0..4 {
+                clock.set(clock.get() + 2.0);
+                let moved = if i == 0 { vec![egui::Event::PointerMoved(egui::pos2(20.0, 15.0))] } else { vec![] };
+                let raw = egui::RawInput { time: Some(clock.get()), events: moved, ..Default::default() };
+                let mut out = ctx.run_ui(raw, |ui| {
+                    let r = ui.button("Hover me").on_hover_text("a tooltip");
+                    shown |= r.is_tooltip_open();
+                });
+                out.textures_delta.clear();
+            }
+            shown
+        };
+        assert!(!shows(&ctx), "off: no tooltip");
+        a.run("prefs.set", json!({"key": "showToolTips", "value": true})).unwrap();
+        apply_runtime(&mut a, &ctx);
+        assert!(shows(&ctx), "on: the tooltip shows");
+    }
+
+    #[test]
+    fn the_rounded_rectangle_dialog_starts_at_the_corner_radius() {
+        let mut a = app();
+        a.run("file.new", json!({})).unwrap();
+        a.run("prefs.set", json!({"key": "cornerRadius", "value": 7})).unwrap();
+        crate::dialogs::open_tool_dialog(&mut a, "roundedRectangle", json!({"x": 10, "y": 10}));
+        assert_eq!(a.ui.dialog.as_ref().unwrap().str("radius"), "7 pt");
     }
 }

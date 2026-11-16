@@ -10,6 +10,7 @@
 pub mod bbox;
 pub mod builder;
 pub mod catalog;
+pub mod connect;
 pub mod corners;
 pub mod cut;
 pub mod direct;
@@ -27,7 +28,6 @@ pub mod printtiling;
 pub mod select;
 pub mod settings;
 pub mod shape;
-pub mod connect;
 pub mod slice;
 pub mod symbolism;
 pub mod text;
@@ -259,6 +259,22 @@ pub struct ToolContext<'a> {
     pub screen: Option<ScreenFrame>,
     /// Where the Plane Switching Widget sits (Perspective Grid Options); None while it's hidden.
     pub plane_widget: Option<distort::perspective::widget::WidgetCorner>,
+    /// The preferences the tools follow (Edit › Preferences).
+    pub prefs: ToolPrefs,
+}
+
+/// The preferences (Edit › Preferences) the tools follow. The defaults are the preferences'.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolPrefs {
+    /// General › Double Click To Isolate: double-clicking a group with the Selection tool enters
+    /// isolation mode.
+    pub double_click_isolate: bool,
+}
+
+impl Default for ToolPrefs {
+    fn default() -> Self {
+        Self { double_click_isolate: true }
+    }
 }
 
 impl ToolContext<'_> {
@@ -534,6 +550,7 @@ pub(crate) mod testutil {
             auto_add_delete: true,
             screen: None,
             plane_widget: Some(Default::default()),
+            prefs: ToolPrefs::default(),
         }
     }
 }

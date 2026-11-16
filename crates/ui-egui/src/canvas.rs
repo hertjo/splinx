@@ -163,8 +163,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         crate::deck::show(app, ui, full);
         return;
     }
-    if app.session.active().is_none() || app.ui.home.is_some() {
+    if app.ui.home.is_some() || (app.session.active().is_none() && app.session.prefs.show_home_screen) {
         crate::home::show(app, ui, full);
+        return;
+    }
+    // No document and General › Show The Home Screen… off: the empty workspace.
+    if app.session.active().is_none() {
+        empty_workspace(ui, full, &t);
         return;
     }
     let rect = if app.ui.view.rulers && app.ui.screen_mode < 3 { egui::Rect::from_min_max(full.min + vec2(RULER, RULER), full.max) } else { full };
@@ -314,6 +319,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             }),
             mask_view,
             highlight_substitutions: true,
+            anti_alias: canvas_anti_alias(&app.session.prefs),
             ..opts
         };
         // Light documents render synchronously (no lag vs overlays); heavy ones go to the worker.
@@ -441,7 +447,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         } else if space || app.session.tool_id() == "hand" {
             egui::CursorIcon::Grab
         } else if let Some(p) = app.hover_doc {
-            let c = app.session.cursor(p, mods(m, space), view_info);
+            let c = precise(app.session.cursor(p, mods(m, space), view_info), app.session.prefs.use_precise_cursors);
             let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tool-cursor")));
             // The loaded place cursor carries the file's thumbnail.
             if app.session.tool_id() == "place"
@@ -465,6 +471,28 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         };
         ui.ctx().set_cursor_icon(cur);
     }
+}
+
+/// General › Use Precise Cursors: the drawing and painting tools show the crosshair instead of
+/// their icon (the selection, type, hand and zoom cursors stay).
+pub(crate) fn precise(c: Cursor, on: bool) -> Cursor {
+    let drawing = matches!(
+        c,
+        Cursor::Pen
+            | Cursor::PenAdd
+            | Cursor::PenDelete
+            | Cursor::PenClose
+            | Cursor::PenContinue
+            | Cursor::PenConvert
+            | Cursor::Eyedropper
+            | Cursor::Slice
+            | Cursor::Width
+            | Cursor::WidthAdd
+            | Cursor::Blend
+            | Cursor::BlendObject
+            | Cursor::BlendAnchor
+    );
+    if on && drawing { Cursor::Crosshair } else { c }
 }
 
 fn cursor_icon(c: Cursor) -> egui::CursorIcon {
@@ -506,12 +534,10 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
     let view = app.view_info();
     let drag: Option<Drag> = ui.data(|d| d.get_temp(drag_id()));
 
-    // Zoom: pinch / Cmd-scroll / Alt-scroll around the pointer. Plain scroll pans.
+    // Zoom around the pointer, or pan ([`zoom_or_pan`]).
+    let wheel_zooms = app.session.prefs.zoom_with_mouse_wheel;
     if resp.hovered() {
-        let mut factor = zoom_delta as f64;
-        if m.alt && scroll.y != 0.0 {
-            factor *= (scroll.y as f64 * 0.01).exp();
-        }
+        let (factor, pan) = zoom_or_pan(zoom_delta as f64, scroll, m, wheel_zooms);
         if (factor - 1.0).abs() > 1e-6 {
             if let (Some(p), Some(vm)) = (hover, app.view_mut()) {
                 let before = xf.to_doc(p);
@@ -520,11 +546,10 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                 let after = nx.to_doc(p);
                 vm.center += before - after;
             }
-        } else if (scroll.x != 0.0 || scroll.y != 0.0)
-            && !m.alt
+        } else if pan != egui::Vec2::ZERO
             && let Some(vm) = app.view_mut()
         {
-            let d = Xf { rect, zoom: vm.zoom, center: vm.center, rot: vm.rotation.to_radians() }.delta_to_doc(scroll);
+            let d = Xf { rect, zoom: vm.zoom, center: vm.center, rot: vm.rotation.to_radians() }.delta_to_doc(pan);
             vm.center -= d;
         }
     }
@@ -691,6 +716,25 @@ fn drag_art_out(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, p: Pos2, vi
 }
 
 /// Send a pointer event to the active tool and act on UI requests (dialogs, tool switches).
+/// What a frame's wheel and pinch input do to the view: (zoom factor, scroll to pan by). Pinches and
+/// Cmd-scrolls zoom (egui reports both as `zoom_delta`), Alt-scrolls zoom, plain scrolls pan. With
+/// General › Zoom with Mouse Wheel (`wheel_zooms`) plain scrolls zoom and Cmd-scrolls pan instead.
+fn zoom_or_pan(zoom_delta: f64, scroll: egui::Vec2, m: egui::Modifiers, wheel_zooms: bool) -> (f64, egui::Vec2) {
+    let mut factor = zoom_delta;
+    if wheel_zooms && m.command {
+        // egui made the Cmd-scroll a zoom by exp(dy / 200): give it back as the scroll it was.
+        let dy = if factor > 0.0 { (factor.ln() * 200.0) as f32 } else { 0.0 };
+        return (1.0, egui::vec2(scroll.x, scroll.y + dy));
+    }
+    if m.alt || wheel_zooms {
+        if scroll.y != 0.0 {
+            factor *= (f64::from(scroll.y) * 0.01).exp();
+        }
+        return (factor, egui::Vec2::ZERO);
+    }
+    if (factor - 1.0).abs() > 1e-6 { (factor, egui::Vec2::ZERO) } else { (factor, scroll) }
+}
+
 pub fn dispatch(app: &mut SplinxApp, ev: &PointerEvent, view: splinx_engine::ViewInfo) {
     let r = app.session.pointer(ev, view);
     // The artboard the Artboard tool makes active is the active one (the navigator's, the
@@ -735,6 +779,19 @@ pub(crate) fn checker_texture(ctx: &egui::Context, setup: &splinx_doc::DocSetup)
         t
     });
     (tex, setup.grid_size.cell())
+}
+
+/// General › Anti-aliased Artwork: smooth edges on screen, or hard ones.
+pub(crate) fn canvas_anti_alias(p: &splinx_engine::Prefs) -> splinx_render::AntiAlias {
+    if p.anti_aliased_artwork { splinx_render::AntiAlias::Art } else { splinx_render::AntiAlias::None }
+}
+
+/// The canvas with no document open when the Home screen is off: the pasteboard and a hint.
+fn empty_workspace(ui: &mut Ui, rect: egui::Rect, t: &Tokens) {
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 0.0, t.pasteboard);
+    let hint = tl!("No document open: File › New (⌘N) or File › Open (⌘O)");
+    p.text(rect.center(), egui::Align2::CENTER_CENTER, hint, egui::FontId::proportional(13.0), t.text_dim);
 }
 
 /// Name of the transparency grid's texture.
@@ -2626,5 +2683,92 @@ mod tests {
         assert!(app.session.tool_composing());
         assert!(!app.take_ime_discard());
         assert_eq!(plain(&app, id), "雅がくらくか");
+    }
+
+    #[test]
+    fn zoom_with_mouse_wheel_makes_the_wheel_zoom_and_cmd_wheel_pan() {
+        let none = egui::Modifiers::NONE;
+        let wheel = vec2(0.0, 40.0);
+        // Off (the default): the wheel pans, a Cmd-scroll (egui's zoom) zooms.
+        assert_eq!(zoom_or_pan(1.0, wheel, none, false), (1.0, wheel));
+        assert_eq!(zoom_or_pan(1.2, egui::Vec2::ZERO, egui::Modifiers::COMMAND, false).0, 1.2);
+        // On: the wheel zooms around the pointer (in for a scroll up), and doesn't pan.
+        let (f, pan) = zoom_or_pan(1.0, wheel, none, true);
+        assert!(f > 1.0 && pan == egui::Vec2::ZERO, "{f} {pan:?}");
+        // ...and a Cmd-scroll pans by what egui had turned into a zoom.
+        let (f, pan) = zoom_or_pan((40.0f64 / 200.0).exp(), egui::Vec2::ZERO, egui::Modifiers::COMMAND, true);
+        assert_eq!(f, 1.0);
+        assert!((pan.y - 40.0).abs() < 1e-3, "{pan:?}");
+    }
+
+    #[test]
+    fn use_precise_cursors_turns_drawing_cursors_into_the_crosshair() {
+        assert_eq!(precise(Cursor::Pen, false), Cursor::Pen);
+        assert_eq!(precise(Cursor::Pen, true), Cursor::Crosshair);
+        assert_eq!(precise(Cursor::Eyedropper, true), Cursor::Crosshair);
+        // Selecting and typing keep theirs.
+        assert_eq!(precise(Cursor::Arrow, true), Cursor::Arrow);
+        assert_eq!(precise(Cursor::Text, true), Cursor::Text);
+        // The cursor the canvas shows for the Pen follows the preference.
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        app.select_tool("pen");
+        let at = splinx_geom::Point::new(50.0, 50.0);
+        let shown = |app: &mut SplinxApp| {
+            let v = app.view_info();
+            let on = app.session.prefs.use_precise_cursors;
+            precise(app.session.cursor(at, splinx_tools::Mods::default(), v), on)
+        };
+        assert_ne!(shown(&mut app), Cursor::Crosshair);
+        app.run("prefs.set", json!({"key": "usePreciseCursors", "value": true})).unwrap();
+        assert_eq!(shown(&mut app), Cursor::Crosshair);
+    }
+
+    /// The texts a frame of the canvas painted.
+    fn painted_texts(app: &mut SplinxApp) -> Vec<String> {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn texts(s: &Shape, out: &mut Vec<String>) {
+            match s {
+                Shape::Text(t) => out.push(t.galley.text().to_string()),
+                Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| texts(&c.shape, &mut v));
+        v
+    }
+
+    #[test]
+    fn show_home_screen_decides_what_shows_with_no_document_open() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let empty = |t: &[String]| t.iter().any(|t| t.starts_with("No document open"));
+        assert!(!empty(&painted_texts(&mut app)), "on (the default): the Home screen");
+        app.run("prefs.set", json!({"key": "showHomeScreen", "value": false})).unwrap();
+        assert!(empty(&painted_texts(&mut app)), "off: the empty workspace");
+        // Home still opens when asked for.
+        app.run("app.home", json!({})).unwrap();
+        assert!(!empty(&painted_texts(&mut app)));
+    }
+
+    #[test]
+    fn anti_aliased_artwork_sets_the_canvas_edges_and_redraws() {
+        assert_eq!(canvas_anti_alias(&splinx_engine::Prefs::default()), splinx_render::AntiAlias::Art);
+        let p = splinx_engine::Prefs { anti_aliased_artwork: false, ..Default::default() };
+        assert_eq!(canvas_anti_alias(&p), splinx_render::AntiAlias::None);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
+        let ctx = egui::Context::default();
+        frame(&mut app, &ctx, vec![]);
+        crate::prefs_dialog::apply_runtime(&mut app, &ctx);
+        frame(&mut app, &ctx, vec![]);
+        assert!(app.canvas.key.is_some());
+        app.run("prefs.set", json!({"key": "antiAliasedArtwork", "value": false})).unwrap();
+        crate::prefs_dialog::apply_runtime(&mut app, &ctx);
+        assert!(app.canvas.key.is_none(), "the canvas renders again, with hard edges");
     }
 }

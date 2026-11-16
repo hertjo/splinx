@@ -1914,6 +1914,8 @@ mod tests_plugins;
 #[cfg(test)]
 mod tests_prefs;
 #[cfg(test)]
+mod tests_prefwire;
+#[cfg(test)]
 mod tests_previewbounds;
 #[cfg(test)]
 mod tests_print;

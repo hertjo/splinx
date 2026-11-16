@@ -1083,8 +1083,9 @@ impl SplinxApp {
         }
         let t0 = now_ms();
         let t = theme::Tokens::get(&ctx);
-        // no document open: Home has the window (no tools, panels or tabs to show for nothing)
-        let home = self.session.active().is_none() && !deck::shown(self);
+        // no document open: Home has the window (no tools, panels or tabs to show for nothing),
+        // unless General › Show The Home Screen… is off (the empty workspace then)
+        let home = self.session.active().is_none() && !deck::shown(self) && self.session.prefs.show_home_screen;
         if self.ui.screen_mode < 2 {
             chrome::app_bar(self, ui);
             if self.ui.control_bar && !home {

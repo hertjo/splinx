@@ -86,6 +86,10 @@ impl Session {
     pub(crate) fn make_tool(&self, id: &str) -> Box<dyn Tool> {
         let mut t = splinx_tools::create(id);
         Self::restore_tool_settings(&self.prefs, t.as_mut());
+        // General › Corner Radius: the radius the Rounded Rectangle tool draws with.
+        if id == "roundedRectangle" {
+            t.set_option("cornerRadius", &serde_json::json!(self.prefs.corner_radius));
+        }
         t
     }
 
@@ -118,6 +122,12 @@ impl Session {
     /// made.
     pub(crate) fn keep_tool_settings(&mut self) {
         Self::store_tool_settings(&mut self.prefs, self.tool.as_ref());
+    }
+
+    /// The preferences the tools follow, from [`Session::prefs`].
+    pub fn tool_prefs(&self) -> splinx_tools::ToolPrefs {
+        let p = &self.prefs;
+        splinx_tools::ToolPrefs { double_click_isolate: p.double_click_to_isolate }
     }
 
     pub(crate) fn with_tool_cx<R>(&mut self, view: ViewInfo, f: impl FnOnce(&mut dyn splinx_tools::Tool, &ToolContext) -> R) -> R
@@ -154,6 +164,7 @@ impl Session {
             auto_add_delete: !self.prefs.disable_auto_add_delete,
             screen: view.screen,
             plane_widget: self.prefs.perspective_widget.show.then_some(self.prefs.perspective_widget.position),
+            prefs: self.tool_prefs(),
         };
         let tool = &mut self.tool;
         match crate::guard::catch_panic(|| f(tool.as_mut(), &cx)) {

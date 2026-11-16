@@ -516,12 +516,17 @@ impl Prefs {
 
 impl Session {
     /// Replace the preferences and push the ones with engine-side consumers into open documents
-    /// and the renderer (grid, history depth, render threads).
+    /// and the renderer (grid, history depth, render threads) and the active tool (corner radius).
     pub fn apply_prefs(&mut self, p: Prefs) {
         let grid_changed = p.gridline_every != self.prefs.gridline_every || p.grid_subdivisions != self.prefs.grid_subdivisions;
         let history_changed = p.history_states != self.prefs.history_states;
         let tile_edge_changed = p.pattern_tile_edge_color != self.prefs.pattern_tile_edge_color;
+        let radius_changed = p.corner_radius != self.prefs.corner_radius;
         self.prefs = p;
+        // Corner Radius is the Rounded Rectangle tool's radius: a chosen tool takes the new one.
+        if radius_changed && self.tool.id() == "roundedRectangle" {
+            self.tool.set_option("cornerRadius", &json!(self.prefs.corner_radius));
+        }
         splinx_render::set_default_threads(u16::try_from(self.prefs.render_threads).ok());
         for st in &mut self.docs {
             if history_changed {
