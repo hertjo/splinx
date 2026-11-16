@@ -816,7 +816,8 @@ impl Default for Prefs {
             recent_fonts_count: 10,
             missing_glyph_protection: true,
             highlight_alternate_glyphs: true,
-            placeholder_text: true,
+            // Off: Splinx's Type tool has always started new type empty.
+            placeholder_text: false,
             units_general: s("points"),
             units_stroke: s("points"),
             units_type: s("points"),

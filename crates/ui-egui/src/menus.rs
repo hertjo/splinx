@@ -176,6 +176,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("type.recentFont8", "Recent Font 8", "", "{} apply the 8. most recently used font"),
     ("type.recentFont9", "Recent Font 9", "", "{} apply the 9. most recently used font"),
     ("type.recentFont10", "Recent Font 10", "", "{} apply the 10. most recently used font"),
+    ("type.recentFont11", "Recent Font 11", "", "{} apply the 11. most recently used font"),
+    ("type.recentFont12", "Recent Font 12", "", "{} apply the 12. most recently used font"),
+    ("type.recentFont13", "Recent Font 13", "", "{} apply the 13. most recently used font"),
+    ("type.recentFont14", "Recent Font 14", "", "{} apply the 14. most recently used font"),
+    ("type.recentFont15", "Recent Font 15", "", "{} apply the 15. most recently used font"),
+    (
+        "type.increaseSize",
+        "Increase Font Size",
+        "Cmd+Shift+.",
+        "{} make the type (the selected text while typing, else the selected text objects) larger by the Size/Leading preference (text.nudgeStyle)",
+    ),
+    ("type.decreaseSize", "Decrease Font Size", "Cmd+Shift+,", "{} make the type smaller by the Size/Leading preference (text.nudgeStyle)"),
     ("file.clearRecent", "Clear Recent Files", "", "{}"),
     ("type.findFont", "Find Font…", "", "{} open the Find Font dialog (engine: text.fonts / text.replaceFont / select.font)"),
     ("file.recentFiles", "Recent Files", "", "{} → [path…] most recent first"),
@@ -1446,9 +1458,13 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             }
             None => Err("no effect applied yet".into()),
         },
+        "type.increaseSize" | "type.decreaseSize" => {
+            let steps = if id == "type.increaseSize" { 1 } else { -1 };
+            crate::panels::character::nudge(app, "size", steps)
+        }
         id if id.starts_with("type.recentFont") => {
             let n: usize = id["type.recentFont".len()..].parse().unwrap_or(0);
-            match n.checked_sub(1).and_then(|i| app.ui.recent_fonts.get(i)).cloned() {
+            match n.checked_sub(1).and_then(|i| recent_fonts(app).get(i)).cloned() {
                 Some(font) => app.run("text.setStyle", json!({ "font": font })),
                 None => Err("no such recent font".into()),
             }
@@ -1966,7 +1982,7 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
         },
         id if id.starts_with("type.recentFont") => {
             let n: usize = id["type.recentFont".len()..].parse().unwrap_or(0);
-            n.checked_sub(1).and_then(|i| app.ui.recent_fonts.get(i)).cloned().unwrap_or_else(|| "—".into())
+            n.checked_sub(1).and_then(|i| recent_fonts(app).get(i)).cloned().unwrap_or_else(|| "—".into())
         }
         id if id.starts_with("view.goto") => {
             let n: usize = id["view.goto".len()..].parse().unwrap_or(0);
@@ -2079,6 +2095,7 @@ fn hidden_when_disabled(id: &str) -> bool {
         || id.starts_with(crate::panels::swatches::USER_SLOT)
         || id.starts_with(crate::panels::graphic_styles::USER_SLOT)
         || id.starts_with(crate::dialogs::perspective_presets::SLOT)
+        || id.starts_with("type.recentFont")
 }
 
 /// Menu items another item stands in for right now: Envelope Distort's Reset with Warp and Reset
@@ -2153,6 +2170,7 @@ pub fn listed_slots(app: &SplinxApp) -> usize {
     views
         + app.session.active().map_or(0, |d| d.doc.saved_selections.len().min(SAVED_SELECTION_IDS.len()))
         + io::recent_files(app).len().min(RECENT_IDS.len())
+        + recent_fonts(app).len()
         + user(swatchlib::libraries(&app.session))
         + user(stylelib::libraries(&app.session))
         + crate::dialogs::perspective_presets::listed_slots(app)
@@ -2224,7 +2242,7 @@ fn saved_selection_slot(id: &str) -> Option<usize> {
 }
 
 /// Type → Recent Fonts slots.
-const RECENT_FONT_IDS: [&str; 10] = [
+const RECENT_FONT_IDS: [&str; MAX_RECENT_FONTS] = [
     "type.recentFont1",
     "type.recentFont2",
     "type.recentFont3",
@@ -2235,7 +2253,21 @@ const RECENT_FONT_IDS: [&str; 10] = [
     "type.recentFont8",
     "type.recentFont9",
     "type.recentFont10",
+    "type.recentFont11",
+    "type.recentFont12",
+    "type.recentFont13",
+    "type.recentFont14",
+    "type.recentFont15",
 ];
+
+/// The most recent fonts kept (Type › Number of Recent Fonts goes up to this many).
+pub const MAX_RECENT_FONTS: usize = 15;
+
+/// The recent fonts Type › Recent Fonts lists: as many as Type › Number of Recent Fonts says.
+pub(crate) fn recent_fonts(app: &SplinxApp) -> &[String] {
+    let r = &app.ui.recent_fonts;
+    &r[..r.len().min(app.session.prefs.recent_fonts_count as usize)]
+}
 
 /// Effective shortcut of a command: the user's override (Edit → Keyboard Shortcuts) or the default.
 pub fn shortcut_of(id: &str) -> Option<&'static str> {
@@ -2284,7 +2316,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         id if id.starts_with("file.openRecent") => recent_slot(app, id).is_some(),
         "file.clearRecent" => !app.ui.recent_files.is_empty(),
         id if id.starts_with("type.recentFont") => {
-            id["type.recentFont".len()..].parse::<usize>().is_ok_and(|n| n >= 1 && n <= app.ui.recent_fonts.len()) && app.session.active().is_some()
+            id["type.recentFont".len()..].parse::<usize>().is_ok_and(|n| n >= 1 && n <= recent_fonts(app).len()) && app.session.active().is_some()
         }
         id if saved_selection_slot(id).is_some() => saved_selection_name(app, id).is_some(),
         id if id.starts_with("view.goto") => {
@@ -4279,5 +4311,38 @@ mod tests {
         app.run("prefs.set", json!({"key": "zoomToSelection", "value": true})).unwrap();
         app.run("view.zoomIn", json!({})).unwrap();
         assert_eq!(centre(&app), splinx_geom::Point::new(650.0, 450.0), "on: around the selection");
+    }
+
+    #[test]
+    fn number_of_recent_fonts_is_how_many_the_menu_lists() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({})).unwrap();
+        app.ui.recent_fonts = (1..=15).map(|i| format!("Font {i}")).collect();
+        // The default: 10.
+        assert_eq!(recent_fonts(&app).len(), 10);
+        assert!(enabled(&app, "type.recentFont10") && !enabled(&app, "type.recentFont11") && hidden_slot(&app, "type.recentFont11"));
+        app.run("prefs.set", json!({"key": "recentFontsCount", "value": 15})).unwrap();
+        assert!(enabled(&app, "type.recentFont15"));
+        assert_eq!(dynamic_label(&app, "type.recentFont15", "Recent Font"), "Font 15");
+        app.run("prefs.set", json!({"key": "recentFontsCount", "value": 3})).unwrap();
+        assert!(!enabled(&app, "type.recentFont4"));
+        assert!(app.run("type.recentFont4", json!({})).is_err());
+    }
+
+    #[test]
+    fn the_type_size_shortcuts_change_size_by_the_increment() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({})).unwrap();
+        app.run("text.create", json!({"x": 10, "y": 50, "text": "Size", "size": 12})).unwrap();
+        assert_eq!(crate::shortcut_editor::command_for_key("Cmd+Shift+."), Some("type.increaseSize"));
+        app.run("prefs.set", json!({"key": "typeSizeIncrement", "value": 3})).unwrap();
+        app.run("type.increaseSize", json!({})).unwrap();
+        let size = |app: &SplinxApp| match &app.session.active().unwrap().doc.layers[0].children().unwrap()[0].kind {
+            splinx_doc::NodeKind::Text(t) => t.first_style().size,
+            _ => 0.0,
+        };
+        assert_eq!(size(&app), 15.0);
+        app.run("type.decreaseSize", json!({})).unwrap();
+        assert_eq!(size(&app), 12.0);
     }
 }

@@ -131,6 +131,8 @@ impl Session {
             double_click_isolate: p.double_click_to_isolate,
             selection_tolerance: p.selection_tolerance,
             path_only: p.object_selection_by_path_only,
+            type_path_only: p.type_selection_by_path_only,
+            placeholder_text: p.placeholder_text,
             snap_point_tolerance: p.snap_to_point_tolerance,
             cmd_click_behind: p.ctrl_click_selects_behind,
             hide_corner_above: p.hide_corner_widget_above,

@@ -158,3 +158,82 @@ fn move_locked_artwork_with_artboard_takes_locked_art_along() {
         assert_eq!(x0(&s, locked), if on { 150.0 } else { 100.0 }, "on: {on}");
     }
 }
+
+// ---------- Type, Units, Hyphenation ----------
+
+fn first_style(s: &Session, id: NodeId) -> splinx_doc::CharStyle {
+    match &s.doc().unwrap().doc.node(id).unwrap().kind {
+        NodeKind::Text(t) => t.first_style(),
+        _ => panic!("not text"),
+    }
+}
+
+#[test]
+fn type_increments_are_what_the_type_shortcuts_change_by() {
+    let mut s = session();
+    let id = NodeId(run(&mut s, "text.create", json!({"x": 10, "y": 50, "text": "Hello type", "size": 12}))["id"].as_u64().unwrap());
+    run(&mut s, "select.set", json!({"ids": [id.0]}));
+    let nudge = |s: &mut Session, attr: &str, steps: i64| run(s, "text.nudgeStyle", json!({"attr": attr, "steps": steps}));
+    // The defaults: 2 pt, 20/1000 em, 2 pt.
+    nudge(&mut s, "size", 1);
+    assert_eq!(first_style(&s, id).size, 14.0);
+    set(&mut s, "typeSizeIncrement", json!(0.5));
+    nudge(&mut s, "size", -2);
+    assert_eq!(first_style(&s, id).size, 13.0);
+    // Auto leading starts from its value (120 %).
+    nudge(&mut s, "leading", 1);
+    assert!((first_style(&s, id).leading.unwrap() - (13.0 * 1.2 + 0.5)).abs() < 1e-9);
+    set(&mut s, "trackingIncrement", json!(5));
+    nudge(&mut s, "tracking", 3);
+    assert_eq!(first_style(&s, id).tracking, 15.0);
+    set(&mut s, "baselineShiftIncrement", json!("1 mm"));
+    nudge(&mut s, "baselineShift", 1);
+    assert!((first_style(&s, id).baseline_shift - 72.0 / 25.4).abs() < 1e-9);
+    // A range of the text: only it changes.
+    run(&mut s, "text.nudgeStyle", json!({"attr": "size", "steps": 2, "id": id.0, "start": 0, "end": 5}));
+    let runs = match &s.doc().unwrap().doc.node(id).unwrap().kind {
+        NodeKind::Text(t) => t.runs.clone(),
+        _ => panic!("not text"),
+    };
+    assert_eq!((runs[0].text.as_str(), runs[0].style.size), ("Hello", 14.0));
+    assert_eq!(runs.last().unwrap().style.size, 13.0);
+}
+
+/// A click with the Type tool at (100, 100); the text object it leaves, if any.
+fn type_click(s: &mut Session) -> Option<String> {
+    let v = ViewInfo::default();
+    s.select_tool("type", v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Down, 100.0, 100.0), v).unwrap();
+    s.pointer(&PointerEvent::new(PointerKind::Up, 100.0, 100.0), v).unwrap();
+    s.select_tool("selection", v).unwrap();
+    let st = s.doc().unwrap();
+    let mut texts = vec![];
+    st.doc.walk(|n| {
+        if let NodeKind::Text(t) = &n.kind {
+            texts.push(t.plain_text());
+        }
+    });
+    texts.pop()
+}
+
+#[test]
+fn placeholder_text_fills_new_type() {
+    let mut s = session();
+    assert_eq!(type_click(&mut s), None, "off (the default): new type starts empty (and goes when left so)");
+    let mut s = session();
+    set(&mut s, "placeholderText", json!(true));
+    let text = type_click(&mut s).expect("on: the new type stays, filled");
+    assert!(text.starts_with("Sample copy"), "{text}");
+}
+
+#[test]
+fn hyphenation_exceptions_reach_the_layout() {
+    use splinx_text::hyphen::hyphen_points;
+    let mut s = session();
+    assert!(!hyphen_points("abracadabra").is_empty());
+    set(&mut s, "hyphenationExceptions", json!("Abracadabra, kan-ga-roo"));
+    assert!(hyphen_points("abracadabra").is_empty(), "never hyphenated");
+    assert_eq!(hyphen_points("Kangaroo"), vec![3, 5], "only where marked");
+    set(&mut s, "hyphenationExceptions", json!(""));
+    assert!(!hyphen_points("abracadabra").is_empty());
+}

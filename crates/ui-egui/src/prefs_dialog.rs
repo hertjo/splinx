@@ -134,6 +134,7 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
         app.canvas.key = None;
         ctx.data_mut(|d| d.insert_temp(id, Some(want)));
     }
+    crate::widgets::set_bare_numbers_are_points(app.session.prefs.numbers_without_units_are_points);
     // General › Show Tool Tips: off, no tooltip waits long enough to show.
     let delay = if app.session.prefs.show_tool_tips { TOOLTIP_DELAY } else { f32::INFINITY };
     if ctx.global_style().interaction.tooltip_delay != delay {

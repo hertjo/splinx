@@ -667,7 +667,7 @@ impl SplinxApp {
                     let r = &mut self.ui.recent_fonts;
                     r.retain(|f| f != font);
                     r.insert(0, font.to_string());
-                    r.truncate(10);
+                    r.truncate(menus::MAX_RECENT_FONTS);
                 }
             }
         }

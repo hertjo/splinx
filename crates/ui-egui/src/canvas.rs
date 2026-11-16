@@ -1039,6 +1039,7 @@ pub(crate) fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc:
         tol: prefs.selection_tolerance / zoom.max(1e-9),
         outline: app.ui.view.outline,
         path_only: prefs.object_selection_by_path_only,
+        type_path_only: prefs.type_selection_by_path_only,
     };
     splinx_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
 }

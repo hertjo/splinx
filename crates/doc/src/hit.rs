@@ -50,11 +50,14 @@ pub struct HitOptions {
     pub outline: bool,
     /// "Object Selection by Path Only" preference.
     pub path_only: bool,
+    /// "Type Object Selection by Path Only" preference: type hits near its baseline (point type),
+    /// frame (area type) or path (type on a path), not anywhere in its box.
+    pub type_path_only: bool,
 }
 
 impl Default for HitOptions {
     fn default() -> Self {
-        Self { tol: 3.0, outline: false, path_only: false }
+        Self { tol: 3.0, outline: false, path_only: false, type_path_only: false }
     }
 }
 
@@ -182,6 +185,23 @@ fn hit_leaf(n: &Node, p: Point, opt: HitOptions) -> Option<HitKind> {
                 return Some(k);
             }
             (!opt.outline && !opt.path_only && fill_contains(&bp, *rule, p)).then_some(HitKind::Fill)
+        }
+        NodeKind::Text(t) if opt.type_path_only => {
+            let bp = match &t.kind {
+                crate::TextKind::Area { frame } => frame.transformed(t.xf).to_bezpath(),
+                crate::TextKind::OnPath { path, .. } => path.transformed(t.xf).to_bezpath(),
+                // Point type: its baseline, from the origin across the text.
+                crate::TextKind::Point => {
+                    let o = t.xf * Point::ZERO;
+                    let b = n.geometric_bounds().unwrap_or_default();
+                    let end = if t.vertical { Point::new(o.x, b.y1) } else { Point::new(b.x1, o.y) };
+                    let mut bp = splinx_geom::BezPath::new();
+                    bp.move_to(o);
+                    bp.line_to(end);
+                    bp
+                }
+            };
+            stroke_contains(&bp, 0.0, opt.tol, p).then_some(HitKind::Outline)
         }
         NodeKind::Text(_) | NodeKind::Image(_) | NodeKind::SymbolInstance { .. } | NodeKind::Blend { .. } | NodeKind::Envelope { .. } => {
             n.geometric_bounds().filter(|b| b.inflate(opt.tol, opt.tol).contains(p)).map(|_| HitKind::Bounds)

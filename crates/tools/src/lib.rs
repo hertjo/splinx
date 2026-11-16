@@ -274,6 +274,10 @@ pub struct ToolPrefs {
     pub selection_tolerance: f64,
     /// Selection & Anchor Display › Object Selection by Path Only: fills don't select objects.
     pub path_only: bool,
+    /// Type › Type Object Selection by Path Only: type is picked near its baseline, frame or path.
+    pub type_path_only: bool,
+    /// Type › Fill New Type Objects With Placeholder Text.
+    pub placeholder_text: bool,
     /// Selection & Anchor Display › Snap to Point (screen pixels): how near View › Snap to Point
     /// pulls a picked point onto an anchor.
     pub snap_point_tolerance: f64,
@@ -293,6 +297,8 @@ impl Default for ToolPrefs {
             double_click_isolate: true,
             selection_tolerance: 3.0,
             path_only: false,
+            type_path_only: false,
+            placeholder_text: false,
             snap_point_tolerance: 2.0,
             cmd_click_behind: true,
             hide_corner_above: 177.0,
@@ -320,7 +326,12 @@ impl ToolContext<'_> {
         format!("dX: {}\ndY: {}", self.len(dx), self.len(dy))
     }
     pub fn hit_options(&self) -> splinx_doc::hit::HitOptions {
-        splinx_doc::hit::HitOptions { tol: self.tol(self.prefs.selection_tolerance), outline: self.outline, path_only: self.prefs.path_only }
+        splinx_doc::hit::HitOptions {
+            tol: self.tol(self.prefs.selection_tolerance),
+            outline: self.outline,
+            path_only: self.prefs.path_only,
+            type_path_only: self.prefs.type_path_only,
+        }
     }
 }
 

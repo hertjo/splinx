@@ -523,6 +523,8 @@ impl Session {
         let tile_edge_changed = p.pattern_tile_edge_color != self.prefs.pattern_tile_edge_color;
         let radius_changed = p.corner_radius != self.prefs.corner_radius;
         self.prefs = p;
+        // Hyphenation › Exceptions: text reflows where it hyphenates.
+        let hyphens_changed = splinx_text::hyphen::set_exceptions(&self.prefs.hyphenation_exceptions);
         // Corner Radius is the Rounded Rectangle tool's radius: a chosen tool takes the new one.
         if radius_changed && self.tool.id() == "roundedRectangle" {
             self.tool.set_option("cornerRadius", &json!(self.prefs.corner_radius));
@@ -536,6 +538,9 @@ impl Session {
             }
             // Documents in pattern editing mode redraw their tile edge.
             if tile_edge_changed && st.doc.pattern_edit.is_some() {
+                st.revision += 1;
+            }
+            if hyphens_changed {
                 st.revision += 1;
             }
             if grid_changed {

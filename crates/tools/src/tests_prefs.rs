@@ -103,3 +103,18 @@ fn corner_widgets_hide_on_corners_more_open_than_the_preference() {
     c.prefs.hide_corner_above = 90.0;
     assert_eq!(CornerWidgets::for_tool(&c).map(|w| w.shown), shown(90.0).and(CornerWidgets::of(&d, &s, 1.0, 90.0).map(|w| w.shown)));
 }
+
+#[test]
+fn type_object_selection_by_path_only_picks_type_by_its_frame() {
+    // 120 × 40 area type at (300, 300).
+    let (d, id) = doc_with_area_type();
+    let (s, p) = (Selection::default(), paint());
+    let mut c = cx(&d, &s, &p);
+    let mut t = crate::create("selection");
+    assert!(selects(&down(t.as_mut(), &c, 360.0, 320.0, Mods::default()), id), "off: anywhere in the type");
+    c.prefs.type_path_only = true;
+    let mut t = crate::create("selection");
+    assert!(!selects(&down(t.as_mut(), &c, 360.0, 320.0, Mods::default()), id), "on: not in the middle");
+    let mut t = crate::create("selection");
+    assert!(selects(&down(t.as_mut(), &c, 360.0, 300.5, Mods::default()), id), "on: on its frame");
+}
