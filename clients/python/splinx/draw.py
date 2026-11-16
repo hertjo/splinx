@@ -51,6 +51,7 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "tikz", "TikzFigure", "tikz_examples", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "bibliography", "cite", "references", "citations",
     "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold", "reaction", "Reaction", "curly", "Curly", "textbook", "Mechanism",
 ]
 
@@ -899,6 +900,9 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     and double-clicking it edits it there. ``opacity`` (0–100) fades it (a faded label is drawn as outlines).
     """
     fade = {} if opacity is None or opacity >= 100 else {"opacity": max(0.0, float(opacity))}
+    if "{cite:" in s:
+        from .bib import tex_resolve
+        s = tex_resolve(s)
     ses = session()
     capturing = getattr(ses, "kind", "") == "capture"
     parts = [(p, p) for p in (colors or {})]
@@ -955,6 +959,9 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
 
 def texw(s, size) -> float:
     """The width of ``tex(s, …, size)`` in points."""
+    if "{cite:" in s:
+        from .bib import tex_resolve
+        s = tex_resolve(s)
     return render(s, 10.0)["width"] * size / 10.0
 
 
@@ -1551,6 +1558,7 @@ _PACK_NAMES = {
     ".anim.insets": ('Inset', 'clip_polygon',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
+    ".bib": ('bibliography', 'cite', 'references', 'citations',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),
     ".plot.fields": ('iso_bands', 'iso_band_paths', 'mesh_band_paths', 'quiver',),
