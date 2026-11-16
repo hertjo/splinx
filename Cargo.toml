@@ -39,6 +39,7 @@ splinx-three = { path = "crates/three" }
 splinx-sim = { path = "crates/sim" }
 splinx-voice = { path = "crates/voice" }
 splinx-agent = { path = "crates/agent" }
+splinx-cite = { path = "crates/cite" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
