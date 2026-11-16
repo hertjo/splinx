@@ -120,9 +120,17 @@ def _tex_escape(s: str) -> str:
     return s
 
 
+_SLUG_MAX = 60
+
+
 def _slug(s: str) -> str:
+    """The deck's file name stem: lowercase words joined by ``-``, at most ``_SLUG_MAX`` characters,
+    cut at a word boundary (a single word longer than that is cut)."""
     s = re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
-    return s[:60] or "deck"
+    if len(s) > _SLUG_MAX:
+        cut = s[:_SLUG_MAX + 1]
+        s = cut[:cut.rfind("-")] if "-" in cut else s[:_SLUG_MAX]
+    return s or "deck"
 
 
 def _convert_svg(src: str, dest: str) -> str:

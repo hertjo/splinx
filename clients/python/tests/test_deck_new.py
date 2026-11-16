@@ -173,3 +173,17 @@ def test_cli_new(tmp_path):
     assert "slide numbers=none" in pre and "main=00693E" in pre
     assert r"\tocframe" in open(tmp_path / "c" / "main.tex").read()
     assert "deck build" in r.stdout
+
+
+def test_long_titles_make_file_names_cut_at_a_word():
+    from splinx.deck.generator import _slug
+    title = "Liquid-liquid phase separation of intrinsically disordered proteins in living cells"
+    s = _slug(title)
+    assert len(s) <= 60 and title.lower().replace(" ", "-").startswith(s), s
+    assert s == "liquid-liquid-phase-separation-of-intrinsically-disordered"
+    assert _slug("Kinetics of the liquid liquid phase separation in cells and more") == \
+        "kinetics-of-the-liquid-liquid-phase-separation-in-cells-and"
+    assert _slug("a" * 70) == "a" * 60
+    assert _slug("Short title") == "short-title"
+    assert _slug("x" * 60 + " y") == "x" * 60
+    assert _slug("!!") == "deck"
