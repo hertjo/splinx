@@ -23,6 +23,8 @@ pub mod target;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod temp_sweep;
 pub mod tex;
+pub mod tikz;
+pub mod tikz_examples;
 mod tooling;
 pub mod units;
 
@@ -996,6 +998,9 @@ pub struct Session {
     /// sessions). The desktop app turns it off and typesets in the background first: a command
     /// that would have to wait fails instead of freezing the window.
     pub tex_blocking: bool,
+    /// Compiles TikZ figures (`file.importTikz`, [`tikz`]); shared with the threads that compile in
+    /// the background. Blocks only where `tex_blocking` allows.
+    pub tikz: std::sync::Arc<tikz::TikzCompiler>,
     /// The open transaction ([`Session::begin_transaction`]).
     txn: Option<TxnState>,
     /// Numbers the top-level commands (a transaction's undo step is named after its command when
@@ -1058,6 +1063,7 @@ impl Session {
             plane_widget_press: false,
             typesetter: Default::default(),
             tex_blocking: true,
+            tikz: Default::default(),
             txn: None,
             command_seq: 0,
         }
@@ -1969,6 +1975,8 @@ mod tests_targeting;
 mod tests_textedit;
 #[cfg(test)]
 mod tests_textimport;
+#[cfg(test)]
+mod tests_tikz;
 #[cfg(test)]
 mod tests_tileedge;
 #[cfg(test)]

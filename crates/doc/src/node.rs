@@ -381,6 +381,10 @@ pub struct Node {
     /// Connector: the path joins two objects and is drawn again when they move ([`crate::connector`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector: Option<Box<crate::connector::Connector>>,
+    /// TikZ figure: the group was compiled from this source and can be compiled again in place
+    /// ([`crate::tikz`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tikz: Option<Box<crate::tikz::TikzFigure>>,
     pub kind: NodeKind,
     /// The [`crate::GraphicStyle::id`] last applied to this object. It stays linked while it keeps
     /// that style's look: editing its appearance or transparency breaks the link.
@@ -486,6 +490,7 @@ impl Node {
             graph: None,
             equation: None,
             connector: None,
+            tikz: None,
             kind,
             graphic_style: None,
             attrs: None,
@@ -735,6 +740,9 @@ impl Node {
         self.appearance.transform_gradients(a);
         if let Some(e) = &mut self.equation {
             e.xf = a * e.xf;
+        }
+        if let Some(t) = &mut self.tikz {
+            t.xf = a * t.xf;
         }
         match &mut self.kind {
             NodeKind::Path { path, live, .. } => {

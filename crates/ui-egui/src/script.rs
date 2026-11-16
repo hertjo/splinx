@@ -926,6 +926,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 reveal: app.script.source.reveal.take(),
                 counts: app.script.source.counts.as_ref().map(|c| &c.1),
                 latex: false,
+                note: None,
             };
             code_editor::show(ui, "script", &mut text, &markers, goto, &decor)
         })

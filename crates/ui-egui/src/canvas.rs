@@ -1840,6 +1840,9 @@ pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection
         } else if f.equation.is_some() {
             v.push(task(tl!("Edit Equation"), "dt-equation", "equation.editor", json!({}), tl!("Edit its LaTeX")));
             v.push(task(tl!("Label Size"), "dt-type", "equation.edit", json!({"size": label}), tl!("The document's label size")));
+        } else if f.tikz.is_some() {
+            v.push(task(tl!("Edit TikZ"), "dt-equation", "object.editTikz", json!({}), tl!("Edit its TikZ code and update it in place")));
+            v.push(task(tl!("Isolate"), "square-dashed", "object.isolate", json!({}), tl!("Edit inside the figure")));
         } else if f.graph.is_some() {
             v.push(task(tl!("Data…"), "dt-chart", "graph.setData", json!({}), tl!("The values the chart shows")));
             v.push(task(tl!("Type…"), "dt-chart", "graph.setType", json!({}), tl!("Column, bar, line, scatter, pie, …")));

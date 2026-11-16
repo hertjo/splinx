@@ -60,6 +60,7 @@ pub mod sysclip;
 pub mod tab_strip;
 pub mod theme;
 mod three_export;
+pub mod tikz;
 pub mod timeline;
 pub mod titlebar;
 pub mod toolbar;
@@ -149,6 +150,8 @@ mod tests_sysclip_emf;
 mod tests_tabstrip;
 #[cfg(test)]
 mod tests_textkeys;
+#[cfg(test)]
+mod tests_tikz;
 #[cfg(test)]
 mod tests_transparencygrid;
 #[cfg(test)]
@@ -423,6 +426,8 @@ pub struct SplinxApp {
     pub(crate) ime_discard: bool,
     /// Live equations: background typesetting, the editor, Equation Settings ([`equations`]).
     pub equations: equations::Equations,
+    /// TikZ figures compiling in the background and the Import TikZ preview ([`tikz`]).
+    pub tikz: tikz::TikzState,
     /// The deck open in the Deck view ([`deck`]).
     pub decks: deck::Decks,
     /// The Agent panel's chat and input ([`agent`]).
@@ -506,6 +511,7 @@ impl SplinxApp {
             ime_marked: None,
             ime_discard: false,
             equations: Default::default(),
+            tikz: Default::default(),
             decks: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             agent: Default::default(),
@@ -588,7 +594,12 @@ impl SplinxApp {
         }
         let mut params = params;
         if id.starts_with("edit.paste") {
-            if let Err(e) = self.adopt_system_clipboard() {
+            let adopted = self.adopt_system_clipboard();
+            // TikZ code on the clipboard: Import TikZ opens with it instead.
+            if let Ok(Some(v)) = adopted {
+                return Ok(v);
+            }
+            if let Err(e) = adopted {
                 self.ui.status = e.clone();
                 return Err(e);
             }

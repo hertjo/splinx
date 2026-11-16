@@ -20,6 +20,11 @@ transform and run_command (`list_commands` finds any command). Coordinates are p
 artboard's top-left; `file.new {width, height}` starts a new document when the current one should stay. Check the
 result with screenshot.
 
+**TikZ figures**: `file.importTikz {code}` compiles TikZ with LaTeX and places it as editable art: plain labels as
+type, maths as live equations. To change one, read its code with `tikz.inspect {id}` and send `file.importTikz {code,
+replace: id}`: it is compiled again in place (same position, transform and stacking order). `tikz.examples` has clean
+starting points; a LaTeX error names the line to fix.
+
 **Animations, sliders, data-driven, repetitive or iterative figures**: write a Python script with the `splinx`
 package and run it with `script_run`. The code appears in the app's Script panel, where the user can read and edit
 it, and the figure draws into a document named after it. An animation records into the panel's timeline and plays

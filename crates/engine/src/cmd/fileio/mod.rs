@@ -595,7 +595,7 @@ pub fn export_extensions() -> Vec<&'static str> {
 /// Text files: File → Place sets them as area type (Text Import Options).
 pub const TEXT_EXTS: &[&str] = &["txt"];
 
-/// Every extension File → Place reads: [`OPEN_EXTS`] and [`TEXT_EXTS`].
+/// Every extension File → Place reads: [`OPEN_EXTS`], [`TEXT_EXTS`], [`MODEL_EXTS`] and [`TIKZ_EXTS`].
 pub const PLACE_EXTS: &[&str] = &[
     "splinx",
     "svg",
@@ -619,10 +619,15 @@ pub const PLACE_EXTS: &[&str] = &[
     "txt",
     "obj",
     "ply",
+    "tikz",
+    "tex",
 ];
 
 /// 3D model files, placed as a 3D Model solid (File › Place).
 pub const MODEL_EXTS: &[&str] = &["obj", "ply"];
+
+/// TikZ figures, compiled with LaTeX and placed as editable art (File › Place, `file.importTikz`).
+pub const TIKZ_EXTS: &[&str] = &["tikz", "tex"];
 
 /// One dialog filter per readable format.
 fn format_filters() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
@@ -647,6 +652,7 @@ pub fn place_filters() -> impl Iterator<Item = (&'static str, &'static [&'static
         .chain(format_filters())
         .chain(std::iter::once(("Text", TEXT_EXTS)))
         .chain(std::iter::once(("3D models", MODEL_EXTS)))
+        .chain(std::iter::once(("TikZ figures", TIKZ_EXTS)))
 }
 
 /// A format by id or extension (any case, leading dot allowed; `jpeg` finds `jpg`).

@@ -584,6 +584,15 @@ applies to the `--cmd` just before it. `run` also accepts the host commands `fil
 `file.exportForScreens` and `tool.select`. `run --in`, `convert` and `info` read every format `document.open` reads
 (`splinx-cli --help` lists them).
 
+## TikZ figures
+
+`run_command {id: "file.importTikz", params: {code}}` compiles TikZ with LaTeX and places it as one group: plain
+labels as type in LaTeX's font, maths as live equations (`labels: "outlines"` for paths only). The group keeps its
+code: `tikz.inspect {id}` reads it, and `file.importTikz {code, replace: id}` compiles a new version in place (same
+position, transform, layer and stacking order; one undo step). `tikz.examples` lists clean starting points. In
+headless mode LaTeX runs in the call; with the app it compiles in the background and the call waits for it. Details:
+[control protocol › TikZ figures](control-protocol.md#tikz-figures).
+
 ## Transparency and opacity masks
 
 Transparency and opacity-mask commands take `ids` (or `id`), so they need no selection. Opacity is a percentage
