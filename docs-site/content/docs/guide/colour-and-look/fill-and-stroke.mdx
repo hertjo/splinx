@@ -32,10 +32,93 @@ The fill/stroke proxy at the right end of the tool dock shows the current pair: 
 forward, <Kbd>⇧X</Kbd> swaps them, <Kbd>D</Kbd> resets to a white fill and a black 1 pt stroke.
 <Click><Ui kind="tool" icon="dt-eyedropper">Eyedropper Tool</Ui></Click> (<Kbd>I</Kbd>) copies the fill, stroke and
 other attributes of the object you click onto the selection.
+The keys held while clicking change what it does:
+
+| Click | Does |
+|---|---|
+| click an object | copies its attributes onto the selection, and makes them the paint of the next object |
+| <Kbd>⌥</Kbd>-click an object | the other way round: the selection's attributes go onto the clicked object |
+| <Kbd>⇧⌥</Kbd>-click an object | adds the clicked object's appearance to the selection's, rather than replacing it |
+| <Kbd>⇧</Kbd>-click anywhere | samples only the colour under the pointer into the fill or stroke in front |
+
+Clicking a placed image samples its pixels. Double-click the tool's button for **Eyedropper Options**: the two
+lists <Ui kind="option">Eyedropper Picks Up:</Ui> and <Ui kind="option">Eyedropper Applies:</Ui> tick what is
+copied, from the whole appearance down to the fill's colour or the stroke's weight, cap, join and dash pattern, and
+the character and paragraph styles of text; <Ui kind="field">Raster Sample Size:</Ui> averages an image's pixels
+over **Point Sample**, **3 x 3 Average** or **5 x 5 Average**.
 
 A gradient or a pattern is applied the same way: gradient and pattern swatches sit among the colours (see
 [Gradients](/docs/guide/colour-and-look/gradients)); <Click><Ui kind="menu">Object</Ui><Ui>Pattern</Ui><Ui>Make</Ui></Click>
-turns selected art into a pattern swatch, edited in the Pattern Options panel.
+turns selected art into a pattern swatch, edited in the Pattern Options panel ([Patterns](#patterns)).
+
+## The Color panel
+
+The Color panel mixes a colour by its components, for when a value is given (a journal's house colour, a colour
+from a palette) or when a colour needs a small, exact change.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="palette">Color</Ui></Click> (<Kbd>F6</Kbd>). It edits the fill or the
+stroke, whichever is in front in the proxy at its top left; click the other square to switch. Double-click a square
+to open the colour picker for it.
+</Step>
+<Step>
+Choose the colour model in the panel menu: <Click><Ui icon="menu">Panel menu</Ui><Ui>Grayscale</Ui></Click>, **RGB**,
+**HSB**, **CMYK** or **Web Safe RGB**. Picking CMYK or Grayscale converts the colour; Web Safe RGB snaps it to the
+nearest of the 216 web colours. A Lab colour (from Swatch Options) shows L, a and b sliders. **Shift-click** the
+spectrum bar to step through the models.
+</Step>
+<Step>
+Drag a slider or type a value beside it. Hold <Kbd>⇧</Kbd> while dragging an RGB or CMYK slider to move all of them
+together, keeping their ratios: a quick way to make a colour lighter or darker without changing its hue. In RGB, HSB
+and Web Safe RGB the hex field below the sliders takes a value such as `3B5BDB`.
+</Step>
+<Step>
+Or click in the spectrum bar at the bottom. The chips at its left set **None**, **Black** and **White**. Hold
+<Kbd>⌥</Kbd> while clicking the spectrum or a chip to paint the other one of fill and stroke, leaving the one in
+front as it is.
+</Step>
+</Steps>
+
+Two warnings may appear under the proxy. <Ui icon="sx-gamut">Out of Gamut Warning</Ui> means the RGB colour cannot be
+printed with the document's CMYK inks; <Ui icon="sx-cube">Out of Web Color Warning</Ui> means it is not one of the web
+safe colours. The small chip beside each shows the closest colour that is; click it to use that colour instead.
+
+A global or spot colour shows a single **T** slider instead: the tint, from 0 to 100 % of the swatch. Picking a model
+in the panel menu turns the tint into an ordinary process colour.
+
+The rest of the panel menu:
+
+- **Invert** replaces the colour with its RGB inverse, each component $c$ becoming $1 - c$ (for a grey, the ink
+  $k$ becomes $1 - k$), expressed in the colour's own model.
+- **Complement** turns the hue half way round the colour wheel: each component becomes
+  $\max(r, g, b) + \min(r, g, b) - c$, over R, G and B, or over C, M and Y with K kept.
+- **Create New Swatch…** saves the colour (or the tint) as a swatch.
+- **Copy Color Value (Hex)** copies the colour as `#rrggbb`, to paste into a script or a web page.
+- **Hide Options** leaves only the proxy and the spectrum bar.
+
+When the fill (or stroke) in front is a gradient, the panel edits its selected stop (the first, if none is
+selected), or the selected point of a freeform gradient.
+
+### The Color Picker
+
+The Color Picker is the larger way to choose one colour. Open it by double-clicking the fill or stroke square in the
+Color panel, the tool dock's proxy or the Inspector.
+
+- The big field and the narrow slider beside it show two of hue, saturation and brightness (or of red, green and
+  blue) against the third; choose which one the slider controls with the radio button next to **H**, **S**, **B**,
+  **R**, **G** or **B**. Click or drag in the field to pick.
+- The number fields give the colour in HSB, RGB, Lab and CMYK at once, with its hex value (`#`). Type in any of
+  them.
+- The two chips at the top compare **New** with **Original**; click Original to go back to the colour you started
+  with.
+- A warning triangle appears when the colour lies outside the CMYK gamut, and a cube when it is not a web safe
+  colour; click either to take the closest colour that is. <Ui kind="option">Only Web Colors</Ui> restricts the
+  field to the 216 web safe colours.
+- <Ui>Color Swatches</Ui> replaces the field with the document's colour swatches, to pick one by name;
+  <Ui>Color Models</Ui> goes back.
+
+<Ui>OK</Ui> paints the fill or stroke the picker was opened for.
 
 ## Stroke weight, caps, joins and dashes
 
@@ -60,7 +143,8 @@ dots. The two buttons beside it choose between <Ui icon="sx-dash-exact">Exact da
 <Step>
 Add arrowheads with the two <Ui kind="option">Arrowheads:</Ui> menus (start and end), size them with
 <Ui kind="field">Scale:</Ui>, and choose under <Ui kind="option">Align:</Ui> whether the tip extends past the end or
-sits on it. For an open path, <Ui>Add Arrow</Ui> in the task bar puts an arrowhead at the end in one click.
+sits on it. For an open path, <Ui>Add Arrow</Ui> in the task bar puts an arrowhead at the end in one click. <Ui icon="arrow-left-right">Swap start and end arrowheads</Ui> exchanges the two, and
+<Ui icon="link">Link start and end arrowhead scales</Ui> keeps both scales equal while you change one.
 </Step>
 </Steps>
 
@@ -69,6 +153,9 @@ sits on it. For an open path, <Ui>Add Arrow</Ui> in the task bar puts an arrowhe
 `stroke.set` takes all the stroke options at once: `weight`, `cap`, `join`, `miterLimit`, `align`, `dash` (a list
 of dash and gap lengths), `startArrow` and `endArrow` (by name, such as `Triangle`, `Bar`, `Circle`), `arrowAlign`
 and a width `profile`.
+
+In the Stroke panel the options below the weight fold away with **Hide Options** in its panel menu; the same menu
+manages width profiles ([Width profiles](/docs/guide/drawing/paths#width-profiles)).
 
 ## Several fills and strokes
 
@@ -88,6 +175,85 @@ its own paint, weight, opacity and effects; drag the rows to change their order 
 
 <Ui>Reduce to Basic Appearance</Ui> keeps only the top fill and stroke; <Ui>Clear Appearance</Ui> removes them all.
 <Click><Ui kind="menu">Object</Ui><Ui>Expand Appearance</Ui></Click> turns each item into an object of its own.
+
+### Working in the Appearance panel
+
+Each row of the panel is one part of the object's look, and each can be changed where it is.
+
+- The **eye** at the left of a row hides that fill, stroke or effect without deleting it. **Show All Hidden
+  Attributes** in the panel menu brings back every hidden row at once.
+- In a fill or stroke row, click the colour chip to choose a swatch, or <Kbd>⇧</Kbd>-click it to mix a colour. The
+  underlined **Stroke:** label opens the stroke options, and **Opacity:** under a row opens the transparency
+  settings of that fill or stroke alone (its own opacity and blend mode). A stroke row also notes its brush, dashes
+  and width profile.
+- An effect row (**fx**) opens the effect's dialog when you click its name; its triangle shows the options inline.
+- Drag rows to reorder them; drag an effect onto a fill or stroke row to apply it to that item only, or hold
+  <Kbd>⌥</Kbd> while dragging to copy instead of moving. <Kbd>⌘</Kbd>-click or <Kbd>⇧</Kbd>-click selects several rows.
+- For a group or a layer, a **Contents** row stands for its members: double-click it to edit the members' own
+  appearance. For text, a **Characters** row stands for the characters' paint; double-click it to edit that.
+- The thumbnail at the top can be dragged onto any object on the canvas to give it the same appearance.
+
+The bar along the bottom has <Ui icon="sx-new-stroke">Add New Stroke</Ui>, <Ui icon="sx-new-fill">Add New Fill</Ui>,
+<Ui icon="sx-fx">Add New Effect</Ui>, <Ui icon="sx-clear">Clear Appearance</Ui>,
+<Ui icon="sx-new-item">Duplicate Selected Item</Ui> and <Ui icon="trash-2">Delete Selected Item</Ui>. The panel menu
+repeats them (**Duplicate Item**, **Remove Item**) and adds:
+
+- **New Art Has Basic Appearance**: on (the default), the next object drawn gets one fill and one stroke; off, it
+  takes the whole appearance of the last selected object, effects included.
+- **Hide Thumbnail**, to save room.
+- **Redefine Graphic Style**, which stores the selected object's appearance in the graphic style it is linked to
+  ([Graphic styles](/docs/guide/colour-and-look/transparency-and-effects#graphic-styles)).
+
+## Patterns
+
+A pattern fills a shape with copies of a small tile of art: hatching for a region of a map, dots for a cell
+compartment, bricks for a wall in a schematic. A pattern is a swatch, so it is applied like a colour; its tile is
+drawn and arranged in pattern editing mode with the Pattern Options panel.
+
+<Steps>
+<Step>
+Draw the art for one tile, select it and make the pattern:
+<Click><Ui kind="menu">Object</Ui><Ui>Pattern</Ui><Ui>Make</Ui></Click>. The art becomes a new swatch in the Swatches
+panel, and the document switches to pattern editing mode: the tile in the middle, dimmed copies around it, and the
+Pattern Options panel open (<Click><Ui kind="menu">Window</Ui><Ui icon="grid-3x3">Pattern Options</Ui></Click>).
+</Step>
+<Step>
+Name it in <Ui kind="field">Name:</Ui>, and choose how the tiles are laid out under <Ui kind="option">Tile Type:</Ui>:
+**Grid**, **Brick by Row**, **Brick by Column** (with the shift between rows or columns in
+<Ui kind="option">Brick Offset:</Ui>, from 1/2 to 1/5 of a tile), **Hex by Column** or **Hex by Row**.
+</Step>
+<Step>
+Size the tile with <Ui kind="field">Width:</Ui> and <Ui kind="field">Height:</Ui>. Or tick
+<Ui kind="option">Size Tile to Art</Ui>: the tile then follows the art's bounds, and
+<Ui kind="field">H Spacing:</Ui> and <Ui kind="field">V Spacing:</Ui> set the gap between copies (negative values
+make them overlap). Where copies overlap, <Ui kind="option">Overlap:</Ui> decides which lies on top: **Left in Front**
+or **Right in Front**, **Top in Front** or **Bottom in Front**.
+</Step>
+<Step>
+Edit the tile's art with the usual tools; the copies follow. <Ui kind="option">Copies:</Ui> sets how many are shown
+around it (3 x 3 to 9 x 9), <Ui kind="field">Dim Copies to:</Ui> how faint they are, <Ui kind="option">Show Tile Edge</Ui>
+outlines the tile and <Ui kind="option">Show Swatch Bounds</Ui> the part that repeats.
+</Step>
+<Step>
+Finish with <Click><Ui>Done</Ui></Click> to save the tile into the swatch, <Click><Ui>Cancel</Ui></Click> to discard the
+changes, or <Click><Ui>Save a Copy</Ui></Click> to keep the edited tile as a new swatch and go on editing. The same three are
+in the panel menu.
+</Step>
+</Steps>
+
+To change a pattern later, open Pattern Options with nothing being edited, pick the pattern from the list and click
+<Click><Ui>Edit Pattern</Ui></Click>, or choose <Click><Ui kind="menu">Object</Ui><Ui>Pattern</Ui><Ui>Edit Pattern</Ui></Click>
+with an object painted with it selected. Every object using the swatch updates when you click **Done**.
+
+The tile edge and swatch bounds are drawn in a colour of their own, chosen in
+<Click><Ui kind="menu">Object</Ui><Ui>Pattern</Ui><Ui>Tile Edge Color…</Ui></Click>: one of the layer colours from
+the <Ui kind="option">Color:</Ui> list, or a custom colour. Pick one that stands out against the pattern's art; the
+setting is kept with the preferences, not with the document.
+
+<PyExample file="colour-and-look-pattern-options" title="One dot, three tile types" alt="Three rectangles filled with the same blue dot as a pattern: in a square grid, in rows shifted by half a tile, and in a hexagonal arrangement" />
+
+`object.pattern.make` takes the tile type and size directly (`edit=False` skips the editing mode), and
+`pattern.options` sets every field of the panel from a script.
 
 ## Background
 

@@ -45,7 +45,9 @@ Select it: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="
 <Step>
 Change the source in the Inspector's source field, or edit it beside the equation:
 <Click><Ui kind="tab">Inspector</Ui><Ui>Edit on Canvas</Ui></Click> (also <Click><Ui kind="menu">Type</Ui><Ui>Edit Equation</Ui></Click>),
-or in the larger editor: <Click><Ui kind="tab">Inspector</Ui><Ui>Edit in Window…</Ui></Click>.
+or in the larger editor: <Click><Ui kind="tab">Inspector</Ui><Ui>Edit in Window…</Ui></Click> (also
+<Click><Ui kind="menu">Type</Ui><Ui>Edit Equation in Window</Ui></Click>), with the source on the left and the typeset
+preview on the right.
 </Step>
 <Step>
 Set the size in points: <Click><Ui kind="tab">Inspector</Ui><Ui kind="field">Size:</Ui></Click>, type a value, press
@@ -86,6 +88,13 @@ point of the box that is; the baseline by default). `equation.edit` changes the 
 an existing one, and `equation.preamble` sets the document's font and preamble. Figure scripts that draw many
 labels usually use `sx.tex(...)`, which typesets with the same pipeline; when a script runs in the app's Script
 panel, those labels arrive as live equations too, and double-clicking one edits its source.
+
+## Figures written in TikZ
+
+A whole TikZ figure, such as a `tikzpicture`, a pgfplots plot or a tikz-cd diagram, comes in through
+<Click><Ui kind="menu">File</Ui><Ui>Import TikZ…</Ui></Click>. Its maths labels become live equations like the
+ones on this page, set with the same LaTeX, and its plain labels become type in LaTeX's font. The figure keeps its
+code for later edits. See [Importing TikZ](/docs/guide/files-and-export/importing-tikz).
 
 ## Background
 
@@ -155,4 +164,5 @@ first error of the log, so it is not compiled again; a missing tool is not remem
 ## See also
 
 - Command reference: [equation](/docs/reference/commands/equation).
+- [Importing TikZ](/docs/guide/files-and-export/importing-tikz) for whole TikZ figures.
 - Python: [`splinx.tex`](/docs/python/core/tex) (typesetting, `sx.tex`, `texbox`) and [`splinx.draw`](/docs/python/core/draw).

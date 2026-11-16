@@ -1,0 +1,47 @@
+---
+title: "Tutorials"
+description: "Complete projects, each taken from its data or idea to the exported file: a paper figure, a lecture, an explainer video, a ray-traced molecule, a specimen from a splat capture, batch production and an interactive explainer."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The [Guide](/docs/guide) explains one feature at a time. The tutorials here put the features together: each one is
+a complete piece of work of the kind that ends up in a paper, a lecture or a video, done from the first step to the
+exported file. Every step leaves a result that is shown on the page.
+
+## Steps, scripts and click paths
+
+Each tutorial is a sequence of steps. A step adds one thing to the work of the step before it, explains why it is
+done that way, and shows the script for it together with the picture it draws. The pictures on these pages are
+rendered from those scripts every time the documentation is built, so the code always runs as printed.
+
+- **In Python**, each step's script is complete: copy it into a file, or into the
+  [Script panel](/docs/automate/script-panel), and run it. Later steps repeat the code of earlier ones, so any step
+  can be run on its own.
+- **In the app**, the steps that are done by hand give the click path, such as
+  <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>.
+- **Links** at each step lead to the guide and reference pages that explain the feature in full.
+
+The scripts make their own data, so nothing has to be downloaded. Two tutorials use files that ship with the
+documentation: the structure of ubiquitin (PDB 1UBQ) and a Gaussian splat capture of a cluster fly by Dany Bittel
+(CC BY 4.0).
+
+## Projects
+
+The seven projects are independent of each other and can be read in any order.
+
+<Gallery>
+  <Tile name="guide/tut-paper-figure-5-export" href="/docs/tutorials/paper-figure" title="A multi-panel figure for a paper">Simulated biosensor data in CSV files, a time course with bands and an inset, bars with replicates and significance, a dose–response fit, a house style, the layout check and a PDF/X-4 at 183 mm.</Tile>
+  <Tile name="guide/tut-lecture-deck-4-handout" href="/docs/tutorials/lecture-deck" title="A lecture deck on Fourier series">Definition and theorem cards in LaTeX, a figure built up across clicks, an animated slide, presenting, and the handout and video.</Tile>
+  <Tile name="guide/tut-explainer-video-3-full" href="/docs/tutorials/explainer-video" title="A narrated explainer on half-life">A 3D opening, a derivation morphed term by term, a log-scale morph, narration, captions, a music bed and a Geiger counter in one 75-second video.</Tile>
+  <Tile name="guide/tut-molecule-5-figure" href="/docs/tutorials/molecular-figure" title="A ray-traced protein figure">Ubiquitin as a cartoon mesh, side chains, studio lighting, depth of field on the binding patch, and callouts with a scale bar.</Tile>
+  <Tile name="guide/tut-splat-5-figure" href="/docs/tutorials/specimen-from-splats" title="A specimen plate from a splat capture">Standard views of a cluster fly at one scale, clean-up, a cropped head, calibration, callouts and scale bars.</Tile>
+  <Tile name="guide/tut-batch-4-contact-sheet" href="/docs/tutorials/batch-figures" title="Batch figures from a folder of data">Forty growth-curve figures from CSV files in one style, export over the control protocol and MCP, and a contact sheet for review.</Tile>
+  <Tile name="guide/tut-interactive-2-sliders" href="/docs/tutorials/interactive-explainer" title="An interactive epidemic model">The SIR model solved step by step, sliders for its parameters, and an animation of rising vaccination as a video and a web page.</Tile>
+</Gallery>
+
+## Requirements
+
+The tutorials assume Splinx and the Python package are installed (see [Install](/docs/get-started/install)) and
+that you have made [your first figure](/docs/get-started/first-figure). Each one names the guide pages worth
+reading first.

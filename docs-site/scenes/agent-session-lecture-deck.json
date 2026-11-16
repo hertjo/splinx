@@ -1,0 +1,270 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "start": [
+    30,
+    330
+  ],
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "document.open",
+      {
+        "path": "scenes/assets/acp-sample/sessions/lecture-deck/0/phase-separation-talk.splinx"
+      }
+    ],
+    [
+      "window.collapseDock",
+      {
+        "collapsed": true
+      }
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Make a 5-slide deck from abstract.txt (in this folder) for a 10-minute group meeting: title, question, approach, key result, conclusion. 16:9 slides, one idea per slide, no paragraphs."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 3.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/1/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Add a slide after Approach with the Flory–Huggins free energy of mixing as an equation, built up in three steps: the two entropy terms first, then the interaction term, then a one-line note on what chi means."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/2/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.setInput",
+        {
+          "text": "Check every slide for text under 18 pt and fix it."
+        }
+      ]
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 2.0
+    },
+    {
+      "run": [
+        "document.markSaved",
+        {}
+      ]
+    },
+    {
+      "run": [
+        "document.open",
+        {
+          "path": "scenes/assets/acp-sample/sessions/lecture-deck/3/phase-separation-talk.pdf",
+          "textAs": "outlines"
+        }
+      ]
+    },
+    {
+      "run": [
+        "artboard.rearrange",
+        {
+          "columns": 3,
+          "spacing": 24
+        }
+      ]
+    },
+    {
+      "run": [
+        "file.close",
+        {
+          "index": 0
+        }
+      ]
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitAll",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "wait": 1.2
+    },
+    {
+      "move": [
+        24,
+        110
+      ]
+    },
+    {
+      "wait": 0.6
+    }
+  ]
+}

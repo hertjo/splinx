@@ -1,0 +1,115 @@
+---
+title: "Building a deck"
+description: "Making a lecture deck from the template with sx.deck.new, adding text, figure and animation frames, writing slides in LaTeX, and building the PDF."
+---
+
+A deck starts as a folder written from the lecture template: the title slide, the header band, the fonts, the
+footer, the slide numbers and the palette are all in place, and your content goes into the frames of `main.tex`.
+You write the deck once from Python, add frames as the talk grows, edit the LaTeX directly whenever that is
+quicker, and build it into a PDF that the [Deck view](/docs/guide/decks/deck-view) opens.
+
+## Make a deck
+
+<Steps>
+<Step>
+Open the Script panel: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>.
+</Step>
+<Step>
+Write a script that calls `sx.deck.new` with the deck's folder, its title and its first slides, then
+`sx.deck.build`. Run it with <Click><Ui icon="dt-play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Open the result: <Click><Ui kind="menu">File</Ui><Ui>Open Deck…</Ui></Click> and pick the deck's `deck.json` or
+the PDF in its `build/` folder.
+</Step>
+</Steps>
+
+`sx.deck.new` writes a folder from the lecture template with your frames in `main.tex`; `sx.deck.build` compiles it
+with tectonic into `build/<slug>.pdf`. Figures drawn while the deck's palette is in use (`sx.deck.use`) take its
+colours.
+
+<PyExample file="decks-deck-view" title="A deck with one figure slide, built to PDF" alt="The title slide of the built deck: Diffusion on a lattice, A. Researcher, on the default dark palette" />
+
+The picture is the deck's first page. From a terminal the same steps are `python -m splinx deck new <folder>
+--title "…"` and `python -m splinx deck build <folder>`; every option below is also a command-line flag
+(`short_title` becomes `--short-title`).
+
+## What the template writes
+
+| File | What it holds |
+|---|---|
+| `main.tex` | the slides: one `frame` per slide, in order |
+| `preamble.tex` | the theme and its settings (`\splinxset{…}`) |
+| `beamerthemesplinx.sty` | the Beamer theme itself, copied so the deck builds without Splinx |
+| `palette.json` | the deck's colour roles ([Palettes and contrast](/docs/guide/decks/palettes-and-contrast)) |
+| `deck.json` | the build's settings: slug, title, which outputs to make |
+| `figs/` | figures and rendered animations; `figs/intro.py` is the sample animation |
+| `logos/` | the logos, SVG converted to PDF |
+| `Makefile`, `build.py` | the build, for `make` or `python build.py` inside the folder |
+
+## Template options
+
+`sx.deck.new` takes every option of the template as a keyword; `sx.deck.OPTIONS` lists them all with their
+defaults. The ones most decks set:
+
+| Option | Default | Sets |
+|---|---|---|
+| `title`, `subtitle`, `short_title` | "Untitled lecture" | the title slide and the footer |
+| `presenter`, `affiliation`, `event`, `date` | empty | the title slide, the footer and the thanks slide |
+| `logo`, `logo_mark`, `logo_position` | none, header-right | logo files (SVG, PDF, PNG, JPEG) and where they sit |
+| `palette`, `main_color`, `theme` | the default dark palette | the colours ([Palettes and contrast](/docs/guide/decks/palettes-and-contrast)) |
+| `aspect` | 16:9 | 16:9, 4:3, 16:10, 3:2 or 5:4 |
+| `fonts`, `font_size` | palatino, 10 | palatino, lmodern, sans, fira, system, or system fonts by name |
+| `style`, `cards`, `bullets` | band, bar, square | the frame title look, theorem cards, bullet shape |
+| `section_slides`, `toc`, `progress` | on, off, off | divider slides, a contents slide, a progress bar |
+| `closing`, `thanks`, `contact` | on, on, none | the closing figure and the thanks slide |
+| `bibliography` | off | a references slide from a `.bib` file |
+| `language` | en | en, de, fr, es, it: card names and hyphenation |
+| `handout`, `web` | on, on | which outputs the build makes ([Handouts and exports](/docs/guide/decks/handouts-and-exports)) |
+
+With `slides=[…]` the deck holds exactly those frames after the title slide; the sample animation, the closing
+figure and the thanks slide are then left out unless you ask for them. Writing into a folder that already has a
+`main.tex` needs `overwrite=True`.
+
+## Add frames
+
+A frame is one slide (or several pages, if it reveals its content in steps). Frames are appended to `main.tex`:
+
+| Call | Adds |
+|---|---|
+| `sx.deck.add_frame(deck, title, body=…)` | a frame of text; `body` is LaTeX, or a list of bullet points |
+| `sx.deck.add_frame(deck, title, figure="figs/plot.pdf")` | a frame with a figure, filling it or beside `body` |
+| `sx.deck.add_animation(deck, "anim.py", slide_title=…)` | renders an animation script into `figs/` and adds a frame that plays it, one click per `sx.slide` |
+| any of these with `section="…"` | a section divider slide first |
+
+The same specs go into `slides=[…]` of `sx.deck.new`: a title alone, or a dict with `title`, `body`, `figure`,
+`animation` and `section`.
+
+## Write slides in LaTeX
+
+Everything the calls above write is ordinary Beamer LaTeX, and `main.tex` is yours to edit. In the Deck view press
+<Kbd>E</Kbd> (or <Click><Ui icon="pencil">Edit this slide's source (E, or double-click)</Ui></Click>) to open the
+current frame's source beside the slide; save with <Kbd>⌘S</Kbd> and the deck rebuilds
+([Edit a slide](/docs/guide/decks/deck-view#edit-a-slide)). The theme adds environments for the lecture style:
+numbered cards (`theorem`, `lemma`, `proposition`, `corollary`, `definition`, `example`, written as
+`\begin{theorem}[name] … \end{theorem}`) and `remark`, `proof` and `idea`, in the look set by `cards`.
+
+The order of the slides is the order of the frames in `main.tex`; to move a slide, move its frame. A frame can live
+in a file of its own and be `\input` from `main.tex`; Edit then opens that file.
+
+## Build
+
+| Call | Builds |
+|---|---|
+| `sx.deck.build(deck)` | every output `deck.json` asks for, into `build/` |
+| `sx.deck.build(deck, only="pdf")` | the presentation PDF only, the quickest check |
+| <Click><Ui icon="rotate-cw">Rebuild the PDF</Ui></Click> in the Deck view | the PDF of the deck that is open |
+
+The build needs a LaTeX engine: tectonic, or latexmk with XeLaTeX. The handout and web outputs are described in
+[Handouts and exports](/docs/guide/decks/handouts-and-exports).
+
+## See also
+
+- [The deck view](/docs/guide/decks/deck-view) and [Presenting](/docs/guide/decks/presenting)
+- [`splinx.deck`](/docs/python/decks/deck), [deck generator](/docs/python/decks/deck-generator),
+  [frames](/docs/python/decks/deck-frames) and [build](/docs/python/decks/deck-builder)

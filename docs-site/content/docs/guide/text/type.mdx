@@ -45,10 +45,65 @@ To change rows, columns, gutter, inset or where the first baseline sits: <Click>
 </Step>
 </Steps>
 
+The **Area Type Options** dialog shows the selected frame's values: its **Width** and **Height** (the text reflows
+at its size), the number of **Rows** and **Columns** and the **Gutter** between them, the **Inset** between frame
+and text, and the **First Baseline**: where the first line sits, at the font's **ascent**, **capHeight**,
+**xHeight**, one **leading** below the top, or **fixed** at **First Baseline Min** below it.
+
 To switch an existing object between the two kinds: <Click><Ui kind="menu">Type</Ui><Ui>Convert To Area Type</Ui></Click>
 (framed by the text's current bounds) or <Click><Ui kind="menu">Type</Ui><Ui>Convert To Point Type</Ui></Click> (soft
 line wraps become line breaks). <Click><Ui kind="menu">Type</Ui><Ui>Fit Headline</Ui></Click> tracks the first line of
 area type so that it fills the frame's width.
+
+## Area and vertical type tools
+
+The Type tool makes point type and rectangular frames. The other type tools put text into a shape you already have,
+or set it in vertical lines. They share two buttons in the Type group of the tools: one holds
+<Ui kind="tool" icon="dt-type">Type Tool</Ui>, <Ui kind="tool" icon="dt-type-vertical">Vertical Type Tool</Ui> and
+<Ui kind="tool" icon="dt-touch-type">Touch Type Tool</Ui> (<Kbd>⇧T</Kbd>), the other
+<Ui kind="tool" icon="dt-type-area">Area Type Tool</Ui>, <Ui kind="tool" icon="dt-type-path">Type on a Path Tool</Ui>,
+<Ui kind="tool" icon="dt-type-vertical">Vertical Area Type Tool</Ui> and
+<Ui kind="tool" icon="dt-type-path">Vertical Type on a Path Tool</Ui>.
+
+<Steps>
+<Step>
+Draw the shape the text should fill, for instance an ellipse for a cell's label or a polygon for a sidebar.
+</Step>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-type-area">Area Type Tool</Ui></Click> and click the shape's outline:
+<Click><Ui kind="canvas">click the path</Ui></Click>. The shape becomes the text's frame, its fill and stroke are
+dropped, and a caret waits at the top.
+</Step>
+<Step>
+Type the text. Lines break at the shape's edges at every height, so text in a circle is narrow at the top and
+bottom and wide in the middle.
+</Step>
+</Steps>
+
+The vertical tools work like their horizontal counterparts but set the characters in columns from top to bottom,
+the columns running from right to left, as East Asian scripts are often set. A click with
+<Ui kind="tool" icon="dt-type-vertical">Vertical Type Tool</Ui> places a vertical column; a drag makes a frame.
+<Click><Ui kind="menu">Type</Ui><Ui>Type Orientation</Ui></Click> turns existing text between horizontal and
+vertical.
+
+<Planned>
+The Touch Type Tool, for moving, scaling and rotating single characters of a text, is in the toolbar but does not
+act on text yet. Until it does, select the characters with the Type tool and set their baseline shift, scale and
+rotation in the Character panel.
+</Planned>
+
+### Keys while typing
+
+| Key | Does |
+|---|---|
+| <Kbd>←</Kbd> <Kbd>→</Kbd> | move the caret by a character; with <Kbd>⌥</Kbd>, by a word |
+| <Kbd>↑</Kbd> <Kbd>↓</Kbd> | move the caret to the line above or below |
+| <Kbd>Home</Kbd> <Kbd>End</Kbd> | go to the start or end of the line; with <Kbd>⌘</Kbd>, of the whole text |
+| <Kbd>⇧</Kbd> with any of these | select as the caret moves |
+| double-click, triple-click | select a word, a paragraph |
+| <Kbd>Esc</Kbd> | stop editing; the text object stays selected |
+
+What you type in one go is one step of **Undo**.
 
 ## Put type on a path
 
@@ -68,6 +123,10 @@ To change how the letters sit on the curve: <Click><Ui kind="menu">Type</Ui><Ui>
 sets where along the path the text starts and flips it to the other side.
 </Step>
 </Steps>
+
+**Type on a Path Options** has three fields: the **Effect** (rainbow, the default, or skew, 3D ribbon, stair step,
+gravity), **Start**, where along the path the text begins as a fraction of its length (0 to 1), and **Flip**, which
+puts the text on the other side of the path, running the other way.
 
 ## Set font, size, leading and tracking
 
@@ -93,6 +152,38 @@ labels set in capitals. More character settings (baseline shift, horizontal and 
 underline, strikethrough, all caps) are in the Character panel:
 <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="type">Character</Ui></Click>.
 
+### The Character panel
+
+The Character panel sets everything about the selected characters in one place: select a text object to change all
+of it, or select some characters with the Type tool to change only those.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="type">Character</Ui></Click>.
+</Step>
+<Step>
+Choose the font family (the list shows each name in its own face, with the selected text as a sample) and the
+style below it.
+</Step>
+<Step>
+Set the values in the grid. Each field has a list of common values beside it, and the arrow keys step it:
+- **Font Size** and **Leading**, the distance from one baseline to the next (**Auto** is 120 % of the size).
+- **Kerning (0 = Auto)**, the space between the two characters at the cursor, in thousandths of an em; 0 uses the
+  font's own kerning. **Tracking** adds the same space between every pair of selected characters.
+- **Vertical Scale %** and **Horizontal Scale %** stretch the glyphs; **Baseline Shift** raises or lowers the
+  characters, for a unit's exponent set by hand; **Character Rotation** turns each glyph on its own.
+</Step>
+<Step>
+Click the buttons in the bottom row: **All Caps**, **Small Caps**, **Superscript**, **Subscript**, **Underline**
+and **Strikethrough** ([Capitals, superscripts and subscripts](/docs/guide/text/opentype-and-glyphs#capitals-superscripts-and-subscripts)).
+</Step>
+</Steps>
+
+**Hide Options** in the panel menu keeps only the font, size, leading, kerning and tracking. The menu also switches
+the six styles of the bottom row, **Refresh Font List** picks up fonts installed since the app started, and
+**Reset Panel** puts tracking, leading, kerning, baseline shift, scales, rotation and the styles back to their
+defaults.
+
 The task bar under a selected text object offers **Label Size** (the document's label size, so every label in a
 figure matches) and **Create Outlines**, which turns the text into shapes (<Kbd>⇧⌘O</Kbd>, also
 <Click><Ui kind="menu">Type</Ui><Ui>Create Outlines</Ui></Click>). Outlines no longer need the font, but can no
@@ -104,25 +195,46 @@ longer be edited as text.
 (`mode="onPath"`) or a frame (`mode="area"`). Scripts that only need words drawn as outlines, for example in an
 animation, can use `sx.text` instead, which lays the text out with the same engine and returns glyph shapes.
 
-## Thread text between frames
+## Threading and text wrap
 
-A long caption or a two-column note can flow from one frame into the next.
+Text that flows from one frame into the next, and area type that breaks around a picture placed over it, are
+described in [Threading and text wrap](/docs/guide/text/text-flow).
 
-<Steps>
-<Step>
-Make the frames: area type for the first, and further area type or closed paths for the rest.
-</Step>
-<Step>
-Select them all in reading order (the stacking order decides the sequence): <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click each frame</Ui></Click>
-</Step>
-<Step>
-Thread them: <Click><Ui kind="menu">Type</Ui><Ui>Threaded Text</Ui><Ui>Create</Ui></Click>. Closed paths become frames, and the text flows on when the first frame is full.
-</Step>
-</Steps>
+## Special characters, placeholder text and hidden characters
 
-**Release Selection** takes the selected frames out of a thread and lets the story flow through the others;
-**Remove Threading** breaks the thread and leaves each frame with the text it shows. The lines between threaded
-frames can be hidden with <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads</Ui></Click> (<Kbd>⇧⌘Y</Kbd>).
+A few characters are hard to type on most keyboards, and a layout is often built before its final words exist. The
+Type menu helps with both.
+
+- <Click><Ui kind="menu">Type</Ui><Ui>Insert Special Character</Ui></Click> adds a bullet, the copyright,
+  registered and trademark signs, the paragraph and section signs, an ellipsis, an em or en dash, a discretionary
+  or non-breaking hyphen, or typographic quotation marks.
+- <Click><Ui kind="menu">Type</Ui><Ui>Insert Whitespace Character</Ui></Click> adds a space of a fixed width: an em
+  space (the width of the type size), an en space (half of it), a third, quarter or sixth space, a thin or hair
+  space, a figure space (as wide as a digit, to line up numbers), a punctuation space (as wide as a full stop) or a
+  non-breaking space, which keeps a number and its unit, such as $5\,\text{mm}$, on one line.
+- <Click><Ui kind="menu">Type</Ui><Ui>Insert Break Character</Ui></Click> adds a <Ui>Tab</Ui> or a
+  <Ui>Forced Line Break</Ui>: a new line within the same paragraph, so the paragraph's spacing and indents are not
+  applied again.
+
+These menu items add the character at the end of each selected text object. To put a character in the middle of a
+word, click there with the Type Tool and use the Glyphs panel instead
+([Insert a character with the Glyphs panel](/docs/guide/text/opentype-and-glyphs#insert-a-character-with-the-glyphs-panel)).
+
+<Click><Ui kind="menu">Type</Ui><Ui>Fill with Placeholder Text</Ui></Click> replaces the text of the selected text
+objects with placeholder Latin: area type is filled up to its frame, point type gets one sentence. It shows how a
+caption or a text column will look before the real text is written.
+
+<Click><Ui kind="menu">Type</Ui><Ui>Show Hidden Characters</Ui></Click> (<Kbd>⌥⌘I</Kbd>) marks what is normally
+invisible: a dot for each space, ¶ at the end of each paragraph and # at the end of the story. Use it to find double
+spaces or a stray empty paragraph. Choose the item again (now **Hide Hidden Characters**) to turn the marks off.
+
+## Vertical type
+
+East Asian text and narrow labels along a vertical axis can be set top to bottom.
+<Click><Ui kind="menu">Type</Ui><Ui>Type Orientation</Ui><Ui>Vertical</Ui></Click> turns the selected text objects
+to vertical writing: characters stack from top to bottom and lines run from right to left, with the font's vertical
+glyph forms where it has them. <Ui>Horizontal</Ui> turns them back. To rotate an ordinary horizontal label by
+$90^\circ$ instead, for example an axis title, rotate the text object ([Transforming](/docs/guide/arranging/transforming)).
 
 ## Background
 

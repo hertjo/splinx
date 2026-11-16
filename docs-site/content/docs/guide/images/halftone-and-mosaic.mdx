@@ -1,0 +1,56 @@
+---
+title: "Halftone and mosaic"
+description: "Render tones as vector dots or lines with Vector Halftone, in one ink or as four CMYK screens, and turn an image into a grid of coloured tiles with Object Mosaic."
+---
+
+Some figures need the tones of an image or a gradient as separate vector shapes rather than as pixels or smooth
+fills: a shaded region that should print in one ink, an engraved or printed look for a diagram, a pixelated
+overview of a micrograph that stays editable. Vector Halftone renders tones as dots or lines whose size follows the
+tone; Object Mosaic averages an image into tiles. Both work on the selection and produce ordinary groups of paths.
+
+## Vector halftone
+
+A halftone renders tones as dots of varying size, as a printing press does. In a figure it gives a printed,
+engraved look to a shaded region, or turns a gradient or a photograph into pure vector shapes that print in one ink.
+
+<Steps>
+<Step>
+Select the art or the image and choose <Click><Ui kind="menu">Object</Ui><Ui>Vector Halftone…</Ui></Click>.
+</Step>
+<Step>
+Choose the dot <Ui kind="option">Shape</Ui> (**Circle**, **Ellipse**, **Square**, **Diamond** or **Line**), the
+<Ui kind="field">Frequency</Ui> in lines per inch (fewer means larger dots) and the screen <Ui kind="field">Angle</Ui>.
+</Step>
+<Step>
+Under <Ui kind="option">Screens</Ui>, **Mono** draws one screen in the <Ui kind="option">Color</Ui> you choose;
+**CMYK** draws four, in cyan, magenta, yellow and black, each at its own angle (cyan and magenta 30° either
+side of black, yellow 45° from it), whose overlaps mix the colours.
+</Step>
+<Step>
+<Ui kind="option">Invert</Ui> puts dots in the light tones instead of the dark ones, <Ui kind="option">Clip to Art</Ui>
+clips the dots to the art's outline, and <Ui kind="option">Keep Original</Ui> keeps the art under the dots. Watch
+the canvas preview and click <Ui>OK</Ui>.
+</Step>
+</Steps>
+
+The result is a group of one path per screen. A dot's area follows the tone: in a cell of side $a$ the dot covers
+the fraction $t$ of the cell that the tone darkens, so a round dot has the radius $r = a\sqrt{t/\pi}$.
+
+<PyExample file="images-vector-halftone" title="A radial gradient as round dots, as lines and as CMYK screens" alt="Three discs: dark-centred dots that shrink outwards, horizontal lines that thin outwards, and overlapping cyan, magenta, yellow and black dot screens" />
+
+## Object mosaic
+
+An object mosaic turns an image into a grid of coloured rectangles, each the average colour of its tile: a pixelated
+overview of a micrograph, or a heat-map-like rendering of a photograph that stays fully vector.
+
+Select a placed or embedded image and choose <Click><Ui kind="menu">Object</Ui><Ui>Create Object Mosaic…</Ui></Click>
+(the item is available only while an image is selected). The dialog asks for the number of tiles, **Columns** and
+**Rows** (the mosaic keeps the image's size); the gaps between tiles, **Spacing X** and **Spacing Y**; **Gray**, for grey tiles; and **Delete Raster**, which removes the image once
+the mosaic is made. The result is a group of rectangles that can be recoloured, selected by colour or traced
+further like any other art.
+
+## See also
+
+- [Image trace](/docs/guide/images/image-trace), which turns an image into regions with fitted outlines.
+- [Gradients](/docs/guide/colour-and-look/gradients), the usual source of a halftone's tones.
+- [Print](/docs/guide/files-and-export/print) for separations, where CMYK screens print on their own plates.

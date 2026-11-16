@@ -37,6 +37,52 @@ it: a click selects everything in it.
 New objects go into the current layer, the one last clicked. <Ui icon="search">Locate Object</Ui> scrolls the panel to
 the selected object's row; <Ui kind="field">Search All</Ui> filters the rows by name.
 
+### Layer Options and Layers Panel Options
+
+**Layer Options** opens when you double-click a layer's row (away from its name), choose **Options for
+Selection…** in the panel menu, or create a layer with **New Layer…** or <Kbd>⌥</Kbd>-click on
+<Ui icon="file-plus">Create New Layer</Ui>:
+
+- <Ui kind="field">Name:</Ui> and <Ui kind="option">Color:</Ui>, the colour the layer's selection outlines and
+  handles are drawn in (a named preset such as Light Blue, or any colour).
+- <Ui kind="option">Template</Ui>: a locked, dimmed, non-printing layer for tracing over a scan or a sketch.
+- <Ui kind="option">Show</Ui>, <Ui kind="option">Lock</Ui> and <Ui kind="option">Print</Ui>: a layer with Print off
+  is shown but left out of printing and export, for notes to yourself.
+- <Ui kind="option">Preview</Ui>: off, the layer is drawn as outlines only, which keeps a heavy layer fast.
+- <Ui kind="option">Dim Images to:</Ui> a percentage, so that placed images on the layer fade behind the art.
+
+For an object or group row the dialog has only Name, Show and Lock.
+
+**Panel Options…** in the panel menu changes how the panel looks: <Ui kind="option">Show Layers Only</Ui> hides the
+rows of groups and objects, <Ui kind="option">Row Size:</Ui> is Small, Medium, Large or Other (a height in points,
+12 to 100), and <Ui kind="option">Thumbnails:</Ui> chooses whether **Layers**, **Group** and **Object** rows show a
+small picture of their content.
+
+### The Layers panel menu
+
+The panel menu <Ui icon="menu">Panel menu</Ui> works on the highlighted rows (or the current layer when none is
+highlighted). Besides **New Layer…**, **New Sublayer…**, **Delete Selection**, **Options for Selection…**,
+**Make/Release Clipping Mask**, **Locate Object**, **Template** and **Panel Options…**, it has:
+
+- **Duplicate Selection**: copies the rows, each just above its original; a copied layer is named `… copy`.
+- **Enter Isolation Mode** (**Exit Isolation Mode** while isolated): edit one layer or group with everything else
+  dimmed and locked.
+- **Merge Selected**: moves the contents of two or more highlighted layers into the one highlighted last, keeping
+  the stacking order, and removes the emptied layers.
+- **Flatten Artwork**: moves the art of every visible layer into one. Hidden layers are deleted with their art;
+  template layers stay.
+- **Collect in New Layer**: moves the highlighted rows, or the selected objects, into a new layer of their own.
+- **Release to Layers (Sequence)**: puts each object of a layer or group on a sublayer of its own, in stacking
+  order. **Release to Layers (Build)** does the same, but each sublayer also holds copies of the objects below it,
+  so the layers add up step by step: the frames of a build-up animation, or the steps of a slide that reveals a
+  diagram part by part.
+- **Reverse Order**: reverses the stacking order of the highlighted rows.
+- **Hide Others**, **Outline Others** and **Lock Others** act on every layer except the highlighted ones; once all the
+  others are hidden, outlined or locked, the same entries read **Show All Layers**, **Preview All Layers** and
+  **Unlock All Layers**.
+- **Paste Remembers Layers**: on, pasted objects go back into the layers they were copied from (a layer of that
+  name is made if it is missing); off, they go into the current layer.
+
 ## Groups and stacking order
 
 <Click><Ui kind="menu">Object</Ui><Ui>Group</Ui></Click> (<Kbd>⌘G</Kbd>) and <Ui>Ungroup</Ui> (<Kbd>⇧⌘G</Kbd>); with two
@@ -51,9 +97,19 @@ order they were drawn; change it with <Click><Ui kind="menu">Object</Ui><Ui>Arra
 | Send to Back | <Kbd>⇧⌘[</Kbd> |
 | Send to Current Layer | |
 
+**Send to Current Layer** moves the selected objects to the top of the current layer (the one last clicked in the
+Layers panel), which is quicker than dragging their rows when the layers are far apart in the panel.
+
 <Click><Ui kind="menu">Object</Ui><Ui>Lock</Ui><Ui>Selection</Ui></Click> (<Kbd>⌘2</Kbd>) and
 <Click><Ui kind="menu">Object</Ui><Ui>Hide</Ui><Ui>Selection</Ui></Click> (<Kbd>⌘3</Kbd>) work on single objects;
-<Ui>Unlock All</Ui> (<Kbd>⌥⌘2</Kbd>) and <Ui>Show All</Ui> (<Kbd>⌥⌘3</Kbd>) undo them. A layer made a **template** (in
+<Ui>Unlock All</Ui> (<Kbd>⌥⌘2</Kbd>) and <Ui>Show All</Ui> (<Kbd>⌥⌘3</Kbd>) undo them. The Lock and Hide submenus have two more
+items each, for getting things out of the way while you work on one part of a figure:
+
+- <Click><Ui kind="menu">Object</Ui><Ui>Lock</Ui><Ui>All Artwork Above</Ui></Click> locks the objects in the same
+  layer that lie above the selection and overlap it, so a covered object can be clicked;
+  <Click><Ui kind="menu">Object</Ui><Ui>Hide</Ui><Ui>All Artwork Above</Ui></Click> hides them instead.
+- <Click><Ui kind="menu">Object</Ui><Ui>Lock</Ui><Ui>Other Layers</Ui></Click> locks every layer that holds none of
+  the selected objects; <Click><Ui kind="menu">Object</Ui><Ui>Hide</Ui><Ui>Other Layers</Ui></Click> hides them. A layer made a **template** (in
 its Layer Options) is locked, dimmed, and left out of printing and export: the place for a reference image you trace.
 
 ## Clipping masks

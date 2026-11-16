@@ -1,0 +1,128 @@
+---
+title: "Easing"
+description: "How a change speeds up and slows down: the Timeline's ease presets and custom curves, the named eases of animation scripts, and how an ease turns elapsed time into progress."
+---
+
+An **ease** decides how a change is spread over its time: whether a dot leaves slowly and arrives slowly, starts at
+full speed, overshoots its target and settles, or jumps at the last moment. The same move with a different ease
+reads very differently, from mechanical (linear) to natural (smooth) to playful (overshoot). Timeline keys and
+script animations both take an ease; this page lists them and shows how they are computed.
+
+## Ease a Timeline key
+
+<Steps>
+<Step>
+Select a key: <Click><Ui kind="canvas">click its diamond</Ui></Click>.
+</Step>
+<Step>
+Open its ease: <Click><Ui kind="button">Ease ▾</Ui></Click>. The graph shows time across and value up.
+</Step>
+<Step>
+Pick a preset (<Click><Ui kind="option">Overshoot</Ui></Click>; Linear, Smooth, Ease in, Ease out, Overshoot,
+Anticipate, Hold), or drag the two handles to make your own curve.
+</Step>
+</Steps>
+
+<Clip name="guide-animation-timeline-ease" caption="The first key's ease set to Overshoot and its handle dragged, then played." />
+
+An ease shapes the stretch that **follows** its key. Hold keeps the value until the next key and then jumps, which
+suits labels and slide-like changes. Custom curves are stored as `cubic-bezier(x1, y1, x2, y2)`.
+
+<PyExample file="animation-timeline-eases" title="The same move with five eases" />
+
+## Eases in scripts
+
+Every `sx.play(…)` takes `ease=`, a name or a function of the progress $u \in [0, 1]$; the default is `"smooth"`.
+A single transition can carry its own, `sx.FadeIn(obj, ease="out")`, and a value animates with
+`t.to(2.0, ease="linear")`. `sx.ease(name)` returns the function itself, and `sx.EASINGS` lists every name.
+
+| Name | Motion |
+|---|---|
+| `linear` | even speed |
+| `smooth` | slow at both ends, with no jerk at the start or end |
+| `in`, `out`, `in_out` | slow start; slow end; slow start and end |
+| `back`, `elastic` | past the end and back; springs past it a few times |
+| `there_and_back`, `there_and_back_with_pause` | out and back again, for a highlight that comes and goes |
+| `rush_into`, `rush_from`, `slow_into` | arrives at full speed; leaves at full speed; creeps the last bit |
+| `running_start`, `not_quite_there`, `lingering` | backs up first; stops at 70 %; arrives at 80 % of the time and waits |
+| `wiggle`, `exponential_decay`, `double_smooth` | back and forth; jumps then settles; two eased halves |
+| `in_sine` … `in_out_bounce` | the families sine, quad, cubic, quart, quint, expo, circ, back, elastic and bounce, each as `in_`, `out_` and `in_out_` |
+
+Open the Script panel (<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>),
+run the example below with <Click><Ui icon="dt-play">Run</Ui></Click>, and change the names to compare others.
+
+<PyExample file="animation-easing" title="Eight script eases as curves" alt="Eight small graphs of progress against time: smooth, in, out and back on the first row, elastic, out_bounce, there_and_back and running_start on the second; back, elastic and running_start leave the grey box from 0 to 1" />
+
+Script `smooth` is the quintic $6u^5 - 15u^4 + 10u^3$, which also starts and ends with zero acceleration; the
+Timeline's Smooth is the cubic $3x^2 - 2x^3$ described below. The difference is visible only side by side.
+
+## Background
+
+<Background>
+
+An ease is a function from the share of the time that has passed to the share of the way the value has gone. This
+section shows how the Timeline's eases are defined as cubic Bézier curves and how a custom curve is evaluated at a
+given time.
+
+### Easing as a cubic Bézier curve in time
+
+Between keys $i$ and $i+1$, the share of the time that has passed is $x = (t - t_i)/(t_{i+1} - t_i)$, clamped to
+$[0, 1]$. An **ease** maps it to the share of the way the value has gone, $y = e(x)$, and the value is
+
+$$
+v(t) = v_i + (v_{i+1} - v_i)\, e(x).
+$$
+
+Linear is $e(x) = x$. The built-in eases are cubic polynomials: **Smooth** is $3x^2 - 2x^3$ (slow at both ends),
+**Ease in** $x^3$, **Ease out** $1 - (1 - x)^3$, and **Hold** is $0$ until $x = 1$. A custom ease is a cubic Bézier
+curve from $(0, 0)$ to $(1, 1)$ with two handles $\mathbf{P}_1 = (x_1, y_1)$ and $\mathbf{P}_2 = (x_2, y_2)$, the curve
+CSS writes as `cubic-bezier(x1, y1, x2, y2)`:
+
+$$
+\mathbf{B}(s) = 3(1 - s)^2 s\, \mathbf{P}_1 + 3(1 - s)\, s^2\, \mathbf{P}_2 + s^3\, (1, 1), \qquad s \in [0, 1].
+$$
+
+<Figure file="bg-easing-curves" caption="Each ease as the share of the way against the share of the time; the dashed diagonal is Linear. The two Bézier eases on the right leave the range from 0 to 1: Overshoot passes the target before settling, Anticipate first moves back." />
+
+The built-in eases are themselves such curves. With the handles at $x_1 = \tfrac13$ and $x_2 = \tfrac23$ the
+horizontal coordinate collapses to $B_x(s) = s$, and the vertical one becomes a plain cubic: handles at heights
+$0$ and $1$ give $3s^2 - 2s^3$ (Smooth), $0$ and $0$ give $s^3$ (Ease in), $1$ and $1$ give $1 - (1 - s)^3$ (Ease out).
+That is why the ease graph can show a preset as two handles, and dragging one turns it into a custom curve that
+starts out exactly like the preset.
+
+For any other curve the parameter $s$ is not the time. Equal steps of $s$ land at unequal times, so evaluating the
+ease at a time $x$ first solves $B_x(s) = x$, by Newton's method started at $s_0 = x$:
+
+$$
+s_{k+1} = s_k - \frac{B_x(s_k) - x}{B_x'(s_k)}, \qquad
+B_x'(s) = 3x_1 (1 - s)^2 + 6 (x_2 - x_1)\, s (1 - s) + 3 (1 - x_2)\, s^2 .
+$$
+
+It stops once $\lvert B_x(s_k) - x \rvert < 10^{-7}$, usually after two or three steps, and returns $y = B_y(s_k)$.
+If the slope falls below $10^{-6}$, where a tangent would shoot far off, or eight steps do not suffice, 40 steps of
+bisection on $[0, 1]$ finish the job instead.
+
+<Figure file="bg-bezier-newton" caption="A custom ease with handles at (0.75, -0.35) and (0.25, 1.35). Left: the curve and its handles; the orange points are equal steps of its parameter, and their ticks on the time axis bunch up in the middle. Right, magnified: solving for the parameter at time 0.42. Each tangent from the curve to the target gives the next guess, and the third guess is already exact to the width of a line." />
+
+When a custom curve is read in, $x_1$ and $x_2$ are clamped to $[0, 1]$. That keeps $B_x$ increasing, so every time
+has exactly one parameter and Newton's method has one root to find; a handle further out would let the curve run
+backwards in time. $y_1$ and $y_2$ are left free, which is how **Overshoot**, `cubic-bezier(0.34, 1.56, 0.64, 1)`,
+goes past the target before settling and **Anticipate**, `cubic-bezier(0.36, 0, 0.66, -0.56)`, backs up before it
+starts.
+
+### Trade-offs
+
+- **One ease per stretch.** An ease shapes progress between two values; it cannot make a value wander away and
+  come back within one stretch. A bounce or a wiggle needs extra keys.
+- **Clamped handles.** Keeping $x_1, x_2 \in [0, 1]$ rules out curves that loop back in time, which could not be
+  played anyway; overshoot is still possible through $y_1$ and $y_2$.
+- **Names, not curves, in scripts.** Script eases are plain functions, so any Python function of $u$ works, but
+  they are not stored as curves and cannot be edited with handles in the app.
+
+</Background>
+
+## See also
+
+- [Timeline and keyframes](/docs/guide/animation/timeline) and [Animation from scripts](/docs/guide/animation/scripted-animation)
+- [Animation commands](/docs/reference/commands/anim): `anim.setEase`, `anim.valueAt`
+- Python: [Timeline](/docs/python/animation/anim-timeline) (`ease`, `EASINGS`, `play`)

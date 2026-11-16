@@ -622,7 +622,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTUxNDAyMjNaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNTE0MDIyM1opPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTVUMTQ6MDI6MjMrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE1VDE0OjAyOjIzKzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+K2R3M05iQmZpTkw1ZkhTYXVtV0VuUT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPitkdzNOYkJmaU5MNWZIU2F1bVdFblE9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoK2R3M05iQmZpTkw1ZkhTYXVtV0VuUT09KSgrZHczTmJCZmlOTDVmSFNhdW1XRW5RPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTYxOTIyMDVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNjE5MjIwNVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTZUMTk6MjI6MDUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE2VDE5OjIyOjA1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+S3pNUEYwd0Nwa2YrckFNcWZtWGhIUT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPkt6TVBGMHdDcGtmK3JBTXFmbVhoSFE9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoS3pNUEYwd0Nwa2YrckFNcWZtWGhIUT09KShLek1QRjB3Q3BrZityQU1xZm1YaEhRPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -5924,7 +5924,7 @@
     "height": 55.7509,
     "width": 194.214,
     "x": 63.5538,
-    "y": 108.5345
+    "y": 75.9836
    },
    "id": 2
   }
@@ -5942,7 +5942,7 @@
     "height": 65.3211,
     "width": 129.9293,
     "x": 93.9866,
-    "y": 102.6238
+    "y": 72.7311
    },
    "color": "#3b5bdb",
    "id": 2,
@@ -5967,7 +5967,7 @@
     "height": 55.7509,
     "width": 194.214,
     "x": 63.5538,
-    "y": 108.5345
+    "y": 75.9836
    },
    "color": "#000000",
    "id": 2,
@@ -6298,6 +6298,32 @@
     }
    ],
    "write": true
+  }
+ },
+ "file.importTikz": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "bounds": [
+    61.0624,
+    38.6505,
+    137.8751,
+    82.699
+   ],
+   "height": 82.699,
+   "id": 11,
+   "ids": [
+    11
+   ],
+   "labels": {
+    "equations": 3,
+    "outlines": 0,
+    "text": 0
+   },
+   "name": "TikZ figure",
+   "paths": 9,
+   "warnings": [],
+   "width": 137.8751
   }
  },
  "file.info": {
@@ -13997,7 +14023,7 @@
     404
    ],
    "image": true,
-   "ms": 4,
+   "ms": 5,
    "name": "Gaussian Splats spiral.ply",
    "splats": 400,
    "vector": 400,
@@ -15827,6 +15853,78 @@
       "roughness": 30
      }
     }
+   ]
+  }
+ },
+ "tikz.examples": {
+  "ok": true,
+  "picture": false,
+  "result": [
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{blockfill}{HTML}{EEF1FB}\\definecolor{blockline}{HTML}{C9CCDA}\n\\definecolor{attnfill}{HTML}{E4E7FF}\\definecolor{attnline}{HTML}{7C8CFF}\n\\definecolor{normfill}{HTML}{F5F5FA}\\definecolor{normline}{HTML}{6B6F86}\n\\definecolor{fffill}{HTML}{FDF0E7}\\definecolor{ffline}{HTML}{E8590C}\n\\definecolor{embfill}{HTML}{E6F4FD}\\definecolor{embline}{HTML}{1EAAF3}\n\\begin{tikzpicture}[font=\\sffamily\\small, color=ink, >={Stealth[length=5pt]},\n  layer/.style={draw, rounded corners=3pt, line width=0.8pt, minimum width=41mm, text=ink},\n  attn/.style={layer, draw=attnline, fill=attnfill, minimum height=7.5mm},\n  norm/.style={layer, draw=normline, fill=normfill, minimum height=5mm},\n  ff/.style={layer, draw=ffline, fill=fffill, minimum height=7mm},\n  emb/.style={layer, draw=embline, fill=embfill, minimum height=6mm},\n  block/.style={draw=blockline, fill=blockfill, rounded corners=8pt, line width=0.8pt},\n  flow/.style={->, line width=0.7pt},\n  sum/.style={circle, draw, fill=white, line width=0.7pt, inner sep=0pt, minimum size=4.2mm},\n  pe/.style={circle, draw, fill=white, line width=0.7pt, minimum size=5.6mm}]\n  \\def\\dx{6.6}\n  % The two stacks, behind everything.\n  \\draw[block] (-2.6,3.2) rectangle (2.6,7.3);\n  \\draw[block] (\\dx-2.6,1.2) rectangle (\\dx+2.6,7.3);\n  \\node at (-3.1,5.25) {$N\\times$};\n  \\node at (\\dx+3.1,4.25) {$N\\times$};\n  % Encoder.\n  \\node[emb]  (ein)  at (0,-0.4) {Input Embedding};\n  \\node[below=1mm] at (ein.south) {Inputs};\n  \\node[sum]  (esum) at (0,0.6) {};\n  \\draw (esum.north) -- (esum.south) (esum.west) -- (esum.east);\n  \\node[pe]   (epe)  at (-1.0,0.6) {};\n  \\draw[shift={(epe.center)}, line width=0.6pt] plot[domain=-0.18:0.18, samples=30, smooth] (\\x, {0.09*sin(\\x*17.45 r)});\n  \\node[anchor=east] at (-1.4,0.78) {Positional};\n  \\node[anchor=east] at (-1.4,0.42) {Encoding};\n  \\node[attn] (emha) at (0,4.1)  {Multi-Head Attention};\n  \\node[norm] (en1)  at (0,4.85) {Add \\& Norm};\n  \\node[ff]   (eff)  at (0,5.85) {Feed Forward};\n  \\node[norm] (en2)  at (0,6.75) {Add \\& Norm};\n  \\draw[flow] (ein.north) -- (esum.south);\n  \\draw[flow] (epe.east) -- (esum.west);\n  \\draw[line width=0.7pt] (esum.north) -- (0,3.4);\n  \\draw[flow] (0,3.4) -- (emha.south);\n  \\draw[flow] (0,3.4) -| ([xshift=-9mm]emha.south);\n  \\draw[flow] (0,3.4) -| ([xshift=9mm]emha.south);\n  \\draw[flow] (0,3.4) -- (-2.3,3.4) |- (en1.west);\n  \\draw[flow] (emha.north) -- (en1.south);\n  \\draw[line width=0.7pt] (en1.north) -- (0,5.3);\n  \\draw[flow] (0,5.3) -- (eff.south);\n  \\draw[flow] (0,5.3) -- (-2.3,5.3) |- (en2.west);\n  \\draw[flow] (eff.north) -- (en2.south);\n  % Decoder.\n  \\node[emb]  (din)  at (\\dx,-0.4) {Output Embedding};\n  \\node[below=1mm] at (din.south) {Outputs (shifted right)};\n  \\node[sum]  (dsum) at (\\dx,0.6) {};\n  \\draw (dsum.north) -- (dsum.south) (dsum.west) -- (dsum.east);\n  \\node[pe]   (dpe)  at (\\dx+1.0,0.6) {};\n  \\draw[shift={(dpe.center)}, line width=0.6pt] plot[domain=-0.18:0.18, samples=30, smooth] (\\x, {0.09*sin(\\x*17.45 r)});\n  \\node[anchor=west] at (\\dx+1.4,0.78) {Positional};\n  \\node[anchor=west] at (\\dx+1.4,0.42) {Encoding};\n  \\node[attn] (dmm)  at (\\dx,2.0)  {Masked Multi-Head Attention};\n  \\node[norm] (dn1)  at (\\dx,2.8)  {Add \\& Norm};\n  \\node[attn] (dmha) at (\\dx,4.1)  {Multi-Head Attention};\n  \\node[norm] (dn2)  at (\\dx,4.85) {Add \\& Norm};\n  \\node[ff]   (dff)  at (\\dx,5.85) {Feed Forward};\n  \\node[norm] (dn3)  at (\\dx,6.75) {Add \\& Norm};\n  \\node[emb]  (lin)  at (\\dx,7.95) {Linear};\n  \\node[attn, minimum height=6mm] (soft) at (\\dx,8.85) {Softmax};\n  \\node (prob) at (\\dx,9.75) {Output Probabilities};\n  \\draw[flow] (din.north) -- (dsum.south);\n  \\draw[flow] (dpe.west) -- (dsum.east);\n  \\draw[line width=0.7pt] (dsum.north) -- (\\dx,1.4);\n  \\draw[flow] (\\dx,1.4) -- (dmm.south);\n  \\draw[flow] (\\dx,1.4) -| ([xshift=-9mm]dmm.south);\n  \\draw[flow] (\\dx,1.4) -| ([xshift=9mm]dmm.south);\n  \\draw[flow] (\\dx,1.4) -- (\\dx+2.3,1.4) |- (dn1.east);\n  \\draw[flow] (dmm.north) -- (dn1.south);\n  \\draw[line width=0.7pt] (dn1.north) -- (\\dx,3.3);\n  \\draw[flow] (\\dx,3.3) -| ([xshift=9mm]dmha.south);\n  \\draw[flow] (\\dx,3.3) -- (\\dx+2.3,3.3) |- (dn2.east);\n  \\draw[flow] (dmha.north) -- (dn2.south);\n  \\draw[line width=0.7pt] (dn2.north) -- (\\dx,5.3);\n  \\draw[flow] (\\dx,5.3) -- (dff.south);\n  \\draw[flow] (\\dx,5.3) -- (\\dx+2.3,5.3) |- (dn3.east);\n  \\draw[flow] (dff.north) -- (dn3.south);\n  \\draw[flow] (dn3.north) -- (lin.south);\n  \\draw[flow] (lin.north) -- (soft.south);\n  \\draw[flow] (soft.north) -- (prob.south);\n  % The encoder's output feeds two of the decoder's attention inputs.\n  \\draw[line width=0.7pt] (en2.north) -- (0,7.65) -| (3.3,3.55);\n  \\draw[flow] (3.3,3.55) -| ([xshift=-9mm]dmha.south);\n  \\draw[flow] ([xshift=-9mm]dmha.south |- 0,3.55) -| (dmha.south);\n\\end{tikzpicture}",
+    "id": "transformer",
+    "label": "Transformer (encoder–decoder)"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{tikzpicture}[>=Stealth, color=ink, font=\\small]\n  \\draw[step=0.5, line width=0.3pt, draw=accentfill] (-2.2,-1.2) grid (2.2,2.2);\n  \\draw[->, thick] (-2.4,0) -- (2.6,0) node[right] {$x$};\n  \\draw[->, thick] (0,-1.4) -- (0,2.6) node[above] {$y$};\n  \\foreach \\t in {-2,-1,1,2} \\draw (\\t,2pt) -- (\\t,-2pt) node[below] {$\\t$};\n  \\foreach \\t in {-1,1,2} \\draw (2pt,\\t) -- (-2pt,\\t) node[left] {$\\t$};\n  \\draw[accent, very thick, domain=-1.58:1.58, samples=80, smooth] plot (\\x, {\\x*\\x - 0.5});\n  \\draw[warm, very thick, domain=-2.2:2.2, samples=100, smooth] plot (\\x, {sin(\\x r)});\n  \\node[accent, left] at (-1.65,1.95) {$f(x) = x^2 - \\tfrac{1}{2}$};\n  \\node[warm, right] at (2.2,0.8) {$\\sin x$};\n\\end{tikzpicture}",
+    "id": "function",
+    "label": "Axes with a function plot"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{tikzpicture}\n\\begin{axis}[width=8cm, height=5.5cm, axis lines=left, xmin=0, xmax=10, ymin=0, ymax=3.4,\n  xlabel={Epoch}, ylabel={Loss}, legend pos=north east, legend cell align=left,\n  grid=major, grid style={line width=0.2pt, draw=accentfill},\n  every axis plot/.append style={very thick}, axis line style={draw=ink}, tick style={draw=ink}]\n\\addplot[color=accent, domain=0:10, samples=60] {2.4*exp(-0.45*x) + 0.2};\n\\addlegendentry{Training}\n\\addplot[color=warm, dashed, domain=0:10, samples=60] {2.4*exp(-0.32*x) + 0.45};\n\\addlegendentry{Validation}\n\\end{axis}\n\\end{tikzpicture}",
+    "id": "pgfplots",
+    "label": "Plot with a legend (pgfplots)"
+   },
+   {
+    "code": "\\begin{tikzcd}[row sep=large, column sep=large]\nA \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & B \\arrow[d, \"h\"] \\\\\nC \\arrow[r, \"k\"'] \\arrow[ur, dashed, \"\\varphi\" description] & D\n\\end{tikzcd}",
+    "id": "tikzcd",
+    "label": "Commutative diagram (tikz-cd)"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{tikzpicture}[node distance=8mm and 14mm, font=\\sffamily\\small, >=Stealth, color=ink,\n  box/.style={rectangle, rounded corners=3pt, draw=accent, fill=accentfill, line width=0.8pt, minimum width=28mm, minimum height=8mm},\n  check/.style={diamond, aspect=2.2, draw=warm, fill=warmfill, line width=0.8pt, inner sep=1.5pt},\n  ends/.style={rectangle, rounded corners=4mm, draw=ink, fill=white, line width=0.8pt, minimum width=24mm, minimum height=7mm},\n  flow/.style={->, line width=0.7pt}]\n  \\node[ends] (start) {Start};\n  \\node[box, below=of start] (load) {Load data};\n  \\node[check, below=of load] (valid) {Valid?};\n  \\node[box, right=of valid] (clean) {Clean data};\n  \\node[box, below=of valid] (train) {Train model};\n  \\node[ends, below=of train] (done) {Done};\n  \\draw[flow] (start) -- (load);\n  \\draw[flow] (load) -- (valid);\n  \\draw[flow] (valid) -- node[right] {yes} (train);\n  \\draw[flow] (valid) -- node[above] {no} (clean);\n  \\draw[flow] (clean) |- (load);\n  \\draw[flow] (train) -- (done);\n\\end{tikzpicture}",
+    "id": "flowchart",
+    "label": "Flowchart"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{tikzpicture}[x=2.2cm, y=1.1cm, >=Stealth, color=ink, font=\\small,\n  neuron/.style={circle, draw, line width=0.8pt, minimum size=7mm, inner sep=0pt},\n  input/.style={neuron, draw=sky, fill=skyfill},\n  hidden/.style={neuron, draw=accent, fill=accentfill},\n  output/.style={neuron, draw=warm, fill=warmfill}]\n  \\foreach \\i in {1,...,3} \\node[input] (I\\i) at (0,-\\i) {$x_\\i$};\n  \\foreach \\j in {1,...,4} \\node[hidden] (H\\j) at (1,-\\j+0.5) {$h_\\j$};\n  \\foreach \\k in {1,2} \\node[output] (O\\k) at (2,-\\k-0.5) {$y_\\k$};\n  \\foreach \\i in {1,...,3} \\foreach \\j in {1,...,4} \\draw[->, draw=ink!45] (I\\i) -- (H\\j);\n  \\foreach \\j in {1,...,4} \\foreach \\k in {1,2} \\draw[->, draw=ink!45] (H\\j) -- (O\\k);\n  \\node[font=\\sffamily\\small] at (0,0) {Input};\n  \\node[font=\\sffamily\\small] at (1,0.5) {Hidden};\n  \\node[font=\\sffamily\\small] at (2,-0.5) {Output};\n\\end{tikzpicture}",
+    "id": "network",
+    "label": "Neural network"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{tikzpicture}[x={(-0.6cm,-0.42cm)}, y={(1cm,0cm)}, z={(0cm,1cm)}, >=Stealth, line join=round, color=ink]\n  \\draw[->, thick] (0,0,0) -- (3.2,0,0) node[below left] {$x$};\n  \\draw[->, thick] (0,0,0) -- (0,3.2,0) node[right] {$y$};\n  \\draw[->, thick] (0,0,0) -- (0,0,3.0) node[above] {$z$};\n  \\draw[dashed, draw=ink!40] (0,0,0) -- (2,0,0) (0,0,0) -- (0,2,0) (0,0,0) -- (0,0,2);\n  \\filldraw[fill=accentfill, line width=0.8pt] (0,0,2) -- (2,0,2) -- (2,2,2) -- (0,2,2) -- cycle;\n  \\filldraw[fill=skyfill, line width=0.8pt] (2,0,0) -- (2,2,0) -- (2,2,2) -- (2,0,2) -- cycle;\n  \\filldraw[fill=warmfill, line width=0.8pt] (0,2,0) -- (2,2,0) -- (2,2,2) -- (0,2,2) -- cycle;\n  \\fill[ink] (2,2,2) circle (1.5pt) node[anchor=south west, inner sep=3pt] {$(2,2,2)$};\n\\end{tikzpicture}",
+    "id": "cube",
+    "label": "3D cube and axes"
+   },
+   {
+    "code": "\\definecolor{ink}{HTML}{16143C}\n\\definecolor{accent}{HTML}{7C8CFF}\n\\definecolor{accentfill}{HTML}{E4E7FF}\n\\definecolor{warm}{HTML}{E8590C}\n\\definecolor{warmfill}{HTML}{FDF0E7}\n\\definecolor{sky}{HTML}{1EAAF3}\n\\definecolor{skyfill}{HTML}{E6F4FD}\n\\begin{circuitikz}[american, line width=0.8pt, color=ink]\n  \\draw (0,0) to[V, l=$V_s$] (0,3)\n        to[R, l=$R$, -*] (3,3)\n        to[C, l=$C$, -*] (3,0) -- (0,0);\n  \\draw (3,3) to[short, -o] (5,3) node[right] {$v_\\mathrm{out}$};\n  \\draw (3,0) to[short, -o] (5,0);\n\\end{circuitikz}",
+    "id": "circuit",
+    "label": "RC circuit (circuitikz)"
+   }
+  ]
+ },
+ "tikz.inspect": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "center": [
+    130.0,
+    80.0
+   ],
+   "code": "\\begin{tikzpicture}[>=stealth]\n\\draw[->] (-0.2,0) -- (4.2,0) node[right] {$t$};\n\\draw[->] (0,-0.2) -- (0,2.2) node[above] {$N$};\n\\draw[thick, blue, domain=0:4, samples=80] plot (\\x, {2*exp(-0.7*\\x)});\n\\fill[orange] (0.99,1) circle (1.5pt) node[above right] {$N_0/2$};\n\\end{tikzpicture}",
+   "dir": null,
+   "id": 11,
+   "labels": "text",
+   "libraries": [],
+   "preamble": "",
+   "rotation": 0.0,
+   "scale": 1.0,
+   "size": [
+    137.8751,
+    82.699
+   ],
+   "topLeft": [
+    61.0624,
+    38.6505
    ]
   }
  },

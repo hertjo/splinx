@@ -1,6 +1,6 @@
 ---
 title: "The deck view"
-description: "Making a lecture deck from LaTeX and figure scripts, opening it in the app, moving through its slides and editing one on the spot."
+description: "Opening a built lecture deck in the app, moving through its slides, playing its animations and editing a slide on the spot."
 ---
 
 The Deck view shows a built lecture deck as slides: a strip of thumbnails at the left, the current slide large,
@@ -10,17 +10,8 @@ opens the right source when you want to change something.
 
 <Clip name="guide-decks-deck-view" caption="Going to an animation slide from the strip (it plays to its first stop), on with › to the next stop, then to a slide of theorem cards." />
 
-## Make a deck
-
-A deck is made from Python. `sx.deck.new` writes a folder from the lecture template (title slide, header band,
-fonts, footer, slide numbers, palette) with your frames in `main.tex`; `sx.deck.build` compiles it with tectonic
-into `build/<slug>.pdf`. Figures drawn while the deck's palette is in use (`sx.deck.use`) take its colours.
-
-<PyExample file="decks-deck-view" title="A deck with one figure slide, built to PDF" alt="The title slide of the built deck: Diffusion on a lattice, A. Researcher, on the default dark palette" />
-
-The picture is the deck's first page. Frames can also be added to an existing deck with `sx.deck.add_frame`
-(text, bullet points, a figure) and `sx.deck.add_animation` (an animation script, rendered with one overlay per
-`sx.slide`). From a terminal the same build is `python -m splinx deck build <folder>`.
+A deck is made from Python, from the lecture template; [Building a deck](/docs/guide/decks/building-a-deck) shows how
+to make one, add frames and build it to the PDF this view opens.
 
 ## Open a deck
 
@@ -43,8 +34,8 @@ Opening a deck opens no document: the Deck view sits beside your figures, with i
 
 | To | In the view |
 |---|---|
-| go on | <Kbd>→</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd>, a click on the slide, or <Click><Ui icon="chevron-right">Next (→, Space)</Ui></Click> |
-| go back | <Kbd>←</Kbd>, <Kbd>PageUp</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
+| go on | <Kbd>→</Kbd>, <Kbd>↓</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd>, <Kbd>N</Kbd>, a click on the slide, or <Click><Ui icon="chevron-right">Next (→, Space)</Ui></Click> |
+| go back | <Kbd>←</Kbd>, <Kbd>↑</Kbd>, <Kbd>PageUp</Kbd>, <Kbd>⌫</Kbd>, <Kbd>P</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
 | first or last slide | <Kbd>Home</Kbd>, <Kbd>End</Kbd> |
 | any slide | a click on its thumbnail |
 
@@ -77,8 +68,10 @@ frames into the deck again and rebuilds.
 </Steps>
 
 The rebuild runs in the background; the bar shows its step and the seconds it has taken, and only the pages that
-changed are drawn again. If LaTeX fails, the bar shows the error lines from its log, with a button that puts the
-editor's cursor on the line. The order of the slides is the order of the frames in `main.tex`: to move a slide,
+changed are drawn again. If LaTeX fails, a card over the slide shows the error lines from its log:
+<Click><Ui icon="text-cursor-input">Show the line</Ui></Click> puts the editor's cursor on the line, and
+<Click><Ui icon="x">Dismiss</Ui></Click> closes the card. <Click><Ui icon="x">Close the editor</Ui></Click> at the
+top right of the editor pane closes it; with unsaved changes it asks first, and closing again drops them. The order of the slides is the order of the frames in `main.tex`: to move a slide,
 move its frame there.
 
 ## Commands
@@ -174,4 +167,4 @@ page.
 
 - [`splinx.deck`](/docs/python/decks/deck), [deck generator](/docs/python/decks/deck-generator),
   [frames](/docs/python/decks/deck-frames) and [build](/docs/python/decks/deck-builder)
-- [Presenting](/docs/guide/decks/presenting)
+- [Building a deck](/docs/guide/decks/building-a-deck) and [Presenting](/docs/guide/decks/presenting)

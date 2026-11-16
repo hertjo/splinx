@@ -1,0 +1,92 @@
+---
+title: "A lecture deck from an abstract"
+description: "A recorded three-turn session: a five-slide group-meeting deck from an abstract, an equation slide built up in three steps, and a check for text under 18 pt."
+---
+
+This session started from a text file, `abstract.txt`, with a short abstract about how one phosphorylation site in
+a stress-granule protein shifts its phase separation:
+
+> Stress granules are membraneless condensates that form when cells are exposed to heat, oxidative or osmotic
+> stress. We studied how phosphorylation of serine 149 in the low-complexity domain of the RNA-binding protein G3BP1
+> changes its tendency to phase separate. […] The phosphomimetic variant required a 3.4-fold higher concentration to
+> form droplets (c_sat = 12.1 ± 0.9 µM versus 3.6 ± 0.4 µM for wild type), whereas S149A behaved like wild type.
+> […] A simple Flory–Huggins model fitted to the phase diagrams attributes the shift to a 0.2 kT weaker interaction
+> per sticker. […]
+
+The agent built the deck with the `splinx` slides package, which lays out a LaTeX deck in the Splinx lecture
+template and writes a PDF and a handout. In the app it would open the deck in the Deck view; in this headless
+session the result is the PDF, and the pictures below are its pages.
+
+| Turn | Request | Tool calls | Time |
+|---|---|---|---|
+| 1 | five slides from the abstract | 6 | 29 s |
+| 2 | an equation slide with a three-step build | 21 | 115 s |
+| 3 | find and fix text under 18 pt | 5 | 52 s |
+
+## Five slides from the abstract
+
+> Make a 5-slide deck from abstract.txt (in this folder) for a 10-minute group meeting: title, question, approach,
+> key result, conclusion. 16:9 slides, one idea per slide, no paragraphs.
+
+<Shot name="agent/lecture-deck-1" alt="Five dark 16:9 slides: title, Question, Approach, Key result, Conclusion" caption="After the first turn: five slides in the lecture template's dark theme, two to four short bullets each." />
+
+The agent read the abstract and the slides skill, wrote a short script that calls `sx.deck.new` with the title
+and the four content slides as bullet lists, built it, and rendered the handout pages to a contact sheet to check
+for overflow. Every number on the slides matches the abstract.
+
+Its answer listed the slide contents and four open points: the title slide shows "Group meeting" where the
+presenter's name belongs, the bullet text looks small in the previews, there are no figures (it offered a bar chart
+of the saturation concentrations), and the web version was not built because a Python module was missing. Not
+mentioned: "c_sat" appears with a literal underscore instead of a subscript.
+
+## Adding the Flory–Huggins slide as a build
+
+> Add a slide after Approach with the Flory–Huggins free energy of mixing as an equation, built up in three steps:
+> the two entropy terms first, then the interaction term, then a one-line note on what chi means.
+
+<Shot name="agent/lecture-deck-2" alt="Three versions of the slide Free energy of mixing: the entropy terms, then the interaction term added, then a note on chi" caption="The three steps of the new slide 4, one click each." />
+
+This was the longest turn. The agent read the slides package's source to find how a slide with steps is made,
+wrote the equation as a short animation script with three stops, rendered its frames, inserted it after Approach
+and rebuilt the deck. It then looked at the rendered steps six times, adjusting the equation's size or
+position because the last term ran off the edge, before it was satisfied.
+
+The equation is correct for a polymer of length $N$ in a solvent:
+
+$$
+\frac{f}{k_B T} = \frac{\phi}{N}\ln\phi + (1-\phi)\ln(1-\phi) + \chi\,\phi(1-\phi),
+$$
+
+with the entropy terms in blue, the interaction term in lavender, and the note "χ: sticker attraction versus
+solvent; larger χ favours droplets". The agent said the equation had ended up on the small side and that its layout
+was fitted by hand to this one equation.
+
+## Checking for text under 18 pt
+
+> Check every slide for text under 18 pt and fix it.
+
+<Shot name="agent/lecture-deck-3" alt="The Approach slide and the final equation slide, the equation slightly larger" caption="After the check: the bullets already passed; the equation was enlarged by about 14 %." />
+
+The agent measured every text span in the PDF with a PDF library. The template's page is 453.5 pt wide, so it
+stated sizes relative to a 960 pt wide slide, the usual reference for a projected 16:9 slide: titles 42, headers
+35, bullets 18.2. The equation is drawn as outlines, so it estimated its size from the figure's scale, found the
+subscript of $k_B T$ at about 17.5, and enlarged the equation about 14 % by giving the figure a smaller canvas. It
+left the 10 pt footer as the template sets it and offered to enlarge it, noting that the long title would then not
+fit on one line.
+
+The measurement method was stated in the answer, which matters: on the page's own scale the bullets are 8.6 pt, and
+"under 18 pt" only makes sense relative to the slide's width.
+
+## What to take from it
+
+- The agent filled the template from the abstract quickly and accurately; the time went into the one custom slide.
+- It flagged small text and the placeholder presenter line, but not the unformatted subscript. Read the slides
+  before a talk.
+- For a size check, say what the size is relative to, or let the agent state its reference as it did here.
+
+<Clip name="agent-session-lecture-deck" caption="The three turns replayed in the panel, with the deck's PDF pages on the canvas after each: five slides, then eight pages with the three-step equation slide, then the enlarged equation." />
+
+## See also
+
+- [Worked sessions](/docs/agent/examples)
+- [Building a deck](/docs/guide/decks/building-a-deck), [The Deck view](/docs/guide/decks/deck-view)

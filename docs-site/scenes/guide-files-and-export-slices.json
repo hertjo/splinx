@@ -1,0 +1,122 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 40,
+    "y": 40,
+    "width": 180,
+    "height": 120,
+    "appearance": {
+     "fill": "#DDEFFA",
+     "stroke": "#3B5BDB"
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 280,
+    "y": 120,
+    "width": 120,
+    "height": 120,
+    "appearance": {
+     "fill": "#FFE8CC",
+     "stroke": "#E8590C"
+    }
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ],
+  [
+   "tool.select",
+   {
+    "tool": "slice"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.5
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      40,
+      40
+     ]
+    },
+    {
+     "doc": [
+      130,
+      100
+     ]
+    },
+    {
+     "doc": [
+      220,
+      160
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "run": [
+    "tool.select",
+    {
+     "tool": "sliceSelection"
+    }
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "drag": [
+    {
+     "doc": [
+      130,
+      100
+     ]
+    },
+    {
+     "doc": [
+      150,
+      110
+     ]
+    },
+    {
+     "doc": [
+      170,
+      120
+     ]
+    }
+   ]
+  },
+  {
+   "wait": 1.0
+  }
+ ],
+ "start": [
+  560,
+  600
+ ]
+}

@@ -1,18 +1,18 @@
 ---
 title: "Narration"
-description: "Write the narration line by line around the animation it accompanies, time it with a draft voice, then swap in your own recordings without retiming anything."
+description: "Write the narration line by line around the animation it accompanies, have it spoken by a natural offline voice, or swap in your own recordings without retiming anything."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 Narration in Splinx is part of the script. Each sentence is a `with sx.voiceover(...)` block around the animation
 that goes with it, so words and pictures stay together when you rewrite either. Until you record, the computer's
-own voice reads the lines: you hear the pacing and see the timing at once, and when the recordings arrive every
-beat moves to fit them.
+own voice reads the lines: you hear the pacing and see the timing at once. With the neural voice installed the
+narration is good enough to publish as it is; when your own recordings arrive, every beat moves to fit them.
 
-<PyExample file="explainer-video-narration" title="Three lines, three beats, a draft voice" />
+<PyExample file="explainer-video-narration" title="Three lines, three beats, read by the neural voice" />
 
-The video carries the draft voice as its audio track. The Script panel's playback strip shows the same timing
+The video carries the spoken lines as its audio track. The Script panel's playback strip shows the same timing
 silently: the frames advance with the narration's length.
 
 ## Write a script per scene
@@ -40,20 +40,63 @@ Run it in the Script panel (<Kbd>⌘↩</Kbd>) and play or scrub the strip, then
 If an animation inside a block is shorter than its sentence, the picture holds until the sentence ends; if it is
 longer, the next sentence waits for it. Nothing needs timing by hand.
 
-## The draft voice
+## The computer's voice
 
-Without a file, `sx.voiceover` speaks `text` with the computer's own voice: macOS's system voices, Windows'
-speech synthesizer, `espeak-ng` or `espeak` elsewhere. Each line is made once and kept in a cache by its text,
-voice and rate, so running the script again costs nothing.
+Without a file, `sx.voiceover` speaks `text` with a voice that runs on your computer. Two kinds are available:
+
+| Engine | Sound | Install |
+| --- | --- | --- |
+| `"kokoro"`, the neural voice | natural, close to a person reading | `pip install "splinx[voice]"`; the model (about 350 MB) downloads once on first use |
+| the system's voice (`"say"`, `"sapi"`, `"espeak-ng"`, `"espeak"`) | clear but mechanical, good for timing drafts | built into macOS and Windows; on Linux install `espeak-ng` |
+
+The default is the best engine installed: the neural voice when its package is there, otherwise the system's.
+Both run offline on macOS, Windows and Linux. No text leaves your computer, and no account or key is needed.
+Each line is made once and kept in a cache by its engine, text, voice and rate, so running the script again
+costs nothing.
 
 ```python
-sx.narrator(rate=165)                   # every draft line from here on, in words per minute
+sx.narrator(voice="af_heart", rate=150)  # the neural voice, at a calm pace in words per minute
 d = sx.audio_duration(sx.speak("A circle of radius r."))   # one line as an audio file, and its length
 ```
 
-`sx.narrator` sets the voice (a name the system knows; `say -v '?'` lists them on macOS) and the rate (about 180 words a minute by default) for
-the lines after it; `voice=` and `rate=` on a single `voiceover` override them for one line. Use the draft to fix
-the pacing: a beat that feels rushed at the draft rate will feel rushed when you record it.
+<Steps>
+<Step>
+Install the neural voice: `pip install "splinx[voice]"` into the Python environment that runs your scripts.
+</Step>
+<Step>
+Run any script with `sx.voiceover(text=…)`. The first line prints a short note while the model downloads into
+the Splinx cache folder; after that, lines are made in about a second each.
+</Step>
+<Step>
+Choose a voice with `sx.narrator(voice=…)`. The name's first letter sets the language and accent (`a` American
+English, `b` British English, also `e` Spanish, `f` French, `i` Italian, `p` Brazilian Portuguese, `h` Hindi,
+`j` Japanese, `z` Mandarin), the second `f` or `m`. Good English voices are `af_heart` (the default),
+`am_michael`, `bf_emma` and `bm_george`; `splinx.anim.speech.voices()` lists all 54.
+</Step>
+</Steps>
+
+`sx.narrator` sets the voice, the rate and, if needed, the engine for the lines after it; `voice=` and `rate=` on a
+single `voiceover` override them for one line. A neural voice name such as `bm_george` picks the neural engine,
+any other name the system's (`say -v '?'` lists the macOS voices), and `engine="system"` or `engine="neural"`
+chooses one explicitly. The rate is in words per minute: 150 to 165 suits a calm explainer, and the voices speak
+at about 150 to 190 when it is left out. Pacing you fix with the computer's voice carries over: a beat that feels
+rushed here will feel rushed when you record it.
+
+Each sample below reads the same two sentences at a rate of 150:
+
+<VoiceSamples voices={[
+  { id: "af_heart", label: "American, female (default)" },
+  { id: "af_bella", label: "American, female" },
+  { id: "am_michael", label: "American, male" },
+  { id: "am_fenrir", label: "American, male" },
+  { id: "bf_emma", label: "British, female" },
+  { id: "bm_george", label: "British, male" },
+  { id: "bm_fable", label: "British, male" },
+  { id: "bm_lewis", label: "British, male" },
+]} />
+
+The neural voice is the Kokoro-82M model, released under the Apache 2.0 license, which allows commercial use of
+the audio it makes.
 
 ## Record or import your voice
 
@@ -61,21 +104,21 @@ Record each line as its own file, named after its beat (`vo/01-circle.m4a`, `vo/
 file to the block, keeping the text for the captions:
 
 ```python
-with sx.voiceover("vo/01-circle.m4a", "Take a circle.") as d:
+with sx.voiceover("vo/01-circle.m4a", "Start with a circle.") as d:
     sx.play(sx.Create(circle), duration=d)
 ```
 
 The animation follows the recording's real length, so a slower or faster delivery needs no edits. Any format
-`ffmpeg` reads works (M4A, WAV, MP3, AIFF). `volume=` scales a line; `sx.sound(path)` plays a sound effect from
-the current moment without waiting for it, and `sx.Anim(..., audio="music.m4a")` lays a soundtrack under the whole
-video, all mixed into one audio track on export.
+`ffmpeg` reads works (M4A, WAV, MP3, AIFF). `volume=` scales a line. Sound effects and a music bed are added the
+same way and mixed with the narration; see [Sound effects and music](/docs/guide/explainer-video/sound-and-music).
 
 ## Background
 
 <Background>
 
 In an explainer video the narration sets the timing. This section shows how a narration block advances the
-clock, how long a draft line lasts, and how narration, sounds and music are mixed into one soundtrack.
+clock and how long a draft line lasts; how the clips are mixed is explained in
+[Sound effects and music](/docs/guide/explainer-video/sound-and-music#background).
 
 ### Time is decided by the words
 
@@ -83,7 +126,7 @@ A sequence is a list of steps on one clock. Each `sx.play` occupies its duration
 the clock $t$ advances by both. A narration block,
 
 ```python
-with sx.voiceover(text="Its area is pi r squared.") as d:
+with sx.voiceover(text="Then its area is pi r squared.") as d:
     sx.play(sx.Write(area), duration=1.2)
 ```
 
@@ -102,54 +145,34 @@ last exactly as long as the sentence.
 
 <Figure file="bg-voiceover-clock" caption="Two narration blocks that start at the same time. Above, the animation ends first and the picture holds until the line has been spoken; below, the animation runs longer and the narration ends first. In both the clock moves on at the later of the two ends." />
 
-### Draft voice and speaking rate
+### The computer's voice and speaking rate
 
-Until a line is recorded, the computer's own voice speaks it, at a rate $r$ in words per minute (about 180 by
-default; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
+Until a line is recorded, the computer's voice speaks it, at a rate $r$ in words per minute (about 150 to 190 by
+default, depending on the voice; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
 
 $$
 d \approx \frac{60\, w}{r}\ \text{s},
 $$
 
-so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. The draft is only for timing:
-replace it with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
+so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. Numbers and short words shift
+this a little: "5,730" is five spoken words. Whatever the voice, you can
+replace a line with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
 because the clock is computed from the audio, not written by hand.
-
-### Mixing the soundtrack
-
-Every clip (a narration line, a sound effect, the music bed) has a start time $t_s$ on the clock, a volume $g$ and an
-offset into its file. On export each clip is resampled to 48 kHz stereo, delayed by $t_s$ (rounded to the
-millisecond), scaled by $g$, and all clips are summed sample by sample:
-
-$$
-y[n] = \sum_{c} g_c\, x_c\big[n - 48\,\operatorname{round}(1000\, t_{s,c})\big],
-$$
-
-where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
-muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
-out, with a note.
-
-<Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
-
-The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
-adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
-can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
-`volume` below 1.
 
 ### Trade-offs
 
 - **Speech decides the timing.** Because the clock waits for each line, the length of a video follows from its
   recordings. That is what makes re-recording painless, but a beat cannot be shortened without shortening its
   sentence or splitting it.
-- **Draft lengths are estimates.** The system voice speaks at its own pace, so a real recording usually comes out
-  longer or shorter; the animation adapts, but holds that looked right with the draft may need another look.
-- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
-  the narration stays clear, or prepare the music bed with the dips you want.
+- **Computer-voice lengths are estimates.** The voice speaks at its own pace, so a real recording usually comes
+  out longer or shorter; the animation adapts, but holds that looked right before may need another look.
+- **Neural or system voice.** The neural voice sounds far more natural but needs a one-time download and about a
+  second of processor time per line; the system's voice is instant and always there, which suits quick drafts.
 
 </Background>
 
 ## See also
 
-- Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export) (`audio`)
-- [Captions](/docs/guide/explainer-video/captions) from the same text
+- Python: [Speech](/docs/python/animation/anim-speech) (`narrator`, `speak`), [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `sound`, `audio_duration`), [Export](/docs/python/animation/anim-export)
+- [Captions](/docs/guide/explainer-video/captions) from the same text, and [Sound effects and music](/docs/guide/explainer-video/sound-and-music)
 - [Explainer video overview](/docs/guide/explainer-video) for how the clock follows the narration

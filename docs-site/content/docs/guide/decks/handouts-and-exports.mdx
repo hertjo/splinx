@@ -1,0 +1,100 @@
+---
+title: "Handouts and exports"
+description: "Everything a deck's build writes: the presentation PDF, a handout with one page per frame, a web deck with its animations as video, an offline HTML file, an animated PDF and a video of a talk."
+---
+
+One build of a deck makes every file a talk needs: the PDF you present or print, a handout for the audience, a web
+deck to upload, a single HTML file for a laptop without network, and, if you ask, a PDF that plays its animations.
+All of them come from the same `main.tex` and the same animation scripts, so a correction made once reaches every
+output at the next build.
+
+## The files of a talk
+
+A deck's build writes every output its `deck.json` asks for into `build/`:
+
+| Output | File | What it is |
+|---|---|---|
+| presentation | `<slug>.pdf` | one page per overlay; each animation step at its stop |
+| handout | `<slug>-handout.pdf` | one page per frame, animations at their last frame |
+| web deck | `web/` | vector SVG slides, every animation an MP4, a manifest, a cover |
+| offline HTML | `<slug>.html` | the whole web deck in one file, for a laptop without network |
+| animated PDF | `<slug>-animated.pdf` | the presentation PDF with each animation playing on a click in full-screen PDF readers |
+
+`<slug>` is the `slug` in `deck.json`. A deck made with `sx.deck.new` gets one from its title: lowercase words joined
+by hyphens, at most 60 characters, cut after the last whole word that fits. *Liquid-liquid phase separation of
+intrinsically disordered proteins in living cells* becomes
+`liquid-liquid-phase-separation-of-intrinsically-disordered.pdf`. A single word longer than 60 characters is cut at
+60. A deck built from a folder without a `slug` uses the folder's name. To name the files yourself, set `slug` in
+`deck.json`.
+
+```python
+sx.deck.build("talk")                      # everything deck.json asks for
+sx.deck.build("talk", only="handout")      # pdf | handout | web | animated
+sx.deck.build("talk", animated_pdf=True)   # also the animated PDF
+```
+
+The animated PDF needs `animated_pdf=True` (`--animated-pdf` on the command line). A tool that is missing (ffmpeg
+for the videos, poppler for the SVG slides) skips its output with a message and the rest is still built.
+
+<PyExample file="decks-handouts-and-exports" title="A deck built to its PDF and handout, with a contact sheet of the handout" alt="Three handout pages side by side: the title slide Random walks, a frame with two bullet points, and a frame with a binomial formula" />
+
+## Build in the app
+
+<Steps>
+<Step>
+Open the deck: <Click><Ui kind="menu">File</Ui><Ui>Open Deck…</Ui></Click>.
+</Step>
+<Step>
+<Click><Ui icon="rotate-cw">Rebuild the PDF</Ui></Click> in the Deck view's bar rebuilds the presentation PDF; the
+bar shows the step and the time it has taken.
+</Step>
+<Step>
+For the handout, the web deck and the offline HTML, run `sx.deck.build("talk")` in the Script panel
+(<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>, then
+<Click><Ui icon="dt-play">Run</Ui></Click>), or `python -m splinx deck build talk` in a terminal.
+</Step>
+</Steps>
+
+## Choose what is built
+
+`sx.deck.new` writes `handout` and `web` into `deck.json` (both on by default); a plain `sx.deck.build(deck)` makes
+the PDF and whatever these two ask for. The build's options:
+
+| Python | Command line | Does |
+|---|---|---|
+| `only="pdf"` (or a list) | `--only pdf` (repeat) | build only these outputs |
+| `out="…"` | `--out …` | write to another folder than `build/` |
+| `animated_pdf=True` | `--animated-pdf` | also the animated PDF |
+| `offline=False` | `--no-offline` | no single-file HTML |
+| `max_mb=60` | `--max-mb 60` | the size cap of the offline HTML (90 MB by default); videos are made smaller to fit |
+| `video_height=1080` | `--video-height 1080` | the height of the animation videos (2160 by default) |
+| `fonts={"serif": "…woff2"}` | `--font-serif …` | a web font to embed in the offline HTML |
+| `workers=2` | `--workers 2` | threads that rasterise animation frames |
+
+The web deck's slides and videos are cached by the content of their pages, so a rebuild redraws only the slides
+that changed.
+
+## A video of the talk
+
+For a video of one animation, use <Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>: MP4 at 1080p
+or 4K, GIF, WebP or PNG frames, with the frame rate, background and file to write. From Python, `Anim.mp4`, `gif`,
+`webp`, `mov` and `webm` write the same; see [Exporting video](/docs/guide/animation/export-video).
+
+A quick review sheet of the whole deck, its slides side by side in one PNG, comes from the app command
+`deck.sheet {slides?, cols?, width?}`.
+
+## What each output needs
+
+| Output | Tools |
+|---|---|
+| PDF, handout | tectonic, or latexmk with XeLaTeX |
+| web deck | poppler (`pdftocairo`, `pdftoppm`), ffmpeg, pikepdf |
+| offline HTML | the web deck |
+| animated PDF | pikepdf |
+
+If LaTeX itself is missing or slow, see [Troubleshooting](/docs/get-started/troubleshooting).
+
+## See also
+
+- [Building a deck](/docs/guide/decks/building-a-deck) and [Presenting](/docs/guide/decks/presenting)
+- [Deck build](/docs/python/decks/deck-builder) and [offline HTML](/docs/python/decks/deck-offline)

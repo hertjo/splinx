@@ -20,14 +20,36 @@ With nothing selected, click <Click><Ui kind="panel">Inspector</Ui><Ui>Edit Artb
 </Step>
 <Step>
 <Click><Ui kind="canvas">drag on the canvas</Ui></Click> to make a new artboard, or drag an existing one to move it
-(the art fully inside it moves along). Its handles resize it.
+(the art fully inside it moves along). Its handles resize it: <Kbd>⇧</Kbd> keeps the proportions and <Kbd>⌥</Kbd>
+resizes from the centre. <Kbd>⌥</Kbd>-drag an artboard to make a copy of it, <Kbd>⌫</Kbd> deletes the active one,
+and <Kbd>Esc</Kbd> goes back to the Selection Tool.
 </Step>
 <Step>
 Name, size and reorder them in the Artboards panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-artboards">Artboards</Ui></Click>.
-Its menu has <Ui>New Artboard</Ui>, <Ui>Duplicate Artboards</Ui>, <Ui>Delete Empty Artboards</Ui>,
-<Ui>Artboard Options…</Ui> and <Ui>Rearrange All Artboards…</Ui>.
 </Step>
 </Steps>
+
+### The Artboards panel
+
+The Artboards panel lists the artboards in their order, which is the page order of a PDF export and the order of the
+files of an export per artboard.
+
+- Click a row to make that artboard current. Double-click its number to show it fitted in the window; double-click
+  its name to rename it.
+- <Ui icon="sx-artboard-options">Artboard Options</Ui> at the right of a row switches to the Artboard tool on that
+  artboard, to edit its size and position.
+- <Ui icon="sx-arrow-up">Move Up</Ui> and <Ui icon="sx-arrow-down">Move Down</Ui> change the order;
+  <Ui icon="sx-new-item">New Artboard</Ui> adds one and <Ui icon="trash-2">Delete Artboard</Ui> removes the current one
+  (the art on it stays).
+
+The panel menu has <Ui>New Artboard</Ui>, <Ui>Duplicate Artboards</Ui> (with their art), <Ui>Delete Artboards</Ui>,
+<Ui>Rename</Ui>, <Ui>Artboard Options…</Ui> and <Ui>Fit to Artwork Bounds</Ui>. To arrange the artboards in a grid,
+use <Click><Ui kind="menu">Object</Ui><Ui>Artboards</Ui><Ui>Rearrange All Artboards…</Ui></Click>.
+
+**Artboard Options** (double-click an artboard with the Artboard tool, or <Ui>Artboard Options…</Ui> in the
+Artboards panel's menu) gives the artboard's **Name**, its position **X** and **Y** and its **Width** and **Height**;
+sizes take units (`85 mm`). **Rearrange All Artboards…** asks for the number of **Columns**, the **Spacing** between
+artboards and **Move Artwork**, whether the art on each artboard moves with it.
 
 <Click><Ui kind="menu">Object</Ui><Ui>Artboards</Ui></Click> fits an artboard to the art: <Ui>Fit to Artwork Bounds</Ui>
 crops a figure's page tightly round everything on it, <Ui>Fit to Selected Art</Ui> round the selection, and
@@ -50,7 +72,9 @@ Drag from a ruler onto the canvas to place a guide. <Click><Ui kind="menu">View<
 </Step>
 <Step>
 Lock them with <Ui>Lock Guides</Ui> (<Kbd>⌥⌘;</Kbd>), hide them with <Ui>Hide Guides</Ui> (<Kbd>⌘;</Kbd>), all in
-<Click><Ui kind="menu">View</Ui><Ui>Guides</Ui></Click>.
+<Click><Ui kind="menu">View</Ui><Ui>Guides</Ui></Click>. <Ui>Release Guides</Ui> (<Kbd>⌥⌘5</Kbd>) turns the selected guides,
+or all guides made from paths when none is selected, back into ordinary paths; <Ui>Clear Guides</Ui> deletes every
+guide.
 </Step>
 </Steps>
 
@@ -66,6 +90,21 @@ involved. They are the quickest way to keep alignments without opening the Align
 keeps edges on whole pixels for screen graphics. The Inspector's Snap Options (<Ui kind="option">Snap to Point</Ui>,
 <Ui kind="option">Snap to Grid</Ui>) switch the two most used ones. The grid's spacing and subdivisions are in the
 preferences (<Kbd>⌘K</Kbd>).
+
+### The Inspector with nothing selected
+
+With nothing selected, the <Ui kind="tab" icon="sx-options">Inspector</Ui> shows the document's settings in one place,
+so the common view switches need no menu:
+
+- **Document**: the <Ui kind="option">Units</Ui> of the rulers and fields (points, millimetres, pixels and others), and
+  the buttons <Ui>Document Setup</Ui> and <Ui>Edit Artboards</Ui> (the Artboard tool).
+- **Rulers & Grids**: <Ui icon="ruler">Show Rulers (⌘R)</Ui>, <Ui icon="grid-3x3">Show Grid (⌘')</Ui> and
+  <Ui icon="square-dashed">Show Transparency Grid</Ui>, the checkerboard that shows where the artboard is transparent.
+- **Guides**: <Ui icon="layout-grid">Show Guides</Ui> and <Ui icon="sparkles">Smart Guides (⌘U)</Ui>.
+- **Snap Options**: <Ui kind="option">Snap to Point</Ui> and <Ui kind="option">Snap to Grid</Ui>.
+- **Preferences**: <Ui kind="field">Keyboard Increment</Ui>, the distance an arrow key moves the selection
+  (<Kbd>⇧</Kbd> with an arrow moves ten times as far), and <Ui kind="option">Scale Strokes & Effects</Ui>.
+- **Quick Actions**: <Ui>Document Setup</Ui> and <Ui>Preferences</Ui>.
 
 ## See also
 

@@ -1,0 +1,106 @@
+---
+title: "Troubleshooting"
+description: "What to do when the agent won't sign in, Node.js isn't found, the agent can't reach the canvas, an answer changed the wrong thing, or the context is full."
+---
+
+Each problem below is described by what you see, why it happens and what to do.
+
+## Signing in
+
+**You see:** a bar above the input reading **Not signed in** with a **Sign in** button, or the agent answers that it
+is not logged in.
+
+**Cause:** the agent program keeps its own login, separate from Splinx, and none is stored yet, or it has expired.
+
+**Fix:** click **Sign in** (or the account badge next to the agent picker) and approve in the browser page that
+opens. If that page shows a code, paste it into the panel's input and press <Kbd>⌘↩</Kbd>. If the sign-in in the
+panel does not complete, use **Sign in in Terminal instead** on the sign-in card, which runs the agent's own login
+command. See [Setup and sign-in](/docs/agent/setup#signing-in).
+
+**You see:** you chose **API key** under *Sign in with*, but the agent still reports no key.
+
+**Cause:** an app opened from the Dock does not read your shell's start-up files, so a key exported in `~/.zshrc`
+is not in Splinx's environment, and so not in the agent's.
+
+**Fix:** start Splinx from a terminal in which the key is set, or switch to signing in with the account.
+
+## Node.js not found
+
+**You see:** a notice that Node.js wasn't found and that the agent's adapter runs through `npx`, or that the
+*Node.js (npx) path* set in the settings doesn't work.
+
+**Cause:** the Claude Code and Codex adapters are Node.js programs. Splinx looks for Node.js on the `PATH` and in the
+folders of nvm, fnm, Volta, asdf, mise, n and Homebrew; an installation elsewhere is not found, and a path typed in
+the settings may point to the wrong place.
+
+**Fix:** install Node.js, or open the agent picker and enter its location under **Settings › Node.js (npx) path**:
+`npx` itself, the `node` next to it, or their folder. The field checks the path as you type and shows which `npx`
+it will use. The first start downloads the adapter, so it needs a network connection once.
+
+## The agent can't see or change the canvas
+
+**You see:** a notice *The agent can't reach the canvas* when a chat starts, or the agent says the Script panel or the
+app isn't connected, or it describes what it would draw instead of drawing it.
+
+**Cause:** the canvas tools reach the app through Splinx's MCP server, `splinx-cli`, which the panel starts beside
+the agent. If `splinx-cli` isn't found next to the app or on the `PATH`, or the app cannot open its local control
+channel, the session starts without the canvas tools. An agent that is told the app is missing (or, as in the
+[worked sessions](/docs/agent/examples), is connected to the headless engine only) cannot use the Script panel,
+the timeline player or the Deck view.
+
+**Fix:** start a **New Chat**: each session is given the canvas tools when it starts. If the notice comes back, check
+that Splinx's installation is complete (the `splinx-cli` program ships next to the app), and that no security tool
+blocks programs from listening on `127.0.0.1`. When the agent asks how to continue because a tool failed, answer
+it; it is told to ask rather than to work around a missing tool.
+
+## An answer changed the wrong thing, or too much
+
+**You see:** the canvas after a turn is not what you asked for: the wrong object recoloured, the layout moved, labels
+shifted.
+
+**Cause:** the agent acts on its reading of the request and of the document. A vague reference ("the left one"), or
+several changes in one request, leave room for a different reading.
+
+**Fix:**
+
+1. Click **Compare** on the [changes card](/docs/agent/changes) under the answer and drag the slider to see what the
+   turn changed.
+2. Click **Undo** on the card to put every document the turn changed back as it was before the turn, in one step.
+   **Redo** on the same card brings the agent's version back.
+3. Ask again, more precisely: [point at](/docs/agent/point-and-ask) the object, attach `@selection`, or say what
+   must stay ("keep the colours, undo the resizing").
+
+If the answer *says* it did something that you cannot see, look before you rely on it. In the worked sessions the
+agent once stated that captions "never overlap"; frames from the timeline showed that they did during each
+crossfade. Agents report what they checked and what they did not; read those lines.
+
+## Two answers run together, or a `<!-- next: … -->` line shows
+
+**You see:** in a chat from an older version, the answer to a message sent while the previous answer was still
+streaming continues inside that previous answer, and a line such as `<!-- next: Add error bars | Export as PDF -->`
+appears in the text.
+
+**Cause:** the second message went out while the first turn was still running, so both answers streamed into the same
+entry. The line is the hidden comment the agent ends an answer with to [suggest next steps](/docs/agent/suggestions-and-slash).
+
+**Fix:** update Splinx. A message sent during an answer now waits as **Pending** above the input and goes out when
+the turn ends (see [Sending while the agent answers](/docs/agent/asking#sending-while-the-agent-answers)), and every
+answer has its suggestions comment removed, also in older chats where two answers ran together.
+
+## The context meter is full
+
+**You see:** the ring left of the microphone turns amber (above 80 %) or red (above 95 %); answers get slower,
+forget earlier details, or the agent says the conversation is too long.
+
+**Cause:** everything in the chat counts against the agent's context: messages, attached documents, pictures and
+tool output. Screenshots and large documents cost the most.
+
+**Fix:** start a **New Chat** for the next task; the documents stay as they are. To continue the same conversation,
+type `/` and pick the agent's own command for compacting the conversation, if it offers one (marked *agent* in the
+list). Attach `@selection` rather than `@document`, and a [pointed box](/docs/agent/point-and-ask) rather than a
+whole snapshot, to keep each message small. See [Context meter and voice](/docs/agent/context-and-voice).
+
+## See also
+
+- [Setup and sign-in](/docs/agent/setup), [Changes: compare, undo, redo](/docs/agent/changes)
+- [What the agent does well](/docs/agent/capabilities)

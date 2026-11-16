@@ -1,0 +1,254 @@
+---
+title: "Blends and repeats"
+description: "Blend between shapes and colours in even steps along a spine, and repeat art radially, in a grid or as a mirror image, all live and editable."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A blend fills the space between two or more key objects with intermediate copies that change shape, colour and size
+step by step: a row of circles growing from small to large, a sequence of curves showing a parameter sweep, a smooth
+band of colour between two lines. A repeat copies one piece of art in a pattern: round a centre, in a grid, or
+reflected across an axis. Both stay live: a blend is recomputed when a key object changes, and the options of
+either can be changed at any time. Each can be released back to its parts or expanded into ordinary objects.
+
+<PyExample file="drawing-blends-and-repeats" title="A blend of two circles and a radial repeat of one petal" />
+
+## Make a blend
+
+<Steps>
+<Step>
+Draw the key objects: two or more shapes, in the order the blend should run. The stacking order decides it: the
+blend runs from the backmost object to the frontmost.
+</Step>
+<Step>
+Select them all: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click each one</Ui></Click>.
+</Step>
+<Step>
+<Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Make</Ui></Click> (<Kbd>⌥⌘B</Kbd>). The intermediate steps
+appear along a straight spine from one key's centre to the next.
+</Step>
+</Steps>
+
+Shapes are matched anchor by anchor, so a circle blends into a star smoothly; fills, strokes, stroke weights,
+gradients, dashes and opacity change gradually. What cannot be interpolated (caps, joins, fonts, brushes) switches
+halfway. With nothing changed in the options, the blend uses **Smooth Color**: as many steps as the colour difference
+needs to look continuous. **Blend Options…** in the same submenu sets a fixed number of steps or a fixed distance
+between them, and whether the steps turn with the spine.
+
+To add a key, select the blend and another object and choose **Make** again: the object joins the blend as a further
+key instead of nesting one blend in another. A key object inside a blend can be selected with the Direct Selection
+Tool and moved, recoloured or reshaped; the steps update.
+
+### Blend Options
+
+<Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Blend Options…</Ui></Click> opens on the selected blend's options
+and previews each change on it; with no blend selected, it sets the options that new blends start with.
+
+- <Ui kind="option">Spacing:</Ui> **Smooth Color** (the number of steps follows from the colour difference),
+  **Specified Steps** (a number of intermediate objects, 1 to 1000) or **Specified Distance** (one step every so many
+  points along the spine).
+- <Ui kind="option">Orientation:</Ui> <Ui>Align to Page</Ui> keeps every step upright, as
+  drawn; <Ui>Align to Path</Ui> turns each step to follow the spine's direction, which matters
+  once the spine is curved.
+
+OK keeps the change as one undo step.
+
+### With the Blend Tool
+
+The <Ui kind="tool" icon="dt-blend">Blend Tool</Ui> (<Kbd>W</Kbd>) makes a blend by clicking the keys one after the
+other, and lets you choose the anchor each key's matching starts from, which keeps a blend from twisting.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-blend">Blend Tool</Ui></Click> from the flyout of the Shape Builder's button,
+or press <Kbd>W</Kbd>.
+</Step>
+<Step>
+Click the first object, then the second: <Click><Ui kind="canvas">click</Ui><Ui kind="canvas">click</Ui></Click>. The
+blend appears between them. Click an anchor point of a path instead of its inside to start the matching at that
+anchor.
+</Step>
+<Step>
+Click more objects to add them as further keys of the same blend; clicking an existing blend first adds to it.
+Click empty canvas to start a new blend.
+</Step>
+</Steps>
+
+<Kbd>⌥</Kbd>-click, or double-click the tool's button, opens **Blend Options** for the spacing and orientation.
+
+## Shape the spine
+
+The spine is the path the steps follow. It starts as straight lines between the keys' centres.
+
+- <Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Replace Spine</Ui></Click>: select the blend and a path, then
+  choose it; the blend now follows the path, with the keys spread from one end to the other. Use it to set a sequence
+  of shapes along an arc or a wave. The path becomes the spine and is no longer a separate object.
+- With the blend selected, the <Ui kind="tool" icon="dt-pen">Pen Tool</Ui> adds a point where you click on the
+  spine, or removes a point no key sits on; the Direct Selection Tool moves the spine's points and handles. A key
+  sitting on a point moves with it.
+- <Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Reverse Spine</Ui></Click> swaps the order of the keys along
+  the spine, so the blend runs the other way.
+- <Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Reverse Front to Back</Ui></Click> reverses the stacking order
+  of the steps without moving them: where the steps overlap, the other end of the blend is now in front.
+
+## Release or expand a blend
+
+<Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Release</Ui></Click> (<Kbd>⌥⇧⌘B</Kbd>) removes the steps and
+gives back the key objects, with the spine left as an unpainted path below them.
+<Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Expand</Ui></Click> turns the blend into a group of ordinary
+objects, the keys and every step, which can then be edited one by one or exported to formats that have no blends.
+
+## Repeat art
+
+<Steps>
+<Step>
+Select the art to repeat: one object or several.
+</Step>
+<Step>
+Choose a kind of repeat:
+- <Click><Ui kind="menu">Object</Ui><Ui>Repeat</Ui><Ui>Radial</Ui></Click>: copies round a centre, 8 at first, like the
+  petals of a flower, the teeth of a gear or the ticks of a dial;
+- <Click><Ui kind="menu">Object</Ui><Ui>Repeat</Ui><Ui>Grid</Ui></Click>: copies in rows and columns, 3 by 3 at
+  first, for a tiled background or an array of wells or cells;
+- <Click><Ui kind="menu">Object</Ui><Ui>Repeat</Ui><Ui>Mirror</Ui></Click>: a reflected copy across a vertical axis,
+  for symmetric shapes such as a molecule drawn from one half.
+</Step>
+<Step>
+Adjust it: <Click><Ui kind="menu">Object</Ui><Ui>Repeat</Ui><Ui>Options…</Ui></Click> sets the number of instances
+and the radius, the spacing, rows and columns, or the axis angle and offset.
+</Step>
+</Steps>
+
+Choosing another kind with a repeat selected switches it: a radial repeat becomes a grid of the same art.
+<Click><Ui kind="menu">Object</Ui><Ui>Repeat</Ui><Ui>Release</Ui></Click> gives back the source art alone; to change
+the art, release it, edit it and repeat it again. **Expand Repeat**, from the command palette, turns a repeat into a
+group of separate copies that can be edited one by one.
+
+**Repeat Options** shows the values of the selected repeat, one field each, and OK applies them:
+
+- Radial: **Instances**, the **Radius**, **Start Angle** and **End Angle** (a repeat over part of a circle, for a
+  dial's scale), and **Reverse Overlap**, which puts the first copy on top where copies overlap.
+- Grid: **H Spacing** and **V Spacing** between copies, **Rows** and **Cols**, the **Grid Type** (a plain grid, or
+  bricks or hexagons shifted by row or column, as for pattern tiles), and **Flip Rows** and **Flip Cols**, which
+  mirror every other row or column.
+- Mirror: the **Angle** of the axis.
+
+## Background
+
+<Background>
+
+A blend is computed afresh whenever a key or the spine changes, and a repeat whenever its source art or its
+options do. This section gives the rules for how many steps a blend has, where they sit and what they look like,
+and then where the instances of a repeat go.
+
+### How many steps
+
+Between two neighbouring keys $A$ and $B$ a blend puts $n$ intermediate steps, depending on the spacing:
+
+- **Specified Steps**: $n$ is the number given, from $1$ to $1000$.
+- **Specified Distance** $d$: with $L$ the length of the spine between the two keys,
+  $n = \operatorname{round}(L / d) - 1$, so that consecutive objects are about $d$ apart.
+- **Smooth Color**: with $\Delta$ the largest difference of any red, green or blue component between the keys'
+  fills and strokes, on a scale from $0$ to $1$,
+
+$$
+n = \left\lceil \frac{255\,\Delta}{2} \right\rceil ,
+$$
+
+so that neighbouring steps differ by at most two levels out of 255, too little to see as a band, and at most
+$256$ steps. A blend from black to white therefore gets $128$ steps. When the colours differ by no more than one
+level, the count follows the distance between the keys instead: $n = \lceil \delta / 2 \rceil$, with $\delta$ the
+largest shift in points of any edge of their bounding boxes, so about one step per two points.
+
+### Where the steps go
+
+The steps are placed at equal parameter values
+
+$$
+t_k = \frac{k}{n + 1}, \qquad k = 1, \dots, n ,
+$$
+
+and step $k$ sits at arc length $t_k L$ along the spine, measured on the spine flattened to a fine polyline. Every
+interpolated quantity $q$ (an anchor position, a colour component, a stroke weight, an opacity) is
+$q(t) = (1 - t)\, q_A + t\, q_B$. Rotations take the shorter way round, and gradients with different numbers of
+stops are first resampled to a common set of stops.
+
+<Figure file="bg-blend-spine" caption="A blend of two discs with five steps on a bent spine, as the engine expands it. Step k sits at the share k/6 of the spine's length, so the steps are evenly spaced along the curve, and its colour is the same share of the way from blue to orange." />
+
+### Matching two shapes
+
+Interpolating anchors only works when both paths have the same number of anchors, run the same way round and
+start at corresponding points. When two closed paths run in opposite directions, $B$ is reversed. The path with
+fewer anchors is given more by splitting, one at a time, the segment with the longest chord at its middle, which
+leaves its shape unchanged. Then, unless start anchors were clicked with the Blend Tool, every rotation of the
+start point of $B$ is tried for closed paths, and the one with the least total squared distance between
+corresponding anchors is kept,
+
+$$
+r^\ast = \arg\min_{r} \sum_{j=0}^{m-1} \bigl\lVert \hat a_j - \hat b_{(j + r) \bmod m} \bigr\rVert^2 ,
+$$
+
+where $\hat a_j$ and $\hat b_j$ are the anchors of the two shapes, each shape centred on its bounding box and scaled
+so that its longer side is $1$. This keeps a circle blending into a square from twisting.
+
+<Figure file="bg-blend-match" caption="A triangle blended into a square with two steps. The triangle gets a fourth anchor (hollow dot) by splitting its longest side; the dashed trails join each anchor to the one it becomes, and the circled pair are the start points. With the start of least squared distance (left) the steps stay simple; with the start forced two anchors on (right) they twist." />
+
+### Placing the instances of a repeat
+
+A repeat keeps its source art once, and each instance is that art under one transform.
+
+**Radial.** The source is first moved along the line from the repeat's centre $c$ through its own centre until it is
+the Radius $\rho$ from $c$. Instance $k = 0, \dots, n - 1$ is then turned about $c$ by
+
+$$
+\alpha_k = \alpha_0 + k\,\delta, \qquad
+\delta = \begin{cases} (\alpha_1 - \alpha_0)/n, & \text{a full circle},\\ (\alpha_1 - \alpha_0)/(n - 1), & \text{otherwise,} \end{cases}
+$$
+
+with $\alpha_0$ and $\alpha_1$ the Start and End Angle and $n$ the number of instances, from $1$ to $1000$; positive
+angles turn clockwise on the page. On a full circle an instance at $\alpha_1$ would cover the first, so the circle is
+cut into $n$ equal steps; on part of a circle both ends get an instance. Reverse Overlap reverses the paint order.
+
+<Figure file="bg-repeat-radial" caption="Two radial repeats as the engine expands them, the first instance in orange. Eight instances round a full circle are 360/8 = 45 degrees apart; five instances from 0 to 180 degrees are 180/4 = 45 degrees apart, so that both ends of the half circle get one." />
+
+**Grid.** The tile is the source's bounding box plus the spacing, $w = b_w + s_h$ and $h = b_h + s_v$, and the
+instance in column $i$ and row $j$ is moved by
+
+$$
+\mathbf{o}_{ij} = \begin{cases}
+(i\,w,\ j\,h), & \text{Grid},\\
+\bigl(i\,w + \operatorname{frac}(j/2)\,w,\ j\,h\bigr), & \text{Brick by Row},\\
+\bigl(\tfrac34\, i\,w,\ j\,h + \tfrac12 h\,[\,i \text{ odd}\,]\bigr), & \text{Hex by Column}.
+\end{cases}
+$$
+
+Brick by Column and Hex by Row swap the roles of rows and columns. Flip Rows and Flip Cols first reflect every odd
+row or column about the source's centre.
+
+<Figure file="bg-repeat-grid" caption="A grid repeat of 4 by 3 under three grid types, as the engine expands it, the first instance in orange. Brick by Row shifts every other row by half a tile; Hex by Column packs the columns three quarters of a tile apart and moves every other one down by half a tile, so flat-topped hexagons fit together." />
+
+**Mirror.** There are two instances: the source, and its reflection in the axis through the point $c$ at the
+angle $\varphi$ ($90^\circ$ is a vertical axis),
+
+$$
+\mathbf{p}' = \mathbf{c} + \begin{pmatrix} \cos 2\varphi & \sin 2\varphi \\ \sin 2\varphi & -\cos 2\varphi \end{pmatrix} (\mathbf{p} - \mathbf{c}).
+$$
+
+### Trade-offs
+
+- **Many steps cost time.** A Smooth Color blend between very different colours has over a hundred steps, each a
+  full copy of the art; for a figure that only needs a few visible stages, use Specified Steps.
+- **Matching is geometric.** Two shapes with very different structures (a ring and a solid disc, say) can blend
+  through odd intermediate forms. Adding anchors to the keys, or starting the blend at chosen anchors with the
+  Blend Tool, gives more control.
+- **Exports need expanding.** Formats without live blends receive the expanded objects; the blend itself is kept
+  only in the .splinx file.
+
+</Background>
+
+## See also
+
+- [Combining shapes](/docs/guide/drawing/combining-shapes)
+- [Symbols](/docs/guide/drawing/symbols)
+- [Transforming](/docs/guide/arranging/transforming)
+- Commands: [object](/docs/reference/commands/object)

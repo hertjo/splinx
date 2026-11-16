@@ -5,7 +5,8 @@
     "install",
     "first-figure",
     "tour",
-    "home-and-templates"
+    "home-and-templates",
+    "troubleshooting"
   ],
   "icon": "dt-play",
   "root": true,

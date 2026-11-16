@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import media_audio  # noqa: E402  (which clips have sound)
 import python_reference as pr  # noqa: E402  (run_cell, to_webp)
 
 SITE = Path(__file__).resolve().parent.parent
@@ -39,7 +40,7 @@ def main():
     bad = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         assets = tuple(p for p in (SRC / "assets").glob("*") if p.name != "README.md")
-        futs = {ex.submit(pr.run_cell, f.read_text(), 600, assets): f for f in files}
+        futs = {ex.submit(pr.run_cell, f.read_text(), 1800, assets): f for f in files}  # a narrated video takes minutes
         for fut in cf.as_completed(futs):
             f = futs[fut]
             r = fut.result()
@@ -63,6 +64,7 @@ def main():
     if not a.try_:
         DATA.parent.mkdir(exist_ok=True)
         DATA.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
+        media_audio.main()
     for b in bad:
         print(" ", b)
     print(f"{len(files) - len([b for b in bad if b.startswith('FAIL')])}/{len(files)} guide examples run; {len(bad)} problems")

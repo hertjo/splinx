@@ -144,6 +144,23 @@ symbol along a drag, for textures such as particles in a solution or cells in a 
 Sizer, Spinner, Stainer, Screener and Styler tools then move, gather, resize, turn, tint, fade or restyle the sprayed
 instances under the brush.
 
+The symbolism tools share the Sprayer's button: hold it, or right-click it, to choose one.
+
+| Tool | Drag | With <Kbd>⌥</Kbd> |
+|---|---|---|
+| Symbol Sprayer | adds instances along the drag | removes instances under the brush |
+| Symbol Shifter | pushes the instances along with the drag | the same |
+| Symbol Scruncher | draws the instances together | spreads them apart |
+| Symbol Sizer | enlarges them | shrinks them |
+| Symbol Spinner | turns them | turns them the other way |
+| Symbol Stainer | tints them with the current fill colour | takes the tint away |
+| Symbol Screener | makes them more transparent | makes them more opaque |
+| Symbol Styler | applies the selected graphic style | takes the style away |
+
+With something selected, only the selected instances change. While a symbolism tool is active, <Kbd>]</Kbd> and
+<Kbd>[</Kbd> make the brush larger and smaller by 10 pt, and <Kbd>⇧]</Kbd> and <Kbd>⇧[</Kbd> raise and lower its
+intensity (how much each pass changes, from 1 to 10). <Kbd>Esc</Kbd> during a drag cancels it.
+
 ## From scripts and the agent
 
 Every action above is a `symbol.*` command; a symbol is addressed by its `name`, and the commands that act on

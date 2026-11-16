@@ -1,0 +1,78 @@
+---
+title: "A journal figure from data"
+description: "A recorded four-turn session: a two-panel, 85 mm figure from a CSV of replicates, then markers, colour-blind safe colours and a PDF export, with the result after each turn."
+---
+
+The data was a CSV in the agent's working folder, `growth_timecourse.csv`: fold change of cultured cells at 0, 6,
+12, 24, 48 and 72 hours, for a vehicle control and a drug at 1 µM and 10 µM, three replicates each, in long format
+(`time_h, condition, replicate, fold_change`).
+
+## Turn 1: the two-panel figure
+
+> Make a two-panel journal figure from growth_timecourse.csv (in this folder: fold change over 72 h, three
+> conditions, three replicates each). Single column, 85 mm wide. Panel a: mean ± SD lines over time, one per
+> condition. Panel b: bar chart of the 72 h values, mean ± SD. Label the panels a and b, axes with units.
+
+<Shot name="agent/paper-figure-1" alt="Two-panel figure: fold change over 72 hours as three lines with error bars, and a bar chart of the 72-hour values" caption="After turn 1: a 241 × 300 pt document (85 mm wide) with both panels, the legend inside panel a." />
+
+The agent showed a four-step plan, read the CSV and the figures skill, and computed the means and sample standard
+deviations with a short Python command. It first tried to write the figure as a script; the headless engine has no
+Script panel, so that call failed, and it drew the figure with document tools instead: a new 241 × 300 pt document,
+axes and gridlines as paths, one path per condition for the mean line, error bars and markers as paths, bars as
+rectangles, and 21 text objects for ticks, labels and the legend. It rotated the y-axis label into place, took a
+screenshot, moved the label after inspecting the document, and copied it to panel b. The turn took 64 tool calls.
+
+The 72 h values it reported, Vehicle 8.45 ± 0.41, Drug 1 µM 4.18 ± 0.17 and Drug 10 µM 1.81 ± 0.04, match the
+data. Two things were off: the round markers covered the shorter error bars, which the agent mentioned only as
+"close to the marker size", and some error bars of the 10 µM line had no caps. Along the way it drew one marker
+twice and deleted it, after guessing a delete command that does not exist and looking up the right one.
+
+## Turn 2: error bars above the markers
+
+> The round markers hide the error bars at 48 and 72 h. Draw the error bars above the markers and make the markers
+> smaller.
+
+<Shot name="agent/paper-figure-2" alt="The same figure with smaller markers and error bars visible above them" caption="After turn 2: markers of 1.5 pt radius under the error bars." />
+
+It deleted the marker and error-bar paths of panel a and drew them again in the other order, markers first, with
+the radius reduced from 2.1 to 1.5 pt, then checked a screenshot. It also added the caps that were missing on the
+10 µM error bars, and said so. Eight tool calls.
+
+## Turn 3: colour-blind safe colours
+
+> Make the colours colour-blind safe.
+
+<Shot name="agent/paper-figure-3" alt="The figure with navy, violet and light blue lines and circle, square and triangle markers" caption="After turn 3: colours that step from dark to light in dose order, and a marker shape per condition." />
+
+The agent recoloured the lines, bars and legend with `set_paint`, swapping the light blue and lavender for a
+violet and a light blue that differ more in lightness, and replaced the markers of the two drug conditions with
+squares and triangles, legend included. Its answer gave its reasoning and its limits: the old lavender and blue had
+almost the same lightness; the new colours run from dark to light with the dose; it stayed in the house palette,
+which has no orange; and it judged the result by eye, not with a colour-vision simulator. The marker shapes are what
+keep the two drug lines apart.
+
+## Turn 4: the PDF
+
+> Export it as a PDF, figure1.pdf in this folder.
+
+<Shot name="agent/paper-figure-4" alt="The exported PDF page of the final figure" caption="The exported figure1.pdf, rendered: one page of 241 × 300 pt with the text as real, embedded text." />
+
+One `export` call with the format `pdf`, keeping the text as text. The agent reported the page size and that the
+fonts were embedded as subsets, and said that it had not opened the PDF to look at it. The file is one page,
+241 × 300 pt, 17 KB, with Source Sans 3 embedded.
+
+## What to take from it
+
+- Naming the column width, the panels and the statistics in the first request produced a figure close to finished
+  in one turn; the later turns were single, checkable changes.
+- The agent reports what it did not check. Both the colour check ("by eye") and the PDF ("didn't open it") were
+  stated in its answers.
+- Without the Script panel, the figure is objects drawn from computed numbers. In the app, ask for a script when you
+  expect to replot new data.
+
+<Clip name="agent-session-paper-figure" caption="The four turns replayed in the panel: the plan and 64 tool calls of turn 1, then the markers, the colours and the PDF export, with the canvas showing each recorded result." />
+
+## See also
+
+- [Worked sessions](/docs/agent/examples), [Good requests](/docs/agent/prompts)
+- [Plots](/docs/guide/science-figures/plots), [Changes: compare, undo, redo](/docs/agent/changes)

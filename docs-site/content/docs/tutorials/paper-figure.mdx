@@ -1,0 +1,209 @@
+---
+title: "A multi-panel figure for a paper"
+description: "From simulated measurements in CSV files to a three-panel figure with confidence bands, an inset, replicate dots with significance brackets and a dose-response fit, in a house style, checked and exported as PDF/X-4 at journal size."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+This tutorial builds Figure 1 of a short paper on a cAMP biosensor. Cells are imaged after an agonist, with and
+without an antagonist, and a second experiment measures the response at eleven agonist concentrations. The figure
+has three panels: (a) the time course of each condition with its confidence band and a zoom on the onset, (b) the
+peak response of every cell with the mean, its error and significance brackets, and (c) the dose-response curve
+with a fitted $\mathrm{EC}_{50}$. It ends as a PDF/X-4 file 183 mm wide, the width of a double-column figure.
+
+The work is done in one Python script that grows by one part at each step. Every script below runs by itself, so
+each repeats the steps before it; the new part starts at the comment that names its step. Run them from the
+Script panel in the app (<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Open Script…</Ui></Click>,
+then <Click><Ui icon="dt-play">Run</Ui></Click> or <Kbd>⌘↩</Kbd>), where the figure appears as a document, or from a
+terminal with the `splinx` package (see [Python](/docs/python)).
+
+## Simulating and reading the data
+
+Real measurements arrive as files, so the script starts from files too. It simulates the experiment and writes two
+CSV files in the layout a plate reader or an imaging pipeline exports: `timecourse.csv`, one row per cell and time
+point, and `dose.csv`, one row per well. Everything after that reads only the files, so the same script works on
+your own data once the simulation is deleted.
+
+Each simulated cell responds with a rise of time constant $0.6$ min and a decay of $12$ min, scaled by a random
+gain, and carries smoothed noise:
+
+$$
+\frac{\Delta R}{R_0}(t) = g\,A\left(1 - e^{-(t - t_0)/0.6}\right) e^{-(t - t_0)/12} + \varepsilon(t), \qquad t \ge t_0 = 2\ \text{min}.
+$$
+
+Before any statistics, the script draws every cell as a thin line. This quick look shows what the means will hide:
+how much the cells vary, whether any trace is broken, and whether the baseline is flat before the agonist.
+
+<PyExample file="tut-paper-figure-1-data" title="Writing the CSV files and looking at every cell" alt="Twenty-four thin traces of the biosensor ratio over 30 minutes: grey vehicle traces flat near zero, orange agonist traces rising sharply at 2 minutes to between 25 and 55 percent and decaying, blue agonist-plus-antagonist traces rising to about 10 to 18 percent" />
+
+The traces are clean and the baseline is flat, so the analysis can go ahead. The `csv` module reads the files as
+dictionaries by column name, which keeps the code readable when the files have many columns; for large files,
+`numpy.loadtxt` or a data-frame library does the same faster.
+
+## Drawing the time course with confidence bands
+
+Panel (a) shows the mean of each condition with a band for its 95 % confidence interval. The interval is computed
+from the eight cells at every time point, with the $t$ distribution because eight is a small sample (see
+Background). The band is drawn first and the mean on top of it, so the line stays sharp. A dashed line marks the
+moment the agonist is added, and the legend sits in a row above the plot, clear of the data.
+
+The page is already the size of the final figure, $519 \times 200$ pt, and the panel is placed in points on it.
+Panels (b) and (c) will fill the space on the right.
+
+<PyExample file="tut-paper-figure-2-time-course" title="Panel a: means and 95 % confidence bands" alt="Three mean traces over 30 minutes with shaded bands: orange agonist peaking near 40 percent at 4 minutes and decaying, blue agonist plus antagonist peaking near 12 percent, grey vehicle flat; a dashed vertical line at 2 minutes labelled agonist; the legend in a row above" />
+
+Bands are drawn with `Plot.area(x, low, high, colour, op=…)` and lines with `Plot.line`; both are described on
+[Plots and charts](/docs/guide/science-figures/plots). The axis titles are centred on their axes by a small helper,
+`axis_titles`, rather than placed at the axis ends, which journals prefer.
+
+## Adding the inset and two more panels
+
+Three additions complete the content.
+
+**An inset on the onset.** The rise takes about a minute and is lost at the scale of the whole recording. A second
+`sx.Plot` with a narrower window, from 1.5 to 5 min, shows it magnified, with the sampled points as dots. A thin box
+on panel (a) marks the region it shows. The inset sits on a white plate so the band behind it does not show
+through, in the upper right where the data have decayed. [Multi-panel figures and insets](/docs/guide/science-figures/multi-panel)
+describes the technique and the live insets of animations.
+
+**Peaks with statistics.** Panel (b) shows the peak of each cell after the agonist. A pale bar gives the mean and
+a black whisker the standard error, and every cell is shown as a dot with a little horizontal jitter, so the
+reader sees the spread and the sample size rather than a bar alone. The brackets compare the agonist with the other
+two conditions by Welch's $t$-test, and the stars encode the $p$ value ($^{*}\,p < 0.05$, $^{**}\,p < 0.01$,
+$^{***}\,p < 0.001$).
+
+**The dose-response.** Panel (c) fits the Hill equation to the eleven concentrations on a logarithmic axis and
+marks the $\mathrm{EC}_{50}$ where the curve is at half its maximum. The fit is done on $\log_{10}$ of the
+concentration, which makes the fitted $\mathrm{EC}_{50}$ an ordinary parameter with a symmetric error.
+
+The panel letters are drawn last, all at the same offset from their plots, so they line up.
+
+<PyExample file="tut-paper-figure-3-panels" title="Three panels in a first draft of the style" alt="The full figure in draft colours: a, the time course with a boxed onset region and an inset magnifying it; b, pale orange, blue and grey bars of the peak response with dots for each cell, whiskers and two brackets marked with three stars; c, black points with error bars following an orange sigmoid against agonist concentration from 10 to the minus 10 to 10 to the minus 5 molar, with a dashed line at the EC50 of 31 nanomolar" />
+
+The content is right, but the draft shows the defaults it was drawn with. At the default 7 pt the category names
+under (b) almost touch, the $\mathrm{EC}_{50}$ label reaches past the end of its axis, and the orange of the
+quick look is not the colour the journal's other figures use.
+
+## Applying a house style and checking the layout
+
+A house style puts every visual decision in one place at the top of the script: the colour of each condition, the
+type sizes as printed, and the line weights. The rest of the code only refers to the names, so a change of colour
+or size is one edit, and every figure of the paper that uses the same block looks the same.
+
+| Name | Value | Used for |
+|---|---|---|
+| `COLOUR` | grey, magenta, blue | one colour per condition, in every panel |
+| `LABEL`, `TICK`, `LETTER` | 7, 6.5, 9 pt | axis titles, numbers and labels, panel letters |
+| `LINE`, `THIN` | 1.1, 0.6 pt | data lines; whiskers and brackets |
+
+Most journals ask for type between 5 and 7 pt at the printed size and lines no thinner than about 0.25 pt; the
+figure is drawn at that size, so these are the sizes in print. The magenta and blue differ in lightness as well
+as in hue, so they stay distinct for readers with a red-green colour vision deficiency and in greyscale.
+
+The last line asks the layout check for problems: labels that overlap, run off the page, are crossed by a line, or
+lie partly over a shape. `sx.check()` returns an empty list when there are none, and the `assert` stops the script
+otherwise, so a later change to the data cannot quietly push a label into a curve.
+
+<PyExample file="tut-paper-figure-4-style" title="The house style and the layout check" alt="The final figure: grey vehicle, magenta agonist and blue agonist-plus-antagonist throughout; a, mean traces with confidence bands and an inset on the onset; b, bars with cell dots, whiskers and significance brackets; c, the dose-response fit with an EC50 of 31 nanomolar marked by a dashed line" />
+
+In the Script panel the check's messages appear under **Output** with a link to each line that drew the items, so
+the label to move is one click away; [Checking a figure](/docs/guide/science-figures/checking-a-figure) lists the
+messages and the usual fix for each.
+
+## Exporting a PDF/X-4 file at journal size
+
+Journals accept vector PDF, and many printers ask for PDF/X, a restricted PDF that carries everything needed for
+print: fonts embedded or outlined, colours tagged with a profile, and the page boxes that mark the trim. PDF/X-4
+keeps transparency, which the confidence bands use; PDF/X-1a would flatten it.
+
+The figure was drawn at its final size, so the export needs no scaling. One command writes the file and returns
+any warnings, which are empty here:
+
+```text
+figure-1.pdf: 183 x 70.6 mm, 177577 bytes []
+```
+
+<PyExample file="tut-paper-figure-5-export" title="The complete script, with the PDF/X-4 export" alt="The finished three-panel figure, as exported to figure-1.pdf" />
+
+To export the same file in the app:
+
+<Steps>
+<Step>
+Open the dialog: <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>.
+</Step>
+<Step>
+Choose the <Click><Ui kind="field">Standard</Ui></Click> **PDF/X-4:2010**. It sets the compatibility to PDF 1.6
+and turns off the embedded editable document, which the standard does not allow.
+</Step>
+<Step>
+On <Click><Ui kind="option">Output</Ui></Click>, check the **Output Intent**: the printing condition the
+journal names, if it names one. Then click <Click><Ui>Save PDF</Ui></Click>.
+</Step>
+</Steps>
+
+Keep the script, the CSV files and a `.splinx` copy next to the PDF: the script regenerates the figure from the data
+whenever a reviewer asks for a change. The options of the export, including the PDF/A archive standard and
+searchable text, are listed under [Export](/docs/guide/files-and-export/export) and
+[Format options](/docs/guide/files-and-export/format-options); the command is
+[`document.exportPdf`](/docs/reference/commands/document#document-exportPdf).
+
+## Background
+
+<Background>
+
+Three statistical steps sit behind the figure: the band in panel (a), the brackets in panel (b) and the fit in
+panel (c). Each is a standard method, and each has a choice that matters for small samples.
+
+### The confidence interval of a mean
+
+At each time point the eight cells give a sample mean $\bar{x}$ and a sample standard deviation $s$. The standard
+error of the mean is $s/\sqrt{n}$, and the 95 % confidence interval is
+
+$$
+\bar{x} \pm t_{0.975,\,n-1}\,\frac{s}{\sqrt{n}},
+$$
+
+where $t_{0.975,\,n-1}$ is the 97.5th percentile of Student's $t$ distribution with $n - 1$ degrees of freedom. For
+$n = 8$ it is $2.36$, not the $1.96$ of the normal distribution: with few cells the standard deviation is itself
+uncertain, and the interval widens to allow for it. The band is computed point by point, so it is a pointwise
+interval, not a band that holds the whole curve with 95 % probability.
+
+### Welch's t-test
+
+Panel (b) compares two groups whose spreads differ: the agonist responses vary much more than the vehicle's. Welch's
+test does not assume equal variances. With means $\bar{x}_1, \bar{x}_2$, variances $s_1^2, s_2^2$ and sizes
+$n_1, n_2$, its statistic and degrees of freedom are
+
+$$
+t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{s_1^2/n_1 + s_2^2/n_2}}, \qquad
+\nu = \frac{\left(s_1^2/n_1 + s_2^2/n_2\right)^2}{\dfrac{(s_1^2/n_1)^2}{n_1 - 1} + \dfrac{(s_2^2/n_2)^2}{n_2 - 1}},
+$$
+
+and the two-sided $p$ value is read from the $t$ distribution with $\nu$ degrees of freedom. Two comparisons are
+made, so a strict reader may ask for a correction for multiple tests, such as Holm's; with $p$ values far below
+$0.001$ it does not change the stars here.
+
+### Fitting the Hill equation
+
+The response $R$ at concentration $c$ follows
+
+$$
+R(c) = \frac{R_{\max}}{1 + \left(\mathrm{EC}_{50}/c\right)^{h}},
+$$
+
+with the Hill coefficient $h$ setting the steepness. Written with $x = \log_{10} c$ and $x_{50} = \log_{10}
+\mathrm{EC}_{50}$, it becomes $R = R_{\max} / \left(1 + 10^{h\,(x_{50} - x)}\right)$, a sigmoid in $x$. The script
+fits $R_{\max}$, $x_{50}$ and $h$ by least squares in this form. Fitting in $\log_{10} c$ matches how the
+concentrations were chosen, evenly spaced on a log scale, and gives an error on $x_{50}$ that is symmetric in log
+units, so a confidence interval for the $\mathrm{EC}_{50}$ is a factor up and down rather than an interval that
+could reach below zero.
+
+</Background>
+
+## See also
+
+- [Plots and charts](/docs/guide/science-figures/plots) for bands, bars, dots and the other plot helpers.
+- [Multi-panel figures and insets](/docs/guide/science-figures/multi-panel) for panel grids and zoomed insets.
+- [Checking a figure](/docs/guide/science-figures/checking-a-figure) for the layout check and its messages.
+- [Export](/docs/guide/files-and-export/export) and [Format options](/docs/guide/files-and-export/format-options) for PDF standards.
+- [Batch figures from a folder](/docs/tutorials/batch-figures) to make the same figure for many data files.

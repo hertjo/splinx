@@ -3247,7 +3247,7 @@
    "Edit"
   ],
   "shortcut": null,
-  "params": "{find, matchCase?, wholeWord?} select the next text object (after the selected one, wrapping) containing `find` → {id|null}"
+  "params": "{find?, matchCase?, wholeWord?} select the next text object (after the selected one, wrapping) containing `find` (default: the last Find and Replace or Find Next search) → {id|null}"
  },
  {
   "id": "edit.pasteWithoutFormatting",
@@ -5085,6 +5085,29 @@
   "menu": [],
   "shortcut": null,
   "params": "{name} delete a saved New Document preset → {deleted}"
+ },
+ {
+  "id": "file.importTikz",
+  "label": "Import TikZ…",
+  "menu": [
+   "File"
+  ],
+  "shortcut": null,
+  "params": "{code | path (a .tikz or .tex file; its folder is searched for \\input and data files) | name+dataBase64, preamble?: extra preamble lines (\\usepackage…, \\newcommand…), libraries?: [extra TikZ library names], labels?: \"text\" (default: plain labels as editable type in LaTeX's font and size, maths and other LaTeX as live equations with LaTeX's own glyphs; generated labels such as tick numbers stay outlines) | \"outlines\" (all text as glyph outlines), replace?: id of a TikZ figure to compile again in place (same layer and stacking order, same transform, its centre or top-left corner kept; the group keeps its id and name), at?: [x, y] (default: the first artboard's centre), anchor?: \"center\" (default) | \"topLeft\" (what `at` places, or what `replace` keeps), rect?: [x, y, width, height] fit inside (aspect kept; wins over at), width?: pt (scaled to this width, aspect kept), scale?: 1 (factor; 1 TikZ pt = 1 pt), name?: \"TikZ figure\"} compile TikZ code with LaTeX (tectonic) and place the figure as one group of editable paths at its natural size: fills, strokes, dashes, line widths, caps and joins, colours, opacity, arrow tips, clipping and shadings come through. `code` may be a whole document (\\documentclass…, used as it is), a tikzpicture, tikzcd or circuitikz environment, or bare TikZ commands (\\draw…;) put in a tikzpicture; otherwise it is wrapped in a standalone document with amsmath, amssymb, common TikZ libraries (arrows.meta, calc, positioning, shapes, decorations, patterns, fit, backgrounds, matrix, intersections, angles, quotes, 3d, perspective…), and pgfplots (compat 1.18), tikz-cd or circuitikz when the code uses them; \\usepackage/\\usetikzlibrary lines before the picture go to the preamble. The group keeps its source: double-click it or Object › Edit TikZ… to edit, or send `replace`; tikz.inspect reads it. Compiled figures are cached by their source; packages are downloaded the first time a figure uses them. A LaTeX error names the line of `code` (or `preamble line N`) → {ids: [group], id, name, width, height, bounds: [x, y, width, height] (the figure's box: TikZ's bounding box, placed), paths (how many), labels: {text, equations, outlines}, warnings}. One undo step; selects the figure"
+ },
+ {
+  "id": "tikz.inspect",
+  "label": "Inspect TikZ Figure",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?} a TikZ figure (the selected one by default) → {id, code, preamble, libraries, labels, dir, size: [w, h] (TeX pt), center: [x, y], topLeft: [x, y], scale, rotation (degrees)}"
+ },
+ {
+  "id": "tikz.examples",
+  "label": "TikZ Examples",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} the starting points File › Import TikZ… › Examples offers (clean figures in Splinx's colours: a Transformer encoder–decoder, axes with a function plot, a pgfplots plot with a legend, a tikz-cd diagram, a flowchart, a neural network, a 3D cube, an RC circuit) → [{id, label, code}]; pass a code to file.importTikz"
  },
  {
   "id": "file.place",

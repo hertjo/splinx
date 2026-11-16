@@ -71,6 +71,21 @@ outwards from any point of a stroke to widen it there; the width varies smoothly
 double-clicking a point edits its widths exactly. Ready-made profiles (lens, taper, pinch, teardrop, wave) are in the
 stroke options: <Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Stroke options</Ui><Ui kind="option">Profile:</Ui></Click>.
 
+**Width Point Edit**, opened by double-clicking a width point with the Width tool, gives the widths on each side of
+the path: <Ui kind="field">Side 1:</Ui> and <Ui kind="field">Side 2:</Ui>, or <Ui kind="field">Total Width:</Ui>,
+which changes both in proportion. The link between the sides keeps them equal.
+<Ui kind="option">Adjust Adjoining Width Points</Ui> scales the nearest width points on either side in proportion
+too, so the profile keeps its shape. <Ui>Delete</Ui> removes the point.
+
+Beside the <Ui kind="option">Profile:</Ui> list, <Ui icon="flip-horizontal-2">Flip Along</Ui> reverses the profile end
+to end (a taper then thickens towards the start instead of the end) and <Ui icon="flip-vertical-2">Flip Across</Ui>
+swaps its two sides, which matters for a profile that is not symmetric about the path.
+
+A width you have shaped with the Width tool can be kept for other strokes: with the stroke selected,
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-stroke">Stroke</Ui><Ui icon="menu">Panel menu</Ui><Ui>Add to Profiles…</Ui></Click>
+asks for a name and lists it under the built-in profiles. **Delete Profile** removes the saved profile the selected
+stroke uses, and **Reset Profiles** removes all saved profiles, leaving the built-in ones.
+
 ## Background
 
 <Background>

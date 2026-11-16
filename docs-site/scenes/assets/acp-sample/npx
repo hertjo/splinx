@@ -10,6 +10,12 @@ a fixed turn chosen by words in the user's message:
 - "poster": a five-step plan worked through slowly (the plan card and the progress strip)
 - anything else: a short answer with suggested next steps
 
+Recorded sessions (sessions.json next to this script) replay real agent turns: when the message contains a turn's
+`match` text, the panel shows that turn's plan, tool calls (in order, with their real names), answer and suggestions
+as the real agent sent them. The document as the real turn left it is saved next to it (sessions/<state>); the
+filmed app has no control channel this script could reach, so the scene opens that state (`document.open`) once
+the turn has played, and the canvas shows the real result.
+
 It reports a context usage figure, a model option and two commands of its own, like a real adapter.
 """
 import json
@@ -145,6 +151,43 @@ def turn_poster():
            "<!-- next: Tighten the margins | Add a QR code | Export as PDF -->")
 
 
+def recorded(said):
+    """The recorded turn whose match text is in the message, with its session; None when there is none."""
+    path = HERE / "sessions.json"
+    if not path.exists():
+        return None
+    for sess in json.loads(path.read_text()).get("sessions", {}).values():
+        for t in sess.get("turns", []):
+            if t["match"].lower() in said:
+                return sess, t
+    return None
+
+
+def turn_recorded(sess, t):
+    steps = t.get("plan") or []
+    at = 0
+    if steps:
+        plan(steps, 0)
+    tools = t.get("tools", [])
+    per_step = max(1, -(-len(tools) // max(1, len(steps)))) if steps else 0
+    for k, call in enumerate(tools):
+        tid = f"t{k}"
+        content = [{"type": "content", "content": {"type": "text", "text": call["detail"]}}] if call.get("detail") else None
+        tool(tid, call["title"], call.get("kind", "other"))
+        time.sleep(call.get("secs", 0.25) * SLOW)
+        done(tid, status=call.get("status", "completed"), content=content)
+        if steps and (k + 1) % per_step == 0 and at < len(steps) - 1:
+            at += 1
+            plan(steps, at)
+    if steps:
+        plan(steps, len(steps))
+    usage(t.get("usage", 20000))
+    body = t["text"]
+    if t.get("suggest"):
+        body += "\n\n<!-- next: " + " | ".join(t["suggest"]) + " -->"
+    stream(body, words=10, pause=0.02)
+
+
 def turn_default(said):
     usage(9600)
     if "error bars" in said:
@@ -188,7 +231,10 @@ def main():
                 {"name": "review", "description": "Review the changes made so far"}]})
         elif method == "session/prompt":
             said = " ".join(b.get("text", "") for b in p.get("prompt", []) if b.get("type") == "text").lower()
-            if "this one" in said:
+            rec = recorded(said)
+            if rec:
+                turn_recorded(*rec)
+            elif "this one" in said:
                 turn_pointed()
             elif "blue" in said:
                 turn_blue()

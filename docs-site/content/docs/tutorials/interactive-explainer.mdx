@@ -1,0 +1,148 @@
+---
+title: "An interactive epidemic model"
+description: "A science explainer built on a simulation: the SIR model solved in Python, sliders and a switch in the Script panel to explore it, and an animation of rising vaccination exported as a video and a stand-alone web page."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+This project turns a model into something students can explore. The SIR model divides a population into
+susceptible, infectious and recovered people; its one key number, the basic reproduction number $R_0$, decides
+whether an outbreak grows. The project solves the model, puts $R_0$ and the share vaccinated on sliders so their
+effect can be seen at once, and then animates vaccination rising past the herd immunity threshold, exported as a
+video and as a web page that steps through the animation.
+
+The model is
+
+$$
+\frac{\mathrm{d}S}{\mathrm{d}t} = -\beta S I, \qquad
+\frac{\mathrm{d}I}{\mathrm{d}t} = \beta S I - \gamma I, \qquad
+\frac{\mathrm{d}R}{\mathrm{d}t} = \gamma I, \qquad R_0 = \frac{\beta}{\gamma},
+$$
+
+with $S$, $I$ and $R$ as shares of the population, $\beta$ the rate of infectious contacts and $1/\gamma$ the time
+a person stays infectious, here ten days. Each step below is a script that runs on its own, in the
+[Script panel](/docs/guide/animation/scripted-animation) or from a terminal.
+
+## Solving the model and drawing it
+
+The script integrates the three equations with fourth-order Runge–Kutta steps of $0.05$ days and keeps one value
+a day. A vaccinated share $v$ is immune from the start, so it is taken out of $S$ and stays outside the three
+groups. The figure draws the three shares over 160 days, labels each curve at its end rather than in a legend,
+and marks the peak of the infectious share.
+
+<PyExample file="tut-interactive-1-model" title="One epidemic at R0 = 2.5" alt="Three curves over 160 days: the susceptible share falls from 1 to about 0.11, the recovered share rises to about 0.89, and the infectious share rises to a marked peak of 23 percent on day 49 and falls back to zero" />
+
+The curves show the shape every SIR epidemic shares: slow growth while almost everyone is susceptible, a peak,
+and an end before everyone is infected, because the epidemic runs out of susceptible people, not of infectious
+ones. About 11 % are never infected. Direct labels at the curves' ends keep the eye on the data; the
+[Plots and charts](/docs/guide/science-figures/plots) page shows the other kinds of labels and legends.
+
+## Exploring it with sliders
+
+A figure answers one question. To let students ask their own, the script declares its parameters:
+`sx.slider(name, lo, hi, default)` and `sx.checkbox(name, default)` return a value like any variable, and in the
+app each becomes a control. Moving a control runs the script again with the new value, so the figure follows the
+slider.
+
+<PyExample file="tut-interactive-2-sliders" title="R0, the share vaccinated and the threshold as controls" alt="Two panels. a, the three SIR curves over 160 days with 30 percent vaccinated: susceptible falls from 0.7 to 0.2, recovered rises to 0.49 and the infectious peak is low and late. b, the share ever infected against the share vaccinated, a curve falling from 0.89 at zero to zero at 0.6, where a dashed line marks v_c = 1 - 1/R_0; an orange dot sits on the curve at 0.3" />
+
+The second panel answers the question the first raises: how many people are ever infected, for every share
+vaccinated? It solves the final-size equation (see Background) along the whole axis and marks the current
+setting with a dot. The dashed line is the herd immunity threshold $v_c = 1 - 1/R_0$, where the curve reaches zero.
+
+To use the controls in the app:
+
+<Steps>
+<Step>
+Open the script in the <Click><Ui kind="tab">Script</Ui></Click> panel
+(<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Open Script…</Ui></Click>) and run it with
+<Click><Ui kind="button">Run</Ui></Click> or <Kbd>⌘↩</Kbd>.
+</Step>
+<Step>
+The **Parameters** strip under the editor shows two sliders, **basic reproduction number** and **share
+vaccinated**, and the switch **herd immunity threshold**. Drag a slider: the figure is drawn again for each value.
+</Step>
+<Step>
+Try $R_0$ below 1: the outbreak never starts and the threshold line disappears. **Reset** returns every control
+to the script's defaults.
+</Step>
+</Steps>
+
+Run outside the app, the controls take their defaults, so the same script renders the figure above. The values
+set in the panel are kept per script. [Animation from scripts](/docs/guide/animation/scripted-animation) covers
+the controls and the playback strip.
+
+## Animating rising vaccination
+
+In a lecture or on a course page there is no slider to drag, so the last step turns the slider into motion. The
+share vaccinated becomes a `sx.Value`, the panels that depend on it are one drawing function, and three scenes
+move it: no vaccination, coverage rising to 45 %, and coverage passing the threshold to 70 %.
+
+<PyExample file="tut-interactive-3-sweep" title="Vaccination from 0 to 70 % at R0 = 2.5" alt="An animation of both panels: as the share vaccinated v counts up from 0 to 70 percent, the infectious peak in panel a shrinks and moves later until the curves lie flat, and in panel b an orange dot slides down the final-size curve, reaching zero at the dashed threshold of 60 percent and running along the axis beyond it" />
+
+The axes, the final-size curve and the threshold do not change, so they are drawn once by `static()` and added
+with `sx.add`; only `epidemic()` is recomputed every frame. Solving the model takes a few tens of milliseconds
+a frame, so the eleven-second animation renders in about ten seconds.
+
+Two exports come from the same `Anim`:
+
+- `anim.mp4(workers=4)` writes the video, rendering four frames at a time.
+- `anim.web(slides=True)` writes `tut-interactive-3-sweep.html`, a single file that plays in any browser without
+  a network: each press of <Kbd>→</Kbd> or <Kbd>Space</Kbd> plays the next scene and holds its last frame,
+  <Kbd>←</Kbd> goes back and <Kbd>F</Kbd> fills the screen. It suits a course page, where students step through
+  the scenes at their own pace.
+
+In the app, <Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click> (<Kbd>F5</Kbd>) presents the three scenes
+full screen, and <Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click> writes MP4, GIF or WebP.
+
+## Background
+
+<Background>
+
+The second panel rests on two results about the SIR model: the threshold at which an outbreak cannot grow, and
+the share of people ever infected. This section derives both, and says why the script integrates with
+Runge–Kutta steps.
+
+### The threshold
+
+At the start almost nobody is infected, so $S \approx S_0 = 1 - v$ and the infectious share grows as
+
+$$
+\frac{\mathrm{d}I}{\mathrm{d}t} \approx \gamma I\,\bigl(R_0 (1 - v) - 1\bigr).
+$$
+
+It grows only when $R_0(1 - v) > 1$. Vaccinating a share $v \ge v_c = 1 - 1/R_0$ therefore stops any outbreak from
+starting; for $R_0 = 2.5$ that is $60\%$.
+
+### The final size
+
+Dividing the equations for $S$ and $R$ gives $\mathrm{d}S/\mathrm{d}R = -R_0 S$, so $S = S_0\, e^{-R_0 R}$. At the
+end of the epidemic $I = 0$, and the share ever infected, $z = R(\infty)$, satisfies $1 - v - z = (1 - v)\,e^{-R_0 z}$,
+that is
+
+$$
+z = (1 - v)\left(1 - e^{-R_0 z}\right),
+$$
+
+for a vanishing initial number infected. Above the threshold the equation has one positive root, which the
+script finds by fixed-point iteration from $z = 1$; below the threshold the only root is $z = 0$. For $R_0 = 2.5$
+and $v = 0$ the root is $z \approx 0.89$, which matches the recovered share of the first figure.
+
+### Integrating the equations
+
+The fourth-order Runge–Kutta method evaluates the right-hand side four times per step and has a global error of
+order $h^4$ in the step $h$. With $h = 0.05$ days the solution differs from one with a ten times smaller step by
+about $2 \times 10^{-11}$, so the curves are exact for any figure. A forward Euler step of the same size is off by
+about $3 \times 10^{-4}$ in the final recovered share, and its error grows in proportion to $h$, which matters
+once larger steps are used to make a slider respond faster.
+
+</Background>
+
+## See also
+
+- [Animation from scripts](/docs/guide/animation/scripted-animation) for the Script panel, live parameters and the
+  playback strip
+- [Exporting video](/docs/guide/animation/export-video) and [Presenting](/docs/guide/decks/presenting)
+- Python: [Params](/docs/python/core/params) (`slider`, `checkbox`), [Timeline](/docs/python/animation/anim-timeline)
+  (`Value`, `play`, `slide`) and [Export](/docs/python/animation/anim-export) (`mp4`, `web`)
+- [A 60-second explainer video](/docs/tutorials/explainer-video) to add narration and captions to an animation

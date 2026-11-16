@@ -1,0 +1,108 @@
+---
+title: "Palettes and contrast"
+description: "The colours of a deck: named palettes, a palette derived from one colour or inferred from logos, figures that follow it, and the contrast checks that keep every slide readable."
+---
+
+A deck's colours are a **palette** of named roles: the slide background, the text, captions, hairlines, the key
+colour for key words and theorem cards, an accent, the header band and a series of figure colours. The Beamer
+theme, the web deck and every figure drawn for the deck read the same roles, so a slide, its plot and its
+animation always match. Each palette is checked for contrast, so text stays readable on a projector in a lit room.
+
+## Choose a palette
+
+Pass the palette to `sx.deck.new(…, palette=…)`, or make one first with `sx.deck.palette` and save it:
+
+| `sx.deck.palette(…)` | Gives |
+|---|---|
+| `()` | the default dark lecture palette, `"splinx"` |
+| `("ember")` | a named palette: light `lilac`, `ember`, `forest`, `crimson`, `navy`, `mono`, `teal`; dark `slate`, `plum` |
+| `(main="#0E7A6D", theme="light")` | a whole palette derived from one colour |
+| `(["#A31F34", "#8A8B8C"])` | main, accent and title from a list, the rest derived |
+| `("infer", logos=["logo.svg"])` | the logos' dominant colours: the strongest becomes main, a second hue the accent |
+| `("palette.json")` | a palette saved with `p.save(…)` |
+
+`sx.deck.brand_palette(colors, name=…)` builds a palette from an organisation's brand colours, primary first.
+From a terminal, `python -m splinx deck palette --main "#0E7A6D" --preview sheet.png --json palette.json` prints the
+roles as a table and writes the swatch sheet and the JSON; `--infer logo.svg` and `--name ember` work the same way.
+
+<Steps>
+<Step>
+Open the Script panel (<Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>)
+and run the example below with <Click><Ui icon="dt-play">Run</Ui></Click>.
+</Step>
+<Step>
+Read the contrast table it prints, and look at the swatch sheet it writes.
+</Step>
+<Step>
+Make the deck with `palette_json="palette.json"`, or change the palette of an existing deck by replacing its
+`palette.json` and rebuilding (<Click><Ui icon="rotate-cw">Rebuild the PDF</Ui></Click> in the Deck view).
+</Step>
+</Steps>
+
+<PyExample file="decks-palettes-and-contrast" title="A light palette from one colour, checked and previewed" alt="A swatch sheet: nine colour roles from white background to dark header text, six figure series colours, a sample slide with a theorem and a definition card, and a contrast table in which every pair passes" />
+
+The sheet shows the roles, the figure series, a sample slide in the palette and the contrast of each pair of
+roles that the deck draws on top of each other.
+
+## Check the contrast
+
+`p.check()` lists each pair with its contrast ratio, the ratio it needs and whether it passes; `p.ok()` is true
+when all pass. The pairs and their minimums follow WCAG 2:
+
+| Pair | Used for | Needs |
+|---|---|---|
+| ink on bg | body text | 4.5 : 1 |
+| header on band | frame titles | 4.5 : 1 |
+| title on bg | the title on the title slide | 4.5 : 1 |
+| main on bg | key words and bullets | 4.5 : 1 |
+| muted on bg | captions and the footer | 3 : 1 |
+| accent on bg | definition rules, the second series | 3 : 1 |
+
+A derived or inferred palette is corrected as it is made: a text role that falls short is made darker (on a
+light slide) or lighter (on a dark one) until it passes, keeping its hue, and the change is listed in `p.notes`
+and on the swatch sheet. Pass `fix=False` to keep the colours exactly as given.
+
+For the figures themselves, <Click><Ui kind="menu">View</Ui><Ui>Proof Setup</Ui></Click> shows how the series
+colours look to readers with a colour-vision deficiency ([Proofing colours](/docs/guide/workspace/viewing#proofing-colours)).
+
+## Figures in the deck's colours
+
+`sx.deck.use(p)` (or `sx.deck.use("talk/palette.json")`) makes the drawing defaults follow the palette: text in
+`ink`, captions in `muted`, grids in `hair`, and plot series in the figure colours. Everything drawn after it
+matches the slides; the returned handle restores the previous look. `p.as_palette()` gives the roles as a plain
+palette (`pal.main`, `pal.figure1`, …) for colours chosen by hand.
+
+## Background
+
+<Background>
+
+The contrast checks use the WCAG 2 definitions. The **relative luminance** of a colour is computed from its
+linear-light channels $R, G, B$ (see [Colour and look](/docs/guide/colour-and-look)),
+
+$$
+Y = 0.2126\,R + 0.7152\,G + 0.0722\,B ,
+$$
+
+and the contrast ratio of two colours with luminances $Y_1 \ge Y_2$ is
+
+$$
+C = \frac{Y_1 + 0.05}{Y_2 + 0.05} ,
+$$
+
+which runs from $1$ (the same colour) to $21$ (black on white). The $0.05$ stands for the light a screen reflects,
+which keeps very dark pairs from counting as high contrast.
+
+When a role falls short, its lightness is moved in OKLCh (the polar form of OKLab, lightness $L$, chroma $C$ and
+hue $h$) in steps of $0.01$ away from the background, with $h$ kept and $C$ reduced only as far as needed to stay
+inside sRGB. The colour therefore keeps its identity, a teal stays a teal, and changes only as much as the
+contrast requires. The figure series are spaced around the main hue: the main colour, the accent, then three
+colours at $h + 90^\circ$, $h + 210^\circ$ and $h + 270^\circ$ at a common lightness, $L = 0.60$ on light slides
+and $0.74$ on dark ones.
+
+</Background>
+
+## See also
+
+- [Building a deck](/docs/guide/decks/building-a-deck)
+- [Swatches and colour themes](/docs/guide/colour-and-look/swatches-and-themes)
+- [`splinx.deck`](/docs/python/decks/deck)

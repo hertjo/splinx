@@ -11,6 +11,16 @@ perspective grids cover the cases where the 3D comes from a scan or from a drawi
 
 <Shot name="guide/ray-tracing-glass-and-steel" alt="A steel ball and a glass ball on a table, ray traced" caption="Two revolved solids on an extruded table, ray traced." />
 
+## Vector or ray traced
+
+A solid is drawn in one of two ways, and the choice can change at any time. **Vector** rendering shades each face
+flat or smoothly and keeps it as a path, so the solid stays sharp at any size, prints in a few kilobytes and can be
+edited like other art; it is the usual choice for a schematic in a paper. **Ray tracing** follows light through the
+scene, giving shadows, reflections, refraction through glass and water, fog and depth of field, at the cost of an
+image of fixed resolution and a render time. The canvas uses the graphics processor when it can; exports render on
+the processor by default, so the same document gives the same pixels on every machine
+([On the canvas and in exports](/docs/guide/3d/ray-tracing#on-the-canvas-and-in-exports)).
+
 ## In this section
 
 <Cards>

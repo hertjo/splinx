@@ -547,7 +547,8 @@ Draw several paths as one compound path with a single look.
 sx.multi(paths, closed=False, **look) -> Pending | None
 ```
 
-Each path is an array of shape `(n, 2)`; paths of fewer than two points are skipped.
+Each path is an array of shape `(n, 2)`; a path is split where a point is not finite (NaN or infinite),
+and pieces of fewer than two points are skipped.
 
 <Example title="multi">
 

@@ -1,0 +1,154 @@
+---
+title: "A ray-traced protein figure"
+description: "Ubiquitin from its PDB entry to a ray-traced figure: choose the view, build the cartoon as a mesh, set materials and lights, focus on one site, and call out the residues its biology turns on."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Ubiquitin is a 76-residue protein that cells attach to other proteins as a tag. Which of its lysines a chain of
+ubiquitins is linked through decides what the tag means: chains through Lys48 send a protein to the proteasome,
+chains through Lys63 act in DNA repair and immune signalling. A binding surface around Ile44 is read by most of
+the proteins that recognise the tag. A figure of ubiquitin therefore has to show the fold and make these few
+residues easy to find.
+
+This page builds that figure from the structure file in five steps. The cartoon is built in Python as one mesh,
+rendered by the ray tracer for soft shadows and depth, and labelled with ordinary vector text that stays sharp and
+editable. Each step is a complete script; its picture is the state of the figure after it.
+
+<Shot name="guide/tut-molecule-5-figure" alt="The ray-traced ubiquitin figure: a cartoon with orange helices, blue strands and grey loops, side chains of Lys48 in crimson, Lys63 in violet, the Leu8, Ile44, Val70 patch in green and the C-terminal Gly76 in dark grey, each with a label and a short description; a legend and a 10 ångström scale bar below" />
+
+## Choosing the view
+
+A ray-traced render takes seconds, a line drawing of the backbone milliseconds. The view is therefore chosen on
+quick $\mathrm{C}_\alpha$ traces first: the chain drawn as straight bonds between its $\mathrm{C}_\alpha$ atoms,
+coloured by secondary structure, with the residues of interest marked.
+
+The structure is read with `chem.protein`, which also takes the secondary structure from the file. The function
+`turn` rotates the coordinates about the protein's centre, first by the azimuth about the vertical axis, then by
+the elevation about the horizontal one. Every later step uses the same function, so the view chosen here is
+exactly the view rendered.
+
+<PyExample file="tut-molecule-1-view" title="Three candidate views of the Cα trace" alt="Three line drawings of the ubiquitin backbone from different angles, coloured orange for helix, blue for strand and grey for loop, with coloured dots on residues 48, 63, 8, 44, 70 and 76" />
+
+At azimuth $75^\circ$ and elevation $30^\circ$ the five-stranded sheet faces the viewer, the helix packs behind
+it, and the three sites lie apart from each other without hiding behind the fold. The other two views either bury
+the Ile44 patch behind the helix or crowd the sites into one corner.
+
+## Building the cartoon as a mesh
+
+The ray tracer draws triangle meshes. `Ribbon` from `splinx.chem.cartoon` sweeps a cross-section along a spline
+through the backbone: a flat, wide section on strands with an arrowhead at their end, a flat coiled band on
+helices and a round tube on loops. It returns vertices `V`, triangles `F` and, for every vertex, the residue it
+belongs to (`vt`), which gives each vertex the colour of its residue's secondary structure.
+
+`sx.model` places the mesh in a box on the page. Two settings make the page match the computation exactly:
+`turn=(0, 0, 0)` leaves the rotation to `turn` in Python, and `perspective=0` makes the projection orthographic, so
+the page position of any atom can be worked out later for the labels, and a scale bar holds everywhere in the
+picture. The box is given the mesh's own proportions, so the render fills it.
+
+<PyExample file="tut-molecule-2-cartoon" title="The cartoon, ray traced with the default settings" alt="A ray-traced ribbon cartoon of ubiquitin: blue strands with arrowheads, an orange helix behind them, grey loops and the C-terminal tail reaching to the upper right" />
+
+In the app the same object is a 3D model: write the mesh to an OBJ file with `sx.obj_text(V, F, C)`, place it with
+<Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click>, then switch it to the ray tracer in
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>:
+<Click><Ui kind="field">Render</Ui><Ui kind="option">Ray traced</Ui></Click>. See
+[3D solids](/docs/guide/3d/solids) for models and [Ray tracing](/docs/guide/3d/ray-tracing) for the renderer.
+
+## Adding the side chains and lighting them
+
+The cartoon shows the fold but not the residues. Each site's side-chain atoms are added to the same mesh as small
+spheres, one colour per site: Lys48 in crimson, Lys63 in violet, the hydrophobic patch of Leu8, Ile44 and Val70 in
+green, and the last residue, Gly76, whose carboxyl group is joined to the target, in dark grey. Keeping everything
+in one mesh matters: `sx.model` fits each mesh into its own box, so a second mesh would be scaled differently.
+
+The default light is a single key light. A studio rig adds a cool fill light from the other side and a rim light
+from behind, which separates the strands from the helix behind them. `roughness=35` spreads the highlights so they
+do not burn out on the flat strands, and `ambient=35` keeps the shadowed parts readable in print.
+
+<PyExample file="tut-molecule-3-materials" title="The same scene under the default light and under a studio rig" alt="Two ray-traced renders of ubiquitin with coloured side-chain spheres; the right one, with studio lights, shows softer highlights and more separation between the sheet and the helix" />
+
+In the app these are fields of the **Lighting** section:
+<Click><Ui kind="field">Material</Ui><Ui kind="option">Plastic</Ui></Click>, **Roughness**,
+<Click><Ui kind="field">Lights</Ui><Ui kind="option">Studio</Ui></Click> and **Ambient**
+([Materials and lights](/docs/guide/3d/materials-and-lights)).
+
+## Focusing on the binding patch
+
+Depth of field keeps one depth sharp and softens the rest, which guides the eye to the part of the molecule a
+figure is about, here the Ile44 patch. `focus` is the sharp depth in points from the centre of the scene, positive
+towards the viewer, and `aperture` sets how quickly the picture softens away from it.
+
+Because the projection is orthographic and the scale is known, the focus depth of the patch is computed rather
+than found by trial: its depth in Å, measured from the middle of the mesh, times the points per Å (see Background
+below). The aperture is chosen to soften the helix behind the sheet and the C-terminal tail without blurring the
+labelled sites.
+
+<PyExample file="tut-molecule-4-focus" title="All in focus, and focused on the Ile44 patch" alt="Two renders of ubiquitin side by side; on the right, the green patch and the front strands are sharp while the helix behind and the tail are softly blurred" />
+
+In the app: <Click><Ui kind="field">Aperture</Ui></Click>, <Click><Ui kind="field">Focus</Ui></Click> and
+**Blades** in the **Render** section of the 3D and Materials panel.
+
+## Calling out the sites
+
+Labels belong in vector, not in the render: they stay sharp, they can be retyped, and the layout check sees them.
+Each label needs the page position of its residue, which follows from how `sx.model` places a mesh: it scales the
+mesh's $x$–$y$ extent to fit the box, centres it, and turns $y$ to point down the page. The function `page`
+repeats that map for any point of the protein.
+
+The labels sit outside the molecule, level with their sites, so the leaders stay short and do not cross one
+another. A site of several residues, such as the hydrophobic patch, gets one leader per residue, joined before the
+label. The legend explains the colours of the cartoon, and the scale bar is exact because the view is orthographic.
+
+<PyExample file="tut-molecule-5-figure" title="The finished figure" alt="The final ubiquitin figure with four labelled sites, a secondary-structure legend and a 10 ångström scale bar" />
+
+The figure exports like any other page: <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click> keeps the
+labels as vector text and carries the render as an image at the document's raster resolution
+([Export](/docs/guide/files-and-export/export)). The layout check of
+[Checking a figure](/docs/guide/science-figures/checking-a-figure) runs with every example on this page and finds
+no overlaps in the final figure.
+
+## Background
+
+<Background>
+
+The labels and the scale bar rely on knowing exactly where `sx.model` puts each point of the mesh. This section
+gives that map and the depth used for the focus.
+
+### From protein coordinates to the page
+
+Let $\mathbf{p}$ be an atom's position in Å after the rotation of the first step, and let the mesh span
+$[\ell_x, h_x] \times [\ell_y, h_y] \times [\ell_z, h_z]$. A box of width $W$ and height $H$ at $(X, Y)$ holds the
+mesh at the scale
+
+$$
+s = \min\!\left(\frac{W}{h_x - \ell_x},\ \frac{H}{h_y - \ell_y}\right)
+$$
+
+points per Å, and with the orthographic projection the atom appears at
+
+$$
+x = X + \tfrac{W}{2} + s\,(p_x - m_x), \qquad y = Y + \tfrac{H}{2} - s\,(p_y - m_y),
+$$
+
+where $\mathbf{m}$ is the middle of the mesh's extent. The minus sign turns the protein's $y$ axis, which points up,
+into the page's, which points down. A length of $10$ Å is $10\,s$ points anywhere in the picture, which makes the
+scale bar valid; with perspective it would hold at one depth only.
+
+### The focus depth
+
+The ray tracer measures depth from the middle of the scene, towards the viewer, in points. The patch's depth is
+therefore $s\,(c_z - m_z)$, with $\mathbf{c}$ the mean position of its side-chain atoms. Away from that depth the
+blur grows linearly: a point $\Delta$ points nearer or farther is spread over a disc whose diameter is proportional
+to the aperture times $|\Delta|$, so doubling the aperture doubles the blur at every depth.
+
+</Background>
+
+## See also
+
+- [Ray tracing](/docs/guide/3d/ray-tracing) for materials, environments, fog and depth of field.
+- [Chemistry and proteins](/docs/guide/science-figures/chemistry-and-proteins) for vector cartoons, contact maps and
+  molecules.
+- Python: [proteins](/docs/python/proteins/chem-proteins), [cartoons](/docs/python/proteins/chem-cartoon) and
+  [live 3D solids](/docs/python/three/three-live).
+- [A specimen figure from a splat capture](/docs/tutorials/specimen-from-splats), the same kind of figure from a
+  photographed specimen.

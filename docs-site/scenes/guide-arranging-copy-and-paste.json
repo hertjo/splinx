@@ -1,0 +1,24 @@
+{
+ "size": [1000, 640],
+ "fps": 30,
+ "setup": [
+  ["file.new", {"width": 480, "height": 300}],
+  ["shape.rectangle", {"x": 60, "y": 60, "width": 160, "height": 90, "appearance": {"fill": "#3B5BDB", "stroke": null}}],
+  ["shape.ellipse", {"x": 260, "y": 70, "width": 90, "height": 90, "appearance": {"fill": "#E8590C", "stroke": null}}],
+  ["view.fitArtboard", {}]
+ ],
+ "steps": [
+  {"click": {"doc": [140, 105]}},
+  {"wait": 0.4},
+  {"key": "Cmd+C"},
+  {"wait": 0.4},
+  {"key": "Cmd+F"},
+  {"wait": 0.5},
+  {"drag": [{"doc": [140, 105]}, {"doc": [140, 170]}, {"doc": [140, 215]}]},
+  {"wait": 0.8},
+  {"key": "Cmd+Z"},
+  {"wait": 0.8},
+  {"key": "Cmd+Shift+Z"},
+  {"wait": 1.0}
+ ]
+}

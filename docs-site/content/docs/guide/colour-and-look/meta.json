@@ -5,7 +5,8 @@
     "swatches-and-themes",
     "gradients",
     "gradient-mesh",
-    "transparency-and-effects"
+    "transparency-and-effects",
+    "effects"
   ],
   "icon": "sx-gradient"
 }

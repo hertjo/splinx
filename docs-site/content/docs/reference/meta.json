@@ -7,7 +7,8 @@
     "mcp-tools",
     "shortcuts",
     "preferences",
-    "file-format"
+    "file-format",
+    "glossary"
   ],
   "icon": "library",
   "root": true,

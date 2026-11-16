@@ -1,8 +1,11 @@
 {
   "title": "Decks and talks",
   "pages": [
+    "building-a-deck",
+    "palettes-and-contrast",
     "deck-view",
-    "presenting"
+    "presenting",
+    "handouts-and-exports"
   ],
   "icon": "dt-layout"
 }

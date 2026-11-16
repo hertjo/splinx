@@ -73,7 +73,9 @@ more slowly than the page. With a text object or an equation selected, the conte
 <Click><Ui kind="option">Performance & Storage</Ui></Click> sets the **Python Interpreter** the Script panel runs
 (Auto finds one) and an extra **Python Package Folder**, the scratch disks, and an additional plug-ins folder.
 <Click><Ui kind="option">Storage</Ui></Click> shows how much space the caches, the Python environment and the
-agent workspace take on disk, measured in the background, with a button to clear each. Data Recovery has its own
+agent workspace take on disk, measured in the background, with a button to clear each. Clearing the Python environment, the agent workspace or the agent log asks first: without the environment,
+scripts need numpy and Pillow set up again, and the workspace's instructions are written again at the next agent
+session. Data Recovery has its own
 section under <Click><Ui kind="option">File Handling</Ui></Click> (see [Data recovery](/docs/guide/files-and-export/data-recovery)).
 
 <PyExample file="workspace-preferences" title="Millimetres for a journal column, from a script" alt="Three coloured rectangles in a strip 85 mm wide" />

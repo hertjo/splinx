@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AutoVideo } from './auto-video';
+import { hasSound } from './media';
 
 /**
  * A figure for an explanation (used inside `<Background>`): the picture or looping animation a guide example
@@ -12,7 +14,7 @@ export function Figure({ file, caption, alt, side = false }: { file: string; cap
     <figure className={`sx-fig not-prose${side ? ' sx-fig-side' : ''}`}>
       <div className="sx-fig-frame">
         {media === 'clip' ? (
-          <video src={`${src}.mp4`} autoPlay loop muted playsInline aria-label={alt ?? caption} />
+          <AutoVideo src={`${src}.mp4`} label={alt ?? caption} sound={hasSound(`guide/${file}.mp4`)} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`${src}.webp`} alt={alt ?? caption} loading="lazy" />

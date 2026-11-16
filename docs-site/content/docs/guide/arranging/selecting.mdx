@@ -21,14 +21,30 @@ whole objects, single anchors, members of groups, and objects by what they share
 | <Ui kind="tool" icon="dt-lasso">Lasso Tool</Ui> (<Kbd>Q</Kbd>) | the anchors inside a freehand loop, as the Direct Selection Tool does |
 | <Ui kind="tool" icon="dt-magic-wand">Magic Wand Tool</Ui> (<Kbd>Y</Kbd>) | objects similar to the one you click |
 
-<Kbd>⇧</Kbd>-click adds an object to the selection or removes it; <Kbd>⌘A</Kbd> selects all,
-<Kbd>⌥⌘A</Kbd> all on the active artboard, <Kbd>⇧⌘A</Kbd> deselects. When objects overlap,
+<Kbd>⇧</Kbd>-click adds an object to the selection or removes it. The Select menu has the commands that work on
+the whole document:
+
+- <Click><Ui kind="menu">Select</Ui><Ui>All</Ui></Click> (<Kbd>⌘A</Kbd>) selects every object that is not locked or
+  hidden; <Ui>All on Active Artboard</Ui> (<Kbd>⌥⌘A</Kbd>) only those on the current artboard.
+- <Click><Ui kind="menu">Select</Ui><Ui>Deselect</Ui></Click> (<Kbd>⇧⌘A</Kbd>) clears the selection, as does a
+  click on an empty part of the canvas.
+- <Click><Ui kind="menu">Select</Ui><Ui>Inverse</Ui></Click> selects everything that was not selected, and nothing
+  that was: select the two curves you want to keep and choose Inverse to select the clutter around them.
+- <Click><Ui kind="menu">Select</Ui><Ui>Reselect</Ui></Click> (<Kbd>⌘6</Kbd>) runs the last **Same** or **Object**
+  command again from the current selection, for example to pick up the objects that have taken the colour since.
+
+When objects overlap,
 <Click><Ui kind="menu">Select</Ui><Ui>Next Object Above</Ui></Click> (<Kbd>⌥⌘]</Kbd>) and <Ui>Next Object Below</Ui>
 (<Kbd>⌥⌘[</Kbd>) step through the stack under the selection.
 
 The Magic Wand's tolerances are set in its panel (<Click><Ui kind="menu">Window</Ui><Ui icon="wand-sparkles">Magic Wand</Ui></Click>):
 tick <Ui kind="option">Fill Color</Ui>, <Ui kind="option">Stroke Color</Ui>, <Ui kind="option">Stroke Weight</Ui>,
 <Ui kind="option">Opacity</Ui> or <Ui kind="option">Blending Mode</Ui> and give each a <Ui kind="field">Tolerance:</Ui>.
+A colour matches when its distance from the clicked object's colour, with R, G and B counted from 0 to 255, is at
+most the tolerance $\tau$: $\sqrt{\Delta r^2 + \Delta g^2 + \Delta b^2} \le \tau$, so 0 means the exact colour. A stroke
+weight matches within $\tau$ points, an opacity within $\tau$ percent. Blending Mode has no tolerance: it matches or not. The panel menu's **Hide Stroke Options** and **Hide
+Transparency Options** fold away the rows you do not use, and **Reset** restores the defaults (Fill Color, tolerance
+32).
 
 ## Select the same
 
@@ -42,15 +58,41 @@ palette: <Click><Ui kind="field">Search commands, tools and panels…</Ui><Ui ki
 </Step>
 </Steps>
 
-**Select › Same** matches Appearance, Appearance Attribute, Blending Mode, Fill & Stroke, Fill Color, Opacity, Stroke
-Color, Stroke Weight, Graphic Style, Shape, Symbol Instance, and for text Font Family (with style and size), Font
-Size, Text Fill Color and Text Stroke Color. **Select › Object** selects by kind: All on Same Layers, Direction
-Handles, Brush Strokes, Clipping Masks, Stray Points, Open Paths and text objects.
+<Click><Ui kind="menu">Select</Ui><Ui>Same</Ui></Click> compares the first selected object with every other
+object in the document:
+
+| Item | Selects the objects with |
+|---|---|
+| <Ui>Appearance</Ui> | the whole appearance: every fill, stroke and effect equal |
+| <Ui>Appearance Attribute</Ui> | one attribute in common: the fill or stroke active in the Appearance panel, else the first effect |
+| <Ui>Blending Mode</Ui>, <Ui>Opacity</Ui> | the same blend mode, the same opacity |
+| <Ui>Fill & Stroke</Ui>, <Ui>Fill Color</Ui>, <Ui>Stroke Color</Ui>, <Ui>Stroke Weight</Ui> | the same fill and stroke together, or each on its own |
+| <Ui>Graphic Style</Ui> | a link to the same graphic style |
+| <Ui>Shape</Ui> | the same kind of shape: rectangles, ellipses, polygons, stars and so on |
+| <Ui>Symbol Instance</Ui> | instances of the same symbol |
+| <Ui>Font Family</Ui>, <Ui>Font Family & Style</Ui>, <Ui>Font Family, Style & Size</Ui>, <Ui>Font Size</Ui> | text in the same family, family and style, family, style and size, or size alone |
+| <Ui>Text Fill Color</Ui>, <Ui>Text Stroke Color</Ui> | text whose characters have the same fill or stroke colour |
+
+<Click><Ui kind="menu">Select</Ui><Ui>Object</Ui></Click> selects by kind, with no object needed first:
+
+- <Ui>All on Same Layers</Ui>: everything on the layers the selected objects are on.
+- <Ui>Direction Handles</Ui>: every anchor of the selected paths, with all their handles shown, ready to adjust the
+  curves with the Direct Selection Tool.
+- <Ui>Brush Strokes</Ui> and <Ui>Bristle Brush Strokes</Ui>: paths painted with a brush, or with a brush whose name
+  contains "bristle".
+- <Ui>Clipping Masks</Ui>: the clipping paths of masks, to restyle or remove them.
+- <Ui>Slices</Ui>: every web slice ([Export](/docs/guide/files-and-export/export#assets-slices-and-css)).
+- <Ui>Stray Points</Ui>: paths of a single anchor, which print nothing but get in the way; select them and press
+  <Kbd>Delete</Kbd> to clean up an imported file.
+- <Ui>Open Paths</Ui>: paths whose ends do not meet.
+- <Ui>All Text Objects</Ui>, <Ui>Point Text Objects</Ui>, <Ui>Area Text Objects</Ui>: every text object, or only
+  point type or area type, to change the font of every label at once.
 
 <PyExample file="arranging-selecting" title="Select every object with the same fill, then restyle them together" />
 
 A selection you need again can be kept: <Click><Ui kind="menu">Select</Ui><Ui>Save Selection…</Ui></Click> stores it
-in the document under a name, and the saved selection appears at the bottom of the **Select** menu.
+in the document under a name, and the saved selection appears at the bottom of the **Select** menu. <Click><Ui kind="menu">Select</Ui><Ui>Edit Selection…</Ui></Click> lists the saved selections: pick one to rename it
+in <Ui kind="field">Name:</Ui> or <Ui>Delete</Ui> it. The changes apply together when you click OK, as one undo step.
 
 ## Isolation mode
 

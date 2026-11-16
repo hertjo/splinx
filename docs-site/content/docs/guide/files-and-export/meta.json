@@ -2,7 +2,10 @@
   "title": "Files and export",
   "pages": [
     "formats",
+    "importing-tikz",
+    "document-setup",
     "export",
+    "format-options",
     "print",
     "data-recovery"
   ],

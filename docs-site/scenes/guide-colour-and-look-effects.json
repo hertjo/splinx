@@ -1,0 +1,59 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 120,
+    "y": 80,
+    "width": 240,
+    "height": 140,
+    "radius": 10,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "run": [
+    "effect.dialog",
+    {
+     "effect": "distort.roughen"
+    }
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 1.0
+  }
+ ]
+}

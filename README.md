@@ -355,6 +355,9 @@ Every tool, panel and menu item is also a command, so scripts and agents reach a
 LaTeX labels are edited in place (double-click), with errors shown inline, an Edit Equation window with a live
 preview, and macros in Equation Settings.
 
+Existing TikZ figures (diagrams, pgfplots, tikz-cd, circuitikz) are imported with File > Import TikZ…: lines and
+fills become editable paths, labels become type or live equations, and the code stays with the figure for later edits.
+
 <p align="center"><img src="docs/images/live-equations.webp" alt="Editing LaTeX labels on a Klein bottle figure in Splinx" width="100%"></p>
 
 <details>

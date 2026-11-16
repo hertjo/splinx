@@ -1,0 +1,293 @@
+---
+title: "Save and export options"
+description: "The options dialog of every format: the Splinx save options, Save PDF page by page, SVG, PNG, JPEG, WebP, GIF, TIFF, BMP, Targa, PSD, EPS, DXF and text, and Save for Web."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+After you choose a file name in Save As, Save a Copy or Export As, most formats ask for their options before the
+file is written. [Export](/docs/guide/files-and-export/export) shows which command to use for which purpose; this
+page explains the options of each format's dialog. Every dialog remembers its choices for the next time, and a
+document saved in a format remembers the options it was saved with.
+
+<Clip name="guide-files-and-export-format-options" caption="File › Export › Export As SVG…: Show Code shows the SVG the options write; Minify removes the white space." />
+
+## Splinx and .ai save options
+
+Saving as `.splinx` or `.ai` with <Click><Ui kind="menu">File</Ui><Ui>Save As…</Ui></Click>,
+<Ui>Save a Copy…</Ui> or <Ui>Save as Template…</Ui> shows the format's options:
+
+- <Ui kind="option">Save each artboard to a separate file</Ui>, with <Ui kind="option">All</Ui> or a
+  <Ui kind="field">Range:</Ui> such as `1-3, 5`: one file per artboard as well as the whole document.
+- <Ui kind="option">Include Linked Files</Ui>: embed the linked images, so the file travels alone.
+- <Ui kind="option">Embed ICC Profiles</Ui>: keep the document's colour profiles in the file.
+- <Ui kind="option">Create PDF-Compatible File</Ui>: add a PDF of every artboard, so programs that read PDF can show
+  the file.
+- <Ui kind="option">Use Compression</Ui>: gzip the file; it opens the same, only smaller.
+
+In the web version, where there is no system save panel, the same dialog also asks for the
+<Ui kind="field">File Name:</Ui> and the <Ui kind="option">Format:</Ui>.
+
+## Save PDF
+
+<Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click> opens the Save PDF dialog. At the top,
+<Ui kind="option">Preset:</Ui> fills in every setting at once, <Ui kind="option">Standard:</Ui> picks a PDF
+standard (**PDF/X-1a:2001**, **PDF/X-3:2002**, **PDF/X-4:2010** for print, **PDF/A-2b** for archiving, or **None**)
+and <Ui kind="option">Compatibility:</Ui> the PDF version (1.3 to 2.0). A standard sets the version and the colour
+options it requires. The list on the left holds the pages of settings:
+
+**General.** <Ui kind="option">Preserve editing capabilities</Ui> embeds the Splinx document, so the PDF reopens
+editable. <Ui kind="option">Embed page thumbnails</Ui>, <Ui kind="option">Optimize for fast web view</Ui> (the first
+page shows before the rest has loaded), <Ui kind="option">View PDF after saving</Ui>,
+<Ui kind="option">Create PDF layers from top-level layers</Ui> (with <Ui kind="option">Include non-printing layers</Ui>),
+a <Ui kind="field">Description</Ui>, and the **Artboards** to write: all, or a <Ui kind="field">Range:</Ui>.
+
+**Compression.** For colour, greyscale and monochrome images in turn: the downsampling (**No downsampling**,
+**Average**, **Subsample** or **Bicubic**) *to* a resolution for images *above* another one, the
+<Ui kind="option">Compression:</Ui> (**None**, **ZIP**, **JPEG**, **JPEG 2000** or **Automatic**; monochrome images
+**CCITT Group 3** or **4**, **ZIP** or **Run Length**) and, for the lossy ones, the <Ui kind="option">Quality:</Ui>
+from Minimum to Maximum. <Ui kind="option">Compress text and line art</Ui> deflates the vector content. A figure for
+a journal usually keeps images at 300 ppi or more and uses ZIP for plots, where JPEG would smear the lines.
+
+**Marks and Bleeds.** <Ui kind="option">All printer's marks</Ui>, or trim, registration, colour bars and page
+information one by one; <Ui kind="option">Printer mark type:</Ui> Roman or Japanese, the
+<Ui kind="field">Trim mark weight:</Ui> and the <Ui kind="field">Offset:</Ui> from the trim. Under **Bleeds**,
+<Ui kind="option">Use document bleed settings</Ui>, or the bleed for each side.
+
+**Output.** <Ui kind="option">Color conversion:</Ui> **No conversion**, **Convert to destination**, or **Convert to
+destination (preserve numbers)**, which leaves colours already in the destination's model as they are; the
+<Ui kind="option">Destination:</Ui> profile and <Ui kind="option">Profile inclusion:</Ui>. For PDF/X files the
+**Output Intent** names the printing condition (<Ui kind="field">Output intent profile:</Ui>,
+<Ui kind="field">Output condition:</Ui>, <Ui kind="field">Condition identifier:</Ui>,
+<Ui kind="field">Registry name:</Ui>) and <Ui kind="option">Mark as trapped</Ui>.
+
+**Advanced.** <Ui kind="field">Subset fonts below:</Ui> a percentage of characters used: a font of which fewer
+characters are used is embedded only with those characters. <Ui kind="option">Convert text to outlines</Ui> writes
+type as shapes. <Ui kind="option">Overprint:</Ui> **Preserve** or **Discard**, and the
+<Ui kind="option">Flattener preset:</Ui> used where the version has no transparency (PDF 1.3 and the flattening
+standards).
+
+**Security.** <Ui kind="option">Require a password to open the document</Ui> with its password, and
+<Ui kind="option">Restrict printing, editing and other tasks</Ui> with a permissions password:
+<Ui kind="option">Printing allowed:</Ui> (None, Low resolution, High resolution),
+<Ui kind="option">Changes allowed:</Ui> (from None to Any except extracting pages),
+<Ui kind="option">Enable copying of text, images and other content</Ui>,
+<Ui kind="option">Enable text access for screen readers</Ui> and <Ui kind="option">Enable plaintext metadata</Ui>.
+The encryption follows the compatibility. Files of a PDF standard cannot have passwords.
+
+**Summary.** Every option that differs from the preset, and the warnings: what the file will not hold.
+
+<Ui>Save Preset…</Ui> keeps the settings under a name.
+<Click><Ui kind="menu">Edit</Ui><Ui>PDF Presets…</Ui></Click> lists the presets (built-in ones in brackets, read
+only) with the selected one's description and its differences from the default; <Ui>New…</Ui> starts a preset from
+the selected one in the same dialog, <Ui>Edit…</Ui> changes a saved one, and <Ui>Delete</Ui>, <Ui>Import…</Ui> and
+<Ui>Export…</Ui> manage the files.
+
+## SVG Options
+
+Export As SVG, and Save As or Save a Copy to `.svg` or `.svgz`, show **SVG Options**:
+
+- <Ui kind="option">SVG Profile:</Ui> **SVG 1.1**, or **SVG Tiny 1.2** for small devices (presentation attributes
+  only, no web fonts).
+- <Ui kind="option">Styling:</Ui> how colours and strokes are written: **Internal CSS** (a `<style>` block with
+  classes), **Presentation Attributes** (`fill="…"` on each element), **Style Attributes** (`style="…"`) or **Style
+  Attributes (Entity References)**.
+- <Ui kind="option">Font:</Ui> **SVG** keeps type as text; **Convert To Outlines** writes shapes.
+  <Ui kind="option">Embed Fonts (Glyphs Used)</Ui> puts the used glyphs in the file, so the text looks right without
+  the font installed, and <Ui kind="option">Fewer &lt;tspan&gt; Elements</Ui> keeps lines whole instead of
+  positioning each character.
+- <Ui kind="option">Images:</Ui> **Embed** or **Link**.
+- <Ui kind="option">Object IDs:</Ui> **Layer Names** (ids from the layer and object names, useful for scripting the
+  SVG), **Minimal** or **Unique**.
+- <Ui kind="field">Decimal:</Ui> digits after the point (1 to 7). Three is plenty for a figure; fewer makes the file
+  smaller.
+- <Ui kind="option">Encoding:</Ui> UTF-8, UTF-16 or ISO 8859-1. <Ui kind="option">Minify</Ui> removes the white
+  space; <Ui kind="option">Responsive</Ui> leaves out the fixed width and height, so the SVG scales to its
+  container; <Ui kind="option">Include Metadata</Ui> keeps the File Info.
+- Exporting: <Ui kind="option">Use Artboards</Ui> with **All** or a **Range:**. Saving:
+  <Ui kind="option">Preserve Editing Capabilities</Ui>, which keeps what Splinx needs to reopen the SVG as it was.
+
+<Ui>Show Code</Ui> shows the SVG the current options write, for the first chosen artboard.
+
+## PNG, JPEG, WebP and GIF
+
+The raster formats share a first row of options:
+
+- <Ui kind="option">Resolution:</Ui> **Screen (72 ppi)**, **Medium (150 ppi)**, **High (300 ppi)** or **Other**. The
+  pixel size it gives is shown under it.
+- <Ui kind="option">Anti-aliasing:</Ui> **None**, **Art Optimized** (smooth edges) or **Type Optimized** (text
+  snapped to the pixel grid, sharper at small sizes).
+- <Ui kind="option">Background Color:</Ui> **Transparent**, **White**, **Black** or **Other** (formats without
+  transparency offer the colours only).
+
+Then each format has its own:
+
+| Format | Options |
+|---|---|
+| PNG | <Ui kind="option">Interlaced</Ui>: the image appears coarse first and sharpens while it loads |
+| JPEG | <Ui kind="option">Color Model:</Ui> RGB, CMYK or Grayscale; <Ui kind="option">Quality:</Ui> 0 to 10; <Ui kind="option">Method:</Ui> Baseline (Standard), Baseline Optimized or Progressive (with the number of **Scans**); <Ui kind="option">Embed ICC Profile</Ui>; <Ui kind="option">Image Map:</Ui> None, Client-side (.html) or Server-side (.map), for links on the image |
+| WebP | lossless only |
+| PNG-8, GIF | the palette: <Ui kind="option">Color Reduction:</Ui> Perceptual, Selective, Adaptive, Web, Black & White or Grayscale; <Ui kind="option">Colors:</Ui> 2 to 256; <Ui kind="option">Dither:</Ui> No Dither, Diffusion, Pattern or Noise, with its amount; <Ui kind="option">Transparency</Ui> and the <Ui kind="option">Matte:</Ui> colour that soft edges are blended with; <Ui kind="option">Interlaced</Ui> |
+
+<Click><Ui kind="menu">File</Ui><Ui>Save for Office Documents…</Ui></Click> is a short form for slides and word
+processors: the <Ui kind="option">Artboard:</Ui>, <Ui kind="option">Resolution:</Ui> 72, 150 or 300 ppi, and
+<Ui kind="option">Transparent Background</Ui>.
+
+## TIFF, BMP and Targa
+
+After the shared resolution, anti-aliasing and background rows:
+
+- **TIFF**: <Ui kind="option">Color Model:</Ui> RGB, CMYK or Grayscale; <Ui kind="option">Byte Order:</Ui>
+  Little-endian (II) or Big-endian (MM), which every current reader takes; <Ui kind="option">LZW Compression</Ui> (lossless, smaller);
+  <Ui kind="option">Embed ICC Profile</Ui>.
+- **BMP**: <Ui kind="option">Color Model:</Ui> RGB or Grayscale; <Ui kind="option">File Format:</Ui> Windows or
+  OS/2; <Ui kind="option">Depth:</Ui> 1 to 32 bit (8 bit and below use a palette, with colour reduction and dither as
+  for GIF); <Ui kind="option">Compress (RLE)</Ui> for 4 and 8 bit; <Ui kind="option">Flip Row Order</Ui> writes the
+  rows top first.
+- **Targa**: <Ui kind="option">Depth:</Ui> 16, 24 or 32 bits/pixel (32 keeps transparency).
+
+## PSD
+
+**PSD Options**, after the shared rows: <Ui kind="option">Color Model:</Ui> RGB, CMYK or Grayscale, and either
+<Ui kind="option">Flat Image</Ui> (one layer) or <Ui kind="option">Write Layers</Ui>: each top-level layer becomes
+an image layer of its own. With layers, <Ui kind="option">Maximum Editability</Ui> writes sublayers and
+groups as layer groups, each object a layer of its own, and <Ui kind="option">Include Hidden Layers</Ui> keeps hidden ones (hidden).
+<Ui kind="option">Embed ICC Profile</Ui> tags the file.
+
+## EPS
+
+**EPS Options**:
+
+- **Preview**: <Ui kind="option">Format:</Ui> None, TIFF (Black & White) or TIFF (8-bit Color), the picture
+  programs show in place of the PostScript, and **Transparent** or **Opaque**.
+- **Transparency**: <Ui kind="option">Overprints:</Ui> Preserve or Discard, and the flattener
+  <Ui kind="option">Preset:</Ui> used to flatten transparency, which EPS cannot hold.
+- **Options**: <Ui kind="option">Include Linked Files</Ui>, <Ui kind="option">Include Document Thumbnails</Ui>,
+  <Ui kind="option">Include CMYK PostScript in RGB Files</Ui> and
+  <Ui kind="option">Compatible Gradient and Gradient Mesh Printing</Ui> (gradients as bands of colour, for old
+  printers).
+- <Ui kind="option">PostScript:</Ui> Language Level 2 or 3. Level 2 also writes gradients as bands.
+
+Type is always written as outlines; the note at the bottom says what the file will contain.
+
+## DXF
+
+**DXF Options**, for drawings that go to CAD programs, laser cutters and plotters:
+
+- <Ui kind="option">Version:</Ui> the AutoCAD release the file targets, from R12 to 2018. Choose the oldest one the
+  receiving program reads.
+- <Ui kind="field">Scale:</Ui> 1 *unit* of the art = *N* units of the drawing, with
+  <Ui kind="option">Scale Lineweights</Ui> to scale the stroke widths too.
+- <Ui kind="option">Number of Colors:</Ui> 8, 16, 256 or True Colors (true colour needs version 2004 or later;
+  otherwise the nearest of 256 colours is written).
+- <Ui kind="option">Raster File Format:</Ui> PNG or JPEG, for placed images.
+- **Export Option**: **Preserve Appearance** (type becomes outlines, and strokes that a CAD line cannot draw become
+  filled shapes) or **Maximize Editability** (type stays text, every stroke a line with its lineweight and dashes).
+- <Ui kind="option">Export Selected Art Only</Ui>, <Ui kind="option">Alter Paths for Appearance</Ui> and
+  <Ui kind="option">Outline Text</Ui>.
+
+## Text
+
+Export As with the Text format writes the document's text: **Text Export Options** has the
+<Ui kind="option">Encoding:</Ui> (UTF-8 or UTF-16), the <Ui kind="option">Line Endings:</Ui> (LF for macOS and
+Linux, CRLF for Windows) and <Ui kind="option">Selection Only</Ui>.
+
+## Save for Web
+
+<Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Save for Web (Legacy)…</Ui></Click> (<Kbd>⌥⇧⌘S</Kbd>) shows the
+image a web export writes before it is written, next to the original.
+
+<Steps>
+<Step>
+Choose a view at the top: <Ui kind="tab">Original</Ui>, <Ui kind="tab">Optimized</Ui>, <Ui kind="tab">2-Up</Ui> or
+<Ui kind="tab">4-Up</Ui>, to compare settings side by side. Under each pane are its format, file size and download
+time; the zoom menu goes from Fit in View to 400 %.
+</Step>
+<Step>
+Choose a <Ui kind="option">Preset:</Ui>, or set the format: **GIF**, **JPEG**, **PNG-8** or **PNG-24**. The palette
+formats take the colour reduction, colours, dither, transparency and matte as in GIF Options, with
+<Ui kind="field">Lossy:</Ui> (GIF) and <Ui kind="field">Web Snap:</Ui> (shift colours close to web safe ones onto
+them). JPEG takes the quality (Low to Maximum, or a number), **Progressive**, **Optimized**, the **ICC Profile** and the
+matte.
+</Step>
+<Step>
+The **Color Table** of a palette format lists the colours used. Select one to <Ui>Lock</Ui> it (it survives a
+smaller colour count), make it transparent, or <Ui>Web Shift</Ui> it to the nearest web safe colour
+(<Ui>Unshift</Ui> undoes this); <Ui kind="option">Order:</Ui> sorts the table.
+</Step>
+<Step>
+**Image Size** scales the output by <Ui kind="field">W:</Ui>, <Ui kind="field">H:</Ui> or
+<Ui kind="field">Percent:</Ui>, with the anti-aliasing and <Ui kind="option">Clip to Artboard</Ui>. Further options:
+<Ui kind="option">Convert to sRGB</Ui>, the <Ui kind="option">Metadata:</Ui> to keep (None, Copyright, Copyright and Contact Info, or All), and what to write for
+**Slices** and the **Output** (images only, or images and an HTML page).
+</Step>
+<Step>
+<Ui>Save…</Ui> writes the files; <Ui>Done</Ui> only remembers the settings; <Ui>Preview in Browser</Ui> opens the
+HTML page in the browser (desktop app only).
+</Step>
+</Steps>
+
+## Export for Screens
+
+<Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export for Screens…</Ui></Click> (<Kbd>⌥⌘E</Kbd>) exports
+artboards or collected assets in several sizes and formats at once; the steps are on
+[Export](/docs/guide/files-and-export/export#assets-slices-and-css). Its other options:
+
+- On <Ui kind="tab">Artboards</Ui>: <Ui kind="option">Select:</Ui> **All**, a **Range:**, or **Full Document** (all
+  the art as one image), the thumbnails to tick artboards one by one, and <Ui kind="option">Include Bleed</Ui>. On
+  <Ui kind="tab">Assets</Ui>: the assets of the Asset Export panel, ticked or not.
+- <Ui kind="field">Export to:</Ui> the folder (<Ui>Choose a folder</Ui>), <Ui kind="option">Open Location after Export</Ui>,
+  and <Ui kind="option">Create Sub-folders</Ui> by scale or format.
+- **Formats**: one row per output, each with its **Scale** (`1x`, `2x`, `100w` for a width of 100 pixels, `100h`,
+  or `72ppi`), a **Suffix** for the file name and a **Format**. <Ui>+ Add Scale</Ui> adds a row; the presets set
+  the usual rows for mobile screens or screen densities. The gear beside a format opens its **Format Settings**
+  (the options of that format's dialog above).
+- <Ui kind="field">Prefix:</Ui> text put in front of every file name.
+
+In the web version the files are downloaded, several of them as one `.zip`.
+
+## Background
+
+<Background>
+
+A raster export turns lengths in points into pixels. With a resolution of $r$ pixels per inch and 72 points to the
+inch, an artboard $w$ points wide becomes
+
+$$
+n = \operatorname{round}\!\left(\frac{w \, r}{72}\right)
+$$
+
+pixels wide: a 3.5 in (252 pt) column figure at 300 ppi is $252 \cdot 300 / 72 = 1050$ pixels.
+
+<Figure file="bg-raster-ppi" caption="One 24 pt square artboard exported as PNG at 72, 150 and 300 ppi and shown at the same size, each pixel a square. The files are 24, 50 and 100 pixels wide: at 72 ppi one pixel is one point, and the thin stroke is only a row of half-tinted pixels." />
+
+The PDF downsampling rule works on the same quantity. An image of $N$ pixels across, placed $w$ points wide, has
+the effective resolution $\rho = 72\,N / w$. When $\rho$ is above the "above" threshold along either side, each
+side above the target $r$ is resampled to $\operatorname{round}(N\,r / \rho)$ pixels; images below the threshold
+are left alone. A downsampling to 300 ppi above 450 ppi therefore only touches images with more than half as many
+pixels again as the page needs.
+
+An SVG writes every coordinate with the chosen number $d$ of decimals, dropping trailing zeros, so each coordinate
+moves by at most
+
+$$
+\varepsilon = \tfrac12 \cdot 10^{-d} \ \text{pt},
+$$
+
+$0.05$ pt at one decimal and $0.0005$ pt at three. Each extra decimal adds about one character per coordinate, so
+the file grows by a steady step for as long as the coordinates have that many digits to give. Minify only drops the line breaks and the indentation,
+a few bytes per element.
+
+<Figure file="bg-svg-decimals" caption="A figure of a 600-point line and 150 dots exported as SVG at each Decimal setting: every extra decimal adds about 5 kB, and Minify saves under 1 kB at any setting. Right: two neighbouring points of the line magnified 330 times on a 0.1 pt grid; with one decimal each written point snaps to the grid, at most 0.05 pt from the exact one in each direction." />
+
+Download times in Save for Web are the file size divided by the connection speed: $t = 8 s / v$ for $s$ bytes at
+$v$ bits per second.
+
+</Background>
+
+## See also
+
+- [Export](/docs/guide/files-and-export/export): which command for which destination
+- [Formats](/docs/guide/files-and-export/formats): the formats Splinx reads and writes
+- [Print](/docs/guide/files-and-export/print): marks, separations, the flattener presets
+- [Document commands](/docs/reference/commands/document): `document.export`, `document.exportPdf` and their options

@@ -1,0 +1,67 @@
+---
+title: "A pipeline diagram"
+description: "A recorded three-turn session: an RNA-seq pipeline with live connectors, one step highlighted, then the whole diagram turned from left-to-right to top-to-bottom."
+---
+
+The shortest of the sessions: a six-step analysis pipeline as boxes joined by live connectors, then two edits of the
+kind a diagram usually needs before it goes into a paper or a slide.
+
+## Drawing the boxes and connectors
+
+> Draw a pipeline diagram for our RNA-seq analysis: raw reads, quality control, adapter trimming, alignment,
+> quantification, differential expression. Boxes with live connectors between them, left to right, and a short
+> one-line note under each box naming the tool (FastQC, Cutadapt, STAR, featureCounts, DESeq2; none for raw reads).
+
+<Shot name="agent/pipeline-diagram-1" alt="Six rounded boxes in a row joined by arrows, a tool name under five of them" caption="After the first turn: six boxes on a 1400 × 300 pt artboard, five connectors, the tool names in violet." />
+
+The agent looked up the connector commands, created a 1400 × 300 pt document named "RNA-seq pipeline", drew six
+rounded rectangles, joined consecutive boxes with `connector.create`, and added the box labels and tool notes as
+text. A screenshot showed the labels sitting right of centre, so it moved each one with `transform`, checked again,
+and nudged one label once more. Its answer said it had placed the labels by hand, so they are close to centred but
+not exact, and that it had not taken a screenshot after the last nudge.
+
+The turn took 48 tool calls, seven of them failed: one rectangle was drawn before the tool's parameters were
+loaded, and six named the new document as `"2"`, a string, which the tool rejects (it accepts the number 2 or the
+name). The agent drew the six boxes again into the document by name. The artboard is much taller than the
+diagram needs.
+
+## Highlighting step 3
+
+> Highlight step 3, adapter trimming: it is the step we changed this year.
+
+<Shot name="agent/pipeline-diagram-2" alt="The same diagram with the Adapter trimming box filled violet with white text" caption="After the second turn: the third box filled violet with a thicker outline and white text; its tool note darkened." />
+
+Three `set_paint` calls and a screenshot, six seconds: a solid violet fill and a thicker dark outline for the box,
+white label text, and a darker colour for "Cutadapt" under it. Connectors and the other boxes were left alone.
+
+## Turning it vertical
+
+> Make it vertical, top to bottom, so it fits a narrow column.
+
+<Shot name="agent/pipeline-diagram-3" alt="The diagram as a column: six boxes top to bottom with arrows between them and tool names to the right" caption="After the third turn: a 340 × 740 pt artboard, the boxes stacked, the connectors joining the bottom of each box to the top of the next, the tool names to the right of their boxes." />
+
+The agent resized the artboard to 340 × 740 pt, moved each box together with its label, moved the tool notes, and
+changed the five connectors to leave from the bottom of one box and enter the top of the next
+(`connector.set {fromSide: bottom, toSide: top}`). It moved the notes beside the boxes rather than under them,
+because under each box a note would cross the connector, and explained why. The connectors followed the boxes, as
+live connectors do.
+
+It moved the boxes and labels one by one with `transform` (twelve calls) rather than with `diagram.layout`, which
+arranges objects joined by connectors in one command (`direction: "down"`). Since each label was a separate text
+object, not grouped with its box, a layout command alone would have left the labels behind; hand placement worked,
+but the label text is still only roughly centred, as the agent had said in the first turn.
+
+## What to take from it
+
+- Small, specific edits ("highlight step 3") are fast and touch nothing else.
+- Live connectors made the change of direction cheap: the agent moved boxes and set the connector sides; nothing had
+  to be redrawn.
+- The agent tends to place and nudge objects by hand. If alignment matters, ask for it outright: "put each label
+  inside its box as one group, centred", "use the diagram layout".
+
+<Clip name="agent-session-pipeline-diagram" caption="The three turns replayed in the panel: the diagram drawn left to right, step 3 highlighted, then the diagram turned vertical." />
+
+## See also
+
+- [Worked sessions](/docs/agent/examples)
+- [Diagrams](/docs/guide/science-figures/diagrams)

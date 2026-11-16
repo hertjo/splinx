@@ -1,0 +1,29 @@
+{
+ "size": [1000, 640],
+ "fps": 30,
+ "setup": [
+  ["file.new", {"width": 400, "height": 260, "name": "Figure 2"}],
+  ["window.iconColumn", {"on": true}],
+  ["shape.rectangle", {"x": 40, "y": 60, "width": 140, "height": 100, "appearance": {"fill": "#3B5BDB", "stroke": null}}],
+  ["shape.ellipse", {"x": 230, "y": 60, "width": 120, "height": 120, "appearance": {"fill": "#E8590C", "stroke": null}}],
+  ["text.create", {"x": 40, "y": 40, "text": "(a) control", "size": 14}],
+  ["select.none", {}]
+ ],
+ "steps": [
+  {"wait": 0.6},
+  {"run": ["window.panel", {"panel": "history"}]},
+  {"wait": 1.0},
+  {"key": "Cmd+Z"},
+  {"wait": 0.6},
+  {"key": "Cmd+Z"},
+  {"wait": 1.0},
+  {"key": "Cmd+Shift+Z"},
+  {"wait": 1.0},
+  {"run": ["window.panel", {"panel": "navigator"}]},
+  {"wait": 1.2},
+  {"run": ["window.collapseDock", {"collapsed": true}]},
+  {"wait": 1.2},
+  {"run": ["window.collapseDock", {"collapsed": false}]},
+  {"wait": 0.8}
+ ]
+}

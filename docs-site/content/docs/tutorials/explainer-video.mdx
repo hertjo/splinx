@@ -1,0 +1,268 @@
+---
+title: "A narrated explainer on half-life"
+description: "A 95-second explainer video from one Python script: a 3D opening with a keyed camera path, a derivation morphed term by term, a log-scale morph, narration in a natural offline voice, burnt-in captions, a music bed and a Geiger counter mixed into the soundtrack."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+This project makes a 95-second video on why radioactive decay follows an exponential law. It opens on a cloud of
+1500 nuclei in 3D that decay at random while the camera circles them, follows one nucleus through its life, stacks
+a thousand lifetimes into the decay curve, derives $N(t) = N_0\,e^{-\lambda t}$ and the half-life
+$T_{1/2} = \ln 2/\lambda$ beside that curve, turns the curve into a straight line on a log scale, and dates a bone
+with carbon-14. The result is a 1920 × 1080 MP4 at 30 frames a second with narration, burnt-in captions, a quiet
+music bed and the clicks of a Geiger counter, and a SubRip caption file beside it.
+
+The whole video is one Python script. Each sentence of the narration wraps the animation that goes with it, so
+when the wording or the recording changes, the picture follows without retiming. The project is built in three
+steps: the opening scene on its own, the mathematical core with narration, and the finished video. Every script
+runs on its own in the [Script panel](/docs/guide/animation/scripted-animation) (<Kbd>⌘↩</Kbd>) or from a terminal.
+
+## The design
+
+A short video reads as professional when it holds to a few decisions throughout:
+
+- **One palette.** A near-black background, warm off-white ink, a pale blue for everything that survives (nuclei,
+  the count $N$, the half-life $T_{1/2}$) and a single amber accent for decay: the flash of a decaying nucleus, the
+  decay constant $\lambda$ and the guides that read values off a curve. The colour of a symbol means the same thing
+  in every scene.
+- **Two typefaces and LaTeX.** Source Serif 4 for the two titles, Inter for small labels and captions, and LaTeX
+  for every formula and every number on an axis.
+- **One idea on screen at a time.** Each scene clears what the previous one needed, and labels sit above the lowest
+  sixth of the frame, where the captions go.
+- **A finish.** `sx.finish("film", bloom=0.45, …)` gives every frame the same tone curve, a soft bloom on the
+  brightest points, a light vignette and a trace of grain.
+
+## The opening: a cloud on a clock of its own
+
+The first scene is written alone and silent. Each nucleus has a position in 3D and a lifetime drawn once from an
+exponential distribution; at every frame the drawing function projects the positions through the camera, draws the
+nuclei that are still alive by depth (the far ones smaller and fainter), an amber flash and an expanding ring for
+those decaying now, and a dim ember for those already spent.
+
+<PyExample file="tut-explainer-video-1-scene" title="1500 nuclei in 3D, an orbiting camera, decays at random and a title" alt="A dark frame fills with a cloud of pale blue points seen in perspective; the camera drifts round it while points flash amber and fade, a counter at the top left falls from 1500 past 850 and 550 to 250, and the title Half-life appears in serif type with the line How chance becomes a law" />
+
+Three techniques carry the scene:
+
+- **A keyed camera path.** `OPEN` lists three cameras, `sx.Camera(azimuth, elevation, zoom)`, at fractions of the
+  scene, and `sx.camera_path(OPEN, u)` passes through them on a smooth curve that starts and ends at rest. The
+  camera dollies out from close in while it turns 85 degrees and rises, without a single linear segment, so the
+  motion never jolts.
+- **Perspective by hand.** `project` turns the camera's azimuth and elevation into the three directions of the
+  view, and divides by the distance from the eye, $s = 3/(3 - d)$ for a point at depth $d$, so nearer points spread
+  wider: the cloud has real depth as it turns. A thousand points cost one `sx.dots` call per depth band.
+- **A clock of its own.** The decay does not follow the plays and waits of the timeline; it reads `sx.now()`, the
+  time of the frame being drawn, from the moment stored in `span["decay"]`. `here()` returns the timeline's length
+  so far, which is where the next beat starts, so the script can mark a moment while it lays the scene out and the
+  drawings read it when they render. The camera path is keyed to the whole scene the same way, with its end set
+  after the last wait.
+
+The counter is a drawing too: `sx.decimal` sets the count in LaTeX digits each frame, and a thin bar beneath it
+shrinks with ticks at a half, a quarter and an eighth, so the halvings can be seen before they are named.
+
+## The law, narrated
+
+The mathematical core is written next, with the computer's voice. With `with sx.voiceover(text=…) as d:` around a
+beat, `d` is the length of the spoken sentence in seconds, and the computer reads the line aloud, offline.
+`sx.narrator(voice="af_heart", rate=150)` picks the neural voice, which sounds close to a person reading, and a calm
+pace in words a minute. It needs `pip install "splinx[voice]"` once; without it, the system's own voice reads the
+lines instead, and the timing works the same (see [Narration](/docs/guide/explainer-video/narration#the-computers-voice)).
+
+The lines are written the way a person would say them: short and long sentences mixed, contractions where they
+come naturally ("There's no way to know which"), and a thought split across two beats where the picture changes
+halfway ("So if a bone still holds 30 percent of its carbon-14," then "it died about ten thousand years ago").
+
+<PyExample file="tut-explainer-video-2-narration" title="The derivation, the halvings and the log scale, with three narrated beats each" alt="An exponential curve is drawn on dark axes, slides to the left half, and beside it dN/dt = −λN turns into N(t) = N0 e^(−λt); below, N0 e^(−λT½) = ½ N0 turns into λT½ = ln 2 and then T½ = ln 2/λ, and the exponential turns into N(t) = N0 2^(−t/T½). The curve returns full width, the camera glides to the points N0/2, N0/4 and N0/8 with amber guides and halving bars, then the y axis turns logarithmic and the curve straightens into a line labelled slope −λ, with ln N = ln N0 − λt" />
+
+### The derivation with TransformMatchingTex
+
+Each step of the derivation is its own LaTeX label, and `sx.TransformMatchingTex(a, b)` turns one into the next:
+the glyphs both share fly to their new places on gentle arcs, and only what is new fades in. From
+$\tfrac{dN}{dt} = -\lambda N$ to $N(t) = N_0\,e^{-\lambda t}$ the $N$ and the $\lambda$ travel; from
+$\lambda\,T_{1/2} = \ln 2$ to $T_{1/2} = \ln 2 / \lambda$ the $\lambda$ drops under the fraction bar while
+$T_{1/2}$ moves to the left of the equals sign, which is the algebra itself, seen.
+
+Every label is drawn with `colors=HUE`, a dictionary from LaTeX parts to colours: $\lambda$ amber and $T_{1/2}$
+pale blue wherever they appear. The colours survive the transforms, so the eye follows $\lambda$ from the rate
+equation into the exponent, then under the fraction bar, and finally sees $T_{1/2}$ take its place in
+$N(t) = N_0\,2^{-t/T_{1/2}}$.
+
+### The halvings under a moving camera
+
+`sx.CameraMove(center=…, zoom=1.7)` moves the 2D view: it glides to the point $(1, N_0/2)$ on the curve while the
+first sentence is spoken, then on to $(2, N_0/4)$ and $(3, N_0/8)$, and back out to the whole plot. At each stop a
+bar grows to the height of the count and amber guides drop from the curve to both axes, so the bars halve under
+the viewer's eye. The captions are drawn after the camera, so they stay put while the picture zooms.
+
+### The log-scale morph
+
+The y axis is not fixed. Every height on the plot goes through `Y(P, v)`, which blends two scales with the value
+`logv`:
+
+$$
+y(v) = (1 - s)\,\frac{v}{N_0} + s\,\frac{\log_2(v/N_0) + 5}{5}, \qquad s \in [0, 1],
+$$
+
+the linear fraction of $N_0$ at $s = 0$ and five halvings spread evenly at $s = 1$. Playing `logv.to(1)` moves the
+curve, the dots, the guides and the tick labels together: the linear ticks fade out, ticks at $N_0/2$,
+$N_0/4$, … fade in at their new heights, and the curve straightens into a line with slope $-\lambda$. Because every
+element reads the same function, nothing can drift out of register during the morph.
+
+## The whole video
+
+The finished script has seven scenes, about 95 seconds in all:
+
+| Scene | What it shows | Techniques |
+|---|---|---|
+| Opening | the cloud decays at random, the counter halves, the title | `camera_path`, perspective, a clock read with `sx.now()`, a Geiger counter |
+| One nucleus | the camera picks out one nucleus and pushes in until it sits at the start of a time axis; it survives tick after tick, then decays; four reruns decay at other moments | a push computed from the camera, values driving each lifeline |
+| A thousand | the five lifelines become five of a thousand as the view pulls out; sorted by length, their right ends trace the decay curve | a vertical zoom by row spacing, a staggered sort |
+| The law | the derivation beside the shrunken plot | `TransformMatchingTex`, colour-matched parts |
+| Halving | the camera visits a half, a quarter and an eighth | `CameraMove`, growing bars |
+| Log scale | the simulated counts and the curve straighten into a line | the scale morph |
+| Carbon-14 | the dating calculation for a bone with 30 % of its carbon-14 left | `TransformMatchingTex`, guides read off the curve |
+| Close | the two equations over a fresh, slowly turning cloud | `sx.orbit` |
+
+<PyExample file="tut-explainer-video-3-full" title="Half-life in seven scenes, narrated, captioned and scored" alt="The full video: the cloud of nuclei decays under an orbiting camera and the title Half-life appears; one nucleus is picked out and followed along a time axis until it flashes amber and decays; four more lifelines follow; the view pulls out to a thousand lifelines that sort themselves into the shape of the decay curve; the derivation runs beside it; the camera visits the halvings; the y axis turns logarithmic; carbon-14's curve with T½ = 5730 years gives t ≈ 9950 years for 30 percent left; the video ends on Half-life with N(t) = N0 2^(−t/T½) and T½ = ln 2/λ over a faint cloud. Captions run in a lower third throughout." />
+
+### From one nucleus to the curve
+
+The step from randomness to a law is a single picture. Each of a thousand nuclei gets a row, a line from time zero
+to its lifetime. Sorted with the longest at the bottom, the rows that still reach past a time $t$ are exactly the
+$N(t)$ nuclei alive then, and they sit at the bottom of the stack, so the stack's right edge **is** the graph of
+$N(t)$. The smooth exponential is then drawn over that edge and fits it.
+
+To get there, the five lifelines of the previous beat become five of the thousand. All rows are spaced by one
+value, `zoom`, that shrinks the spacing geometrically from 35 pt to 0.3 pt; the other rows enter from above and
+below as the spacing shrinks, which reads as the camera pulling out. Then `order` moves each row from its random
+place to its sorted place, each starting a little later than the last, so the curve emerges out of noise.
+
+### The push into one nucleus
+
+The cut from the cloud to one nucleus is a camera move in 3D: the zoom grows sevenfold while the camera's shift is
+computed, frame by frame, to carry the chosen nucleus to the point $(150, 270)$ where its lifeline will start. The
+rest of the cloud fades as it flies past, and the nucleus arrives where the next scene expects it, so the change of
+scene is continuous.
+
+### Carbon-14
+
+The dating example solves the law for the time:
+
+$$
+\frac{N}{N_0} = 2^{-t/T_{1/2}} \quad\Longrightarrow\quad t = T_{1/2}\,\log_2 \frac{N_0}{N}
+= 5730 \times \log_2 \frac{1}{0.30} \approx 9950 \text{ years}.
+$$
+
+The steps morph into each other as before, while an amber guide runs across from 30 % to the curve and then down
+to the axis, where it lands on the same 9950 years.
+
+## Sound: narration, music and a Geiger counter
+
+Every sound is placed on the timeline and mixed into the MP4's single audio track:
+
+- **Narration.** Twenty sentences, one `sx.voiceover` each. The animations inside a block run while the sentence is
+  spoken, and the timeline waits for the sentence to end. Where a motion needs its own time, `duration=max(d - 0.5, 2.6)`
+  keeps it from being rushed by a short line.
+- **A Geiger counter.** `geiger()` writes a WAV with a short burst of noise at the moment of about one decay in seventeen
+  in the cloud, taken from the same lifetimes the picture uses, and `sx.sound` starts it with the decay. The clicks
+  thin out as the cloud empties: the halvings can be heard.
+- **A music bed.** `music()` writes a slow pad of two chords that cross-fade every eight seconds, each note detuned
+  slightly between the left and right channels. `sx.Anim(…, audio={"path": …, "volume": 0.2})` lays it under the
+  whole video.
+
+Both files are made with numpy and the standard `wave` module, so the script needs no audio files. The mix is a
+plain sum, so the levels are set by hand: in the rendered video the bed alone measures about $-32$ dB on average,
+the narration with the bed about $-24.5$ dB, so the voice sits some 8 dB above the music, and the loudest peak
+$-5.3$ dBFS, below full scale, so nothing clips.
+A recorded voice can replace the computer's one line at a time, `sx.voiceover("vo/07.m4a", "Now take a thousand, …")`,
+and the video retimes to it.
+
+## Captions and export
+
+`captions={"size": 15, "color": INK, "plate": BG, "margin": 22}` burns each sentence into the frames while it is
+spoken, in Inter on a translucent plate in the background colour, in the lower part of the frame. Each sentence is
+cut into cues of at most two lines of about 42 characters. `anim.srt()` writes the same cues as
+[a SubRip file](/media/guide/tut-explainer-video-3-full.srt) for a video platform.
+
+`sx.Anim(…, motion_blur=0.5, blur_samples=8)` renders each frame as the average of eight moments over half the
+time between frames, as a film camera's shutter does, so the fast parts (the push into the nucleus, the pull out
+to a thousand rows) smear naturally instead of strobing. `anim.mp4(workers=8, bg=BG)` writes 1920 × 1080, twice
+the 960 × 540 pt canvas; with the motion blur the 2269 frames take about ten minutes on eight cores, and under a
+minute without it.
+
+To export from the app instead of the script:
+
+<Steps>
+<Step>
+Run the script in the <Click><Ui kind="tab">Script</Ui></Click> panel and check the scenes on the playback strip.
+</Step>
+<Step>
+On the **Script playback** strip click <Click><Ui kind="button">Export…</Ui></Click>, or choose
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>.
+</Step>
+<Step>
+Choose <Click><Ui kind="field">Format</Ui><Ui kind="option">MP4 · 1080p</Ui></Click>, keep the frame rate, pick
+the file with <Click><Ui kind="button">Choose…</Ui></Click> and click <Click><Ui kind="button">Export</Ui></Click>.
+The narration, sounds and captions are mixed in; the status bar shows the frames done.
+</Step>
+</Steps>
+
+The same script is also a talk: <Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click> (<Kbd>F5</Kbd>) plays it
+full screen one scene per click, stopping at each `sx.slide`.
+
+## Background
+
+<Background>
+
+The video makes three claims: that nuclei decaying independently at random give an exponential count, that the
+half-life is $\ln 2/\lambda$, and that the count is a straight line on a log scale. This section derives them, shows
+why the sorted lifetimes trace the curve, and explains the scatter of the simulated counts.
+
+### From a constant chance to an exponential
+
+Each nucleus has the same probability $\lambda\,\mathrm{d}t$ of decaying in a short time $\mathrm{d}t$, whatever its
+age. Of $N$ nuclei, on average $\lambda N\,\mathrm{d}t$ decay, so
+
+$$
+\frac{\mathrm{d}N}{\mathrm{d}t} = -\lambda N, \qquad N(t) = N_0\, e^{-\lambda t}.
+$$
+
+The half-life is the time after which half remain, $e^{-\lambda T_{1/2}} = \tfrac12$, so
+$T_{1/2} = \ln 2/\lambda$, and since $e^{-\lambda t} = e^{-\ln 2\, t/T_{1/2}} = 2^{-t/T_{1/2}}$ the law reads
+$N(t) = N_0\,2^{-t/T_{1/2}}$: one halving per half-life, wherever the clock starts.
+
+### Why a log scale makes a line
+
+Taking logarithms, $\ln N = \ln N_0 - \lambda t$: a straight line in $t$ with slope $-\lambda$. Any base works
+up to a constant factor; the video's axis is in powers of two, so each half-life is one equal step down. This is
+how half-lives are measured in practice: a straight line fitted to the logarithm of the counts gives $\lambda$
+as minus its slope.
+
+### Lifetimes, sorted
+
+A single nucleus survives to time $t$ with probability $P(T > t) = e^{-\lambda t}$, so its lifetime $T$ is
+exponentially distributed with mean $1/\lambda$. With time measured in half-lives, $\lambda = \ln 2$, and
+`rng.exponential(1 / np.log(2), 1000)` draws a thousand lifetimes at once. The number alive at time $t$ is the
+number of lifetimes greater than $t$. Sorting the lifetimes and stacking them, longest at the bottom, puts exactly
+those rows below height $N(t)$ at every $t$: the stack's edge is the empirical survival curve, the count the
+experiment would record.
+
+### The scatter of the counts
+
+With $N_0$ nuclei the count after time $t$ is binomial, with mean $N_0\,p$ and standard deviation
+$\sqrt{N_0\,p\,(1 - p)}$ where $p = e^{-\lambda t}$. For $N_0 = 1000$ that is about 16 nuclei after one half-life,
+under 2 % of the start. On the log scale the relative error matters, $\sqrt{(1-p)/(N_0\,p)}$, which grows as $p$
+shrinks: the simulated dots hug the line at first and scatter below it after four half-lives, where only a few
+dozen nuclei remain. That is also why a real measurement weights the late, sparse counts less.
+
+</Background>
+
+## See also
+
+- [Explainer video](/docs/guide/explainer-video): [Narration](/docs/guide/explainer-video/narration),
+  [Captions](/docs/guide/explainer-video/captions), [Sound effects and music](/docs/guide/explainer-video/sound-and-music)
+  and [Long timelines](/docs/guide/explainer-video/long-timeline)
+- [Exporting video](/docs/guide/animation/export-video)
+- Python: [Timeline](/docs/python/animation/anim-timeline) (`voiceover`, `TransformMatchingTex`, `CameraMove`),
+  [Export](/docs/python/animation/anim-export) (`Anim`, `srt`, `mp4`), [Scene](/docs/python/three/three-scene)
+  (`Camera`, `camera_path`, `orbit`) and [Look](/docs/python/core/look) (`finish`)
+- [A lecture deck on Fourier series](/docs/tutorials/lecture-deck) for the same animation tools in a deck

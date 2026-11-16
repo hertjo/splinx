@@ -1,0 +1,191 @@
+---
+title: "A specimen plate from a splat capture"
+description: "A cluster fly captured as Gaussian splats, turned into a specimen plate: standard views at a known scale, a cleaned-up capture, the head cropped from the front, callouts and scale bars, and the plate as a turning loop."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A Gaussian splat capture records a specimen from a few hundred photographs as a 3D scene that can be viewed from
+any angle. For a paper or a field guide it has to become a plate: standard views, a detail at higher
+magnification, structures labelled, and scale bars. This page makes such a plate from a capture of a cluster fly
+(*Pollenia*), in five steps that each end in a complete script and its picture, and then turns the plate into a short loop.
+
+The capture is by Dany Bittel ([danybittel.ch](https://www.danybittel.ch)), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the licence asks for this credit wherever the pictures
+are shown, and the plate carries it in its last line.
+
+<Shot name="guide/tut-splat-5-figure" alt="A specimen plate of a cluster fly: a, a side view with six labelled structures (compound eye, thorax, calypter, wing, abdomen, hind leg) and a 2 mm scale bar; b, a top view with a 2 mm scale bar; c, the head from the front, cropped, with compound eye, antenna and mouthparts labelled and a 0.5 mm scale bar; a credit line below" />
+
+## Placing the capture
+
+A splat file is a list of soft ellipsoids, each with a centre, a size, a rotation, a colour and an opacity. Before
+placing it, it pays to read the file's own numbers: how many splats there are, how large the scene is in its own
+units, and how much of it is faint. The PLY header names the columns, and the opacity is stored as a logit, so it
+goes through the logistic function first.
+
+<PyExample file="tut-splat-1-place" title="The capture placed with an orbit camera" alt="The cluster fly seen from the front left and slightly above, its wings raised, hairs and leg bristles resolved" />
+
+The extent comes out at about a quarter of a unit: the capture has no physical units, which matters for the scale
+bars below. In the app the capture is placed with <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click> and
+orbited on the **Camera** pad of
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>
+([Gaussian splats](/docs/guide/3d/splats)).
+
+## Setting up standard views at one scale
+
+A plate shows a specimen from the side, from above and from the front, all at a known magnification. Two choices
+make that possible. The cameras are orthographic, so a millimetre is the same length at every depth of the
+specimen. And every camera gets the same target, field of view and a distance computed from the frame's height,
+so that one scene unit is exactly `K` points on the page in every view.
+
+With the scale fixed, any point of the specimen can be placed on the page. The function `view` places the capture
+and returns that map; `pick` goes the other way: from a position in one view it finds the nearest opaque splat in
+front, a point on the specimen's surface. The four points picked in the side view are then marked in all three
+views, which checks both functions at once: each dot lands on its structure from every side, or, in the top view, on
+the wing that covers the abdomen.
+
+<PyExample file="tut-splat-2-views" title="Side, top and front views at one scale, with four picked points" alt="Three views of the fly at the same scale, side, top and front, with orange dots on the eye, the calypter, the wing and the abdomen in each" />
+
+In the app the same camera values are fields of
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Gaussian Splats…</Ui></Click>:
+**Rotate X** (elevation), **Rotate Y** (azimuth), **Distance**, **Target**, **Fov** and **Orthographic**.
+
+## Cleaning up the capture
+
+Captures carry faint haze and oversized soft blobs, mostly at their edges. `min_opacity` drops splats fainter than
+a percentage, and `drop_largest` drops a share of the largest splats. This capture is clean already, and the useful
+lesson is where to stop: the wings are membranes captured as many faint splats, and a high threshold removes them
+along with the haze.
+
+<PyExample file="tut-splat-3-clean" title="Three clean-up settings" alt="Three side views of the fly: as captured; with minimum opacity 8 and the largest 3 percent dropped, almost unchanged; with minimum opacity 40, where the wings have become patchy and pale" />
+
+The plate uses `min_opacity=8` and `drop_largest=3`, which removes stray haze without touching the wings. In the
+app these are <Click><Ui kind="field">Faint Splats</Ui></Click> and <Click><Ui kind="field">Big Blobs</Ui></Click>
+in the panel's **Clean Up** section.
+
+## Cropping the head
+
+A detail panel shows the head from the front at a higher magnification. From the front, though, the fore legs and
+the bases of the wings stand in front of the face. A crop box in scene coordinates keeps only the splats inside
+it, so the head can be shown on its own. The box was read off the side view of the previous steps: its scene
+coordinates follow from the page positions through the same scale `K`.
+
+<PyExample file="tut-splat-4-crop" title="The head from the front, before and after cropping" alt="Two close-ups of the fly's head from the front; on the left the legs and wing bases cover parts of it; on the right only the head remains, with its two large compound eyes, the antennae between them and the mouthparts below" />
+
+The camera of the cropped view looks at the middle of the box, so the head sits in the middle of its frame. In the
+app the crop is the **Crop** field of the Gaussian Splats effect, or <Click><Ui kind="option">Crop to the scene</Ui></Click>
+for the automatic box round the whole capture.
+
+## Calibrating, labelling and composing the plate
+
+The capture's units are arbitrary, so the scale bars need one known length. Here it is the body length, from the
+front of the head to the tip of the abdomen, both picked in the side view. A cluster fly measures roughly 7 to
+10 mm; this example assumes 8 mm and says so on the plate. For a specimen of your own, measure it with calipers
+before photographing, or photograph it next to a ruler and pick the ruler's marks instead.
+
+Callouts are vector labels with thin leaders to points picked on the specimen. Each leader ends in a small ring so
+the exact spot reads against the dark body, and the labels stand in columns beside the specimen so no two leaders
+cross. The three panels have their own scales, so each gets its own scale bar.
+
+<PyExample file="tut-splat-5-figure" title="The specimen plate" alt="The finished plate with side, top and front views, nine labelled structures, three scale bars and the credit line" />
+
+The plate is an ordinary page: the views stay live, so a camera can still be turned in the app, and the labels and
+leaders are editable vector art. Export it with <Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>
+([Export](/docs/guide/files-and-export/export)); the splat views are rendered at the document's raster resolution.
+
+## Turning the plate into a loop
+
+The capture is a 3D scene, so the plate can also turn. This step makes a 12-second loop: the camera goes once round
+the fly, rising a little over its back, and slows and comes in closer as it passes the head. Six structures are labelled: compound eye, antenna, thorax, wing, abdomen and hind leg, from
+points picked as for the plate. The far side gets its own eye, thorax, wing, abdomen and leg points, the opaque splats
+nearest to the mirror images of the side-view picks, so a label can move to the other side as the fly turns.
+
+Every frame projects the anchor points through that frame's camera, with the same map as the plate, so each leader
+stays on its structure as the body turns. A callout fades out when its point turns to the back (an opaque splat lies
+in front of it), when its label would cover the body or another label, and while it swings across to the other side,
+and comes back when the point is in view again. The labels stand outside the silhouette in the direction away
+from the body's centre. The scale bar is recomputed from the frame's scale, so it grows as the camera comes in.
+
+The camera distance is set explicitly in every frame. Left to itself, the engine fits the view to 98 % of the splats
+and cuts off the tips of the legs. The whole layout is worked out in advance and smoothed over time with a blur that
+wraps round, so the last frame leads straight back into the first.
+
+<PyExample file="tut-splat-6-animated" title="The plate as a turning loop" alt="The cluster fly turning once round on a white page, with the camera coming in close at the head; callouts for compound eye, antenna, thorax, wing, abdomen and hind leg follow their points and fade when they turn away, and a 2 mm scale bar changes length with the zoom" />
+
+In the app the same loop is a script in the Script panel: Run records it on the timeline
+([Animation from scripts](/docs/guide/animation/scripted-animation)), and the Timeline's
+<Click><Ui kind="button">Export…</Ui></Click> writes the MP4 ([Exporting video](/docs/guide/animation/export-video)).
+
+## Background
+
+<Background>
+
+The scale bars and the callouts rest on one relation, between the orthographic camera's settings and the page. This
+section derives it and the calibration of the capture.
+
+### The scale of an orthographic view
+
+An orthographic camera with vertical field of view $\varphi$ at distance $d$ from its target shows a height of
+$2\,d\tan(\varphi/2)$ scene units. In a frame $h$ points high, one scene unit is therefore
+
+$$
+K = \frac{h}{2\,d\tan(\varphi/2)}
+$$
+
+points, at every depth. The script fixes $K$ and solves for the distance, $d = h / (2K\tan(\varphi/2))$. A scene
+point $\mathbf{p}$ then appears at
+
+$$
+x = x_0 + \tfrac{w}{2} + K\,(\mathbf{p} - \mathbf{t})\cdot\mathbf{r}, \qquad
+y = y_0 + \tfrac{h}{2} + K\,(\mathbf{p} - \mathbf{t})\cdot\mathbf{u},
+$$
+
+where $\mathbf{t}$ is the target and $\mathbf{r}$ and $\mathbf{u}$ are the camera's right and down directions,
+which follow from the azimuth and elevation of the orbit.
+
+### Following points through a turn
+
+The orbit camera at azimuth $\alpha$ and elevation $\varepsilon$ looks along
+
+$$
+\mathbf{f} = \cos\varepsilon\,(\cos\alpha\,\mathbf{e}_z + \sin\alpha\,\mathbf{e}_x) - \sin\varepsilon\,\mathbf{n},
+$$
+
+where $\mathbf{n}$ is the scene's up direction ($-\mathbf{e}_y$ for this capture). Its right and down directions
+are $\mathbf{r} = (-\mathbf{n}\times\mathbf{f}) / \lVert \mathbf{n}\times\mathbf{f} \rVert$ and
+$\mathbf{u} = \mathbf{f}\times\mathbf{r}$, and the projection above applies with the frame's own $\alpha$,
+$\varepsilon$, target $\mathbf{t}$ and scale $K$. The distance follows from the scale as before,
+$d = h / (2K\tan(\varphi/2))$, so a zoom is a change of $K$ and the scale bar's length changes with it.
+
+The depth of a point along the view is $z = (\mathbf{p} - \mathbf{t})\cdot\mathbf{f}$. An anchor $\mathbf{a}$
+counts as visible when no opaque splat in front of it lands near it on the page:
+
+$$
+z(\mathbf{a}) \le \min_{\mathbf{q}\,:\,\lVert \pi(\mathbf{q}) - \pi(\mathbf{a}) \rVert < \rho} z(\mathbf{q}) + \delta,
+$$
+
+with $\pi$ the projection, $\rho = 5$ pt and a small depth tolerance $\delta$ for the anchor's own surface.
+This yes-or-no answer jumps from one frame to the next, so the fade uses it smoothed over a fifth of a second. The
+blur wraps round from the last frame to the first, which keeps the loop seamless.
+
+### Calibration
+
+If two picked points $\mathbf{a}$ and $\mathbf{b}$ are known to lie $L$ millimetres apart, one scene unit is
+$L / \lVert \mathbf{a} - \mathbf{b} \rVert$ millimetres, and a bar of $\ell$ millimetres is
+
+$$
+\ell \cdot \frac{\lVert \mathbf{a} - \mathbf{b} \rVert}{L} \cdot K
+$$
+
+points long in a view of scale $K$. The error of the bar is the relative error of $L$ and of the two picks: a pick
+off by one splat on a body of a few hundred splats' length is well under one percent.
+
+</Background>
+
+## See also
+
+- [Gaussian splats](/docs/guide/3d/splats) for placing, orbiting and cleaning up captures, and how they are drawn.
+- [Annotations and equations](/docs/guide/science-figures/annotations-and-equations) for arrows, braces and the
+  Insert gallery's scale bars.
+- Python: [live 3D solids and splat scenes](/docs/python/three/three-live).
+- [A ray-traced protein figure](/docs/tutorials/molecular-figure), the same kind of figure from a structure file.

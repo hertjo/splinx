@@ -1,24 +1,127 @@
 ---
 title: Splinx documentation
-description: Figures, diagrams, 3D and explainer videos for science, made by hand, from Python, or by asking an agent, all on one fast engine.
+description: How to make figures, diagrams, 3D scenes, talks and explainer videos for science with Splinx, by hand, from Python or with an agent.
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
-<Clip name="tour-overview" caption="A tour of Splinx." />
+<div className="sx-lead">
 
-## Where to start
+Splinx is a design app for scientific work. It makes figures for papers, diagrams, 3D and ray-traced scenes,
+slides for talks and explainer videos, and keeps every part of them editable: a plot stays a plot, an equation
+stays LaTeX, a protein stays a structure you can turn. The same documents can be drawn by hand, written as Python
+scripts, or changed by an agent that uses the app's own commands.
+
+</div>
+
+<Hero name="showcase/hero-svd" alt="A grid, its basis vectors, the unit circle and the Splinx sphinx are sheared by a 2×2 matrix A, rewound, and carried again by the three factors of A = UΣVᵀ in turn; tilted into 3D, the result of the factors lands exactly on the result of A, and the plane then collapses to rank 1 and returns while the app icon is rebuilt at rank k beside it.">
+The singular value decomposition of a 2×2 matrix acting on the plane, with the Splinx logo drawn on it: $A$ in one go, then
+$V^{\top}$, $\Sigma$ and $U$ one at a time, their product landing on $A$, and the rank-1 approximation, while the
+app icon is rebuilt from $k$ singular values of each colour channel. Drawn and animated with [`sx.Anim`](/docs/python/animation/anim-export#anim-c) by `docs-site/guide-examples/hero-svd.py`.
+</Hero>
+
+## Examples
+
+Larger pieces made with Splinx. Each links to the page that explains the method, and the caption names the script in
+the repository where one made it.
+
+<Gallery showcase>
+  <Tile name="showcase/splat-specimen-loop" href="/docs/tutorials/specimen-from-splats#turning-the-plate-into-a-loop" title="A cluster fly with moving callouts">A Gaussian splat capture by Dany Bittel (CC BY 4.0), orbited once. Each callout is projected through the frame's camera and fades when its point turns away. The tutorial's last step, `tut-splat-6-animated.py`.</Tile>
+  <Tile name="showcase/alexander-horned-sphere" href="/docs/python/three/three-scene#camera_path" title="The Alexander horned sphere">The clasps grow level by level while a key-framed camera dives into them: shaded surfaces in `sx.Scene3D`, the flight from `sx.camera_path`. From `examples/alexander.py`.</Tile>
+  <Tile name="showcase/raytraced-still-life" href="/docs/guide/3d/ray-tracing#glass-and-water-together" title="A ray-traced still life">Hollow glass carafe and tumbler with water inside, a gold sphere and a ceramic bunny, traced at 512 samples per pixel by `examples/three/raytracing_still_life.py`.</Tile>
+  <Tile name="showcase/chem-protein-folding" href="/docs/python/proteins/chem-folding#fold" title="Protein G B1 folding" whole bg="#040520">A Gō model of PDB 1PGA folds from a random coil under Langevin dynamics (`chem.fold`), with its contact map and the Q and RMSD traces. Written in `examples/chem/protein_folding.py`.</Tile>
+  <Tile name="showcase/fig-fourier-portrait" href="/docs/python/animation/anim-timeline#tracedpath-c" title="A portrait from 1,601 rotating vectors" whole bg="#0a081a">A photo is traced into one closed line, which its Fourier series then redraws; `sx.TracedPath` keeps the tip's trail. The script is `examples/fourier_portrait.py`.</Tile>
+  <Tile name="showcase/raytracing-turntable" href="/docs/python/three/three-video#turntable" title="A ray-traced turntable">Five balls in different materials on a slab, turned once round with every frame traced on the GPU by `splinx.three.turntable`. From `examples/three/turntable.py`.</Tile>
+  <Tile name="showcase/talk-ode-vs-sde-3d" href="/docs/guide/decks/building-a-deck#add-frames" title="ODE and SDE paths in 3D">Probability-flow and stochastic paths from the same noise to the same data. An animation from the author's talk slides, added to the deck with `sx.deck.add_animation`; its script is not in the repository.</Tile>
+  <Tile name="showcase/chem-diels-alder-world" href="/docs/python/chemistry/chem-react3d#reaction3d" title="Diels–Alder in 3D" whole bg="#050321">The textbook scheme unfolds into a 3D scene where the same reaction fires again and again (`chem.reaction3d`, `World.add_reaction`). Made by `examples/chem/diels_alder_world_reactions.py`.</Tile>
+  <Tile name="showcase/raytracing-smoke-fog" href="/docs/guide/3d/ray-tracing#fog-and-smoke" title="Smoke and fog in glass cases">Ray-marched smoke rising from a vent in one case and fog rolling in the other, under a single hard light. Rendered by `examples/three/smoke_and_fog.py`.</Tile>
+  <Tile name="showcase/talk-calabi-yau-quintic" href="/docs/guide/decks/building-a-deck#add-frames" title="A slice of the Calabi–Yau quintic" whole>The surface turning in a 3D projection, one sheet at a time highlighted beside the plane it lies over and its branch points. Also from the author's talk slides, script not in the repository.</Tile>
+  <Tile name="showcase/tikz-transformer" href="/docs/guide/files-and-export/importing-tikz" title="A Transformer, imported from TikZ">The Transformer architecture, pasted in as TikZ and kept editable: 21 labels come in as type and the two $N\times$ as live equations, and the code stays with the figure for Edit TikZ. The code is one of the examples in the Import TikZ dialog.</Tile>
+  <Tile name="showcase/live-equations" href="/docs/guide/text/equations" title="Editing live equations">Recorded in the app: the LaTeX labels of a Klein bottle figure opened in the equation editor and changed. They stay LaTeX in the saved file.</Tile>
+  <Tile name="showcase/splinx-3d-materials" href="/docs/guide/3d/materials-and-lights" title="Materials on a 3D panel">Recorded in the app: the word Splinx over a rounded panel, turned and relit with the mouse, then made glass, a wobbling jelly and water that melts and splashes into the panel.</Tile>
+</Gallery>
+
+## The window
+
+<Clip name="get-started-tour" caption="The Splinx window: the tool dock, the Layers and Insert tabs, the Inspector and the command palette." />
+
+## Reading paths
+
+Each list below gives the pages to read, in order, for one kind of work. The last entry of each is a tutorial
+that does the whole job once, from the first step to the exported file.
+
+<Paths>
+<Path title="A figure for a paper">
+
+1. [Your first figure](/docs/get-started/first-figure)
+2. [Plots and charts](/docs/guide/science-figures/plots)
+3. [Multi-panel figures and insets](/docs/guide/science-figures/multi-panel)
+4. [Templates and looks](/docs/guide/science-figures/templates-and-looks)
+5. [Checking a figure](/docs/guide/science-figures/checking-a-figure)
+6. [Print and PDF/X](/docs/guide/files-and-export/print)
+7. Tutorial: [A multi-panel paper figure](/docs/tutorials/paper-figure)
+
+</Path>
+<Path title="A lecture or a talk">
+
+1. [Equations and LaTeX](/docs/guide/text/equations)
+2. [The deck view](/docs/guide/decks/deck-view)
+3. [Presenting](/docs/guide/decks/presenting)
+4. [Timeline and keyframes](/docs/guide/animation/timeline)
+5. [Exporting video](/docs/guide/animation/export-video)
+6. Tutorial: [A lecture deck](/docs/tutorials/lecture-deck)
+
+</Path>
+<Path title="An explainer video">
+
+1. [Motion and morphing](/docs/guide/animation/motion)
+2. [Animation from scripts](/docs/guide/animation/scripted-animation)
+3. [Long timelines](/docs/guide/explainer-video/long-timeline)
+4. [Narration](/docs/guide/explainer-video/narration)
+5. [Captions](/docs/guide/explainer-video/captions)
+6. Tutorial: [A 60-second explainer video](/docs/tutorials/explainer-video)
+
+</Path>
+<Path title="3D and scientific visualisation">
+
+1. [Solids and booleans](/docs/guide/3d/solids)
+2. [Materials and lights](/docs/guide/3d/materials-and-lights)
+3. [Ray tracing](/docs/guide/3d/ray-tracing)
+4. [Chemistry and proteins](/docs/guide/science-figures/chemistry-and-proteins)
+5. [Gaussian splats](/docs/guide/3d/splats)
+6. Tutorials: [A ray-traced molecule](/docs/tutorials/molecular-figure) and [A specimen from splats](/docs/tutorials/specimen-from-splats)
+
+</Path>
+<Path title="Automating with Python or an agent">
+
+1. [The Python package](/docs/python)
+2. [The Script panel](/docs/automate/script-panel)
+3. [Recipes](/docs/automate/recipes)
+4. [The control protocol](/docs/automate/control-protocol) and [the MCP server](/docs/automate/mcp)
+5. [The agent panel](/docs/agent)
+6. Tutorial: [Forty figures from a folder](/docs/tutorials/batch-figures)
+
+</Path>
+</Paths>
+
+## Sections
+
+The documentation has eight sections, one per tab in the sidebar.
 
 <Cards>
   <Card title="Get started" href="/docs/get-started">Install Splinx and make a first figure for a paper.</Card>
+  <Card title="Tutorials" href="/docs/tutorials">Complete projects, each from its data or idea to the exported file.</Card>
   <Card title="Guide" href="/docs/guide">Every module, from drawing and colour to 3D, animation and decks.</Card>
   <Card title="AI agent" href="/docs/agent">Ask for a figure or a talk, then compare, undo and refine.</Card>
-  <Card title="Automate" href="/docs/automate">Python, the Script panel, the control protocol, MCP and plugins.</Card>
+  <Card title="Python" href="/docs/python">The splinx package block by block, every function with an example.</Card>
+  <Card title="Automate" href="/docs/automate">The Script panel, the control protocol, MCP and plug-ins.</Card>
   <Card title="Reference" href="/docs/reference">Every command, function, shortcut and setting, each with an example.</Card>
   <Card title="Under the hood" href="/docs/internals">The Rust engine, rendering and how Splinx stays fast.</Card>
 </Cards>
 
 ## About these docs
+
+The pages follow the same conventions throughout.
 
 - Every section opens with an overview; the pages under it cover each feature in detail.
 - Each feature has an example: the steps in the app and the same in code, with the result.

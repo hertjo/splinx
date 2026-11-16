@@ -203,6 +203,40 @@ Returns:
 
 </Example>
 
+### Import TikZ… [#file-importTikz]
+
+`file.importTikz`
+
+```text
+{code | path (a .tikz or .tex file; its folder is searched for \input and data files) | name+dataBase64, preamble?: extra preamble lines (\usepackage…, \newcommand…), libraries?: [extra TikZ library names], labels?: "text" (default: plain labels as editable type in LaTeX's font and size, maths and other LaTeX as live equations with LaTeX's own glyphs; generated labels such as tick numbers stay outlines) | "outlines" (all text as glyph outlines), replace?: id of a TikZ figure to compile again in place (same layer and stacking order, same transform, its centre or top-left corner kept; the group keeps its id and name), at?: [x, y] (default: the first artboard's centre), anchor?: "center" (default) | "topLeft" (what `at` places, or what `replace` keeps), rect?: [x, y, width, height] fit inside (aspect kept; wins over at), width?: pt (scaled to this width, aspect kept), scale?: 1 (factor; 1 TikZ pt = 1 pt), name?: "TikZ figure"}
+```
+
+compile TikZ code with LaTeX (tectonic) and place the figure as one group of editable paths at its natural size: fills, strokes, dashes, line widths, caps and joins, colours, opacity, arrow tips, clipping and shadings come through. `code` may be a whole document (\documentclass…, used as it is), a tikzpicture, tikzcd or circuitikz environment, or bare TikZ commands (\draw…;) put in a tikzpicture; otherwise it is wrapped in a standalone document with amsmath, amssymb, common TikZ libraries (arrows.meta, calc, positioning, shapes, decorations, patterns, fit, backgrounds, matrix, intersections, angles, quotes, 3d, perspective…), and pgfplots (compat 1.18), tikz-cd or circuitikz when the code uses them; \usepackage/\usetikzlibrary lines before the picture go to the preamble. The group keeps its source: double-click it or Object › Edit TikZ… to edit, or send `replace`; tikz.inspect reads it. Compiled figures are cached by their source; packages are downloaded the first time a figure uses them. A LaTeX error names the line of `code` (or `preamble line N`) → \{ids: [group], id, name, width, height, bounds: [x, y, width, height] (the figure's box: TikZ's bounding box, placed), paths (how many), labels: \{text, equations, outlines\}, warnings\}. One undo step; selects the figure
+
+<Example title="Place a TikZ figure with editable labels">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("file.new", width=260, height=160)
+s.ex(
+    "file.importTikz",
+    code="\\begin{tikzpicture}[>=stealth]\n\\draw[->] (-0.2,0) -- (4.2,0) node[right] {$t$};\n\\draw[->] (0,-0.2) -- (0,2.2) node[above] {$N$};\n\\draw[thick, blue, domain=0:4, samples=80] plot (\\x, {2*exp(-0.7*\\x)});\n\\fill[orange] (0.99,1) circle (1.5pt) node[above right] {$N_0/2$};\n\\end{tikzpicture}",
+    at=[130, 80],
+)
+```
+
+<Shot name="ref/file-importTikz" small alt="The result of file.importTikz" />
+
+Returns:
+
+```json
+{"ids": [11], "id": 11, "name": "TikZ figure", "width": 137.8751, "height": 82.699, "bounds": [61.0624, 38.6505, 137.8751, 82.699], "paths": 9, "labels": {"text": 0, "equations": 3, "outlines": 0}, "warnings": []}
+```
+
+</Example>
+
 ### File Info… [#file-info]
 
 `file.info` · <Click><Ui kind="menu">File</Ui><Ui>File Info…</Ui></Click> · <Kbd>{"⌘⌥⇧I"}</Kbd>

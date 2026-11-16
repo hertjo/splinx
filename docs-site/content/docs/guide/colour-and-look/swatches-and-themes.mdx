@@ -28,6 +28,51 @@ collects every colour already in the artwork; <Ui>New Color Group…</Ui> keeps 
 </Step>
 </Steps>
 
+## The Swatches panel
+
+The Swatches panel lists the document's swatches and keeps them in order: colour groups for each figure's palette,
+the unused ones cleared out before the document is sent.
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="swatch-book">Swatches</Ui></Click>. The top row holds the fill and
+stroke proxy, the recent colours and <Ui icon="sx-list-view">Show List View</Ui> and
+<Ui icon="sx-grid-view">Show Thumbnail View</Ui>; the panel menu has small, medium and large sizes of both.
+</Step>
+<Step>
+Click a swatch to paint the fill or stroke in front; <Kbd>⌥</Kbd>-click paints the other one. <Kbd>⇧</Kbd>-click and
+<Kbd>⌘</Kbd>-click select several swatches, to delete, merge or save them. Double-click a swatch to open its Swatch
+Options.
+</Step>
+<Step>
+Drag swatches to reorder them, into a colour group's folder or out of it, or onto art on the canvas to paint it.
+Dragging the fill or stroke proxy (or art from the canvas) onto the panel makes a new swatch (or a pattern swatch of
+the art).
+</Step>
+</Steps>
+
+The bar along the bottom:
+
+- <Ui icon="library">Swatch Libraries Menu</Ui> opens a library ([Swatch libraries](#swatch-libraries)).
+- <Ui icon="sx-swatch-kinds">Show Swatch Kinds</Ui> shows all swatches, or only colours, gradients, patterns or colour
+  groups.
+- <Ui icon="sx-options">Swatch Options</Ui> edits the selected swatch; with a colour group selected it becomes
+  <Ui icon="palette">Edit or Apply Color Group</Ui>, which opens the group in Recolor Artwork.
+- <Ui icon="sx-folder">New Color Group</Ui>, <Ui icon="sx-new-item">New Swatch</Ui> and
+  <Ui icon="trash-2">Delete Swatch</Ui> (it asks first; art painted with a deleted global swatch keeps its colour).
+
+The panel menu adds:
+
+- **Duplicate Swatch**, and **Merge Swatches**, which keeps the first selected swatch and repaints everything that used
+  the others with it.
+- **Ungroup Color Group**, which moves a group's swatches out and removes the folder.
+- **Select All Unused**, to delete swatches that nothing in the document uses, and **Add Used Colors**.
+- **Sort by Name** and **Sort by Kind**.
+- **Show Find Field**, a search box above the swatches, for long libraries.
+- **Spot Colors…**, which sets whether spot colours are shown and printed from their Lab values or their CMYK equivalents
+  ([Print](/docs/guide/files-and-export/print)).
+- **Open Swatch Library** and **Save Swatch Library…**.
+
 ## Global and spot colours
 
 A **global** swatch stays linked to the objects painted with it: edit the swatch (double-click it) and they all
@@ -44,6 +89,14 @@ scales for data, evenly spaced in lightness), **Harmony Sets**, **Grays and Neut
 (Spectrum, Sky, Neutral, Duotone, Radial Glows). Clicking a library swatch uses it and adds it to the document's
 swatches. <Ui>Save Swatch Library…</Ui> exports your own set to share between documents.
 
+A library opens in a panel of its own, beside the others. Click a swatch to use it, or select several
+(<Kbd>⇧</Kbd>-click, <Kbd>⌘</Kbd>-click) and click <Ui icon="sx-new-item">Add to Swatches</Ui> to copy them into the
+document without painting anything. <Ui icon="chevron-left">Previous Library</Ui> and
+<Ui icon="chevron-right">Next Library</Ui> step through the libraries; the library panel's own menu has the views, the
+find field and **Close Library**. <Click><Ui kind="menu">Window</Ui><Ui>Swatch Libraries</Ui><Ui>Default Swatches</Ui></Click>
+brings back any of the default swatches and colour groups that have been deleted, and **Other Library…** opens a library file
+saved from another document.
+
 ## Colour themes and the colour guide
 
 <Steps>
@@ -56,13 +109,47 @@ Choose a harmony rule (complementary, analogous, triad, split complementary, sha
 rule's colours with tints and shades (or warm/cool, vivid/muted variations) of each.
 </Step>
 <Step>
-<Ui>Save color group to Swatch panel</Ui> keeps the colours as a colour group.
+Click a colour in the strip or the grid to paint the selection with it. <Kbd>⇧</Kbd>-click or <Kbd>⌘</Kbd>-click
+cells to collect several, then <Ui icon="sx-new-item">Save selected colors as swatches</Ui>.
+</Step>
+<Step>
+<Ui icon="sx-folder">Save color group to Swatch panel</Ui> keeps the rule's colours as a colour group, and
+<Ui icon="palette">Edit or Apply Colors</Ui> opens them in Recolor Artwork, to apply them to the selected art.
 </Step>
 </Steps>
 
-<Click><Ui kind="menu">Window</Ui><Ui>Color Themes</Ui></Click> keeps palettes of up to five colours across documents:
-<Ui>Create</Ui> makes one from a colour and a rule, <Ui>Save Theme</Ui> stores it under <Ui>My Themes</Ui>, and
-<Ui>Add to Swatches</Ui> brings it into the current document.
+The panel menu chooses the variations in the grid: **Show Tints/Shades** (shades to the left, tints to the
+right), **Show Warm/Cool** or **Show Vivid/Muted**. **Color Guide Options…** sets the number of **Steps:** on each side and how far the
+**Variation:** goes. <Ui icon="library">Limit colors to swatch library</Ui>, at the bottom left, keeps every suggested colour
+inside one library (such as **Web Safe 216**, a perceptual scale, or **Document Swatches**): each colour is replaced
+by its nearest one in that library, and the library's name shows under the grid.
+
+<Click><Ui kind="menu">Window</Ui><Ui icon="sun">Color Themes</Ui></Click> keeps palettes of five colours across
+documents, saved with the app rather than with one document.
+
+<Steps>
+<Step>
+On the <Ui kind="tab">Create</Ui> tab, start from a colour: <Ui icon="file-plus">New theme from the current color</Ui>
+takes the selection's fill as the base.
+</Step>
+<Step>
+Choose a <Ui kind="option">Rule:</Ui> (analogous, complementary, triad and the others). The five colours sit on a
+colour wheel; drag one and, under a rule, the others move with it. **Custom** lets each colour move on its own.
+</Step>
+<Step>
+Click one of the five swatches below the wheel to select it, and <Ui icon="pipette">Set the selected color to the current color</Ui>
+to replace it with the current fill.
+</Step>
+<Step>
+Type a <Ui kind="field">Name:</Ui> and click <Ui icon="save">Save theme to My Themes</Ui>.
+<Ui icon="sx-folder">Add to Swatches</Ui> brings the theme into the document as a colour group.
+</Step>
+</Steps>
+
+The <Ui kind="tab">My Themes</Ui> tab lists the saved themes. Click one to select it, double-click it (or
+<Ui icon="pencil">Edit theme</Ui>) to change it on the Create tab, and use <Ui icon="sx-folder">Add to Swatches</Ui> or
+<Ui icon="trash-2">Delete theme</Ui>. The panel menu repeats these: **Edit Theme**, **Add to Swatches**,
+**Delete Theme** and **Save Theme**.
 
 <PyExample file="colour-and-look-swatches-and-themes" title="Harmony rules from one base colour" />
 
@@ -86,6 +173,136 @@ The dialog lists the art's <Ui>Current Colors</Ui>, one row each. Give a row a n
 **Recolor with Preset** (1, 2 or 3 Color Job, Color Library) reduces art to a few colours, for a one- or two-colour
 print. **Edit Colors** also converts the selection to CMYK, RGB or greyscale, inverts it, adjusts the colour balance
 or saturation, and blends colours front to back, horizontally or vertically.
+
+### The Recolor Artwork dialog
+
+The dialog has two tabs. The canvas shows every change at once while <Ui kind="option">Preview</Ui> is on.
+
+<Clip name="guide-colour-and-look-swatches-recolor" caption="Edit › Edit Colors › Recolor Artwork… with three new colours: each current colour is a row with its new colour beside it, the canvas previews the change, and OK keeps it (green becomes violet, orange becomes yellow)." />
+
+On <Ui kind="tab">Assign</Ui>:
+
+- <Ui kind="option">Colors:</Ui> **Auto** keeps one row per distinct colour; a number merges similar colours until
+  that many rows are left.
+- <Ui kind="option">Preserve:</Ui> **White**, **Black** and **Grays** leave those colours out of the rows, so they
+  stay as they are.
+- The rows: click a row to select it (<Kbd>⇧</Kbd>- or <Kbd>⌘</Kbd>-click to add more), type a hex value in its new
+  colour, or click the arrow between current and new colour to **exclude** the row (its colours stay).
+  <Ui>Merge colors into one row</Ui> and <Ui>Separate colors into rows</Ui> regroup the selected rows.
+- <Ui>Randomly change color order</Ui> shuffles the new colours among the rows;
+  <Ui>Randomly change saturation and brightness</Ui> varies them a little. <Ui>Reset</Ui> goes back to the art's
+  own colours.
+- <Ui kind="option">Method:</Ui> how the colours of a row take on the new colour. **Exact**: every colour becomes the
+  new colour. **Preserve Tints**: tints of the row's darkest colour become the same tints of the new one, the rest
+  the new colour. **Scale Tints**: every colour becomes a tint of the new colour, as light relative to the row's
+  darkest colour as it was. **Tints and Shades**: the colour of average lightness becomes the new colour, lighter
+  ones tints and darker ones shades of it. **Hue Shift**: the most saturated colour becomes the new colour and the
+  others turn by the same hue.
+- <Ui kind="option">Limit to Library:</Ui> snaps every new colour to its nearest one in a swatch library, or in the
+  document's own swatches.
+
+On <Ui kind="tab">Edit</Ui> a colour wheel shows each new colour as a marker: drag a marker to change its hue
+(around) and saturation (outwards), and use the brightness slider under the wheel. With
+<Ui>Link harmony colors</Ui> on, all markers turn and scale together, so the palette keeps its relations;
+<Ui>Unlink harmony colors</Ui> moves them one at a time. <Ui kind="option">Harmony Rules:</Ui> replaces the new
+colours with a rule built from the first one.
+
+The <Ui kind="option">Preset:</Ui> menu at the top sets up a job in one step, the same as
+<Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Recolor with Preset</Ui></Click>: **1 Color Job…**,
+**2 Color Job…** and **3 Color Job…** reduce the art to that many rows with Scale Tints, so that every colour
+becomes a tint of one ink; **Color Library…** limits the colours to a library. Opened from a colour group in the
+Swatches panel (Edit or Apply Color Group), OK also rewrites the group with the new colours.
+
+## Editing colours
+
+The other commands in <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui></Click> change the colours of the
+selected objects directly (fills and strokes, and with them type, gradient stops and mesh points). Unlike the
+[Color Adjustments effects](/docs/guide/colour-and-look/effects#color-adjustments) they are permanent; Undo
+reverts them.
+
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Adjust Color Balance…</Ui></Click> opens **Adjust
+  Colors**. Choose the <Ui kind="option">Color Mode:</Ui> (**Gray**, **RGB**, **CMYK** or **Global**) and move a
+  slider per channel, from −100 % to 100 %: the percentage is added to that channel of every colour. **Global** has
+  one slider, **Tint**, which changes the tints of global and spot colours while they stay linked to their swatches.
+  <Ui kind="option">Convert</Ui> keeps the results in the chosen mode; off, each colour keeps its own model.
+  <Ui kind="option">Fill</Ui> and <Ui kind="option">Stroke</Ui> choose what changes. The canvas previews the change.
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Saturate…</Ui></Click>: one **Intensity** slider from
+  −100 % to 100 %, previewed live. Saturation is scaled by $1 + \tfrac{\text{intensity}}{100}$, so −100 % turns
+  every colour grey.
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Overprint Black…</Ui></Click> sets the black fills and
+  strokes of the selection to overprint, so that black text prints over the colours under it without a white gap at
+  misregistration. Its dialog asks which blacks: **Percentage**, the least K that counts as black (100 by default);
+  **Fill** and **Stroke**; **Include Cmy Blacks**, also blacks mixed with cyan, magenta or yellow; and
+  **Include Spot Blacks**, also blacks linked to a spot swatch. **Remove** turns overprint off on the same blacks
+  instead.
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Convert to Grayscale</Ui></Click> replaces each colour by
+  a grey of about the same lightness, to check that a figure still reads when printed in black and white or to make a
+  greyscale version of it. <Ui>Convert to CMYK</Ui> and <Ui>Convert to RGB</Ui> change the colour model of the
+  colours without changing how they look, as far as the other model can show them.
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Invert Colors</Ui></Click> replaces each colour by its
+  inverse, $(R, G, B) \mapsto (1 - R,\, 1 - G,\, 1 - B)$: white becomes black and blue becomes yellow, for a
+  figure on a dark slide. Embedded images and pattern tiles are inverted too (as recoloured copies).
+- <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Blend Front to Back</Ui></Click>,
+  <Ui>Blend Horizontally</Ui> and <Ui>Blend Vertically</Ui> need three or more filled objects. The two outermost
+  (frontmost and backmost, leftmost and rightmost, or topmost and bottommost) keep their fills, and the ones between
+  get fills graded evenly between them: a quick colour ramp across a row of bars or a stack of layers. Gradient
+  meshes keep their shading.
+
+The conversions and Invert work on fills and strokes, embedded images and patterns all at once.
+
+## Document colour mode
+
+Every document is either RGB, for screens, slides and most journals, or CMYK, for print that asks for it. The mode
+is chosen when the document is made and can be changed with
+<Click><Ui kind="menu">File</Ui><Ui>Document Color Mode</Ui><Ui>CMYK Color</Ui></Click> or <Ui>RGB Color</Ui>.
+Switching converts every colour of the artwork, the symbols and the swatches through the colour settings; global
+swatches stay linked, and greys stay greys. Colours outside the CMYK gamut, such as saturated screen blues and
+greens, become duller on the way to CMYK, and converting back does not restore them, so keep an RGB copy of a figure
+before converting it for print. To see the effect without converting, use a proof
+([Viewing the canvas](/docs/guide/workspace/viewing#proofing-colours)).
+
+## Swatch dialogs
+
+Swatches are made and edited in small dialogs, most of them opened from the Swatches panel.
+
+**Swatch Options** (double-click a colour swatch) and **New Swatch** (the panel's <Ui>New Swatch…</Ui>, prefilled
+with the current fill or stroke) have the same fields:
+
+- <Ui kind="field">Swatch Name:</Ui> the name. A new swatch's name follows its colour until you type one.
+- <Ui kind="option">Color Type:</Ui> **Process Color** or **Spot Color**.
+- <Ui kind="option">Global</Ui>: linked to the objects painted with it (see [Global and spot colours](#global-and-spot-colours)).
+- <Ui kind="option">Color Mode:</Ui> Grayscale, RGB, HSB, Lab, CMYK or Web Safe RGB, with a slider per channel and a
+  hex field.
+- <Ui kind="option">Preview</Ui> in Swatch Options shows the edit on the canvas before OK.
+
+A gradient swatch shows its name and the gradient only; double-clicking a pattern swatch opens pattern editing.
+New Swatch on a gradient, a pattern or a tint of a global colour (saved as a tint swatch such as "Blue 40%") asks
+only for a name.
+
+**New Color Group** (the panel's <Ui>New Color Group…</Ui>) names the group and chooses what goes in it:
+<Ui kind="option">Selected Swatches</Ui>, or <Ui kind="option">Selected Artwork</Ui>, which adds every colour of
+the selected art. With artwork, <Ui kind="option">Convert Process to Global</Ui> makes the new swatches global and
+links the art to them, and <Ui kind="option">Include Swatches for Tints</Ui> adds a swatch for each tint of a global
+colour too.
+
+**Spot Colors** (the panel's <Ui>Spot Colors…</Ui>): <Ui kind="option">Lab Spot Colors:</Ui> decides whether spot
+colours defined in Lab are shown, printed and exported from their Lab values (the default) or from their CMYK
+equivalents, which matches older files.
+
+**Swatch Conflict** opens when you paste objects whose global or spot swatch has a name that the document already
+uses for another colour. It shows both colours, **Document** and **Pasted**, and asks:
+**Merge Swatches** (the pasted objects take the document's swatch) or **Add Swatches** (the pasted colour comes in
+as a new swatch with a numbered name). <Ui kind="option">Apply to All</Ui> answers the remaining conflicts the same
+way; Cancel pastes nothing.
+
+**Save Swatch Library**
+(<Click><Ui kind="menu">Window</Ui><Ui>Swatch Libraries</Ui><Ui>Save Swatch Library…</Ui></Click>, or the panel
+menu) asks for a <Ui kind="field">Name:</Ui>, a <Ui kind="option">Format:</Ui> (a Splinx `.sxswatches` library, a
+GPL palette, which keeps solid colours only as RGB, or CSS custom properties), and <Ui kind="option">Save To:</Ui>
+**User Defined Libraries** (listed afterwards under <Click><Ui kind="menu">Window</Ui><Ui>Swatch Libraries</Ui><Ui>User Defined</Ui></Click>)
+or **A File…**. <Ui kind="option">Selected Swatches Only</Ui> saves just the swatches selected in the panel.
+<Click><Ui kind="menu">Window</Ui><Ui>Swatch Libraries</Ui><Ui>Other Library…</Ui></Click> opens a `.sxswatches`
+or `.gpl` file, or the swatches of another document, as a library panel.
 
 ## Background
 

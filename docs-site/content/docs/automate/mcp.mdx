@@ -18,6 +18,11 @@ The server speaks JSON-RPC 2.0 over standard input and output (protocol revision
 | connected to the app | `splinx-cli mcp --connect 127.0.0.1:7979` (the app started with `splinx --control 7979`) | everything; tool calls go over the [control protocol](/docs/automate/control-protocol), so the window shows each change |
 | headless | `splinx-cli mcp --headless` | everything except the tools that need a window (`inspect_ui`, `type_text`, `open_panel`, a window `screenshot`) |
 
+Headless, the tools that run Python (`python_help`, `propose_palette`) use the same Python and `splinx`
+package the Script panel would find: `$SPLINX_PYTHON` when set, else an active virtualenv, `~/.cache/splinx-venv`,
+uv, or a `python3` that has numpy and Pillow; the package is the one installed next to `splinx-cli`. No
+`PYTHONPATH` setup is needed.
+
 With neither flag it tries `127.0.0.1:7979` and falls back to headless. Register it in your client's configuration
 as a stdio server, with the absolute path of `splinx-cli`:
 
@@ -42,7 +47,9 @@ With the installed macOS app the path is `/Applications/Splinx.app/Contents/MacO
 | decks | `deck_open`, `deck_goto`, `deck_status`, `deck_sheet`, `deck_rebuild` |
 
 Every menu item, tool and engine command is reachable through `run_command`, so the dedicated tools are shortcuts
-for common steps, not a limit. Tools that act on a document take an optional `doc` (its id or name). A failing call
+for common steps, not a limit. Tools that act on a document take an optional `doc`: its id as a number (`2`) or as
+a string (`"2"`, or `"doc 2"` as error messages write it), or its name, tab title, path or file name. A name wins
+over an id when a document is literally called `"2"`. A failing call
 returns a normal result with `isError: true` and a message the model can read and act on. The
 [MCP tools reference](/docs/reference/mcp-tools) lists every tool with its arguments.
 

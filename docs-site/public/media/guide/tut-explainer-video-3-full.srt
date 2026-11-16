@@ -1,0 +1,121 @@
+1
+00:00:00,000 --> 00:00:03,392
+Every one of these points
+is an unstable nucleus.
+
+2
+00:00:03,392 --> 00:00:06,664
+Any one of them might
+decay in the next instant,
+
+3
+00:00:06,664 --> 00:00:08,981
+or hold on for thousands of years.
+
+4
+00:00:08,981 --> 00:00:14,080
+There's no way to know which. And yet,
+taken together, they keep perfect time.
+
+5
+00:00:17,480 --> 00:00:19,123
+Let's follow just one.
+
+6
+00:00:19,880 --> 00:00:23,350
+In any short moment, it
+has the same small chance
+
+7
+00:00:23,350 --> 00:00:26,749
+of decaying, however long
+it has already lasted.
+
+8
+00:00:26,749 --> 00:00:30,461
+Run it again, and it goes at
+a completely different time.
+
+9
+00:00:30,461 --> 00:00:35,645
+Now take a thousand of them, and stack
+their lifetimes, longest to shortest.
+
+10
+00:00:35,645 --> 00:00:38,526
+The edge of that stack
+is how many are still
+
+11
+00:00:38,526 --> 00:00:41,341
+left. And it's a smooth,
+predictable curve.
+
+12
+00:00:41,341 --> 00:00:44,697
+Because each nucleus has
+a fixed chance, the rate
+
+13
+00:00:44,697 --> 00:00:47,848
+of decay is proportional
+to how many are left.
+
+14
+00:00:47,848 --> 00:00:50,344
+Solve that, and you get an exponential.
+
+15
+00:00:50,344 --> 00:00:54,565
+Half of them remain when lambda
+times t equals the natural
+
+16
+00:00:54,565 --> 00:00:57,768
+log of two. We call
+that time the half-life.
+
+17
+00:00:57,768 --> 00:01:00,840
+Which means we can write
+the same law in halvings.
+
+18
+00:01:02,240 --> 00:01:04,779
+After one half-life, half are left.
+
+19
+00:01:04,779 --> 00:01:06,443
+After two, a quarter.
+
+20
+00:01:06,443 --> 00:01:08,000
+After three, an eighth.
+
+21
+00:01:09,200 --> 00:01:12,374
+Put it on a log scale,
+and the curve straightens
+
+22
+00:01:12,374 --> 00:01:15,152
+into a line, with a slope of minus lambda.
+
+23
+00:01:16,452 --> 00:01:22,553
+Carbon-14, for example, has
+a half-life of 5,730 years.
+
+24
+00:01:22,553 --> 00:01:26,415
+So if a bone still holds 30
+percent of its carbon-14,
+
+25
+00:01:26,415 --> 00:01:28,889
+it died about ten thousand years ago.
+
+26
+00:01:30,089 --> 00:01:33,503
+Random for a single
+nucleus. A law for many.

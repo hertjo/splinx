@@ -1,0 +1,60 @@
+{
+ "size": [
+  1000,
+  800
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 400,
+    "height": 260,
+    "name": "Figure 3"
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 140,
+    "y": 70,
+    "width": 120,
+    "height": 120,
+    "appearance": {
+     "fill": "#E8590C",
+     "stroke": null
+    }
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "run": [
+    "file.export.svg",
+    {}
+   ]
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "Show Code"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "click": "Minify"
+  },
+  {
+   "wait": 1.2
+  }
+ ]
+}

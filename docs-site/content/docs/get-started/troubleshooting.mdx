@@ -1,0 +1,332 @@
+---
+title: "Troubleshooting"
+description: "Common problems and their fixes: LaTeX, Python, fonts, PDF/X, large files, the GPU, Data Recovery, where Splinx keeps its files and how to reset preferences."
+---
+
+Most problems in Splinx come from something outside the app: a tool that is not installed, a Python without
+numpy, a font missing on the computer, or an export setting that a print standard does not allow. Each section below
+describes what you see, why it happens and how to fix it, with the clicks in the app. On Windows
+and Linux, read <Kbd>⌘</Kbd> as <Kbd>Ctrl</Kbd>.
+
+| You see | Go to |
+|---|---|
+| Equations show their source, or "LaTeX isn't installed" | [LaTeX not found](#latex-not-found) |
+| The first equation or deck build takes a long time | [LaTeX is slow](#latex-is-slow) |
+| The Script panel says a module isn't installed, or finds no Python | [Python not found by the Script panel](#python-not-found-by-the-script-panel) |
+| Text in a PDF or SVG appears in another font | [Fonts missing in exports](#fonts-missing-in-exports) |
+| Save as PDF refuses a PDF/X standard | [PDF/X refuses transparency or RGB](#pdfx-refuses-transparency-or-rgb) |
+| Drawing, scrolling or saving lags in a big document | [Large files are slow](#large-files-are-slow) |
+| Ray-traced solids refine slowly, or the GPU is not used | [GPU or ray tracing not available](#gpu-or-ray-tracing-not-available) |
+| **Recover Documents** opens at launch | [The recovery dialog](#the-recovery-dialog) |
+| You need to find or delete preferences, caches or recovery copies | [Where settings and caches live](#where-settings-and-caches-live) |
+| The app behaves oddly after changing many settings | [Reset preferences](#reset-preferences) |
+
+## LaTeX not found
+
+A live equation shows its source instead of the typeset formula, the equation editor reports
+"LaTeX isn't installed: equations need tectonic and pdftocairo", or a deck build stops before writing the PDF.
+In a script, `sx.tex` fails with the same message.
+
+Splinx typesets equations, LaTeX labels and decks with two command-line tools: `tectonic` (the TeX
+engine) and `pdftocairo` (from poppler, which turns the typeset page into vector paths). It looks for them in
+`$SPLINX_TECTONIC` and `$SPLINX_PDFTOCAIRO` first, then on the `PATH`. An app started from the Dock or a launcher
+has a short `PATH`, so Splinx adds the usual tool folders (Homebrew, TeX and per-user folders) and the login
+shell's `PATH`; a tool installed somewhere else is not found. The message lists every folder it looked in.
+
+<Steps>
+<Step>
+Install both tools. On macOS: `brew install tectonic poppler`. On Linux and Windows, use the system's package
+manager or each project's installer.
+</Step>
+<Step>
+Quit and start Splinx again, so it reads the new `PATH`. A missing tool is not remembered as a failure, so the
+equations typeset at the next attempt.
+</Step>
+<Step>
+If the tools are installed in an unusual folder, set `SPLINX_TECTONIC` and `SPLINX_PDFTOCAIRO` to their full
+paths in the environment Splinx is started from.
+</Step>
+</Steps>
+
+A source that LaTeX itself rejects is a different problem: the editor shows the first error of the log, such as
+"Undefined control sequence". Correct the source, or add the package or macro it needs to the document's preamble
+(see [Equations and LaTeX](/docs/guide/text/equations)).
+
+## LaTeX is slow
+
+The first equation of a session, or the first deck build on a new computer, takes many seconds or
+minutes; later ones are quick.
+
+The first time `tectonic` runs, it downloads the TeX packages it needs and keeps them in its own cache,
+so the first run needs a network connection and time. After that, every new equation source still needs one LaTeX
+run, but each result is kept in the LaTeX cache and reused by the app and by scripts alike, keyed by the preamble
+and the source. Changing an equation's size, colour or anchor needs no LaTeX at all.
+
+- Let the first run finish once while online. Later equations take a fraction of a second each.
+- Do not clear the LaTeX cache unless you need the space:
+  <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Storage</Ui></Click> shows its size. A
+  cleared cache makes every equation typeset again.
+- Figure scripts that draw many equations reuse cached results between runs; changing the preamble (for example
+  the equation font) makes every equation typeset again once.
+- A deck rebuild redraws only the pages whose content changed; see
+  [The deck view](/docs/guide/decks/deck-view).
+
+## Python not found by the Script panel
+
+Running a script in the Script panel shows a note such as "The module numpy isn't installed for
+python3", with **Copy command**, **Use uv** and **Choose Python…** buttons; or "Python can't find the splinx
+package".
+
+The Script panel runs scripts with the first Python that can import numpy and Pillow. Unless a Python is
+set in Preferences, it tries, in order: `$SPLINX_PYTHON`, an active virtual environment, `~/.cache/splinx-venv`,
+`uv` (which provides numpy and Pillow itself), `python3` on the `PATH`, then `/opt/homebrew/bin/python3`,
+`/usr/local/bin/python3` and `/usr/bin/python3`. If none of them has numpy and Pillow, the first Python that exists
+runs the script anyway, and the import fails. The `splinx` package itself comes with the app; a copy of your own
+must be pointed to.
+
+<Steps>
+<Step>
+Simplest: click <Click><Ui>Use uv</Ui></Click> in the note (shown when `uv` is installed). Scripts then run through
+uv, which brings numpy and Pillow. Install uv first if needed (`brew install uv` on macOS).
+</Step>
+<Step>
+Or install the missing module into the Python shown: <Click><Ui>Copy command</Ui></Click> copies the install
+command, which you paste into a terminal.
+</Step>
+<Step>
+Or pick another Python: <Click><Ui>Choose Python…</Ui></Click>, or
+<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Python Interpreter</Ui></Click>,
+and enter a path or a command. Empty means Auto, the search above. Python 3.10 or later is needed.
+</Step>
+<Step>
+For "can't find the splinx package", set
+<Click><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Python Package Folder</Ui></Click> to the
+folder that holds your copy of `splinx` (`clients/python` in a checkout of the repository).
+</Step>
+</Steps>
+
+Outside the app, a script that stops with "splinx-cli not found" needs `SPLINX_CLI` set to the engine the app
+ships, for example `/Applications/Splinx.app/Contents/MacOS/splinx-cli`; see [Install](/docs/get-started/install).
+
+## Fonts missing in exports
+
+Text in an exported PDF or SVG is set in a different font than on the canvas, or a PDF/X export stops
+with "files embed their fonts, and the file would have one that isn't".
+
+A document refers to fonts by name. When a font is not installed on this computer (a file from a
+colleague, or a font removed since), Splinx draws the text in a substitute: another style of the same family, or a
+fallback font. Characters a font lacks are taken from another font as well. When text is exported as real text, a
+font whose licence allows only whole-font embedding is written as outlines instead, with a warning. An SVG that
+keeps `<text>` without embedded fonts shows whatever fonts the viewer has.
+
+<Steps>
+<Step>
+See what is missing: <Click><Ui kind="menu">Type</Ui><Ui>Find Font…</Ui></Click> lists every font the document
+uses. Rows marked **missing** or **substituted by …** are the problem fonts, and "… characters from another font"
+marks text with characters the font lacks.
+</Step>
+<Step>
+Install the missing font and reopen the document, or replace it: select the row in Find Font, choose a
+replacement, and click <Click><Ui>Change All</Ui></Click>.
+</Step>
+<Step>
+To mark substitutions on the canvas, turn on <Ui kind="option">Highlight Substituted Fonts</Ui> and
+<Ui kind="option">Highlight Substituted Glyphs</Ui> in
+<Click><Ui kind="menu">File</Ui><Ui>Document Setup…</Ui></Click>.
+</Step>
+<Step>
+For a file that must look the same everywhere, keep
+<Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui><Ui kind="option">Advanced</Ui><Ui kind="option">Convert text to outlines</Ui></Click>
+on (the default). For SVG, set <Ui kind="option">Font:</Ui> to **Convert To Outlines**, or embed the fonts.
+</Step>
+</Steps>
+
+Live equations are always outlines, so they never need fonts. In decks, a system font named in `fonts=` that is
+not installed falls back to TeX Gyre Pagella; see [Building a deck](/docs/guide/decks/building-a-deck).
+
+## PDF/X refuses transparency or RGB
+
+<Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click> with a PDF/X standard stops with a
+message such as "PDF/X-1a files are CMYK, and the file would have colours in DeviceRGB", "PDF/X-1a files print in
+CMYK, and … is an RGB profile", or a note that the file would contain transparency.
+
+The PDF/X standards restrict what a print file may contain, and Splinx checks the written file against
+them rather than producing a file a printer would reject:
+
+| Standard | Transparency | Colour |
+|---|---|---|
+| PDF/X-1a:2001 | flattened (none allowed in the file) | CMYK, grey and spot inks only; no RGB, Lab or ICC-based colour |
+| PDF/X-3:2002 | flattened (none allowed in the file) | colour-managed RGB allowed |
+| PDF/X-4:2010 | kept | colour-managed RGB allowed; the output intent embeds its profile |
+
+All three require embedded fonts. The output intent must be a CMYK profile for PDF/X-1a, and can never be a grey
+profile.
+
+<Steps>
+<Step>
+For RGB colour in PDF/X-1a: convert the document,
+<Click><Ui kind="menu">File</Ui><Ui>Document Color Mode</Ui><Ui>CMYK Color</Ui></Click>, or on the
+<Click><Ui kind="option">Output</Ui></Click> page set <Ui kind="option">Color conversion:</Ui> to **Convert to
+destination** with a CMYK destination.
+</Step>
+<Step>
+For the output intent: on <Click><Ui kind="option">Output</Ui></Click>, choose a CMYK
+<Ui kind="field">Output intent profile:</Ui>, or for PDF/X-1a and PDF/X-3 name a registered printing condition with
+its <Ui kind="field">Condition identifier:</Ui> and <Ui kind="field">Registry name:</Ui>.
+</Step>
+<Step>
+For transparency (opacity, blend modes, soft shadows, opacity masks): choose **PDF/X-4**, which keeps it; or keep
+PDF/X-1a or PDF/X-3, choose a <Ui kind="option">Flattener preset:</Ui> on
+<Click><Ui kind="option">Advanced</Ui></Click>, and check what it will rasterise in
+<Click><Ui kind="menu">Window</Ui><Ui icon="eye">Flattener Preview</Ui></Click>.
+</Step>
+<Step>
+For fonts: see [Fonts missing in exports](#fonts-missing-in-exports), or turn on
+<Ui kind="option">Convert text to outlines</Ui>.
+</Step>
+</Steps>
+
+Ask the printer which standard and profile they want; PDF/X-4 is the usual choice today. See
+[Print](/docs/guide/files-and-export/print#separations-and-the-flattener) and
+[Save and export options](/docs/guide/files-and-export/format-options).
+
+## Large files are slow
+
+In a document with tens of thousands of objects, large embedded images or many effects, dragging
+lags, the canvas redraws slowly, or saving and recovery copies take long.
+
+Every change redraws the visible part of the canvas, and live effects (blurs, shadows, glows),
+ray-traced solids and large images cost the most to draw. Recovery copies and saves write the whole document,
+including embedded image pixels.
+
+- Draw less while editing: <Click><Ui kind="menu">View</Ui><Ui>Outline</Ui></Click> (<Kbd>⌘Y</Kbd>) draws paths
+  as thin lines without fills or effects. Hide or lock the layers you are not working on, or edit one group in
+  isolation mode ([Layers and groups](/docs/guide/arranging/layers)).
+- Check what the document holds:
+  <Click><Ui kind="menu">Window</Ui><Ui icon="sx-list-view">Document Info</Ui></Click> lists its objects, images
+  and fonts.
+- **Link** large images instead of embedding them, so their pixels stay in their own files
+  ([Placing and links](/docs/guide/images/placing-and-links)).
+- Lower the raster effects resolution while drafting:
+  <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>, then raise it before the
+  final export. Set ray-traced solids to <Click><Ui kind="field">Quality</Ui><Ui kind="option">Draft</Ui></Click>
+  while arranging them.
+- In <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance</Ui></Click>, leave
+  **Render Threads** at −1 (automatic), and keep fewer **History States** to save memory.
+- For very large documents, turn on **Turn off Data Recovery for complex documents** under
+  <Click><Ui kind="option">File Handling</Ui></Click>: documents of more than 20,000 objects then get no recovery
+  copies, so no time goes into writing them. Save more often instead.
+- In figure scripts, thousands of identical markers are lighter as one compound path, or as instances of one
+  symbol ([Symbols](/docs/guide/drawing/symbols)).
+
+## GPU or ray tracing not available
+
+Ray-traced solids refine slowly on the canvas, a 3D video render takes much longer than expected, or
+the window flickers on a laptop with two graphics processors.
+
+The canvas traces solids on the graphics processor where one can run the tracing kernel: with ray
+tracing hardware where it exists (Apple silicon, recent Vulkan and DirectX 12 GPUs), otherwise by walking the
+scene's bounding volume hierarchy in software on the GPU. Where there is no usable GPU, or a scene uses something
+the GPU kernel does not support, the solid renders on the CPU with the same result, only more slowly. Exports
+render on the CPU by default, so they give identical pixels on every machine.
+
+<Steps>
+<Step>
+See which graphics processor the window uses:
+<Click><Ui kind="menu">Splinx</Ui><Ui>About Splinx</Ui></Click> shows "Graphics: …".
+</Step>
+<Step>
+On a laptop with integrated and discrete graphics, choose
+<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance</Ui><Ui kind="field">Graphics Processor</Ui></Click>:
+**Power Saving (integrated)**, the default, avoids flicker on some laptops; **High Performance (discrete)** is
+faster for ray tracing. It applies the next time Splinx starts. The environment variable `WGPU_POWER_PREF`
+(`low` or `high`) overrides it.
+</Step>
+<Step>
+For video, keep <Ui kind="option">Render on the GPU (many times faster)</Ui> on in
+<Click><Ui kind="menu">File</Ui><Ui>Render 3D Video…</Ui></Click>. Headless exports use the GPU with
+`SPLINX_GPU_EXPORT=1`.
+</Step>
+<Step>
+If the GPU gives wrong results or the kernel fails to start, force the fallbacks: `SPLINX_GPU_SOFTWARE=1` skips
+the ray tracing hardware, and `SPLINX_NO_GPU=1` traces on the CPU only. Set the Quality to Draft to keep the
+canvas responsive on the CPU.
+</Step>
+</Steps>
+
+See [Ray tracing](/docs/guide/3d/ray-tracing#on-the-canvas-and-in-exports).
+
+## The recovery dialog
+
+At launch, **Recover Documents** lists documents with the time of their copy.
+
+Splinx stopped (or the computer did) while documents had unsaved changes. Their recovery copies, written
+every two minutes by default, were left behind and are offered back.
+
+<Steps>
+<Step>
+<Click><Ui>Restore</Ui></Click> opens each copy as an unsaved document titled "&lt;name&gt; [Recovered]". Compare it
+with the file on disk, then save with <Kbd>⌘S</Kbd>, which suggests the original file.
+</Step>
+<Step>
+<Click><Ui>Discard</Ui></Click> deletes the copies. <Click><Ui>Cancel</Ui></Click> keeps them and asks again at the
+next launch.
+</Step>
+<Step>
+If the dialog keeps coming back for copies you no longer need, use
+<Click><Ui kind="menu">File</Ui><Ui>Data Recovery</Ui><Ui>Remove All Recovery Data Left Behind</Ui></Click>.
+</Step>
+</Steps>
+
+A copy holds the state at its last interval, not necessarily the last edit. Change the interval, or turn copies
+off, under <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">File Handling</Ui></Click>.
+Scripts, `splinx-cli` and the MCP server keep no copies. See
+[Data recovery](/docs/guide/files-and-export/data-recovery).
+
+## Where settings and caches live
+
+| Folder | macOS | Windows | Linux |
+|---|---|---|---|
+| Support: preferences (`ui.json`), Data Recovery, templates, swatch and graphic style libraries, agent chats | `~/Library/Application Support/Splinx` | `%APPDATA%\Splinx` | `$XDG_CONFIG_HOME/splinx`, else `~/.config/splinx` |
+| Cache: LaTeX (`tex/`), molecules and proteins (`chem/`), slow computations (`compute/`) | `~/Library/Caches/Splinx` | `%LOCALAPPDATA%\Splinx\cache` | `$XDG_CACHE_HOME/splinx`, else `~/.cache/splinx` |
+| Temporary: script runs, print jobs, export frames | `$TMPDIR` | `%TEMP%` | `$TMPDIR`, else `/tmp` |
+
+`SPLINX_SUPPORT_DIR` and `SPLINX_CACHE_DIR` move the first two. The caches are safe to delete; each has a size cap
+(256 MB for LaTeX, 512 MB for chemistry, 1 GB for computations) and is trimmed after launch. Leftovers in the
+temporary folder are swept after launch too.
+
+To see sizes and clear a cache: <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Storage</Ui></Click>,
+then **Clear** beside it. Without the app, `splinx-cli cache info` lists the folders and sizes, and
+`splinx-cli cache clear tex` (or `chem`, `compute`, `all`) empties them. See
+[Install](/docs/get-started/install#where-splinx-keeps-its-files).
+
+## Reset preferences
+
+The app behaves unexpectedly after many settings were changed: odd units, a missing panel, keys that
+do something else.
+
+Preferences, workspaces and keyboard shortcuts are kept between sessions, in `ui.json` in the support
+folder.
+
+Reset only the part that is wrong:
+
+| To reset | Do |
+|---|---|
+| every preference | <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui>Reset Preferences</Ui></Click>, then <Click><Ui>OK</Ui></Click> |
+| the panel layout | <Click><Ui kind="menu">Window</Ui><Ui>Workspace</Ui><Ui>Reset Studio</Ui></Click> (named after the current workspace) |
+| keyboard shortcuts | <Click><Ui kind="menu">Edit</Ui><Ui>Keyboard Shortcuts…</Ui><Ui>Reset to Defaults</Ui></Click> |
+| a script's sliders | **Reset Script Parameters** in the command palette (<Kbd>⇧⌘/</Kbd>) |
+
+To start completely fresh, quit Splinx and move `ui.json` out of the support folder (see the table above); the
+next launch writes a new one with the defaults. Your templates, swatch libraries and recovery copies stay where
+they are. For a single session that neither reads nor writes preferences, start the app with `SPLINX_NO_PREFS=1`.
+From a script, `prefs.reset` resets one category or everything
+([prefs commands](/docs/reference/commands/prefs)).
+
+## See also
+
+- [Install](/docs/get-started/install): the tools Splinx uses and where it keeps its files
+- [Preferences](/docs/guide/workspace/preferences)
+- [Data recovery](/docs/guide/files-and-export/data-recovery)
+- [Export](/docs/guide/files-and-export/export) and [Print](/docs/guide/files-and-export/print)
+- [Glossary](/docs/reference/glossary)

@@ -1,0 +1,88 @@
+---
+title: "Sound effects and music"
+description: "Add sound effects at moments of the animation and a music bed under the whole video, set their volumes, and mix them with the narration into one audio track."
+---
+
+Narration carries an explainer, but short sounds and a quiet music bed help a viewer follow it: a click as each
+sample lands, a tone when a result appears, a soft bed that keeps silent stretches from feeling empty. In Splinx
+sounds are placed on the same clock as the animation, so they stay in sync when the narration is re-recorded or a
+beat is lengthened, and the export mixes everything into the video's single audio track.
+
+## Add a sound effect
+
+`sx.sound(path, volume=1.0, offset=0.0)` starts an audio file at the current moment of the sequence. Unlike a
+voiceover it does not wait: the next animation starts at the same moment, so a sound can mark the start of a
+motion without changing the timing. `offset` skips into the file, and `volume` scales it (1 plays it as recorded).
+
+## Add a music bed
+
+`sx.Anim(…, audio=…)` lays sounds under the whole video: a file's path, or a dict
+`{"path", "start", "volume", "offset"}`, or a list of several. A music bed runs from the start (or from `start`
+seconds) and is cut at the end of the animation. Keep it low, a `volume` of about 0.2 to 0.3, so speech stays clear
+over it.
+
+<PyExample file="explainer-video-sound-and-music" title="A click per sample, a line of narration and a quiet bed" />
+
+The example makes its own two sounds with numpy, so it runs without any audio files; in your own video use
+recordings in any format `ffmpeg` reads (WAV, M4A, MP3, AIFF). `a.sounds` lists every clip the export will mix,
+with its start time, which is a quick check that a sound lands where you meant. The clip on this page plays
+muted; the exported file has the sound.
+
+## Hear it in the app
+
+<Steps>
+<Step>
+Open the Script panel: <Click><Ui kind="menu">Window</Ui><Ui kind="menu">Script</Ui><Ui>Script Panel</Ui></Click>,
+and run the script with <Click><Ui icon="dt-play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Export to a format with sound, MP4, MOV or WebM:
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>, or `a.mp4()` from the script. GIF, WebP and
+PNG frames have no audio.
+</Step>
+</Steps>
+
+## Background
+
+<Background>
+
+Every sound, whether a narration line, an effect or the bed, ends up as one clip with a start time, a volume and an
+offset. This section shows how the clips are summed into one track and what that means for loudness.
+
+### Mixing the soundtrack
+
+Every clip (a narration line, a sound effect, the music bed) has a start time $t_s$ on the clock, a volume $g$ and an
+offset into its file. On export each clip is resampled to 48 kHz stereo, delayed by $t_s$ (rounded to the
+millisecond), scaled by $g$, and all clips are summed sample by sample:
+
+$$
+y[n] = \sum_{c} g_c\, x_c\big[n - 48\,\operatorname{round}(1000\, t_{s,c})\big],
+$$
+
+where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
+muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
+out, with a note.
+
+<Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
+
+The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
+adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
+can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
+`volume` below 1.
+
+### Trade-offs
+
+- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
+  the narration stays clear, or prepare the music bed with the dips you want.
+- **Sounds follow the clock, not the picture.** A sound is placed at the moment it is called in the script. If the
+  animation before it gets longer, the sound moves with it; if you want a sound tied to a particular frame of a
+  long `play`, split the `play` at that frame.
+
+</Background>
+
+## See also
+
+- [Narration](/docs/guide/explainer-video/narration) and [Captions](/docs/guide/explainer-video/captions)
+- [Exporting video](/docs/guide/animation/export-video)
+- Python: [Timeline](/docs/python/animation/anim-timeline) (`sound`, `voiceover`, `audio_duration`) and
+  [Export](/docs/python/animation/anim-export) (`audio`, `sounds`)

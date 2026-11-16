@@ -35,6 +35,9 @@
  "agent-setup-house-style": {
   "media": "shot"
  },
+ "animation-easing": {
+  "media": "shot"
+ },
  "animation-export-video-formats": {
   "media": "clip"
  },
@@ -66,6 +69,9 @@
   "media": "shot"
  },
  "arranging-transforming": {
+  "media": "shot"
+ },
+ "arranging-transforming-liquify": {
   "media": "shot"
  },
  "automate-control-protocol": {
@@ -125,6 +131,12 @@
  "bg-blend-hsl": {
   "media": "shot"
  },
+ "bg-blend-match": {
+  "media": "shot"
+ },
+ "bg-blend-spine": {
+  "media": "shot"
+ },
  "bg-blur-edge": {
   "media": "shot"
  },
@@ -171,6 +183,12 @@
   "media": "shot"
  },
  "bg-curve-fit": {
+  "media": "shot"
+ },
+ "bg-cvd-palette": {
+  "media": "shot"
+ },
+ "bg-cvd-wheel": {
   "media": "shot"
  },
  "bg-dash-fit": {
@@ -221,6 +239,9 @@
  "bg-export-yflip": {
   "media": "shot"
  },
+ "bg-fill-rings": {
+  "media": "shot"
+ },
  "bg-follow-keys": {
   "media": "shot"
  },
@@ -228,6 +249,18 @@
   "media": "shot"
  },
  "bg-fresnel": {
+  "media": "shot"
+ },
+ "bg-fx-curves": {
+  "media": "shot"
+ },
+ "bg-fx-distort": {
+  "media": "shot"
+ },
+ "bg-fx-levels": {
+  "media": "shot"
+ },
+ "bg-fx-twist": {
   "media": "shot"
  },
  "bg-gas-relax": {
@@ -264,6 +297,12 @@
   "media": "shot"
  },
  "bg-hbond-map": {
+  "media": "shot"
+ },
+ "bg-homogeneous": {
+  "media": "shot"
+ },
+ "bg-info-angle": {
   "media": "shot"
  },
  "bg-inset-map": {
@@ -336,6 +375,9 @@
   "media": "shot"
  },
  "bg-motion-blur": {
+  "media": "shot"
+ },
+ "bg-navigator-zoom": {
   "media": "shot"
  },
  "bg-nested-bands": {
@@ -419,6 +461,9 @@
  "bg-projective-grid": {
   "media": "shot"
  },
+ "bg-raster-ppi": {
+  "media": "shot"
+ },
  "bg-recovery-cleanup": {
   "media": "shot"
  },
@@ -429,6 +474,12 @@
   "media": "shot"
  },
  "bg-render-worker": {
+  "media": "shot"
+ },
+ "bg-repeat-grid": {
+  "media": "shot"
+ },
+ "bg-repeat-radial": {
   "media": "shot"
  },
  "bg-resonance-q": {
@@ -512,6 +563,9 @@
  "bg-string-method": {
   "media": "shot"
  },
+ "bg-svg-decimals": {
+  "media": "shot"
+ },
  "bg-symbol-redefine": {
   "media": "shot"
  },
@@ -584,6 +638,9 @@
  "bg-write-stagger": {
   "media": "shot"
  },
+ "colour-and-look-colour-adjustments": {
+  "media": "shot"
+ },
  "colour-and-look-effects": {
   "media": "shot"
  },
@@ -596,17 +653,32 @@
  "colour-and-look-gradients": {
   "media": "shot"
  },
+ "colour-and-look-pattern-options": {
+  "media": "shot"
+ },
  "colour-and-look-swatches-and-themes": {
   "media": "shot"
  },
  "colour-and-look-transparency-and-effects": {
   "media": "shot"
  },
+ "colour-and-look-warp-styles": {
+  "media": "shot"
+ },
  "decks-deck-view": {
+  "media": "shot"
+ },
+ "decks-handouts-and-exports": {
+  "media": "shot"
+ },
+ "decks-palettes-and-contrast": {
   "media": "shot"
  },
  "decks-presenting": {
   "media": "clip"
+ },
+ "drawing-blends-and-repeats": {
+  "media": "shot"
  },
  "drawing-combining-shapes": {
   "media": "shot"
@@ -635,6 +707,9 @@
  "explainer-video-narration": {
   "media": "clip"
  },
+ "explainer-video-sound-and-music": {
+  "media": "clip"
+ },
  "files-and-export-export": {
   "media": "shot"
  },
@@ -645,6 +720,9 @@
   "media": "shot"
  },
  "files-and-export-print": {
+  "media": "shot"
+ },
+ "files-and-export-tikz": {
   "media": "shot"
  },
  "get-started-first-figure": {
@@ -663,6 +741,12 @@
   "media": "shot"
  },
  "images-placing-and-links": {
+  "media": "shot"
+ },
+ "images-rasterizing": {
+  "media": "shot"
+ },
+ "images-vector-halftone": {
   "media": "shot"
  },
  "ray-tracing-depth-of-field": {
@@ -785,10 +869,109 @@
  "text-styles": {
   "media": "shot"
  },
+ "text-tables-and-matrices": {
+  "media": "shot"
+ },
+ "text-text-flow": {
+  "media": "shot"
+ },
  "text-type": {
   "media": "shot"
  },
+ "tut-batch-1-one-figure": {
+  "media": "shot"
+ },
+ "tut-batch-2-all-figures": {
+  "media": "shot"
+ },
+ "tut-batch-3-protocol": {
+  "media": "shot"
+ },
+ "tut-batch-4-contact-sheet": {
+  "media": "shot"
+ },
+ "tut-explainer-video-1-scene": {
+  "media": "clip"
+ },
+ "tut-explainer-video-2-narration": {
+  "media": "clip"
+ },
+ "tut-explainer-video-3-full": {
+  "media": "clip"
+ },
+ "tut-interactive-1-model": {
+  "media": "shot"
+ },
+ "tut-interactive-2-sliders": {
+  "media": "shot"
+ },
+ "tut-interactive-3-sweep": {
+  "media": "clip"
+ },
+ "tut-lecture-deck-1-equations": {
+  "media": "shot"
+ },
+ "tut-lecture-deck-2-build-up": {
+  "media": "shot"
+ },
+ "tut-lecture-deck-3-animated-slide": {
+  "media": "clip"
+ },
+ "tut-lecture-deck-4-handout": {
+  "media": "shot"
+ },
+ "tut-molecule-1-view": {
+  "media": "shot"
+ },
+ "tut-molecule-2-cartoon": {
+  "media": "shot"
+ },
+ "tut-molecule-3-materials": {
+  "media": "shot"
+ },
+ "tut-molecule-4-focus": {
+  "media": "shot"
+ },
+ "tut-molecule-5-figure": {
+  "media": "shot"
+ },
+ "tut-paper-figure-1-data": {
+  "media": "shot"
+ },
+ "tut-paper-figure-2-time-course": {
+  "media": "shot"
+ },
+ "tut-paper-figure-3-panels": {
+  "media": "shot"
+ },
+ "tut-paper-figure-4-style": {
+  "media": "shot"
+ },
+ "tut-paper-figure-5-export": {
+  "media": "shot"
+ },
+ "tut-splat-1-place": {
+  "media": "shot"
+ },
+ "tut-splat-2-views": {
+  "media": "shot"
+ },
+ "tut-splat-3-clean": {
+  "media": "shot"
+ },
+ "tut-splat-4-crop": {
+  "media": "shot"
+ },
+ "tut-splat-5-figure": {
+  "media": "shot"
+ },
+ "tut-splat-6-animated": {
+  "media": "clip"
+ },
  "workspace-command-palette": {
+  "media": "shot"
+ },
+ "workspace-panels-fill-rules": {
   "media": "shot"
  },
  "workspace-preferences": {

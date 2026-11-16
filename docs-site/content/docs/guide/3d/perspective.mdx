@@ -31,9 +31,42 @@ Adjust it by hand with the <Click><Ui kind="tool" icon="dt-perspective">Perspect
 </Step>
 </Steps>
 
+<Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Lock Station Point</Ui></Click> links the two
+vanishing points of a two-point grid: dragging one moves the other with it round the station point, so the viewer
+stays where they are and only the direction of view turns, the way a camera on a tripod pans. Off, each vanishing
+point moves on its own. <Ui>Show Rulers</Ui> in the same submenu shows a ruler up the line where the planes meet, in the
+units of the real-world scale set in Define Grid. Choosing a view from the One, Two or Three Point Perspective
+submenus resets the grid to that preset, fitted to the first artboard; art attached to the planes stays attached.
+
 For exact values (viewing angle and distance, horizon height, the scale between the page and the real world,
 gridline spacing and plane colours) use <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Define Grid…</Ui></Click>,
 and keep a grid for later with **Save Grid as Preset…** (managed in <Click><Ui kind="menu">Edit</Ui><Ui>Perspective Grid Presets…</Ui></Click>).
+
+### The Define Grid dialog
+
+**Define Perspective Grid** shows the grid's current values; OK applies them as one undo step.
+
+- <Ui kind="option">Preset:</Ui> loads a preset's values (it reads [Custom] once they differ), and
+  <Ui>Save Preset…</Ui> saves the current values under a <Ui kind="field">Name:</Ui>.
+- **Perspective Grid Settings**: the <Ui kind="option">Type:</Ui> (one, two or three point), the
+  <Ui kind="option">Units:</Ui> and the <Ui kind="option">Scale:</Ui> between page and scene (1:1 up to 1:100, or a
+  custom ratio of <Ui kind="field">Artboard:</Ui> to <Ui kind="field">Real World:</Ui>; the line under it says what
+  1 unit on the artboard stands for), and <Ui kind="field">Gridline every:</Ui> in real-world units.
+- <Ui kind="field">Viewing Angle:</Ui> turns the box relative to the viewer (two-point grids),
+  <Ui kind="field">Viewing Distance:</Ui> sets how far the viewer stands (nearer means stronger convergence),
+  <Ui kind="field">Horizon Height:</Ui> the eye level, and <Ui kind="field">Third Vanishing Point:</Ui> the position
+  of the vertical vanishing point of a three-point grid.
+- **Grid Color & Opacity**: the colour of the <Ui kind="option">Left Grid:</Ui>, <Ui kind="option">Right Grid:</Ui>
+  and <Ui kind="option">Horizontal Grid:</Ui>, and their <Ui kind="field">Opacity:</Ui>.
+
+**Save Grid as Preset…** opens the same dialog to name a preset. **Perspective Grid Presets…** lists the built-in
+views (protected) and your presets with the selected one's values; <Ui>New…</Ui> starts a preset from the selected
+one in the same dialog, <Ui>Edit…</Ui> changes a saved one, and <Ui>Delete</Ui>, <Ui>Import…</Ui> and
+<Ui>Export…</Ui> manage preset files. Saved presets also appear in the One, Two and Three Point Perspective submenus.
+
+Double-clicking the <Ui kind="tool" icon="dt-perspective">Perspective Grid Tool</Ui> opens **Perspective Grid
+Options**: <Ui kind="option">Show Active Plane Widget</Ui>, and the <Ui kind="option">Widget Position:</Ui>, the
+corner of the window the widget sits in.
 
 ## Draw on a plane
 
@@ -57,6 +90,13 @@ Click the right face of the widget and draw again: the next shape lies on the ri
 
 Art already on the page goes onto a plane with <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Perspective</Ui><Ui>Attach to Active Plane</Ui></Click>,
 and comes off it, unchanged, with **Release with Perspective**.
+
+To move a whole plane to an exact place, double-click its face on the Plane Switching Widget. The
+dialog for the **Left Plane**, **Right Plane** or **Horizontal Plane** takes a <Ui kind="field">Location:</Ui>, the
+distance along the plane's normal from its place in the grid's definition, and what happens to the art on it:
+<Ui kind="option">Do Not Move</Ui>, <Ui kind="option">Move All Objects</Ui> with the plane, or
+<Ui kind="option">Copy All Objects</Ui> onto the plane at its new place, which builds the opposite wall of a box in
+one step.
 
 <PyExample file="3d-perspective-two-point" title="A building corner on a two-point grid" />
 

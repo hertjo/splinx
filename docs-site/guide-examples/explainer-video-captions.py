@@ -7,9 +7,9 @@ bell = lambda: sx.poly(np.c_[x, 140 - 100 * np.exp(-((x - 200) / 50) ** 2)], str
 mean = lambda: sx.line(200, 40, 200, 140, stroke="#E8862A", width=2, dash=[4, 3])
 
 sx.add(axis)
-with sx.voiceover(text="The normal distribution is a bell-shaped curve."):
+with sx.voiceover(text="The normal distribution has the shape of a bell."):
     sx.play(sx.Create(bell), duration=1.5)
-with sx.voiceover(text="It is symmetric about its mean."):
+with sx.voiceover(text="It's symmetric about its mean."):
     sx.play(sx.Create(mean), duration=0.8)
 sx.wait(0.4)
 

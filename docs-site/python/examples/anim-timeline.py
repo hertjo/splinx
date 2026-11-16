@@ -806,7 +806,7 @@ sx.Anim("sound", 300, 160, fps=12).mp4()
 from splinx import draw as sx
 
 circle = lambda: sx.circle(150, 70, 40, fill=None, stroke="#3B5BDB", width=3)
-with sx.voiceover(text="A circle of radius r.") as d:      # a draft in the computer's voice; d: its length
+with sx.voiceover(text="A circle of radius r.") as d:      # spoken by the computer's voice; d: its length
     sx.play(sx.Create(circle), duration=d)
 sx.Anim("voiceover", 300, 160, fps=12, captions=True).mp4()   # sound and the caption it speaks
 
@@ -833,8 +833,9 @@ for r in rates:
     lengths.append(sx.audio_duration(sx.speak(line)))
 with sx.doc("narrator", 340, 150):
     sx.text("one line at three speaking rates", 20, 22, 12, "#16143C")
+    unit = 230 / max(lengths)                               # the longest bar fills the width
     for k, (r, d) in enumerate(zip(rates, lengths)):
         y = 44 + 32 * k
         sx.text(f"{r} wpm", 70, y + 14, 10, "#6C6A8E", anchor="right")
-        sx.rect(80, y, 60 * d, 20, radius=3, fill=["#9FD3F5", "#3B5BDB", "#16143C"][k], stroke=None)
-        sx.text(f"{d:.1f} s", 86 + 60 * d, y + 14, 10, "#16143C")
+        sx.rect(80, y, unit * d * 0.82, 20, radius=3, fill=["#9FD3F5", "#3B5BDB", "#16143C"][k], stroke=None)
+        sx.text(f"{d:.1f} s", 86 + unit * d * 0.82, y + 14, 10, "#16143C")

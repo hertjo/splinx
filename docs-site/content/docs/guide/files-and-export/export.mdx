@@ -68,8 +68,16 @@ styling, fonts and decimals.
 
 <Clip name="guide-files-and-export-export-2" caption="File › Export › Export As…: the format, then Use Artboards for one file per artboard." />
 
+Small graphics for screens, such as icons and buttons, look sharpest when their edges fall on whole pixels.
+<Click><Ui kind="menu">Object</Ui><Ui>Make Pixel Perfect</Ui></Click> moves the edges of the selected objects onto the
+pixel grid, rounds their stroke weights, and puts odd stroke weights on half pixels, so that a 1 px line covers one
+row of pixels instead of blurring across two. <Click><Ui kind="menu">View</Ui><Ui>Snap to Pixel</Ui></Click> keeps new
+drawing on the grid.
+
 For slides and word processors, <Click><Ui kind="menu">File</Ui><Ui>Save for Office Documents…</Ui></Click>
 writes the artboard as a PNG at 72, 150 or 300 pixels per inch, on white or transparent.
+
+[Save and export options](/docs/guide/files-and-export/format-options) explains every option of these dialogs, format by format.
 
 ## The selection alone
 
@@ -84,7 +92,10 @@ and format.
 <Steps>
 <Step>
 Collect: select the art and click + in <Click><Ui kind="menu">Window</Ui><Ui>Asset Export</Ui></Click>
-(<Click><Ui>Add Selected Artwork as Multiple Assets</Ui></Click>, or as one asset), or drag it into the panel.
+(<Click><Ui>Add Selected Artwork as Multiple Assets</Ui></Click>, or as one asset), or drag it into the panel. The same is in
+<Click><Ui kind="menu">Object</Ui><Ui>Collect for Export</Ui><Ui>As Multiple Assets</Ui></Click> (one asset per
+selected object) and <Ui>As Single Asset</Ui> (all the selected objects as one image). An asset follows its art: move
+the art and the asset's crop moves with it.
 </Step>
 <Step>
 Export: <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export for Screens…</Ui></Click> (<Kbd>⌥⌘E</Kbd>). On
@@ -100,11 +111,111 @@ writes them with a preview of each format's size. <Click><Ui kind="menu">Window<
 shows the CSS of the selected objects (colours, borders, shadows, sizes) and
 <Click><Ui>Export Selected CSS…</Ui></Click> writes it as a file.
 
+### The Asset Export panel
+
+The Asset Export panel keeps a document's assets: the icons, diagrams or panels that a web page or an app needs as
+separate files.
+
+- Add assets by dragging art from the canvas onto the panel (one asset per object; hold <Kbd>⌥</Kbd> for one asset
+  of all of them), or select the art and click <Ui icon="plus">Add Selected Artwork (Alt: as one asset)</Ui>. The panel
+  menu has **Add Selected Artwork as One Asset** and **Add Selected Artwork as Multiple Assets**.
+- Click an asset to select it (<Kbd>⇧</Kbd> or <Kbd>⌘</Kbd> to add more, or **Select All Assets** in the menu);
+  double-click its name to rename it, since the name becomes the file name.
+  <Ui icon="trash-2">Remove Selected Assets</Ui> takes it off the list; the art stays in the document.
+- **Export Settings** below the list are the same format rows as in Export for Screens: one row per format and scale.
+- <Ui>Export</Ui> writes every asset (or **Export 2 Selected** and so on, when some are selected) into a folder
+  you pick. <Ui icon="monitor">Export for Screens…</Ui> opens the dialog on its Assets tab.
+
+### The CSS Properties panel
+
+The CSS Properties panel shows the CSS that styles the selected objects on a web page, ready to copy into a style
+sheet.
+
+<Steps>
+<Step>
+Name the objects in the Layers panel: each rule is named after its object (an object named `legend-box` gets the
+rule `.legend-box`), and unnamed objects are
+left out unless **Unnamed Objects** is on in the panel menu.
+</Step>
+<Step>
+Select them and open <Click><Ui kind="menu">Window</Ui><Ui icon="globe">CSS Properties</Ui></Click>. The rules show
+in a code view: colours, gradients, borders, corner radii, opacity, shadows.
+</Step>
+<Step>
+<Ui icon="copy">Copy Selected Style</Ui> copies them; <Ui icon="save">Export Selected CSS…</Ui> writes a `.css` file,
+with pictures of any art that CSS cannot express next to it.
+</Step>
+</Steps>
+
+With nothing selected, <Ui icon="sparkles">Generate CSS</Ui> shows the whole document's CSS instead, and the two
+buttons become **Copy All Styles** and **Export All…**. The panel menu holds the options all of these use: the
+**Units** (px, pt, mm, cm, in), **Absolute Position** (each rule places its object with `position: absolute` at its
+place on the artboard), **Width and Height**, **Unnamed Objects**, and **Rasterize Unsupported Art**, which exports
+art with no CSS equivalent as a picture.
+
 <PyExample file="files-and-export-export" title="One figure as PDF with real text, SVG and a 300 ppi PNG" alt="Two panels, (a) a narrow Gaussian and (b) a wide one, on axes" />
 
 `document.export` takes the format from the file's extension; `ppi` sets the resolution of raster formats and
 `advanced` the PDF's Advanced options. `document.exportPdf` takes every option of the Save PDF dialog, and
 `document.exportSelection` and `document.exportForScreens` do what their menu items do.
+
+### Slices
+
+A slice is a rectangle of the artwork that Save for Web writes as an image of its own, so a web graphic can be cut
+into pieces with a format each: a photo region as JPEG, flat diagram parts as PNG. Slices are drawn with two tools
+that share a button in the full toolbar.
+
+<Clip name="guide-files-and-export-slices" caption="A slice dragged over the blue panel with the Slice tool, then moved with the Slice Selection tool." />
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-slice">Slice Tool</Ui></Click> (<Kbd>⇧K</Kbd>), from the command palette or
+the All Tools list.
+</Step>
+<Step>
+Drag a rectangle over the part to cut out: <Click><Ui kind="canvas">drag</Ui></Click>. <Kbd>⇧</Kbd> makes it a
+square and <Kbd>⌥</Kbd> draws it from its centre; its edges snap to guides and to the art. The slice shows with its
+number, and the parts of the artboard around it become automatic slices.
+</Step>
+<Step>
+Adjust it with <Ui kind="tool" icon="dt-slice">Slice Selection Tool</Ui>: click a slice to select it
+(<Kbd>⇧</Kbd>-click adds or removes one), drag it to move it, drag an edge or corner handle to resize it,
+double-click it for its **Slice Options**, and press <Kbd>⌫</Kbd> to delete the selected slices.
+</Step>
+</Steps>
+
+The <Click><Ui kind="menu">Object</Ui><Ui>Slice</Ui></Click> submenu makes and manages slices without drawing them:
+
+- <Ui>Make</Ui> turns each selected object into an object slice, which follows the object when it moves or
+  changes size; <Ui>Release</Ui> turns slices back: an object slice leaves its object as it was, a drawn slice
+  becomes an unpainted rectangle.
+- <Ui>Create from Selection</Ui> draws one slice over the visible bounds of the selection, which then stays where it
+  is; <Ui>Create from Guides</Ui> replaces the drawn slices with the grid that the ruler guides cut the artboard into
+  (two vertical and two horizontal guides give nine slices).
+- <Ui>Duplicate Slice</Ui> copies the selected slices, 10 pt down and to the right, with their options;
+  <Ui>Combine Slices</Ui> replaces two or more selected slices with one over their bounds.
+- <Ui>Delete All</Ui> removes every drawn slice and releases every object slice.
+- <Ui>Clip to Artboard</Ui>, on by default, keeps the slices inside the artboard and fills the rest of it with
+  automatic slices; off, the automatic slices cover the art and the slices wherever they are.
+
+**Slice Options** (<Click><Ui kind="menu">Object</Ui><Ui>Slice</Ui><Ui>Slice Options…</Ui></Click>, or a
+double-click with the Slice Selection tool) sets what Save for Web writes for the selected slices. The
+<Ui kind="option">Slice Type:</Ui> is **Image** (the slice becomes an image file, with its <Ui kind="field">Name:</Ui>,
+a link <Ui kind="field">URL:</Ui> and <Ui kind="field">Target:</Ui>, a status-bar <Ui kind="field">Message:</Ui> and
+the <Ui kind="field">Alt:</Ui> text read by screen readers), **No Image** (an empty table cell with
+<Ui kind="field">Text Displayed in Cell:</Ui>) or **HTML Text** (for a slice made from a type object: the cell shows
+its text as HTML). The cell's <Ui kind="option">Horizontal:</Ui> and <Ui kind="option">Vertical:</Ui> alignment and
+<Ui kind="option">Background:</Ui> colour apply to the last two.
+
+<Click><Ui kind="menu">Object</Ui><Ui>Slice</Ui><Ui>Divide Slices…</Ui></Click> cuts each selected slice into a
+grid: <Ui kind="option">Divide Horizontally Into</Ui> a number of slices down, evenly spaced, or slices of a given
+height, and <Ui kind="option">Divide Vertically Into</Ui> a number of slices across, or of a given width.
+
+<Click><Ui kind="menu">Select</Ui><Ui>Object</Ui><Ui>Slices</Ui></Click> selects every slice.
+<Click><Ui kind="menu">View</Ui><Ui>Hide Slices</Ui></Click> takes them off the canvas while you work on the art, and
+<Click><Ui kind="menu">View</Ui><Ui>Lock Slices</Ui></Click> keeps them from being selected or moved with the Slice
+Selection tool.
+`object.slice.create` makes one from code.
 
 ## Background
 
