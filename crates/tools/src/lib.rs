@@ -10,6 +10,7 @@
 pub mod bbox;
 pub mod builder;
 pub mod catalog;
+pub mod connect;
 pub mod corners;
 pub mod cut;
 pub mod direct;
@@ -27,7 +28,6 @@ pub mod printtiling;
 pub mod select;
 pub mod settings;
 pub mod shape;
-pub mod connect;
 pub mod slice;
 pub mod symbolism;
 pub mod text;
@@ -259,12 +259,72 @@ pub struct ToolContext<'a> {
     pub screen: Option<ScreenFrame>,
     /// Where the Plane Switching Widget sits (Perspective Grid Options); None while it's hidden.
     pub plane_widget: Option<distort::perspective::widget::WidgetCorner>,
+    /// The preferences the tools follow (Edit › Preferences).
+    pub prefs: ToolPrefs,
+}
+
+/// The preferences (Edit › Preferences) the tools follow. The defaults are the preferences'.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolPrefs {
+    /// General › Double Click To Isolate: double-clicking a group with the Selection tool enters
+    /// isolation mode.
+    pub double_click_isolate: bool,
+    /// Selection & Anchor Display › Tolerance: how near (screen pixels) a click must land on a
+    /// path, or an anchor, to pick it.
+    pub selection_tolerance: f64,
+    /// Selection & Anchor Display › Object Selection by Path Only: fills don't select objects.
+    pub path_only: bool,
+    /// Type › Type Object Selection by Path Only: type is picked near its baseline, frame or path.
+    pub type_path_only: bool,
+    /// Type › Fill New Type Objects With Placeholder Text.
+    pub placeholder_text: bool,
+    /// Selection & Anchor Display › Snap to Point (screen pixels): how near View › Snap to Point
+    /// pulls a picked point onto an anchor.
+    pub snap_point_tolerance: f64,
+    /// Selection & Anchor Display › Command Click to Select Objects Behind.
+    pub cmd_click_behind: bool,
+    /// Selection & Anchor Display › Hide Corner Widget for angles greater than (degrees).
+    pub hide_corner_above: f64,
+    /// Selection & Anchor Display › Enable Rubber Band for › Pen Tool.
+    pub pen_rubber_band: bool,
+    /// Selection & Anchor Display › Enable Rubber Band for › Curvature Tool.
+    pub curvature_rubber_band: bool,
+    /// Smart Guides › Snapping Tolerance: how near (screen points) a smart guide pulls.
+    pub snapping_tolerance: f64,
+    /// Smart Guides › Alignment Guides: snapping into line with other objects' edges and centres.
+    pub alignment_guides: bool,
+    /// Smart Guides › Transform Tools: guides while scaling with a bounding box.
+    pub transform_guides: bool,
+}
+
+impl Default for ToolPrefs {
+    fn default() -> Self {
+        Self {
+            double_click_isolate: true,
+            selection_tolerance: 3.0,
+            path_only: false,
+            type_path_only: false,
+            placeholder_text: false,
+            snap_point_tolerance: 2.0,
+            cmd_click_behind: true,
+            hide_corner_above: 177.0,
+            pen_rubber_band: true,
+            curvature_rubber_band: true,
+            snapping_tolerance: 4.0,
+            alignment_guides: true,
+            transform_guides: true,
+        }
+    }
 }
 
 impl ToolContext<'_> {
     /// Tolerance in document units for `px` screen pixels.
     pub fn tol(&self, px: f64) -> f64 {
         px / self.zoom.max(1e-9)
+    }
+    /// How near a smart guide pulls, in document units (Smart Guides › Snapping Tolerance).
+    pub fn snap_tol(&self) -> f64 {
+        self.tol(self.prefs.snapping_tolerance)
     }
     /// A length as measurement labels show it, in the General unit (`12.50 mm`).
     pub fn len(&self, v: f64) -> String {
@@ -279,7 +339,12 @@ impl ToolContext<'_> {
         format!("dX: {}\ndY: {}", self.len(dx), self.len(dy))
     }
     pub fn hit_options(&self) -> splinx_doc::hit::HitOptions {
-        splinx_doc::hit::HitOptions { tol: self.tol(3.0), outline: self.outline, path_only: false }
+        splinx_doc::hit::HitOptions {
+            tol: self.tol(self.prefs.selection_tolerance),
+            outline: self.outline,
+            path_only: self.prefs.path_only,
+            type_path_only: self.prefs.type_path_only,
+        }
     }
 }
 
@@ -477,6 +542,9 @@ pub(crate) fn json_ids(ids: &[NodeId]) -> Value {
 }
 
 #[cfg(test)]
+mod tests_prefs;
+
+#[cfg(test)]
 pub(crate) mod testutil {
     use super::*;
     use splinx_doc::{Appearance, Node};
@@ -534,6 +602,7 @@ pub(crate) mod testutil {
             auto_add_delete: true,
             screen: None,
             plane_widget: Some(Default::default()),
+            prefs: ToolPrefs::default(),
         }
     }
 }

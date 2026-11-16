@@ -105,6 +105,12 @@ pub struct RenderOptions {
     /// Ray-traced 3D solids render on the GPU where there is one (and it takes the scene), even when not
     /// progressive: a video's frames. Off for exports, whose pixels are the CPU's (see `trace::set_gpu_exports`).
     pub gpu: bool,
+    /// With `progressive`: the GPU may ray trace (the canvas's Performance › GPU Performance); off, the
+    /// canvas's solids render on the CPU.
+    pub progressive_gpu: bool,
+    /// Images are sampled smoothly when scaled; off, nearest-neighbour (Pixel Preview without
+    /// File Handling › Display Bitmaps as Anti-aliased Images).
+    pub smooth_images: bool,
 }
 
 /// How edges are rasterized (raster export option).
@@ -171,6 +177,8 @@ impl Default for RenderOptions {
             anti_alias: AntiAlias::Art,
             progressive: false,
             gpu: false,
+            progressive_gpu: true,
+            smooth_images: true,
         }
     }
 }
@@ -1347,7 +1355,12 @@ impl Renderer {
             let pm = if outline { pm } else { self.ink_image(&cache_key, &pm, f.ink) };
             let sx = im.width as f64 / pm.width().max(1) as f64;
             let sy = im.height as f64 / pm.height().max(1) as f64;
-            ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler: peniko::ImageSampler::default() });
+            let sampler = if f.opts.smooth_images {
+                peniko::ImageSampler::default()
+            } else {
+                peniko::ImageSampler { quality: peniko::ImageQuality::Low, ..Default::default() }
+            };
+            ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler });
             match area {
                 Some((bp, rule)) => {
                     ctx.set_transform(f.view);

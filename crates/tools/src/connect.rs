@@ -31,7 +31,7 @@ pub struct ConnectorTool {
 
 /// The object a click at `p` means: the top-level object (outside any layer) under it, not a connector.
 fn object_at(cx: &ToolContext, p: Point) -> Option<NodeId> {
-    let hit = hit_test(cx.doc, p, HitOptions { tol: 4.0 / cx.zoom, outline: cx.outline, path_only: false })?;
+    let hit = hit_test(cx.doc, p, HitOptions { tol: 4.0 / cx.zoom, outline: cx.outline, ..Default::default() })?;
     let id = hit.ancestry.get(hit.layers).copied().unwrap_or(hit.leaf);
     cx.doc.node(id).filter(|n| n.connector.is_none() && n.geometric_bounds().is_some()).map(|_| id)
 }

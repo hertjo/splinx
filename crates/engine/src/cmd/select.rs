@@ -22,26 +22,34 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("select.key", "Set Key Object", [], None, "{id?} (none clears)", has_doc, key),
         cmd!("select.anchors", "Select Anchors", [], None, "{id, anchors: [[subpath, anchor]…], mode: \"set\"|\"add\"|\"toggle\"}", has_doc, anchors),
         cmd!("select.anchorsMany", "Select Anchors", [], None, "{items: [{id, anchors}], add?: bool}", has_doc, anchors_many),
-        cmd!("select.same.fillColor", "Fill Color", ["Select", "Same"], None, "{}", has_selection, |s, _| same(
-            s,
+        cmd!(
             "select.same.fillColor",
-            |a, b| a.appearance.fill_paint() == b.appearance.fill_paint()
-        )),
-        cmd!("select.same.strokeColor", "Stroke Color", ["Select", "Same"], None, "{}", has_selection, |s, _| same(
-            s,
-            "select.same.strokeColor",
-            |a, b| a.appearance.stroke_paint() == b.appearance.stroke_paint()
-        )),
+            "Fill Color",
+            ["Select", "Same"],
+            None,
+            "{} (a tint of a global or spot swatch matches any tint of it unless the Select Same Tint % preference is on)",
+            has_selection,
+            |s, _| {
+                let tint = s.prefs.select_same_tint_percent;
+                same(s, "select.same.fillColor", move |a, b| same_paint(&a.appearance.fill_paint(), &b.appearance.fill_paint(), tint))
+            }
+        ),
+        cmd!("select.same.strokeColor", "Stroke Color", ["Select", "Same"], None, "{} (tints as select.same.fillColor)", has_selection, |s, _| {
+            let tint = s.prefs.select_same_tint_percent;
+            same(s, "select.same.strokeColor", move |a, b| same_paint(&a.appearance.stroke_paint(), &b.appearance.stroke_paint(), tint))
+        }),
         cmd!("select.same.strokeWeight", "Stroke Weight", ["Select", "Same"], None, "{}", has_selection, |s, _| same(
             s,
             "select.same.strokeWeight",
             |a, b| (a.appearance.stroke_width() - b.appearance.stroke_width()).abs() < 1e-9
         )),
-        cmd!("select.same.fillAndStroke", "Fill & Stroke", ["Select", "Same"], None, "{}", has_selection, |s, _| same(
-            s,
-            "select.same.fillAndStroke",
-            |a, b| a.appearance.fill_paint() == b.appearance.fill_paint() && a.appearance.stroke_paint() == b.appearance.stroke_paint()
-        )),
+        cmd!("select.same.fillAndStroke", "Fill & Stroke", ["Select", "Same"], None, "{} (tints as select.same.fillColor)", has_selection, |s, _| {
+            let tint = s.prefs.select_same_tint_percent;
+            same(s, "select.same.fillAndStroke", move |a, b| {
+                same_paint(&a.appearance.fill_paint(), &b.appearance.fill_paint(), tint)
+                    && same_paint(&a.appearance.stroke_paint(), &b.appearance.stroke_paint(), tint)
+            })
+        }),
         cmd!("select.same.opacity", "Opacity", ["Select", "Same"], None, "{}", has_selection, |s, _| same(s, "select.same.opacity", |a, b| (a
             .opacity
             - b.opacity)
@@ -235,7 +243,17 @@ fn anchors_many(s: &mut Session, p: &Value) -> Result<Value> {
     ok()
 }
 
-fn same(s: &mut Session, cmd: &str, eq: fn(&Node, &Node) -> bool) -> Result<Value> {
+/// Do paints `a` and `b` count as the same colour for Select › Same? With `tint` (General › Select
+/// Same Tint %) they must be equal; without, two tints of one global or spot swatch match too.
+fn same_paint(a: &splinx_color::Paint, b: &splinx_color::Paint, tint: bool) -> bool {
+    use splinx_color::Paint;
+    match (a, b) {
+        (Paint::Solid { swatch: Some(x), .. }, Paint::Solid { swatch: Some(y), .. }) if !tint => x == y,
+        _ => a == b,
+    }
+}
+
+fn same(s: &mut Session, cmd: &str, eq: impl Fn(&Node, &Node) -> bool) -> Result<Value> {
     let st = s.doc()?;
     let refn = st.selection.objects.first().and_then(|id| st.doc.node(*id)).cloned().ok_or_else(|| bad(cmd, "nothing selected"))?;
     select_where(s, cmd, &json!({}), |_, n| !n.is_container() && eq(n, &refn))

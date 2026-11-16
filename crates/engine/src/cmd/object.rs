@@ -199,15 +199,33 @@ pub(crate) fn scaling(s: &mut Session, p: &Value) -> Scaling {
     let corners = bool_or(p, "corners", s.prefs.scale_corners);
     s.note_journal("strokes", json!(strokes));
     s.note_journal("corners", json!(corners));
-    Scaling { strokes, effects: strokes.then_some(splinx_render::effects::scale_effect), keep_type_strokes: !strokes, keep_corners: !corners }
+    Scaling {
+        strokes,
+        effects: strokes.then_some(splinx_render::effects::scale_effect),
+        keep_type_strokes: !strokes,
+        keep_corners: !corners,
+        patterns: patterns(s, p),
+    }
 }
 
-/// Apply `xf` to `ids` (`copy` param: duplicate first; `strokes`/`corners`: see [`scaling`];
+/// Whether a transform takes pattern paints along: its `patterns` param, else General › Transform
+/// Pattern Tiles (noted in the journal entry like `strokes`). A document without patterns has
+/// none to take: nothing is noted.
+pub(crate) fn patterns(s: &mut Session, p: &Value) -> bool {
+    if p.get("patterns").is_none() && s.active().is_none_or(|st| st.doc.patterns.is_empty()) {
+        return false;
+    }
+    let on = bool_or(p, "patterns", s.prefs.transform_pattern_tiles);
+    s.note_journal("patterns", json!(on));
+    on
+}
+
+/// Apply `xf` to `ids` (`copy` param: duplicate first; `strokes`/`corners`/`patterns`: see [`scaling`];
 /// `typeAreas`: see [`resize_type_area`]). Records Transform Again.
 pub(crate) fn apply_transform(s: &mut Session, label: &str, ids: Vec<NodeId>, xf: Affine, p: &Value) -> Result<Value> {
     let copy = bool_or(p, "copy", false);
     let areas = bool_or(p, "typeAreas", false);
-    let sc = if Scaling::factor(xf).is_some() { scaling(s, p) } else { Scaling::default() };
+    let sc = if Scaling::factor(xf).is_some() { scaling(s, p) } else { Scaling { patterns: patterns(s, p), ..Scaling::default() } };
     let ids = s.edit(label, |d, sel| {
         let targets = if copy { duplicate_in(d, sel, &ids, Affine::IDENTITY)? } else { ids.clone() };
         for id in &targets {

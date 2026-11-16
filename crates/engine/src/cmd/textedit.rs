@@ -32,6 +32,15 @@ pub fn specs() -> Vec<CommandSpec> {
             set_range_style
         ),
         cmd!(
+            "text.nudgeStyle",
+            "Character",
+            [],
+            None,
+            "{attr: size|leading|tracking|baselineShift, steps: whole number (negative: smaller / tighter / down), id?, start?: byte, end?: byte} change the size, leading, tracking or baseline shift by `steps` of its Type preference increment (Size/Leading, Tracking, Baseline Shift), from each run's own value: a range of text `id` (default: all of it), else the selected text objects. Auto leading starts from its value. → {ids, increment}",
+            has_doc,
+            nudge_style
+        ),
+        cmd!(
             query "text.getRange",
             "Get Text Range",
             [],
@@ -333,6 +342,58 @@ fn set_range_style(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(t.runs.len())
     })?;
     Ok(json!({"id": id.0, "runs": n}))
+}
+
+/// `text.nudgeStyle`: the keyboard's type shortcuts (Cmd+Shift+. and the like) by the Type
+/// preferences' increments.
+fn nudge_style(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "text.nudgeStyle";
+    let steps = p.get("steps").and_then(Value::as_i64).ok_or_else(|| bad(C, "missing `steps` (a whole number)"))?.clamp(-1000, 1000) as f64;
+    let prefs = &s.prefs;
+    let (attr, inc) = match str_param(p, "attr") {
+        Some("size") => ("size", prefs.type_size_increment),
+        Some("leading") => ("leading", prefs.type_size_increment),
+        Some("tracking") => ("tracking", prefs.tracking_increment),
+        Some("baselineShift") => ("baselineShift", prefs.baseline_shift_increment),
+        _ => return Err(bad(C, "attr must be size|leading|tracking|baselineShift")),
+    };
+    let d = steps * inc;
+    let nudge = |st: &mut CharStyle| match attr {
+        "size" => st.size = (st.size + d).clamp(0.1, 1296.0),
+        "leading" => st.leading = Some((st.effective_leading() + d).clamp(0.1, 5000.0)),
+        "tracking" => st.tracking = (st.tracking + d).clamp(-1000.0, 10000.0),
+        _ => st.baseline_shift = (st.baseline_shift + d).clamp(-1296.0, 1296.0),
+    };
+    let ids = match id_param(p, "id") {
+        Some(id) => {
+            let t = text_ref(s, id)?;
+            let (a, b) = range_of(p, edit::runs_len(&t.runs));
+            // An empty range (a caret) changes the whole text.
+            let (a, b) = if a == b { (0, edit::runs_len(&t.runs)) } else { (a, b) };
+            s.edit("Character", |d, _| {
+                let t = text_mut(d, id).ok_or(EngineError::NoNode(id))?;
+                edit::style_range(&mut t.runs, a, b, nudge);
+                refresh_bounds(t);
+                Ok(())
+            })?;
+            vec![id]
+        }
+        None => {
+            let ids = super::typecmd::text_targets(s, p, C)?;
+            s.edit("Character", |d, _| {
+                for id in &ids {
+                    if let Some(t) = text_mut(d, *id) {
+                        let n = edit::runs_len(&t.runs);
+                        edit::style_range(&mut t.runs, 0, n, nudge);
+                        refresh_bounds(t);
+                    }
+                }
+                Ok(())
+            })?;
+            ids
+        }
+    };
+    Ok(json!({ "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>(), "increment": inc }))
 }
 
 fn create_in_path(s: &mut Session, p: &Value) -> Result<Value> {

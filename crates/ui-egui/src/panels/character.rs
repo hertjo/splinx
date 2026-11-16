@@ -63,6 +63,39 @@ pub(crate) fn range_style(app: &mut SplinxApp, p: Value) {
     app.run("text.setRangeStyle", q).ok();
 }
 
+/// The type shortcuts (`text.nudgeStyle`): `steps` of the Type preference increment for `attr`
+/// (size, leading, tracking, baselineShift), on the range the Type tool has selected (all of its
+/// text with just a caret), else on the selected text objects.
+pub(crate) fn nudge(app: &mut SplinxApp, attr: &str, steps: i64) -> Result<Value, String> {
+    let mut q = json!({"attr": attr, "steps": steps});
+    if let Some((id, a, b)) = text_editing(app) {
+        end_typing(app);
+        q["id"] = json!(id.0);
+        q["start"] = json!(a);
+        q["end"] = json!(b);
+    }
+    app.run("text.nudgeStyle", q)
+}
+
+/// The Type tool's own type shortcuts, with the Type preferences' increments: Alt+↑/↓ leading
+/// (tighter / looser), Alt+Shift+↑/↓ baseline shift (up / down), and with text selected Alt+←/→
+/// tracking (tighter / looser). `None`: the key is the caret's.
+fn type_shortcut(app: &SplinxApp, key: Key, m: egui::Modifiers) -> Option<(&'static str, i64)> {
+    if !m.alt || m.command || m.ctrl {
+        return None;
+    }
+    let ranged = text_editing(app).is_some_and(|(_, a, b)| a != b);
+    match (key, m.shift) {
+        (Key::ArrowUp, false) => Some(("leading", -1)),
+        (Key::ArrowDown, false) => Some(("leading", 1)),
+        (Key::ArrowUp, true) => Some(("baselineShift", 1)),
+        (Key::ArrowDown, true) => Some(("baselineShift", -1)),
+        (Key::ArrowLeft, false) if ranged => Some(("tracking", -1)),
+        (Key::ArrowRight, false) if ranged => Some(("tracking", 1)),
+        _ => None,
+    }
+}
+
 // ---------- Type tool editing glue (selection, clipboard, keys) ----------
 
 /// The text object the Type tool is editing and its selection (clamped to the text).
@@ -149,6 +182,8 @@ pub(crate) fn intercept_text_command(app: &mut SplinxApp, id: &str) -> Option<Re
 
 enum TextInput {
     Key(ToolKey, Mods),
+    /// A type shortcut: (attribute, steps) for [`nudge`].
+    Nudge(&'static str, i64),
     Copy,
     Cut,
     Paste(Option<String>),
@@ -159,6 +194,7 @@ enum TextInput {
 pub(crate) fn route_type_input(app: &mut SplinxApp, ctx: &egui::Context) {
     CTX.get_or_init(|| ctx.clone());
     let mut todo = vec![];
+    let editing = text_editing(app).is_some();
     ctx.input_mut(|i| {
         i.events.retain(|e| match e {
             egui::Event::Copy => {
@@ -174,6 +210,12 @@ pub(crate) fn route_type_input(app: &mut SplinxApp, ctx: &egui::Context) {
                 false
             }
             egui::Event::Key { key, pressed, modifiers: m, .. } => {
+                if editing && let Some((attr, steps)) = type_shortcut(app, *key, *m) {
+                    if *pressed {
+                        todo.push(TextInput::Nudge(attr, steps));
+                    }
+                    return false;
+                }
                 let mods = Mods { shift: m.shift, alt: m.alt, cmd: m.command, ctrl: m.ctrl && !m.command, space: false };
                 let tk = match key {
                     Key::ArrowLeft => Some(ToolKey::Left),
@@ -212,6 +254,11 @@ pub(crate) fn route_type_input(app: &mut SplinxApp, ctx: &egui::Context) {
     for t in todo {
         match t {
             TextInput::Key(k, m) => text_key(app, k, m),
+            TextInput::Nudge(attr, steps) => {
+                if let Err(e) = nudge(app, attr, steps) {
+                    app.status(e);
+                }
+            }
             TextInput::Copy => {
                 text_copy(app);
             }

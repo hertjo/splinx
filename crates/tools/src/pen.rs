@@ -201,7 +201,8 @@ impl Tool for PenTool {
         vec![]
     }
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
-        if !self.drawing || self.drag.is_some() || self.handle.is_some() {
+        // Selection & Anchor Display › Enable Rubber Band for › Pen Tool.
+        if !self.drawing || self.drag.is_some() || self.handle.is_some() || !cx.prefs.pen_rubber_band {
             return vec![];
         }
         let (Some((id, _, last, out)), Some(h)) = (active_path(cx), self.hover) else { return vec![] };

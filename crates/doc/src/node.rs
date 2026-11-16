@@ -211,6 +211,9 @@ pub struct Scaling {
     pub keep_type_strokes: bool,
     /// Live corner radii keep their size.
     pub keep_corners: bool,
+    /// Pattern fills and strokes move, scale and turn with the object (General › Transform
+    /// Pattern Tiles); otherwise their tiles stay where they are on the page.
+    pub patterns: bool,
 }
 
 impl Scaling {
@@ -738,6 +741,9 @@ impl Node {
             }
         }
         self.appearance.transform_gradients(a);
+        if sc.patterns {
+            crate::pattern::transform_pattern_paints(self, a);
+        }
         if let Some(e) = &mut self.equation {
             e.xf = a * e.xf;
         }
@@ -1311,7 +1317,7 @@ mod tests {
         }
     }
 
-    const KEEP_CORNERS: Scaling = Scaling { strokes: false, effects: None, keep_type_strokes: false, keep_corners: true };
+    const KEEP_CORNERS: Scaling = Scaling { strokes: false, effects: None, keep_type_strokes: false, keep_corners: true, patterns: false };
 
     #[test]
     fn uneven_scales_keep_live_corners_circular() {

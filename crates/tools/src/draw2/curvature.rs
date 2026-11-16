@@ -167,8 +167,10 @@ impl Tool for CurvatureTool {
             return vec![];
         }
         let mut o = vec![];
+        // Selection & Anchor Display › Enable Rubber Band for › Curvature Tool.
         if !self.closed
             && self.drag.is_none()
+            && cx.prefs.curvature_rubber_band
             && let Some(h) = self.hover
         {
             let mut pts = self.pts.clone();

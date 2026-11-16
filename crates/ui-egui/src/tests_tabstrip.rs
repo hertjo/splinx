@@ -225,3 +225,17 @@ fn the_overflow_menu_lists_every_document() {
     assert!(h.query_by_label("All open documents (29)").is_some());
     assert!(h.query_by_label(&format!("Close {}", title(&h, 0))).is_some(), "the list stays open");
 }
+
+/// User Interface › Large Tabs: a taller tab strip.
+#[test]
+fn large_tabs_make_the_tab_strip_taller() {
+    let height = |large: bool| {
+        let mut app = app_with_docs(2, false);
+        app.session.prefs.large_tabs = large;
+        let h = harness(app);
+        let label = title(&h, 0);
+        h.query_all_by_label(&label).map(|n| n.rect().height()).fold(0.0f32, f32::max)
+    };
+    let (small, large) = (height(false), height(true));
+    assert!(small > 0.0 && (large - small - crate::tab_strip::LARGE_EXTRA).abs() < 0.5, "{small} → {large}");
+}

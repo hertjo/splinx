@@ -23,9 +23,57 @@ fn onset_pair(a: char, b: char) -> bool {
     )
 }
 
+/// The hyphenation exceptions (Preferences › Hyphenation › Exceptions): lower-case words, each
+/// with the char indices it may break before (none: never hyphenated).
+static EXCEPTIONS: std::sync::RwLock<Vec<(String, Vec<usize>)>> = std::sync::RwLock::new(Vec::new());
+
+/// Set the hyphenation exceptions from a comma-separated list: a plain word is never hyphenated,
+/// a word written with hyphens ("hy-phen-ation") breaks only there. Returns whether they changed.
+pub fn set_exceptions(list: &str) -> bool {
+    let parsed: Vec<(String, Vec<usize>)> = list
+        .split(',')
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+        .take(10_000)
+        .map(|w| {
+            let mut word = String::new();
+            let mut points = vec![];
+            for ch in w.chars() {
+                if ch == '-' {
+                    points.push(word.chars().count());
+                } else {
+                    word.extend(ch.to_lowercase());
+                }
+            }
+            points.retain(|p| *p > 0 && *p < word.chars().count());
+            (word, points)
+        })
+        .collect();
+    let mut cur = EXCEPTIONS.write().unwrap_or_else(|e| e.into_inner());
+    if *cur == parsed {
+        return false;
+    }
+    *cur = parsed;
+    true
+}
+
+/// The exception for `word` (any case), if it is one: where it may break.
+fn exception(word: &str) -> Option<Vec<usize>> {
+    let ex = EXCEPTIONS.read().unwrap_or_else(|e| e.into_inner());
+    if ex.is_empty() {
+        return None;
+    }
+    let lower = word.to_lowercase();
+    ex.iter().find(|(w, _)| *w == lower).map(|(_, p)| p.clone())
+}
+
 /// Allowed hyphenation points in `word`, as char indices (a hyphen goes *before* the char).
-/// Words containing non-letters (other than a trailing apostrophe) are not hyphenated.
+/// Words containing non-letters (other than a trailing apostrophe) are not hyphenated; a
+/// hyphenation exception ([`set_exceptions`]) decides for its word.
 pub fn hyphen_points(word: &str) -> Vec<usize> {
+    if let Some(points) = exception(word) {
+        return points;
+    }
     let c: Vec<char> = word.chars().collect();
     let n = c.len();
     if n < MIN_WORD || !c.iter().all(|c| c.is_alphabetic() || matches!(c, '\'' | '’')) {
