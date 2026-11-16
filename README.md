@@ -4,6 +4,12 @@
 Draw by hand, script it from Python, or drive it from an agent: one engine, vector PDFs out.</p>
 
 <p align="center">
+<a href="https://splinx-docs.vercel.app/docs"><img src="docs/images/readme-docs-button.png" alt="Read the documentation at splinx-docs.vercel.app" width="384"></a>
+</p>
+
+<p align="center">
+<a href="https://splinx-docs.vercel.app/docs"><b>Documentation</b></a> &nbsp; / &nbsp;
+<a href="https://splinx-docs.vercel.app/docs/tutorials">Tutorials</a> &nbsp; / &nbsp;
 <a href="SETUP.md">Setup</a> &nbsp; / &nbsp;
 <a href="#quick-start">Build from source</a> &nbsp; / &nbsp;
 <a href="#figures-from-python">Python</a> &nbsp; / &nbsp;
