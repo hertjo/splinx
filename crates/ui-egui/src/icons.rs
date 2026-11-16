@@ -181,4 +181,29 @@ mod tests {
         // every tool the dock shows has an icon
         assert!(super::exists(super::tool_icon("tool-connector")) && super::tool_icon("tool-connector") == "dt-connector");
     }
+
+    /// The icons the Bibliography panel and the Paragraph panel's lists use are in the table (none falls back
+    /// to the missing-image mark), rasterize, and are drawn like the app's own: a 24-unit box, a fill layer under
+    /// a 1.5-unit line layer with square caps and mitred joins.
+    #[test]
+    fn citation_and_list_icons_resolve_and_follow_the_icon_style() {
+        let own = ["sx-bibliography", "sx-list-bullet", "sx-list-number", "sx-list-indent", "sx-list-outdent"];
+        for name in own.iter().chain(&["plus", "trash-2", "menu"]) {
+            assert!(super::exists(name), "{name} is not in the icon table");
+            for key in [name.to_string(), format!("{name}#fill")] {
+                let Some(bytes) = super::table().get(key.as_str()) else { continue };
+                let img = egui_extras::image::load_svg_bytes(bytes, &Default::default());
+                assert!(img.is_ok_and(|i| i.size[0] > 0 && i.size[1] > 0), "{key} doesn't rasterize");
+            }
+        }
+        for name in own {
+            let raw = crate::icon_data::ICONS.iter().find(|(n, _)| *n == name).map(|(_, b)| String::from_utf8_lossy(b).to_string()).unwrap();
+            assert!(raw.contains("viewBox=\"0 0 24 24\""), "{name}");
+            assert!(super::exists(&format!("{name}#fill")), "{name} has a fill layer");
+            assert!(
+                raw.contains("stroke-width=\"1.5\"") && raw.contains("stroke-linecap=\"square\"") && raw.contains("stroke-linejoin=\"miter\""),
+                "{name}"
+            );
+        }
+    }
 }
