@@ -75,6 +75,8 @@ mod tests_adjust;
 #[cfg(test)]
 mod tests_aisave;
 #[cfg(test)]
+mod tests_bibliography;
+#[cfg(test)]
 mod tests_background;
 #[cfg(test)]
 mod tests_clipboard;
@@ -952,6 +954,10 @@ impl SplinxApp {
         prefs_dialog::apply_runtime(self, ctx);
         equations::open_pending(self, ctx);
         equations::poll(self, ctx);
+        panels::bibliography::poll(self, ctx);
+        if panels::bibliography::looking_up() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        }
         self.drain_control(ctx);
         script::poll(self, ctx);
         deck::poll(self, ctx);

@@ -4,7 +4,8 @@
 //!
 //! A target is a document's id (its [`DocState::uid`], `doc` in `document.list`, `file.new` and
 //! `document.open` results) or a string: the document's name (`file.new`'s `name`), its tab title,
-//! its path or its file name, tried in that order. The request runs as if its document were active
+//! its path or its file name, tried in that order, then an id written as a string (`"2"` or
+//! `"doc 2"`, as error messages show it). The request runs as if its document were active
 //! ([`Session::enter_document`]); afterwards the document that was active before is again
 //! ([`Session::leave_document`]), unless the request itself opened, activated or closed documents
 //! in a way that left another one active. Switching resets the tool as a tab switch does.
@@ -77,6 +78,11 @@ impl Session {
                             )));
                         }
                     }
+                }
+                // No document by that name: an id given as a string (`"2"`, or `"doc 2"` as errors show it).
+                let id = name.trim();
+                if let Ok(uid) = id.strip_prefix("doc").map_or(id, str::trim_start).parse::<u64>() {
+                    return self.find_document(&Value::from(uid));
                 }
                 Err(EngineError::Other(format!("no open document called \"{name}\" ({})", open())))
             }
@@ -206,6 +212,24 @@ mod tests {
         // Activating another document from a targeted request keeps it.
         s.in_document(Some(&json!(a)), |s| s.execute("document.activate", &json!({"index": 1}))).unwrap().unwrap();
         assert_eq!(s.active().map(|d| d.uid), Some(b));
+    }
+
+    /// An id written as a string, as error messages show it ("(doc 2)"), names that document; a
+    /// document called "2" still wins over the one with id 2.
+    #[test]
+    fn ids_given_as_strings_name_documents() {
+        let (mut s, a, b) = two_docs();
+        for t in [json!(a.to_string()), json!(format!(" {a} ")), json!(format!("doc {a}")), json!(format!("doc{a}"))] {
+            assert_eq!(s.find_document(&t).unwrap(), 0, "{t}");
+        }
+        assert_eq!(s.find_document(&json!(b.to_string())).unwrap(), 1);
+        rect(&mut s, Some(&json!(a.to_string())));
+        assert_eq!((objects(&s, 0), objects(&s, 1)), (1, 0));
+        let e = s.find_document(&json!("999999")).unwrap_err().to_string();
+        assert!(e.contains("no open document with id 999999") && e.contains(&format!("(doc {a})")), "{e}");
+        assert!(s.find_document(&json!("doc x")).unwrap_err().to_string().contains("no open document called \"doc x\""));
+        let named = s.execute("file.new", &json!({"name": b.to_string()})).unwrap()["doc"].as_u64().unwrap();
+        assert_eq!(s.documents()[s.find_document(&json!(b.to_string())).unwrap()].uid, named);
     }
 
     #[test]

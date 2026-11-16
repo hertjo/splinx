@@ -171,6 +171,7 @@ pub fn disconnect(app: &mut SplinxApp) {
     // Dropping the session stops the agent's process.
     app.agent.connection = None;
     app.agent.busy = None;
+    app.agent.answer_done = true;
     app.agent.options.clear();
 }
 
@@ -195,6 +196,7 @@ pub fn prompt(app: &mut SplinxApp, parts: Vec<PromptPart>) -> Result<(), String>
         c.queued.push(parts);
     }
     app.agent.busy = Some(crate::now_ms());
+    app.agent.answer_done = true;
     Ok(())
 }
 
@@ -235,6 +237,8 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     for e in events {
         apply(app, e);
     }
+    // The turn ended: the message sent meanwhile goes out now.
+    super::send_queued(app);
 }
 
 fn tool_from(c: splinx_agent::ToolCall) -> Tool {
@@ -317,6 +321,12 @@ fn append(s: &mut String, chunk: &str) {
     }
 }
 
+/// Tests: apply one event as [`poll`] does.
+#[cfg(test)]
+pub fn apply_for_test(app: &mut SplinxApp, e: Event) {
+    apply(app, e);
+}
+
 fn apply(app: &mut SplinxApp, e: Event) {
     let mut save = false;
     apply_event(app, e, &mut save);
@@ -374,9 +384,10 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::AgentText(chunk) => {
             super::voice::heard(rt, &chunk);
             match rt.entries.last_mut() {
-                Some(Entry::Agent { text }) => append(text, &chunk),
+                Some(Entry::Agent { text }) if !rt.answer_done => append(text, &chunk),
                 _ => rt.push(Entry::Agent { text: chunk }),
             }
+            rt.answer_done = false;
         }
         Event::Thought(chunk) => match rt.entries.last_mut() {
             Some(Entry::Thought { text, .. }) => append(text, &chunk),
@@ -488,6 +499,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         }
         Event::TurnEnded(reason) => {
             rt.busy = None;
+            rt.answer_done = true;
             super::voice::finished(rt);
             *save = true;
             super::question::close_open(&mut rt.entries, super::question::State::Expired);
@@ -513,6 +525,13 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::Exited(err) => {
             rt.connection = None;
             rt.busy = None;
+            rt.answer_done = true;
+            // Messages still waiting go back into the input: nothing the user wrote is lost.
+            let waiting: Vec<String> = rt.queued.drain(..).map(|q| q.text).collect();
+            if !waiting.is_empty() {
+                let input = std::mem::take(&mut rt.input);
+                rt.input = waiting.into_iter().chain((!input.trim().is_empty()).then_some(input)).collect::<Vec<_>>().join("\n\n");
+            }
             super::question::close_open(&mut rt.entries, super::question::State::Cancelled);
             match err {
                 Some(err) if super::signin::is_auth_error(&err) => super::signin::show_card(rt, app.ui.agent.agent),

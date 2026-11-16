@@ -87,7 +87,9 @@ OPTIONS = {
     "closing": (True, "end on one big figure (the sample animation's last frame)"),
     "thanks": (True, "a thanks / contact slide"),
     "contact": (None, "contact lines on the thanks slide (e-mail, web page)"),
-    "bibliography": (False, "False | True (a sample refs.bib) | a .bib path: a references slide"),
+    "bibliography": (False, "False | True (a sample refs.bib) | a .bib path: a references slide; slides cite with "
+                            "\\cite{key} or sx.cite(\"key\"), and figures share the .bib (sx.bibliography(..., "
+                            "order=the build's .bbl) numbers as the deck does)"),
     "cards": ("bar", "theorem-card look: bar | boxed | minimal"),
     "bullets": ("square", "square | round"),
     "title_art": (None, "a picture at the bottom right of the title slide"),
@@ -106,12 +108,23 @@ OPTIONS = {
 }
 
 
+def _cite_markers(s: str) -> str:
+    """The figure package's citation markers (``sx.cite("key")``: ``{cite:key}``) as ``\\cite{key}``, so slide
+    text and figure captions cite the same .bib the same way."""
+    return re.sub(r"\{cite:([^{}]+)\}", lambda m: r"\cite{" + ",".join(k.strip() for k in m.group(1).split(",")) + "}", s)
+
+
 def _tex_escape(s: str) -> str:
-    """Plain text for TeX: special characters escaped.
+    """Plain text for TeX: special characters escaped (``sx.cite`` markers become ``\\cite``).
 
     A string that is LaTeX already is left alone: one holding a backslash, or inline maths (``$…$`` pairs, as in
     a bullet point "a rate of order $1/N$")."""
     s = str(s)
+    if "{cite:" in s:
+        parts = re.split(r"(\{cite:[^{}]+\})", s)
+        plain = "".join(parts[0::2])
+        latex = "\\" in plain or re.search(r"\$[^$]+\$", plain)
+        return "".join(_cite_markers(p) if k % 2 else (p if latex else _tex_escape(p)) for k, p in enumerate(parts))
     if "\\" in s or re.search(r"\$[^$]+\$", s):
         return s
     for a, b in (("&", r"\&"), ("%", r"\%"), ("$", r"\$"), ("#", r"\#"), ("_", r"\_"), ("{", r"\{"),
@@ -120,9 +133,17 @@ def _tex_escape(s: str) -> str:
     return s
 
 
+_SLUG_MAX = 60
+
+
 def _slug(s: str) -> str:
+    """The deck's file name stem: lowercase words joined by ``-``, at most ``_SLUG_MAX`` characters,
+    cut at a word boundary (a single word longer than that is cut)."""
     s = re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
-    return s[:60] or "deck"
+    if len(s) > _SLUG_MAX:
+        cut = s[:_SLUG_MAX + 1]
+        s = cut[:cut.rfind("-")] if "-" in cut else s[:_SLUG_MAX]
+    return s or "deck"
 
 
 def _convert_svg(src: str, dest: str) -> str:

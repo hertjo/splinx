@@ -46,6 +46,14 @@ fn tools_and_requests_can_target_a_document() {
     let r = call(&mut s, 9, "undo", json!({"doc": "nope"}));
     assert!(r["isError"] == true && text_of(&r).contains("no open document called \"nope\""), "{r}");
     assert_eq!(objects(&mut s, 10, json!({"doc": wave})).0, 2);
+    // The id as a string, as error messages show it ("(doc 2)"), works in every document tool.
+    let id = wave.as_u64().unwrap();
+    for (n, doc) in [(11, json!(id.to_string())), (12, json!(format!("doc {id}")))] {
+        let r = call(&mut s, n, "draw_shape", json!({"shape": "rectangle", "x": 0, "y": 0, "width": 4, "height": 4, "doc": doc}));
+        assert_eq!(r["isError"], false, "{r}");
+    }
+    assert_eq!(objects(&mut s, 13, json!({"doc": id.to_string()})), (4, 300.0));
+    assert_eq!(objects(&mut s, 14, json!({})).0, 0, "the active document is still untouched");
 }
 
 #[test]

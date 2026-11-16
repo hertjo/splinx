@@ -503,3 +503,58 @@ fn every_example_compiles_and_comes_in_with_editable_labels() {
         assert!(r["width"].as_f64().unwrap() < 500.0, "{}: cropped to the figure: {r}", e.id);
     }
 }
+
+/// Type set in a font a figure fetched (Latin Modern, from tectonic's bundle) reopens in that font
+/// in a new process, where nothing was imported: the saved file is opened by a child run of this
+/// test (the font list is per process), which checks the family is there and every label lays out
+/// as wide as it did.
+#[test]
+fn labels_reopen_in_latex_s_font_in_a_new_session() {
+    const REOPEN: &str = "SPLINX_TEST_TIKZ_REOPEN";
+    let widths = |s: &Session| -> Vec<(u64, String, f64)> {
+        let mut out = vec![];
+        s.doc().unwrap().doc.walk(|n| {
+            if let NodeKind::Text(t) = &n.kind {
+                out.push((n.id.0, t.runs[0].style.font_family.clone(), n.geometric_bounds().unwrap().width()));
+            }
+        });
+        out
+    };
+    if let Some(job) = std::env::var_os(REOPEN) {
+        // The child: a fresh process opens the file.
+        let job: Value = serde_json::from_slice(&std::fs::read(job).unwrap()).unwrap();
+        let mut s = Session::new();
+        s.execute("document.open", &json!({"path": job["path"]})).unwrap();
+        let want: Vec<(u64, String, f64)> = serde_json::from_value(job["labels"].clone()).unwrap();
+        let got = widths(&s);
+        assert_eq!(got.len(), want.len());
+        for ((id, family, w), (gid, gfamily, gw)) in want.iter().zip(&got) {
+            assert_eq!((id, family), (gid, gfamily));
+            assert!(splinx_text::FontDb::global().has_family(family), "{family} isn't loaded in the new session");
+            assert!((w - gw).abs() < 1e-6, "label {id} lays out {gw} wide, {w} when imported");
+        }
+        return;
+    }
+    if !latex() {
+        return;
+    }
+    let mut s = session();
+    let r = s.execute("file.importTikz", &json!({"code": LABELLED, "at": [0, 0], "anchor": "topLeft"})).unwrap();
+    if r["labels"]["text"] == 0 {
+        return; // LaTeX's font couldn't be fetched: the labels are equations.
+    }
+    let labels = widths(&s);
+    assert!(labels.iter().all(|(_, f, _)| f.contains("Latin Modern")), "{labels:?}");
+    let dir = splinx_testkit::temp_dir("tikz-reopen");
+    let path = dir.join("figure.splinx");
+    s.execute("document.save", &json!({"path": path.to_string_lossy()})).unwrap();
+    let job = dir.join("job.json");
+    std::fs::write(&job, json!({"path": path.to_string_lossy(), "labels": labels}).to_string()).unwrap();
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tests_tikz::labels_reopen_in_latex_s_font_in_a_new_session", "--nocapture", "--test-threads=1"])
+        .env(REOPEN, &job)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && text.contains("1 passed"), "{text}");
+}

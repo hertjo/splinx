@@ -41,7 +41,8 @@ def _body(body) -> str:
     if isinstance(body, (list, tuple)):
         items = "\n".join(f"    \\item {_tex(b)}" for b in body)
         return "  \\begin{itemize}\n" + items + "\n  \\end{itemize}"
-    return "  " + str(body).strip()
+    from .generator import _cite_markers
+    return "  " + _cite_markers(str(body).strip())
 
 
 def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: str | None = None) -> str:

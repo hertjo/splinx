@@ -1665,7 +1665,7 @@ impl Writer<'_> {
             Justify::Right => Some(("end", 1.0)),
             _ => None,
         }
-        .filter(|_| !lines.iter().flatten().any(|s| s.brk));
+        .filter(|_| !lines.iter().flatten().any(|s| s.brk || s.marker));
         // The <text> element's user space is text space.
         let space = (lay.bounds, Affine::IDENTITY);
         let base = TextBase { props: self.char_props(&t.first_style(), space), space, anchored: anchor.is_some() };
@@ -1722,7 +1722,7 @@ impl Writer<'_> {
                 shift = st.baseline_shift;
             }
             // After a tab or a justified word space the next segment is placed.
-            place = seg.brk || (!fewer && !base.anchored);
+            place = seg.brk || seg.marker || (!fewer && !base.anchored);
             if (st.h_scale - st.v_scale).abs() > 1e-9 {
                 attrs.push_str(&format!(" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\"", self.num(seg.advance)));
             }
@@ -1770,7 +1770,7 @@ impl Writer<'_> {
             });
             let Some(chars) = self.fonts.get_mut(at).map(|u| &mut u.chars) else { continue };
             // As written: a hyphen where a line breaks, capitals for All Caps.
-            let src = if g.len == 0 { "-" } else { plain.get(g.byte..g.byte + g.len).unwrap_or("") };
+            let src = g.source(&plain);
             for c in src.chars().filter(|c| !c.is_control() && *c != '\u{ad}') {
                 if st.all_caps {
                     chars.extend(c.to_uppercase());
@@ -1914,6 +1914,8 @@ struct Segment {
     advance: f64,
     /// The next segment needs its own position (after a tab, or a word space of a justified line).
     brk: bool,
+    /// A list item's marker (its text follows at its own position).
+    marker: bool,
 }
 
 /// The laid-out lines of `t` as segments: a new segment at every style change, after tabs and,
@@ -1927,7 +1929,7 @@ fn text_lines(t: &TextObject, lay: &splinx_text::TextLayout, fewer: bool) -> Vec
     for line in &lay.lines {
         let mut segs: Vec<Segment> = Vec::new();
         let mut cluster = None;
-        let source = |g: &splinx_text::PositionedGlyph| if g.len == 0 { "-" } else { plain.get(g.byte..g.byte + g.len).unwrap_or("") };
+        let source = |g: &splinx_text::PositionedGlyph| g.source(&plain);
         let mut glyphs = lay.glyphs.get(line.glyph_start..line.glyph_end).unwrap_or_default();
         // Spaces where the line wrapped (it doesn't end its paragraph) don't belong to the line.
         if plain.get(line.end..).is_some_and(|rest| !rest.is_empty() && !rest.starts_with('\n')) {
@@ -1944,17 +1946,19 @@ fn text_lines(t: &TextObject, lay: &splinx_text::TextLayout, fewer: bool) -> Vec
                 }
                 continue;
             }
-            cluster = Some(g.byte);
+            // A list marker shares its item's first byte but is no part of its cluster.
+            cluster = if g.marker.is_some() { None } else { Some(g.byte) };
             let src: String = source(g).chars().filter(|c| *c != '\u{ad}').collect();
             let piece = if run.style.all_caps { src.to_uppercase() } else { src };
             let brk = piece == "\t" || (split_words && !piece.is_empty() && piece.chars().all(char::is_whitespace));
+            let marker = g.marker.is_some();
             match segs.last_mut() {
-                Some(last) if last.run == g.run && !last.brk => {
+                Some(last) if last.run == g.run && !last.brk && last.marker == marker => {
                     last.text.push_str(&piece);
                     last.advance += g.advance;
                     last.brk = brk;
                 }
-                _ => segs.push(Segment { run: g.run, x: g.origin.x, y: g.origin.y, text: piece, advance: g.advance, brk }),
+                _ => segs.push(Segment { run: g.run, x: g.origin.x, y: g.origin.y, text: piece, advance: g.advance, brk, marker }),
             }
         }
         segs.retain(|s| !s.text.is_empty());

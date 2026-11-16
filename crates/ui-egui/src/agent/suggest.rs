@@ -12,14 +12,31 @@ pub const PROMPT: &str = "## Suggested next steps (Splinx panel)\n\nEnd every an
 
 const OPEN: &str = "<!-- next:";
 
-/// An answer's text without its suggestions comment (also an unfinished one while it streams in), and the suggestions.
-pub fn split(text: &str) -> (&str, Vec<String>) {
-    let Some(at) = text.rfind(OPEN) else { return (text, vec![]) };
-    let body = text[..at].trim_end();
-    let rest = &text[at + OPEN.len()..];
-    let Some(end) = rest.find("-->") else { return (body, vec![]) };
-    let steps = rest[..end].split('|').map(|s| s.trim().trim_matches('"').to_string()).filter(|s| !s.is_empty() && s.chars().count() <= 60).take(3).collect();
-    (body, steps)
+/// An answer's text without its suggestions comments (every one, also an unfinished one while it streams in), and
+/// the suggestions of the last one.
+pub fn split(text: &str) -> (std::borrow::Cow<'_, str>, Vec<String>) {
+    let Some(first) = text.find(OPEN) else { return (text.into(), vec![]) };
+    let mut body = String::from(&text[..first]);
+    let mut steps = vec![];
+    let mut rest = &text[first..];
+    while let Some(at) = rest.find(OPEN) {
+        body.push_str(&rest[..at]);
+        let after = &rest[at + OPEN.len()..];
+        let Some(end) = after.find("-->") else {
+            rest = "";
+            break;
+        };
+        steps = after[..end]
+            .split('|')
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .filter(|s| !s.is_empty() && s.chars().count() <= 60)
+            .take(3)
+            .collect();
+        rest = &after[end + 3..];
+    }
+    body.push_str(rest);
+    let body = body.trim_end();
+    (body.to_string().into(), steps)
 }
 
 /// The suggestions as chips; returns the one clicked.
@@ -55,7 +72,17 @@ mod tests {
         assert_eq!(body, "Done: the line is orange.");
         assert_eq!(steps, ["Use the brand blue", "Add error bars", "Export as PDF"]);
         // streaming in: the half comment is hidden already
-        assert_eq!(split("Done.\n<!-- next: Use the br"), ("Done.", vec![]));
-        assert_eq!(split("No comment here."), ("No comment here.", vec![]));
+        assert_eq!(split("Done.\n<!-- next: Use the br"), ("Done.".into(), vec![]));
+        assert_eq!(split("No comment here."), ("No comment here.".into(), vec![]));
+    }
+
+    /// Two answers that ran together (an older panel, a saved chat): no comment shows, the last one's steps count.
+    #[test]
+    fn every_comment_is_stripped_and_the_last_one_counts() {
+        let (body, steps) = split("Blue now.\n<!-- next: Add a legend | Export -->Done: the star is drawn.\n\n<!-- next: Fill it -->");
+        assert_eq!(body, "Blue now.\nDone: the star is drawn.");
+        assert_eq!(steps, ["Fill it"]);
+        let (body, steps) = split("Blue now.\n<!-- next: Add a legend -->And the star<!-- next: Fi");
+        assert_eq!((body.as_ref(), steps), ("Blue now.\nAnd the star", vec!["Add a legend".to_string()]));
     }
 }

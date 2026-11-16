@@ -26,6 +26,7 @@ pub mod info;
 pub mod insert;
 pub mod layers;
 pub mod library_panel;
+pub mod bibliography;
 pub mod links;
 pub mod magic_wand;
 pub mod navigator;
@@ -101,6 +102,7 @@ pub fn show_icon_panel(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
         "attributes" => attributes::show(app, ui),
         "colorThemes" => color_themes::show(app, ui),
         links::ID => links::show(app, ui),
+        bibliography::ID => bibliography::show(app, ui),
         asset_export::ID => asset_export::show(app, ui),
         css_properties::ID => css_properties::show(app, ui),
         three_d::ID => three_d::show(app, ui),
@@ -148,6 +150,7 @@ pub fn panel_menu_items(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
         "colorThemes" => color_themes::menu(app, ui),
         "layers" => layers::menu(app, ui),
         links::ID => links::menu(app, ui),
+        bibliography::ID => bibliography::menu(app, ui),
         asset_export::ID => asset_export::menu(app, ui),
         css_properties::ID => css_properties::menu(app, ui),
         "script" => crate::script::menu(app, ui),

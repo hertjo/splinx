@@ -15,7 +15,7 @@ fn style(size: f64) -> CharStyle {
 }
 
 fn run(text: &str, size: f64) -> TextRun {
-    TextRun { text: text.into(), style: style(size) }
+    TextRun::new(text, style(size))
 }
 
 fn area_path(text: &str, st: CharStyle, frame: &BezPath, justify: Justify) -> TextObject {
@@ -401,4 +401,40 @@ fn layout_10k_area_text_is_fast() {
     eprintln!("layout of 10k chars (justified, hyphenated): {per:.3} ms");
     let budget = if cfg!(debug_assertions) { 400.0 } else { 10.0 };
     assert!(per < budget, "{per} ms");
+}
+
+#[test]
+fn list_markers_hang_at_their_level_indents() {
+    use splinx_doc::text::{ListKind, ListStyle};
+    let db = FontDb::global();
+    let mut t = TextObject::point(kurbo::Point::ZERO, "", style(10.0));
+    t.kind = splinx_doc::TextKind::Area { frame: splinx_geom::shapes::rectangle(splinx_geom::Rect::new(0.0, 0.0, 120.0, 400.0)) };
+    t.runs = vec![run("First item that is long enough to wrap onto a second line\n\tNested\n\n\t\tDeeper\nSecond", 10.0)];
+    t.para.list = Some(ListStyle { kind: ListKind::Number, indent: Some(20.0), start: 4, ..ListStyle::default() });
+    let lay = layout(db, &t);
+    let markers = |li: usize| -> String { lay.glyphs[lay.lines[li].glyph_start..lay.lines[li].glyph_end].iter().filter_map(|g| g.marker).collect() };
+    let marker_x = |li: usize| lay.glyphs[lay.lines[li].glyph_start..lay.lines[li].glyph_end].iter().find(|g| g.marker.is_some()).map(|g| g.origin.x);
+    let text_x = |li: usize| lay.glyphs[lay.lines[li].glyph_start..lay.lines[li].glyph_end].iter().find(|g| g.marker.is_none()).map(|g| g.origin.x);
+    // Item 4 wraps: its second line hangs under its text, without a marker.
+    assert_eq!(markers(0), "4.");
+    assert!(lay.lines.len() >= 6, "{}", lay.lines.len());
+    assert_eq!(markers(1), "");
+    assert!((text_x(0).unwrap() - 20.0).abs() < 1e-6 && (text_x(1).unwrap() - 20.0).abs() < 1e-6);
+    assert!(marker_x(0).unwrap().abs() < 1e-6);
+    // Level 2 numbers a), at one indent; the tab that nests it isn't set.
+    let nested = lay.lines.iter().position(|l| l.start == t.plain_text().find("\tNested").unwrap()).unwrap();
+    assert_eq!(markers(nested), "a)");
+    assert!((marker_x(nested).unwrap() - 20.0).abs() < 1e-6 && (text_x(nested).unwrap() - 40.0).abs() < 1e-6);
+    assert!(lay.glyphs.iter().all(|g| g.marker.is_some() || g.byte != t.plain_text().find("\tNested").unwrap()), "no glyph for the tab");
+    // An empty paragraph has no marker; level 3 is roman; back at level 1 the count goes on.
+    assert_eq!(markers(nested + 1), "");
+    assert_eq!(markers(nested + 2), "i.");
+    assert_eq!(markers(nested + 3), "5.");
+    // Bullets, per level, and the caret before an item's tabs stands at its marker.
+    t.para.list = Some(ListStyle { indent: Some(20.0), ..ListStyle::default() });
+    let lay = layout(db, &t);
+    let all: String = lay.glyphs.iter().filter_map(|g| g.marker).collect();
+    assert_eq!(all, "•–◦•");
+    let (top, _) = crate::caret_position(&lay, t.plain_text().find("\tNested").unwrap());
+    assert!((top.x - 20.0).abs() < 1e-6, "{top:?}");
 }

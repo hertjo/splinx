@@ -408,7 +408,7 @@ fn fill_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 _ => PLACEHOLDER.split(". ").next().unwrap_or(PLACEHOLDER).to_string() + ".",
             };
-            t.runs = vec![TextRun { text, style }];
+            t.runs = vec![TextRun::new(text, style)];
             refresh_bounds(t);
         }
         Ok(())
@@ -464,7 +464,7 @@ fn insert_char(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
             match t.runs.last_mut() {
                 Some(r) => r.text.push_str(&text),
-                None => t.runs.push(TextRun { text: text.clone(), style: CharStyle::default() }),
+                None => t.runs.push(TextRun::new(text.clone(), CharStyle::default())),
             }
             refresh_bounds(t);
         }
@@ -584,7 +584,7 @@ fn find_next(s: &mut Session, p: &Value) -> Result<Value> {
 fn strip_formatting(n: &mut splinx_doc::Node) {
     if let NodeKind::Text(t) = &mut n.kind {
         let text = t.plain_text();
-        t.runs = vec![TextRun { text, style: CharStyle::default() }];
+        t.runs = vec![TextRun::new(text, CharStyle::default())];
         t.para = Default::default();
         refresh_bounds(t);
     }

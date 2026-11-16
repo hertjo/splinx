@@ -947,6 +947,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         send = true;
     }
     sign_in_banner(app, ui);
+    queued_strip(app, ui);
     super::plan::strip(app, ui);
     super::voice::strip(app, ui);
     let code_mode = super::signin::login_input(app).is_some() && !app.agent.input.trim_start().starts_with('!');
@@ -1055,6 +1056,48 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         // ⌘↵ in an empty input answers the open question card.
         let id = card.id;
         crate::menus::invoke(app, "agent.answer", json!({"id": id}));
+    }
+}
+
+/// Messages sent while the agent was answering: pending until its turn ends, each with ✕ to take
+/// it back into the input.
+fn queued_strip(app: &mut SplinxApp, ui: &mut Ui) {
+    if app.agent.queued.is_empty() {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let mut take = None;
+    egui::Frame::NONE
+        .fill(t.panel_darker)
+        .stroke(Stroke::new(1.0, t.divider))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin { left: 10, right: 6, top: 6, bottom: 6 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            for (k, q) in app.agent.queued.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(tl!("Pending")).font(theme::semibold(11.5)).color(t.text_dim));
+                    let line = q.text.lines().next().unwrap_or("");
+                    let room = (ui.available_width() - 28.0).max(20.0);
+                    ui.allocate_ui_with_layout(vec2(room, 20.0), Layout::left_to_right(Align::Center), |ui| {
+                        ui.set_min_width(room);
+                        ui.add(egui::Label::new(RichText::new(line).size(11.5).color(t.text_strong)).truncate());
+                    });
+                    let (x, resp) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::click());
+                    let x = Rect::from_center_size(x.center(), vec2(12.0, 12.0));
+                    icons::paint(ui, "x", x, if resp.hovered() { t.text_strong } else { t.text_dim });
+                    if resp.on_hover_text(tl!("Don't send: back to the input")).clicked() {
+                        take = Some(k);
+                    }
+                });
+            }
+        });
+    ui.add_space(6.0);
+    if let Some(k) = take {
+        let q = app.agent.queued.remove(k);
+        let input = std::mem::take(&mut app.agent.input);
+        app.agent.input = if input.trim().is_empty() { q.text } else { format!("{}\n\n{input}", q.text) };
+        app.agent.focus_input = true;
     }
 }
 
@@ -1259,6 +1302,44 @@ mod tests {
             }
         }
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
+    /// A message sent while the agent answers shows as pending above the input; no answer shows
+    /// a raw suggestions comment, even two that ran together in a saved chat.
+    #[test]
+    fn a_pending_message_shows_above_the_input() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        app.agent.push(Entry::User { text: "Make it blue".into(), chips: vec![] });
+        app.agent.push(Entry::Agent { text: "Blue now.\n<!-- next: Add a legend -->And a star.\n<!-- next: Fill it -->".into() });
+        app.agent.busy = Some(crate::now_ms());
+        app.agent.queued.push(super::super::transcript::Queued { text: "Now draw a star".into(), chips: vec![], parts: vec![] });
+        let mut texts = vec![];
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, f32)>) {
+                match s {
+                    egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos.y)),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            texts.clear();
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        let y = |label: &str| texts.iter().find(|(t, _)| t == label).map(|(_, y)| *y);
+        let pending = y("Pending").expect("the pending strip shows");
+        assert!(y("Now draw a star").is_some_and(|m| (m - pending).abs() < 8.0), "{texts:?}");
+        assert!(texts.iter().all(|(t, _)| !t.contains("<!--") && !t.contains("next:")), "{texts:?}");
+        assert!(texts.iter().any(|(t, _)| t.contains("And a star.")), "{texts:?}");
     }
 
     /// A turn that changed the document ends with its changes card: the answer's suggested next

@@ -383,11 +383,12 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             if index >= app.agent.entries.len() {
                 return Some(Err(format!("no entry {index}")));
             }
-            // a turn under way stops first
+            // a turn under way stops first, and what waited for it is void
             if app.agent.busy.is_some() {
                 let _ = app.run("agent.stop", json!({}));
                 app.agent.busy = None;
             }
+            app.agent.queued.clear();
             if id == "agent.branch" {
                 history::save(app);
                 history::detach(app);
@@ -713,9 +714,14 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     let files = std::mem::take(&mut app.agent.files);
     let mut held: Vec<String> = chips.iter().map(|c| c.id().to_string()).collect();
     held.extend(files.iter().map(|f| format!("{}{f}", attach::CHIP)));
-    app.agent.push(Entry::User { text: text.clone(), chips: held });
+    // The agent is still answering: the message waits for its turn to end (shown as pending),
+    // so the two answers never run into each other.
+    let queue = app.agent.busy.is_some() && app.agent.connection.is_some();
+    if !queue {
+        app.agent.push(Entry::User { text: text.clone(), chips: held.clone() });
+    }
     let mut parts = shell::take_context(app);
-    if std::mem::take(&mut app.agent.history.replay_pending) && app.agent.connection.is_none() {
+    if !queue && std::mem::take(&mut app.agent.history.replay_pending) && app.agent.connection.is_none() {
         // A chat opened from the history: the new session gets the earlier conversation.
         let earlier = app.agent.entries.len().saturating_sub(1);
         let text = history::replay(app.agent.entries.get(..earlier).unwrap_or_default());
@@ -737,6 +743,16 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
         // a Splinx command goes as the prompt it stands for (the message shows what was typed)
         parts.push(splinx_agent::PromptPart::Text(slash::expand(&text)));
     }
+    if queue {
+        app.agent.queued.push(transcript::Queued { text, chips: held, parts });
+        return Ok(json!({"entries": app.agent.entries.len(), "queued": app.agent.queued.len()}));
+    }
+    prompt_now(app, parts)
+}
+
+/// Send `parts` (the user's message is in the chat already).
+#[cfg(not(target_arch = "wasm32"))]
+fn prompt_now(app: &mut SplinxApp, parts: Vec<splinx_agent::PromptPart>) -> Result<Value, String> {
     // the documents as the turn finds them: what it changes can be compared and taken back
     changes::begin(app);
     if let Err(e) = session::prompt(app, parts) {
@@ -744,6 +760,17 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
         return Err(e);
     }
     Ok(json!({"entries": app.agent.entries.len()}))
+}
+
+/// The turn is over: the oldest message that waited for it ([`transcript::Queued`]) goes out.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn send_queued(app: &mut SplinxApp) {
+    if app.agent.busy.is_some() || app.agent.queued.is_empty() || app.agent.connection.is_none() {
+        return;
+    }
+    let q = app.agent.queued.remove(0);
+    app.agent.push(Entry::User { text: q.text, chips: q.chips });
+    let _ = prompt_now(app, q.parts);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -756,6 +783,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "connected": app.agent.connection.as_ref().is_some_and(|c| c.ready),
         "agentInfo": app.agent.connection.as_ref().and_then(|c| c.agent.clone()).map(|(name, version)| json!({"name": name, "version": version})),
         "busy": app.agent.busy.is_some(),
+        "queued": app.agent.queued.iter().map(|q| q.text.as_str()).collect::<Vec<_>>(),
         "models": app.agent.options.iter().map(|o| json!({"id": o.id, "name": o.name})).collect::<Vec<_>>(),
         "command": app.ui.agent.command(),
         "nodePath": app.ui.agent.node_path,
@@ -839,6 +867,66 @@ mod tests {
         assert!(
             matches!(app.agent.entries.iter().rev().find(|e| matches!(e, Entry::Agent { .. })), Some(Entry::Agent { text }) if text == "You said: again")
         );
+    }
+
+    fn answers(app: &SplinxApp) -> Vec<String> {
+        app.agent.entries.iter().filter_map(|e| if let Entry::Agent { text } = e { Some(text.clone()) } else { None }).collect()
+    }
+
+    /// A message sent while the answer streams in waits for the turn to end (shown as pending),
+    /// then goes out: each answer stays an entry of its own and its suggestions comment never shows.
+    #[test]
+    fn a_message_sent_while_the_agent_answers_waits_for_its_turn() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "first <!-- next: Add error bars | Export as PDF -->"})).unwrap();
+        let r = app.run("agent.send", json!({"text": "second"})).unwrap();
+        assert_eq!(r["queued"], 1, "{r}");
+        assert_eq!(app.run("agent.status", json!({})).unwrap()["queued"], json!(["second"]));
+        assert_eq!(app.agent.entries.iter().filter(|e| matches!(e, Entry::User { .. })).count(), 1, "pending, not in the chat yet");
+        poll_until(&mut app, |a| a.agent.busy.is_none() && a.agent.queued.is_empty());
+        let users: Vec<&str> =
+            app.agent.entries.iter().filter_map(|e| if let Entry::User { text, .. } = e { Some(text.as_str()) } else { None }).collect();
+        assert_eq!(users.last(), Some(&"second"));
+        assert_eq!(answers(&app), ["You said: first <!-- next: Add error bars | Export as PDF -->", "You said: second"]);
+        for text in answers(&app) {
+            assert!(!suggest::split(&text).0.contains("<!--"), "{text}");
+        }
+        assert_eq!(suggest::split(&answers(&app)[0]).1, ["Add error bars", "Export as PDF"]);
+        // The second answer came after the second message.
+        let second_user = app.agent.entries.iter().rposition(|e| matches!(e, Entry::User { .. })).unwrap();
+        let second_answer = app.agent.entries.iter().rposition(|e| matches!(e, Entry::Agent { .. })).unwrap();
+        assert!(second_answer > second_user, "{:#?}", app.agent.entries);
+    }
+
+    /// Stopping a turn sends what waited for it; ✕ (or a new chat) drops it.
+    #[test]
+    fn a_pending_message_goes_out_after_a_stop() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "wait for it"})).unwrap();
+        app.run("agent.send", json!({"text": "then this"})).unwrap();
+        app.run("agent.send", json!({"text": "and this"})).unwrap();
+        assert_eq!(app.agent.queued.len(), 2);
+        // The session is up (the first message went out) before Stop.
+        poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.ready));
+        app.run("agent.stop", json!({})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none() && a.agent.queued.is_empty());
+        assert_eq!(answers(&app), ["You said: then this", "You said: and this"]);
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Notice { text, .. } if text == "Stopped")));
+        app.run("agent.send", json!({"text": "wait again"})).unwrap();
+        app.run("agent.send", json!({"text": "never"})).unwrap();
+        app.run("agent.new", json!({})).unwrap();
+        assert!(app.agent.queued.is_empty());
+    }
+
+    /// Text after a turn ended starts a new answer, never runs on into the last one.
+    #[test]
+    fn a_new_turns_text_starts_its_own_answer() {
+        let mut app = app();
+        app.agent.push(Entry::Agent { text: "Blue now.\n<!-- next: Add a legend -->".into() });
+        app.agent.answer_done = true;
+        session::apply_for_test(&mut app, splinx_agent::Event::AgentText("Done.".into()));
+        session::apply_for_test(&mut app, splinx_agent::Event::AgentText(" More.".into()));
+        assert_eq!(answers(&app), ["Blue now.\n<!-- next: Add a legend -->", "Done. More."]);
     }
 
     #[cfg(unix)]

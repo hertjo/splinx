@@ -30,7 +30,7 @@ fn area_doc(runs: Vec<TextRun>, w: f64, justify: Justify) -> Document {
 }
 
 fn run(text: &str, st: CharStyle) -> TextRun {
-    TextRun { text: text.into(), style: st }
+    TextRun::new(text, st)
 }
 
 /// The `<tspan …>` start tags.
@@ -184,5 +184,28 @@ fn a_viewer_draws_the_text_where_the_canvas_does() {
                 assert_similar(&render_artboard(&canvas), &render_artboard(&viewer), 40.0, 0.01);
             }
         }
+    }
+}
+
+#[test]
+fn list_markers_are_text_placed_before_their_items() {
+    let mut d = area_doc(vec![run("Apples\n\tWilliams\nPlums", style(12.0))], 200.0, Justify::Left);
+    let l = d.layers[0].id;
+    let id = d.children(Some(l)).unwrap()[0].id;
+    if let Some(NodeKind::Text(t)) = d.node_mut(id).map(|n| &mut n.kind) {
+        t.para.list = Some(splinx_doc::text::ListStyle { indent: Some(18.0), ..splinx_doc::text::ListStyle::numbered() });
+    }
+    for fewer in [false, true] {
+        let svg = export(&d, &ExportOptions { fewer_tspans: fewer, ..ExportOptions::default() });
+        // Each marker is its own text, and the item after it is placed at the indent.
+        for (marker, item) in [("1.", "Apples"), ("a)", "Williams"), ("2.", "Plums")] {
+            let m = svg.find(&format!(">{marker}<")).unwrap_or_else(|| panic!("{marker}: {svg}"));
+            let i = svg.find(&format!(">{item}<")).unwrap_or_else(|| panic!("{item}: {svg}"));
+            assert!(m < i, "{svg}");
+        }
+        let tags = tspans(&svg);
+        let at = |x: f64| tags.iter().any(|t| attr(t, "x").is_some_and(|v| (v - x).abs() < 1e-6));
+        assert!(at(18.0) && at(36.0), "items at their indents: {svg}");
+        assert!(!svg.contains('\t'), "the tab that nests an item isn't text");
     }
 }

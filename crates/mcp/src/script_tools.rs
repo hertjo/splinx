@@ -279,10 +279,7 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
     if unplayed {
-        s["note"] = json!(format!(
-            "{} It didn't start playing on its own: play it with timeline_control.",
-            s["note"].as_str().unwrap_or("")
-        ));
+        s["note"] = json!(format!("{} It didn't start playing on its own: play it with timeline_control.", s["note"].as_str().unwrap_or("")));
     }
     if quick && frames > 1 {
         s["quick"] = json!(true);
@@ -587,10 +584,17 @@ fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     Ok(text)
 }
 
+/// A Python to run: the program, the arguments before the script or `-c code`, the environment
+/// it adds.
+type PythonCommand = (String, Vec<String>, Vec<(String, String)>);
+
 /// The Python the app runs scripts with (program, arguments before the script, environment);
-/// without the app, `python3` with the package installed.
-pub(crate) fn python(b: &mut dyn Backend) -> (String, Vec<String>, Vec<(String, String)>) {
+/// without the app, the one the Script panel would find ([`detached_python`]).
+pub(crate) fn python(b: &mut dyn Backend) -> PythonCommand {
     let mut cmd = if b.has_ui() { exec(b, "script.python", json!({})).ok() } else { None };
+    if cmd.is_none() {
+        return detached_python().clone();
+    }
     // The app is still looking for the Python its scripts run with (the first time): wait for it.
     let asked = Instant::now();
     while cmd.as_ref().and_then(|c| c.get("findingPython")).and_then(Value::as_bool) == Some(true) && asked.elapsed() < Duration::from_secs(20) {
@@ -699,6 +703,108 @@ fn profile(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     // The table comes last (the script's own output before it).
     let table = out.find("profile of ").map_or(out.as_str(), |i| &out[i..]);
     Ok(table.trim_end().to_string())
+}
+
+/// Without the app (`splinx-cli mcp --headless`): the Python and the `splinx` package the
+/// Script panel finds (the desktop app's `python_finder` and `scripts::package_dir`), looked for
+/// once. `$SPLINX_PYTHON` wins; else the first of an active virtualenv, `~/.cache/splinx-venv`,
+/// uv (it provides numpy and Pillow), `python3` on the PATH and the usual install folders that
+/// imports numpy and Pillow (uv as soon as it is found); else the first that exists. The package
+/// goes on the `PYTHONPATH`: the one the installers bundle beside this binary, else the
+/// repository's.
+fn detached_python() -> &'static PythonCommand {
+    static FOUND: OnceLock<PythonCommand> = OnceLock::new();
+    FOUND.get_or_init(|| {
+        let path = splinx_engine::search_path::child_path();
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(std::path::PathBuf::from);
+        let venv = std::env::var_os("VIRTUAL_ENV").map(std::path::PathBuf::from);
+        let (program, args) = match std::env::var("SPLINX_PYTHON").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+            Some(p) => (p, vec![]),
+            None => {
+                let mut fixed: Vec<std::path::PathBuf> = home.iter().flat_map(|h| [h.join(".local/bin/uv"), h.join(".cargo/bin/uv")]).collect();
+                let pythons: &[&str] = if cfg!(windows) { &[] } else { &["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"] };
+                if !cfg!(windows) {
+                    fixed.extend(["/opt/homebrew/bin/uv", "/usr/local/bin/uv"].map(std::path::PathBuf::from));
+                }
+                let pythons: Vec<std::path::PathBuf> = pythons.iter().map(std::path::PathBuf::from).collect();
+                find_python(home.as_deref(), venv.as_deref(), &path, (&fixed, &pythons), |p| has_modules(p, &path))
+            }
+        };
+        let mut env = vec![("PATH".to_string(), path.to_string_lossy().into_owned()), ("PYTHONIOENCODING".to_string(), "utf-8".to_string())];
+        let exe = std::env::current_exe().ok();
+        if let Some(pp) = package_dir(exe.as_deref()).and_then(|p| python_path(&p, std::env::var_os("PYTHONPATH"))) {
+            env.push(("PYTHONPATH".to_string(), pp));
+        }
+        (program, args, env)
+    })
+}
+
+/// The Python [`detached_python`] picks (`fixed`: where uv, then Python, are looked for besides
+/// the PATH), `ready` telling whether one imports numpy and Pillow.
+fn find_python(
+    home: Option<&std::path::Path>,
+    venv: Option<&std::path::Path>,
+    path: &std::ffi::OsStr,
+    (uv_fixed, fixed): (&[std::path::PathBuf], &[std::path::PathBuf]),
+    ready: impl Fn(&std::path::Path) -> bool,
+) -> (String, Vec<String>) {
+    use std::path::{Path, PathBuf};
+    let venv_python = |v: &Path| if cfg!(windows) { v.join("Scripts").join("python.exe") } else { v.join("bin").join("python3") };
+    let find = splinx_engine::search_path::find_in;
+    let uv_run = |uv: PathBuf| {
+        let args = ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"].map(str::to_string).to_vec();
+        (uv.to_string_lossy().into_owned(), args)
+    };
+    let mut first: Option<PathBuf> = None;
+    let pythons = [venv.map(venv_python), home.map(|h| venv_python(&h.join(".cache").join("splinx-venv")))];
+    for p in pythons.into_iter().flatten().filter(|p| p.is_file()) {
+        if ready(&p) {
+            return (p.to_string_lossy().into_owned(), vec![]);
+        }
+        first.get_or_insert(p);
+    }
+    if let Some(uv) = find("uv", path).or_else(|| uv_fixed.iter().find(|f| f.is_file()).cloned()) {
+        return uv_run(uv);
+    }
+    let on_path = find(if cfg!(windows) { "python" } else { "python3" }, path);
+    for p in on_path.into_iter().chain(fixed.iter().cloned()).filter(|p| p.is_file()) {
+        if ready(&p) {
+            return (p.to_string_lossy().into_owned(), vec![]);
+        }
+        first.get_or_insert(p);
+    }
+    (first.map_or_else(|| if cfg!(windows) { "python".into() } else { "python3".into() }, |p| p.to_string_lossy().into_owned()), vec![])
+}
+
+/// Whether `program` imports numpy and Pillow (within a few seconds).
+fn has_modules(program: &std::path::Path, path: &std::ffi::OsStr) -> bool {
+    let mut c = Command::new(program);
+    c.args(["-c", "import numpy, PIL"]).env("PATH", path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    matches!(run_captured(c, Duration::from_secs(8)), Ok((Some(0), _, _)))
+}
+
+/// The folder holding the `splinx` package, as the desktop app finds it: the one the installers
+/// bundle beside `exe` (macOS `Splinx.app/Contents/Resources/python`, Linux
+/// `<prefix>/share/splinx/python`, beside the Windows `.exe`; a repository build's
+/// `clients/python` two folders up), else the repository this was built from.
+fn package_dir(exe: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let has_package = |p: &PathBuf| p.join("splinx").is_dir();
+    let installed = |e: &std::path::Path| {
+        let d = e.parent()?;
+        [d.join("../../clients/python"), d.join("../Resources/python"), d.join("../share/splinx/python"), d.join("python")]
+            .into_iter()
+            .find(has_package)
+    };
+    let built = Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python"))).filter(has_package);
+    exe.and_then(installed).or(built).map(|p| p.canonicalize().unwrap_or(p))
+}
+
+/// `PYTHONPATH`: the package, then what it was.
+fn python_path(package: &std::path::Path, old: Option<std::ffi::OsString>) -> Option<String> {
+    let mut parts = vec![package.to_path_buf()];
+    parts.extend(old.iter().flat_map(std::env::split_paths));
+    std::env::join_paths(parts).ok().map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Run `c` to its end (killed after `timeout`): its exit code, stdout and stderr.
@@ -1018,6 +1124,63 @@ mod tests {
             assert_eq!(code, Some(0), "{topic}: {err}");
             assert!(out.starts_with(start), "{topic}: {out}");
         }
+    }
+
+    /// Without the app the package the installers bundle beside the binary (else the
+    /// repository's) goes on the `PYTHONPATH`: `python3` alone has no `splinx` to import.
+    #[test]
+    fn detached_python_finds_the_package_and_a_python_with_numpy() {
+        let root = std::env::temp_dir().join(format!("splinx-detached-{}", std::process::id()));
+        let bundle = root.join("Splinx.app/Contents");
+        std::fs::create_dir_all(bundle.join("Resources/python/splinx")).unwrap();
+        std::fs::create_dir_all(bundle.join("MacOS")).unwrap();
+        let found = package_dir(Some(&bundle.join("MacOS/splinx-cli"))).unwrap();
+        assert_eq!(found, bundle.join("Resources/python").canonicalize().unwrap());
+        // Elsewhere: the repository's package.
+        let repo = package_dir(Some(&root.join("nowhere/splinx-cli"))).unwrap();
+        assert!(repo.join("splinx/draw.py").is_file(), "{}", repo.display());
+        let pp = python_path(&found, Some(std::env::join_paths(["/old"]).unwrap())).unwrap();
+        assert_eq!(std::env::split_paths(&pp).collect::<Vec<_>>(), [found.clone(), "/old".into()]);
+
+        // The splinx venv with numpy wins over a virtualenv without; none ready: the first that exists.
+        let (home, venv) = (root.join("home"), root.join("venv"));
+        let py = |v: &std::path::Path| if cfg!(windows) { v.join("Scripts/python.exe") } else { v.join("bin/python3") };
+        let splinx_venv = py(&home.join(".cache/splinx-venv"));
+        for p in [py(&venv), splinx_venv.clone()] {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "").unwrap();
+        }
+        let empty = std::ffi::OsString::new();
+        let (program, args) = find_python(Some(&home), Some(&venv), &empty, (&[], &[]), |p| p == splinx_venv);
+        assert_eq!((program, args), (splinx_venv.to_string_lossy().into_owned(), vec![]));
+        let (program, _) = find_python(Some(&home), Some(&venv), &empty, (&[], &[]), |_| false);
+        assert_eq!(program, py(&venv).to_string_lossy());
+        // uv provides numpy and Pillow itself: it runs the code when no venv has them.
+        let uv = root.join("uv");
+        std::fs::write(&uv, "").unwrap();
+        let (program, args) = find_python(Some(&home), Some(&venv), &empty, (std::slice::from_ref(&uv), &[]), |_| false);
+        assert_eq!(program, uv.to_string_lossy());
+        assert_eq!(args, ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"]);
+        let _ = std::fs::remove_dir_all(&root);
+
+        // The env a detached run gets has the package on it.
+        let (_, _, env) = detached_python();
+        let pp = &env.iter().find(|(k, _)| k == "PYTHONPATH").unwrap().1;
+        assert!(std::env::split_paths(pp).any(|p| p.join("splinx").is_dir()), "{pp}");
+    }
+
+    /// `python_help` without the app (`mcp --headless`) runs the real package (skipped without
+    /// a Python that has numpy).
+    #[test]
+    fn python_help_works_without_the_app() {
+        let (program, pre, env) = detached_python();
+        let mut c = Command::new(program);
+        c.args(pre).args(["-c", "import numpy, PIL"]).envs(env.iter().cloned()).stdout(Stdio::null()).stderr(Stdio::null()).stdin(Stdio::null());
+        if !matches!(run_captured(c, HELP_TIMEOUT), Ok((Some(0), _, _))) {
+            return;
+        }
+        let text = help(&mut crate::backend::Detached, &args(json!({"topic": "anim"}))).unwrap();
+        assert!(text.to_lowercase().contains("anim") && !text.contains("No module named"), "{text}");
     }
 
     #[test]
