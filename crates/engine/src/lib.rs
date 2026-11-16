@@ -357,6 +357,9 @@ impl DocState {
         let doc = Arc::make_mut(&mut self.doc);
         let result = f(doc, &mut self.selection).and_then(|v| {
             let Some(t) = self.txn.as_mut() else { return Ok(v) };
+            if cmd::fields::needed(doc) {
+                cmd::fields::refresh(doc);
+            }
             // Text Wrap: re-wrap area type after each edit when the document has wrap objects, or
             // an edit just made some (they are selected); else once when the transaction ends.
             let wrap = *t.wrap.get_or_insert_with(|| cmd::textwrap::needs_refresh(doc));
@@ -1510,6 +1513,11 @@ impl Session {
         let doc = Arc::make_mut(&mut st.doc);
         let result = match f(doc, &mut st.selection) {
             Ok(v) => {
+                // Live fields: citation labels, footnotes, reference lists, list numbers (before
+                // text wrap: footnotes are wrap objects).
+                if cmd::fields::needed(&st.doc) {
+                    cmd::fields::refresh(Arc::make_mut(&mut st.doc));
+                }
                 // Text Wrap: area type follows its wrap objects; then threads re-flow.
                 cmd::textwrap::refresh(Arc::make_mut(&mut st.doc));
                 // Opacity-mask editing: the mask follows its art on the editing layer.
