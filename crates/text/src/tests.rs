@@ -364,10 +364,7 @@ fn fallback_font_per_character() {
 #[test]
 fn multiple_runs_and_styles() {
     let mut t = point("", style(10.0));
-    t.runs = vec![
-        TextRun { text: "Big".into(), style: style(40.0) },
-        TextRun { text: "small".into(), style: CharStyle { font_family: "Inter".into(), ..style(10.0) } },
-    ];
+    t.runs = vec![TextRun::new("Big", style(40.0)), TextRun::new("small", CharStyle { font_family: "Inter".into(), ..style(10.0) })];
     let l = layout(db(), &t);
     assert_eq!(l.glyphs.len(), 8);
     assert_eq!(l.glyphs[3].run, 1);

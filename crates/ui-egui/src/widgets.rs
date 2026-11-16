@@ -21,6 +21,8 @@ pub fn icon_button(ui: &mut Ui, icon: &str, tip: &str, selected: bool, size: f32
     ui.painter().rect_filled(rect, CornerRadius::same(((size * 0.25) as u8).min(t.radius)), bg);
     let pad = (size * 0.2).round();
     icons::paint(ui, icon, rect.shrink(pad), if selected { t.text } else { t.icon });
+    // Named for screen readers (and UI tests) by its tooltip.
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, tl!(tip)));
     if !tip.is_empty() { resp.on_hover_text(tl!(tip)) } else { resp }
 }
 
@@ -39,6 +41,7 @@ pub fn flat_button(ui: &mut Ui, text: &str, width: f32) -> Response {
     ui.painter().rect_filled(rect, t.cr(), fill);
     ui.painter().rect_stroke(rect, t.cr(), Stroke::new(1.0, t.divider), StrokeKind::Inside);
     ui.painter().with_clip_rect(rect).text(rect.center(), egui::Align2::CENTER_CENTER, tl!(text), egui::FontId::proportional(12.5), t.text_strong);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!(text)));
     resp
 }
 
@@ -51,6 +54,7 @@ pub fn primary_button(ui: &mut Ui, text: &str) -> Response {
     let bg = if resp.hovered() { t.accent } else { t.accent_strong };
     ui.painter().rect_filled(rect, CornerRadius::same(14), bg);
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, Color32::WHITE);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!(text)));
     resp
 }
 

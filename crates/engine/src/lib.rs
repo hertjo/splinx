@@ -194,6 +194,9 @@ pub struct Transaction {
     /// The document may hold text wrap objects: area type is re-wrapped after each edit (else
     /// once, when the transaction ends). `None` until the first edit looks.
     wrap: Option<bool>,
+    /// Does the document have live fields (citations, footnotes, generated text, numbered lists)?
+    /// Found once per transaction, as for text wrap; the commit looks again.
+    fields: Option<bool>,
 }
 
 /// Per-document editing state.
@@ -314,6 +317,7 @@ impl DocState {
                 commands: 0,
                 last_command: 0,
                 wrap: None,
+                fields: None,
             });
         }
     }
@@ -323,6 +327,11 @@ impl DocState {
         let Some(t) = self.txn.take() else { return };
         if Arc::ptr_eq(&t.doc, &self.doc) {
             return;
+        }
+        // Fields a command of the transaction made (none were there when it started) are set now.
+        if t.fields != Some(true) && cmd::fields::needed(&self.doc) {
+            cmd::fields::refresh(Arc::make_mut(&mut self.doc));
+            self.revision += 1;
         }
         // Text wrap objects made by an edit that didn't select them: area type wraps now.
         if t.wrap != Some(true) && cmd::textwrap::needs_refresh(&self.doc) {
@@ -357,6 +366,9 @@ impl DocState {
         let doc = Arc::make_mut(&mut self.doc);
         let result = f(doc, &mut self.selection).and_then(|v| {
             let Some(t) = self.txn.as_mut() else { return Ok(v) };
+            if *t.fields.get_or_insert_with(|| cmd::fields::needed(doc)) {
+                cmd::fields::refresh(doc);
+            }
             // Text Wrap: re-wrap area type after each edit when the document has wrap objects, or
             // an edit just made some (they are selected); else once when the transaction ends.
             let wrap = *t.wrap.get_or_insert_with(|| cmd::textwrap::needs_refresh(doc));
@@ -1510,6 +1522,11 @@ impl Session {
         let doc = Arc::make_mut(&mut st.doc);
         let result = match f(doc, &mut st.selection) {
             Ok(v) => {
+                // Live fields: citation labels, footnotes, reference lists, list numbers (before
+                // text wrap: footnotes are wrap objects).
+                if cmd::fields::needed(&st.doc) {
+                    cmd::fields::refresh(Arc::make_mut(&mut st.doc));
+                }
                 // Text Wrap: area type follows its wrap objects; then threads re-flow.
                 cmd::textwrap::refresh(Arc::make_mut(&mut st.doc));
                 // Opacity-mask editing: the mask follows its art on the editing layer.

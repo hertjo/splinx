@@ -42,37 +42,94 @@ pub fn style_at(runs: &[TextRun], byte: usize) -> CharStyle {
 }
 
 /// Style for text typed over `start..end` (Illustrator: the first replaced character's style, or
-/// the character before the caret).
+/// the character before the caret). Next to a field (a citation, a footnote mark) it is the text's
+/// around it, not raised like a mark.
 pub fn insertion_style(runs: &[TextRun], start: usize, end: usize) -> CharStyle {
-    if end > start {
-        // The character at `start` (not the one before it).
-        let mut off = 0;
-        for r in runs {
-            if start < off + r.text.len() {
-                return r.style.clone();
-            }
-            off += r.text.len();
-        }
+    let Some(i) = insertion_run(runs, start, end) else { return style_at(runs, start) };
+    let Some(r) = runs.get(i) else { return style_at(runs, start) };
+    if r.field.is_none() {
+        return r.style.clone();
     }
-    style_at(runs, start)
+    // A field: the plain text before it, else after it, else its own style unraised.
+    let plain = |x: &&TextRun| x.field.is_none() && !x.text.is_empty();
+    runs[..i]
+        .iter()
+        .rev()
+        .find(plain)
+        .or_else(|| runs[i + 1..].iter().find(plain))
+        .map(|x| x.style.clone())
+        .unwrap_or_else(|| CharStyle { position: splinx_doc::text::CharPosition::Normal, ..r.style.clone() })
+}
+
+/// The run whose style text typed over `start..end` takes (see [`insertion_style`]).
+fn insertion_run(runs: &[TextRun], start: usize, end: usize) -> Option<usize> {
+    let mut off = 0;
+    let mut last = None;
+    for (i, r) in runs.iter().enumerate() {
+        let r_end = off + r.text.len();
+        if end > start {
+            if start < r_end {
+                return Some(i);
+            }
+        } else {
+            if start < r_end || (start == r_end && start == off) {
+                return Some(i);
+            }
+            if !r.text.is_empty() {
+                last = Some(i);
+                if start == r_end {
+                    return Some(i);
+                }
+            }
+        }
+        off = r_end;
+    }
+    last.or((!runs.is_empty()).then_some(0))
+}
+
+/// The byte range of the field run that `byte` falls strictly inside of.
+pub fn field_around(runs: &[TextRun], byte: usize) -> Option<Range<usize>> {
+    let mut off = 0;
+    for r in runs {
+        let end = off + r.text.len();
+        if r.field.is_some() && off < byte && byte < end {
+            return Some(off..end);
+        }
+        off = end;
+    }
+    None
+}
+
+/// `a..b` grown to cover the fields it cuts into (fields are edited whole). An empty range inside
+/// a field moves past it.
+pub fn snap_to_fields(runs: &[TextRun], a: usize, b: usize) -> (usize, usize) {
+    if a == b {
+        return match field_around(runs, a) {
+            Some(f) => (f.end, f.end),
+            None => (a, b),
+        };
+    }
+    let a = field_around(runs, a).map_or(a, |f| f.start);
+    let b = field_around(runs, b).map_or(b, |f| f.end);
+    (a, b)
 }
 
 /// Merge adjacent runs with equal styles and drop empty runs (keeping one run so the object
-/// remembers its style).
+/// remembers its style). Fields stay runs of their own.
 pub fn normalize(runs: &mut Vec<TextRun>) {
     let first_style = runs.first().map(|r| r.style.clone());
     let mut out: Vec<TextRun> = Vec::with_capacity(runs.len());
     for r in runs.drain(..) {
-        if r.text.is_empty() {
+        if r.text.is_empty() && r.field.is_none() {
             continue;
         }
         match out.last_mut() {
-            Some(l) if l.style == r.style => l.text.push_str(&r.text),
+            Some(l) if l.style == r.style && l.field.is_none() && r.field.is_none() => l.text.push_str(&r.text),
             _ => out.push(r),
         }
     }
     if out.is_empty() {
-        out.push(TextRun { text: String::new(), style: first_style.unwrap_or_default() });
+        out.push(TextRun::new(String::new(), first_style.unwrap_or_default()));
     }
     *runs = out;
 }
@@ -90,7 +147,8 @@ fn split_at(runs: &mut Vec<TextRun>, byte: usize) -> usize {
             let at = floor_char(&runs[i].text, byte - off);
             let tail = runs[i].text.split_off(at);
             let style = runs[i].style.clone();
-            runs.insert(i + 1, TextRun { text: tail, style });
+            let field = runs[i].field.clone();
+            runs.insert(i + 1, TextRun { text: tail, style, field });
             return i + 1;
         }
         off += len;
@@ -102,17 +160,20 @@ fn split_at(runs: &mut Vec<TextRun>, byte: usize) -> usize {
 /// [`insertion_style`]). Offsets are clamped to char boundaries. Returns the caret after the
 /// insertion.
 pub fn replace_range(runs: &mut Vec<TextRun>, start: usize, end: usize, insert: &str) -> usize {
-    let style = insertion_style(runs, start, end);
-    replace_range_styled(runs, start, end, &[TextRun { text: insert.to_string(), style }])
+    let (a, b) = snap_to_fields(runs, start.min(end), start.max(end));
+    let style = insertion_style(runs, a, b);
+    replace_range_styled(runs, a, b, &[TextRun::new(insert, style)])
 }
 
 /// Replace `start..end` with styled runs (paste with formatting). Returns the caret after them.
+/// A range cutting into a field covers all of it (a field is edited whole).
 pub fn replace_range_styled(runs: &mut Vec<TextRun>, start: usize, end: usize, insert: &[TextRun]) -> usize {
     let plain: String = runs.iter().map(|r| r.text.as_str()).collect();
     let (mut a, mut b) = (floor_char(&plain, start), floor_char(&plain, end));
     if a > b {
         std::mem::swap(&mut a, &mut b);
     }
+    (a, b) = snap_to_fields(runs, a, b);
     let i = split_at(runs, a);
     let j = split_at(runs, b);
     runs.splice(i..j, insert.iter().cloned());
@@ -136,6 +197,7 @@ pub fn style_range(runs: &mut Vec<TextRun>, start: usize, end: usize, mut f: imp
         }
         return;
     }
+    (a, b) = snap_to_fields(runs, a, b);
     let i = split_at(runs, a);
     let j = split_at(runs, b);
     for r in &mut runs[i..j] {
@@ -153,7 +215,9 @@ pub fn slice_runs(runs: &[TextRun], start: usize, end: usize) -> Vec<TextRun> {
         let (a, b) = (start.max(rs), end.min(re));
         if a < b {
             let t = &r.text[floor_char(&r.text, a - rs)..floor_char(&r.text, b - rs)];
-            out.push(TextRun { text: t.to_string(), style: r.style.clone() });
+            // A whole field is copied as the field; part of one as its text.
+            let field = if a == rs && b == re { r.field.clone() } else { None };
+            out.push(TextRun { text: t.to_string(), style: r.style.clone(), field });
         }
         off = re;
     }

@@ -225,7 +225,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                     (Some(l), false) => {
                         if let Some(NodeKind::Text(tx)) = d.node_mut(l.node).map(|n| &mut n.kind) {
-                            tx.runs = vec![splinx_doc::TextRun { text: t.clone(), style: tx.first_style() }];
+                            tx.runs = vec![splinx_doc::TextRun::new(t.clone(), tx.first_style())];
                             tx.cached_bounds = Some(splinx_text::layout(splinx_text::FontDb::global(), tx).bounds);
                         }
                     }

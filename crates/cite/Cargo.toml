@@ -1,0 +1,23 @@
+[package]
+name = "splinx-cite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Splinx citations: BibTeX and CSL-JSON reading, DOI metadata, and CSL citation and reference formatting"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+# CSL citation processor (citeproc) with the official CSL styles and locales bundled; MIT OR
+# Apache-2.0. Its CSL-JSON input path is the one tested against the CSL test suite.
+hayagriva = { version = "0.10.1", default-features = false, features = ["archive", "csl-json"] }
+# BibTeX / BibLaTeX parser (MIT OR Apache-2.0), the one hayagriva uses.
+biblatex = { version = "0.12", default-features = false }
+# Composes accents left as combining marks (MIT OR Apache-2.0; already in the build).
+unicode-normalization = "0.1"
+
+# DOI metadata from doi.org, only on an explicit request (not on the web build).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq = "3"

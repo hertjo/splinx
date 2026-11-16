@@ -371,11 +371,12 @@ fn create_in_path(s: &mut Session, p: &Value) -> Result<Value> {
         vertical: p.get("vertical").and_then(Value::as_bool).unwrap_or(false),
         kind,
         xf: Affine::IDENTITY,
-        runs: vec![TextRun { text, style }],
+        runs: vec![TextRun::new(text, style)],
         para: Default::default(),
         area: Default::default(),
         path_effect: Default::default(),
         wrap: Vec::new(),
+        generated: None,
         cached_bounds: None,
     };
     t.para.mojikumi = splinx_doc::Mojikumi::LineEndHalf;
@@ -414,6 +415,7 @@ fn headline_tracking(t: &TextObject, target: f64) -> Option<f64> {
             area: Default::default(),
             path_effect: Default::default(),
             wrap: Vec::new(),
+            generated: None,
             cached_bounds: None,
         };
         for r in &mut h.runs {

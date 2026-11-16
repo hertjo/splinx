@@ -98,6 +98,21 @@ pub struct PositionedGlyph {
     /// Font units (y down, as [`FontDb::outline`] gives them) → text space: where the glyph is
     /// drawn, also for glyphs without an outline (spaces).
     pub xf: Affine,
+    /// A list marker's glyph (a bullet or an item's number): the character it stands for, which
+    /// isn't in the plain text (`byte` is its item's first character, `len` 0).
+    pub marker: Option<char>,
+}
+
+impl PositionedGlyph {
+    /// The characters the glyph stands for in `plain` (the plain text): its marker character, a
+    /// hyphen for a line broken inside a word, else its cluster.
+    pub fn source<'a>(&self, plain: &'a str) -> std::borrow::Cow<'a, str> {
+        match self.marker {
+            Some(c) => std::borrow::Cow::Owned(c.to_string()),
+            None if self.len == 0 => std::borrow::Cow::Borrowed("-"),
+            None => std::borrow::Cow::Borrowed(plain.get(self.byte..self.byte + self.len).unwrap_or("")),
+        }
+    }
 }
 
 /// One line of laid-out text.

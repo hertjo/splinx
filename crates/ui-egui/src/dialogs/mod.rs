@@ -10,6 +10,7 @@ mod about;
 mod all_tools;
 mod artboard_options;
 pub mod blend_options;
+pub mod citation;
 pub mod color_balance;
 pub mod color_guide_options;
 mod color_picker;
@@ -281,6 +282,10 @@ registry! {
     LayerOptions: [layer_options::KIND] => layer_options::SPEC,
     LayersPanelOptions: [layers_panel_options::KIND] => layers_panel_options::SPEC,
     EquationSettings: [equation_settings::KIND] => equation_settings::SPEC,
+    InsertCitation: [citation::CITE] => citation::CITE_SPEC,
+    Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
+    AddDoi: [citation::DOI] => citation::DOI_SPEC,
+    PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
 }
 
 /// The button labels the shared dialog frame can show (OK, discard and the fixed Cancel/Close),

@@ -205,12 +205,42 @@ def _tags(L, s: str, parts, font, style, tracking, features) -> list:
     return tags
 
 
+def _cited(s, x, y, size, color, anchor, valign, font, weight, italic, style, tracking, features, bg, opacity) -> float:
+    """:func:`text` with citations (``sx.cite`` markers) set as the bibliography's style gives them: in line, or
+    raised at 60 % of the size."""
+    from .bib import resolve
+    pieces = resolve(s)
+    if not any(raised for _, raised in pieces):
+        return text("".join(t for t, _ in pieces), x, y, size, color, anchor, valign, font, weight, italic, style,
+                    tracking, features, bg, opacity=opacity)
+    kw = dict(font=font, weight=weight, italic=italic, style=style, tracking=tracking, features=features)
+    sup = 0.6 * size
+    widths = [textw(t, sup if raised else size, **kw) for t, raised in pieces]
+    total = sum(widths)
+    box = textbox("".join(t for t, _ in pieces), size, **kw)
+    left = {"left": x, "center": x - total / 2, "right": x - total}.get(anchor, x)
+    base = {"baseline": y, "top": y + box["ascent"], "middle": y + box["ascent"] - box["h"] / 2,
+            "bottom": y + box["ascent"] - box["h"]}.get(valign, y)
+    if bg:
+        from . import draw as _draw
+        _draw.rect(left - 1.5, base - box["ascent"] - 1.0, total + 3, box["h"] + 2.0, fill=bg, stroke=None)
+    for (t, raised), w in zip(pieces, widths):
+        if t:
+            text(t, left, base - (0.38 * size if raised else 0.0), sup if raised else size, color, "left", "baseline",
+                 opacity=opacity, **kw)
+        left += w
+    return total
+
+
 def textbox(s, size, font: str | None = None, weight="regular", italic: bool = False, style: str | None = None,
             tracking: float = 0.0, features=None) -> dict:
     """Return the box that ``text(s, …, size)`` will occupy, so text can be measured before it is placed.
 
     The box is ``{"w", "h", "ascent", "descent"}`` in pt (ascent: the font's ascender above the baseline, descent
     below it; several lines: down to the last line's descender)."""
+    if "{cite:" in str(s):
+        from .bib import resolve
+        s = "".join(t for t, _ in resolve(str(s)))
     font = font or DEFAULT_FONT
     L = _layout(str(s), font, _style(font, weight, italic, style), tracking, features)
     k = size / _REF
@@ -241,6 +271,8 @@ def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font:
 
     color = color or _draw.INK
     s = str(s)
+    if "{cite:" in s:
+        return _cited(s, x, y, size, color, anchor, valign, font, weight, italic, style, tracking, features, bg, opacity)
     font = font or DEFAULT_FONT
     st = _style(font, weight, italic, style)
     L = _layout(s, font, st, tracking, features)
