@@ -522,9 +522,11 @@ impl Session {
         let history_changed = p.history_states != self.prefs.history_states;
         let tile_edge_changed = p.pattern_tile_edge_color != self.prefs.pattern_tile_edge_color;
         let radius_changed = p.corner_radius != self.prefs.corner_radius;
+        let exceptions_changed = p.hyphenation_exceptions != self.prefs.hyphenation_exceptions;
         self.prefs = p;
-        // Hyphenation › Exceptions: text reflows where it hyphenates.
-        let hyphens_changed = splinx_text::hyphen::set_exceptions(&self.prefs.hyphenation_exceptions);
+        // Hyphenation › Exceptions (process-wide, for every layout): text reflows where it
+        // hyphenates. Set only when this session's list changes.
+        let hyphens_changed = exceptions_changed && splinx_text::hyphen::set_exceptions(&self.prefs.hyphenation_exceptions);
         // Corner Radius is the Rounded Rectangle tool's radius: a chosen tool takes the new one.
         if radius_changed && self.tool.id() == "roundedRectangle" {
             self.tool.set_option("cornerRadius", &json!(self.prefs.corner_radius));
