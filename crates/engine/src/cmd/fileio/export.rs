@@ -23,6 +23,7 @@ pub(super) fn serialize(s: &mut Session, p: &Value) -> Result<Value> {
     let (main, linked) = files.split_at(enc.files.len());
     // Text formats come back as text; an SVG in UTF-16 or ISO 8859-1 also as its bytes.
     let data = |bytes: &[u8]| match f.id {
+        "tikz" => json!({ "text": String::from_utf8_lossy(bytes) }),
         "svg" => {
             let text = splinx_svg::text_of(bytes).unwrap_or_else(|_| String::from_utf8_lossy(bytes));
             let mut v = json!({ "text": text });

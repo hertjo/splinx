@@ -1,4 +1,4 @@
-"""Examples for the tikz.* commands and file.importTikz."""
+"""Examples for the tikz.* commands, file.importTikz and file.exportTikz."""
 
 CODE = r"""\begin{tikzpicture}[>=stealth]
 \draw[->] (-0.2,0) -- (4.2,0) node[right] {$t$};
@@ -11,6 +11,9 @@ EXAMPLES = {
     "file.importTikz": {"title": "Place a TikZ figure with editable labels", "fixture": "none", "calls": [
         ("file.new", {"width": 260, "height": 160}),
         ("file.importTikz", {"code": CODE, "at": [130, 80]})]},
+    "file.exportTikz": {"title": "Write the shapes as a TikZ picture in centimetres", "fixture": "shapes",
+                        "picture": False, "calls": [
+        ("file.exportTikz", {"standalone": False, "units": "cm"})]},
     "tikz.examples": {"title": "The starting points of the Import TikZ dialog", "picture": False, "calls": [
         ("tikz.examples", {})]},
     "tikz.inspect": {"title": "Read back a placed figure's code", "fixture": "none", "picture": False, "calls": [

@@ -15,6 +15,7 @@
 //! - `eps`: EPS export options (flattened transparency, previews, the embedded document), `document.exportEps`.
 //! - `dxfimport`: the DXF options `document.open` and Place read, `document.dxfInfo`.
 //! - `metafile`: EMF and WMF export, open and place.
+//! - `tikz`: TikZ export options, `file.exportTikz` (the writer is [`crate::tikz_export`]).
 //!
 //! [`FORMATS`] is the single list of formats (append-only); open dialogs use [`open_filters`],
 //! agents query `document.formats`.
@@ -37,6 +38,7 @@ mod save;
 mod screens;
 mod svg;
 mod text;
+pub mod tikz;
 mod zip;
 
 use serde_json::{Value, json};
@@ -555,6 +557,16 @@ pub const FORMATS: &[Format] = &[
     Format { id: "wmf", label: "WMF", extensions: &["wmf"], mime: "image/wmf", read: true, write: true, raster: false, options: metafile::OPTIONS },
     Format { id: "tga", label: "Targa", extensions: &["tga"], mime: "image/x-tga", read: false, write: true, raster: true, options: TGA_OPTIONS },
     Format { id: "psd", label: "PSD", extensions: &["psd"], mime: "image/x-psd", read: false, write: true, raster: true, options: PSD_OPTIONS },
+    Format {
+        id: "tikz",
+        label: "TikZ",
+        extensions: &["tex", "tikz"],
+        mime: "application/x-tex",
+        read: false,
+        write: true,
+        raster: false,
+        options: tikz::OPTIONS,
+    },
 ];
 
 /// Every extension `document.open` reads (the "All readable files" filter of open dialogs).
@@ -942,3 +954,6 @@ mod tests_pdfwebview;
 
 #[cfg(test)]
 mod tests_pdf13;
+
+#[cfg(test)]
+mod tests_tikz;

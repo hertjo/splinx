@@ -153,7 +153,27 @@ fn export_extensions_name_every_writable_format() {
     let exts = export_extensions();
     assert_eq!(
         exts,
-        ["splinx", "svg", "svgz", "pdf", "png", "jpg", "gif", "webp", "tif", "bmp", "sxtemplate", "txt", "dxf", "eps", "emf", "wmf", "tga", "psd"]
+        [
+            "splinx",
+            "svg",
+            "svgz",
+            "pdf",
+            "png",
+            "jpg",
+            "gif",
+            "webp",
+            "tif",
+            "bmp",
+            "sxtemplate",
+            "txt",
+            "dxf",
+            "eps",
+            "emf",
+            "wmf",
+            "tga",
+            "psd",
+            "tex"
+        ]
     );
     for e in exts {
         assert!(format_for_name(&format!("x.{e}")).is_some_and(|f| f.write), "{e}");
@@ -169,7 +189,7 @@ fn formats_query_lists_readers_writers_and_options() {
         ids("writable"),
         [
             "splinx", "svg", "svgz", "pdf", "png", "jpg", "gif", "webp", "tiff", "bmp", "template", "png8", "txt", "dxf", "eps", "emf", "wmf", "tga",
-            "psd"
+            "psd", "tikz"
         ]
     );
     assert!(ids("readable").contains(&"tiff".to_string()) && ids("readable").contains(&"ait".to_string()));

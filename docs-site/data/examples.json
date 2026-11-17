@@ -6832,6 +6832,15 @@
    ]
   }
  },
+ "file.exportTikz": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "bytes": "…",
+   "text": "% Untitled-1, artboard \"Artboard 1\": exported from Splinx.\n% 1 unit = 1 cm; y points up from the bottom-left corner of the artboard.\n% Preamble: \\usepackage{tikz}\n\\begin{tikzpicture}\n\\definecolor{blue1}{HTML}{3B5BDB}\n\\definecolor{blue2}{HTML}{1EAAF3}\n\\useasboundingbox (0,0) rectangle (11.29,7.06);\n% Layer 1\n\\filldraw[fill=blue1, draw=black, line width=1bp] (1.41,2.82) rectangle (4.94,5.29);\n\\filldraw[fill=blue2, draw=black, line width=1bp] (7.76,3.88) circle[radius=1.41];\n\\end{tikzpicture}\n",
+   "warnings": []
+  }
+ },
  "file.formatOptions": {
   "ok": true,
   "picture": false,

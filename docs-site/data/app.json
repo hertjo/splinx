@@ -325,6 +325,30 @@
         "File",
         "Export"
       ],
+      "label": "Export As TikZ…",
+      "command": "file.export.tikz",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "File",
+        "Export"
+      ],
+      "label": "Export Selection As TikZ…",
+      "command": "file.export.tikz",
+      "params": {
+        "selectedOnly": true
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "File",
+        "Export"
+      ],
       "label": "Save for Web (Legacy)…",
       "command": "file.saveForWeb",
       "params": null,
@@ -11375,6 +11399,12 @@
       "label": "Export As PNG…",
       "shortcut": "",
       "params": "{path?, …document.export options}; no path: pick the file, then PNG Options"
+    },
+    {
+      "id": "file.export.tikz",
+      "label": "Export As TikZ…",
+      "shortcut": "",
+      "params": "{path?, …file.exportTikz options (standalone, units, decimals, selectedOnly)} the artboard (selectedOnly: the selection) as TikZ code in a .tex file; no path: pick the file (the web downloads it); the images it includes are written next to it"
     },
     {
       "id": "file.exportForScreens",

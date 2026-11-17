@@ -391,6 +391,7 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
         "eps" => return super::eps::encode(doc, p),
         "emf" => return super::metafile::encode(doc, p, use_artboards, splinx_metafile::Kind::Emf),
         "wmf" => return super::metafile::encode(doc, p, use_artboards, splinx_metafile::Kind::Wmf),
+        "tikz" => return super::tikz::encode(doc, p),
         "pdf" => {
             let (bytes, warnings) = super::pdf::encode(C, doc, p)?;
             return Ok(Encoded { warnings, ..Encoded::one(bytes) });

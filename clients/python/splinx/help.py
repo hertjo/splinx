@@ -29,7 +29,7 @@ LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
   sx.line(x1, y1, x2, y2) | sx.line(a, b)   sx.polyline(P) (open)   sx.dot(x, y, r)   color= is the stroke
-  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False, opacity=None)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn   sx.tikz(code, x, y, w=None, labels="text", replace=None) → TikzFigure (fig.code = … recompiles in place; sx.tikz_examples())
+  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False, opacity=None)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn   sx.tikz(code, x, y, w=None, labels="text", replace=None) → TikzFigure (fig.code = … recompiles in place; sx.tikz_examples()); sx.export_tikz("fig.tex", units="cm", standalone=True) writes the figure as TikZ
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.connect(a, b, route="straight"|"elbow"|"curved", label=None, at=0.5, arrow="end"|"both"|"none") stays joined
   sx.layout(objects=None, kind="layered"|"tree"|"force", direction="down"|"right"|…) places shapes by connectors
