@@ -165,7 +165,8 @@ fn the_audio_clock_drives_the_frame_shown() {
     // 1.21 s of sound played: animation time 1.21 → frame 35 (90 frames over 3 s, the last at 3 s: one every 3/89 s) (the position: where the last block began, plus the
     // time since; a block of no frames marks the moment)
     let now = crate::now_ms() + 10_000.0;
-    let at0 = t.position(now - 10_000.0);
+    // where the last block began (a moment before it was made: no time since added)
+    let at0 = t.position(0.0);
     app.narration.audio.take(58_080 - (at0 * 48_000.0).round() as usize, now).unwrap();
     app.narration.audio.take(0, now).unwrap();
     let at = t.position(now);
@@ -306,6 +307,32 @@ fn clicking_a_clip_selects_its_line_and_the_panel_shows_it() {
     app.run("narration.add", json!({"text": "Only line."})).unwrap();
     app.run("narration.select", json!({"line": a})).unwrap();
     assert_eq!(app.run("narration.status", json!({})).unwrap()["selected"], json!({"line": a}));
+}
+
+#[test]
+fn a_short_panel_scrolls_its_lanes_and_shift_pans() {
+    let s = Sounds::new();
+    let line = s.speech("line.wav", 0.8, 6);
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    app.run("narration.add", json!({"text": "A line."})).unwrap();
+    made(&mut app, &line);
+    // 180 points: the bar and the ruler, and room for barely two lanes
+    with_tracks(app, 1000.0, 180.0, |h| {
+        let wheel = |h: &mut egui_kittest::Harness<'_, SplinxApp>, delta: egui::Vec2, modifiers: egui::Modifiers| {
+            h.event(egui::Event::PointerMoved(pos2(600.0, 150.0)));
+            h.event(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers, phase: egui::TouchPhase::Move });
+            h.run_steps(4);
+        };
+        assert_eq!(h.state().narration.view.vscroll, 0.0);
+        wheel(h, vec2(0.0, -400.0), egui::Modifiers::NONE);
+        let v = h.state().narration.view.vscroll;
+        assert!(v > 50.0, "scrolled down to the lower lanes: {v}");
+        h.state_mut().narration.view.zoom = 400.0;
+        h.state_mut().narration.view.scroll = 0.0;
+        wheel(h, vec2(0.0, -200.0), egui::Modifiers::SHIFT);
+        assert!(h.state().narration.view.scroll > 0.0, "Shift + wheel pans in time");
+        assert_eq!(h.state().narration.view.vscroll, v, "and leaves the lanes where they were");
+    });
 }
 
 #[test]

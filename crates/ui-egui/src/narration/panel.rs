@@ -128,7 +128,7 @@ fn narrator(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
     let n = &asm.narration;
     egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tl!("Narrator")).size(12.0).strong().color(t.text_strong));
             ui.add_space(8.0);
             if let Some(v) = voice_menu(app, ui, "narrator-voice", n.voice.as_deref(), tl!("Best installed (af_heart)"), 170.0) {

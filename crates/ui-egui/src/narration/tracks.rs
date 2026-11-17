@@ -21,7 +21,7 @@ use super::audio::Key;
 use crate::SplinxApp;
 use crate::theme::{self, Tokens};
 
-pub const DEFAULT_HEIGHT: f32 = 292.0;
+pub const DEFAULT_HEIGHT: f32 = 300.0;
 pub const MIN_HEIGHT: f32 = 120.0;
 pub const MAX_HEIGHT: f32 = 640.0;
 /// Points per second.
@@ -128,23 +128,30 @@ pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     ui.painter().rect_filled(heads, 0.0, t.panel_darker);
     ui.painter().line_segment([pos2(lanes_x - 0.5, bar.bottom()), pos2(lanes_x - 0.5, rect.bottom())], Stroke::new(1.0, t.divider));
     ui.painter().line_segment([pos2(rect.left(), bar.bottom() - 0.5), pos2(rect.right(), bar.bottom() - 0.5)], Stroke::new(1.0, t.divider));
-    let mut y = bar.bottom();
-    let ruler = Rect::from_min_max(pos2(lanes_x, y), pos2(rect.right(), y + RULER_H));
-    y = ruler.bottom();
+    let ruler = Rect::from_min_max(pos2(lanes_x, bar.bottom()), pos2(rect.right(), bar.bottom() + RULER_H));
+    // under the ruler the spans and lanes scroll vertically when the panel is shorter than they are
+    let region = Rect::from_min_max(pos2(rect.left(), ruler.bottom()), rect.max);
+    let heights: Vec<f32> = (0..4).map(|i| if app.narration.view.collapsed[i] { FOLDED_H } else { LANE_H[i] }).collect();
+    let total = SPANS_H + heights.iter().sum::<f32>();
+    let vmax = (total - region.height()).max(0.0);
+    app.narration.view.vscroll = app.narration.view.vscroll.clamp(0.0, vmax);
+    let mut y = ruler.bottom() - app.narration.view.vscroll;
     let spans = Rect::from_min_max(pos2(lanes_x, y), pos2(rect.right(), y + SPANS_H));
     y = spans.bottom();
     let mut lanes = [Rect::NOTHING; 4];
     for (i, lane) in lanes.iter_mut().enumerate() {
-        let lh = if app.narration.view.collapsed[i] { FOLDED_H } else { LANE_H[i] };
-        *lane = Rect::from_min_max(pos2(lanes_x, y), pos2(rect.right(), (y + lh).min(rect.bottom())));
-        y += lh;
+        *lane = Rect::from_min_max(pos2(lanes_x, y), pos2(rect.right(), y + heights[i]));
+        y += heights[i];
     }
     let content = Rect::from_min_max(pos2(lanes_x, ruler.top()), pos2(rect.right(), rect.bottom()));
-    navigate(app, ui, content, &asm);
+    navigate(app, ui, Rect::from_min_max(pos2(rect.left(), ruler.top()), rect.max), lanes_x, vmax, &asm);
     let v = app.narration.view.clone();
+    // the scrolled part draws and senses only inside its region
+    let outer_clip = ui.clip_rect();
+    ui.set_clip_rect(region.intersect(outer_clip));
     let x_of = |s: f64| lanes_x + ((s - v.scroll) * v.zoom) as f32;
     // alternate lane backgrounds, hairlines between lanes
-    let painter = ui.painter().with_clip_rect(content.intersect(ui.clip_rect()));
+    let painter = ui.painter().with_clip_rect(Rect::from_min_max(pos2(lanes_x, region.top()), region.max).intersect(outer_clip));
     for (i, lane) in lanes.iter().enumerate() {
         if lane.height() <= 0.0 {
             continue;
@@ -165,7 +172,6 @@ pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         painter.rect_filled(r, 0.0, t.accent.gamma_multiply(0.06));
     }
     scene_lines(ui, &painter, &asm, spans, content, &x_of, &t);
-    ruler_lane(app, ui, ruler, &asm, &t);
     spans_lane(app, ui, spans, &asm, &t);
     for (i, track) in Track::ALL.iter().enumerate() {
         clips_lane(app, ui, lanes[i], *track, &asm, i, &t);
@@ -175,13 +181,30 @@ pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         pins(ui, &painter, &asm, spans, lanes[0], &x_of, &t);
     }
     // track headers
-    head(app, ui, Rect::from_min_max(pos2(rect.left(), ruler.top()), pos2(lanes_x, ruler.bottom())), None, &asm, &t);
     head(app, ui, Rect::from_min_max(pos2(rect.left(), spans.top()), pos2(lanes_x, spans.bottom())), Some(4), &asm, &t);
     for (i, lane) in lanes.iter().enumerate() {
         if lane.height() > 0.0 {
             head(app, ui, Rect::from_min_max(pos2(rect.left(), lane.top()), pos2(lanes_x, lane.bottom())), Some(i), &asm, &t);
         }
     }
+    // a scrollbar when the lanes don't fit
+    if vmax > 0.0 {
+        let track = Rect::from_min_max(pos2(region.right() - 7.0, region.top() + 2.0), pos2(region.right() - 2.0, region.bottom() - 2.0));
+        let h = (track.height() * region.height() / total).max(24.0);
+        let top = track.top() + (track.height() - h) * (app.narration.view.vscroll / vmax);
+        let thumb = Rect::from_min_size(pos2(track.left(), top), vec2(track.width(), h));
+        let resp = ui.interact(track.expand2(vec2(3.0, 0.0)), ui.id().with("tracks-vscroll"), Sense::drag());
+        if resp.dragged() {
+            let dy = resp.drag_delta().y;
+            app.narration.view.vscroll = (app.narration.view.vscroll + dy * total / region.height()).clamp(0.0, vmax);
+        }
+        let c = if resp.hovered() || resp.dragged() { t.text_dim } else { t.text_disabled };
+        ui.painter().rect_filled(thumb, CornerRadius::same(3), c.gamma_multiply(0.8));
+    }
+    ui.set_clip_rect(outer_clip);
+    // the ruler and its corner stay put
+    ruler_lane(app, ui, ruler, &asm, &t);
+    head(app, ui, Rect::from_min_max(pos2(rect.left(), ruler.top()), pos2(lanes_x, ruler.bottom())), None, &asm, &t);
     // the playhead over everything
     let ph = super::playhead(app);
     let x = x_of(ph);
@@ -206,9 +229,11 @@ fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
-/// Zoom (Cmd/Ctrl + scroll, pinch) and pan (scroll) over the lanes.
-fn navigate(app: &mut SplinxApp, ui: &Ui, content: Rect, asm: &Assembly) {
-    let Some(p) = ui.ctx().pointer_hover_pos().filter(|p| content.contains(*p)) else { return };
+/// Over the tracks: Cmd/Ctrl + scroll (or a pinch) zooms about the pointer, Shift + scroll (or a sideways swipe)
+/// pans in time, scrolling moves the lanes up and down when they don't all fit (else it pans).
+fn navigate(app: &mut SplinxApp, ui: &Ui, area: Rect, lanes_x: f32, vmax: f32, asm: &Assembly) {
+    let Some(p) = ui.ctx().pointer_hover_pos().filter(|p| area.contains(*p)) else { return };
+    let content = Rect::from_min_max(pos2(lanes_x, area.top()), area.max);
     let (scroll, zoom, cmd) = ui.ctx().input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.command));
     let v = &mut app.narration.view;
     let at = v.scroll + f64::from(p.x - content.left()) / v.zoom;
@@ -222,6 +247,12 @@ fn navigate(app: &mut SplinxApp, ui: &Ui, content: Rect, asm: &Assembly) {
     if (factor - 1.0).abs() > 1e-6 {
         v.zoom = (v.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
         v.scroll = (at - f64::from(p.x - content.left()) / v.zoom).max(0.0);
+        return;
+    }
+    let shift = ui.ctx().input(|i| i.modifiers.shift);
+    let vertical = scroll.y.abs() > scroll.x.abs() && !shift;
+    if vertical && vmax > 0.0 && !cmd {
+        v.vscroll = (v.vscroll - scroll.y).clamp(0.0, vmax);
         return;
     }
     let dx = if scroll.x.abs() > scroll.y.abs() { scroll.x } else { -scroll.y };
@@ -279,12 +310,24 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
     let fps = asm.fps.max(1.0);
     let frame = (ph * fps).floor() as u64 + 1;
     let total = (asm.length * fps).round() as u64;
-    p.text(pos2(g.right() + 10.0, cy), Align2::LEFT_CENTER, format!("{} {frame} / {total}", tl!("frame")), theme::mono(11.0), t.text_dim);
+    // what the controls on the right leave free: secondary readouts only where they fit
+    let free = bar.right() - 372.0;
+    let fg = p.layout_no_wrap(format!("{} {frame} / {total}", tl!("frame")), theme::mono(11.0), t.text_dim);
+    let mut left_end = g.right();
+    if g.right() + 10.0 + fg.size().x < free {
+        left_end = g.right() + 10.0 + fg.size().x;
+        p.galley(pos2(g.right() + 10.0, cy - fg.size().y / 2.0), fg, t.text_dim);
+    }
     let speed = app.ui.script.timeline_speed;
     if (speed - 1.0).abs() > 1e-9 {
         let heard = (splinx_audio::transport::AUDIBLE_SPEEDS.0..=splinx_audio::transport::AUDIBLE_SPEEDS.1).contains(&speed);
         let label = format!("{}{}", crate::script_timeline::speed_label(speed), if heard { "" } else { " · muted" });
-        p.text(pos2(g.right() + 130.0, cy), Align2::LEFT_CENTER, label, theme::mono(11.0), t.accent);
+        let sg = p.layout_no_wrap(label, theme::mono(11.0), t.accent);
+        if left_end + 14.0 + sg.size().x < free {
+            let w = sg.size().x;
+            p.galley(pos2(left_end + 14.0, cy - sg.size().y / 2.0), sg, t.accent);
+            left_end += 14.0 + w;
+        }
     }
     // right side: meter, then zoom and snap to its left
     let meter = Rect::from_min_size(pos2(bar.right() - 160.0, cy - 9.0), vec2(124.0, 18.0));
@@ -324,9 +367,12 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
     let making = app.narration.speech.pending.len();
     if making > 0 {
         let x = snap.left() - 16.0;
-        let g =
-            p.text(pos2(x, cy), Align2::RIGHT_CENTER, format!("{} {making}", tl!("Making narration")), egui::FontId::proportional(11.5), t.text_dim);
-        spinner(ui, pos2(g.left() - 10.0, cy), 4.5, t.accent);
+        let mg = p.layout_no_wrap(format!("{} {making}", tl!("Making narration")), egui::FontId::proportional(11.5), t.text_dim);
+        if x - mg.size().x - 20.0 > left_end + 12.0 {
+            let left = x - mg.size().x;
+            p.galley(pos2(left, cy - mg.size().y / 2.0), mg, t.text_dim);
+            spinner(ui, pos2(left - 10.0, cy), 4.5, t.accent);
+        }
     }
 }
 
@@ -463,15 +509,9 @@ fn head(app: &mut SplinxApp, ui: &mut Ui, r: Rect, lane: Option<usize>, asm: &As
     let unit = if i == 3 { tl!("cues") } else { tl!("clips") };
     p.text(pos2(g.right() + 6.0, ny), Align2::LEFT_CENTER, format!("{count} {unit}"), FontId::proportional(10.5), t.text_dim);
     if i == 3 {
-        if !folded {
-            p.text(
-                pos2(r.left() + 34.0, ny + 15.0),
-                Align2::LEFT_CENTER,
-                tl!("from the narration · read-only"),
-                FontId::proportional(10.5),
-                t.text_disabled,
-            );
-        }
+        // the captions come from the spoken lines: a hint on hover, no second row to cut off
+        ui.interact(r, ui.id().with("tracks-captions-head"), Sense::hover())
+            .on_hover_text(tl!("Captions from every spoken line, read-only: edit the lines to change them"));
         return;
     }
     let track = Track::ALL[i];

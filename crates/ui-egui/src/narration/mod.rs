@@ -45,8 +45,9 @@ pub struct View {
     pub snap: bool,
     /// The tracks are shown under the canvas.
     pub open: bool,
-    /// Their height (points).
+    /// Their height (points), and how far the lanes are scrolled down (points).
     pub height: f32,
+    pub vscroll: f32,
     /// Narration, sound, music, captions folded to a thin lane.
     pub collapsed: [bool; 4],
     /// Soloed tracks (monitoring only).
@@ -67,6 +68,7 @@ impl Default for View {
             snap: true,
             open: true,
             height: tracks::DEFAULT_HEIGHT,
+            vscroll: 0.0,
             collapsed: [false; 4],
             solo: [false; 3],
             loop_range: None,
