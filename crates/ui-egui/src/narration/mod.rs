@@ -18,6 +18,8 @@ pub mod audio;
 pub mod lexicon;
 pub mod overlay;
 pub mod panel;
+pub mod record;
+pub mod render;
 pub mod speech;
 pub mod tracks;
 
@@ -109,6 +111,11 @@ impl Default for LexDraft {
 pub struct Runtime {
     pub audio: audio::AudioState,
     pub speech: speech::Speech,
+    /// Stems being written: the limiter's deepest gain reduction, or why it failed.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub stems: Option<std::sync::mpsc::Receiver<Result<f64, String>>>,
+    /// Recording takes from the microphone.
+    pub record: record::State,
     /// The global pronunciations (every document's).
     pub lexicon: lexicon::Global,
     /// This frame's timeline.
@@ -119,6 +126,8 @@ pub struct Runtime {
     /// The panel's edit buffers: (line, text being typed), the new line being typed.
     pub editing: Option<(u64, String)>,
     pub draft: String,
+    /// A line to play once its sound is ready (a take chosen to compare).
+    pub play_after: Option<u64>,
     /// The Pronunciation section's new entry.
     pub lex_draft: LexDraft,
     /// Present mode: the slide playing with sound (its start time, ms) and when its sound ends (output seconds).
@@ -195,10 +204,11 @@ fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line, t
         }
     };
     let clean = l.active_take().map(|t| t.clean);
-    let loaded = path.as_ref().and_then(|p| match app.narration.audio.loads.get(&audio::Key::cleaned(p, app.narration.audio.rate(), 1.0, clean.as_ref())) {
-        Some(audio::Load::Ready(l)) => Some((l.seconds, l.trimmed)),
-        _ => None,
-    });
+    let loaded =
+        path.as_ref().and_then(|p| match app.narration.audio.loads.get(&audio::Key::cleaned(p, app.narration.audio.rate(), 1.0, clean.as_ref())) {
+            Some(audio::Load::Ready(l)) => Some((l.seconds, l.trimmed)),
+            _ => None,
+        });
     (st, path, loaded.map(|x| x.0), words, loaded.map_or(0.0, |x| x.1))
 }
 
@@ -251,6 +261,20 @@ pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
 
 /// Per frame: take made sounds and decoded audio, make what is missing, assemble the timeline, feed the mixer.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
+    record::poll(app, ctx);
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(rx) = &app.narration.stems
+        && let Ok(r) = rx.try_recv()
+    {
+        app.narration.stems = None;
+        match r {
+            Ok(db) if db < -0.05 => {
+                app.status(format!("{} {db:.1} dB {}", tl!("Stems written; the mix's peaks were limited by up to"), tl!("to stay under the ceiling")))
+            }
+            Ok(_) => app.status(tl!("Stems written: voice, effects, music and the mix")),
+            Err(e) => app.status(e),
+        }
+    }
     let mut changed = app.narration.speech.poll();
     changed |= app.narration.audio.poll_loads();
     changed |= app.narration.audio.poll_loudness();
@@ -292,6 +316,19 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         }
     }
     app.narration.asm = Arc::new(asm);
+    // a take chosen to compare: play the line once its sound is in the program
+    if let Some(id) = app.narration.play_after {
+        let ready = app.narration.asm.clip(Source::Line(id)).is_some_and(|c| {
+            c.status == Status::Made
+                && c.key(app.narration.audio.rate()).is_some_and(|k| matches!(app.narration.audio.loads.get(&k), Some(audio::Load::Ready(_))))
+        });
+        if ready {
+            app.narration.play_after = None;
+            if let Err(e) = play_clip(app, Source::Line(id)) {
+                app.status(e);
+            }
+        }
+    }
     app.narration.audio.pump(crate::now_ms());
     let loading = app.narration.audio.loads.values().any(|l| matches!(l, audio::Load::Loading)) || app.narration.audio.measuring();
     if changed || loading || app.narration.speech.busy() {
@@ -636,7 +673,7 @@ pub(crate) fn source_json(s: Source) -> Value {
     }
 }
 
-fn source_of(p: &Value) -> Option<Source> {
+pub(crate) fn source_of(p: &Value) -> Option<Source> {
     if let Some(e) = p.get("effect").and_then(Value::as_u64) {
         return Some(Source::Effect(e));
     }
@@ -744,7 +781,23 @@ pub fn export_spec(app: &SplinxApp, sound: bool, captions: &str) -> Result<Optio
             json!({"start": q.cue.start, "end": q.cue.end, "text": q.cue.text, "words": words})
         })
         .collect();
+    // the soundtrack as the app mixes it (ducking, envelopes, cleaned takes, effects, the loudness target):
+    // rendered in the background; the export waits for the file
+    let mixdown = if sound && !asm.clips.is_empty() {
+        match render::program(app) {
+            Ok(_) => {
+                let path = std::env::temp_dir().join(format!("splinx-mixdown-{}.wav", crate::now_ms() as u64)).to_string_lossy().into_owned();
+                render::write_mixdown(app, &path)?;
+                Some(path)
+            }
+            Err(e) if e.contains("loading") => return Err(e),
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
     Ok(Some(json!({
+        "mixdown": mixdown,
         "clips": clips,
         "holds": n.holds.iter().map(|h| json!({"segment": h.segment, "occurrence": h.occurrence, "seconds": h.seconds})).collect::<Vec<_>>(),
         "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
@@ -757,6 +810,35 @@ pub fn export_spec(app: &SplinxApp, sound: bool, captions: &str) -> Result<Optio
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         "narration.status" => Ok(status(app)),
+        "narration.record.start" => match p.get("id").or_else(|| p.get("line")).and_then(Value::as_u64) {
+            Some(id) => {
+                if let Some(c) = p.get("countIn").and_then(Value::as_bool) {
+                    app.narration.record.no_count_in = !c;
+                }
+                record::start(app, id)
+            }
+            None => Err("id: the line to record (narration.list)".into()),
+        },
+        "narration.record.stop" => record::stop(app, p.get("keep").and_then(Value::as_bool).unwrap_or(true)),
+        "narration.record.status" => Ok(record::status(app)),
+        "narration.loudness" => render::loudness(app, p),
+        "narration.stems" => match p.get("folder").and_then(Value::as_str).filter(|f| !f.is_empty()) {
+            Some(f) => render::write_stems(app, f),
+            None => Err("folder: where to write voice.wav, effects.wav, music.wav and mix.wav".into()),
+        },
+        "narration.effects" => Ok(
+            json!({"builtin": splinx_audio::sfx::LIBRARY.iter().map(|(id, label, what)| json!({"sound": format!("builtin:{id}"), "label": label, "for": what, "seconds": splinx_audio::sfx::seconds(id)})).collect::<Vec<_>>()}),
+        ),
+        "narration.inputs" => {
+            if p.get("refresh").and_then(Value::as_bool) == Some(true) {
+                app.narration.record.inputs = None;
+            }
+            let (all, default) = record::inputs(app);
+            if let Some(v) = p.get("use") {
+                app.narration.record.device = v.as_str().filter(|n| !n.is_empty()).map(str::to_string);
+            }
+            Ok(json!({"inputs": all, "default": default, "using": app.narration.record.device}))
+        }
         "narration.words" => words_json(app, p),
         "narration.lexicon.add" | "narration.lexicon.remove" if p.get("scope").and_then(Value::as_str) == Some("global") => {
             global_lexicon(app, id, p)
@@ -827,8 +909,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 v.captions = c;
             }
             match p.get("show").and_then(Value::as_str) {
-                Some(s @ ("captions" | "pronunciation")) => v.show = Some(s.to_string()),
-                Some(s) => return Some(Err(format!("show: captions or pronunciation, not {s:?}"))),
+                Some(s @ ("captions" | "pronunciation" | "mix")) => v.show = Some(s.to_string()),
+                Some(s) => return Some(Err(format!("show: captions, pronunciation or mix, not {s:?}"))),
                 None => {}
             }
             if let Some(h) = p.get("height").and_then(Value::as_f64).filter(|h| h.is_finite()) {

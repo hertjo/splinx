@@ -48,8 +48,12 @@ const SNAP: f32 = 8.0;
 /// A drag under way.
 #[derive(Clone, Debug)]
 pub enum Drag {
-    /// A line being moved: grabbed `grab` seconds after its start, now starting at `start`.
-    Clip { id: u64, grab: f64, start: f64, slip: bool, snapped: Option<f64> },
+    /// A line (or a sound effect) being moved: grabbed `grab` seconds after its start, now starting at `start`.
+    Clip { id: u64, grab: f64, start: f64, slip: bool, snapped: Option<f64>, effect: bool },
+    /// A point of a gain envelope (`target` as narration.envelope takes it), now at `t` (its own seconds) and `db`.
+    Env { target: String, index: usize, t: f64, db: f64 },
+    /// A clip's fade handle (`end`: the fade out), now `secs` long.
+    Fade { target: String, end: bool, secs: f64 },
     /// The playhead.
     Scrub,
     /// A loop range from `from`.
@@ -383,6 +387,11 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
     if sr.on_hover_text(if on { tl!("Snapping to segments: on") } else { tl!("Snapping to segments: off") }).clicked() {
         app.narration.view.snap = !on;
     }
+    // loudness: while playing, momentary / short-term / integrated of what plays; stopped, the whole mix's
+    let x_right = snap.left() - 14.0;
+    if app.narration.speech.pending.is_empty() {
+        loudness_readout(app, ui, &p, pos2(x_right, cy), left_end + 14.0, asm, t);
+    }
     // making lines: a quiet note
     let making = app.narration.speech.pending.len();
     if making > 0 {
@@ -392,6 +401,235 @@ fn header_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, asm: &Assembly, t: &T
             let left = x - mg.size().x;
             p.galley(pos2(left, cy - mg.size().y / 2.0), mg, t.text_dim);
             spinner(ui, pos2(left - 10.0, cy), 4.5, t.accent);
+        }
+    }
+}
+
+/// LUFS as shown ("−16.1", or "–" for silence).
+pub fn lufs_text(v: f64) -> String {
+    if v.is_finite() && v > -70.0 { format!("{v:.1}") } else { "–".into() }
+}
+
+/// The loudness readout, right-aligned at `at`, only where it fits right of `min_x`.
+#[allow(clippy::too_many_arguments)]
+fn loudness_readout(app: &SplinxApp, ui: &Ui, p: &egui::Painter, at: Pos2, min_x: f32, asm: &Assembly, t: &Tokens) {
+    let target = asm.narration.mix.target;
+    let playing = app.narration.audio.driving;
+    let (main, small, tip) = match (&app.narration.audio.transport, playing) {
+        (Some(tr), true) => {
+            let [m, st, i] = tr.loudness();
+            (
+                format!("{} LUFS", lufs_text(f64::from(st))),
+                format!("M {}  I {}", lufs_text(f64::from(m)), lufs_text(f64::from(i))),
+                tl!("Loudness of what plays: short-term (3 s), momentary (400 ms) and integrated since play started, EBU R128"),
+            )
+        }
+        _ => match app.narration.audio.mix_loudness {
+            Some(l) => {
+                let at_target = l.integrated + app.narration.audio.master_db;
+                (
+                    format!("{} LUFS", lufs_text(at_target)),
+                    format!("{} {}  TP {:.1}", tl!("target"), lufs_text(target), l.true_peak + app.narration.audio.master_db),
+                    tl!("The whole mix's integrated loudness (EBU R128) as heard and exported, brought to its target; TP: true peak in dBTP"),
+                )
+            }
+            None => return,
+        },
+    };
+    let gm = p.layout_no_wrap(main, theme::mono(12.5), t.text_strong);
+    let gs = p.layout_no_wrap(small, theme::mono(10.0), t.text_dim);
+    let w = gm.size().x + 8.0 + gs.size().x;
+    if at.x - w < min_x {
+        return;
+    }
+    let x0 = at.x - w;
+    let r = Rect::from_min_max(pos2(x0 - 6.0, at.y - 11.0), pos2(at.x + 4.0, at.y + 11.0));
+    p.galley(pos2(x0, at.y - gm.size().y / 2.0), gm.clone(), t.text_strong);
+    p.galley(pos2(x0 + gm.size().x + 8.0, at.y - gs.size().y / 2.0), gs, t.text_dim);
+    ui.interact(r, ui.id().with("tracks-lufs"), Sense::hover()).on_hover_text(tip);
+}
+
+/// The `target` of narration.envelope for a clip (as JSON text).
+fn env_target(s: Source) -> Option<String> {
+    match s {
+        Source::Line(id) => Some(format!("{{\"line\":{id}}}")),
+        Source::Effect(id) => Some(format!("{{\"effect\":{id}}}")),
+        Source::Script(_) => None,
+    }
+}
+
+/// Decibels shown across an envelope's height: +6 at the top, −30 at the bottom.
+const ENV_TOP: f64 = 6.0;
+const ENV_BOTTOM: f64 = -30.0;
+
+/// A gain envelope over `r`, whose left edge is output second `origin` (a lane: the scroll; a clip: its start, its
+/// points being seconds from it). `curve` (output seconds → dB), when given, is the gain actually applied (the music's ducking
+/// times its points), drawn as a line with the reduction shaded; the points are handles: drag to move, Alt-click
+/// to add, right-click to remove.
+#[allow(clippy::too_many_arguments)]
+fn envelope_overlay(
+    app: &mut SplinxApp,
+    ui: &mut Ui,
+    r: Rect,
+    origin: f64,
+    target: &str,
+    points: &[splinx_doc::mix::Point],
+    curve: Option<&dyn Fn(f64) -> f64>,
+    tint: Color32,
+    t: &Tokens,
+) {
+    let v = app.narration.view.clone();
+    let lane_origin = |x: f32| origin + f64::from(x - r.left()) / v.zoom;
+    let x_of = |s: f64| r.left() + ((s - origin) * v.zoom) as f32;
+    let y_of = |db: f64| r.top() + ((ENV_TOP - db.clamp(ENV_BOTTOM, ENV_TOP)) / (ENV_TOP - ENV_BOTTOM)) as f32 * r.height();
+    let db_of = |y: f32| ENV_TOP - f64::from((y - r.top()) / r.height().max(1.0)) * (ENV_TOP - ENV_BOTTOM);
+    let clip = r.intersect(ui.clip_rect());
+    let p = ui.painter().with_clip_rect(clip);
+    let strong = if t.dark { tint } else { tint.gamma_multiply(0.95) };
+    // the points as drawn (one dragged at its new place)
+    let mut pts: Vec<splinx_doc::mix::Point> = points.to_vec();
+    if let Some(Drag::Env { target: tg, index, t: pt, db }) = &app.narration.drag
+        && tg == target
+        && let Some(q) = pts.get_mut(*index)
+    {
+        *q = splinx_doc::mix::Point { t: *pt, db: *db };
+    }
+    let zero = y_of(0.0);
+    match curve {
+        Some(f) => {
+            // the applied gain, every 3 points across what is shown
+            let (a, b) = (clip.left().max(r.left()), clip.right().min(r.right()));
+            let mut line = Vec::new();
+            let mut x = a;
+            while x <= b {
+                let db = f(lane_origin(x));
+                line.push(pos2(x, y_of(db)));
+                x += 3.0;
+            }
+            for w in line.windows(2) {
+                if w[0].y > zero + 0.5 || w[1].y > zero + 0.5 {
+                    let quad = vec![pos2(w[0].x, zero), pos2(w[1].x, zero), w[1], w[0]];
+                    p.add(Shape::convex_polygon(quad, strong.gamma_multiply(0.14), Stroke::NONE));
+                }
+            }
+            p.add(Shape::line(line, Stroke::new(1.6, strong)));
+        }
+        None => {
+            // a clip's own points, held flat before the first and after the last
+            let mut line = vec![pos2(r.left(), y_of(pts.first().map_or(0.0, |q| q.db)))];
+            line.extend(pts.iter().map(|q| pos2(x_of(origin + q.t), y_of(q.db))));
+            line.push(pos2(r.right(), y_of(pts.last().map_or(0.0, |q| q.db))));
+            p.add(Shape::line(line, Stroke::new(1.4, strong)));
+        }
+    }
+    // 0 dB, faintly
+    p.line_segment([pos2(r.left(), zero), pos2(r.right(), zero)], Stroke::new(1.0, strong.gamma_multiply(0.18)));
+    let mut commit: Option<Vec<splinx_doc::mix::Point>> = None;
+    let abs = |q: &splinx_doc::mix::Point| if curve.is_some() { q.t } else { origin + q.t };
+    for (i, q) in pts.iter().enumerate() {
+        let c = pos2(x_of(abs(q)), y_of(q.db));
+        if !clip.expand(4.0).contains(c) {
+            continue;
+        }
+        let h = ui.interact(Rect::from_center_size(c, vec2(12.0, 12.0)), ui.id().with(("env-pt", target, i)), Sense::click_and_drag());
+        let hot = h.hovered() || h.dragged();
+        p.circle(c, if hot { 5.0 } else { 4.0 }, t.panel, Stroke::new(1.8, strong));
+        if hot {
+            p.text(c + vec2(8.0, -8.0), Align2::LEFT_BOTTOM, format!("{:+.1} dB", q.db), theme::mono(10.0), t.text_strong);
+        }
+        if h.dragged()
+            && let Some(pt) = h.interact_pointer_pos()
+        {
+            let tt = if curve.is_some() { lane_origin(pt.x) } else { lane_origin(pt.x) - origin };
+            app.narration.drag = Some(Drag::Env {
+                target: target.to_string(),
+                index: i,
+                t: (tt.max(0.0) * 1000.0).round() / 1000.0,
+                db: (db_of(pt.y) * 10.0).round() / 10.0,
+            });
+        }
+        if h.drag_stopped() {
+            app.narration.drag = None;
+            commit = Some(pts.clone());
+        }
+        if h.secondary_clicked() {
+            let mut rest = points.to_vec();
+            rest.remove(i.min(rest.len().saturating_sub(1)));
+            commit = Some(rest);
+        }
+        let _ = h.on_hover_text(tl!("Drag to move; right-click to remove"));
+    }
+    // Alt-click adds a point
+    let alt = ui.input(|i| i.modifiers.alt);
+    if alt
+        && ui.input(|i| i.pointer.primary_clicked())
+        && let Some(pt) = ui.input(|i| i.pointer.interact_pos())
+        && r.contains(pt)
+        && clip.contains(pt)
+    {
+        let tt = if curve.is_some() { lane_origin(pt.x) } else { lane_origin(pt.x) - origin };
+        let mut more = points.to_vec();
+        more.push(splinx_doc::mix::Point { t: (tt.max(0.0) * 1000.0).round() / 1000.0, db: (db_of(pt.y) * 10.0).round() / 10.0 });
+        commit = Some(more);
+    }
+    if let Some(list) = commit {
+        let target: serde_json::Value = serde_json::from_str(target).unwrap_or(serde_json::Value::Null);
+        let pts: Vec<serde_json::Value> = list.iter().map(|q| json!([q.t, q.db])).collect();
+        if let Err(e) = super::run(app, "narration.envelope", json!({"target": target, "points": pts})) {
+            app.status(e);
+        }
+    }
+}
+
+/// A selected clip's fade handles: small squares at its top corners, dragged inwards to fade in or out.
+#[allow(clippy::too_many_arguments)]
+fn fade_handles(app: &mut SplinxApp, ui: &mut Ui, cr: Rect, target: &str, fade_in: f64, fade_out: f64, len: f64, tint: Color32, t: &Tokens) {
+    let z = app.narration.view.zoom;
+    let clip = cr.intersect(ui.clip_rect());
+    let p = ui.painter().with_clip_rect(clip.expand(6.0));
+    let mut commit: Option<(bool, f64)> = None;
+    for end in [false, true] {
+        let mut secs = if end { fade_out } else { fade_in };
+        if let Some(Drag::Fade { target: tg, end: e, secs: s }) = &app.narration.drag
+            && tg == target
+            && *e == end
+        {
+            secs = *s;
+        }
+        let x = if end { cr.right() - (secs * z) as f32 } else { cr.left() + (secs * z) as f32 };
+        let c = pos2(x, cr.top() + 4.0);
+        let h = ui.interact(Rect::from_center_size(c, vec2(12.0, 12.0)), ui.id().with(("fade", target, end)), Sense::drag());
+        let hot = h.hovered() || h.dragged();
+        p.rect_filled(
+            Rect::from_center_size(c, vec2(if hot { 9.0 } else { 7.0 }, if hot { 9.0 } else { 7.0 })),
+            1.5,
+            if hot { t.text_strong } else { tint },
+        );
+        if secs > 0.0 {
+            let (a, b) =
+                if end { (pos2(x, cr.top() + 4.0), pos2(cr.right(), cr.bottom())) } else { (pos2(cr.left(), cr.bottom()), pos2(x, cr.top() + 4.0)) };
+            p.line_segment([a, b], Stroke::new(1.2, tint));
+        }
+        if hot {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        if h.dragged()
+            && let Some(pt) = h.interact_pointer_pos()
+        {
+            let s = if end { f64::from(cr.right() - pt.x) / z } else { f64::from(pt.x - cr.left()) / z };
+            app.narration.drag = Some(Drag::Fade { target: target.to_string(), end, secs: (s.clamp(0.0, len * 0.5) * 100.0).round() / 100.0 });
+        }
+        if h.drag_stopped() {
+            app.narration.drag = None;
+            commit = Some((end, secs));
+        }
+        let _ = h.on_hover_text(if end { tl!("Fade out: drag") } else { tl!("Fade in: drag") });
+    }
+    if let Some((end, secs)) = commit {
+        let target: serde_json::Value = serde_json::from_str(target).unwrap_or(serde_json::Value::Null);
+        let key = if end { "fadeOut" } else { "fadeIn" };
+        if let Err(e) = super::run(app, "narration.envelope", json!({"target": target, key: secs})) {
+            app.status(e);
         }
     }
 }
@@ -819,7 +1057,7 @@ fn clips_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, track: Track, asm: &Ass
     let mut action: Option<(Source, &'static str)> = None;
     let mut fit: Option<(u64, &'static str)> = None;
     for c in asm.on(track) {
-        let dragging = matches!(&app.narration.drag, Some(Drag::Clip { id, .. }) if Source::Line(*id) == c.source);
+        let dragging = matches!(&app.narration.drag, Some(Drag::Clip { id, effect, .. }) if (if *effect { Source::Effect(*id) } else { Source::Line(*id) }) == c.source);
         let start = match (&app.narration.drag, dragging) {
             (Some(Drag::Clip { start, .. }), true) => *start,
             _ => c.start,
@@ -830,7 +1068,7 @@ fn clips_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, track: Track, asm: &Ass
         }
         let cr = Rect::from_min_max(pos2(a, r.top() + 4.0), pos2(b.max(a + 3.0), r.bottom() - 4.0));
         let id = ui.id().with(("tracks-clip", lane, format!("{:?}", c.source)));
-        let editable = matches!(c.source, Source::Line(_));
+        let editable = matches!(c.source, Source::Line(_) | Source::Effect(_));
         let resp = ui.interact(cr.intersect(r), id, if editable { Sense::click_and_drag() } else { Sense::click() });
         let selected = v.selected == Some(c.source);
         draw_clip(app, ui, &clip_rect, cr, c, tint, selected, resp.hovered() || dragging, folded, t);
@@ -901,10 +1139,41 @@ fn clips_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, track: Track, asm: &Ass
                     action = Some((c.source, "delete"));
                     ui.close();
                 }
+            } else if let Source::Effect(eid) = c.source {
+                if ui.button(tl!("Delete effect")).clicked() {
+                    if let Err(e) = super::run(app, "narration.effect.remove", json!({"id": eid})) {
+                        app.status(e);
+                    }
+                    ui.close();
+                }
             } else {
                 ui.label(egui::RichText::new(tl!("From the script: edit it there")).color(t.text_dim));
             }
         });
+        // a selected clip's volume envelope and fades
+        if selected
+            && !folded
+            && let Some(target) = env_target(c.source)
+        {
+            let (pts, fi, fo) = match c.source {
+                Source::Line(id) => asm.narration.line(id).map(|l| (l.volume.clone(), l.fade_in, l.fade_out)).unwrap_or_default(),
+                Source::Effect(id) => {
+                    asm.narration.effects.iter().find(|e| e.id == id).map(|e| (e.volume.clone(), e.fade_in, e.fade_out)).unwrap_or_default()
+                }
+                Source::Script(_) => Default::default(),
+            };
+            envelope_overlay(app, ui, cr, start, &target, &pts, None, tint, t);
+            fade_handles(app, ui, cr, &target, fi, fo, c.end - c.start, tint, t);
+        }
+    }
+    // the Music lane: its ducking under the voice times the points drawn on it
+    if track == Track::Music && !folded && asm.on(Track::Music).next().is_some() {
+        let duck = app.narration.audio.duck.clone();
+        let rate = f64::from(app.narration.audio.rate());
+        let curve = move |s: f64| duck.as_ref().map_or(0.0, |e| f64::from(splinx_audio::db(e.at((s * rate) as i64))));
+        let lane = Rect::from_min_max(pos2(r.left(), r.top() + 4.0), pos2(r.right(), r.bottom() - 4.0));
+        let pts = asm.narration.mix.music.clone();
+        envelope_overlay(app, ui, lane, v.scroll, "\"music\"", &pts, Some(&curve), tint, t);
     }
     if let Some((id, how)) = fit
         && let Err(e) = super::run(app, "narration.fit", json!({"id": id, "how": how}))
@@ -966,13 +1235,17 @@ fn clip_tip(c: &Clip, asm: &Assembly) -> String {
 
 /// Moving a line: drag it to a new place (snapped to segment boundaries), drop it to retime it (one undo step).
 fn dragging_clip(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, c: &Clip, lane: Rect, asm: &Assembly) {
-    let Source::Line(id) = c.source else { return };
+    let (id, effect) = match c.source {
+        Source::Line(id) => (id, false),
+        Source::Effect(id) => (id, true),
+        Source::Script(_) => return,
+    };
     let v = app.narration.view.clone();
     let at = |pt: Pos2| v.scroll + f64::from(pt.x - lane.left()) / v.zoom;
     if resp.drag_started()
         && let Some(pt) = resp.interact_pointer_pos()
     {
-        app.narration.drag = Some(Drag::Clip { id, grab: at(pt) - c.start, start: c.start, slip: false, snapped: None });
+        app.narration.drag = Some(Drag::Clip { id, grab: at(pt) - c.start, start: c.start, slip: false, snapped: None, effect });
         super::select(app, Some(c.source));
     }
     if resp.dragged()
@@ -984,7 +1257,7 @@ fn dragging_clip(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, c: &Clip, 
         let snapped = snap_near(app, asm, raw, lane).or_else(|| snap_near(app, asm, raw + len, lane).map(|e| e - len));
         let start = snapped.unwrap_or(raw).max(0.0);
         let slip = ui.input(|i| i.modifiers.alt);
-        app.narration.drag = Some(Drag::Clip { id, grab, start, slip, snapped });
+        app.narration.drag = Some(Drag::Clip { id, grab, start, slip, snapped, effect });
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
         // where it would land
         let x = lane.left() + ((start - v.scroll) * v.zoom) as f32;
@@ -998,9 +1271,15 @@ fn dragging_clip(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, c: &Clip, 
     if resp.drag_stopped()
         && let Some(Drag::Clip { start, slip, .. }) = app.narration.drag.take()
         && (start - c.start).abs() > 1e-4
-        && let Err(e) = super::run(app, "narration.retime", json!({"id": id, "start": start, "slip": slip}))
     {
-        app.status(e);
+        let r = if effect {
+            super::run(app, "narration.effect.edit", json!({"id": id, "start": (start * 1000.0).round() / 1000.0}))
+        } else {
+            super::run(app, "narration.retime", json!({"id": id, "start": start, "slip": slip}))
+        };
+        if let Err(e) = r {
+            app.status(e);
+        }
     }
 }
 

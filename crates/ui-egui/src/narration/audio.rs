@@ -512,7 +512,12 @@ pub fn measure_program(p: &Program) -> splinx_audio::loudness::Loudness {
     for ch in [&left, &right] {
         peak = peak.max(splinx_audio::loudness::true_peak(ch));
     }
-    splinx_audio::loudness::Loudness { integrated: m.integrated(), momentary_max: mmax, short_term_max: smax, true_peak: 20.0 * peak.max(1e-9).log10() }
+    splinx_audio::loudness::Loudness {
+        integrated: m.integrated(),
+        momentary_max: mmax,
+        short_term_max: smax,
+        true_peak: 20.0 * peak.max(1e-9).log10(),
+    }
 }
 
 /// Decode, resample, speed up and summarise a sound (the loader thread).

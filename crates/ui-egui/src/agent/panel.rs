@@ -982,7 +982,13 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         bottom: 6,
     });
     // a picture on the clipboard pasted into the input is attached (text pastes as text)
-    if had_focus && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)) || matches!(e, egui::Event::Key { key: Key::V, pressed: true, modifiers, .. } if modifiers.command))) {
+    if had_focus
+        && ui.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(e, egui::Event::Paste(_)) || matches!(e, egui::Event::Key { key: Key::V, pressed: true, modifiers, .. } if modifiers.command)
+            })
+        })
+    {
         super::attach::paste(app);
     }
     let shown = frame.show(ui, |ui| {
@@ -1146,8 +1152,20 @@ fn context_button(app: &mut SplinxApp, ui: &mut Ui) {
                 ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
             }
             icons::paint(ui, icon, Rect::from_center_size(row.left_center() + vec2(16.0, 0.0), vec2(15.0, 15.0)), t.icon);
-            ui.painter().text(egui::pos2(row.left() + 32.0, row.center().y - 8.0), egui::Align2::LEFT_CENTER, title, theme::semibold(12.5), t.text_strong);
-            ui.painter().text(egui::pos2(row.left() + 32.0, row.center().y + 8.0), egui::Align2::LEFT_CENTER, blurb, egui::FontId::proportional(11.0), t.text_dim);
+            ui.painter().text(
+                egui::pos2(row.left() + 32.0, row.center().y - 8.0),
+                egui::Align2::LEFT_CENTER,
+                title,
+                theme::semibold(12.5),
+                t.text_strong,
+            );
+            ui.painter().text(
+                egui::pos2(row.left() + 32.0, row.center().y + 8.0),
+                egui::Align2::LEFT_CENTER,
+                blurb,
+                egui::FontId::proportional(11.0),
+                t.text_dim,
+            );
             if r.clicked() {
                 if which == 0 {
                     super::attach::pick(app);
@@ -1584,7 +1602,11 @@ mod tests {
                 let asset = |p: &str| format!("{}/../../{p}", env!("CARGO_MANIFEST_DIR"));
                 app.agent.push(Entry::User {
                     text: "Make the chart look like this screenshot, and use the colours of the second one".into(),
-                    chips: vec![format!("file:{}", asset("docs/images/deck-view.png")), format!("file:{}", asset("docs/images/trace-landscape.png")), format!("file:{}", asset("ROADMAP.md"))],
+                    chips: vec![
+                        format!("file:{}", asset("docs/images/deck-view.png")),
+                        format!("file:{}", asset("docs/images/trace-landscape.png")),
+                        format!("file:{}", asset("ROADMAP.md")),
+                    ],
                 });
                 app.agent.push(Entry::Agent {
                     text: "The screenshot uses a **two-panel layout** with a muted grid and one accent. I'll take the landscape's blues for the series and keep the labels in ink.".into(),

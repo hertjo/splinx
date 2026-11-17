@@ -25,21 +25,27 @@ pub const OURS: &[Slash] = &[
         icon: "dt-chart",
         blurb: "A publication-quality plot",
         arg: "what to plot",
-        prompt: Some("Make a publication-quality plot on the canvas of: {}. Use the document's house style, label the axes with units, add a legend only when it is needed, and keep it editable."),
+        prompt: Some(
+            "Make a publication-quality plot on the canvas of: {}. Use the document's house style, label the axes with units, add a legend only when it is needed, and keep it editable.",
+        ),
     },
     Slash {
         name: "diagram",
         icon: "dt-layout",
         blurb: "A clean diagram: pipeline, network, flow",
         arg: "what it shows",
-        prompt: Some("Draw a clean, well-aligned diagram on the canvas of: {}. Use live connectors and auto-layout so it stays editable, and the house style."),
+        prompt: Some(
+            "Draw a clean, well-aligned diagram on the canvas of: {}. Use live connectors and auto-layout so it stays editable, and the house style.",
+        ),
     },
     Slash {
         name: "poster",
         icon: "layout-grid",
         blurb: "Lay out an academic poster",
         arg: "title or content",
-        prompt: Some("Lay out an academic poster for: {}. Use a clear column grid, a strong title block, sections with figures, and the house style."),
+        prompt: Some(
+            "Lay out an academic poster for: {}. Use a clear column grid, a strong title block, sections with figures, and the house style.",
+        ),
     },
     Slash {
         name: "animate",
@@ -53,14 +59,18 @@ pub const OURS: &[Slash] = &[
         icon: "wand-sparkles",
         blurb: "Find and fix layout problems",
         arg: "",
-        prompt: Some("Look at the canvas and fix its layout problems: overlaps, misalignment, uneven spacing, clashing or inconsistent fonts, sizes and colours, text too small to read. Say briefly what you changed. {}"),
+        prompt: Some(
+            "Look at the canvas and fix its layout problems: overlaps, misalignment, uneven spacing, clashing or inconsistent fonts, sizes and colours, text too small to read. Say briefly what you changed. {}",
+        ),
     },
     Slash {
         name: "style",
         icon: "palette",
         blurb: "Apply the house style",
         arg: "",
-        prompt: Some("Apply the house style to the selection (or the whole document when nothing is selected): its fonts, colours, line widths and sizes. {}"),
+        prompt: Some(
+            "Apply the house style to the selection (or the whole document when nothing is selected): its fonts, colours, line widths and sizes. {}",
+        ),
     },
     Slash {
         name: "explain",
@@ -179,15 +189,27 @@ pub fn picker(app: &mut SplinxApp, ui: &mut Ui, input: Rect, focused: bool) -> b
     egui::Area::new(egui::Id::new("agent-slash")).order(egui::Order::Foreground).fixed_pos(card.min).show(ui.ctx(), |ui| {
         let (card, _) = ui.allocate_exact_size(card.size(), Sense::hover());
         let p = ui.painter();
-        p.add(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(if t.dark { 110 } else { 36 }) }.as_shape(card, CornerRadius::same(12)));
+        p.add(
+            egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(if t.dark { 110 } else { 36 }) }
+                .as_shape(card, CornerRadius::same(12)),
+        );
         p.rect_filled(card, CornerRadius::same(12), t.panel);
         p.rect_stroke(card, CornerRadius::same(12), Stroke::new(1.0, t.divider), StrokeKind::Inside);
         p.text(card.left_top() + vec2(14.0, 14.0), egui::Align2::LEFT_CENTER, tl!("COMMANDS"), egui::FontId::proportional(10.0), t.text_dim);
-        p.text(card.right_top() + vec2(-14.0, 14.0), egui::Align2::RIGHT_CENTER, tl!("↑↓ choose  ·  ↵ use  ·  esc"), egui::FontId::proportional(10.5), t.text_disabled);
+        p.text(
+            card.right_top() + vec2(-14.0, 14.0),
+            egui::Align2::RIGHT_CENTER,
+            tl!("↑↓ choose  ·  ↵ use  ·  esc"),
+            egui::FontId::proportional(10.5),
+            t.text_disabled,
+        );
         // keep the picked row in view
         let first = pick.saturating_sub(shown - 1);
         for (row, item) in list.iter().enumerate().skip(first).take(shown) {
-            let r = Rect::from_min_size(egui::pos2(card.left() + 6.0, card.top() + 28.0 + (row - first) as f32 * row_h), vec2(card.width() - 12.0, row_h - 4.0));
+            let r = Rect::from_min_size(
+                egui::pos2(card.left() + 6.0, card.top() + 28.0 + (row - first) as f32 * row_h),
+                vec2(card.width() - 12.0, row_h - 4.0),
+            );
             let resp = ui.interact(r, ui.id().with(("slash", row)), Sense::click());
             if resp.hovered() && ui.input(|i| i.pointer.delta().length_sq() > 0.0) {
                 pick = row;
@@ -208,13 +230,29 @@ pub fn picker(app: &mut SplinxApp, ui: &mut Ui, input: Rect, focused: bool) -> b
             let gw = g.size().x;
             ui.painter().galley(egui::pos2(x, r.top() + 5.0), g, t.text_strong);
             if !arg.is_empty() {
-                ui.painter().text(egui::pos2(x + gw + 6.0, r.top() + 12.0), egui::Align2::LEFT_CENTER, tl!(arg), egui::FontId::proportional(11.5), t.text_disabled);
+                ui.painter().text(
+                    egui::pos2(x + gw + 6.0, r.top() + 12.0),
+                    egui::Align2::LEFT_CENTER,
+                    tl!(arg),
+                    egui::FontId::proportional(11.5),
+                    t.text_disabled,
+                );
             }
             let w = r.right() - x - 8.0;
             let gb = ui.painter().layout(blurb, egui::FontId::proportional(11.0), t.text_dim, w);
-            ui.painter().with_clip_rect(Rect::from_min_size(egui::pos2(x, r.top() + 22.0), vec2(w, 15.0))).galley(egui::pos2(x, r.top() + 22.0), gb, t.text_dim);
+            ui.painter().with_clip_rect(Rect::from_min_size(egui::pos2(x, r.top() + 22.0), vec2(w, 15.0))).galley(
+                egui::pos2(x, r.top() + 22.0),
+                gb,
+                t.text_dim,
+            );
             if matches!(item, Item::Agent(..)) {
-                ui.painter().text(r.right_center() - vec2(10.0, 0.0), egui::Align2::RIGHT_CENTER, tl!("agent"), egui::FontId::proportional(10.0), t.text_disabled);
+                ui.painter().text(
+                    r.right_center() - vec2(10.0, 0.0),
+                    egui::Align2::RIGHT_CENTER,
+                    tl!("agent"),
+                    egui::FontId::proportional(10.0),
+                    t.text_disabled,
+                );
             }
             if resp.clicked() {
                 chosen = Some(row);

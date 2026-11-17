@@ -1147,6 +1147,7 @@ impl SplinxApp {
         agent::panel::show_window(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
         script_export::show_dialog(self, &ctx);
+        narration::record::show(self, &ctx);
         dialogs::show(self, &ctx);
         palette::show(self, &ctx);
         if self.custom_titlebar {

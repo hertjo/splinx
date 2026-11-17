@@ -54,6 +54,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             captions_section(app, ui, &asm, &t);
             ui.add_space(8.0);
             pronunciation_section(app, ui, &asm, &t);
+            ui.add_space(8.0);
+            mix_section(app, ui, &asm, &t);
+            ui.add_space(8.0);
+            effects_section(app, ui, &t);
         });
     });
     egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 14, top: 6, bottom: 10 }).show(ui, |ui| {
@@ -317,6 +321,11 @@ fn line_card(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, i: usize, line: &
                     ui.add_space(4.0);
                 }
                 meta_row(app, ui, asm, line, clip, t);
+                if selected || !line.takes.is_empty() {
+                    ui.add_space(4.0);
+                    let neural = speech::is_neural(asm.narration.voice_of(line)) || asm.narration.voice_of(line).is_empty();
+                    takes_row(app, ui, line, neural, t);
+                }
                 if let Some(c) = clip.filter(|c| c.overflow > 0.0) {
                     overflow_row(app, ui, asm, line, c, t);
                 }
@@ -546,6 +555,136 @@ fn meta_row(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, clip:
             }
         });
     });
+}
+
+/// The line's takes: Record, the neural voice and each take as a chip (the one heard filled); ▶ on a chip makes it
+/// the one heard and plays the line (A/B); its menu renames, cleans up or deletes it.
+fn takes_row(app: &mut SplinxApp, ui: &mut Ui, line: &Line, neural: bool, t: &Tokens) {
+    let rec = Color32::from_rgb(214, 88, 88);
+    let mut act: Option<(&'static str, Option<u64>)> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        // Record: a calm pill with a dot
+        let label = tl!("Record");
+        let g = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(11.5), t.text_strong);
+        let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 30.0, 22.0), Sense::click());
+        let busy = app.narration.record.recording.is_some();
+        ui.painter().rect_filled(r, CornerRadius::same(11), if resp.hovered() { rec.gamma_multiply(0.22) } else { rec.gamma_multiply(0.12) });
+        ui.painter().rect_stroke(r, CornerRadius::same(11), Stroke::new(1.0, rec.gamma_multiply(0.55)), StrokeKind::Inside);
+        ui.painter().circle_filled(pos2(r.left() + 12.0, r.center().y), 4.5, rec);
+        ui.painter().galley(pos2(r.left() + 22.0, r.center().y - g.size().y / 2.0), g, t.text_strong);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Record")));
+        let resp = resp.on_hover_text(tl!("Record a take of this line from the microphone (with a teleprompter and a count-in)"));
+        if resp.clicked() && !busy {
+            act = Some(("record", None));
+        }
+        // the voice, then each take
+        let chip_for = |ui: &mut Ui, id: Option<u64>, name: &str, act: &mut Option<(&'static str, Option<u64>)>| {
+            let on = line.take == id;
+            let tint = if on { t.track_voice } else { t.text_dim };
+            let g = ui.painter().layout_no_wrap(name.to_string(), FontId::proportional(11.0), if on { t.text_strong } else { t.text });
+            let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 36.0, 22.0), Sense::click());
+            let p = ui.painter();
+            p.rect_filled(
+                r,
+                CornerRadius::same(11),
+                if on {
+                    t.track_voice.gamma_multiply(0.18)
+                } else if resp.hovered() {
+                    t.hover
+                } else {
+                    t.input
+                },
+            );
+            p.rect_stroke(r, CornerRadius::same(11), Stroke::new(1.0, tint.gamma_multiply(if on { 0.9 } else { 0.4 })), StrokeKind::Inside);
+            // ▶ at the left
+            let c = pos2(r.left() + 12.0, r.center().y);
+            p.add(egui::Shape::convex_polygon(vec![c + vec2(-3.0, -4.5), c + vec2(5.0, 0.0), c + vec2(-3.0, 4.5)], tint, Stroke::NONE));
+            p.galley(pos2(r.left() + 24.0, r.center().y - g.size().y / 2.0), g, t.text);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name));
+            let tip =
+                if id.is_none() { tl!("Use the voice and play the line") } else { tl!("Use this take and play the line; right-click for more") };
+            let resp = resp.on_hover_text(tip);
+            if resp.clicked() {
+                *act = Some(("use", id));
+            }
+            resp
+        };
+        let _ = chip_for(ui, None, if neural { tl!("Neural voice") } else { tl!("System voice") }, &mut act);
+        for tk in &line.takes {
+            let resp = chip_for(ui, Some(tk.id), &tk.name, &mut act);
+            resp.context_menu(|ui| {
+                ui.set_min_width(230.0);
+                let mut name = tk.name.clone();
+                ui.horizontal(|ui| {
+                    ui.label(tl!("Name"));
+                    let r = ui.text_edit_singleline(&mut name);
+                    if r.lost_focus() && name.trim() != tk.name && !name.trim().is_empty() {
+                        cmd(app, "narration.take.rename", json!({"id": line.id, "take": tk.id, "name": name.trim()}));
+                    }
+                });
+                ui.separator();
+                ui.label(RichText::new(tl!("Clean up")).size(10.5).strong());
+                let c = tk.clean;
+                let set = |app: &mut SplinxApp, k: &str, v: serde_json::Value| {
+                    let mut p = json!({"id": line.id, "take": tk.id});
+                    p[k] = v;
+                    cmd(app, "narration.clean", p);
+                };
+                let mut b = c.trim;
+                if ui.checkbox(&mut b, tl!("Trim the silence before and after")).changed() {
+                    set(app, "trim", json!(b));
+                }
+                let mut b = c.denoise;
+                if ui.checkbox(&mut b, tl!("Reduce noise")).changed() {
+                    set(app, "denoise", json!(b));
+                }
+                ui.add_enabled_ui(c.denoise, |ui| {
+                    let mut v = c.strength;
+                    let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).text(tl!("strength")));
+                    if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                        set(app, "strength", json!((v * 100.0).round() / 100.0));
+                    }
+                });
+                let mut b = c.highpass;
+                if ui.checkbox(&mut b, tl!("Cut rumble (high-pass 80 Hz)")).changed() {
+                    set(app, "highpass", json!(b));
+                }
+                let mut b = c.plosives;
+                if ui.checkbox(&mut b, tl!("Soften plosives (p, b)")).changed() {
+                    set(app, "plosives", json!(b));
+                }
+                let mut b = c.declick;
+                if ui.checkbox(&mut b, tl!("Remove clicks")).changed() {
+                    set(app, "declick", json!(b));
+                }
+                ui.label(RichText::new(tl!("The recording itself is never changed.")).size(10.5).color(t.text_dim));
+                ui.separator();
+                if ui.button(tl!("Delete take")).on_hover_text(tl!("Forget this take (its file stays in the takes folder)")).clicked() {
+                    cmd(app, "narration.take.remove", json!({"id": line.id, "take": tk.id}));
+                    ui.close();
+                }
+            });
+        }
+    });
+    if let Some(e) = app.narration.record.error.clone().filter(|_| app.narration.view.selected == Some(Source::Line(line.id))) {
+        ui.label(RichText::new(e).size(11.0).color(t.error));
+    }
+    match act {
+        Some(("record", _)) => {
+            if let Err(e) = super::record::start(app, line.id) {
+                app.status(e);
+            }
+        }
+        Some(("use", id)) => {
+            if line.take != id {
+                cmd(app, "narration.take.activate", json!({"id": line.id, "take": id}));
+            }
+            // heard once the new sound is in place
+            app.narration.play_after = Some(line.id);
+        }
+        _ => {}
+    }
 }
 
 /// A line longer than its segment: how much, and the two ways to fit it.
@@ -1037,6 +1176,212 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
                 }
             }
         });
+    });
+}
+
+/// Mix: the microphone, the music ducked under the voice, voice clips evened out, and the loudness target.
+fn mix_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
+    let m = asm.narration.mix.clone();
+    let top = ui.cursor().min;
+    let note = match app.narration.audio.mix_loudness {
+        Some(l) => format!("· {} {} LUFS", tl!("mix at"), super::tracks::lufs_text(l.integrated + app.narration.audio.master_db)),
+        None => String::new(),
+    };
+    section_title(ui, tl!("MIX AND LOUDNESS"), &note, t);
+    if app.narration.view.show.as_deref() == Some("mix") {
+        app.narration.view.show = None;
+        ui.scroll_to_rect(Rect::from_min_size(top, vec2(10.0, 300.0)), Some(egui::Align::TOP));
+    }
+    let set = |app: &mut SplinxApp, p: serde_json::Value| cmd(app, "narration.mix", p);
+    egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::Grid::new("narration-mix").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+            // the microphone
+            ui.label(RichText::new(tl!("Microphone")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let (all, default) = super::record::inputs(app);
+                let shown = app
+                    .narration
+                    .record
+                    .device
+                    .clone()
+                    .or_else(|| default.clone().map(|d| format!("{} ({d})", tl!("Default"))))
+                    .unwrap_or_else(|| tl!("Default").to_string());
+                egui::ComboBox::from_id_salt("narration-input").width(190.0).selected_text(RichText::new(shown).size(11.5)).show_ui(ui, |ui| {
+                    if ui.selectable_label(app.narration.record.device.is_none(), tl!("Default")).clicked() {
+                        app.narration.record.device = None;
+                    }
+                    for name in &all {
+                        if ui.selectable_label(app.narration.record.device.as_deref() == Some(name.as_str()), name).clicked() {
+                            app.narration.record.device = Some(name.clone());
+                        }
+                    }
+                });
+                let mut count = !app.narration.record.no_count_in;
+                if ui.checkbox(&mut count, RichText::new(tl!("Count in")).size(11.5)).on_hover_text(tl!("3, 2, 1 before recording starts")).changed()
+                {
+                    app.narration.record.no_count_in = !count;
+                }
+            });
+            ui.end_row();
+            // ducking
+            ui.label(RichText::new(tl!("Ducking")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut on = m.duck.on;
+                if ui.checkbox(&mut on, RichText::new(tl!("Lower the music under the voice")).size(11.5)).changed() {
+                    set(app, json!({"duck": {"on": on}}));
+                }
+            });
+            ui.end_row();
+            ui.label("");
+            ui.add_enabled_ui(m.duck.on, |ui| {
+                ui.horizontal(|ui| {
+                    let mut d = m.duck.depth;
+                    let r = ui
+                        .add(egui::DragValue::new(&mut d).range(0.0..=30.0).speed(0.2).prefix("−").suffix(" dB").max_decimals(1))
+                        .on_hover_text(tl!("How far the music goes down while the voice speaks"));
+                    if r.drag_stopped() || r.lost_focus() {
+                        set(app, json!({"duck": {"depth": d}}));
+                    }
+                    let mut a = m.duck.attack * 1000.0;
+                    let r = ui
+                        .add(egui::DragValue::new(&mut a).range(0.0..=2000.0).speed(2.0).suffix(" ms").prefix(format!("{} ", tl!("down"))))
+                        .on_hover_text(tl!("Attack: how fast it goes down"));
+                    if r.drag_stopped() || r.lost_focus() {
+                        set(app, json!({"duck": {"attack": a / 1000.0}}));
+                    }
+                    let mut rl = m.duck.release * 1000.0;
+                    let r = ui
+                        .add(egui::DragValue::new(&mut rl).range(0.0..=5000.0).speed(5.0).suffix(" ms").prefix(format!("{} ", tl!("up"))))
+                        .on_hover_text(tl!("Release: how slowly it comes back"));
+                    if r.drag_stopped() || r.lost_focus() {
+                        set(app, json!({"duck": {"release": rl / 1000.0}}));
+                    }
+                    let mut la = m.duck.lookahead * 1000.0;
+                    let r = ui
+                        .add(egui::DragValue::new(&mut la).range(0.0..=1000.0).speed(2.0).suffix(" ms").prefix(format!("{} ", tl!("ahead"))))
+                        .on_hover_text(tl!("Look-ahead: it starts down this long before the voice"));
+                    if r.drag_stopped() || r.lost_focus() {
+                        set(app, json!({"duck": {"lookahead": la / 1000.0}}));
+                    }
+                });
+            });
+            ui.end_row();
+            // the voice evened out
+            ui.label(RichText::new(tl!("Voice")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut on = m.normalize;
+                if ui
+                    .checkbox(&mut on, RichText::new(tl!("Even out every line at")).size(11.5))
+                    .on_hover_text(tl!("Bring each voice clip to the same loudness, so takes and voices match"))
+                    .changed()
+                {
+                    set(app, json!({"normalize": on}));
+                }
+                let mut v = m.speech;
+                let r = ui.add_enabled(m.normalize, egui::DragValue::new(&mut v).range(-40.0..=-6.0).speed(0.1).suffix(" LUFS").max_decimals(1));
+                if r.drag_stopped() || r.lost_focus() {
+                    set(app, json!({"speech": v}));
+                }
+            });
+            ui.end_row();
+            // the loudness target
+            ui.label(RichText::new(tl!("Loudness")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let label = |v: f64| {
+                    splinx_doc::mix::TARGETS
+                        .iter()
+                        .find(|x| (x.0 - v).abs() < 1e-6)
+                        .map_or_else(|| format!("{v:.0} LUFS"), |x| format!("{:.0} LUFS · {}", x.0, x.1))
+                };
+                egui::ComboBox::from_id_salt("narration-target").width(220.0).selected_text(RichText::new(label(m.target)).size(11.5)).show_ui(
+                    ui,
+                    |ui| {
+                        for (v, _) in splinx_doc::mix::TARGETS {
+                            if ui.selectable_label((m.target - v).abs() < 1e-6, label(*v)).clicked() {
+                                set(app, json!({"target": v}));
+                            }
+                        }
+                    },
+                );
+                ui.label(RichText::new(format!("{} {:.0} dBTP", tl!("peaks under"), m.ceiling)).size(11.0).color(t.text_dim))
+                    .on_hover_text(tl!("Exports keep the true peak under this ceiling"));
+            });
+            ui.end_row();
+            ui.label("");
+            ui.horizontal(|ui| match app.narration.audio.mix_loudness {
+                Some(l) => {
+                    let tp = l.true_peak + app.narration.audio.master_db;
+                    ui.label(
+                        RichText::new(format!(
+                            "{} {} LUFS · {} {:.1} dBTP · {} {:+.1} dB",
+                            tl!("Mix"),
+                            super::tracks::lufs_text(l.integrated + app.narration.audio.master_db),
+                            tl!("true peak"),
+                            tp,
+                            tl!("gain"),
+                            app.narration.audio.master_db
+                        ))
+                        .font(theme::mono(10.5))
+                        .color(t.text_dim),
+                    );
+                }
+                None if app.narration.audio.measuring() => {
+                    ui.label(RichText::new(tl!("Measuring the mix…")).size(11.0).color(t.text_dim));
+                }
+                None => {}
+            });
+            ui.end_row();
+        });
+        ui.add_space(4.0);
+        if ui
+            .button(RichText::new(tl!("Export stems…")).size(11.5))
+            .on_hover_text(tl!("Voice, effects, music and the mix as separate WAV files, aligned and of equal length"))
+            .clicked()
+        {
+            let pick = crate::FilePick { name: "stems".into(), ..Default::default() };
+            if let Some(path) = app.services.pick_save.as_mut().and_then(|f| f(&pick)) {
+                if let Err(e) = super::render::write_stems(app, &path) {
+                    app.status(e);
+                } else {
+                    app.status(format!("{} {path}", tl!("Writing stems to")));
+                }
+            }
+        }
+    });
+}
+
+/// Sound effects: the built-in library (placed at the playhead) and the user's own files.
+fn effects_section(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
+    section_title(ui, tl!("SOUND EFFECTS"), tl!("· placed at the playhead on the Sound track"), t);
+    egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut add: Option<String> = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            for (id, label, what) in splinx_audio::sfx::LIBRARY {
+                let r = chip(ui, ("sfx", *id), label, t.track_sound, t)
+                    .on_hover_text(format!("{what} · {:.1} s", splinx_audio::sfx::seconds(id).unwrap_or(0.0)));
+                if r.clicked() {
+                    add = Some(format!("builtin:{id}"));
+                }
+            }
+            if chip(ui, "sfx-file", tl!("Your own file…"), t.text_dim, t).clicked() {
+                let pick = crate::FilePick { filters: vec![("Sound", &["wav", "aif", "aiff", "mp3", "m4a", "flac"])], ..Default::default() };
+                add = app.services.pick_open.as_mut().and_then(|f| f(&pick));
+            }
+        });
+        if let Some(sound) = add {
+            let at = (super::playhead(app) * 1000.0).round() / 1000.0;
+            match super::run(app, "narration.effect.add", json!({"sound": sound, "start": at})) {
+                Ok(v) => {
+                    if let Some(id) = v.get("id").and_then(serde_json::Value::as_u64) {
+                        super::select(app, Some(Source::Effect(id)));
+                    }
+                }
+                Err(e) => app.status(e),
+            }
+        }
     });
 }
 

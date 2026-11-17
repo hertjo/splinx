@@ -17,20 +17,14 @@ use crate::SplinxApp;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod activity;
-pub mod attach;
-pub mod changes;
-pub mod media;
-pub mod plan;
-pub mod meter;
-pub mod point;
-pub mod slash;
-pub mod suggest;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
+pub mod attach;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod brand;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod canvas;
+pub mod changes;
 #[cfg(not(target_arch = "wasm32"))]
 mod demo;
 #[cfg(not(target_arch = "wasm32"))]
@@ -43,8 +37,14 @@ pub mod markdown;
 pub mod math;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod md_view;
+pub mod media;
+pub mod meter;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod palette;
+pub mod plan;
+pub mod point;
+pub mod slash;
+pub mod suggest;
 
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
@@ -256,7 +256,6 @@ impl Default for VoicePrefs {
     }
 }
 
-
 impl AgentPrefs {
     /// How the chosen agent signs in.
     pub fn account(&self) -> Account {
@@ -379,7 +378,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Ok(Value::Null)
         }
         "agent.rewind" | "agent.branch" => {
-            let Some(index) = p.get("index").and_then(Value::as_u64).map(|i| i as usize) else { return Some(Err("index must be an entry index (agent.status)".into())) };
+            let Some(index) = p.get("index").and_then(Value::as_u64).map(|i| i as usize) else {
+                return Some(Err("index must be an entry index (agent.status)".into()));
+            };
             if index >= app.agent.entries.len() {
                 return Some(Err(format!("no entry {index}")));
             }
@@ -423,9 +424,12 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Some(media::place(app, path))?
         }
         "agent.point" => {
-            if let (Some(x0), Some(y0), Some(x1), Some(y1)) =
-                (p.get("x0").and_then(Value::as_f64), p.get("y0").and_then(Value::as_f64), p.get("x1").and_then(Value::as_f64), p.get("y1").and_then(Value::as_f64))
-            {
+            if let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
+                p.get("x0").and_then(Value::as_f64),
+                p.get("y0").and_then(Value::as_f64),
+                p.get("x1").and_then(Value::as_f64),
+                p.get("y1").and_then(Value::as_f64),
+            ) {
                 let r = splinx_geom::Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1));
                 let accent = crate::theme::Tokens::get(&egui::Context::default()).accent;
                 return Some(point::attach(app, r, accent).map(|_| json!({"pointed": app.agent.pointed.len()})));
@@ -1431,5 +1435,4 @@ mod tests {
         assert_eq!(app.agent.chips, vec![canvas::Chip::Selection]);
         assert!(app.run("agent.rewind", json!({"index": 9})).is_err());
     }
-
 }

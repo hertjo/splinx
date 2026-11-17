@@ -74,8 +74,7 @@ pub fn finish(app: &mut SplinxApp) {
 /// Put the documents of turn `id` back as they were before it (`undo`) or as it left them.
 pub fn restore(app: &mut SplinxApp, id: u64, undo: bool) -> Result<Value, String> {
     let cp = app.agent.changes.done.get(&id).cloned().ok_or("those changes are no longer kept")?;
-    let docs: Vec<(u64, Arc<Document>)> =
-        if undo { cp.before.iter().map(|(u, _, d)| (*u, d.clone())).collect() } else { cp.after.clone() };
+    let docs: Vec<(u64, Arc<Document>)> = if undo { cp.before.iter().map(|(u, _, d)| (*u, d.clone())).collect() } else { cp.after.clone() };
     let back = app.session.active_index();
     let mut n = 0;
     for (uid, doc) in docs {
@@ -179,7 +178,12 @@ fn pill(ui: &mut Ui, text: &str, strong: bool) -> egui::Response {
         (false, false) => t.panel,
     };
     ui.painter().rect_filled(r, CornerRadius::same(12), fill);
-    ui.painter().rect_stroke(r, CornerRadius::same(12), Stroke::new(1.0, if strong { t.accent.gamma_multiply(0.5) } else { t.divider }), StrokeKind::Inside);
+    ui.painter().rect_stroke(
+        r,
+        CornerRadius::same(12),
+        Stroke::new(1.0, if strong { t.accent.gamma_multiply(0.5) } else { t.divider }),
+        StrokeKind::Inside,
+    );
     ui.painter().galley(r.center() - g.size() / 2.0, g, Color32::WHITE);
     resp
 }
@@ -221,9 +225,16 @@ pub fn overlay(app: &mut SplinxApp, ctx: &egui::Context) {
         ui.painter().rect_filled(r, CornerRadius::ZERO, Color32::from_rgba_unmultiplied(8, 10, 30, 215));
         let Some((a, b, aspect)) = &cmp.pictures else { return };
         let area = r.shrink2(vec2(r.width() * 0.08, r.height() * 0.13));
-        let size = if area.width() / area.height() > *aspect { vec2(area.height() * aspect, area.height()) } else { vec2(area.width(), area.width() / aspect) };
+        let size = if area.width() / area.height() > *aspect {
+            vec2(area.height() * aspect, area.height())
+        } else {
+            vec2(area.width(), area.width() / aspect)
+        };
         let pic = Rect::from_center_size(area.center() + vec2(0.0, 8.0), size);
-        ui.painter().add(egui::epaint::Shadow { offset: [0, 12], blur: 44, spread: 0, color: Color32::from_black_alpha(130) }.as_shape(pic, CornerRadius::same(12)));
+        ui.painter().add(
+            egui::epaint::Shadow { offset: [0, 12], blur: 44, spread: 0, color: Color32::from_black_alpha(130) }
+                .as_shape(pic, CornerRadius::same(12)),
+        );
         // the slider: drag anywhere on the picture
         let drag = ui.interact(pic, ui.id().with("cmp-drag"), Sense::click_and_drag());
         if let Some(p) = drag.interact_pointer_pos() {
@@ -235,7 +246,9 @@ pub fn overlay(app: &mut SplinxApp, ctx: &egui::Context) {
         let x = pic.left() + pic.width() * cmp.split;
         let left = Rect::from_min_max(pic.min, egui::pos2(x, pic.bottom()));
         let right = Rect::from_min_max(egui::pos2(x, pic.top()), pic.max);
-        let uv = |r: Rect| Rect::from_min_max(egui::pos2((r.left() - pic.left()) / pic.width(), 0.0), egui::pos2((r.right() - pic.left()) / pic.width(), 1.0));
+        let uv = |r: Rect| {
+            Rect::from_min_max(egui::pos2((r.left() - pic.left()) / pic.width(), 0.0), egui::pos2((r.right() - pic.left()) / pic.width(), 1.0))
+        };
         ui.painter().rect_filled(pic, CornerRadius::same(12), Color32::WHITE);
         egui::Image::new((a.id(), left.size())).uv(uv(left)).corner_radius(CornerRadius { nw: 12, sw: 12, ne: 0, se: 0 }).paint_at(ui, left);
         egui::Image::new((b.id(), right.size())).uv(uv(right)).corner_radius(CornerRadius { nw: 0, sw: 0, ne: 12, se: 12 }).paint_at(ui, right);
@@ -262,7 +275,13 @@ pub fn overlay(app: &mut SplinxApp, ctx: &egui::Context) {
         ui.painter().text(egui::pos2(r.center().x, pic.top() - 26.0), egui::Align2::CENTER_CENTER, &title, theme::semibold(15.0), Color32::WHITE);
         if n > 1 {
             let line = egui::pos2(r.center().x, pic.bottom() + 26.0);
-            ui.painter().text(line, egui::Align2::CENTER_CENTER, format!("{} / {n}  ·  ← →", cmp.doc + 1), egui::FontId::proportional(12.5), Color32::from_white_alpha(200));
+            ui.painter().text(
+                line,
+                egui::Align2::CENTER_CENTER,
+                format!("{} / {n}  ·  ← →", cmp.doc + 1),
+                egui::FontId::proportional(12.5),
+                Color32::from_white_alpha(200),
+            );
             if ui.input(|i| i.key_pressed(egui::Key::ArrowRight)) {
                 cmp.doc = (cmp.doc + 1) % n;
                 cmp.pictures = None;
