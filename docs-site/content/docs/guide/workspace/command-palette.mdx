@@ -17,8 +17,8 @@ Open the palette: click the search field <Click><Ui kind="field" icon="search">S
 at the top of the window, press <Kbd>⇧⌘/</Kbd>, or choose <Click><Ui kind="menu">Help</Ui><Ui>Search Commands…</Ui></Click>.
 </Step>
 <Step>
-Type a few letters of what you want: `group`, `outline`, `pen`, `brace`. The list shows the first fourteen
-entries that match, each with its menu path and its shortcut.
+Type a few letters of what you want: `group`, `outline`, `pen`, `brace`. The list shows the fourteen best
+matches, each with its menu path and its shortcut; with nothing typed, the entries you ran last come first.
 </Step>
 <Step>
 Press <Kbd>↩</Kbd> to run the highlighted first entry, or click any entry. <Kbd>Esc</Kbd> closes the palette.
@@ -33,14 +33,26 @@ What an entry does depends on its kind:
 | a tool | Pen Tool | selects the tool |
 | a panel | Panel: Layers | opens the panel |
 | an Insert piece | Insert: Brace (curly bracket span range group) | places it at the centre of the view |
+| a filter plug-in | Object › Plug-ins › Desaturate | runs it, or opens its dialog when it has parameters |
 
 ## Narrowing the search
 
 Every word you type must appear in the entry: in its label (with its menu path), or in the command's id. Several
 words narrow the list, in any order, so `color group` finds Window › Swatches › New Color Group, and
-`object.group` finds the command by its id as the reference documents it. Entries are listed in a fixed order
-(commands, then tools, Insert pieces and panels), not by how well they match: when the first entry is not the one
-you want, add a word. `panel:` before a name finds the panel itself rather than the commands in its menu. The
+`object.group` finds the command by its id as the reference documents it. A query whose words don't all appear
+still finds an entry whose name holds its letters in order, so `lyrs` finds Layers.
+
+The list is ranked by how well the query names an entry's own name (the last part of its label):
+
+1. the name is the query: `layers` puts Panel: Layers first;
+2. the name starts with it;
+3. a word of the name starts with it;
+4. the name contains it;
+5. the query's words appear only in the menu path or the id;
+6. the query's letters appear in order in the name.
+
+Among equally good matches, the entry you ran from the palette more recently comes first, then the shorter label.
+`panel:` before a name finds the panel itself rather than the commands in its menu. The
 shortcuts shown are your own, after any changes in Keyboard Shortcuts.
 
 ## Commands with parameters

@@ -86,7 +86,7 @@ The `ui.*` methods act on the window as a person would, for demonstrations and t
 | `ui.pointer {events}` | mouse events in document or screen coordinates (`down`, `drag`, `up`, `move`, `doubleclick`) |
 | `ui.press`, `ui.move`, `ui.release` | hold a button, move, let go, one frame per move |
 | `ui.click {x, y, button?}` | a click; `button: "right"` opens the canvas's context menu |
-| `ui.key {key, shift?, alt?, cmd?}`, `ui.text {text}` | keyboard input |
+| `ui.key {key, shift?, alt?, cmd?, text?}`, `ui.text {text}` | keyboard input; a character key types its character as a keyboard does (`{"key": "M"}` selects the Rectangle tool on the canvas, or types "m" in a text field); `"text": ""` sends the bare key |
 | `ui.menu.list`, `ui.menu.invoke {command, params}` | the menu tree; run a menu item |
 | `ui.dialog.set {field, value}`, `ui.dialog.confirm`, `ui.dialog.cancel` | fill in and close the open dialog |
 | `ui.screenshot {path?}` | the window as a PNG |

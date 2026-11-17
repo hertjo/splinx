@@ -104,6 +104,8 @@ mod tests_home;
 #[cfg(test)]
 mod tests_labels;
 #[cfg(test)]
+mod tests_menus;
+#[cfg(test)]
 mod tests_nativeoptions;
 #[cfg(test)]
 mod tests_numfields;

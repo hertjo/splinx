@@ -1,4 +1,6 @@
-//! The command palette: fuzzy search over every command, tool and panel.
+//! The command palette: fuzzy search over every command, tool, panel and plug-in filter, ranked by
+//! how well the query names an entry (exact, prefix, a word's prefix, contained, in its menu path,
+//! then letters in order), equal matches by how recently the palette ran them.
 
 use std::sync::Arc;
 
@@ -11,6 +13,10 @@ use crate::{SplinxApp, menus};
 const PANEL: &str = "panel:";
 /// The prefix of an Insert gallery item (`insert:<id>` puts it at the centre of the view).
 const INSERT: &str = "insert:";
+/// The prefix of an object filter plug-in (`plugin:<id>` runs `plugin.dialog {id}`).
+const PLUGIN: &str = "plugin:";
+/// How many entries the palette remembers as run recently.
+pub const RECENT: usize = 20;
 
 /// Every panel the palette opens: the Inspector's tabs, then the other panels (id, English label).
 fn panels() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -39,12 +45,20 @@ pub fn items() -> Vec<(String, String, String)> {
         let shortcut = crate::shortcut_editor::panel_shortcut(id).unwrap_or("").to_string();
         items.push((format!("Panel: {label}"), format!("{PANEL}{id}"), shortcut));
     }
+    // Object › Plug-ins: the installed filters (the entries are rebuilt when plug-ins change).
+    for p in splinx_plugins::registry::list().iter().filter(|p| p.manifest().kind == splinx_plugins::Kind::Filter) {
+        items.push((format!("Object › Plug-ins › {}", p.manifest().name), format!("{PLUGIN}{}", p.id()), String::new()));
+    }
     items
 }
 
 /// A palette label in `lang`: each `›`-separated menu segment and the command label translate on
 /// their own; "Panel: Name" as "Panel" and the panel's name.
 fn shown_label(lang: crate::i18n::Lang, label: &str) -> String {
+    if let Some(name) = label.strip_prefix("Object › Plug-ins › ") {
+        // the plug-in's own name, as it is
+        return format!("{} › {} › {name}", crate::i18n::tr(lang, "Object"), crate::i18n::tr(lang, "Plug-ins"));
+    }
     if label.starts_with("Insert: ") {
         // the item's name, its search words in brackets: shown as they are
         return label.to_string();
@@ -96,33 +110,59 @@ fn entries(ctx: &egui::Context, lang: crate::i18n::Lang) -> Arc<Vec<Entry>> {
 }
 
 /// How well `q` names an entry (lower is better): its own name (the label's last segment, without "Panel: " or
-/// " Tool") equal to the query, starting with it, a word of it starting with it, containing it; else a match only
-/// in the menu path or id.
-fn rank(e: &Entry, q: &str) -> u8 {
+/// " Tool") equal to the query, starting with it, a word of it starting with it, containing it; else every query
+/// word somewhere in the label, path or id; else the query's letters in order in the name (fuzzy). `None`: no
+/// match.
+fn rank(e: &Entry, q: &str) -> Option<u8> {
+    let q = q.trim();
     let last = e.shown.rsplit(" › ").next().unwrap_or(&e.shown).to_lowercase();
     let name = last.trim_start_matches("panel: ").trim_end_matches(" tool").trim_end_matches('…');
-    let q = q.trim();
     if name == q {
-        0
+        Some(0)
     } else if name.starts_with(q) {
-        1
+        Some(1)
     } else if name.split(|c: char| !c.is_alphanumeric()).any(|w| !w.is_empty() && w.starts_with(q)) {
-        2
+        Some(2)
     } else if name.contains(q) {
-        3
+        Some(3)
+    } else if q.split_whitespace().all(|w| e.haystack.contains(w)) {
+        Some(4)
+    } else if fuzzy(name, q) {
+        Some(5)
     } else {
-        4
+        None
     }
 }
 
-/// The entries matching every word of `q`, best first (then shorter labels, then catalogue order), at most 14.
-fn ranked<'a>(entries: &'a [Entry], q: &str) -> Vec<&'a Entry> {
-    let mut m: Vec<&Entry> = entries.iter().filter(|e| q.split_whitespace().all(|w| e.haystack.contains(w))).collect();
-    if !q.trim().is_empty() {
-        m.sort_by_key(|e| (rank(e, q), e.shown.chars().count()));
+/// Whether the letters of `q` (spaces ignored) appear in `name` in order ("lyrs" in "layers").
+fn fuzzy(name: &str, q: &str) -> bool {
+    let mut it = name.chars();
+    q.chars().filter(|c| !c.is_whitespace()).all(|c| it.any(|n| n == c))
+}
+
+/// The entries matching `q`, best first; equal matches: the one the palette ran more recently (`recent`, most
+/// recent first), then the shorter label, then catalogue order. At most 14.
+fn ranked<'a>(entries: &'a [Entry], q: &str, recent: &[String]) -> Vec<&'a Entry> {
+    if q.trim().is_empty() {
+        // Nothing typed: what was run recently, then the catalogue.
+        let mut m: Vec<&Entry> = recent.iter().filter_map(|id| entries.iter().find(|e| e.id == *id)).collect();
+        m.extend(entries.iter().filter(|e| !recent.contains(&e.id)).take(14));
+        m.truncate(14);
+        return m;
     }
-    m.truncate(14);
-    m
+    let age = |e: &Entry| recent.iter().position(|r| *r == e.id).unwrap_or(usize::MAX);
+    let mut m: Vec<(u8, usize, usize, &Entry)> =
+        entries.iter().filter_map(|e| rank(e, q).map(|r| (r, age(e), e.shown.chars().count(), e))).collect();
+    // Stable: equal keys keep the catalogue order.
+    m.sort_by_key(|(r, a, n, _)| (*r, *a, *n));
+    m.into_iter().take(14).map(|(.., e)| e).collect()
+}
+
+/// Remember that the palette ran `id` (most recent first, at most [`RECENT`]).
+fn remember(recent: &mut Vec<String>, id: &str) {
+    recent.retain(|r| r != id);
+    recent.insert(0, id.to_string());
+    recent.truncate(RECENT);
 }
 
 pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
@@ -130,9 +170,7 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
         return;
     }
     let t = Tokens::get(ctx);
-    let q = app.ui.palette_query.to_lowercase();
     let entries = entries(ctx, crate::i18n::current());
-    let matches = ranked(&entries, &q);
     let mut run: Option<String> = None;
     egui::Area::new(egui::Id::new("palette")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 70.0]).show(ctx, |ui| {
         egui::Frame::popup(ui.style())
@@ -158,6 +196,10 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                         .desired_width(544.0),
                 );
                 r.request_focus();
+                // After the field took this frame's typing: Enter typed with the last letters runs
+                // the best match for the whole query, not for what was there before.
+                let q = app.ui.palette_query.to_lowercase();
+                let matches = ranked(&entries, &q, &app.ui.palette_recent);
                 if !matches.is_empty() {
                     ui.add_space(6.0);
                     let (line, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
@@ -192,7 +234,10 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     });
     if let Some(id) = run {
         app.ui.palette_open = false;
-        if let Some(tool) = id.strip_prefix("tool:") {
+        remember(&mut app.ui.palette_recent, &id);
+        if let Some(plugin) = id.strip_prefix(PLUGIN) {
+            menus::invoke(app, "plugin.dialog", json!({ "id": plugin }));
+        } else if let Some(tool) = id.strip_prefix("tool:") {
             app.select_tool(tool);
         } else if let Some(item) = id.strip_prefix(INSERT) {
             crate::panels::insert::insert(app, item);
@@ -213,20 +258,66 @@ mod tests {
     fn the_best_named_entry_comes_first() {
         let ctx = egui::Context::default();
         let entries = entries(&ctx, crate::i18n::Lang::EN);
-        let first = |q: &str| ranked(&entries, q).first().map(|e| e.id.clone()).unwrap_or_default();
+        let first = |q: &str| ranked(&entries, q, &[]).first().map(|e| e.id.clone()).unwrap_or_default();
         assert_eq!(first("layers"), format!("{PANEL}layers"), "the panel, not a command that mentions layers");
         assert_eq!(first("group"), "object.group");
         assert!(first("rectangle").contains("rectangle"), "{}", first("rectangle"));
         // with no query, the catalogue order
-        assert_eq!(ranked(&entries, "").first().map(|e| e.id.clone()), entries.first().map(|e| e.id.clone()));
+        assert_eq!(ranked(&entries, "", &[]).first().map(|e| e.id.clone()), entries.first().map(|e| e.id.clone()));
+    }
+
+    #[test]
+    fn matches_rank_exact_prefix_word_start_then_fuzzy_and_recent_breaks_ties() {
+        let ctx = egui::Context::default();
+        let entries = entries(&ctx, crate::i18n::Lang::EN);
+        let ids = |q: &str, recent: &[String]| ranked(&entries, q, recent).into_iter().map(|e| e.id.clone()).collect::<Vec<_>>();
+        let pos = |v: &[String], id: &str| v.iter().position(|x| x == id).unwrap_or_else(|| panic!("{id} not in {v:?}"));
+        // "layers": the panel named so, before a command whose name only mentions layers.
+        let v = ids("layers", &[]);
+        assert_eq!(v[0], format!("{PANEL}layers"));
+        let same = entries.iter().find(|e| e.shown.ends_with("All on Same Layers")).map(|e| e.id.clone());
+        if let Some(same) = same.filter(|s| v.contains(s)) {
+            assert!(pos(&v, &format!("{PANEL}layers")) < pos(&v, &same));
+        }
+        // Letters in order still find it.
+        assert!(ids("lyrs", &[]).contains(&format!("{PANEL}layers")), "{:?}", ids("lyrs", &[]));
+        assert!(ids("qqqzzz", &[]).is_empty());
+        // Of equal matches, the one run last comes first.
+        let v = ids("group", &[]);
+        let rank_of = |id: &str| rank(entries.iter().find(|e| e.id == id).unwrap(), "group");
+        let i = (0..v.len() - 1).find(|&i| rank_of(&v[i]) == rank_of(&v[i + 1])).expect("two equal matches");
+        let (a, b) = (v[i].clone(), v[i + 1].clone());
+        let w = ids("group", std::slice::from_ref(&b));
+        assert!(pos(&w, &b) < pos(&w, &a), "recent first among equals: {w:?}");
+        // A better match still wins over a recent worse one.
+        assert_eq!(ids("layers", &["object.group".into()])[0], format!("{PANEL}layers"));
+        // Nothing typed: the recent ones first.
+        assert_eq!(ids("", std::slice::from_ref(&b))[0], b);
+        let mut recent = vec![];
+        for id in ["a", "b", "a"] {
+            remember(&mut recent, id);
+        }
+        assert_eq!(recent, ["a", "b"]);
+    }
+
+    #[test]
+    fn plug_in_filters_are_listed() {
+        let p = splinx_plugins::registry::install_bytes(include_bytes!("../../plugins/tests/fixtures/desaturate.wasm")).unwrap();
+        let id = format!("{PLUGIN}{}", p.id());
+        let found = items().into_iter().find(|(_, i, _)| *i == id);
+        let (label, ..) = found.unwrap_or_else(|| panic!("{id} isn't listed"));
+        assert_eq!(label, format!("Object › Plug-ins › {}", p.manifest().name));
+        assert_eq!(shown_label(Lang::EN, &label), label);
     }
 
     #[test]
     fn entries_are_built_once_per_language_and_match_english_shown_text_and_ids() {
         let ctx = egui::Context::default();
         let qps = Lang::from_code("qps").unwrap();
+        let revision = menus::plugin_revision();
         let en = entries(&ctx, Lang::EN);
-        assert!(Arc::ptr_eq(&en, &entries(&ctx, Lang::EN)), "kept while the language stays");
+        // (unless a test running beside this one installed a plug-in meanwhile)
+        assert!(Arc::ptr_eq(&en, &entries(&ctx, Lang::EN)) || menus::plugin_revision() != revision, "kept while the language stays");
         let qps_entries = entries(&ctx, qps);
         assert!(!Arc::ptr_eq(&en, &qps_entries), "rebuilt for another language");
         // Editing a shortcut rebuilds them, so the palette shows the new one.

@@ -9,7 +9,8 @@
 //! - `ui.tool.select {tool}`, `ui.tool.list`
 //! - `ui.pointer {events:[{kind: down|drag|up|move|doubleclick, x, y, space?: "doc"|"screen"}], mods?}`:
 //!   drive the active tool through the same path as the mouse
-//! - `ui.key {key, shift?, alt?, cmd?}` / `ui.text {text}`: synthetic keyboard input
+//! - `ui.key {key, shift?, alt?, cmd?, text?}` / `ui.text {text}`: synthetic keyboard input (a
+//!   character key types its character unless `text` says otherwise)
 //! - `ui.move {x, y}` / `ui.click {x, y, button?, count?, shift?…}` / `ui.drag {x, y, toX, toY, steps?}`:
 //!   real egui pointer input in screen points (reaches every widget: panels, flyouts, dialogs)
 //! - `ui.set {brightness?: system|light|dark, panel?, dockTab?, rulers?, outline?, …}`
@@ -93,6 +94,24 @@ pub fn inspect(app: &SplinxApp, ctx: &egui::Context) -> Value {
         // The equation editor, Equation Settings' progress and typesetting under way.
         "equations": crate::equations::inspect(app),
     })
+}
+
+/// The text a plain keyboard types for `key` with `m` held: a letter (upper case with Shift), a digit
+/// or a punctuation key's own character; nothing for named keys (Enter, arrows) or chords with
+/// Command, Ctrl or Alt (they type no text), nor for Shift with a non-letter (layout dependent).
+fn typed_text(key: egui::Key, m: egui::Modifiers) -> Option<String> {
+    if m.command || m.ctrl || m.alt || m.mac_cmd {
+        return None;
+    }
+    let mut chars = key.symbol_or_name().chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else { return None };
+    if c.is_ascii_alphabetic() {
+        Some(if m.shift { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }.to_string())
+    } else if c.is_ascii_graphic() && !m.shift {
+        Some(c.to_string())
+    } else {
+        None
+    }
 }
 
 fn key_from(name: &str) -> Option<egui::Key> {
@@ -221,9 +240,12 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
                 command: b("cmd"),
             };
             app.synthetic.push(egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m });
-            // Typed text comes with the press, so it shares the key's frame and modifiers.
-            if let Some(t) = s("text") {
-                app.synthetic.push(egui::Event::Text(t.to_string()));
+            // Typed text comes with the press, so it shares the key's frame and modifiers. Without
+            // `text`, a character key types what a keyboard would (`M` → "m", Shift+M → "M"), so
+            // single-key tool shortcuts and text fields see it as they see a real key; `"text": ""`
+            // sends the bare key.
+            if let Some(t) = s("text").map(str::to_string).or_else(|| typed_text(k, m)).filter(|t| !t.is_empty()) {
+                app.synthetic.push(egui::Event::Text(t));
             }
             app.synthetic.push(egui::Event::Key { key: k, physical_key: None, pressed: false, repeat: false, modifiers: m });
             ctx.request_repaint();

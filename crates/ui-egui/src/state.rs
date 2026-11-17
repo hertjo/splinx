@@ -297,6 +297,10 @@ pub struct UiState {
     pub status: String,
     pub palette_open: bool,
     pub palette_query: String,
+    /// What the command palette ran last, most recent first (its ids, at most
+    /// `palette::RECENT`): equally good matches list these first.
+    #[serde(default)]
+    pub palette_recent: Vec<String>,
     /// Screen mode: 0 normal, 1 full screen with menu, 2 full screen, 3 presentation.
     pub screen_mode: u8,
     /// Draw Normal / Behind / Inside.
@@ -474,6 +478,7 @@ impl Default for UiState {
             status: String::new(),
             palette_open: false,
             palette_query: String::new(),
+            palette_recent: Vec::new(),
             screen_mode: 0,
             draw_mode: 0,
             about: false,

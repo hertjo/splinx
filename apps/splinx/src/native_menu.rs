@@ -145,8 +145,9 @@ fn build(app: &SplinxApp, parent: &Submenu, entries: &[Item], items: &mut HashMa
             Item::Header(h) => {
                 let _ = parent.append(&MenuItem::new(t(h), false, None));
             }
-            Item::Todo(label, sc) => {
-                let _ = parent.append(&MenuItem::new(t(label), false, accel(sc)));
+            // Not implemented yet: no command, so no shortcut either.
+            Item::Todo(label) => {
+                let _ = parent.append(&MenuItem::new(t(label), false, None));
             }
             Item::Sub(label, children) => {
                 let sub = Submenu::new(t(label), true);
