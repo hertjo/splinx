@@ -100,7 +100,7 @@ pub fn gap_closers(paths: &[PathData], size: f64) -> Vec<GapCloser> {
             continue;
         }
         // The same gap seen from its other end (two ends facing each other): close it once.
-        if out.iter().any(|c| (c.from - q).hypot() < 1e-2 + d * 1e-3 && (c.to - e).hypot() < 2.0 * tol + 1e-2) {
+        if out.iter().any(|c| (c.from - q).hypot() <= size && (c.to - e).hypot() <= size) {
             continue;
         }
         let dir = (q - e) / d;

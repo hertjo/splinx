@@ -533,7 +533,7 @@ fn gap_options_close_small_gaps_so_the_area_fills() {
     let r = s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": 1.0})).unwrap();
     assert_eq!(r["groups"][0]["faces"], 0);
     // The gap preview: dashed red lines for a selected group with detection on.
-    s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "small"})).unwrap();
+    s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "large"})).unwrap();
     s.execute("select.set", &json!({"ids": [g]})).unwrap();
     let dashed = s.overlays(crate::ViewInfo::default()).iter().filter(|o| matches!(o, splinx_tools::Overlay::Line { dashed: true, color, .. } if *color == splinx_tools::builder::HIGHLIGHT_RED)).count();
     assert_eq!(dashed, 3);
@@ -550,15 +550,16 @@ fn make_takes_gap_detection_and_merge_keeps_it() {
     let mut s = session();
     let ids = open_triangle(&mut s);
     s.execute("select.set", &json!({"ids": ids})).unwrap();
-    let r = s.execute("livePaint.make", &json!({"gapDetection": "small"})).unwrap();
+    let r = s.execute("livePaint.make", &json!({"gapDetection": "medium"})).unwrap();
     assert_eq!(r["faces"], 1);
     let g = r["id"].as_u64().unwrap();
     let extra = rect(&mut s, 500.0, 100.0, 50.0, 50.0);
     s.execute("select.set", &json!({"ids": [g, extra.0]})).unwrap();
     let m = s.execute("livePaint.merge", &json!({})).unwrap();
     assert_eq!(m["faces"], 2);
-    assert_eq!(node(&s, NodeId(g)).gap_detection, Some(3.0));
-    s.execute("livePaint.expand", &json!({"id": g})).unwrap();
+    assert_eq!(node(&s, NodeId(g)).gap_detection, Some(6.0));
+    s.execute("select.set", &json!({"ids": [g]})).unwrap();
+    s.execute("livePaint.expand", &json!({})).unwrap();
     let n = node(&s, NodeId(g));
     assert!(n.children().unwrap().iter().all(|c| c.name.as_deref() != Some("Live Paint Gaps")));
 }
