@@ -392,6 +392,19 @@ fn line_card(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, i: usize, line: &
         super::select(app, Some(Source::Line(line.id)));
         app.narration.view.reveal = false;
     }
+    card.context_menu(|ui| {
+        let can = app.script.ran_text.is_some() && !asm.segments.is_empty();
+        let r = ui.add_enabled(can, egui::Button::new(tl!("Move into the script")));
+        let r = r.on_hover_text(tl!("Write it as a sx.voiceover block around its segment's statement, and take it out of the panel"));
+        let r = r.on_disabled_hover_text(tl!("Run an animation script first: the line goes to one of its segments"));
+        if r.clicked() {
+            match super::script_move(app, &json!({"id": line.id})) {
+                Ok(_) => app.status(tl!("The line is in the script now: run it to hear it")),
+                Err(e) => app.status(e),
+            }
+            ui.close();
+        }
+    });
     if selected && app.narration.view.reveal {
         ui.scroll_to_rect(rect, Some(egui::Align::Center));
         app.narration.view.reveal = false;
@@ -431,6 +444,7 @@ fn chip(ui: &mut Ui, id: impl std::hash::Hash, text: &str, tint: Color32, t: &To
     let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(11.0), tint);
     let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 14.0, 20.0), Sense::click());
     let _ = id;
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
     ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() { t.hover } else { t.input });
     ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, t.input_border), StrokeKind::Inside);
     ui.painter().galley(pos2(r.left() + 7.0, r.center().y - galley.size().y / 2.0), galley, tint);
@@ -693,7 +707,9 @@ fn overflow_row(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, c
     );
 }
 
-/// The script's own voiceovers: read-only, marked as from the script.
+/// The script's `sx.voiceover` lines, synced: their text, voice and rate edited here are written into the script's
+/// call (the Script panel's text; run it to hear the change), with the call's line shown and a clear note when the
+/// script changed since it ran.
 fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
     let script: Vec<&Clip> = asm.clips.iter().filter(|c| c.track == Track::Narration && matches!(c.source, Source::Script(_))).collect();
     if script.is_empty() {
@@ -701,40 +717,133 @@ fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
     }
     ui.add_space(10.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tl!("FROM THE SCRIPT")).font(theme::semibold(10.0)).color(t.text_dim));
-        ui.label(RichText::new(tl!("· read-only; edit the sx.voiceover lines in the Script panel")).size(10.5).color(t.text_disabled));
+        ui.label(RichText::new(tl!("IN THE SCRIPT")).font(theme::semibold(10.0)).color(t.text_dim));
+        ui.label(RichText::new(tl!("· sx.voiceover lines: edits here are written into the script")).size(10.5).color(t.text_disabled));
     });
     ui.add_space(4.0);
     for c in script {
+        let Source::Script(k) = c.source else { continue };
+        let snd = app.script.timeline.sounds.get(k).cloned();
+        let pending = app.narration.pending.get(&k).cloned().unwrap_or_default();
         let selected = app.narration.view.selected == Some(c.source);
-        let scope = ui.scope_builder(egui::UiBuilder::new().id_salt(("narration-script", format!("{:?}", c.source))).sense(Sense::click()), |ui| {
+        let shown_text = pending.get("text").and_then(serde_json::Value::as_str).map(str::to_string).or_else(|| c.text.clone()).unwrap_or_default();
+        let scope = ui.scope_builder(egui::UiBuilder::new().id_salt(("narration-script", k)).sense(Sense::click()), |ui| {
             egui::Frame::NONE
-                .fill(if selected { t.row_selected } else { Color32::TRANSPARENT })
-                .corner_radius(CornerRadius::same(6))
-                .inner_margin(egui::Margin { left: 30, right: 10, top: 5, bottom: 5 })
+                .fill(if selected { t.row_selected } else { t.panel })
+                .stroke(Stroke::new(1.0, if selected { t.track_voice.gamma_multiply(0.7) } else { t.divider }))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(egui::Margin { left: 30, right: 10, top: 8, bottom: 8 })
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        let w = (ui.available_width() - 96.0).max(60.0);
-                        let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-                        ui.scope_builder(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
-                            ui.add(egui::Label::new(RichText::new(c.text.as_deref().unwrap_or(&c.label)).size(12.5).color(t.text)).truncate());
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let on = super::clip_playing(app, c.source);
-                            let tip = if on { tl!("Stop") } else { tl!("Play this line with the animation") };
-                            if play_round(ui, ("script-play", format!("{:?}", c.source)), on, t.track_voice, t).on_hover_text(tip).clicked() {
-                                super::toggle_clip(app, c.source);
+                    let editing = app.narration.script_editing.as_ref().filter(|(i, _)| *i == k).map(|(_, s)| s.clone());
+                    let mut text = editing.clone().unwrap_or_else(|| shown_text.clone());
+                    let r = ui
+                        .horizontal_top(|ui| {
+                            let w = ui.available_width() - 104.0;
+                            let r = ui.add(
+                                egui::TextEdit::multiline(&mut text)
+                                    .id(ui.id().with(("script-text", k)))
+                                    .frame(egui::Frame::NONE)
+                                    .desired_rows(1)
+                                    .desired_width(w.max(80.0))
+                                    .font(FontId::proportional(13.5))
+                                    .text_color(t.text_strong)
+                                    .return_key(egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, egui::Key::Enter)),
+                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                                let on = super::clip_playing(app, c.source);
+                                if play_round(ui, ("script-play", k), on, t.track_voice, t)
+                                    .on_hover_text(if on { tl!("Stop") } else { tl!("Play this line with the animation") })
+                                    .clicked()
+                                {
+                                    super::toggle_clip(app, c.source);
+                                }
+                                ui.label(
+                                    RichText::new(format!("{}\n{:.1} s", clock(c.start), c.end - c.start)).font(theme::mono(10.5)).color(t.text_dim),
+                                );
+                            });
+                            r
+                        })
+                        .inner;
+                    if r.changed() || (r.has_focus() && editing.is_none()) {
+                        app.narration.script_editing = Some((k, text.clone()));
+                    }
+                    let enter = r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+                    if enter {
+                        r.surrender_focus();
+                    }
+                    if (r.lost_focus() || enter)
+                        && app.narration.script_editing.as_ref().is_some_and(|(i, _)| *i == k)
+                        && let Some((_, s)) = app.narration.script_editing.take()
+                    {
+                        let s = s.trim().to_string();
+                        if !s.is_empty() && s != shown_text {
+                            script_write(app, k, json!({"text": s}));
+                        }
+                    }
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 5.0;
+                        let voice = pending
+                            .get("voice")
+                            .map(|v| v.as_str().map(str::to_string))
+                            .unwrap_or_else(|| snd.as_ref().and_then(|s| s.voice.clone()));
+                        let def = format!("{} ({})", tl!("Narrator"), asm.narration.voice.as_deref().unwrap_or("af_heart"));
+                        if let Some(v) = voice_menu(app, ui, ("script-voice", k), voice.as_deref(), &def, 132.0) {
+                            script_write(app, k, json!({"voice": v}));
+                        }
+                        let rate = pending.get("rate").map(serde_json::Value::as_f64).unwrap_or_else(|| snd.as_ref().and_then(|s| s.rate));
+                        let rr = chip(
+                            ui,
+                            ("script-rate", k),
+                            &rate.map_or_else(|| tl!("rate").to_string(), |r| format!("{r:.0} wpm")),
+                            if rate.is_some() { t.text } else { t.text_dim },
+                            t,
+                        )
+                        .on_hover_text(tl!("Speaking rate (words a minute), written into the call"));
+                        egui::Popup::menu(&rr).show(|ui| {
+                            let mut v = rate.unwrap_or(165.0);
+                            ui.horizontal(|ui| {
+                                ui.label(tl!("Rate"));
+                                let r = ui.add(egui::DragValue::new(&mut v).range(80.0..=300.0).speed(1.0).suffix(" wpm"));
+                                if r.drag_stopped() || r.lost_focus() {
+                                    script_write(app, k, json!({"rate": v.round()}));
+                                }
+                            });
+                            if ui.button(tl!("No rate (the narrator's)")).clicked() {
+                                script_write(app, k, json!({"rate": null}));
+                                ui.close();
                             }
-                            ui.label(RichText::new(clock(c.start)).font(theme::mono(10.5)).color(t.text_dim));
                         });
+                        if let Some(line) = snd.as_ref().and_then(|s| s.line) {
+                            let lr = chip(ui, ("script-line", k), &format!("{} {line}", tl!("script line")), t.accent, t)
+                                .on_hover_text(tl!("Show the call in the Script panel"));
+                            if lr.clicked() {
+                                app.script.goto = Some((line as usize, false));
+                                let _ = app.run("window.panel", json!({"panel": "script"}));
+                            }
+                        }
+                        if !pending.is_empty() {
+                            ui.label(RichText::new(tl!("written into the script · run it to hear")).size(11.0).color(t.warning));
+                            if ui.small_button(tl!("Run")).clicked() {
+                                let _ = app.run("script.run", json!({}));
+                            }
+                        }
                     });
+                    if let Some(e) = app.narration.script_error.as_ref().filter(|(i, _)| *i == k).map(|(_, e)| e.clone()) {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(e).size(11.0).color(t.error));
+                            if ui.small_button(tl!("Run the script")).clicked() {
+                                app.narration.script_error = None;
+                                let _ = app.run("script.run", json!({}));
+                            }
+                        });
+                    }
                 })
         });
         let rect = scope.inner.response.rect;
-        crate::icons::paint(ui, "lock", Rect::from_center_size(pos2(rect.left() + 15.0, rect.center().y), vec2(10.0, 10.0)), t.text_disabled);
-        let resp = scope.response;
-        if resp.on_hover_text(tl!("From the script: sx.voiceover (edit it in the Script panel)")).clicked() {
+        crate::icons::paint(ui, "dt-type", Rect::from_center_size(pos2(rect.left() + 15.0, rect.top() + 17.0), vec2(11.0, 11.0)), t.text_dim);
+        if scope.response.clicked() {
             super::select(app, Some(c.source));
             app.narration.view.reveal = false;
         }
@@ -742,6 +851,16 @@ fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
             ui.scroll_to_rect(rect, Some(egui::Align::Center));
             app.narration.view.reveal = false;
         }
+        ui.add_space(6.0);
+    }
+}
+
+/// Write a script line's field into the script; a conflict shows on its card.
+fn script_write(app: &mut SplinxApp, k: usize, mut p: serde_json::Value) {
+    p["script"] = json!(k + 1);
+    match super::script_edit(app, &p) {
+        Ok(_) => app.narration.script_error = None,
+        Err(e) => app.narration.script_error = Some((k, e)),
     }
 }
 

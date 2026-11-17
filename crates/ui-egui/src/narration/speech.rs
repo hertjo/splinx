@@ -111,7 +111,7 @@ for raw in sys.stdin:
         if job.get("align"):
             path = job["align"]
             ws = job["text"].split()
-            times = speech.align(path, ws) or []
+            times = speech.align(path, ws, job.get("start"), job.get("end")) or []
             words = [{"text": w, "start": a, "end": b} for w, (a, b) in zip(ws, times)]
         else:
             path = speech.speak(job["text"], job.get("voice") or None, job.get("rate"), lexicon=job.get("lexicon"))
@@ -130,25 +130,47 @@ pub struct Job {
     pub rate: Option<f64>,
     /// The pronunciations in force (a JSON list; null: the Python's own `$SPLINX_LEXICON`).
     pub lexicon: Value,
-    /// A recording to find the words of `text` in (no sound made).
+    /// A recording to find the words of `text` in (no sound made), and the part of it to look in.
     pub align: Option<String>,
+    pub range: Option<(f64, f64)>,
 }
 
 impl Job {
     /// A line to speak.
     pub fn speak(key: String, text: String, voice: Option<String>, rate: Option<f64>, lexicon: Value) -> Job {
-        Job { key, text, voice, rate, lexicon, align: None }
+        Job { key, text, voice, rate, lexicon, align: None, range: None }
     }
 
     /// Find the words of `text` in the recording at `path`.
     pub fn align(path: &str, text: &str) -> Job {
-        Job { key: align_key(path, text), text: text.to_string(), voice: None, rate: None, lexicon: Value::Null, align: Some(path.to_string()) }
+        Job::align_in(path, text, None)
+    }
+
+    /// Find the words of `text` in `range` (seconds) of the recording only: a take's speech after trimming.
+    pub fn align_in(path: &str, text: &str, range: Option<(f64, f64)>) -> Job {
+        Job {
+            key: align_key_in(path, text, range),
+            text: text.to_string(),
+            voice: None,
+            rate: None,
+            lexicon: Value::Null,
+            align: Some(path.to_string()),
+            range,
+        }
     }
 }
 
 /// The key of a recording's word timing.
 pub fn align_key(path: &str, text: &str) -> String {
-    format!("align|{path}|{text}")
+    align_key_in(path, text, None)
+}
+
+/// The key of a recording's word timing within `range`.
+pub fn align_key_in(path: &str, text: &str, range: Option<(f64, f64)>) -> String {
+    match range {
+        Some((a, b)) => format!("align|{path}|{a:.3}-{b:.3}|{text}"),
+        None => format!("align|{path}|{text}"),
+    }
 }
 
 /// When each written word of a sound is spoken (seconds into its file) and, for a respelled word, what was said.
@@ -389,7 +411,7 @@ fn worker(rx: Receiver<(PythonCommand, Vec<Job>)>, tx: Sender<Answer>) {
             let mut body = String::new();
             for j in &jobs {
                 body.push_str(
-                    &json!({"key": j.key, "text": j.text, "voice": j.voice, "rate": j.rate, "lexicon": j.lexicon, "align": j.align}).to_string(),
+                    &json!({"key": j.key, "text": j.text, "voice": j.voice, "rate": j.rate, "lexicon": j.lexicon, "align": j.align, "start": j.range.map(|r| r.0), "end": j.range.map(|r| r.1)}).to_string(),
                 );
                 body.push('\n');
             }

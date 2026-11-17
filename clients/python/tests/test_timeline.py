@@ -191,7 +191,10 @@ def test_a_sequence_previews_with_its_segments(live):
     a = sx.Anim("seq", 200, 60, q, fps=4)
     assert a.preview() == 6
     assert app.begun["loop"] is False and app.begun["duration"] == 1.5
-    assert app.begun["segments"] == [{"label": "morph", "start": 0, "end": 1}, {"label": "wait", "start": 1, "end": 1.5}]
+    # each with the line of the script that made it (the app's Narration panel inserts voiceovers there)
+    assert [{k: v for k, v in s.items() if k != "line"} for s in app.begun["segments"]] == [
+        {"label": "morph", "start": 0, "end": 1}, {"label": "wait", "start": 1, "end": 1.5}]
+    assert all(isinstance(s.get("line"), int) for s in app.begun["segments"])
     kinds = [sorted({k for k, _ in app.frames[i]}) for i in (1, 3, 6)]
     assert kinds[0] == ["Equation", "Rectangle"], "static labels stay live equations"
     assert kinds[1] == ["Path", "Rectangle"], "morphing glyphs are paths while they move"

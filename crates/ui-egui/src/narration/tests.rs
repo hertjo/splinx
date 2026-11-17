@@ -384,7 +384,7 @@ fn a_line_longer_than_its_segment_shows_the_overflow_and_its_fixes() {
 }
 
 #[test]
-fn script_voiceovers_show_read_only_in_the_panel() {
+fn script_voiceovers_show_in_the_panel_as_synced_lines() {
     let s = Sounds::new();
     let vo = s.speech("vo.wav", 0.9, 4);
     let sounds = json!([{"path": vo, "start": 0.2, "end": 1.1, "volume": 1.0, "offset": 0.0, "text": "Every one of these points is a nucleus.", "kind": "voice"}]);
@@ -394,8 +394,9 @@ fn script_voiceovers_show_read_only_in_the_panel() {
     assert_eq!(st["clips"][0]["fromScript"], true);
     assert_eq!(st["captions"][0]["text"], "Every one of these points is a nucleus.");
     let harness = harness(app, 520.0, 600.0, panel::show);
-    harness.get_by_label("FROM THE SCRIPT");
-    harness.get_by_label("Every one of these points is a nucleus.");
+    harness.get_by_label("IN THE SCRIPT");
+    // its text in an editable field (edits are written into the script's call)
+    assert!(harness.query_all_by_value("Every one of these points is a nucleus.").next().is_some());
     assert_eq!(harness.state().narration.asm.clips[0].status, Status::Made);
 }
 
@@ -1039,4 +1040,57 @@ fn chapters_come_from_the_scenes_until_named_and_show_on_the_ruler() {
         h.get_by_label("Chapter End");
         h.get_by_label("Chapter Start");
     });
+}
+
+#[test]
+fn script_voiceovers_are_edited_from_the_panel_into_their_call() {
+    let s = Sounds::new();
+    let vo = s.speech("vo.wav", 1.0, 2);
+    let src = "from splinx import draw as sx\n\nsx.play(a, label=\"intro\")\nwith sx.voiceover(text=\"A first line.\", rate=180) as d:\n    sx.wait(d)\nsx.play(b, label=\"spread\")\n";
+    let sounds = json!([{"path": vo, "start": 0.2, "end": 1.2, "volume": 1.0, "offset": 0.0, "kind": "voice", "text": "A first line.", "line": 4, "rate": 180}]);
+    let segments = json!([{"label": "intro", "start": 0.0, "end": 1.0, "line": 3}, {"label": "spread", "start": 1.0, "end": 2.0, "line": 6}, {"label": "end", "start": 2.0, "end": 3.0}]);
+    let mut app = app_with(90, 30.0, segments, sounds);
+    app.ui.script.text = src.to_string();
+    app.script.ran_text = Some(src.to_string());
+    settle(&mut app);
+    // the text and the voice, written into that call only
+    let r = app.run("narration.script.edit", json!({"script": 1, "text": "A better first line.", "voice": "af_sky"})).unwrap();
+    assert_eq!(r["line"], 4);
+    assert_eq!(app.ui.script.text, src.replace("text=\"A first line.\", rate=180)", "text=\"A better first line.\", rate=180, voice=\"af_sky\")"));
+    assert!(app.ui.script.dirty);
+    // a second edit to the same call still lands
+    app.run("narration.script.edit", json!({"script": 1, "rate": 165})).unwrap();
+    assert!(app.ui.script.text.contains("rate=165, voice=\"af_sky\")"));
+    // the script edited there by hand since: refused, nothing written
+    app.ui.script.text = app.ui.script.text.replace("A better first line.", "Typed in the editor.");
+    let before = app.ui.script.text.clone();
+    assert!(app.run("narration.script.edit", json!({"script": 1, "text": "From the panel."})).unwrap_err().contains("changed"));
+    assert_eq!(app.ui.script.text, before);
+    // the panel shows the line as synced, with its call's line
+    select(&mut app, Some(Source::Script(0)));
+    let mut h = harness(app, 520.0, 700.0, panel::show);
+    h.run_steps(2);
+    h.get_by_label("script line 4");
+}
+
+#[test]
+fn a_panel_line_moves_into_the_script_at_its_segment() {
+    let src = "from splinx import draw as sx\n\nsx.play(a, label=\"intro\")\nsx.play(b, label=\"spread\")\n";
+    let segments = json!([{"label": "intro", "start": 0.0, "end": 1.0, "line": 3}, {"label": "spread", "start": 1.0, "end": 2.0, "line": 4}, {"label": "end", "start": 2.0, "end": 3.0}]);
+    let mut app = app_with(90, 30.0, segments, json!([]));
+    app.ui.script.text = src.to_string();
+    app.script.ran_text = Some(src.to_string());
+    let id = app.run("narration.add", json!({"text": "Now it spreads.", "voice": "af_sky", "pin": {"segment": "spread"}})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    tick(&mut app);
+    app.run("narration.script.move", json!({"id": id})).unwrap();
+    assert_eq!(
+        app.ui.script.text,
+        "from splinx import draw as sx\n\nsx.play(a, label=\"intro\")\nwith sx.voiceover(text=\"Now it spreads.\", voice=\"af_sky\"):\n    sx.play(b, label=\"spread\")\n"
+    );
+    tick(&mut app);
+    assert!(app.narration.asm.narration.line(id).is_none(), "out of the panel");
+    // further edits wait for a run (the run's lines no longer match the text)
+    assert!(app.script.ran_text.is_none());
 }

@@ -1014,11 +1014,13 @@ class Anim:
         params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
         if isinstance(self.scene, transitions.Sequence):
             # the sequence's plays and waits, for the timeline to show as labelled spans
-            params["segments"] = self.scene.segments
+            params["segments"] = [{**seg, **({"line": ln} if ln else {})}
+                                  for seg, ln in zip(self.scene.segments, self.scene.segment_lines())]
         try:
             # its narration, sounds and music, for the app to play with the frames and show as tracks
             from . import speech
-            sounds = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
+            sounds = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind", "line", "voice", "rate")
+                          if k in c},
                        "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
                       for c in self.sounds]
             if sounds:  # a silent animation sends none

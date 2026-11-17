@@ -21,6 +21,7 @@ pub mod panel;
 pub mod record;
 pub mod render;
 pub mod speech;
+pub mod sync;
 pub mod tracks;
 
 #[cfg(test)]
@@ -126,6 +127,14 @@ pub struct Runtime {
     /// The panel's edit buffers: (line, text being typed), the new line being typed.
     pub editing: Option<(u64, String)>,
     pub draft: String,
+    /// Edits written into the script's voiceovers since the last run (shown on their lines until it runs again).
+    pub pending: Pending,
+    /// Why writing a script line failed: (its index, the reason).
+    pub script_error: Option<(usize, String)>,
+    /// The run the pending edits belong to.
+    pub pending_run: u64,
+    /// A script line's text being edited in the panel: (its index, the text).
+    pub script_editing: Option<(usize, String)>,
     /// The ruler's "add a chapter" menu, open at this output second.
     pub chapter_menu: Option<f64>,
     /// A line to play once its sound is ready (a take chosen to compare).
@@ -190,6 +199,16 @@ pub fn resolve(app: &SplinxApp, file: &str) -> String {
     }
 }
 
+/// Where a line's take is aligned: within its speech once trimming has found it (none inside: the whole file;
+/// `None`: not known yet, its cleaned sound still loading).
+fn align_range(app: &SplinxApp, l: &splinx_doc::narration::Line, path: &str) -> Option<Option<(f64, f64)>> {
+    let Some(c) = l.active_take().map(|t| t.clean).filter(|c| c.trim) else { return Some(None) };
+    match app.narration.audio.loads.get(&audio::Key::cleaned(path, app.narration.audio.rate(), 1.0, Some(&c))) {
+        Some(audio::Load::Ready(x)) => Some(Some((x.trimmed, x.trimmed + x.seconds))),
+        _ => None,
+    }
+}
+
 /// The made line's sound, its state, its length (seconds) for the layout, its words' timing and its trim.
 fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line, tag: &str) -> assemble::LineState {
     let key = line_key(n, l, tag);
@@ -197,7 +216,7 @@ fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line, t
     let (st, path, words) = match l.sound_file() {
         Some(f) => {
             let f = resolve(app, f);
-            let w = app.narration.speech.words.get(&speech::align_key(&f, l.text.trim())).cloned();
+            let w = align_range(app, l, &f).and_then(|r| app.narration.speech.words.get(&speech::align_key_in(&f, l.text.trim(), r)).cloned());
             (Status::Made, Some(f), w)
         }
         None => {
@@ -228,17 +247,21 @@ fn make_missing(app: &mut SplinxApp, force: bool, only: Option<&[u64]>) -> usize
         .iter()
         .filter(|l| only.is_none_or(|o| o.contains(&l.id)))
         .filter(|l| !l.text.trim().is_empty())
-        .map(|l| match l.sound_file() {
-            Some(f) => speech::Job::align(&resolve(app, f), l.text.trim()),
+        .filter_map(|l| match l.sound_file() {
+            Some(f) => {
+                let f = resolve(app, f);
+                // a trimmed take: once its speech is found, aligned within it
+                align_range(app, l, &f).map(|r| speech::Job::align_in(&f, l.text.trim(), r))
+            }
             None => {
                 let voice = n.voice_of(l);
-                speech::Job::speak(
+                Some(speech::Job::speak(
                     line_key(&n, l, &tag),
                     l.text.trim().to_string(),
                     (!voice.is_empty()).then(|| voice.to_string()),
                     n.rate_of(l),
                     lex.clone(),
-                )
+                ))
             }
         })
         .collect();
@@ -264,6 +287,11 @@ pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
 /// Per frame: take made sounds and decoded audio, make what is missing, assemble the timeline, feed the mixer.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     record::poll(app, ctx);
+    // a new run: what was written into the script is what it runs now
+    if app.narration.pending_run != app.script.runs {
+        app.narration.pending_run = app.script.runs;
+        app.narration.pending.clear();
+    }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(rx) = &app.narration.stems
         && let Ok(r) = rx.try_recv()
@@ -667,6 +695,68 @@ fn caption_export(app: &SplinxApp, p: &Value) -> Result<Value, String> {
     }
 }
 
+/// The panel's edits written into the script, not heard yet: (script sound index) → the fields written.
+pub type Pending = std::collections::HashMap<usize, serde_json::Map<String, Value>>;
+
+/// `narration.script.edit`: change a script voiceover's text, voice or rate in the Script panel's source (at the
+/// call the last run recorded), refusing when the script changed there since it ran.
+pub fn script_edit(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let n = p.get("script").and_then(Value::as_u64).filter(|n| *n >= 1).ok_or("script: a script line's number (narration.status)")? as usize;
+    let snd = app.script.timeline.sounds.get(n - 1).ok_or("no such script line")?;
+    let line = snd.line.ok_or("the run didn't record where this voiceover is in the script (run it again)")? as usize;
+    let ran = app.script.ran_text.clone().ok_or("run the script first: the panel edits the calls of the last run")?;
+    let (mut cur, mut was) = (app.ui.script.text.clone(), ran);
+    let mut fields = serde_json::Map::new();
+    for f in ["text", "voice", "rate"] {
+        if let Some(v) = p.get(f) {
+            cur = sync::write_back(&cur, &was, line, f, v)?;
+            was = sync::write_back(&was, &was, line, f, v)?;
+            fields.insert(f.to_string(), v.clone());
+        }
+    }
+    if fields.is_empty() {
+        return Err("give text, voice or rate".into());
+    }
+    app.ui.script.text = cur;
+    app.ui.script.dirty = true;
+    app.script.edited_at = Some(crate::now_ms());
+    app.script.ran_text = Some(was);
+    app.narration.pending.entry(n - 1).or_default().extend(fields.clone());
+    Ok(
+        json!({"written": true, "line": line, "fields": fields, "note": "the Script panel's text was edited at that call: run the script to hear the change"}),
+    )
+}
+
+/// `narration.script.move`: a panel line becomes a voiceover in the script, around the statement of the segment it
+/// is pinned to (or the one it starts in), and leaves the panel.
+pub fn script_move(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let id = p.get("id").and_then(Value::as_u64).ok_or("id: a panel line")?;
+    let asm = app.narration.asm.clone();
+    let line = asm.narration.line(id).ok_or("no such line")?.clone();
+    let c = asm.clip(Source::Line(id)).ok_or("the line isn't placed yet")?;
+    let seg = match c.pin {
+        Some((splinx_doc::narration::PinKind::Segment, i)) => Some(i),
+        _ => asm.segments_out.iter().position(|s| s.start <= c.start + 1e-6 && c.start < s.end),
+    }
+    .ok_or("no segment of the animation to put it at")?;
+    let at =
+        app.script.timeline.segments.get(seg).and_then(|s| s.line).ok_or("the run didn't record that segment's line in the script (run it again)")?
+            as usize;
+    if app.script.ran_text.as_deref() != Some(app.ui.script.text.as_str()) {
+        return Err("the script changed since it ran: run it again, then move the line".into());
+    }
+    let word = line.pin.as_ref().and_then(|p| p.word.as_ref()).filter(|w| !w.lost).map(|w| w.text.clone());
+    let voice = line.voice.clone();
+    let out = sync::insert_voiceover(&app.ui.script.text, at, &line.text, voice.as_deref(), line.rate, word.as_deref())?;
+    app.ui.script.text = out;
+    app.ui.script.dirty = true;
+    app.script.edited_at = Some(crate::now_ms());
+    // the lines of the run no longer match the text: further edits wait for the next run
+    app.script.ran_text = None;
+    run(app, "narration.remove", json!({"ids": [id]}))?;
+    Ok(json!({"moved": true, "line": at, "note": "a voiceover block was written into the Script panel at that segment: run the script to hear it"}))
+}
+
 pub(crate) fn source_json(s: Source) -> Value {
     match s {
         Source::Line(id) => json!({"line": id}),
@@ -826,6 +916,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "narration.record.stop" => record::stop(app, p.get("keep").and_then(Value::as_bool).unwrap_or(true)),
         "narration.record.status" => Ok(record::status(app)),
         "narration.loudness" => render::loudness(app, p),
+        "narration.script.edit" => script_edit(app, p),
+        "narration.script.move" => script_move(app, p),
         "narration.chapters" => {
             let asm = &app.narration.asm;
             let named = !asm.narration.chapters.is_empty();

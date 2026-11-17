@@ -79,7 +79,7 @@ USAGE:
   splinx-cli commands
       Print the command catalogue as JSON.
 
-  splinx-cli align FILE --text TEXT [--reference REF]
+  splinx-cli align FILE --text TEXT [--reference REF] [--start S] [--end S]
       Forced alignment: when each word of TEXT is spoken in the sound FILE (WAV or AIFF; other formats
       through ffmpeg). With --reference, REF is the same text read by the neural voice, with its word
       times in REF.words.json: the recording is matched to it by dynamic time warping (far more exact).
@@ -185,6 +185,8 @@ fn align(args: &[String]) -> Result<(), String> {
     let mut text = None;
     // a reading of the same text with known word times (FILE.words.json next to it)
     let mut reference: Option<String> = None;
+    // only this part of the file (seconds): a take's speech after trimming; times stay the file's
+    let (mut from, mut to): (Option<f64>, Option<f64>) = (None, None);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -196,6 +198,15 @@ fn align(args: &[String]) -> Result<(), String> {
                 reference = args.get(i + 1).cloned();
                 i += 2;
             }
+            "--start" | "--end" => {
+                let v = args.get(i + 1).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0);
+                if args[i] == "--start" {
+                    from = v;
+                } else {
+                    to = v;
+                }
+                i += 2;
+            }
             f => {
                 file = Some(f.to_string());
                 i += 1;
@@ -204,7 +215,16 @@ fn align(args: &[String]) -> Result<(), String> {
     }
     let (file, text) = (file.ok_or("usage: splinx-cli align FILE --text TEXT")?, text.ok_or("usage: splinx-cli align FILE --text TEXT")?);
     let ffmpeg = splinx_engine::search_path::find_tool("ffmpeg").ok();
-    let audio = splinx_audio::decode::decode_file(std::path::Path::new(&file), ffmpeg.as_deref())?;
+    let mut audio = splinx_audio::decode::decode_file(std::path::Path::new(&file), ffmpeg.as_deref())?;
+    let offset = from.unwrap_or(0.0);
+    if from.is_some() || to.is_some() {
+        let r = f64::from(audio.rate);
+        let a = ((offset * r) as usize).min(audio.frames());
+        let b = to.map_or(audio.frames(), |t| ((t * r) as usize).clamp(a, audio.frames()));
+        for c in &mut audio.channels {
+            *c = c[a..b].to_vec();
+        }
+    }
     let words: Vec<&str> = text.split_whitespace().collect();
     let reference_words = reference.as_ref().and_then(|r| {
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(format!("{r}.words.json")).ok()?).ok()?;
@@ -225,7 +245,7 @@ fn align(args: &[String]) -> Result<(), String> {
     let out: Vec<serde_json::Value> = words
         .iter()
         .zip(&spans)
-        .map(|(w, s)| serde_json::json!({"text": w, "start": (s.start * 1000.0).round() / 1000.0, "end": (s.end * 1000.0).round() / 1000.0}))
+        .map(|(w, s)| serde_json::json!({"text": w, "start": ((s.start + offset) * 1000.0).round() / 1000.0, "end": ((s.end + offset) * 1000.0).round() / 1000.0}))
         .collect();
     out!("{}", serde_json::json!({"words": out, "method": method}));
     Ok(())

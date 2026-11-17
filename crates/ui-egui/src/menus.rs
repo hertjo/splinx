@@ -793,6 +793,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{folder} write voice.wav, effects.wav, music.wav and mix.wav (48 kHz 32-bit float stereo, aligned, equal length; the stems add up to the mix before its true-peak limiter) in the background → {files, writing}",
     ),
     (
+        "narration.script.edit",
+        "Edit Script Voiceover",
+        "",
+        "{script: n (1-based, narration.status), text?, voice?: name | null, rate?: words a minute | null} change a sx.voiceover line of the script from the panel: the call the last run recorded is edited in the Script panel's text (only that argument; quotes and layout kept); refused when the script changed there since it ran → {written, line, fields}; run the script to hear it",
+    ),
+    (
+        "narration.script.move",
+        "Move Line into Script",
+        "",
+        "{id: a panel line} write the line into the script as a `with sx.voiceover(text=…):` block around the statement of the segment it is pinned to (with sx.at_word when anchored on a word) and remove it from the panel → {moved, line}; run the script to hear it",
+    ),
+    (
         "narration.chapters",
         "Chapters",
         "",
