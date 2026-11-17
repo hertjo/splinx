@@ -412,6 +412,713 @@
    "changed": 1
   }
  },
+ "bib.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    "song2021"
+   ]
+  }
+ },
+ "bib.addDoi": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "entry": {
+    "DOI": "10.1038/nature14539",
+    "author": [
+     {
+      "family": "LeCun",
+      "given": "Yann"
+     },
+     {
+      "family": "Bengio",
+      "given": "Yoshua"
+     },
+     {
+      "family": "Hinton",
+      "given": "Geoffrey"
+     }
+    ],
+    "container-title": "Nature",
+    "id": "lecun2015",
+    "issued": {
+     "date-parts": [
+      [
+       2015
+      ]
+     ]
+    },
+    "page": "436-444",
+    "title": "Deep learning",
+    "type": "article-journal",
+    "volume": "521"
+   },
+   "key": "lecun2015"
+  }
+ },
+ "bib.export": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "text": "[\n  {\n    \"id\": \"watson2023\",\n    \"type\": \"article-journal\",\n    \"title\": \"De novo design of protein structure and function with <span class=\\\"nocase\\\">RFdiffusion</span>\",\n    \"container-title\": \"Nature\",\n    \"volume\": \"620\",\n    \"page\": \"1089-1100\",\n    \"DOI\": \"10.1038/s41586-023-06415-8\",\n    \"author\": [\n      {\n        \"family\": \"Watson\",\n        \"given\": \"Joseph L.\"\n      },\n      {\n        \"family\": \"Juergens\",\n        \"given\": \"David\"\n      },\n      {\n        \"family\": \"Baker\",\n        \"given\": \"David\"\n      }\n    ],\n    \"issued\": {\n      \"date-parts\": [\n        [\n          2023\n        ]\n      ]\n    }\n  },\n  {\n    \"id\": \"jumper2021\",\n    \"type\": \"article-journal\",\n    \"title\": \"Highly accurate protein structure prediction with <span class=\\\"nocase\\\">AlphaFold</span>\",\n    \"container-title\": \"Nature\",\n    \"volume\": \"596\",\n    \"page\": \"583-589\",\n    \"DOI\": \"10.1038/s41586-021-03819-2\",\n    \"author\": [\n      {\n        \"family\": \"Jumper\",\n        \"given\": \"John\"\n      },\n      {\n        \"family\": \"Evans\",\n        \"given\": \"Richard\"\n      },\n      {\n        \"family\": \"Hassabis\",\n        \"given\": \"Demis\"\n      }\n    ],\n    \"issued\": {\n      \"date-parts\": [\n        [\n          2021\n        ]\n      ]\n    }\n  },\n  {\n    \"id\": \"ho2020\",\n    \"type\": \"article\",\n    \"title\": \"Denoising Diffusion Probabilistic Models\",\n    \"publisher\": \"arXiv\",\n    \"number\": \"arXiv:2006.11239\",\n    \"DOI\": \"10.48550/arXiv.2006.11239\",\n    \"author\": [\n      {\n        \"family\": \"Ho\",\n        \"given\": \"Jonathan\"\n      },\n      {\n        \"family\": \"Jain\",\n        \"given\": \"Ajay\"\n      },\n      {\n        \"family\": \"Abbeel\",\n        \"given\": \"Pieter\"\n      }\n    ],\n    \"issued\": {\n      \"date-parts\": [\n        [\n          2020\n        ]\n      ]\n    }\n  }\n]"
+  }
+ },
+ "bib.format": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "citations": [
+    {
+     "superscript": false,
+     "text": "[1]"
+    },
+    {
+     "superscript": false,
+     "text": "[1], [2], [3]"
+    }
+   ],
+   "hanging": false,
+   "missing": [],
+   "references": [
+    {
+     "key": "jumper2021",
+     "label": "[1]",
+     "labelRuns": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "[1]"
+      }
+     ],
+     "runs": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "J. Jumper, R. Evans, and D. Hassabis, “Highly accurate protein structure prediction with AlphaFold,” "
+      },
+      {
+       "bold": false,
+       "italic": true,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "Nature"
+      },
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": ", vol. 596, pp. 583–589, 2021, doi: 10.1038/s41586-021-03819-2."
+      }
+     ],
+     "text": "J. Jumper, R. Evans, and D. Hassabis, “Highly accurate protein structure prediction with AlphaFold,” Nature, vol. 596, pp. 583–589, 2021, doi: 10.1038/s41586-021-03819-2."
+    },
+    {
+     "key": "watson2023",
+     "label": "[2]",
+     "labelRuns": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "[2]"
+      }
+     ],
+     "runs": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "J. L. Watson, D. Juergens, and D. Baker, “De novo design of protein structure and function with RFdiffusion,” "
+      },
+      {
+       "bold": false,
+       "italic": true,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "Nature"
+      },
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": ", vol. 620, pp. 1089–1100, 2023, doi: 10.1038/s41586-023-06415-8."
+      }
+     ],
+     "text": "J. L. Watson, D. Juergens, and D. Baker, “De novo design of protein structure and function with RFdiffusion,” Nature, vol. 620, pp. 1089–1100, 2023, doi: 10.1038/s41586-023-06415-8."
+    },
+    {
+     "key": "ho2020",
+     "label": "[3]",
+     "labelRuns": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "[3]"
+      }
+     ],
+     "runs": [
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "J. Ho, A. Jain, and P. Abbeel, “Denoising Diffusion Probabilistic Models,” 2020, "
+      },
+      {
+       "bold": false,
+       "italic": true,
+       "script": "normal",
+       "smallCaps": false,
+       "text": "arXiv"
+      },
+      {
+       "bold": false,
+       "italic": false,
+       "script": "normal",
+       "smallCaps": false,
+       "text": ": arXiv:2006.11239. doi: 10.48550/arXiv.2006.11239."
+      }
+     ],
+     "text": "J. Ho, A. Jain, and P. Abbeel, “Denoising Diffusion Probabilistic Models,” 2020, arXiv: arXiv:2006.11239. doi: 10.48550/arXiv.2006.11239."
+    }
+   ],
+   "superscript": false
+  }
+ },
+ "bib.get": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "DOI": "10.1038/s41586-021-03819-2",
+   "author": [
+    {
+     "family": "Jumper",
+     "given": "John"
+    },
+    {
+     "family": "Evans",
+     "given": "Richard"
+    },
+    {
+     "family": "Hassabis",
+     "given": "Demis"
+    }
+   ],
+   "container-title": "Nature",
+   "id": "jumper2021",
+   "issued": {
+    "date-parts": [
+     [
+      2021
+     ]
+    ]
+   },
+   "page": "583-589",
+   "title": "Highly accurate protein structure prediction with <span class=\"nocase\">AlphaFold</span>",
+   "type": "article-journal",
+   "volume": "596"
+  }
+ },
+ "bib.import": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "added": 3,
+   "keys": [
+    "watson2023",
+    "jumper2021",
+    "ho2020"
+   ],
+   "total": 3,
+   "updated": 0,
+   "warnings": []
+  }
+ },
+ "bib.insertList": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 3
+  }
+ },
+ "bib.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cited": [
+    "watson2023",
+    "ho2020",
+    "jumper2021"
+   ],
+   "entries": [
+    {
+     "authors": "Jumper et al.",
+     "cited": true,
+     "container": "Nature",
+     "doi": "10.1038/s41586-021-03819-2",
+     "key": "jumper2021",
+     "label": "[3]",
+     "title": "Highly accurate protein structure prediction with AlphaFold",
+     "type": "article-journal",
+     "year": 2021
+    }
+   ],
+   "footnotes": "numbers",
+   "kind": "numeric",
+   "locale": "",
+   "numbering": "appearance",
+   "order": [],
+   "source": null,
+   "style": "numeric",
+   "styleName": "Numeric (Vancouver)",
+   "total": 3
+  }
+ },
+ "bib.remove": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "removed": 1
+  }
+ },
+ "bib.setStyle": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "footnotes": "numbers",
+   "kind": "authorDate",
+   "locale": "",
+   "numbering": "appearance",
+   "order": [],
+   "style": "apa",
+   "styleName": "Author–date (APA)"
+  }
+ },
+ "bib.styles": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "bundled": [
+    {
+     "id": "alphanumeric",
+     "name": "Alphanumeric"
+    },
+    {
+     "id": "american-anthropological-association",
+     "name": "American Anthropological Association"
+    },
+    {
+     "id": "american-chemical-society",
+     "name": "ACS Guide 2022 revision"
+    },
+    {
+     "id": "american-geophysical-union",
+     "name": "American Geophysical Union"
+    },
+    {
+     "id": "american-institute-of-aeronautics-and-astronautics",
+     "name": "American Institute of Aeronautics and Astronautics"
+    },
+    {
+     "id": "american-institute-of-physics",
+     "name": "AIP Style Manual 4th edition"
+    },
+    {
+     "id": "american-medical-association",
+     "name": "AMA Manual of Style 11th edition"
+    },
+    {
+     "id": "american-meteorological-society",
+     "name": "American Meteorological Society"
+    },
+    {
+     "id": "american-physics-society",
+     "name": "American Physical Society"
+    },
+    {
+     "id": "american-physiological-society",
+     "name": "American Physiological Society"
+    },
+    {
+     "id": "american-political-science-association",
+     "name": "APSA Style Manual revised 2018 edition"
+    },
+    {
+     "id": "american-psychological-association",
+     "name": "APA Style 7th edition"
+    },
+    {
+     "id": "american-society-for-microbiology",
+     "name": "American Society for Microbiology"
+    },
+    {
+     "id": "american-society-of-civil-engineers",
+     "name": "American Society of Civil Engineers"
+    },
+    {
+     "id": "american-society-of-mechanical-engineers",
+     "name": "American Society of Mechanical Engineers"
+    },
+    {
+     "id": "american-sociological-association",
+     "name": "ASA Style Guide 6th/7th edition"
+    },
+    {
+     "id": "angewandte-chemie",
+     "name": "Angewandte Chemie International Edition"
+    },
+    {
+     "id": "annual-reviews",
+     "name": "Annual Reviews (sorted by order of appearance)"
+    },
+    {
+     "id": "annual-reviews-author-date",
+     "name": "Annual Reviews (author-date)"
+    },
+    {
+     "id": "associacao-brasileira-de-normas-tecnicas",
+     "name": "Associação Brasileira de Normas Técnicas (Português - Brasil)"
+    },
+    {
+     "id": "association-for-computing-machinery",
+     "name": "Association for Computing Machinery"
+    },
+    {
+     "id": "biomed-central",
+     "name": "BioMed Central"
+    },
+    {
+     "id": "bristol-university-press",
+     "name": "Bristol University Press"
+    },
+    {
+     "id": "british-medical-journal",
+     "name": "BMJ"
+    },
+    {
+     "id": "cell",
+     "name": "Cell"
+    },
+    {
+     "id": "chicago-author-date",
+     "name": "Chicago Manual of Style 18th edition (author-date)"
+    },
+    {
+     "id": "chicago-notes",
+     "name": "Chicago Manual of Style 18th edition (notes and bibliography)"
+    },
+    {
+     "id": "chicago-shortened-notes",
+     "name": "Chicago Manual of Style 18th edition (shortened notes and bibliography)"
+    },
+    {
+     "id": "copernicus",
+     "name": "Copernicus Publications"
+    },
+    {
+     "id": "cse-citation-sequence-brackets-8th-edition",
+     "name": "CSE Manual: Scientific Style and Format 8th edition (citation-sequence, brackets)"
+    },
+    {
+     "id": "cse-name-year",
+     "name": "CSE Manual: Scientific Style and Format 9th edition (name-year)"
+    },
+    {
+     "id": "current-opinion",
+     "name": "Current Opinion journals"
+    },
+    {
+     "id": "deutsche-gesellschaft-für-psychologie",
+     "name": "Deutsche Gesellschaft für Psychologie 5. Auflage (Deutsch)"
+    },
+    {
+     "id": "deutsche-sprache",
+     "name": "Deutsche Sprache (Deutsch)"
+    },
+    {
+     "id": "elsevier-harvard",
+     "name": "Elsevier (author-date/Harvard, with titles)"
+    },
+    {
+     "id": "elsevier-vancouver",
+     "name": "Elsevier - NLM/Vancouver (citation-sequence)"
+    },
+    {
+     "id": "elsevier-with-titles",
+     "name": "Elsevier (numeric, with titles)"
+    },
+    {
+     "id": "frontiers",
+     "name": "Frontiers journals"
+    },
+    {
+     "id": "future-medicine",
+     "name": "Future Medicine journals"
+    },
+    {
+     "id": "future-science",
+     "name": "Future Science Group"
+    },
+    {
+     "id": "gb-7714-2005-numeric",
+     "name": "China National Standard GB/T 7714-2005 (numeric, 中文)"
+    },
+    {
+     "id": "gb-7714-2015-author-date",
+     "name": "China National Standard GB/T 7714-2015 (author-date, 中文)"
+    },
+    {
+     "id": "gb-7714-2015-note",
+     "name": "China National Standard GB/T 7714-2015 (note, 中文)"
+    },
+    {
+     "id": "gb-7714-2015-numeric",
+     "name": "China National Standard GB/T 7714-2015 (numeric, 中文)"
+    },
+    {
+     "id": "gost-r-705-2008-numeric",
+     "name": "Russian GOST R 7.0.5-2008 (numeric)"
+    },
+    {
+     "id": "harvard-cite-them-right",
+     "name": "Cite Them Right 12th edition (author-date/Harvard)"
+    },
+    {
+     "id": "institute-of-electrical-and-electronics-engineers",
+     "name": "IEEE Reference Guide version 11.29.2023"
+    },
+    {
+     "id": "institute-of-physics-numeric",
+     "name": "Institute of Physics (numeric)"
+    },
+    {
+     "id": "iso-690-author-date",
+     "name": "ISO-690 (author-date, English)"
+    },
+    {
+     "id": "iso-690-numeric",
+     "name": "ISO-690 (numeric, English)"
+    },
+    {
+     "id": "karger",
+     "name": "Karger journals"
+    },
+    {
+     "id": "mary-ann-liebert-vancouver",
+     "name": "Mary Ann Liebert - NLM/Vancouver"
+    },
+    {
+     "id": "modern-humanities-research-association-notes",
+     "name": "MHRA Style Guide 4th edition (notes)"
+    },
+    {
+     "id": "modern-language-association",
+     "name": "MLA Handbook 9th edition (in-text citations)"
+    },
+    {
+     "id": "multidisciplinary-digital-publishing-institute",
+     "name": "Multidisciplinary Digital Publishing Institute"
+    },
+    {
+     "id": "nature",
+     "name": "Nature"
+    },
+    {
+     "id": "nlm-citation-sequence",
+     "name": "NLM/Vancouver: Citing Medicine 2nd edition (citation-sequence)"
+    },
+    {
+     "id": "nlm-citation-sequence-superscript",
+     "name": "NLM/Vancouver: Citing Medicine 2nd edition (citation-sequence, superscript)"
+    },
+    {
+     "id": "pensoft",
+     "name": "Pensoft Journals"
+    },
+    {
+     "id": "public-library-of-science",
+     "name": "Public Library of Science"
+    },
+    {
+     "id": "royal-society-of-chemistry",
+     "name": "Royal Society of Chemistry"
+    },
+    {
+     "id": "sage-vancouver",
+     "name": "SAGE - NLM/Vancouver"
+    },
+    {
+     "id": "sist02",
+     "name": "SIST02 (日本語)"
+    },
+    {
+     "id": "spie",
+     "name": "SPIE journals"
+    },
+    {
+     "id": "springer-basic",
+     "name": "Springer - Basic (numeric, brackets)"
+    },
+    {
+     "id": "springer-basic-author-date",
+     "name": "Springer - Basic (author-date)"
+    },
+    {
+     "id": "springer-fachzeitschriften-medizin-psychologie",
+     "name": "Springer - Fachzeitschriften Medizin Psychologie (Deutsch)"
+    },
+    {
+     "id": "springer-humanities-author-date",
+     "name": "Springer - Humanities (author-date)"
+    },
+    {
+     "id": "springer-lecture-notes-in-computer-science",
+     "name": "Springer - Lecture Notes in Computer Science"
+    },
+    {
+     "id": "springer-mathphys",
+     "name": "Springer - MathPhys (numeric, brackets)"
+    },
+    {
+     "id": "springer-socpsych-author-date",
+     "name": "Springer - SocPsych (author-date)"
+    },
+    {
+     "id": "springer-vancouver",
+     "name": "Springer - NLM/Vancouver (citation-sequence, brackets)"
+    },
+    {
+     "id": "taylor-and-francis-chicago-author-date",
+     "name": "Taylor & Francis Journals Standard Reference Style Guide: Chicago author-date version 2.0"
+    },
+    {
+     "id": "taylor-and-francis-national-library-of-medicine",
+     "name": "Taylor & Francis - NLM/Vancouver (citation-sequence, brackets)"
+    },
+    {
+     "id": "the-institution-of-engineering-and-technology",
+     "name": "The Institution of Engineering and Technology"
+    },
+    {
+     "id": "the-lancet",
+     "name": "The Lancet"
+    },
+    {
+     "id": "thieme",
+     "name": "Thieme-German (Deutsch)"
+    },
+    {
+     "id": "trends",
+     "name": "Trends journals"
+    },
+    {
+     "id": "turabian-author-date",
+     "name": "Chicago Manual of Style 17th edition (author-date)"
+    },
+    {
+     "id": "turabian-fullnote-8",
+     "name": "Chicago Manual of Style 17th edition (notes and bibliography, subsequent author-title)"
+    }
+   ],
+   "locales": [
+    "en-US",
+    "en-GB",
+    "de-DE",
+    "fr-FR",
+    "es-ES",
+    "it-IT",
+    "nl-NL",
+    "pt-BR",
+    "sv-SE",
+    "pl-PL",
+    "ja-JP",
+    "zh-CN"
+   ],
+   "more": [
+    {
+     "id": "chicago-author-date",
+     "name": "Chicago (author–date)"
+    },
+    {
+     "id": "harvard-cite-them-right",
+     "name": "Harvard (Cite Them Right)"
+    },
+    {
+     "id": "elsevier-harvard",
+     "name": "Elsevier (Harvard)"
+    },
+    {
+     "id": "american-medical-association",
+     "name": "AMA"
+    },
+    {
+     "id": "american-chemical-society",
+     "name": "ACS"
+    },
+    {
+     "id": "american-physics-society",
+     "name": "American Physical Society"
+    },
+    {
+     "id": "american-institute-of-physics",
+     "name": "AIP"
+    },
+    {
+     "id": "springer-basic",
+     "name": "Springer (numeric)"
+    },
+    {
+     "id": "elsevier-with-titles",
+     "name": "Elsevier (numeric)"
+    },
+    {
+     "id": "springer-vancouver",
+     "name": "Springer (Vancouver)"
+    }
+   ],
+   "presets": [
+    {
+     "id": "numeric",
+     "kind": "numeric",
+     "name": "Numeric (Vancouver)"
+    },
+    {
+     "id": "apa",
+     "kind": "authorDate",
+     "name": "Author–date (APA)"
+    },
+    {
+     "id": "nature",
+     "kind": "superscript",
+     "name": "Superscript (Nature)"
+    },
+    {
+     "id": "ieee",
+     "kind": "numeric",
+     "name": "IEEE"
+    }
+   ]
+  }
+ },
+ "bib.update": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "key": "ho2020ddpm"
+  }
+ },
  "brush.apply": {
   "ok": true,
   "picture": true,
@@ -622,7 +1329,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcxODExNDhaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzE4MTE0OFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMTg6MTE6NDgrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDE4OjExOjQ4KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+TW9HeVY1QVdKYmM5anpsdW95a2t5Zz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPk1vR3lWNUFXSmJjOWp6bHVveWtreWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoTW9HeVY1QVdKYmM5anpsdW95a2t5Zz09KShNb0d5VjVBV0piYzlqemx1b3lra3lnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcxODQ5MTRaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzE4NDkxNFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMTg6NDk6MTQrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDE4OjQ5OjE0KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+VzM1YWp2bFBsSkdadEN2aXl0RFRwZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPlczNWFqdmxQbEpHWnRDdml5dERUcGc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoVzM1YWp2bFBsSkdadEN2aXl0RFRwZz09KShXMzVhanZsUGxKR1p0Q3ZpeXREVHBnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -8306,6 +9013,664 @@
    "weightTolerance": 5.0
   }
  },
+ "narration.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 1,
+   "index": 1
+  }
+ },
+ "narration.anchor": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "pin": {
+    "label": "spread",
+    "occurrence": 1,
+    "word": {
+     "index": 5,
+     "text": "square"
+    }
+   }
+  }
+ },
+ "narration.caption.edit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cues": [
+    {
+     "end": 2.4,
+     "start": 0.0,
+     "text": "Start with a circle\nof radius r"
+    }
+   ]
+  }
+ },
+ "narration.caption.merge": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cues": [
+    {
+     "end": 2.4,
+     "start": 0.0,
+     "text": "Start with a circle of radius r."
+    }
+   ]
+  }
+ },
+ "narration.caption.reflow": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "reflowed": 1
+  }
+ },
+ "narration.caption.split": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cues": [
+    {
+     "end": 1.22,
+     "start": 0.0,
+     "text": "Start with a circle"
+    },
+    {
+     "end": 2.4,
+     "start": 1.3,
+     "text": "of radius r."
+    }
+   ]
+  }
+ },
+ "narration.caption.style": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "language": "en",
+   "style": {
+    "color": "#f4f5fb",
+    "highlight": "word",
+    "highlightColor": "#ffd43b",
+    "maxCps": 17.0,
+    "mode": "popOn",
+    "placement": "subtitle",
+    "plate": true,
+    "plateColor": "#0e1230",
+    "position": 0.86,
+    "size": 0.042
+   }
+  }
+ },
+ "narration.chapter.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "chapters": [
+    {
+     "id": 1,
+     "scene": "result",
+     "t": 0.0,
+     "title": "The result"
+    }
+   ],
+   "id": 1
+  }
+ },
+ "narration.chapter.edit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "chapter": {
+    "id": 1,
+    "scene": null,
+    "t": 1.5,
+    "title": "A circle of radius r"
+   }
+  }
+ },
+ "narration.chapter.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "chapters": []
+  }
+ },
+ "narration.clean": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "clean": {
+    "declick": false,
+    "denoise": true,
+    "highpass": true,
+    "highpassHz": 80.0,
+    "margin": 0.2,
+    "plosives": true,
+    "strength": 0.5,
+    "trim": true
+   },
+   "take": 1099511627777
+  }
+ },
+ "narration.edit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 2,
+   "stale": true
+  }
+ },
+ "narration.effect.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 1
+  }
+ },
+ "narration.effect.edit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "effect": {
+    "db": -6.0,
+    "fadeIn": 0.0,
+    "fadeOut": 0.0,
+    "id": 1,
+    "label": "Whoosh",
+    "sound": "builtin:chime",
+    "start": 6.0
+   }
+  }
+ },
+ "narration.effect.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "effects": []
+  }
+ },
+ "narration.envelope": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "fadeIn": 0.0,
+   "fadeOut": 0.0,
+   "points": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.5,
+     -12.0
+    ],
+    [
+     6.0,
+     -12.0
+    ],
+    [
+     7.5,
+     0.0
+    ]
+   ]
+  }
+ },
+ "narration.fit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "hold": {
+    "occurrence": 1,
+    "seconds": 1.201,
+    "segment": "spread"
+   },
+   "overflow": 1.2
+  }
+ },
+ "narration.hold": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "holds": [
+    {
+     "occurrence": 1,
+     "seconds": 1.0,
+     "segment": "intro"
+    }
+   ]
+  }
+ },
+ "narration.layout": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "held": -0.0,
+   "holds": [],
+   "lines": [
+    {
+     "end": 2.4,
+     "id": 1,
+     "lost": false,
+     "measured": true,
+     "overflow": 0.0,
+     "span": {
+      "end": 3.0,
+      "index": 0,
+      "start": 0.0
+     },
+     "start": 0.0
+    },
+    {
+     "end": 7.2,
+     "id": 2,
+     "lost": false,
+     "measured": true,
+     "overflow": 1.2,
+     "span": {
+      "end": 6.0,
+      "index": 1,
+      "start": 3.0
+     },
+     "start": 3.0
+    },
+    {
+     "end": 10.7,
+     "id": 3,
+     "lost": false,
+     "measured": true,
+     "overflow": 0.0,
+     "span": null,
+     "start": 7.6
+    }
+   ]
+  }
+ },
+ "narration.lexicon.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "lexicon": [
+    {
+     "case": false,
+     "ipa": null,
+     "kind": "word",
+     "spoken": "D D P M",
+     "written": "DDPM"
+    }
+   ]
+  }
+ },
+ "narration.lexicon.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "lexicon": [
+    {
+     "case": false,
+     "ipa": null,
+     "kind": "word",
+     "spoken": "D D P M",
+     "written": "DDPM"
+    },
+    {
+     "case": false,
+     "ipa": "kˈOkəɹO",
+     "kind": "word",
+     "spoken": null,
+     "written": "Kokoro"
+    }
+   ]
+  }
+ },
+ "narration.lexicon.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "lexicon": [
+    {
+     "case": false,
+     "ipa": null,
+     "kind": "word",
+     "spoken": "D D P M",
+     "written": "DDPM"
+    }
+   ]
+  }
+ },
+ "narration.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "chapters": [],
+   "effects": [],
+   "holds": [],
+   "lines": [
+    {
+     "at": null,
+     "fadeIn": 0.0,
+     "fadeOut": 0.0,
+     "id": 1,
+     "index": 1,
+     "pause": 0.4,
+     "pin": {
+      "kind": "segment",
+      "label": "intro",
+      "occurrence": 1,
+      "offset": 0.0,
+      "word": null
+     },
+     "rate": null,
+     "signature": "||Start with a circle of radius r.",
+     "take": null,
+     "takes": [],
+     "tempo": 1.0,
+     "text": "Start with a circle of radius r.",
+     "voice": null,
+     "volume": []
+    },
+    {
+     "at": null,
+     "fadeIn": 0.0,
+     "fadeOut": 0.0,
+     "id": 2,
+     "index": 2,
+     "pause": 0.4,
+     "pin": {
+      "kind": "segment",
+      "label": "spread",
+      "occurrence": 1,
+      "offset": 0.0,
+      "word": null
+     },
+     "rate": null,
+     "signature": "||Its area grows with the square of the radius.",
+     "take": null,
+     "takes": [],
+     "tempo": 1.0,
+     "text": "Its area grows with the square of the radius.",
+     "voice": null,
+     "volume": []
+    },
+    {
+     "at": null,
+     "fadeIn": 0.0,
+     "fadeOut": 0.0,
+     "id": 3,
+     "index": 3,
+     "pause": 0.4,
+     "pin": null,
+     "rate": null,
+     "signature": "||Doubling r makes the disc four times as large.",
+     "take": null,
+     "takes": [],
+     "tempo": 1.0,
+     "text": "Doubling r makes the disc four times as large.",
+     "voice": null,
+     "volume": []
+    }
+   ],
+   "mix": {
+    "ceiling": -1.0,
+    "duck": {
+     "attack": 0.08,
+     "depth": 8.0,
+     "lookahead": 0.15,
+     "on": true,
+     "release": 0.45
+    },
+    "normalize": true,
+    "speech": -18.0,
+    "target": -16.0
+   },
+   "rate": null,
+   "tracks": {
+    "music": {
+     "db": 0.0,
+     "mute": false
+    },
+    "narration": {
+     "db": 0.0,
+     "mute": false
+    },
+    "sound": {
+     "db": 0.0,
+     "mute": false
+    }
+   },
+   "voice": null
+  }
+ },
+ "narration.mix": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "mix": {
+    "ceiling": -1.0,
+    "duck": {
+     "attack": 0.08,
+     "depth": 10.0,
+     "lookahead": 0.15,
+     "on": true,
+     "release": 0.45
+    },
+    "normalize": true,
+    "speech": -18.0,
+    "target": -16.0
+   }
+  }
+ },
+ "narration.move": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "order": [
+    3,
+    1,
+    2
+   ]
+  }
+ },
+ "narration.music": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "music": {
+    "crossfade": 2.0,
+    "fadeOut": 4.0,
+    "loop": true
+   }
+  }
+ },
+ "narration.narrator": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "rate": 155.0,
+   "voice": "bf_emma"
+  }
+ },
+ "narration.pin": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "pin": {
+    "kind": "segment",
+    "label": "end",
+    "occurrence": 1,
+    "offset": 1.0
+   }
+  }
+ },
+ "narration.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "removed": 1
+  }
+ },
+ "narration.retime": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "holds": [
+    {
+     "occurrence": 1,
+     "seconds": 1.0,
+     "segment": "intro"
+    }
+   ],
+   "start": 4.0
+  }
+ },
+ "narration.set": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "kept": 0,
+   "lines": [
+    1,
+    2,
+    3
+   ],
+   "removed": 0
+  }
+ },
+ "narration.take.activate": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "take": null
+  }
+ },
+ "narration.take.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "take": 2,
+   "takes": [
+    {
+     "active": false,
+     "clean": {
+      "declick": false,
+      "denoise": false,
+      "highpass": false,
+      "highpassHz": 80.0,
+      "margin": 0.15,
+      "plosives": false,
+      "strength": 0.5,
+      "trim": false
+     },
+     "file": "vo/01-circle.wav",
+     "id": 1099511627777,
+     "name": "01-circle"
+    },
+    {
+     "active": true,
+     "clean": {
+      "declick": false,
+      "denoise": false,
+      "highpass": true,
+      "highpassHz": 80.0,
+      "margin": 0.15,
+      "plosives": false,
+      "strength": 0.5,
+      "trim": true
+     },
+     "file": "vo/01-circle-b.wav",
+     "id": 2,
+     "name": "Slower"
+    }
+   ]
+  }
+ },
+ "narration.take.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "takes": [
+    {
+     "active": false,
+     "clean": {
+      "declick": false,
+      "denoise": false,
+      "highpass": false,
+      "highpassHz": 80.0,
+      "margin": 0.15,
+      "plosives": false,
+      "strength": 0.5,
+      "trim": false
+     },
+     "file": "vo/01-circle.wav",
+     "id": 1099511627777,
+     "name": "01-circle"
+    }
+   ]
+  }
+ },
+ "narration.take.rename": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "takes": [
+    {
+     "active": false,
+     "clean": {
+      "declick": false,
+      "denoise": false,
+      "highpass": false,
+      "highpassHz": 80.0,
+      "margin": 0.15,
+      "plosives": false,
+      "strength": 0.5,
+      "trim": false
+     },
+     "file": "vo/01-circle.wav",
+     "id": 1099511627777,
+     "name": "01-circle"
+    },
+    {
+     "active": true,
+     "clean": {
+      "declick": false,
+      "denoise": false,
+      "highpass": true,
+      "highpassHz": 80.0,
+      "margin": 0.15,
+      "plosives": false,
+      "strength": 0.5,
+      "trim": true
+     },
+     "file": "vo/01-circle-b.wav",
+     "id": 2,
+     "name": "Warmer"
+    }
+   ]
+  }
+ },
+ "narration.track": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "tracks": {
+    "music": {
+     "db": -16.0,
+     "mute": false
+    },
+    "narration": {
+     "db": 0.0,
+     "mute": false
+    },
+    "sound": {
+     "db": 0.0,
+     "mute": false
+    }
+   }
+  }
+ },
  "node.move": {
   "ok": true,
   "picture": true,
@@ -13793,7 +15158,7 @@
     404
    ],
    "image": true,
-   "ms": 4,
+   "ms": 3,
    "name": "Gaussian Splats spiral.ply",
    "splats": 400,
    "vector": 400,
@@ -15130,6 +16495,13 @@
    "removed": true
   }
  },
+ "text.editField": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2
+  }
+ },
  "text.editRange": {
   "ok": true,
   "picture": true,
@@ -15214,6 +16586,158 @@
     }
    ],
    "text": "Res"
+  }
+ },
+ "text.insertCitation": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "caret": 66,
+   "id": 2,
+   "missing": [],
+   "text": " [1,2]"
+  }
+ },
+ "text.insertFootnote": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "caret": 37,
+   "id": 2,
+   "mark": "1"
+  }
+ },
+ "text.list.bullets": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": {
+    "bullets": [
+     "•",
+     "–",
+     "◦"
+    ],
+    "kind": "bullet",
+    "numbers": [
+     "1.",
+     "a)",
+     "i."
+    ],
+    "start": 1
+   }
+  }
+ },
+ "text.list.continue": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": {
+    "bullets": [
+     "•",
+     "–",
+     "◦"
+    ],
+    "continueNumbering": true,
+    "kind": "number",
+    "numbers": [
+     "1.",
+     "a)",
+     "i."
+    ],
+    "start": 1
+   }
+  }
+ },
+ "text.list.indent": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "end": 25,
+   "start": 25
+  }
+ },
+ "text.list.none": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": null
+  }
+ },
+ "text.list.numbers": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": {
+    "bullets": [
+     "•",
+     "–",
+     "◦"
+    ],
+    "kind": "number",
+    "numbers": [
+     "1.",
+     "a)",
+     "i."
+    ],
+    "start": 1
+   }
+  }
+ },
+ "text.list.outdent": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "end": 0,
+   "start": 0
+  }
+ },
+ "text.list.restart": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": {
+    "bullets": [
+     "•",
+     "–",
+     "◦"
+    ],
+    "kind": "number",
+    "numbers": [
+     "1.",
+     "a)",
+     "i."
+    ],
+    "start": 5
+   }
+  }
+ },
+ "text.list.set": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "list": {
+    "bullets": [
+     "•",
+     "–",
+     "◦"
+    ],
+    "kind": "number",
+    "numbers": [
+     "1.",
+     "a)"
+    ],
+    "start": 1
+   }
+  }
+ },
+ "text.nudgeStyle": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "increment": 2.0
   }
  },
  "text.replaceFont": {

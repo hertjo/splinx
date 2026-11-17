@@ -61,6 +61,7 @@
     "charStyle",
     "paraStyle",
     "equation",
+    "bib",
     "---Figures---",
     "insert",
     "graph",
@@ -69,6 +70,8 @@
     "threeD",
     "perspective",
     "splats",
-    "anim"
+    "anim",
+    "---Narration and sound---",
+    "narration"
   ]
 }

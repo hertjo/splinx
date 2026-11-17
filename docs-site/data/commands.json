@@ -6295,7 +6295,7 @@
   "label": "Add Chapter",
   "menu": [],
   "shortcut": null,
-  "params": "{t: output seconds, title} a chapter of the video (named chapters replace the scenes as chapters; the app's narration.chapters lists them) → {id}"
+  "params": "{scene: label, occurrence?: 1 | t: output seconds, title?} a chapter of the video: tied to a scene it starts exactly where the scene starts (and follows it when holds or narration move it); at t it stays there. Named chapters replace the scenes as chapters; the app's narration.chapters lists them → {id}"
  },
  {
   "id": "narration.chapter.edit",
