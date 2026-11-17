@@ -69,8 +69,10 @@ Type **Elevation**, **Azimuth**, **Distance** and **Field of View**, or step the
 <Click><Ui kind="button">−</Ui></Click> and <Click><Ui kind="button">+</Ui></Click> buttons next to it (closer, farther).
 </Step>
 <Step>
-Return to where the photographs were taken: <Click><Ui kind="button">Reset to Captured View</Ui></Click>. Far from
-the captured views a scene breaks up into streaks, because nothing was observed from there.
+Return to where the photographs were taken: <Click><Ui kind="button">Reset to Captured View</Ui></Click>. It
+frames the scene as it is now cropped, the same way the placement did; a `distance` or `target` given when the
+scene was placed is kept as given. Far from the captured views a scene breaks up into streaks, because nothing was
+observed from there.
 </Step>
 </Steps>
 
@@ -185,7 +187,9 @@ trained for.
 A capture usually carries stray splats far from the scene, floaters in the sky or behind the cameras. A box round
 every centre would make room for all of them and leave the scene small in the middle of the frame. Splinx frames a
 capture with **robust bounds** instead: along each axis, the box from the 1 % to the 99 % quantile of the centres of
-splats at least 10 % opaque. The camera is fitted to the 98 % quantile of those centres, not to the box's corners.
+splats at least 10 % opaque. The camera is then fitted to the centres themselves, not to the box's corners: every
+splat that is kept and at least 10 % opaque is in view, so a thin leg or an eye at the edge of the scene is never
+cut off. Dropping floaters is the crop's job; with `crop: "none"` the camera shows everything opaque.
 **Crop to the scene** keeps the splats inside that box grown by 10 % of its size each way, and **Crop Size** scales
 the box about its centre, from 20 % to 200 %.
 
