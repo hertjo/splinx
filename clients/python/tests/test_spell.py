@@ -24,7 +24,7 @@ def test_check_a_string_and_latex():
 
 def test_check_a_drawing_and_change_all():
     with sx.doc("spell-test", 300, 120):
-        sx.text("The colour of the colour bar", 10, 30, 12)
+        sx.session().ex("text.create", x=10, y=30, text="The colour of the colour bar", size=12)
         found = spell.check_drawing()
         assert [i["word"] for i in found] == ["colour", "colour"]   # British spelling, US dictionary
         assert found[0]["source"] == "text" and found[0]["suggestions"][0]["word"] == "color"
