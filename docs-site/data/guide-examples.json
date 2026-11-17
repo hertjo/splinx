@@ -209,6 +209,9 @@
  "bg-dash-fit": {
   "media": "shot"
  },
+ "bg-decay-scatter": {
+  "media": "shot"
+ },
  "bg-deck-overlays": {
   "media": "shot"
  },
@@ -290,6 +293,9 @@
  "bg-gesture-previews": {
   "media": "shot"
  },
+ "bg-gibbs-peak": {
+  "media": "shot"
+ },
  "bg-grad-freeform": {
   "media": "shot"
  },
@@ -305,6 +311,9 @@
  "bg-graphene-zone": {
   "media": "shot"
  },
+ "bg-growth-fit": {
+  "media": "shot"
+ },
  "bg-harmony-guide": {
   "media": "shot"
  },
@@ -315,6 +324,9 @@
   "media": "shot"
  },
  "bg-hbond-map": {
+  "media": "shot"
+ },
+ "bg-hill-fit": {
   "media": "shot"
  },
  "bg-homogeneous": {
@@ -387,6 +399,9 @@
   "media": "shot"
  },
  "bg-mesh-create": {
+  "media": "shot"
+ },
+ "bg-molecule-map": {
   "media": "shot"
  },
  "bg-morph-centre-path": {
@@ -563,6 +578,12 @@
  "bg-simplify-tolerance": {
   "media": "shot"
  },
+ "bg-sir-final-size": {
+  "media": "shot"
+ },
+ "bg-sir-step-error": {
+  "media": "shot"
+ },
  "bg-smooth-speed": {
   "media": "shot"
  },
@@ -590,6 +611,9 @@
  "bg-splat-jacobian": {
   "media": "shot"
  },
+ "bg-splat-visibility": {
+  "media": "shot"
+ },
  "bg-srgb-curve": {
   "media": "shot"
  },
@@ -606,6 +630,9 @@
   "media": "shot"
  },
  "bg-symbol-spray": {
+  "media": "shot"
+ },
+ "bg-t-interval": {
   "media": "shot"
  },
  "bg-take-denoise": {
@@ -678,6 +705,9 @@
   "media": "shot"
  },
  "bg-waveform-peaks": {
+  "media": "shot"
+ },
+ "bg-welch-df": {
   "media": "shot"
  },
  "bg-worker-frames": {

@@ -168,6 +168,8 @@ $n = 8$ it is $2.36$, not the $1.96$ of the normal distribution: with few cells 
 uncertain, and the interval widens to allow for it. The band is computed point by point, so it is a pointwise
 interval, not a band that holds the whole curve with 95 % probability.
 
+<Figure file="bg-t-interval" caption="(a) Student's t density with 7 degrees of freedom and the normal density. The central 95 % of the t distribution, shaded, reaches to ±2.36, beyond the normal's ±1.96, because its tails hold more. (b) The multiplier, the 97.5th percentile of t with n − 1 degrees of freedom, against the number of cells n. It falls steeply for small samples and approaches 1.96; eight cells give 2.36." />
+
 ### Welch's t-test
 
 Panel (b) compares two groups whose spreads differ: the agonist responses vary much more than the vehicle's. Welch's
@@ -183,6 +185,8 @@ and the two-sided $p$ value is read from the $t$ distribution with $\nu$ degrees
 made, so a strict reader may ask for a correction for multiple tests, such as Holm's; with $p$ values far below
 $0.001$ it does not change the stars here.
 
+<Figure file="bg-welch-df" caption="(a) Welch's degrees of freedom for two groups of eight against the ratio of their variances. They reach the pooled 14 only for equal variances and fall towards 7, one group's n − 1, as one variance dominates. The dots are the two comparisons of panel (b), with variance ratios of 11 and 137. (b) The p values of the same t statistics, read with the pooled 14 degrees of freedom and with Welch's. Ignoring the unequal spreads would understate them by more than a factor of 10." />
+
 ### Fitting the Hill equation
 
 The response $R$ at concentration $c$ follows
@@ -197,6 +201,8 @@ fits $R_{\max}$, $x_{50}$ and $h$ by least squares in this form. Fitting in $\lo
 concentrations were chosen, evenly spaced on a log scale, and gives an error on $x_{50}$ that is symmetric in log
 units, so a confidence interval for the $\mathrm{EC}_{50}$ is a factor up and down rather than an interval that
 could reach below zero.
+
+<Figure file="bg-hill-fit" caption="(a) The 33 wells of the dose-response data, the fitted Hill curve, its plateau and the EC50 at half of it. The tangent at the EC50 has a slope proportional to the Hill coefficient h. Below, the residuals scatter evenly around zero, with no trend left for the model to explain. (b) The same fit with other Hill coefficients. The EC50 and the plateau stay fixed, and h sets only how many decades the rise takes." />
 
 </Background>
 

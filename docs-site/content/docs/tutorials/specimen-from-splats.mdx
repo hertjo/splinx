@@ -168,6 +168,8 @@ with $\pi$ the projection, $\rho = 5$ pt and a small depth tolerance $\delta$ fo
 This yes-or-no answer jumps from one frame to the next, so the fade uses it smoothed over a fifth of a second. The
 blur wraps round from the last frame to the first, which keeps the loop seamless.
 
+<Figure file="bg-splat-visibility" caption="The turning loop, recomputed with the tutorial's own camera and anchors. Top: the length of the 2 mm bar in each frame. The scale rises by half as the camera passes the head, and the camera's distance falls from 0.75 to 0.50 scene units with it. Below: whether the compound eye's anchor is visible on the near and on the far side of the body. The shaded frames pass the depth test, and the blue curve is the same smoothed over 0.2 s, which removes the single-frame flickers near 9.6 s and 11 s. The far eye's curve rises at the end of the loop and carries on at its start, because the blur wraps round." />
+
 ### Calibration
 
 If two picked points $\mathbf{a}$ and $\mathbf{b}$ are known to lie $L$ millimetres apart, one scene unit is
