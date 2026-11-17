@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { AudioPlayer, type Bar, type Mark, type Variant } from './audio-player';
@@ -9,10 +9,14 @@ type Peaks = { duration: number; peaks: number[]; rms: number[]; words?: [string
 /** How many bars a waveform has across the player, whatever the length of the sound. */
 const BARS = 150;
 
-let cache: Record<string, Peaks> | null = null;
+let cache: { mtime: number; data: Record<string, Peaks> } | null = null;
 function peaks(name: string): Peaks {
-  cache ??= JSON.parse(readFileSync(join(process.cwd(), 'data', 'audio-peaks.json'), 'utf8')) as Record<string, Peaks>;
-  const p = cache[name];
+  // read again whenever the file changes, so new waveforms show up without restarting the server
+  const file = join(process.cwd(), 'data', 'audio-peaks.json');
+  const mtime = statSync(file).mtimeMs;
+  if (!cache || cache.mtime !== mtime) cache = { mtime, data: JSON.parse(readFileSync(file, 'utf8')) as Record<string, Peaks> };
+  const data = cache.data;
+  const p = data[name];
   if (!p) throw new Error(`no waveform for public/media/audio/${name}: run scripts/audio_peaks.py`);
   return p;
 }
