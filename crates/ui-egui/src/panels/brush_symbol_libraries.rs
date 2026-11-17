@@ -136,10 +136,13 @@ impl LibraryKind for BrushLibraries {
     }
 }
 
+/// A library the panel showed, with its brushes ready to draw.
+type Shown = (*const BrushLibrary, Arc<Vec<LibBrush>>);
+
 fn shown_brushes(l: &BrushLibrary) -> Arc<Vec<LibBrush>> {
     // Kept per library (the definitions' JSON is made once, not every frame).
     thread_local! {
-        static SHOWN: std::cell::RefCell<Vec<(*const BrushLibrary, Arc<Vec<LibBrush>>)>> = const { std::cell::RefCell::new(Vec::new()) };
+        static SHOWN: std::cell::RefCell<Vec<Shown>> = const { std::cell::RefCell::new(Vec::new()) };
     }
     let key = l as *const BrushLibrary;
     if let Some(v) = SHOWN.with(|s| s.borrow().iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
