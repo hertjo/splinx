@@ -522,9 +522,11 @@ fn gap_options_close_small_gaps_so_the_area_fills() {
     assert_eq!(r["groups"][0]["faces"], 1, "{r}");
     assert_eq!(r["groups"][0]["gaps"], 3);
     assert_eq!(s.doc().unwrap().history.undo.len(), undo + 1);
-    // The edges stay the three lines: closers aren't drawn.
+    // The edges are pieces of the three lines (split where a closer meets them); closers aren't
+    // edges, so every edge is stroked like the lines.
     let info = s.execute("livePaint.info", &json!({"group": g})).unwrap();
-    assert_eq!(info["edges"].as_array().unwrap().len(), 3);
+    let edges = info["edges"].as_array().unwrap();
+    assert!(edges.len() >= 3 && edges.iter().all(|e| e["width"] == 1.0), "{info}");
     // Filling the inside works now.
     s.execute("livePaint.fill", &json!({"group": g, "point": [200, 330], "color": "#ff0000"})).unwrap();
     let q = s.execute("livePaint.gapOptions", &json!({"id": g})).unwrap();
