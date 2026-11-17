@@ -53,7 +53,7 @@ import numpy as np
 from .. import scratch
 from ..client import Pending, Session, SplinxError
 
-__all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
+__all__ = ["Anim", "MAX_PREVIEW_FRAMES", "contact_sheet", "parse_frames"]
 
 # The app's export of the Script panel's animation (see the module docs).
 EXPORT_ENV = "SPLINX_EXPORT"
@@ -613,8 +613,9 @@ class Anim:
     MP4, MOV and WebM exports (see :attr:`sounds`).
 
     ``captions`` draws the voiceovers' text (see :attr:`captions`) on the frames, at the bottom, while each is
-    spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Either way MP4, MOV and WebM exports
-    carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them.
+    spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Without it, MP4, MOV and WebM exports
+    carry the captions as a subtitle track a player can turn on instead; burned in, they get no track, which would
+    show them twice. Either way :meth:`srt` / :meth:`vtt` write them.
 
     ``motion_blur`` is the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter).
     Exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on

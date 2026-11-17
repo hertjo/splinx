@@ -27,7 +27,7 @@ import numpy as np
 from ..client import Pending
 
 __all__ = ["Solid", "extrude", "revolve", "inflate", "model", "plane", "solids",
-           "checker", "decal", "obj_text", "material_presets", "splat_scene", "export_3d",
+           "union", "subtract", "intersect", "checker", "decal", "obj_text", "material_presets", "splat_scene", "export_3d",
            "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS"]
 
 MATERIALS = ("plastic", "matte", "metal", "glass", "jelly", "water")
