@@ -79,6 +79,12 @@ USAGE:
   splinx-cli commands
       Print the command catalogue as JSON.
 
+  splinx-cli align FILE --text TEXT [--reference REF]
+      Forced alignment: when each word of TEXT is spoken in the sound FILE (WAV or AIFF; other formats
+      through ffmpeg). With --reference, REF is the same text read by the neural voice, with its word
+      times in REF.words.json: the recording is matched to it by dynamic time warping (far more exact).
+      Prints {\"words\": [{\"text\", \"start\", \"end\"}], \"method\": \"reference\"|\"energy\"} (seconds).
+
   splinx-cli convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text]
       Open IN (any readable format) and export OUT in the format its extension picks (see Writable
       formats). --artboard is 0-based, --range 1-based (\"1-3,5\"); a PDF gets every artboard
@@ -161,6 +167,58 @@ fn cap_of(id: &str) -> Option<u64> {
     (id == storage::TEX || id == storage::CHEM || id == storage::COMPUTE).then(|| storage::cap(id))
 }
 
+/// `align FILE --text TEXT`: each word's start and end in the sound, as JSON.
+fn align(args: &[String]) -> Result<(), String> {
+    let mut file = None;
+    let mut text = None;
+    // a reading of the same text with known word times (FILE.words.json next to it)
+    let mut reference: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--text" => {
+                text = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--reference" => {
+                reference = args.get(i + 1).cloned();
+                i += 2;
+            }
+            f => {
+                file = Some(f.to_string());
+                i += 1;
+            }
+        }
+    }
+    let (file, text) = (file.ok_or("usage: splinx-cli align FILE --text TEXT")?, text.ok_or("usage: splinx-cli align FILE --text TEXT")?);
+    let ffmpeg = splinx_engine::search_path::find_tool("ffmpeg").ok();
+    let audio = splinx_audio::decode::decode_file(std::path::Path::new(&file), ffmpeg.as_deref())?;
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let reference_words = reference.as_ref().and_then(|r| {
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(format!("{r}.words.json")).ok()?).ok()?;
+        let spans: Vec<splinx_audio::align::Span> = v
+            .as_array()?
+            .iter()
+            .filter_map(|w| Some(splinx_audio::align::Span { start: w.get("start")?.as_f64()?, end: w.get("end")?.as_f64()? }))
+            .collect();
+        (spans.len() == words.len()).then_some(spans)
+    });
+    let (spans, method) = match (&reference, reference_words) {
+        (Some(r), Some(rw)) => {
+            let ra = splinx_audio::decode::decode_file(std::path::Path::new(r), ffmpeg.as_deref())?;
+            (splinx_audio::align::align_to_reference(&audio, &ra, &rw), "reference")
+        }
+        _ => (splinx_audio::align::align(&audio, &words), "energy"),
+    };
+    let out: Vec<serde_json::Value> = words
+        .iter()
+        .zip(&spans)
+        .map(|(w, s)| serde_json::json!({"text": w, "start": (s.start * 1000.0).round() / 1000.0, "end": (s.end * 1000.0).round() / 1000.0}))
+        .collect();
+    out!("{}", serde_json::json!({"words": out, "method": method}));
+    Ok(())
+}
+
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
 fn usage() -> String {
     use splinx_engine::cmd::fileio::{OPEN_EXTS, export_extensions};
@@ -186,6 +244,7 @@ fn main() -> ExitCode {
         Some("raster-serve") => raster::run(&args[1..]),
         Some("agent-log") => agent_log::run(&args[1..]),
         Some("cache") => cache(&args[1..]),
+        Some("align") => align(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
             out!("{}", usage());
             Ok(())
