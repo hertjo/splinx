@@ -211,19 +211,34 @@ def _cues(text: str, start: float, end: float, words: list | None = None) -> lis
         limit = out[k + 1]["start"] - CAPTION_GAP if k + 1 < len(out) else end + 1.0
         if c["end"] - c["start"] < CAPTION_MIN:
             c["end"] = min(c["start"] + CAPTION_MIN, max(limit, c["end"]))
+        if c["end"] > limit:
+            c["end"] = max(limit, c["start"] + 0.05)
     return out
 
 
-def _captions_text(cues: list[dict], fmt: str) -> str:
-    """Cues as SubRip (``srt``) or WebVTT (``vtt``)."""
+def _captions_text(cues: list[dict], fmt: str, words: bool = False) -> str:
+    """Cues as SubRip (``srt``) or WebVTT (``vtt``); with ``words``, WebVTT carries each word's start as an inline
+    cue timestamp (``<00:00:01.250>``), for players that highlight or reveal words as they are spoken."""
     def stamp(sec):
         ms = max(0, round(sec * 1000))
         h, ms = divmod(ms, 3_600_000)
         m, ms = divmod(ms, 60_000)
         s_, ms = divmod(ms, 1000)
         return f"{h:02d}:{m:02d}:{s_:02d}{',' if fmt == 'srt' else '.'}{ms:03d}"
-    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" if fmt == "srt"
-              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" for i, c in enumerate(cues, 1)]
+    def body(c):
+        ws = c.get("words") or []
+        if not (words and fmt == "vtt" and len(ws) == len(c["text"].split())):
+            return c["text"]
+        k, lines = 0, []
+        for line in c["text"].split("\n"):
+            parts = []
+            for w in line.split():
+                parts.append((f"<{stamp(ws[k]['start'])}>" if k else "") + w)
+                k += 1
+            lines.append(" ".join(parts))
+        return "\n".join(lines)
+    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{body(c)}\n" if fmt == "srt"
+              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{body(c)}\n" for i, c in enumerate(cues, 1)]
     return ("WEBVTT\n\n" if fmt == "vtt" else "") + "\n".join(blocks)
 
 
@@ -752,7 +767,8 @@ class Anim:
 
     @property
     def captions(self) -> list[dict]:
-        """The timed text of what the voiceovers say, as cues ``[{"start", "end", "text"}]`` in seconds.
+        """The timed text of what the voiceovers say, as cues ``[{"start", "end", "text", "words"}]`` in seconds
+        (``words``: ``[{"text", "start", "end"}]`` when the voice's word timing is known).
 
         Each line is cut at phrase breaks into cues of one or two lines of at most 42 characters, timed by the voice's
         word timing (or, without it, by their share of the line's length).
@@ -775,15 +791,16 @@ class Anim:
         """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default) and return the path."""
         return self._write_captions(path, "srt")
 
-    def vtt(self, path: str | None = None) -> str:
-        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default) and return the path."""
-        return self._write_captions(path, "vtt")
+    def vtt(self, path: str | None = None, words: bool = False) -> str:
+        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default) and return the path; ``words``: each
+        word's start as an inline cue timestamp (word-level timing)."""
+        return self._write_captions(path, "vtt", words)
 
-    def _write_captions(self, path, fmt):
+    def _write_captions(self, path, fmt, words=False):
         path = path or os.path.join(self._folder(), f"{self.name}.{fmt}")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(_captions_text(self.captions, fmt))
+            f.write(_captions_text(self.captions, fmt, words))
         return path
 
     def draw_frame(self, t: float, caption_t: float | None = None):

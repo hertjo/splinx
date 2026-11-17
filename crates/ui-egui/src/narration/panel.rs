@@ -788,7 +788,12 @@ fn captions_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens
     if edited > 0 {
         note.push_str(&format!(", {edited} {}", tl!("edited")));
     }
+    let top = ui.cursor().min;
     section_title(ui, tl!("CAPTIONS"), &note, t);
+    if app.narration.view.show.as_deref() == Some("captions") {
+        app.narration.view.show = None;
+        ui.scroll_to_rect(Rect::from_min_size(top, vec2(10.0, 300.0)), Some(egui::Align::TOP));
+    }
     egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let set = |app: &mut SplinxApp, p: serde_json::Value| cmd(app, "narration.caption.style", p);
@@ -798,7 +803,7 @@ fn captions_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens
                 for m in [Mode::PopOn, Mode::RollUp, Mode::PaintOn] {
                     let tip = match m {
                         Mode::PopOn => tl!("Each cue appears whole and is replaced by the next"),
-                        Mode::RollUp => tl!("Lines scroll up as the words arrive (two or three in view)"),
+                        Mode::RollUp => tl!("Lines scroll up as the words arrive (two in view)"),
                         Mode::PaintOn => tl!("Words appear one by one as they are spoken"),
                     };
                     if ui.selectable_label(st.mode == m, RichText::new(m.label()).size(11.5)).on_hover_text(tip).clicked() && st.mode != m {
@@ -945,7 +950,12 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
     app.narration.lexicon.ensure();
     let doc = asm.narration.lexicon.clone();
     let global = app.narration.lexicon.entries.clone();
+    let top = ui.cursor().min;
     section_title(ui, tl!("PRONUNCIATION"), tl!("· how words are read; captions keep them as written"), t);
+    if app.narration.view.show.as_deref() == Some("pronunciation") {
+        app.narration.view.show = None;
+        ui.scroll_to_rect(Rect::from_min_size(top, vec2(10.0, 200.0)), Some(egui::Align::TOP));
+    }
     egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let mut remove: Option<(String, bool)> = None;

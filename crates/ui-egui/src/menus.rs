@@ -762,7 +762,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.view",
         "Tracks View",
         "",
-        "{fit?: true, zoom?: points a second (0.5–4000; from about 45 a clip shows its words), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}, captions?: bool (draw the captions over the canvas at the playhead, in their style)} the tracks' view → {zoom, scroll, snap, height, collapsed, captions}",
+        "{fit?: true, zoom?: points a second (0.5–4000; from about 45 a clip shows its words), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}, captions?: bool (draw the captions over the canvas at the playhead, in their style), show?: captions|pronunciation (scroll the Narration panel to that section)} the tracks' view → {zoom, scroll, snap, height, collapsed, captions}",
     ),
     (
         "narration.solo",

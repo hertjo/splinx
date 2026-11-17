@@ -71,7 +71,7 @@ pub enum Mode {
     /// Each cue appears whole and is replaced by the next.
     #[default]
     PopOn,
-    /// Lines scroll up as new words arrive, two or three in view.
+    /// Lines scroll up as new words arrive, two in view.
     RollUp,
     /// Words appear one by one as they are spoken.
     PaintOn,
@@ -342,13 +342,16 @@ pub fn flow(text: &str, start: f64, end: f64, words: Option<&[Word]>, max: usize
 }
 
 /// Give each cue at least [`MIN_DURATION`] where the gap after it allows, never overlapping the next (nor past `end`
-/// plus a second, for the last).
+/// plus a second, for the last), and end each at least [`GAP`] before the next starts, so a player shows a change.
 pub fn settle(cues: &mut [Cue], end: f64) {
     for k in 0..cues.len() {
         let limit = cues.get(k + 1).map_or(end + 1.0, |n| n.start - GAP);
         let c = &mut cues[k];
         if c.end - c.start < MIN_DURATION {
             c.end = (c.start + MIN_DURATION).min(limit.max(c.end));
+        }
+        if c.end > limit {
+            c.end = limit.max(c.start + 0.05);
         }
     }
 }
@@ -530,5 +533,21 @@ mod tests {
         let back: Captions = serde_json::from_value(serde_json::to_value(&c).unwrap()).unwrap();
         assert_eq!(back, c);
         assert!(c.edits(Some(3), None).is_some() && c.edits(Some(4), None).is_none());
+    }
+
+    #[test]
+    fn consecutive_cues_keep_a_gap() {
+        let words = timed("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.", 0.3);
+        let text: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+        let mut tight = words.clone();
+        // words back to back, no pause between them
+        for w in &mut tight {
+            w.end = w.start + 0.3;
+        }
+        let c = flow(&text.join(" "), 0.0, 5.0, Some(&tight), 20);
+        assert!(c.len() > 1);
+        for p in c.windows(2) {
+            assert!(p[1].start - p[0].end >= GAP - 1e-9, "{p:?}");
+        }
     }
 }

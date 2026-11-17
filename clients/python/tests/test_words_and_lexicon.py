@@ -101,3 +101,15 @@ def test_kokoro_words_are_exact(engine):
     assert all(a["start"] < a["end"] <= b["start"] + 1e-6 for a, b in zip(w, w[1:]))
     # "D D P M" is four spoken letters: the written word takes far longer than "The"
     assert (w[1]["end"] - w[1]["start"]) > 3 * (w[0]["end"] - w[0]["start"])
+
+
+def test_prose_stays_prose_and_more_maths_is_read():
+    from splinx.anim.lexicon import respell
+    # a hyphenated word is not a subtraction; "and/or" is not a fraction
+    assert respell("the half-life is short")[0] == "the half-life is short"
+    assert respell("a well-known and/or rule")[0] == "a well-known and/or rule"
+    # a slash between symbols is "over", Unicode super- and subscripts are read, common fractions by name
+    assert respell("dN/dt")[0] == "d N over d t"
+    assert respell("σ² and x₀")[0] == "sigma squared and x sub zero"
+    assert respell("1/2")[0] == "one half"
+    assert respell(r"\vec{v}")[0] == "v vector"

@@ -60,13 +60,26 @@ _NUMBERS = {"1/2": "one half", "1/3": "one third", "1/4": "one quarter", "0": "z
 _MATHS_CHARS = set("".join(SYMBOLS) + "".join(GREEK.values()) + "_^\\$") | {"\u0304", "ᾱ", "ȳ"}
 
 
+# Unicode superscripts and subscripts (σ², x₀)
+_SUPERS = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿᵀ", "0123456789-nT"))
+_SUBS = dict(zip("₀₁₂₃₄₅₆₇₈₉ₜₖᵢⱼₙ", "0123456789tkijn"))
+# a hyphen or dash joining two words ("half-life", "well-known") is prose, not a minus
+_JOINED = re.compile(r"^[^\W\d_]+(?:[-‐–][^\W\d_]+)+[.,;:!?…]*$")
+
+
 def is_maths(word: str) -> bool:
-    """Whether a written word holds maths the reader should read (LaTeX, Greek, sub/superscripts, symbols)."""
-    return any(c in _MATHS_CHARS for c in word) or any(unicodedata.combining(c) for c in word)
+    """Whether a written word holds maths the reader should read (LaTeX, Greek, sub/superscripts, symbols). A
+    hyphenated word ("half-life") is prose."""
+    if _JOINED.match(word.strip("\"'“”‘’()")):
+        return False
+    return (any(c in _MATHS_CHARS or c in _SUPERS or c in _SUBS for c in word)
+            or any(unicodedata.combining(c) for c in word) or bool(re.fullmatch(r"\(?(\d+|[A-Za-z]{1,2})/(\d+|[A-Za-z]{1,2})\)?[.,;:!?]*", word)))
 
 
 def _group(s: str, i: int) -> tuple[str, int]:
     """The argument starting at `s[i]`: a {…} group or one character (or a \\command); and where it ends."""
+    while i < len(s) and s[i].isspace():  # \vec v: the argument after a space
+        i += 1
     if i >= len(s):
         return "", i
     if s[i] == "{":
@@ -87,6 +100,8 @@ def _group(s: str, i: int) -> tuple[str, int]:
 def read_maths(s: str) -> str:
     """Maths, in LaTeX or Unicode, as words: ``\\frac{dN}{dt}`` "d N over d t", ``\\bar\\alpha_k`` "alpha bar sub k"."""
     s = s.strip().strip("$")
+    if s in ("1/2", "1/3", "1/4"):
+        return _NUMBERS[s]
     s = unicodedata.normalize("NFD", s)
     out: list[str] = []
     i = 0
@@ -135,6 +150,26 @@ def read_maths(s: str) -> str:
             i += 1
             continue
         if unicodedata.combining(c):
+            i += 1
+            continue
+        if c in _SUPERS:  # σ² → "sigma squared", x³ "x cubed", xⁿ "x to the n"
+            j = i
+            while j < len(s) and s[j] in _SUPERS:
+                j += 1
+            a = "".join(_SUPERS[x] for x in s[i:j])
+            out += [_POWERS[a]] if a in _POWERS else ["to the", read_maths(a)]
+            i = j
+            continue
+        if c in _SUBS:  # x₀ → "x sub zero"
+            j = i
+            while j < len(s) and s[j] in _SUBS:
+                j += 1
+            a = "".join(_SUBS[x] for x in s[i:j])
+            out += ["sub", _NUMBERS.get(a, read_maths(a))]
+            i = j
+            continue
+        if c == "/":  # dN/dt → "d N over d t"
+            out.append("over")
             i += 1
             continue
         if c in _GREEK_NAME:

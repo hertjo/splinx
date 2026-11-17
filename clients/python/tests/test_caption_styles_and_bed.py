@@ -53,3 +53,10 @@ def test_narrate_takes_the_apps_captions_and_music():
     b = e.Anim(name="u", W=320, H=180, duration=4.0)
     b.narrate({"clips": [], "captions": {"cues": cues, "mode": "none"}})
     assert b.captions == []
+
+
+def test_webvtt_carries_word_timestamps():
+    cues = [_cue("Hello there,\nworld.", 1.0, 0.25)]
+    v = e._captions_text(cues, "vtt", words=True)
+    assert "00:00:01.000 --> " in v and "Hello <00:00:01.250>there,\n<00:00:01.500>world." in v
+    assert "<" not in e._captions_text(cues, "srt", words=True)

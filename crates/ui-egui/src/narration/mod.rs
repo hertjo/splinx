@@ -60,6 +60,8 @@ pub struct View {
     pub reveal: bool,
     /// The captions are drawn over the canvas at the playhead.
     pub captions: bool,
+    /// A section of the panel to scroll into view next frame: `captions` or `pronunciation`.
+    pub show: Option<String>,
 }
 
 impl Default for View {
@@ -78,6 +80,7 @@ impl Default for View {
             loop_range: None,
             reveal: false,
             captions: true,
+            show: None,
         }
     }
 }
@@ -793,6 +796,11 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             if let Some(c) = p.get("captions").and_then(Value::as_bool) {
                 v.captions = c;
+            }
+            match p.get("show").and_then(Value::as_str) {
+                Some(s @ ("captions" | "pronunciation")) => v.show = Some(s.to_string()),
+                Some(s) => return Some(Err(format!("show: captions or pronunciation, not {s:?}"))),
+                None => {}
             }
             if let Some(h) = p.get("height").and_then(Value::as_f64).filter(|h| h.is_finite()) {
                 v.height = (h as f32).clamp(tracks::MIN_HEIGHT, tracks::MAX_HEIGHT);
