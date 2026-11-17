@@ -8,6 +8,7 @@ import pytest
 
 from splinx import Session
 from splinx import draw as sx
+from splinx.anim.export import CAPTION_GAP
 
 pytestmark = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg")
 
@@ -112,7 +113,9 @@ def test_voiceover_text_becomes_timed_caption_cues(engine):
     assert len(cues) == 3 and cues[-1]["text"] == "Short."
     assert all(len(line) <= 42 for q in cues for line in q["text"].split("\n"))
     assert all(len(q["text"].split("\n")) <= 2 for q in cues)
-    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0) and cues[1]["start"] == cues[0]["end"]
+    # back to back but for the gap that lets a player show the change
+    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0)
+    assert cues[1]["start"] - cues[0]["end"] == pytest.approx(CAPTION_GAP)
     assert " ".join(" ".join(q["text"].split("\n")) for q in cues[:2]) == LINE, "every word, in order"
     srt = open(a.srt()).read()
     assert srt.startswith("1\n00:00:00,000 --> ") and "\n3\n00:00:06,000 --> 00:00:07,000\nShort.\n" in srt, srt
