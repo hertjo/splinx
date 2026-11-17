@@ -602,7 +602,7 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
         app.narration.view.show = Some("mix".into());
         if state == "record" {
             let mic = record::Virtual::new(48_000);
-            mic.push(&(0..4800).map(|i| (0.18 * (i as f32 * 0.07).sin()) as f32).collect::<Vec<_>>());
+            mic.push(&(0..4800).map(|i| 0.18 * (i as f32 * 0.07).sin()).collect::<Vec<_>>());
             let m = mic.clone();
             app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn record::Input>)));
             app.narration.record.no_count_in = true;
