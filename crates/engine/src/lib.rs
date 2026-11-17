@@ -602,8 +602,8 @@ pub struct Prefs {
     pub placeholder_text: bool,
     /// Edit → Spelling → Auto Spell Check: misspelled words are underlined while text is edited.
     pub auto_spell_check: bool,
-    /// The spelling dictionary (`spell.setLanguage`; a code such as `en_US`). Set in Check
-    /// Spelling, not a Preferences dialog field, so it has no [`cmd::prefscmds::PREF_SPECS`] row.
+    /// The spelling dictionary (`spell.setLanguage`; a code such as `en_US`), also set in Check
+    /// Spelling.
     pub spelling_language: String,
     /// Edit → Spelling → Edit Custom Dictionary: the user's words, which spell checking accepts
     /// (`spell.dictionary`). A local library, not a Preferences dialog field: resetting the
