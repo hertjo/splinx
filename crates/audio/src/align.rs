@@ -197,7 +197,7 @@ pub fn align_levels(lv: &[f32], words: &[&str]) -> Vec<Span> {
 }
 
 /// A radix-2 FFT, in place (`re`, `im` of a power-of-two length).
-fn fft(re: &mut [f32], im: &mut [f32]) {
+pub(crate) fn fft(re: &mut [f32], im: &mut [f32]) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {

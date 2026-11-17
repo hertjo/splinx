@@ -67,6 +67,8 @@ pub struct Shared {
     solo: [AtomicBool; 3],
     /// Peak and RMS of the last block, left and right (meter).
     meter: [AtomicU32; 4],
+    /// Momentary, short-term and integrated loudness of what has played since playback last started (LUFS).
+    lufs: [AtomicU32; 3],
     /// Bumped by the renderer each time playback stops at the end.
     ended: AtomicU64,
     program_gen: AtomicU64,
@@ -93,9 +95,10 @@ impl Shared {
             mute: [false; 3].map(AtomicBool::new),
             solo: [false; 3].map(AtomicBool::new),
             meter: [0.0f32; 4].map(|v| AtomicU32::new(v.to_bits())),
+            lufs: [f32::NEG_INFINITY; 3].map(|v| AtomicU32::new(v.to_bits())),
             ended: AtomicU64::new(0),
             program_gen: AtomicU64::new(0),
-            program: Mutex::new(Arc::new(Program { rate, clips: Vec::new(), end: 0 })),
+            program: Mutex::new(Arc::new(Program::empty(rate))),
         }
     }
 
@@ -237,11 +240,31 @@ impl Transport {
         self.shared.ended.load(Ordering::Acquire)
     }
 
+    /// Loudness of what plays (LUFS): momentary (400 ms), short-term (3 s) and integrated since playback started.
+    pub fn loudness(&self) -> [f32; 3] {
+        let l = &self.shared.lufs;
+        [load_f32(&l[0]), load_f32(&l[1]), load_f32(&l[2])]
+    }
+
     /// The level meter now.
     pub fn meter(&self) -> Meter {
         let m = &self.shared.meter;
         Meter { peak: [load_f32(&m[0]), load_f32(&m[1])], rms: [load_f32(&m[2]), load_f32(&m[3])] }
     }
+}
+
+/// Where the soft knee starts (−1 dBFS).
+const KNEE: f32 = 0.891;
+
+/// Unchanged below the knee; above it, bent smoothly towards full scale and never past it.
+#[inline]
+pub fn soft_clip(x: f32) -> f32 {
+    let a = x.abs();
+    if a <= KNEE {
+        return x;
+    }
+    let room = 1.0 - KNEE;
+    x.signum() * (KNEE + room * ((a - KNEE) / room).tanh())
 }
 
 /// The audio thread's side: makes each block of output.
@@ -263,6 +286,8 @@ pub struct Renderer {
     /// A scrub snippet: where it reads and frames left.
     scrub: Option<(f64, usize)>,
     block: Vec<f32>,
+    /// The loudness of what plays (reset when playback starts).
+    loudness: crate::loudness::Meter,
 }
 
 impl Renderer {
@@ -270,7 +295,7 @@ impl Renderer {
         let rate = shared.rate;
         Renderer {
             shared,
-            program: Arc::new(Program { rate, clips: Vec::new(), end: 0 }),
+            program: Arc::new(Program::empty(rate)),
             program_gen: u64::MAX,
             seek_gen: 0,
             scrub_gen: 0,
@@ -282,6 +307,7 @@ impl Renderer {
             stretching: false,
             scrub: None,
             block: Vec::new(),
+            loudness: crate::loudness::Meter::new(rate, 2),
         }
     }
 
@@ -302,6 +328,11 @@ impl Renderer {
         self.block.resize(2 * frames, 0.0);
         let mut block = std::mem::take(&mut self.block);
         self.make(&mut block, now_ms);
+        // a mix brought up to its loudness target can peak above full scale between exports' limiting: a soft knee
+        // above −1 dBFS keeps the speakers from clipping (exports use the true-peak limiter instead)
+        for x in block.iter_mut() {
+            *x = soft_clip(*x);
+        }
         // stereo onto the device's channels
         for (f, s) in out.chunks_mut(channels).zip(block.chunks(2)) {
             match f {
@@ -446,6 +477,19 @@ impl Renderer {
                 if left > take {
                     self.scrub = Some((at + take as f64, left - take));
                 }
+            }
+        }
+        if playing && !self.was_playing {
+            self.loudness.reset();
+        }
+        if playing {
+            self.loudness.push_interleaved(out);
+            let l = &self.shared.lufs;
+            store_f32(&l[0], self.loudness.momentary() as f32);
+            store_f32(&l[1], self.loudness.short_term() as f32);
+            // integrated: gate the blocks once a second at most (cheap enough; their number grows 10 a second)
+            if self.loudness.blocks.len().is_multiple_of(10) {
+                store_f32(&l[2], self.loudness.integrated() as f32);
             }
         }
         self.was_playing = playing;
@@ -616,5 +660,17 @@ mod tests {
         v.take(4800, 200.0);
         v.take(4800, 300.0);
         assert_eq!(t.meter().peak, [0.0, 0.0], "a track at zero is silent");
+    }
+
+    #[test]
+    fn the_soft_knee_never_passes_full_scale_and_leaves_normal_levels_alone() {
+        assert_eq!(soft_clip(0.5), 0.5);
+        assert_eq!(soft_clip(-0.89), -0.89);
+        for x in [0.95f32, 1.0, 1.5, 4.0] {
+            let y = soft_clip(x);
+            assert!(y <= 1.0 && y > KNEE, "{x} → {y}");
+            assert_eq!(soft_clip(-x), -y);
+        }
+        assert!(soft_clip(1.2) > soft_clip(1.0), "still rising");
     }
 }

@@ -709,10 +709,14 @@ mod tests {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(&mut app, ui));
         out.textures_delta.clear();
-        let indices: usize = ctx.tessellate(out.shapes, 1.0).iter().map(|p| match &p.primitive {
-            egui::epaint::Primitive::Mesh(m) => m.indices.len(),
-            _ => 0,
-        }).sum();
+        let indices: usize = ctx
+            .tessellate(out.shapes, 1.0)
+            .iter()
+            .map(|p| match &p.primitive {
+                egui::epaint::Primitive::Mesh(m) => m.indices.len(),
+                _ => 0,
+            })
+            .sum();
         // bounded by the overlay's budget (without it this frame takes over 4 million indices, and a real 200,000-dot
         // scatter plot a hundred million: past the GPU's 256 MB buffer)
         assert!(indices < 2_000_000, "{indices} indices in one frame");

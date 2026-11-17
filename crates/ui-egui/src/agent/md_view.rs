@@ -206,7 +206,11 @@ fn show_job(
     let t = Tokens::get(ui.ctx());
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     // a selectable label: drag across it (and on into the next ones) and ⌘C copies the text
-    let resp = ui.add(egui::Label::new(egui::WidgetText::Galley(galley.clone())).selectable(true).sense(if links.is_empty() { Sense::hover() } else { Sense::click() }));
+    let resp = ui.add(egui::Label::new(egui::WidgetText::Galley(galley.clone())).selectable(true).sense(if links.is_empty() {
+        Sense::hover()
+    } else {
+        Sense::click()
+    }));
     let rect = resp.rect;
     let hit = |pos: egui::Pos2| -> Option<String> {
         let c = galley.cursor_from_pos(pos - rect.min);

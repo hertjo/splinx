@@ -73,8 +73,7 @@ fn num(p: &Value, key: &str, default: f64) -> f64 {
 /// The 3D objects to animate: the selection's, else every one in the document.
 fn targets(app: &SplinxApp) -> Vec<NodeId> {
     let Some(doc) = app.session.active() else { return vec![] };
-    let chosen: Vec<NodeId> =
-        doc.selection.objects.iter().copied().filter(|id| doc.doc.node(*id).is_some_and(splinx_effects::has_three_d)).collect();
+    let chosen: Vec<NodeId> = doc.selection.objects.iter().copied().filter(|id| doc.doc.node(*id).is_some_and(splinx_effects::has_three_d)).collect();
     if !chosen.is_empty() {
         return chosen;
     }
@@ -227,12 +226,8 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let (frames_dir, stop) = (dir.clone(), cancel.clone());
     std::thread::spawn(move || {
         let mut renderer = splinx_render::Renderer::new();
-        let opts = splinx_render::RenderOptions {
-            background: white.then_some([255, 255, 255, 255]),
-            skip_templates: true,
-            gpu,
-            ..Default::default()
-        };
+        let opts =
+            splinx_render::RenderOptions { background: white.then_some([255, 255, 255, 255]), skip_templates: true, gpu, ..Default::default() };
         let t0 = Instant::now();
         for k in 0..n {
             if stop.load(Ordering::Relaxed) {
@@ -268,11 +263,17 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         }
         let _ = tx.send(Msg::Done(n));
     });
-    app.video = Render { rx: Some(rx), job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone() }), cancel };
+    app.video = Render {
+        rx: Some(rx),
+        job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone() }),
+        cancel,
+    };
     let w = (page[2] * scale).round();
     let h = (page[3] * scale).round();
     app.status(format!("Rendering {name}: {n} frames at {w} × {h} px…"));
-    Ok(json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else if turn { "turn" } else { "keys" }, "path": path.to_string_lossy()}))
+    Ok(
+        json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else if turn { "turn" } else { "keys" }, "path": path.to_string_lossy()}),
+    )
 }
 
 /// "about 3 min" for `s` seconds.
@@ -336,7 +337,10 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
             _ => png,
         };
         let at = [0.0, 0.0, job.page[2], job.page[3]];
-        app.run("file.place", json!({"name": format!("frame-{k}.png"), "dataBase64": splinx_format::base64_encode(&png), "rect": at, "stretch": true, "link": false}))?;
+        app.run(
+            "file.place",
+            json!({"name": format!("frame-{k}.png"), "dataBase64": splinx_format::base64_encode(&png), "rect": at, "stretch": true, "link": false}),
+        )?;
         app.run("script.timeline.frame", json!({"frame": k}))?;
     }
     app.run("script.timeline.end", json!({}))?;
@@ -346,9 +350,15 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
     // its own, or an animated WebP; looping where the animation loops
     let white = "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto";
     let (filter, codec): (String, Vec<&str>) = match job.format.as_str() {
-        "gif" => (format!("{white},split[p][q];[p]palettegen=stats_mode=diff[pal];[q][pal]paletteuse=dither=sierra2_4a"), vec!["-loop", if job.looping { "0" } else { "-1" }]),
+        "gif" => (
+            format!("{white},split[p][q];[p]palettegen=stats_mode=diff[pal];[q][pal]paletteuse=dither=sierra2_4a"),
+            vec!["-loop", if job.looping { "0" } else { "-1" }],
+        ),
         "webp" => (white.to_string(), vec!["-c:v", "libwebp", "-quality", "90", "-loop", if job.looping { "0" } else { "1" }]),
-        _ => (format!("{white},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"), vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"]),
+        _ => (
+            format!("{white},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"),
+            vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"],
+        ),
     };
     let made = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-framerate"])

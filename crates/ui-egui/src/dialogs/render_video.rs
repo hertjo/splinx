@@ -81,24 +81,31 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         form::field(ui, d, "fps", "Frames per second:");
     });
     ui.add_space(4.0);
-    form::choice(ui, d, "motion", tl!("Motion:"), (124.0, 200.0), &[
-        ("keys", tl!("Keyframes (the Timeline)")),
-        ("turn", tl!("Turn round")),
-        ("drift", tl!("Smoke drifts")),
-        ("both", tl!("Turn and drift")),
-    ]);
+    form::choice(
+        ui,
+        d,
+        "motion",
+        tl!("Motion:"),
+        (124.0, 200.0),
+        &[("keys", tl!("Keyframes (the Timeline)")), ("turn", tl!("Turn round")), ("drift", tl!("Smoke drifts")), ("both", tl!("Turn and drift"))],
+    );
     form::choice(ui, d, "format", tl!("Format:"), (124.0, 200.0), &[("mp4", "MP4 (H.264)"), ("gif", "GIF"), ("webp", "Animated WebP")]);
-    form::choice(ui, d, "resolution", tl!("Resolution:"), (124.0, 200.0), &[
-        ("720p", "720p (1280 px wide)"),
-        ("1080p", "1080p (1920 px wide)"),
-        ("1440p", "1440p (2560 px wide)"),
-        ("4k", "4K (3840 px wide)"),
-    ]);
-    form::choice(ui, d, "quality", tl!("Quality:"), (124.0, 200.0), &[
-        ("draft", tl!("Draft (64 samples)")),
-        ("good", tl!("Good (256 samples)")),
-        ("scene", tl!("As set in each scene")),
-    ]);
+    form::choice(
+        ui,
+        d,
+        "resolution",
+        tl!("Resolution:"),
+        (124.0, 200.0),
+        &[("720p", "720p (1280 px wide)"), ("1080p", "1080p (1920 px wide)"), ("1440p", "1440p (2560 px wide)"), ("4k", "4K (3840 px wide)")],
+    );
+    form::choice(
+        ui,
+        d,
+        "quality",
+        tl!("Quality:"),
+        (124.0, 200.0),
+        &[("draft", tl!("Draft (64 samples)")), ("good", tl!("Good (256 samples)")), ("scene", tl!("As set in each scene"))],
+    );
     ui.add_space(4.0);
     form::check(ui, d, "gpu", "Render on the GPU (many times faster)");
     let frames = (d.f64("seconds", 6.0) * d.f64("fps", 24.0)).round().clamp(1.0, 1000.0);

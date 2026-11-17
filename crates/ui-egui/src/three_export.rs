@@ -36,11 +36,7 @@ fn export(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     let r = app.run("threeD.export", params)?;
     let solids = r["solids"].as_u64().unwrap_or(0);
-    app.status(format!(
-        "Exported {solids} 3D {} to {}",
-        if solids == 1 { "solid" } else { "solids" },
-        r["path"].as_str().unwrap_or("the file")
-    ));
+    app.status(format!("Exported {solids} 3D {} to {}", if solids == 1 { "solid" } else { "solids" }, r["path"].as_str().unwrap_or("the file")));
     Ok(r)
 }
 

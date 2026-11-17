@@ -46,6 +46,12 @@ pub struct Narration {
     /// The music bed against the narrated length.
     #[serde(skip_serializing_if = "Music::is_default")]
     pub music: Music,
+    /// Ducking, loudness and the music lane's envelope ([`crate::mix::Mix`]).
+    #[serde(skip_serializing_if = "crate::mix::Mix::is_default")]
+    pub mix: crate::mix::Mix,
+    /// Sound effects placed on the Sound track.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<crate::mix::Effect>,
     /// The id the next line gets.
     pub next_id: u64,
 }
@@ -72,11 +78,54 @@ pub struct Line {
     /// A recording of the line (a sound file), played instead of a voice reading it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    /// Recorded takes; `take` is the one heard (none: the voice, or `file`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub takes: Vec<crate::mix::Take>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub take: Option<u64>,
+    /// Its volume envelope (seconds from its start) and fades (seconds).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub volume: Vec<crate::mix::Point>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub fade_in: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub fade_out: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+impl Line {
+    /// The take heard, if any.
+    pub fn active_take(&self) -> Option<&crate::mix::Take> {
+        self.take.and_then(|id| self.takes.iter().find(|t| t.id == id))
+    }
+
+    /// The sound file heard instead of a voice: the active take's, else `file`.
+    pub fn sound_file(&self) -> Option<&str> {
+        self.active_take().map(|t| t.file.as_str()).or(self.file.as_deref())
+    }
 }
 
 impl Default for Line {
     fn default() -> Self {
-        Line { id: 0, text: String::new(), voice: None, rate: None, pause: DEFAULT_PAUSE, tempo: 1.0, pin: None, at: None, file: None }
+        Line {
+            id: 0,
+            text: String::new(),
+            voice: None,
+            rate: None,
+            pause: DEFAULT_PAUSE,
+            tempo: 1.0,
+            pin: None,
+            at: None,
+            file: None,
+            takes: Vec::new(),
+            take: None,
+            volume: Vec::new(),
+            fade_in: 0.0,
+            fade_out: 0.0,
+        }
     }
 }
 
@@ -292,6 +341,8 @@ impl Narration {
             && self.captions.is_default()
             && self.lexicon.is_empty()
             && self.music.is_default()
+            && self.mix.is_default()
+            && self.effects.is_empty()
     }
 
     pub fn line(&self, id: u64) -> Option<&Line> {
@@ -327,7 +378,7 @@ impl Narration {
 
     /// What a line's sound is made from: its text, voice and rate. A clip made for another signature is stale.
     pub fn signature(&self, line: &Line) -> String {
-        if let Some(f) = &line.file {
+        if let Some(f) = line.sound_file() {
             return format!("file|{f}");
         }
         let rate = self.rate_of(line).map(|r| format!("{r}")).unwrap_or_default();

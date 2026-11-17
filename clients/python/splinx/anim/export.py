@@ -633,6 +633,7 @@ class Anim:
         self._styled: dict | None = None  # the app's caption style, when they are burned in that way
         self._music: dict | None = None  # the app's music bed: {"loop", "crossfade", "fadeOut"}
         self._held = 0.0  # seconds of the app's holds (the animation's own end is that much before the video's)
+        self._mixdown: str | None = None  # the app's own mix of everything heard (see narrate)
         self._previewed = False
         if not (0.0 <= float(motion_blur) <= 1.0):
             raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
@@ -693,6 +694,8 @@ class Anim:
             self._held = sum(max(0.0, float(h.get("seconds", 0.0))) for h in narration["holds"] if isinstance(h, dict))
         tracks = narration.get("tracks") or {}
         self._tracks = {k: tracks[k] for k in ("narration", "sound", "music") if isinstance(tracks.get(k), dict)}
+        if narration.get("mixdown"):
+            self._mixdown = str(narration["mixdown"])
         music = narration.get("music")
         if isinstance(music, dict):
             self._music = {"loop": bool(music.get("loop", True)), "crossfade": max(0.0, float(music.get("crossfade", 2.0))),
@@ -723,7 +726,27 @@ class Anim:
         return 10 ** (float(t.get("db", 0.0)) / 20)
 
     def _with_audio(self, video: str, seconds: float, codec: list[str]):
-        """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long."""
+        """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long.
+
+        An export from the app brings its own mix (``mixdown``: ducking, envelopes, cleaned takes, effects and the
+        loudness target, exactly as heard): that file is the audio track."""
+        if self._mixdown:
+            for _ in range(600):  # the app renders it in the background: at most a minute
+                if os.path.exists(self._mixdown):
+                    break
+                time.sleep(0.1)
+            if os.path.exists(self._mixdown):
+                root, ext = os.path.splitext(video)
+                mixed = f"{root}.mixing{ext}"
+                try:
+                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", self._mixdown, "-map", "0:v",
+                                    "-map", "1:a", "-c:v", "copy", *codec, "-t", f"{seconds:.6f}", mixed], check=True)
+                    os.replace(mixed, video)
+                finally:
+                    for f in (mixed, self._mixdown):
+                        if os.path.exists(f):
+                            os.remove(f)
+                return
         sounds = [c for c in self.sounds if self._track_gain(c.get("kind", "sound")) > 0]
         clips = [c for c in sounds if c["start"] < seconds]
         late = len(sounds) - len(clips)
@@ -938,9 +961,11 @@ class Anim:
         try:
             # its narration, sounds and music, for the app to play with the frames and show as tracks
             from . import speech
-            params["sounds"] = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
-                                 "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
-                                for c in self.sounds]
+            sounds = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
+                       "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
+                      for c in self.sounds]
+            if sounds:  # a silent animation sends none
+                params["sounds"] = sounds
         except (RuntimeError, ValueError, OSError):
             pass  # no ffprobe to measure them: the timeline plays silent
         if quick:

@@ -113,8 +113,7 @@ pub(crate) fn settle(app: &mut SplinxApp) {
     for _ in 0..3 {
         tick(app);
         let rate = app.narration.audio.rate();
-        let keys: Vec<audio::Key> =
-            app.narration.asm.clips.iter().filter_map(|c| c.path.as_ref().map(|p| audio::Key::new(p, rate, c.tempo))).collect();
+        let keys: Vec<audio::Key> = app.narration.asm.clips.iter().filter_map(|c| c.key(rate)).collect();
         for k in keys {
             if !matches!(app.narration.audio.loads.get(&k), Some(audio::Load::Ready(_))) {
                 app.narration.audio.load_now(&k);
@@ -437,7 +436,7 @@ fn previews() {
     let Ok(fx) = std::env::var("SPLINX_NARRATION_FIXTURE") else { return };
     let fx: Value = serde_json::from_str(&std::fs::read_to_string(&fx).unwrap()).unwrap();
     let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
-    for state in ["script", "panel", "overflow", "words"] {
+    for state in ["script", "panel", "overflow", "words", "mix", "record"] {
         if only.as_deref().is_some_and(|o| o != state) {
             continue;
         }
@@ -560,6 +559,59 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
         app.narration.view.fit = false;
         app.narration.view.zoom = 150.0;
         app.narration.view.scroll = (c.start - 0.3).max(0.0);
+    }
+    if state == "mix" || state == "record" {
+        // a recorded take (a copy of a line's sound with noise and room either side), two effects, a point drawn on
+        // the music, the selected line's envelope
+        let first = app.narration.asm.narration.lines[0].id;
+        let src = app.narration.asm.clip(Source::Line(first)).and_then(|c| c.path.clone());
+        if let Some(src) = src {
+            let a = splinx_audio::decode::decode(&std::fs::read(&src).unwrap()).unwrap();
+            let mut x: Vec<f32> = vec![0.0; 24_000];
+            x.extend((0..a.frames()).map(|i| a.frame(i).0));
+            x.extend(vec![0.0f32; 24_000]);
+            let mut seed = 7u64;
+            for v in x.iter_mut() {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                *v += 0.004 * ((seed % 2001) as f32 / 1000.0 - 1.0);
+            }
+            let take = std::env::temp_dir().join("splinx-preview-take.wav");
+            std::fs::write(&take, splinx_audio::decode::wav_f32(&splinx_audio::Audio::mono(a.rate, x))).unwrap();
+            run(&mut app, "narration.take.add", json!({"id": first, "file": take.to_string_lossy(), "clean": {"denoise": true}})).unwrap();
+            run(&mut app, "narration.take.add", json!({"id": first, "file": take.to_string_lossy(), "name": "Slower", "activate": false})).unwrap();
+        }
+        let c = app.narration.asm.clip(Source::Line(first)).cloned().unwrap();
+        run(&mut app, "narration.effect.add", json!({"sound": "builtin:whoosh", "start": (c.start - 0.9).max(0.0)})).unwrap();
+        run(&mut app, "narration.effect.add", json!({"sound": "builtin:chime", "start": c.end + 0.3})).unwrap();
+        run(&mut app, "narration.envelope", json!({"target": "music", "points": [[c.start - 2.0, 0.0], [c.start + 1.0, -4.0]]})).unwrap();
+        run(&mut app, "narration.envelope", json!({"target": {"line": first}, "points": [[0.3, 0.0], [1.2, -3.0]], "fadeIn": 0.15})).unwrap();
+        settle(&mut app);
+        app.narration.audio.update_program(&app.narration.asm.clone());
+        // the mix measured (in the background), its master gain applied
+        let t0 = std::time::Instant::now();
+        while !app.narration.audio.poll_loudness() && t0.elapsed().as_secs() < 30 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        app.narration.audio.update_program(&app.narration.asm.clone());
+        select(&mut app, Some(Source::Line(first)));
+        app.narration.view.fit = false;
+        app.narration.view.zoom = 40.0;
+        app.narration.view.scroll = (c.start - 3.0).max(0.0);
+        app.narration.view.show = Some("mix".into());
+        if state == "record" {
+            let mic = record::Virtual::new(48_000);
+            mic.push(&(0..4800).map(|i| 0.18 * (i as f32 * 0.07).sin()).collect::<Vec<_>>());
+            let m = mic.clone();
+            app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn record::Input>)));
+            app.narration.record.no_count_in = true;
+            record::start(&mut app, first).unwrap();
+            if let Some(r) = app.narration.record.recording.as_mut() {
+                r.phase = record::Phase::Recording { from: 0, since: crate::now_ms() - 4200.0 };
+                r.levels = (0..120).map(|k| 0.1 + 0.08 * (k as f32 * 0.3).sin().abs()).collect();
+            }
+        }
     }
     if state == "script" {
         // panned: clips run under the track headers, which must stay clear
@@ -748,4 +800,202 @@ fn the_music_bed_loops_through_the_holds_and_fades_at_the_end() {
     let spec = crate::narration::export_spec(&app, true, "burn").unwrap().unwrap();
     assert_eq!(spec["music"]["loop"], false);
     assert_eq!(spec["captions"]["mode"], "burn");
+}
+
+/// An app whose microphone is a virtual input (no hardware), and the input to "speak" into.
+fn with_virtual_mic(app: &mut SplinxApp) -> record::Virtual {
+    let mic = record::Virtual::new(44_100);
+    let m = mic.clone();
+    app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn record::Input>)));
+    mic
+}
+
+/// A spoken-like burst: `secs` of a harmonic tone with syllables, at `rate`.
+fn voice(rate: u32, secs: f64) -> Vec<f32> {
+    (0..(secs * f64::from(rate)) as usize)
+        .map(|i| {
+            let t = i as f64 / f64::from(rate);
+            let syl = (std::f64::consts::PI * (t * 4.0).fract()).sin();
+            ((1..6).map(|h| (std::f64::consts::TAU * 150.0 * h as f64 * t).sin() / h as f64).sum::<f64>() * 0.25 * syl) as f32
+        })
+        .collect()
+}
+
+#[test]
+fn a_take_is_recorded_kept_as_a_float_wav_and_heard() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    // a saved document: takes go next to it, referenced relatively
+    let doc = dir.path().join("talk.splx").to_string_lossy().into_owned();
+    app.session.active_mut().unwrap().path = Some(doc);
+    let id = app.run("narration.add", json!({"text": "Recorded by hand."})).unwrap()["id"].as_u64().unwrap();
+    tick(&mut app);
+    let mic = with_virtual_mic(&mut app);
+    // count-in first: nothing recorded yet
+    app.run("narration.record.start", json!({"id": id})).unwrap();
+    assert_eq!(app.run("narration.record.status", json!({})).unwrap()["recording"]["phase"], "countIn");
+    // the teleprompter shows (count-in, then recording) without trouble
+    {
+        let a = std::mem::replace(&mut app, SplinxApp::new(splinx_engine::Session::new(), Default::default()));
+        let mut h = harness(a, 1100.0, 760.0, |app, ui| record::show(app, ui.ctx()));
+        h.run_steps(2);
+        h.get_by_label("Stop and keep");
+        app = h.into_state();
+    }
+    mic.push(&vec![0.01; 4410]); // heard during the count-in: dropped
+    if let Some(r) = app.narration.record.recording.as_mut() {
+        r.phase = record::Phase::Recording { from: r.input.len(), since: crate::now_ms() };
+    }
+    mic.push(&voice(44_100, 1.5));
+    let r = app.run("narration.record.stop", json!({})).unwrap();
+    assert!((r["seconds"].as_f64().unwrap() - 1.5).abs() < 0.01, "{r}");
+    // written in the background, then added as the line's take
+    let t0 = std::time::Instant::now();
+    while app.narration.asm.narration.line(id).unwrap().takes.is_empty() && t0.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        tick(&mut app);
+    }
+    let l = app.narration.asm.narration.line(id).unwrap().clone();
+    let take = l.active_take().unwrap().clone();
+    assert!(take.file.starts_with("talk takes/line-") && take.file.ends_with(".wav"), "{}", take.file);
+    let path = resolve(&app, &take.file);
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(u16::from_le_bytes([bytes[20], bytes[21]]), 3, "IEEE float");
+    let a = splinx_audio::decode::decode(&bytes).unwrap();
+    assert_eq!((a.rate, a.channels.len()), (48_000, 1));
+    assert!((a.seconds() - 1.5).abs() < 0.01);
+    // heard instead of the voice: made, from the take's file
+    settle(&mut app);
+    let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
+    assert_eq!((c.status, c.path.as_deref()), (Status::Made, Some(path.as_str())));
+    // a second take, then A/B back to the first and to the voice
+    let second = app.run("narration.take.add", json!({"id": id, "file": take.file, "name": "Second"})).unwrap()["take"].as_u64().unwrap();
+    tick(&mut app);
+    assert_eq!(app.narration.asm.narration.line(id).unwrap().take, Some(second));
+    run(&mut app, "narration.take.activate", json!({"id": id, "take": null})).unwrap();
+    tick(&mut app);
+    assert_ne!(app.narration.asm.clip(Source::Line(id)).unwrap().status, Status::Made, "the voice: made again");
+    // too short a take is not kept; discarding keeps nothing
+    app.run("narration.record.start", json!({"id": id, "countIn": false})).unwrap();
+    mic.push(&vec![0.1; 1000]);
+    assert!(app.run("narration.record.stop", json!({})).is_err());
+    app.run("narration.record.start", json!({"id": id})).unwrap();
+    assert_eq!(app.run("narration.record.stop", json!({"keep": false})).unwrap()["kept"], false);
+}
+
+#[test]
+fn a_refused_microphone_says_where_to_allow_it() {
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    let id = app.run("narration.add", json!({"text": "Hello."})).unwrap()["id"].as_u64().unwrap();
+    let mic = with_virtual_mic(&mut app);
+    app.run("narration.record.start", json!({"id": id, "countIn": false})).unwrap();
+    mic.push(&vec![0.0; 44_100 * 2]);
+    if let Some(r) = app.narration.record.recording.as_mut() {
+        r.phase = record::Phase::Recording { from: 0, since: crate::now_ms() - 1600.0 };
+    }
+    tick(&mut app);
+    assert!(app.narration.record.recording.is_none());
+    assert!(app.narration.record.error.as_deref().is_some_and(|e| e.contains("microphone")));
+}
+
+#[test]
+fn takes_are_cleaned_when_loaded_and_switch_in_the_panel() {
+    let s = Sounds::new();
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    let id = app.run("narration.add", json!({"text": "A clean take."})).unwrap()["id"].as_u64().unwrap();
+    // a take with a second of silence each side
+    let mut x = vec![0.0f32; 48_000];
+    x.extend(voice(48_000, 1.0));
+    x.extend(vec![0.0f32; 48_000]);
+    let path = s.0.path().join("take.wav").to_string_lossy().into_owned();
+    std::fs::write(&path, splinx_audio::decode::wav_f32(&splinx_audio::Audio::mono(48_000, x))).unwrap();
+    app.run("narration.take.add", json!({"id": id, "file": path})).unwrap();
+    settle(&mut app);
+    // trimmed to the speech and its margin (0.15 s each side)
+    let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
+    assert!((c.end - c.start - 1.3).abs() < 0.05, "{}", c.end - c.start);
+    assert!((c.trim - 0.85).abs() < 0.05, "{}", c.trim);
+    // trimming off: the whole file
+    run(&mut app, "narration.clean", json!({"id": id, "trim": false})).unwrap();
+    settle(&mut app);
+    let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
+    assert!((c.end - c.start - 3.0).abs() < 0.05);
+    // the panel shows Record, the voice and the take; the line's chips draw
+    select(&mut app, Some(Source::Line(id)));
+    let mut h = harness(app, 520.0, 900.0, panel::show);
+    h.run_steps(2);
+    h.get_by_label("Take 1");
+    h.get_by_label("Neural voice");
+}
+
+#[test]
+fn the_music_ducks_under_the_voice_and_envelopes_shape_it() {
+    let s = Sounds::new();
+    let pad = s.pad("bed.wav", 6.0);
+    let sounds = json!([{"path": pad, "start": 0.0, "end": 6.0, "volume": 1.0, "offset": 0.0, "kind": "music"}]);
+    let mut app = app_with(180, 30.0, json!([{"label": "all", "start": 0.0, "end": 6.0}]), sounds);
+    let take = s.0.path().join("v.wav").to_string_lossy().into_owned();
+    let mut x = vec![0.0f32; 48_000];
+    x.extend(voice(48_000, 2.0));
+    std::fs::write(&take, splinx_audio::decode::wav_f32(&splinx_audio::Audio::mono(48_000, x))).unwrap();
+    let id = app.run("narration.add", json!({"text": "Under the music.", "pin": {"segment": "all"}})).unwrap()["id"].as_u64().unwrap();
+    app.run("narration.take.add", json!({"id": id, "file": take, "clean": {"trim": false}})).unwrap();
+    settle(&mut app);
+    app.narration.audio.update_program(&app.narration.asm.clone());
+    let duck = app.narration.audio.duck.clone().expect("the bed ducks");
+    let db = |s: f64| splinx_audio::db(duck.at((s * 48_000.0) as i64));
+    // before the voice: the bed as it is; under it: the depth (8 dB); a look-ahead before it starts
+    assert!(db(0.5).abs() < 0.1, "{}", db(0.5));
+    assert!((db(2.0) + 8.0).abs() < 0.2, "{}", db(2.0));
+    assert!(db(0.97) < -1.0, "starts down just before the first syllable: {}", db(0.97));
+    assert!(db(5.5) > -1.0, "back up after: {}", db(5.5));
+    // a point drawn on the Music lane multiplies in
+    run(&mut app, "narration.envelope", json!({"target": "music", "points": [[0, -6], [6, -6]]})).unwrap();
+    settle(&mut app);
+    app.narration.audio.update_program(&app.narration.asm.clone());
+    let duck = app.narration.audio.duck.clone().unwrap();
+    assert!((splinx_audio::db(duck.at(48_000 * 2)) + 14.0).abs() < 0.3);
+    // ducking off: only the drawn points
+    run(&mut app, "narration.mix", json!({"duck": {"on": false}})).unwrap();
+    settle(&mut app);
+    app.narration.audio.update_program(&app.narration.asm.clone());
+    let duck = app.narration.audio.duck.clone().unwrap();
+    assert!((splinx_audio::db(duck.at(48_000 * 2)) + 6.0).abs() < 0.1);
+    // stems add up to the mix, are aligned and of equal length
+    let p = render::program(&app).unwrap();
+    let st = render::stems(&p, [1.0; 3]);
+    assert!(st.iter().all(|x| x.len() == st[0].len()) && st[0].len() == 2 * p.end as usize);
+    let mut sum = vec![0.0f32; st[0].len()];
+    p.render(0, &mut sum[..], [1.0; 3], [1.0; 3]);
+    let worst = (0..sum.len()).map(|i| (st[0][i] + st[1][i] + st[2][i] - sum[i]).abs()).fold(0.0f32, f32::max);
+    assert!(worst < 1e-5, "{worst}");
+    // and the mix's loudness is measured and brought to the target
+    let l = audio::measure_program(&p, [1.0; 3]);
+    assert!(l.integrated.is_finite());
+    // the Music lane with its envelope and a selected clip's envelope and fades draw
+    run(&mut app, "narration.envelope", json!({"target": {"line": id}, "points": [[0.5, -3]], "fadeIn": 0.2})).unwrap();
+    select(&mut app, Some(Source::Line(id)));
+    app.narration.view.fit = true;
+    with_tracks(app, 900.0, 360.0, |h| h.run_steps(2));
+}
+
+#[test]
+fn effects_are_placed_at_the_playhead_moved_and_removed() {
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    let lib = app.run("narration.effects", json!({})).unwrap();
+    assert_eq!(lib["builtin"].as_array().unwrap().len(), 6);
+    let fx = run(&mut app, "narration.effect.add", json!({"sound": "builtin:chime", "start": 1.25})).unwrap()["id"].as_u64().unwrap();
+    settle(&mut app);
+    let c = app.narration.asm.clip(Source::Effect(fx)).unwrap().clone();
+    assert_eq!((c.track, c.start, c.status.clone()), (splinx_audio::mix::Track::Sound, 1.25, Status::Made));
+    assert!((c.end - c.start - 2.2).abs() < 1e-6);
+    // decoded from the library, heard
+    assert!(matches!(app.narration.audio.loads.get(&c.key(app.narration.audio.rate()).unwrap()), Some(audio::Load::Ready(_))));
+    run(&mut app, "narration.effect.edit", json!({"id": fx, "start": 2.0, "db": -6})).unwrap();
+    tick(&mut app);
+    let c = app.narration.asm.clip(Source::Effect(fx)).unwrap().clone();
+    assert!((c.start - 2.0).abs() < 1e-9 && (c.volume - splinx_audio::amplitude(-6.0)).abs() < 1e-6);
+    run(&mut app, "narration.effect.remove", json!({"id": fx})).unwrap();
+    tick(&mut app);
+    assert!(app.narration.asm.clip(Source::Effect(fx)).is_none());
 }

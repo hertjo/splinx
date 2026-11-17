@@ -29,8 +29,14 @@ const MAX_SECONDS: usize = 600;
 impl Mic {
     /// Start recording from the default input.
     pub fn start() -> Result<Mic, String> {
+        Mic::start_on(None)
+    }
+
+    /// Start recording from the input named `name` (none, or not found: the default).
+    pub fn start_on(name: Option<&str>) -> Result<Mic, String> {
         let host = cpal::default_host();
-        let device = host.default_input_device().ok_or("no microphone found")?;
+        let named = name.and_then(|n| host.input_devices().ok()?.find(|d| d.description().ok().is_some_and(|x| x.to_string() == n)));
+        let device = named.or_else(|| host.default_input_device()).ok_or("no microphone found")?;
         let config = device.default_input_config().map_err(|e| format!("the microphone: {e}"))?;
         let (rate, channels) = (config.sample_rate(), usize::from(config.channels().max(1)));
         let samples = Arc::new(Mutex::new(Vec::with_capacity(rate as usize * 30)));
@@ -78,6 +84,16 @@ impl Mic {
         Ok(Mic { stream, samples, rate, meter })
     }
 
+    /// Its sample rate.
+    pub fn rate(&self) -> u32 {
+        self.rate
+    }
+
+    /// Everything heard from sample `from` on (mono), for watching a recording as it goes.
+    pub fn since(&self, from: usize) -> Vec<f32> {
+        self.samples.lock().map(|s| s.get(from..).map(<[f32]>::to_vec).unwrap_or_default()).unwrap_or_default()
+    }
+
     /// How loud it is now (0–1).
     pub fn level(&self) -> f32 {
         f32::from_bits(self.meter.load(Ordering::Relaxed))
@@ -95,6 +111,14 @@ impl Mic {
         let samples = self.samples.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default();
         Pcm { rate: self.rate, samples }
     }
+}
+
+/// The inputs (microphones) by name, and the default one's name.
+pub fn inputs() -> (Vec<String>, Option<String>) {
+    let host = cpal::default_host();
+    let name = |d: &cpal::Device| d.description().ok().map(|x| x.to_string());
+    let all = host.input_devices().map(|ds| ds.filter_map(|d| name(&d)).collect()).unwrap_or_default();
+    (all, host.default_input_device().and_then(|d| name(&d)))
 }
 
 /// What a [`Player`] plays: samples at its rate, pushed from any thread.

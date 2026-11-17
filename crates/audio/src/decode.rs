@@ -283,9 +283,49 @@ pub fn wav16(audio: &Audio) -> Vec<u8> {
     out
 }
 
+/// `audio` as a 32-bit float WAV (IEEE float, format 3): what a recorded take and the stems are kept as, without
+/// rounding.
+pub fn wav_f32(audio: &Audio) -> Vec<u8> {
+    let ch = audio.channels.len().clamp(1, 2);
+    let n = audio.frames();
+    let data = n * 4 * ch;
+    let mut out = Vec::with_capacity(58 + data);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&((50 + data) as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&18u32.to_le_bytes());
+    out.extend_from_slice(&3u16.to_le_bytes());
+    out.extend_from_slice(&(ch as u16).to_le_bytes());
+    out.extend_from_slice(&audio.rate.to_le_bytes());
+    out.extend_from_slice(&(audio.rate * 4 * ch as u32).to_le_bytes());
+    out.extend_from_slice(&(4 * ch as u16).to_le_bytes());
+    out.extend_from_slice(&32u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    // a fact chunk, as non-PCM WAVs carry
+    out.extend_from_slice(b"fact");
+    out.extend_from_slice(&4u32.to_le_bytes());
+    out.extend_from_slice(&(n as u32).to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(data as u32).to_le_bytes());
+    for i in 0..n {
+        for c in 0..ch {
+            let s = audio.channels.get(c).and_then(|v| v.get(i)).copied().unwrap_or(0.0);
+            out.extend_from_slice(&s.to_le_bytes());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn float_wavs_read_back_exactly() {
+        let a = Audio::mono(48_000, vec![0.0, 0.25, -0.75, 0.123_456_7]);
+        let b = decode(&wav_f32(&a)).unwrap_or_default();
+        assert_eq!(b, a);
+    }
 
     fn tone(n: usize) -> Vec<f32> {
         (0..n).map(|i| (i as f32 * 0.05).sin() * 0.5).collect()

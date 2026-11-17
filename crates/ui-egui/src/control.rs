@@ -232,7 +232,11 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
         "ui.drop" => {
             // files dragged in from another app: shown hovering at (x, y) with `hover`, else dropped there (on the
             // canvas, the agent panel or the tab bar, as a real drop)
-            let paths: Vec<String> = p.get("paths").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let paths: Vec<String> = p
+                .get("paths")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
             if paths.is_empty() {
                 return err("pass `paths`: the files to drop");
             }

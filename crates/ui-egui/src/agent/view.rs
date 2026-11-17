@@ -65,7 +65,10 @@ fn message_tools(ui: &mut Ui, r: Rect, i: usize, text: &str, mine: bool, env: &m
     }
     let t = Tokens::get(ui.ctx());
     let p = ui.painter();
-    p.add(egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 28 }) }.as_shape(bar, CornerRadius::same(9)));
+    p.add(
+        egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 28 }) }
+            .as_shape(bar, CornerRadius::same(9)),
+    );
     p.rect_filled(bar, CornerRadius::same(9), t.panel);
     p.rect_stroke(bar, CornerRadius::same(9), Stroke::new(1.0, t.divider), StrokeKind::Inside);
     for (k, (icon, tip)) in tools.iter().enumerate() {
