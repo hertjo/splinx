@@ -59,7 +59,7 @@ with sx.doc("bg-global-edit-fit", 560, 200):
     outline(Y, ox, oy, ORANGE)
     outline(F, ox, oy, BLUE, width=1.0, dash=[3, 2])
     for p, q in zip(F, Y):
-        d = (q - p) * 10 / S
+        d = (q - p) * 10
         sx.line(ox + p[0], oy + p[1], ox + p[0] + d[0], oy + p[1] + d[1], stroke=INK, width=0.8)
         sx.circle(ox + p[0], oy + p[1], 1.4, fill=INK, stroke=None)
     sx.text("(b)", 320, 186, 12, INK)
