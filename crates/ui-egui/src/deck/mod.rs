@@ -9,6 +9,10 @@
 //! the previous slide stop to its own and holds, as the web build does; a press while it plays
 //! finishes it.
 //!
+//! F5 presents full screen: the slide alone, or the presenter view (the slide, the next one, the
+//! notes, a timer; S switches between the two, R starts the timer again). The presenter view
+//! is a layout of the one window, not a second window: see [`view`].
+//!
 //! Each slide has speaker notes, typed in the strip under it (Beamer `\note`s in the source, see
 //! [`source`]); a slide moves by dragging it in the slide strip or with ⌥↑ / ⌥↓, which moves its
 //! frame in the source. Both are undone with ⌘Z ([`arrange`]).
@@ -23,7 +27,7 @@ pub mod edit;
 pub mod model;
 pub mod pages;
 pub mod source;
-mod view;
+pub(crate) mod view;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -42,6 +46,8 @@ pub struct Decks {
     pub shown: bool,
     /// The notes strip under the slide is hidden.
     pub notes_hidden: bool,
+    /// Presenting starts in the presenter view (the last one used).
+    pub presenter: bool,
 }
 
 /// An animation playing on the current slide.
@@ -115,6 +121,17 @@ pub struct Presenting {
     /// The window's full-screen state to set next frame.
     pub set: Option<bool>,
     pub blank: bool,
+    /// The presenter view (the slide, the next one, the notes and a timer), else the audience's.
+    pub presenter: bool,
+    /// When the timer started (ms; R starts it again).
+    pub started: f64,
+}
+
+impl Presenting {
+    /// The time presented (ms).
+    pub fn elapsed(&self, now: f64) -> f64 {
+        (now - self.started).max(0.0)
+    }
 }
 
 impl DeckView {
@@ -304,7 +321,14 @@ pub fn present(app: &mut SplinxApp, on: bool) -> Result<Value, String> {
     let Some(v) = app.decks.open.as_mut() else { return Ok(json!({"presenting": false})) };
     match (on, v.present) {
         (true, None) => {
-            v.present = Some(Presenting { screen_mode: app.ui.screen_mode, was_fullscreen: None, set: Some(true), blank: false });
+            v.present = Some(Presenting {
+                screen_mode: app.ui.screen_mode,
+                was_fullscreen: None,
+                set: Some(true),
+                blank: false,
+                presenter: app.decks.presenter,
+                started: crate::now_ms(),
+            });
             app.ui.screen_mode = 3;
             app.decks.shown = true;
             app.ui.home = None;
@@ -319,6 +343,14 @@ pub fn present(app: &mut SplinxApp, on: bool) -> Result<Value, String> {
         _ => {}
     }
     Ok(json!({"presenting": on}))
+}
+
+/// Show the presenter view (or the audience's) while presenting; the next presentation starts in it.
+pub fn presenter_view(app: &mut SplinxApp, on: bool) {
+    app.decks.presenter = on;
+    if let Some(p) = app.decks.open.as_mut().and_then(|v| v.present.as_mut()) {
+        p.presenter = on;
+    }
 }
 
 pub fn presenting(app: &SplinxApp) -> bool {
@@ -384,6 +416,18 @@ pub fn key_press(app: &mut SplinxApp, key: Key) -> bool {
             }
             return true;
         }
+        // The presenter view and the audience's; the timer from zero.
+        Key::S if presenting => {
+            let on = v.present.is_some_and(|p| !p.presenter);
+            presenter_view(app, on);
+            return true;
+        }
+        Key::R if presenting => {
+            if let Some(p) = v.present.as_mut() {
+                p.started = crate::now_ms();
+            }
+            return true;
+        }
         Key::E if !presenting => {
             if let Err(e) = edit::edit(app) {
                 app.status(e);
@@ -437,6 +481,8 @@ pub fn status(app: &SplinxApp) -> Value {
         "animations": anims,
         "problem": v.problem,
         "presenting": v.present.is_some(),
+        "presenter": v.present.map(|p| p.presenter),
+        "elapsedMs": v.present.map(|p| p.elapsed(crate::now_ms()).round()),
         "editing": v.editor.as_ref().map(|e| json!({"path": e.path.display().to_string(), "dirty": e.dirty()})),
         "building": v.build.as_ref().map(|b| b.label()),
         "buildError": v.build_error.as_ref().map(|e| json!({"lines": e.lines, "line": e.line})),
@@ -527,7 +573,16 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         }),
         "deck.present" => need(app).and_then(|()| {
             let on = p.get("on").and_then(Value::as_bool).unwrap_or(!presenting(app));
-            present(app, on)
+            if let Some(view) = p.get("presenter").and_then(Value::as_bool) {
+                presenter_view(app, view);
+            }
+            if p.get("resetTimer").and_then(Value::as_bool).unwrap_or(false)
+                && let Some(pr) = app.decks.open.as_mut().and_then(|v| v.present.as_mut())
+            {
+                pr.started = crate::now_ms();
+            }
+            present(app, on)?;
+            Ok(json!({"presenting": on, "presenter": on && app.decks.presenter}))
         }),
         "deck.notes" => need(app).and_then(|()| notes(app, p)),
         "deck.setNotes" => need(app).and_then(|()| {

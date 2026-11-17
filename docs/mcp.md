@@ -281,6 +281,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `deck_set_notes` | `{slide?, notes}` | Desktop app: sets a slide's speaker notes (`deck.setNotes`), written into its frame as Beamer's `\note`; `""` removes them. Undoable with `deck_undo`. |
 | `deck_move_slide` | `{slide?, to? \| by?}` | Desktop app: moves a slide's whole frame (`deck.moveSlide`) to where slide `to`'s frame is, or `by` frames (negative up); its lines move in the LaTeX, the view shows the new order at once and rebuilds. Undoable with `deck_undo`. |
 | `deck_undo` | `{redo?}` | Desktop app: undoes (or redoes) the deck's last change of notes or slide order (`deck.undo`, `deck.redo`). |
+| `deck_present` | `{on?, presenter?, reset_timer?}` | Desktop app: presents the open deck full screen (`deck.present`) or stops; `presenter` chooses the presenter view (current and next slide, notes, timer) or the slide alone; `reset_timer` starts the timer from zero. |
 | `deck_rebuild` | `{animations?: [base]}` | Desktop app: rebuilds the open deck in the background (`deck.rebuild`): animations whose script changed (or those named) with `Anim.beamer`, then `python -m splinx deck build DIR --only pdf`; the view keeps its slide and redraws the pages that changed. Asks first in the Agent panel. |
 
 Targeting a document: every tool that acts on a document (`run_command`, `invoke_menu`, `inspect_document`,

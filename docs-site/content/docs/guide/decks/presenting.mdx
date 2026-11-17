@@ -1,6 +1,6 @@
 ---
 title: "Presenting"
-description: "Presenting a deck or an animation full screen, playing animations live, and the PDF, handout, web deck and video of a talk."
+description: "Presenting a deck or an animation full screen, the presenter view with notes, the next slide and a timer, playing animations live, and the files of a talk."
 ---
 
 A talk can be given from the app in two ways: a built deck from the Deck view, or an animation script whose
@@ -31,8 +31,45 @@ to the view and the screen mode you had.
 </Step>
 </Steps>
 
-Presenter remotes send <Kbd>PageUp</Kbd> and <Kbd>PageDown</Kbd>, so they work without setting up. Presenting
-shows the slide alone: there is no separate presenter screen with notes and a timer.
+Presenter remotes send <Kbd>PageUp</Kbd> and <Kbd>PageDown</Kbd>, so they work without setting up.
+
+## The presenter view
+
+The presenter view is for rehearsing and for giving a talk from a screen only you can see. It shows the current slide,
+the next one, the slide's speaker notes, the time since you started and the slide counter.
+
+<Shot name="guide-decks-presenter" alt="The presenter view: the slide counter, a timer at 4:05 with a reset button and the buttons for the audience's view and stopping in a dark bar; the current slide large at the left, the next slide and the speaker notes at the right" caption="The presenter view, four minutes into a lecture: the slide shown, the next one and the notes for this slide." />
+
+<Steps>
+<Step>
+Write the notes first, in the strip under each slide of the Deck view
+([Speaker notes](/docs/guide/decks/deck-view#speaker-notes)).
+</Step>
+<Step>
+Start: <Click><Ui icon="picture-in-picture-2">Present with the presenter view: notes, next slide, timer</Ui></Click>
+in the Deck view's bar. While presenting, <Kbd>S</Kbd> switches between the presenter view and the audience's
+view, the slide alone. <Kbd>F5</Kbd> starts in whichever of the two you used last.
+</Step>
+<Step>
+Go on and back with the same keys as always, or click the current or the next slide. The timer starts with the
+presentation; <Kbd>R</Kbd>, or <Click><Ui icon="rotate-ccw">Reset the timer (R)</Ui></Click>, starts it from zero.
+</Step>
+<Step>
+<Kbd>Esc</Kbd>, or <Click><Ui icon="x">Stop presenting (Esc)</Ui></Click>, ends the presentation.
+</Step>
+</Steps>
+
+The presenter view takes the whole window, in dark colours whatever the app's theme. It and the audience's view share
+that one window, so one of them shows at a time: rehearse with the presenter view, glance at it between slides,
+and press <Kbd>S</Kbd> to give the screen back to the slide. Whatever the window shows is what a projector mirroring
+your screen shows.
+
+| Key | While presenting |
+|---|---|
+| <Kbd>S</Kbd> | presenter view or the audience's view |
+| <Kbd>R</Kbd> | the timer from zero |
+| <Kbd>B</Kbd>, <Kbd>.</Kbd> | blank the screen, and back |
+| <Kbd>Esc</Kbd>, <Kbd>F5</Kbd> | stop presenting |
 
 ## Animations live
 
@@ -77,7 +114,7 @@ described in [Handouts and exports](/docs/guide/decks/handouts-and-exports).
 
 | Command | Does |
 |---|---|
-| `deck.present {on?}` | presents the open deck from the slide shown, or stops |
+| `deck.present {on?, presenter?, resetTimer?}` | presents the open deck from the slide shown, or stops; `presenter` chooses the presenter view or the audience's, `resetTimer` starts the timer from zero |
 | `deck.sheet {slides?, cols?, width?}` | the deck's slides side by side in one PNG, for a quick review |
 | `script.present {on?, slide?, step?}` | Present mode for the Script panel's animation; `step`: next, back, first, last, blank |
 | `script.export {format?, preset?, fps?, …}` | exports the animation as MP4, GIF, WebP, PNG frames, MOV or WebM |

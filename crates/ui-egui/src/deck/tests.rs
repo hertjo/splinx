@@ -539,6 +539,65 @@ fn the_notes_strip_writes_what_is_typed() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The texts a harness frame drew.
+fn drawn_texts(h: &egui_kittest::Harness<'_, SplinxApp>) -> Vec<String> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|c| match &c.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The presenter view: the slide counter, the timer, the current and next slides and the notes;
+/// S switches to the audience's view and back, R starts the timer again, Esc ends.
+#[test]
+fn the_presenter_view_shows_notes_next_slide_and_time() {
+    use egui_kittest::kittest::Queryable;
+    let dir = sample("presenter");
+    let mut app = app_with(&dir);
+    app.run("deck.setNotes", json!({"slide": 2, "notes": "Ask about the sketch"})).unwrap();
+    app.run("deck.goto", json!({"slide": 2})).unwrap();
+    let r = app.run("deck.present", json!({"on": true, "presenter": true})).unwrap();
+    assert_eq!(r, json!({"presenting": true, "presenter": true}));
+    let mut h = harness(app);
+    h.run_steps(3);
+    let texts = drawn_texts(&h);
+    for want in ["Slide 2 of 5", "0:00", "CURRENT", "NEXT", "NOTES", "Ask about the sketch"] {
+        assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+    }
+    assert!(h.query_by_label("Reset the timer (R)").is_some() && h.query_by_label("Audience view (S)").is_some());
+    // Going on: the next slide's notes (none), the counter.
+    h.key_press(Key::ArrowRight);
+    h.run_steps(2);
+    let texts = drawn_texts(&h);
+    assert!(texts.iter().any(|t| t == "Slide 3 of 5  ·  1/3") && texts.iter().any(|t| t == "No notes for this slide"), "{texts:?}");
+    // The timer: R from zero.
+    h.state_mut().decks.open.as_mut().unwrap().present.as_mut().unwrap().started -= 75_000.0;
+    h.run_steps(1);
+    assert!(drawn_texts(&h).iter().any(|t| t == "1:15"));
+    h.key_press(Key::R);
+    h.run_steps(1);
+    assert!(drawn_texts(&h).iter().any(|t| t == "0:00"));
+    // S: the audience's view (the slide alone), and back; the choice holds for the next time.
+    h.key_press(Key::S);
+    h.run_steps(2);
+    assert!(!h.state().decks.presenter);
+    assert!(!drawn_texts(&h).iter().any(|t| t == "NOTES"));
+    h.key_press(Key::S);
+    h.run_steps(2);
+    assert!(drawn_texts(&h).iter().any(|t| t == "NOTES"));
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    let st = status(h.state());
+    assert_eq!((st["presenting"].as_bool(), st["presenter"].clone()), (Some(false), serde_json::Value::Null));
+    assert!(h.state().decks.presenter, "F5 starts in the presenter view next time");
+    assert_eq!(crate::deck::view::clock(3_725_000.0), "1:02:05");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Draw `app` dark or light. The preference is what decides (each frame puts it into
 /// `app.ui.brightness`): setting `app.ui.brightness` alone is undone on the first frame, which
 /// left "light" previews dark (the default, System, is dark without a system appearance).
@@ -704,6 +763,51 @@ fn arrange_previews() {
             let v = h.state().decks.open.as_ref().unwrap();
             println!("{name} {theme}: drag {:?}", v.drag);
             h.render().unwrap().save(format!("{out}/deck-{name}-dragging-{theme}.png")).unwrap();
+        }
+    }
+}
+
+/// Pictures of the presenter view (`SPLINX_PREVIEW_DIR`, `SPLINX_DECKS` as for [`previews`]):
+/// `deck-<name>-presenter-<theme>.png`, on the deck's third slide with notes, 4:05 into the talk.
+#[test]
+#[ignore = "writes preview images; needs a GPU adapter"]
+fn presenter_previews() {
+    let Ok(out) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
+    let decks = std::env::var("SPLINX_DECKS").unwrap_or_default();
+    for deck in decks.split(':').filter(|d| !d.is_empty()) {
+        let name = Path::new(deck).file_name().unwrap().to_string_lossy().to_string();
+        for dark in [true, false] {
+            let mut app = app_with(Path::new(deck));
+            set_theme(&mut app, dark);
+            app.run("deck.goto", json!({"slide": 6})).unwrap();
+            app.run("deck.present", json!({"on": true, "presenter": true})).unwrap();
+            let v = app.decks.open.as_mut().unwrap();
+            let f = v.deck.pages[5].frame;
+            // (in memory only: nothing is written to the deck)
+            v.deck.frames[f].notes = "Two columns: what we can do already, and what is missing.\n\nPause on the right column: each item is one section of today.\nAbout four minutes in by now.".into();
+            v.present.as_mut().unwrap().started -= 245_000.0;
+            let mut h = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
+                |ui, app: &mut SplinxApp| {
+                    app.logic(ui.ctx());
+                    app.ui(ui);
+                },
+                app,
+            );
+            for _ in 0..400 {
+                h.run_steps(1);
+                let v = h.state().decks.open.as_ref().unwrap();
+                if v.pages.as_ref().is_some_and(|p| p.idle() && p.best(&pages::What::Page(6), 512).is_some()) && v.first_slide_ms.is_some() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            // (the large pictures arrive after the thumbnails)
+            for _ in 0..40 {
+                h.run_steps(1);
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            let theme = if dark { "dark" } else { "light" };
+            h.render().unwrap().save(format!("{out}/deck-{name}-presenter-{theme}.png")).unwrap();
         }
     }
 }

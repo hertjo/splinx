@@ -103,6 +103,18 @@ pub fn definitions() -> Vec<Value> {
             false,
         ),
         tool(
+            "deck_present",
+            "Present deck",
+            "Present the open deck full screen in the desktop app from the slide shown, or stop (on=false). presenter=true shows the presenter view (current and next slide, the slide's notes, a timer), false the slide alone for the audience; reset_timer starts the timer from zero.",
+            json!({
+                "on": {"type": "boolean", "description": "Present (default true) or stop"},
+                "presenter": {"type": "boolean", "description": "The presenter view (true) or the audience's (false); default the last one used"},
+                "reset_timer": {"type": "boolean", "description": "Start the presenter view's timer from zero"},
+            }),
+            &[],
+            false,
+        ),
+        tool(
             "deck_rebuild",
             "Rebuild deck",
             "Rebuild the open deck in the background: animations whose script changed since their frames (or those named) render again with Anim.beamer, then the PDF (python -m splinx deck build DIR --only pdf). The view keeps its slide and redraws the pages that changed. Check deck_status for the result (building, buildError).",
@@ -195,6 +207,16 @@ pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<Tool
             }
             j(exec(b, "deck.moveSlide", p))
         }
+        "deck_present" => {
+            let mut p = json!({"on": a.get("on").and_then(Value::as_bool).unwrap_or(true)});
+            if let Some(v) = a.get("presenter").and_then(Value::as_bool) {
+                p["presenter"] = json!(v);
+            }
+            if a.get("reset_timer").and_then(Value::as_bool).unwrap_or(false) {
+                p["resetTimer"] = json!(true);
+            }
+            j(exec(b, "deck.present", p))
+        }
         "deck_undo" => j(exec(b, if a.get("redo").and_then(Value::as_bool).unwrap_or(false) { "deck.redo" } else { "deck.undo" }, json!({}))),
         "deck_rebuild" => {
             let anims: Vec<&str> =
@@ -244,9 +266,20 @@ mod tests {
         let names: Vec<&str> = defs.iter().filter_map(|d| d["name"].as_str()).collect();
         assert_eq!(
             names,
-            ["deck_open", "deck_goto", "deck_status", "deck_sheet", "deck_notes", "deck_set_notes", "deck_move_slide", "deck_undo", "deck_rebuild"]
+            [
+                "deck_open",
+                "deck_goto",
+                "deck_status",
+                "deck_sheet",
+                "deck_notes",
+                "deck_set_notes",
+                "deck_move_slide",
+                "deck_undo",
+                "deck_present",
+                "deck_rebuild"
+            ]
         );
-        let writes = ["deck_set_notes", "deck_move_slide", "deck_undo", "deck_rebuild"];
+        let writes = ["deck_set_notes", "deck_move_slide", "deck_undo", "deck_present", "deck_rebuild"];
         for d in &defs {
             assert_eq!(d["inputSchema"]["type"], "object");
             assert_eq!(d["inputSchema"]["additionalProperties"], false, "{}", d["name"]);
@@ -280,6 +313,8 @@ mod tests {
         assert!(dispatch(&mut app, "deck_move_slide", &args(json!({"slide": 3}))).unwrap().is_err());
         dispatch(&mut app, "deck_undo", &args(json!({"redo": true}))).unwrap().unwrap();
         assert_eq!(app.calls.last().unwrap().0, "deck.redo");
+        dispatch(&mut app, "deck_present", &args(json!({"presenter": true, "reset_timer": true}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap(), &("deck.present".to_string(), json!({"on": true, "presenter": true, "resetTimer": true})));
         assert!(dispatch(&mut app, "deck_open", &Args::new()).unwrap().is_err());
         assert!(dispatch(&mut app, "deck_goto", &Args::new()).unwrap().is_err());
         assert!(dispatch(&mut app, "draw_shape", &Args::new()).is_none());

@@ -95,7 +95,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "deck.present",
         "Present Deck",
         "",
-        "{on?: bool} present the open deck full screen from the slide shown (F5 in the Deck view; Esc leaves, B blanks)",
+        "{on?: bool, presenter?: bool, resetTimer?: bool} present the open deck full screen from the slide shown (F5 in the Deck view; Esc leaves, B blanks); presenter: the presenter view (current and next slide, notes, timer; S switches, R resets the timer) or the audience's",
     ),
     (
         "deck.notes",
