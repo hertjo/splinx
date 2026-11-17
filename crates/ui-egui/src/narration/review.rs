@@ -14,7 +14,7 @@ use super::assemble::{Assembly, Source, Status};
 use crate::SplinxApp;
 
 /// The calm range of speaking rates for explainers (words a minute).
-pub const CALM: (f64, f64) = (135.0, 190.0);
+pub const CALM: (f64, f64) = (140.0, 190.0);
 /// Silence longer than this between narration lines (seconds) is flagged (when the animation keeps going).
 pub const LONG_SILENCE: f64 = 6.0;
 

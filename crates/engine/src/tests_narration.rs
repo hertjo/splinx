@@ -350,4 +350,7 @@ fn the_whole_script_is_set_in_one_step_keeping_lines_by_id() {
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(ids(&mut s), vec![a, b]);
     assert!(s.execute("narration.set", &json!({"lines": [{"voice": "x"}]})).is_err());
+    // a pin by number is refused (labels only), never silently dropped
+    let e = s.execute("narration.set", &json!({"lines": [{"text": "Hi.", "pin": {"scene": 3}}]})).unwrap_err().to_string();
+    assert!(e.contains("label"), "{e}");
 }

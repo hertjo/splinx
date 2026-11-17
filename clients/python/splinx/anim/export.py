@@ -708,7 +708,9 @@ class Anim:
                               for c in narration["chapters"] if isinstance(c, dict) and "start" in c]
         lang = (narration.get("captions") or {}).get("language") if isinstance(narration.get("captions"), dict) else None
         if lang:
-            self._language = _LANGUAGES.get(str(lang).lower(), str(lang).lower()[:3])
+            code = str(lang).lower()
+            # ISO 639-2 for MP4 and WebM: known two-letter codes mapped, three-letter ones kept, else "und"
+            self._language = _LANGUAGES.get(code, code if len(code) == 3 and code.isalpha() else "und")
         music = narration.get("music")
         if isinstance(music, dict):
             self._music = {"loop": bool(music.get("loop", True)), "crossfade": max(0.0, float(music.get("crossfade", 2.0))),

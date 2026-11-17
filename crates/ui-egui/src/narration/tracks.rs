@@ -35,7 +35,8 @@ pub const MIN_ZOOM: f64 = 0.5;
 pub const MAX_ZOOM: f64 = 4000.0;
 const HEAD_W: f32 = 200.0;
 const BAR_H: f32 = 38.0;
-const RULER_H: f32 = 26.0;
+/// The ruler: time labels above, chapter flags below them, ticks at the bottom.
+const RULER_H: f32 = 36.0;
 const SPANS_H: f32 = 40.0;
 /// Narration, sound, music, captions.
 const LANE_H: [f32; 4] = [68.0, 46.0, 46.0, 36.0];
@@ -968,7 +969,8 @@ fn chapter_markers(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t:
             continue;
         }
         let named = c.id.is_some();
-        let top = r.top() + 1.0;
+        // below the time labels, above the ticks
+        let top = r.top() + 16.0;
         let flag = vec![pos2(x, top), pos2(x + 9.0, top + 4.0), pos2(x, top + 8.0)];
         if named {
             p.add(Shape::convex_polygon(flag, tint, Stroke::NONE));
@@ -980,7 +982,7 @@ fn chapter_markers(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t:
         let color = if named { t.text } else { t.text_dim };
         let g = p.layout_no_wrap(c.title.clone(), egui::FontId::proportional(10.0), color);
         if x + 12.0 + g.size().x < next - 4.0 {
-            p.galley(pos2(x + 12.0, top), g, color);
+            p.galley(pos2(x + 12.0, top - 2.0), g, color);
         }
         let hit = Rect::from_min_max(pos2(x - 4.0, top), pos2(x + 11.0, top + 10.0));
         let h = ui.interact(hit, ui.id().with(("chapter", i)), if named { Sense::click_and_drag() } else { Sense::click() });

@@ -297,6 +297,12 @@ pub(super) fn line_id(c: &str, p: &Value) -> Result<u64> {
 }
 
 fn pin_param(c: &str, p: &Value) -> Result<Option<Pin>> {
+    // a number (narration.plan's `index`) isn't a label: say so instead of leaving the line unpinned
+    for k in ["segment", "scene"] {
+        if let Some(v) = p.get(k).filter(|v| !v.is_string() && !v.is_null()) {
+            return Err(bad(c, format!("{k}: the {k}'s label as text (narration.plan lists them), not {v}")));
+        }
+    }
     let (kind, label) = match (p.get("segment").and_then(Value::as_str), p.get("scene").and_then(Value::as_str)) {
         (Some(l), _) => (PinKind::Segment, l),
         (None, Some(l)) => (PinKind::Scene, l),

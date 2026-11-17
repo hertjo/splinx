@@ -802,7 +802,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.review",
         "Review Narration",
         "",
-        "{} check a narration like an editor would, after its lines are made: lines not made or failed, lines past their segment (overflow), two voices at once, rates outside 135–190 words a minute, lost pins and anchors, captions read too fast, long silences, a music bed less than 10 dB under the voice or not ducked, the mix off its loudness target, too much holding → {ok, issues: [{kind, source, what, fix}], summary}",
+        "{} check a narration like an editor would, after its lines are made: lines not made or failed, lines past their segment (overflow), two voices at once, rates outside 140–190 words a minute, lost pins and anchors, captions read too fast, long silences, a music bed less than 10 dB under the voice or not ducked, the mix off its loudness target, too much holding → {ok, issues: [{kind, source, what, fix}], summary}",
     ),
     (
         "narration.script.edit",
