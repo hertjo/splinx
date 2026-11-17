@@ -607,7 +607,8 @@ pub fn export_extensions() -> Vec<&'static str> {
 /// Text files: File → Place sets them as area type (Text Import Options).
 pub const TEXT_EXTS: &[&str] = &["txt"];
 
-/// Every extension File → Place reads: [`OPEN_EXTS`], [`TEXT_EXTS`], [`MODEL_EXTS`] and [`TIKZ_EXTS`].
+/// Every extension File → Place reads: [`OPEN_EXTS`], [`TEXT_EXTS`], [`MODEL_EXTS`], [`SPLAT_EXTS`] and
+/// [`TIKZ_EXTS`].
 pub const PLACE_EXTS: &[&str] = &[
     "splinx",
     "svg",
@@ -631,12 +632,19 @@ pub const PLACE_EXTS: &[&str] = &[
     "txt",
     "obj",
     "ply",
+    "splat",
+    "spz",
+    "sog",
     "tikz",
     "tex",
 ];
 
 /// 3D model files, placed as a 3D Model solid (File › Place).
 pub const MODEL_EXTS: &[&str] = &["obj", "ply"];
+
+/// 3D Gaussian Splatting captures, placed as a live splat scene (File › Place, File › Import
+/// Gaussian Splats…, `splats.import`): a PLY whose vertices carry splats, `.splat`, `.spz`, `.sog`.
+pub const SPLAT_EXTS: &[&str] = &["ply", "splat", "spz", "sog"];
 
 /// TikZ figures, compiled with LaTeX and placed as editable art (File › Place, `file.importTikz`).
 pub const TIKZ_EXTS: &[&str] = &["tikz", "tex"];
@@ -664,6 +672,7 @@ pub fn place_filters() -> impl Iterator<Item = (&'static str, &'static [&'static
         .chain(format_filters())
         .chain(std::iter::once(("Text", TEXT_EXTS)))
         .chain(std::iter::once(("3D models", MODEL_EXTS)))
+        .chain(std::iter::once(("Gaussian splats", SPLAT_EXTS)))
         .chain(std::iter::once(("TikZ figures", TIKZ_EXTS)))
 }
 
