@@ -169,6 +169,8 @@ $$
 Mapping the four points is therefore enough: the curve TikZ draws through the mapped points is the mapped curve,
 exactly. A segment whose handles sit on its anchors is a straight line and is written as `--`.
 
+<Figure file="bg-tikz-map" caption="A path of one curved and one straight segment, exported as TikZ and read back. Left: the document's coordinates in points, y down from the top-left corner, with the control polygon. Right: the exported coordinates in centimetres, y up from the artboard's bottom-left corner (x₀, y₁). The blue curve is drawn from the four exported points alone; the circles are the document's curve mapped point by point, F(B(t)) at t = 1/12, 2/12, …, and lie on it. Below: the exported line." />
+
 ### Rounding
 
 Coordinates are rounded to $d$ decimals, which moves each point by at most $\tfrac12 10^{-d}$ units along each
@@ -180,6 +182,8 @@ do: at the default two decimals in centimetres, at most $0.005\,\text{cm} \appro
 A linear gradient from $S$ to $E$ runs at the angle $\theta = \operatorname{atan2}(E'_y - S'_y,\; E'_x - S'_x)$
 in TikZ's coordinates. TikZ's axis shading runs from bottom to top, at $90^\circ$, and `shading angle` turns it
 counter-clockwise, so the export writes `shading angle` $= \theta - 90^\circ$.
+
+<Figure file="bg-tikz-round-shade" caption="Both read back from the export. (a) The curve above exported at zero decimals, so that the moves can be seen: the representable points are the centimetre grid, and each point (open circle) moves to the nearest one (filled), at most half a unit along each axis (the shaded cells). The rounded curve (blue) stays as close to the exact one (black) as its points do: at most 0.41 cm in x and 0.27 cm in y. (b) A linear gradient from S to E at θ = 28.1° in TikZ's coordinates. TikZ's axis shading runs up, at 90°; the export turns it by θ − 90° = −61.9°." />
 
 </Background>
 

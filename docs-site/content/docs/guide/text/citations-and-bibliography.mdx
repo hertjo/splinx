@@ -152,17 +152,20 @@ its arXiv DOI. Text in braces is marked as protected, so title and sentence case
 After each edit Splinx collects every citation in the document in reading order: artboard by artboard (in the
 Artboards panel's order), then top to bottom and left to right by the top-left corner of each text object, and in
 text order inside one object. Numeric styles number a work when it is first cited, so the citations read as the
-sequence $c_1, c_2, \dots$ of key sets, and work $w$ gets
+sequence $k_1, k_2, \dots$ of keys (a citation of several works gives its keys in the order they were
+chosen), and work $w$ gets
 
 $$
 n(w) = \bigl|\{\, v : \operatorname{first}(v) \le \operatorname{first}(w) \,\}\bigr|, \qquad
-\operatorname{first}(w) = \min\{\, i : w \in c_i \,\},
+\operatorname{first}(w) = \min\{\, i : k_i = w \,\},
 $$
 
 its rank by first citation. Moving a caption above another, or citing a work earlier, changes these ranks, and
 every label follows. Alphabetical numbering ranks by first author, year and title instead, and a deck's `.bbl`
 fixes the ranks in the deck's order. To impose an order, Splinx cites the works in that order first, unprinted, so
 the processor's own numbering follows it.
+
+<Figure file="bg-cite-order" caption="Three text objects on one artboard, created in another order and numbered by Splinx in reading order: by their top-left corners, top to bottom (the orange marks). Right: the keys of the three citations c₁, c₂, c₃ in that order. A work is numbered at its first occurrence (outlined), so n is its rank by first citation; later occurrences reuse the number. Each citation prints its numbers sorted, with a run of three or more as a range: [2–4] and [1–3,5]." />
 
 ### Ranges and labels
 
@@ -185,6 +188,8 @@ $$
 
 with a tab stop at $L$, a left indent of $L$ and a first-line indent of $-L$, so the label sits at the margin and
 every line of the entry starts at $L$. Author–date styles hang their entries by $2s$ instead.
+
+<Figure file="bg-cite-hang" caption="A numeric reference list as Splinx sets it, at 12 pt. The widest label, measured in the list's font, plus 0.6 s gives L, which the list's paragraph carries as its tab stop and left indent, with a first-line indent of −L: the labels sit at the margin, and every line of an entry starts at L." />
 
 ### Trade-offs
 
