@@ -50,10 +50,8 @@ fn slider(ui: &mut Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive
     let mut out = (false, false);
     ui.horizontal(|ui| {
         ui.add_sized([74.0, 22.0], egui::Label::new(egui::RichText::new(tl!(label)).size(12.0)));
-        // The theme's widget fill matches the panel, which would hide the rail.
-        let t = crate::theme::Tokens::get(ui.ctx());
-        ui.visuals_mut().widgets.inactive.bg_fill = t.input_border;
-        ui.visuals_mut().selection.bg_fill = t.accent;
+        // The value part of the rail in the accent.
+        ui.visuals_mut().selection.bg_fill = crate::theme::Tokens::get(ui.ctx()).accent;
         let r = ui.add(egui::Slider::new(v, range).suffix(suffix).integer().trailing_fill(true));
         out = (r.changed(), r.drag_stopped() || (r.changed() && !r.dragged()));
     });

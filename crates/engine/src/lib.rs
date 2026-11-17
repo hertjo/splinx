@@ -667,6 +667,9 @@ pub struct Prefs {
     pub gpu_preference: String,
     pub history_states: u32,
     pub real_time_drawing: bool,
+    /// Performance › Show Frame Timings: the status bar shows how long the last frame took to
+    /// render and lay out, and the frame rate (a readout for tracking down slow documents).
+    pub show_frame_timings: bool,
     /// Rasterizer worker threads; -1 = automatic.
     pub render_threads: i32,
     // File Handling
@@ -877,6 +880,7 @@ impl Default for Prefs {
             gpu_preference: s("powerSaving"),
             history_states: 500,
             real_time_drawing: true,
+            show_frame_timings: false,
             render_threads: -1,
             background_save: true,
             background_export: true,

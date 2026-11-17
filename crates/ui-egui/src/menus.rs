@@ -615,6 +615,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("script.stop", "Stop Script", "", "{} stop the running script (kills its process)"),
     ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
+    (
+        "script.wrap",
+        "Wrap Long Lines",
+        "",
+        "{on?: bool} the Script panel's editor wraps lines longer than the panel is wide onto the next row (the line numbers stay per line); off, long lines run on and the editor scrolls sideways; toggles when omitted",
+    ),
     ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
     (
         "threeD.exportFile",
@@ -2140,6 +2146,7 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
         }
         "window.collapseDock" => app.ui.dock_collapsed,
         "script.live" => app.ui.script.live,
+        "script.wrap" => app.ui.script.wrap,
         "script.showChanges" => app.ui.script.show_changes,
         "script.compare" => app.script.changes.compare,
         "window.workspace" => p.get("name").and_then(Value::as_str) == Some(app.ui.workspace.as_str()),
@@ -3244,6 +3251,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Run Script", "script.run"),
                         c("Stop Script", "script.stop"),
                         c("Live Run", "script.live"),
+                        c("Wrap Long Lines", "script.wrap"),
                         c("Show Changes", "script.showChanges"),
                         c("Compare with Previous Run", "script.compare"),
                         c("Show Source Line", "script.sourceOf"),
