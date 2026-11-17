@@ -2,7 +2,7 @@ from splinx import draw as sx
 
 INK, DIM = "#16143C", "#6B6F86"
 # A house sketched as separate lines that stop about 4 pt short of each other.
-HOUSE = [((0, 60), (96, 60)), ((100, 56), (100, 4)), ((100, 0), (54, -38)), ((46, -38), (0, -4)), ((0, 0), (0, 56)),
+HOUSE = [((0, 60), (96, 60)), ((100, 56), (100, 4)), ((100, 0), (52, -38)), ((48, -38), (0, -4)), ((0, 0), (0, 56)),
          ((4, 0), (96, 0))]
 
 
