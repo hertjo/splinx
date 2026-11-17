@@ -8,7 +8,8 @@ Inputs, all from Splinx itself:
 - shortcuts: the app's menus, tools and UI commands (`data/app.json`, from the ignored test `export_for_docs` in
   crates/ui-egui) and the engine's commands (`data/commands.json`, from scripts/reference.py), plus the keys that are
   not commands (FIXED_KEYS below, read from crates/ui-egui/src/shortcuts.rs, canvas.rs, present.rs and deck/mod.rs);
-- preferences: `prefs.list` of a headless engine (`$SPLINX_CLI`), with a sentence per preference (MEANINGS below;
+- preferences: `prefs.list` of a headless engine (`$SPLINX_CLI`; `$SPLINX_SRC`: the Splinx sources it was built
+  from, default the repository), with a sentence per preference (MEANINGS below;
   `--check` fails on a preference without one) and whether the app acts on it yet (a scan of the Rust sources);
 - MCP: `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list` of `splinx-cli mcp --headless`.
 
@@ -222,109 +223,92 @@ MEANINGS = {
     # General
     "keyboardIncrement": "How far an arrow key moves the selection (⇧ moves ten times as far).",
     "constrainAngle": "The angle of the drawing axes: ⇧ constrains drawing, moving and guides to it and its multiples of 45°.",
-    "cornerRadius": "The corner radius a new rounded rectangle starts with.",
+    "cornerRadius": "The corner radius the Rounded Rectangle tool draws with, and the radius its click dialog starts at; changing it updates the tool at once.",
     "pasteOffset": "How far Paste and Duplicate move the copy from the original.",
     "disableAutoAddDelete": "The Pen tool no longer adds an anchor when it clicks a selected path, or deletes one when it clicks an anchor.",
-    "usePreciseCursors": "Tools show a cross-hair instead of their icon cursor.",
-    "showToolTips": "Show a tooltip when the pointer rests on a control.",
-    "antiAliasedArtwork": "Smooth the edges of art on screen.",
-    "selectSameTintPercent": "Select › Same › Fill Color matches a spot colour's tint too, not only the colour.",
-    "showHomeScreen": "Show the home screen when no document is open.",
+    "usePreciseCursors": "The drawing and painting tools (the Pen family, Eyedropper, Width, Blend, Slice) show a cross-hair instead of their icon cursor.",
+    "showToolTips": "Show a tooltip when the pointer rests on a control; off, no tooltip shows anywhere.",
+    "antiAliasedArtwork": "Smooth the edges of art on the canvas; off, the canvas draws hard edges (exports keep their own setting).",
+    "selectSameTintPercent": "Select › Same › Fill Color, Stroke Color and Fill & Stroke match the tint of a global or spot colour too; off, any tint of the same swatch matches.",
+    "showHomeScreen": "With no document open, show the Home screen; off, the workspace (tools and panels) over an empty canvas. The Home button still opens Home.",
     "usePreviewBounds": "Sizes, alignment and transforms use the visible bounds (with stroke width and effects) instead of the geometric ones.",
-    "displayPrintSize": "100% zoom shows the art at its printed size on this screen.",
-    "doubleClickToIsolate": "Double-clicking a group enters isolation mode.",
-    "transformPatternTiles": "Transforms move, scale and rotate pattern fills with the objects.",
+    "doubleClickToIsolate": "Double-clicking a group or repeat with the Selection tool enters isolation mode.",
+    "transformPatternTiles": "Moving, scaling, rotating, reflecting and shearing objects (and Transform Each) take their pattern fills along; off, the tiles stay where they are on the page. A transform command's `patterns` parameter overrides it.",
     "scaleCorners": "Scaling a shape scales its corner radii too.",
     "scaleStrokes": "Scaling an object scales its stroke widths and effects too.",
-    "zoomWithMouseWheel": "The mouse wheel zooms instead of scrolling.",
+    "zoomWithMouseWheel": "The mouse wheel zooms around the pointer instead of scrolling; ⌘-wheel then scrolls.",
     "japaneseCropMarks": "Object › Create Trim Marks and Effect › Crop Marks draw Japanese-style crop marks.",
     "newArtBasic": "New art gets one fill and one stroke; off, it takes the whole appearance of the last selection.",
     "constrainProportions": "The link between width and height in the Transform panel, the Properties panel and the Control bar.",
     # Selection & Anchor Display
-    "selectionTolerance": "How close to a path a click must land to select it, in screen pixels.",
+    "selectionTolerance": "How near (in screen pixels) a click must land on a path to select it, in the selection tools, hover highlighting and the context menu; anchors are picked a pixel further out.",
     "objectSelectionByPathOnly": "Objects are selected by clicking their path only, not their fill.",
-    "snapToPointTolerance": "How close the pointer must come to an anchor to snap to it, in screen pixels.",
-    "ctrlClickSelectsBehind": "⌘-click selects the object behind the one already selected.",
-    "zoomToSelection": "Zooming with a selection zooms around the selection.",
-    "moveLockedWithArtboard": "Moving an artboard also moves the locked and hidden art on it.",
-    "anchorSize": "The size of anchor points and handles on screen (1–7).",
-    "handleStyle": "How direction handles are drawn: solid, hollow or large.",
-    "highlightAnchorsOnHover": "Enlarge an anchor under the pointer.",
-    "showHandlesMultipleAnchors": "Show the handles of every selected anchor, not only of one.",
-    "hideCornerWidgetAbove": "Corners more open than this angle show no corner widget.",
+    "snapToPointTolerance": "How near (in screen pixels) View › Snap to Point pulls a picked point (a transform tool's reference point) onto an anchor.",
+    "ctrlClickSelectsBehind": "⌘-click where the selection is selects the object behind it.",
+    "zoomToSelection": "Zoom In and Zoom Out centre on the selection.",
+    "moveLockedWithArtboard": "Moving an artboard with its art also moves the locked art on it (hidden art always moves).",
+    "anchorSize": "The size of anchor points and handles on screen (1–7; 3 is the standard size).",
+    "handleStyle": "How direction handles are drawn: solid dots, hollow rings or large dots.",
+    "highlightAnchorsOnHover": "With the Direct Selection tools, the anchor under the pointer is drawn larger.",
+    "showHandlesMultipleAnchors": "Show the handles of every selected anchor; off, handles show only while one anchor is selected.",
+    "hideCornerWidgetAbove": "Corners more open than this angle (a sheared rectangle's obtuse corners) show no Live Corners widget.",
     "penRubberBand": "The Pen tool previews the next segment as the pointer moves.",
     "curvatureRubberBand": "The Curvature tool previews the next segment as the pointer moves.",
     # Type
-    "typeSizeIncrement": "How much the size and leading shortcuts change type at a time.",
-    "trackingIncrement": "How much the tracking and kerning shortcuts change spacing at a time, in thousandths of an em.",
-    "baselineShiftIncrement": "How much the baseline shift shortcuts move type at a time.",
-    "showEastAsianOptions": "Show the East Asian type options in the type panels.",
-    "showIndicOptions": "Show the Indic type options in the type panels.",
-    "typeSelectionByPathOnly": "Type on a path or in an area is selected by clicking its path only.",
-    "fontNamesInEnglish": "Show font names in English rather than in their own script.",
-    "autoSizeAreaType": "New area type grows and shrinks with its text.",
+    "typeSizeIncrement": "How much ⌘⇧. and ⌘⇧, change the type size, and ⌥↑ / ⌥↓ the leading, at a time (`text.nudgeStyle`).",
+    "trackingIncrement": "How much ⌥← / ⌥→ change the tracking of selected text at a time, in thousandths of an em.",
+    "baselineShiftIncrement": "How much ⌥⇧↑ / ⌥⇧↓ move selected text's baseline at a time.",
+    "typeSelectionByPathOnly": "Type is selected by clicking near its baseline (point type), frame (area type) or path (type on a path), not anywhere in its box.",
     "fontPreview": "Font menus show each name in its own typeface.",
     "fontPreviewSize": "The size of the font previews in font menus.",
-    "recentFontsCount": "How many recently used fonts the font menus list.",
-    "missingGlyphProtection": "Keep characters a font lacks from being typed in that font.",
-    "highlightAlternateGlyphs": "Mark characters that have alternate glyphs.",
-    "placeholderText": "New type objects start filled with placeholder text.",
+    "recentFontsCount": "How many recently used fonts Type › Recent Fonts lists (up to 15).",
+    "placeholderText": "New type made with the Type tools starts filled with placeholder text, selected, so typing replaces it.",
     "overrideCharColor": "A graphic style applied to type replaces its characters' fill and stroke with the style's.",
     # Units
     "unitsGeneral": "The unit of lengths in fields and rulers; also sets the active document's units.",
     "unitsStroke": "The unit of stroke widths.",
     "unitsType": "The unit of type sizes, leading and baseline shift.",
-    "unitsAsianType": "The unit of East Asian type sizes.",
-    "numbersWithoutUnitsArePoints": "A number typed without a unit in a picas field is read as points.",
-    "identifyObjectsBy": "How objects are named in exported markup: by their object name or by an XML id.",
+    "numbersWithoutUnitsArePoints": "In a field shown in picas, a number typed without a unit is read as points (`2p` or `2 pc` is still picas).",
     # Guides & Grid
     "guideColor": "The colour of ruler guides.",
     "guideStyle": "Ruler guides as lines or dots.",
-    "gridColor": "The colour of the document grid.",
-    "gridStyle": "The grid as lines or dots.",
-    "gridlineEvery": "The distance between major grid lines.",
-    "gridSubdivisions": "How many parts each grid square is divided into.",
+    "gridColor": "The colour of the document grid (its subdivisions are drawn fainter).",
+    "gridStyle": "The grid as lines, or as dots where its lines cross.",
+    "gridlineEvery": "The distance between major grid lines, for the grid and Snap to Grid in every document.",
+    "gridSubdivisions": "How many parts each grid square is divided into; Snap to Grid snaps to the subdivisions.",
     "gridsInBack": "Draw the grid behind the art instead of over it.",
-    "showPixelGrid": "Show the pixel grid when zoomed in beyond 600%.",
+    "showPixelGrid": "In Pixel Preview zoomed in beyond 600%, show a hairline between whole pixels.",
     "patternTileEdgeColor": "The colour of the tile edge and swatch bounds in pattern editing mode.",
     # Smart Guides
-    "smartGuideColor": "The colour of smart guides.",
-    "alignmentGuides": "Show guides where an object lines up with the edges and centres of others.",
-    "objectHighlighting": "Outline the object under the pointer.",
-    "transformToolsGuides": "Show smart guides while rotating, scaling and shearing.",
-    "constructionGuides": "Show angle guides from anchors while drawing.",
-    "constructionAngles": "The angles construction guides are drawn at.",
-    "anchorPathLabels": "Label anchors and paths under the pointer.",
-    "measurementLabels": "Show sizes and distances while drawing and moving.",
-    "spacingGuides": "Show guides where an object is spaced equally between others.",
-    "snappingTolerance": "How close an object must come to a smart guide to snap to it.",
+    "smartGuideColor": "The colour of smart guides and their labels.",
+    "alignmentGuides": "Snap into line with the edges and centres of other objects and artboards, and show the guide; off, only anchors and centres snap.",
+    "objectHighlighting": "Outline the object under the pointer (with Smart Guides on).",
+    "transformToolsGuides": "Snap the edges of a bounding-box or Free Transform resize to smart guides.",
+    "anchorPathLabels": "Label what a smart guide snaps to (anchor, path, center, artboard, align).",
+    "measurementLabels": "Show sizes and distances (W/H, dX/dY, radius) next to the pointer while drawing and moving.",
+    "snappingTolerance": "How near (in screen points) an object must come to a smart guide to snap to it, in every tool.",
     # Slices
     "showSliceNumbers": "Number the slices on the canvas.",
     "sliceLineColor": "The colour of slice outlines.",
     # Hyphenation
-    "hyphenationLanguage": "The language whose rules hyphenate text by default.",
-    "hyphenationExceptions": "Words never hyphenated, separated by commas.",
+    "hyphenationExceptions": "Words never hyphenated, separated by commas; a word written with hyphens (`kan-ga-roo`) breaks only there.",
     # Performance & Storage
     "pluginsFolder": "A folder of additional plug-ins loaded at start.",
-    "scratchPrimary": "The first disk used for temporary data.",
-    "scratchSecondary": "The second disk used for temporary data.",
     "scriptPython": "The Python the Script panel runs scripts with; empty: the first Python found that has numpy and Pillow (`$SPLINX_PYTHON` wins when set).",
     "scriptPythonPath": "The folder holding the `splinx` Python package, put on the scripts' path; empty: the package next to the app.",
     # User Interface
     "uiBrightness": "The interface theme: following the system, light or dark.",
     "canvasColor": "The canvas around the artboards: matching the interface's brightness, or white.",
-    "autoCollapseIconPanels": "Panels opened from their icons close again when you click elsewhere.",
-    "openDocumentsAsTabs": "Documents open as tabs of one window.",
+    "autoCollapseIconPanels": "A panel opened from its icon closes again when you click on the canvas.",
     "largeTabs": "Taller document tabs.",
     "uiScaling": "The size of the whole interface.",
-    "scaleCursorWithUi": "Scale the pointer with the interface.",
+    "scaleCursorWithUi": "Scale the tool cursors with UI Scaling; off, they keep their size.",
     "interfaceLanguage": "The interface language: `auto` follows the system; the interface is English only for now.",
     # Performance
-    "gpuPerformance": "Use the graphics processor for drawing the canvas.",
-    "animatedZoom": "Zoom smoothly instead of in steps.",
+    "gpuPerformance": "Ray trace 3D on the canvas with the graphics processor when there is one; off, on the processor (exports always render on the processor).",
     "gpuPreference": "The graphics processor on computers with two: the power-saving one (the default) or the high-performance one; applies after a restart. `WGPU_POWER_PREF` overrides it.",
     "historyStates": "How many steps Undo can go back.",
-    "realTimeDrawing": "Redraw the art while it is being dragged.",
+    "realTimeDrawing": "Redraw the art while it is being dragged; off, the art is drawn again when the drag ends (the selection's outlines show the edit meanwhile), which helps on heavy documents.",
     "renderThreads": "How many threads draw the canvas; -1 picks a number from the processor's cores.",
     # File Handling
     "backgroundSave": "Save in the background, so you can keep working while a large file is written.",
@@ -336,8 +320,7 @@ MEANINGS = {
     "recoveryKeepDays": "Recovery copies a crash left behind are removed after this many days.",
     "recoveryMaxSize": "Old recovery copies are removed while together they take more than this.",
     "recentFilesCount": "How many files File › Open Recent lists.",
-    "lowResProxyEps": "Show linked EPS files by their low-resolution preview.",
-    "antiAliasedBitmaps": "Smooth images in Pixel Preview.",
+    "antiAliasedBitmaps": "In Pixel Preview, smooth images; off, show their pixels as blocks.",
     "updateLinks": "What happens when a linked file changes: update it automatically, manually, or ask.",
     "templatesFolder": "Where Save as Template and New from Template start; empty: `Documents/Splinx Templates`.",
     "appendConverted": "Older native files open as “<name> [Converted]”, so Save asks for a new name instead of overwriting them.",
@@ -345,19 +328,14 @@ MEANINGS = {
     # Clipboard Handling
     "copyAsSvg": "Copy puts SVG code on the clipboard as well, for pasting into text and web tools.",
     "copyAsPdf": "Copy puts a PDF on the clipboard as well.",
-    "copyAicb": "Copy puts the legacy vector clipboard format on the clipboard as well (no transparency).",
-    "aicbMode": "What the legacy vector clipboard keeps: the paths, or the appearance and overprints.",
     "pasteTextFormatting": "Pasted text keeps its formatting or arrives as plain text.",
     # Appearance of Black
-    "blackOnScreen": "On screen, show pure black as it is, or every black as a rich black.",
-    "blackOutput": "In print and export, output pure black as it is, or every black as a rich black.",
     # Devices
-    "touchWorkspace": "Switch to the touch workspace on a touch screen.",
-    "touchGestures": "Pinch and two-finger gestures on touch screens and trackpads.",
+    "touchGestures": "Pinch to zoom on trackpads and touch screens; off, pinches don't zoom (⌘-scroll still does).",
 }
 
 # Scan hits that are not uses: the dialog validating its own field, a tool option with the same name.
-FALSE_USES = {"anchorSize", "cornerRadius"}  # cornerRadius: the Rectangle tool's own option of that name
+FALSE_USES: set[str] = set()
 
 
 def snake(key: str) -> str:
@@ -368,11 +346,16 @@ def acted_on(keys: list[str]) -> set[str]:
     """The preferences some shipped code reads (a field access or the key as a string), outside the preference
     table, the dialog's row rendering, the struct itself and tests."""
     texts = []
-    for root in (REPO / "crates", REPO / "apps"):
+    src = Path(os.environ.get("SPLINX_SRC") or REPO)
+    for root in (src / "crates", src / "apps"):
         for p in root.rglob("*.rs"):
-            if "tests" in p.parts or p.name.startswith("tests") or p.name == "prefscmds.rs":
+            if "tests" in p.parts or p.name.startswith("tests"):
                 continue
             t = p.read_text(errors="ignore").split("#[cfg(test)]")[0]
+            if p.name == "prefscmds.rs":
+                # The registry itself doesn't count; `Session::apply_prefs`, which pushes preferences into
+                # documents and the text layout, does.
+                t = t.split("pub fn apply_prefs", 1)[1].split("\npub fn specs", 1)[0] if "pub fn apply_prefs" in t else ""
             if p.as_posix().endswith("engine/src/lib.rs"):
                 t = "\n".join(re.findall(r"(?:prefs|self)(?:\.[a-z_]+)+", t))
             texts.append(t)
@@ -431,7 +414,7 @@ def preferences_page(prefs: list[dict], used: set[str]) -> str:
         "<Click><Ui kind=\"button\">Cancel</Ui></Click> drops them, and "
         "<Click><Ui kind=\"button\">Reset Preferences</Ui></Click> restores every default (on OK). The graphics "
         "processor changes the next time Splinx starts.\n</Step>\n</Steps>\n")
-    out.append('<Clip name="reference-preferences" caption="Edit › Preferences…: the categories on the left, their fields on the right." />\n')
+    out.append('<Clip name="reference-preferences" caption="Preferences (⌘K): a category picked on the left (Units, then Performance) shows its fields on the right." />\n')
     out.append(
         "From Python, `prefs.get` reads one preference (or all of them), `prefs.set` sets one or several, "
         "`prefs.reset` restores a category's defaults and `prefs.list` returns the table below with each "
@@ -445,6 +428,10 @@ def preferences_page(prefs: list[dict], used: set[str]) -> str:
     out.append(
         "A headless engine starts from the defaults and keeps nothing; in the app, `prefs.set` changes the app's own "
         "preferences.\n")
+    out.append(
+        "Only settings the app acts on are listed. A few kept for features Splinx doesn't have yet (rich black, "
+        "scratch disks, East Asian type options …) are left out of the dialog and of `prefs.list` until those "
+        "features exist.\n")
     not_yet = [p for p in prefs if p["key"] not in used]
     if not_yet:
         out.append(

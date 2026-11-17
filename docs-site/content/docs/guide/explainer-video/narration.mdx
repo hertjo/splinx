@@ -12,8 +12,11 @@ narration is good enough to publish as it is; when your own recordings arrive, e
 
 <PyExample file="explainer-video-narration" title="Three lines, three beats, read by the neural voice" />
 
-The video carries the spoken lines as its audio track. The Script panel's playback strip shows the same timing
-silently: the frames advance with the narration's length.
+The video carries the spoken lines as its audio track. In the app you hear them too: the Script panel's playback
+plays the narration with the frames, and the audio tracks under the canvas show every line as a clip with its
+waveform. To write or adjust lines without editing the script, use the
+[Narration panel](/docs/guide/explainer-video/narration-panel): its lines play and export together with the
+script's.
 
 ## Write a script per scene
 
@@ -38,7 +41,9 @@ Run it in the Script panel (<Kbd>⌘↩</Kbd>) and play or scrub the strip, then
 </Steps>
 
 If an animation inside a block is shorter than its sentence, the picture holds until the sentence ends; if it is
-longer, the next sentence waits for it. Nothing needs timing by hand.
+longer, the next sentence waits for it. Nothing needs timing by hand. To start an animation on a particular word,
+`sx.at_word("lambda")` inside the block waits until that word is spoken (see
+[Cue on a word](/docs/guide/explainer-video/narration-panel#cue-on-a-word)).
 
 ## The computer's voice
 
@@ -71,7 +76,8 @@ the Splinx cache folder; after that, lines are made in about a second each.
 Choose a voice with `sx.narrator(voice=…)`. The name's first letter sets the language and accent (`a` American
 English, `b` British English, also `e` Spanish, `f` French, `i` Italian, `p` Brazilian Portuguese, `h` Hindi,
 `j` Japanese, `z` Mandarin), the second `f` or `m`. Good English voices are `af_heart` (the default),
-`am_michael`, `bf_emma` and `bm_george`; `splinx.anim.speech.voices()` lists all 54.
+`am_michael`, `bf_emma` and `bm_george`; `splinx.anim.speech.voices()` lists all 54, and the English ones are
+in the [table below](#choose-a-voice).
 </Step>
 </Steps>
 
@@ -82,21 +88,59 @@ chooses one explicitly. The rate is in words per minute: 150 to 165 suits a calm
 at about 150 to 190 when it is left out. Pacing you fix with the computer's voice carries over: a beat that feels
 rushed here will feel rushed when you record it.
 
-Each sample below reads the same two sentences at a rate of 150:
+### Choose a voice
 
-<VoiceSamples voices={[
-  { id: "af_heart", label: "American, female (default)" },
-  { id: "af_bella", label: "American, female" },
-  { id: "am_michael", label: "American, male" },
-  { id: "am_fenrir", label: "American, male" },
-  { id: "bf_emma", label: "British, female" },
-  { id: "bm_george", label: "British, male" },
-  { id: "bm_fable", label: "British, male" },
-  { id: "bm_lewis", label: "British, male" },
-]} />
+All 28 English voices, American and British, read the line chosen at the top at the same rate and loudness. The
+default is `af_heart`. For a dialogue between a teacher and a student, `am_onyx` and `af_sky` are easy to tell apart.
+
+<VoiceTable
+  badges={{ af_heart: ["default"], am_onyx: ["teacher"], af_sky: ["student"] }}
+  labels={{
+    af_heart: "warm, even",
+    af_alloy: "low, matter-of-fact",
+    af_aoede: "soft, mellow",
+    af_bella: "smooth, steady",
+    af_jessica: "bright, quick",
+    af_kore: "low, expressive",
+    af_nicole: "whispered, slow",
+    af_nova: "clear, neutral",
+    af_river: "crisp, level",
+    af_sarah: "clear, lively",
+    af_sky: "soft, light",
+    am_adam: "plain, flat",
+    am_echo: "clear, animated",
+    am_eric: "light, brisk",
+    am_fenrir: "full, expressive",
+    am_liam: "lively, varied",
+    am_michael: "clear, measured",
+    am_onyx: "deep, calm",
+    am_puck: "playful",
+    am_santa: "jolly, theatrical",
+    bf_alice: "high, lively",
+    bf_emma: "crisp, even",
+    bf_isabella: "smooth, composed",
+    bf_lily: "soft, gentle",
+    bm_daniel: "steady, reserved",
+    bm_fable: "bright, storytelling",
+    bm_george: "warm, formal",
+    bm_lewis: "deep, gravelly",
+  }}
+/>
+
+Abbreviations, names and formulas are read through a pronunciation list and a maths reading table, so `$\bar\alpha_t$`
+is said "alpha bar sub t" while the captions show it as written; see
+[Pronunciation](/docs/guide/explainer-video/pronunciation).
 
 The neural voice is the Kokoro-82M model, released under the Apache 2.0 license, which allows commercial use of
 the audio it makes.
+
+## Narration without editing the script
+
+The <Click><Ui kind="menu">Window</Ui><Ui icon="dt-narration">Narration</Ui></Click> panel keeps lines in the
+document instead of the script. Each line can be pinned to a segment of the animation, read in its own voice and
+rate, or replaced by a recording, and a line longer than its segment is fitted by holding the segment or by
+speeding the line up. Lines written with `sx.voiceover` show there as well, read-only. See
+[Narration panel and tracks](/docs/guide/explainer-video/narration-panel).
 
 ## Record or import your voice
 

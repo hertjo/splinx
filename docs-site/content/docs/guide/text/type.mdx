@@ -143,7 +143,7 @@ Leading follows at 120 % of the size until you set it yourself.
 </Step>
 <Step>
 Choose the font from the Inspector's font list, or from the menu: <Click><Ui kind="menu">Type</Ui><Ui>Font</Ui></Click>.
-<Click><Ui kind="menu">Type</Ui><Ui>Size</Ui></Click> lists common sizes from 6 to 72 pt, and <Click><Ui kind="menu">Type</Ui><Ui>Recent Fonts</Ui></Click> the last ten fonts used.
+<Click><Ui kind="menu">Type</Ui><Ui>Size</Ui></Click> lists common sizes from 6 to 72 pt, and <Click><Ui kind="menu">Type</Ui><Ui>Recent Fonts</Ui></Click> the fonts used last (ten unless **Number of Recent Fonts** in the Type preferences says otherwise, up to 15).
 </Step>
 </Steps>
 
@@ -151,6 +151,22 @@ Tracking is in thousandths of an em: 100 adds a tenth of the type size between e
 labels set in capitals. More character settings (baseline shift, horizontal and vertical scale, rotation,
 underline, strikethrough, all caps) are in the Character panel:
 <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="type">Character</Ui></Click>.
+
+### Keyboard shortcuts for type
+
+These change type by a step set in <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui></Click> ›
+<Ui kind="option">Type</Ui>, from each character's own value, so mixed sizes keep their proportions:
+
+| Keys | Changes | By (default) |
+|---|---|---|
+| <Kbd>⇧⌘.</Kbd> / <Kbd>⇧⌘,</Kbd> | size, larger / smaller | **Size/Leading** (2 pt) |
+| <Kbd>⌥↑</Kbd> / <Kbd>⌥↓</Kbd> while typing | leading, tighter / looser | **Size/Leading** (2 pt) |
+| <Kbd>⌥⇧↑</Kbd> / <Kbd>⌥⇧↓</Kbd> while typing | baseline shift, up / down | **Baseline Shift** (2 pt) |
+| <Kbd>⌥←</Kbd> / <Kbd>⌥→</Kbd> with text selected | tracking, tighter / looser | **Tracking** (20/1000 em) |
+
+While typing they change the selected characters, or the whole text with just a caret (<Kbd>⌥←</Kbd> and
+<Kbd>⌥→</Kbd> then jump by words as usual); otherwise the size keys change the selected text objects. Scripts use
+`text.nudgeStyle` the same way.
 
 ### The Character panel
 
@@ -222,7 +238,8 @@ word, click there with the Type Tool and use the Glyphs panel instead
 
 <Click><Ui kind="menu">Type</Ui><Ui>Fill with Placeholder Text</Ui></Click> replaces the text of the selected text
 objects with placeholder Latin: area type is filled up to its frame, point type gets one sentence. It shows how a
-caption or a text column will look before the real text is written.
+caption or a text column will look before the real text is written. With **Fill New Type Objects With Placeholder
+Text** on in the Type preferences, new type starts filled that way, selected, so the first key you type replaces it.
 
 <Click><Ui kind="menu">Type</Ui><Ui>Show Hidden Characters</Ui></Click> (<Kbd>⌥⌘I</Kbd>) marks what is normally
 invisible: a dot for each space, ¶ at the end of each paragraph and # at the end of the story. Use it to find double

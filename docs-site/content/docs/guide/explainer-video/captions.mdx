@@ -1,115 +1,230 @@
 ---
 title: "Captions"
-description: "Captions made from the narration's text: burnt into the frames, carried as a subtitle track in MP4, MOV and WebM, and written as SubRip or WebVTT files."
+description: "Captions made from the narration's text and its word timing: cut at phrase breaks, shown pop-on, roll-up or paint-on, edited cue by cue, burnt into the frames, carried as a subtitle track, and written as SubRip or WebVTT files."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 Captions make a video usable without sound, in a lecture hall, on a muted autoplay, and for viewers who are deaf or
 hard of hearing; many journals and course platforms require them. In Splinx they come from the narration itself:
-every `sx.voiceover` carries the text it speaks, so the captions are always the words actually said, timed to the
-audio.
+every line carries the text it speaks and the time each word is said, so the captions are always the words actually
+said, timed to the audio.
 
 <PyExample file="explainer-video-captions" title="Burnt-in captions and a SubRip file from two lines of narration" />
 
 ## Captions from the narration
 
-Nothing extra needs writing: give each voiceover its `text` (a draft line has it already; a recorded line takes it
-as the second argument) and the animation knows its captions.
+Nothing extra needs writing. Every line of the [Narration panel](/docs/guide/explainer-video/narration-panel) and
+every `sx.voiceover` gives its text, and its sound gives the word timing (word timestamps): exact for the neural
+voice, found by forced alignment for the system's voices and for recordings. Each line is cut into cues of one or
+two lines of at most 42 characters, at phrase breaks, and each cue shows from its first word's start to its last
+word's end.
+
+The captions appear on the **Captions** track under the canvas and over the canvas itself at the playhead, in their
+style, while you play or scrub. To hide them over the canvas, use `narration.view` with `{"captions": false}`.
+
+## Choose how captions look
+
+The **Captions** section of the Narration panel sets the style for the whole document:
+
+| Setting | Choices |
+| --- | --- |
+| **Display** | **Pop-on**: each cue appears whole and is replaced by the next. **Roll-up**: lines scroll up as the words arrive, two in view. **Paint-on**: the words appear one by one as they are spoken |
+| **Position** | **Lower third** (left-aligned, as a presenter's caption) or **Subtitle** (centred at the bottom), and a slider for how far down the frame they sit |
+| **Word highlight** | on pop-on cues, the word being spoken in the highlight colour, the words still to come dimmed; the swatch next to it sets the colour |
+| **Type** | the font family (empty: the app's sans), the size in % of the frame's height, the text colour |
+| **Plate** | a translucent plate behind the text, and its colour |
+| **Reading speed** | the limit in characters a second (cps), 17 by default; the panel counts the cues over it |
+
+<Figure file="bg-caption-modes" caption="One line at three moments in each display mode, computed with the export's own rule from the neural voice's word timing. Pop-on shows the cue whole; word highlight lights the word being spoken; roll-up keeps the last two lines begun; paint-on shows only the words already said, keeping the room of the others." />
+
+Roll-up and paint-on follow the speech word by word, as live captions do; pop-on reads most calmly and is the usual
+choice for recorded video.
+
+## Edit a caption
+
+The cues are made from the lines, but any of them can be changed by hand on the **Captions** track:
 
 <Steps>
 <Step>
-To show them in the picture, pass `captions=True` to `sx.Anim`. Each line appears at the bottom while it is
-spoken.
+Drag a cue's left or right edge to retime it. The edge snaps to the start or end of a word.
 </Step>
 <Step>
-Export an MP4, MOV or WebM as usual. Unless they are burnt in, the captions travel in the file as a subtitle
-track that players can switch on.
+Double-click a cue, or right-click it and choose <Click><Ui kind="option">Edit text</Ui></Click>, to change what it
+says. The voice keeps saying the line as written; only the caption changes.
 </Step>
 <Step>
-For a platform that takes caption files, write them next to the video: `anim.srt()` for SubRip, `anim.vtt()` for
-WebVTT. Both return the file's path; `anim.captions` gives the cues as a list.
+Right-click a cue for <Click><Ui kind="option">Split before “…”</Ui></Click> (one entry per word: the second cue
+starts with that word), <Click><Ui kind="option">Merge with next</Ui></Click> and
+<Click><Ui kind="option">Re-flow this line's captions</Ui></Click>, which drops that line's hand edits.
 </Step>
 </Steps>
 
-Each sentence is cut into cues of at most two lines of about 42 characters, the usual limit for comfortable
-reading, and each cue is shown for its share of the sentence's time.
+An edited cue shows a folded corner. Its times are kept relative to its line, so it moves when the line moves.
+Each cue on the track shows its reading speed, amber when it is over the limit. To make such a cue easier to
+read, lengthen it into the pause after it, merge it with a calmer neighbour, shorten the sentence or lower the
+line's rate. <Click><Ui kind="button">Re-flow all</Ui></Click> in the panel drops every hand edit.
 
-## Style and timing
+## Export
 
-`captions=` also takes a dict of the burnt-in style:
+<Steps>
+<Step>
+Export the video from <Click><Ui kind="button">Export…</Ui></Click> on the Script panel's strip and choose
+**Captions**: <Click><Ui kind="option">Subtitle track</Ui></Click> (closed captions, a track viewers turn on or off;
+MP4, MOV and WebM), <Click><Ui kind="option">Burnt in</Ui></Click> (open captions, drawn on the frames in the
+caption style, in every format) or <Click><Ui kind="option">None</Ui></Click>.
+</Step>
+<Step>
+For a platform that takes caption files, use <Click><Ui kind="button">SRT…</Ui></Click> (SubRip),
+<Click><Ui kind="button">WebVTT…</Ui></Click> or <Click><Ui kind="button">WebVTT with word timing…</Ui></Click> in the
+panel. The times are the video's own, holds included.
+</Step>
+</Steps>
 
-| Key | Sets | Default |
-|---|---|---|
-| `size` | text size in points | 4.2 % of the frame's height, at least 10 pt |
-| `color` | text colour | `#FFFFFF` |
-| `plate` | colour of the translucent plate behind the text | `#000000` |
-| `margin` | distance from the bottom edge, in points | 6 % of the frame's height |
+WebVTT with word timing writes each word's start inline as a cue timestamp, which players use for word highlight
+or to reveal words as they are spoken:
 
-The timing comes from the audio: a line's cues fill exactly the time the line is spoken, back to back, so changing
-a recording retimes its captions too. To change what a caption says without re-recording, change the `text` given
-with the recording; to split a long caption differently, split the sentence into two voiceovers.
+```text
+WEBVTT
 
-Leave room at the bottom of the frame for the plate: keep labels and the subject of each beat above the lowest
-sixth of the picture, or move the caption up with `margin`.
+00:00:00.073 --> 00:00:03.798
+Each <00:00:00.348>point <00:00:00.698>drifts <00:00:01.073>towards
+<00:00:01.398>the <00:00:01.523>origin <00:00:02.323>and <00:00:02.448>gets <00:00:02.673>a <00:00:02.798>random <00:00:03.248>kick,
+```
+
+Word-highlighted captions are also called karaoke-style captions; that is the term the WebVTT and ASS
+specifications use for these timestamps.
+
+## In scripts
+
+A script's own export knows the captions too:
+
+- `sx.Anim(..., captions=True)` burns them into the frames, centred at the bottom on a plate; `captions=` also
+  takes a dict `{"size", "color", "plate", "margin"}` (size and margin in points, `plate` a colour or `False`).
+- `a.captions` returns the cues, `[{"start", "end", "text", "words"}]`, with each word's `{"text", "start", "end"}`.
+- `a.srt()` and `a.vtt()` write SubRip and WebVTT files and return their paths; `a.vtt(words=True)` adds each word's start as an inline cue timestamp.
+
+An export started from the app passes the captions as the app shows them (style, hand edits and all), so a script
+run there and the app give the same captions.
+
+## From scripts and agents
+
+| Command | Does |
+| --- | --- |
+| `narration.caption.style` | `{mode: popOn\|rollUp\|paintOn, placement: lowerThird\|subtitle, highlight: none\|word, font, size, plate, position, color, plateColor, highlightColor, maxCps}` |
+| `narration.caption.edit` | `{line \| script, cue, text?, start?, end?}` changes one cue |
+| `narration.caption.split` | `{line \| script, cue, at}` splits a cue before its `at`-th word (1-based) |
+| `narration.caption.merge` | `{line \| script, cue}` merges a cue with the next |
+| `narration.caption.reflow` | `{line? \| script?}` drops the hand edits of a line, or of every line |
+| `narration.caption.export` | `{path?, format: srt\|vtt, words?}` writes a file, or returns the text without `path` |
+
+`narration.status` lists every cue with its reading speed (`cps`) and whether it is too fast (`tooFast`).
+
+```python
+s = sx.session()
+s.execute("narration.caption.style", mode="popOn", highlight="word", placement="subtitle")
+s.execute("narration.caption.export", path="talk.vtt", format="vtt", words=True)
+```
 
 ## Background
 
 <Background>
 
-Captions are cut from the narration's text and timed from its audio. This section gives the rule for both, how a
-burnt-in caption is laid out, and where the simple rules fall short.
+Captions are cut from the narration's text and timed from its word timing. This section gives the rule for both,
+the reading-speed check, and where the rules fall short.
 
-### Cutting the text into timed cues
+### Cutting at phrase breaks
 
-Each narration clip carries its text, which is cut into caption cues in two passes. First the words are filled
-greedily into lines: a word goes on the current line if the line stays within $L = 42$ characters, otherwise it
-starts a new one. Then consecutive lines are paired, and each pair (or a last single line) is one cue.
+A line of $n$ words $w_1, \dots, w_n$ is cut into cues, each one or two lines of at most $L = 42$ characters. Each
+gap between two words has a **break cost** $\beta_j$, for a cut after word $w_j$:
 
-A clip spoken from $t_0$ to $t_1$, whose cues have $n_1, \dots, n_m$ characters, gives cue $k$ the time
+| After $w_j$ | $\beta_j$ |
+| --- | --- |
+| a full stop, question mark or exclamation mark | 0 |
+| a comma, semicolon, colon or dash | 0.5 |
+| a plain word, when $w_{j+1}$ starts a phrase (a conjunction, preposition or article: *and*, *which*, *of*, *the* …) | 1.5 |
+| a plain word inside a phrase | 4 |
+| one of those phrase-starting words itself, which would be left dangling | 6 |
+
+The cut is chosen by dynamic programming. $B(j)$, the cheapest way to caption the first $j$ words, is
 
 $$
-\Delta t_k = (t_1 - t_0)\, \frac{n_k}{\sum_j n_j},
+B(0) = 0, \qquad B(j) = \min_{i < j} \Big( B(i) + 2 + \beta_j + s(i, j) + r(i, j) \Big),
 $$
 
-proportional to its length, the cues following each other from $t_0$ without gaps. Speech takes roughly the same
-time per character, so a cue is on screen about as long as it takes to say, and the cues of a clip end exactly when
-it does: a new recording retimes its captions with it.
+over the cues $w_{i+1} \dots w_j$ that fit two lines, with $\beta_n = 0$ at the line's end. The constant 2 makes
+fewer cues cheaper; $r(i, j) = 1.5$ when the cue would be spoken in less than 0.7 s, so very short cues are avoided.
+The **shape cost** $s(i, j)$ is that of the best way to set the cue's words as lines: a cue of at most $\tfrac34 L$
+characters (31), or of fewer than four words, stays one line at no cost. Otherwise each break into lines of $a$ and $b$
+characters costs
 
-<Figure file="bg-caption-cues" caption="One narration line of about ten seconds cut by the export's own rule. The words fill lines of at most 42 characters, two lines make a cue, and each cue gets its share of the time by its number of characters. The cut ignores sentences: the last word of the first sentence and the short second sentence end up in a third cue of under a second." />
+$$
+s = 3 \left( \frac{|a - b|}{L} + 0.2\,[a > b + 6] \right) + 0.35\, \beta_k,
+$$
+
+balanced lines with the top one no longer, at a phrase break $k$; one line of up to $L$ characters costs 0.3. The
+whole search is quadratic in the words of a line at worst, and in practice linear, since a cue holds at most
+$2L + 1$ characters.
+
+<Figure file="bg-caption-breaks" caption="One sentence cut both ways, with the break cost at each line's end and each cue's cost. Left: lines filled greedily to 42 characters and paired, as captions were cut before; three lines end on a dangling word. Right: the cheapest cut, at the comma and before phrases, at well under half the cost." />
+
+### Timing from the words
+
+With word timing, cue $k$ shows from the start of its first word to the end of its last. Without it (a sound whose
+words are not known yet), the cues share the line's time $t_0 \dots t_1$ by their characters,
+$\Delta t_k = (t_1 - t_0)\, n_k / \sum_j n_j$. A cue then shows for at least 1 s, taking the time from the gap
+after it, and every cue ends at least 0.08 s before the next starts, so a player always shows the change.
+
+<Figure file="bg-caption-cues" caption="A line of about eleven seconds read by the neural voice: its words, the cues timed by them, and the same cues timed by characters. Here the voice keeps an even pace, so the two agree within a few tenths of a second; the cues end where the words do." />
+
+### Reading speed
+
+A cue's reading speed is its characters, line breaks not counted, over the time it shows:
+
+$$
+\text{cps} = \frac{n_\text{chars}}{t_\text{end} - t_\text{start}}.
+$$
+
+Subtitling guidelines put a comfortable limit between 15 and 20 characters a second for adults; Splinx flags cues
+over 17 by default. Since cues follow the words, the reading speed is set by how fast the line is spoken: a
+narrator at 180 words a minute speaks about 17 characters a second, right at the limit.
+
+<Figure file="bg-caption-cps" caption="The reading speed of each cue of one line read by the neural voice at three rates, with the same cut. At the voice's own pace both cues are just over 17 characters a second (amber); at 165 and 150 words a minute the same cues last longer and read comfortably." />
+
+Splitting a cue does not change its speed, since both parts keep the pace of the speech; lengthening a cue into the
+pause after it, or slowing the line, does.
 
 ### Laying out a burnt-in caption
 
-With `captions=True`, the cue spoken at time $t$ (the one with $t_{\text{start}} \le t < t_{\text{end}}$) is drawn on
-the frame. For a frame $H$ points high the text size is $s = \max(10, 0.042\,H)$ pt unless given, so captions keep
-their proportion to the picture: 45 pt on a 1080-point frame, the 10 pt floor only for small frames. The lines are
-$1.25\,s$ apart and centred; behind them lies a plate with rounded corners of radius $0.25\,s$ and a margin of
-about a third of $s$ around the text, at 55 % opacity, so light text stays readable over any part of the picture. The plate's lower edge sits
-$0.06\,H$ above the bottom of the frame.
+In the caption style the text height is $s = $ size $\times H$ for a frame $H$ points high (4.2 % by default, 45 pt
+on a 1080-point frame); lines are $1.25\,s$ apart, and the plate reaches $0.55\,s$ beyond the text at the sides and
+$0.32\,s$ above and below, with corners of radius $0.3\,s$. Position sets the middle of the block as a share of the
+frame's height (0.86 by default), kept inside the frame. Lower third starts the lines at 6 % of the frame's width;
+Subtitle centres each line.
 
 ### Files and tracks
 
-The same cues are written as SubRip (`.srt`, times as `00:00:04,850`) or WebVTT (`.vtt`, `00:00:04.850`), rounded to
-the millisecond. When the captions are not burnt in, MP4 and MOV exports carry them as a `mov_text` subtitle track and
-WebM as a WebVTT track, marked as English, which a player can switch on; the picture and sound are copied, not
+SubRip writes times as `00:00:04,850`, WebVTT as `00:00:04.850`, rounded to the millisecond. As a subtitle track,
+MP4 and MOV carry the cues as `mov_text` and WebM as WebVTT, marked as English; the picture and sound are copied, not
 encoded again. Burnt-in captions are not added as a track as well, so a viewer never sees them twice. Cues that
-would start after the end of the animation are left out.
+would start after the end of the video are left out.
 
 ### Trade-offs
 
-- **Characters, not audio.** The time of a cue follows its length, not the speech itself, so a pause in the middle
-  of a line or a slowly spoken word shifts the cues a little against the voice. Within one line of narration the
-  error stays small, because every clip's cues start and end with the clip.
-- **Greedy cutting.** Lines are filled word by word without regard to sentences or phrases, and a last cue can be
-  a single short line that flashes by. One voiceover per sentence gives every sentence its own cues and the
-  cleanest breaks.
-- **A fixed line length.** 42 characters is the usual limit for comfortable reading at the bottom of a screen; in a
-  narrow, tall frame a line of that length at the default size may be wider than the picture, and a smaller
-  `size` is needed.
+- **Phrase breaks are guessed from words.** The cost table knows punctuation and a list of short words that start
+  phrases, not grammar: a cut can still fall between an adjective and its noun when nothing better fits two lines.
+  Edit or split that cue by hand.
+- **A line's cues stay inside the line.** Cues never join two lines, so a short line gives a short cue. Write one
+  line per sentence or clause for the cleanest captions.
+- **The pace comes from the voice.** The reading-speed check flags a fast cue but does not slow the voice; the fix
+  is a slower rate, a shorter sentence or a longer cue.
+- **A fixed line length.** 42 characters is the usual limit at the bottom of a screen; in a narrow, tall frame a line
+  of that length may be wider than the picture at the default size, and a smaller size is needed.
 
 </Background>
 
 ## See also
 
+- [Narration panel and tracks](/docs/guide/explainer-video/narration-panel), [Pronunciation](/docs/guide/explainer-video/pronunciation)
 - Python: [Export](/docs/python/animation/anim-export) (`Anim(captions=…)`, `captions`, `srt`, `vtt`) and [Timeline](/docs/python/animation/anim-timeline) (`voiceover`)
 - [Narration](/docs/guide/explainer-video/narration), [Exporting video](/docs/guide/animation/export-video)

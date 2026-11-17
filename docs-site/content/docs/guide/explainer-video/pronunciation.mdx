@@ -1,0 +1,199 @@
+---
+title: "Pronunciation"
+description: "Say how the voices read abbreviations, names and maths, for one document or for all of them, while the captions keep the text as written."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A narration about science is full of words a voice cannot guess: abbreviations said letter by letter, names, units
+and formulas. Splinx keeps two versions of each line: the **written** text, which the captions and the script show,
+and the **spoken** text, which the voice reads. A pronunciation list says how written words are said; maths is
+read aloud by a built-in reading table without any entries.
+
+## Maths is read already
+
+Words that hold maths (LaTeX, Greek letters, sub- and superscripts, operators) are read by a table, so a line can be
+written as it would be printed:
+
+| Written | Spoken |
+| --- | --- |
+| `ᾱ` | alpha bar |
+| `\bar\alpha_k` | alpha bar sub k |
+| `x^2`, `x^3`, `A^{-1}`, `A^T` | x squared, x cubed, A inverse, A transpose |
+| `σ²`, `x₀` | sigma squared, x sub zero |
+| `dN/dt`, `1/2` | d N over d t, one half |
+| `T_{1/2}` | T one half |
+| `\frac{dN}{dt} = -\lambda N` | d N over d t equals minus lambda N |
+| `\sqrt{\bar\alpha_t}` | the square root of alpha bar sub t |
+| `\mathbb{E}[x]`, `\sum`, `\int` | the expectation of x, the sum of, the integral of |
+| `≈`, `≤`, `∝`, `∼` | is approximately, is at most, is proportional to, is distributed as |
+
+A hyphenated word ("half-life", "well-known") and a word pair like "and/or" stay prose. Each space-separated word
+is read on its own, so give an accent its argument in braces: `\vec{v}` is "v vector".
+
+Greek letters are read by their names (capitals as "capital gamma"), accents follow their letter (`\hat{x}` "x hat",
+`\bar{x}` "x bar"), and a run of up to three letters is read as separate symbols ("dN" is "d N"). The captions show the
+formula as written.
+
+<AudioCompare label="a Greek letter" variants={[
+  { src: "alphabar-raw", label: "As written" },
+  { src: "alphabar-table", label: "Through the reading table" },
+]}>
+“The weight $\bar\alpha$ shrinks at every step.”, written with the character `ᾱ`, handed to the voice as written and read
+through the maths table. As written, the voice spells out the character's code point, “letter one F B one”; through
+the table it says “alpha bar”.
+</AudioCompare>
+
+<AudioCompare label="a formula" variants={[
+  { src: "formula-raw", label: "As written" },
+  { src: "formula-table", label: "Through the reading table" },
+]}>
+“So $\frac{dN}{dt} = -\lambda N$ gives the decay.”, written in LaTeX. As written, the voice reads the source,
+“backslash frac d N d t equals backslash lambda N”, losing the fraction and the minus sign. Through the table it
+says “d N over d t equals minus lambda N”.
+</AudioCompare>
+
+## Add a pronunciation
+
+The **Pronunciation** section of the [Narration panel](/docs/guide/explainer-video/narration-panel) lists the entries
+in force, this document's first, then those kept for all documents. Each shows how often it is used in the lines,
+a ▶ to hear it and × to remove it.
+
+<Steps>
+<Step>
+In the row at the bottom of the section, type the word as written (<Click><Ui kind="field">written</Ui></Click>) and
+how it is said (<Click><Ui kind="field">how it is said</Ui></Click>), for example `DDPM` and `D D P M`.
+</Step>
+<Step>
+Choose its kind: <Click><Ui kind="option">word</Ui></Click> for a word or a phrase of several words,
+<Click><Ui kind="option">regex</Ui></Click> for a pattern, <Click><Ui kind="option">latex</Ui></Click> for a LaTeX
+command or formula.
+</Step>
+<Step>
+Tick <Click><Ui kind="field">all documents</Ui></Click> to keep it for every document; without it, it is saved with
+this document only.
+</Step>
+<Step>
+Click <Click><Ui kind="button">Add</Ui></Click> (or press <Kbd>Enter</Kbd>). The entry is read aloud at once, so you
+hear whether it is right.
+</Step>
+</Steps>
+
+To fix a word where you hear it, select its line: the line's words appear in a strip on its card, respelled words
+with a dotted underline. Click a word and choose <Click><Ui kind="option">Hear “…”</Ui></Click> to hear it as the
+voice reads it, or <Click><Ui kind="option">Pronunciation…</Ui></Click>, which puts the word into the add row and
+the cursor into <Click><Ui kind="field">how it is said</Ui></Click>.
+
+<AudioCompare label="two abbreviations" variants={[
+  { src: "lexicon-without", label: "No entries" },
+  { src: "lexicon-with", label: "DDPM and DDIM entries" },
+]} caption="“From DDPM to DDIM, the network stays the same.” without entries, and with DDPM said “D D P M” and DDIM “D D I M”. The voice already spells DDPM letter by letter, but reads DDIM as a word, “dee-dim”: listen to the second name. An entry costs nothing where the voice is right, so give every abbreviation of a video one." />
+
+After a change, the lines are spoken again through the new list. A line whose spoken text is the same as before
+comes straight from the speech cache, so only the lines the entry touches are made again.
+
+## Kinds of entries
+
+| Kind | Written | Spoken | Matches |
+| --- | --- | --- | --- |
+| word | `DDPM` | `D D P M` | the whole word, punctuation around it aside, in any case |
+| word (phrase) | `Monte Carlo` | `mon tee carlo` | the words in a row |
+| regex | `v(\d+)` | `version \1` | a whole word by a regular expression; `\1` puts back what the brackets matched |
+| latex | `\mathcal{L}` | `the loss` | the formula, `$` and spaces aside; before the reading table |
+
+An entry is case-insensitive unless it is made case-sensitive (`case: true`), so `Cl` (chlorine) and `cl` can be told
+apart. For the neural voice an entry can give the phonemes instead of a respelling (`ipa`, in the voice's own
+phoneme alphabet, such as `kˈOkəɹO`); other voices read `spoken`, or the word as written. Both are set with
+`narration.lexicon.add`.
+
+<AudioCompare label="a phoneme entry" variants={[
+  { src: "ipa-without", label: "Default" },
+  { src: "ipa-with", label: "IPA entry ɛɹmˈiːt" },
+]} caption="“The Hermite polynomials are orthogonal.” as the voice reads the name by default, “her-mite”, and with an entry that gives its phonemes, ɛɹmˈiːt, the French “air-meet”, with the stress on the last syllable." />
+
+The document's entries come before the global ones, and the first entry that matches a word wins; phrases are tried
+before single words. The maths table reads only words that no entry matched.
+
+## Where the lists are kept
+
+- **This document**: saved with the document and undone like any edit, so a file sent to someone else reads the same.
+- **All documents**: `pronunciation.json` in the Splinx support folder, shared by every document on the computer.
+
+A script run from the Script panel reads through both lists too: the app passes them in `SPLINX_LEXICON`, so
+`sx.voiceover` says what the panel's lines say. Outside the app, set `SPLINX_LEXICON` to a JSON list of entries, or
+pass them directly:
+
+```python
+from splinx.anim import speech
+path = speech.speak("In DDPM the noise shrinks.", lexicon=[{"written": "DDPM", "spoken": "D D P M"}])
+speech.words(path)   # [{"text": "In", …}, {"text": "DDPM", "start": 0.23, "end": 0.93, "spoken": "D D P M"}, …]
+```
+
+## From scripts and agents
+
+| Command | Does |
+| --- | --- |
+| `narration.lexicon.add` | `{written, spoken?, ipa?, kind?: word\|regex\|latex, case?, scope?: document\|global}`; an entry with the same written text is replaced |
+| `narration.lexicon.remove` | `{written, scope?}` |
+| `narration.lexicon.list` | the document's entries (`lexicon`) and, in the app, the global ones (`global`) |
+| `narration.lexicon.test` | `{text, voice?}` reads a word or sentence aloud through the entries in force |
+
+```python
+s = sx.session()
+s.execute("narration.lexicon.add", written="SDE", spoken="S D E", scope="global")
+s.execute("narration.lexicon.test", text="The reverse SDE runs backwards in time.")
+```
+
+## Background
+
+<Background>
+
+A respelling changes what the voice reads but not what the viewer reads. This section shows how the two texts are
+kept tied word by word, so that word timing, captions and word cues stay on the written text.
+
+### One spoken form per written word
+
+The written line is split at whitespace into words $w_1, \dots, w_n$. Respelling maps each written word to a spoken
+form $\sigma(w_i)$, which may be several spoken words ("D D P M", "the square root of alpha bar sub t") or, for the
+later words of a phrase entry, nothing. Punctuation stays attached, so a comma after a formula still makes the voice
+pause. The voice reads the concatenation $\sigma(w_1) \cdots \sigma(w_n)$, and the list of pairs
+$(w_i, \sigma(w_i))$ is kept with it.
+
+### Word times come back to the written words
+
+The neural voice reports when each phoneme is spoken (see
+[Word timing](/docs/guide/explainer-video/narration-panel#word-timing)). Its phonemes, split at the spaces between
+spoken words, form groups $g_1, g_2, \dots$, each with a start and an end. The spoken form of $w_i$ is turned into
+phonemes on its own, which tells how many groups $c_i$ it takes, and the groups are dealt out in order:
+
+$$
+\big[t^\text{start}_i,\; t^\text{end}_i\big] = \big[\,\text{start}(g_{k_i + 1}),\; \text{end}(g_{k_i + c_i})\,\big],
+\qquad k_i = \sum_{m < i} c_m .
+$$
+
+A written word that says nothing ($c_i = 0$, the rest of a phrase) gets an empty span where the one before it ends.
+When the counts do not add up (the phonemizer split a word differently in context), the span of the whole line is
+shared out by the length of each spoken form instead. Either way the result has exactly one span per written word.
+
+<Figure file="bg-respell-words" caption="A line with one entry (DDPM) and three formulas, respelled by the package's own rule and read by the neural voice. Each written word (top, orange where respelled) has one spoken form (middle) and one start time (bottom), measured on the speech: the formula under a square root takes 2.4 s to say and is still one word of the caption." />
+
+Because every timing is per written word, the captions show `\sqrt{\bar\alpha_t},` as one word lit for as long as
+its spoken form lasts, a word cue on `DDPM` falls where "D" starts, and edits to the respelling never change the
+word indices that anchors and caption edits refer to.
+
+### Trade-offs
+
+- **Matching is by word.** An entry matches whole whitespace-separated words, so a formula written with spaces is
+  read piece by piece, and a respelling inside a word (a prefix, a unit glued to a number) needs a regex entry.
+- **The reading table is general.** It reads notation the usual way, not the way your field says it ($p(x \mid y)$
+  is "p x given y", not "p of x given y"); add an entry where the usual reading is wrong.
+- **Phonemes are voice-specific.** An `ipa` entry only affects the neural voice; give `spoken` as well so the system's
+  voices and the captions' word timing for them have a reading too.
+
+</Background>
+
+## See also
+
+- [Narration panel and tracks](/docs/guide/explainer-video/narration-panel), [Captions](/docs/guide/explainer-video/captions)
+- [Narration](/docs/guide/explainer-video/narration) in scripts
+- Python: [Speech](/docs/python/animation/anim-speech) (`speak`, `words`)

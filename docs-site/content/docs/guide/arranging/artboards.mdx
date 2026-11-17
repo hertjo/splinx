@@ -78,9 +78,23 @@ guide.
 </Step>
 </Steps>
 
-**Smart guides** (<Click><Ui kind="menu">View</Ui><Ui>Smart Guides</Ui></Click>, <Kbd>⌘U</Kbd>) appear while you drag:
-they show when an object lines up with another's edge or centre, when gaps are equal, and the distances and angles
-involved. They are the quickest way to keep alignments without opening the Align options.
+**Smart guides** (<Click><Ui kind="menu">View</Ui><Ui>Smart Guides</Ui></Click>, <Kbd>⌘U</Kbd>) appear while you
+draw and drag: the pointer snaps onto anchors and centres of other objects, and edges and centres line up with
+theirs, with a guide line and a label (anchor, path, center, align) where they meet. The size or distance of what
+you draw or move shows next to the pointer. They are the quickest way to keep alignments without opening the Align
+options.
+
+The <Click><Ui kind="option">Smart Guides</Ui></Click> preferences (<Kbd>⌘K</Kbd>) decide what they do:
+
+- **Snapping Tolerance**: how near (in screen points) something must come before it snaps. Raise it to snap from
+  further away; lower it when guides pull too eagerly.
+- **Alignment Guides**: off, nothing snaps into line with edges and centres; anchors still snap.
+- **Transform Tools**: whether resizing with the bounding box or Free Transform snaps too.
+- **Object Highlighting**: outlines the object under the pointer.
+- **Anchor/Path Labels** and **Measurement Labels**: the labels at guides, and the size and distance readouts.
+- **Color**: the guides' colour, for art in a similar magenta.
+
+<Figure file="guide-smart-guides-tolerance" caption="Snapping Tolerance: the pointer (cross) 6 points from a corner stays put with the default 4 points (left) and snaps onto the anchor with 8 (right). The dashed circles show the reach." />
 
 ## Grid and snapping
 
@@ -88,8 +102,21 @@ involved. They are the quickest way to keep alignments without opening the Align
 <Ui>Snap to Grid</Ui> (<Kbd>⇧⌘'</Kbd>) makes drawing and moving land on it: useful for diagrams on a regular pitch.
 <Ui>Snap to Point</Ui> (<Kbd>⌥⌘'</Kbd>) snaps to anchors and centres of other objects, and <Ui>Snap to Pixel</Ui>
 keeps edges on whole pixels for screen graphics. The Inspector's Snap Options (<Ui kind="option">Snap to Point</Ui>,
-<Ui kind="option">Snap to Grid</Ui>) switch the two most used ones. The grid's spacing and subdivisions are in the
-preferences (<Kbd>⌘K</Kbd>).
+<Ui kind="option">Snap to Grid</Ui>) switch the two most used ones.
+
+The grid is set in <Click><Ui kind="option">Guides & Grid</Ui></Click> in the preferences (<Kbd>⌘K</Kbd>), for every
+document:
+
+- **Gridline every** and **Subdivisions**: the major lines' spacing and how many parts each square is divided
+  into. Snap to Grid snaps to the subdivisions (72 pt in 8 parts snaps every 9 pt).
+- **Color** and **Style**: lines, or dots where the lines cross, which stay quieter behind a diagram.
+- **Grids In Back**: off, the grid is drawn over the art, to check alignment on filled shapes.
+- **Show Pixel Grid (Above 600% Zoom)**: in Pixel Preview, zoomed in past 600%, a hairline between whole pixels.
+- The **Color** and **Style** under Guides set how ruler guides are drawn.
+
+Snap to Point's reach is **Snap to Point** under <Click><Ui kind="option">Selection & Anchor Display</Ui></Click>.
+
+<Figure file="guide-grid-styles" caption="The grid as lines (left) and as dots (right), 72 pt with 4 subdivisions, behind a shape: the major lines in the grid colour, the subdivisions fainter." />
 
 ### The Inspector with nothing selected
 

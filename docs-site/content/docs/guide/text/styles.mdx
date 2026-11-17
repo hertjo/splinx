@@ -71,7 +71,10 @@ These are paragraph settings: set them on the text, then keep them in a paragrap
   <Ui icon="sx-para-center">Align center</Ui>, <Ui icon="sx-para-right">Align right</Ui>, then the justified ones,
   whose last line is aligned left, centre or right (<Ui icon="sx-para-justify-left">Justify with last line aligned left</Ui>
   and its neighbours), and <Ui icon="sx-para-justify-all">Justify all lines</Ui>.
-- **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points. Justified area type is
+- **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points. Words that must not
+  break go in **Exceptions** under <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui></Click> ›
+  <Ui kind="option">Hyphenation</Ui>, separated by commas; written with hyphens (`pro-tein`) a word breaks only
+  there. Justified area type is
   composed with the **Every-line Composer**, which spaces lines evenly over the whole paragraph (see the Background
   below); the Paragraph panel's menu shows it ticked.
 - **Mojikumi**: for Japanese text, **Line-end Punctuation Half Width** sets punctuation at the end of a line half
@@ -89,6 +92,48 @@ These are paragraph settings: set them on the text, then keep them in a paragrap
 left and every indent and space to 0.
 
 Decimal tabs are the quickest way to align a column of measured values in a table set as text.
+
+## Lists
+
+A bulleted or numbered list is a paragraph setting of a text object: every paragraph becomes an item, and items
+nest by level.
+
+<Steps>
+<Step>
+Select the text (or click into it with the <Ui kind="tool" icon="dt-type">Type Tool</Ui>) and open
+<Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="pilcrow">Paragraph</Ui></Click>.
+</Step>
+<Step>
+Click <Ui icon="sx-list-bullet">Bulleted list</Ui> or <Ui icon="sx-list-number">Numbered list</Ui> in the **List**
+row (also <Click><Ui kind="menu">Type</Ui><Ui>Lists</Ui><Ui>Bulleted List</Ui></Click> and
+<Click><Ui kind="menu">Type</Ui><Ui>Lists</Ui><Ui>Numbered List</Ui></Click>). Click the lit button again, or
+<Click><Ui kind="menu">Type</Ui><Ui>Lists</Ui><Ui>No List</Ui></Click>, to end the list.
+</Step>
+<Step>
+Nest an item: press <Kbd>Tab</Kbd> at the start of its paragraph, or click
+<Ui icon="sx-list-indent">Increase list level</Ui> (<Ui icon="sx-list-outdent">Decrease list level</Ui> to bring it
+back). With the Type tool these act on the paragraphs the selection touches, otherwise on all of them.
+</Step>
+<Step>
+Choose the marker: **Bullet** (•, –, ◦, ▪, ‣, →) for bulleted lists, **Format** (`1.`, `1)`, `(1)`, `a)`, `A.`,
+`i.`, `I.`) for numbered ones. Deeper levels take the next bullets or formats, for example `1.`, then `a)`, then `i.`.
+</Step>
+<Step>
+For numbered lists, **Start** sets the first number and **Continue numbering** carries the numbers on from the
+previous list (the frame before it in a thread, else the numbered list above it on the same artboard).
+<Click><Ui kind="menu">Type</Ui><Ui>Lists</Ui><Ui>Restart Numbering</Ui></Click> starts again at 1.
+</Step>
+</Steps>
+
+**Indent** is the step from one level to the next, which is also the hanging indent: wrapped lines of an item line
+up under its text, not under its marker. Left empty, it is 1.6 times the text size. Empty paragraphs take no
+marker and no number. Markers are set in the font, size and colour of their item's first character, and they
+export to PDF and SVG as real text, so a list stays selectable and searchable.
+
+<PyExample file="text-styles-lists" title="A numbered and a bulleted list, nested by tabs" alt="A numbered protocol with lettered sub-steps on the left and a bulleted list with a nested dash item on the right" />
+
+`text.list.set` takes `kind` (`bullet`, `number` or `none`), `bullets` and `numbers` (one per level), `indent`,
+`start` and `continue`; `text.list.indent` with `delta` changes levels.
 
 ## Find and replace fonts and text
 
@@ -170,6 +215,23 @@ single consonant that is followed by a vowel (*ty-po*), or between two consonant
 (*hap-pen*), except that pairs which begin syllables together, such as *ch*, *th*, *pr*, *bl* and *qu*, are kept
 together (*gra-phy*). Words in capitals only and words with digits or other non-letters are not hyphenated. The
 hyphen's width is added to the line's natural width when the composer considers breaking there.
+
+### List markers
+
+A list's paragraphs are laid out like any others, with three changes. The tabs at the start of a paragraph give
+its level $k$ (counted from 0) and are not set. Its indents become those of a hanging paragraph: with the list's
+indent step $d$ and the paragraph's own left indent $l$, the text of every line starts at $l + (k+1)\,d$ and the
+marker at $l + k\,d$, on the first line's baseline. A marker wider than $d$ less a small gap pushes the first line's
+text along, as a tab would. Numbers count per level: an item at level $k$ adds one to counter $k$ and sets every
+deeper counter back to zero, so
+
+$$
+1.\quad a)\quad b)\quad 2.\quad a)
+$$
+
+starts each sub-list again at `a)`. The marker's number is written in the level's format: `1` for decimal, `a`
+and `A` for letters (`z` is followed by `aa`), `i` and `I` for roman numerals. In the exported file the markers are
+glyphs of their own, placed before their item, with the characters they stand for.
 
 ### Trade-offs
 
