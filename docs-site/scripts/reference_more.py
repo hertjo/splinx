@@ -312,6 +312,7 @@ MEANINGS = {
     "gpuPreference": "The graphics processor on computers with two: the power-saving one (the default) or the high-performance one; applies after a restart. `WGPU_POWER_PREF` overrides it.",
     "historyStates": "How many steps Undo can go back.",
     "realTimeDrawing": "Redraw the art while it is being dragged; off, the art is drawn again when the drag ends (the selection's outlines show the edit meanwhile), which helps on heavy documents.",
+    "showFrameTimings": "Show, at the right of the status bar, how long the last frame took to render and to lay out and the frame rate: a readout for tracking down slow documents.",
     "renderThreads": "How many threads draw the canvas; -1 picks a number from the processor's cores.",
     # File Handling
     "backgroundSave": "Save in the background, so you can keep working while a large file is written.",

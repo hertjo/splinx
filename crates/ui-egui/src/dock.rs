@@ -98,6 +98,8 @@ fn icon_card(app: &mut SplinxApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
 
 /// Height of the Inspector's tab strip.
 const TABS: f32 = 40.0;
+/// The room the panel menu (≡) takes at the right of the tab strip.
+const MENU_ROOM: f32 = 36.0;
 
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
@@ -121,11 +123,29 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), TABS), Sense::hover());
                 ui.painter().line_segment([strip.left_bottom() - vec2(0.0, 0.5), strip.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
                 let mut x = strip.left() + 8.0;
-                for tab in DockTab::ALL {
+                // The names keep clear of the panel menu at the right: in a narrow dock the gaps
+                // close up first, then the type gets smaller.
+                let room = strip.width() - 8.0 - MENU_ROOM;
+                let layout = |size: f32| -> Vec<std::sync::Arc<egui::Galley>> {
+                    DockTab::ALL
+                        .iter()
+                        .map(|tab| ui.painter().layout_no_wrap(tl!(tab.info().1).to_string(), theme::semibold(size), egui::Color32::PLACEHOLDER))
+                        .collect()
+                };
+                let mut galleys = layout(12.5);
+                let n = galleys.len() as f32;
+                let names = |g: &[std::sync::Arc<egui::Galley>]| g.iter().map(|g| g.size().x).sum::<f32>();
+                let mut pad = 20.0;
+                if names(&galleys) + pad * n > room {
+                    pad = ((room - names(&galleys)) / n).clamp(8.0, 20.0);
+                    if names(&galleys) + pad * n > room {
+                        galleys = layout((12.5 * (room - pad * n) / names(&galleys)).floor().max(10.0));
+                    }
+                }
+                for (tab, galley) in DockTab::ALL.into_iter().zip(galleys) {
                     let (_, label, _) = tab.info();
                     let active = app.ui.dock_tab == tab;
-                    let galley = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::semibold(12.5), egui::Color32::PLACEHOLDER);
-                    let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), vec2(galley.size().x + 20.0, strip.height()));
+                    let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), vec2(galley.size().x + pad, strip.height()));
                     let resp = ui.interact(r, ui.id().with(("docktab", label)), Sense::click());
                     let color = if active {
                         t.text_strong
@@ -134,10 +154,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                     } else {
                         t.text_dim
                     };
-                    ui.painter().galley(egui::pos2(r.left() + 10.0, r.center().y - galley.size().y / 2.0), galley, color);
+                    ui.painter().galley(egui::pos2(r.left() + pad / 2.0, r.center().y - galley.size().y / 2.0), galley, color);
                     if active {
-                        let line =
-                            egui::Rect::from_min_max(egui::pos2(r.left() + 10.0, strip.bottom() - 2.0), egui::pos2(r.right() - 10.0, strip.bottom()));
+                        let line = egui::Rect::from_min_max(
+                            egui::pos2(r.left() + pad / 2.0, strip.bottom() - 2.0),
+                            egui::pos2(r.right() - pad / 2.0, strip.bottom()),
+                        );
                         ui.painter().rect_filled(line, CornerRadius::same(1), t.accent);
                     }
                     if resp.clicked() {
@@ -355,6 +377,38 @@ mod tests {
         let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("window.workspace", json!({"name": "Classic"})).unwrap();
         app
+    }
+
+    /// At the dock's narrowest, every tab name shows whole and clear of the panel menu (≡).
+    #[test]
+    fn the_tab_names_keep_clear_of_the_panel_menu() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 700.0));
+        let mut shapes = vec![];
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+                show(&mut app, ui);
+            });
+            out.textures_delta.clear();
+            shapes = out.shapes;
+        }
+        let mut texts = vec![];
+        fn walk(s: &egui::Shape, v: &mut Vec<(String, egui::Rect)>) {
+            match s {
+                egui::Shape::Text(t) => v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+                egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        for tab in DockTab::ALL {
+            let label = tab.info().1;
+            let r = texts.iter().find(|t| t.0 == label).map(|t| t.1).unwrap_or_else(|| panic!("{label} is drawn: {texts:?}"));
+            assert!(r.right() <= screen.right() - MENU_ROOM + 1.0, "{label} runs under the menu: {r:?}");
+        }
     }
 
     #[test]

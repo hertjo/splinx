@@ -232,6 +232,10 @@ The bar along the bottom of the window reports on the view and the tool, from le
 - **Position**: the pointer's position in the document, in the document's units.
 - **Messages**: what a command reports, such as why something could not be done. A message clears itself after
   eight seconds; resting the pointer on a long one shows all of it.
+- **Frame timings**: with
+  <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance</Ui><Ui kind="field">Show Frame Timings in the Status Bar</Ui></Click>
+  on, the full status bar ends with how long the last frame took to render and to lay out, and the frame rate. It
+  helps find out which documents are slow to draw; it is off by default.
 
 Classic shows the full status bar, with the tool hint in a bar of its own under it, marked with a question mark.
 <Click><Ui kind="menu">Window</Ui><Ui>Quiet Status Bar</Ui></Click> switches between the two looks. In the Deck
