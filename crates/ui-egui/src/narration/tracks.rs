@@ -985,7 +985,7 @@ fn dragging_clip(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, c: &Clip, 
 
 /// A clip: a rounded block in its track's colour, its label, its waveform.
 #[allow(clippy::too_many_arguments)]
-fn draw_clip(app: &mut SplinxApp, ui: &Ui, clip: &Rect, r: Rect, c: &Clip, tint: Color32, selected: bool, hot: bool, folded: bool, t: &Tokens) {
+fn draw_clip(app: &mut SplinxApp, ui: &mut Ui, clip: &Rect, r: Rect, c: &Clip, tint: Color32, selected: bool, hot: bool, folded: bool, t: &Tokens) {
     let p = ui.painter().with_clip_rect(*clip);
     let made = c.status == Status::Made;
     let a = if t.dark { 0.20 } else { 0.11 } + if selected { 0.10 } else { 0.0 } + if hot { 0.05 } else { 0.0 };
@@ -1027,12 +1027,15 @@ fn draw_clip(app: &mut SplinxApp, ui: &Ui, clip: &Rect, r: Rect, c: &Clip, tint:
         let cy = r.top() + 9.0;
         let lr = Rect::from_min_max(pos2(r.left() + 4.0, r.top()), pos2(r.right() - 4.0, r.top() + label_h + 2.0));
         let lp = p.with_clip_rect(lr.intersect(*clip));
+        // the icons too stay inside the clip's visible part of the lane (never over the track headers)
+        let mut icons = ui.new_child(egui::UiBuilder::new().max_rect(lr));
+        icons.set_clip_rect(lr.intersect(*clip));
         if matches!(c.source, Source::Script(_)) {
-            crate::icons::paint(ui, "lock", Rect::from_center_size(pos2(x + 4.0, cy), vec2(9.0, 9.0)), t.text_dim);
+            crate::icons::paint(&icons, "lock", Rect::from_center_size(pos2(x + 4.0, cy), vec2(9.0, 9.0)), t.text_dim);
             x += 12.0;
         }
         if c.pin.is_some() {
-            crate::icons::paint(ui, "pin", Rect::from_center_size(pos2(x + 4.0, cy), vec2(10.0, 10.0)), tint);
+            crate::icons::paint(&icons, "pin", Rect::from_center_size(pos2(x + 4.0, cy), vec2(10.0, 10.0)), tint);
             x += 12.0;
         }
         let text = c.label.replace('\n', " ");

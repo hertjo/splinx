@@ -205,6 +205,11 @@ fn panel_lines_are_placed_made_and_exported() {
     assert!((clip(a)["overflow"].as_f64().unwrap() - 0.6).abs() < 1e-3);
     assert_eq!(clip(b)["start"].as_f64().unwrap(), 3.0, "flows after the line before and its pause");
     assert_eq!(st["captions"].as_array().unwrap().len(), 2);
+    // what an agent checks pacing with: words, words a minute, the voice
+    assert_eq!(clip(a)["words"], 3);
+    assert!((clip(a)["wpm"].as_f64().unwrap() - 112.5).abs() < 0.2, "3 words in 1.6 s");
+    let voices = app.run("narration.voices", json!({})).unwrap();
+    assert!(voices["neural"].as_array().unwrap().iter().any(|v| v["id"] == "af_heart" && v["description"] == "American English, female"));
     // fit by extending: the hold is filled in from the timeline by the app (segments and lengths)
     app.run("narration.fit", json!({"id": a, "how": "extend"})).unwrap();
     settle(&mut app);
@@ -527,6 +532,12 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
     select(&mut app, pick);
     if let Some(c) = pick.and_then(|s| app.narration.asm.clip(s)).cloned() {
         seek(&mut app, c.start + 0.4, false);
+    }
+    if state == "script" {
+        // panned: clips run under the track headers, which must stay clear
+        app.narration.view.fit = false;
+        app.narration.view.zoom = 30.0;
+        app.narration.view.scroll = 4.2;
     }
     let _ = Path::new("");
     app

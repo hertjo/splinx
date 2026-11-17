@@ -28,7 +28,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Narration Line",
             [],
             None,
-            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg) played instead of a voice, pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}",
+            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg) played instead of a voice, pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
             has_doc,
             add
         ),
@@ -101,7 +101,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Track Level",
             [],
             None,
-            "{track: narration|sound|music, db?: −60…12 (0: as recorded), mute?: bool} a track's level and mute, heard in the app and used by exports → {tracks}",
+            "{track: narration|sound|music, db?: −60…12 (0: as recorded), mute?: bool} a track's level and mute, heard in the app and used by exports (a music bed usually sits 12–20 dB under speech; sound effects 6–10 dB under) → {tracks}",
             has_doc,
             track
         ),

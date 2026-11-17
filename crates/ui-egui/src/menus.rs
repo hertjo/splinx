@@ -718,7 +718,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.status",
         "Narration Status",
         "",
-        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, status: made|making|stale|failed, error, measured, path, pinned: {kind, index}, overflow, lost, fromScript}], captions: [{start, end, text, source}], segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
+        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, words, wpm (words a minute as placed: check pacing), voice, status: made|making|stale|failed, error, measured (end − start is the made sound's real length), path, pinned: {kind, index}, overflow, lost, fromScript}], captions: [{start, end, text, source}], segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
+    ),
+    (
+        "narration.voices",
+        "Narration Voices",
+        "",
+        "{} the voices lines can use → {neural: [{id, description}] (af_/am_ American, bf_/bm_ British, then other languages; af_heart is the default), system: [name] (the computer's own; listed in the background, listingSystem while it runs), default, narrator: {voice, rate}}. Give two speakers in a dialogue different voices (narration.narrator for the main one, voice on each other line)",
     ),
     (
         "narration.generate",

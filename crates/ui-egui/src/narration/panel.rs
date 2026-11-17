@@ -134,7 +134,8 @@ fn narrator(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
             if let Some(v) = voice_menu(app, ui, "narrator-voice", n.voice.as_deref(), tl!("Best installed (af_heart)"), 170.0) {
                 cmd(app, "narration.narrator", json!({"voice": v}));
             }
-            let preview = ui.add(egui::Button::new(RichText::new("▶").size(10.5)).min_size(vec2(22.0, 20.0))).on_hover_text(tl!("Hear this voice"));
+            let busy = app.narration.preview_want.is_some() || app.narration.preview.is_some();
+            let preview = play_round(ui, "narrator-preview", busy, t.accent, t).on_hover_text(tl!("Hear this voice"));
             if preview.clicked() {
                 preview_voice(app, n.voice.clone());
             }
@@ -246,11 +247,10 @@ fn line_card(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, i: usize, line: &
                         let w = ui.available_width() - 104.0;
                         let r = ui.add(te.desired_width(w.max(80.0)));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                            let play = ui
-                                .add(egui::Button::new(RichText::new("▶").size(10.5)).min_size(vec2(22.0, 20.0)))
-                                .on_hover_text(tl!("Play this line with the animation"));
-                            if play.clicked() {
-                                let _ = super::play_clip(app, Source::Line(line.id));
+                            let on = super::clip_playing(app, Source::Line(line.id));
+                            let tip = if on { tl!("Stop") } else { tl!("Play this line with the animation") };
+                            if play_round(ui, ("line-play", line.id), on, t.track_voice, t).on_hover_text(tip).clicked() {
+                                super::toggle_clip(app, Source::Line(line.id));
                             }
                             if let Some(c) = clip {
                                 let len = c.end - c.start;
@@ -365,6 +365,33 @@ fn line_card(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, i: usize, line: &
         app.narration.view.reveal = false;
     }
     rect
+}
+
+/// A round play button: a ring in `tint` that fills on hover, a play triangle centred on its centroid (it looks
+/// centred, not shifted left), or a stop square while `playing`.
+fn play_round(ui: &mut Ui, id: impl std::hash::Hash, playing: bool, tint: Color32, t: &Tokens) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+    let _ = id;
+    let c = r.center();
+    let hot = resp.hovered() || playing;
+    let p = ui.painter();
+    p.circle_filled(c, 11.0, if hot { tint } else { tint.gamma_multiply(if t.dark { 0.16 } else { 0.10 }) });
+    if !hot {
+        p.circle_stroke(c, 10.5, Stroke::new(1.0, tint.gamma_multiply(0.55)));
+    }
+    let fg = if hot { Color32::WHITE } else { tint };
+    if playing {
+        p.rect_filled(Rect::from_center_size(c, vec2(7.0, 7.0)), CornerRadius::same(1), fg);
+    } else {
+        // vertices (-3, ±4.5) and (5.5, 0): their centroid sits at x = −1/6; shifted onto the centre
+        let o = c + vec2(1.0 / 6.0, 0.0);
+        let tri = vec![o + vec2(-3.0, -4.5), o + vec2(5.5, 0.0), o + vec2(-3.0, 4.5)];
+        p.add(egui::Shape::convex_polygon(tri, fg, Stroke::NONE));
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp
 }
 
 /// A chip: a small rounded label, clickable.
@@ -544,12 +571,10 @@ fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
                             ui.add(egui::Label::new(RichText::new(c.text.as_deref().unwrap_or(&c.label)).size(12.5).color(t.text)).truncate());
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .add(egui::Button::new(RichText::new("▶").size(10.0)).min_size(vec2(20.0, 18.0)))
-                                .on_hover_text(tl!("Play this line with the animation"))
-                                .clicked()
-                            {
-                                let _ = super::play_clip(app, c.source);
+                            let on = super::clip_playing(app, c.source);
+                            let tip = if on { tl!("Stop") } else { tl!("Play this line with the animation") };
+                            if play_round(ui, ("script-play", format!("{:?}", c.source)), on, t.track_voice, t).on_hover_text(tip).clicked() {
+                                super::toggle_clip(app, c.source);
                             }
                             ui.label(RichText::new(clock(c.start)).font(theme::mono(10.5)).color(t.text_dim));
                         });

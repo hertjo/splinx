@@ -92,6 +92,8 @@ pub struct Runtime {
     pub draft: String,
     /// A line held by its grip: (its id, the pointer's y).
     pub reorder: Option<(u64, f32)>,
+    /// The clip played on its own (▶ on a line).
+    pub playing_clip: Option<Source>,
     /// The voice sample to play once it is made.
     pub preview_want: Option<String>,
     /// A voice being previewed (desktop): its sound playing on its own.
@@ -344,6 +346,7 @@ pub fn play_clip(app: &mut SplinxApp, source: Source) -> Result<Value, String> {
     let asm = app.narration.asm.clone();
     let c = asm.clip(source).ok_or("no such clip")?;
     let (a, b) = (c.start, c.end);
+    app.narration.playing_clip = Some(source);
     if app.script.timeline.ready() {
         let k = asm.frame_at(&app.script.timeline, a);
         crate::script_timeline::bring_forward(app);
@@ -357,6 +360,24 @@ pub fn play_clip(app: &mut SplinxApp, source: Source) -> Result<Value, String> {
         t.play_from(a);
     }
     Ok(json!({"from": a, "to": b}))
+}
+
+/// Is `source` the clip playing on its own now?
+pub fn clip_playing(app: &SplinxApp, source: Source) -> bool {
+    app.narration.playing_clip == Some(source) && app.script.timeline.playing.is_some() && app.narration.audio.stop_at.is_some()
+}
+
+/// ▶ on a line: play it on its own, or stop it when it is playing.
+pub fn toggle_clip(app: &mut SplinxApp, source: Source) {
+    let r = if clip_playing(app, source) {
+        app.narration.playing_clip = None;
+        app.run("script.timeline.play", json!({"on": false}))
+    } else {
+        play_clip(app, source)
+    };
+    if let Err(e) = r {
+        app.status(e);
+    }
 }
 
 /// Select a clip (and its line in the panel).
@@ -426,7 +447,16 @@ pub fn status(app: &SplinxApp) -> Value {
         Status::Failed(_) => "failed",
     };
     let clip = |c: &assemble::Clip| {
+        let words = c.text.as_deref().map_or(0, |t| t.split_whitespace().count());
+        let seconds = c.end - c.start;
+        let voice = match c.source {
+            Source::Line(id) => asm.narration.line(id).map(|l| asm.narration.voice_of(l).to_string()),
+            Source::Script(_) => None,
+        };
         json!({
+            "words": words,
+            "wpm": if words > 0 && seconds > 0.0 { json!((words as f64 * 60.0 / seconds * 10.0).round() / 10.0) } else { Value::Null },
+            "voice": voice,
             "source": source_json(c.source),
             "track": c.track.id(),
             "label": c.label,
@@ -492,6 +522,17 @@ pub fn export_spec(app: &SplinxApp, sound: bool) -> Result<Option<Value>, String
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         "narration.status" => Ok(status(app)),
+        "narration.voices" => {
+            app.narration.speech.list_system_voices();
+            let neural: Vec<Value> = speech::KOKORO_VOICES.iter().map(|v| json!({"id": v, "description": speech::describe(v)})).collect();
+            Ok(json!({
+                "neural": neural,
+                "system": app.narration.speech.system_voices,
+                "listingSystem": app.narration.speech.system_voices.is_empty(),
+                "default": "af_heart",
+                "narrator": {"voice": app.narration.asm.narration.voice, "rate": app.narration.asm.narration.rate},
+            }))
+        }
         "narration.generate" => {
             let only: Option<Vec<u64>> = p.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).collect());
             let n = make_missing(app, true, only.as_deref());
