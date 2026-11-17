@@ -957,6 +957,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} open Color Guide Options (dialog `colorGuideOptions`, fields `steps` 1–20 and `amount` 0–100): OK sets the Color Guide panel's variation grid (read back with `ui.inspect`: ui.color_guide; engine: color.harmony)",
     ),
     (
+        "ui.graphDesign",
+        "Design…",
+        "",
+        "{} open Graph Design (dialog `graphDesign`: `selected`, `name`, `slide`, `action` = new|rename|slide|delete): designs are art saved for graph columns and markers (engine: graph.design, graph.design.edit)",
+    ),
+    (
+        "ui.graphColumn",
+        "Column…",
+        "",
+        "{} open Graph Column for the selected column or bar graph (or the series selected in it) (dialog `graphColumn`: `design` (\"\" = none), `style` vertical|uniform|repeat|sliding, `unit`, `chop`); OK runs graph.column",
+    ),
+    (
+        "ui.graphMarker",
+        "Marker…",
+        "",
+        "{} open Graph Marker for the selected line or scatter graph (or series) (dialog `graphMarker`: `design`); OK runs graph.marker",
+    ),
+    (
         "ui.colorBalanceDialog",
         "Adjust Color Balance…",
         "",
@@ -1892,6 +1910,9 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::color_balance::open(app);
             Ok(Value::Null)
         }
+        "ui.graphDesign" => crate::dialogs::graph_design::open(app, crate::dialogs::graph_design::DESIGN),
+        "ui.graphColumn" => crate::dialogs::graph_design::open(app, crate::dialogs::graph_design::COLUMN),
+        "ui.graphMarker" => crate::dialogs::graph_design::open(app, crate::dialogs::graph_design::MARKER),
         "ui.saturateDialog" => {
             crate::dialogs::saturate::open(app);
             Ok(Value::Null)
@@ -2543,6 +2564,8 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "ui.graphDesign" => app.session.active().is_some(),
+        "ui.graphColumn" | "ui.graphMarker" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
@@ -2921,7 +2944,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Fit to Selected Art", "artboard.fitToSelection"),
                     ],
                 ),
-                sub("Graph", vec![c("Type…", "graph.setType"), c("Data…", "graph.setData"), todo("Design…"), todo("Column…"), todo("Marker…")]),
+                sub("Graph", vec![c("Type…", "graph.setType"), c("Data…", "graph.setData"), c("Design…", "ui.graphDesign"), c("Column…", "ui.graphColumn"), c("Marker…", "ui.graphMarker")]),
                 sub(
                     "Collect for Export",
                     vec![

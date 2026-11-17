@@ -92,6 +92,95 @@ pub struct GraphSpec {
     /// Bounds of the art when it was last generated (detects moves/scales of the graph group).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placed: Option<Rect>,
+    /// Object → Graph → Column… and Marker…: per series (by index), the graph designs its columns
+    /// and markers are drawn with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub designs: Vec<SeriesDesign>,
+}
+
+/// The graph designs one series is drawn with.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeriesDesign {
+    /// Columns (and bars) drawn with a design instead of rectangles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<ColumnDesign>,
+    /// Line and scatter markers drawn with a design (its name) instead of squares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker: Option<String>,
+}
+
+/// A design used for columns: which one and how it fills a column.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ColumnDesign {
+    pub design: String,
+    pub style: ColumnStyle,
+    /// Repeating: the value one copy of the design stands for.
+    #[serde(default = "one")]
+    pub unit: f64,
+    /// Repeating: the last, partial copy is cut off (true) or squashed (false).
+    #[serde(default = "yes")]
+    pub chop: bool,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// How a column design fills its column (Illustrator's Column Type).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColumnStyle {
+    /// Stretched to the column's height, keeping the column's width.
+    #[default]
+    Vertical,
+    /// Scaled evenly to the column's height (its width follows).
+    Uniform,
+    /// Copies stacked, one per `unit` of value.
+    Repeat,
+    /// The part above the design's sliding line keeps its size; the part below stretches.
+    Sliding,
+}
+
+impl ColumnStyle {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "vertical" | "verticallyScaled" => Some(Self::Vertical),
+            "uniform" | "uniformlyScaled" => Some(Self::Uniform),
+            "repeat" | "repeating" => Some(Self::Repeat),
+            "sliding" => Some(Self::Sliding),
+            _ => None,
+        }
+    }
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Vertical => "vertical",
+            Self::Uniform => "uniform",
+            Self::Repeat => "repeat",
+            Self::Sliding => "sliding",
+        }
+    }
+}
+
+/// Object → Graph → Design…: art saved under a name, for graph columns and markers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphDesign {
+    pub name: String,
+    pub art: std::sync::Arc<crate::Node>,
+    /// The sliding line (Sliding columns), as a fraction of the art's height from its top: the
+    /// part above keeps its size.
+    #[serde(default = "half")]
+    pub slide: f64,
+}
+
+fn half() -> f64 {
+    0.5
 }
 
 impl Default for GraphSpec {
@@ -110,6 +199,7 @@ impl Default for GraphSpec {
             axis_max: None,
             mark_points: true,
             connect_points: true,
+            designs: vec![],
             placed: None,
         }
     }

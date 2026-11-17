@@ -31,6 +31,7 @@ pub mod eyedropper;
 pub mod file_info;
 pub mod flatten;
 pub mod flattener_presets;
+pub mod graph_design;
 mod form;
 mod gradient_stop;
 pub mod graphic_style_options;
@@ -286,6 +287,9 @@ registry! {
     Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
     AddDoi: [citation::DOI] => citation::DOI_SPEC,
     PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
+    GraphDesign: [graph_design::DESIGN] => graph_design::DESIGN_SPEC,
+    GraphColumn: [graph_design::COLUMN] => graph_design::COLUMN_SPEC,
+    GraphMarker: [graph_design::MARKER] => graph_design::MARKER_SPEC,
 }
 
 /// The button labels the shared dialog frame can show (OK, discard and the fixed Cancel/Close),
