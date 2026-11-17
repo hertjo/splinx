@@ -86,11 +86,8 @@ the columns running from right to left, as East Asian scripts are often set. A c
 <Click><Ui kind="menu">Type</Ui><Ui>Type Orientation</Ui></Click> turns existing text between horizontal and
 vertical.
 
-<Planned>
-The Touch Type Tool, for moving, scaling and rotating single characters of a text, is in the toolbar but does not
-act on text yet. Until it does, select the characters with the Type tool and set their baseline shift, scale and
-rotation in the Character panel.
-</Planned>
+The Touch Type Tool moves, scales and turns single characters: see
+[Move single characters with Touch Type](#move-single-characters-with-touch-type).
 
 ### Keys while typing
 
@@ -210,6 +207,35 @@ longer be edited as text.
 `text.create` makes point type, or area type when given `area`; `text.createInPath` turns a path into a baseline
 (`mode="onPath"`) or a frame (`mode="area"`). Scripts that only need words drawn as outlines, for example in an
 animation, can use `sx.text` instead, which lays the text out with the same engine and returns glyph shapes.
+
+## Move single characters with Touch Type
+
+A label sometimes needs one character placed by hand: a subscript nudged closer, a letter of a title lifted for
+effect, a symbol turned to follow a curve. The Touch Type tool moves, scales and turns single characters while the
+text stays text you can edit, spell check and restyle.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-touch-type">Touch Type Tool</Ui></Click> (<Kbd>⇧T</Kbd>), in the
+Type tool's group.
+</Step>
+<Step>
+Click a character. A box appears round it with handles.
+</Step>
+<Step>
+Drag inside the box to move the character, the top-right corner to scale it, the right side to make it wider, the
+top side to make it taller, or the round handle above it to turn it. Each drag is one undo step.
+</Step>
+</Steps>
+
+The changes are ordinary character attributes, so the Character panel shows them and every export keeps them: a move
+along the line is kerning after the character before it, taken back after the moved character so the rest of the
+line stays where it was; a move up or down is a baseline shift; scaling sets the horizontal and vertical scale, and
+turning the character rotation. The first character of a line has nothing before it to kern against, so it moves
+only up and down. From scripts: `type.touch {id, index, dx, dy, scaleX, scaleY, rotate}`, with `type.touchInfo`
+listing each character's box.
+
+<PyExample file="text-touch-type" title="One label, single characters moved, scaled and turned" alt="The word Splinx twice: above as typed, below with the i lifted, the n enlarged and the x turned, still one text object" />
 
 ## Threading and text wrap
 
