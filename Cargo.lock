@@ -5386,6 +5386,7 @@ version = "0.4.0"
 dependencies = [
  "faer",
  "serde_json",
+ "splinx-audio",
  "splinx-color",
  "splinx-doc",
  "splinx-engine",

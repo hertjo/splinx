@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use splinx_audio::mix::Track;
-use splinx_doc::narration::{self, Cue, Narration, PinKind, Span, TimeMap};
+use splinx_doc::captions::{self, Cue, Word};
+use splinx_doc::narration::{self, Narration, PinKind, Span, TimeMap};
+
+use super::speech::Words;
 
 use crate::SplinxApp;
 use crate::script_timeline::Timeline;
@@ -58,6 +61,53 @@ pub struct Clip {
     pub overflow: f64,
     /// Pinned to a span the animation doesn't have.
     pub lost: bool,
+    /// When its words are spoken (seconds into its file), when known.
+    pub words: Option<Arc<Words>>,
+    /// Anchored on a word: the word's index, and whether the word was edited away.
+    pub anchor: Option<(usize, bool)>,
+    /// Seconds it fades in and out over (equal-power; the music bed's crossfades and its fade at the end).
+    pub fade_in: f64,
+    pub fade_out: f64,
+    /// A repeat of the music bed, looped to fill the video.
+    pub looped: bool,
+}
+
+impl Clip {
+    /// Output seconds of `t` seconds into the clip's file.
+    pub fn out(&self, t: f64) -> f64 {
+        self.start + (t - self.offset) / self.tempo.max(1e-3)
+    }
+
+    /// Its words in output seconds (none: not known, or they don't match its text).
+    pub fn timed_words(&self) -> Option<Vec<Word>> {
+        let w = self.words.as_ref()?;
+        if !self.text.as_deref().is_some_and(|t| w.fits(t)) {
+            return None;
+        }
+        Some(w.list.iter().map(|x| Word { text: x.text.clone(), start: self.out(x.start), end: self.out(x.end) }).collect())
+    }
+
+    /// The word spoken at output time `t` (its index), if any; between two words, none.
+    pub fn word_at(&self, t: f64) -> Option<usize> {
+        let w = self.words.as_ref()?;
+        if t < self.start || t > self.end {
+            return None;
+        }
+        let ft = self.offset + (t - self.start) * self.tempo;
+        let i = w.list.partition_point(|x| x.start <= ft);
+        let k = i.checked_sub(1)?;
+        // through the word, and the short pause after it
+        (ft <= w.list[k].end + 0.12).then_some(k)
+    }
+}
+
+/// A caption cue on the timeline: whose it is, its index among that line's cues, edited by hand or flowed.
+#[derive(Clone, Debug)]
+pub struct CueOut {
+    pub cue: Cue,
+    pub source: Source,
+    pub index: usize,
+    pub edited: bool,
 }
 
 /// A segment or scene in output time, with the hold after it.
@@ -78,7 +128,8 @@ pub struct Assembly {
     pub narration: Narration,
     pub map: TimeMap,
     pub clips: Vec<Clip>,
-    pub cues: Vec<(Cue, Source)>,
+    /// The caption cues, in time order.
+    pub cues: Vec<CueOut>,
     /// The animation's segments and scenes (animation seconds) and the same in output time.
     pub segments: Vec<Span>,
     pub scenes: Vec<Span>,
@@ -131,6 +182,16 @@ impl Assembly {
         v.sort_by(|a, b| a.start.total_cmp(&b.start));
         v
     }
+
+    /// The cues of a line (output seconds).
+    pub fn cues_of(&self, s: Source) -> Vec<Cue> {
+        self.cues.iter().filter(|c| c.source == s).map(|c| c.cue.clone()).collect()
+    }
+
+    /// The cue shown at output time `t`.
+    pub fn cue_at(&self, t: f64) -> Option<&CueOut> {
+        self.cues.iter().find(|c| c.cue.start <= t && t < c.cue.end)
+    }
 }
 
 /// The document the narration is kept in: the script timeline's, else the active one.
@@ -150,8 +211,8 @@ fn stem(path: &str) -> String {
     std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string())
 }
 
-/// A line's sound: its state, its file, its length (seconds, before its tempo).
-pub type LineState = (Status, Option<String>, Option<f64>);
+/// A line's sound: its state, its file, its length (seconds, before its tempo), its words' timing.
+pub type LineState = (Status, Option<String>, Option<f64>, Option<Arc<Words>>);
 
 /// Build the timeline's assembly. `length` gives a made line's length (seconds of its sound, before its tempo) and
 /// `status` its sound's state; `path` its sound file.
@@ -164,7 +225,11 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
     let (segments, scenes) = if has_tl { spans(tl) } else { (Vec::new(), Vec::new()) };
     let states: Vec<LineState> = narration.lines.iter().map(|l| status(&narration, l)).collect();
     let length = |l: &narration::Line| narration.index(l.id).and_then(|i| states.get(i)).and_then(|s| s.2);
-    let (map, placed) = narration::layout(&narration, &segments, &scenes, &length);
+    let word_at = |l: &narration::Line, i: usize| {
+        let w = narration.index(l.id).and_then(|k| states.get(k)).and_then(|s| s.3.as_ref())?;
+        w.fits(&l.text).then(|| w.list.get(i).map(|x| x.start)).flatten()
+    };
+    let (map, placed) = narration::layout_with(&narration, &segments, &scenes, &length, &word_at);
     let mut clips = Vec::new();
     // the script's sounds, past the holds
     if has_tl {
@@ -190,12 +255,17 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
                 pin: None,
                 overflow: 0.0,
                 lost: false,
+                words: s.words.clone(),
+                anchor: None,
+                fade_in: 0.0,
+                fade_out: 0.0,
+                looped: false,
             });
         }
     }
     // the panel's lines
     for (l, p) in narration.lines.iter().zip(&placed) {
-        let (st, path, _) = narration.index(l.id).and_then(|i| states.get(i)).cloned().unwrap_or((Status::Stale, None, None));
+        let (st, path, _, words) = narration.index(l.id).and_then(|i| states.get(i)).cloned().unwrap_or((Status::Stale, None, None, None));
         clips.push(Clip {
             source: Source::Line(l.id),
             track: Track::Narration,
@@ -212,15 +282,15 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
             pin: l.pin.as_ref().and_then(|pin| p.span.map(|(i, _, _)| (pin.kind, i))),
             overflow: p.overflow,
             lost: p.lost,
+            words,
+            anchor: l.pin.as_ref().and_then(|pin| pin.word.as_ref()).map(|w| (w.index, w.lost)),
+            fade_in: 0.0,
+            fade_out: 0.0,
+            looped: false,
         });
     }
     clips.sort_by(|a, b| a.start.total_cmp(&b.start));
-    let mut cues = Vec::new();
-    for c in clips.iter().filter(|c| c.track == Track::Narration) {
-        if let Some(t) = &c.text {
-            cues.extend(narration::cues(t, c.start, c.end).into_iter().map(|q| (q, c.source)));
-        }
-    }
+    let cues = caption_cues(&narration, &clips);
     let out_span = |s: &Span| {
         let (a, b) = (map.out_start(s.start), map.out_start(s.end));
         SpanOut { label: s.label.clone(), start: a, end: b.max(a), held: (b - map.out_end(s.end)).max(0.0) }
@@ -230,6 +300,9 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
     let anim_length = if has_tl { tl.duration } else { 0.0 };
     let clip_end = clips.iter().map(|c| c.end).fold(0.0, f64::max);
     let length = if has_tl { anim_length + map.total() } else { clip_end };
+    if has_tl {
+        bed(&mut clips, &narration.music, anim_length, length);
+    }
     Assembly {
         doc: uid,
         narration,
@@ -244,6 +317,82 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         length,
         fps: if has_tl { tl.fps } else { 30.0 },
     }
+}
+
+/// The music bed through the holds: when the video (holds included, `length` seconds) runs past the bed, the bed is
+/// looped with an equal-power crossfade of `music.crossfade` seconds (or, not looping, simply ends); a bed still
+/// playing at the video's end fades out over `music.fade_out` seconds and stops there. Only a bed is looped: the
+/// last music clip, at least [`BED_MIN`] long, that lasted to within a second of the animation's end (`anim_length`,
+/// before the holds) — a short sting is left alone.
+pub fn bed(clips: &mut Vec<Clip>, music: &narration::Music, anim_length: f64, length: f64) {
+    let last = clips.iter().enumerate().filter(|(_, c)| c.track == Track::Music).max_by(|a, b| a.1.end.total_cmp(&b.1.end)).map(|(i, _)| i);
+    if let Some(i) = last
+        && music.r#loop
+        && clips[i].end < length - 0.05
+        && clips[i].end >= anim_length - 1.0
+        && clips[i].end - clips[i].start >= BED_MIN
+    {
+        let c = clips[i].clone();
+        let len = c.end - c.start;
+        let cf = music.crossfade.min(len / 3.0).max(0.0);
+        if len - cf > 0.5 {
+            clips[i].fade_out = cf;
+            let mut start = c.end - cf;
+            let mut n = 0;
+            while start < length && n < 200 {
+                clips.push(Clip { start, end: start + len, fade_in: cf, fade_out: cf, looped: true, ..c.clone() });
+                start += len - cf;
+                n += 1;
+            }
+            if let Some(l) = clips.last_mut() {
+                l.fade_out = 0.0;
+            }
+        }
+    }
+    for c in clips.iter_mut().filter(|c| c.track == Track::Music) {
+        if c.end > length + 1e-6 && c.start < length {
+            c.end = length;
+            c.fade_out = music.fade_out.min(c.end - c.start).max(0.0);
+        }
+    }
+    clips.retain(|c| !(c.looped && c.start >= length));
+    clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+}
+
+/// The shortest music clip looped as a bed (seconds).
+pub const BED_MIN: f64 = 8.0;
+
+/// The captions of the spoken clips: each line's hand-edited cues where it has them (moved with the line), else
+/// flowed from its text and word timing ([`captions::flow`]); in time order.
+pub fn caption_cues(n: &Narration, clips: &[Clip]) -> Vec<CueOut> {
+    let mut out = Vec::new();
+    for c in clips.iter().filter(|c| c.track == Track::Narration) {
+        let Some(t) = &c.text else { continue };
+        let (line, script) = match c.source {
+            Source::Line(id) => (Some(id), None),
+            Source::Script(_) => (None, Some(t.as_str())),
+        };
+        let (cues, edited) = match n.captions.edits(line, script) {
+            Some(e) => {
+                let shift = |x: f64| x + c.start;
+                let cues = e
+                    .cues
+                    .iter()
+                    .map(|q| Cue {
+                        start: shift(q.start),
+                        end: shift(q.end),
+                        text: q.text.clone(),
+                        words: q.words.iter().map(|w| Word { text: w.text.clone(), start: shift(w.start), end: shift(w.end) }).collect(),
+                    })
+                    .collect();
+                (cues, true)
+            }
+            None => (captions::flow(t, c.start, c.end, c.timed_words().as_deref(), captions::MAX_LINE), false),
+        };
+        out.extend(cues.into_iter().enumerate().map(|(index, cue)| CueOut { cue, source: c.source, index, edited }));
+    }
+    out.sort_by(|a, b| a.cue.start.total_cmp(&b.cue.start));
+    out
 }
 
 /// The assembly shared for this frame.

@@ -139,6 +139,9 @@ pub struct ScriptJob {
     /// Quick preview for this run only (`SPLINX_QUICK`, e.g. `1`): every few frames recorded, rasters
     /// at reduced resolution; none: as the app's environment says.
     pub quick: Option<String>,
+    /// The pronunciations in force (`SPLINX_LEXICON`, a JSON list: the document's, then the global ones), so
+    /// `sx.voiceover` reads words as the Narration panel does; none: no entries.
+    pub lexicon: Option<String>,
 }
 
 /// What runs a script.
@@ -712,6 +715,7 @@ pub(crate) fn job(app: &SplinxApp, port: u16) -> ScriptJob {
         params: crate::script_params::env_json(app),
         export: None,
         quick: None,
+        lexicon: crate::narration::script_lexicon(app),
     }
 }
 

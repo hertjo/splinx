@@ -6,6 +6,12 @@
 //! A line running past its segment says so and offers "Extend segment" or "Speed up line". Drag a card by its grip to
 //! reorder. Lines a script placed with `sx.voiceover` follow, read-only and marked "from the script".
 //!
+//! A selected (or playing) line shows its words: the word being spoken is lit, a respelled word is underlined, and a
+//! click on a word cues the line's segment on it ("the curve appears on *lambda*"), plays it, or adds a
+//! pronunciation for it. Below the lines, Captions sets how cues look (display mode, placement, word highlight,
+//! font, size, plate, position, reading-speed limit) and Pronunciation lists the respellings (this document's and
+//! the global ones), each with a test-speak button.
+//!
 //! Selecting a card selects its clip on the tracks, and the other way round. Every change is a `narration.*` command:
 //! one undo step, saved with the document.
 
@@ -44,6 +50,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             ui.set_width(full.width() - 24.0);
             lines(app, ui, &asm, &t);
             script_lines(app, ui, &asm, &t);
+            ui.add_space(14.0);
+            captions_section(app, ui, &asm, &t);
+            ui.add_space(8.0);
+            pronunciation_section(app, ui, &asm, &t);
         });
     });
     egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 14, top: 6, bottom: 10 }).show(ui, |ui| {
@@ -188,7 +198,7 @@ pub fn preview_voice(app: &mut SplinxApp, voice: Option<String>) {
     let key = format!("preview|{}|{text}", voice.clone().unwrap_or_default());
     app.narration.preview_want = Some(key.clone());
     let py = super::python(app);
-    app.narration.speech.request(vec![speech::Job { key, text, voice, rate: None }], py, true);
+    app.narration.speech.request(vec![speech::Job::speak(key, text, voice, None, serde_json::Value::Null)], py, true);
 }
 
 /// The lines of the panel.
@@ -302,6 +312,10 @@ fn line_card(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, i: usize, line: &
                     }
                 }
                 ui.add_space(4.0);
+                if selected || clip.is_some_and(|c| super::clip_playing(app, c.source)) {
+                    word_strip(app, ui, asm, line, clip, t);
+                    ui.add_space(4.0);
+                }
                 meta_row(app, ui, asm, line, clip, t);
                 if let Some(c) = clip.filter(|c| c.overflow > 0.0) {
                     overflow_row(app, ui, asm, line, c, t);
@@ -602,7 +616,7 @@ fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
         let rect = scope.inner.response.rect;
         crate::icons::paint(ui, "lock", Rect::from_center_size(pos2(rect.left() + 15.0, rect.center().y), vec2(10.0, 10.0)), t.text_disabled);
         let resp = scope.response;
-        if resp.on_hover_text(tl!("From the script: sx.voiceover. Phase 1 shows it read-only.")).clicked() {
+        if resp.on_hover_text(tl!("From the script: sx.voiceover (edit it in the Script panel)")).clicked() {
             super::select(app, Some(c.source));
             app.narration.view.reveal = false;
         }
@@ -611,6 +625,419 @@ fn script_lines(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
             app.narration.view.reveal = false;
         }
     }
+}
+
+/// The core of a written word (its punctuation aside).
+fn core(w: &str) -> &str {
+    w.trim_matches(|c: char| ".,;:!?…\"'“”‘’()".contains(c))
+}
+
+/// A line's words: the one being spoken lit, respelled ones underlined, the anchor word marked; a click offers to cue
+/// the segment on the word, hear it, or add a pronunciation for it.
+fn word_strip(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, clip: Option<&Clip>, t: &Tokens) {
+    let words: Vec<&str> = line.text.split_whitespace().collect();
+    let timed = clip.and_then(|c| c.words.clone()).filter(|w| w.fits(&line.text));
+    let out_words = clip.and_then(Clip::timed_words);
+    let current = if app.narration.audio.driving { clip.and_then(|c| c.word_at(super::playhead(app))) } else { None };
+    let anchor = clip.and_then(|c| c.anchor);
+    let entries: Vec<splinx_doc::narration::Respelling> = asm.narration.lexicon.iter().chain(&app.narration.lexicon.entries).cloned().collect();
+    let mut act: Option<(&'static str, usize)> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(1.0, 2.0);
+        for (i, w) in words.iter().enumerate() {
+            let said = timed.as_ref().and_then(|tw| tw.spoken.get(i).cloned().flatten()).filter(|s| s != w);
+            let entry = entries.iter().find(|e| super::lexicon::applies(e, w));
+            let respelled = said.is_some() || entry.is_some();
+            let lit = current == Some(i);
+            let anchored = anchor.is_some_and(|(k, _)| k == i);
+            let lost = anchor.is_some_and(|(k, l)| k == i && l);
+            let color = if lit {
+                t.text_strong
+            } else if anchored {
+                if lost { t.error } else { t.accent }
+            } else {
+                t.text
+            };
+            let g = ui.painter().layout_no_wrap(
+                (*w).to_string(),
+                if lit || anchored { theme::semibold(11.5) } else { FontId::proportional(11.5) },
+                color,
+            );
+            let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 8.0, 19.0), Sense::click());
+            let p = ui.painter();
+            if lit {
+                p.rect_filled(r, CornerRadius::same(4), t.accent.gamma_multiply(0.24));
+            } else if resp.hovered() {
+                p.rect_filled(r, CornerRadius::same(4), t.hover);
+            }
+            if anchored {
+                p.rect_stroke(r, CornerRadius::same(4), Stroke::new(1.2, color), StrokeKind::Inside);
+            }
+            p.galley(pos2(r.left() + 4.0, r.center().y - g.size().y / 2.0), g, color);
+            if respelled {
+                // a dotted underline: read differently from how it is written
+                let y = r.bottom() - 2.5;
+                let mut x = r.left() + 4.0;
+                while x < r.right() - 4.0 {
+                    p.circle_filled(pos2(x, y), 0.8, t.track_voice);
+                    x += 3.0;
+                }
+            }
+            let mut tip = String::new();
+            if let Some(ow) = out_words.as_ref().and_then(|o| o.get(i)) {
+                tip.push_str(&format!("{} {}", tl!("Spoken at"), clock(ow.start)));
+            }
+            match (&said, entry) {
+                (Some(sp), _) => tip.push_str(&format!("\n{} “{sp}”", tl!("Read as"))),
+                (None, Some(e)) => tip.push_str(&format!("\n{} “{}”", tl!("Read as"), e.spoken.as_deref().or(e.ipa.as_deref()).unwrap_or(""))),
+                _ => {}
+            }
+            if anchored {
+                tip.push_str(&format!(
+                    "\n{}",
+                    if lost { tl!("Its cue word was edited away: pick a word again") } else { tl!("The segment starts on this word") }
+                ));
+            }
+            tip.push_str(&format!("\n{}", tl!("Click: cue on this word, hear it, or say how it is read")));
+            let resp = resp.on_hover_text(tip.trim_start().to_string());
+            egui::Popup::menu(&resp).show(|ui| {
+                ui.set_min_width(210.0);
+                let span = match &line.pin {
+                    Some(p) => format!("“{}”", p.label),
+                    None => tl!("the segment here").to_string(),
+                };
+                if ui
+                    .button(format!("{} {span} {} “{}”", tl!("Start"), tl!("on"), core(w)))
+                    .on_hover_text(tl!("Place the line so this word is spoken as the segment starts"))
+                    .clicked()
+                {
+                    act = Some(("anchor", i));
+                    ui.close();
+                }
+                if anchored && ui.button(tl!("Remove the word cue")).clicked() {
+                    act = Some(("unanchor", i));
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(format!("{} “{}”", tl!("Hear"), core(w))).clicked() {
+                    act = Some(("hear", i));
+                    ui.close();
+                }
+                if ui.button(tl!("Pronunciation…")).on_hover_text(tl!("Say how this word is read (captions keep it as written)")).clicked() {
+                    act = Some(("pronounce", i));
+                    ui.close();
+                }
+            });
+        }
+    });
+    let Some((what, i)) = act else { return };
+    let word = words.get(i).map(|w| core(w).to_string()).unwrap_or_default();
+    match what {
+        "anchor" => {
+            let mut p = json!({"id": line.id, "word": i});
+            if line.pin.is_none() {
+                // the segment the word is spoken in now (else the line's start)
+                let at = out_words.as_ref().and_then(|o| o.get(i)).map(|w| w.start).or(clip.map(|c| c.start)).unwrap_or(0.0);
+                match asm.segments_out.iter().position(|s| s.start <= at + 1e-6 && at < s.end).or_else(|| (!asm.segments_out.is_empty()).then_some(0))
+                {
+                    Some(k) => {
+                        p["segment"] = json!(asm.segments[k].label);
+                        p["spanOccurrence"] = json!(splinx_doc::narration::occurrence_of(&asm.segments, k));
+                    }
+                    None => {
+                        app.status(tl!("Run an animation script with a sequence to cue lines on its segments."));
+                        return;
+                    }
+                }
+            }
+            cmd(app, "narration.anchor", p);
+        }
+        "unanchor" => cmd(app, "narration.anchor", json!({"id": line.id, "word": null})),
+        "hear" => {
+            let voice = line.voice.clone();
+            super::test_speak(app, &word, voice);
+        }
+        _ => {
+            let d = &mut app.narration.lex_draft;
+            d.written = word;
+            d.spoken.clear();
+            d.focus = true;
+        }
+    }
+}
+
+/// A section's title: small capitals and a rule.
+fn section_title(ui: &mut Ui, title: &str, note: &str, t: &Tokens) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(title).font(theme::semibold(10.0)).color(t.text_dim));
+        if !note.is_empty() {
+            ui.label(RichText::new(note).size(10.5).color(t.text_disabled));
+        }
+    });
+    ui.add_space(4.0);
+}
+
+/// Captions: how cues come and go, where they sit, word highlight, the type and plate, and the reading-speed limit.
+fn captions_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
+    use splinx_doc::captions::{Highlight, Mode, Placement};
+    let st = asm.narration.captions.style.clone();
+    let cues = &asm.cues;
+    let fast = cues.iter().filter(|q| q.cue.cps() > st.max_cps).count();
+    let edited = cues.iter().filter(|q| q.edited).count();
+    let mut note = format!("· {} {}", cues.len(), if cues.len() == 1 { tl!("cue") } else { tl!("cues") });
+    if edited > 0 {
+        note.push_str(&format!(", {edited} {}", tl!("edited")));
+    }
+    let top = ui.cursor().min;
+    section_title(ui, tl!("CAPTIONS"), &note, t);
+    if app.narration.view.show.as_deref() == Some("captions") {
+        app.narration.view.show = None;
+        ui.scroll_to_rect(Rect::from_min_size(top, vec2(10.0, 300.0)), Some(egui::Align::TOP));
+    }
+    egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let set = |app: &mut SplinxApp, p: serde_json::Value| cmd(app, "narration.caption.style", p);
+        egui::Grid::new("narration-caption-style").num_columns(2).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+            ui.label(RichText::new(tl!("Display")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                for m in [Mode::PopOn, Mode::RollUp, Mode::PaintOn] {
+                    let tip = match m {
+                        Mode::PopOn => tl!("Each cue appears whole and is replaced by the next"),
+                        Mode::RollUp => tl!("Lines scroll up as the words arrive (two in view)"),
+                        Mode::PaintOn => tl!("Words appear one by one as they are spoken"),
+                    };
+                    if ui.selectable_label(st.mode == m, RichText::new(m.label()).size(11.5)).on_hover_text(tip).clicked() && st.mode != m {
+                        set(app, json!({"mode": m.id()}));
+                    }
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Position")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                for pl in [Placement::LowerThird, Placement::Subtitle] {
+                    let tip = match pl {
+                        Placement::LowerThird => tl!("Left-aligned in the lower third, as a presenter's caption"),
+                        Placement::Subtitle => tl!("Centred at the bottom, as subtitles"),
+                    };
+                    if ui.selectable_label(st.placement == pl, RichText::new(pl.label()).size(11.5)).on_hover_text(tip).clicked()
+                        && st.placement != pl
+                    {
+                        set(app, json!({"placement": pl.id()}));
+                    }
+                }
+                let mut y = st.position;
+                let r = ui
+                    .add(egui::Slider::new(&mut y, 0.05..=0.98).show_value(false))
+                    .on_hover_text(tl!("How far down the frame (share of its height)"));
+                if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                    set(app, json!({"position": (y * 100.0).round() / 100.0}));
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Word highlight")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut on = st.highlight == Highlight::Word;
+                let ok = st.mode == Mode::PopOn;
+                let r = ui.add_enabled(ok, egui::Checkbox::new(&mut on, RichText::new(tl!("Light the word being spoken")).size(11.5)));
+                let r = if ok { r } else { r.on_disabled_hover_text(tl!("Word highlight is for pop-on captions")) };
+                if r.changed() {
+                    set(app, json!({"highlight": if on { "word" } else { "none" }}));
+                }
+                color_button(app, ui, "highlightColor", &st.highlight_color, tl!("Highlight colour"));
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Type")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut font = st.font.clone().unwrap_or_default();
+                let r = ui.add(egui::TextEdit::singleline(&mut font).hint_text("Inter").desired_width(90.0).id(ui.id().with("caption-font")));
+                if r.lost_focus() && font.trim() != st.font.clone().unwrap_or_default() {
+                    let f = font.trim();
+                    set(app, json!({"font": if f.is_empty() { json!(null) } else { json!(f) }}));
+                }
+                let mut size = st.size * 100.0;
+                let r = ui
+                    .add(egui::DragValue::new(&mut size).range(1.5..=12.0).speed(0.05).suffix(" %").max_decimals(1))
+                    .on_hover_text(tl!("Text size: share of the frame's height"));
+                if r.drag_stopped() || r.lost_focus() {
+                    set(app, json!({"size": (size / 100.0 * 1000.0).round() / 1000.0}));
+                }
+                color_button(app, ui, "color", &st.color, tl!("Text colour"));
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Plate")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut plate = st.plate;
+                if ui.checkbox(&mut plate, RichText::new(tl!("A plate behind the text")).size(11.5)).changed() {
+                    set(app, json!({"plate": plate}));
+                }
+                color_button(app, ui, "plateColor", &st.plate_color, tl!("Plate colour"));
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Reading speed")).size(11.5).color(t.text_dim));
+            ui.horizontal(|ui| {
+                let mut cps = st.max_cps;
+                let r = ui
+                    .add(egui::DragValue::new(&mut cps).range(8.0..=30.0).speed(0.1).suffix(" cps").max_decimals(0))
+                    .on_hover_text(tl!("The most characters a second a cue may ask a viewer to read"));
+                if r.drag_stopped() || r.lost_focus() {
+                    set(app, json!({"maxCps": cps.round()}));
+                }
+                if fast > 0 {
+                    ui.label(
+                        RichText::new(format!("{fast} {}", if fast == 1 { tl!("cue too fast") } else { tl!("cues too fast") }))
+                            .size(11.0)
+                            .color(t.warning),
+                    )
+                    .on_hover_text(tl!("Shown amber on the Captions track: lengthen them, split them, or slow the line"));
+                } else if !cues.is_empty() {
+                    ui.label(RichText::new(tl!("every cue reads comfortably")).size(11.0).color(t.text_dim));
+                }
+            });
+            ui.end_row();
+        });
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(edited > 0, egui::Button::new(RichText::new(tl!("Re-flow all")).size(11.5)))
+                .on_hover_text(tl!("Drop every hand edit: the cues flow from the lines again"))
+                .clicked()
+            {
+                cmd(app, "narration.caption.reflow", json!({}));
+            }
+            for (label, fmt, words) in [("SRT…", "srt", false), ("WebVTT…", "vtt", false), (tl!("WebVTT with word timing…"), "vtt", true)] {
+                if ui
+                    .add_enabled(!cues.is_empty(), egui::Button::new(RichText::new(label).size(11.5)))
+                    .on_hover_text(tl!("Save the captions as a subtitle file at their exact times"))
+                    .clicked()
+                {
+                    let name =
+                        format!("{}.{fmt}", app.script.timeline.name.trim().to_string().chars().filter(|c| !"/\\:".contains(*c)).collect::<String>());
+                    let pick = crate::FilePick {
+                        name: if name.len() > 4 { name } else { format!("captions.{fmt}") },
+                        filters: vec![(if fmt == "srt" { "SubRip" } else { "WebVTT" }, if fmt == "srt" { &["srt"] } else { &["vtt"] })],
+                        ..Default::default()
+                    };
+                    if let Some(path) = app.services.pick_save.as_mut().and_then(|f| f(&pick)) {
+                        match app.run("narration.caption.export", json!({"path": path, "format": fmt, "words": words})) {
+                            Ok(_) => app.status(format!("{} {path}", tl!("Saved captions to"))),
+                            Err(e) => app.status(e),
+                        }
+                    }
+                }
+            }
+        });
+    });
+}
+
+/// A colour swatch that opens a picker; the colour is kept when the picker closes.
+fn color_button(app: &mut SplinxApp, ui: &mut Ui, key: &str, hex: &str, tip: &str) {
+    let mut c = splinx_color::Color::from_hex(hex)
+        .map(|c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            Color32::from_rgb(r, g, b)
+        })
+        .unwrap_or(Color32::WHITE);
+    let r = egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque).on_hover_text(tip);
+    if r.changed() {
+        let v = format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        cmd(app, "narration.caption.style", json!({key: v}));
+    }
+}
+
+/// Pronunciation: the respellings in force (this document's first, then the global ones), each with a button that
+/// reads it aloud; a row to add one.
+fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
+    app.narration.lexicon.ensure();
+    let doc = asm.narration.lexicon.clone();
+    let global = app.narration.lexicon.entries.clone();
+    let top = ui.cursor().min;
+    section_title(ui, tl!("PRONUNCIATION"), tl!("· how words are read; captions keep them as written"), t);
+    if app.narration.view.show.as_deref() == Some("pronunciation") {
+        app.narration.view.show = None;
+        ui.scroll_to_rect(Rect::from_min_size(top, vec2(10.0, 200.0)), Some(egui::Align::TOP));
+    }
+    egui::Frame::NONE.fill(t.panel_darker).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut remove: Option<(String, bool)> = None;
+        let mut hear: Option<String> = None;
+        let count = |e: &splinx_doc::narration::Respelling| {
+            asm.narration.lines.iter().map(|l| l.text.split_whitespace().filter(|w| super::lexicon::applies(e, w)).count()).sum::<usize>()
+        };
+        if doc.is_empty() && global.is_empty() {
+            ui.label(RichText::new(tl!("Maths is read aloud already (ᾱ as “alpha bar”, x² as “x squared”). Add a word the voice gets wrong: DDPM → “D D P M”.")).size(11.0).color(t.text_dim));
+        }
+        for (e, is_global) in doc.iter().map(|e| (e, false)).chain(global.iter().map(|e| (e, true))) {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&e.written).font(theme::mono(11.5)).color(t.text_strong));
+                ui.label(RichText::new("→").size(11.0).color(t.text_dim));
+                let said = e.spoken.clone().unwrap_or_default();
+                ui.label(RichText::new(format!("“{said}”")).size(11.5).color(t.text));
+                if let Some(ipa) = &e.ipa {
+                    ui.label(RichText::new(format!("/{ipa}/")).size(10.5).color(t.text_dim)).on_hover_text(tl!("Phonemes for the neural voice"));
+                }
+                if !e.kind.is_empty() && e.kind != "word" {
+                    ui.label(RichText::new(&e.kind).size(10.0).color(t.text_dim));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("×").on_hover_text(tl!("Remove")).clicked() {
+                        remove = Some((e.written.clone(), is_global));
+                    }
+                    let busy = app.narration.preview_want.is_some();
+                    if play_round(ui, ("lex-hear", &e.written, is_global), busy, t.track_voice, t).on_hover_text(tl!("Hear it")).clicked() {
+                        hear = Some(e.written.clone());
+                    }
+                    let n = count(e);
+                    let scope = if is_global { tl!("all documents") } else { tl!("this document") };
+                    ui.label(RichText::new(format!("{scope} · {n} {}", if n == 1 { tl!("use") } else { tl!("uses") })).size(10.0).color(t.text_dim))
+                        .on_hover_text(tl!("Words in the lines it changes (underlined in a selected line)"));
+                });
+            });
+        }
+        if let Some((w, g)) = remove {
+            let p = json!({"written": w, "scope": if g { "global" } else { "document" }});
+            if let Err(e) = super::run(app, "narration.lexicon.remove", p) {
+                app.status(e);
+            }
+        }
+        if let Some(w) = hear {
+            super::test_speak(app, &w, None);
+        }
+        ui.add_space(4.0);
+        // a new entry
+        let focus = std::mem::take(&mut app.narration.lex_draft.focus);
+        ui.horizontal(|ui| {
+            let d = &mut app.narration.lex_draft;
+            let wr = ui.add(egui::TextEdit::singleline(&mut d.written).hint_text(tl!("written")).desired_width(80.0).font(theme::mono(11.5)));
+            if focus {
+                ui.scroll_to_rect(wr.rect, Some(egui::Align::Center));
+            }
+            ui.label(RichText::new("→").size(11.0).color(t.text_dim));
+            let sr = ui.add(egui::TextEdit::singleline(&mut d.spoken).hint_text(tl!("how it is said")).desired_width(110.0));
+            if focus {
+                sr.request_focus();
+            }
+            egui::ComboBox::from_id_salt("lex-kind").width(64.0).selected_text(RichText::new(&d.kind).size(11.0)).show_ui(ui, |ui| {
+                for k in ["word", "regex", "latex"] {
+                    ui.selectable_value(&mut d.kind, k.to_string(), k);
+                }
+            });
+            ui.checkbox(&mut d.global, RichText::new(tl!("all documents")).size(11.0)).on_hover_text(tl!("Keep it for every document (else this one only)"));
+            let ready = !d.written.trim().is_empty() && !d.spoken.trim().is_empty();
+            let enter = sr.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.add_enabled(ready, egui::Button::new(RichText::new(tl!("Add")).size(11.5))).clicked() || (enter && ready) {
+                let p = json!({"written": d.written.trim(), "spoken": d.spoken.trim(), "kind": d.kind, "scope": if d.global { "global" } else { "document" }});
+                let written = d.written.trim().to_string();
+                match super::run(app, "narration.lexicon.add", p) {
+                    Ok(_) => {
+                        app.narration.lex_draft.written.clear();
+                        app.narration.lex_draft.spoken.clear();
+                        super::test_speak(app, &written, None);
+                    }
+                    Err(e) => app.status(e),
+                }
+            }
+        });
+    });
 }
 
 /// The row that adds a line: type, Enter adds it after the selected line (else at the end).

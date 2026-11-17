@@ -95,6 +95,8 @@ pub struct ScriptSound {
     /// What a voiceover says.
     pub text: Option<String>,
     pub track: splinx_audio::mix::Track,
+    /// When a voiceover's words are spoken (seconds into its file), when the script knows.
+    pub words: Option<std::sync::Arc<crate::narration::speech::Words>>,
 }
 
 /// Sounds kept at most.
@@ -689,6 +691,11 @@ fn parse_sounds(v: Option<&Value>) -> Vec<ScriptSound> {
                 end,
                 volume: num(s, "volume").filter(|v| (0.0..=16.0).contains(v)).unwrap_or(1.0),
                 offset: num(s, "offset").filter(|o| *o >= 0.0).unwrap_or(0.0),
+                words: s
+                    .get("words")
+                    .and_then(crate::narration::speech::Words::parse)
+                    .filter(|w| text.as_deref().is_some_and(|t| w.fits(t)))
+                    .map(std::sync::Arc::new),
                 text,
                 track,
             })

@@ -10,6 +10,10 @@
 //! go to that slide; B (or .) blanks the screen; Esc or F5 leave. Presenter remotes send
 //! PageUp / PageDown, so they work as they are.
 //!
+//! A slide plays with its sound: the narration, sounds and music of its span (the holds included) come from the
+//! speakers and their clock drives the frames, as in the timeline; going on, back or blank stops it. A looping slide
+//! plays silent.
+//!
 //! The control channel: `script.present {on?, slide?, step?}` and `script.timeline.seek {slide}`;
 //! `script.status` has the slide shown (`timeline.slide`) and `timeline.presenting`.
 
@@ -107,6 +111,7 @@ pub fn start(app: &mut SplinxApp, at: Option<usize>) -> Result<(), String> {
 
 /// Leave Present mode: the screen as it was.
 pub fn stop(app: &mut SplinxApp) {
+    silence(app);
     let Some(p) = app.script.present.take() else { return };
     app.ui.screen_mode = p.screen_mode;
     if !p.was_fullscreen {
@@ -200,20 +205,72 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         return;
     }
     let Some(p) = app.script.present.as_ref() else { return };
-    let Phase::Playing { since, from } = p.phase else { return };
-    let deck = tl.deck();
-    let Some(s) = deck.get(p.slide).copied() else { return };
-    let (k, ended) = play_frame(s, tl.fps, since, from, crate::now_ms());
+    let (slide, blank) = (p.slide, p.blank);
+    let playing = match p.phase {
+        Phase::Playing { since, from } => Some((since, from)),
+        _ => None,
+    };
+    // a slide gone from (on, back) or blanked: its sound stops
+    if app.narration.present_sound.is_some() && (blank || app.narration.present_sound.map(|(s, _)| s) != playing.map(|(s, _)| s)) {
+        silence(app);
+    }
+    let Some((since, from)) = playing else { return };
+    let Some(s) = app.script.timeline.deck().get(slide).copied() else { return };
+    let heard = if blank { None } else { sounding(app, s, since, from) };
+    let (k, ended) = heard.unwrap_or_else(|| play_frame(s, app.script.timeline.fps, since, from, crate::now_ms()));
+    let tl = &app.script.timeline;
     if k != tl.current {
         let _ = script_timeline::show_frame(app, k);
     }
     if ended {
+        silence(app);
         if let Some(p) = app.script.present.as_mut() {
             p.phase = Phase::Held;
         }
     } else {
         let rate = app.script.timeline.fps.clamp(0.1, 120.0);
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(1.0 / rate));
+    }
+}
+
+/// A slide playing with sound (not looping, something to hear, speakers there): the frame its sound's clock is at
+/// and whether the slide (to its last frame, its holds included) ended. Started on its first call for a slide.
+fn sounding(app: &mut SplinxApp, s: SlideSpan, since: f64, from: usize) -> Option<(usize, bool)> {
+    if s.looping || app.narration.asm.clips.is_empty() || app.services.open_audio.is_none() {
+        return None;
+    }
+    let asm = app.narration.asm.clone();
+    let tl = &app.script.timeline;
+    // from the frame shown (a slide unblanked goes on where it was)
+    let (a, b) = (asm.frame_time(tl, tl.current.clamp(from.min(s.hold), s.hold)), asm.frame_time(tl, s.hold));
+    let now = crate::now_ms();
+    if app.narration.present_sound.map(|(x, _)| x) != Some(since) {
+        let open = app.services.open_audio.as_mut();
+        let t = app.narration.audio.ensure_output(open);
+        if !app.narration.audio.has_device() {
+            return None;
+        }
+        t.set_loop(None);
+        t.set_speed(1.0);
+        app.narration.audio.update_program(&asm);
+        t.play_from(a);
+        app.narration.present_sound = Some((since, b));
+    }
+    app.narration.audio.pump(now);
+    let t = app.narration.audio.transport.as_ref()?;
+    let pos = t.position(now);
+    if pos >= b - 1e-3 || !t.playing() {
+        return Some((s.hold, true));
+    }
+    Some((asm.frame_playing(tl, pos).clamp(from.min(s.hold), s.hold), false))
+}
+
+/// Stop a slide's sound.
+fn silence(app: &mut SplinxApp) {
+    if app.narration.present_sound.take().is_some()
+        && let Some(t) = &app.narration.audio.transport
+    {
+        t.pause();
     }
 }
 

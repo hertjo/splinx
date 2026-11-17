@@ -361,6 +361,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         let b = xf.to_screen(old.to_doc(rect.max));
         painter.image(tex.id(), egui::Rect::from_min_max(a, b), egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
     }
+    if !presenting {
+        // the captions at the playhead, as the export burns them in
+        crate::narration::overlay::captions(app, &painter, &xf);
+    }
     if presenting {
         // Only the slide: no artboard edges, guides, selection or tool overlays, no tool cursor.
         crate::present::paint_over(app, ui, rect);

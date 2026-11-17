@@ -5,6 +5,10 @@
 //! stereo buffer; a clip's frame $j$ lands on timeline frame $\text{start} + j$ exactly, so a click put at 1.5 s is
 //! heard at sample $1.5 \cdot f_s$ and nowhere else. Each track's gain (its level, 0 when muted, or when another
 //! track is soloed) moves linearly across a block when it changes, so turning a level never clicks.
+//!
+//! A clip may fade in and out over its first and last frames on an equal-power curve, $\sin(\tfrac{\pi}{2} u)$:
+//! two copies of a music bed overlapping by a crossfade, one fading out while the other fades in, keep the bed's
+//! loudness through the seam ($\sin^2 + \cos^2 = 1$), and the bed fades out at the video's end.
 
 use std::sync::Arc;
 
@@ -53,9 +57,30 @@ pub struct Clip {
     pub len: usize,
     /// Its own volume (1: as recorded).
     pub gain: f32,
+    /// Frames it fades in over from its start, and out over to its end (equal-power).
+    pub fade_in: usize,
+    pub fade_out: usize,
 }
 
 impl Clip {
+    /// A clip without fades.
+    pub fn new(track: Track, audio: Arc<Audio>, start: i64, offset: usize, len: usize, gain: f32) -> Clip {
+        Clip { track, audio, start, offset, len, gain, fade_in: 0, fade_out: 0 }
+    }
+
+    /// Its fade envelope at its frame `j` (0 … len).
+    pub fn envelope(&self, j: usize) -> f32 {
+        let mut e = 1.0f32;
+        if j < self.fade_in {
+            e *= (std::f32::consts::FRAC_PI_2 * j as f32 / self.fade_in as f32).sin();
+        }
+        let left = self.len.saturating_sub(j + 1);
+        if left < self.fade_out {
+            e *= (std::f32::consts::FRAC_PI_2 * left as f32 / self.fade_out as f32).sin();
+        }
+        e
+    }
+
     /// The timeline frame after its last.
     pub fn end(&self) -> i64 {
         self.start.saturating_add(self.len as i64)
@@ -136,11 +161,16 @@ impl Program {
             }
             let lo = c.start.max(at);
             let hi = end.min(block_end);
+            let fades = c.fade_in > 0 || c.fade_out > 0;
             for frame in lo..hi {
                 let i = (frame - at) as usize;
-                let j = c.offset + (frame - c.start) as usize;
+                let k = (frame - c.start) as usize;
+                let j = c.offset + k;
                 let (l, r) = c.audio.frame(j);
-                let g = g0 + (g1 - g0) * (i as f32 * step);
+                let mut g = g0 + (g1 - g0) * (i as f32 * step);
+                if fades {
+                    g *= c.envelope(k);
+                }
                 if let Some(o) = out.get_mut(2 * i..2 * i + 2) {
                     o[0] += l * g;
                     o[1] += r * g;
@@ -172,9 +202,9 @@ mod tests {
         let p = Program::new(
             48_000,
             vec![
-                Clip { track: Track::Narration, audio: click(100), start: 72_000, offset: 0, len: 100, gain: 1.0 },
-                Clip { track: Track::Sound, audio: click(100), start: 96_007, offset: 0, len: 100, gain: 0.5 },
-                Clip { track: Track::Music, audio: click(100), start: 12_000, offset: 0, len: 100, gain: 1.0 },
+                Clip::new(Track::Narration, click(100), 72_000, 0, 100, 1.0),
+                Clip::new(Track::Sound, click(100), 96_007, 0, 100, 0.5),
+                Clip::new(Track::Music, click(100), 12_000, 0, 100, 1.0),
             ],
             200_000,
         );
@@ -193,18 +223,18 @@ mod tests {
     #[test]
     fn offsets_and_lengths_trim_the_sound() {
         let ramp = Arc::new(Audio::mono(48_000, (0..10).map(|i| i as f32 / 10.0).collect()));
-        let p = Program::new(48_000, vec![Clip { track: Track::Sound, audio: ramp, start: 5, offset: 3, len: 4, gain: 1.0 }], 100);
+        let p = Program::new(48_000, vec![Clip::new(Track::Sound, ramp, 5, 3, 4, 1.0)], 100);
         let out = mix(&p, 0, 12, [1.0; 3]);
         let left: Vec<f32> = out.chunks(2).map(|s| s[0]).collect();
         assert_eq!(left, vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.4, 0.5, 0.6, 0.0, 0.0, 0.0]);
         // a clip begun before the timeline
-        let early = Program::new(48_000, vec![Clip { track: Track::Sound, audio: click(4), start: -2, offset: 0, len: 4, gain: 1.0 }], 10);
+        let early = Program::new(48_000, vec![Clip::new(Track::Sound, click(4), -2, 0, 4, 1.0)], 10);
         assert!(mix(&early, 0, 4, [1.0; 3]).iter().all(|s| *s == 0.0), "its click was before 0");
     }
 
     #[test]
     fn levels_mute_and_solo() {
-        let one = |t| Clip { track: t, audio: Arc::new(Audio::mono(48_000, vec![1.0; 8])), start: 0, offset: 0, len: 8, gain: 1.0 };
+        let one = |t| Clip::new(t, Arc::new(Audio::mono(48_000, vec![1.0; 8])), 0, 0, 8, 1.0);
         let p = Program::new(48_000, Track::ALL.map(one).to_vec(), 8);
         let mut m = TrackMix { level: [0.5, 0.25, 1.0], ..Default::default() };
         assert_eq!(mix(&p, 0, 1, m.gains())[0], 1.75);
@@ -219,5 +249,23 @@ mod tests {
         p.render(0, &mut out, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
         let l: Vec<f32> = out.chunks(2).map(|s| s[0]).collect();
         assert!(l.windows(2).all(|w| w[1] > w[0]) && l[0] == 0.0, "{l:?}");
+    }
+
+    #[test]
+    fn a_crossfade_keeps_the_loudness_through_the_seam() {
+        // two copies of a steady tone overlapping by 100 frames, one fading out while the other fades in
+        let tone = Arc::new(Audio::mono(48_000, vec![0.5; 400]));
+        let a = Clip { fade_out: 100, ..Clip::new(Track::Music, tone.clone(), 0, 0, 400, 1.0) };
+        let b = Clip { fade_in: 100, ..Clip::new(Track::Music, tone, 300, 0, 400, 1.0) };
+        assert_eq!(a.envelope(0), 1.0);
+        assert!(a.envelope(399).abs() < 1e-6 && b.envelope(0).abs() < 1e-6);
+        let p = Program::new(48_000, vec![a.clone(), b.clone()], 700);
+        let out = mix(&p, 0, 700, [1.0; 3]);
+        // power is kept: e_a² + e_b² = 1 at every frame of the seam
+        for f in 300..400 {
+            let (ea, eb) = (a.envelope(f), b.envelope(f - 300));
+            assert!((ea * ea + eb * eb - 1.0).abs() < 0.02, "frame {f}: {ea} {eb}");
+            assert!(out[2 * f] > 0.45 && out[2 * f] < 0.75, "frame {f}: {}", out[2 * f]);
+        }
     }
 }

@@ -13,11 +13,21 @@ Two kinds of engine speak:
   ``espeak-ng`` or ``espeak``.
 
 The default is the best one installed: the neural voice when its package is there, else the system's. Each line is
-made once and kept in the cache (by its engine, text, voice and rate)."""
+made once and kept in the cache (by its engine, text, voice and rate).
+
+**Word timing.** Next to each line's sound a ``.words.json`` file holds when each written word is spoken
+(:func:`words`). The neural voice reports it exactly: its model predicts how many frames each phoneme lasts, and those
+durations, summed over each word's phonemes, place the word (the model file is extended once, locally, to output them;
+this needs the ``onnx`` package of ``splinx[voice]``). For the system's voices and recordings, ``splinx-cli align``
+finds the words in the sound by forced alignment.
+
+**Pronunciation.** ``speak(text, lexicon=[…])`` reads the text through :func:`splinx.anim.lexicon.respell` first:
+the voice says the respelling ("D D P M"), the word timings stay on the written words ("DDPM")."""
 from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -28,7 +38,7 @@ import warnings
 
 from .. import storage
 
-__all__ = ["speak", "narrator", "engine", "engines", "voices"]
+__all__ = ["speak", "narrator", "engine", "engines", "voices", "words", "align", "lexicon"]
 
 KIND = "voice"
 # the default engine, voice and rate (words a minute) of narration; sx.narrator sets them
@@ -52,6 +62,9 @@ KOKORO_LANG = {"a": "en-us", "b": "en-gb", "e": "es", "f": "fr-fr", "h": "hi", "
 KOKORO_NAME = re.compile(r"^[abefhijpz][fm]_[a-z]+$")
 _KOKORO = None
 _KOKORO_LOCK = threading.Lock()
+# the cache tag of the neural voice's lines: a new one when how they are made changes (now: timed, with the pauses
+# the timings place after each comma and full stop)
+KOKORO_TAG = "kokoro-v1.0t"
 
 
 def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):
@@ -109,12 +122,31 @@ def engine(name: str | None = None, voice: str | None = None) -> str | None:
     return _neural() or _system()
 
 
-def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str:
+def lexicon() -> list[dict]:
+    """The pronunciation list in force: ``$SPLINX_LEXICON`` (a JSON list the app passes with the document's and the
+    global entries), else none (the maths reading table still applies)."""
+    raw = os.environ.get("SPLINX_LEXICON", "").strip()
+    if not raw:
+        return []
+    try:
+        v = json.loads(raw)
+    except ValueError:
+        return []
+    return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+
+
+def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None,
+          lexicon: list[dict] | None = None) -> str:
     """Return an audio file of ``text`` spoken aloud, made once and then taken from the cache.
 
-    ``voice``, ``rate`` and ``engine`` default to those set with :func:`narrator`."""
+    ``voice``, ``rate`` and ``engine`` default to those set with :func:`narrator`; ``lexicon`` (default
+    :func:`lexicon`) respells words before the voice reads them (see :mod:`splinx.anim.lexicon`). Next to the file,
+    ``<file>.words.json`` says when each written word is spoken (:func:`words`)."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("speak() needs the text to say")
+    from .lexicon import respell
+    spoken, written = respell(text, globals()["lexicon"]() if lexicon is None else lexicon)
+    ipa = [w.get("ipa") for w in written]
     voice = VOICE if voice is None else voice
     rate = RATE if rate is None else rate
     asked = ENGINE if engine is None else engine
@@ -133,23 +165,28 @@ def speak(text: str, voice: str | None = None, rate: float | None = None, engine
             warnings.warn(f"couldn't download the neural voice ({e}); using the system's voice for now", stacklevel=2)
             eng = _system()
     ext = "aiff" if eng == "say" else "wav"
-    tag = f"{eng}|{voice}|{rate}|{text}" if eng != "kokoro" else f"kokoro-v1.0|{voice or KOKORO_VOICE}|{rate}|{text}"
+    said = spoken + ("|" + "|".join(i or "" for i in ipa) if any(ipa) else "")
+    tag = f"{eng}|{voice}|{rate}|{said}" if eng != "kokoro" else f"{KOKORO_TAG}|{voice or KOKORO_VOICE}|{rate}|{said}"
     key = hashlib.sha1(tag.encode()).hexdigest()[:20]
     folder = storage.cache_dir(KIND)
     path = os.path.join(folder, f"{key}.{ext}")
     if os.path.exists(path):
         storage.touch(path)
+        if not os.path.exists(path + ".words.json"):
+            _write_words(path, written, align(path, [w["written"] for w in written]))
         return path
     os.makedirs(folder, exist_ok=True)
     part, words = f"{path}.{os.getpid()}.part.{ext}", f"{path}.{os.getpid()}.txt"
     try:
+        timed = None
         if eng == "kokoro":
-            _kokoro_say(text, voice or KOKORO_VOICE, rate, part)
+            timed = _kokoro_say(spoken, written, voice or KOKORO_VOICE, rate, part)
         else:
             with open(words, "w", encoding="utf-8") as f:
-                f.write(text)
+                f.write(spoken)
             subprocess.run(_command(eng, words, part, voice, rate), check=True, capture_output=True)
         os.replace(part, path)
+        _write_words(path, written, timed if timed is not None else align(path, [w["written"] for w in written]))
     except subprocess.CalledProcessError as e:
         msg = (e.stderr or b"").decode(errors="replace").strip()
         raise RuntimeError(f"the {eng} voice couldn't say {text[:40]!r}: {msg or e}") from None
@@ -162,6 +199,60 @@ def speak(text: str, voice: str | None = None, rate: float | None = None, engine
 
 
 _pick = engine  # speak() takes an argument named engine
+
+
+def _write_words(path: str, written: list[dict], times: list | None):
+    """Keep the written words' times next to the sound: ``[{"text", "start", "end", "spoken"?}]`` (``spoken``: what
+    the voice read for a respelled word; none when the times are unknown)."""
+    if not times or len(times) != len(written):
+        return
+    data = [{"text": w["written"], "start": round(a, 4), "end": round(b, 4),
+             **({"spoken": w["spoken"]} if w.get("spoken") is not None and w["spoken"] != w["written"] else {})}
+            for w, (a, b) in zip(written, times)]
+    tmp = f"{path}.words.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, path + ".words.json")
+
+
+def words(path: str) -> list[dict]:
+    """When each written word of a spoken line is said: ``[{"text", "start", "end"}]`` in seconds from the start of
+    the file at ``path`` (empty when it isn't known)."""
+    try:
+        with open(path + ".words.json", encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def align(path: str, written: list[str]) -> list[tuple[float, float]] | None:
+    """Find `written` words in the sound at `path` by forced alignment (``splinx-cli align``): their (start, end) in
+    seconds, or None when the tool isn't there or fails. With the neural voice installed, the same words read by it are
+    the reference the recording is matched to (median error a few milliseconds); else the words are found from the
+    sound's loudness (about a tenth of a second)."""
+    try:
+        from ..client import find_cli
+        cli = find_cli()
+    except (FileNotFoundError, ImportError):
+        return None
+    args = [cli, "align", path, "--text", " ".join(written)]
+    # the same words read by the neural voice, whose timing is exact: the recording is matched to it (far closer than
+    # finding the words from the loudness alone)
+    if _neural() is not None and _kokoro_ready():
+        try:
+            ref = speak(" ".join(written), KOKORO_VOICE, None, "kokoro")
+            if len(words(ref)) == len(written):
+                args += ["--reference", ref]
+        except (RuntimeError, ValueError, OSError):
+            pass
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=120)
+        v = json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    times = [(float(w["start"]), float(w["end"])) for w in v.get("words", [])] if isinstance(v, dict) else []
+    return times if len(times) == len(written) else None
 
 
 def _command(eng, words, out, voice, rate) -> list[str]:
@@ -214,12 +305,38 @@ def kokoro_model() -> tuple[str, str]:
     return paths[0], paths[1]
 
 
+def timed_model(model: str) -> str:
+    """The model at `model` with its phoneme durations as a second output (``duration``), made once next to it; the
+    model itself when the ``onnx`` package isn't installed. The sound is the same model's: the durations are the
+    ones it predicts anyway, read out of the graph (the rounded, clipped frame counts its decoder expands)."""
+    out = os.path.splitext(model)[0] + "-timed.onnx"
+    if os.path.exists(out):
+        return out
+    try:
+        import onnx
+        from onnx import TensorProto, helper
+    except ImportError:
+        return model
+    m = onnx.load(model)
+    g = m.graph
+    clips = [n for n in g.node if n.op_type == "Clip" and n.input and "Round" in n.input[0]]
+    if len(clips) != 1 or any(o.name == "duration" for o in g.output):
+        return model
+    g.node.append(helper.make_node("Cast", [clips[0].output[0]], ["duration"], to=TensorProto.INT64, name="duration_out"))
+    g.output.append(helper.make_tensor_value_info("duration", TensorProto.INT64, None))
+    part = f"{out}.{os.getpid()}.part"
+    onnx.save(m, part)
+    os.replace(part, out)
+    return out
+
+
 def _kokoro():
     global _KOKORO
     with _KOKORO_LOCK:
         if _KOKORO is None:
             from kokoro_onnx import Kokoro
-            _KOKORO = Kokoro(*kokoro_model())
+            model, voices_file = kokoro_model()
+            _KOKORO = Kokoro(timed_model(model), voices_file)
         return _KOKORO
 
 
@@ -232,7 +349,60 @@ def voices() -> list[str]:
     return sorted(_kokoro().get_voices())
 
 
-def _kokoro_say(text: str, voice: str, rate: float | None, out: str):
+def _phoneme_words(timing) -> list[tuple[float, float]]:
+    """The phoneme timings grouped into words (split at spaces), each (start, end) without trailing punctuation."""
+    groups, cur = [], []
+    for t in timing:
+        if t.phoneme == " ":
+            if cur:
+                groups.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        groups.append(cur)
+    out = []
+    for g in groups:
+        sounding = [t for t in g if t.phoneme not in ",.;:!?…—-\"'()"] or g
+        out.append((sounding[0].start, sounding[-1].end))
+    return out
+
+
+def _word_times(k, lang: str, written: list[dict], groups: list[tuple[float, float]]):
+    """Each written word's (start, end) from the spoken words' phoneme groups (a respelling may say several)."""
+    counts = []
+    for w in written:
+        said = w["spoken"].strip()
+        if w.get("ipa"):
+            counts.append(len(w["ipa"].split()))
+        elif said:
+            counts.append(len(k.tokenizer.phonemize(said, lang).split()) or 1)
+        else:
+            counts.append(0)
+    if sum(counts) != len(groups) or not groups:
+        # the phonemizer split differently: share the groups out by the spoken text's length
+        lens = [len(w["spoken"]) for w in written]
+        total = sum(lens) or 1
+        a, b = groups[0][0] if groups else 0.0, groups[-1][1] if groups else 0.0
+        out, t = [], a
+        for n in lens:
+            d = (b - a) * n / total
+            out.append((t, t + d))
+            t += d
+        return out
+    out, i = [], 0
+    for n in counts:
+        if n == 0:
+            at = out[-1][1] if out else (groups[0][0] if groups else 0.0)
+            out.append((at, at))
+            continue
+        out.append((groups[i][0], groups[i + n - 1][1]))
+        i += n
+    return out
+
+
+def _kokoro_say(text: str, written: list[dict], voice: str, rate: float | None, out: str):
+    """Speak `text` with the neural voice into `out`; the written words' times when the model reports them."""
     import wave
 
     import numpy as np
@@ -240,11 +410,20 @@ def _kokoro_say(text: str, voice: str, rate: float | None, out: str):
     if not KOKORO_NAME.match(voice) or voice not in k.get_voices():
         raise ValueError(f"no neural voice {voice!r}; voices() lists them, such as 'af_heart' or 'bm_george'")
     speed = 1.0 if rate is None else min(2.0, max(0.5, rate / KOKORO_WPM.get(voice, KOKORO_WPM_OTHER)))
-    audio, sr = k.create(text, voice=voice, speed=speed, lang=KOKORO_LANG[voice[0]], sentence_pause=0.3,
-                         clause_pause=0.12)
+    lang = KOKORO_LANG[voice[0]]
+    if any(w.get("ipa") for w in written):
+        # a phoneme spelling for some words: the rest phonemized word by word around them
+        text = " ".join(w["ipa"] if w.get("ipa") else k.tokenizer.phonemize(w["spoken"], lang)
+                        for w in written if w["spoken"].strip() or w.get("ipa"))
+        phonemes = True
+    else:
+        phonemes = False
+    audio, sr, timing = k.create_timed(text, voice=voice, speed=speed, lang=lang, is_phonemes=phonemes,
+                                       sentence_pause=0.3, clause_pause=0.12)
     pcm = (np.clip(np.asarray(audio, np.float32), -1, 1) * 32767).astype("<i2")
     with wave.open(out, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(pcm.tobytes())
+    return _word_times(k, lang, written, _phoneme_words(timing)) if timing else None

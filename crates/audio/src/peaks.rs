@@ -89,6 +89,11 @@ impl Peaks {
         Peaks { frames, levels }
     }
 
+    /// The sound's peak (largest absolute sample), from the pyramid's top level (one bucket: no scan).
+    pub fn peak(&self) -> f32 {
+        self.levels.last().and_then(|l| l.first()).map_or(0.0, Bucket::peak)
+    }
+
     /// Buckets held in all levels.
     pub fn buckets(&self) -> usize {
         self.levels.iter().map(Vec::len).sum()
@@ -188,6 +193,7 @@ mod tests {
         assert!(p.buckets() < 2 * p.levels[0].len() + p.levels.len());
         let (lo, hi, _) = brute(&a, 0, 100_000);
         assert_eq!((p.levels.last().unwrap()[0].min, p.levels.last().unwrap()[0].max), (lo, hi));
+        assert_eq!(p.peak(), lo.abs().max(hi.abs()));
     }
 
     #[test]

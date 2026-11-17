@@ -1,5 +1,6 @@
 //! Splinx audio: the sound of an explainer's timeline, heard in the app as it plays.
 //!
+//! - [`align`]: forced alignment, when each word of a known text is spoken in a recording;
 //! - [`decode`]: WAV and AIFF read in pure Rust (8/16/24/32-bit integer and 32/64-bit float, AIFF-C included), other
 //!   formats (MP3, M4A, FLAC…) through `ffmpeg` when it is installed;
 //! - [`resample`]: a cubic resampler, so every clip plays at the output's rate;
@@ -16,6 +17,7 @@
 //! Without a sound device (tests, a headless run, the web) the same transport runs on a virtual output that the
 //! caller advances, so playback, loops and the clock behave the same with or without speakers.
 
+pub mod align;
 pub mod decode;
 pub mod mix;
 pub mod peaks;

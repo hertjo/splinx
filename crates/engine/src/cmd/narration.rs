@@ -8,7 +8,11 @@
 
 use serde_json::{Map, Value, json};
 use splinx_doc::Document;
-use splinx_doc::narration::{self, At, DEFAULT_PAUSE, Line, MAX_LINES, MAX_TEMPO, MAX_TEXT, Narration, Pin, PinKind, Span, find_span, occurrence_of};
+use splinx_doc::captions::{self as caps, Cue, Edited, Highlight, Mode, Placement};
+use splinx_doc::narration::{
+    self, At, DEFAULT_PAUSE, Line, MAX_LINES, MAX_TEMPO, MAX_TEXT, Narration, Pin, PinKind, Respelling, Span, WordAnchor, find_span, occurrence_of,
+    rebase_anchor,
+};
 
 use super::*;
 
@@ -104,6 +108,96 @@ pub fn specs() -> Vec<CommandSpec> {
             "{track: narration|sound|music, db?: −60…12 (0: as recorded), mute?: bool} a track's level and mute, heard in the app and used by exports (a music bed usually sits 12–20 dB under speech; sound effects 6–10 dB under) → {tracks}",
             has_doc,
             track
+        ),
+        cmd!(
+            "narration.anchor",
+            "Anchor Line on a Word",
+            [],
+            None,
+            "{id, word: 0-based index of the written word | the word's text (punctuation and case ignored) | null (no anchor), occurrence?: which of the matching words (1), segment? | scene?: label (default: the line's pin), spanOccurrence?: 1} anchor the line on one of its words: it is placed so that the word is spoken as the segment or scene starts (\"the curve appears on lambda\"); edits to other words keep the anchor, changing the word itself marks it lost → {pin}",
+            has_doc,
+            anchor
+        ),
+        cmd!(
+            "narration.lexicon.add",
+            "Add Pronunciation",
+            [],
+            None,
+            "{written: a word or phrase as written (or a pattern / LaTeX), spoken?: how it is said (\"D D P M\"), ipa?: a phoneme spelling for the neural voice, kind?: word|regex|latex, case?: false, scope?: document|global (the app keeps global entries for every document)} how a word is said: captions keep the written text, only speech uses this; an entry with the same written text is replaced → {lexicon}",
+            has_doc,
+            lexicon_add
+        ),
+        cmd!(
+            "narration.lexicon.remove",
+            "Remove Pronunciation",
+            [],
+            None,
+            "{written, scope?: document|global} remove an entry → {lexicon}",
+            has_doc,
+            lexicon_remove
+        ),
+        cmd!(
+            query "narration.lexicon.list",
+            "Pronunciation List",
+            [],
+            None,
+            "{} the document's entries → {lexicon: [{written, spoken, ipa, kind, case}]} (in the app also {global}: the entries every document shares; narration.lexicon.test reads text through both)",
+            has_doc,
+            lexicon_list
+        ),
+        cmd!(
+            "narration.music",
+            "Music Bed",
+            [],
+            None,
+            "{loop?: true (loop the bed with a crossfade when the narrated video is longer than it), crossfade?: s (2), fadeOut?: s (3: the fade at the video's end)} → {music}",
+            has_doc,
+            music
+        ),
+        cmd!(
+            "narration.caption.style",
+            "Caption Style",
+            [],
+            None,
+            "{mode?: popOn|rollUp|paintOn (how cues come and go: whole cues replaced, lines scrolling up as words arrive, words appearing as spoken), placement?: lowerThird|subtitle, highlight?: none|word (on pop-on cues: the word being spoken in the highlight colour), font?: family | null, size?: share of the frame's height (0.015–0.12), plate?: bool, position?: 0.05–0.98 from the top (0.86), color?, plateColor?, highlightColor?: #rrggbb, maxCps?: reading speed limit in characters a second (17)} → {style}",
+            has_doc,
+            caption_style
+        ),
+        cmd!(
+            "narration.caption.edit",
+            "Edit Caption",
+            [],
+            None,
+            "{line: id | script: n (1-based, narration.status), cue: 0-based within the line, text?, start?, end?: output seconds} change one cue by hand (kept, marked edited, moving with its line); the app fills in the line's current cues → {cues}",
+            has_doc,
+            caption_edit
+        ),
+        cmd!(
+            "narration.caption.split",
+            "Split Caption",
+            [],
+            None,
+            "{line | script, cue, at: 1-based word of the cue the second part starts with} → {cues}",
+            has_doc,
+            caption_split
+        ),
+        cmd!(
+            "narration.caption.merge",
+            "Merge Captions",
+            [],
+            None,
+            "{line | script, cue} merge a cue with the next → {cues}",
+            has_doc,
+            caption_merge
+        ),
+        cmd!(
+            "narration.caption.reflow",
+            "Re-flow Captions",
+            [],
+            None,
+            "{line? | script?} drop the hand edits of a line's captions (none given: of every line), so they flow from the narration again → {reflowed}",
+            has_doc,
+            caption_reflow
         ),
         cmd!(
             query "narration.layout",
@@ -207,7 +301,7 @@ fn pin_param(c: &str, p: &Value) -> Result<Option<Pin>> {
         None | Some(Value::Null) => 0.0,
         Some(v) => v.as_f64().filter(|o| o.is_finite() && o.abs() <= 3600.0).ok_or_else(|| bad(c, "offset: seconds"))?,
     };
-    Ok(Some(Pin { kind, label: label.chars().take(80).collect(), occurrence, offset }))
+    Ok(Some(Pin { kind, label: label.chars().take(80).collect(), occurrence, offset, word: None }))
 }
 
 fn line_json(n: &Narration, l: &Line, index: usize) -> Value {
@@ -219,7 +313,8 @@ fn line_json(n: &Narration, l: &Line, index: usize) -> Value {
         "rate": l.rate,
         "pause": l.pause,
         "tempo": l.tempo,
-        "pin": l.pin.as_ref().map(|p| json!({"kind": if p.kind == PinKind::Segment { "segment" } else { "scene" }, "label": p.label, "occurrence": p.occurrence, "offset": p.offset})),
+        "pin": l.pin.as_ref().map(|p| json!({"kind": if p.kind == PinKind::Segment { "segment" } else { "scene" }, "label": p.label, "occurrence": p.occurrence, "offset": p.offset,
+            "word": p.word.as_ref().map(|w| json!({"index": w.index, "text": w.text, "lost": w.lost}))})),
         "at": l.at.map(|a| json!({"t": a.t, "extra": a.extra})),
         "signature": n.signature(l),
         "file": l.file,
@@ -286,7 +381,11 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         let before = n.line(id).map(|l| n.signature(l)).ok_or_else(|| bad(C, format!("no line {id}")))?;
         let l = n.line_mut(id).ok_or_else(|| bad(C, format!("no line {id}")))?;
         if let Some(t) = text {
-            l.text = t;
+            // a word anchor follows its word through the edit (or is marked lost when that word changed)
+            let old = std::mem::replace(&mut l.text, t);
+            if let Some(w) = l.pin.as_mut().and_then(|p| p.word.as_mut()) {
+                *w = rebase_anchor(&old, &l.text, w);
+            }
         }
         if let Some(v) = voice {
             l.voice = v;
@@ -554,4 +653,302 @@ pub fn at_json(a: At) -> Value {
 /// Which pinned span `id` names (kind, index), for the app.
 pub fn find_pinned(spans: &[Span], pin: &Pin) -> Option<usize> {
     find_span(spans, &pin.label, pin.occurrence)
+}
+
+/// `anchor`.
+fn anchor(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.anchor";
+    let id = line_id(C, p)?;
+    let span = pin_param(C, p)?;
+    let occurrence = p.get("occurrence").and_then(Value::as_u64).unwrap_or(1).max(1) as usize;
+    let span_occ = p.get("spanOccurrence").and_then(Value::as_u64).map(|o| o.clamp(1, 10_000) as u32);
+    let want = p.get("word").cloned().unwrap_or(Value::Null);
+    edit_narration(s, "Anchor Line on a Word", |n| {
+        let l = n.line_mut(id).ok_or_else(|| bad(C, format!("no line {id}")))?;
+        let words: Vec<String> = l.text.split_whitespace().map(str::to_string).collect();
+        let word = match &want {
+            Value::Null => None,
+            Value::Number(k) => {
+                let i = k
+                    .as_u64()
+                    .map(|i| i as usize)
+                    .filter(|i| *i < words.len())
+                    .ok_or_else(|| bad(C, format!("word: 0 to {}", words.len().saturating_sub(1))))?;
+                Some(WordAnchor { index: i, text: words[i].clone(), lost: false })
+            }
+            Value::String(w) => {
+                let key = narration::word_keys(w).join(" ");
+                let keys = narration::word_keys(&l.text);
+                let i = keys
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, k)| **k == key)
+                    .nth(occurrence - 1)
+                    .map(|(i, _)| i)
+                    .ok_or_else(|| bad(C, format!("the line doesn't say {w:?}")))?;
+                Some(WordAnchor { index: i, text: words[i].clone(), lost: false })
+            }
+            _ => return Err(bad(C, "word: an index, the word's text, or null")),
+        };
+        let mut pin = match (span, l.pin.clone()) {
+            (Some(p), _) => p,
+            (None, Some(p)) => p,
+            (None, None) if word.is_some() => return Err(bad(C, "give segment or scene: the line isn't pinned")),
+            (None, None) => return Ok(json!({"pin": null})),
+        };
+        if let Some(o) = span_occ {
+            pin.occurrence = o;
+        }
+        pin.word = word;
+        l.pin = Some(pin.clone());
+        l.at = None;
+        Ok(json!({"pin": {"label": pin.label, "occurrence": pin.occurrence, "word": pin.word.map(|w| json!({"index": w.index, "text": w.text}))}}))
+    })
+}
+
+fn respelling_json(e: &Respelling) -> Value {
+    json!({"written": e.written, "spoken": e.spoken, "ipa": e.ipa, "kind": if e.kind.is_empty() { "word" } else { e.kind.as_str() }, "case": e.case})
+}
+
+fn lexicon_add(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.lexicon.add";
+    let text = |k: &str, max: usize| {
+        p.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(|t| t.chars().take(max).collect::<String>())
+    };
+    let written = text("written", 200).ok_or_else(|| bad(C, "written: the word or phrase as written"))?;
+    let kind = text("kind", 10).unwrap_or_else(|| "word".into());
+    if !["word", "regex", "latex"].contains(&kind.as_str()) {
+        return Err(bad(C, "kind: word, regex or latex"));
+    }
+    let entry = Respelling {
+        written: written.clone(),
+        spoken: text("spoken", 400),
+        ipa: text("ipa", 400),
+        kind: if kind == "word" { String::new() } else { kind },
+        case: bool_or(p, "case", false),
+    };
+    if entry.spoken.is_none() && entry.ipa.is_none() {
+        return Err(bad(C, "give spoken (a respelling) or ipa (phonemes)"));
+    }
+    edit_narration(s, "Add Pronunciation", |n| {
+        n.lexicon.retain(|e| e.written != written);
+        n.lexicon.push(entry);
+        Ok(json!({"lexicon": n.lexicon.iter().map(respelling_json).collect::<Vec<_>>()}))
+    })
+}
+
+fn lexicon_remove(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.lexicon.remove";
+    let written = p.get("written").and_then(Value::as_str).ok_or_else(|| bad(C, "written"))?.to_string();
+    edit_narration(s, "Remove Pronunciation", |n| {
+        let before = n.lexicon.len();
+        n.lexicon.retain(|e| e.written != written);
+        if n.lexicon.len() == before {
+            return Err(bad(C, format!("no entry for {written:?}")));
+        }
+        Ok(json!({"lexicon": n.lexicon.iter().map(respelling_json).collect::<Vec<_>>()}))
+    })
+}
+
+fn lexicon_list(s: &mut Session, _p: &Value) -> Result<Value> {
+    let n = narration_of(&s.doc()?.doc);
+    Ok(json!({"lexicon": n.lexicon.iter().map(respelling_json).collect::<Vec<_>>()}))
+}
+
+fn music(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.music";
+    let lp = p.get("loop").and_then(Value::as_bool);
+    let cf = seconds(C, p, "crossfade", 10.0)?;
+    let fo = seconds(C, p, "fadeOut", 30.0)?;
+    edit_narration(s, "Music Bed", |n| {
+        if let Some(v) = lp {
+            n.music.r#loop = v;
+        }
+        if let Some(v) = cf {
+            n.music.crossfade = v;
+        }
+        if let Some(v) = fo {
+            n.music.fade_out = v;
+        }
+        Ok(json!({"music": serde_json::to_value(n.music).unwrap_or(Value::Null)}))
+    })
+}
+
+/// A number in `range` under `key` (none when absent).
+fn ranged(c: &str, p: &Value, key: &str, range: std::ops::RangeInclusive<f64>) -> Result<Option<f64>> {
+    match p.get(key).and_then(Value::as_f64) {
+        None => Ok(None),
+        Some(v) if range.contains(&v) => Ok(Some(v)),
+        Some(_) => Err(bad(c, format!("{key}: {} to {}", range.start(), range.end()))),
+    }
+}
+
+fn caption_style(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.caption.style";
+    let color = |k: &str| -> Result<Option<String>> {
+        match p.get(k).and_then(Value::as_str) {
+            None => Ok(None),
+            Some(c) if c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()) => Ok(Some(c.to_lowercase())),
+            Some(c) => Err(bad(C, format!("{k}: #rrggbb, not {c:?}"))),
+        }
+    };
+    let mode = p.get("mode").and_then(Value::as_str).map(|m| Mode::parse(m).ok_or_else(|| bad(C, "mode: popOn, rollUp or paintOn"))).transpose()?;
+    let placement = p
+        .get("placement")
+        .and_then(Value::as_str)
+        .map(|m| Placement::parse(m).ok_or_else(|| bad(C, "placement: lowerThird or subtitle")))
+        .transpose()?;
+    let highlight = match p.get("highlight").and_then(Value::as_str) {
+        None => None,
+        Some("word") => Some(Highlight::Word),
+        Some("none") => Some(Highlight::None),
+        Some(_) => return Err(bad(C, "highlight: none or word")),
+    };
+    let size = ranged(C, p, "size", 0.015..=0.12)?;
+    let position = ranged(C, p, "position", 0.05..=0.98)?;
+    let max_cps = ranged(C, p, "maxCps", 5.0..=40.0)?;
+    let (c1, c2, c3) = (color("color")?, color("plateColor")?, color("highlightColor")?);
+    let font = match p.get("font") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(f)) => Some(Some(f.chars().take(100).collect::<String>())),
+        Some(_) => return Err(bad(C, "font: a family name or null")),
+    };
+    let plate = p.get("plate").and_then(Value::as_bool);
+    edit_narration(s, "Caption Style", |n| {
+        let st = &mut n.captions.style;
+        if let Some(v) = mode {
+            st.mode = v;
+        }
+        if let Some(v) = placement {
+            st.placement = v;
+        }
+        if let Some(v) = highlight {
+            st.highlight = v;
+        }
+        if let Some(v) = size {
+            st.size = v;
+        }
+        if let Some(v) = position {
+            st.position = v;
+        }
+        if let Some(v) = max_cps {
+            st.max_cps = v;
+        }
+        if let Some(v) = plate {
+            st.plate = v;
+        }
+        if let Some(v) = font {
+            st.font = v;
+        }
+        if let Some(v) = c1 {
+            st.color = v;
+        }
+        if let Some(v) = c2 {
+            st.plate_color = v;
+        }
+        if let Some(v) = c3 {
+            st.highlight_color = v;
+        }
+        Ok(json!({"style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null)}))
+    })
+}
+
+/// The line a caption command names: (panel line id, script line's text; the app fills `scriptText` in).
+fn caption_source(c: &str, p: &Value) -> Result<(Option<u64>, Option<String>)> {
+    match (p.get("line").and_then(Value::as_u64), p.get("scriptText").and_then(Value::as_str)) {
+        (Some(id), _) => Ok((Some(id), None)),
+        (None, Some(t)) => Ok((None, Some(t.to_string()))),
+        _ => Err(bad(c, "line: a line's id, or script: a script line's number (the app fills in its text)")),
+    }
+}
+
+/// The line's cues now (output seconds; the app fills in `current` and the line's start `origin`).
+fn current_cues(c: &str, p: &Value) -> Result<(Vec<Cue>, f64)> {
+    let cues: Vec<Cue> = serde_json::from_value(p.get("current").cloned().unwrap_or(Value::Null))
+        .map_err(|_| bad(c, "current: the line's cues (the app fills them in)"))?;
+    let origin =
+        p.get("origin").and_then(Value::as_f64).filter(|o| o.is_finite()).ok_or_else(|| bad(c, "origin: the line's start (the app fills it in)"))?;
+    Ok((cues, origin))
+}
+
+/// Keep `cues` (output seconds) as the line's hand-edited captions, relative to its start.
+fn keep_cues(n: &mut Narration, line: Option<u64>, script: Option<String>, cues: &[Cue], origin: f64) -> Value {
+    let rel: Vec<Cue> = cues
+        .iter()
+        .map(|c| Cue {
+            start: c.start - origin,
+            end: c.end - origin,
+            text: c.text.clone(),
+            words: c.words.iter().map(|w| caps::Word { text: w.text.clone(), start: w.start - origin, end: w.end - origin }).collect(),
+        })
+        .collect();
+    n.captions.edited.retain(|e| !((line.is_some() && e.line == line) || (script.is_some() && e.script == script)));
+    n.captions.edited.push(Edited { line, script, cues: rel });
+    json!({"cues": cues.iter().map(|c| json!({"start": c.start, "end": c.end, "text": c.text})).collect::<Vec<_>>()})
+}
+
+fn cue_index(c: &str, p: &Value, n: usize) -> Result<usize> {
+    p.get("cue").and_then(Value::as_u64).map(|i| i as usize).filter(|i| *i < n).ok_or_else(|| bad(c, format!("cue: 0 to {}", n.saturating_sub(1))))
+}
+
+fn caption_edit(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.caption.edit";
+    let (line, script) = caption_source(C, p)?;
+    let (mut cues, origin) = current_cues(C, p)?;
+    let i = cue_index(C, p, cues.len())?;
+    let text = p.get("text").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(|t| t.chars().take(200).collect::<String>());
+    let (start, end) =
+        (p.get("start").and_then(Value::as_f64).filter(|x| x.is_finite()), p.get("end").and_then(Value::as_f64).filter(|x| x.is_finite()));
+    let lo = if i > 0 { cues[i - 1].end + caps::GAP } else { f64::NEG_INFINITY };
+    let hi = cues.get(i + 1).map_or(f64::INFINITY, |n| n.start - caps::GAP);
+    let c = &mut cues[i];
+    if let Some(t) = text {
+        if t.split_whitespace().count() != c.words.len() {
+            c.words.clear();
+        }
+        c.text = t;
+    }
+    if let Some(a) = start {
+        c.start = a.max(lo).min(c.end - 0.1);
+    }
+    if let Some(b) = end {
+        c.end = b.min(hi).max(c.start + 0.1);
+    }
+    edit_narration(s, "Edit Caption", |n| Ok(keep_cues(n, line, script, &cues, origin)))
+}
+
+fn caption_split(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.caption.split";
+    let (line, script) = caption_source(C, p)?;
+    let (mut cues, origin) = current_cues(C, p)?;
+    let i = cue_index(C, p, cues.len())?;
+    let at = p.get("at").and_then(Value::as_u64).map(|a| a as usize).ok_or_else(|| bad(C, "at: the 1-based word the second part starts with"))?;
+    let (a, b) = caps::split(&cues[i], at.saturating_sub(1), caps::MAX_LINE).ok_or_else(|| bad(C, "at: a word inside the cue, not its first"))?;
+    cues.splice(i..=i, [a, b]);
+    edit_narration(s, "Split Caption", |n| Ok(keep_cues(n, line, script, &cues, origin)))
+}
+
+fn caption_merge(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.caption.merge";
+    let (line, script) = caption_source(C, p)?;
+    let (mut cues, origin) = current_cues(C, p)?;
+    let i = cue_index(C, p, cues.len().saturating_sub(1))?;
+    let m = caps::merge(&cues[i], &cues[i + 1], caps::MAX_LINE);
+    cues.splice(i..=i + 1, [m]);
+    edit_narration(s, "Merge Captions", |n| Ok(keep_cues(n, line, script, &cues, origin)))
+}
+
+fn caption_reflow(s: &mut Session, p: &Value) -> Result<Value> {
+    let line = p.get("line").and_then(Value::as_u64);
+    let script = p.get("scriptText").and_then(Value::as_str).map(str::to_string);
+    edit_narration(s, "Re-flow Captions", |n| {
+        let before = n.captions.edited.len();
+        if line.is_none() && script.is_none() {
+            n.captions.edited.clear();
+        } else {
+            n.captions.edited.retain(|e| !((line.is_some() && e.line == line) || (script.is_some() && e.script == script)));
+        }
+        Ok(json!({"reflowed": before - n.captions.edited.len()}))
+    })
 }

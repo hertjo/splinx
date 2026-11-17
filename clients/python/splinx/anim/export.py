@@ -114,77 +114,131 @@ def _audio_clips(audio) -> list[dict]:
 CAPTION_LINE = 42
 
 
-def _cues(text: str, start: float, end: float) -> list[dict]:
-    """``text`` spoken from ``start`` to ``end`` as cues of at most two lines of :data:`CAPTION_LINE` characters,
-    each timed by its share of the characters.
+# captions: the shortest time a cue shows, and the gap kept before the next (seconds), as the app's
+CAPTION_MIN = 1.0
+CAPTION_GAP = 0.08
+# words a cue would rather start with than end on
+_STARTERS = {"and", "but", "or", "so", "because", "which", "that", "who", "when", "while", "where", "if", "then", "to",
+             "of", "in", "on", "at", "for", "with", "from", "by", "into", "as", "until", "than", "the", "a", "an"}
 
-    The words are shared out evenly: as few cues as fit, of about equal length, each cut into two lines of about
-    equal length, so a sentence never ends on a cue of one stray word."""
-    words = text.split()
+
+def _core(w: str) -> str:
+    return "".join(c for c in w if c.isalnum()).lower()
+
+
+def _break_cost(words: list, i: int) -> float:
+    """The cost of a break after word ``i``: none after a full stop, little after a comma, more before a
+    conjunction or preposition, a lot inside a phrase, most after a lone article or preposition."""
+    w = words[i]
+    if w[-1:] in ".?!":
+        return 0.0
+    if w[-1:] in ",;:—–":
+        return 0.5
+    if _core(w) in _STARTERS:
+        return 6.0
+    nxt = _core(words[i + 1]) if i + 1 < len(words) else ""
+    return 1.5 if nxt in _STARTERS else 4.0
+
+
+def _len(words: list) -> int:
+    return sum(len(w) for w in words) + max(0, len(words) - 1)
+
+
+def _two_lines(words: list, width: int = CAPTION_LINE):
+    """``words`` as one or two balanced lines of at most ``width`` characters, and the shape's cost (None: they
+    don't fit two lines)."""
     if not words:
+        return "", 0.0
+    n = _len(words)
+    if n <= width and (n <= width * 3 // 4 or len(words) < 4):
+        return " ".join(words), 0.0
+    best = (" ".join(words), 0.3) if n <= width else None
+    for k in range(1, len(words)):
+        a, b = _len(words[:k]), _len(words[k:])
+        if a > width or b > width:
+            continue
+        cost = (abs(a - b) / width + (0.2 if a > b + 6 else 0.0)) * 3.0 + _break_cost(words, k - 1) * 0.35
+        if best is None or cost < best[1]:
+            best = (" ".join(words[:k]) + "\n" + " ".join(words[k:]), cost)
+    return best
+
+
+def _cues(text: str, start: float, end: float, words: list | None = None) -> list[dict]:
+    """``text`` spoken from ``start`` to ``end`` as cues of one or two lines of at most :data:`CAPTION_LINE`
+    characters, cut at phrase breaks (the app's rule: a dynamic programme over the gaps between words, each cue
+    costing a constant plus its break's cost plus how unevenly its lines balance).
+
+    With ``words`` (the same words, ``[{"start", "end"}]``) a cue shows from its first word's start to its last
+    word's end; without, the cues share the time by their characters. A cue shows for at least
+    :data:`CAPTION_MIN` where the gap after it allows."""
+    ws = text.split()
+    n = len(ws)
+    if not n:
         return []
-    greedy = _lines(words, CAPTION_LINE)
-    chunks = ["\n".join(greedy[i:i + 2]) for i in range(0, len(greedy), 2)]
-    for k in range(math.ceil(len(greedy) / 2), len(greedy) + 1):
-        cues = [_two_lines(g) for g in _even_groups(words, k)]
-        if all(len(line) <= CAPTION_LINE for c in cues for line in c.split("\n")):
-            chunks = cues
-            break
-    total = sum(len(c) for c in chunks) or 1
+    timed = words if words and len(words) == n else None
+    best, frm, lines = [math.inf] * (n + 1), [0] * (n + 1), [None] * (n + 1)
+    best[0] = 0.0
+    for j in range(1, n + 1):
+        for i in range(j - 1, -1, -1):
+            if _len(ws[i:j]) > 2 * CAPTION_LINE + 1:
+                break
+            got = _two_lines(ws[i:j])
+            if got is None:
+                continue
+            brk = 0.0 if j == n else _break_cost(ws, j - 1)
+            brief = 1.5 if timed and timed[j - 1]["end"] - timed[i]["start"] < 0.7 else 0.0
+            c = best[i] + 2.0 + brk + got[1] + brief
+            if c < best[j]:
+                best[j], frm[j], lines[j] = c, i, got[0]
+        if not math.isfinite(best[j]):
+            best[j], frm[j], lines[j] = best[j - 1] + 10.0, j - 1, ws[j - 1]
+    cuts, j = [], n
+    while j > 0:
+        cuts.append((frm[j], j, lines[j]))
+        j = frm[j]
+    cuts.reverse()
+    total = sum(len(t.replace("\n", "")) for _, _, t in cuts) or 1
     out, t = [], start
-    for c in chunks:
-        d = (end - start) * len(c) / total
-        out.append({"start": t, "end": t + d, "text": c})
-        t += d
+    for i, j, txt in cuts:
+        if timed:
+            a, b = float(timed[i]["start"]), float(timed[j - 1]["end"])
+            cw = [{"text": ws[k], "start": float(timed[k]["start"]), "end": float(timed[k]["end"])} for k in range(i, j)]
+        else:
+            d = (end - start) * len(txt.replace("\n", "")) / total
+            a, b, t, cw = t, t + d, t + d, []
+        out.append({"start": a, "end": b, "text": txt, "words": cw})
+    for k, c in enumerate(out):
+        limit = out[k + 1]["start"] - CAPTION_GAP if k + 1 < len(out) else end + 1.0
+        if c["end"] - c["start"] < CAPTION_MIN:
+            c["end"] = min(c["start"] + CAPTION_MIN, max(limit, c["end"]))
+        if c["end"] > limit:
+            c["end"] = max(limit, c["start"] + 0.05)
     return out
 
 
-def _lines(words: list, width: int) -> list:
-    """The words set greedily into lines of at most ``width`` characters (a longer word has a line of its own)."""
-    lines, cur = [], ""
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > width:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = f"{cur} {w}" if cur else w
-    return lines + [cur] if cur else lines
-
-
-def _even_groups(words: list, k: int) -> list:
-    """The words in ``k`` runs of about equal length in characters, in order, none empty."""
-    k = max(1, min(k, len(words)))
-    total = sum(len(w) + 1 for w in words)
-    groups, cur, done = [], [], 0
-    for i, w in enumerate(words):
-        cur.append(w)
-        done += len(w) + 1
-        left_words, left_groups = len(words) - i - 1, k - len(groups) - 1
-        if left_groups and (done >= total * (len(groups) + 1) / k or left_words == left_groups):
-            groups.append(cur)
-            cur = []
-    return groups + [cur] if cur else groups
-
-
-def _two_lines(words: list) -> str:
-    """One cue's words on one line, or on two of about equal length when they don't fit on one."""
-    one = " ".join(words)
-    if len(one) <= CAPTION_LINE or len(words) < 2:
-        return one
-    cut = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
-    return " ".join(words[:cut]) + "\n" + " ".join(words[cut:])
-
-
-def _captions_text(cues: list[dict], fmt: str) -> str:
-    """Cues as SubRip (``srt``) or WebVTT (``vtt``)."""
+def _captions_text(cues: list[dict], fmt: str, words: bool = False) -> str:
+    """Cues as SubRip (``srt``) or WebVTT (``vtt``); with ``words``, WebVTT carries each word's start as an inline
+    cue timestamp (``<00:00:01.250>``), for players that highlight or reveal words as they are spoken."""
     def stamp(sec):
         ms = max(0, round(sec * 1000))
         h, ms = divmod(ms, 3_600_000)
         m, ms = divmod(ms, 60_000)
         s_, ms = divmod(ms, 1000)
         return f"{h:02d}:{m:02d}:{s_:02d}{',' if fmt == 'srt' else '.'}{ms:03d}"
-    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" if fmt == "srt"
-              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" for i, c in enumerate(cues, 1)]
+    def body(c):
+        ws = c.get("words") or []
+        if not (words and fmt == "vtt" and len(ws) == len(c["text"].split())):
+            return c["text"]
+        k, lines = 0, []
+        for line in c["text"].split("\n"):
+            parts = []
+            for w in line.split():
+                parts.append((f"<{stamp(ws[k]['start'])}>" if k else "") + w)
+                k += 1
+            lines.append(" ".join(parts))
+        return "\n".join(lines)
+    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{body(c)}\n" if fmt == "srt"
+              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{body(c)}\n" for i, c in enumerate(cues, 1)]
     return ("WEBVTT\n\n" if fmt == "vtt" else "") + "\n".join(blocks)
 
 
@@ -220,6 +274,147 @@ def _draw_caption(text: str, W: float, H: float, style: dict):
         draw.rect(x, y, w, h, radius=0.25 * size, fill=style["plate"], stroke=None, opacity=55)
     for i, line in enumerate(lines):  # each line centred
         plaintext.text(line, W / 2, y + pad * 0.8 + 0.95 * size + i * lead, size, style["color"], anchor="center")
+
+
+# roll-up: lines in view, and the seconds the newest takes to slide up (as the app's canvas preview)
+ROLL_LINES = 2
+ROLL_SLIDE = 0.18
+
+
+# the shortest music clip looped as a bed (seconds), as the app's tracks
+BED_MIN = 8.0
+
+
+def _bed(clips: list[dict], music: dict, seconds: float, anim_end: float) -> list[dict]:
+    """The music bed through the holds, as the app plays it: the last music clip (at least :data:`BED_MIN` long,
+    lasting to within a second of the animation's end) looped with an equal-power crossfade while the video
+    (``seconds``, holds included; ``anim_end``: the animation's end without them) runs past it; a bed still playing at the end fades out over ``fadeOut`` and stops."""
+    out = [dict(c) for c in clips]
+    beds = [c for c in out if c.get("kind") == "music"]
+    if beds and music.get("loop"):
+        c = max(beds, key=lambda b: b["end"])
+        length = c["end"] - c["start"]
+        cf = max(0.0, min(music.get("crossfade", 2.0), length / 3))
+        if c["end"] < seconds - 0.05 and length >= BED_MIN and length - cf > 0.5 and c["end"] >= anim_end - 1.0:
+            c["fade_out"] = cf
+            start, n = c["end"] - cf, 0
+            while start < seconds and n < 200:
+                out.append({**c, "start": start, "end": start + length, "fade_in": cf, "fade_out": cf})
+                start += length - cf
+                n += 1
+            out[-1]["fade_out"] = 0.0
+    for c in out:
+        if c.get("kind") == "music" and c["end"] > seconds + 1e-6 and c["start"] < seconds:
+            c["end"], c["cut"] = seconds, True
+            c["fade_out"] = max(0.0, min(music.get("fadeOut", 3.0), seconds - c["start"]))
+    return sorted((c for c in out if c["start"] < seconds), key=lambda c: c["start"])
+
+
+def _cue_lines(c: dict) -> list[list[tuple[str, float]]]:
+    """A cue's lines as ``[(word, start)]``: the cue's word timing, else its time shared by the words' characters."""
+    words = c.get("words") or []
+    n = len(c["text"].split())
+    total = sum(len(w) + 1 for w in c["text"].split()) or 1
+    out, k, acc = [], 0, 0
+    for line in c["text"].split("\n"):
+        row = []
+        for w in line.split():
+            if len(words) == n:
+                a = float(words[k]["start"])
+            else:
+                a = c["start"] + (c["end"] - c["start"]) * acc / total
+                acc += len(w) + 1
+            row.append((w, a))
+            k += 1
+        out.append(row)
+    return out
+
+
+def _caption_shown(cues: list[dict], sec: float, style: dict):
+    """What the app's caption style shows at ``sec``: lines of ``(word, colour or None)`` (None: its room kept, not
+    drawn) and how far the block has slid (roll-up). Pop-on shows the cue whole (with ``highlight == "word"``: the
+    word being spoken in the highlight colour, those to come dimmed); paint-on its words as they are spoken; roll-up
+    the last lines begun, words appearing as spoken."""
+    text, hi, dim = style["color"], style["highlightColor"], style["dimColor"]
+    mode = style.get("mode", "popOn")
+    if mode in ("popOn", "paintOn"):
+        cue = next((c for c in cues if c["start"] <= sec < c["end"]), None)
+        if cue is None:
+            return [], 0.0
+        lines = _cue_lines(cue)
+        flat = [a for row in lines for _, a in row]
+        cur = max((i for i, a in enumerate(flat) if a <= sec), default=None)
+        out, k = [], 0
+        for row in lines:
+            r = []
+            for w, a in row:
+                if mode == "paintOn":
+                    col = text if a <= sec else None
+                elif style.get("highlight") == "word":
+                    col = hi if k == cur else (text if cur is not None and k < cur else dim)
+                else:
+                    col = text
+                r.append((w, col))
+                k += 1
+            out.append(r)
+        return out, 0.0
+    begun, last_end = [], float("-inf")
+    for c in (c for c in cues if c["start"] <= sec):
+        if c["start"] > last_end + 1.0:
+            begun = []
+        last_end = max(last_end, c["end"])
+        begun += [(row[0][1], row) for row in _cue_lines(c) if row and row[0][1] <= sec]
+    if not begun or sec > last_end + 1.0:
+        return [], 0.0
+    slide = min(1.0, max(0.0, (sec - begun[-1][0]) / ROLL_SLIDE))
+    lines = [[(w, text if a <= sec else None) for w, a in row] for _, row in begun[-ROLL_LINES:]]
+    return lines, (1.0 - slide if len(begun) > 1 else 0.0)
+
+
+def _draw_styled_caption(cues: list[dict], sec: float, W: float, H: float, style: dict):
+    """The captions at ``sec`` burned in with the app's caption style (``narration.caption.style``): its display
+    mode, placement (lower third: left-aligned; subtitle: centred), word highlight, font, size (share of the
+    height), plate and position (share of the height, the block's middle)."""
+    from .. import plaintext
+    lines, slide = _caption_shown(cues, sec, style)
+    if not lines:
+        return
+    size = max(6.0, float(style.get("size", 0.042)) * H)
+    font = style.get("font") or None
+    lead = 1.25 * size
+    space = plaintext.textw(" ", size, font=font) if font else plaintext.textw(" ", size)
+    tw = (lambda w: plaintext.textw(w, size, font=font)) if font else (lambda w: plaintext.textw(w, size))
+    widths = [[tw(w) for w, _ in row] for row in lines]
+    row_w = [sum(ws) + space * max(0, len(ws) - 1) for ws in widths]
+    block_w, block_h = max(row_w), lead * (len(lines) - 1) + 1.15 * size
+    pad_x, pad_y = 0.55 * size, 0.32 * size
+    cy = float(style.get("position", 0.86)) * H
+    top = min(max(cy - block_h / 2, pad_y), max(H - block_h - pad_y, 0))
+    lower = style.get("placement") == "lowerThird"
+    left = 0.06 * W if lower else (W - block_w) / 2
+    if style.get("plate", True):
+        draw.rect(left - pad_x, top - pad_y, block_w + 2 * pad_x, block_h + 2 * pad_y, radius=0.3 * size,
+                  fill=style.get("plateColor", "#0e1230"), stroke=None, opacity=78)
+    for i, row in enumerate(lines):
+        y = top + i * lead + slide * lead + 0.92 * size
+        x = left if lower else (W - row_w[i]) / 2
+        for (w, col), ww in zip(row, widths[i]):
+            if col is not None:
+                if font:
+                    plaintext.text(w, x, y, size, col, font=font)
+                else:
+                    plaintext.text(w, x, y, size, col)
+            x += ww + space
+
+
+def _dim(hex_color: str, k: float = 0.55) -> str:
+    """``hex_color`` towards black (the words of a word-highlighted cue still to come)."""
+    h = hex_color.lstrip("#")
+    try:
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return hex_color
+    return "#%02x%02x%02x" % (round(r * k), round(g * k), round(b * k))
 
 
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
@@ -434,6 +629,10 @@ class Anim:
         self._narration: list[dict] = []  # lines from the app's Narration panel (see narrate)
         self._tracks: dict = {}  # the app's track levels: {"narration"|"sound"|"music": {"db", "mute"}}
         self._burn = _caption_style(captions)
+        self._cues: list[dict] | None = None  # the app's captions as its timeline shows them (see narrate)
+        self._styled: dict | None = None  # the app's caption style, when they are burned in that way
+        self._music: dict | None = None  # the app's music bed: {"loop", "crossfade", "fadeOut"}
+        self._held = 0.0  # seconds of the app's holds (the animation's own end is that much before the video's)
         self._previewed = False
         if not (0.0 <= float(motion_blur) <= 1.0):
             raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
@@ -470,7 +669,11 @@ class Anim:
         The clips are its lines' sounds at their places (output seconds), ``tempo`` a line sped up to fit its segment
         (pitch kept); the holds hold segments' last frames longer so the animation waits for the narration (see
         :meth:`~splinx.transitions.Sequence.set_holds`); the tracks' levels and mutes apply to every sound of their
-        kind. The app's exports call this with the panel's narration, so a video carries it and its captions."""
+        kind. ``music``: ``{"loop", "crossfade", "fadeOut"}`` loops the bed through the holds with an equal-power
+        crossfade (or not) and fades it out at the end. ``captions``: ``{"cues": [{"start", "end", "text", "words"}],
+        "style": {...}, "mode": "track"|"burn"|"none"}`` the captions as the app's timeline shows them, as a subtitle
+        track, burned in with the caption style (pop-on, roll-up or paint-on; word highlight), or left out. The app's
+        exports call this with the panel's narration, so a video carries it and its captions."""
         if not isinstance(narration, dict):
             raise SplinxError(f"narration must be an object, not {type(narration).__name__}")
         clips = []
@@ -487,8 +690,29 @@ class Anim:
         self._narration = clips
         if narration.get("holds") and isinstance(self.scene, transitions.Sequence):
             self.scene.set_holds(narration["holds"])
+            self._held = sum(max(0.0, float(h.get("seconds", 0.0))) for h in narration["holds"] if isinstance(h, dict))
         tracks = narration.get("tracks") or {}
         self._tracks = {k: tracks[k] for k in ("narration", "sound", "music") if isinstance(tracks.get(k), dict)}
+        music = narration.get("music")
+        if isinstance(music, dict):
+            self._music = {"loop": bool(music.get("loop", True)), "crossfade": max(0.0, float(music.get("crossfade", 2.0))),
+                           "fadeOut": max(0.0, float(music.get("fadeOut", 3.0)))}
+        caps = narration.get("captions")
+        if isinstance(caps, dict):
+            cues = [{"start": float(c["start"]), "end": float(c["end"]), "text": str(c["text"]), "words": c.get("words") or []}
+                    for c in caps.get("cues") or [] if isinstance(c, dict) and "start" in c and "end" in c and "text" in c]
+            self._cues = cues
+            how = caps.get("mode", "track")
+            if how == "burn":
+                st = dict(caps.get("style") or {})
+                st.setdefault("color", "#f4f5fb")
+                st.setdefault("highlightColor", "#7c8cff")
+                st["dimColor"] = _dim(st["color"])
+                self._styled = st
+                self._burn = self._burn or {"size": None, "color": st["color"], "plate": None, "margin": None}
+            elif how == "none":
+                self._cues = []
+                self._burn = None
         return self
 
     def _track_gain(self, kind: str) -> float:
@@ -510,15 +734,25 @@ class Anim:
         root, ext = os.path.splitext(video)
         mixed = f"{root}.mixing{ext}"
         cmd, parts, labels = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], [], ""
+        clips = _bed(clips, self._music, seconds, seconds - self._held) if self._music else clips
         for i, c in enumerate(clips, 1):
             if c["offset"] > 0:
                 cmd += ["-ss", f"{c['offset']:.6f}"]
             cmd += ["-i", c["path"]]
             k = c.get("tempo", 1.0)
             gain = c["volume"] * self._track_gain(c.get("kind", "sound"))
+            # the bed's fades (equal-power: qsin), cut where it ends
+            fades = ""
+            length = c.get("end", seconds) - c["start"]
+            if c.get("fade_in"):
+                fades += f",afade=t=in:st=0:d={c['fade_in']:.4f}:curve=qsin"
+            if c.get("fade_out"):
+                fades += f",afade=t=out:st={max(0.0, length - c['fade_out']):.4f}:d={c['fade_out']:.4f}:curve=qsin"
+            if c.get("fade_in") or c.get("fade_out") or c.get("cut"):
+                fades += f",atrim=0:{length:.6f}"
             # the delay goes before the tempo, stretched by it (ffmpeg loses a delay that follows atempo)
             delay = f"adelay={round(c['start'] * 1000 * k)}:all=1" + (f",atempo={k:g}" if abs(k - 1.0) > 1e-9 else "")
-            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,{delay},volume={gain:g}[a{i}]")
+            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo{fades},{delay},volume={gain:g}[a{i}]")
             labels += f"[a{i}]"
         mix = f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0" if len(clips) > 1 else "anull"
         parts.append(f"{labels}{mix},apad,atrim=0:{seconds:.6f}[out]")
@@ -533,28 +767,40 @@ class Anim:
 
     @property
     def captions(self) -> list[dict]:
-        """The timed text of what the voiceovers say, as cues ``[{"start", "end", "text"}]`` in seconds.
+        """The timed text of what the voiceovers say, as cues ``[{"start", "end", "text", "words"}]`` in seconds
+        (``words``: ``[{"text", "start", "end"}]`` when the voice's word timing is known).
 
-        Each long line is cut into cues of at most two lines of about 42 characters, timed by their share of the line's length."""
+        Each line is cut at phrase breaks into cues of one or two lines of at most 42 characters, timed by the voice's
+        word timing (or, without it, by their share of the line's length).
+        An export from the app carries the captions as its timeline shows them (flowed from the word timing at phrase
+        breaks, hand edits included): those are used as they are, each with its ``words``' timestamps."""
+        if self._cues is not None:
+            return [dict(c) for c in self._cues]
+        from . import speech
         cues = []
         for c in self.sounds:
             if c.get("text"):
-                cues += _cues(c["text"], c["start"], c["end"])
+                # the voice's word timing (exact for the neural voice), in the export's seconds
+                k = c.get("tempo", 1.0) or 1.0
+                ws = [{"start": c["start"] + (w["start"] - c.get("offset", 0.0)) / k,
+                       "end": c["start"] + (w["end"] - c.get("offset", 0.0)) / k} for w in speech.words(c["path"])]
+                cues += _cues(c["text"], c["start"], c["end"], ws)
         return cues
 
     def srt(self, path: str | None = None) -> str:
         """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default) and return the path."""
         return self._write_captions(path, "srt")
 
-    def vtt(self, path: str | None = None) -> str:
-        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default) and return the path."""
-        return self._write_captions(path, "vtt")
+    def vtt(self, path: str | None = None, words: bool = False) -> str:
+        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default) and return the path; ``words``: each
+        word's start as an inline cue timestamp (word-level timing)."""
+        return self._write_captions(path, "vtt", words)
 
-    def _write_captions(self, path, fmt):
+    def _write_captions(self, path, fmt, words=False):
         path = path or os.path.join(self._folder(), f"{self.name}.{fmt}")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(_captions_text(self.captions, fmt))
+            f.write(_captions_text(self.captions, fmt, words))
         return path
 
     def draw_frame(self, t: float, caption_t: float | None = None):
@@ -564,7 +810,10 @@ class Anim:
         ``caption_t``: a motion-blurred frame keeps its frame's caption in every moment it averages, so a caption
         never smears into the next)."""
         self.scene(t)
-        if self._burn is not None:
+        if self._styled is not None:
+            sec = (t if caption_t is None else caption_t) * self.duration
+            _draw_styled_caption(self._cues or [], sec, self.W, self.H, self._styled)
+        elif self._burn is not None:
             sec = (t if caption_t is None else caption_t) * self.duration
             for c in self.captions:
                 if c["start"] <= sec < c["end"]:
@@ -688,7 +937,9 @@ class Anim:
             params["segments"] = self.scene.segments
         try:
             # its narration, sounds and music, for the app to play with the frames and show as tracks
-            params["sounds"] = [{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")}
+            from . import speech
+            params["sounds"] = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
+                                 "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
                                 for c in self.sounds]
         except (RuntimeError, ValueError, OSError):
             pass  # no ffprobe to measure them: the timeline plays silent

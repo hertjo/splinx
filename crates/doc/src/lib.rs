@@ -11,6 +11,7 @@ pub mod assets;
 pub mod autolayout;
 pub mod bib;
 pub mod blend;
+pub mod captions;
 pub mod clipnest;
 pub mod connector;
 pub mod equation;

@@ -8,6 +8,7 @@ import pytest
 
 from splinx import Session
 from splinx import draw as sx
+from splinx.anim.export import CAPTION_GAP
 
 pytestmark = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg")
 
@@ -112,7 +113,9 @@ def test_voiceover_text_becomes_timed_caption_cues(engine):
     assert len(cues) == 3 and cues[-1]["text"] == "Short."
     assert all(len(line) <= 42 for q in cues for line in q["text"].split("\n"))
     assert all(len(q["text"].split("\n")) <= 2 for q in cues)
-    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0) and cues[1]["start"] == cues[0]["end"]
+    # back to back but for the gap that lets a player show the change
+    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0)
+    assert cues[1]["start"] - cues[0]["end"] == pytest.approx(CAPTION_GAP)
     assert " ".join(" ".join(q["text"].split("\n")) for q in cues[:2]) == LINE, "every word, in order"
     srt = open(a.srt()).read()
     assert srt.startswith("1\n00:00:00,000 --> ") and "\n3\n00:00:06,000 --> 00:00:07,000\nShort.\n" in srt, srt
@@ -224,16 +227,17 @@ def test_the_neural_voice_speaks_a_line_at_its_rate(engine, monkeypatch):
 
 def test_caption_cues_share_the_words_evenly():
     from splinx.anim.export import _cues
-    # 85 characters: greedily that is two full lines and "is." alone on a third cue
+    # 85 characters: greedily that is two full lines and "is." alone on a third cue; cut at phrases, the second cue
+    # starts after the comma
     line = "Each one has the same small chance of decaying in every second, however old it is."
     cues = _cues(line, 0.0, 4.0)
     assert len(cues) == 2, cues
-    words = [len(q["text"].split()) for q in cues]
-    assert min(words) >= 6, "no cue of a stray word or two"
+    assert cues[0]["text"].replace("\n", " ").endswith("second,") and cues[1]["text"] == "however old it is."
     assert all(len(l) <= 42 for q in cues for l in q["text"].split("\n"))
     assert " ".join(q["text"].replace("\n", " ") for q in cues) == line
-    assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(4.0)
-    assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short."}]
+    # the short last cue shows for at least a second (past the line's end, into the quiet after it)
+    assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(cues[-1]["start"] + 1.0)
+    assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short.", "words": []}]
 
 
 def test_a_motion_blurred_frame_keeps_its_own_caption(engine, monkeypatch):

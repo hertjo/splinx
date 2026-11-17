@@ -73,6 +73,11 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         Some(p) => cmd.env("SPLINX_PARAMS", p),
         None => cmd.env_remove("SPLINX_PARAMS"),
     };
+    // The pronunciations of the Narration panel (the document's and the global ones), for sx.voiceover.
+    match &job.lexicon {
+        Some(l) => cmd.env("SPLINX_LEXICON", l),
+        None => cmd.env_remove("SPLINX_LEXICON"),
+    };
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
@@ -143,9 +148,9 @@ fn kill_tree(c: &mut Child) {
         // kill(1) with a negative pid signals the process group the script leads (no unsafe libc call); by its full
         // path, so an app started with a short PATH still reaches the script under uv (killing uv alone orphans it)
         let group = format!("-{}", c.id());
-        let killed = ["/bin/kill", "kill"].into_iter().any(|k| {
-            Command::new(k).args(["-KILL", "--", &group]).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
-        });
+        let killed = ["/bin/kill", "kill"]
+            .into_iter()
+            .any(|k| Command::new(k).args(["-KILL", "--", &group]).stderr(Stdio::null()).status().is_ok_and(|s| s.success()));
         if !killed {
             eprintln!("splinx: couldn't end the script's process group {group}");
         }
@@ -320,6 +325,7 @@ mod tests {
             params: None,
             export: None,
             quick: None,
+            lexicon: None,
         }
     }
 

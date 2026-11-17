@@ -3,16 +3,22 @@
 //!
 //! Each clip is a rounded block in its track's colour with its waveform drawn from the peaks pyramid
 //! ([`splinx_audio::peaks`]) one physical pixel column at a time: the peak envelope mirrored about the lane's middle
-//! and the RMS inside it, on a decibel scale so quiet speech still reads. Pinned lines show a connector to their
+//! and the RMS inside it, each as high as $(|a| / P)^{0.6}$ of the lane with $P$ the clip's own peak
+//! ([`wave_height`]), so syllables, stresses and pauses show. Pinned lines show a connector to their
 //! segment; a line longer than its segment shows the overflow hatched with a marker that offers "Extend segment" or
 //! "Speed up line".
 //!
 //! Click or drag the ruler to move the playhead (a short snippet plays while dragging); Shift-drag it to set a loop
 //! range, double-click it to clear the range. Drag a line of the Narration panel to retime it (Alt: slip it within
 //! its segment); a pinned line drags its segment along. Cmd/Ctrl + scroll zooms around the pointer, scrolling pans.
+//!
+//! Zoomed in, a spoken clip shows its words as faint ticks (and, with room, their labels) where each is said; the
+//! word being spoken is lit while playing, and a line anchored on a word marks it. The Captions lane shows each cue
+//! with its reading speed (amber when over the limit) and a mark when edited by hand: drag a cue's edges to retime
+//! it, double-click to edit its text, right-click to split it at a word, merge it with the next or re-flow the line.
 
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use serde_json::json;
+use serde_json::{Value, json};
 use splinx_audio::mix::Track;
 use splinx_doc::narration::PinKind;
 
@@ -32,7 +38,9 @@ const BAR_H: f32 = 38.0;
 const RULER_H: f32 = 26.0;
 const SPANS_H: f32 = 40.0;
 /// Narration, sound, music, captions.
-const LANE_H: [f32; 4] = [68.0, 46.0, 46.0, 30.0];
+const LANE_H: [f32; 4] = [68.0, 46.0, 46.0, 36.0];
+/// Edge handles of a cue (points).
+const EDGE: f32 = 5.0;
 const FOLDED_H: f32 = 20.0;
 /// Snapping reach (points).
 const SNAP: f32 = 8.0;
@@ -46,6 +54,8 @@ pub enum Drag {
     Scrub,
     /// A loop range from `from`.
     Loop { from: f64 },
+    /// A caption cue's edge: the line's cue `index`, its start (or `end`), now at `t`.
+    CueEdge { source: Source, index: usize, end: bool, t: f64 },
 }
 
 /// A track's colour.
@@ -84,7 +94,17 @@ fn ruler_step(zoom: f64) -> (f64, f64) {
     (major, minor)
 }
 
-/// The decibel scale waveforms are drawn on: 0 at −54 dB, 1 at full scale.
+/// A waveform's height for amplitude `a` of a clip whose peak is `peak`: $h = (|a| / P)^{0.6}$ (0 … 1). Relative
+/// to the clip's own peak, so a quiet take fills its lane too; the power below 1 lifts quiet parts without the
+/// flattening of a decibel scale, so syllables, stresses and pauses keep their shapes.
+pub fn wave_height(a: f32, peak: f32) -> f32 {
+    if peak <= 0.0 || !a.is_finite() {
+        return 0.0;
+    }
+    (a.abs() / peak).clamp(0.0, 1.0).powf(0.6)
+}
+
+/// The decibel scale the level meter reads on: 0 at −54 dB, 1 at full scale.
 fn level(a: f32) -> f32 {
     ((splinx_audio::db(a) + 54.0) / 54.0).clamp(0.0, 1.0)
 }
@@ -1022,6 +1042,16 @@ fn draw_clip(app: &mut SplinxApp, ui: &mut Ui, clip: &Rect, r: Rect, c: &Clip, t
     } else {
         p.line_segment([pos2(r.left() + 4.0, wave.center().y), pos2(r.right() - 4.0, wave.center().y)], Stroke::new(1.0, tint.gamma_multiply(0.35)));
     }
+    words_layer(app, ui, &p, r, wave, c, tint, t);
+    // the bed's fades: a ramp over the fade in and the fade out
+    let z = app.narration.view.zoom as f32;
+    let ramp = Stroke::new(1.2, tint.gamma_multiply(0.9));
+    if c.fade_in > 0.0 {
+        p.line_segment([r.left_bottom(), pos2(r.left() + c.fade_in as f32 * z, r.top())], ramp);
+    }
+    if c.fade_out > 0.0 {
+        p.line_segment([pos2(r.right() - c.fade_out as f32 * z, r.top()), r.right_bottom()], ramp);
+    }
     if label_h > 0.0 && r.width() > 34.0 {
         let mut x = r.left() + 6.0;
         let cy = r.top() + 9.0;
@@ -1038,10 +1068,98 @@ fn draw_clip(app: &mut SplinxApp, ui: &mut Ui, clip: &Rect, r: Rect, c: &Clip, t
             crate::icons::paint(&icons, "pin", Rect::from_center_size(pos2(x + 4.0, cy), vec2(10.0, 10.0)), tint);
             x += 12.0;
         }
-        let text = c.label.replace('\n', " ");
+        // anchored on a word: "on lambda" (struck through in red when the word was edited away)
+        if let Some((i, lost)) = c.anchor
+            && let Some(w) = c.text.as_deref().and_then(|tx| tx.split_whitespace().nth(i))
+        {
+            let word = w.trim_matches(|ch: char| !ch.is_alphanumeric());
+            let chip = format!("{} {word}", tl!("on"));
+            let color = if lost { t.error } else { t.accent };
+            let g = lp.layout_no_wrap(chip, theme::semibold(10.0), color);
+            let cr = Rect::from_min_size(pos2(x, cy - 7.0), vec2(g.size().x + 10.0, 14.0));
+            lp.rect_filled(cr, CornerRadius::same(7), color.gamma_multiply(0.16));
+            lp.galley(pos2(cr.left() + 5.0, cy - g.size().y / 2.0), g, color);
+            if lost {
+                lp.line_segment([pos2(cr.left() + 4.0, cy), pos2(cr.right() - 4.0, cy)], Stroke::new(1.0, color));
+            }
+            x = cr.right() + 5.0;
+        }
+        let text = if c.looped { format!("{} · {}", tl!("looped"), c.label) } else { c.label.replace('\n', " ") };
         let color = if selected { t.text_strong } else { t.text };
         let galley = lp.layout_no_wrap(text, FontId::proportional(11.0), color);
         lp.galley(pos2(x, cy - galley.size().y / 2.0), galley, color);
+    }
+}
+
+/// Below this many points a second words are not drawn (they would be a blur).
+const WORD_TICKS_ZOOM: f64 = 45.0;
+
+/// A spoken clip's words: a faint tick where each starts and, with room, its label; the word being spoken lit while
+/// playing; the anchor word marked. Only the words in view are drawn.
+#[allow(clippy::too_many_arguments)]
+fn words_layer(app: &SplinxApp, ui: &Ui, p: &egui::Painter, r: Rect, wave: Rect, c: &Clip, tint: Color32, t: &Tokens) {
+    let zoom = app.narration.view.zoom;
+    let Some(words) = c.words.as_ref().filter(|w| c.text.as_deref().is_some_and(|tx| w.fits(tx))) else { return };
+    let x_at = |file_t: f64| r.left() + ((c.out(file_t) - c.start) * zoom) as f32;
+    let playing = app.narration.audio.driving;
+    let now = if playing { super::playhead(app) } else { f64::NAN };
+    let current = if playing { c.word_at(now) } else { None };
+    if zoom < WORD_TICKS_ZOOM && current.is_none() && c.anchor.is_none() {
+        return;
+    }
+    let view = p.clip_rect();
+    // the words in view: binary search from the left edge
+    let left_t = c.offset + f64::from(view.left() - r.left()) / zoom * c.tempo;
+    let first = words.list.partition_point(|w| w.end < left_t);
+    let font = FontId::proportional(9.5);
+    let show = zoom >= WORD_TICKS_ZOOM;
+    let mut last_label = f32::NEG_INFINITY;
+    for (i, w) in words.list.iter().enumerate().skip(first) {
+        let (a, b) = (x_at(w.start), x_at(w.end));
+        if a > view.right() {
+            break;
+        }
+        let lit = current == Some(i);
+        let anchored = c.anchor.is_some_and(|(k, _)| k == i);
+        if lit {
+            let hr = Rect::from_min_max(pos2(a, wave.top()), pos2(b.max(a + 2.0), wave.bottom()));
+            p.rect_filled(hr, CornerRadius::same(3), t.accent.gamma_multiply(if t.dark { 0.32 } else { 0.22 }));
+        }
+        if show || anchored {
+            let color = if anchored { t.accent } else { tint.gamma_multiply(if t.dark { 0.45 } else { 0.38 }) };
+            p.line_segment([pos2(a, wave.top()), pos2(a, wave.bottom())], Stroke::new(if anchored { 1.5 } else { 1.0 }, color));
+            if anchored {
+                let d = pos2(a, wave.top());
+                p.add(Shape::convex_polygon(
+                    vec![d + vec2(0.0, -3.5), d + vec2(3.5, 0.0), d + vec2(0.0, 3.5), d + vec2(-3.5, 0.0)],
+                    t.accent,
+                    Stroke::NONE,
+                ));
+            }
+        }
+        if (show || lit) && a > last_label {
+            let next = words.list.get(i + 1).map_or(f32::INFINITY, |n| x_at(n.start));
+            let color = if lit {
+                t.text_strong
+            } else if anchored {
+                t.accent
+            } else {
+                t.text_dim
+            };
+            let g = p.layout_no_wrap(w.text.clone(), if lit { theme::semibold(9.5) } else { font.clone() }, color);
+            if a + 3.0 + g.size().x <= next - 2.0 || lit {
+                let y = wave.bottom() - g.size().y - 1.0;
+                if lit {
+                    let bg = Rect::from_min_size(pos2(a + 1.0, y - 1.0), g.size() + vec2(4.0, 2.0));
+                    p.rect_filled(bg, CornerRadius::same(3), t.panel.gamma_multiply(0.9));
+                }
+                last_label = a + 3.0 + g.size().x;
+                p.galley(pos2(a + 3.0, y), g, color);
+            }
+        }
+    }
+    if current.is_some() {
+        ui.ctx().request_repaint();
     }
 }
 
@@ -1054,7 +1172,7 @@ fn dashed_rect(p: &egui::Painter, r: Rect, stroke: Stroke) {
 }
 
 /// The waveform of `c` in `wave`, one physical pixel column at a time: the peak envelope mirrored about the middle
-/// (lighter) and the RMS inside it (stronger), on a decibel scale.
+/// (lighter) and the RMS inside it (stronger), heights by [`wave_height`] against the clip's peak.
 #[allow(clippy::too_many_arguments)]
 fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Clip, l: &super::audio::Loaded, tint: Color32, zoom: f64, t: &Tokens) {
     let ppp = ui.ctx().pixels_per_point();
@@ -1074,6 +1192,8 @@ fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Cl
     let half = wave.height() * 0.44;
     let (outer, inner) =
         if t.dark { (tint.gamma_multiply(0.34), tint.gamma_multiply(0.78)) } else { (tint.gamma_multiply(0.3), tint.gamma_multiply(0.78)) };
+    // heights relative to the clip's own peak (the pyramid's top bucket)
+    let top = l.peaks.peak();
     let mut mesh = egui::Mesh::default();
     let mut buckets = Vec::with_capacity(n);
     let start = offset + f64::from(x0 - r.left()) / zoom * rate;
@@ -1083,8 +1203,8 @@ fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Cl
             continue;
         }
         let x = x0 + k as f32 * col;
-        let ph = (level(b.peak()) * half).max(0.5 / ppp);
-        let rh = level(b.rms()) * half;
+        let ph = (wave_height(b.peak(), top) * half).max(0.5 / ppp);
+        let rh = wave_height(b.rms(), top) * half;
         mesh.add_colored_rect(Rect::from_min_max(pos2(x, mid - ph), pos2(x + col, mid + ph)), outer);
         if rh > 0.0 {
             mesh.add_colored_rect(Rect::from_min_max(pos2(x, mid - rh), pos2(x + col, mid + rh)), inner);
@@ -1093,27 +1213,48 @@ fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Cl
     p.add(Shape::mesh(mesh));
 }
 
-/// The captions lane: each cue a calm block with its text.
+/// The captions lane: each cue a calm block with its text, its reading speed checked (amber when too fast), a mark
+/// when edited by hand; its edges drag, a double-click edits its text, its menu splits, merges and re-flows.
 fn captions_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tokens) {
     if r.height() <= 0.0 {
         return;
     }
     let v = app.narration.view.clone();
     let x_of = |s: f64| r.left() + ((s - v.scroll) * v.zoom) as f32;
+    let t_of = |x: f32| v.scroll + f64::from(x - r.left()) / v.zoom;
     let clip = r.intersect(ui.clip_rect());
     let p = ui.painter().with_clip_rect(clip);
     let folded = v.collapsed[3];
-    for (k, (q, src)) in asm.cues.iter().enumerate() {
-        let (a, b) = (x_of(q.start), x_of(q.end));
+    let max_cps = asm.narration.captions.style.max_cps;
+    let playing_at = if app.narration.audio.driving { Some(super::playhead(app)) } else { None };
+    let mut act: Option<(&'static str, Source, usize, Value)> = None;
+    for (k, q) in asm.cues.iter().enumerate() {
+        // a dragged edge shows where it would land
+        let (mut qa, mut qb) = (q.cue.start, q.cue.end);
+        if let Some(Drag::CueEdge { source, index, end, t: at }) = &app.narration.drag
+            && *source == q.source
+            && *index == q.index
+        {
+            if *end {
+                qb = *at;
+            } else {
+                qa = *at;
+            }
+        }
+        let (a, b) = (x_of(qa), x_of(qb));
         if b < r.left() || a > r.right() {
             continue;
         }
         let cr = Rect::from_min_max(pos2(a + 1.0, r.top() + 4.0), pos2((b - 1.0).max(a + 2.0), r.bottom() - 4.0));
-        let selected = v.selected == Some(*src);
+        let selected = v.selected == Some(q.source);
+        let cps = q.cue.chars() as f64 / (qb - qa).max(1e-3);
+        let fast = cps > max_cps;
+        let live = playing_at.is_some_and(|ph| qa <= ph && ph < qb);
+        let edge = if fast { t.warning } else { t.track_caption };
         p.rect_filled(
             cr,
             CornerRadius::same(4),
-            t.track_caption.gamma_multiply(if selected {
+            t.track_caption.gamma_multiply(if selected || live {
                 0.28
             } else if t.dark {
                 0.16
@@ -1124,23 +1265,167 @@ fn captions_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &
         p.rect_stroke(
             cr,
             CornerRadius::same(4),
-            Stroke::new(1.0, t.track_caption.gamma_multiply(if selected { 0.9 } else { 0.35 })),
+            Stroke::new(if fast { 1.4 } else { 1.0 }, edge.gamma_multiply(if selected || fast { 0.95 } else { 0.35 })),
             StrokeKind::Inside,
         );
+        if q.edited {
+            // edited by hand: a small folded corner
+            let c0 = cr.right_top();
+            p.add(Shape::convex_polygon(vec![c0 + vec2(-7.0, 0.0), c0, c0 + vec2(0.0, 7.0)], t.track_caption.gamma_multiply(0.9), Stroke::NONE));
+        }
+        let editing = matches!(&app.narration.cue_edit, Some((s, i, _)) if *s == q.source && *i == q.index);
+        if editing {
+            let mut done: Option<bool> = None;
+            if let Some((_, _, buf)) = app.narration.cue_edit.as_mut() {
+                let er = Rect::from_min_max(pos2(cr.left(), cr.top()), pos2(cr.right().max(cr.left() + 220.0), cr.bottom()));
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(er));
+                let te = child.add(
+                    egui::TextEdit::singleline(buf)
+                        .font(FontId::proportional(11.0))
+                        .desired_width(er.width() - 4.0)
+                        .id(ui.id().with("tracks-cue-edit")),
+                );
+                if !te.has_focus() && !te.lost_focus() {
+                    te.request_focus();
+                }
+                if te.lost_focus() {
+                    done = Some(ui.input(|i| !i.key_pressed(egui::Key::Escape)));
+                }
+            }
+            if let Some(commit) = done
+                && let Some((s, i, text)) = app.narration.cue_edit.take()
+                && commit
+                && text.trim() != q.cue.text.replace('\n', " ")
+            {
+                act = Some(("edit", s, i, json!({"text": text})));
+            }
+            continue;
+        }
         if !folded && cr.width() > 34.0 {
-            let text = q.text.replace('\n', " ");
+            let text = q.cue.text.replace('\n', " / ");
             let galley = p.layout_no_wrap(text, FontId::proportional(10.5), t.text);
-            p.with_clip_rect(cr.shrink2(vec2(5.0, 0.0)).intersect(clip)).galley(
-                pos2(cr.left() + 6.0, cr.center().y - galley.size().y / 2.0),
-                galley,
-                t.text,
-            );
+            let tp = p.with_clip_rect(cr.shrink2(vec2(5.0, 0.0)).intersect(clip));
+            tp.galley(pos2(cr.left() + 6.0, cr.top() + 3.0), galley, t.text);
+            // its reading speed, under the text
+            if cr.width() > 60.0 {
+                let label = format!("{cps:.0} {}", tl!("cps"));
+                tp.text(
+                    pos2(cr.left() + 6.0, cr.bottom() - 2.0),
+                    Align2::LEFT_BOTTOM,
+                    label,
+                    theme::mono(8.5),
+                    if fast { t.warning } else { t.text_dim },
+                );
+            }
         }
         let resp = ui.interact(cr.intersect(r), ui.id().with(("tracks-cue", k)), Sense::click());
-        if resp.on_hover_text(format!("{}\n{} – {}", q.text, clock(q.start), clock(q.end))).clicked() {
-            super::select(app, Some(*src));
+        let fast_note =
+            if fast { format!("\n{} {cps:.1} {} {max_cps:.0})", tl!("Too fast to read:"), tl!("characters a second (limit")) } else { String::new() };
+        let tip = format!(
+            "{}\n{} – {} · {cps:.1} {}{fast_note}{}\n{}",
+            q.cue.text,
+            clock(qa),
+            clock(qb),
+            tl!("characters a second"),
+            if q.edited { format!("\n{}", tl!("Edited by hand")) } else { String::new() },
+            tl!("Drag its edges to retime it; double-click to edit its text"),
+        );
+        let resp = resp.on_hover_text(tip);
+        if resp.clicked() {
+            super::select(app, Some(q.source));
+        }
+        if resp.double_clicked() {
+            app.narration.cue_edit = Some((q.source, q.index, q.cue.text.replace('\n', " ")));
+        }
+        let at_x = resp.interact_pointer_pos().map(|p| p.x);
+        resp.context_menu(|ui| {
+            if ui.button(tl!("Edit text")).clicked() {
+                app.narration.cue_edit = Some((q.source, q.index, q.cue.text.replace('\n', " ")));
+                ui.close();
+            }
+            let n = q.cue.text.split_whitespace().count();
+            if n > 1 {
+                // split before the word under the pointer (by its time), else in the middle
+                let at = at_x
+                    .map(t_of)
+                    .map(|tt| {
+                        if q.cue.words.len() == n {
+                            q.cue.words.partition_point(|w| w.start < tt)
+                        } else {
+                            ((tt - q.cue.start) / (q.cue.end - q.cue.start).max(1e-3) * n as f64).round() as usize
+                        }
+                    })
+                    .unwrap_or(n / 2)
+                    .clamp(1, n - 1);
+                let word = q.cue.text.split_whitespace().nth(at).unwrap_or("");
+                if ui.button(format!("{} “{word}”", tl!("Split before"))).clicked() {
+                    act = Some(("split", q.source, q.index, json!({"at": at + 1})));
+                    ui.close();
+                }
+            }
+            let has_next = asm.cues.iter().any(|o| o.source == q.source && o.index == q.index + 1);
+            if ui.add_enabled(has_next, egui::Button::new(tl!("Merge with next"))).clicked() {
+                act = Some(("merge", q.source, q.index, json!({})));
+                ui.close();
+            }
+            ui.separator();
+            if ui
+                .add_enabled(q.edited, egui::Button::new(tl!("Re-flow this line's captions")))
+                .on_hover_text(tl!("Drop the hand edits: the cues flow from the line again"))
+                .clicked()
+            {
+                act = Some(("reflow", q.source, q.index, json!({})));
+                ui.close();
+            }
+        });
+        // the edges: drag to retime the cue
+        if !folded {
+            for end in [false, true] {
+                let x = if end { cr.right() } else { cr.left() };
+                let hr = Rect::from_min_max(pos2(x - EDGE, cr.top()), pos2(x + EDGE, cr.bottom())).intersect(r);
+                let h = ui.interact(hr, ui.id().with(("tracks-cue-edge", k, end)), Sense::drag());
+                if h.hovered() || h.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                    p.line_segment([pos2(x, cr.top() + 3.0), pos2(x, cr.bottom() - 3.0)], Stroke::new(2.0, t.track_caption));
+                }
+                if h.dragged()
+                    && let Some(pt) = h.interact_pointer_pos()
+                {
+                    let raw = t_of(pt.x);
+                    let snapped = snap_word(&q.cue, raw, v.zoom).unwrap_or(raw);
+                    app.narration.drag = Some(Drag::CueEdge { source: q.source, index: q.index, end, t: snapped });
+                }
+                if h.drag_stopped()
+                    && let Some(Drag::CueEdge { t: at, .. }) = app.narration.drag.take()
+                {
+                    act = Some(("edit", q.source, q.index, if end { json!({"end": at}) } else { json!({"start": at}) }));
+                }
+            }
         }
     }
+    if let Some((what, src, index, mut extra)) = act {
+        let id = match what {
+            "split" => "narration.caption.split",
+            "merge" => "narration.caption.merge",
+            "reflow" => "narration.caption.reflow",
+            _ => "narration.caption.edit",
+        };
+        if let (Some(o), Value::Object(m)) = (extra.as_object_mut(), super::source_json(src)) {
+            o.extend(m);
+            if what != "reflow" {
+                o.insert("cue".into(), json!(index));
+            }
+        }
+        if let Err(e) = super::run(app, id, extra) {
+            app.status(e);
+        }
+    }
+}
+
+/// A cue edge dragged near a word's start or end snaps to it (within a few points).
+fn snap_word(q: &splinx_doc::captions::Cue, t: f64, zoom: f64) -> Option<f64> {
+    let reach = f64::from(SNAP) / zoom;
+    q.words.iter().flat_map(|w| [w.start, w.end]).filter(|x| (x - t).abs() < reach).min_by(|a, b| (a - t).abs().total_cmp(&(b - t).abs()))
 }
 
 #[cfg(test)]
@@ -1156,5 +1441,20 @@ mod tests {
         assert_eq!(clock(3725.0), "1:02:05.00");
         assert_eq!(clock(f64::NAN), "0:00.00");
         assert!(level(1.0) == 1.0 && level(0.0) == 0.0 && (level(0.5) - 0.888).abs() < 0.01);
+    }
+
+    #[test]
+    fn waveforms_are_drawn_relative_to_the_clips_peak() {
+        // the peak fills the lane, whatever the take's loudness
+        assert_eq!(wave_height(0.25, 0.25), 1.0);
+        assert_eq!(wave_height(-0.8, 0.8), 1.0);
+        // (a / P)^0.6: half the peak is 0.66 of the height, a tenth 0.25: syllables and pauses stay distinct
+        assert!((wave_height(0.5, 1.0) - 0.5f32.powf(0.6)).abs() < 1e-6);
+        assert!((wave_height(0.1, 1.0) - 0.251).abs() < 1e-3);
+        // where the dB scale squeezed a 20 dB swing into 0.37 of the height, this keeps 0.75
+        let db_swing = level(1.0) - level(0.1);
+        let swing = wave_height(1.0, 1.0) - wave_height(0.1, 1.0);
+        assert!(swing > db_swing * 1.9, "{swing} vs {db_swing}");
+        assert_eq!((wave_height(0.0, 1.0), wave_height(0.3, 0.0), wave_height(f32::NAN, 1.0)), (0.0, 0.0, 0.0));
     }
 }
