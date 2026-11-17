@@ -38,6 +38,7 @@ splinx-gpu = { path = "crates/gpu" }
 splinx-three = { path = "crates/three" }
 splinx-sim = { path = "crates/sim" }
 splinx-voice = { path = "crates/voice" }
+splinx-audio = { path = "crates/audio" }
 splinx-agent = { path = "crates/agent" }
 splinx-cite = { path = "crates/cite" }
 

@@ -21,6 +21,7 @@ pub mod links;
 pub mod live;
 pub mod marks;
 pub mod metadata;
+pub mod narration;
 pub mod node;
 pub mod orient;
 pub mod overprint;
@@ -712,6 +713,9 @@ pub struct Document {
     /// ([`bib`]).
     #[serde(default, skip_serializing_if = "Bibliography::is_default")]
     pub bibliography: Bibliography,
+    /// Window › Narration: the narration script read over the document's animation ([`narration`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narration: Option<Box<narration::Narration>>,
 }
 
 fn ppi72() -> f64 {
@@ -797,6 +801,7 @@ impl Document {
             animation: None,
             label_size: None,
             bibliography: Bibliography::default(),
+            narration: None,
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));

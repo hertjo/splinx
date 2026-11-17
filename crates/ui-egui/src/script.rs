@@ -880,6 +880,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         }
     }
     crate::script_params::poll(app, ctx);
+    crate::narration::poll(app, ctx);
     crate::script_timeline::poll(app, ctx);
     crate::video::poll(app, ctx);
     crate::present::poll(app, ctx);
@@ -2338,7 +2339,13 @@ mod tests {
         let (mut app, _, _) = app_with_runner();
         assert!(app.run("script.timeline.begin", json!({"frames": 3})).unwrap_err().contains("document"));
         app.run("file.new", json!({"name": "a", "width": 10, "height": 10, "units": "Points"})).unwrap();
-        for bad in [json!({}), json!({"frames": 0}), json!({"frames": crate::script_timeline::MAX_FRAMES + 1}), json!({"frames": 3, "fps": -1}), json!({"frames": 3, "duration": 0})] {
+        for bad in [
+            json!({}),
+            json!({"frames": 0}),
+            json!({"frames": crate::script_timeline::MAX_FRAMES + 1}),
+            json!({"frames": 3, "fps": -1}),
+            json!({"frames": 3, "duration": 0}),
+        ] {
             assert!(app.run("script.timeline.begin", bad.clone()).is_err(), "{bad}");
         }
         assert!(app.run("script.timeline.frame", json!({"frame": 1})).is_err(), "not recording");

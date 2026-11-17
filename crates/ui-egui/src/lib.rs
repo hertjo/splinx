@@ -33,6 +33,7 @@ pub mod icon_data;
 pub mod icons;
 pub mod io;
 pub mod menus;
+pub mod narration;
 pub mod palette;
 pub mod panels;
 pub mod place;
@@ -75,9 +76,9 @@ mod tests_adjust;
 #[cfg(test)]
 mod tests_aisave;
 #[cfg(test)]
-mod tests_bibliography;
-#[cfg(test)]
 mod tests_background;
+#[cfg(test)]
+mod tests_bibliography;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]
@@ -262,6 +263,9 @@ pub struct Services {
     /// How scripts' Python runs (desktop): `script.python`, so tools can run Python code of their
     /// own the same way.
     pub python_command: Option<PythonCommandFn>,
+    /// Open the speakers for the timeline's audio (desktop). Without it (the web, tests) playback runs on a
+    /// virtual output: the same transport and clock, silent.
+    pub open_audio: Option<narration::audio::OpenAudioFn>,
 }
 
 /// Cached canvas raster.
@@ -357,6 +361,8 @@ pub struct SplinxApp {
     pub video: video::Render,
     /// The Timeline: keyframe animation at a playhead ([`timeline`]).
     pub timeline: timeline::Timeline,
+    /// Narration: the panel, the audio tracks and playback ([`narration`]).
+    pub narration: narration::Runtime,
     /// How deep [`SplinxApp::run`] is (commands run commands): Record poses around the outermost.
     run_depth: usize,
     /// (token, path, reply, deadline ms): a window that isn't presented never delivers its frame.
@@ -483,6 +489,7 @@ impl SplinxApp {
             script: Default::default(),
             video: Default::default(),
             timeline: Default::default(),
+            narration: Default::default(),
             run_depth: 0,
             pending_screenshots: vec![],
             queued_screenshots: vec![],
@@ -595,6 +602,8 @@ impl SplinxApp {
             return r;
         }
         let mut params = params;
+        // placing narration needs the timeline's segments and the lines' lengths: filled in from the app
+        narration::inject(self, id, &mut params);
         if id.starts_with("edit.paste") {
             let adopted = self.adopt_system_clipboard();
             // TikZ code on the clipboard: Import TikZ opens with it instead.
@@ -1121,6 +1130,8 @@ impl SplinxApp {
                 chrome::doc_tabs(self, ui);
                 // the Timeline under the canvas
                 timeline::show(self, ui);
+                // the narration's audio tracks under it
+                narration::tracks::show(self, ui);
             }
             // paused with the Timeline open: the canvas shows and edits the document at the playhead
             timeline::pose(self);
