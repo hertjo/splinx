@@ -118,6 +118,8 @@
   "guide-drawing-symbols.mp4",
   "guide-explainer-video-long-timeline-dark.mp4",
   "guide-explainer-video-long-timeline.mp4",
+  "guide-explainer-video-narration-panel-dark.mp4",
+  "guide-explainer-video-narration-panel.mp4",
   "guide-files-and-export-data-recovery-2-dark.mp4",
   "guide-files-and-export-data-recovery-2.mp4",
   "guide-files-and-export-data-recovery-dark.mp4",
@@ -178,10 +180,12 @@
   "guide/animation-scripted-animation-scene.mp4",
   "guide/automate-recipes-animation.mp4",
   "guide/decks-presenting.mp4",
+  "guide/explainer-video-agent-narration.mp4",
   "guide/explainer-video-captions.mp4",
   "guide/explainer-video-long-timeline.mp4",
   "guide/explainer-video-narration.mp4",
   "guide/explainer-video-sound-and-music.mp4",
+  "guide/hero-svd.mp4",
   "guide/tut-explainer-video-1-scene.mp4",
   "guide/tut-explainer-video-2-narration.mp4",
   "guide/tut-explainer-video-3-full.mp4",
@@ -320,6 +324,7 @@
   "showcase/alexander-horned-sphere.mp4",
   "showcase/chem-diels-alder-world.mp4",
   "showcase/chem-protein-folding.mp4",
+  "showcase/diffusion-explainer.mp4",
   "showcase/fig-fourier-portrait.mp4",
   "showcase/hero-svd.mp4",
   "showcase/live-equations.mp4",
@@ -330,6 +335,7 @@
   "showcase/talk-ode-vs-sde-3d.mp4"
  ],
  "sound": [
+  "guide/explainer-video-agent-narration.mp4",
   "guide/explainer-video-captions.mp4",
   "guide/explainer-video-narration.mp4",
   "guide/explainer-video-sound-and-music.mp4",
@@ -337,6 +343,7 @@
   "guide/tut-explainer-video-3-full.mp4",
   "py/anim-timeline-sound.mp4",
   "py/anim-timeline-speak.mp4",
-  "py/anim-timeline-voiceover.mp4"
+  "py/anim-timeline-voiceover.mp4",
+  "showcase/diffusion-explainer.mp4"
  ]
 }

@@ -10,6 +10,10 @@ voices `sx.voiceover` uses and placed on the **Narration** track under the canva
 its music bed and the captions. Press play and you hear the video while it plays. Playback is timed by the audio output, so the frame on
 the canvas is always the one that belongs to the sample you hear.
 
+<Clip name="guide/explainer-video-agent-narration" caption="A finished video made with the panel and its tracks, with sound (unmute it at its bottom right): two voices in dialogue, a recorded line, music ducked under the speech, effects, word-highlighted captions and chapters." />
+
+The clip below shows the panel at work on a smaller example.
+
 <Clip name="guide-explainer-video-narration-panel" caption="Two lines pinned to their segments and a third added to the last one. The second runs past the end of spread: Extend segment holds the segment's last frame until it ends, and the line is played with the animation." />
 
 The panel and the tracks work on the animation the Script panel recorded. Lines written in the panel are saved with
@@ -52,9 +56,8 @@ starts a new line of text). Only that line is spoken again.
 <Step>
 Under the text, the chips set the line's <Click><Ui kind="field">voice</Ui></Click>,
 <Click><Ui kind="field">rate</Ui></Click> in words a minute and the <Click><Ui kind="field">pause</Ui></Click> after it.
-To record the line yourself, use the takes row below (see [Takes](#takes)). To play an existing sound file
-instead of a voice, choose <Click><Ui kind="field">voice</Ui><Ui kind="option">Use a recording of the line…</Ui></Click>;
-the line then shows a **take:** chip with the file's name, whose menu picks another file or switches back to the voice.
+To record the line yourself or play an existing sound file instead of a voice, use the takes row below (see
+[Takes](#takes)).
 </Step>
 <Step>
 Drag a line by its grip (the six dots at its left) to reorder the script.
@@ -88,10 +91,15 @@ A selected line, and every line that has recordings, shows a row of chips under 
 
 - <Click><Ui kind="button">Record</Ui></Click> opens a teleprompter with the line and a 3-2-1 count-in, and records a
   take from the microphone; <Kbd>Space</Kbd> keeps it, <Kbd>Esc</Kbd> discards it.
+- <Click><Ui kind="button">Import…</Ui></Click> adds a sound file (WAV or AIFF; MP3 or M4A with `ffmpeg`) as a take
+  and makes it the one heard.
 - **Neural voice** (or **System voice**) and **Take 1**, **Take 2**… are the ways the line can be read. Click one to
   make it the one heard; the line plays at once, so you can compare them one after another.
 - Right-click a take to rename it, set its clean-up (trim, noise reduction, high-pass, plosives, clicks) or delete
   it. The file itself is never changed.
+
+The voice menu no longer has a recording option: a file is always a take. A line that played a recording in an
+older document opens with that file as its heard take, as recorded, without clean-up.
 
 Recording, the clean-up and where the files are kept are described in
 [Recording your voice](/docs/guide/explainer-video/record-your-voice).
@@ -220,11 +228,68 @@ Below the lines, the captions and the pronunciations, the panel has two more sec
 
 Both are described in [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing).
 
-## Lines written in the script
+## Two-way sync with the script
 
-Lines a script speaks with `sx.voiceover` appear under **From the script** in the panel and on the Narration track
-with a lock. They play, show their captions and can be selected, but they are edited in the script, where their
-timing lives. Lines from the panel and from the script play and export together.
+Lines a script speaks with `sx.voiceover` appear under **IN THE SCRIPT** in the panel and on the Narration track with
+a lock. They play, show their captions and can be selected like panel lines, and their text, voice and rate can be
+edited on their cards. An edit is not kept in the document: it is written into the script, into that `sx.voiceover`
+call only, so the script stays the one place the line lives.
+
+<Steps>
+<Step>
+Run the script (<Kbd>⌘↩</Kbd>). Each voiceover records the line of the script it was made on; the card shows it as a
+<Click><Ui kind="button">script line 295</Ui></Click> chip, which opens the Script panel at the call.
+</Step>
+<Step>
+Edit the card: click its text and press <Kbd>Enter</Kbd>, pick a voice, or set the rate in its
+<Click><Ui kind="field">rate</Ui></Click> chip (<Click><Ui kind="option">No rate (the narrator's)</Ui></Click>
+removes it). The Script panel's text changes at that call: only the argument you changed is replaced or added, and
+its quotes, the other arguments, comments and line breaks stay as written.
+</Step>
+<Step>
+The card shows **written into the script · run it to hear** with a <Click><Ui kind="button">Run</Ui></Click>
+button. Until the script runs again, the line plays as it was made.
+</Step>
+</Steps>
+
+An edit is written only if the call on that line still reads as it did when the script last ran. If you changed
+the call in the Script panel since, or added or removed lines above it so that the call moved, the card says
+**the script changed at line N since it ran: run it again, then edit the line** and nothing is written. Changes
+elsewhere in the script don't matter.
+
+In the diffusion explainer, the review flagged the closing script line at 193 words a minute. Setting its rate to
+170 on the card turned line 295 of the script into:
+
+```python
+with sx.voiceover(text="Follow the score backwards in time, and the noise flows back into the shape of the data.", rate=170) as d:
+```
+
+Only `, rate=170` was added; the rest of the file is byte for byte the same.
+
+### Move a panel line into the script
+
+Right-click a line in the panel and choose <Click><Ui kind="option">Move into the script</Ui></Click>. The line is
+written as a `with sx.voiceover(text=…):` block around the statement of the segment it is pinned to (or the one it
+starts in), with its voice and rate, so that segment's animation runs while it is spoken. A line cued on a word gets
+`sx.at_word("…")` as the block's first statement. When the segment's statement runs over several lines, the block is
+written just before it with `pass` in it. The line leaves the panel; run the script to hear it from there.
+
+```python
+# before: a panel line "Each point drifts inward." pinned to the segment of this statement
+sx.play(b, label="noise it")
+
+# after Move into the script
+with sx.voiceover(text="Each point drifts inward.", voice="af_sky", rate=160):
+    sx.play(b, label="noise it")
+```
+
+The move needs a script that ran unchanged since; otherwise it asks you to run it first.
+
+### Running into a new document
+
+When a run records into a new document (because the last one was saved or closed), the panel's narration comes
+along: the new document of the same name gets the lines, takes, captions and chapters of the last one, and the
+status bar says so. Re-running a script never loses the narration written around it.
 
 ## Export
 
@@ -236,10 +301,15 @@ refuses to start while a line's sound is still being made, so no line is left ou
 
 ## From scripts and agents
 
+To have the Splinx agent write, voice and review the narration, see
+[Narration with the agent](/docs/guide/explainer-video/narration-with-the-agent).
+
 Every edit is an engine command, so scripts and agents work with the narration as the panel does:
 `narration.add`, `narration.edit`, `narration.remove`, `narration.move`, `narration.pin`, `narration.retime`,
 `narration.hold`, `narration.fit`, `narration.narrator` and `narration.track`, with `narration.list` and
-`narration.layout` to read it. The app adds `narration.status` (each clip's place, length and sound),
+`narration.layout` to read it. `narration.set` `{lines: [...]}` replaces the whole script in one undo step (a line
+given with its `id` keeps its takes and anchors), `narration.plan` reports each segment's room in words at a rate
+before writing, and `narration.review` lists what a careful editor would fix once the lines are made. The app adds `narration.status` (each clip's place, length and sound),
 `narration.generate`, `narration.play`, `narration.select`, `narration.tracks`, `narration.view`, `narration.solo`
 and `narration.loop`.
 
@@ -248,6 +318,11 @@ For word timing and cues: `narration.words` lists when each written word of a li
 captions and pronunciations have their own commands (see [Captions](/docs/guide/explainer-video/captions#from-scripts-and-agents)
 and [Pronunciation](/docs/guide/explainer-video/pronunciation#from-scripts-and-agents)), and `narration.music` sets
 how the music bed loops ([Sound effects and music](/docs/guide/explainer-video/sound-and-music#loop-the-bed-through-holds)).
+
+The script's own voiceovers are edited with `narration.script.edit` `{script: n, text?, voice?, rate?}` (`n` as in
+`narration.status`; refused when the call changed since the run), and a panel line moves into the script with
+`narration.script.move` `{id}`. Chapters have `narration.chapters`, `narration.chapter.add`, `narration.chapter.edit`
+and `narration.chapter.remove` (see [Exporting video](/docs/guide/animation/export-video#chapters-and-subtitle-tracks)).
 
 Takes and recording have `narration.record.start`, `narration.record.stop`, `narration.record.status`,
 `narration.inputs`, `narration.take.add`, `narration.take.activate`, `narration.take.rename`,
@@ -413,6 +488,43 @@ $$
 
 so the word lands on the segment's start.
 
+### How the write-back finds the call
+
+Writing a card's edit into the script needs two things: which call made the line, and where its arguments are in
+the text.
+
+**The line comes from the run.** When `sx.voiceover` is called, the library records the line of the main script
+that made the call; plays, waits and sounds record theirs the same way,
+so each segment knows the statement that made it. A voiceover made inside an imported module records no line, and
+its card has no chip and can't be edited from the panel.
+
+**The call is found by a tokenizer.** On that line, the finder looks for `voiceover(` and walks forward byte by byte
+to its matching bracket. It knows only what can hide a bracket or a comma: strings (single, double and triple
+quotes, with backslash escapes and prefixes such as `f` or `r`), comments up to the end of the line, and nesting of
+`()`, `[]` and `{}`. A comma at depth one ends an argument; an argument whose start reads `name =` (not `==`) is a
+keyword. The call, each argument's value and the closing bracket are spans of byte offsets.
+
+<Figure file="bg-voiceover-writeback" caption="The finder on the diffusion explainer's script, computed with splinx-cli voiceover. Top: the source around line 295, which the run recorded. Middle: the call's span (blue) and the text argument's value (orange); the comma inside the sentence is in a string and splits nothing. Bottom: rate=170 set on the card is added before the closing bracket, and every other character stays as it was." />
+
+**The edit replaces one span.** A changed argument has its value span replaced: a text keeps the quote character it
+was written with, and quotes inside it are escaped. A new argument is added as a keyword before the closing bracket,
+after a comma, or, when the call spans several lines, on a line of its own, indented like the last argument. Removing the rate removes `rate=…` and its comma. The text is also found as the second positional
+argument, as in `sx.voiceover("vo/02.m4a", "Then it learns to undo it.")`.
+
+**The conflict rule.** The app keeps the text the script had when it last ran. An edit compares the call's source
+at the recorded line in that text with the call's source at the same line in the editor now. If they differ, or the
+editor has no call there, the edit is refused. Otherwise it is applied to both texts, so a second edit before the
+next run still matches. This refuses exactly the cases where the recorded line no longer points at the same call,
+and nothing else.
+
+**Why not parse the whole file?** A syntax tree of the whole script would find calls anywhere, but it fails on a
+script being edited (half-written lines don't parse), and printing a tree back loses formatting and comments unless
+every token's position is kept. Here the run already says which line to look at, and a call can only be mistaken
+for something else through strings, comments and brackets, which the tokenizer handles. It works on a script with
+syntax errors elsewhere, and it never touches bytes outside the argument it changes. A call that starts on a line
+other than the recorded one, or two voiceovers on one line, are the limits: the first `voiceover(` on the recorded
+line is the one edited.
+
 ### Trade-offs
 
 - **Holds, not re-timing.** Holding a segment's last frame keeps every recorded frame and the script untouched,
@@ -423,6 +535,8 @@ so the word lands on the segment's start.
 - **Alignment is not exact.** Word times of the neural voice are exact; for recordings they are estimates, good to a
   few hundredths of a second with the neural voice installed as the reference and to about a tenth without it. A
   word cue on a recording can be off by that much.
+- **Script edits wait for a run.** A card's edit changes the script's text at once but is heard only after the
+  script runs again, because the script, not the panel, makes that line's sound and timing.
 - **Sounds stay files.** The document stores each line's text, voice and place, not its sound. The sound is made
   again from the speech cache when it is missing, which keeps documents small.
 
@@ -431,6 +545,7 @@ so the word lands on the segment's start.
 ## See also
 
 - [Narration](/docs/guide/explainer-video/narration) in scripts, with `sx.voiceover`
+- [Narration with the agent](/docs/guide/explainer-video/narration-with-the-agent)
 - [Recording your voice](/docs/guide/explainer-video/record-your-voice) and [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing)
 - [Sound effects and music](/docs/guide/explainer-video/sound-and-music), [Captions](/docs/guide/explainer-video/captions)
 - [Long timelines](/docs/guide/explainer-video/long-timeline): segments, scenes and the frame budget

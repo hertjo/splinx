@@ -671,6 +671,9 @@
  "bg-voiceover-clock": {
   "media": "shot"
  },
+ "bg-voiceover-writeback": {
+  "media": "shot"
+ },
  "bg-wand-tolerance": {
   "media": "shot"
  },

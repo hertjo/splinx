@@ -32,3 +32,12 @@ model run offline through `splinx.anim.speech`. Licence: **Apache 2.0**, which a
   synthesised for the narration demo (an ambient pad, a sub bass and bells, made from oscillators and filters in
   NumPy; no samples or recordings). Original work made for Splinx.
 - The ticks (`lufs-peak-ticks`) are the app's built-in tick (`splinx-cli audio sfx tick`), also synthesised.
+
+## Narration sessions (`narr-*`)
+
+The `narr-*` examples on "Narration with the agent" are full mixes written by the app (`narration.stems`) from the
+narration of real agent sessions on the diffusion-models demo: the neural voice above for every line but one, the
+demo's music bed (an original piano-and-strings score written for the demo and rendered through FluidSynth with the Salamander Grand Piano, CC BY 3.0, and FluidR3 Mono GM, MIT soundfonts) and the app's built-in effects, at −16 LUFS; encoded as stereo AAC at 128 kbit/s. The
+student's line "a practice of taking action step by step," is LJ Speech utterance **LJ021-0203** (public domain, as
+above; the sub-phrase from 4.45 s), with synthesised room tone added and removed by the app's clean-up. The same
+take is in the finished video `../guide/explainer-video-agent-narration.mp4`.

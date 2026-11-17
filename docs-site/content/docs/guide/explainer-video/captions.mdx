@@ -81,6 +81,11 @@ panel. The times are the video's own, holds included.
 </Step>
 </Steps>
 
+A subtitle track is soft: viewers turn it on or off, and it is tagged with the captions' language, English unless
+you set another with `narration.caption.style` `{language: "de"}` (a two-letter code), so players list it by that
+language. The video's [chapters](/docs/guide/animation/export-video#chapters-and-subtitle-tracks) go into the same
+file.
+
 WebVTT with word timing writes each word's start inline as a cue timestamp, which players use for word highlight
 or to reveal words as they are spoken:
 
@@ -111,7 +116,7 @@ run there and the app give the same captions.
 
 | Command | Does |
 | --- | --- |
-| `narration.caption.style` | `{mode: popOn\|rollUp\|paintOn, placement: lowerThird\|subtitle, highlight: none\|word, font, size, plate, position, color, plateColor, highlightColor, maxCps}` |
+| `narration.caption.style` | `{mode: popOn\|rollUp\|paintOn, placement: lowerThird\|subtitle, highlight: none\|word, font, size, plate, position, color, plateColor, highlightColor, maxCps, language}` |
 | `narration.caption.edit` | `{line \| script, cue, text?, start?, end?}` changes one cue |
 | `narration.caption.split` | `{line \| script, cue, at}` splits a cue before its `at`-th word (1-based) |
 | `narration.caption.merge` | `{line \| script, cue}` merges a cue with the next |
@@ -205,8 +210,9 @@ Subtitle centres each line.
 ### Files and tracks
 
 SubRip writes times as `00:00:04,850`, WebVTT as `00:00:04.850`, rounded to the millisecond. As a subtitle track,
-MP4 and MOV carry the cues as `mov_text` and WebM as WebVTT, marked as English; the picture and sound are copied, not
-encoded again. Burnt-in captions are not added as a track as well, so a viewer never sees them twice. Cues that
+MP4 and MOV carry the cues as `mov_text` and WebM as WebVTT, tagged with the captions' language as a three-letter
+ISO 639-2 code (`en` becomes `eng`, `de` becomes `deu`), which is how MP4 and Matroska store a track's language; the
+picture and sound are copied, not encoded again, and chapters already in the file are kept. Burnt-in captions are not added as a track as well, so a viewer never sees them twice. Cues that
 would start after the end of the video are left out.
 
 ### Trade-offs
