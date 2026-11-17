@@ -59,4 +59,16 @@ EXAMPLES = {
         ("symbol.spray", {"points": STROKE, "name": "Small star", "radius": 30, "density": 6}),
         ("symbol.adjust", {"tool": "size", "points": [[200, 90], [230, 90], [260, 90], [290, 95]], "radius": 70,
                            "intensity": 10})]},
+    "symbol.libraries": {"title": "The symbol libraries", "picture": False, "calls": [("symbol.libraries", {})]},
+    "symbol.library": {"title": "The symbols of one library", "picture": False, "calls": [
+        ("symbol.library", {"library": "Lab Equipment"})]},
+    "symbol.addFromLibrary": {"title": "Place lab equipment from a library", "calls": [
+        ("symbol.addFromLibrary", {"library": "lab-equipment", "name": "Erlenmeyer Flask", "place": True, "x": 90, "y": 100}),
+        ("symbol.addFromLibrary", {"library": "lab-equipment", "name": "Beaker", "place": True, "x": 160, "y": 100}),
+        ("symbol.addFromLibrary", {"library": "lab-equipment", "name": "Test Tube", "place": True, "x": 230, "y": 100})]},
+    "symbol.saveLibrary": {"title": "Save the document's symbols as a library", "fixture": "symbol-star", "picture": False,
+                           "calls": [("symbol.saveLibrary", {"path": "/tmp/sx-docs-symbols.sxsymbols", "name": "Stars"})]},
+    "symbol.loadLibrary": {"title": "Open a symbol library file", "fixture": "symbol-star", "picture": False, "calls": [
+        ("symbol.saveLibrary", {"path": "/tmp/sx-docs-stars.sxsymbols", "name": "Stars"}),
+        ("symbol.loadLibrary", {"path": "/tmp/sx-docs-stars.sxsymbols"})]},
 }

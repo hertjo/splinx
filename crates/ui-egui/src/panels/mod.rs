@@ -10,6 +10,7 @@ pub mod artboards;
 pub mod asset_export;
 pub mod attributes;
 pub mod bibliography;
+pub mod brush_symbol_libraries;
 pub mod brushes;
 pub mod character;
 pub mod color;
@@ -457,6 +458,8 @@ mod tests {
 }
 #[cfg(test)]
 mod tests_appearance;
+#[cfg(test)]
+mod tests_brush_symbol_libraries;
 #[cfg(test)]
 mod tests_asset_export;
 #[cfg(test)]

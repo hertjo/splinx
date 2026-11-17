@@ -40,3 +40,4 @@ log = { workspace = true }
 splinx-testkit = { workspace = true }
 proptest = { workspace = true }
 wat = { workspace = true }
+tempfile = { workspace = true }
