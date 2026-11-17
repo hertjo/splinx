@@ -159,6 +159,55 @@ Returns:
 
 </Example>
 
+### Edit Citation or Footnote [#text-editField]
+
+`text.editField`
+
+```text
+{id, at: byte in or right after the field, keys?: [key…] (a citation), note?: text (a footnote)}
+```
+
+change a citation's works or a footnote's text; no change given: → \{kind, keys | note, start, end\}
+
+<Example title="Cite one work instead of two">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with those three works and a caption citing all of them
+s.ex("file.new", width=360, height=220)
+s.ex(
+    "bib.import",
+    text="@article{watson2023, author = {Watson, Joseph L. and Juergens, David and Baker, David},\n  title = {De novo design of protein structure and function with {RFdiffusion}}, journal = {Nature},\n  year = 2023, volume = 620, pages = {1089--1100}, doi = {10.1038/s41586-023-06415-8}}\n@article{jumper2021, author = {Jumper, John and Evans, Richard and Hassabis, Demis},\n  title = {Highly accurate protein structure prediction with {AlphaFold}}, journal = {Nature},\n  year = 2021, volume = 596, pages = {583--589}, doi = {10.1038/s41586-021-03819-2}}\n@misc{ho2020, author = {Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},\n  title = {Denoising Diffusion Probabilistic Models}, year = 2020, eprint = {2006.11239}, archivePrefix = {arXiv}}\n",
+)
+caption = s.ex(
+    "text.create",
+    x=20,
+    y=30,
+    text="Backbones sampled by a diffusion model, then refined by structure prediction.",
+    size=10,
+    font="Source Serif 4",
+    color="#16143C",
+    area=dict(width=320, height=30),
+)["id"]
+s.ex("text.insertCitation", id=caption, keys=["jumper2021"], at=76)
+s.ex("text.insertCitation", id=caption, keys=["watson2023", "ho2020"], at=38)
+s.ex("select.set", ids=[])
+
+s.ex("text.editField", id=caption, at=39, keys=["watson2023"])
+```
+
+<Shot name="ref/text-editField" small alt="The result of text.editField" />
+
+Returns:
+
+```json
+{"id": 2}
+```
+
+</Example>
+
 ### Edit Text [#text-editRange]
 
 `text.editRange`
@@ -324,6 +373,461 @@ Returns:
 
 ```json
 {"text": "Res", "runs": [{"text": "Res", "style": {"font_family": "Source Sans 3", "font_style": "Regular", "size": 12.0, "tracking": 0.0, "baseline_shift": 0.0, "h_scale": 100.0, "v_scale": 100.0, "rotation": 0.0, "fill": {"type": "solid", "color": {"model": "rgb", "r": 0.0, "g": 0.0, "b": 0.0}}, "stroke": {"type": "none"}, "stroke_width": 0.0, "underline": false, "strikethrough": false, "all_caps": false}}], "length": 7}
+```
+
+</Example>
+
+### Insert Citation [#text-insertCitation]
+
+`text.insertCitation`
+
+```text
+{keys: [key…], id?: text object (default: the selected one), at?: byte (the caret; default: the end), end?: byte (replaces at..end)}
+```
+
+a live citation: set in the document's style ([1], [1–3], (Smith et al., 2021) or raised), renumbered as citations are added or moved → \{id, caret, text\}
+
+<Example title="Cite two works at the end of a sentence">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document whose bibliography holds three works (watson2023, jumper2021, ho2020)
+s.ex("file.new", width=360, height=220)
+s.ex(
+    "bib.import",
+    text="@article{watson2023, author = {Watson, Joseph L. and Juergens, David and Baker, David},\n  title = {De novo design of protein structure and function with {RFdiffusion}}, journal = {Nature},\n  year = 2023, volume = 620, pages = {1089--1100}, doi = {10.1038/s41586-023-06415-8}}\n@article{jumper2021, author = {Jumper, John and Evans, Richard and Hassabis, Demis},\n  title = {Highly accurate protein structure prediction with {AlphaFold}}, journal = {Nature},\n  year = 2021, volume = 596, pages = {583--589}, doi = {10.1038/s41586-021-03819-2}}\n@misc{ho2020, author = {Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},\n  title = {Denoising Diffusion Probabilistic Models}, year = 2020, eprint = {2006.11239}, archivePrefix = {arXiv}}\n",
+)
+
+claim = s.ex(
+    "text.create",
+    x=20,
+    y=60,
+    text="Structure prediction now reaches near-experimental accuracy.",
+    size=11,
+    area=dict(width=320, height=40),
+)["id"]
+s.ex("text.insertCitation", id=claim, keys=["jumper2021", "watson2023"], at=59)
+```
+
+<Shot name="ref/text-insertCitation" small alt="The result of text.insertCitation" />
+
+Returns:
+
+```json
+{"id": 2, "caret": 66, "text": " [1,2]", "missing": []}
+```
+
+</Example>
+
+### Insert Footnote [#text-insertFootnote]
+
+`text.insertFootnote`
+
+```text
+{note: text, id?: text object, at?: byte (default: the end)}
+```
+
+a numbered footnote mark; the note is set at the bottom of the area type's frame, or of the artboard for point type → \{id, caret, mark\}
+
+<Example title="A footnote in a text frame">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+note = s.ex(
+    "text.create",
+    x=40,
+    y=40,
+    text="Every sample took 40 denoising steps.",
+    size=12,
+    area=dict(width=240, height=60),
+)["id"]
+s.ex(
+    "text.insertFootnote",
+    id=note,
+    at=36,
+    note="On one GPU, about two seconds per sample.",
+)
+```
+
+<Shot name="ref/text-insertFootnote" small alt="The result of text.insertFootnote" />
+
+Returns:
+
+```json
+{"id": 2, "caret": 37, "mark": "1"}
+```
+
+</Example>
+
+### Bulleted List [#text-list-bullets]
+
+`text.list.bullets`
+
+```text
+{ids?|id?}
+```
+
+<Example title="Bullet the steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as paragraphs of area type
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.list.bullets", id=steps)
+```
+
+<Shot name="ref/text-list-bullets" small alt="The result of text.list.bullets" />
+
+Returns:
+
+```json
+{"list": {"kind": "bullet", "bullets": ["•", "–", "◦"], "numbers": ["1.", "a)", "i."], "start": 1}}
+```
+
+</Example>
+
+### Continue Numbering [#text-list-continue]
+
+`text.list.continue`
+
+```text
+{ids?|id?}
+```
+
+<Example title="Number on from the list above">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with two numbered lists of two items each, one above the other
+s.ex("file.new", width=320, height=200)
+first = s.ex(
+    "text.create",
+    x=40,
+    y=30,
+    text="Sample\nDenoise",
+    size=14,
+    area=dict(width=240, height=50),
+)["id"]
+s.ex("text.list.numbers", id=first)
+second = s.ex(
+    "text.create",
+    x=40,
+    y=110,
+    text="Refine\nScore",
+    size=14,
+    area=dict(width=240, height=50),
+)["id"]
+s.ex("text.list.numbers", id=second)
+s.ex("select.set", ids=[])
+
+s.ex("text.list.continue", id=second)
+```
+
+<Shot name="ref/text-list-continue" small alt="The result of text.list.continue" />
+
+Returns:
+
+```json
+{"list": {"kind": "number", "bullets": ["•", "–", "◦"], "numbers": ["1.", "a)", "i."], "start": 1, "continueNumbering": true}}
+```
+
+</Example>
+
+### Increase List Level [#text-list-indent]
+
+`text.list.indent`
+
+```text
+{ids?|id?, start?: byte, end?: byte (the paragraphs they touch; default: all), delta?: 1|-1 = 1}
+```
+
+nest list items one level deeper (or shallower) → \{start, end\}
+
+<Example title="Nest the second item">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as a bulleted list
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("text.list.bullets", id=steps)
+s.ex("select.set", ids=[])
+
+s.ex("text.list.indent", id=steps, start=24, end=24)
+```
+
+<Shot name="ref/text-list-indent" small alt="The result of text.list.indent" />
+
+Returns:
+
+```json
+{"start": 25, "end": 25}
+```
+
+</Example>
+
+### No List [#text-list-none]
+
+`text.list.none`
+
+```text
+{ids?|id?}
+```
+
+<Example title="Back to plain paragraphs">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as a bulleted list
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("text.list.bullets", id=steps)
+s.ex("select.set", ids=[])
+
+s.ex("text.list.none", id=steps)
+```
+
+<Shot name="ref/text-list-none" small alt="The result of text.list.none" />
+
+Returns:
+
+```json
+{"list": null}
+```
+
+</Example>
+
+### Numbered List [#text-list-numbers]
+
+`text.list.numbers`
+
+```text
+{ids?|id?}
+```
+
+<Example title="Number the steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as paragraphs of area type
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.list.numbers", id=steps)
+```
+
+<Shot name="ref/text-list-numbers" small alt="The result of text.list.numbers" />
+
+Returns:
+
+```json
+{"list": {"kind": "number", "bullets": ["•", "–", "◦"], "numbers": ["1.", "a)", "i."], "start": 1}}
+```
+
+</Example>
+
+### Decrease List Level [#text-list-outdent]
+
+`text.list.outdent`
+
+```text
+{ids?|id?, start?, end?}
+```
+
+<Example title="Bring a nested item back out">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as a bulleted list
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("text.list.bullets", id=steps)
+s.ex("select.set", ids=[])
+
+s.ex("text.list.indent", id=steps)
+s.ex("text.list.outdent", id=steps, start=0, end=0)
+```
+
+<Shot name="ref/text-list-outdent" small alt="The result of text.list.outdent" />
+
+Returns:
+
+```json
+{"start": 0, "end": 0}
+```
+
+</Example>
+
+### Restart Numbering [#text-list-restart]
+
+`text.list.restart`
+
+```text
+{ids?|id?, start?: number = 1}
+```
+
+<Example title="Start a list at 5">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as paragraphs of area type
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.list.numbers", id=steps)
+s.ex("text.list.restart", id=steps, start=5)
+```
+
+<Shot name="ref/text-list-restart" small alt="The result of text.list.restart" />
+
+Returns:
+
+```json
+{"list": {"kind": "number", "bullets": ["•", "–", "◦"], "numbers": ["1.", "a)", "i."], "start": 5}}
+```
+
+</Example>
+
+### List [#text-list-set]
+
+`text.list.set`
+
+```text
+{ids?|id?, kind?: bullet|number|none, bullets?: [glyph per level], numbers?: [format per level: "1.", "a)", "i.", "A.", "(1)"…], indent?: pt per level (null: 1.6 em), start?: first number, continue?: bool (continue the previous list's numbering)}
+```
+
+make the paragraphs of text objects a list; tabs at a paragraph's start nest it → \{list\}
+
+<Example title="Numbered steps with lettered sub-steps">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with three steps as paragraphs of area type
+s.ex("file.new", width=320, height=200)
+steps = s.ex(
+    "text.create",
+    x=40,
+    y=50,
+    text="Sample a noisy backbone\nDenoise it step by step\nRefine the structure",
+    size=14,
+    area=dict(width=240, height=90),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.list.set", id=steps, kind="number", numbers=["1.", "a)"])
+s.ex("text.list.indent", id=steps, start=24, end=24)
+```
+
+<Shot name="ref/text-list-set" small alt="The result of text.list.set" />
+
+Returns:
+
+```json
+{"list": {"kind": "number", "bullets": ["•", "–", "◦"], "numbers": ["1.", "a)"], "start": 1}}
+```
+
+</Example>
+
+### Character [#text-nudgeStyle]
+
+`text.nudgeStyle`
+
+```text
+{attr: size|leading|tracking|baselineShift, steps: whole number (negative: smaller / tighter / down), id?, start?: byte, end?: byte}
+```
+
+change the size, leading, tracking or baseline shift by `steps` of its Type preference increment (Size/Leading, Tracking, Baseline Shift), from each run's own value: a range of text `id` (default: all of it), else the selected text objects. Auto leading starts from its value. → \{ids, increment\}
+
+<Example title="Four steps larger">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.nudgeStyle", id=label, attr="size", steps=4)
+```
+
+<Shot name="ref/text-nudgeStyle" small alt="The result of text.nudgeStyle" />
+
+Returns:
+
+```json
+{"ids": [2], "increment": 2.0}
 ```
 
 </Example>

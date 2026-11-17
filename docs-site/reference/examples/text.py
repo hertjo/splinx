@@ -20,6 +20,32 @@ FIXTURES = {
 FIXTURE_NOTES = {"text-area": "a document with a paragraph of area type",
                  "text-frames": "a document with two text frames side by side, the left one overfull"}
 
+STEPS = "Sample a noisy backbone\nDenoise it step by step\nRefine the structure"
+LIST_AREA = {"width": 240, "height": 90}
+FIXTURES["text-list"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    ("steps", "text.create", {"x": 40, "y": 50, "text": STEPS, "size": 14, "area": LIST_AREA}),
+    (None, "select.set", {"ids": []}),
+]
+FIXTURES["text-bullets"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    ("steps", "text.create", {"x": 40, "y": 50, "text": STEPS, "size": 14, "area": LIST_AREA}),
+    (None, "text.list.bullets", {"id": "$steps"}),
+    (None, "select.set", {"ids": []}),
+]
+FIXTURES["text-two-lists"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    ("first", "text.create", {"x": 40, "y": 30, "text": "Sample\nDenoise", "size": 14, "area": {"width": 240, "height": 50}}),
+    (None, "text.list.numbers", {"id": "$first"}),
+    ("second", "text.create", {"x": 40, "y": 110, "text": "Refine\nScore", "size": 14, "area": {"width": 240, "height": 50}}),
+    (None, "text.list.numbers", {"id": "$second"}),
+    (None, "select.set", {"ids": []}),
+]
+FIXTURE_NOTES["text-list"] = "a document with three steps as paragraphs of area type"
+FIXTURE_NOTES["text-bullets"] = "a document with three steps as a bulleted list"
+FIXTURE_NOTES["text-two-lists"] = "a document with two numbered lists of two items each, one above the other"
+DENOISE = STEPS.index("Denoise")
+
 THREADED = [
     ("select.set", {"ids": ["$left", "$right"]}),
     ("text.thread.create", {}),
@@ -95,4 +121,39 @@ EXAMPLES = {
     "text.setFormat": {"title": "Small capitals, set wide", "fixture": "text", "calls": [
         ("text.setStyle", {"ids": ["$label"], "size": 36}),
         ("text.setFormat", {"ids": ["$label"], "smallCaps": True, "hScale": 120})]},
+    # lists
+    "text.list.set": {"title": "Numbered steps with lettered sub-steps", "fixture": "text-list", "calls": [
+        ("text.list.set", {"id": "$steps", "kind": "number", "numbers": ["1.", "a)"]}),
+        ("text.list.indent", {"id": "$steps", "start": DENOISE, "end": DENOISE})]},
+    "text.list.bullets": {"title": "Bullet the steps", "fixture": "text-list", "calls": [
+        ("text.list.bullets", {"id": "$steps"})]},
+    "text.list.numbers": {"title": "Number the steps", "fixture": "text-list", "calls": [
+        ("text.list.numbers", {"id": "$steps"})]},
+    "text.list.none": {"title": "Back to plain paragraphs", "fixture": "text-bullets", "calls": [
+        ("text.list.none", {"id": "$steps"})]},
+    "text.list.indent": {"title": "Nest the second item", "fixture": "text-bullets", "calls": [
+        ("text.list.indent", {"id": "$steps", "start": DENOISE, "end": DENOISE})]},
+    "text.list.outdent": {"title": "Bring a nested item back out", "fixture": "text-bullets", "calls": [
+        ("text.list.indent", {"id": "$steps"}),
+        ("text.list.outdent", {"id": "$steps", "start": 0, "end": 0})]},
+    "text.list.continue": {"title": "Number on from the list above", "fixture": "text-two-lists", "calls": [
+        ("text.list.continue", {"id": "$second"})]},
+    "text.list.restart": {"title": "Start a list at 5", "fixture": "text-list", "calls": [
+        ("text.list.numbers", {"id": "$steps"}),
+        ("text.list.restart", {"id": "$steps", "start": 5})]},
+    # citations, footnotes and fields
+    "text.insertCitation": {"title": "Cite two works at the end of a sentence", "fixture": "bib-works", "calls": [
+        ("claim", "text.create", {"x": 20, "y": 60, "text": "Structure prediction now reaches near-experimental accuracy.",
+                                  "size": 11, "area": {"width": 320, "height": 40}}),
+        ("text.insertCitation", {"id": "$claim", "keys": ["jumper2021", "watson2023"], "at": 59})]},
+    "text.editField": {"title": "Cite one work instead of two", "fixture": "bib-cited", "calls": [
+        ("text.editField", {"id": "$caption", "at": 39, "keys": ["watson2023"]})]},
+    "text.insertFootnote": {"title": "A footnote in a text frame",
+                            # the note is set at the foot of its own frame, inside the frame's bounds
+                            "lint_ok": True, "calls": [
+        ("note", "text.create", {"x": 40, "y": 40, "text": "Every sample took 40 denoising steps.", "size": 12,
+                                 "area": {"width": 240, "height": 60}}),
+        ("text.insertFootnote", {"id": "$note", "at": 36, "note": "On one GPU, about two seconds per sample."})]},
+    "text.nudgeStyle": {"title": "Four steps larger", "fixture": "text", "calls": [
+        ("text.nudgeStyle", {"id": "$label", "attr": "size", "steps": 4})]},
 }
