@@ -160,22 +160,46 @@ pub(crate) fn key_of(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::
     line_key(n, l, &lexicon::tag(&lexicon_of(app, n)))
 }
 
-/// The made line's sound, its state, its length (seconds) for the layout and its words' timing.
+/// The folder of the narration's document (none: not saved yet).
+pub fn doc_dir(app: &SplinxApp) -> Option<std::path::PathBuf> {
+    let uid = assemble::doc_uid(app)?;
+    let d = app.session.documents().iter().find(|d| d.uid == uid)?;
+    std::path::Path::new(d.path.as_deref()?).parent().map(std::path::Path::to_path_buf)
+}
+
+/// A take's or recording's file as a path to open: relative ones are in the document's folder.
+pub fn resolve(app: &SplinxApp, file: &str) -> String {
+    let p = std::path::Path::new(file);
+    if p.is_absolute() || file.starts_with("builtin:") {
+        return file.to_string();
+    }
+    match doc_dir(app) {
+        Some(d) => d.join(p).to_string_lossy().into_owned(),
+        None => file.to_string(),
+    }
+}
+
+/// The made line's sound, its state, its length (seconds) for the layout, its words' timing and its trim.
 fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line, tag: &str) -> assemble::LineState {
     let key = line_key(n, l, tag);
-    // a recording: made already; its words found by alignment
-    let (st, path, words) = match &l.file {
-        Some(f) => (Status::Made, Some(f.clone()), app.narration.speech.words.get(&speech::align_key(f, l.text.trim())).cloned()),
+    // a recording or a take: made already; its words found by alignment (on the file as recorded)
+    let (st, path, words) = match l.sound_file() {
+        Some(f) => {
+            let f = resolve(app, f);
+            let w = app.narration.speech.words.get(&speech::align_key(&f, l.text.trim())).cloned();
+            (Status::Made, Some(f), w)
+        }
         None => {
             let (st, path) = app.narration.speech.status(&key);
             (st, path, app.narration.speech.words.get(&key).cloned())
         }
     };
-    let len = path.as_ref().and_then(|p| match app.narration.audio.loads.get(&audio::Key::new(p, app.narration.audio.rate(), 1.0)) {
-        Some(audio::Load::Ready(l)) => Some(l.seconds),
+    let clean = l.active_take().map(|t| t.clean);
+    let loaded = path.as_ref().and_then(|p| match app.narration.audio.loads.get(&audio::Key::cleaned(p, app.narration.audio.rate(), 1.0, clean.as_ref())) {
+        Some(audio::Load::Ready(l)) => Some((l.seconds, l.trimmed)),
         _ => None,
     });
-    (st, path, len, words)
+    (st, path, loaded.map(|x| x.0), words, loaded.map_or(0.0, |x| x.1))
 }
 
 /// Make the sounds of lines not made yet (in the background).
@@ -192,8 +216,8 @@ fn make_missing(app: &mut SplinxApp, force: bool, only: Option<&[u64]>) -> usize
         .iter()
         .filter(|l| only.is_none_or(|o| o.contains(&l.id)))
         .filter(|l| !l.text.trim().is_empty())
-        .map(|l| match &l.file {
-            Some(f) => speech::Job::align(f, l.text.trim()),
+        .map(|l| match l.sound_file() {
+            Some(f) => speech::Job::align(&resolve(app, f), l.text.trim()),
             None => {
                 let voice = n.voice_of(l);
                 speech::Job::speak(
@@ -229,6 +253,7 @@ pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     let mut changed = app.narration.speech.poll();
     changed |= app.narration.audio.poll_loads();
+    changed |= app.narration.audio.poll_loudness();
     make_missing(app, false, None);
     app.narration.lexicon.ensure();
     let tag = assemble::doc_uid(app)
@@ -242,7 +267,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         .iter()
         .filter_map(|c| {
             let p = c.path.as_ref()?;
-            let k = audio::Key::new(p, app.narration.audio.rate(), c.tempo);
+            let k = audio::Key::cleaned(p, app.narration.audio.rate(), c.tempo, c.clean.as_ref());
             app.narration.audio.failure(&k).filter(|e| e.contains("No such file")).map(|_| p.clone())
         })
         .collect();
@@ -268,7 +293,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     app.narration.asm = Arc::new(asm);
     app.narration.audio.pump(crate::now_ms());
-    let loading = app.narration.audio.loads.values().any(|l| matches!(l, audio::Load::Loading));
+    let loading = app.narration.audio.loads.values().any(|l| matches!(l, audio::Load::Loading)) || app.narration.audio.measuring();
     if changed || loading || app.narration.speech.busy() {
         ctx.request_repaint_after(std::time::Duration::from_millis(if changed { 0 } else { 120 }));
     }
@@ -607,10 +632,14 @@ pub(crate) fn source_json(s: Source) -> Value {
     match s {
         Source::Line(id) => json!({"line": id}),
         Source::Script(i) => json!({"script": i + 1}),
+        Source::Effect(id) => json!({"effect": id}),
     }
 }
 
 fn source_of(p: &Value) -> Option<Source> {
+    if let Some(e) = p.get("effect").and_then(Value::as_u64) {
+        return Some(Source::Effect(e));
+    }
     match (p.get("line").or_else(|| p.get("id")).and_then(Value::as_u64), p.get("script").and_then(Value::as_u64)) {
         (Some(id), _) => Some(Source::Line(id)),
         (None, Some(i)) if i >= 1 => Some(Source::Script(i as usize - 1)),
@@ -632,7 +661,7 @@ pub fn status(app: &SplinxApp) -> Value {
         let seconds = c.end - c.start;
         let voice = match c.source {
             Source::Line(id) => asm.narration.line(id).map(|l| asm.narration.voice_of(l).to_string()),
-            Source::Script(_) => None,
+            Source::Script(_) | Source::Effect(_) => None,
         };
         json!({
             "words": words,

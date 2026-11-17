@@ -941,6 +941,7 @@ fn clip_tip(c: &Clip, asm: &Assembly) -> String {
     s.push_str(&format!("\n{} – {} · {:.2} s", clock(c.start), clock(c.end), c.end - c.start));
     match c.source {
         Source::Script(_) => s.push_str(&format!("\n{}", tl!("From the script (read-only)"))),
+        Source::Effect(_) => s.push_str(&format!("\n{}", tl!("Sound effect: drag to move it, Delete removes it"))),
         Source::Line(id) => {
             if let Some(l) = asm.narration.line(id) {
                 let voice = asm.narration.voice_of(l);
@@ -1027,7 +1028,7 @@ fn draw_clip(app: &mut SplinxApp, ui: &mut Ui, clip: &Rect, r: Rect, c: &Clip, t
     let label_h = if r.height() > 40.0 { 15.0 } else { 0.0 };
     let wave = Rect::from_min_max(pos2(r.left() + 1.0, r.top() + label_h + 2.0), pos2(r.right() - 1.0, r.bottom() - 3.0));
     if made && let Some(path) = &c.path {
-        let key = Key::new(path, app.narration.audio.rate(), c.tempo);
+        let key = Key::cleaned(path, app.narration.audio.rate(), c.tempo, c.clean.as_ref());
         if let Some(l) = app.narration.audio.load(&key) {
             waveform(ui, &p, clip, wave, r, c, &l, tint, app.narration.view.zoom, t);
         }

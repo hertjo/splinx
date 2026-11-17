@@ -114,7 +114,7 @@ pub(crate) fn settle(app: &mut SplinxApp) {
         tick(app);
         let rate = app.narration.audio.rate();
         let keys: Vec<audio::Key> =
-            app.narration.asm.clips.iter().filter_map(|c| c.path.as_ref().map(|p| audio::Key::new(p, rate, c.tempo))).collect();
+            app.narration.asm.clips.iter().filter_map(|c| c.key(rate)).collect();
         for k in keys {
             if !matches!(app.narration.audio.loads.get(&k), Some(audio::Load::Ready(_))) {
                 app.narration.audio.load_now(&k);

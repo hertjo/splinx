@@ -12,6 +12,7 @@
 //!   time proportional to the pixels shown at any zoom;
 //! - [`mix`]: the clips of the narration, sound and music tracks mixed sample-accurately at their places, with each
 //!   track's level, mute and solo;
+//! - [`sfx`]: a small library of synthesised sound effects (whoosh, impact, chime, riser, click, tick);
 //! - [`stretch`]: playback faster or slower than real time with the pitch kept (WSOLA), from half to twice the
 //!   speed;
 //! - [`transport`]: play, pause, seek, loop a range, scrub, the speed and the level meter, shared between the user
@@ -29,6 +30,7 @@ pub mod loudness;
 pub mod mix;
 pub mod peaks;
 pub mod resample;
+pub mod sfx;
 pub mod stretch;
 pub mod transport;
 

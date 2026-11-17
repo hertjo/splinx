@@ -19,6 +19,8 @@ use crate::script_timeline::Timeline;
 pub enum Source {
     Line(u64),
     Script(usize),
+    /// A sound effect placed from the panel (its id).
+    Effect(u64),
 }
 
 /// A line's sound.
@@ -70,12 +72,24 @@ pub struct Clip {
     pub fade_out: f64,
     /// A repeat of the music bed, looped to fill the video.
     pub looped: bool,
+    /// A take's clean-up (its sound is cleaned when loaded) and the seconds trimmed off its head.
+    pub clean: Option<splinx_doc::mix::Clean>,
+    pub trim: f64,
+    /// Its volume envelope (seconds from its start, dB).
+    pub volume_env: Vec<splinx_doc::mix::Point>,
+    /// Its own level (dB, effects).
+    pub db: f64,
 }
 
 impl Clip {
     /// Output seconds of `t` seconds into the clip's file.
     pub fn out(&self, t: f64) -> f64 {
-        self.start + (t - self.offset) / self.tempo.max(1e-3)
+        self.start + (t - self.offset - self.trim) / self.tempo.max(1e-3)
+    }
+
+    /// The key its sound is loaded by at `rate`.
+    pub fn key(&self, rate: u32) -> Option<super::audio::Key> {
+        Some(super::audio::Key::cleaned(self.path.as_ref()?, rate, self.tempo, self.clean.as_ref()))
     }
 
     /// Its words in output seconds (none: not known, or they don't match its text).
@@ -93,7 +107,7 @@ impl Clip {
         if t < self.start || t > self.end {
             return None;
         }
-        let ft = self.offset + (t - self.start) * self.tempo;
+        let ft = self.offset + self.trim + (t - self.start) * self.tempo;
         let i = w.list.partition_point(|x| x.start <= ft);
         let k = i.checked_sub(1)?;
         // through the word, and the short pause after it
@@ -211,8 +225,9 @@ fn stem(path: &str) -> String {
     std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string())
 }
 
-/// A line's sound: its state, its file, its length (seconds, before its tempo), its words' timing.
-pub type LineState = (Status, Option<String>, Option<f64>, Option<Arc<Words>>);
+/// A line's sound: its state, its file, its length (seconds, before its tempo), its words' timing, the seconds its
+/// take's clean-up trimmed off the head.
+pub type LineState = (Status, Option<String>, Option<f64>, Option<Arc<Words>>, f64);
 
 /// Build the timeline's assembly. `length` gives a made line's length (seconds of its sound, before its tempo) and
 /// `status` its sound's state; `path` its sound file.
@@ -260,12 +275,16 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
                 fade_in: 0.0,
                 fade_out: 0.0,
                 looped: false,
+                clean: None,
+                trim: 0.0,
+                volume_env: Vec::new(),
+                db: 0.0,
             });
         }
     }
     // the panel's lines
     for (l, p) in narration.lines.iter().zip(&placed) {
-        let (st, path, _, words) = narration.index(l.id).and_then(|i| states.get(i)).cloned().unwrap_or((Status::Stale, None, None, None));
+        let (st, path, _, words, trim) = narration.index(l.id).and_then(|i| states.get(i)).cloned().unwrap_or((Status::Stale, None, None, None, 0.0));
         clips.push(Clip {
             source: Source::Line(l.id),
             track: Track::Narration,
@@ -284,9 +303,46 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
             lost: p.lost,
             words,
             anchor: l.pin.as_ref().and_then(|pin| pin.word.as_ref()).map(|w| (w.index, w.lost)),
-            fade_in: 0.0,
-            fade_out: 0.0,
+            fade_in: l.fade_in,
+            fade_out: l.fade_out,
             looped: false,
+            clean: l.active_take().map(|t| t.clean),
+            trim,
+            volume_env: l.volume.clone(),
+            db: 0.0,
+        });
+    }
+    // the panel's sound effects
+    for e in &narration.effects {
+        let len = effect_seconds(&e.sound, &|p| match app.narration.audio.loads.get(&super::audio::Key::new(p, app.narration.audio.rate(), 1.0)) {
+            Some(super::audio::Load::Ready(l)) => Some(l.seconds),
+            _ => None,
+        });
+        clips.push(Clip {
+            source: Source::Effect(e.id),
+            track: Track::Sound,
+            label: e.label.clone(),
+            text: None,
+            path: Some(e.sound.clone()),
+            start: e.start,
+            end: e.start + len,
+            offset: 0.0,
+            volume: splinx_audio::amplitude(e.db as f32),
+            tempo: 1.0,
+            status: Status::Made,
+            measured: true,
+            pin: None,
+            overflow: 0.0,
+            lost: false,
+            words: None,
+            anchor: None,
+            fade_in: e.fade_in,
+            fade_out: e.fade_out,
+            looped: false,
+            clean: None,
+            trim: 0.0,
+            volume_env: e.volume.clone(),
+            db: e.db,
         });
     }
     clips.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -317,6 +373,14 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         length,
         fps: if has_tl { tl.fps } else { 30.0 },
     }
+}
+
+/// An effect's length (seconds): a built-in's from the library, a file's once measured (`file_len`), else 1 s.
+pub fn effect_seconds(sound: &str, file_len: &dyn Fn(&str) -> Option<f64>) -> f64 {
+    if let Some(id) = sound.strip_prefix("builtin:") {
+        return splinx_audio::sfx::seconds(id).unwrap_or(1.0);
+    }
+    file_len(sound).unwrap_or(1.0)
 }
 
 /// The music bed through the holds: when the video (holds included, `length` seconds) runs past the bed, the bed is
@@ -371,6 +435,7 @@ pub fn caption_cues(n: &Narration, clips: &[Clip]) -> Vec<CueOut> {
         let (line, script) = match c.source {
             Source::Line(id) => (Some(id), None),
             Source::Script(_) => (None, Some(t.as_str())),
+            Source::Effect(_) => continue,
         };
         let (cues, edited) = match n.captions.edits(line, script) {
             Some(e) => {
