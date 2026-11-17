@@ -37,7 +37,11 @@
   its last frame until the line ends (`held` in the plan). More than ~30 % held reads as a slideshow: tighten.
 - Anchor a line on a word when an animation should start *on* that word: `narration.anchor {id, word}`.
 - Tightening a script that runs long: cut adjectives and throat-clearing first ("basically", "in other words",
-  "what we can see here is"), then merge two lines into one, then move detail to the picture.
+  "what we can see here is"), then merge two lines into one, then move detail to the picture. Keep whole,
+  natural sentences: "Shrink, then add noise." is a caption, not narration; "Each step shrinks the cloud a
+  little, then adds fresh noise." is narration. Aim for holds under about 10 % of the video, not zero, and keep
+  every idea the picture needs explained.
+- Captions read too fast (`tooFast` in `narration.status`) are fixed by shortening those lines.
 
 ## Sound
 

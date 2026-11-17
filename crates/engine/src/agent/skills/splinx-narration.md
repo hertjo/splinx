@@ -21,14 +21,12 @@ holds the craft (writing for the ear, dialogue, maths, sound) and worked example
    line to the segment it explains when it fits; when a beat spans several short segments, pin it to the scene
    with an `offset` (`{scene, offset}`). Fill about 75–85 % of the video with speech. Symbols and abbreviations the
    voice misreads get `narration.lexicon.add`; the line's text keeps the written form (captions show it).
-5. **Wait for the sounds** (`narration.status` until `making` is 0), then **review**: `narration.review`. Fix every
-   issue: tighten a line that overflows (preferred), else `narration.fit {how: extend}`; re-pin overlaps; slow down
-   hurried lines. Repeat until `ok` (silence notes may stay when the picture carries the moment).
-6. **Sound.** Music 12–20 dB under the voice (`narration.track {track: music, db}`), ducking on
-   (`narration.mix`), at most a few effects on scene changes and reveals (`narration.effect.add`), loudness target
-   −16 LUFS (`narration.loudness` to check).
-7. **Captions.** `narration.status` → `captions[].tooFast`; fix by shortening lines.
-8. **Report** what you wrote and why: structure, casting, each review fix, what's left for the user, and the
+5. **Wait, then review.** Poll `narration.status` until `making` is 0 (sounds take seconds; never end your turn
+   while lines are making), then `narration.review`. Fix every issue: tighten an overflowing line, else
+   `narration.fit {how: extend}`; re-pin overlaps. Repeat until `ok` (keep `silence` notes if the picture carries it).
+6. **Sound.** Music 12–20 dB under the voice (`narration.track`), ducking on (`narration.mix`), a few effects
+   on scene changes (`narration.effect.add`), −16 LUFS (`narration.loudness`).
+7. **Report** what you wrote and why: structure, casting, each review fix, what's left for the user, and the
    numbers (length, held, LUFS).
 
 ## Rules
@@ -38,6 +36,7 @@ holds the craft (writing for the ear, dialogue, maths, sound) and worked example
 - The picture and the words agree: say what is on screen *when* it is on screen; never describe what isn't shown.
 - Never write a respelling into a line ("D D P M", "alpha bar"): the captions show the text. Use the lexicon.
 - Each line carries one concrete idea the picture shows; no bare labels ("Collect terms."), no filler questions.
+  Tightening cuts filler, not grammar: keep whole, natural sentences.
 - Never leave `overflow`, `overlap` or `failed` issues. Never set rates outside 140–190 wpm.
 - Always do step 6 and say what you set (music dB, ducking, effects) — or why you kept it.
 - Keep the user's own lines (script voiceovers, recorded takes) unless asked; `narration.set` keeps a line's takes

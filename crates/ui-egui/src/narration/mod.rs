@@ -128,6 +128,8 @@ pub struct Runtime {
     /// The panel's edit buffers: (line, text being typed), the new line being typed.
     pub editing: Option<(u64, String)>,
     pub draft: String,
+    /// The document the script timeline recorded into last (a new one takes the narration along).
+    pub timeline_doc: Option<u64>,
     /// Edits written into the script's voiceovers since the last run (shown on their lines until it runs again).
     pub pending: Pending,
     /// Why writing a script line failed: (its index, the reason).
@@ -155,6 +157,35 @@ pub struct Runtime {
     /// A voice being previewed (desktop): its sound playing on its own.
     #[cfg(not(target_arch = "wasm32"))]
     pub preview: Option<splinx_voice::audio::Player>,
+}
+
+/// A run that records into a new document (the last one was saved, or closed) takes its narration along: when the
+/// new timeline document has none and the one the last run recorded into (same name) has some, it is copied over,
+/// so panel lines, takes, captions and chapters survive re-running the script.
+fn carry_over(app: &mut SplinxApp) {
+    let Some(new) = app.script.timeline.doc else { return };
+    if app.narration.timeline_doc == Some(new) {
+        return;
+    }
+    let prev = app.narration.timeline_doc.replace(new);
+    let Some(prev) = prev else { return };
+    let docs = app.session.documents();
+    let (Some(old), Some(cur)) = (docs.iter().find(|d| d.uid == prev), docs.iter().find(|d| d.uid == new)) else { return };
+    if cur.doc.narration.is_some() || cur.doc.title != old.doc.title {
+        return;
+    }
+    let Some(n) = old.doc.narration.clone() else { return };
+    let entered = app.session.enter_document(&json!(new)).ok();
+    let r = app.session.edit("Narration from the last run", |d, _| {
+        d.narration = Some(n);
+        Ok(())
+    });
+    if let Some(e) = entered {
+        app.session.leave_document(e);
+    }
+    if r.is_ok() {
+        app.status(tl!("The narration came along to this run's document"));
+    }
 }
 
 /// The pronunciations in force for document narration `n` (its own, then the global ones).
@@ -288,6 +319,7 @@ pub(crate) fn python(app: &SplinxApp) -> Option<crate::script::PythonCommand> {
 /// Per frame: take made sounds and decoded audio, make what is missing, assemble the timeline, feed the mixer.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     record::poll(app, ctx);
+    carry_over(app);
     // a new run: what was written into the script is what it runs now
     if app.narration.pending_run != app.script.runs {
         app.narration.pending_run = app.script.runs;

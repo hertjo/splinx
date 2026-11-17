@@ -1125,3 +1125,30 @@ fn the_plan_gives_each_segments_room_and_the_review_finds_what_sounds_amateur() 
     assert!(kinds.contains(&"overflow") && kinds.contains(&"overlap"), "{kinds:?}");
     assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fix"].as_str().is_some_and(|f| !f.is_empty())));
 }
+
+#[test]
+fn a_run_into_a_new_document_takes_the_narration_along() {
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    app.run("narration.add", json!({"text": "Kept across runs.", "pin": {"segment": "spread"}})).unwrap();
+    tick(&mut app);
+    // the last run's document saved: the next run records into a new one of the same name
+    let first = app.script.timeline.doc;
+    app.session.active_mut().unwrap().path = Some("/tmp/saved.splx".into());
+    app.run("file.new", json!({"name": "explainer", "width": 320, "height": 180})).unwrap();
+    app.run(
+        "script.timeline.begin",
+        json!({"name": "explainer", "frames": 2, "fps": 30.0, "duration": 2.0 / 30.0, "loop": false, "segments": segs()}),
+    )
+    .unwrap();
+    for k in 1..=2 {
+        app.run("script.timeline.clear", json!({})).unwrap();
+        app.run("shape.rectangle", json!({"x": k as f64, "y": 10, "width": 5, "height": 5})).unwrap();
+        app.run("script.timeline.frame", json!({"frame": k})).unwrap();
+    }
+    app.run("script.timeline.end", json!({})).unwrap();
+    assert_ne!(app.script.timeline.doc, first);
+    tick(&mut app);
+    tick(&mut app);
+    assert_eq!(app.narration.asm.narration.lines.len(), 1, "the line came along");
+    assert_eq!(app.narration.asm.narration.lines[0].text, "Kept across runs.");
+}
