@@ -5,7 +5,7 @@ mod assets;
 mod attributes;
 pub mod bib;
 mod brushsym;
-mod buildcmds;
+pub mod buildcmds;
 pub mod clipboard;
 mod colorcmds;
 pub mod colormgmt;

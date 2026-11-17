@@ -31,6 +31,7 @@ pub mod eyedropper;
 pub mod file_info;
 pub mod flatten;
 pub mod flattener_presets;
+pub mod gap_options;
 mod form;
 mod gradient_stop;
 pub mod graphic_style_options;
@@ -286,6 +287,7 @@ registry! {
     Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
     AddDoi: [citation::DOI] => citation::DOI_SPEC,
     PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
+    GapOptions: [gap_options::KIND] => gap_options::SPEC,
 }
 
 /// The button labels the shared dialog frame can show (OK, discard and the fixed Cancel/Close),

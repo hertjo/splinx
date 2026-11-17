@@ -288,6 +288,16 @@ impl Session {
     pub fn overlays(&mut self, view: ViewInfo) -> Vec<Overlay> {
         let mut v = self.with_tool_cx(view, |t, cx| t.overlays(cx));
         self.smart_guide_look(&mut v);
+        // Live Paint Gap Options: the gaps a selected Live Paint group closes, as red dashes.
+        if let Some(d) = self.active() {
+            for id in &d.selection.objects {
+                if let Some(n) = d.doc.node(*id).filter(|n| n.gap_detection.is_some()) {
+                    for (a, b) in cmd::buildcmds::gap_lines(n) {
+                        v.push(Overlay::Line { a, b, color: splinx_tools::builder::HIGHLIGHT_RED, dashed: true });
+                    }
+                }
+            }
+        }
         if let Some(d) = self.active() {
             let w = self.prefs.perspective_widget;
             let place = w.show.then_some(WidgetPlace { screen: view.screen.as_ref(), corner: w.position });

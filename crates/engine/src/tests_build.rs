@@ -494,3 +494,71 @@ fn image_trace_object_remembers_its_settings() {
     let id = st.selection.in_paint_order(&st.doc)[0];
     assert!(st.doc.node(id).unwrap().trace.is_none());
 }
+
+// ---------- Live Paint gap options ----------
+
+/// Three lines that almost enclose a triangle: each end stops 3 pt short of the next line.
+fn open_triangle(s: &mut Session) -> Vec<u64> {
+    let line = |s: &mut Session, a: (f64, f64), b: (f64, f64)| {
+        s.execute("path.create", &json!({"anchors": [{"x": a.0, "y": a.1}, {"x": b.0, "y": b.1}],
+                                          "appearance": {"fill": null, "stroke": "#000000", "width": 1}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap()
+    };
+    vec![line(s, (100.0, 400.0), (297.0, 400.0)), line(s, (300.0, 397.0), (200.0, 203.0)), line(s, (197.0, 200.0), (100.0, 397.0))]
+}
+
+#[test]
+fn gap_options_close_small_gaps_so_the_area_fills() {
+    let mut s = session();
+    let ids = open_triangle(&mut s);
+    s.execute("select.set", &json!({"ids": ids})).unwrap();
+    let r = s.execute("livePaint.make", &json!({})).unwrap();
+    assert_eq!(r["faces"], 0, "without gap detection the lines enclose nothing");
+    let g = r["id"].as_u64().unwrap();
+    let undo = s.doc().unwrap().history.undo.len();
+    let r = s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "medium"})).unwrap();
+    assert_eq!(r["groups"][0]["faces"], 1, "{r}");
+    assert_eq!(r["groups"][0]["gaps"], 3);
+    assert_eq!(s.doc().unwrap().history.undo.len(), undo + 1);
+    // The edges stay the three lines: closers aren't drawn.
+    let info = s.execute("livePaint.info", &json!({"group": g})).unwrap();
+    assert_eq!(info["edges"].as_array().unwrap().len(), 3);
+    // Filling the inside works now.
+    s.execute("livePaint.fill", &json!({"group": g, "point": [200, 330], "color": "#ff0000"})).unwrap();
+    let q = s.execute("livePaint.gapOptions", &json!({"id": g})).unwrap();
+    assert_eq!((q["gapDetection"].as_bool(), q["size"].as_f64(), q["gaps"].as_array().map(Vec::len)), (Some(true), Some(6.0), Some(3)));
+    // Too small a gap size: the gaps stay open again, and the fill is kept where it can be.
+    let r = s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": 1.0})).unwrap();
+    assert_eq!(r["groups"][0]["faces"], 0);
+    // The gap preview: dashed red lines for a selected group with detection on.
+    s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "small"})).unwrap();
+    s.execute("select.set", &json!({"ids": [g]})).unwrap();
+    let dashed = s.overlays(crate::ViewInfo::default()).iter().filter(|o| matches!(o, splinx_tools::Overlay::Line { dashed: true, color, .. } if *color == splinx_tools::builder::HIGHLIGHT_RED)).count();
+    assert_eq!(dashed, 3);
+    // Close Gaps with Paths: real paths among the sources, detection off, still one face.
+    let r = s.execute("livePaint.gapOptions", &json!({"id": g, "closeGaps": true})).unwrap();
+    assert_eq!((r["groups"][0]["closed"].as_u64(), r["groups"][0]["faces"].as_u64(), r["groups"][0]["gaps"].as_u64()), (Some(3), Some(1), Some(0)));
+    assert_eq!(s.execute("livePaint.info", &json!({"group": g})).unwrap()["sources"], 6);
+    // Expanding drops the hidden helpers.
+    assert!(s.execute("livePaint.gapOptions", &json!({"id": g, "gapDetection": "huge"})).is_err());
+}
+
+#[test]
+fn make_takes_gap_detection_and_merge_keeps_it() {
+    let mut s = session();
+    let ids = open_triangle(&mut s);
+    s.execute("select.set", &json!({"ids": ids})).unwrap();
+    let r = s.execute("livePaint.make", &json!({"gapDetection": "small"})).unwrap();
+    assert_eq!(r["faces"], 1);
+    let g = r["id"].as_u64().unwrap();
+    let extra = rect(&mut s, 500.0, 100.0, 50.0, 50.0);
+    s.execute("select.set", &json!({"ids": [g, extra.0]})).unwrap();
+    let m = s.execute("livePaint.merge", &json!({})).unwrap();
+    assert_eq!(m["faces"], 2);
+    assert_eq!(node(&s, NodeId(g)).gap_detection, Some(3.0));
+    s.execute("livePaint.expand", &json!({"id": g})).unwrap();
+    let n = node(&s, NodeId(g));
+    assert!(n.children().unwrap().iter().all(|c| c.name.as_deref() != Some("Live Paint Gaps")));
+}

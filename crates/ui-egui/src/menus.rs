@@ -957,6 +957,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} open Color Guide Options (dialog `colorGuideOptions`, fields `steps` 1–20 and `amount` 0–100): OK sets the Color Guide panel's variation grid (read back with `ui.inspect`: ui.color_guide; engine: color.harmony)",
     ),
     (
+        "ui.gapOptions",
+        "Gap Options…",
+        "",
+        "{} open Live Paint Gap Options for the selected Live Paint group (dialog `gapOptions`, fields `detect`, `stops` small|medium|large|custom, `custom` pt, `preview`, `action` = closeGaps): previews live, OK runs livePaint.gapOptions as one undo step",
+    ),
+    (
         "ui.colorBalanceDialog",
         "Adjust Color Balance…",
         "",
@@ -1892,6 +1898,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::color_balance::open(app);
             Ok(Value::Null)
         }
+        "ui.gapOptions" => crate::dialogs::gap_options::open(app),
         "ui.saturateDialog" => {
             crate::dialogs::saturate::open(app);
             Ok(Value::Null)
@@ -2543,6 +2550,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "ui.gapOptions" => app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| d.doc.node(*id).is_some_and(splinx_tools::builder::is_live_paint))),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
@@ -2878,7 +2886,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Merge", "livePaint.merge"),
                         c("Release", "livePaint.release"),
                         Sep,
-                        todo("Gap Options…"),
+                        c("Gap Options…", "ui.gapOptions"),
                         Sep,
                         c("Expand", "livePaint.expand"),
                     ],
