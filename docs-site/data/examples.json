@@ -622,7 +622,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTYxOTIyMDVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNjE5MjIwNVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTZUMTk6MjI6MDUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE2VDE5OjIyOjA1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+S3pNUEYwd0Nwa2YrckFNcWZtWGhIUT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPkt6TVBGMHdDcGtmK3JBTXFmbVhoSFE9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoS3pNUEYwd0Nwa2YrckFNcWZtWGhIUT09KShLek1QRjB3Q3BrZityQU1xZm1YaEhRPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcxODExNDhaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzE4MTE0OFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMTg6MTE6NDgrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDE4OjExOjQ4KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+TW9HeVY1QVdKYmM5anpsdW95a2t5Zz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPk1vR3lWNUFXSmJjOWp6bHVveWtreWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoTW9HeVY1QVdKYmM5anpsdW95a2t5Zz09KShNb0d5VjVBV0piYzlqemx1b3lra3lnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -11525,14 +11525,6 @@
    },
    {
     "category": "General",
-    "key": "displayPrintSize",
-    "kind": "bool",
-    "label": "Display Print Size at 100% Zoom",
-    "section": "Options",
-    "value": false
-   },
-   {
-    "category": "General",
     "key": "doubleClickToIsolate",
     "kind": "bool",
     "label": "Double Click To Isolate",
@@ -11728,41 +11720,9 @@
    },
    {
     "category": "Type",
-    "key": "showEastAsianOptions",
-    "kind": "bool",
-    "label": "Show East Asian Options",
-    "section": "Language Options",
-    "value": false
-   },
-   {
-    "category": "Type",
-    "key": "showIndicOptions",
-    "kind": "bool",
-    "label": "Show Indic Options",
-    "section": "Language Options",
-    "value": false
-   },
-   {
-    "category": "Type",
     "key": "typeSelectionByPathOnly",
     "kind": "bool",
     "label": "Type Object Selection by Path Only",
-    "section": "Options",
-    "value": false
-   },
-   {
-    "category": "Type",
-    "key": "fontNamesInEnglish",
-    "kind": "bool",
-    "label": "Show Font Names in English",
-    "section": "Options",
-    "value": true
-   },
-   {
-    "category": "Type",
-    "key": "autoSizeAreaType",
-    "kind": "bool",
-    "label": "Auto Size New Area Type",
     "section": "Options",
     "value": false
    },
@@ -11799,27 +11759,11 @@
    },
    {
     "category": "Type",
-    "key": "missingGlyphProtection",
-    "kind": "bool",
-    "label": "Enable Missing Glyph Protection",
-    "section": "Options",
-    "value": true
-   },
-   {
-    "category": "Type",
-    "key": "highlightAlternateGlyphs",
-    "kind": "bool",
-    "label": "Highlight Alternate Glyphs",
-    "section": "Options",
-    "value": true
-   },
-   {
-    "category": "Type",
     "key": "placeholderText",
     "kind": "bool",
     "label": "Fill New Type Objects With Placeholder Text",
     "section": "Options",
-    "value": true
+    "value": false
    },
    {
     "category": "Units",
@@ -11883,43 +11827,11 @@
    },
    {
     "category": "Units",
-    "key": "unitsAsianType",
-    "kind": "choice",
-    "label": "East Asian Type",
-    "options": [
-     "points",
-     "picas",
-     "inches",
-     "millimeters",
-     "centimeters",
-     "pixels",
-     "feetInches",
-     "meters",
-     "yards",
-     "feet"
-    ],
-    "section": "",
-    "value": "points"
-   },
-   {
-    "category": "Units",
     "key": "numbersWithoutUnitsArePoints",
     "kind": "bool",
     "label": "Numbers Without Units Are Points",
     "section": "",
     "value": true
-   },
-   {
-    "category": "Units",
-    "key": "identifyObjectsBy",
-    "kind": "choice",
-    "label": "Identify Objects By",
-    "options": [
-     "objectName",
-     "xmlId"
-    ],
-    "section": "",
-    "value": "objectName"
    },
    {
     "category": "Guides & Grid",
@@ -12033,30 +11945,6 @@
    },
    {
     "category": "Smart Guides",
-    "key": "constructionGuides",
-    "kind": "bool",
-    "label": "Construction Guides",
-    "section": "Display Options",
-    "value": true
-   },
-   {
-    "category": "Smart Guides",
-    "key": "constructionAngles",
-    "kind": "choice",
-    "label": "Angles",
-    "options": [
-     "90° & 45° Angles",
-     "30° Angles",
-     "45° Angles",
-     "60° Angles",
-     "90° Angles",
-     "90° & 45° & 30° Angles"
-    ],
-    "section": "Display Options",
-    "value": "90° & 45° Angles"
-   },
-   {
-    "category": "Smart Guides",
     "key": "anchorPathLabels",
     "kind": "bool",
     "label": "Anchor/Path Labels",
@@ -12068,14 +11956,6 @@
     "key": "measurementLabels",
     "kind": "bool",
     "label": "Measurement Labels",
-    "section": "Display Options",
-    "value": true
-   },
-   {
-    "category": "Smart Guides",
-    "key": "spacingGuides",
-    "kind": "bool",
-    "label": "Spacing Guides",
     "section": "Display Options",
     "value": true
    },
@@ -12108,24 +11988,6 @@
    },
    {
     "category": "Hyphenation",
-    "key": "hyphenationLanguage",
-    "kind": "choice",
-    "label": "Default Language",
-    "options": [
-     "English: USA",
-     "English: UK",
-     "French",
-     "German",
-     "Spanish",
-     "Italian",
-     "Dutch",
-     "Portuguese"
-    ],
-    "section": "",
-    "value": "English: USA"
-   },
-   {
-    "category": "Hyphenation",
     "key": "hyphenationExceptions",
     "kind": "text",
     "label": "Exceptions (comma separated)",
@@ -12139,22 +12001,6 @@
     "label": "Additional Plug-ins Folder",
     "section": "Plug-ins",
     "value": ""
-   },
-   {
-    "category": "Performance & Storage",
-    "key": "scratchPrimary",
-    "kind": "text",
-    "label": "Primary",
-    "section": "Scratch Disks",
-    "value": "Startup"
-   },
-   {
-    "category": "Performance & Storage",
-    "key": "scratchSecondary",
-    "kind": "text",
-    "label": "Secondary",
-    "section": "Scratch Disks",
-    "value": "None"
    },
    {
     "category": "Performance & Storage",
@@ -12207,14 +12053,6 @@
    },
    {
     "category": "User Interface",
-    "key": "openDocumentsAsTabs",
-    "kind": "bool",
-    "label": "Open Documents As Tabs",
-    "section": "",
-    "value": true
-   },
-   {
-    "category": "User Interface",
     "key": "largeTabs",
     "kind": "bool",
     "label": "Large Tabs",
@@ -12253,14 +12091,6 @@
     "key": "gpuPerformance",
     "kind": "bool",
     "label": "GPU Performance",
-    "section": "GPU Performance",
-    "value": true
-   },
-   {
-    "category": "Performance",
-    "key": "animatedZoom",
-    "kind": "bool",
-    "label": "Animated Zoom",
     "section": "GPU Performance",
     "value": true
    },
@@ -12386,14 +12216,6 @@
    },
    {
     "category": "File Handling",
-    "key": "lowResProxyEps",
-    "kind": "bool",
-    "label": "Use Low Resolution Proxy for Linked EPS",
-    "section": "Files",
-    "value": false
-   },
-   {
-    "category": "File Handling",
     "key": "antiAliasedBitmaps",
     "kind": "bool",
     "label": "Display Bitmaps as Anti-aliased Images in Pixel Preview",
@@ -12431,26 +12253,6 @@
    },
    {
     "category": "Clipboard Handling",
-    "key": "copyAicb",
-    "kind": "bool",
-    "label": "Legacy vector clipboard (no transparency)",
-    "section": "On Copy",
-    "value": false
-   },
-   {
-    "category": "Clipboard Handling",
-    "key": "aicbMode",
-    "kind": "choice",
-    "label": "Legacy vector clipboard",
-    "options": [
-     "preservePaths",
-     "preserveAppearance"
-    ],
-    "section": "On Copy",
-    "value": "preserveAppearance"
-   },
-   {
-    "category": "Clipboard Handling",
     "key": "pasteTextFormatting",
     "kind": "choice",
     "label": "When pasting text",
@@ -12460,38 +12262,6 @@
     ],
     "section": "On Paste",
     "value": "keep"
-   },
-   {
-    "category": "Appearance of Black",
-    "key": "blackOnScreen",
-    "kind": "choice",
-    "label": "On Screen",
-    "options": [
-     "accurate",
-     "rich"
-    ],
-    "section": "",
-    "value": "accurate"
-   },
-   {
-    "category": "Appearance of Black",
-    "key": "blackOutput",
-    "kind": "choice",
-    "label": "Printing / Exporting",
-    "options": [
-     "accurate",
-     "rich"
-    ],
-    "section": "",
-    "value": "accurate"
-   },
-   {
-    "category": "Devices",
-    "key": "touchWorkspace",
-    "kind": "bool",
-    "label": "Enable Touch Workspace",
-    "section": "",
-    "value": true
    },
    {
     "category": "Devices",
@@ -12692,7 +12462,7 @@
      "position": "topLeft",
      "show": true
     },
-    "placeholderText": true,
+    "placeholderText": false,
     "pluginsFolder": "",
     "realTimeDrawing": true,
     "recentFilesCount": 20,
@@ -14023,7 +13793,7 @@
     404
    ],
    "image": true,
-   "ms": 5,
+   "ms": 4,
    "name": "Gaussian Splats spiral.ply",
    "splats": 400,
    "vector": 400,

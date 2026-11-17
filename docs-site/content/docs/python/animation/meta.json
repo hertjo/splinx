@@ -4,6 +4,7 @@
   "pages": [
     "anim-export",
     "anim-insets",
+    "anim-lexicon",
     "anim-lift",
     "anim-morphs",
     "anim-profiler",
