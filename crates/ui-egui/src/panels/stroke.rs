@@ -95,10 +95,16 @@ pub(crate) fn weight_field(app: &mut SplinxApp, ui: &mut Ui, id: &str, weight: O
 /// The Stroke panel in a popover anchored to `resp` (the Control bar's and the Properties
 /// panel's Stroke links), which a click on it toggles.
 pub(crate) fn popover(app: &mut SplinxApp, resp: &egui::Response) {
-    egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    // Its arrowhead and profile lists open their own popups: a choice there keeps the popover open.
+    let id = egui::Popup::default_response_id(resp);
+    let was_open = egui::Popup::is_id_open(&resp.ctx, id);
+    let shown = egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::IgnoreClicks).show(|ui| {
         ui.set_width(260.0);
         show(app, ui);
     });
+    if let Some(r) = shown {
+        widgets::close_popover_on_click_outside(&resp.ctx, id, r.response.rect, was_open);
+    }
 }
 
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
@@ -320,7 +326,7 @@ fn arrow_dropdown(ui: &mut Ui, id: &str, cur: Option<Arrowhead>, start: bool) ->
     icons::paint(ui, "chevron-down", Rect::from_center_size(pos2(r.right() - 8.0, r.center().y), vec2(10.0, 10.0)), t.icon);
     let resp = resp.on_hover_text(if start { tl!("Start arrowhead") } else { tl!("End arrowhead") });
     let mut out = None;
-    egui::Popup::menu(&resp).id(egui::Id::new(("arrow-pop", id))).show(|ui| {
+    widgets::nested_menu(&resp, egui::Id::new(("arrow-pop", id)), |ui| {
         ui.set_min_width(170.0);
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
             for a in std::iter::once(None).chain(Arrowhead::ALL.map(Some)) {
@@ -387,7 +393,7 @@ pub(crate) fn profile_dropdown(app: &SplinxApp, ui: &mut Ui, cur: Option<&WidthP
     icons::paint(ui, "chevron-down", Rect::from_center_size(pos2(r.right() - 9.0, r.center().y), vec2(10.0, 10.0)), t.icon);
     let resp = resp.on_hover_text(tl!("Variable Width Profile"));
     let mut out = None;
-    egui::Popup::menu(&resp).show(|ui| {
+    widgets::nested_menu(&resp, resp.id.with("profile-pop"), |ui| {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
             // A divider between the built-in profiles and the saved ones.
             let mut divide = true;

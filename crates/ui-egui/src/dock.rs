@@ -255,6 +255,15 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
     {
         open = false;
     }
+    // Esc puts it away, as it closes menus and popovers: unless a field has the keyboard, a menu of
+    // the panel is open (Esc closes that first) or a tool is mid-gesture (Esc is the tool's).
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        && !ctx.egui_wants_keyboard_input()
+        && !egui::Popup::is_any_open(ctx)
+        && !app.session.tool_busy()
+    {
+        open = false;
+    }
     let area = egui::Area::new(egui::Id::new("icon-panel")).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_TOP);
     area.fixed_pos(egui::pos2(right, FLYOUT_TOP)).show(ctx, |ui| {
         egui::Frame::popup(ui.style())
@@ -468,6 +477,17 @@ mod tests {
 
     fn icon_panel_count() -> usize {
         ICON_PANEL_GROUPS.iter().map(|g| g.len()).sum()
+    }
+
+    #[test]
+    fn escape_closes_the_align_flyout() {
+        let mut h = Harness::new();
+        h.app.ui.open_panel = Some("align".into());
+        h.settle();
+        assert!(h.ctx.memory(|m| m.area_rect(egui::Id::new("icon-panel"))).is_some(), "the Align flyout shows");
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        h.frame(vec![esc]);
+        assert_eq!(h.app.ui.open_panel, None, "Esc closed it");
     }
 
     #[test]

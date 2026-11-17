@@ -103,6 +103,46 @@ fn rects(w: &Window, size: egui::Vec2) -> Vec<Rect> {
     crate::toolbar::tests::widget_rects(&w.ctx, size)
 }
 
+/// The foreground area (popover) last drawn, and the right edge of the widgets in it.
+fn popover(w: &Window) -> Option<(Rect, f32)> {
+    let area = w.ctx.memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Foreground).find_map(|l| m.area_rect(l.id)))?;
+    let right = w.ctx.viewport(|v| {
+        // (the area's own widgets, as wide as it, aside)
+        v.prev_pass
+            .widgets
+            .layers()
+            .filter(|(l, _)| l.order == egui::Order::Foreground)
+            .flat_map(|(_, ws)| ws.iter())
+            .filter(|w| w.rect.width() < area.width() - 1.0)
+            .map(|w| w.rect.right())
+            .fold(0.0f32, f32::max)
+    });
+    Some((area, right))
+}
+
+/// A selected rectangle in the Studio window, the Inspector showing its Fill and Stroke rows.
+fn with_rectangle() -> Window {
+    let mut w = Window::new(1000.0, 640.0, "Studio");
+    let id = w.app.run("shape.rectangle", json!({"x": 360, "y": 250, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+    w.app.run("select.set", json!({"ids": [id]})).unwrap();
+    w.settle();
+    w
+}
+
+#[test]
+fn the_swatch_popovers_content_stays_inside_it() {
+    for row in ["Fill", "Stroke"] {
+        let mut w = with_rectangle();
+        let label = w.find(row).filter(|(r, _)| r.left() > 700.0).expect("the Inspector row").0;
+        // The chip left of the row's label.
+        w.click(label.left_center() - vec2(17.0, 0.0));
+        let (area, right) = popover(&w).expect("the swatch popover opened");
+        assert!(area.right() <= 1000.0, "{area:?}");
+        // Inside its frame: nothing reaches into the margin, where it would be cut.
+        assert!(right <= area.right() - 4.0, "{row}: widgets reach {right}, the popover ends at {}", area.right());
+    }
+}
+
 /// The last item of top-level menu `title` as the menu shows it (a submenu's name, an item's label).
 fn last_item(title: &str) -> &'static str {
     let tree = crate::menus::menu_tree();
@@ -197,3 +237,49 @@ fn data_recovery_without_a_folder_says_so() {
     let d = app.ui.dialog.as_ref().expect("Preferences opened");
     assert_eq!(d.str("__focus"), "recoveryFolder");
 }
+
+#[test]
+fn new_workspace_takes_the_typing_and_is_no_taller_than_its_fields() {
+    let mut w = Window::new(1000.0, 640.0, "Studio");
+    let tool = w.app.session.tool_id().to_string();
+    w.app.run("window.workspace.new", json!({})).unwrap();
+    w.settle();
+    w.frame(vec![Event::Text("Mine".into())]);
+    w.settle();
+    let d = w.app.ui.dialog.as_ref().expect("the dialog stays open");
+    assert_eq!(d.str("name"), "Mine", "typing replaced the suggested name");
+    assert_eq!(w.app.session.tool_id(), tool, "no tool shortcut fired");
+    // The buttons sit right under the fields: no empty area between.
+    let hint = w.find("Saves the current bars, toolbar and panel layout.").unwrap().0;
+    let ok = w.find("OK").unwrap().0;
+    assert!(ok.top() - hint.bottom() < 32.0, "{hint:?} {ok:?}");
+    let r = w.ctx.memory(|m| m.area_rect(egui::Id::new("dialog-workspace"))).unwrap();
+    assert!(r.bottom() - ok.bottom() < 40.0, "{r:?} {ok:?}");
+}
+
+#[test]
+fn an_arrowhead_chosen_in_the_stroke_options_keeps_them_open() {
+    let mut w = with_rectangle();
+    // The Inspector's Stroke row: chip, label, weight, then the options button at its end.
+    let label = w.find("Stroke").filter(|(r, _)| r.left() > 700.0).expect("the Stroke row").0;
+    let more = rects(&w, vec2(22.0, 22.0)).into_iter().filter(|r| (r.center().y - label.center().y).abs() < 4.0).max_by(|a, b| a.left().total_cmp(&b.left())).unwrap();
+    w.click(more.center());
+    assert!(w.visible("Arrowheads:"), "the Stroke options popover opened");
+    // The end arrowhead's list (the second of the two arrowhead buttons), then Triangle in it.
+    let row = w.at("Arrowheads:").y;
+    let mut heads: Vec<Rect> = rects(&w, vec2(64.0, 24.0)).into_iter().filter(|r| (r.center().y - row).abs() < 6.0).collect();
+    heads.sort_by(|a, b| a.left().total_cmp(&b.left()));
+    heads.dedup();
+    assert_eq!(heads.len(), 2, "{heads:?}");
+    w.click(heads[1].center());
+    let triangle = w.at("Triangle");
+    w.click(triangle);
+    assert!(w.visible("Arrowheads:"), "the popover stays open after the choice");
+    let st = crate::panels::current_stroke(&w.app).expect("a stroke");
+    assert_eq!(st.end_arrow, Some(splinx_doc::Arrowhead::Triangle), "the end arrowhead is set");
+    // A click on the canvas still closes it.
+    let canvas = w.app.canvas_rect.unwrap();
+    w.click(canvas.center() + vec2(150.0, 150.0));
+    assert!(!w.visible("Arrowheads:"), "a click outside closes it");
+}
+

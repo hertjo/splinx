@@ -118,11 +118,17 @@ pub fn wheel_step(delta: Vec2) -> f32 {
     if delta.x.abs() > delta.y.abs() { -delta.x } else { -delta.y }
 }
 
-/// A tab's title laid out on one line, ending in "…" when longer than `max_width`.
-fn title_galley(ui: &Ui, text: String, font: egui::FontId, color: Color32, max_width: f32) -> Arc<Galley> {
-    let mut job = LayoutJob::simple_singleline(text, font, color);
+/// A tab's title laid out on one line, ending in "…" when longer than `max_width`, and whether it
+/// was cut. The cut keeps whole words and the file extension where it can
+/// ([`crate::widgets::elide_name`]).
+fn title_galley(ui: &Ui, text: String, font: egui::FontId, color: Color32, max_width: f32) -> (Arc<Galley>, bool) {
+    let shown = crate::widgets::elide_name(ui, &text, &font, max_width.max(8.0));
+    let cut = shown != text;
+    let mut job = LayoutJob::simple_singleline(shown, font, color);
     job.wrap = TextWrapping { max_width: max_width.max(8.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-    ui.painter().layout_job(job)
+    let g = ui.painter().layout_job(job);
+    let cut = cut || g.elided;
+    (g, cut)
 }
 
 /// A tab to draw: its title, whether it is current and has unsaved changes.
@@ -300,7 +306,7 @@ fn full_tab(ui: &Ui, base: egui::Id, tab: &Tab, r: Rect, t: &Tokens) -> (bool, b
     xresp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Close {}", tab.name)));
     icons::paint(ui, "x", xr, if xresp.hovered() { t.text_strong } else { t.text });
     let color = if tab.active { t.text_strong } else { t.text_dim };
-    let galley = title_galley(ui, tab.title.clone(), theme::semibold(12.5), color, r.width() - Look::Full.padding());
+    let (galley, _) = title_galley(ui, tab.title.clone(), theme::semibold(12.5), color, r.width() - Look::Full.padding());
     ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.text);
     let resp = resp.on_hover_text(&tab.title);
     (resp.clicked(), resp.middle_clicked(), xresp.clicked())
@@ -319,8 +325,7 @@ fn quiet_tab(ui: &Ui, base: egui::Id, tab: &Tab, r: Rect, t: &Tokens) -> (bool, 
         ui.painter().rect_filled(line, CornerRadius::same(1), t.accent);
     }
     let color = if tab.active { t.text_strong } else { t.text_dim };
-    let galley = title_galley(ui, tab.title.clone(), theme::semibold(12.5), color, r.width() - Look::Quiet.padding());
-    let truncated = galley.elided;
+    let (galley, truncated) = title_galley(ui, tab.title.clone(), theme::semibold(12.5), color, r.width() - Look::Quiet.padding());
     ui.painter().galley(pos2(r.left() + 12.0, r.center().y - galley.size().y / 2.0), galley, t.text);
     let xr = Rect::from_center_size(pos2(r.right() - 16.0, r.center().y), vec2(11.0, 11.0));
     let xresp = ui.interact(xr.expand(4.0), base.with(("tabx", tab.uid)), Sense::click());
@@ -412,7 +417,7 @@ fn documents_menu(ui: &mut Ui, base: egui::Id, r: Rect, tabs: &[Tab], t: &Tokens
                     ui.painter().rect_filled(bar, CornerRadius::same(1), t.accent);
                 }
                 let color = if tab.active { t.text_strong } else { t.text };
-                let galley = title_galley(ui, tab.name.clone(), egui::FontId::proportional(12.5), color, row.width() - 44.0);
+                let (galley, _) = title_galley(ui, tab.name.clone(), egui::FontId::proportional(12.5), color, row.width() - 44.0);
                 ui.painter().galley(pos2(row.left() + 12.0, row.center().y - galley.size().y / 2.0), galley, color);
                 if tab.dirty && !hot {
                     ui.painter().circle_filled(xr.center(), 3.0, t.text_dim);

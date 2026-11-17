@@ -472,7 +472,9 @@ const META: f32 = 40.0;
 /// A card's caption under its thumbnail: the name, cut short with … when the card is narrow, the detail below.
 fn meta(ui: &Ui, t: &Tokens, card: Rect, name: &str, detail: &str) {
     let line = |s: &str, size: f32, color: Color32| {
-        let mut job = egui::text::LayoutJob::simple_singleline(s.to_string(), egui::FontId::proportional(size), color);
+        // whole words and the file extension kept where they fit ("lecture-07….pdf")
+        let s = crate::widgets::elide_name(ui, s, &egui::FontId::proportional(size), card.width() - 2.0);
+        let mut job = egui::text::LayoutJob::simple_singleline(s, egui::FontId::proportional(size), color);
         job.wrap = egui::text::TextWrapping { max_width: card.width() - 2.0, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         ui.fonts_mut(|f| f.layout_job(job))
     };

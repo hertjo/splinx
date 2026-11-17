@@ -426,7 +426,9 @@ fn show_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, t: &Tokens) {
     p.rect_filled(bar, 0.0, t.panel);
     p.line_segment([bar.left_bottom() + vec2(0.0, -0.5), bar.right_bottom() + vec2(0.0, -0.5)], Stroke::new(1.0, t.border));
     let Some(v) = app.decks.open.as_ref() else { return };
-    let title = p.layout_no_wrap(v.deck.title.clone(), theme::semibold(13.0), t.text_strong);
+    // A long title (or file name) ends in "…" after a whole word, its extension kept.
+    let shown = crate::widgets::elide_name(ui, &v.deck.title, &theme::semibold(13.0), bar.width() * 0.4);
+    let title = p.layout_no_wrap(shown, theme::semibold(13.0), t.text_strong);
     let tw = title.size().x.min(bar.width() * 0.4);
     p.with_clip_rect(Rect::from_min_size(bar.min, vec2(tw + 14.0, bar.height()))).galley(
         pos2(bar.left() + 14.0, bar.center().y - title.size().y / 2.0),

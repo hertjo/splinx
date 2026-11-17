@@ -320,22 +320,26 @@ fn bottom_bar(app: &mut SplinxApp, ui: &mut Ui, view: &View, doc: &Document, act
             actions.push(("layer.delete".into(), json!({})));
         }
     }
-    // Create New Layer: Alt asks for its options first, Ctrl/Cmd puts it on top of every layer.
-    if widgets::icon_button(&mut child, "file-plus", tl!("Create New Layer"), false, 24.0).clicked() {
-        if m.alt {
-            actions.push(("ui.newLayer".into(), json!({})));
-        } else {
-            actions.push(("layer.new".into(), json!({"top": m.command})));
-        }
-    }
-    if widgets::icon_button(&mut child, "plus", tl!("Create New Sublayer"), false, 24.0).clicked() {
-        actions.push(if m.alt { ("ui.newLayer".into(), json!({"sublayer": true})) } else { ("layer.newSublayer".into(), json!({})) });
+    // + is Create New Layer: Alt asks for its options first, Ctrl/Cmd puts it on top of every layer,
+    // Shift makes a sublayer of the current layer instead (also New Sublayer… in the panel menu).
+    if widgets::icon_button(&mut child, "plus", tl!("Create New Layer (Shift-click: New Sublayer; Alt-click: with options; Ctrl/Cmd-click: on top)"), false, 24.0).clicked() {
+        actions.push(new_layer_action(m));
     }
     if widgets::icon_button(&mut child, "frame", tl!("Make/Release Clipping Mask"), false, 24.0).clicked() {
         actions.push(("layer.clippingMask.toggle".into(), json!({})));
     }
     if widgets::icon_button(&mut child, "search", tl!("Locate Object"), false, 24.0).clicked() {
         actions.push(("layer.locate".into(), json!({})));
+    }
+}
+
+/// What a click on the footer's + does with modifiers `m` held: (command, params).
+fn new_layer_action(m: egui::Modifiers) -> (String, Value) {
+    match (m.shift, m.alt) {
+        (true, true) => ("ui.newLayer".into(), json!({"sublayer": true})),
+        (true, false) => ("layer.newSublayer".into(), json!({})),
+        (false, true) => ("ui.newLayer".into(), json!({})),
+        (false, false) => ("layer.new".into(), json!({"top": m.command})),
     }
 }
 
@@ -909,6 +913,23 @@ mod tests {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
         out.shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::Circle(cs) if cs.radius == 3.2 && cs.fill != Color32::TRANSPARENT)).count()
+    }
+
+    /// The footer's + makes a layer (not a sublayer, which takes Shift or the panel menu), and the
+    /// layer it makes is a top-level one.
+    #[test]
+    fn plus_creates_a_new_layer_and_shift_a_sublayer() {
+        use egui::Modifiers;
+        assert_eq!(new_layer_action(Modifiers::NONE), ("layer.new".into(), json!({"top": false})));
+        assert_eq!(new_layer_action(Modifiers::COMMAND).1, json!({"top": true}));
+        assert_eq!(new_layer_action(Modifiers::SHIFT).0, "layer.newSublayer");
+        assert_eq!(new_layer_action(Modifiers::ALT), ("ui.newLayer".into(), json!({})));
+        assert_eq!(new_layer_action(Modifiers::SHIFT | Modifiers::ALT), ("ui.newLayer".into(), json!({"sublayer": true})));
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
+        let (id, p) = new_layer_action(Modifiers::NONE);
+        app.run(&id, p).unwrap();
+        assert_eq!(app.session.active().unwrap().doc.layers.len(), 2, "a second top-level layer");
     }
 
     /// A generated `<Kind>` name is translated where painted; an unnamed text object's text never
