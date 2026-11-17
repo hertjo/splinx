@@ -110,6 +110,15 @@ pub fn specs() -> Vec<CommandSpec> {
             track
         ),
         cmd!(
+            "narration.set",
+            "Set Narration Script",
+            [],
+            None,
+            "{lines: [{id? (keep that line: its takes, envelopes and anchors stay), text, voice?, rate?, pause?, pin?: {segment | scene: label, occurrence?, offset?} | null}]} the whole script in one undo step, in order: the way to write or rewrite a narration (draft, then tighten); lines left out are removed; new and changed lines are made in the background → {lines, kept, removed}",
+            has_doc,
+            set
+        ),
+        cmd!(
             "narration.anchor",
             "Anchor Line on a Word",
             [],
@@ -371,6 +380,67 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
         line.migrate_file();
         n.lines.insert(at, line);
         Ok(json!({"id": id, "index": at + 1}))
+    })
+}
+
+/// `narration.set`: the whole script at once (one undo step): lines matched to the existing ones by `id` keep their
+/// takes, envelopes and captions; the rest are new; existing lines not given are removed.
+fn set(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.set";
+    let list = p.get("lines").and_then(Value::as_array).ok_or_else(|| bad(C, "lines: [{id?, text, voice?, rate?, pause?, pin?}] in order"))?;
+    if list.len() > MAX_LINES {
+        return Err(bad(C, format!("at most {MAX_LINES} lines")));
+    }
+    let mut parsed = Vec::with_capacity(list.len());
+    for (i, v) in list.iter().enumerate() {
+        let c = format!("{C} (line {})", i + 1);
+        let text = text_param(&c, v)?.ok_or_else(|| bad(&c, "text: what the line says"))?;
+        let pin = match v.get("pin") {
+            Some(x @ Value::Object(_)) => Some(pin_param(&c, x)?),
+            Some(Value::Null) => Some(None),
+            None => None,
+            Some(_) => return Err(bad(&c, "pin: {segment | scene: label, occurrence?, offset?} or null")),
+        };
+        parsed.push((v.get("id").and_then(Value::as_u64), text, voice_param(&c, v)?, rate_param(&c, v)?, seconds(&c, v, "pause", 60.0)?, pin));
+    }
+    edit_narration(s, "Set Narration Script", |n| {
+        let mut old: std::collections::HashMap<u64, Line> = n.lines.drain(..).map(|l| (l.id, l)).collect();
+        let mut out = Vec::with_capacity(parsed.len());
+        let mut kept = 0usize;
+        for (id, text, voice, rate, pause, pin) in parsed {
+            let mut line = match id.and_then(|i| old.remove(&i)) {
+                Some(l) => {
+                    kept += 1;
+                    l
+                }
+                None => Line { id: n.alloc(), pause: DEFAULT_PAUSE, ..Default::default() },
+            };
+            if line.text != text {
+                if let Some(pin) = line.pin.as_mut()
+                    && let Some(w) = pin.word.as_mut()
+                {
+                    *w = rebase_anchor(&line.text, &text, w);
+                }
+                line.text = text;
+            }
+            if let Some(v) = voice {
+                line.voice = v;
+            }
+            if let Some(r) = rate {
+                line.rate = r;
+            }
+            if let Some(p) = pause {
+                line.pause = p;
+            }
+            if let Some(p) = pin {
+                line.pin = p;
+            }
+            out.push(line);
+        }
+        let removed = old.len();
+        n.captions.edited.retain(|e| e.line.is_none_or(|id| !old.contains_key(&id)));
+        n.lines = out;
+        Ok(json!({"lines": n.lines.iter().map(|l| l.id).collect::<Vec<_>>(), "kept": kept, "removed": removed}))
     })
 }
 

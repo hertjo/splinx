@@ -1094,3 +1094,34 @@ fn a_panel_line_moves_into_the_script_at_its_segment() {
     // further edits wait for a run (the run's lines no longer match the text)
     assert!(app.script.ran_text.is_none());
 }
+
+#[test]
+fn the_plan_gives_each_segments_room_and_the_review_finds_what_sounds_amateur() {
+    let s = Sounds::new();
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    tick(&mut app);
+    let p = app.run("narration.plan", json!({"wpm": 180})).unwrap();
+    let segs = p["segments"].as_array().unwrap();
+    assert_eq!(segs.len(), 3);
+    assert_eq!(segs[0]["words"], 3.0, "1 s at 180 wpm");
+    // two lines on the same segment, one long: overflow and two voices at once
+    let a = app
+        .run("narration.add", json!({"text": "This first line runs much longer than its little segment.", "pin": {"segment": "intro"}}))
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    let b = app
+        .run("narration.add", json!({"text": "And this one starts at the same time.", "voice": "af_sky", "pin": {"segment": "intro"}}))
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    tick(&mut app);
+    for id in [a, b] {
+        made_line(&mut app, id, &s.speech(&format!("{id}.wav"), 2.5, id), 2.5);
+    }
+    let r = app.run("narration.review", json!({})).unwrap();
+    let kinds: Vec<&str> = r["issues"].as_array().unwrap().iter().filter_map(|i| i["kind"].as_str()).collect();
+    assert_eq!(r["ok"], false);
+    assert!(kinds.contains(&"overflow") && kinds.contains(&"overlap"), "{kinds:?}");
+    assert!(r["issues"].as_array().unwrap().iter().all(|i| i["fix"].as_str().is_some_and(|f| !f.is_empty())));
+}

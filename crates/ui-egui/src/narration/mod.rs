@@ -20,6 +20,7 @@ pub mod overlay;
 pub mod panel;
 pub mod record;
 pub mod render;
+pub mod review;
 pub mod speech;
 pub mod sync;
 pub mod tracks;
@@ -916,6 +917,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "narration.record.stop" => record::stop(app, p.get("keep").and_then(Value::as_bool).unwrap_or(true)),
         "narration.record.status" => Ok(record::status(app)),
         "narration.loudness" => render::loudness(app, p),
+        "narration.plan" => review::plan(app, p),
+        "narration.review" => Ok(review::review(app)),
         "narration.script.edit" => script_edit(app, p),
         "narration.script.move" => script_move(app, p),
         "narration.chapters" => {

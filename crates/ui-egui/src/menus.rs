@@ -793,6 +793,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{folder} write voice.wav, effects.wav, music.wav and mix.wav (48 kHz 32-bit float stereo, aligned, equal length; the stems add up to the mix before its true-peak limiter) in the background → {files, writing}",
     ),
     (
+        "narration.plan",
+        "Narration Plan",
+        "",
+        "{wpm?: 165} read this first when writing narration: the animation's scenes and segments in output time, each one's room in words at that rate (`words`), what is pinned there and whether the script speaks there already, and the lines' lengths → {scenes, segments: [{index, label, start, end, seconds, held, words, pinned, scriptVoiceover}], lines, narrator, advice}",
+    ),
+    (
+        "narration.review",
+        "Review Narration",
+        "",
+        "{} check a narration like an editor would, after its lines are made: lines not made or failed, lines past their segment (overflow), two voices at once, rates outside 135–190 words a minute, lost pins and anchors, captions read too fast, long silences, a music bed less than 10 dB under the voice or not ducked, the mix off its loudness target, too much holding → {ok, issues: [{kind, source, what, fix}], summary}",
+    ),
+    (
         "narration.script.edit",
         "Edit Script Voiceover",
         "",
