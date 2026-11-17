@@ -1152,3 +1152,42 @@ fn a_run_into_a_new_document_takes_the_narration_along() {
     assert_eq!(app.narration.asm.narration.lines.len(), 1, "the line came along");
     assert_eq!(app.narration.asm.narration.lines[0].text, "Kept across runs.");
 }
+
+#[test]
+fn chapters_tied_to_scenes_start_exactly_with_them_and_follow_holds() {
+    let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+    app.run("file.new", json!({"name": "explainer", "width": 320, "height": 180})).unwrap();
+    app.run(
+        "script.timeline.begin",
+        json!({"name": "explainer", "frames": 90, "fps": 30.0, "duration": 3.0, "loop": false, "segments": segs(),
+               "slides": [{"label": "Opening", "start": 0.0, "end": 1.5}, {"label": "The result", "start": 1.5, "end": 3.0}]}),
+    )
+    .unwrap();
+    for k in 1..=90 {
+        app.run("script.timeline.clear", json!({})).unwrap();
+        app.run("shape.rectangle", json!({"x": k as f64, "y": 10, "width": 5, "height": 5})).unwrap();
+        app.run("script.timeline.frame", json!({"frame": k})).unwrap();
+    }
+    app.run("script.timeline.end", json!({})).unwrap();
+    tick(&mut app);
+    let scene = |app: &SplinxApp, i: usize| app.narration.asm.scenes_out[i].start;
+    // the default chapters are the scenes' exact starts
+    let ch = app.run("narration.chapters", json!({})).unwrap();
+    assert_eq!(ch["chapters"][1]["start"].as_f64(), Some(scene(&app, 1)));
+    // a named chapter tied to a scene: the scene's start, also after a hold before it moves the scene
+    run(&mut app, "narration.chapter.add", json!({"scene": "Opening", "title": "Introduction"})).unwrap();
+    let id = run(&mut app, "narration.chapter.add", json!({"scene": "The result", "title": "What it means"})).unwrap()["id"].as_u64().unwrap();
+    run(&mut app, "narration.hold", json!({"segment": "intro", "seconds": 0.36})).unwrap();
+    tick(&mut app);
+    let ch = app.run("narration.chapters", json!({})).unwrap();
+    assert_eq!(ch["chapters"][1]["title"], "What it means");
+    assert_eq!(ch["chapters"][1]["start"].as_f64(), Some(scene(&app, 1)), "exactly with its scene");
+    assert!((scene(&app, 1) - 1.86).abs() < 1e-6, "the hold moved the scene: {}", scene(&app, 1));
+    let spec = crate::narration::export_spec(&app, false, "track").unwrap().unwrap();
+    assert_eq!(spec["chapters"][1]["start"].as_f64(), Some(scene(&app, 1)));
+    // moved by hand, it stays where it was put
+    run(&mut app, "narration.chapter.edit", json!({"id": id, "t": 2.5})).unwrap();
+    tick(&mut app);
+    assert_eq!(app.run("narration.chapters", json!({})).unwrap()["chapters"][1]["start"].as_f64(), Some(2.5));
+    assert!(run(&mut app, "narration.chapter.add", json!({"scene": 2})).is_err(), "a scene by number is refused");
+}

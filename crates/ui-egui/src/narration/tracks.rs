@@ -1053,7 +1053,8 @@ fn chapter_markers(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t:
     let mut id = id;
     if asm.narration.chapters.is_empty() {
         for c in &asm.chapters {
-            let made = super::run(app, "narration.chapter.add", json!({"t": c.t, "title": c.title}));
+            // from a scene: tied to it, so it keeps starting exactly where the scene does
+            let made = super::run(app, "narration.chapter.add", json!({"scene": c.title, "occurrence": c.occurrence, "title": c.title}));
             if id.is_none() && (c.t - tt).abs() < 1e-9 && what != "add" {
                 id = made.ok().and_then(|v| v.get("id").and_then(serde_json::Value::as_u64));
             }

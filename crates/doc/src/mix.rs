@@ -92,8 +92,19 @@ pub struct Effect {
 #[serde(default)]
 pub struct Chapter {
     pub id: u64,
+    /// Its start (output seconds), when it isn't tied to a scene.
     pub t: f64,
     pub title: String,
+    /// The scene it starts with (its label and occurrence): the chapter follows it, starting exactly where the scene
+    /// starts in the video (holds included), however the timing changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+    #[serde(skip_serializing_if = "is_one")]
+    pub occurrence: u32,
+}
+
+fn is_one(v: &u32) -> bool {
+    *v <= 1
 }
 
 /// The music ducked under the voice.
