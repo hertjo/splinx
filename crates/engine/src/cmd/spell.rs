@@ -117,6 +117,12 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
+/// A dictionary read from files: (code, name, source, path, dictionary).
+type Loaded = (String, String, &'static str, Option<String>, Arc<Speller>);
+
+/// Byte-range replacements in one object: (object, [(start, end, replacement)]).
+type Edits = (NodeId, Vec<(usize, usize, String)>);
+
 /// Spell checking's session state: words ignored this session and dictionaries read from files.
 #[derive(Default, Debug)]
 pub struct SpellState {
@@ -125,7 +131,7 @@ pub struct SpellState {
     /// the Type tool's overlay doesn't check the same text every frame.
     auto: std::sync::Mutex<Option<AutoKey>>,
     /// (code, name, source, path, dictionary)
-    loaded: Vec<(String, String, &'static str, Option<String>, Arc<Speller>)>,
+    loaded: Vec<Loaded>,
     user_dir: Option<String>,
 }
 
@@ -486,7 +492,7 @@ fn change_all(s: &mut Session, p: &Value) -> Result<Value> {
     let word = str_param(p, "word").filter(|w| !w.is_empty()).ok_or_else(|| bad(C, "missing `word`"))?.to_string();
     let to = str_param(p, "to").ok_or_else(|| bad(C, "missing `to`"))?.to_string();
     let ids = scope_ids(s, p, bool_or(p, "equations", true))?;
-    let mut plan: Vec<(NodeId, Vec<(usize, usize, String)>)> = vec![];
+    let mut plan: Vec<Edits> = vec![];
     for id in ids {
         let Some(src) = source_of(&s.doc()?.doc, id) else { continue };
         let words = match &src {
