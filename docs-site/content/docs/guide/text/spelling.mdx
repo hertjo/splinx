@@ -40,7 +40,7 @@ underscores (`3D`, `x_1`), web addresses, e-mail addresses and file paths are le
 checked too under <Click><Ui kind="field">Options</Ui></Click>, where the check of repeated words and of equations can
 also be turned off. A change inside an equation edits its LaTeX source, and the equation is typeset again.
 
-<PyExample file="text-spelling" title="Labels checked from a script" alt="Three figure labels, one of them an equation with a text part, with the misspelt words underlined in red; under each, the word and the first suggestions with their edit distances" />
+<PyExample file="text-spelling" title="Labels checked from a script" alt="Three figure labels, one of them an equation with a text part; under each, in red, its misspelt or repeated words with the first suggestions and their edit distances" />
 
 The example checks the labels of a drawing with `spell.check_drawing()` and lists the suggestions of each word with
 its edit distance. `spell.check(text)` checks a string without drawing it, and `spell.change_all(word, to)` fixes
