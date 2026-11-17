@@ -25,6 +25,7 @@ splinx-pdf = { workspace = true }
 splinx-cad = { workspace = true }
 splinx-eps = { workspace = true }
 splinx-format = { workspace = true }
+splinx-audio = { workspace = true }
 egui = { workspace = true }
 egui_extras = { workspace = true }
 image = { workspace = true }
@@ -44,3 +45,5 @@ egui_kittest = { workspace = true, features = ["wgpu"] }
 splinx-testkit = { workspace = true }
 wat = { workspace = true }
 proptest = { workspace = true }
+# narration tests: sound files in a folder removed afterwards
+tempfile = { workspace = true }

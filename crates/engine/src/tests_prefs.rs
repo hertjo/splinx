@@ -109,7 +109,7 @@ fn list_describes_every_pref() {
     let mut s = Session::new();
     let l = s.execute("prefs.list", &json!({})).unwrap();
     let a = l.as_array().unwrap();
-    assert_eq!(a.len(), PREF_SPECS.len());
+    assert_eq!(a.len(), PREF_SPECS.len() - crate::cmd::prefscmds::HIDDEN_PREFS.len());
     assert!(a.iter().any(|e| e["key"] == "renderThreads" && e["kind"] == "integer" && e["min"] == -1));
 }
 
@@ -151,4 +151,22 @@ fn gpu_preference_defaults_to_power_saving_and_validates() {
     s.execute("prefs.set", &json!({"key": "gpuPreference", "value": "highPerformance"})).unwrap();
     s.execute("prefs.reset", &json!({"category": "Performance"})).unwrap();
     assert_eq!(s.prefs.gpu_preference, "powerSaving");
+}
+
+#[test]
+fn hidden_prefs_are_kept_but_not_listed() {
+    use crate::cmd::prefscmds::{HIDDEN_PREFS, is_hidden, spec};
+    let mut s = Session::new();
+    for (key, feature) in HIDDEN_PREFS {
+        assert!(spec(key).is_some(), "hidden `{key}` is a preference");
+        assert!(!feature.is_empty());
+    }
+    let listed = s.execute("prefs.list", &json!({})).unwrap();
+    assert!(listed.as_array().unwrap().iter().all(|e| !is_hidden(e["key"].as_str().unwrap())));
+    let all = s.execute("prefs.get", &json!({})).unwrap();
+    assert!(all["prefs"].get("blackOnScreen").is_none() && all["prefs"].get("keyboardIncrement").is_some());
+    // Still stored and settable by key, so scripts and saved preferences keep working.
+    s.execute("prefs.set", &json!({"key": "blackOnScreen", "value": "rich"})).unwrap();
+    assert_eq!(s.execute("prefs.get", &json!({"key": "blackOnScreen"})).unwrap(), json!("rich"));
+    assert_eq!(s.prefs.black_on_screen, "rich");
 }

@@ -112,3 +112,25 @@ fn a_symbol_instance_recolours_its_art() {
     d.insert(Some(l), 0, n).unwrap();
     assert_eq!(render(&d).pixel(50, 50), [0, 255, 0, 255]);
 }
+
+/// `smooth_images` off (Pixel Preview without Display Bitmaps as Anti-aliased Images): an enlarged
+/// image shows its pixels as blocks, each one of its own colours.
+#[test]
+fn images_are_sampled_smoothly_or_as_blocks() {
+    let img = image::RgbaImage::from_fn(2, 1, |x, _| if x == 0 { image::Rgba([255, 0, 0, 255]) } else { image::Rgba([0, 0, 255, 255]) });
+    let mut png = vec![];
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    let mut d = doc_with(vec![]);
+    d.images.insert("rb".into(), ImageBlob::new("image/png", png));
+    let l = d.layers[0].id;
+    let id = d.alloc_id();
+    let im = ImageObject { key: "rb".into(), width: 40, height: 20, xf: Affine::translate((10.0, 10.0)), link: None, placement: Default::default() };
+    d.insert(Some(l), 0, Node::new(id, NodeKind::Image(im))).unwrap();
+    let at = |smooth: bool| {
+        let o = RenderOptions { smooth_images: smooth, ..Default::default() };
+        Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &o).pixel(28, 20)
+    };
+    let (smooth, blocks) = (at(true), at(false));
+    assert_eq!(blocks, [255, 0, 0, 255], "a pixel of the image's own colour");
+    assert!(smooth[2] > 0 && smooth[0] < 255, "blended towards the blue pixel: {smooth:?}");
+}

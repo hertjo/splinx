@@ -26,7 +26,14 @@ pub fn sample(name: &str) -> PathBuf {
     doc.artboards.clear();
     for i in 0..5 {
         let rect = splinx_geom::Rect::new(i as f64 * 400.0, 0.0, i as f64 * 400.0 + 320.0, 180.0);
-        doc.artboards.push(splinx_doc::Artboard { id: i, name: format!("p{i}"), rect, show_center_mark: false, show_cross_hairs: false, finish: None });
+        doc.artboards.push(splinx_doc::Artboard {
+            id: i,
+            name: format!("p{i}"),
+            rect,
+            show_center_mark: false,
+            show_cross_hairs: false,
+            finish: None,
+        });
     }
     let pdf = splinx_pdf::export(&doc, &splinx_pdf::PdfOptions::default()).unwrap();
     std::fs::write(dir.join("build/talk.pdf"), pdf).unwrap();

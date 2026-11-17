@@ -69,6 +69,11 @@ impl Format {
         matches!(self, Format::Webp | Format::Frames | Format::Mov | Format::Webm)
     }
 
+    /// It carries sound (and captions): the narration is mixed into it.
+    pub fn has_sound(self) -> bool {
+        matches!(self, Format::Mp4 | Format::Mov | Format::Webm)
+    }
+
     /// A format made for transparency: its background is transparent unless asked otherwise.
     pub fn alpha_video(self) -> bool {
         matches!(self, Format::Mov | Format::Webm)
@@ -138,6 +143,9 @@ pub struct ExportSpec {
     pub path: String,
     /// The animation (the timeline's).
     pub name: String,
+    /// The Narration panel's lines, holds and track levels ([`crate::narration::export_spec`]); none: no panel
+    /// narration.
+    pub narration: Option<Value>,
 }
 
 impl ExportSpec {
@@ -146,6 +154,9 @@ impl ExportSpec {
         let mut v = json!({"format": self.format.id(), "fps": self.fps, "bg": self.bg.id(), "path": self.path, "name": self.name});
         if let Some(w) = self.width {
             v["width"] = json!(w);
+        }
+        if let Some(n) = &self.narration {
+            v["narration"] = n.clone();
         }
         v.to_string()
     }
@@ -236,7 +247,15 @@ pub fn spec_from(app: &SplinxApp, p: &Value) -> Result<ExportSpec, String> {
         Some(path) => normalize_path(path, format),
         None => default_path(&tl.name, format),
     };
-    Ok(ExportSpec { format, width, fps, bg, path, name: tl.name.clone() })
+    // the panel's narration is mixed in with the script's own sounds and captions
+    // (formats without sound keep the holds: the animation waits for the narration all the same)
+    let captions = match p.get("captions").and_then(Value::as_str) {
+        None => "track",
+        Some(c @ ("track" | "burn" | "none")) => c,
+        Some(c) => return Err(format!("captions: track (a subtitle track), burn (drawn on the frames) or none, not {c:?}")),
+    };
+    let narration = crate::narration::export_spec(app, format.has_sound(), captions)?;
+    Ok(ExportSpec { format, width, fps, bg, path, name: tl.name.clone(), narration })
 }
 
 /// An export under way.
@@ -260,6 +279,8 @@ pub struct Dialog {
     pub bg: &'static str,
     pub color: String,
     pub path: String,
+    /// The captions: `track` (a subtitle track), `burn` (drawn on the frames) or `none`.
+    pub captions: &'static str,
     pub error: Option<String>,
 }
 
@@ -414,8 +435,15 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
 /// Open the Export dialog for the timeline's animation.
 pub fn open_dialog(app: &mut SplinxApp) -> Result<(), String> {
     let spec = spec_from(app, &json!({}))?;
-    app.script.export.dialog =
-        Some(Dialog { preset: 0, fps: spec.fps, bg: "document", color: "#ffffff".into(), path: default_path(&spec.name, Format::Mp4), error: None });
+    app.script.export.dialog = Some(Dialog {
+        preset: 0,
+        fps: spec.fps,
+        bg: "document",
+        color: "#ffffff".into(),
+        path: default_path(&spec.name, Format::Mp4),
+        captions: "track",
+        error: None,
+    });
     Ok(())
 }
 
@@ -426,7 +454,7 @@ fn dialog_params(d: &Dialog) -> Value {
         "custom" => d.color.clone(),
         other => other.to_string(),
     };
-    json!({"preset": preset.id, "fps": d.fps, "bg": bg, "path": d.path})
+    json!({"preset": preset.id, "fps": d.fps, "bg": bg, "path": d.path, "captions": d.captions})
 }
 
 /// The Export dialog (a small window), when open.
@@ -489,6 +517,20 @@ pub fn show_dialog(app: &mut SplinxApp, ctx: &egui::Context) {
                     }
                 });
                 ui.end_row();
+                if !app.narration.asm.cues.is_empty() {
+                    ui.label(tl!("Captions"));
+                    ui.horizontal(|ui| {
+                        ui.add_enabled_ui(format.has_sound(), |ui| {
+                            ui.radio_value(&mut d.captions, "track", tl!("Subtitle track"))
+                                .on_hover_text(tl!("Closed captions: a track viewers turn on or off"))
+                                .on_disabled_hover_text(tl!("MP4, MOV and WebM carry a subtitle track"));
+                        });
+                        ui.radio_value(&mut d.captions, "burn", tl!("Burnt in"))
+                            .on_hover_text(tl!("Open captions: drawn on the frames in the caption style"));
+                        ui.radio_value(&mut d.captions, "none", tl!("None"));
+                    });
+                    ui.end_row();
+                }
                 ui.label(tl!("Save to"));
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(220.0));
@@ -654,8 +696,8 @@ mod tests {
         app.run("script.export.dialog", json!({})).unwrap();
         let d = app.script.export.dialog.clone().unwrap();
         assert_eq!((d.preset, d.fps, d.bg), (0, 24.0, "document"));
-        let p = dialog_params(&Dialog { preset: 1, bg: "custom", color: "#112233".into(), path: "/tmp/a.mp4".into(), ..d });
-        assert_eq!(p, json!({"preset": "mp4-4k", "fps": 24.0, "bg": "#112233", "path": "/tmp/a.mp4"}));
+        let p = dialog_params(&Dialog { preset: 1, bg: "custom", color: "#112233".into(), path: "/tmp/a.mp4".into(), captions: "burn", ..d });
+        assert_eq!(p, json!({"preset": "mp4-4k", "fps": 24.0, "bg": "#112233", "path": "/tmp/a.mp4", "captions": "burn"}));
         // In a frame: it lays out.
         let ctx = egui::Context::default();
         for _ in 0..2 {

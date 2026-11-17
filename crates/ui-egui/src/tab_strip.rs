@@ -44,11 +44,13 @@ pub enum Look {
 }
 
 impl Look {
-    fn height(self) -> f32 {
-        match self {
+    /// The strip's height; `large`: User Interface › Large Tabs.
+    fn height(self, large: bool) -> f32 {
+        let h = match self {
             Look::Full => 35.0,
             Look::Quiet => 32.0,
-        }
+        };
+        if large { h + LARGE_EXTRA } else { h }
     }
     /// Room around the title (the tab's width is the title's plus this).
     fn padding(self) -> f32 {
@@ -82,6 +84,9 @@ impl Look {
         }
     }
 }
+
+/// How much taller Large Tabs are.
+pub const LARGE_EXTRA: f32 = 8.0;
 
 /// Width of the "all documents" button at the right end, shown while the tabs overflow.
 const MENU_BUTTON: f32 = 32.0;
@@ -132,7 +137,7 @@ struct Tab {
 /// Draw the tab strip in `look` and act on clicks (switch, close, scroll, the documents menu).
 pub fn show(app: &mut SplinxApp, ui: &mut Ui, look: Look) {
     let t = Tokens::get(ui.ctx());
-    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), look.height()), Sense::hover());
+    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), look.height(app.session.prefs.large_tabs)), Sense::hover());
     match look {
         Look::Full => {
             ui.painter().rect_filled(strip, 0.0, t.tab_strip);

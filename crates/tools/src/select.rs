@@ -142,8 +142,11 @@ impl Tool for SelectionTool {
                     if cx.doc.node(top).is_some_and(|n| n.tikz.is_some()) {
                         return vec![Action::Dialog("editTikz".into(), json!({ "id": top.0 }))];
                     }
-                    // A group, or a repeat (its source art: the instances follow the edits).
-                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. } | splinx_doc::NodeKind::Repeat(_))) {
+                    // A group, or a repeat (its source art: the instances follow the edits), unless
+                    // General › Double Click To Isolate is off.
+                    if cx.prefs.double_click_isolate
+                        && cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. } | splinx_doc::NodeKind::Repeat(_)))
+                    {
                         return vec![Action::Exec("object.isolate".into(), json!({ "id": top.0 }))];
                     }
                     if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Text(_))) {
@@ -170,7 +173,9 @@ impl Tool for SelectionTool {
                             // Only area type: the step resizes type areas; anything else scales.
                             let label = if areas && cx.selection.objects.iter().all(is_area) { "Resize Type Area" } else { "Scale" };
                             // Smart Guides align what the handle moves with the other objects.
-                            self.targets = cx.smart_guides.then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None));
+                            // (Smart Guides › Transform Tools.)
+                            self.targets = (cx.smart_guides && cx.prefs.transform_guides)
+                                .then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx));
                             self.state = State::Scaling { handle, bx, areas };
                             return vec![Action::Begin(label.into())];
                         }
@@ -181,7 +186,17 @@ impl Tool for SelectionTool {
                         None => {}
                     }
                 }
-                // 2. Objects.
+                // 2. Cmd-click on the selection (Command Click to Select Objects Behind): the object
+                // behind it there.
+                if m.cmd
+                    && cx.prefs.cmd_click_behind
+                    && hit_test(cx.doc, p, cx.hit_options()).is_some_and(|h| cx.selection.contains(h.top_object(cx.isolation)))
+                    && let Some(h) = splinx_doc::hit::hit_test_skipping(cx.doc, p, cx.hit_options(), &cx.selection.objects)
+                {
+                    self.state = State::Moving { start: p, began: false, deselect: None };
+                    return vec![Action::Exec("select.set".into(), json!({ "ids": [h.top_object(cx.isolation).0] }))];
+                }
+                // 3. Objects.
                 match hit_test(cx.doc, p, cx.hit_options()) {
                     Some(h) => {
                         let top = h.top_object(cx.isolation);
@@ -218,11 +233,11 @@ impl Tool for SelectionTool {
                 let mut d = move_delta(start, p, m.shift);
                 if !began {
                     self.start_bounds = selection_bounds(cx);
-                    self.targets = cx.smart_guides.then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None));
+                    self.targets = cx.smart_guides.then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx));
                 }
                 self.guides.clear();
                 if let (Some(t), Some(b)) = (&self.targets, self.start_bounds) {
-                    let (adj, ov) = t.snap_rect(b + d, cx.tol(5.0));
+                    let (adj, ov) = t.snap_rect(b + d, cx.snap_tol());
                     d += adj;
                     self.guides = ov;
                 }
@@ -243,7 +258,7 @@ impl Tool for SelectionTool {
                 let mut a = scale_for_drag(bx.rect, handle, bx.to_local(p), m.shift, m.alt);
                 self.guides.clear();
                 if let Some(t) = &self.targets {
-                    (a, self.guides) = t.snap_scale(&bx, handle, a, m.shift, m.alt, cx.tol(5.0));
+                    (a, self.guides) = t.snap_scale(&bx, handle, a, m.shift, m.alt, cx.snap_tol());
                 }
                 let nr = a.transform_rect_bbox(bx.rect);
                 self.measure = Some((p, cx.size_label(nr.width(), nr.height())));

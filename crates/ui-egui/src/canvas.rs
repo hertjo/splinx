@@ -163,8 +163,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         crate::deck::show(app, ui, full);
         return;
     }
-    if app.session.active().is_none() || app.ui.home.is_some() {
+    if app.ui.home.is_some() || (app.session.active().is_none() && app.session.prefs.show_home_screen) {
         crate::home::show(app, ui, full);
+        return;
+    }
+    // No document and General › Show The Home Screen… off: the empty workspace.
+    if app.session.active().is_none() {
+        empty_workspace(ui, full, &t);
         return;
     }
     let rect = if app.ui.view.rulers && app.ui.screen_mode < 3 { egui::Rect::from_min_max(full.min + vec2(RULER, RULER), full.max) } else { full };
@@ -240,8 +245,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             painter.add(Shape::convex_polygon(xf.quad(ab.rect), Color32::WHITE, Stroke::NONE));
         }
     }
-    if app.ui.view.grid {
-        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions);
+    let grid_look = GridLook::of(&app.session.prefs);
+    // Guides & Grid › Grids In Back: the grid under the art (else over it, below).
+    if app.ui.view.grid && grid_look.in_back {
+        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions, &grid_look);
     }
 
     // Artwork raster.
@@ -285,7 +292,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             ui.ctx().request_repaint();
         }
     }
-    if app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none() {
+    // Performance › Real-time Drawing and Editing off: while a tool drags, the art isn't drawn again
+    // (the selection's outlines show the edit); it is when the drag ends.
+    let frozen = !app.session.prefs.real_time_drawing && app.session.tool_busy() && app.canvas.key.as_ref().is_some_and(|k| same_view(k, &key));
+    if (app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none()) && !(frozen && app.canvas.texture.is_some()) {
         // Pixel Preview: the page at one pixel per point, on its whole-point grid (enlarged after).
         let (view, (w, h)) = match pixel {
             Some([x0, y0, x1, y1]) => (Affine::translate((-x0 as f64, -y0 as f64)), ((x1 - x0) as u32, (y1 - y0) as u32)),
@@ -304,6 +314,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             progressive: true,
             ..Default::default()
         };
+        let (gpu, smooth_images) = canvas_render_flags(&app.session.prefs, pixel.is_some());
         let opts = splinx_render::RenderOptions {
             proof: splinx_render::proof::active_proof(),
             overprint_preview: splinx_render::proof::overprint_preview_on(),
@@ -314,6 +325,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             }),
             mask_view,
             highlight_substitutions: true,
+            anti_alias: canvas_anti_alias(&app.session.prefs),
+            progressive_gpu: gpu,
+            smooth_images,
             ..opts
         };
         // Light documents render synchronously (no lag vs overlays); heavy ones go to the worker.
@@ -347,10 +361,21 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         let b = xf.to_screen(old.to_doc(rect.max));
         painter.image(tex.id(), egui::Rect::from_min_max(a, b), egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
     }
+    if !presenting {
+        // the captions at the playhead, as the export burns them in
+        crate::narration::overlay::captions(app, &painter, &xf);
+    }
     if presenting {
         // Only the slide: no artboard edges, guides, selection or tool overlays, no tool cursor.
         crate::present::paint_over(app, ui, rect);
         return;
+    }
+    if app.ui.view.grid && !grid_look.in_back {
+        grid(&painter, &xf, doc.grid.spacing, doc.grid.subdivisions, &grid_look);
+    }
+    // Guides & Grid › Show Pixel Grid (Above 600% Zoom), in Pixel Preview.
+    if app.ui.view.pixel_preview && app.session.prefs.show_pixel_grid && xf.zoom > 6.0 && xf.rot.abs() < 1e-9 {
+        pixel_grid(&painter, &xf);
     }
     // Artboard edges and names.
     let active_ab = 0;
@@ -370,6 +395,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     if app.ui.view.guides {
+        // Guides & Grid › Guides: their colour and style (lines or dots).
+        let prefs = &app.session.prefs;
+        let guide = splinx_color::Color::from_hex(&prefs.guide_color).map_or(t.guide, |c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            Color32::from_rgb(r, g, b)
+        });
+        let dots = prefs.guide_style == "dots";
         for g in &doc.guides {
             let (a, b) = if g.vertical {
                 let x = xf.to_screen(Point::new(g.pos, 0.0)).x;
@@ -378,7 +410,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 let y = xf.to_screen(Point::new(0.0, g.pos)).y;
                 (pos2(rect.left(), y), pos2(rect.right(), y))
             };
-            painter.line_segment([a, b], Stroke::new(1.0, t.guide));
+            if dots {
+                painter.extend(Shape::dashed_line(&[a, b], Stroke::new(1.0, guide), 1.0, 3.0));
+            } else {
+                painter.line_segment([a, b], Stroke::new(1.0, guide));
+            }
         }
     }
 
@@ -441,7 +477,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         } else if space || app.session.tool_id() == "hand" {
             egui::CursorIcon::Grab
         } else if let Some(p) = app.hover_doc {
-            let c = app.session.cursor(p, mods(m, space), view_info);
+            let c = precise(app.session.cursor(p, mods(m, space), view_info), app.session.prefs.use_precise_cursors);
             let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tool-cursor")));
             // The loaded place cursor carries the file's thumbnail.
             if app.session.tool_id() == "place"
@@ -457,7 +493,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             let focused = ui.input(|i| i.focused);
             let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none() && focused && !app.pointer_synthetic && !app.filming;
             match ui.input(|i| i.pointer.hover_pos()) {
-                Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => egui::CursorIcon::None,
+                Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => {
+                    // User Interface › Scale Cursor Proportional to UI off: the painted cursor keeps
+                    // its size whatever the UI scaling.
+                    let s = if app.session.prefs.scale_cursor_with_ui { 1.0 } else { 1.0 / ui.ctx().zoom_factor().max(0.1) };
+                    let xf = egui::emath::TSTransform::new(hp.to_vec2() * (1.0 - s), s);
+                    ui.ctx().set_transform_layer(painter.layer_id(), xf);
+                    egui::CursorIcon::None
+                }
                 _ => cursor_icon(c),
             }
         } else {
@@ -465,6 +508,28 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         };
         ui.ctx().set_cursor_icon(cur);
     }
+}
+
+/// General › Use Precise Cursors: the drawing and painting tools show the crosshair instead of
+/// their icon (the selection, type, hand and zoom cursors stay).
+pub(crate) fn precise(c: Cursor, on: bool) -> Cursor {
+    let drawing = matches!(
+        c,
+        Cursor::Pen
+            | Cursor::PenAdd
+            | Cursor::PenDelete
+            | Cursor::PenClose
+            | Cursor::PenContinue
+            | Cursor::PenConvert
+            | Cursor::Eyedropper
+            | Cursor::Slice
+            | Cursor::Width
+            | Cursor::WidthAdd
+            | Cursor::Blend
+            | Cursor::BlendObject
+            | Cursor::BlendAnchor
+    );
+    if on && drawing { Cursor::Crosshair } else { c }
 }
 
 fn cursor_icon(c: Cursor) -> egui::CursorIcon {
@@ -497,8 +562,16 @@ fn cursor_icon(c: Cursor) -> egui::CursorIcon {
 }
 
 fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect) {
-    let (pointer, m, space, scroll, zoom_delta) =
-        ui.input(|i| (i.pointer.clone(), i.modifiers, i.key_down(egui::Key::Space), i.smooth_scroll_delta, i.zoom_delta()));
+    let (pointer, m, space, scroll, zoom_delta, gesture) = ui.input(|i| {
+        // The part of the zoom a pinch made (trackpad or touch screen), not a Cmd-scroll.
+        let pinch = match i.multi_touch() {
+            Some(t) => t.zoom_delta,
+            None => i.events.iter().map(|e| if let egui::Event::Zoom(f) = e { *f } else { 1.0 }).product(),
+        };
+        (i.pointer.clone(), i.modifiers, i.key_down(egui::Key::Space), i.smooth_scroll_delta, i.zoom_delta(), pinch)
+    });
+    // Devices › Enable Touch Gestures off: pinches don't zoom.
+    let zoom_delta = if app.session.prefs.touch_gestures || gesture <= 0.0 { zoom_delta } else { zoom_delta / gesture };
     let v = *app.view().unwrap_or(&View::default());
     let xf = Xf::new(rect, &v);
     let hover = pointer.hover_pos().filter(|p| rect.contains(*p));
@@ -506,12 +579,10 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
     let view = app.view_info();
     let drag: Option<Drag> = ui.data(|d| d.get_temp(drag_id()));
 
-    // Zoom: pinch / Cmd-scroll / Alt-scroll around the pointer. Plain scroll pans.
+    // Zoom around the pointer, or pan ([`zoom_or_pan`]).
+    let wheel_zooms = app.session.prefs.zoom_with_mouse_wheel;
     if resp.hovered() {
-        let mut factor = zoom_delta as f64;
-        if m.alt && scroll.y != 0.0 {
-            factor *= (scroll.y as f64 * 0.01).exp();
-        }
+        let (factor, pan) = zoom_or_pan(zoom_delta as f64, scroll, m, wheel_zooms);
         if (factor - 1.0).abs() > 1e-6 {
             if let (Some(p), Some(vm)) = (hover, app.view_mut()) {
                 let before = xf.to_doc(p);
@@ -520,11 +591,10 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                 let after = nx.to_doc(p);
                 vm.center += before - after;
             }
-        } else if (scroll.x != 0.0 || scroll.y != 0.0)
-            && !m.alt
+        } else if pan != egui::Vec2::ZERO
             && let Some(vm) = app.view_mut()
         {
-            let d = Xf { rect, zoom: vm.zoom, center: vm.center, rot: vm.rotation.to_radians() }.delta_to_doc(scroll);
+            let d = Xf { rect, zoom: vm.zoom, center: vm.center, rot: vm.rotation.to_radians() }.delta_to_doc(pan);
             vm.center -= d;
         }
     }
@@ -691,6 +761,25 @@ fn drag_art_out(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, p: Pos2, vi
 }
 
 /// Send a pointer event to the active tool and act on UI requests (dialogs, tool switches).
+/// What a frame's wheel and pinch input do to the view: (zoom factor, scroll to pan by). Pinches and
+/// Cmd-scrolls zoom (egui reports both as `zoom_delta`), Alt-scrolls zoom, plain scrolls pan. With
+/// General › Zoom with Mouse Wheel (`wheel_zooms`) plain scrolls zoom and Cmd-scrolls pan instead.
+fn zoom_or_pan(zoom_delta: f64, scroll: egui::Vec2, m: egui::Modifiers, wheel_zooms: bool) -> (f64, egui::Vec2) {
+    let mut factor = zoom_delta;
+    if wheel_zooms && m.command {
+        // egui made the Cmd-scroll a zoom by exp(dy / 200): give it back as the scroll it was.
+        let dy = if factor > 0.0 { (factor.ln() * 200.0) as f32 } else { 0.0 };
+        return (1.0, egui::vec2(scroll.x, scroll.y + dy));
+    }
+    if m.alt || wheel_zooms {
+        if scroll.y != 0.0 {
+            factor *= (f64::from(scroll.y) * 0.01).exp();
+        }
+        return (factor, egui::Vec2::ZERO);
+    }
+    if (factor - 1.0).abs() > 1e-6 { (factor, egui::Vec2::ZERO) } else { (factor, scroll) }
+}
+
 pub fn dispatch(app: &mut SplinxApp, ev: &PointerEvent, view: splinx_engine::ViewInfo) {
     let r = app.session.pointer(ev, view);
     // The artboard the Artboard tool makes active is the active one (the navigator's, the
@@ -737,6 +826,31 @@ pub(crate) fn checker_texture(ctx: &egui::Context, setup: &splinx_doc::DocSetup)
     (tex, setup.grid_size.cell())
 }
 
+/// (GPU ray tracing, smooth images) for the canvas render: Performance › GPU Performance, and
+/// File Handling › Display Bitmaps as Anti-aliased Images in Pixel Preview (`pixel`: Pixel
+/// Preview's 1 pixel per point render).
+pub(crate) fn canvas_render_flags(p: &splinx_engine::Prefs, pixel: bool) -> (bool, bool) {
+    (p.gpu_performance, !pixel || p.anti_aliased_bitmaps)
+}
+
+/// Do `a` and `b` show the same view of the same document (the art may differ)?
+fn same_view(a: &CacheKey, b: &CacheKey) -> bool {
+    CacheKey { revision: b.revision, ..a.clone() } == *b
+}
+
+/// General › Anti-aliased Artwork: smooth edges on screen, or hard ones.
+pub(crate) fn canvas_anti_alias(p: &splinx_engine::Prefs) -> splinx_render::AntiAlias {
+    if p.anti_aliased_artwork { splinx_render::AntiAlias::Art } else { splinx_render::AntiAlias::None }
+}
+
+/// The canvas with no document open when the Home screen is off: the pasteboard and a hint.
+fn empty_workspace(ui: &mut Ui, rect: egui::Rect, t: &Tokens) {
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 0.0, t.pasteboard);
+    let hint = tl!("No document open: File › New (⌘N) or File › Open (⌘O)");
+    p.text(rect.center(), egui::Align2::CENTER_CENTER, hint, egui::FontId::proportional(13.0), t.text_dim);
+}
+
 /// Name of the transparency grid's texture.
 pub(crate) const TRANSPARENCY_GRID: &str = "transparency grid";
 
@@ -754,7 +868,28 @@ fn checker(p: &egui::Painter, quad: &[Pos2], ab: Rect, zoom: f64, tex: egui::Tex
     p.add(Shape::mesh(mesh));
 }
 
-fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32) {
+/// How the document grid is drawn (Preferences › Guides & Grid).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct GridLook {
+    /// Gridlines; subdivisions are drawn fainter.
+    pub color: Color32,
+    /// Dots where the lines cross, instead of lines.
+    pub dots: bool,
+    /// Under the art (Grids In Back), else over it.
+    pub in_back: bool,
+}
+
+impl GridLook {
+    pub(crate) fn of(p: &splinx_engine::Prefs) -> Self {
+        let color = splinx_color::Color::from_hex(&p.grid_color).map_or(Color32::from_gray(200), |c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            Color32::from_rgb(r, g, b)
+        });
+        Self { color, dots: p.grid_style == "dots", in_back: p.grids_in_back }
+    }
+}
+
+fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32, look: &GridLook) {
     let r = xf.rect;
     let a = xf.to_doc(r.min);
     let b = xf.to_doc(r.max);
@@ -763,19 +898,58 @@ fn grid(p: &egui::Painter, xf: &Xf, spacing: f64, subdiv: u32) {
     if step * xf.zoom < 4.0 {
         return;
     }
-    let mut x = (a.x / step).floor() * step;
-    while x <= b.x {
-        let major = (x / spacing).round() * spacing == x || (x / spacing - (x / spacing).round()).abs() < 1e-6;
-        let sx = xf.to_screen(Point::new(x, 0.0)).x;
-        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, Color32::from_black_alpha(if major { 60 } else { 22 })));
+    let is_major = |v: f64| (v / spacing - (v / spacing).round()).abs() < 1e-6;
+    let minor = look.color.gamma_multiply(0.45);
+    let first = |v: f64| (v / step).floor() * step;
+    let (mut xs, mut ys) = (vec![], vec![]);
+    let mut x = first(a.x);
+    while x <= b.x && xs.len() < 4096 {
+        xs.push((xf.to_screen(Point::new(x, 0.0)).x, is_major(x)));
         x += step;
     }
-    let mut y = (a.y / step).floor() * step;
-    while y <= b.y {
-        let major = (y / spacing - (y / spacing).round()).abs() < 1e-6;
-        let sy = xf.to_screen(Point::new(0.0, y)).y;
-        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, Color32::from_black_alpha(if major { 60 } else { 22 })));
+    let mut y = first(a.y);
+    while y <= b.y && ys.len() < 4096 {
+        ys.push((xf.to_screen(Point::new(0.0, y)).y, is_major(y)));
         y += step;
+    }
+    if look.dots {
+        // A dot where gridlines cross: the subdivisions' too when there aren't too many.
+        let all = xs.len() * ys.len() <= 40_000;
+        for (sx, mx) in &xs {
+            for (sy, my) in &ys {
+                let major = *mx && *my;
+                if major || all {
+                    let d = if major { 2.0 } else { 1.0 };
+                    p.rect_filled(egui::Rect::from_center_size(pos2(*sx, *sy), vec2(d, d)), 0.0, if major { look.color } else { minor });
+                }
+            }
+        }
+        return;
+    }
+    for (sx, major) in xs {
+        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, if major { look.color } else { minor }));
+    }
+    for (sy, major) in ys {
+        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, if major { look.color } else { minor }));
+    }
+}
+
+/// The pixel grid (Pixel Preview zoomed in past 600%): a hairline between whole points.
+fn pixel_grid(p: &egui::Painter, xf: &Xf) {
+    let r = xf.rect;
+    let (a, b) = (xf.to_doc(r.min), xf.to_doc(r.max));
+    let c = Color32::from_black_alpha(28);
+    let mut x = a.x.floor();
+    while x <= b.x {
+        let sx = xf.to_screen(Point::new(x, 0.0)).x;
+        p.line_segment([pos2(sx, r.top()), pos2(sx, r.bottom())], Stroke::new(1.0, c));
+        x += 1.0;
+    }
+    let mut y = a.y.floor();
+    while y <= b.y {
+        let sy = xf.to_screen(Point::new(0.0, y)).y;
+        p.line_segment([pos2(r.left(), sy), pos2(r.right(), sy)], Stroke::new(1.0, c));
+        y += 1.0;
     }
 }
 
@@ -974,9 +1148,16 @@ fn walk_drawn<'a>(n: &'a Node, f: &mut impl FnMut(&'a Node)) {
     }
 }
 
-/// The topmost editable object under document point `p` at `zoom` (3 px tolerance).
+/// The topmost editable object under document point `p` at `zoom` (the Selection Tolerance and
+/// Object Selection by Path Only preferences, as the selection tools hit).
 pub(crate) fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc::hit::Hit> {
-    let opt = splinx_doc::hit::HitOptions { tol: 3.0 / zoom, outline: app.ui.view.outline, path_only: false };
+    let prefs = &app.session.prefs;
+    let opt = splinx_doc::hit::HitOptions {
+        tol: prefs.selection_tolerance / zoom.max(1e-9),
+        outline: app.ui.view.outline,
+        path_only: prefs.object_selection_by_path_only,
+        type_path_only: prefs.type_selection_by_path_only,
+    };
     splinx_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
 }
 
@@ -1059,6 +1240,10 @@ fn panel_drop(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
 }
 
 fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
+    // Smart Guides › Object Highlighting (with Smart Guides on).
+    if !(app.ui.view.smart_guides && app.session.prefs.object_highlighting) {
+        return;
+    }
     let Some(h) = app.hover_doc else { return };
     if app.session.tool_busy() || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
         return;
@@ -1078,6 +1263,47 @@ fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
 /// Selected anchors are drawn slightly deeper than the layer colour (#4f80ff → #3d82ff for Layer 1).
 fn selected_anchor(c: Color32) -> Color32 {
     if c == Color32::from_rgb(0x4f, 0x80, 0xff) { Color32::from_rgb(0x3d, 0x82, 0xff) } else { c }
+}
+
+/// How anchors and handles look (Selection & Anchor Display › Anchor Points, Handle, and Bounding
+/// Box Display).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct AnchorLook {
+    /// The anchor square's side with the Direct Selection family (one less otherwise).
+    pub size: f32,
+    /// The handle dot's radius.
+    pub handle: f32,
+    /// Handles drawn as rings (Hollow) rather than dots.
+    pub hollow: bool,
+    /// Enlarge the anchor under the pointer.
+    pub hover: bool,
+    /// Show handles when more than one anchor is selected.
+    pub many_handles: bool,
+}
+
+impl AnchorLook {
+    pub(crate) fn of(p: &splinx_engine::Prefs) -> Self {
+        // Size 3 (the default) is the 5-point square and 2.75-point dot drawn before.
+        let k = (p.anchor_size.clamp(1, 7) as f32 + 2.0) / 5.0;
+        let large = p.handle_style == "large";
+        Self {
+            size: 5.0 * k,
+            handle: 2.75 * k * if large { 1.6 } else { 1.0 },
+            hollow: p.handle_style == "hollow",
+            hover: p.highlight_anchors_on_hover,
+            many_handles: p.show_handles_multiple_anchors,
+        }
+    }
+
+    /// A handle at `c` in `color`.
+    fn paint_handle(&self, p: &egui::Painter, c: Pos2, color: Color32) {
+        if self.hollow {
+            p.circle_filled(c, self.handle, Color32::WHITE);
+            p.circle_stroke(c, self.handle, Stroke::new(1.0, color));
+        } else {
+            p.circle_filled(c, self.handle, color);
+        }
+    }
 }
 
 fn anchor_square(p: &egui::Painter, c: Pos2, color: Color32, filled: bool, size: f32) {
@@ -1242,6 +1468,23 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let tool = app.session.tool_id();
     let direct = matches!(tool, "directSelection" | "pen" | "addAnchor" | "deleteAnchor" | "anchorPoint" | "curvature");
+    let look = AnchorLook::of(&app.session.prefs);
+    let (big, small) = (look.size, look.size - 1.0);
+    // Show handles when multiple anchors are selected (off: handles only with one anchor selected).
+    let anchors_selected: usize = st
+        .selection
+        .objects
+        .iter()
+        .map(|id| match st.selection.partial(*id) {
+            Some(set) => set.len(),
+            None if direct => st.doc.node(*id).and_then(|n| n.path_data()).map_or(0, |pd| pd.anchor_count()),
+            None => 0,
+        })
+        .sum();
+    let handles = look.many_handles || anchors_selected <= 1;
+    // Highlight anchors on mouse over: the anchor under the pointer, within the selection tolerance.
+    let hover_tol = app.session.prefs.selection_tolerance + 1.0;
+    let hovered = |sp: Pos2| look.hover && direct && app.hover_doc.is_some_and(|h| xf.to_screen(h).distance(sp) <= hover_tol as f32);
     for id in &st.selection.objects {
         let Some(n) = st.doc.node(*id) else { continue };
         let color = c32(st.doc.layer_color(*id));
@@ -1257,7 +1500,7 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         walk_drawn(n, &mut |c| {
             if let Some((_, Some(grid))) = splinx_doc::live::envelope_overlay(c) {
                 for q in &grid.points {
-                    anchor_square(p, xf.to_screen(q.p), color, false, if direct { 5.0 } else { 4.0 });
+                    anchor_square(p, xf.to_screen(q.p), color, false, if direct { big } else { small });
                 }
                 return;
             }
@@ -1268,21 +1511,22 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
                     None => !direct || c.id == *id,
                 };
                 let sp = xf.to_screen(a.p);
-                if sel && (direct || partial.is_some()) {
+                if sel && handles && (direct || partial.is_some()) {
                     for h in [a.h_in, a.h_out] {
                         if h.distance(a.p) > 1e-6 {
                             let hp = xf.to_screen(h);
                             p.line_segment([sp, hp], Stroke::new(1.0, color));
-                            p.circle_filled(hp, 2.75, color);
+                            look.paint_handle(p, hp, color);
                         }
                     }
                 }
+                let size = if partial.is_some() || direct { big } else { small };
                 anchor_square(
                     p,
                     sp,
                     if sel && partial.is_some() { selected_anchor(color) } else { color },
                     sel,
-                    if partial.is_some() || direct { 5.0 } else { 4.0 },
+                    if hovered(sp) { size + 3.0 } else { size },
                 );
             }
         });
@@ -1314,16 +1558,16 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         let color = c32(st.doc.layer_color(b));
         stroke_path(p, &path.to_bezpath(), xf, Stroke::new(1.0, color));
         for (_, _, a) in path.anchors() {
-            anchor_square(p, xf.to_screen(a.p), color, false, if direct { 5.0 } else { 4.0 });
+            anchor_square(p, xf.to_screen(a.p), color, false, if direct { big } else { small });
         }
     }
     // Live Corners widgets (Selection / Direct Selection on a single live rectangle).
     if matches!(tool, "selection" | "directSelection")
         && app.ui.view.corner_widgets
-        && let Some(w) = splinx_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom)
+        && let Some(w) = splinx_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom, app.session.prefs.hide_corner_widget_above)
     {
         let color = c32(st.doc.layer_color(w.id));
-        for sp in w.points.map(|q| xf.to_screen(q)) {
+        for sp in w.points.iter().zip(w.shown).filter(|(_, shown)| *shown).map(|(q, _)| xf.to_screen(*q)) {
             p.circle_filled(sp, 3.0, Color32::WHITE);
             p.circle_stroke(sp, 3.0, Stroke::new(1.0, color));
             p.circle_filled(sp, 1.0, color);
@@ -1965,6 +2209,8 @@ mod tests {
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("shape.ellipse", &json!({"x": 10.5, "y": 10.5, "width": 30, "height": 30})).unwrap();
         app.run("view.setZoom", json!({"zoom": 800, "center": [25, 25]})).unwrap();
+        // Render in the frame, however long it takes (a busy machine would hand it to the worker).
+        app.canvas.worker_started = true;
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
         let size = |app: &SplinxApp| app.canvas.texture.as_ref().unwrap().size();
@@ -2626,5 +2872,360 @@ mod tests {
         assert!(app.session.tool_composing());
         assert!(!app.take_ime_discard());
         assert_eq!(plain(&app, id), "雅がくらくか");
+    }
+
+    #[test]
+    fn zoom_with_mouse_wheel_makes_the_wheel_zoom_and_cmd_wheel_pan() {
+        let none = egui::Modifiers::NONE;
+        let wheel = vec2(0.0, 40.0);
+        // Off (the default): the wheel pans, a Cmd-scroll (egui's zoom) zooms.
+        assert_eq!(zoom_or_pan(1.0, wheel, none, false), (1.0, wheel));
+        assert_eq!(zoom_or_pan(1.2, egui::Vec2::ZERO, egui::Modifiers::COMMAND, false).0, 1.2);
+        // On: the wheel zooms around the pointer (in for a scroll up), and doesn't pan.
+        let (f, pan) = zoom_or_pan(1.0, wheel, none, true);
+        assert!(f > 1.0 && pan == egui::Vec2::ZERO, "{f} {pan:?}");
+        // ...and a Cmd-scroll pans by what egui had turned into a zoom.
+        let (f, pan) = zoom_or_pan((40.0f64 / 200.0).exp(), egui::Vec2::ZERO, egui::Modifiers::COMMAND, true);
+        assert_eq!(f, 1.0);
+        assert!((pan.y - 40.0).abs() < 1e-3, "{pan:?}");
+    }
+
+    #[test]
+    fn use_precise_cursors_turns_drawing_cursors_into_the_crosshair() {
+        assert_eq!(precise(Cursor::Pen, false), Cursor::Pen);
+        assert_eq!(precise(Cursor::Pen, true), Cursor::Crosshair);
+        assert_eq!(precise(Cursor::Eyedropper, true), Cursor::Crosshair);
+        // Selecting and typing keep theirs.
+        assert_eq!(precise(Cursor::Arrow, true), Cursor::Arrow);
+        assert_eq!(precise(Cursor::Text, true), Cursor::Text);
+        // The cursor the canvas shows for the Pen follows the preference.
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        app.select_tool("pen");
+        let at = splinx_geom::Point::new(50.0, 50.0);
+        let shown = |app: &mut SplinxApp| {
+            let v = app.view_info();
+            let on = app.session.prefs.use_precise_cursors;
+            precise(app.session.cursor(at, splinx_tools::Mods::default(), v), on)
+        };
+        assert_ne!(shown(&mut app), Cursor::Crosshair);
+        app.run("prefs.set", json!({"key": "usePreciseCursors", "value": true})).unwrap();
+        assert_eq!(shown(&mut app), Cursor::Crosshair);
+    }
+
+    /// The texts a frame of the canvas painted.
+    fn painted_texts(app: &mut SplinxApp) -> Vec<String> {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn texts(s: &Shape, out: &mut Vec<String>) {
+            match s {
+                Shape::Text(t) => out.push(t.galley.text().to_string()),
+                Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| texts(&c.shape, &mut v));
+        v
+    }
+
+    #[test]
+    fn show_home_screen_decides_what_shows_with_no_document_open() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let empty = |t: &[String]| t.iter().any(|t| t.starts_with("No document open"));
+        assert!(!empty(&painted_texts(&mut app)), "on (the default): the Home screen");
+        app.run("prefs.set", json!({"key": "showHomeScreen", "value": false})).unwrap();
+        assert!(empty(&painted_texts(&mut app)), "off: the empty workspace");
+        // Home still opens when asked for.
+        app.run("app.home", json!({})).unwrap();
+        assert!(!empty(&painted_texts(&mut app)));
+    }
+
+    #[test]
+    fn anti_aliased_artwork_sets_the_canvas_edges_and_redraws() {
+        assert_eq!(canvas_anti_alias(&splinx_engine::Prefs::default()), splinx_render::AntiAlias::Art);
+        let p = splinx_engine::Prefs { anti_aliased_artwork: false, ..Default::default() };
+        assert_eq!(canvas_anti_alias(&p), splinx_render::AntiAlias::None);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
+        let ctx = egui::Context::default();
+        frame(&mut app, &ctx, vec![]);
+        crate::prefs_dialog::apply_runtime(&mut app, &ctx);
+        frame(&mut app, &ctx, vec![]);
+        assert!(app.canvas.key.is_some());
+        app.run("prefs.set", json!({"key": "antiAliasedArtwork", "value": false})).unwrap();
+        crate::prefs_dialog::apply_runtime(&mut app, &ctx);
+        assert!(app.canvas.key.is_none(), "the canvas renders again, with hard edges");
+    }
+
+    /// The circles and squares (rects) one canvas frame painted.
+    fn painted_marks(app: &mut SplinxApp) -> (Vec<egui::epaint::CircleShape>, Vec<egui::epaint::RectShape>) {
+        painted_marks_at(app, None)
+    }
+
+    /// [`painted_marks`] with the pointer at document point `at`.
+    fn painted_marks_at(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> (Vec<egui::epaint::CircleShape>, Vec<egui::epaint::RectShape>) {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, c: &mut Vec<egui::epaint::CircleShape>, r: &mut Vec<egui::epaint::RectShape>) {
+            match s {
+                Shape::Circle(x) => c.push(*x),
+                Shape::Rect(x) => r.push(x.clone()),
+                Shape::Vec(v) => v.iter().for_each(|s| walk(s, c, r)),
+                _ => {}
+            }
+        }
+        let (mut c, mut r) = (vec![], vec![]);
+        out.shapes.iter().for_each(|x| walk(&x.shape, &mut c, &mut r));
+        (c, r)
+    }
+
+    /// An ellipse selected whole with the Direct Selection tool: four anchors, eight handles.
+    fn direct_ellipse() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        app.session.execute("shape.ellipse", &json!({"x": 100, "y": 100, "width": 200, "height": 100})).unwrap();
+        app.select_tool("directSelection");
+        app
+    }
+
+    #[test]
+    fn anchor_and_handle_display_follow_their_preferences() {
+        let mut app = direct_ellipse();
+        let set = |app: &mut SplinxApp, k: &str, v: Value| app.run("prefs.set", json!({"key": k, "value": v})).unwrap();
+        let dots = |app: &mut SplinxApp| painted_marks(app).0;
+        // The anchors' squares are the largest small squares (the centre mark is 4 points).
+        let anchor_side = |app: &mut SplinxApp| painted_marks(app).1.iter().map(|r| r.rect.width()).filter(|w| *w < 20.0).fold(0.0f32, f32::max);
+        // Defaults: 5-point squares, solid 2.75-point handle dots.
+        let d = dots(&mut app);
+        assert!(d.len() >= 8 && d.iter().all(|c| (c.radius - 2.75).abs() < 1e-3 && c.fill != Color32::WHITE), "{d:?}");
+        assert_eq!(anchor_side(&mut app), 5.0);
+        // Size 7: larger anchors and handles.
+        set(&mut app, "anchorSize", json!(7));
+        assert_eq!(anchor_side(&mut app), 9.0);
+        assert!(dots(&mut app).iter().all(|c| (c.radius - 4.95).abs() < 1e-3));
+        set(&mut app, "anchorSize", json!(3));
+        // Hollow handles: white rings; Large: bigger dots.
+        set(&mut app, "handleStyle", json!("hollow"));
+        let d = dots(&mut app);
+        assert!(d.iter().all(|c| c.fill == Color32::WHITE || c.fill == Color32::TRANSPARENT) && d.iter().any(|c| c.stroke.width > 0.0), "{d:?}");
+        set(&mut app, "handleStyle", json!("large"));
+        assert!(dots(&mut app).iter().all(|c| c.radius > 4.0));
+        set(&mut app, "handleStyle", json!("solid"));
+        // Four anchors selected: with Show handles when multiple anchors are selected off, none.
+        set(&mut app, "showHandlesMultipleAnchors", json!(false));
+        assert!(dots(&mut app).is_empty());
+        set(&mut app, "showHandlesMultipleAnchors", json!(true));
+        // The anchor under the pointer is drawn larger, unless the preference is off.
+        let anchor = app.session.active().unwrap().doc.layers[0].children().unwrap()[0].path_data().unwrap().anchors().next().unwrap().2.p;
+        let big = |app: &mut SplinxApp| painted_marks_at(app, Some(anchor)).1.iter().any(|r| r.rect.width() > 7.0 && r.rect.width() < 20.0);
+        assert!(big(&mut app));
+        set(&mut app, "highlightAnchorsOnHover", json!(false));
+        assert!(!big(&mut app));
+    }
+
+    /// The line segments one canvas frame painted, as (colour, from, to).
+    fn painted_lines(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> Vec<(Color32, Pos2, Pos2)> {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, v: &mut Vec<(Color32, Pos2, Pos2)>) {
+            match s {
+                Shape::LineSegment { points, stroke } => v.push((stroke.color, points[0], points[1])),
+                Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
+        v
+    }
+
+    fn doc_app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        // One frame lays the canvas out.
+        painted_lines(&mut app, None);
+        app
+    }
+
+    #[test]
+    fn the_grid_follows_its_colour_style_and_place() {
+        let mut app = doc_app();
+        app.ui.view.grid = true;
+        let set = |app: &mut SplinxApp, k: &str, v: Value| app.run("prefs.set", json!({"key": k, "value": v})).unwrap();
+        set(&mut app, "gridColor", json!("#ff0000"));
+        let red = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_rgb(255, 0, 0)).count();
+        assert!(red(&mut app) > 4, "gridlines in the grid colour");
+        // Dots: no gridlines, a dot where they cross.
+        set(&mut app, "gridStyle", json!("dots"));
+        assert_eq!(red(&mut app), 0);
+        let (_, rects) = painted_marks(&mut app);
+        assert!(rects.iter().filter(|r| r.fill == Color32::from_rgb(255, 0, 0)).count() > 4);
+        set(&mut app, "gridStyle", json!("lines"));
+        // Grids In Back: painted before the art (its image); off, after it.
+        let grid_after_art = |app: &mut SplinxApp| {
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+            out.textures_delta.clear();
+            fn flat(s: &Shape, v: &mut Vec<Shape>) {
+                match s {
+                    Shape::Vec(x) => x.iter().for_each(|s| flat(s, v)),
+                    s => v.push(s.clone()),
+                }
+            }
+            let mut v = vec![];
+            out.shapes.iter().for_each(|c| flat(&c.shape, &mut v));
+            let art = v.iter().position(|s| matches!(s, Shape::Mesh(m) if m.texture_id != egui::TextureId::default())).unwrap();
+            let grid = v.iter().position(|s| matches!(s, Shape::LineSegment { stroke, .. } if stroke.color == Color32::from_rgb(255, 0, 0))).unwrap();
+            grid > art
+        };
+        assert!(!grid_after_art(&mut app), "in back (the default)");
+        set(&mut app, "gridsInBack", json!(false));
+        assert!(grid_after_art(&mut app), "over the art");
+    }
+
+    #[test]
+    fn guides_take_their_colour_and_style() {
+        let mut app = doc_app();
+        app.run("guide.add", json!({"vertical": true, "pos": 100})).unwrap();
+        app.run("prefs.set", json!({"key": "guideColor", "value": "#00ff00"})).unwrap();
+        let green = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_rgb(0, 255, 0)).count();
+        assert_eq!(green(&mut app), 1, "one line");
+        app.run("prefs.set", json!({"key": "guideStyle", "value": "dots"})).unwrap();
+        assert!(green(&mut app) > 20, "dots: many short dashes");
+    }
+
+    #[test]
+    fn the_pixel_grid_shows_in_pixel_preview_past_600_percent() {
+        let mut app = doc_app();
+        app.run("view.setZoom", json!({"zoom": 800, "center": [25, 25]})).unwrap();
+        app.run("view.pixelPreview", json!({})).unwrap();
+        let hairlines = |app: &mut SplinxApp| painted_lines(app, None).iter().filter(|(c, ..)| *c == Color32::from_black_alpha(28)).count();
+        assert!(hairlines(&mut app) > 50);
+        app.run("prefs.set", json!({"key": "showPixelGrid", "value": false})).unwrap();
+        assert_eq!(hairlines(&mut app), 0);
+    }
+
+    #[test]
+    fn object_highlighting_outlines_the_object_under_the_pointer() {
+        let mut app = doc_app();
+        app.session.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 80})).unwrap();
+        app.session.execute("select.none", &json!({})).unwrap();
+        let at = Some(splinx_geom::Point::new(150.0, 140.0));
+        let outlined = |app: &mut SplinxApp| !painted_paths(app, at).is_empty();
+        assert!(outlined(&mut app), "on (the default)");
+        app.run("prefs.set", json!({"key": "objectHighlighting", "value": false})).unwrap();
+        assert!(!outlined(&mut app));
+    }
+
+    /// The stroked polylines (path outlines) one canvas frame painted with the pointer at `at`.
+    fn painted_paths(app: &mut SplinxApp, at: Option<splinx_geom::Point>) -> Vec<Shape> {
+        let ctx = egui::Context::default();
+        let events = match (at, app.canvas_rect, app.view()) {
+            (Some(p), Some(r), Some(v)) => vec![egui::Event::PointerMoved(Xf::new(r, v).to_screen(p))],
+            _ => vec![],
+        };
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &Shape, v: &mut Vec<Shape>) {
+            match s {
+                Shape::Path(p) if p.stroke.width >= 1.4 => v.push(s.clone()),
+                Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        let mut v = vec![];
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
+        v
+    }
+
+    #[test]
+    fn real_time_drawing_off_keeps_the_art_still_while_a_tool_drags() {
+        for live in [true, false] {
+            let mut app = doc_app();
+            // Render in the frame (no worker), as a light document does.
+            app.canvas.worker = None;
+            app.session.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 80})).unwrap();
+            app.run("prefs.set", json!({"key": "realTimeDrawing", "value": live})).unwrap();
+            painted_lines(&mut app, None);
+            let before = app.canvas.key.clone().unwrap().revision;
+            // A Selection-tool drag of the rectangle, still held.
+            let v = app.view_info();
+            for (k, x) in [(PointerKind::Down, 150.0), (PointerKind::Drag, 180.0), (PointerKind::Drag, 200.0)] {
+                app.session.pointer(&PointerEvent::new(k, x, 140.0), v).unwrap();
+            }
+            assert!(app.session.tool_busy());
+            painted_lines(&mut app, None);
+            let drawn = app.canvas.key.clone().unwrap().revision;
+            assert_eq!(drawn != before, live, "real-time drawing {live}: the art redrawn mid-drag");
+            app.session.pointer(&PointerEvent::new(PointerKind::Up, 200.0, 140.0), v).unwrap();
+            painted_lines(&mut app, None);
+            assert_eq!(app.canvas.key.clone().unwrap().revision, app.session.active().unwrap().revision, "drawn when the drag ends");
+        }
+    }
+
+    #[test]
+    fn gpu_performance_and_anti_aliased_bitmaps_reach_the_canvas_render() {
+        // The options the canvas renders with ([`canvas_render_flags`]).
+        let p = splinx_engine::Prefs::default();
+        assert_eq!(canvas_render_flags(&p, false), (true, true));
+        assert_eq!(canvas_render_flags(&p, true), (true, false), "Pixel Preview: bitmaps not smoothed by default");
+        let p = splinx_engine::Prefs { gpu_performance: false, anti_aliased_bitmaps: true, ..Default::default() };
+        assert_eq!(canvas_render_flags(&p, true), (false, true));
+    }
+
+    #[test]
+    fn touch_gestures_off_stops_pinch_zoom() {
+        for on in [true, false] {
+            let mut app = doc_app();
+            app.run("prefs.set", json!({"key": "touchGestures", "value": on})).unwrap();
+            let ctx = egui::Context::default();
+            frame(&mut app, &ctx, vec![egui::Event::PointerMoved(pos2(400.0, 300.0))]);
+            let before = app.view().unwrap().zoom;
+            frame(&mut app, &ctx, vec![egui::Event::PointerMoved(pos2(400.0, 300.0)), egui::Event::Zoom(1.5)]);
+            let after = app.view().unwrap().zoom;
+            assert_eq!((after - before * 1.5).abs() < 1e-6, on, "touch gestures {on}: {before} → {after}");
+        }
+    }
+
+    #[test]
+    fn scale_cursor_with_ui_decides_whether_the_painted_cursor_scales() {
+        for on in [true, false] {
+            let mut app = doc_app();
+            app.select_tool("pen");
+            app.run("prefs.set", json!({"key": "scaleCursorWithUi", "value": on})).unwrap();
+            let ctx = egui::Context::default();
+            ctx.set_zoom_factor(2.0);
+            for _ in 0..2 {
+                let raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                    focused: true,
+                    events: vec![egui::Event::PointerMoved(pos2(200.0, 150.0))],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(raw, |ui| show(&mut app, ui));
+                out.textures_delta.clear();
+            }
+            let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tool-cursor"));
+            let s = ctx.layer_transform_to_global(layer).map_or(1.0, |t| t.scaling);
+            assert_eq!((s - 1.0).abs() < 1e-6, on, "scale with UI {on}: {s}");
+        }
     }
 }

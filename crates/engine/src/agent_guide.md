@@ -53,6 +53,15 @@ sx.Anim("squares", W, H).preview()    # records every frame into the Script pane
 - Or a scene as a function of time: `sx.Anim(name, W, H, scene, duration=4, fps=30)` with `def scene(t): …`,
   t in [0, 1).
 - End with `.preview()` on the `sx.Anim`; script_run plays the recorded timeline on a loop.
+- Narration without editing the script: `narration.add {text, pin: {segment: label}, voice?}` adds a line to the
+  document (spoken in the background with the voices of `sx.voiceover`); `narration.status` gives each line's place,
+  sound and overflow, `narration.fit {id, how: "extend"|"speed"}` fits a line longer than its segment,
+  `narration.retime`, `narration.pin`, `narration.edit`, `narration.move` and `narration.track` do the rest. Playback
+  and exports include these lines and their captions.
+- Write narration like a script: one idea per line, short sentences, pinned to the segment it explains. Pick voices
+  with `narration.voices` (a dialogue gets two: the narrator's and a `voice` on the other speaker's lines). After the
+  sounds are made, check `narration.status`: each line's `wpm` (about 150–165 reads calmly) and `overflow`; fit or
+  rewrite lines that run long, then set the music (`narration.track {track: "music", db: -14}`) and effects levels.
 - **Review before you finish an animation:** `timeline_contact_sheet` (its frames side by side) and
   `check_animation` (layout issues per frame, one-frame flicker, the last frame against a reference); fix what
   they find, run again and check again. Each image costs context: 8–12 frames are enough.

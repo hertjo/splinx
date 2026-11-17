@@ -575,7 +575,10 @@ mod choice_tests {
         assert_eq!(spec_choices(doc, "name"), None);
         assert_eq!(spec_choices(r#"{maxis: "a"|"b"}"#, "axis"), None);
         // unquoted, and a plain value isn't a choice
-        assert_eq!(spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "appearance"), Some(vec!["flat".into(), "center".into(), "edge".into()]));
+        assert_eq!(
+            spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "appearance"),
+            Some(vec!["flat".into(), "center".into(), "edge".into()])
+        );
         assert_eq!(spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "rows"), None);
     }
 

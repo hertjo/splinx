@@ -3,10 +3,12 @@
 //! (one field per preference key, so agents can `ui.dialog.set` any of them) and OK applies it
 //! through `prefs.set`. Also: persistence of engine prefs inside `UiState` and the per-frame
 //! application of the UI-side preferences (brightness, canvas colour, UI scaling, render threads).
+//! Preferences kept for features not built yet ([`splinx_engine::cmd::prefscmds::HIDDEN_PREFS`])
+//! aren't shown, and a category left with none isn't listed.
 
 use serde_json::{Map, Value, json};
 use splinx_engine::Prefs;
-use splinx_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, PREF_SPECS, PrefKind};
+use splinx_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, PrefKind, shown_categories, shown_specs};
 
 use crate::state::Dialog;
 use crate::theme::{self, Brightness, Tokens};
@@ -19,9 +21,11 @@ pub const UI_FIELDS: &[(&str, &str, &str)] = &[
     ("__taskBar", "General", "Enable Contextual Task Bar"),
 ];
 
-/// The dialog's categories: the engine's, then (desktop) the agents' house style.
+/// The dialog's categories: the engine's with a shown preference (or a dialog-only field), then
+/// (desktop) the agents' house style.
 fn categories() -> Vec<&'static str> {
-    let mut c = PREF_CATEGORIES.to_vec();
+    let shown = shown_categories();
+    let mut c: Vec<&'static str> = PREF_CATEGORIES.iter().copied().filter(|c| shown.contains(c) || UI_FIELDS.iter().any(|f| f.1 == *c)).collect();
     #[cfg(not(target_arch = "wasm32"))]
     c.push(crate::agent::style_prefs::CATEGORY);
     #[cfg(not(target_arch = "wasm32"))]
@@ -88,12 +92,21 @@ pub fn restore(app: &mut SplinxApp) {
     app.session.apply_prefs(p);
 }
 
+/// How long the pointer rests on a control before its tooltip shows (egui's default).
+const TOOLTIP_DELAY: f32 = 0.5;
+
 #[derive(Clone, Copy, PartialEq)]
 struct Applied {
     /// The resolved palette (System follows the operating system's appearance).
     dark: bool,
     white_canvas: bool,
     threads: i32,
+    /// General › Anti-aliased Artwork (the canvas redraws when it changes).
+    anti_aliased: bool,
+    /// Performance › GPU Performance and File Handling › Display Bitmaps as Anti-aliased Images
+    /// (the canvas redraws when they change).
+    gpu: bool,
+    smooth_bitmaps: bool,
 }
 
 /// Per frame: push UI-side preferences into egui / the renderer when they change.
@@ -106,7 +119,14 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     // Cheap per-frame check: the palette is re-applied only when the resolved value changes.
     let dark = app.ui.brightness.is_dark(ctx.system_theme());
-    let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads };
+    let want = Applied {
+        dark,
+        white_canvas: p.canvas_color == "white",
+        threads: p.render_threads,
+        anti_aliased: p.anti_aliased_artwork,
+        gpu: p.gpu_performance,
+        smooth_bitmaps: p.anti_aliased_bitmaps,
+    };
     let id = egui::Id::new("sx-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {
@@ -124,6 +144,12 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
         }
         app.canvas.key = None;
         ctx.data_mut(|d| d.insert_temp(id, Some(want)));
+    }
+    crate::widgets::set_bare_numbers_are_points(app.session.prefs.numbers_without_units_are_points);
+    // General › Show Tool Tips: off, no tooltip waits long enough to show.
+    let delay = if app.session.prefs.show_tool_tips { TOOLTIP_DELAY } else { f32::INFINITY };
+    if ctx.global_style().interaction.tooltip_delay != delay {
+        ctx.all_styles_mut(|s| s.interaction.tooltip_delay = delay);
     }
     let z = app.session.prefs.ui_scaling.clamp(0.75, 2.0) as f32;
     if (ctx.zoom_factor() - z).abs() > 1e-3 {
@@ -262,7 +288,7 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) 
     let t = Tokens::get(ui.ctx());
     let mut section = "";
     let mut first = true;
-    let specs: Vec<_> = PREF_SPECS.iter().filter(|s| s.category == cat).collect();
+    let specs: Vec<_> = shown_specs().filter(|s| s.category == cat).collect();
     for (key, c, label) in UI_FIELDS {
         if *c == cat && cat != "Smart Guides" {
             bool_row(ui, d, key, label);
@@ -546,8 +572,83 @@ mod tests {
 
     #[test]
     fn every_category_renders_fields() {
-        for c in PREF_CATEGORIES {
-            assert!(PREF_SPECS.iter().any(|s| s.category == *c));
+        for c in categories() {
+            let own = c == crate::agent::style_prefs::CATEGORY || c == crate::storage_prefs::CATEGORY;
+            assert!(own || shown_specs().any(|s| s.category == c) || UI_FIELDS.iter().any(|f| f.1 == c), "{c} is empty");
         }
+    }
+
+    #[test]
+    fn hidden_preferences_and_their_empty_categories_are_not_shown() {
+        use splinx_engine::cmd::prefscmds::HIDDEN_PREFS;
+        let cats = categories();
+        // Every key of Appearance of Black waits for a rich-black colour pipeline.
+        assert!(!cats.contains(&"Appearance of Black"), "{cats:?}");
+        assert!(cats.contains(&"General") && cats.contains(&"Smart Guides"));
+        let mut a = app();
+        for c in &cats {
+            open(&mut a, Some(c));
+            let mut d = a.ui.dialog.clone().unwrap();
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            let mut out = ctx.run_ui(Default::default(), |ui| category_fields(ui, &mut d, c, &Notes::default()));
+            out.textures_delta.clear();
+            let mut shown = vec![];
+            fn texts(s: &egui::Shape, out: &mut Vec<String>) {
+                match s {
+                    egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| texts(&c.shape, &mut shown));
+            assert!(!shown.is_empty(), "{c} shows nothing");
+            for (key, _) in HIDDEN_PREFS {
+                let sp = splinx_engine::cmd::prefscmds::spec(key).unwrap();
+                if sp.category == *c && !shown_specs().any(|s| s.category == *c && s.label == sp.label) {
+                    assert!(!shown.iter().any(|t| t.starts_with(sp.label)), "{c} shows hidden `{key}` ({}): {shown:?}", sp.label);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn show_tool_tips_switches_every_tooltip_off_and_on() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        apply_runtime(&mut a, &ctx);
+        assert_eq!(ctx.global_style().interaction.tooltip_delay, TOOLTIP_DELAY);
+        a.run("prefs.set", json!({"key": "showToolTips", "value": false})).unwrap();
+        apply_runtime(&mut a, &ctx);
+        assert_eq!(ctx.global_style().interaction.tooltip_delay, f32::INFINITY);
+        // A hovered button with a tooltip: shown only with the preference on.
+        let clock = std::cell::Cell::new(0.0);
+        let shows = |ctx: &egui::Context| {
+            let mut shown = false;
+            for i in 0..4 {
+                clock.set(clock.get() + 2.0);
+                let moved = if i == 0 { vec![egui::Event::PointerMoved(egui::pos2(20.0, 15.0))] } else { vec![] };
+                let raw = egui::RawInput { time: Some(clock.get()), events: moved, ..Default::default() };
+                let mut out = ctx.run_ui(raw, |ui| {
+                    let r = ui.button("Hover me").on_hover_text("a tooltip");
+                    shown |= r.is_tooltip_open();
+                });
+                out.textures_delta.clear();
+            }
+            shown
+        };
+        assert!(!shows(&ctx), "off: no tooltip");
+        a.run("prefs.set", json!({"key": "showToolTips", "value": true})).unwrap();
+        apply_runtime(&mut a, &ctx);
+        assert!(shows(&ctx), "on: the tooltip shows");
+    }
+
+    #[test]
+    fn the_rounded_rectangle_dialog_starts_at_the_corner_radius() {
+        let mut a = app();
+        a.run("file.new", json!({})).unwrap();
+        a.run("prefs.set", json!({"key": "cornerRadius", "value": 7})).unwrap();
+        crate::dialogs::open_tool_dialog(&mut a, "roundedRectangle", json!({"x": 10, "y": 10}));
+        assert_eq!(a.ui.dialog.as_ref().unwrap().str("radius"), "7 pt");
     }
 }

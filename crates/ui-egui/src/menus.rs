@@ -176,6 +176,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("type.recentFont8", "Recent Font 8", "", "{} apply the 8. most recently used font"),
     ("type.recentFont9", "Recent Font 9", "", "{} apply the 9. most recently used font"),
     ("type.recentFont10", "Recent Font 10", "", "{} apply the 10. most recently used font"),
+    ("type.recentFont11", "Recent Font 11", "", "{} apply the 11. most recently used font"),
+    ("type.recentFont12", "Recent Font 12", "", "{} apply the 12. most recently used font"),
+    ("type.recentFont13", "Recent Font 13", "", "{} apply the 13. most recently used font"),
+    ("type.recentFont14", "Recent Font 14", "", "{} apply the 14. most recently used font"),
+    ("type.recentFont15", "Recent Font 15", "", "{} apply the 15. most recently used font"),
+    (
+        "type.increaseSize",
+        "Increase Font Size",
+        "Cmd+Shift+.",
+        "{} make the type (the selected text while typing, else the selected text objects) larger by the Size/Leading preference (text.nudgeStyle)",
+    ),
+    ("type.decreaseSize", "Decrease Font Size", "Cmd+Shift+,", "{} make the type smaller by the Size/Leading preference (text.nudgeStyle)"),
     ("file.clearRecent", "Clear Recent Files", "", "{}"),
     ("type.findFont", "Find Font…", "", "{} open the Find Font dialog (engine: text.fonts / text.replaceFont / select.font)"),
     ("file.recentFiles", "Recent Files", "", "{} → [path…] most recent first"),
@@ -300,23 +312,68 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Cmd+Alt+Left",
         "{} make the previous open document (tab) the current one, wrapping around → {index}",
     ),
-    ("timeline.show", "Timeline", "Alt+Cmd+T", "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted"),
+    (
+        "timeline.show",
+        "Timeline",
+        "Alt+Cmd+T",
+        "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted",
+    ),
     ("timeline.seek", "Move Playhead", "", "{t: s} move the Timeline's playhead (opens it); the canvas shows the document then"),
-    ("timeline.play", "Play Animation", "", "{on?: bool} play or pause the keyframe animation from the playhead (from the start when at the end) → playing"),
-    ("timeline.record", "Record Keyframes", "", "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted"),
+    (
+        "timeline.play",
+        "Play Animation",
+        "",
+        "{on?: bool} play or pause the keyframe animation from the playhead (from the start when at the end) → playing",
+    ),
+    (
+        "timeline.record",
+        "Record Keyframes",
+        "",
+        "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted",
+    ),
     ("timeline.status", "Timeline Status", "", "{} → {open, t, playing, record}"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
-    ("agent.rewind", "Edit Agent Message", "", "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}"),
-    ("agent.placeMedia", "Place Agent Picture", "", "{path} place a picture the agent made on the canvas, embedded, scaled down to fit the artboard when larger, selected"),
-    ("agent.point", "Point at the Canvas", "", "{on?: bool} or {x0, y0, x1, y1: document points} point the agent at part of the canvas: with a box, its picture (the box marked) and what is in it go with the next message; else the canvas waits for a box to be dragged (Esc cancels) → on, or {pointed}"),
+    (
+        "agent.rewind",
+        "Edit Agent Message",
+        "",
+        "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}",
+    ),
+    (
+        "agent.placeMedia",
+        "Place Agent Picture",
+        "",
+        "{path} place a picture the agent made on the canvas, embedded, scaled down to fit the artboard when larger, selected",
+    ),
+    (
+        "agent.point",
+        "Point at the Canvas",
+        "",
+        "{on?: bool} or {x0, y0, x1, y1: document points} point the agent at part of the canvas: with a box, its picture (the box marked) and what is in it go with the next message; else the canvas waits for a box to be dragged (Esc cancels) → on, or {pointed}",
+    ),
     ("agent.changes", "Agent Changes", "", "{} what the agent's turns changed → {changes: [{id, documents: [titles], undone}]}"),
-    ("agent.undoTurn", "Undo Agent Changes", "", "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)"),
+    (
+        "agent.undoTurn",
+        "Undo Agent Changes",
+        "",
+        "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)",
+    ),
     ("agent.redoTurn", "Redo Agent Changes", "", "{id: agent.changes} put back the agent's version of the documents a turn changed"),
-    ("agent.compare", "Compare Agent Changes", "", "{id: agent.changes, document?: n, on?: bool} show the documents a turn changed before and after, a slider between (Esc closes)"),
-    ("agent.branch", "Branch Agent Chat", "", "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}"),
+    (
+        "agent.compare",
+        "Compare Agent Changes",
+        "",
+        "{id: agent.changes, document?: n, on?: bool} show the documents a turn changed before and after, a slider between (Esc closes)",
+    ),
+    (
+        "agent.branch",
+        "Branch Agent Chat",
+        "",
+        "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}",
+    ),
     ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
     (
         "agent.status",
@@ -343,16 +400,41 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)",
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
-    ("agent.voice.listen", "Talk to the Agent", "", "{on?: true, send?: false} start listening (dictation into the Agent panel's input), or with on: false stop and transcribe, sending the text when send"),
+    (
+        "agent.voice.listen",
+        "Talk to the Agent",
+        "",
+        "{on?: true, send?: false} start listening (dictation into the Agent panel's input), or with on: false stop and transcribe, sending the text when send",
+    ),
     ("agent.voice.cancel", "Cancel Dictation", "", "{} stop listening and throw the recording away"),
     ("agent.voice.speak", "Speak Replies", "", "{on?} read the agent's replies aloud as they stream in (toggles without on) → on"),
     ("agent.voice.hush", "Stop Speaking", "", "{} stop reading the reply aloud"),
     ("agent.voice.say", "Say", "", "{text} say text (Markdown: only its prose) in the reading voice"),
-    ("agent.voice.status", "Voice Status", "", "{} → {listening, transcribing, speaking, error, dictation, voice, speak, sendOnRelease, keys: {wispr, openai, elevenlabs: \"env\"|\"saved\"|null}}"),
-    ("agent.voice.settings", "Voice Settings", "", "{dictation?: \"local\"|\"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", localModel?: \"fast\"|\"good\"|\"best\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status"),
-    ("agent.voice.download", "Download Speech Model", "", "{model?: \"fast\"|\"good\"|\"best\" (the chosen one)} download a local Whisper model for dictation on this computer (agent.voice.status reports its progress) → {model}"),
+    (
+        "agent.voice.status",
+        "Voice Status",
+        "",
+        "{} → {listening, transcribing, speaking, error, dictation, voice, speak, sendOnRelease, keys: {wispr, openai, elevenlabs: \"env\"|\"saved\"|null}}",
+    ),
+    (
+        "agent.voice.settings",
+        "Voice Settings",
+        "",
+        "{dictation?: \"local\"|\"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", localModel?: \"fast\"|\"good\"|\"best\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status",
+    ),
+    (
+        "agent.voice.download",
+        "Download Speech Model",
+        "",
+        "{model?: \"fast\"|\"good\"|\"best\" (the chosen one)} download a local Whisper model for dictation on this computer (agent.voice.status reports its progress) → {model}",
+    ),
     ("agent.voice.cancelDownload", "Stop Speech Model Download", "", "{} stop the model download under way"),
-    ("agent.voice.setKey", "Save Voice API Key", "", "{service: \"wispr\"|\"openai\"|\"elevenlabs\", key} save a speech service's API key (empty: forget it; an environment variable wins)"),
+    (
+        "agent.voice.setKey",
+        "Save Voice API Key",
+        "",
+        "{service: \"wispr\"|\"openai\"|\"elevenlabs\", key} save a speech service's API key (empty: forget it; an environment variable wins)",
+    ),
     ("ui.voiceSettings", "Voice Settings…", "", "{} the Voice Settings dialog: dictation engine, voice, speed, API keys, test"),
     (
         "agent.ask",
@@ -447,7 +529,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.export",
         "Export Animation",
         "",
-        "{format?: mp4|gif|webp|frames|mov (ProRes 4444 with alpha)|webm (VP9 with alpha), preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames|mov|webm, width?: px, fps?, bg?: document|transparent|#rrggbb (default transparent for mov and webm, else document), path?} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
+        "{format?: mp4|gif|webp|frames|mov (ProRes 4444 with alpha)|webm (VP9 with alpha), preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames|mov|webm, width?: px, fps?, bg?: document|transparent|#rrggbb (default transparent for mov and webm, else document), path?, captions?: track (default: a subtitle track, closed captions) | burn (open captions drawn on the frames in the caption style: narration.caption.style) | none} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
     ),
     (
         "script.export.status",
@@ -626,7 +708,111 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "F5",
         "{on?, slide?: 1-based (held), step?: \"next\"|\"back\"|\"first\"|\"last\"|\"blank\"} Present mode: the Script panel's animation full screen, panels hidden, one slide (sx.slide) at a time: each plays on → / Space / PageDown / a click and holds its last frame (a looping slide plays its span while held); ← / PageUp back to the slide before's end, Home / End, digits + Enter, B blanks, Esc or F5 leave (default: toggle) → {presenting, status: {slide, slides, phase: ready|playing|held, blank}}",
     ),
-    ("script.timeline.play", "Play Script Timeline", "", "{on?} play or pause the animation at its frame rate (default: toggle) → {playing}"),
+    (
+        "script.timeline.play",
+        "Play Script Timeline",
+        "",
+        "{on?} play or pause the animation with its sound (narration, sounds, music: the audio is the clock the frames follow) (default: toggle) → {playing}",
+    ),
+    (
+        "narration.status",
+        "Narration Status",
+        "",
+        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, words, wpm (words a minute as placed: check pacing), voice, status: made|making|stale|failed, error, measured (end − start is the made sound's real length), path, pinned: {kind, index}, overflow, lost, anchor: {word, text, lost} (anchored on a word), timed (its word timing is known), fromScript}], captions: [{start, end, text, source, cue (index within its line), edited (by hand), cps (reading speed), tooFast (over the style's maxCps)}], captionStyle, music, segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
+    ),
+    (
+        "narration.voices",
+        "Narration Voices",
+        "",
+        "{} the voices lines can use → {neural: [{id, description}] (af_/am_ American, bf_/bm_ British, then other languages; af_heart is the default), system: [name] (the computer's own; listed in the background, listingSystem while it runs), default, narrator: {voice, rate}}. Give two speakers in a dialogue different voices (narration.narrator for the main one, voice on each other line)",
+    ),
+    (
+        "narration.generate",
+        "Make Narration",
+        "",
+        "{ids?: [line id] (default: every line)} make the lines' sounds now (in the background, with the Script panel's Python and the voices of sx.voiceover; a line made before comes from the speech cache; lines that failed are tried again) → {queued, making}",
+    ),
+    (
+        "narration.select",
+        "Select Narration Line",
+        "",
+        "{line?: id | script?: n (1-based, narration.status)} select a line: its card in the Narration panel and its clip on the tracks (neither: none) → {selected}",
+    ),
+    (
+        "narration.words",
+        "Narration Word Timing",
+        "",
+        "{line: id | script: n} when each written word of a line is spoken, in output seconds (exact for the neural voice; found by forced alignment for system voices and recordings) → {words: [{index, text, start, end, spoken (what a respelled word is read as)}], timed, anchor}. Use the index with narration.anchor",
+    ),
+    (
+        "narration.lexicon.test",
+        "Hear Pronunciation",
+        "",
+        "{text, voice?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice) → {queued}",
+    ),
+    (
+        "narration.caption.export",
+        "Export Captions",
+        "",
+        "{path?: .srt | .vtt (none: the text is returned), format?: srt|vtt (default from the path), words?: bool (WebVTT: each word's timestamp inline, for word highlight or paint-on players)} the captions as subtitle files at their exact output times (the holds included) → {path | text, format, cues}",
+    ),
+    (
+        "narration.record.start",
+        "Record Take",
+        "",
+        "{id: line, countIn?: true} record a take of a line from the microphone (narration.inputs picks it): the teleprompter shows the line, a 3-2-1 count-in, the input level; narration.record.stop keeps it → {recording, countIn}",
+    ),
+    (
+        "narration.record.stop",
+        "Stop Recording",
+        "",
+        "{keep?: true} stop recording: keep the take (written as a 48 kHz 32-bit float WAV in the document's takes folder, added to the line and made the one heard) or throw it away → {kept, seconds}",
+    ),
+    (
+        "narration.record.status",
+        "Recording Status",
+        "",
+        "{} → {recording: {line, phase: countIn|recording, seconds, level} | null, saving, device, countIn, error}",
+    ),
+    (
+        "narration.inputs",
+        "Microphones",
+        "",
+        "{use?: a name | \"\" (the default), refresh?} the inputs takes can be recorded from → {inputs, default, using}",
+    ),
+    (
+        "narration.loudness",
+        "Loudness",
+        "",
+        "{line?: id | script?: n | effect?: id (one clip; none: the whole mix)} loudness to EBU R128: the mix's integrated LUFS and true peak as heard and exported (master gain to the target included), its unmastered reading, the loudest short-term; while playing, momentary / short-term / integrated of what plays; a clip's own reading and how far it is normalised to the speech loudness → {integrated, truePeak, …}",
+    ),
+    (
+        "narration.stems",
+        "Export Stems",
+        "",
+        "{folder} write voice.wav, effects.wav, music.wav and mix.wav (48 kHz 32-bit float stereo, aligned, equal length; the stems add up to the mix before its true-peak limiter) in the background → {files, writing}",
+    ),
+    (
+        "narration.effects",
+        "Sound Effects Library",
+        "",
+        "{} the built-in effects for narration.effect.add → {builtin: [{sound, label, for, seconds}]}",
+    ),
+    ("narration.play", "Play Narration Line", "", "{line: id | script: n} play one line from its start to its end, with the animation → {from, to}"),
+    ("narration.tracks", "Audio Tracks", "", "{on?} show or hide the audio tracks under the canvas (default: toggle) → {open}"),
+    (
+        "narration.view",
+        "Tracks View",
+        "",
+        "{fit?: true, zoom?: points a second (0.5–4000; from about 45 a clip shows its words), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}, captions?: bool (draw the captions over the canvas at the playhead, in their style), show?: captions|pronunciation|mix (scroll the Narration panel to that section)} the tracks' view → {zoom, scroll, snap, height, collapsed, captions}",
+    ),
+    (
+        "narration.solo",
+        "Solo Track",
+        "",
+        "{track: narration|sound|music, on?} hear only the soloed tracks while listening (exports ignore solo) → {track, solo}",
+    ),
+    ("narration.loop", "Loop Range", "", "{from, to: output seconds} loop that range while playing (and turn looping on); {} clears it → {loop}"),
     ("script.timeline.loop", "Loop Script Timeline", "", "{on?} wrap around at the end when playing (default: toggle) → {loop}"),
     (
         "script.timeline.speed",
@@ -1223,6 +1409,9 @@ fn normalize_panel(input: &str) -> Option<&'static str> {
     if name.eq_ignore_ascii_case("script") {
         return Some("script");
     }
+    if name.eq_ignore_ascii_case("narration") {
+        return Some("narration");
+    }
     for &(id, label, _) in ICON_PANELS.iter() {
         if name.eq_ignore_ascii_case(id) || name.eq_ignore_ascii_case(label) {
             return Some(id);
@@ -1250,6 +1439,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         .or_else(|| crate::deck::command(app, id, p))
         .or_else(|| crate::video::command(app, id, p))
         .or_else(|| crate::timeline::command(app, id, p))
+        .or_else(|| crate::narration::command(app, id, p))
         .or_else(|| crate::three_export::command(app, id, p))
     {
         return Some(r);
@@ -1394,9 +1584,13 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             }
             None => Err("no effect applied yet".into()),
         },
+        "type.increaseSize" | "type.decreaseSize" => {
+            let steps = if id == "type.increaseSize" { 1 } else { -1 };
+            crate::panels::character::nudge(app, "size", steps)
+        }
         id if id.starts_with("type.recentFont") => {
             let n: usize = id["type.recentFont".len()..].parse().unwrap_or(0);
-            match n.checked_sub(1).and_then(|i| app.ui.recent_fonts.get(i)).cloned() {
+            match n.checked_sub(1).and_then(|i| recent_fonts(app).get(i)).cloned() {
                 Some(font) => app.run("text.setStyle", json!({ "font": font })),
                 None => Err("no such recent font".into()),
             }
@@ -1412,9 +1606,14 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "view.snapToPoint" => flag(&mut app.ui.view.snap_to_point),
         "view.zoomIn" | "view.zoomOut" => {
             let up = id == "view.zoomIn";
+            // Selection & Anchor Display › Zoom to Selection: around the selection's centre.
+            let around = app.session.prefs.zoom_to_selection.then(|| selection_centre(app)).flatten();
             match app.view_mut() {
                 Some(v) => {
                     v.zoom = next_zoom(v.zoom, up);
+                    if let Some(c) = around {
+                        v.center = c;
+                    }
                     Ok(json!({"zoom": v.zoom * 100.0}))
                 }
                 None => Err("no document".into()),
@@ -1912,7 +2111,7 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
         },
         id if id.starts_with("type.recentFont") => {
             let n: usize = id["type.recentFont".len()..].parse().unwrap_or(0);
-            n.checked_sub(1).and_then(|i| app.ui.recent_fonts.get(i)).cloned().unwrap_or_else(|| "—".into())
+            n.checked_sub(1).and_then(|i| recent_fonts(app).get(i)).cloned().unwrap_or_else(|| "—".into())
         }
         id if id.starts_with("view.goto") => {
             let n: usize = id["view.goto".len()..].parse().unwrap_or(0);
@@ -2025,6 +2224,7 @@ fn hidden_when_disabled(id: &str) -> bool {
         || id.starts_with(crate::panels::swatches::USER_SLOT)
         || id.starts_with(crate::panels::graphic_styles::USER_SLOT)
         || id.starts_with(crate::dialogs::perspective_presets::SLOT)
+        || id.starts_with("type.recentFont")
 }
 
 /// Menu items another item stands in for right now: Envelope Distort's Reset with Warp and Reset
@@ -2099,6 +2299,7 @@ pub fn listed_slots(app: &SplinxApp) -> usize {
     views
         + app.session.active().map_or(0, |d| d.doc.saved_selections.len().min(SAVED_SELECTION_IDS.len()))
         + io::recent_files(app).len().min(RECENT_IDS.len())
+        + recent_fonts(app).len()
         + user(swatchlib::libraries(&app.session))
         + user(stylelib::libraries(&app.session))
         + crate::dialogs::perspective_presets::listed_slots(app)
@@ -2170,7 +2371,7 @@ fn saved_selection_slot(id: &str) -> Option<usize> {
 }
 
 /// Type → Recent Fonts slots.
-const RECENT_FONT_IDS: [&str; 10] = [
+const RECENT_FONT_IDS: [&str; MAX_RECENT_FONTS] = [
     "type.recentFont1",
     "type.recentFont2",
     "type.recentFont3",
@@ -2181,7 +2382,21 @@ const RECENT_FONT_IDS: [&str; 10] = [
     "type.recentFont8",
     "type.recentFont9",
     "type.recentFont10",
+    "type.recentFont11",
+    "type.recentFont12",
+    "type.recentFont13",
+    "type.recentFont14",
+    "type.recentFont15",
 ];
+
+/// The most recent fonts kept (Type › Number of Recent Fonts goes up to this many).
+pub const MAX_RECENT_FONTS: usize = 15;
+
+/// The recent fonts Type › Recent Fonts lists: as many as Type › Number of Recent Fonts says.
+pub(crate) fn recent_fonts(app: &SplinxApp) -> &[String] {
+    let r = &app.ui.recent_fonts;
+    &r[..r.len().min(app.session.prefs.recent_fonts_count as usize)]
+}
 
 /// Effective shortcut of a command: the user's override (Edit → Keyboard Shortcuts) or the default.
 pub fn shortcut_of(id: &str) -> Option<&'static str> {
@@ -2230,7 +2445,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         id if id.starts_with("file.openRecent") => recent_slot(app, id).is_some(),
         "file.clearRecent" => !app.ui.recent_files.is_empty(),
         id if id.starts_with("type.recentFont") => {
-            id["type.recentFont".len()..].parse::<usize>().is_ok_and(|n| n >= 1 && n <= app.ui.recent_fonts.len()) && app.session.active().is_some()
+            id["type.recentFont".len()..].parse::<usize>().is_ok_and(|n| n >= 1 && n <= recent_fonts(app).len()) && app.session.active().is_some()
         }
         id if saved_selection_slot(id).is_some() => saved_selection_name(app, id).is_some(),
         id if id.starts_with("view.goto") => {
@@ -2926,6 +3141,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("Insert", "libraries"),
                 panel("Links", crate::panels::links::ID),
                 panel("Magic Wand", "magicWand"),
+                panel("Narration", "narration"),
+                c("Audio Tracks", "narration.tracks"),
                 panel("Navigator", "navigator"),
                 panel("Pathfinder", "pathfinder"),
                 panel("Pattern Options", "patternOptions"),
@@ -3262,6 +3479,15 @@ fn render_items(app: &SplinxApp, ui: &mut egui::Ui, items: &[Item], checks: bool
             }
         }
     }
+}
+
+/// The centre of the selected objects' bounds (none without a selection).
+fn selection_centre(app: &SplinxApp) -> Option<splinx_geom::Point> {
+    let st = app.session.active()?;
+    if st.selection.objects.is_empty() {
+        return None;
+    }
+    app.session.transform_box(&st.selection.objects).map(|b| b.center())
 }
 
 /// What the Home screen remembers when it opens (`app.home`): the active document and the
@@ -4223,5 +4449,53 @@ mod tests {
         let tall = rect(3000.0);
         assert!(tall.height() > short.height() + 100.0, "{} vs {}", tall.height(), short.height());
         assert!(tall.bottom() < 3000.0);
+    }
+
+    #[test]
+    fn zoom_to_selection_zooms_around_the_selection() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
+        app.run("shape.rectangle", json!({"x": 600, "y": 400, "width": 100, "height": 100})).unwrap();
+        let centre = |app: &SplinxApp| app.view().unwrap().center;
+        let before = centre(&app);
+        app.run("prefs.set", json!({"key": "zoomToSelection", "value": false})).unwrap();
+        app.run("view.zoomIn", json!({})).unwrap();
+        assert_eq!(centre(&app), before, "off: around the view's centre");
+        app.run("prefs.set", json!({"key": "zoomToSelection", "value": true})).unwrap();
+        app.run("view.zoomIn", json!({})).unwrap();
+        assert_eq!(centre(&app), splinx_geom::Point::new(650.0, 450.0), "on: around the selection");
+    }
+
+    #[test]
+    fn number_of_recent_fonts_is_how_many_the_menu_lists() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({})).unwrap();
+        app.ui.recent_fonts = (1..=15).map(|i| format!("Font {i}")).collect();
+        // The default: 10.
+        assert_eq!(recent_fonts(&app).len(), 10);
+        assert!(enabled(&app, "type.recentFont10") && !enabled(&app, "type.recentFont11") && hidden_slot(&app, "type.recentFont11"));
+        app.run("prefs.set", json!({"key": "recentFontsCount", "value": 15})).unwrap();
+        assert!(enabled(&app, "type.recentFont15"));
+        assert_eq!(dynamic_label(&app, "type.recentFont15", "Recent Font"), "Font 15");
+        app.run("prefs.set", json!({"key": "recentFontsCount", "value": 3})).unwrap();
+        assert!(!enabled(&app, "type.recentFont4"));
+        assert!(app.run("type.recentFont4", json!({})).is_err());
+    }
+
+    #[test]
+    fn the_type_size_shortcuts_change_size_by_the_increment() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({})).unwrap();
+        app.run("text.create", json!({"x": 10, "y": 50, "text": "Size", "size": 12})).unwrap();
+        assert_eq!(crate::shortcut_editor::command_for_key("Cmd+Shift+."), Some("type.increaseSize"));
+        app.run("prefs.set", json!({"key": "typeSizeIncrement", "value": 3})).unwrap();
+        app.run("type.increaseSize", json!({})).unwrap();
+        let size = |app: &SplinxApp| match &app.session.active().unwrap().doc.layers[0].children().unwrap()[0].kind {
+            splinx_doc::NodeKind::Text(t) => t.first_style().size,
+            _ => 0.0,
+        };
+        assert_eq!(size(&app), 15.0);
+        app.run("type.decreaseSize", json!({})).unwrap();
+        assert_eq!(size(&app), 12.0);
     }
 }

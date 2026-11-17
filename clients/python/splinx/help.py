@@ -48,7 +48,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
 PLAIN TEXT  (ordinary fonts, as glyph outlines: Write, Transform and FadeIn(lag=) work glyph by glyph like LaTeX)
   sx.text(s, x, y, size=12, color, anchor, valign, font="Inter", weight="regular"|"semibold"|100–900, italic=False,
     style=None, tracking=0 (1/1000 em), features=["smcp"], bg=None, maxw=None, colors={"part": col}) → width
-  sx.textbox(s, size, font=, weight=) → {w, h, ascent, descent}  sx.textw(s, size)  sx.fonts() / sx.fonts("Inter")
+  sx.textbox(s, size) → {w, h, ascent, descent}  sx.textw  sx.fonts()  sx.bibliography(f) sx.cite(k) → [1] sx.citations()
 
 PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
@@ -658,7 +658,12 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   the app's timeline plays silently; time a block's animations by d (e.g. duration=d * 0.6)
   with sx.voiceover(text="…"): draft narration in the computer's voice (macOS say, Windows speech, espeak-ng), cached;
     record the line later and pass its file: the timing follows   sx.narrator(voice=None, rate=None)   sx.speak(text) → path
-  captions: the voiceovers' text, timed (a.captions → [{start, end, text}], two lines of ≤ 42 characters a cue);
+  word cues: with sx.voiceover(text="… lambda …") as d: sx.at_word("lambda"); sx.play(curve)  (the sequence waits
+    until that word is spoken; at_word(word, n=2) its 2nd time, end=True: when it ends); d.word("lambda") → s, d.words
+  pronunciation: maths is read aloud (ᾱ "alpha bar", x² "x squared"); the app's Narration panel entries reach scripts
+    as $SPLINX_LEXICON; captions keep the written text
+  captions: the voiceovers' text, cut at phrases, timed by the words (a.captions → [{start, end, text, words}],
+    one or two lines of ≤ 42 characters a cue);
     mp4 / mov / webm carry them as a subtitle track; a.srt() / a.vtt() write them; sx.Anim(…, captions=True) draws
     them on the frames (or {"size", "color", "plate", "margin"})
 """,

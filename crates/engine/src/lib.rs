@@ -828,7 +828,8 @@ impl Default for Prefs {
             recent_fonts_count: 10,
             missing_glyph_protection: true,
             highlight_alternate_glyphs: true,
-            placeholder_text: true,
+            // Off: Splinx's Type tool has always started new type empty.
+            placeholder_text: false,
             units_general: s("points"),
             units_stroke: s("points"),
             units_type: s("points"),
@@ -1166,6 +1167,9 @@ impl Session {
     /// Add a document and make it active.
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
         Self::refresh_text_bounds(&mut doc);
+        // The grid is the preferences' (Guides & Grid), whatever the file kept.
+        doc.grid.spacing = self.prefs.gridline_every;
+        doc.grid.subdivisions = self.prefs.grid_subdivisions;
         self.reset_tool_for_doc_switch();
         let mut st = DocState::new(doc, path);
         st.history.limit = self.prefs.history_states as usize;
@@ -1938,6 +1942,8 @@ mod tests_plugins;
 #[cfg(test)]
 mod tests_prefs;
 #[cfg(test)]
+mod tests_prefwire;
+#[cfg(test)]
 mod tests_previewbounds;
 #[cfg(test)]
 mod tests_print;
@@ -2025,3 +2031,5 @@ mod tests_widthprofiles;
 mod tests_widthtool;
 #[cfg(test)]
 mod tests_xform;
+#[cfg(test)]
+mod tests_narration;

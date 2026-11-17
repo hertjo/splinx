@@ -41,8 +41,12 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak",
+    "at_word", "Spoken",
 ]
 
+
+# The label of the waits set_holds inserts (narration from the app's Narration panel holding a segment longer).
+HOLD_LABEL = "narration hold"
 
 # Set while a transparent export renders: ``background()`` backdrops draw nothing (see splinx.anim.export).
 SKIP_BACKGROUND = False
@@ -1872,6 +1876,7 @@ class Sequence:
         self._vals: list | None = None
         self._now = 0.0
         self.size = None  # (W, H) of the frames, set by Anim before drawing
+        self._holds: list = []  # segments whose last frame is held longer (the app's narration; see set_holds)
 
     # ------------------------------------------------------------ building
     def _push(self, op):
@@ -1948,7 +1953,7 @@ class Sequence:
         path = _audio_file(path)
         if not (volume >= 0 and math.isfinite(volume)) or not (offset >= 0 and math.isfinite(offset)):
             raise ValueError(f"sound(): volume and offset must be finite numbers ≥ 0, not {volume!r}, {offset!r}")
-        return self._push(("sound", path, float(volume), float(offset), None))
+        return self._push(("sound", path, float(volume), float(offset), None, "sound"))
 
     @contextmanager
     def voiceover(self, path: str | None = None, text: str | None = None, volume: float = 1.0,
@@ -1960,13 +1965,16 @@ class Sequence:
         ``text``, offline: the neural voice when ``splinx[voice]`` is installed, else the system's (a narration in its
         own right, or a draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as
         :func:`narrator`).
-        Yields the clip's length in seconds, to time the block's animations by::
+        Yields the clip's length in seconds (a :class:`Spoken`: a number, with the line's word timing), to time the
+        block's animations by::
 
             with seq.voiceover("vo/01-intro.m4a", "A circle and its radius.") as d:
                 seq.play(sx.Create(circle), duration=d / 2)
             with seq.voiceover(text="Its area grows with the square of the radius."):   # the computer's voice for now
                 seq.play(sx.Write(area))
-        """
+
+        Inside the block, :meth:`at_word` (``sx.at_word``) waits until a word is spoken, so the next animation starts on
+        it; ``d.word("square")`` is that word's time from the start of the line."""
         if path is None:
             if not text:
                 raise ValueError("voiceover() needs a recorded file, or the text for the computer's voice to say")
@@ -1978,11 +1986,46 @@ class Sequence:
         if text is not None and not isinstance(text, str):
             raise TypeError(f"voiceover text must be text, not {type(text).__name__}")
         length = audio_duration(path)
-        self._push(("sound", path, float(volume), 0.0, text))
+        self._push(("sound", path, float(volume), 0.0, text, "voice"))
         key = object()
         self._push(("voice", key, None))
-        yield length
+        spoken = Spoken(length, path, text)
+        self.__dict__.setdefault("_open_voices", []).append((key, spoken))
+        try:
+            yield spoken
+        finally:
+            self._open_voices.pop()
         self._push(("voice", key, length))
+
+    def at_word(self, word: str, n: int = 1, end: bool = False):
+        """Inside a :meth:`voiceover` block: wait until ``word`` (its ``n``-th occurrence in the line) is spoken, so
+        what comes next starts on it (``end``: when it has been said). Nothing waits when the block's animations are
+        already past it."""
+        open_voices = self.__dict__.get("_open_voices") or []
+        if not open_voices:
+            raise ValueError("at_word() goes inside a `with sx.voiceover(...)` block")
+        key, spoken = open_voices[-1]
+        at = spoken.word(word, n, end)
+        return self._push(("at", key, at, word))
+
+    def set_holds(self, holds) -> "Sequence":
+        """Hold segments' last frames longer: ``[{"segment": label, "occurrence": k, "seconds": s}]``.
+
+        After the ``k``-th segment labelled ``label`` (1 for the first) the picture holds for ``s`` seconds more, and
+        everything after it starts that much later; ``{"segment": "", "occurrence": 0}`` holds the first frame before
+        anything plays. This is how narration placed in the app's Narration panel stretches an animation to fit its
+        lines (exports from the app pass them); each hold is a wait labelled ``"narration hold"``."""
+        out = []
+        for h in holds or []:
+            secs = float(h.get("seconds", 0.0))
+            if not (math.isfinite(secs) and secs >= 0):
+                raise ValueError(f"set_holds(): seconds must be a finite number ≥ 0, not {secs!r}")
+            if secs > 0:
+                out.append((str(h.get("segment", "")), int(h.get("occurrence", 1)), secs))
+        self._holds = out
+        self._steps = self._vals = None
+        self.__dict__.pop("_edge_cache", None)
+        return self
 
     # ------------------------------------------------------------ compiling
     def _compile(self) -> list:
@@ -2009,6 +2052,31 @@ class Sequence:
         marks: list = []  # (seconds, label, loop) of each slide mark
         sounds: list = []  # {"path", "start", "volume", "offset", "text"} of each sound
         voices: dict = {}  # when each open voiceover began
+        held: dict = {}  # (segment label, occurrence) -> seconds held after it (set_holds)
+        for label, occ, secs in self._holds:
+            held[(label, occ)] = held.get((label, occ), 0.0) + secs
+        seen: dict = {}  # segments so far, by label
+
+        def hold_after(st):
+            """Hold the picture after segment ``st`` when the narration asks for it."""
+            nonlocal t
+            if st.end <= st.start:
+                return
+            k = seen[st.label] = seen.get(st.label, 0) + 1
+            extra = held.get((st.label, k), 0.0)
+            if extra > 1e-9:
+                h = _Step("wait", t, t + extra, HOLD_LABEL)
+                h.before = h.after = list(screen)
+                h.cam0 = h.cam1 = cam
+                steps.append(h)
+                t += extra
+
+        if held.get(("", 0), 0.0) > 1e-9:
+            first = _Step("wait", 0.0, held[("", 0)], HOLD_LABEL)
+            first.before = first.after = []
+            first.cam0 = first.cam1 = cam
+            steps.append(first)
+            t += held[("", 0)]
 
         def put(scr, e):
             """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
@@ -2043,7 +2111,17 @@ class Sequence:
             elif op[0] == "slide":
                 marks.append((t, op[1], op[2]))
             elif op[0] == "sound":
-                sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4]})
+                sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4],
+                               "kind": op[5] if len(op) > 5 else "sound"})
+            elif op[0] == "at":
+                pad = voices.get(op[1], t) + op[2] - t
+                if pad > 1e-9:  # hold until the word is spoken
+                    st = _Step("wait", t, t + pad, f"until {op[3]}")
+                    st.before = st.after = list(screen)
+                    st.cam0 = st.cam1 = cam
+                    steps.append(st)
+                    t += pad
+                    hold_after(st)
             elif op[0] == "voice":
                 if op[2] is None:
                     voices[op[1]] = t
@@ -2055,12 +2133,14 @@ class Sequence:
                         st.cam0 = st.cam1 = cam
                         steps.append(st)
                         t += pad
+                        hold_after(st)
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
                 st.before = st.after = list(screen)
                 st.cam0 = st.cam1 = cam
                 steps.append(st)
                 t += op[1]
+                hold_after(st)
             else:
                 _, anims, dur, ease_name, lag, label = op
                 st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
@@ -2090,6 +2170,7 @@ class Sequence:
                 cam = st.cam1
                 steps.append(st)
                 t += dur
+                hold_after(st)
         final = _Step("end", t, t, "end")
         final.before = final.after = list(screen)
         final.cam0 = final.cam1 = cam
@@ -2108,8 +2189,8 @@ class Sequence:
     def sounds(self) -> list[dict]:
         """The sounds and voiceovers placed with :meth:`sound` and :meth:`voiceover`.
 
-        Each is ``{"path", "start", "end", "volume", "offset", "text"}`` in seconds; ``end`` is where the clip stops
-        playing."""
+        Each is ``{"path", "start", "end", "volume", "offset", "text", "kind"}`` in seconds; ``end`` is where the clip
+        stops playing, ``kind`` is ``"voice"`` for a voiceover and ``"sound"`` for a sound."""
         self._compile()
         return [{**s, "end": s["start"] + max(0.0, audio_duration(s["path"]) - s["offset"])} for s in self._sounds]
 
@@ -2406,6 +2487,46 @@ def inset(region, window, **kw):
     return _DEFAULT.inset(region, window, **kw)
 
 
+class Spoken(float):
+    """A spoken line's length in seconds, which also knows when each of its words is said (:attr:`words`)."""
+
+    def __new__(cls, length: float, path: str, text: str | None):
+        obj = super().__new__(cls, length)
+        obj.path, obj.text = path, text
+        return obj
+
+    @property
+    def words(self) -> list[dict]:
+        """``[{"text", "start", "end"}]`` in seconds from the start of the line: exact for the neural voice, found by
+        alignment for other voices and recordings (``splinx-cli align``); empty when unknown."""
+        if "_words" not in self.__dict__:
+            from . import speech
+            w = speech.words(self.path)
+            if not w and self.text:
+                times = speech.align(self.path, self.text.split())
+                w = [{"text": x, "start": a, "end": b} for x, (a, b) in zip(self.text.split(), times or [])]
+            self._words = w
+        return self._words
+
+    def word(self, word: str, n: int = 1, end: bool = False) -> float:
+        """When the ``n``-th occurrence of ``word`` starts (``end``: ends), in seconds from the start of the line.
+
+        Matching ignores case and punctuation; ``word`` may be several words ("the curve"), timed from the first."""
+        def norm(w):
+            return "".join(c for c in w.casefold() if c.isalnum() or c in "_^\\$")
+        want = [norm(x) for x in word.split()]
+        ws = self.words
+        if not ws:
+            raise ValueError(f"no word timing for {self.text!r}: the neural voice reports it, other voices need splinx-cli")
+        seen = 0
+        for i in range(len(ws) - len(want) + 1):
+            if [norm(w["text"]) for w in ws[i:i + len(want)]] == want:
+                seen += 1
+                if seen == n:
+                    return float(ws[i + len(want) - 1]["end"] if end else ws[i]["start"])
+        raise ValueError(f"the line {self.text!r} doesn't say {word!r}" + (f" {n} times" if n > 1 else ""))
+
+
 def _audio_file(path) -> str:
     """``path`` as an absolute path to an audio file that exists."""
     if not isinstance(path, (str, os.PathLike)):
@@ -2446,6 +2567,11 @@ def voiceover(path: str | None = None, text: str | None = None, volume: float = 
               rate: float | None = None):
     """Play a narration clip on the default sequence, as :meth:`Sequence.voiceover`."""
     return _DEFAULT.voiceover(path, text, volume, voice, rate)
+
+
+def at_word(word: str, n: int = 1, end: bool = False) -> Sequence:
+    """Inside a ``voiceover`` block of the default sequence: wait until ``word`` is spoken (see :meth:`Sequence.at_word`)."""
+    return _DEFAULT.at_word(word, n, end)
 
 
 def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):

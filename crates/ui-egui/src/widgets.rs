@@ -112,6 +112,24 @@ pub fn dim_name(ui: &mut Ui, text: &str) -> Response {
     ui.label(egui::RichText::new(text).color(t.text).size(12.5))
 }
 
+thread_local! {
+    /// Units › Numbers Without Units Are Points, as the last frame applied it.
+    static BARE_POINTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Units › Numbers Without Units Are Points: in a field in picas, a number typed without a unit
+/// is read as points (set each frame from the preference).
+pub fn set_bare_numbers_are_points(on: bool) {
+    BARE_POINTS.with(|b| b.set(on));
+}
+
+/// A length typed in a field shown in `unit`, in points: a typed unit wins; a bare number is in
+/// `unit`, or in points in a picas field when Numbers Without Units Are Points is on.
+pub fn parse_length(unit: Unit, s: &str) -> Option<f64> {
+    let unit = if unit == Unit::Picas && BARE_POINTS.with(std::cell::Cell::get) { Unit::Points } else { unit };
+    unit.parse(s)
+}
+
 /// A recessed numeric field showing `value` (points) in `unit`. Returns the new value (points)
 /// when the user commits (Enter / focus loss). Supports unit suffixes and arithmetic.
 pub fn num_field(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value: Option<f64>, unit: Unit, width: f32) -> Option<f64> {
@@ -149,7 +167,7 @@ pub fn num_field(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value:
     select_all_on_focus(ui, &resp, &buf);
     let commit = resp.lost_focus() && buf != shown;
     ui.data_mut(|d| d.insert_temp(id, buf.clone()));
-    if commit { unit.parse(&buf) } else { None }
+    if commit { parse_length(unit, &buf) } else { None }
 }
 
 /// The flag `dialogs::show` raises while it draws the body of a dialog that has just opened; the
@@ -1154,7 +1172,7 @@ pub fn opt_field(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value:
     ui.data_mut(|d| d.insert_temp(id, buf.clone()));
     if resp.lost_focus() && buf != shown {
         let s = buf.trim();
-        if s.is_empty() { Some(None) } else { unit.parse(s).map(Some) }
+        if s.is_empty() { Some(None) } else { parse_length(unit, s).map(Some) }
     } else {
         None
     }
@@ -1516,5 +1534,23 @@ mod tab_bar_tests {
             drop(h);
             assert!(used <= avail + 0.5, "tabs use {used} of {avail}");
         }
+    }
+
+    #[test]
+    fn numbers_without_units_are_points_in_picas_fields() {
+        // Picas (1 pica = 12 pt); a typed unit always wins.
+        crate::widgets::set_bare_numbers_are_points(false);
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "2"), Some(24.0));
+        crate::widgets::set_bare_numbers_are_points(true);
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "2"), Some(2.0));
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "2p"), Some(24.0));
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "1 in"), Some(72.0));
+        // Other units are unaffected.
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Millimeters, "25.4"), Some(72.0));
+        // The preference sets it each frame.
+        let mut app = crate::SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("prefs.set", serde_json::json!({"key": "numbersWithoutUnitsArePoints", "value": false})).unwrap();
+        crate::prefs_dialog::apply_runtime(&mut app, &egui::Context::default());
+        assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "2"), Some(24.0));
     }
 }

@@ -42,6 +42,8 @@ pub mod links;
 mod live;
 pub(crate) mod maskedit;
 pub(crate) mod menucmds;
+pub mod narration;
+pub mod narration_mix;
 pub(crate) mod newart;
 pub mod newdoc;
 mod object;
@@ -304,6 +306,8 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(splats::specs());
         v.extend(equation::specs());
         v.extend(bib::specs());
+        v.extend(narration::specs());
+        v.extend(narration_mix::specs());
         v
     })
 }

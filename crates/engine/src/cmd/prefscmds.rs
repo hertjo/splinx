@@ -124,6 +124,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("selectSameTintPercent", "General", "Options", "Select Same Tint %", bool),
     p!("showHomeScreen", "General", "Options", "Show The Home Screen When No Documents Are Open", bool),
     p!("usePreviewBounds", "General", "Options", "Use Preview Bounds", bool),
+    // Hidden until Splinx has the screen's physical size (true 100% zoom) (HIDDEN_PREFS).
     p!("displayPrintSize", "General", "Options", "Display Print Size at 100% Zoom", bool),
     p!("doubleClickToIsolate", "General", "Options", "Double Click To Isolate", bool),
     p!("transformPatternTiles", "General", "Options", "Transform Pattern Tiles", bool),
@@ -172,23 +173,31 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("typeSizeIncrement", "Type", "", "Size/Leading", len(0.001, 1296.0, Type)),
     p!("trackingIncrement", "Type", "", "Tracking", num(1.0, 1000.0, "/1000 em")),
     p!("baselineShiftIncrement", "Type", "", "Baseline Shift", len(0.001, 1296.0, Type)),
+    // Hidden until Splinx has East Asian type options in the type panels (HIDDEN_PREFS).
     p!("showEastAsianOptions", "Type", "Language Options", "Show East Asian Options", bool),
+    // Hidden until Splinx has Indic type options in the type panels (HIDDEN_PREFS).
     p!("showIndicOptions", "Type", "Language Options", "Show Indic Options", bool),
     p!("typeSelectionByPathOnly", "Type", "Options", "Type Object Selection by Path Only", bool),
+    // Hidden until Splinx has localised font family names in the font menus (HIDDEN_PREFS).
     p!("fontNamesInEnglish", "Type", "Options", "Show Font Names in English", bool),
+    // Hidden until Splinx has auto-sizing area type (HIDDEN_PREFS).
     p!("autoSizeAreaType", "Type", "Options", "Auto Size New Area Type", bool),
     p!("fontPreview", "Type", "Options", "Enable in-menu font previews", bool),
     p!("fontPreviewSize", "Type", "Options", "Font Preview Size", choice(&[("small", "Small"), ("medium", "Medium"), ("large", "Large")])),
     p!("recentFontsCount", "Type", "Options", "Number of Recent Fonts", int(1, 15)),
+    // Hidden until Splinx has missing-glyph protection while typing (HIDDEN_PREFS).
     p!("missingGlyphProtection", "Type", "Options", "Enable Missing Glyph Protection", bool),
+    // Hidden until Splinx has alternate-glyph highlighting (HIDDEN_PREFS).
     p!("highlightAlternateGlyphs", "Type", "Options", "Highlight Alternate Glyphs", bool),
     p!("placeholderText", "Type", "Options", "Fill New Type Objects With Placeholder Text", bool),
     // Units
     p!("unitsGeneral", "Units", "", "General", choice(UNITS)),
     p!("unitsStroke", "Units", "", "Stroke", choice(UNITS)),
     p!("unitsType", "Units", "", "Type", choice(UNITS)),
+    // Hidden until Splinx has East Asian type units (Q, H, ha) (HIDDEN_PREFS).
     p!("unitsAsianType", "Units", "", "East Asian Type", choice(UNITS)),
     p!("numbersWithoutUnitsArePoints", "Units", "", "Numbers Without Units Are Points", bool),
+    // Hidden until Splinx has XML IDs for objects (variables / data-driven graphics) (HIDDEN_PREFS).
     p!("identifyObjectsBy", "Units", "", "Identify Objects By", choice(&[("objectName", "Object Name"), ("xmlId", "XML ID")])),
     // Guides & Grid
     p!("guideColor", "Guides & Grid", "Guides", "Color", color),
@@ -204,7 +213,9 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("alignmentGuides", "Smart Guides", "Display Options", "Alignment Guides", bool),
     p!("objectHighlighting", "Smart Guides", "Display Options", "Object Highlighting", bool),
     p!("transformToolsGuides", "Smart Guides", "Display Options", "Transform Tools", bool),
+    // Hidden until Splinx has angle construction guides while drawing (HIDDEN_PREFS).
     p!("constructionGuides", "Smart Guides", "Display Options", "Construction Guides", bool),
+    // Hidden until Splinx has angle construction guides while drawing (HIDDEN_PREFS).
     p!(
         "constructionAngles",
         "Smart Guides",
@@ -221,12 +232,14 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     ),
     p!("anchorPathLabels", "Smart Guides", "Display Options", "Anchor/Path Labels", bool),
     p!("measurementLabels", "Smart Guides", "Display Options", "Measurement Labels", bool),
+    // Hidden until Splinx has equal-spacing smart guides (HIDDEN_PREFS).
     p!("spacingGuides", "Smart Guides", "Display Options", "Spacing Guides", bool),
     p!("snappingTolerance", "Smart Guides", "", "Snapping Tolerance", num(0.0, 40.0, "pt")),
     // Slices
     p!("showSliceNumbers", "Slices", "", "Show Slice Numbers", bool),
     p!("sliceLineColor", "Slices", "", "Line Color", color),
     // Hyphenation
+    // Hidden until Splinx has hyphenation dictionaries for languages besides English (HIDDEN_PREFS).
     p!(
         "hyphenationLanguage",
         "Hyphenation",
@@ -246,7 +259,9 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("hyphenationExceptions", "Hyphenation", "", "Exceptions (comma separated)", text),
     // Performance & Storage
     p!("pluginsFolder", "Performance & Storage", "Plug-ins", "Additional Plug-ins Folder", text),
+    // Hidden until Splinx has scratch disks (a temporary-data location every writer honours) (HIDDEN_PREFS).
     p!("scratchPrimary", "Performance & Storage", "Scratch Disks", "Primary", text),
+    // Hidden until Splinx has scratch disks (a temporary-data location every writer honours) (HIDDEN_PREFS).
     p!("scratchSecondary", "Performance & Storage", "Scratch Disks", "Secondary", text),
     p!("scriptPython", "Performance & Storage", "Script Panel", "Python Interpreter", text),
     p!("scriptPythonPath", "Performance & Storage", "Script Panel", "Python Package Folder", text),
@@ -254,6 +269,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("uiBrightness", "User Interface", "", "Theme", choice(&[("system", "System"), ("light", "Light"), ("dark", "Dark")])),
     p!("canvasColor", "User Interface", "", "Canvas Color", choice(&[("matchUi", "Match User Interface Brightness"), ("white", "White")])),
     p!("autoCollapseIconPanels", "User Interface", "", "Auto-Collapse Iconic Panels", bool),
+    // Hidden until Splinx has documents in separate windows (HIDDEN_PREFS).
     p!("openDocumentsAsTabs", "User Interface", "", "Open Documents As Tabs", bool),
     p!("largeTabs", "User Interface", "", "Large Tabs", bool),
     p!("uiScaling", "User Interface", "UI Scaling", "Scale", num(0.75, 2.0, "×")),
@@ -262,6 +278,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("interfaceLanguage", "User Interface", "Language", "Language", text),
     // Performance
     p!("gpuPerformance", "Performance", "GPU Performance", "GPU Performance", bool),
+    // Hidden until Splinx has animated zoom transitions (HIDDEN_PREFS).
     p!("animatedZoom", "Performance", "GPU Performance", "Animated Zoom", bool),
     p!("gpuPreference", "Performance", "GPU Performance", "Graphics Processor", choice(GPU_PREFERENCES)),
     p!("historyStates", "Performance", "", "History States", int(5, 1000)),
@@ -277,6 +294,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("recoveryKeepDays", "File Handling", "Data Recovery", "Remove Copies Left Behind After (days)", int(1, 365)),
     p!("recoveryMaxSize", "File Handling", "Data Recovery", "Keep at Most (MB)", int(10, 1_000_000)),
     p!("recentFilesCount", "File Handling", "Files", "Number of Recent Files to Display", int(0, 30)),
+    // Hidden until Splinx has linked EPS files shown by a preview proxy (HIDDEN_PREFS).
     p!("lowResProxyEps", "File Handling", "Files", "Use Low Resolution Proxy for Linked EPS", bool),
     p!("antiAliasedBitmaps", "File Handling", "Files", "Display Bitmaps as Anti-aliased Images in Pixel Preview", bool),
     p!(
@@ -289,7 +307,9 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     // Clipboard Handling
     p!("copyAsSvg", "Clipboard Handling", "On Copy", "Include SVG Code", bool),
     p!("copyAsPdf", "Clipboard Handling", "On Copy", "PDF", bool),
+    // Hidden until Splinx has the legacy vector (AICB) clipboard format (HIDDEN_PREFS).
     p!("copyAicb", "Clipboard Handling", "On Copy", "Legacy vector clipboard (no transparency)", bool),
+    // Hidden until Splinx has the legacy vector (AICB) clipboard format (HIDDEN_PREFS).
     p!(
         "aicbMode",
         "Clipboard Handling",
@@ -305,9 +325,12 @@ pub const PREF_SPECS: &[PrefSpec] = &[
         choice(&[("keep", "Keep Formatting"), ("plain", "Keep Plain Text")])
     ),
     // Appearance of Black
+    // Hidden until Splinx has rich-black display in the colour pipeline (HIDDEN_PREFS).
     p!("blackOnScreen", "Appearance of Black", "", "On Screen", choice(BLACK)),
+    // Hidden until Splinx has rich-black output in exports and print (HIDDEN_PREFS).
     p!("blackOutput", "Appearance of Black", "", "Printing / Exporting", choice(BLACK_OUT)),
     // Devices
+    // Hidden until Splinx has a touch workspace (HIDDEN_PREFS).
     p!("touchWorkspace", "Devices", "", "Enable Touch Workspace", bool),
     p!("touchGestures", "Devices", "", "Enable Touch Gestures", bool),
     // Graphic Styles panel menu
@@ -326,6 +349,52 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     // The W/H link of the Transform panel, the Properties panel and the Control bar
     p!("constrainProportions", "General", "Transform Panel", "Constrain Width and Height Proportions", bool),
 ];
+
+/// Preferences kept (stored, with their defaults, settable by key) but not shown: the Preferences
+/// dialog, `prefs.list`, `prefs.get` without a key and the generated reference leave them out,
+/// because the feature they control isn't built yet. Each names that feature; when it lands, its
+/// rows leave this list and the preference is wired up (`docs/preferences-roadmap.md`).
+pub const HIDDEN_PREFS: &[(&str, &str)] = &[
+    ("displayPrintSize", "the screen's physical size (true 100% zoom)"),
+    ("showEastAsianOptions", "East Asian type options in the type panels"),
+    ("showIndicOptions", "Indic type options in the type panels"),
+    ("fontNamesInEnglish", "localised font family names in the font menus"),
+    ("autoSizeAreaType", "auto-sizing area type"),
+    ("missingGlyphProtection", "missing-glyph protection while typing"),
+    ("highlightAlternateGlyphs", "alternate-glyph highlighting"),
+    ("unitsAsianType", "East Asian type units (Q, H, ha)"),
+    ("identifyObjectsBy", "XML IDs for objects (variables / data-driven graphics)"),
+    ("constructionGuides", "angle construction guides while drawing"),
+    ("constructionAngles", "angle construction guides while drawing"),
+    ("spacingGuides", "equal-spacing smart guides"),
+    ("hyphenationLanguage", "hyphenation dictionaries for languages besides English"),
+    ("scratchPrimary", "scratch disks (a temporary-data location every writer honours)"),
+    ("scratchSecondary", "scratch disks (a temporary-data location every writer honours)"),
+    ("openDocumentsAsTabs", "documents in separate windows"),
+    ("animatedZoom", "animated zoom transitions"),
+    ("lowResProxyEps", "linked EPS files shown by a preview proxy"),
+    ("copyAicb", "the legacy vector (AICB) clipboard format"),
+    ("aicbMode", "the legacy vector (AICB) clipboard format"),
+    ("blackOnScreen", "rich-black display in the colour pipeline"),
+    ("blackOutput", "rich-black output in exports and print"),
+    ("touchWorkspace", "a touch workspace"),
+];
+
+/// Is preference `key` hidden ([`HIDDEN_PREFS`])?
+pub fn is_hidden(key: &str) -> bool {
+    HIDDEN_PREFS.iter().any(|(k, _)| *k == key)
+}
+
+/// The preferences shown (in the dialog, `prefs.list` and the reference): [`PREF_SPECS`] without
+/// the [`HIDDEN_PREFS`].
+pub fn shown_specs() -> impl Iterator<Item = &'static PrefSpec> {
+    PREF_SPECS.iter().filter(|s| !is_hidden(s.key))
+}
+
+/// The categories with a shown preference, in [`PREF_CATEGORIES`] order.
+pub fn shown_categories() -> Vec<&'static str> {
+    PREF_CATEGORIES.iter().copied().filter(|c| shown_specs().any(|s| s.category == *c)).collect()
+}
 
 pub fn spec(key: &str) -> Option<&'static PrefSpec> {
     PREF_SPECS.iter().find(|s| s.key == key)
@@ -447,12 +516,21 @@ impl Prefs {
 
 impl Session {
     /// Replace the preferences and push the ones with engine-side consumers into open documents
-    /// and the renderer (grid, history depth, render threads).
+    /// and the renderer (grid, history depth, render threads) and the active tool (corner radius).
     pub fn apply_prefs(&mut self, p: Prefs) {
         let grid_changed = p.gridline_every != self.prefs.gridline_every || p.grid_subdivisions != self.prefs.grid_subdivisions;
         let history_changed = p.history_states != self.prefs.history_states;
         let tile_edge_changed = p.pattern_tile_edge_color != self.prefs.pattern_tile_edge_color;
+        let radius_changed = p.corner_radius != self.prefs.corner_radius;
+        let exceptions_changed = p.hyphenation_exceptions != self.prefs.hyphenation_exceptions;
         self.prefs = p;
+        // Hyphenation › Exceptions (process-wide, for every layout): text reflows where it
+        // hyphenates. Set only when this session's list changes.
+        let hyphens_changed = exceptions_changed && splinx_text::hyphen::set_exceptions(&self.prefs.hyphenation_exceptions);
+        // Corner Radius is the Rounded Rectangle tool's radius: a chosen tool takes the new one.
+        if radius_changed && self.tool.id() == "roundedRectangle" {
+            self.tool.set_option("cornerRadius", &json!(self.prefs.corner_radius));
+        }
         splinx_render::set_default_threads(u16::try_from(self.prefs.render_threads).ok());
         for st in &mut self.docs {
             if history_changed {
@@ -462,6 +540,9 @@ impl Session {
             }
             // Documents in pattern editing mode redraw their tile edge.
             if tile_edge_changed && st.doc.pattern_edit.is_some() {
+                st.revision += 1;
+            }
+            if hyphens_changed {
                 st.revision += 1;
             }
             if grid_changed {
@@ -489,7 +570,15 @@ pub fn specs() -> Vec<CommandSpec> {
             set
         ),
         cmd!(query "prefs.reset", "Reset Preferences", [], None, "{category?} reset one category (or everything) to defaults", always, reset),
-        cmd!(query "prefs.list", "List Preferences", [], None, "{} → [{key, category, section, label, kind, value, …}] every preference", always, list),
+        cmd!(
+            query "prefs.list",
+            "List Preferences",
+            [],
+            None,
+            "{} → [{key, category, section, label, kind, value, …}] every preference the app acts on (ones kept for features not built yet are left out)",
+            always,
+            list
+        ),
     ]
 }
 
@@ -498,7 +587,14 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
     match str_param(p, "key") {
         Some(k) if spec(k).is_some() || PREF_GROUPS.contains(&k) => Ok(all[k].clone()),
         Some(k) => Err(bad("prefs.get", format!("unknown preference `{k}`"))),
-        None => Ok(json!({ "prefs": all })),
+        None => {
+            // Hidden preferences ([`HIDDEN_PREFS`]) control nothing yet: left out of the listing.
+            let mut all = all;
+            if let Some(o) = all.as_object_mut() {
+                o.retain(|k, _| !is_hidden(k));
+            }
+            Ok(json!({ "prefs": all }))
+        }
     }
 }
 
@@ -537,8 +633,7 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     let all = s.prefs.to_json();
     Ok(Value::Array(
-        PREF_SPECS
-            .iter()
+        shown_specs()
             .map(|sp| {
                 let mut o = json!({"key": sp.key, "category": sp.category, "section": sp.section, "label": sp.label, "value": all[sp.key]});
                 match sp.kind {

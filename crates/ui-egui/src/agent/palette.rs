@@ -884,7 +884,10 @@ mod tests {
             let mut out = ctx.run_ui(input, |ui| {
                 theme::apply(ui.ctx(), dark);
                 let mut env = md_view::Env {
-                    suggest_at: None, suggestions: &[], live: false, media: &Default::default(),
+                    suggest_at: None,
+                    suggestions: &[],
+                    live: false,
+                    media: &Default::default(),
                     actions: &mut actions,
                     math: &mut math,
                     typesetter: &ts,

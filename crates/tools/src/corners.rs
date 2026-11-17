@@ -27,11 +27,15 @@ pub struct CornerWidgets {
     xf: Affine,
     /// Widget centres in document coordinates, in radii order.
     pub points: [Point; 4],
+    /// Which corners show their widget: not those more open than Hide Corner Widget for angles
+    /// greater than (a skewed rectangle has two such corners).
+    pub shown: [bool; 4],
 }
 
 impl CornerWidgets {
-    /// The widgets at `zoom` (screen px per document point), if the selection has them.
-    pub fn of(doc: &Document, selection: &Selection, zoom: f64) -> Option<Self> {
+    /// The widgets at `zoom` (screen px per document point), if the selection has them; corners
+    /// more open than `hide_above` degrees show none.
+    pub fn of(doc: &Document, selection: &Selection, zoom: f64, hide_above: f64) -> Option<Self> {
         let [id] = selection.objects[..] else { return None };
         if !doc.is_editable(id) {
             return None;
@@ -52,7 +56,17 @@ impl CornerWidgets {
             let iy = radii[k].max(MIN_INSET_PX / py).min(h / 2.0);
             xf * Point::new(fx * w + sx * ix, fy * h + sy * iy)
         });
-        Some(Self { id, w, h, radii, xf, points })
+        let o = xf * Point::ZERO;
+        let shown = std::array::from_fn(|k| {
+            let (_, (sx, sy)) = CORNERS[k];
+            let (a, b) = (xf * Point::new(sx, 0.0) - o, xf * Point::new(0.0, sy) - o);
+            let angle = (a.dot(b) / (a.hypot() * b.hypot()).max(1e-12)).clamp(-1.0, 1.0).acos().to_degrees();
+            angle <= hide_above + 1e-9
+        });
+        if !shown.iter().any(|s| *s) {
+            return None;
+        }
+        Some(Self { id, w, h, radii, xf, points, shown })
     }
 
     /// The widgets the active tool can drag (View → Show Corner Widget on).
@@ -60,12 +74,14 @@ impl CornerWidgets {
         if !cx.corner_widgets {
             return None;
         }
-        Self::of(cx.doc, cx.selection, cx.zoom)
+        Self::of(cx.doc, cx.selection, cx.zoom, cx.prefs.hide_corner_above)
     }
 
     /// Index of the widget nearest to `p` within `tol` (document units).
     pub fn hit(&self, p: Point, tol: f64) -> Option<usize> {
-        (0..4).filter(|k| self.points[*k].distance(p) <= tol).min_by(|a, b| self.points[*a].distance(p).total_cmp(&self.points[*b].distance(p)))
+        (0..4)
+            .filter(|k| self.shown[*k] && self.points[*k].distance(p) <= tol)
+            .min_by(|a, b| self.points[*a].distance(p).total_cmp(&self.points[*b].distance(p)))
     }
 }
 
@@ -168,17 +184,17 @@ mod tests {
     #[test]
     fn widgets_sit_inside_each_corner() {
         let (d, id) = live_rect(0.0, Affine::translate((100.0, 100.0)));
-        let w = CornerWidgets::of(&d, &selected(id), 1.0).unwrap();
+        let w = CornerWidgets::of(&d, &selected(id), 1.0, 177.0).unwrap();
         assert_eq!(w.points, [Point::new(110.0, 110.0), Point::new(190.0, 110.0), Point::new(190.0, 190.0), Point::new(110.0, 190.0)]);
         // A larger radius moves them to the arc centres; zooming in keeps a 10 px minimum.
         let (d, id) = live_rect(20.0, Affine::translate((100.0, 100.0)));
-        assert_eq!(CornerWidgets::of(&d, &selected(id), 1.0).unwrap().points[0], Point::new(120.0, 120.0));
-        assert_eq!(CornerWidgets::of(&d, &selected(id), 4.0).unwrap().points[2], Point::new(180.0, 180.0));
+        assert_eq!(CornerWidgets::of(&d, &selected(id), 1.0, 177.0).unwrap().points[0], Point::new(120.0, 120.0));
+        assert_eq!(CornerWidgets::of(&d, &selected(id), 4.0, 177.0).unwrap().points[2], Point::new(180.0, 180.0));
         // Hidden when the shape is tiny on screen, for plain paths and without a single selection.
-        assert!(CornerWidgets::of(&d, &selected(id), 0.2).is_none());
+        assert!(CornerWidgets::of(&d, &selected(id), 0.2, 177.0).is_none());
         let (d, id) = doc_with_rect();
-        assert!(CornerWidgets::of(&d, &selected(id), 1.0).is_none());
-        assert!(CornerWidgets::of(&d, &Selection::default(), 1.0).is_none());
+        assert!(CornerWidgets::of(&d, &selected(id), 1.0, 177.0).is_none());
+        assert!(CornerWidgets::of(&d, &Selection::default(), 1.0, 177.0).is_none());
     }
 
     #[test]
@@ -209,7 +225,7 @@ mod tests {
         let s = selected(id);
         let p = paint();
         let cx = cx(&d, &s, &p);
-        let w = CornerWidgets::of(&d, &s, 1.0).unwrap();
+        let w = CornerWidgets::of(&d, &s, 1.0, 177.0).unwrap();
         assert!(w.points[0].distance(Point::new(190.0, 110.0)) < 1e-9);
         let mut t = crate::create("directSelection");
         t.pointer(&cx, &PointerEvent::new(PointerKind::Down, 190.0, 110.0));

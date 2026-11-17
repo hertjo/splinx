@@ -228,7 +228,7 @@ impl TypeTool {
 
     /// Path under `p` for the Area Type / Type on a Path tools.
     fn path_at(cx: &ToolContext, p: Point, closed: bool) -> Option<NodeId> {
-        let h = hit_test(cx.doc, p, splinx_doc::hit::HitOptions { tol: cx.tol(4.0), outline: true, path_only: false })?;
+        let h = hit_test(cx.doc, p, splinx_doc::hit::HitOptions { tol: cx.tol(4.0), outline: true, ..Default::default() })?;
         match &cx.doc.node(h.leaf)?.kind {
             NodeKind::Path { path, .. } if !closed || path.is_closed() => Some(h.leaf),
             _ => None,
@@ -265,6 +265,7 @@ impl TypeTool {
                     "text.createInPath".into(),
                     json!({"path": pid.0, "mode": mode, "text": "", "at": [start.x, start.y], "vertical": self.vertical}),
                 ));
+                Self::placeholder(cx, &mut out);
                 out.push(Action::Notify("text.editNew".into()));
                 return out;
             }
@@ -276,8 +277,16 @@ impl TypeTool {
         };
         params["vertical"] = json!(self.vertical);
         out.push(Action::Exec("text.create".into(), params));
+        Self::placeholder(cx, &mut out);
         out.push(Action::Notify("text.editNew".into()));
         out
+    }
+
+    /// Type › Fill New Type Objects With Placeholder Text: the new (selected) type is filled.
+    fn placeholder(cx: &ToolContext, out: &mut Vec<Action>) {
+        if cx.prefs.placeholder_text {
+            out.push(Action::Exec("type.fillPlaceholder".into(), json!({})));
+        }
     }
 
     fn overflow_marker(t: &TextObject, lay: &TextLayout, cx: &ToolContext, o: &mut Vec<Overlay>) {
@@ -604,6 +613,12 @@ impl Tool for TypeTool {
         {
             self.start_editing(id, 0);
             self.fresh = Self::text(cx, id).filter(|t| matches!(t.kind, TextKind::Point)).map(|_| id);
+            // Placeholder text comes selected: typing replaces it.
+            if cx.prefs.placeholder_text
+                && let Some(t) = Self::text(cx, id)
+            {
+                self.caret = t.plain_text().len();
+            }
         }
     }
     /// `{editing, start, end, caret, anchor, typing, composing}` — the Character panel styles

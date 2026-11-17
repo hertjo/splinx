@@ -25,6 +25,7 @@ splinx-sim = { workspace = true }
 splinx-mcp = { workspace = true }
 splinx-render = { workspace = true }
 splinx-gpu = { workspace = true }
+splinx-audio = { workspace = true }
 serde_json = { workspace = true }
 faer = { version = "0.24.4", default-features = false, features = ["std", "sparse-linalg"] }
 

@@ -117,6 +117,16 @@ impl Targets {
         t
     }
 
+    /// These targets as the Smart Guides preferences of `cx` want them: without Alignment Guides,
+    /// nothing snaps into line with edges and centres (anchors and centres still snap).
+    pub fn aligning(mut self, cx: &ToolContext) -> Self {
+        if !cx.prefs.alignment_guides {
+            self.xs.clear();
+            self.ys.clear();
+        }
+        self
+    }
+
     /// Snap a single point. Returns the snapped point and guide overlays.
     pub fn snap_point(&self, p: Point, tol: f64) -> (Point, Vec<Overlay>) {
         if let Some((q, k)) = self.points.iter().filter(|(q, _)| q.distance(p) <= tol).min_by(|a, b| a.0.distance(p).total_cmp(&b.0.distance(p))) {
@@ -304,7 +314,7 @@ fn snap_with(cx: &ToolContext, p: Point, targets: impl FnOnce() -> Targets) -> (
     if !cx.smart_guides {
         return (p, vec![]);
     }
-    targets().snap_point(p, cx.tol(5.0))
+    targets().aligning(cx).snap_point(p, cx.snap_tol())
 }
 
 /// Where a dragged direction handle of anchor `ai` of subpath `si` of path `id` goes for the
@@ -334,7 +344,9 @@ pub fn snap_pick(cx: &ToolContext, p: Point) -> (Point, Vec<Overlay>) {
     if !(cx.snap_to_point || cx.smart_guides) {
         return (p, vec![]);
     }
-    let tol = cx.tol(5.0);
+    // As near as Snap to Point's preference says, or the Smart Guides' if they reach further.
+    let px = if cx.snap_to_point { cx.prefs.snap_point_tolerance } else { 0.0 };
+    let tol = cx.tol(if cx.smart_guides { px.max(cx.prefs.snapping_tolerance) } else { px });
     let mut roots = cx.selection.objects.clone();
     roots.extend(hit_test(cx.doc, p, HitOptions { tol, ..cx.hit_options() }).map(|h| h.leaf));
     let near = Rect::new(p.x - tol, p.y - tol, p.x + tol, p.y + tol);

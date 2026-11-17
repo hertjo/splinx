@@ -200,7 +200,8 @@ impl Tool for DirectSelectionTool {
     }
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         let p = ev.pos;
-        let tol = cx.tol(4.0);
+        // Anchors are picked a pixel further out than paths (the Selection Tolerance preference).
+        let tol = cx.tol(cx.prefs.selection_tolerance + 1.0);
         match (ev.kind, self.state.clone()) {
             (PointerKind::Down, _) if self.group => {
                 let Some(h) = hit_test(cx.doc, p, cx.hit_options()) else {

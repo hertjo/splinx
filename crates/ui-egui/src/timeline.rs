@@ -336,7 +336,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             Ok(json!(app.timeline.record))
         }
-        "timeline.status" => Ok(json!({"open": app.timeline.open, "t": app.timeline.t, "playing": app.timeline.playing.is_some(), "record": app.timeline.record})),
+        "timeline.status" => {
+            Ok(json!({"open": app.timeline.open, "t": app.timeline.t, "playing": app.timeline.playing.is_some(), "record": app.timeline.record}))
+        }
         _ => return None,
     })
 }
@@ -356,7 +358,9 @@ const PROPS: &[(&str, &str)] = &[
 /// A property's label in the rows.
 fn label(p: &Prop) -> String {
     match p {
-        Prop::Effect { effect, param } => format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/').replace('/', ".")),
+        Prop::Effect { effect, param } => {
+            format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/').replace('/', "."))
+        }
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
 }
@@ -447,8 +451,13 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         }
         // Record: edits on the canvas at the playhead set keys
         let rec = app.timeline.record;
-        let label = egui::RichText::new(if rec { "● Record" } else { "○ Record" }).color(if rec { Color32::from_rgb(232, 70, 60) } else { t.text_dim });
-        if ui.add(egui::Button::new(label).selected(rec)).on_hover_text(tl!("Record: moving, turning, scaling, fading or recolouring an object sets keys at the playhead")).clicked() {
+        let label =
+            egui::RichText::new(if rec { "● Record" } else { "○ Record" }).color(if rec { Color32::from_rgb(232, 70, 60) } else { t.text_dim });
+        if ui
+            .add(egui::Button::new(label).selected(rec))
+            .on_hover_text(tl!("Record: moving, turning, scaling, fading or recolouring an object sets keys at the playhead"))
+            .clicked()
+        {
             app.timeline.record = !rec;
         }
         let now = anim.time(app.timeline.t);
@@ -471,7 +480,8 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         ui.separator();
         // + Key: a key at the playhead on the selected objects, with the value each has there now
         let enabled = !selected.is_empty();
-        let resp = ui.add_enabled(enabled, egui::Button::new(tl!("+ Key ▾"))).on_hover_text(tl!("Set a keyframe at the playhead on the selected objects"));
+        let resp =
+            ui.add_enabled(enabled, egui::Button::new(tl!("+ Key ▾"))).on_hover_text(tl!("Set a keyframe at the playhead on the selected objects"));
         egui::Popup::menu(&resp).show(|ui| {
             for (name, lab) in PROPS {
                 if ui.button(tl!(lab)).clicked() {
@@ -484,7 +494,11 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
             if let Some(path) = path.filter(|_| selected.len() > 1) {
                 ui.separator();
                 for (lab, orient) in [("Follow the selected path", false), ("Follow it, turning with it", true)] {
-                    if ui.button(tl!(lab)).on_hover_text(tl!("The other selected objects travel along the path from the playhead to the end")).clicked() {
+                    if ui
+                        .button(tl!(lab))
+                        .on_hover_text(tl!("The other selected objects travel along the path from the playhead to the end"))
+                        .clicked()
+                    {
                         let others: Vec<u64> = selected.iter().filter(|i| **i != path).map(|i| i.0).collect();
                         crate::menus::invoke(app, "anim.followPath", json!({"ids": others, "path": path.0, "from": now, "orient": orient}));
                         ui.close();
@@ -511,12 +525,19 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         {
             let ease = key.ease;
             let resp = ui.button(tl!("Ease ▾")).on_hover_text(tl!("How the value moves on from the selected keyframe"));
-            egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| ease_editor(app, ui, node, &prop, kt, ease));
+            egui::Popup::menu(&resp)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(|ui| ease_editor(app, ui, node, &prop, kt, ease));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
             let close = ui.small_button("✕").on_hover_text(tl!("Close the Timeline"));
-            if !anim.tracks.is_empty() && ui.button(tl!("Export…")).on_hover_text(tl!("The animation as an MP4, GIF or WebP (and in the Timeline of Script playback)")).clicked() {
+            if !anim.tracks.is_empty()
+                && ui
+                    .button(tl!("Export…"))
+                    .on_hover_text(tl!("The animation as an MP4, GIF or WebP (and in the Timeline of Script playback)"))
+                    .clicked()
+            {
                 crate::menus::invoke(app, "ui.renderVideoDialog", json!({}));
             }
             if close.clicked() {
@@ -545,7 +566,15 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         seek(app, t_of(p.x));
     }
     painter.rect_filled(ruler, CornerRadius::ZERO, t.panel_darker);
-    let step = if duration <= 3.0 { 0.25 } else if duration <= 12.0 { 1.0 } else if duration <= 60.0 { 5.0 } else { 15.0 };
+    let step = if duration <= 3.0 {
+        0.25
+    } else if duration <= 12.0 {
+        1.0
+    } else if duration <= 60.0 {
+        5.0
+    } else {
+        15.0
+    };
     let mut s = 0.0;
     while s <= duration + 1e-9 {
         let x = x_of(s);
@@ -591,9 +620,18 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             let c = pos2(x_of(shown_t), row.center().y);
             let r = if prop.is_none() { 4.0 } else { 5.0 };
             let id = ui.id().with(("key", node.0, kp.name(), (kt * 1e4) as i64, prop.is_none()));
-            let resp = ui.interact(Rect::from_center_size(c, vec2(12.0, 14.0)), id, if prop.is_some() { Sense::click_and_drag() } else { Sense::click() });
+            let resp =
+                ui.interact(Rect::from_center_size(c, vec2(12.0, 14.0)), id, if prop.is_some() { Sense::click_and_drag() } else { Sense::click() });
             let is_sel = prop.is_some() && selected_key.as_ref().is_some_and(|(n, p, st)| n == node && *p == kp && (st - kt).abs() < 1e-4);
-            let fill = if is_sel { t.accent } else if resp.hovered() { t.text_strong } else if prop.is_none() { t.text_dim } else { t.text };
+            let fill = if is_sel {
+                t.accent
+            } else if resp.hovered() {
+                t.text_strong
+            } else if prop.is_none() {
+                t.text_dim
+            } else {
+                t.text
+            };
             diamond(&painter, c, r, fill);
             if resp.clicked() {
                 let (n, kp2) = (*node, kp.clone());
@@ -644,12 +682,22 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             t.text_dim,
         );
     } else if extra > 0 {
-        painter.text(pos2(full.left() + 10.0, y + 6.0), Align2::LEFT_TOP, format!("+{extra} more rows (select fewer objects)"), FontId::proportional(10.5), t.text_dim);
+        painter.text(
+            pos2(full.left() + 10.0, y + 6.0),
+            Align2::LEFT_TOP,
+            format!("+{extra} more rows (select fewer objects)"),
+            FontId::proportional(10.5),
+            t.text_dim,
+        );
     }
     // the playhead, over everything
     let px = x_of(anim.time(app.timeline.t));
     painter.line_segment([pos2(px, ruler.top()), pos2(px, area.bottom())], Stroke::new(1.5, t.accent));
-    painter.add(egui::Shape::convex_polygon(vec![pos2(px - 5.0, ruler.top()), pos2(px + 5.0, ruler.top()), pos2(px, ruler.top() + 7.0)], t.accent, Stroke::NONE));
+    painter.add(egui::Shape::convex_polygon(
+        vec![pos2(px - 5.0, ruler.top()), pos2(px + 5.0, ruler.top()), pos2(px, ruler.top() + 7.0)],
+        t.accent,
+        Stroke::NONE,
+    ));
     // Delete removes the selected key
     if let Some((n, p, kt)) = selected_key.clone()
         && ui.rect_contains_pointer(full)
@@ -825,7 +873,11 @@ fn snap(t: f64, fps: f64) -> f64 {
 }
 
 fn diamond(p: &egui::Painter, c: Pos2, r: f32, fill: Color32) {
-    p.add(egui::Shape::convex_polygon(vec![pos2(c.x, c.y - r), pos2(c.x + r, c.y), pos2(c.x, c.y + r), pos2(c.x - r, c.y)], fill, Stroke::new(1.0, Color32::from_black_alpha(90))));
+    p.add(egui::Shape::convex_polygon(
+        vec![pos2(c.x, c.y - r), pos2(c.x + r, c.y), pos2(c.x, c.y + r), pos2(c.x - r, c.y)],
+        fill,
+        Stroke::new(1.0, Color32::from_black_alpha(90)),
+    ));
 }
 
 #[cfg(test)]
@@ -911,6 +963,11 @@ mod tests {
         let st = app.session.active().unwrap();
         let props = super::effect_props(&st.doc, &[splinx_doc::NodeId(id)]);
         let names: Vec<&str> = props.iter().map(|(n, _)| n.as_str()).collect();
-        assert!(names.contains(&"effect:threeD.extrude:/depth") && names.contains(&"effect:threeD.extrude:/rotateY") && names.contains(&"effect:threeD.extrude:/fog/smokeTime"), "{names:?}");
+        assert!(
+            names.contains(&"effect:threeD.extrude:/depth")
+                && names.contains(&"effect:threeD.extrude:/rotateY")
+                && names.contains(&"effect:threeD.extrude:/fog/smokeTime"),
+            "{names:?}"
+        );
     }
 }

@@ -11,6 +11,7 @@ pub mod assets;
 pub mod autolayout;
 pub mod bib;
 pub mod blend;
+pub mod captions;
 pub mod clipnest;
 pub mod connector;
 pub mod equation;
@@ -21,6 +22,8 @@ pub mod links;
 pub mod live;
 pub mod marks;
 pub mod metadata;
+pub mod mix;
+pub mod narration;
 pub mod node;
 pub mod orient;
 pub mod overprint;
@@ -712,6 +715,9 @@ pub struct Document {
     /// ([`bib`]).
     #[serde(default, skip_serializing_if = "Bibliography::is_default")]
     pub bibliography: Bibliography,
+    /// Window › Narration: the narration script read over the document's animation ([`narration`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narration: Option<Box<narration::Narration>>,
 }
 
 fn ppi72() -> f64 {
@@ -797,6 +803,7 @@ impl Document {
             animation: None,
             label_size: None,
             bibliography: Bibliography::default(),
+            narration: None,
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));
@@ -1122,13 +1129,19 @@ impl Document {
     /// The art that moves with an artboard at `rect`: unlocked top-level objects (children of
     /// unlocked layers and sublayers) lying entirely inside it.
     pub fn art_on_artboard(&self, rect: Rect) -> Vec<NodeId> {
-        fn collect(n: &Node, rect: Rect, out: &mut Vec<NodeId>) {
+        self.art_on_artboard_with(rect, false)
+    }
+
+    /// [`Document::art_on_artboard`], with `locked`: locked art and the art of locked layers too
+    /// (Move Locked and Hidden Artwork with Artboard; hidden art always counts).
+    pub fn art_on_artboard_with(&self, rect: Rect, locked: bool) -> Vec<NodeId> {
+        fn collect(n: &Node, rect: Rect, locked: bool, out: &mut Vec<NodeId>) {
             for c in n.children().into_iter().flatten() {
-                if c.locked {
+                if c.locked && !locked {
                     continue;
                 }
                 if c.is_layer() {
-                    collect(c, rect, out);
+                    collect(c, rect, locked, out);
                 } else if let Some(b) = c.geometric_bounds()
                     && rect.contains(Point::new(b.x0, b.y0))
                     && rect.contains(Point::new(b.x1, b.y1))
@@ -1138,8 +1151,8 @@ impl Document {
             }
         }
         let mut art = vec![];
-        for l in self.layers.iter().filter(|l| !l.locked) {
-            collect(l, rect, &mut art);
+        for l in self.layers.iter().filter(|l| locked || !l.locked) {
+            collect(l, rect, locked, &mut art);
         }
         art
     }

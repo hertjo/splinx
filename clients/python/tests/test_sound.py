@@ -8,6 +8,7 @@ import pytest
 
 from splinx import Session
 from splinx import draw as sx
+from splinx.anim.export import CAPTION_GAP
 
 pytestmark = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg")
 
@@ -112,7 +113,9 @@ def test_voiceover_text_becomes_timed_caption_cues(engine):
     assert len(cues) == 3 and cues[-1]["text"] == "Short."
     assert all(len(line) <= 42 for q in cues for line in q["text"].split("\n"))
     assert all(len(q["text"].split("\n")) <= 2 for q in cues)
-    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0) and cues[1]["start"] == cues[0]["end"]
+    # back to back but for the gap that lets a player show the change
+    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0)
+    assert cues[1]["start"] - cues[0]["end"] == pytest.approx(CAPTION_GAP)
     assert " ".join(" ".join(q["text"].split("\n")) for q in cues[:2]) == LINE, "every word, in order"
     srt = open(a.srt()).read()
     assert srt.startswith("1\n00:00:00,000 --> ") and "\n3\n00:00:06,000 --> 00:00:07,000\nShort.\n" in srt, srt
@@ -224,16 +227,17 @@ def test_the_neural_voice_speaks_a_line_at_its_rate(engine, monkeypatch):
 
 def test_caption_cues_share_the_words_evenly():
     from splinx.anim.export import _cues
-    # 85 characters: greedily that is two full lines and "is." alone on a third cue
+    # 85 characters: greedily that is two full lines and "is." alone on a third cue; cut at phrases, the second cue
+    # starts after the comma
     line = "Each one has the same small chance of decaying in every second, however old it is."
     cues = _cues(line, 0.0, 4.0)
     assert len(cues) == 2, cues
-    words = [len(q["text"].split()) for q in cues]
-    assert min(words) >= 6, "no cue of a stray word or two"
+    assert cues[0]["text"].replace("\n", " ").endswith("second,") and cues[1]["text"] == "however old it is."
     assert all(len(l) <= 42 for q in cues for l in q["text"].split("\n"))
     assert " ".join(q["text"].replace("\n", " ") for q in cues) == line
-    assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(4.0)
-    assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short."}]
+    # the short last cue shows for at least a second (past the line's end, into the quiet after it)
+    assert cues[0]["start"] == 0 and cues[-1]["end"] == pytest.approx(cues[-1]["start"] + 1.0)
+    assert _cues("Short.", 0, 1) == [{"start": 0, "end": 1, "text": "Short.", "words": []}]
 
 
 def test_a_motion_blurred_frame_keeps_its_own_caption(engine, monkeypatch):
@@ -251,3 +255,50 @@ def test_a_motion_blurred_frame_keeps_its_own_caption(engine, monkeypatch):
     capture(lambda: a.draw_frame(0.49))                  # a moment of the shutter just before the cut …
     capture(lambda: a.draw_frame(0.49, caption_t=0.51))  # … in a frame just after it: that frame's caption
     assert drawn == ["First.", "Second."]
+
+
+def test_holds_wait_after_their_segment_and_everything_after_moves(engine):
+    seq = sx.Sequence()
+    c = dot(seq)
+    seq.play(sx.MoveTo(c, by=(20, 0)), duration=1.0, label="go")
+    seq.wait(0.5, label="rest")
+    seq.sound(tone(engine / "ping.wav", 0.2, 880))
+    seq.play(sx.MoveTo(c, by=(-20, 0)), duration=1.0, label="go")
+    assert seq.duration == pytest.approx(2.5)
+    seq.set_holds([{"segment": "go", "occurrence": 1, "seconds": 0.75}, {"segment": "", "occurrence": 0, "seconds": 0.25}])
+    assert seq.duration == pytest.approx(3.5)
+    assert [(s["label"], s["start"]) for s in seq.segments] == [
+        ("narration hold", 0.0), ("go", 0.25), ("narration hold", 1.25), ("rest", 2.0), ("go", 2.5)]
+    (ping,) = seq.sounds
+    assert ping["start"] == pytest.approx(2.5) and ping["kind"] == "sound", "the sound after the hold moved with it"
+    seq.set_holds([])
+    assert seq.duration == pytest.approx(2.5)
+    with pytest.raises(ValueError):
+        seq.set_holds([{"segment": "go", "seconds": -1}])
+
+
+def test_the_panels_narration_is_mixed_into_the_export_with_its_captions(engine):
+    """The app's export of a script with Narration panel lines: the lines play at their places (sped up where
+    asked), the holds stretch the animation, the music track's level applies, and the captions carry the text."""
+    seq = sx.Sequence()
+    c = dot(seq)
+    seq.play(sx.MoveTo(c, by=(20, 0)), duration=1.0, label="spread")
+    seq.wait(1.0, label="rest")
+    a = sx.Anim("narrated", 64, 36, seq, fps=10, audio={"path": tone(engine / "bed.wav", 3.5, 220), "volume": 0.5})
+    assert [s["kind"] for s in a.sounds] == ["music"]
+    line = tone(engine / "line.wav", 1.0, 660)
+    a.narrate({"clips": [{"path": line, "start": 1.2, "text": "A line from the panel.", "tempo": 2.0}],
+               "holds": [{"segment": "spread", "occurrence": 1, "seconds": 1.0}],
+               "tracks": {"music": {"db": 0, "mute": True}}})
+    assert a.duration == pytest.approx(3.0), "the hold after spread adds a second"
+    voice = [s for s in a.sounds if s["kind"] == "voice"]
+    assert voice[0]["end"] == pytest.approx(1.7, abs=0.01), "1 s of sound at 2× is half a second"
+    assert [(round(q["start"], 2), q["text"]) for q in a.captions] == [(1.2, "A line from the panel.")]
+    path = a.mp4(scale=1)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert "audio" in probe and "subtitle" in probe, probe
+    rms = loudness(path)
+    on = rms > 0.1 * rms.max()
+    # the music is muted: silence until the line at 1.2 s, which lasts 0.5 s
+    assert not on[:11].any() and on[13:16].all() and not on[18:].any(), np.round(rms).tolist()

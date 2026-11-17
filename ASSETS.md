@@ -231,6 +231,9 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/sx-type-vertical.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-width-profile.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-fit-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-narration.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-snap.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-wrinkle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-zoom-large.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-zoom-small.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
@@ -384,3 +387,4 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/splinx-3d-materials.webp` | Johannes Herter | Screen recording of Splinx (3D and Materials), encoded with img2webp | MIT |  |
 | `docs/images/splinx-3d-materials.mp4` | Johannes Herter | Screen recording of Splinx (3D and Materials) | MIT |  |
 | `docs/images/agent-panel.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT | Same brand-mark note as the WebP above |
+| `docs/images/readme-docs-button.png` | Johannes Herter | README link to the documentation, drawn with Inter and the Splinx mark | MIT |  |

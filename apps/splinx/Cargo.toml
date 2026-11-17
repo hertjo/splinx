@@ -27,6 +27,8 @@ rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 image = { workspace = true }
 webbrowser = { workspace = true }
+# The timeline's audio on the speakers.
+splinx-audio = { workspace = true }
 # Ray-traced solids on the canvas rendered on the GPU.
 splinx-gpu = { workspace = true }
 # The window's monitors, size and position (the same winit eframe runs on).
