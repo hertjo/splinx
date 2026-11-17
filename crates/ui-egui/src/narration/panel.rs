@@ -1183,7 +1183,7 @@ fn pronunciation_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &T
 fn mix_section(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
     let m = asm.narration.mix.clone();
     let top = ui.cursor().min;
-    let note = match app.narration.audio.mix_loudness {
+    let note = match app.narration.audio.mix_loudness.filter(|l| l.integrated.is_finite()) {
         Some(l) => format!("· {} {} LUFS", tl!("mix at"), super::tracks::lufs_text(l.integrated + app.narration.audio.master_db)),
         None => String::new(),
     };

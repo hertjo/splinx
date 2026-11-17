@@ -436,7 +436,7 @@ fn previews() {
     let Ok(fx) = std::env::var("SPLINX_NARRATION_FIXTURE") else { return };
     let fx: Value = serde_json::from_str(&std::fs::read_to_string(&fx).unwrap()).unwrap();
     let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
-    for state in ["script", "panel", "overflow", "words"] {
+    for state in ["script", "panel", "overflow", "words", "mix", "record"] {
         if only.as_deref().is_some_and(|o| o != state) {
             continue;
         }
@@ -559,6 +559,59 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
         app.narration.view.fit = false;
         app.narration.view.zoom = 150.0;
         app.narration.view.scroll = (c.start - 0.3).max(0.0);
+    }
+    if state == "mix" || state == "record" {
+        // a recorded take (a copy of a line's sound with noise and room either side), two effects, a point drawn on
+        // the music, the selected line's envelope
+        let first = app.narration.asm.narration.lines[0].id;
+        let src = app.narration.asm.clip(Source::Line(first)).and_then(|c| c.path.clone());
+        if let Some(src) = src {
+            let a = splinx_audio::decode::decode(&std::fs::read(&src).unwrap()).unwrap();
+            let mut x: Vec<f32> = vec![0.0; 24_000];
+            x.extend((0..a.frames()).map(|i| a.frame(i).0));
+            x.extend(vec![0.0f32; 24_000]);
+            let mut seed = 7u64;
+            for v in x.iter_mut() {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                *v += 0.004 * ((seed % 2001) as f32 / 1000.0 - 1.0);
+            }
+            let take = std::env::temp_dir().join("splinx-preview-take.wav");
+            std::fs::write(&take, splinx_audio::decode::wav_f32(&splinx_audio::Audio::mono(a.rate, x))).unwrap();
+            run(&mut app, "narration.take.add", json!({"id": first, "file": take.to_string_lossy(), "clean": {"denoise": true}})).unwrap();
+            run(&mut app, "narration.take.add", json!({"id": first, "file": take.to_string_lossy(), "name": "Slower", "activate": false})).unwrap();
+        }
+        let c = app.narration.asm.clip(Source::Line(first)).cloned().unwrap();
+        run(&mut app, "narration.effect.add", json!({"sound": "builtin:whoosh", "start": (c.start - 0.9).max(0.0)})).unwrap();
+        run(&mut app, "narration.effect.add", json!({"sound": "builtin:chime", "start": c.end + 0.3})).unwrap();
+        run(&mut app, "narration.envelope", json!({"target": "music", "points": [[c.start - 2.0, 0.0], [c.start + 1.0, -4.0]]})).unwrap();
+        run(&mut app, "narration.envelope", json!({"target": {"line": first}, "points": [[0.3, 0.0], [1.2, -3.0]], "fadeIn": 0.15})).unwrap();
+        settle(&mut app);
+        app.narration.audio.update_program(&app.narration.asm.clone());
+        // the mix measured (in the background), its master gain applied
+        let t0 = std::time::Instant::now();
+        while !app.narration.audio.poll_loudness() && t0.elapsed().as_secs() < 30 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        app.narration.audio.update_program(&app.narration.asm.clone());
+        select(&mut app, Some(Source::Line(first)));
+        app.narration.view.fit = false;
+        app.narration.view.zoom = 40.0;
+        app.narration.view.scroll = (c.start - 3.0).max(0.0);
+        app.narration.view.show = Some("mix".into());
+        if state == "record" {
+            let mic = record::Virtual::new(48_000);
+            mic.push(&(0..4800).map(|i| (0.18 * (i as f32 * 0.07).sin()) as f32).collect::<Vec<_>>());
+            let m = mic.clone();
+            app.narration.record.open = Some(Box::new(move |_| Ok(Box::new(m.clone()) as Box<dyn record::Input>)));
+            app.narration.record.no_count_in = true;
+            record::start(&mut app, first).unwrap();
+            if let Some(r) = app.narration.record.recording.as_mut() {
+                r.phase = record::Phase::Recording { from: 0, since: crate::now_ms() - 4200.0 };
+                r.levels = (0..120).map(|k| 0.1 + 0.08 * (k as f32 * 0.3).sin().abs()).collect();
+            }
+        }
     }
     if state == "script" {
         // panned: clips run under the track headers, which must stay clear

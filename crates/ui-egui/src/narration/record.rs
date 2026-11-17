@@ -368,7 +368,7 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     egui::Area::new(egui::Id::new("narration-teleprompter")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
         let bg = ui.allocate_rect(screen, Sense::click());
         let p = ui.painter();
-        p.rect_filled(screen, 0.0, t.panel.gamma_multiply(0.97));
+        p.rect_filled(screen, 0.0, t.panel);
         let _ = bg;
         let c = screen.center();
         let w = (screen.width() * 0.72).min(980.0);
@@ -407,8 +407,8 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                 p.text(
                     pos2(c.x - 44.0, status_y),
                     Align2::LEFT_CENTER,
-                    format!("{}  {}", tl!("Recording"), super::tracks::clock(secs)),
-                    crate::theme::mono(15.0),
+                    format!("{} {}", tl!("Recording"), super::tracks::clock(secs)),
+                    crate::theme::semibold(15.0),
                     t.text_strong,
                 );
             }
@@ -437,8 +437,8 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
         p.text(pos2(c.x, meter.top() - 14.0), Align2::CENTER_CENTER, hint, FontId::proportional(11.5), t.text_dim);
         // Stop and keep, Discard
         let by = screen.bottom() - 64.0;
-        let keep_r = Rect::from_center_size(pos2(c.x + 80.0, by), vec2(150.0, 40.0));
-        let disc_r = Rect::from_center_size(pos2(c.x - 90.0, by), vec2(120.0, 40.0));
+        let keep_r = Rect::from_center_size(pos2(c.x + 86.0, by), vec2(156.0, 40.0));
+        let disc_r = Rect::from_center_size(pos2(c.x - 80.0, by), vec2(128.0, 40.0));
         let kr = ui.interact(keep_r, ui.id().with("tp-keep"), Sense::click());
         let dr = ui.interact(disc_r, ui.id().with("tp-discard"), Sense::click());
         let p = ui.painter();

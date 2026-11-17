@@ -424,7 +424,7 @@ fn loudness_readout(app: &SplinxApp, ui: &Ui, p: &egui::Painter, at: Pos2, min_x
                 tl!("Loudness of what plays: short-term (3 s), momentary (400 ms) and integrated since play started, EBU R128"),
             )
         }
-        _ => match app.narration.audio.mix_loudness {
+        _ => match app.narration.audio.mix_loudness.filter(|l| l.integrated.is_finite()) {
             Some(l) => {
                 let at_target = l.integrated + app.narration.audio.master_db;
                 (
@@ -437,7 +437,10 @@ fn loudness_readout(app: &SplinxApp, ui: &Ui, p: &egui::Painter, at: Pos2, min_x
         },
     };
     let gm = p.layout_no_wrap(main, theme::mono(12.5), t.text_strong);
-    let gs = p.layout_no_wrap(small, theme::mono(10.0), t.text_dim);
+    // a true peak over the ceiling (heard as it plays; exports limit it): amber
+    let over = app.narration.audio.mix_loudness.is_some_and(|l| l.true_peak + app.narration.audio.master_db > asm.narration.mix.ceiling) && !playing;
+    let small_color = if over { t.warning } else { t.text_dim };
+    let gs = p.layout_no_wrap(small, theme::mono(10.0), small_color);
     let w = gm.size().x + 8.0 + gs.size().x;
     if at.x - w < min_x {
         return;
@@ -445,7 +448,12 @@ fn loudness_readout(app: &SplinxApp, ui: &Ui, p: &egui::Painter, at: Pos2, min_x
     let x0 = at.x - w;
     let r = Rect::from_min_max(pos2(x0 - 6.0, at.y - 11.0), pos2(at.x + 4.0, at.y + 11.0));
     p.galley(pos2(x0, at.y - gm.size().y / 2.0), gm.clone(), t.text_strong);
-    p.galley(pos2(x0 + gm.size().x + 8.0, at.y - gs.size().y / 2.0), gs, t.text_dim);
+    p.galley(pos2(x0 + gm.size().x + 8.0, at.y - gs.size().y / 2.0), gs, small_color);
+    let tip = if over {
+        format!("{tip}\n{}", tl!("Its peaks go over the ceiling: exports and stems pass them through a limiter"))
+    } else {
+        tip.to_string()
+    };
     ui.interact(r, ui.id().with("tracks-lufs"), Sense::hover()).on_hover_text(tip);
 }
 
@@ -509,10 +517,12 @@ fn envelope_overlay(
             for w in line.windows(2) {
                 if w[0].y > zero + 0.5 || w[1].y > zero + 0.5 {
                     let quad = vec![pos2(w[0].x, zero), pos2(w[1].x, zero), w[1], w[0]];
-                    p.add(Shape::convex_polygon(quad, strong.gamma_multiply(0.14), Stroke::NONE));
+                    p.add(Shape::convex_polygon(quad, t.text_strong.gamma_multiply(0.10), Stroke::NONE));
                 }
             }
-            p.add(Shape::line(line, Stroke::new(1.6, strong)));
+            // a dark (light) line over the waveform, so it reads over the clip's own colour
+            p.add(Shape::line(line.clone(), Stroke::new(3.0, t.panel.gamma_multiply(0.85))));
+            p.add(Shape::line(line, Stroke::new(1.6, t.text_strong)));
         }
         None => {
             // a clip's own points, held flat before the first and after the last
