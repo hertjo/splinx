@@ -121,6 +121,8 @@ pub struct ChapterOut {
     pub id: Option<u64>,
     pub t: f64,
     pub title: String,
+    /// A scene's chapter: which occurrence of its label it is.
+    pub occurrence: u32,
 }
 
 /// A caption cue on the timeline: whose it is, its index among that line's cues, edited by hand or flowed.
@@ -370,9 +372,38 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         bed(&mut clips, &narration.music, anim_length, length);
     }
     let chapters = if narration.chapters.is_empty() {
-        scenes_out.iter().map(|s| ChapterOut { id: None, t: s.start, title: s.label.clone() }).collect()
+        scenes_out
+            .iter()
+            .enumerate()
+            .map(|(i, s)| ChapterOut { id: None, t: s.start, title: s.label.clone(), occurrence: narration::occurrence_of(&scenes, i) })
+            .collect()
     } else {
-        narration.chapters.iter().map(|c| ChapterOut { id: Some(c.id), t: c.t, title: c.title.clone() }).collect()
+        // a chapter tied to a scene starts exactly where that scene does (its time otherwise)
+        let mut v: Vec<ChapterOut> = narration
+            .chapters
+            .iter()
+            .map(|c| {
+                let t = c
+                    .scene
+                    .as_deref()
+                    .and_then(|label| {
+                        let mut k = 0;
+                        scenes.iter().position(|s| {
+                            if s.label == label {
+                                k += 1;
+                                k == c.occurrence.max(1)
+                            } else {
+                                false
+                            }
+                        })
+                    })
+                    .and_then(|i| scenes_out.get(i))
+                    .map_or(c.t, |s| s.start);
+                ChapterOut { id: Some(c.id), t, title: c.title.clone(), occurrence: c.occurrence.max(1) }
+            })
+            .collect();
+        v.sort_by(|a, b| a.t.total_cmp(&b.t));
+        v
     };
     Assembly {
         doc: uid,
