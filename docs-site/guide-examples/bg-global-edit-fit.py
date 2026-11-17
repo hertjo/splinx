@@ -4,56 +4,61 @@ import numpy as np
 
 from splinx import draw as sx
 
-# The points Global Edit compares (anchors and handles of a curved arrowhead), a rotated and enlarged copy with a
-# little noise, and the least-squares similarity fit between them, computed here as the engine does.
+# The points Global Edit compares, the anchors and handles of an arrowhead, and those of a copy turned by 38°,
+# scaled by 1.6 and drawn a little off by hand. The least-squares similarity fit is computed here as the engine
+# computes it (complex numbers about the centroids); (b) shows the fitted source on the copy, residuals ×10.
 INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
-rng = np.random.default_rng(3)
-# anchors with handles: (anchor, in, out)
-A = np.array([[0, 0], [-30, -14], [-20, 0], [-30, 14]], float)
-H_IN = A + np.array([[-4, -3], [6, -2], [-2, -6], [-2, 4]])
-H_OUT = A + np.array([[-4, 3], [2, 4], [-2, 6], [6, 2]])
-X = np.concatenate([A, H_IN, H_OUT])
-ang, k, t = math.radians(38), 1.6, np.array([0.0, 0.0])
-R = k * np.array([[math.cos(ang), -math.sin(ang)], [math.sin(ang), math.cos(ang)]])
-Y = X @ R.T + t + rng.normal(0, 0.35, X.shape)
+rng = np.random.default_rng(7)
+A = np.array([[0, 0], [-34, -14], [-22, 0], [-34, 14]], float)            # anchors
+HI = A + np.array([[-6, -4], [8, -2], [-2, -8], [-2, 6]])                  # handles in
+HO = A + np.array([[-6, 4], [-2, 6], [-2, 8], [8, 2]])                     # handles out
+X = np.concatenate([A, HI, HO])
+ang, k = math.radians(38), 1.6
+R = k * np.array([[math.cos(ang), math.sin(ang)], [-math.sin(ang), math.cos(ang)]])   # 38° counter-clockwise, y down
+Y = X @ R.T + rng.normal(0, 0.45, X.shape)
 
-# complex least squares: a = Σ conj(x) y / Σ |x|² about the centroids
 x = (X[:, 0] - X[:, 0].mean()) + 1j * (X[:, 1] - X[:, 1].mean())
 y = (Y[:, 0] - Y[:, 0].mean()) + 1j * (Y[:, 1] - Y[:, 1].mean())
 a = np.sum(np.conj(x) * y) / np.sum(np.abs(x) ** 2)
-fy = a * x
-FY = np.stack([fy.real, fy.imag], 1) + Y.mean(0)
-misfit = math.sqrt(np.sum(np.abs(fy - y) ** 2) / np.sum(np.abs(y) ** 2))
+F = np.stack([(a * x).real, (a * x).imag], 1) + Y.mean(0)                  # the source, fitted onto the copy
+eps = math.sqrt(np.sum(np.abs(a * x - y) ** 2) / np.sum(np.abs(y) ** 2))
 
 
-def draw_set(P, ox, oy, color, s=2.6, hollow_from=4):
-    for i, (px, py) in enumerate(P):
-        if i < hollow_from:
-            sx.circle(ox + px, oy + py, s, fill=color, stroke=None)
-        else:
-            sx.circle(ox + px, oy + py, s * 0.8, fill="#FFFFFF", stroke=color, width=1.0)
+def outline(P, ox, oy, color, width=1.4, dash=None):
+    """The closed Bézier outline through anchors P[0:4] with handles P[4:8] (in) and P[8:12] (out)."""
+    pts = []
+    for i in range(4):
+        j = (i + 1) % 4
+        p0, c1, c2, p1 = P[i], P[8 + i], P[4 + j], P[j]
+        for t in np.linspace(0, 1, 24):
+            q = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * p1
+            pts.append((ox + q[0], oy + q[1]))
+    sx.poly(np.array(pts), closed=True, fill=None, stroke=color, width=width, dash=dash)
 
 
-def handles(P, ox, oy, color):
+def points(P, ox, oy, color):
     for i in range(4):
         for h in (P[4 + i], P[8 + i]):
             sx.line(ox + P[i][0], oy + P[i][1], ox + h[0], oy + h[1], stroke=color, width=0.6)
+            sx.circle(ox + h[0], oy + h[1], 1.8, fill="#FFFFFF", stroke=color, width=0.9)
+        sx.circle(ox + P[i][0], oy + P[i][1], 2.4, fill=color, stroke=None)
 
 
-with sx.doc("bg-global-edit-fit", 600, 230):
-    # (a) the two point sets
-    ox, oy = 150, 105
-    handles(X, ox - 70, oy, BLUE)
-    draw_set(X, ox - 70, oy, BLUE)
-    handles(Y, ox + 30, oy - 10, ORANGE)
-    draw_set(Y, ox + 30, oy - 10, ORANGE)
-    sx.text("(a)", 30, 210, 12, INK)
-    # (b) the fitted points onto the copy, residuals ×100
-    ox2, oy2 = 470, 95
-    handles(Y, ox2, oy2, ORANGE)
-    draw_set(Y, ox2, oy2, ORANGE)
-    for p, q in zip(FY, Y):
-        d = (q - p) * 100
-        sx.line(ox2 + p[0], oy2 + p[1], ox2 + p[0] + d[0], oy2 + p[1] + d[1], stroke=INK, width=0.8)
-    sx.text("(b)", 330, 210, 12, INK)
-    sx.tex(rf"$|a| = {abs(a):.2f},\ \arg a = {math.degrees(np.angle(a)):.1f}^\circ,\ \varepsilon = {misfit:.4f}$", 470, 200, 11, INK, anchor="center")
+with sx.doc("bg-global-edit-fit", 560, 230):
+    # (a) the source and its copy
+    outline(X, 130, 115, BLUE)
+    points(X, 130, 115, BLUE)
+    outline(Y, 250, 115, ORANGE)
+    points(Y, 250, 115, ORANGE)
+    sx.text("(a)", 24, 214, 12, INK)
+    # (b) the fitted source over the copy; residuals ten times larger
+    ox, oy = 440, 110
+    outline(Y, ox, oy, ORANGE)
+    outline(F, ox, oy, BLUE, width=1.0, dash=[3, 2])
+    for p, q in zip(F, Y):
+        d = (q - p) * 10
+        sx.line(ox + p[0], oy + p[1], ox + p[0] + d[0], oy + p[1] + d[1], stroke=INK, width=0.8)
+        sx.circle(ox + p[0], oy + p[1], 1.4, fill=INK, stroke=None)
+    sx.text("(b)", 330, 214, 12, INK)
+    sx.tex(rf"$|a| = {abs(a):.2f},\ \arg a = {-math.degrees(np.angle(a)):.0f}^\circ,\ \varepsilon = {eps:.3f}$", 545, 214, 11,
+           DIM, anchor="right")
