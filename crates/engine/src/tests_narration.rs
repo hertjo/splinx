@@ -165,3 +165,95 @@ fn pins_tracks_and_the_narrator_are_saved_with_the_document() {
     s.execute("narration.pin", &json!({"id": id})).unwrap();
     assert_eq!(s.execute("narration.layout", &timeline()).unwrap()["lines"][0]["start"], 0.0);
 }
+
+#[test]
+fn anchors_follow_their_word_through_edits() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "Then the curve appears on lambda.", "pin": {"segment": "spread"}})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    let r = s.execute("narration.anchor", &json!({"id": id, "word": "lambda"})).unwrap();
+    assert_eq!(r["pin"]["word"], json!({"index": 5, "text": "lambda."}));
+    // an edit to other words: the anchor finds its word again
+    s.execute("narration.edit", &json!({"id": id, "text": "And now the steep curve appears on lambda."})).unwrap();
+    let l = s.execute("narration.list", &json!({})).unwrap();
+    assert_eq!(l["lines"][0]["pin"]["word"], json!({"index": 7, "text": "lambda.", "lost": false}));
+    // the word itself changed: marked lost
+    s.execute("narration.edit", &json!({"id": id, "text": "And now the steep curve appears on mu."})).unwrap();
+    assert_eq!(s.execute("narration.list", &json!({})).unwrap()["lines"][0]["pin"]["word"]["lost"], true);
+    // by index, on another segment; refusals
+    s.execute("narration.anchor", &json!({"id": id, "word": 4, "segment": "end"})).unwrap();
+    let l = s.execute("narration.list", &json!({})).unwrap();
+    assert_eq!((l["lines"][0]["pin"]["label"].as_str(), l["lines"][0]["pin"]["word"]["text"].as_str()), (Some("end"), Some("curve")));
+    assert!(s.execute("narration.anchor", &json!({"id": id, "word": "gamma"})).is_err());
+    assert!(s.execute("narration.anchor", &json!({"id": id, "word": 99})).is_err());
+    let free = s.execute("narration.add", &json!({"text": "Not pinned."})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.execute("narration.anchor", &json!({"id": free, "word": "pinned"})).is_err(), "needs a segment");
+    s.execute("narration.anchor", &json!({"id": id, "word": null})).unwrap();
+    assert!(s.execute("narration.list", &json!({})).unwrap()["lines"][0]["pin"]["word"].is_null());
+    // undo brings the anchor back
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.execute("narration.list", &json!({})).unwrap()["lines"][0]["pin"]["word"]["text"], "curve");
+}
+
+#[test]
+fn pronunciations_music_and_caption_style_are_kept() {
+    let mut s = session();
+    s.execute("narration.lexicon.add", &json!({"written": "DDPM", "spoken": "D D P M"})).unwrap();
+    s.execute("narration.lexicon.add", &json!({"written": "Kokoro", "ipa": "kˈOkəɹO"})).unwrap();
+    let r = s.execute("narration.lexicon.add", &json!({"written": "DDPM", "spoken": "dee dee pee em"})).unwrap();
+    assert_eq!(r["lexicon"].as_array().unwrap().len(), 2, "the same written text is replaced");
+    assert!(s.execute("narration.lexicon.add", &json!({"written": "x"})).is_err(), "needs spoken or ipa");
+    assert!(s.execute("narration.lexicon.add", &json!({"written": "x", "spoken": "y", "kind": "magic"})).is_err());
+    s.execute("narration.lexicon.remove", &json!({"written": "Kokoro"})).unwrap();
+    assert_eq!(s.execute("narration.lexicon.list", &json!({})).unwrap()["lexicon"][0]["spoken"], "dee dee pee em");
+    let m = s.execute("narration.music", &json!({"loop": false, "fadeOut": 4.5})).unwrap();
+    assert_eq!((m["music"]["loop"].as_bool(), m["music"]["fadeOut"].as_f64()), (Some(false), Some(4.5)));
+    let st = s.execute("narration.caption.style", &json!({"mode": "rollUp", "placement": "subtitle", "highlight": "word", "maxCps": 15})).unwrap();
+    assert_eq!(
+        (st["style"]["mode"].as_str(), st["style"]["placement"].as_str(), st["style"]["highlight"].as_str()),
+        (Some("rollUp"), Some("subtitle"), Some("word"))
+    );
+    for bad in [json!({"mode": "karaoke"}), json!({"size": 1.0}), json!({"color": "red"}), json!({"highlight": "line"})] {
+        assert!(s.execute("narration.caption.style", &bad).is_err(), "{bad}");
+    }
+    let doc = s.doc().unwrap().doc.clone();
+    let back = splinx_format::load(&splinx_format::save(&doc, false)).unwrap();
+    assert_eq!(back.narration, doc.narration, "saved with the document");
+}
+
+#[test]
+fn captions_are_edited_split_merged_and_reflowed() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "The solution is Gaussian: the mean shrinks."})).unwrap()["id"].as_u64().unwrap();
+    // the app fills in the line's cues now and its start
+    let cues = json!([{"start": 2.0, "end": 4.0, "text": "The solution is Gaussian:\nthe mean shrinks.", "words": [
+        {"text": "The", "start": 2.0, "end": 2.1}, {"text": "solution", "start": 2.2, "end": 2.6}, {"text": "is", "start": 2.7, "end": 2.8},
+        {"text": "Gaussian:", "start": 2.9, "end": 3.3}, {"text": "the", "start": 3.4, "end": 3.5}, {"text": "mean", "start": 3.55, "end": 3.7},
+        {"text": "shrinks.", "start": 3.75, "end": 4.0}]}]);
+    let ctx = |extra: Value| with(json!({"line": id, "current": cues.clone(), "origin": 2.0}), extra);
+    let r = s.execute("narration.caption.split", &ctx(json!({"cue": 0, "at": 5}))).unwrap();
+    assert_eq!(r["cues"][0]["text"], "The solution is Gaussian:");
+    assert_eq!(r["cues"][1]["start"], 3.4, "the second part starts with its first word");
+    let n = s.doc().unwrap().doc.narration.clone().unwrap();
+    let e = n.captions.edits(Some(id), None).unwrap();
+    assert_eq!(e.cues.len(), 2);
+    assert!((e.cues[1].start - 1.4).abs() < 1e-9, "kept relative to the line's start");
+    // edit text and times (clamped not to overlap), merge, reflow
+    let two = serde_json::to_value(
+        e.cues.iter().map(|c| splinx_doc::captions::Cue { start: c.start + 2.0, end: c.end + 2.0, ..c.clone() }).collect::<Vec<_>>(),
+    )
+    .unwrap();
+    let ctx2 = |extra: Value| with(json!({"line": id, "current": two.clone(), "origin": 2.0}), extra);
+    let r = s.execute("narration.caption.edit", &ctx2(json!({"cue": 0, "text": "The answer is Gaussian:", "end": 9.0}))).unwrap();
+    assert_eq!(r["cues"][0]["text"], "The answer is Gaussian:");
+    assert!(r["cues"][0]["end"].as_f64().unwrap() < 3.4, "never over the next cue");
+    let r = s.execute("narration.caption.merge", &ctx2(json!({"cue": 0}))).unwrap();
+    assert_eq!(r["cues"].as_array().unwrap().len(), 1);
+    assert!(s.execute("narration.caption.merge", &ctx(json!({"cue": 0}))).is_err(), "nothing after the last cue");
+    assert!(s.execute("narration.caption.split", &ctx(json!({"cue": 0, "at": 1}))).is_err(), "not at the first word");
+    assert_eq!(s.execute("narration.caption.reflow", &json!({"line": id})).unwrap()["reflowed"], 1);
+    assert!(s.doc().unwrap().doc.narration.as_ref().is_none_or(|n| n.captions.edited.is_empty()));
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.doc().unwrap().doc.narration.as_ref().unwrap().captions.edited.len(), 1, "undo brings the edits back");
+}

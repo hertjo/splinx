@@ -37,6 +37,15 @@ pub struct Narration {
     /// The tracks' levels and mutes (exports use them too).
     #[serde(skip_serializing_if = "Tracks::is_default")]
     pub tracks: Tracks,
+    /// The captions' style and the cues edited by hand ([`crate::captions`]).
+    #[serde(skip_serializing_if = "crate::captions::Captions::is_default")]
+    pub captions: crate::captions::Captions,
+    /// How words are said: respellings, phoneme spellings and rules, tried before the global list ([`Respelling`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lexicon: Vec<Respelling>,
+    /// The music bed against the narrated length.
+    #[serde(skip_serializing_if = "Music::is_default")]
+    pub music: Music,
     /// The id the next line gets.
     pub next_id: u64,
 }
@@ -93,6 +102,95 @@ pub enum PinKind {
     Scene,
 }
 
+/// A word a line is anchored on: the `index`-th written word (0-based), which read `text` when it was set; `lost`
+/// when an edit changed or removed that word.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WordAnchor {
+    pub index: usize,
+    pub text: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lost: bool,
+}
+
+/// How a written word or phrase is said (`kind`: `word`, `regex` or `latex`; `spoken` a respelling, `ipa` a phoneme
+/// spelling for the neural voice; `case`: match case).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Respelling {
+    pub written: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spoken: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ipa: Option<String>,
+    #[serde(skip_serializing_if = "is_word")]
+    pub kind: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub case: bool,
+}
+
+fn is_word(k: &String) -> bool {
+    k.is_empty() || k == "word"
+}
+
+/// The music bed when the narrated video is longer than it (holds): looped with a crossfade, or played once; either
+/// way faded out at the video's end.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Music {
+    /// Loop the bed (with a crossfade) when it is shorter than the video.
+    pub r#loop: bool,
+    /// The crossfade between loops and the fade-out at the end (seconds).
+    pub crossfade: f64,
+    pub fade_out: f64,
+}
+
+impl Default for Music {
+    fn default() -> Self {
+        Music { r#loop: true, crossfade: 2.0, fade_out: 3.0 }
+    }
+}
+
+impl Music {
+    pub fn is_default(&self) -> bool {
+        *self == Music::default()
+    }
+}
+
+/// The words of a text (as split on whitespace) with punctuation and case dropped, for matching.
+pub fn word_keys(text: &str) -> Vec<String> {
+    text.split_whitespace().map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()).collect()
+}
+
+/// An anchor after `old` was edited into `new`: the same word found again (by a longest common subsequence of the two
+/// texts' words), or the anchor marked lost when that word itself changed or went.
+pub fn rebase_anchor(old: &str, new: &str, a: &WordAnchor) -> WordAnchor {
+    let (x, y) = (word_keys(old), word_keys(new));
+    let (n, m) = (x.len(), y.len());
+    let mut l = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            l[i][j] = if x[i] == y[j] { l[i + 1][j + 1] + 1 } else { l[i + 1][j].max(l[i][j + 1]) };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    while i < n && j < m {
+        if x[i] == y[j] {
+            if i == a.index {
+                let text = new.split_whitespace().nth(j).unwrap_or("").to_string();
+                return WordAnchor { index: j, text, lost: false };
+            }
+            i += 1;
+            j += 1;
+        } else if l[i + 1][j] >= l[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    WordAnchor { lost: true, ..a.clone() }
+}
+
 /// A line plays during a segment or a scene: from its start, plus `offset` seconds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -102,11 +200,14 @@ pub struct Pin {
     pub label: String,
     pub occurrence: u32,
     pub offset: f64,
+    /// Anchored on a word: the line is placed so that this word is spoken as the span starts (plus `offset`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub word: Option<WordAnchor>,
 }
 
 impl Default for Pin {
     fn default() -> Self {
-        Pin { kind: PinKind::Segment, label: String::new(), occurrence: 1, offset: 0.0 }
+        Pin { kind: PinKind::Segment, label: String::new(), occurrence: 1, offset: 0.0, word: None }
     }
 }
 
@@ -185,7 +286,12 @@ impl Tracks {
 
 impl Narration {
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty() && self.holds.iter().all(|h| h.seconds <= 0.0) && self.tracks.is_default()
+        self.lines.is_empty()
+            && self.holds.iter().all(|h| h.seconds <= 0.0)
+            && self.tracks.is_default()
+            && self.captions.is_default()
+            && self.lexicon.is_empty()
+            && self.music.is_default()
     }
 
     pub fn line(&self, id: u64) -> Option<&Line> {
@@ -342,6 +448,8 @@ pub struct Placed {
     pub overflow: f64,
     /// Pinned to a span the animation doesn't have (it flows instead).
     pub lost: bool,
+    /// Anchored on a word whose timing is known: the word placed on the span's start.
+    pub anchored: bool,
 }
 
 /// A line's length estimated from its words (what the timeline shows until its sound is made).
@@ -354,6 +462,18 @@ pub fn estimate(text: &str, rate: Option<f64>) -> f64 {
 /// Place every line of `n` on a timeline with these `segments` and `scenes` (animation seconds); `length` gives a
 /// line's measured length in seconds (as spoken, before its tempo), none when its sound isn't made yet.
 pub fn layout(n: &Narration, segments: &[Span], scenes: &[Span], length: &dyn Fn(&Line) -> Option<f64>) -> (TimeMap, Vec<Placed>) {
+    layout_with(n, segments, scenes, length, &|_, _| None)
+}
+
+/// [`layout`], with `word_at` giving when a line's `i`-th written word starts in its sound (seconds, before its
+/// tempo): a line anchored on a word is placed so that the word is spoken as its span starts.
+pub fn layout_with(
+    n: &Narration,
+    segments: &[Span],
+    scenes: &[Span],
+    length: &dyn Fn(&Line) -> Option<f64>,
+    word_at: &dyn Fn(&Line, usize) -> Option<f64>,
+) -> (TimeMap, Vec<Placed>) {
     let map = TimeMap::new(n, segments);
     let mut out: Vec<Placed> = Vec::with_capacity(n.lines.len());
     let mut flow = 0.0f64;
@@ -362,6 +482,7 @@ pub fn layout(n: &Narration, segments: &[Span], scenes: &[Span], length: &dyn Fn
         let tempo = if line.tempo.is_finite() && line.tempo > 0.0 { line.tempo.clamp(0.25, 4.0) } else { 1.0 };
         let dur = measured.unwrap_or_else(|| estimate(&line.text, n.rate_of(line))) / tempo;
         let mut lost = false;
+        let mut anchored = false;
         let pinned = line.pin.as_ref().and_then(|p| {
             let spans = if p.kind == PinKind::Segment { segments } else { scenes };
             let found = find_span(spans, &p.label, p.occurrence).and_then(|i| spans.get(i).map(|s| (i, s)));
@@ -370,7 +491,10 @@ pub fn layout(n: &Narration, segments: &[Span], scenes: &[Span], length: &dyn Fn
                 let a = map.out_start(s.start);
                 // the span's end, the hold after it included
                 let b = map.out_start(s.end).max(a);
-                (i, a, b, a + p.offset)
+                // a word anchor: the line starts that much earlier, so the word lands on the span's start
+                let lead = p.word.as_ref().filter(|w| !w.lost).and_then(|w| word_at(line, w.index)).map(|t| t / tempo);
+                anchored = lead.is_some();
+                (i, a, b, a + p.offset - lead.unwrap_or(0.0))
             })
         });
         let (start, span) = match (pinned, line.at) {
@@ -388,6 +512,7 @@ pub fn layout(n: &Narration, segments: &[Span], scenes: &[Span], length: &dyn Fn
             span,
             overflow: if overflow > 1e-3 { overflow } else { 0.0 },
             lost,
+            anchored,
         });
         flow = end + if line.pause.is_finite() { line.pause.max(0.0) } else { 0.0 };
     }
@@ -594,12 +719,33 @@ mod tests {
     }
 
     #[test]
+    fn a_word_anchor_puts_the_word_on_the_span_start_and_survives_other_edits() {
+        let segs = vec![span("intro", 0.0, 3.0), span("curve", 3.0, 6.0)];
+        let mut n = Narration { lines: vec![line(1, "Then the curve appears on lambda.")], ..Default::default() };
+        let anchor = WordAnchor { index: 5, text: "lambda.".into(), lost: false };
+        n.lines[0].pin = Some(Pin { label: "curve".into(), word: Some(anchor.clone()), ..Default::default() });
+        // "lambda." is spoken 1.2 s into the line: the line starts 1.2 s before the segment
+        let at = |_: &Line, i: usize| [0.0, 0.2, 0.4, 0.7, 1.0, 1.2].get(i).copied();
+        let (_, p) = layout_with(&n, &segs, &[], &|_| Some(2.0), &at);
+        assert!((p[0].start - 1.8).abs() < 1e-9 && p[0].anchored, "{:?}", p[0]);
+        // other words edited: the anchor follows its word
+        let moved = rebase_anchor("Then the curve appears on lambda.", "And now the steep curve appears on lambda.", &anchor);
+        assert_eq!((moved.index, moved.text.as_str(), moved.lost), (7, "lambda.", false));
+        // the word itself changed: kept where it was, marked lost (the line is then placed by its pin alone)
+        let gone = rebase_anchor("Then the curve appears on lambda.", "Then the curve appears on mu.", &anchor);
+        assert!(gone.lost);
+        n.lines[0].pin.as_mut().unwrap().word = Some(gone);
+        let (_, p) = layout_with(&n, &segs, &[], &|_| Some(2.0), &at);
+        assert!(p[0].start == 3.0 && !p[0].anchored);
+    }
+
+    #[test]
     fn it_round_trips_through_json() {
         let mut n = Narration { voice: Some("af_heart".into()), ..Default::default() };
         n.lines.push(Line {
             id: 3,
             text: "Hi".into(),
-            pin: Some(Pin { kind: PinKind::Scene, label: "s".into(), occurrence: 2, offset: 0.1 }),
+            pin: Some(Pin { kind: PinKind::Scene, label: "s".into(), occurrence: 2, offset: 0.1, word: None }),
             ..Default::default()
         });
         n.set_hold("x", 1, 2.0);
