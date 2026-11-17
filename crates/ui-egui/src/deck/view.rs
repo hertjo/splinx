@@ -1,7 +1,7 @@
 //! The Deck view's drawing: a slim bar (title, slide n of N, ‹ ›), the thumbnail strip at the
 //! left and the current slide large, an animation playing in place over it.
 
-use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use super::pages::{Key, MAX_WIDTH, What};
 use super::{DeckView, arrange};
@@ -220,7 +220,12 @@ fn notes_strip(app: &mut SplinxApp, ui: &mut Ui, r: Rect, t: &Tokens) {
 }
 
 /// Presenting: the slide alone on black, filling the window; a click goes on, a right click back.
+/// In the presenter view: the slide, the next one, the notes and the time.
 fn present(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
+    if app.decks.open.as_ref().and_then(|v| v.present).is_some_and(|p| p.presenter) {
+        presenter(app, ui, full);
+        return;
+    }
     let ppp = ui.ctx().pixels_per_point();
     ui.painter_at(full).rect_filled(full, 0.0, Color32::BLACK);
     let Some(v) = app.decks.open.as_mut() else { return };
@@ -236,6 +241,167 @@ fn present(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
         v.next();
     } else if resp.secondary_clicked() {
         v.back();
+    }
+}
+
+/// The presenter view's colours: dark whatever the app's theme (a lit screen in a dark room),
+/// warm like the rest of the app.
+struct Stage {
+    bg: Color32,
+    panel: Color32,
+    line: Color32,
+    text: Color32,
+    dim: Color32,
+}
+
+const STAGE: Stage = Stage {
+    bg: Color32::from_rgb(22, 20, 18),
+    panel: Color32::from_rgb(33, 30, 27),
+    line: Color32::from_rgb(58, 53, 47),
+    text: Color32::from_rgb(238, 232, 222),
+    dim: Color32::from_rgb(160, 151, 139),
+};
+
+/// `ms` as m:ss (h:mm:ss past an hour).
+pub fn clock(ms: f64) -> String {
+    let s = (ms / 1000.0).floor().max(0.0) as u64;
+    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+}
+
+/// The presenter view is one window's layout, switched with S, rather than a second window for the
+/// audience: egui can open more windows, but it can't put one on a given screen (and on Wayland no
+/// app can), each window would draw the deck again every frame, and keys would only reach the window
+/// in front. A layout works the same on macOS, Windows and Linux; the speaker extends the displays
+/// and keeps it on their own screen.
+///
+/// The presenter view: a bar with the slide counter, the time presented (reset) and the way to the
+/// audience's view; the current slide large at the left, the next one and the notes at the right.
+/// Keys as when presenting, plus S (the audience's view) and R (the timer from zero).
+fn presenter(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
+    let ppp = ui.ctx().pixels_per_point();
+    let t = Tokens::get(ui.ctx());
+    let s = &STAGE;
+    ui.painter_at(full).rect_filled(full, 0.0, s.bg);
+    let Some(v) = app.decks.open.as_mut() else { return };
+    let Some(pr) = v.present else { return };
+    let now = crate::now_ms();
+    let pad = (full.width() * 0.022).clamp(14.0, 36.0);
+    let bar = Rect::from_min_size(full.min, vec2(full.width(), 52.0));
+    let body = Rect::from_min_max(pos2(full.left() + pad, bar.bottom() + pad * 0.6), full.max - vec2(pad, pad));
+    let side_w = (body.width() * 0.34).clamp(220.0, 560.0);
+    let left = Rect::from_min_max(body.min, pos2(body.right() - side_w - pad, body.bottom()));
+    let side = Rect::from_min_max(pos2(left.right() + pad, body.top()), body.max);
+    let p = ui.painter_at(full);
+    p.rect_filled(bar, 0.0, s.panel);
+    p.line_segment([bar.left_bottom(), bar.right_bottom()], Stroke::new(1.0, s.line));
+    // The counter at the left, the time in the middle.
+    let n = v.count();
+    let mut counter = crate::i18n::fmt(tl!("Slide {n} of {total}"), &[("n", &(v.current + 1).min(n).to_string()), ("total", &n.to_string())]);
+    if let Some(f) = v.deck.pages.get(v.current).and_then(|pg| v.deck.frames.get(pg.frame)).filter(|f| f.pages > 1) {
+        counter.push_str(&format!("  ·  {}/{}", v.current - f.first + 1, f.pages));
+    }
+    p.text(pos2(bar.left() + pad, bar.center().y), Align2::LEFT_CENTER, counter, theme::semibold(15.0), s.text);
+    let time = clock(pr.elapsed(now));
+    let tg = p.layout_no_wrap(time, theme::mono(22.0), s.text);
+    let tw = tg.size().x;
+    p.galley(pos2(bar.center().x - tw / 2.0, bar.center().y - tg.size().y / 2.0), tg, s.text);
+    // The next whole second: the clock repaints only then.
+    let wait = 1000.0 - pr.elapsed(now) % 1000.0;
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(wait.clamp(1.0, 1000.0) as u64 + 1));
+    let dark = |r: Rect, icon: &str, tip: &str, ui: &mut Ui| {
+        let resp = ui.interact(r, ui.id().with(("deck-presenter", icon)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(r, t.cr(), s.line);
+        }
+        crate::icons::paint(ui, icon, Rect::from_center_size(r.center(), vec2(16.0, 16.0)), s.text);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
+        resp.on_hover_text(tip).clicked()
+    };
+    let reset = dark(
+        Rect::from_center_size(pos2(bar.center().x + tw / 2.0 + 22.0, bar.center().y), vec2(28.0, 28.0)),
+        "rotate-ccw",
+        tl!("Reset the timer (R)"),
+        ui,
+    );
+    let stop = dark(Rect::from_center_size(pos2(bar.right() - pad - 14.0, bar.center().y), vec2(28.0, 28.0)), "x", tl!("Stop presenting (Esc)"), ui);
+    let audience =
+        dark(Rect::from_center_size(pos2(bar.right() - pad - 50.0, bar.center().y), vec2(28.0, 28.0)), "monitor", tl!("Audience view (S)"), ui);
+    let Some(v) = app.decks.open.as_mut() else { return };
+    // The slide shown, as the audience sees it (its animation playing).
+    let label = |p: &egui::Painter, at: Pos2, text: &str| {
+        p.text(at, Align2::LEFT_BOTTOM, text.to_uppercase(), theme::semibold(11.0), s.dim);
+    };
+    let room = Rect::from_min_max(left.min + vec2(0.0, 22.0), left.max);
+    let r = fit(v, room);
+    let r = r.translate(vec2(0.0, room.top() - r.top()));
+    label(&ui.painter_at(full), pos2(r.left(), r.top() - 6.0), tl!("Current"));
+    tick(v, r, ppp, ui.ctx());
+    let resp = slide(v, ui, r, full, &t, ppp, false);
+    want(v, r, ppp);
+    if pr.blank {
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 0.0, Color32::BLACK);
+        p.text(r.center(), Align2::CENTER_CENTER, tl!("The screen is blank (B)"), theme::semibold(14.0), s.dim);
+    }
+    // The next slide: what the next press shows (the same page while an animation plays to its end).
+    let next = if v.play.is_some() { None } else { Some(v.current + 1).filter(|&i| i < v.count()) };
+    let ar = aspect(v, next.unwrap_or(v.current));
+    let nw = side.width();
+    let nr = Rect::from_min_size(side.min + vec2(0.0, 22.0), vec2(nw, nw / ar));
+    let p = ui.painter_at(full);
+    label(&p, pos2(nr.left(), nr.top() - 6.0), tl!("Next"));
+    match next {
+        Some(i) => {
+            match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(i), bucket(nr.width() * ppp))) {
+                Some(tex) => {
+                    p.image(tex.id(), nr, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                }
+                None => {
+                    p.rect_filled(nr, 2.0, s.panel);
+                }
+            }
+            p.rect_stroke(nr, 2.0, Stroke::new(1.0, s.line), StrokeKind::Outside);
+        }
+        None => {
+            p.rect_filled(nr, 2.0, s.panel);
+            let msg = if v.play.is_some() { tl!("The animation plays on") } else { tl!("End of the deck") };
+            p.text(nr.center(), Align2::CENTER_CENTER, msg, theme::semibold(13.0), s.dim);
+        }
+    }
+    let next_click = ui.interact(nr, ui.id().with("deck-presenter-next"), Sense::click()).clicked();
+    // The notes, large enough to read at a glance.
+    let notes_top = nr.bottom() + 34.0;
+    let nb = Rect::from_min_max(pos2(side.left(), notes_top), side.max);
+    label(&p, pos2(nb.left(), nb.top() - 6.0), tl!("Notes"));
+    p.line_segment([pos2(nb.left(), nb.top() - 1.0), pos2(nb.right(), nb.top() - 1.0)], Stroke::new(1.0, s.line));
+    let fi = v.deck.pages.get(v.current).map(|pg| pg.frame);
+    let draft = v.notes_draft.as_ref().filter(|d| Some(d.frame) == fi).map(|d| d.text.as_str());
+    let notes = draft.or(fi.and_then(|f| v.deck.frames.get(f)).map(|f| f.notes.as_str())).unwrap_or_default();
+    if nb.height() > 24.0 {
+        let size = (side.width() / 22.0).clamp(15.0, 24.0);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(nb.shrink2(vec2(0.0, 8.0))).id_salt("deck-presenter-notes"), |ui| {
+            ui.set_clip_rect(nb.intersect(ui.clip_rect()));
+            egui::ScrollArea::vertical().id_salt(("deck-presenter-notes", fi)).auto_shrink([false, false]).show(ui, |ui| {
+                if notes.is_empty() {
+                    ui.label(egui::RichText::new(tl!("No notes for this slide")).font(theme::serif(size)).color(s.dim).italics());
+                } else {
+                    ui.label(egui::RichText::new(notes).font(theme::serif(size)).color(s.text));
+                }
+            });
+        });
+    }
+    if resp.clicked() || next_click {
+        v.next();
+    } else if resp.secondary_clicked() {
+        v.back();
+    }
+    if reset && let Some(p) = v.present.as_mut() {
+        p.started = crate::now_ms();
+    }
+    if audience {
+        super::presenter_view(app, false);
+    } else if stop {
+        let _ = super::present(app, false);
     }
 }
 
@@ -308,6 +474,7 @@ fn show_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, t: &Tokens) {
     let next = bar_button(ui, slot(), "chevron-right", tl!("Next (→, Space)"), !last || playing, false, t);
     let back = bar_button(ui, slot(), "chevron-left", tl!("Back (←)"), !first, false, t);
     let present = bar_button(ui, slot(), "monitor", tl!("Present (F5)"), n > 0, false, t);
+    let presenter = bar_button(ui, slot(), "picture-in-picture-2", tl!("Present with the presenter view: notes, next slide, timer"), n > 0, false, t);
     let notes = bar_button(ui, slot(), "file-text", tl!("Show or hide the speaker notes"), n > 0, !app.decks.notes_hidden && n > 0, t);
     let rebuild = bar_button(ui, slot(), "rotate-cw", tl!("Rebuild the PDF"), !building, building, t);
     let edit = bar_button(ui, slot(), "pencil", edit_tip, target.is_some(), editing, t);
@@ -327,7 +494,8 @@ fn show_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, t: &Tokens) {
         super::edit::edit(app).map(|_| ())
     } else if rebuild {
         super::edit::rebuild(app, &[]).map(|_| ())
-    } else if present {
+    } else if present || presenter {
+        super::presenter_view(app, presenter);
         super::present(app, true).map(|_| ())
     } else {
         if let Some(v) = app.decks.open.as_mut() {
