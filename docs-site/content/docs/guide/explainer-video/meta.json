@@ -2,8 +2,13 @@
   "title": "Explainer video",
   "pages": [
     "narration",
+    "narration-panel",
+    "narration-with-the-agent",
+    "record-your-voice",
     "sound-and-music",
+    "loudness-and-mixing",
     "captions",
+    "pronunciation",
     "long-timeline"
   ],
   "icon": "dt-mic"

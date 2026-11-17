@@ -71,6 +71,75 @@ Choose where it goes with <Click><Ui kind="button">Choose…</Ui></Click> next t
 Narration and sounds in the script are mixed into the audio track of MP4, MOV and WebM files, and captions not burnt
 into the frames travel with them as a subtitle track (see [Captions](/docs/guide/explainer-video/captions)).
 
+## Chapters and subtitle tracks
+
+An exported MP4, MOV or WebM carries its captions as a soft subtitle track and its chapters as chapter metadata, so a
+player can turn the captions on or off and jump from chapter to chapter.
+
+- **Subtitle track.** MP4 and MOV carry the captions as `mov_text`, WebM as WebVTT, tagged with the captions'
+  language: English, or the one set with `narration.caption.style` `{language}` (`"de"` is tagged `deu`). Captions
+  burnt into the frames are not added as a track as well.
+- **Chapters.** The chapters named in the Narration panel; with none named, the animation's scenes, one chapter
+  each. Each chapter runs to the start of the next, the first from 0 s, the last to the end; one shorter than half a
+  second is left out.
+- **A chapters file.** Next to the video, `<video>.chapters.vtt` lists the same chapters as WebVTT, for web players
+  that take chapters as a separate track (`<track kind="chapters">`).
+
+### Name and move chapters
+
+The chapters show as small flags on the ruler of the audio tracks: solid for named ones, outlined for scenes.
+
+<Steps>
+<Step>
+Right-click the ruler and choose <Click><Ui kind="option">Add a chapter at 0:12.40</Ui></Click> (the time under the
+pointer). Naming the first chapter turns every scene into a named chapter first, so the others are kept.
+</Step>
+<Step>
+Right-click a flag and type its new name in the <Click><Ui kind="field">Title</Ui></Click> field, or choose
+<Click><Ui kind="option">Delete chapter</Ui></Click>. Drag a named flag along the ruler to move it.
+</Step>
+</Steps>
+
+Agents and scripts use `narration.chapters` (the chapters as an export writes them, and whether they come from
+names or scenes), `narration.chapter.add` `{t, title}`, `narration.chapter.edit` `{id, t?, title?}` and
+`narration.chapter.remove` `{id | all: true}`; times are seconds of the video, holds included.
+
+Without the app, `Anim.chapters()` gives the chapters a script's export writes: the app's when the export was
+started from it, else one per slide when the script marks two or more slides with `sx.slide`, else none.
+
+```python
+seq.slide("Intro")
+...
+seq.slide("The idea")
+...
+a = sx.Anim("explainer", 1920, 1080, seq)
+a.chapters()   # [{'start': 0.0, 'end': 1.5, 'title': 'Intro'}, {'start': 1.5, 'end': 3.0, 'title': 'The idea'}]
+a.mp4()        # explainer.mp4 with chapters, and explainer.chapters.vtt
+```
+
+### Check the file
+
+`ffprobe` (part of `ffmpeg`) lists the streams with their language and the chapters:
+
+```bash
+ffprobe -v error -of compact \
+  -show_entries stream=index,codec_type,codec_name:stream_tags=language \
+  -show_entries chapter=start_time,end_time:chapter_tags=title explainer.mp4
+```
+
+For a short video with German captions and two chapters this prints:
+
+```text
+stream|index=0|codec_name=h264|codec_type=video|tag:language=und
+stream|index=1|codec_name=aac|codec_type=audio|tag:language=und
+stream|index=2|codec_name=mov_text|codec_type=subtitle|tag:language=deu
+stream|index=3|codec_name=bin_data|codec_type=data|tag:language=eng
+chapter|start_time=0.000000|end_time=1.500000|tag:title=Intro
+chapter|start_time=1.500000|end_time=3.000000|tag:title=The idea
+```
+
+The `bin_data` stream is how MP4 stores the chapter titles for players that read them as a text track.
+
 ## Export from Python
 
 <PyExample file="animation-export-video-formats" title="One animation, three formats" />
@@ -155,7 +224,9 @@ For MP4 the transparent frames are laid over the background colour and encoded a
 `crf` 18, close to visually lossless, and the index at the front of the file so it starts playing before it has
 fully loaded. The picture's width and height are rounded down to even numbers of pixels, because the 4:2:0 colour
 format stores colour for blocks of $2 \times 2$ pixels. ProRes 4444 and VP9 (WebM) keep the alpha channel. Narration,
-sounds and captions are added afterwards in a second pass that copies the picture without encoding it again.
+sounds and captions are added afterwards in a second pass that copies the picture without encoding it again, and
+the chapters in a third, written as an `ffmetadata` file with millisecond times and copied in with everything else
+unchanged.
 
 ### Trade-offs
 

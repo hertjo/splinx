@@ -1,0 +1,551 @@
+---
+title: "Narration panel and tracks"
+description: "Write narration as a list of lines in the app, hear it with the animation, pin each line to the beat it explains or cue it on a word, and fit lines that run long, with the sound of every track and the time of every word shown under the canvas."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The Narration panel keeps the narration as a script of lines. Each line is spoken in the background by the same
+voices `sx.voiceover` uses and placed on the **Narration** track under the canvas, next to the script's own sounds,
+its music bed and the captions. Press play and you hear the video while it plays. Playback is timed by the audio output, so the frame on
+the canvas is always the one that belongs to the sample you hear.
+
+<Clip name="guide/explainer-video-agent-narration" caption="A finished video made with the panel and its tracks, with sound (unmute it at its bottom right): two voices in dialogue, a recorded line, music ducked under the speech, effects, word-highlighted captions and chapters." />
+
+The clip below shows the panel at work on a smaller example.
+
+<Clip name="guide-explainer-video-narration-panel" caption="Two lines pinned to their segments and a third added to the last one. The second runs past the end of spread: Extend segment holds the segment's last frame until it ends, and the line is played with the animation." />
+
+The panel and the tracks work on the animation the Script panel recorded. Lines written in the panel are saved with
+the document, undo like any edit, and go into the exported video with their captions.
+
+## Open the panel and the tracks
+
+<Steps>
+<Step>
+Run an animation script in the <Click><Ui kind="tab">Script</Ui></Click> panel (<Kbd>⌘↩</Kbd>).
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Window</Ui><Ui icon="dt-narration">Narration</Ui></Click>. The panel opens as a
+tab next to <Click><Ui kind="tab">Script</Ui></Click>.
+</Step>
+<Step>
+The tracks appear under the canvas. To hide or show them, use <Click><Ui kind="menu">Window</Ui><Ui>Audio Tracks</Ui></Click>
+or the <Click><Ui kind="button">Hide tracks</Ui></Click> button at the top of the panel.
+</Step>
+</Steps>
+
+## Write the narration
+
+The **Narrator** row sets the voice and rate for every line that has no voice of its own. The voice list starts
+with the neural voices (`af_heart` is the default), then the voices of your system; ▶ next to it plays a sample.
+
+<Steps>
+<Step>
+Click the field at the bottom of the panel, <Click><Ui kind="field">Add a line</Ui></Click>, type what the narrator
+says and press <Kbd>Enter</Kbd>. The line is added after the selected one, or at the end.
+</Step>
+<Step>
+Its dot shows the state of its sound: a turning arc while it is being made, a filled dot when it is ready, a ring
+when it is stale. A line that was spoken before, by a script or in the panel, comes straight from the speech cache.
+</Step>
+<Step>
+Click a line's text to edit it and press <Kbd>Enter</Kbd> to keep the change (<Kbd>Shift</Kbd>+<Kbd>Enter</Kbd>
+starts a new line of text). Only that line is spoken again.
+</Step>
+<Step>
+Under the text, the chips set the line's <Click><Ui kind="field">voice</Ui></Click>,
+<Click><Ui kind="field">rate</Ui></Click> in words a minute and the <Click><Ui kind="field">pause</Ui></Click> after it.
+To record the line yourself or play an existing sound file instead of a voice, use the takes row below (see
+[Takes](#takes)).
+</Step>
+<Step>
+Drag a line by its grip (the six dots at its left) to reorder the script.
+</Step>
+</Steps>
+
+Selecting a line in the panel selects its clip on the tracks, and clicking a clip selects its line. ▶ on a line
+plays just that line, with the animation, from its start to its end.
+
+The rate and the pause set the pace of the narration. 150 to 165 words a minute suits a calm explainer; a pause of
+half a second to a second after a line gives the viewer time to look at what it showed. Every neural voice is in the
+[voice table](/docs/guide/explainer-video/narration#choose-a-voice), with samples.
+
+<AudioCompare label="three rates" sync="fraction" variants={[
+  { src: "rate-130", label: "130", meta: "words a minute" },
+  { src: "rate-160", label: "160", meta: "words a minute" },
+  { src: "rate-190", label: "190", meta: "words a minute" },
+]}>
+One line in `af_heart` at three rates. Switching keeps the place in the sentence. At 130 there is time to follow
+each word, at 160 the line flows, at 190 it suits a recap better than a new idea.
+</AudioCompare>
+
+<AudioCompare label="a pause after a line" variants={[
+  { src: "pause-0", label: "No pause", marks: [{ at: 2.67, label: "line ends" }] },
+  { src: "pause-08", label: "Pause 0.8 s", marks: [{ from: 2.67, to: 3.47, label: "pause" }] },
+]} caption="Two lines, the second right after the first and with a pause of 0.8 s. Without it, the area is named before the circle has settled; with it, the viewer has a moment to look." />
+
+## Takes
+
+A selected line, and every line that has recordings, shows a row of chips under its text:
+
+- <Click><Ui kind="button">Record</Ui></Click> opens a teleprompter with the line and a 3-2-1 count-in, and records a
+  take from the microphone; <Kbd>Space</Kbd> keeps it, <Kbd>Esc</Kbd> discards it.
+- <Click><Ui kind="button">Import…</Ui></Click> adds a sound file (WAV or AIFF; MP3 or M4A with `ffmpeg`) as a take
+  and makes it the one heard.
+- **Neural voice** (or **System voice**) and **Take 1**, **Take 2**… are the ways the line can be read. Click one to
+  make it the one heard; the line plays at once, so you can compare them one after another.
+- Right-click a take to rename it, set its clean-up (trim, noise reduction, high-pass, plosives, clicks) or delete
+  it. The file itself is never changed.
+
+The voice menu no longer has a recording option: a file is always a take. A line that played a recording in an
+older document opens with that file as its heard take, as recorded, without clean-up.
+
+Recording, the clean-up and where the files are kept are described in
+[Recording your voice](/docs/guide/explainer-video/record-your-voice).
+
+## Place each line on its beat
+
+A line plays in one of three ways:
+
+- **It flows** (the default): it starts when the line before it ends, plus that line's pause.
+- **It is pinned** to a segment or a scene: <Click><Ui kind="field">not pinned</Ui><Ui kind="option">spread</Ui></Click>
+  on its card lists the animation's segments and scenes. A pinned line starts where its segment starts and moves
+  with it; a small connector on the tracks links the clip to its segment.
+- **It is placed**: drag its clip on the **Narration** track to a moment. With snapping on
+  (<Click><Ui icon="dt-snap">Snap</Ui></Click> in the tracks' bar) the clip's start or end clicks to segment
+  boundaries.
+
+Dragging a pinned line moves its segment with it: the segment before it holds its last frame longer, and every
+later segment, sound and pinned line moves by the same amount (a ripple). Hold <Kbd>Alt</Kbd> while dragging to
+slip the line inside its segment instead. Each drag is one step to undo.
+
+## When a line is longer than its segment
+
+A pinned line that runs past the end of its segment shows the overflow hatched in red on its clip, with a marker
+at the segment's end, and its card says by how much. There are two ways to fit it:
+
+<Steps>
+<Step>
+<Click><Ui kind="button">Extend segment</Ui></Click> holds the segment's last frame until the line ends. Everything
+after it moves along; the segments track shows the held part hatched.
+</Step>
+<Step>
+<Click><Ui kind="button">Speed up line</Ui></Click> plays the line faster with its pitch kept, at most twice as fast.
+For a line that would need more, extend the segment, shorten the sentence or raise the rate.
+</Step>
+</Steps>
+
+The same choices are on the marker on the clip and in the clip's right-click menu.
+
+## Cue on a word
+
+Often a beat should start on one word: the curve appears on "lambda", the arrow flips on "reverse". A line can be
+anchored on that word, so the word is spoken exactly as its segment starts, wherever the word falls in the sentence.
+
+<Steps>
+<Step>
+Select the line. Its words appear in a strip on its card: during playback the word being spoken is lit, an anchored
+word is outlined, and words read through a [pronunciation](/docs/guide/explainer-video/pronunciation) are underlined
+with dots. Hovering a word shows when it is spoken.
+</Step>
+<Step>
+Click the word and choose <Click><Ui kind="option">Start “spread” on “lambda”</Ui></Click> (with the line's segment
+and the word). A line that is not pinned is pinned to the segment in which the word is spoken now.
+</Step>
+<Step>
+The line moves so the word lands on the segment's start; its clip shows an **on lambda** chip. To take the cue off,
+click the word again and choose <Click><Ui kind="option">Remove the word cue</Ui></Click>.
+</Step>
+</Steps>
+
+The anchor survives edits to the rest of the line: rewrite "Then the curve appears on lambda." as "And now the steep
+curve appears on lambda." and the line stays cued on "lambda". If the anchored word itself is changed or deleted,
+the cue is marked lost: the chip turns red and is struck through, the line is placed by its pin alone, and you pick
+a word again.
+
+On the tracks, zoom in (from about 45 points a second) and each spoken clip shows a tick where each word starts and,
+where there is room, the word; the word being spoken is lit while playing.
+
+### Cue on a word in a script
+
+Inside a `sx.voiceover` block, `sx.at_word` waits until a word is spoken, so the next animation starts on it:
+
+```python
+with sx.voiceover(text="Then the curve appears on lambda.") as d:
+    sx.play(sx.Create(axes), duration=0.8)
+    sx.at_word("lambda")                    # wait until "lambda" is said
+    sx.play(sx.Create(curve), duration=d - d.word("lambda"))
+```
+
+`d` is the line's length in seconds; `d.word("lambda")` is when the word starts, in seconds from the line's start
+(`end=True`: when it ends; `n=2`: its second occurrence; several words, such as `"the curve"`, are timed from the
+first), and `d.words` lists every word with its start and end. Matching ignores case and punctuation. If the block's
+animations are already past the word, `at_word` does not wait.
+
+## Listen
+
+| Action | How |
+| --- | --- |
+| Play and pause | ▶ in the tracks' bar or the Script panel's strip |
+| Move the playhead | click or drag the ruler; a short snippet plays as you drag |
+| Loop a range | <Kbd>Shift</Kbd>-drag the ruler, then turn on the loop button; double-click the ruler to clear the range |
+| Zoom and pan | <Kbd>⌘</Kbd> or <Kbd>Ctrl</Kbd> + scroll zooms around the pointer, scrolling pans; <Click><Ui icon="dt-fit-width">Fit</Ui></Click> shows the whole timeline |
+| Mute, solo, level | **M**, **S** and the slider on each track's header; double-click the slider for 0 dB |
+| See the words | zoom in to about 45 points a second or more: ticks and labels where each word starts |
+
+The ruler counts seconds and, zoomed in far enough, frames. The meter at the right of the bar shows the level of
+the mix, left and right: RMS solid, the peak lighter beyond it, and a tick holding the recent peak. Next to the snap
+button the bar reads the loudness: while playing the short-term loudness in LUFS with the momentary (**M**) and
+integrated (**I**) values; when stopped, the whole mix's loudness with its target and true peak (**TP**). See
+[Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#read-the-loudness).
+
+A selected clip on the Narration or Sound track shows its own volume envelope and a fade handle at each top corner:
+<Kbd>Alt</Kbd>-click adds a point, dragging moves it, right-click removes it, and dragging a corner handle inwards
+fades the clip in or out. The Music lane always shows the gain the music gets, its ducking under the voice times
+the points drawn on it, with the reduction shaded.
+
+Playback follows the speed set on the Script panel's strip. From 0.5× to 2× you hear the sound faster or slower with
+its pitch kept; slower or faster than that the sound is muted and only the frames play.
+
+Mute and the level are saved with the document and apply to exports. Solo is for listening only.
+
+In Present mode (<Kbd>F5</Kbd>) each slide plays with its sound: the narration, sounds and music of its span, holds
+included, drive its frames as on the timeline. Going on, back or blanking the screen stops the sound; a looping
+slide plays silent.
+
+## Mix and sound effects
+
+Below the lines, the captions and the pronunciations, the panel has two more sections:
+
+- **Mix and loudness**: the microphone and the count-in for recording, the ducking of the music under the voice
+  (depth, down, up, ahead), **Even out every line at −18 LUFS**, the loudness target with its true-peak ceiling,
+  the measured loudness of the mix and the gain that meets the target, and
+  <Click><Ui kind="button">Export stems…</Ui></Click>.
+- **Sound effects**: the built-in whoosh, soft impact, chime, riser, click and tick, and
+  <Click><Ui kind="button">Your own file…</Ui></Click>. A click places the effect at the playhead on the Sound track,
+  where it can be dragged; right-click it to delete it.
+
+Both are described in [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing).
+
+## Two-way sync with the script
+
+Lines a script speaks with `sx.voiceover` appear under **IN THE SCRIPT** in the panel and on the Narration track with
+a lock. They play, show their captions and can be selected like panel lines, and their text, voice and rate can be
+edited on their cards. An edit is not kept in the document: it is written into the script, into that `sx.voiceover`
+call only, so the script stays the one place the line lives.
+
+<Steps>
+<Step>
+Run the script (<Kbd>⌘↩</Kbd>). Each voiceover records the line of the script it was made on; the card shows it as a
+<Click><Ui kind="button">script line 295</Ui></Click> chip, which opens the Script panel at the call.
+</Step>
+<Step>
+Edit the card: click its text and press <Kbd>Enter</Kbd>, pick a voice, or set the rate in its
+<Click><Ui kind="field">rate</Ui></Click> chip (<Click><Ui kind="option">No rate (the narrator's)</Ui></Click>
+removes it). The Script panel's text changes at that call: only the argument you changed is replaced or added, and
+its quotes, the other arguments, comments and line breaks stay as written.
+</Step>
+<Step>
+The card shows **written into the script · run it to hear** with a <Click><Ui kind="button">Run</Ui></Click>
+button. Until the script runs again, the line plays as it was made.
+</Step>
+</Steps>
+
+An edit is written only if the call on that line still reads as it did when the script last ran. If you changed
+the call in the Script panel since, or added or removed lines above it so that the call moved, the card says
+**the script changed at line N since it ran: run it again, then edit the line** and nothing is written. Changes
+elsewhere in the script don't matter.
+
+In the diffusion explainer, the review flagged the closing script line at 193 words a minute. Setting its rate to
+170 on the card turned line 295 of the script into:
+
+```python
+with sx.voiceover(text="Follow the score backwards in time, and the noise flows back into the shape of the data.", rate=170) as d:
+```
+
+Only `, rate=170` was added; the rest of the file is byte for byte the same.
+
+### Move a panel line into the script
+
+Right-click a line in the panel and choose <Click><Ui kind="option">Move into the script</Ui></Click>. The line is
+written as a `with sx.voiceover(text=…):` block around the statement of the segment it is pinned to (or the one it
+starts in), with its voice and rate, so that segment's animation runs while it is spoken. A line cued on a word gets
+`sx.at_word("…")` as the block's first statement. When the segment's statement runs over several lines, the block is
+written just before it with `pass` in it. The line leaves the panel; run the script to hear it from there.
+
+```python
+# before: a panel line "Each point drifts inward." pinned to the segment of this statement
+sx.play(b, label="noise it")
+
+# after Move into the script
+with sx.voiceover(text="Each point drifts inward.", voice="af_sky", rate=160):
+    sx.play(b, label="noise it")
+```
+
+The move needs a script that ran unchanged since; otherwise it asks you to run it first.
+
+### Running into a new document
+
+When a run records into a new document (because the last one was saved or closed), the panel's narration comes
+along: the new document of the same name gets the lines, takes, captions and chapters of the last one, and the
+status bar says so. Re-running a script never loses the narration written around it.
+
+## Export
+
+Export the video as usual, from <Click><Ui kind="button">Export…</Ui></Click> on the Script panel's strip. MP4, MOV
+and WebM files carry the app's own rendering of the mix, exactly as playback sounds: the panel's lines and takes,
+the script's sounds and music, the effects, the ducking, envelopes and fades, at the loudness target and under its
+true-peak ceiling. They also carry the captions of every spoken line. The holds apply to every format, so a GIF waits for the narration too. An export
+refuses to start while a line's sound is still being made, so no line is left out.
+
+## From scripts and agents
+
+To have the Splinx agent write, voice and review the narration, see
+[Narration with the agent](/docs/guide/explainer-video/narration-with-the-agent).
+
+Every edit is an engine command, so scripts and agents work with the narration as the panel does:
+`narration.add`, `narration.edit`, `narration.remove`, `narration.move`, `narration.pin`, `narration.retime`,
+`narration.hold`, `narration.fit`, `narration.narrator` and `narration.track`, with `narration.list` and
+`narration.layout` to read it. `narration.set` `{lines: [...]}` replaces the whole script in one undo step (a line
+given with its `id` keeps its takes and anchors), `narration.plan` reports each segment's room in words at a rate
+before writing, and `narration.review` lists what a careful editor would fix once the lines are made. The app adds `narration.status` (each clip's place, length and sound),
+`narration.generate`, `narration.play`, `narration.select`, `narration.tracks`, `narration.view`, `narration.solo`
+and `narration.loop`.
+
+For word timing and cues: `narration.words` lists when each written word of a line is spoken (with its index), and
+`narration.anchor` `{id, word}` cues a line on a word, by index or by its text (`word: null` removes the cue). The
+captions and pronunciations have their own commands (see [Captions](/docs/guide/explainer-video/captions#from-scripts-and-agents)
+and [Pronunciation](/docs/guide/explainer-video/pronunciation#from-scripts-and-agents)), and `narration.music` sets
+how the music bed loops ([Sound effects and music](/docs/guide/explainer-video/sound-and-music#loop-the-bed-through-holds)).
+
+The script's own voiceovers are edited with `narration.script.edit` `{script: n, text?, voice?, rate?}` (`n` as in
+`narration.status`; refused when the call changed since the run), and a panel line moves into the script with
+`narration.script.move` `{id}`. Chapters have `narration.chapters`, `narration.chapter.add`, `narration.chapter.edit`
+and `narration.chapter.remove` (see [Exporting video](/docs/guide/animation/export-video#chapters-and-subtitle-tracks)).
+
+Takes and recording have `narration.record.start`, `narration.record.stop`, `narration.record.status`,
+`narration.inputs`, `narration.take.add`, `narration.take.activate`, `narration.take.rename`,
+`narration.take.remove` and `narration.clean` ([Recording your voice](/docs/guide/explainer-video/record-your-voice#from-scripts-and-agents)).
+The mix has `narration.mix`, `narration.envelope`, `narration.loudness`, `narration.effects`,
+`narration.effect.add`, `narration.effect.edit`, `narration.effect.remove` and `narration.stems`
+([Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#from-scripts-and-agents)).
+
+```python
+s = sx.session()
+line = s.execute("narration.add", text="Each dot is one ink particle.", pin={"segment": "first steps"})
+s.execute("narration.fit", id=line["id"], how="extend")
+s.execute("narration.anchor", id=line["id"], word="ink")   # "ink" is said as the segment starts
+```
+
+## Background
+
+<Background>
+
+Four ideas make the tracks fast and the playback exact: waveforms are drawn from a precomputed pyramid, the sound
+card's sample count is the clock, narration changes the timing through holds rather than by redrawing frames, and
+every line knows when each of its words is spoken.
+
+### Waveforms at every zoom
+
+A ten-minute narration at 48 kHz is 28.8 million samples, far too many to scan for each frame of the interface. When
+a sound is loaded, its samples are summarised once. Level 0 cuts them into buckets of $B = 32$ frames and keeps, for
+each bucket, the lowest sample, the highest and the mean square over both channels. Level $k$ merges pairs of
+buckets of level $k - 1$:
+
+$$
+\min_k[i] = \min\big(\min_{k-1}[2i],\ \min_{k-1}[2i + 1]\big), \qquad
+q_k[i] = \tfrac{1}{2}\big(q_{k-1}[2i] + q_{k-1}[2i + 1]\big),
+$$
+
+and the same for the maximum, so level $k$ has buckets of $B \cdot 2^k$ frames. All levels together hold fewer than
+twice as many buckets as level 0.
+
+A column of the waveform, one physical pixel wide, covers $s$ frames at the zoom shown. It reads the level
+$k = \lfloor \log_2 (s / B) \rfloor$, whose buckets are the widest that fit, and merges the two or three buckets it
+overlaps. Below one bucket per column it reads the samples themselves, at most $B$ of them. Drawing therefore costs
+the same few operations per column at every zoom: 2,000 columns of a ten-minute line take well under a millisecond.
+
+Each column is drawn mirrored about the lane's middle: the peak $\max(|\min|, |\max|)$ lighter, the RMS $\sqrt{q}$
+stronger inside it. Heights are the amplitude relative to the clip's own peak $P$, raised to a power,
+
+$$
+h = \left(\frac{|a|}{P}\right)^{0.6},
+$$
+
+which keeps the difference between stressed and unstressed syllables and the shape of each word, while quiet
+passages and breaths stay visible instead of vanishing. A decibel scale would make all speech look equally loud.
+
+<Figure file="bg-waveform-peaks" caption="One line of the neural voice and its pyramid, computed as the app does. Top: the whole line, read from level 4, with its syllables and pauses. Middle: the first word, zoomed in, read from level 0. Bottom: 22 ms of a vowel, the samples themselves with the level-0 buckets (min to max of 32 frames) shaded behind them. Right: the number of buckets at each level." />
+
+### Keeping picture and sound in sync
+
+The sound card asks for blocks of samples, 512 or so at a time, on its own thread. The mixer fills each block from
+every clip that overlaps it: frame $j$ of a clip placed at timeline frame $s$ lands on output frame $s + j$, so a
+sound placed at 1.5 s is heard at sample $1.5 \cdot 48\,000$ exactly. The mixer counts the frames it has played;
+that count, $p$, is the position.
+
+The interface reads the position at any moment $t_\text{now}$ from the start of the last block, the time since it
+was made, and the output's latency $\ell$ (the delay between making a block and hearing it):
+
+$$
+\tau = \frac{p_\text{block} + (t_\text{now} - t_\text{block})\, f_s - \ell}{f_s}.
+$$
+
+The animation time is $t = \operatorname{anim}(\tau)$, through the holds below, and the frame shown is the one whose
+interval holds it, $k = \lfloor t \cdot \text{fps} \rfloor$ for a looping animation. The frames follow the sound and
+never the other way round: a slow frame of the interface skips an animation frame, never a sample, and a long
+session cannot drift.
+
+<Figure file="bg-audio-clock" caption="(a) Blocks of 512 samples as the audio thread writes them and as they reach the speakers 10 ms later. The position read at t_now is the start of the current block, plus the time since it was written, less the latency. (b) That position, as output time, mapped to animation time: during a hold the animation stands still, and the frame shown is the one whose interval contains t (10 fps here, so the steps are visible)." />
+
+### Holds and the ripple
+
+The frames of a recording are drawn by the script and kept as they are. Narration lengthens the animation by
+holding segments: a hold of $h$ seconds after a segment ending at animation time $a$ shows that segment's last
+frame for $h$ seconds more. With holds $(a_i, h_i)$ sorted by time, an animation time maps to output time as
+
+$$
+\tau(t) = t + \sum_{a_i \le t} h_i,
+$$
+
+and back, $\operatorname{anim}(\tau)$ is the inverse wherever it rises and the constant $a_i$ inside a hold. Every
+moment after a hold moves by $h_i$: that is the ripple. Pinned lines, the script's own sounds and the scenes are
+anchored in animation time, so they move with it; the music bed keeps playing through a hold.
+
+**Extend segment** sets the hold after a line's segment to the line's overflow. **Speed up line** instead sets the
+line's tempo to $v = d / (b - s)$ for a line of length $d$ starting at $s$ in a segment ending at $b$, played with
+its pitch kept by overlapping 21 ms windows, each shifted by up to 5 ms to where it best continues the one before.
+Dragging a pinned line by $\Delta$ changes the hold just before its segment by $\Delta$, never below zero.
+
+An export from the app passes the holds to the script, which inserts each as a wait labelled `narration hold`
+after its segment: the exported video and the app's playback have the same timing.
+
+<Figure file="bg-ripple-holds" caption="A sequence compiled with the library: a line pinned to spread is 1.5 s too long. Extending the segment adds a 1.5 s hold after it, and settle and hold move 1.5 s later. The recorded frames are not redrawn." />
+
+### Word timing
+
+Captions, word highlight, the word strip and word cues all need to know when each written word is said. How that
+is found depends on where the sound comes from.
+
+**The neural voice reports it exactly.** The Kokoro model first predicts how long each phoneme lasts, as a whole
+number of frames, and its decoder then makes the sound frame by frame from those durations: one frame is 600
+samples at 24 kHz, $\tfrac{1}{40}$ s. Splinx reads the durations out of the model (a copy of the model file is
+extended once, locally, to output them), so phoneme $p$ spans
+
+$$
+\Big[\tfrac{1}{40}\textstyle\sum_{q < p} d_q,\; \tfrac{1}{40}\sum_{q \le p} d_q\Big]\ \text{s}
+$$
+
+for durations $d_q$ in frames, shifted by the silence trimmed from the start. The phonemes are split into words at
+the spaces between them, a word's span runs from its first sounding phoneme to its last (a comma's pause belongs to
+no word), and the spoken words are mapped back to the written ones (see
+[Pronunciation](/docs/guide/explainer-video/pronunciation#background)). The times sit next to the sound in
+`<file>.words.json`. These are the times the sound was made from, so they are exact to the frame.
+
+<AudioExample src="word-timing" words label="a line with its word times" caption="A line of the neural voice with the word times it reports: each word lights while it is spoken, and a tick under the waveform marks where it starts. Click a word to hear the line from there." />
+
+**Other voices and recordings are aligned.** For the system's voices and your own recordings the words are found in
+the sound, knowing the text (forced alignment). The light method uses only loudness: the sound is cut into 10 ms
+frames, each word is expected to last in proportion to its letters with a pause after punctuation, and dynamic
+programming places the word boundaries in quiet places near where those lengths put them. It finds words next to
+pauses well and words that run together only roughly.
+
+With the neural voice installed, alignment uses a reference instead. The same text is read by the neural voice,
+whose word times are exact, and both sounds are turned into log-mel spectra: 24 bands from 80 Hz to 7.6 kHz, one
+frame every 10 ms (100 a second), each band's mean removed so that voice and microphone matter less. Dynamic time
+warping finds the monotonic path $\phi$ through the two that pairs similar frames at the least total distance,
+
+$$
+D(i, j) = \min\big(D(i{-}1, j{-}1) + d_{ij},\; D(i{-}1, j) + 1.2\, d_{ij},\; D(i, j{-}1) + 1.2\, d_{ij}\big),
+\qquad d_{ij} = \lVert a_i - b_j \rVert,
+$$
+
+for reference frames $a_i$ and recording frames $b_j$: a step that stretches one sound against the other costs 20 %
+more than a diagonal one, and only a band around the diagonal (35 % of the length, plus 0.3 s) is searched, which
+keeps the cost linear in the length. Every word boundary $t$ of the reference is then carried along the path into the
+recording, $t \mapsto \phi(t)$.
+
+<Figure file="bg-align-reference" caption="A line read by the neural voice (the reference, word starts exact) and by another voice standing in for a recording, aligned with splinx-cli align. Grey lines carry each reference word start along the warping path (blue); black ticks are the recording's true starts, orange the loudness-only aligner's. On this line the reference method is off by a few milliseconds, loudness alone by about a tenth of a second." />
+
+Measured over 800 words of narration, with other neural voices standing in for recordings so that the true times
+are known, the loudness-only aligner is off by 179 ms on average (median 121 ms). With the reference the error is
+36 ms on average and 6 ms at the median; 90 % of word edges are within 81 ms, 87 % within 50 ms and 92 % within
+100 ms. A human recording differs more from the reference than another synthetic voice does (breaths, hesitations,
+a different pace within the sentence), so expect it to be somewhat worse.
+
+### Keeping a word cue through edits
+
+A word cue is stored as the index of a written word and the word as it read. When the line is edited, the old and
+new texts are compared word by word (punctuation and case aside) through their longest common subsequence: the
+largest set of words that appear in both, in the same order. If the anchored word is in it, the cue moves to that
+word's new index; if not, the word itself was changed or deleted, and the cue is marked lost. A line anchored on word
+$k$, whose word $k$ is said $\tau_k$ seconds into the sound played at tempo $v$, starts at
+
+$$
+t = s_\text{segment} + \text{offset} - \frac{\tau_k}{v},
+$$
+
+so the word lands on the segment's start.
+
+### How the write-back finds the call
+
+Writing a card's edit into the script needs two things: which call made the line, and where its arguments are in
+the text.
+
+**The line comes from the run.** When `sx.voiceover` is called, the library records the line of the main script
+that made the call; plays, waits and sounds record theirs the same way,
+so each segment knows the statement that made it. A voiceover made inside an imported module records no line, and
+its card has no chip and can't be edited from the panel.
+
+**The call is found by a tokenizer.** On that line, the finder looks for `voiceover(` and walks forward byte by byte
+to its matching bracket. It knows only what can hide a bracket or a comma: strings (single, double and triple
+quotes, with backslash escapes and prefixes such as `f` or `r`), comments up to the end of the line, and nesting of
+`()`, `[]` and `{}`. A comma at depth one ends an argument; an argument whose start reads `name =` (not `==`) is a
+keyword. The call, each argument's value and the closing bracket are spans of byte offsets.
+
+<Figure file="bg-voiceover-writeback" caption="The finder on the diffusion explainer's script, computed with splinx-cli voiceover. Top: the source around line 295, which the run recorded. Middle: the call's span (blue) and the text argument's value (orange); the comma inside the sentence is in a string and splits nothing. Bottom: rate=170 set on the card is added before the closing bracket, and every other character stays as it was." />
+
+**The edit replaces one span.** A changed argument has its value span replaced: a text keeps the quote character it
+was written with, and quotes inside it are escaped. A new argument is added as a keyword before the closing bracket,
+after a comma, or, when the call spans several lines, on a line of its own, indented like the last argument. Removing the rate removes `rate=…` and its comma. The text is also found as the second positional
+argument, as in `sx.voiceover("vo/02.m4a", "Then it learns to undo it.")`.
+
+**The conflict rule.** The app keeps the text the script had when it last ran. An edit compares the call's source
+at the recorded line in that text with the call's source at the same line in the editor now. If they differ, or the
+editor has no call there, the edit is refused. Otherwise it is applied to both texts, so a second edit before the
+next run still matches. This refuses exactly the cases where the recorded line no longer points at the same call,
+and nothing else.
+
+**Why not parse the whole file?** A syntax tree of the whole script would find calls anywhere, but it fails on a
+script being edited (half-written lines don't parse), and printing a tree back loses formatting and comments unless
+every token's position is kept. Here the run already says which line to look at, and a call can only be mistaken
+for something else through strings, comments and brackets, which the tokenizer handles. It works on a script with
+syntax errors elsewhere, and it never touches bytes outside the argument it changes. A call that starts on a line
+other than the recorded one, or two voiceovers on one line, are the limits: the first `voiceover(` on the recorded
+line is the one edited.
+
+### Trade-offs
+
+- **Holds, not re-timing.** Holding a segment's last frame keeps every recorded frame and the script untouched,
+  and exports match exactly; but a hold is a still picture. For motion that should slow down instead, change the
+  segment's duration in the script.
+- **Speed limits.** Lines are sped up at most twice and played back between half and twice the speed with their
+  pitch kept; beyond that, speech stops being clear.
+- **Alignment is not exact.** Word times of the neural voice are exact; for recordings they are estimates, good to a
+  few hundredths of a second with the neural voice installed as the reference and to about a tenth without it. A
+  word cue on a recording can be off by that much.
+- **Script edits wait for a run.** A card's edit changes the script's text at once but is heard only after the
+  script runs again, because the script, not the panel, makes that line's sound and timing.
+- **Sounds stay files.** The document stores each line's text, voice and place, not its sound. The sound is made
+  again from the speech cache when it is missing, which keeps documents small.
+
+</Background>
+
+## See also
+
+- [Narration](/docs/guide/explainer-video/narration) in scripts, with `sx.voiceover`
+- [Narration with the agent](/docs/guide/explainer-video/narration-with-the-agent)
+- [Recording your voice](/docs/guide/explainer-video/record-your-voice) and [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing)
+- [Sound effects and music](/docs/guide/explainer-video/sound-and-music), [Captions](/docs/guide/explainer-video/captions)
+- [Long timelines](/docs/guide/explainer-video/long-timeline): segments, scenes and the frame budget

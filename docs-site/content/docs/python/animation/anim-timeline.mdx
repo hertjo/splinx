@@ -1033,6 +1033,14 @@ sx.Anim("spinin", 300, 160, fps=12).mp4()
 
 </Example>
 
+### Spoken [#spoken-c]
+
+A spoken line's length in seconds, which also knows when each of its words is said (`words`).
+
+```python
+class sx.Spoken(length: float, path: str, text: str | None)
+```
+
 ### Swap [#swap-c]
 
 Make `a` and `b` trade places, passing each other on arcs of `arc` degrees.
@@ -1542,6 +1550,14 @@ sx.Anim("add", 300, 160, fps=12).mp4()
 <Clip name="py/anim-timeline-add" />
 
 </Example>
+
+### at_word [#at_word]
+
+Inside a `voiceover` block of the default sequence: wait until `word` is spoken (see `at_word`).
+
+```python
+sx.at_word(word: str, n: int = 1, end: bool = False) -> Sequence
+```
 
 ### audio_duration [#audio_duration]
 

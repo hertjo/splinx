@@ -22,6 +22,26 @@ Two kinds of engine speak:
 The default is the best one installed: the neural voice when its package is there, else the system's. Each line is
 made once and kept in the cache (by its engine, text, voice and rate).
 
+**Word timing.** Next to each line's sound a `.words.json` file holds when each written word is spoken
+(`words`). The neural voice reports it exactly: its model predicts how many frames each phoneme lasts, and those
+durations, summed over each word's phonemes, place the word (the model file is extended once, locally, to output them;
+this needs the `onnx` package of `splinx[voice]`). For the system's voices and recordings, `splinx-cli align`
+finds the words in the sound by forced alignment.
+
+**Pronunciation.** `speak(text, lexicon=[…])` reads the text through `respell` first:
+the voice says the respelling ("D D P M"), the word timings stay on the written words ("DDPM").
+
+### align [#align]
+
+Find `written` words in the sound at `path` by forced alignment (`splinx-cli align`): their (start, end) in
+seconds, or None when the tool isn't there or fails. With the neural voice installed, the same words read by it are
+the reference the recording is matched to (median error a few milliseconds); else the words are found from the
+sound's loudness (about a tenth of a second).
+
+```python
+splinx.anim.speech.align(path: str, written: list[str], start: float | None = None, end: float | None = None) -> list[tuple[float, float]] | None
+```
+
 ### engine [#engine]
 
 Return the engine that speaks narration with engine `name` and `voice`, or None when there is none.
@@ -78,6 +98,15 @@ with sx.doc("engines", 340, 90):
 
 </Example>
 
+### lexicon [#lexicon]
+
+The pronunciation list in force: `$SPLINX_LEXICON` (a JSON list the app passes with the document's and the
+global entries), else none (the maths reading table still applies).
+
+```python
+splinx.anim.speech.lexicon() -> list[dict]
+```
+
 ### narrator [#narrator]
 
 Set the voice, speaking rate and engine of narration from now on.
@@ -121,10 +150,12 @@ with sx.doc("narration-timing", 380, 130):
 Return an audio file of `text` spoken aloud, made once and then taken from the cache.
 
 ```python
-splinx.anim.speech.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str
+splinx.anim.speech.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None, lexicon: list[dict] | None = None) -> str
 ```
 
-`voice`, `rate` and `engine` default to those set with `narrator`.
+`voice`, `rate` and `engine` default to those set with `narrator`; `lexicon` (default
+`lexicon`) respells words before the voice reads them (see `splinx.anim.lexicon`). Next to the file,
+`<file>.words.json` says when each written word is spoken (`words`).
 
 <Example title="speak">
 
@@ -178,3 +209,12 @@ with sx.doc("voices", 380, 150):
 <Shot name="py/anim-speech-voices" small alt="The figure the example draws with voices" />
 
 </Example>
+
+### words [#words]
+
+When each written word of a spoken line is said: `[{"text", "start", "end"}]` in seconds from the start of
+the file at `path` (empty when it isn't known).
+
+```python
+splinx.anim.speech.words(path: str) -> list[dict]
+```

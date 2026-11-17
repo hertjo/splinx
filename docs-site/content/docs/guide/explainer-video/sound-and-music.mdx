@@ -1,6 +1,6 @@
 ---
 title: "Sound effects and music"
-description: "Add sound effects at moments of the animation and a music bed under the whole video, set their volumes, and mix them with the narration into one audio track."
+description: "Add sound effects at moments of the animation and a music bed under the whole video, loop the bed through narration holds, set their volumes, and mix them with the narration into one audio track."
 ---
 
 Narration carries an explainer, but short sounds and a quiet music bed help a viewer follow it: a click as each
@@ -21,6 +21,21 @@ motion without changing the timing. `offset` skips into the file, and `volume` s
 seconds) and is cut at the end of the animation. Keep it low, a `volume` of about 0.2 to 0.3, so speech stays clear
 over it.
 
+### Loop the bed through holds
+
+Narration placed in the [Narration panel](/docs/guide/explainer-video/narration-panel) can make the video longer
+than the animation: segments hold their last frame until a line has been said. The music bed then plays on through
+the holds:
+
+- A bed at least 8 s long that lasted to within 1 s of the animation's end is **looped**: a new copy starts 2 s
+  before the last one ends, and the two crossfade.
+- A shorter bed, or one that ended earlier, plays once and ends as it would have.
+- A bed still playing when the video ends **fades out** over its last 3 s instead of stopping mid-note.
+
+The tracks show each repeat as a clip marked **looped**. To change this, use the `narration.music` command,
+`{"loop": true, "crossfade": 2, "fadeOut": 3}` (seconds); `loop: false` lets the bed end without repeats. The app
+plays it this way and exports mix it the same way.
+
 <PyExample file="explainer-video-sound-and-music" title="A click per sample, a line of narration and a quiet bed" />
 
 The example makes its own two sounds with numpy, so it runs without any audio files; in your own video use
@@ -29,6 +44,33 @@ with its start time, which is a quick check that a sound lands where you meant. 
 muted; the exported file has the sound.
 
 ## Hear it in the app
+
+The app plays the sounds with the animation: press ▶ on the Script panel's strip or in the audio tracks under the
+canvas. Sound effects go on the **Sound** track, the soundtrack on **Music** and voiceovers on **Narration**, each
+drawn with its waveform. Each track has a level slider, **M** to mute it and **S** to solo it while listening; the
+level and mute are saved with the document and apply to exports too (see
+[Narration panel and tracks](/docs/guide/explainer-video/narration-panel#listen)).
+
+## Mix in the app
+
+In the app the soundtrack is mixed with a few more controls than the script's volumes, all described in
+[Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing):
+
+- **Ducking.** The music is lowered by 8 dB while the narration speaks and comes back up in the pauses, from the
+  narration itself. The Music lane draws the gain the music gets, with the reduction shaded. Set the depth and
+  timing in the Narration panel's **Mix and loudness** section, or turn it off there.
+- **Envelopes.** <Kbd>Alt</Kbd>-click the Music lane to add a volume point, drag points to shape the bed (a fade
+  under the closing title, a lift in an instrumental stretch) and right-click one to remove it. A selected clip
+  has its own points and fade handles at its top corners.
+- **Effects library.** The panel's **Sound effects** section places a whoosh, soft impact, chime, riser, click or
+  tick, or a file of your own, at the playhead on the Sound track. These are made by Splinx from synthesised sound,
+  so there is nothing to license.
+- **Loudness.** The whole mix is brought to a loudness target (−16 LUFS for the web by default), and exports keep
+  the true peak under −1 dBTP.
+- **Stems.** <Click><Ui kind="button">Export stems…</Ui></Click> writes `voice.wav`, `effects.wav`, `music.wav` and
+  `mix.wav`, aligned and of equal length, for finishing the sound elsewhere.
+
+A video exported from the app uses this mix as its sound track, so it sounds as playback does.
 
 <Steps>
 <Step>
@@ -61,19 +103,57 @@ $$
 
 where $x_c$ starts at the clip's offset. The sum is then padded with silence or cut to the animation's length, and
 muxed with the picture, which is copied without encoding it again. Clips that would start after the end are left
-out, with a note.
+out, with a note. This is how a script exported on its own (`a.mp4()` outside the app) is mixed; an export from the
+app instead uses the app's rendering of the mix, which adds ducking, envelopes and a loudness target on top of the
+same sum (see [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#background)).
 
 <Figure file="bg-soundtrack-mix" caption="Two narration lines, a sound effect and a music bed at volume 0.3, each placed at its start, and their sum. The mix is not scaled down: where the sound effect lands on speech, the peaks pass full scale (dashed). The music runs past the end of the animation and is cut there." />
 
-The sum is deliberately not normalised: a line keeps the same loudness whether or not music plays under it, and
-adding a sound does not make everything else quieter. The price is headroom. Clips that are each near full scale
-can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ to $0.3$) and give loud effects a
-`volume` below 1.
+The sum is deliberately not scaled by the number of clips: a line keeps the same loudness whether or not music plays
+under it, and adding a sound does not make everything else quieter. The price is headroom. In a script's own
+export, clips that are each near full scale can add up to more than it and clip, so keep the music bed low
+($g \approx 0.2$ to $0.3$) and give loud effects a `volume` below 1. In the app the whole mix is turned to a
+loudness target afterwards and a true-peak limiter catches what would clip.
+
+### Crossfading a loop
+
+Each copy of a looped bed fades in over its first $c$ seconds and out over its last $c$ ($c = 2$ s by default, at
+most a third of the bed) with an equal-power envelope: at a fraction $u \in [0, 1]$ of the way through a fade the
+gain is
+
+$$
+e(u) = \sin\!\big(\tfrac{\pi}{2}\, u\big).
+$$
+
+At a seam the copy going out has gain $e(1 - u) = \cos(\tfrac{\pi}{2} u)$ while the one coming in has
+$e(u) = \sin(\tfrac{\pi}{2} u)$. Two stretches of music from different places in the file are unrelated, so their
+powers add, and the power of the sum is
+
+$$
+\sin^2\!\big(\tfrac{\pi}{2} u\big) + \cos^2\!\big(\tfrac{\pi}{2} u\big) = 1
+$$
+
+all through the seam. A straight-line crossfade, $u$ and $1 - u$, adds up to $u^2 + (1 - u)^2$ in power, which dips
+to a half (3 dB quieter) in the middle: a loop made that way audibly breathes at every repeat. The copies follow
+one another every $T - c$ seconds for a bed of length $T$, and the last one is cut where the video ends and faded out
+with the same curve over the last 3 s.
+
+<Figure file="bg-music-loop" caption="A 10 s bed under a 24 s video whose animation ends at 10.5 s, placed by the export's own rule: two repeats, each starting 2 s before the one before it ends, and a 3 s fade-out at the end. Top: each copy's gain. Bottom: the bed's power, steady through both seams with the sine fades and dipping to a half with straight-line ones." />
+
+<AudioCompare label="a looped music bed" variants={[
+  { src: "loop-cut", label: "Hard cut", marks: [{ at: 4, label: "seam" }] },
+  { src: "loop-linear", label: "Straight-line fade", marks: [{ from: 3, to: 5, label: "crossfade" }] },
+  { src: "loop-equal-power", label: "Equal-power fade", marks: [{ from: 3, to: 5, label: "crossfade" }] },
+]} caption="An 8 s music bed looped once, 4 s either side of the seam: started again with a hard cut, with a 2 s straight-line crossfade, and with the 2 s equal-power crossfade the app uses. The cut jumps to another chord in the middle of a bar. The straight-line fade hides the jump but dips in level halfway through; the equal-power fade stays steady from one copy to the next." />
 
 ### Trade-offs
 
-- **A plain sum.** No ducking or levelling is applied; music does not dip under speech by itself. Set the volumes so
-  the narration stays clear, or prepare the music bed with the dips you want.
+- **Loops repeat the whole bed.** The loop point is the bed's end, not a bar line, so a bed with a strong beat may
+  come back off the beat; the 2 s crossfade hides most seams in ambient music. For a rhythmic bed, cut the file to a
+  whole number of bars or set a crossfade that matches.
+- **A plain sum in scripts.** A script exported on its own applies no ducking or levelling: music does not dip
+  under speech by itself there. Set the volumes so the narration stays clear, or export from the app, which ducks
+  the music under the voice.
 - **Sounds follow the clock, not the picture.** A sound is placed at the moment it is called in the script. If the
   animation before it gets longer, the sound moves with it; if you want a sound tied to a particular frame of a
   long `play`, split the `play` at that frame.
@@ -82,6 +162,7 @@ can add up to more than it and clip, so keep the music bed low ($g \approx 0.2$ 
 
 ## See also
 
+- [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing): ducking, envelopes, the effects library, loudness targets and stems
 - [Narration](/docs/guide/explainer-video/narration) and [Captions](/docs/guide/explainer-video/captions)
 - [Exporting video](/docs/guide/animation/export-video)
 - Python: [Timeline](/docs/python/animation/anim-timeline) (`sound`, `voiceover`, `audio_duration`) and

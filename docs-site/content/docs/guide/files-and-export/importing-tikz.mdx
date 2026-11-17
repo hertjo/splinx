@@ -72,7 +72,8 @@ The dialog remembers the code, preamble and options you used last, and opens wit
 | Outlines | Every glyph as a path, one path named *Text* per label |
 
 With **Editable text**, a label such as `input layer` becomes point type in Latin Modern (the font LaTeX set it in;
-Splinx fetches it from the LaTeX engine and adds it to your fonts). A label such as `$f(x) = x^2$` becomes a live
+Splinx fetches it from the LaTeX engine and adds it to your fonts; a saved document with such labels opens in
+Latin Modern again later, on the canvas and in exports, without importing anything). A label such as `$f(x) = x^2$` becomes a live
 equation that shows LaTeX's own glyphs and keeps its source: double-click it to edit the LaTeX. Labels in
 `\foreach` loops come in with their values (`$x_1$`, `$x_2$`, …), and the cells and arrow labels of a tikz-cd
 diagram become equations too. Both kinds sit exactly where LaTeX put them.

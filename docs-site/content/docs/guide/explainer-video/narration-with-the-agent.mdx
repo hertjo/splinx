@@ -1,0 +1,260 @@
+---
+title: "Narration with the agent"
+description: "Ask the Splinx agent to write, voice and mix the narration of an animation, or to tighten one that runs long: what it does, the commands it uses, five real sessions with their numbers and mistakes, and how to check the result yourself."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The Splinx agent can write the narration of an animation for you: it reads what each segment shows, writes the
+lines, casts the voices, places each line on its beat, waits for the sounds, checks the result like an editor and
+sets the mix. It works through the same `narration.*` commands as the [Narration panel](/docs/guide/explainer-video/narration-panel),
+so everything it does shows in the panel and on the tracks, undoes step by step and can be changed by hand.
+
+This page describes how to ask, what the agent does, and five real sessions on two animations, including where it
+went wrong.
+
+<Clip name="guide/explainer-video-agent-narration" caption="The finished explainer on diffusion models, with sound: unmute it with the speaker button at its bottom right. The narration is the teacher–student dialogue the agent wrote in the second session below, “The same request, revised skill”, with the music, effects and mix it set, at −16 LUFS. One line, the student's “A practice of taking action step by step.”, is a recorded human reading from the public-domain LJ Speech dataset; every other line is the app's neural voice. The file carries chapters and soft subtitles." />
+
+## Ask for narration
+
+<Steps>
+<Step>
+Run the animation's script in the <Click><Ui kind="tab">Script</Ui></Click> panel (<Kbd>⌘↩</Kbd>). The agent fits
+the narration to the segments and scenes of the last run; without one it has nothing to time against.
+</Step>
+<Step>
+Open the agent with <Click><Ui kind="menu">Window</Ui><Ui icon="dt-assistant">Agent</Ui></Click> (<Kbd>⌘E</Kbd>), or
+use an agent connected over [MCP](/docs/automate/mcp).
+</Step>
+<Step>
+Say what you want, what to keep, and whether it should ask or decide. For example:
+
+> Narrate the diffusion-models animation that is open in Splinx as a teacher–student dialogue. Keep narration
+> line 5 exactly as it is: it is a recorded human take of the student. Decide everything yourself without asking me
+> questions. When you're done, tell me what you wrote and why.
+</Step>
+</Steps>
+
+Useful things to say:
+
+- **The form:** one narrator, or a dialogue between a teacher and a student; a length ("a 30-second narration").
+- **What stays:** lines you recorded, the script's own `sx.voiceover` lines, a phrase you want verbatim. The agent
+  keeps recorded takes and script lines unless asked.
+- **The job:** writing from nothing, or tightening a narration that "runs long" or "stands still too often".
+- **A report:** ask it to say what it wrote and why. Its report lists the lines, the fixes and what it left for you.
+
+## What the agent does
+
+The agent follows a narration skill shipped with Splinx: a short workflow and a reference on writing for the ear,
+dialogue, maths read aloud, timing and sound. The workflow:
+
+1. **Read the animation.** `narration.plan {wpm: 165}` lists the scenes and segments in seconds, the room in each
+   for words at that rate, what is pinned there and where the script already speaks. A contact sheet of frames
+   shows what each segment draws.
+2. **Plan beats:** a hook, one idea per beat, a turn, a recap, using at most about 90 % of each segment's room.
+3. **Cast.** `narration.voices`, then one narrator with `narration.narrator {voice, rate}`, or a teacher (for
+   example `am_onyx` at 175–182 words a minute) and a student (`af_sky` at about 160), never both at once.
+4. **Write the whole script in one call:** `narration.set {lines: [...]}`, each line pinned to the segment it
+   explains, or to its scene with an offset when a beat spans several short segments. Abbreviations the voice
+   misreads get a [pronunciation](/docs/guide/explainer-video/pronunciation) (`narration.lexicon.add`); the line's
+   text keeps the written form, because the captions show it.
+5. **Wait, then review.** It polls `narration.status` until no line is still being made, then runs
+   `narration.review` and fixes every issue: a line past its segment is tightened, or its segment extended with
+   `narration.fit {how: "extend"}`; overlaps are re-pinned. It repeats until the review is clean.
+6. **Sound.** The music bed 12–20 dB under the voice (`narration.track`), ducking on (`narration.mix`), a few effects
+   on scene changes (`narration.effect.add`), the mix at −16 LUFS (`narration.loudness`).
+7. **Report** the structure, the casting, each fix, what is left for you, and the numbers: length, held seconds,
+   loudness.
+
+Its rules: say what is on screen when it is on screen; one concrete idea per line, no bare labels; no symbol-by-symbol
+equations; rates between 140 and 190 words a minute; never a respelling in a line's text; when tightening, cut filler
+and keep whole sentences; never end the turn while lines are still being made.
+
+### The commands it uses
+
+| Command | What it gives the agent |
+| --- | --- |
+| `narration.plan` `{wpm?}` | scenes and segments in output seconds, each one's room in `words` at the rate, what is pinned there, whether the script speaks there (`scriptVoiceover`), the lines' lengths |
+| `narration.set` `{lines}` | the whole script in one undo step; a line given with its `id` keeps its takes, envelopes and anchors, lines left out are removed |
+| `narration.review` | `{ok, issues: [{kind, source, what, fix}], summary}`: lines not made or failed, `overflow`, `overlap`, `fast` and `slow` rates (outside 135–190 words a minute), lost pins and anchors, captions read too fast, long `silence`, music too loud or not ducked, the mix off its target, more than 30 % of the video held |
+| `narration.status` | each clip's place, length, words a minute, sound state; `making` counts lines still being made |
+| `narration.narrator`, `narration.edit`, `narration.pin`, `narration.fit`, `narration.hold` | voice and rate, single-line fixes, placement and holds |
+| `narration.lexicon.add` | how a word is said, without changing the captions |
+| `narration.track`, `narration.mix`, `narration.effect.add`, `narration.effect.edit`, `narration.loudness` | levels, ducking, effects and loudness |
+| `narration.caption.split`, `narration.caption.merge` | caption cues that read too fast |
+
+`list_commands` with the filter `narration` lists them all, and you can run any of them yourself from a script with
+`sx.session().execute(...)`.
+
+## Five sessions
+
+The sessions below ran in the app on two animations: a 55.7-second explainer of diffusion models (six scenes, 27
+segments, two `sx.voiceover` lines in the script and one recorded take of the student in the panel) and a
+27.3-second animation of radioactive half-life (four scenes, nothing spoken). The agent decided everything itself.
+
+### A teacher–student dialogue, first version of the skill
+
+The prompt was the one above, with the panel empty except for the recorded take. In 31 tool calls and about two
+minutes the agent read `narration.plan` and a contact sheet of 12 frames, cast `am_onyx` at 178 words a minute as
+the teacher and `af_sky` at 160 as the student, wrote eleven lines in one `narration.set`, and went round
+`narration.review` until no line ran past its segment or over another. The video kept its 55.7 s with no holds, at
+−16 LUFS.
+
+What went wrong:
+
+- **A respelling in the text.** It added a pronunciation for "DDPM" (good), but also wrote the line as "Collect
+  terms: that's D D P M." The captions would have shown "D D P M".
+- **Labels and filler.** "Collect terms: that's D D P M." names a step without saying what the picture shows, and
+  "Is it exact?" is a question with nothing in it.
+- **No sound step.** It left the music level and ducking as they were and said so: "I didn't check the music level
+  or ducking."
+
+Its report flagged one problem it chose not to fix: the script's own closing line reads at 193 words a minute.
+After this session the skill was revised: never a respelling in the text, one concrete idea per line, scene pins
+with offsets for beats over several short segments, and the sound step always done and reported.
+
+### The same request, revised skill
+
+The same prompt on the same animation, in 21 tool calls and 78 seconds. The lines say what happens on screen, and no
+respelling reaches the captions.
+
+| First version | Revised skill |
+| --- | --- |
+| "But how does data become noise?" / "We add a little random noise, again and again. The spiral smears into a plain Gaussian cloud." | "Watch the data dissolve: noise creeps in, little by little, until only static is left." |
+| "Can we undo that?" / "Yes. The mean shrinks as noise grows. But computers can't handle continuous time. So, what now?" *(filler question)* | "Can we run that backwards?" / "Yes. Solving it, the mean shrinks while the noise grows." |
+| (recorded take) / "Collect terms: that's D D P M." *(respelling in the text; a label, not a sentence)* / "Shrink the plane a little, then add fresh noise." | (recorded take) / "Right. We chop time into small steps. Each one shrinks the point a little, then adds fresh noise." |
+| "Is it exact?" *(filler question)* / "Nearly. Take more steps and the gap closes, until they agree." | "Does that match the exact solution?" / "Close. Add more steps and the two curves agree." |
+| "Now reverse time. We need the score." *(terse labels)* / … / "So the noise becomes data again." | "But how do we reverse it?" / … / "So generating is undoing the noise." |
+
+One row per scene: forward, solution, discrete, alpha bar, reverse. The "…" is the script's own line, "Follow the
+score backwards in time…", which both versions led into.
+
+<AudioCompare label="the first and the revised dialogue" variants={[
+  { src: "narr-agent-first", label: "First version", meta: "55.7 s · no holds", marks: [{ at: 30.1, label: "respelling" }] },
+  { src: "narr-agent-revised", label: "Revised skill", meta: "57.4 s · 1.7 s held", marks: [{ at: 30.1, label: "whole sentences" }] },
+]} caption="Both dialogues as the app mixes them: voices, music and effects at −16 LUFS. The title line (0:02) and the recorded take (0:27) are the same in both. In the first version, listen at 0:25 for “So, what now?” and at 0:37 for “Is it exact?”: questions with nothing in them, and at 0:43 for the terse “Now reverse time. We need the score.” At 0:30, “Collect terms: that's D D P M.” sounds right, since the voice spells the letters either way, but the spaced letters are in the line's text, so the captions show “D D P M”; and the line names a step without saying what the picture does. In the revised version the same moments are whole sentences: at 0:30 “Right. We chop time into small steps. Each one shrinks the point a little, then adds fresh noise.” It holds the picture 1.7 s for the recorded take, so from 0:37 on its lines come 1.7 s later than the first version's." />
+
+This time it set the music to −16 dB with ducking at −8 dB and confirmed −16.0 LUFS. The recorded take ran 1.7 s past its
+segment, so it extended that segment: the video became 57.4 s, 1.7 s of it held. Two flags were left on the script's
+own lines, for you to decide.
+
+Two things to note. Its first `narration.set` pinned lines to scenes by number (`{scene: 3}`); those pins didn't
+take and the review showed overlaps, which it fixed by pinning to the scenes' labels. And it reported that one line
+"was still being re-made at the last review, so its timing is an estimate". This version is the narration in the
+finished video.
+
+### Tightening a long narration
+
+The second prompt was for the hand-written dialogue, which ran 78.5 s, 22.8 s of it with the picture standing
+still (29 %):
+
+> Tighten the narration of the diffusion-models animation, it runs long: the video stands still too often waiting
+> for the voice. Keep line 5 (a recorded human take) as it is. Decide yourself without asking me questions, and tell
+> me what you changed.
+
+The agent found the cause, lines of 3–6 s pinned to segments of 1.4–1.6 s, removed the holds and shortened every
+line. The holds fell to 1.7 s, but the lines became fragments:
+
+| Before | After |
+| --- | --- |
+| So what does the forward process actually do to these points? | What does the noise do? |
+| Then take one Euler step over each interval. | One Euler step per interval. *(fragment)* |
+| Collect the terms, and to first order you get exactly the DDPM update. | That's the DDPM update. *(label, not a sentence)* |
+| Each step shrinks the plane, then adds a little noise. | Shrink, then add noise. *(fragment)* |
+| So to go back, all we need is the score? | So we need the score? |
+
+And it ended its turn with "Voices are still rendering. I'm waiting for them to finish before I fit the last
+overflows." At that moment the review listed nine lines running past their segments and two pairs speaking at
+once. It finished in two later turns.
+
+The skill was revised again: never end the turn while lines are being made; tightening cuts filler, not grammar
+("Shrink, then add noise." is a caption, not narration); aim for holds under about 10 % of the video, not zero, and
+keep every idea the picture needs.
+
+### Tightening again, revised skill
+
+The same prompt, starting from the fragments with the long holds put back. In 30 tool calls the agent:
+
+- pinned lines to their scenes with offsets instead of to single short segments, so a line can run over several
+  segments without stopping the picture, and removed all ten holds;
+- merged the three fragments of the "discrete" scene into one sentence: "Each interval is one Euler step, and
+  collecting terms gives the DDPM update: shrink, then add noise.";
+- moved the whoosh to 35.9 s and the chime to 40.9 s, because both sat at times of the old, longer timeline (one
+  mid-scene, one past the end);
+- waited for every line before reporting.
+
+| Hand-written | Revised skill |
+| --- | --- |
+| "So what does the forward process actually do to these points?" *(held 2.4 s)* / "Each point drifts towards the origin and gets a random kick, until only a Gaussian is left." | "What does the noise do?" / "Points drift toward the origin, get random kicks, until only a Gaussian is left." |
+| "Do we have to simulate every step to know where a point is at time t?" *(held 3.1 s)* / "No. The solution is Gaussian: the mean shrinks by alpha t, and the noise fills up the rest of the variance." *(held 2.4 s)* | "Must we simulate every step?" / "No. It's Gaussian: the mean shrinks, and noise fills the rest." |
+| (recorded take, held 1.7 s) / "Then take one Euler step over each interval." *(held 1.7 s)* / "Collect the terms, and to first order you get exactly the DDPM update." *(held 3.2 s)* / "Each step shrinks the plane, then adds a little noise." *(held 1.6 s)* | (recorded take) / "Each interval is one Euler step, and collecting terms gives the DDPM update: shrink, then add noise." |
+| "And does ᾱ, the product of those steps, match the continuous alpha?" *(held 3.0 s)* / "They converge as the steps get finer. With a hundred steps, you can hardly tell them apart." *(held 2.7 s)* | "Does ᾱ match the continuous alpha?" / "They converge: with a hundred steps, nearly identical." |
+| "So to go back, all we need is the score?" *(held 1.1 s)* | "So we need the score?" |
+
+"Held" is how long the picture stood still on that line's segment, waiting for the voice: 22.8 s in all.
+
+The video went from 78.5 s to 55.7 s, with no holds, no overflow and no overlap, at −16 LUFS. It reported what it
+left: the Euler step is on screen about 1.6 s before the merged sentence reaches it (the recorded take fills that
+time), and two short lines still read as slow at about 130 words a minute because "ᾱ" is spoken as "alpha bar".
+
+| | Hand-written | First tightening | Revised skill |
+| --- | --- | --- | --- |
+| Length | 78.5 s | 57.4 s | 55.7 s |
+| Held | 22.8 s | 1.7 s | 0 s |
+| Overflows, overlaps at the end of the turn | none | 9, 2 | 0, 0 |
+| Lines | 11 | 11 | 9 |
+
+<AudioCompare label="three versions of the tightened dialogue" variants={[
+  { src: "narr-tighten-before", label: "Hand-written", meta: "78.5 s · 22.8 s held", marks: [{ from: 34.6, to: 49.8, label: "discrete: 4 lines" }] },
+  { src: "narr-tighten-fragments", label: "First tightening", meta: "57.4 s · 1.7 s held", marks: [{ from: 30.0, to: 35.9, label: "fragments" }] },
+  { src: "narr-tighten-revised", label: "Revised skill", meta: "55.7 s · no holds", marks: [{ from: 30.1, to: 36.0, label: "one sentence" }] },
+]} caption="The three versions as the app mixes them, at −16 LUFS; the first tightening is mixed after all its lines were made. Listen to the discrete scene in each. Hand-written, it runs from 0:35 to 0:50: the recorded take, then “Then take one Euler step over each interval.” (0:38), “Collect the terms, and to first order you get exactly the DDPM update.” (0:42) and “Each step shrinks the plane, then adds a little noise.” (0:47), each one stopping the picture. The first tightening says the same in three clipped pieces at 0:30, 0:33 and 0:35: “One Euler step per interval.”, “That's the DDPM update.”, “Shrink, then add noise.”; it sounds like captions read aloud. The revised skill says it in one sentence from 0:30 to 0:36: “Each interval is one Euler step, and collecting terms gives the DDPM update: shrink, then add noise.” The script's closing line, “Follow the score backwards in time…”, starts at 1:10 in the hand-written version and at 0:47 in the revised one." />
+
+### A 30-second narration from nothing
+
+> Write and voice a 30-second narration for this half-life animation (the one open in Splinx now). Decide
+> everything yourself without asking me questions, and tell me what you did.
+
+The animation is 27.3 s, and the agent kept that rather than stretch it. It wrote four lines for one narrator,
+`am_onyx` at 165 words a minute:
+
+1. "How long does a single radioactive atom really last?"
+2. "Here are four hundred atoms. Any one could decay at any moment, and nobody can say which."
+3. "Count the survivors and you get this curve. Each second, the same share disappears."
+4. "The time for half to go is the half-life. Wait again, and half of the rest disappears. Every time."
+
+It re-split the captions of two lines at their sentence breaks because they read too fast, added a soft impact on
+the title at 0.9 s, a whoosh at 11.0 s and a chime at 24.6 s at −9 to −10 dB, and finished with a clean review at
+−16 LUFS. It added no music, because there was no music file and it "didn't want to make one up".
+
+Read it with care in two places:
+
+- **Gaming the metric.** The review flagged line 1 as slow (132 words a minute; a short line over a long title).
+  The agent added "single" and "really" to it. That clears the flag, but the honest fixes were a higher rate or a
+  pause before the next line; the extra words add nothing.
+- **Pins that didn't take.** It pinned the lines to scenes by number, which `narration.set` ignores, so the lines
+  flow one after the other. Line 4 starts at 16.8 s, 1.5 s before the half-life scene, so "the half-life" is said
+  before its markers appear. Pin by label (`{scene: "half-life"}`) or drag the line on the track.
+
+## Review the agent's work
+
+The agent checks with measurements; it does not listen. Before you export:
+
+- **Listen** to the whole video once with the tracks open, and to the densest line on its own (▶ on its card).
+  Words that land before or after what they describe are the most common fault.
+- **Read the lines in the panel.** Look for fragments, labels, filler questions and respellings in the text; the
+  captions show the text as written.
+- **Run `narration.review`** (or ask the agent to). `ok: true` means no overflow, overlap, failed line or off-target
+  mix; read the `slow`, `fast` and `silence` notes yourself, since a short line or a pause can be right.
+- **Check the pins.** A line's card shows what it is pinned to; *not pinned* lines move with the line before them.
+- **Check the sound step.** The music level, ducking and effects should be in the report. If they are missing, ask.
+- **Edit by hand.** Change a line's text or rate in the panel, or the script's own lines on their cards
+  (see [Two-way sync with the script](/docs/guide/explainer-video/narration-panel#two-way-sync-with-the-script)).
+  Every edit the agent made is a separate undo step.
+
+## See also
+
+- [Narration panel and tracks](/docs/guide/explainer-video/narration-panel): the commands and how lines are placed
+- [Pronunciation](/docs/guide/explainer-video/pronunciation), [Captions](/docs/guide/explainer-video/captions),
+  [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing)
+- [The Agent panel](/docs/agent) and [Good requests](/docs/agent/prompts)

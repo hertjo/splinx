@@ -104,10 +104,16 @@
  "bg-agent-wiring": {
   "media": "shot"
  },
+ "bg-align-reference": {
+  "media": "shot"
+ },
  "bg-arc-length": {
   "media": "shot"
  },
  "bg-argument-phase": {
+  "media": "shot"
+ },
+ "bg-audio-clock": {
   "media": "shot"
  },
  "bg-batch-outcomes": {
@@ -167,7 +173,16 @@
  "bg-brush-nib": {
   "media": "shot"
  },
+ "bg-caption-breaks": {
+  "media": "shot"
+ },
+ "bg-caption-cps": {
+  "media": "shot"
+ },
  "bg-caption-cues": {
+  "media": "shot"
+ },
+ "bg-caption-modes": {
   "media": "shot"
  },
  "bg-check-covered": {
@@ -204,6 +219,9 @@
   "media": "shot"
  },
  "bg-distribute-modes": {
+  "media": "shot"
+ },
+ "bg-ducking-gain": {
   "media": "shot"
  },
  "bg-easing-curves": {
@@ -308,6 +326,9 @@
  "bg-inset-map": {
   "media": "shot"
  },
+ "bg-k-weighting": {
+  "media": "shot"
+ },
  "bg-kde-bandwidth": {
   "media": "shot"
  },
@@ -344,6 +365,12 @@
  "bg-look-contrast": {
   "media": "shot"
  },
+ "bg-loudness-gating": {
+  "media": "shot"
+ },
+ "bg-lufs-vs-peak": {
+  "media": "shot"
+ },
  "bg-mask-clip": {
   "media": "shot"
  },
@@ -375,6 +402,9 @@
   "media": "shot"
  },
  "bg-motion-blur": {
+  "media": "shot"
+ },
+ "bg-music-loop": {
   "media": "shot"
  },
  "bg-navigator-zoom": {
@@ -485,6 +515,12 @@
  "bg-resonance-q": {
   "media": "shot"
  },
+ "bg-respell-words": {
+  "media": "shot"
+ },
+ "bg-ripple-holds": {
+  "media": "shot"
+ },
  "bg-rt-bvh": {
   "media": "shot"
  },
@@ -572,6 +608,12 @@
  "bg-symbol-spray": {
   "media": "shot"
  },
+ "bg-take-denoise": {
+  "media": "shot"
+ },
+ "bg-take-trim": {
+  "media": "shot"
+ },
  "bg-tanh-compress": {
   "media": "shot"
  },
@@ -629,7 +671,13 @@
  "bg-voiceover-clock": {
   "media": "shot"
  },
+ "bg-voiceover-writeback": {
+  "media": "shot"
+ },
  "bg-wand-tolerance": {
+  "media": "shot"
+ },
+ "bg-waveform-peaks": {
   "media": "shot"
  },
  "bg-worker-frames": {
@@ -733,6 +781,15 @@
  },
  "get-started-install": {
   "media": "shot"
+ },
+ "guide-grid-styles": {
+  "media": "shot"
+ },
+ "guide-smart-guides-tolerance": {
+  "media": "shot"
+ },
+ "hero-svd": {
+  "media": "clip"
  },
  "images-image-trace": {
   "media": "shot"
@@ -860,6 +917,12 @@
  "science-figures-plots-regression": {
   "media": "shot"
  },
+ "text-citations-and-bibliography": {
+  "media": "shot"
+ },
+ "text-citations-and-bibliography-slide": {
+  "media": "shot"
+ },
  "text-equations": {
   "media": "shot"
  },
@@ -869,10 +932,16 @@
  "text-styles": {
   "media": "shot"
  },
+ "text-styles-lists": {
+  "media": "shot"
+ },
  "text-tables-and-matrices": {
   "media": "shot"
  },
  "text-text-flow": {
+  "media": "shot"
+ },
+ "text-text-flow-footnotes": {
   "media": "shot"
  },
  "text-type": {

@@ -26,7 +26,7 @@ they travel with the file; this page says which.
 | General | positions, sizes, artboards, rulers |
 | Stroke | stroke weights |
 | Type | type sizes and leading |
-| Numbers Without Units Are Points | a number typed without a unit is read as points |
+| Numbers Without Units Are Points | in a field shown in picas, a number typed without a unit is read as points (`2p` is still 2 picas) |
 
 Points, picas, inches, millimetres, centimetres and pixels are available. For journal figures, millimetres for
 General and points for Stroke and Type match how journals state their limits (an 85 mm column, 7 pt type,
@@ -34,6 +34,27 @@ General and points for Stroke and Type match how journals state their limits (an
 document has units of its own as well (the Inspector's **Units** with nothing selected, or
 <Click><Ui kind="menu">File</Ui><Ui>Document Setup…</Ui></Click>); changing the General preference sets them for
 the active document too.
+
+## Drawing and selecting
+
+<Click><Ui kind="option">General</Ui></Click> and <Click><Ui kind="option">Selection & Anchor Display</Ui></Click>
+tune how the tools feel. The ones you are most likely to change:
+
+- **Corner Radius**: the radius the Rounded Rectangle tool draws with (and its click dialog starts at).
+- **Keyboard Increment**: how far an arrow key moves the selection.
+- **Tolerance** (Selection): how many screen pixels from a path a click may land and still select it. Raise it on a
+  high-resolution screen or with a pen tablet.
+- **Object Selection by Path Only**: clicks on a fill no longer select; useful when filled shapes overlap.
+- **Command Click to Select Objects Behind**: <Kbd>⌘</Kbd>-click where the selection is picks the object under it.
+- **Size** and **Handles**: how big anchors and handles are drawn, and whether handles are dots, rings or large dots.
+- **Zoom with Mouse Wheel** and **Zoom to Selection**: the wheel zooms instead of scrolling; Zoom In and Out centre
+  on the selection.
+- **Show Tool Tips**, **Use Precise Cursors** (cross-hairs for the drawing tools) and **Show The Home Screen When No
+  Documents Are Open**.
+
+Guides & Grid and Smart Guides are described with [the grid and smart guides](/docs/guide/arranging/artboards#grid-and-snapping),
+and the Type category with [type](/docs/guide/text/type#keyboard-shortcuts-for-type). Every preference, with what
+it does, is in the [Preferences reference](/docs/reference/preferences).
 
 ## Label size
 
@@ -58,20 +79,24 @@ more slowly than the page. With a text object or an equation selected, the conte
   <Click><Ui kind="menu">Splinx</Ui><Ui>Theme</Ui></Click>.
 - **Canvas Color**: Match User Interface Brightness, or White, which keeps the pasteboard white in the dark theme.
 - **Scale** under UI Scaling: the size of the whole interface, from 0.75 to 2; useful on a projector or a large
-  screen. **Scale Cursor Proportional to UI** scales the pointer too.
-- **Open Documents As Tabs**, **Large Tabs** and **Auto-Collapse Iconic Panels**.
+  screen. **Scale Cursor Proportional to UI** makes the tool cursors grow with it; off, they keep their size.
+- **Large Tabs**: taller document tabs. **Auto-Collapse Iconic Panels**: a panel opened from its icon closes again
+  when you click on the canvas.
 - **Language**: Auto follows the system; the interface is in English for now.
 
 ## Performance
 
-<Click><Ui kind="option">Performance</Ui></Click>: **GPU Performance** and the **Graphics Processor** to use
-(integrated, to save power, or discrete), **Animated Zoom**, the number of **History States** kept for undo, and
-**Render Threads** (−1 chooses automatically). **Real-time Drawing and Editing** redraws while you drag.
+<Click><Ui kind="option">Performance</Ui></Click>: **GPU Performance** lets the graphics processor ray trace 3D
+solids on the canvas (off, the processor does), and **Graphics Processor** picks which one to use (integrated, to
+save power, or discrete; applies after a restart). **History States** is how many steps Undo can go back, and
+**Render Threads** how many threads draw the canvas (−1 chooses automatically). **Real-time Drawing and Editing**
+redraws the art while you drag; turn it off for a heavy document, and the art is drawn again when the drag ends
+(the selection's outlines show the edit meanwhile).
 
 ## Python and storage
 
 <Click><Ui kind="option">Performance & Storage</Ui></Click> sets the **Python Interpreter** the Script panel runs
-(Auto finds one) and an extra **Python Package Folder**, the scratch disks, and an additional plug-ins folder.
+(Auto finds one), an extra **Python Package Folder**, and an additional plug-ins folder.
 <Click><Ui kind="option">Storage</Ui></Click> shows how much space the caches, the Python environment and the
 agent workspace take on disk, measured in the background, with a button to clear each. Clearing the Python environment, the agent workspace or the agent log asks first: without the environment,
 scripts need numpy and Pillow set up again, and the workspace's instructions are written again at the next agent
@@ -81,7 +106,9 @@ section under <Click><Ui kind="option">File Handling</Ui></Click> (see [Data rec
 <PyExample file="workspace-preferences" title="Millimetres for a journal column, from a script" alt="Three coloured rectangles in a strip 85 mm wide" />
 
 `prefs.list` returns every preference with its category, label, kind and value; `prefs.set` takes one key or
-several, and `prefs.reset` a category or everything. Lengths given to drawing commands are always points.
+several, and `prefs.reset` a category or everything. Lengths given to drawing commands are always points. A few
+settings that belong to features Splinx doesn't have yet (rich black, scratch disks, East Asian type options …)
+are left out of the dialog and of `prefs.list` until those features exist.
 
 ## See also
 

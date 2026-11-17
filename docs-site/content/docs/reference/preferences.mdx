@@ -37,7 +37,7 @@ s.ex("prefs.reset", category="General")
 
 A headless engine starts from the defaults and keeps nothing; in the app, `prefs.set` changes the app's own preferences.
 
-Some preferences (75 of 120) are kept and can be set, but the app does not act on them yet; their entries say so.
+Only settings the app acts on are listed. A few kept for features Splinx doesn't have yet (rich black, scratch disks, East Asian type options …) are left out of the dialog and of `prefs.list` until those features exist.
 
 ## General
 
@@ -45,7 +45,7 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 |---|---|---|
 | **Keyboard Increment**<br />`keyboardIncrement` | 1 pt | How far an arrow key moves the selection (⇧ moves ten times as far). Range: 0.001 to 1296 pt. |
 | **Constrain Angle**<br />`constrainAngle` | 0° | The angle of the drawing axes: ⇧ constrains drawing, moving and guides to it and its multiples of 45°. Range: -360 to 360 °. |
-| **Corner Radius**<br />`cornerRadius` | 12 pt | The corner radius a new rounded rectangle starts with. Range: 0 to 1296 pt. *Not yet in effect.* |
+| **Corner Radius**<br />`cornerRadius` | 12 pt | The corner radius the Rounded Rectangle tool draws with, and the radius its click dialog starts at; changing it updates the tool at once. Range: 0 to 1296 pt. |
 | **Paste Offset**<br />`pasteOffset` | 10 pt | How far Paste and Duplicate move the copy from the original. Range: 0 to 1296 pt. |
 
 ### Options
@@ -53,18 +53,17 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 | Preference | Default | What it does |
 |---|---|---|
 | **Disable Auto Add/Delete**<br />`disableAutoAddDelete` | off | The Pen tool no longer adds an anchor when it clicks a selected path, or deletes one when it clicks an anchor. |
-| **Use Precise Cursors**<br />`usePreciseCursors` | off | Tools show a cross-hair instead of their icon cursor. *Not yet in effect.* |
-| **Show Tool Tips**<br />`showToolTips` | on | Show a tooltip when the pointer rests on a control. *Not yet in effect.* |
-| **Anti-aliased Artwork**<br />`antiAliasedArtwork` | on | Smooth the edges of art on screen. *Not yet in effect.* |
-| **Select Same Tint %**<br />`selectSameTintPercent` | off | Select › Same › Fill Color matches a spot colour's tint too, not only the colour. *Not yet in effect.* |
-| **Show The Home Screen When No Documents Are Open**<br />`showHomeScreen` | on | Show the home screen when no document is open. *Not yet in effect.* |
+| **Use Precise Cursors**<br />`usePreciseCursors` | off | The drawing and painting tools (the Pen family, Eyedropper, Width, Blend, Slice) show a cross-hair instead of their icon cursor. |
+| **Show Tool Tips**<br />`showToolTips` | on | Show a tooltip when the pointer rests on a control; off, no tooltip shows anywhere. |
+| **Anti-aliased Artwork**<br />`antiAliasedArtwork` | on | Smooth the edges of art on the canvas; off, the canvas draws hard edges (exports keep their own setting). |
+| **Select Same Tint %**<br />`selectSameTintPercent` | off | Select › Same › Fill Color, Stroke Color and Fill & Stroke match the tint of a global or spot colour too; off, any tint of the same swatch matches. |
+| **Show The Home Screen When No Documents Are Open**<br />`showHomeScreen` | on | With no document open, show the Home screen; off, the workspace (tools and panels) over an empty canvas. The Home button still opens Home. |
 | **Use Preview Bounds**<br />`usePreviewBounds` | off | Sizes, alignment and transforms use the visible bounds (with stroke width and effects) instead of the geometric ones. |
-| **Display Print Size at 100% Zoom**<br />`displayPrintSize` | off | 100% zoom shows the art at its printed size on this screen. *Not yet in effect.* |
-| **Double Click To Isolate**<br />`doubleClickToIsolate` | on | Double-clicking a group enters isolation mode. *Not yet in effect.* |
-| **Transform Pattern Tiles**<br />`transformPatternTiles` | off | Transforms move, scale and rotate pattern fills with the objects. *Not yet in effect.* |
+| **Double Click To Isolate**<br />`doubleClickToIsolate` | on | Double-clicking a group or repeat with the Selection tool enters isolation mode. |
+| **Transform Pattern Tiles**<br />`transformPatternTiles` | off | Moving, scaling, rotating, reflecting and shearing objects (and Transform Each) take their pattern fills along; off, the tiles stay where they are on the page. A transform command's `patterns` parameter overrides it. |
 | **Scale Corners**<br />`scaleCorners` | off | Scaling a shape scales its corner radii too. |
 | **Scale Strokes & Effects**<br />`scaleStrokes` | off | Scaling an object scales its stroke widths and effects too. |
-| **Zoom with Mouse Wheel**<br />`zoomWithMouseWheel` | off | The mouse wheel zooms instead of scrolling. *Not yet in effect.* |
+| **Zoom with Mouse Wheel**<br />`zoomWithMouseWheel` | off | The mouse wheel zooms around the pointer instead of scrolling; ⌘-wheel then scrolls. |
 | **Use Japanese Crop Marks**<br />`japaneseCropMarks` | off | Object › Create Trim Marks and Effect › Crop Marks draw Japanese-style crop marks. |
 
 ### Appearance Panel
@@ -85,58 +84,47 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Tolerance**<br />`selectionTolerance` | 3 px | How close to a path a click must land to select it, in screen pixels. Range: 1 to 8 px. *Not yet in effect.* |
-| **Object Selection by Path Only**<br />`objectSelectionByPathOnly` | off | Objects are selected by clicking their path only, not their fill. *Not yet in effect.* |
-| **Snap to Point**<br />`snapToPointTolerance` | 2 px | How close the pointer must come to an anchor to snap to it, in screen pixels. Range: 1 to 8 px. *Not yet in effect.* |
-| **Command Click to Select Objects Behind**<br />`ctrlClickSelectsBehind` | on | ⌘-click selects the object behind the one already selected. *Not yet in effect.* |
-| **Zoom to Selection**<br />`zoomToSelection` | on | Zooming with a selection zooms around the selection. *Not yet in effect.* |
-| **Move Locked and Hidden Artwork with Artboard**<br />`moveLockedWithArtboard` | off | Moving an artboard also moves the locked and hidden art on it. *Not yet in effect.* |
+| **Tolerance**<br />`selectionTolerance` | 3 px | How near (in screen pixels) a click must land on a path to select it, in the selection tools, hover highlighting and the context menu; anchors are picked a pixel further out. Range: 1 to 8 px. |
+| **Object Selection by Path Only**<br />`objectSelectionByPathOnly` | off | Objects are selected by clicking their path only, not their fill. |
+| **Snap to Point**<br />`snapToPointTolerance` | 2 px | How near (in screen pixels) View › Snap to Point pulls a picked point (a transform tool's reference point) onto an anchor. Range: 1 to 8 px. |
+| **Command Click to Select Objects Behind**<br />`ctrlClickSelectsBehind` | on | ⌘-click where the selection is selects the object behind it. |
+| **Zoom to Selection**<br />`zoomToSelection` | on | Zoom In and Zoom Out centre on the selection. |
+| **Move Locked and Hidden Artwork with Artboard**<br />`moveLockedWithArtboard` | off | Moving an artboard with its art also moves the locked art on it (hidden art always moves). |
 
 ### Anchor Points, Handle, and Bounding Box Display
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Size**<br />`anchorSize` | 3 | The size of anchor points and handles on screen (1–7). Range: 1 to 7. *Not yet in effect.* |
-| **Handles**<br />`handleStyle` | `solid` | How direction handles are drawn: solid, hollow or large. Values: `solid` · `hollow` · `large`. *Not yet in effect.* |
-| **Highlight anchors on mouse over**<br />`highlightAnchorsOnHover` | on | Enlarge an anchor under the pointer. *Not yet in effect.* |
-| **Show handles when multiple anchors are selected**<br />`showHandlesMultipleAnchors` | on | Show the handles of every selected anchor, not only of one. *Not yet in effect.* |
-| **Hide Corner Widget for angles greater than**<br />`hideCornerWidgetAbove` | 177° | Corners more open than this angle show no corner widget. Range: 0 to 180 °. *Not yet in effect.* |
+| **Size**<br />`anchorSize` | 3 | The size of anchor points and handles on screen (1–7; 3 is the standard size). Range: 1 to 7. |
+| **Handles**<br />`handleStyle` | `solid` | How direction handles are drawn: solid dots, hollow rings or large dots. Values: `solid` · `hollow` · `large`. |
+| **Highlight anchors on mouse over**<br />`highlightAnchorsOnHover` | on | With the Direct Selection tools, the anchor under the pointer is drawn larger. |
+| **Show handles when multiple anchors are selected**<br />`showHandlesMultipleAnchors` | on | Show the handles of every selected anchor; off, handles show only while one anchor is selected. |
+| **Hide Corner Widget for angles greater than**<br />`hideCornerWidgetAbove` | 177° | Corners more open than this angle (a sheared rectangle's obtuse corners) show no Live Corners widget. Range: 0 to 180 °. |
 
 ### Enable Rubber Band for
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Pen Tool**<br />`penRubberBand` | on | The Pen tool previews the next segment as the pointer moves. *Not yet in effect.* |
-| **Curvature Tool**<br />`curvatureRubberBand` | on | The Curvature tool previews the next segment as the pointer moves. *Not yet in effect.* |
+| **Pen Tool**<br />`penRubberBand` | on | The Pen tool previews the next segment as the pointer moves. |
+| **Curvature Tool**<br />`curvatureRubberBand` | on | The Curvature tool previews the next segment as the pointer moves. |
 
 ## Type
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Size/Leading**<br />`typeSizeIncrement` | 2 pt | How much the size and leading shortcuts change type at a time. Range: 0.001 to 1296 pt. *Not yet in effect.* |
-| **Tracking**<br />`trackingIncrement` | 20 /1000 em | How much the tracking and kerning shortcuts change spacing at a time, in thousandths of an em. Range: 1 to 1000 /1000 em. *Not yet in effect.* |
-| **Baseline Shift**<br />`baselineShiftIncrement` | 2 pt | How much the baseline shift shortcuts move type at a time. Range: 0.001 to 1296 pt. *Not yet in effect.* |
-
-### Language Options
-
-| Preference | Default | What it does |
-|---|---|---|
-| **Show East Asian Options**<br />`showEastAsianOptions` | off | Show the East Asian type options in the type panels. *Not yet in effect.* |
-| **Show Indic Options**<br />`showIndicOptions` | off | Show the Indic type options in the type panels. *Not yet in effect.* |
+| **Size/Leading**<br />`typeSizeIncrement` | 2 pt | How much ⌘⇧. and ⌘⇧, change the type size, and ⌥↑ / ⌥↓ the leading, at a time (`text.nudgeStyle`). Range: 0.001 to 1296 pt. |
+| **Tracking**<br />`trackingIncrement` | 20 /1000 em | How much ⌥← / ⌥→ change the tracking of selected text at a time, in thousandths of an em. Range: 1 to 1000 /1000 em. |
+| **Baseline Shift**<br />`baselineShiftIncrement` | 2 pt | How much ⌥⇧↑ / ⌥⇧↓ move selected text's baseline at a time. Range: 0.001 to 1296 pt. |
 
 ### Options
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Type Object Selection by Path Only**<br />`typeSelectionByPathOnly` | off | Type on a path or in an area is selected by clicking its path only. *Not yet in effect.* |
-| **Show Font Names in English**<br />`fontNamesInEnglish` | on | Show font names in English rather than in their own script. *Not yet in effect.* |
-| **Auto Size New Area Type**<br />`autoSizeAreaType` | off | New area type grows and shrinks with its text. *Not yet in effect.* |
+| **Type Object Selection by Path Only**<br />`typeSelectionByPathOnly` | off | Type is selected by clicking near its baseline (point type), frame (area type) or path (type on a path), not anywhere in its box. |
 | **Enable in-menu font previews**<br />`fontPreview` | on | Font menus show each name in its own typeface. |
 | **Font Preview Size**<br />`fontPreviewSize` | `medium` | The size of the font previews in font menus. Values: `small` · `medium` · `large`. |
-| **Number of Recent Fonts**<br />`recentFontsCount` | 10 | How many recently used fonts the font menus list. Range: 1 to 15. *Not yet in effect.* |
-| **Enable Missing Glyph Protection**<br />`missingGlyphProtection` | on | Keep characters a font lacks from being typed in that font. *Not yet in effect.* |
-| **Highlight Alternate Glyphs**<br />`highlightAlternateGlyphs` | on | Mark characters that have alternate glyphs. *Not yet in effect.* |
-| **Fill New Type Objects With Placeholder Text**<br />`placeholderText` | on | New type objects start filled with placeholder text. *Not yet in effect.* |
+| **Number of Recent Fonts**<br />`recentFontsCount` | 10 | How many recently used fonts Type › Recent Fonts lists (up to 15). Range: 1 to 15. |
+| **Fill New Type Objects With Placeholder Text**<br />`placeholderText` | off | New type made with the Type tools starts filled with placeholder text, selected, so typing replaces it. |
 
 ### Graphic Styles
 
@@ -151,9 +139,7 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 | **General**<br />`unitsGeneral` | `points` | The unit of lengths in fields and rulers; also sets the active document's units. Values: `points` · `picas` · `inches` · `millimeters` · `centimeters` · `pixels` · `feetInches` · `meters` · `yards` · `feet`. |
 | **Stroke**<br />`unitsStroke` | `points` | The unit of stroke widths. Values: `points` · `picas` · `inches` · `millimeters` · `centimeters` · `pixels` · `feetInches` · `meters` · `yards` · `feet`. |
 | **Type**<br />`unitsType` | `points` | The unit of type sizes, leading and baseline shift. Values: `points` · `picas` · `inches` · `millimeters` · `centimeters` · `pixels` · `feetInches` · `meters` · `yards` · `feet`. |
-| **East Asian Type**<br />`unitsAsianType` | `points` | The unit of East Asian type sizes. Values: `points` · `picas` · `inches` · `millimeters` · `centimeters` · `pixels` · `feetInches` · `meters` · `yards` · `feet`. *Not yet in effect.* |
-| **Numbers Without Units Are Points**<br />`numbersWithoutUnitsArePoints` | on | A number typed without a unit in a picas field is read as points. *Not yet in effect.* |
-| **Identify Objects By**<br />`identifyObjectsBy` | `objectName` | How objects are named in exported markup: by their object name or by an XML id. Values: `objectName` · `xmlId`. *Not yet in effect.* |
+| **Numbers Without Units Are Points**<br />`numbersWithoutUnitsArePoints` | on | In a field shown in picas, a number typed without a unit is read as points (`2p` or `2 pc` is still picas). |
 
 ## Guides & Grid
 
@@ -161,19 +147,19 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Color**<br />`guideColor` | `#4affff` | The colour of ruler guides. *Not yet in effect.* |
-| **Style**<br />`guideStyle` | `lines` | Ruler guides as lines or dots. Values: `lines` · `dots`. *Not yet in effect.* |
+| **Color**<br />`guideColor` | `#4affff` | The colour of ruler guides. |
+| **Style**<br />`guideStyle` | `lines` | Ruler guides as lines or dots. Values: `lines` · `dots`. |
 
 ### Grid
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Color**<br />`gridColor` | `#c8c8c8` | The colour of the document grid. *Not yet in effect.* |
-| **Style**<br />`gridStyle` | `lines` | The grid as lines or dots. Values: `lines` · `dots`. *Not yet in effect.* |
-| **Gridline every**<br />`gridlineEvery` | 72 pt | The distance between major grid lines. Range: 1 to 16383 pt. *Not yet in effect.* |
-| **Subdivisions**<br />`gridSubdivisions` | 8 | How many parts each grid square is divided into. Range: 1 to 1000. *Not yet in effect.* |
-| **Grids In Back**<br />`gridsInBack` | on | Draw the grid behind the art instead of over it. *Not yet in effect.* |
-| **Show Pixel Grid (Above 600% Zoom)**<br />`showPixelGrid` | on | Show the pixel grid when zoomed in beyond 600%. *Not yet in effect.* |
+| **Color**<br />`gridColor` | `#c8c8c8` | The colour of the document grid (its subdivisions are drawn fainter). |
+| **Style**<br />`gridStyle` | `lines` | The grid as lines, or as dots where its lines cross. Values: `lines` · `dots`. |
+| **Gridline every**<br />`gridlineEvery` | 72 pt | The distance between major grid lines, for the grid and Snap to Grid in every document. Range: 1 to 16383 pt. |
+| **Subdivisions**<br />`gridSubdivisions` | 8 | How many parts each grid square is divided into; Snap to Grid snaps to the subdivisions. Range: 1 to 1000. |
+| **Grids In Back**<br />`gridsInBack` | on | Draw the grid behind the art instead of over it. |
+| **Show Pixel Grid (Above 600% Zoom)**<br />`showPixelGrid` | on | In Pixel Preview zoomed in beyond 600%, show a hairline between whole pixels. |
 
 ### Pattern Editing
 
@@ -187,19 +173,16 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Color**<br />`smartGuideColor` | `#ff4af0` | The colour of smart guides. *Not yet in effect.* |
-| **Alignment Guides**<br />`alignmentGuides` | on | Show guides where an object lines up with the edges and centres of others. *Not yet in effect.* |
-| **Object Highlighting**<br />`objectHighlighting` | on | Outline the object under the pointer. *Not yet in effect.* |
-| **Transform Tools**<br />`transformToolsGuides` | on | Show smart guides while rotating, scaling and shearing. *Not yet in effect.* |
-| **Construction Guides**<br />`constructionGuides` | on | Show angle guides from anchors while drawing. *Not yet in effect.* |
-| **Angles**<br />`constructionAngles` | `90° & 45° Angles` | The angles construction guides are drawn at. Values: `90° & 45° Angles` · `30° Angles` · `45° Angles` · `60° Angles` · `90° Angles` · `90° & 45° & 30° Angles`. *Not yet in effect.* |
-| **Anchor/Path Labels**<br />`anchorPathLabels` | on | Label anchors and paths under the pointer. *Not yet in effect.* |
-| **Measurement Labels**<br />`measurementLabels` | on | Show sizes and distances while drawing and moving. *Not yet in effect.* |
-| **Spacing Guides**<br />`spacingGuides` | on | Show guides where an object is spaced equally between others. *Not yet in effect.* |
+| **Color**<br />`smartGuideColor` | `#ff4af0` | The colour of smart guides and their labels. |
+| **Alignment Guides**<br />`alignmentGuides` | on | Snap into line with the edges and centres of other objects and artboards, and show the guide; off, only anchors and centres snap. |
+| **Object Highlighting**<br />`objectHighlighting` | on | Outline the object under the pointer (with Smart Guides on). |
+| **Transform Tools**<br />`transformToolsGuides` | on | Snap the edges of a bounding-box or Free Transform resize to smart guides. |
+| **Anchor/Path Labels**<br />`anchorPathLabels` | on | Label what a smart guide snaps to (anchor, path, center, artboard, align). |
+| **Measurement Labels**<br />`measurementLabels` | on | Show sizes and distances (W/H, dX/dY, radius) next to the pointer while drawing and moving. |
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Snapping Tolerance**<br />`snappingTolerance` | 4 pt | How close an object must come to a smart guide to snap to it. Range: 0 to 40 pt. *Not yet in effect.* |
+| **Snapping Tolerance**<br />`snappingTolerance` | 4 pt | How near (in screen points) an object must come to a smart guide to snap to it, in every tool. Range: 0 to 40 pt. |
 
 ## Slices
 
@@ -212,8 +195,7 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Default Language**<br />`hyphenationLanguage` | `English: USA` | The language whose rules hyphenate text by default. Values: `English: USA` · `English: UK` · `French` · `German` · `Spanish` · `Italian` · `Dutch` · `Portuguese`. *Not yet in effect.* |
-| **Exceptions (comma separated)**<br />`hyphenationExceptions` | (empty) | Words never hyphenated, separated by commas. *Not yet in effect.* |
+| **Exceptions (comma separated)**<br />`hyphenationExceptions` | (empty) | Words never hyphenated, separated by commas; a word written with hyphens (`kan-ga-roo`) breaks only there. |
 
 ## Performance & Storage
 
@@ -222,13 +204,6 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 | Preference | Default | What it does |
 |---|---|---|
 | **Additional Plug-ins Folder**<br />`pluginsFolder` | (empty) | A folder of additional plug-ins loaded at start. |
-
-### Scratch Disks
-
-| Preference | Default | What it does |
-|---|---|---|
-| **Primary**<br />`scratchPrimary` | `Startup` | The first disk used for temporary data. *Not yet in effect.* |
-| **Secondary**<br />`scratchSecondary` | `None` | The second disk used for temporary data. *Not yet in effect.* |
 
 ### Script Panel
 
@@ -243,16 +218,15 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 |---|---|---|
 | **Theme**<br />`uiBrightness` | `system` | The interface theme: following the system, light or dark. Values: `system` · `light` · `dark`. |
 | **Canvas Color**<br />`canvasColor` | `matchUi` | The canvas around the artboards: matching the interface's brightness, or white. Values: `matchUi` · `white`. |
-| **Auto-Collapse Iconic Panels**<br />`autoCollapseIconPanels` | off | Panels opened from their icons close again when you click elsewhere. *Not yet in effect.* |
-| **Open Documents As Tabs**<br />`openDocumentsAsTabs` | on | Documents open as tabs of one window. *Not yet in effect.* |
-| **Large Tabs**<br />`largeTabs` | off | Taller document tabs. *Not yet in effect.* |
+| **Auto-Collapse Iconic Panels**<br />`autoCollapseIconPanels` | off | A panel opened from its icon closes again when you click on the canvas. |
+| **Large Tabs**<br />`largeTabs` | off | Taller document tabs. |
 
 ### UI Scaling
 
 | Preference | Default | What it does |
 |---|---|---|
 | **Scale**<br />`uiScaling` | 1× | The size of the whole interface. Range: 0.75 to 2. |
-| **Scale Cursor Proportional to UI**<br />`scaleCursorWithUi` | off | Scale the pointer with the interface. *Not yet in effect.* |
+| **Scale Cursor Proportional to UI**<br />`scaleCursorWithUi` | off | Scale the tool cursors with UI Scaling; off, they keep their size. |
 
 ### Language
 
@@ -266,14 +240,13 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 
 | Preference | Default | What it does |
 |---|---|---|
-| **GPU Performance**<br />`gpuPerformance` | on | Use the graphics processor for drawing the canvas. *Not yet in effect.* |
-| **Animated Zoom**<br />`animatedZoom` | on | Zoom smoothly instead of in steps. *Not yet in effect.* |
+| **GPU Performance**<br />`gpuPerformance` | on | Ray trace 3D on the canvas with the graphics processor when there is one; off, on the processor (exports always render on the processor). |
 | **Graphics Processor**<br />`gpuPreference` | `powerSaving` | The graphics processor on computers with two: the power-saving one (the default) or the high-performance one; applies after a restart. `WGPU_POWER_PREF` overrides it. Values: `powerSaving` · `highPerformance`. |
 
 | Preference | Default | What it does |
 |---|---|---|
 | **History States**<br />`historyStates` | 500 | How many steps Undo can go back. Range: 5 to 1000. |
-| **Real-time Drawing and Editing**<br />`realTimeDrawing` | on | Redraw the art while it is being dragged. *Not yet in effect.* |
+| **Real-time Drawing and Editing**<br />`realTimeDrawing` | on | Redraw the art while it is being dragged; off, the art is drawn again when the drag ends (the selection's outlines show the edit meanwhile), which helps on heavy documents. |
 | **Render Threads (-1 = Automatic)**<br />`renderThreads` | -1 | How many threads draw the canvas; -1 picks a number from the processor's cores. Range: -1 to 64. |
 
 ## File Handling
@@ -299,8 +272,7 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 | Preference | Default | What it does |
 |---|---|---|
 | **Number of Recent Files to Display**<br />`recentFilesCount` | 20 | How many files File › Open Recent lists. Range: 0 to 30. |
-| **Use Low Resolution Proxy for Linked EPS**<br />`lowResProxyEps` | off | Show linked EPS files by their low-resolution preview. *Not yet in effect.* |
-| **Display Bitmaps as Anti-aliased Images in Pixel Preview**<br />`antiAliasedBitmaps` | off | Smooth images in Pixel Preview. *Not yet in effect.* |
+| **Display Bitmaps as Anti-aliased Images in Pixel Preview**<br />`antiAliasedBitmaps` | off | In Pixel Preview, smooth images; off, show their pixels as blocks. |
 | **Update Links**<br />`updateLinks` | `askWhenModified` | What happens when a linked file changes: update it automatically, manually, or ask. Values: `automatically` · `manually` · `askWhenModified`. |
 | **Templates Folder**<br />`templatesFolder` | (empty) | Where Save as Template and New from Template start; empty: `Documents/Splinx Templates`. |
 | **Mark Older Files as [Converted] When Opened**<br />`appendConverted` | on | Older native files open as “&lt;name&gt; [Converted]”, so Save asks for a new name instead of overwriting them. |
@@ -314,8 +286,6 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 |---|---|---|
 | **Include SVG Code**<br />`copyAsSvg` | on | Copy puts SVG code on the clipboard as well, for pasting into text and web tools. |
 | **PDF**<br />`copyAsPdf` | off | Copy puts a PDF on the clipboard as well. |
-| **Legacy vector clipboard (no transparency)**<br />`copyAicb` | off | Copy puts the legacy vector clipboard format on the clipboard as well (no transparency). *Not yet in effect.* |
-| **Legacy vector clipboard**<br />`aicbMode` | `preserveAppearance` | What the legacy vector clipboard keeps: the paths, or the appearance and overprints. Values: `preservePaths` · `preserveAppearance`. *Not yet in effect.* |
 
 ### On Paste
 
@@ -323,19 +293,11 @@ Some preferences (75 of 120) are kept and can be set, but the app does not act o
 |---|---|---|
 | **When pasting text**<br />`pasteTextFormatting` | `keep` | Pasted text keeps its formatting or arrives as plain text. Values: `keep` · `plain`. |
 
-## Appearance of Black
-
-| Preference | Default | What it does |
-|---|---|---|
-| **On Screen**<br />`blackOnScreen` | `accurate` | On screen, show pure black as it is, or every black as a rich black. Values: `accurate` · `rich`. *Not yet in effect.* |
-| **Printing / Exporting**<br />`blackOutput` | `accurate` | In print and export, output pure black as it is, or every black as a rich black. Values: `accurate` · `rich`. *Not yet in effect.* |
-
 ## Devices
 
 | Preference | Default | What it does |
 |---|---|---|
-| **Enable Touch Workspace**<br />`touchWorkspace` | on | Switch to the touch workspace on a touch screen. *Not yet in effect.* |
-| **Enable Touch Gestures**<br />`touchGestures` | on | Pinch and two-finger gestures on touch screens and trackpads. *Not yet in effect.* |
+| **Enable Touch Gestures**<br />`touchGestures` | on | Pinch to zoom on trackpads and touch screens; off, pinches don't zoom (⌘-scroll still does). |
 
 ## Settings kept elsewhere
 

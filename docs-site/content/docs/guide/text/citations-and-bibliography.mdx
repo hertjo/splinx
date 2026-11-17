@@ -1,0 +1,202 @@
+---
+title: "Citations and bibliography"
+description: "Keep a document's works, cite them in text in a citation style, list them in a reference list that updates itself, and share one .bib file with LaTeX decks."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A figure caption that cites papers, a slide with "(Smith et al., 2021)" under a claim, a poster with a reference
+list: Splinx keeps the works you cite in the document, and citations in text are live. They are numbered and
+formatted in the citation style you choose, renumbered when you add or move one, and the reference list follows.
+Everything works offline; the only time Splinx uses the network for citations is when you add a work by its DOI.
+
+<PyExample file="text-citations-and-bibliography" title="A figure caption with numeric citations and its reference list" alt="A pale placeholder figure, a serif caption citing [1,2] and [3], and below it three numbered references with a hanging indent" />
+
+## Add works to the bibliography
+
+Each document has one bibliography. Open its panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-bibliography">Bibliography</Ui></Click>
+(also in <Click><Ui kind="menu">Type</Ui><Ui>Bibliography</Ui></Click>).
+
+<Steps>
+<Step>
+**Import a file**: <Click><Ui kind="panel">Bibliography</Ui><Ui kind="button">Import…</Ui></Click> and choose a
+BibTeX file (`.bib`, BibLaTeX too) or a CSL-JSON file (`.json`), as reference managers export them. Importing a
+file again updates the works already there instead of adding them twice.
+</Step>
+<Step>
+**Paste**: <Click><Ui kind="panel">Bibliography</Ui><Ui kind="button">Paste…</Ui></Click>, paste BibTeX entries or
+CSL-JSON, and click **Add**.
+</Step>
+<Step>
+**Add by DOI**: <Click><Ui kind="panel">Bibliography</Ui><Ui kind="button">Add by DOI…</Ui></Click>, type or paste
+the DOI (`10.1038/nature14539`, or a `doi.org` link), and click **Look Up**. Splinx asks doi.org for the work's
+details; the dialog says so before it does. The work appears in the list when the answer arrives.
+</Step>
+<Step>
+**By hand**: <Click><Ui kind="panel">Bibliography</Ui><Ui icon="plus">New work</Ui></Click> adds an empty work.
+Fill in its fields below the list: **Key**, **Type**, **Authors** (`Family, Given; Family, Given`), **Year**,
+**Title**, **In** (the journal or book), **Volume**, **Issue**, **Pages**, **Publisher**, **DOI**, **URL**, **Note**.
+</Step>
+</Steps>
+
+The list shows each work's authors, year and title, and the number (or a dot) of the works the document cites.
+Search by author, year or title words in the field above it. Select a work to edit its fields; changing its
+**Key** updates every citation of it. <Ui icon="trash-2">Delete work</Ui> removes it; its citations then show
+the key with a question mark, so nothing is lost silently.
+
+Accents, braces and LaTeX escapes in BibTeX (`M{\"u}ller`, `{\'\i}`, `{RNA}`) are read as the characters they
+stand for. Words in braces, and words with capitals inside them such as `mRNA` or `NeurIPS`, keep their case in
+every style.
+
+## Cite a work
+
+<Steps>
+<Step>
+Click into the text with the <Ui kind="tool" icon="dt-type">Type Tool</Ui> where the citation goes, or select a
+text object to cite at its end.
+</Step>
+<Step>
+Open <Click><Ui kind="menu">Type</Ui><Ui>Insert Citation…</Ui></Click>. Search by author, year or title, and tick
+the works to cite, in the order you want them. The line under the list previews the citation, for example
+`Cites: [1,2]`.
+</Step>
+<Step>
+Click **Insert**. The citation goes in at the caret, which moves after it.
+</Step>
+</Steps>
+
+A citation is one unit in the text: the caret steps over it, a deletion that touches it removes all of it, and
+typing next to it starts plain text again, not a raised number. To change which works it cites, put the caret in
+it and choose <Click><Ui kind="menu">Type</Ui><Ui>Edit Citation or Footnote…</Ui></Click>. In the panel,
+double-clicking a work cites it at the caret, as does the <Ui icon="sx-bibliography">Cite at the caret</Ui> button.
+
+## Choose a citation style
+
+The style sets how citations and the reference list look. Pick it at the top of the panel:
+<Click><Ui kind="panel">Bibliography</Ui><Ui kind="field">Style</Ui></Click>.
+
+| Style | In the text | Reference list |
+| --- | --- | --- |
+| **Numeric (Vancouver)** | `[1]`, `[1–3]`, `[1,4]` | numbered in the order cited |
+| **Author–date (APA)** | `(Smith et al., 2021)` | alphabetical, hanging indent |
+| **Superscript (Nature)** | a raised `1`, `1–3` | numbered in the order cited |
+| **IEEE** | `[1]`, `[1], [2], [3]` | numbered in the order cited |
+
+The list offers more: Chicago author–date, Harvard, Elsevier, AMA, ACS, the American Physical Society, AIP and
+Springer styles. For a journal's own style, load its CSL file (the format journals and reference managers share):
+<Click><Ui kind="panel">Bibliography</Ui><Ui icon="menu">Panel menu</Ui><Ui>Load CSL Style…</Ui></Click>.
+**Language** sets the language of words such as "et al." and "and" (English, German, French and others); **Numbers**
+numbers works by first citation or alphabetically; **Footnotes** sets the footnote marks
+(see [Text flow](/docs/guide/text/text-flow#footnotes)).
+
+<PyExample file="text-citations-and-bibliography-slide" title="A slide in author–date style, with a footnote and a nested list" alt="A slide titled Generative protein design with a raised footnote mark, three bullet points with author–date citations, one nested point, and the footnote at the foot of the slide" />
+
+## Place the reference list
+
+<Click><Ui kind="menu">Type</Ui><Ui>Insert Bibliography</Ui></Click> places a text frame listing the cited works,
+under the selection or in the lower part of the artboard. It is written by Splinx and kept up to date: cite a new
+work and it appears, delete a citation and it goes, change the style and every entry is set again. The frame
+grows and shrinks with the list. Move it, resize its width, and change its font, size and colour like any text;
+its content is not typed into. Numeric styles hang the entries under their labels; author–date styles use a
+hanging indent; titles of journals and books are in italics as the style asks.
+
+## Figures and LaTeX decks sharing one .bib
+
+A deck built from LaTeX cites with `\cite{key}` and lists its references with `\bibliography`, from its own
+`refs.bib`. Import the same file into a figure (**Import…**), and the figure cites the same works by the same keys.
+To give the figure's citations the deck's numbers, choose
+<Click><Ui kind="panel">Bibliography</Ui><Ui icon="menu">Panel menu</Ui><Ui>Number as a LaTeX Deck (.bbl)…</Ui></Click> and
+pick the `.bbl` file the deck's build leaves next to its PDF. **Numbers** then shows *As the LaTeX deck*; choosing
+another numbering there goes back to it.
+
+In a deck's slide text (the `slides` option of `sx.deck.new`, and frames added from Python), `sx.cite("key")`
+becomes `\cite{key}`, so a slide and a figure script cite in the same words.
+
+## From Python
+
+```python
+from splinx import draw as sx
+
+sx.bibliography("refs.bib", style="numeric")             # or apa, nature, ieee; order="build/main.bbl"
+with sx.doc("caption", 470, 250):
+    sx.text(f"Backbones sampled by diffusion {sx.cite('watson2023', 'ho2020')}.", 20, 140, 10)
+    sx.tex(r"$p_\theta(x_0)$ as in " + sx.cite("ho2020"), 20, 160, 10)
+    sx.references(20, 180, 430, size=8.5)
+```
+
+`sx.cite` returns a marker that `sx.text` and `sx.tex` set as the style gives the citation, in line or raised;
+numbers follow the order in which the script draws them. `sx.references` places the live reference list in the
+figure's document. The engine commands behind the panel are `bib.import`, `bib.add`, `bib.addDoi`, `bib.update`,
+`bib.remove`, `bib.list`, `bib.setStyle`, `bib.format`, `text.insertCitation`, `text.editField` and
+`bib.insertList`; agents reach them through MCP.
+
+## Background
+
+<Background>
+
+Citation styles are written in the Citation Style Language (CSL), an XML format that describes how to print a
+citation and a reference list entry from a work's fields. Splinx keeps works as CSL-JSON, formats them with a CSL
+processor, and sets the results into the text after every edit.
+
+### Works as CSL-JSON
+
+Each work is a JSON object: an `id` (its citation key), a `type` such as `article-journal` or `paper-conference`,
+and fields named as CSL names them: `title`, `author` (a list of `{family, given}`), `issued` (date parts),
+`container-title` (the journal, the proceedings, the book), `volume`, `issue`, `page`, `DOI`. BibTeX maps onto these
+fields: an `@article`'s `journal` becomes the `container-title`, an `@inproceedings`' `booktitle` too, `school` and
+`institution` become the `publisher`, `pages = {123--130}` the page range, and an arXiv `eprint` an identifier and
+its arXiv DOI. Text in braces is marked as protected, so title and sentence case never change it.
+
+### Numbering in reading order
+
+After each edit Splinx collects every citation in the document in reading order: artboard by artboard (in the
+Artboards panel's order), then top to bottom and left to right by the top-left corner of each text object, and in
+text order inside one object. Numeric styles number a work when it is first cited, so the citations read as the
+sequence $c_1, c_2, \dots$ of key sets, and work $w$ gets
+
+$$
+n(w) = \bigl|\{\, v : \operatorname{first}(v) \le \operatorname{first}(w) \,\}\bigr|, \qquad
+\operatorname{first}(w) = \min\{\, i : w \in c_i \,\},
+$$
+
+its rank by first citation. Moving a caption above another, or citing a work earlier, changes these ranks, and
+every label follows. Alphabetical numbering ranks by first author, year and title instead, and a deck's `.bbl`
+fixes the ranks in the deck's order. To impose an order, Splinx cites the works in that order first, unprinted, so
+the processor's own numbering follows it.
+
+### Ranges and labels
+
+A citation of several works prints their numbers sorted. Where the style asks for it, a run of three or more
+consecutive numbers collapses into a range: $\{1, 2, 3, 5\}$ becomes `[1–3,5]`, with an en dash. Author–date
+styles print the first author's family name and the year, `et al.` for three or more authors (APA), and a letter
+after the year when one author has two works from the same year. Labels in the text are tied to the word before
+them with a no-break space, so `model [1]` never splits across lines; raised labels touch the word.
+
+### Setting the reference list
+
+The processor returns each entry as formatted pieces: plain, italic, bold or raised text. Splinx turns each piece
+into a run of the list's style in the matching face (Italic, Bold), one paragraph per work. When the style prints
+a label column (`[1]`, `1.`), the widest label sets the column: with label widths $\ell_i$ and the list's size $s$,
+the entries hang at
+
+$$
+L = \max_i \ell_i + 0.6\,s,
+$$
+
+with a tab stop at $L$, a left indent of $L$ and a first-line indent of $-L$, so the label sits at the margin and
+every line of the entry starts at $L$. Author–date styles hang their entries by $2s$ instead.
+
+### Trade-offs
+
+- **CSL, not BibTeX styles.** Styles are CSL files, so a `.bst` file can't be used; the bundled styles and the
+  journals' CSL files cover the usual cases.
+- **One style per document.** A figure that mixes two styles needs two documents.
+- **Locators.** A citation cites whole works; page numbers in a citation ("p. 12") go in the text beside it.
+
+</Background>
+
+## See also
+
+- [Text flow](/docs/guide/text/text-flow#footnotes) for footnotes.
+- [Styles and paragraphs](/docs/guide/text/styles#lists) for bulleted and numbered lists.
+- Command reference: [text](/docs/reference/commands/text).

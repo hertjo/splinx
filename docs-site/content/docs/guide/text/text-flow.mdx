@@ -55,6 +55,51 @@ text away; the text flows back under them. Point type and type on a path never w
 The example creates both frames with `text.create` and an `area`, threads them with `text.thread.create` and wraps
 the text with `object.textWrap.make` (`offset` is the gap in points; `invert=True` keeps text inside the shape).
 
+## Footnotes
+
+A footnote is a numbered mark in the text with its note set at the foot of the frame. For a slide title or another
+point type, the note goes to the foot of the artboard.
+
+<Steps>
+<Step>
+Click into the text with the <Ui kind="tool" icon="dt-type">Type Tool</Ui> where the mark goes (or select a text
+object to add it at the end).
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Type</Ui><Ui>Insert Footnote…</Ui></Click>, write the note and click **OK**.
+</Step>
+</Steps>
+
+The mark is raised, and numbering follows the reading order on each artboard, starting again at 1 on the next one
+as notes start again on each page. The notes of area type sit inside the bottom of its frame, and the text flows
+above them, as it flows around a wrap object. The notes of point type on an artboard collect at its foot, under the
+left edge of the text. To change a note, put the caret on its mark and choose
+<Click><Ui kind="menu">Type</Ui><Ui>Edit Citation or Footnote…</Ui></Click>; deleting the mark deletes the note.
+The marks themselves are a document setting:
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-bibliography">Bibliography</Ui><Ui kind="field">Footnotes</Ui></Click>
+offers numbers (1, 2, 3), symbols (*, †, ‡, §, ¶, ‖), letters and roman numerals.
+
+<PyExample file="text-text-flow-footnotes" title="Two footnotes, their notes at the foot of the frame" alt="A methods paragraph with two raised footnote marks and the two notes set small at the bottom of the same frame, with the text above them" />
+
+`text.insertFootnote` takes the text object `id`, the byte offset `at` and the `note`; `bib.setStyle` with
+`footnotes` sets the marks.
+
+## Background
+
+<Background>
+
+Footnotes are fields in the text, like citations: the mark's characters are written by Splinx, and the note is
+kept with the mark. After every edit Splinx walks the text objects of each artboard in reading order, top to
+bottom and then left to right, and numbers the marks in order; with symbols the $n$-th mark is the
+$((n-1) \bmod 6)$-th of `*`, `†`, `‡`, `§`, `¶`, `‖`, repeated $\lceil n/6 \rceil$ times. The notes of one frame
+become a text object of their own at three quarters of the text size, one paragraph per note. Its height $h$ is
+measured by laying the notes out at the frame's width; it is placed in the bottom $h$ of the frame and made a wrap
+object, so the lines of the frame above it stop short of it by about one line of the notes. Notes for point type
+are measured the same way at the artboard's width, less its margin, and placed that far above its bottom edge.
+When the last mark goes, its notes go too.
+
+</Background>
+
 ## See also
 
 - [Point, area and path type](/docs/guide/text/type) for making the frames.

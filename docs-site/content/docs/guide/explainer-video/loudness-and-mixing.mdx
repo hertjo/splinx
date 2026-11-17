@@ -1,0 +1,341 @@
+---
+title: "Loudness and mixing"
+description: "Bring the narration, effects and music to a standard loudness, duck the music under the voice, draw volume envelopes and fades, add sound effects from the library, and export stems or a video whose sound matches playback."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A video sounds finished when the voice is clear and steady, the music stays out of its way, and the whole is as
+loud as the other videos it plays next to. Splinx mixes the narration, the sound effects and the music as they
+play, with the same settings the export uses:
+
+- every voice clip, take or neural voice, is brought to one speech loudness;
+- the music is lowered while the voice speaks (ducking), times any volume points you draw on its lane;
+- the whole mix is measured and turned up or down to a loudness target, such as −16 LUFS for the web;
+- exports and stems keep the true peak under a ceiling with a limiter.
+
+The settings are in the **Mix and loudness** section of the
+[Narration panel](/docs/guide/explainer-video/narration-panel), below the lines and the captions. They are saved with
+the document and undo like any edit.
+
+## Read the loudness
+
+The tracks' bar, to the left of the snap button, shows the loudness in LUFS (loudness units relative to full
+scale, explained in the [Background](#background)):
+
+| When | The readout | Meaning |
+| --- | --- | --- |
+| Playing | **−15.8 LUFS** M −14.2 I −16.1 | Short-term loudness (the last 3 s), large; momentary (the last 400 ms) and integrated since play started, small |
+| Stopped | **−16.0 LUFS** target −16.0 TP −2.4 | The whole mix's integrated loudness as heard and exported, its target, and its true peak in dBTP |
+
+Hover the readout for a reminder. The section heading **Mix and loudness · mix at −16.0 LUFS** and the line under
+the target, **Mix −16.0 LUFS · true peak −2.4 dBTP · gain +3.5 dB**, show the same reading and the gain applied to
+reach the target. After a change the mix is measured again in the background (**Measuring the mix…**), which takes
+a moment for a long video.
+
+## Set the loudness target
+
+<Steps>
+<Step>
+In the panel's **Mix and loudness** section, open <Click><Ui kind="field">Loudness</Ui></Click> and choose a target:
+
+| Target | For |
+| --- | --- |
+| **−16 LUFS · Web and streaming** (the default) | Video platforms, websites, course pages |
+| **−14 LUFS · Loud streaming** | Platforms that play everything at −14 |
+| **−23 LUFS · Broadcast (EBU R128)** | Television and broadcast delivery |
+</Step>
+<Step>
+The mix is turned up or down until its integrated loudness meets the target, in playback and in every export.
+**peaks under −1 dBTP** next to it is the ceiling the exports keep the true peak under.
+</Step>
+</Steps>
+
+### Even out the voice
+
+**Voice: Even out every line at −18 LUFS** (on by default) brings every voice clip to the same loudness before the
+mix: a take recorded close to the microphone, one recorded from further away and the neural voice all sound
+equally loud, and a line does not jump out because it was recorded on another day. Each clip is measured on its
+own (after the clean-up of a take) and given the gain that brings it to the speech loudness, at most 24 dB either
+way. Turn it off to use each clip as it is, with its own volume.
+
+## Duck the music under the voice
+
+Ducking lowers the music while someone speaks and brings it back in the pauses, as a person at a mixing desk would.
+It is on by default.
+
+<Steps>
+<Step>
+In **Mix and loudness**, **Ducking: Lower the music under the voice** turns it on or off.
+</Step>
+<Step>
+The four values below set how: the depth (**−8 dB**), how fast it goes **down** (80 ms), how slowly it comes back
+**up** (450 ms), and how far **ahead** of the voice it starts (150 ms). Drag a value or click it to type.
+</Step>
+</Steps>
+
+The Music lane on the tracks draws the gain the music actually gets, the ducking times any points drawn on the lane,
+as a line with the reduction shaded under 0 dB. Short pauses between words do not bring the music back; a pause
+between sentences does.
+
+| Setting | Default | Higher means |
+| --- | --- | --- |
+| Depth | 8 dB | The music goes further down. 6 to 12 dB suits most beds; a busy one may need more |
+| Down (attack) | 80 ms | The music fades down more gently |
+| Up (release) | 450 ms | The music returns more slowly after the voice stops |
+| Ahead (look-ahead) | 150 ms | The music starts down earlier before the first syllable |
+
+## Draw volume envelopes and fades
+
+A volume envelope is a gain that changes over time, drawn as points joined by straight lines in decibels (from −60 to +12 dB). The music
+has one across the whole video, on its lane; each clip of the Narration and Sound tracks has its own.
+
+| Action | How |
+| --- | --- |
+| Add a point | <Kbd>Alt</Kbd>-click on the Music lane or on a selected clip |
+| Move a point | drag it; its level in dB shows while you drag |
+| Remove a point | right-click it |
+| Fade a clip in or out | select the clip and drag the small square at its top-left or top-right corner inwards |
+
+The envelope's height runs from +6 dB at the top of the lane to −30 dB at the bottom. Before the first point and
+after the last the level stays where the point is. A fade is at most half the clip long and follows an equal-power
+curve (see [Crossfading a loop](/docs/guide/explainer-video/sound-and-music#crossfading-a-loop)), which sounds even
+from start to end. Each change is one step to undo.
+
+To fade the music out under a final title, for example, Alt-click two points on the Music lane: one at 0 dB where
+the fade should start, one at −30 dB where it should end.
+
+## Add sound effects
+
+The panel's **Sound effects** section holds a small library, made by Splinx itself from synthesised sound, with no
+recordings and nothing to license:
+
+| Effect | Length | For |
+| --- | --- | --- |
+| Whoosh | 0.9 s | A transition: something sweeps across |
+| Soft impact | 1.2 s | A title or a result lands |
+| Chime | 2.2 s | A step is done, a point is made |
+| Riser | 2.5 s | Tension before a reveal |
+| Click | 0.06 s | A button, a switch, a count |
+| Tick | 0.05 s | A clock, steps in a sequence |
+
+<Steps>
+<Step>
+Move the playhead to the moment, by clicking or dragging the ruler of the tracks.
+</Step>
+<Step>
+Click an effect's chip, or <Click><Ui kind="button">Your own file…</Ui></Click> for a sound file (WAV, AIFF, MP3,
+M4A or FLAC). The effect is placed at the playhead on the **Sound** track and selected.
+</Step>
+<Step>
+Drag the clip to move it. Selected, it shows its own envelope and fade handles. Right-click it and choose
+<Click><Ui kind="option">Delete effect</Ui></Click> to remove it.
+</Step>
+</Steps>
+
+Effects placed in the panel are kept in output time, the time of the video with its holds, so an effect stays where
+you put it. Sounds a script places with `sx.sound` stay tied to the animation (see
+[Sound effects and music](/docs/guide/explainer-video/sound-and-music)).
+
+## Export stems
+
+Stems are the mix split into its parts, for an editor who finishes the sound elsewhere or for a version in another
+language that keeps the music and effects.
+
+<Steps>
+<Step>
+In **Mix and loudness**, click <Click><Ui kind="button">Export stems…</Ui></Click> and choose a folder.
+</Step>
+<Step>
+Four files are written in the background: `voice.wav`, `effects.wav`, `music.wav` and `mix.wav`, each 48 kHz stereo
+in 32-bit floats, all starting at 0 and of the same length.
+</Step>
+</Steps>
+
+The stems carry everything that shapes the sound: the normalisation, the ducking, envelopes, fades and the master
+gain that meets the target. Added together they give the mix before its limiter; `mix.wav` is that sum with the
+true-peak limiter applied.
+
+## Export the video
+
+<Click><Ui kind="button">Export…</Ui></Click> on the Script panel's strip writes MP4, MOV or WebM with the app's own
+rendering of the mix: the cleaned takes, the normalised voice, the ducked and shaped music, the effects, the master
+gain and the limiter. The video sounds exactly as playback did. The export waits until that rendering is written, a
+few seconds for a long video.
+
+## From scripts and agents
+
+| Command | Parameters | What it does |
+| --- | --- | --- |
+| `narration.mix` | `{normalize?, speech?, target?, ceiling?, duck?: {on?, depth?, attack?, release?, lookahead?}}` | The mix's settings: LUFS for `speech` and `target`, dBTP for `ceiling`, dB and seconds for `duck` |
+| `narration.envelope` | `{target, points?, fadeIn?, fadeOut?}` | `target`: `"music"`, `{line: id}` or `{effect: id}`; `points`: `[[seconds, dB]…]` or `null` for flat; fades in seconds |
+| `narration.loudness` | `{line?}`, `{effect?}`, `{script?}` or `{}` | The mix's reading (`integrated`, `truePeak`, `loudestShortTerm`, `masterGain`, `target`, and `playing` while it plays), or one clip's with how far it is normalised |
+| `narration.effects` | `{}` | The built-in effects, with what each is for and its length |
+| `narration.effect.add` | `{sound, start, db?, label?}` | `sound`: `builtin:whoosh` (and so on) or a file; `start` in output seconds |
+| `narration.effect.edit` | `{id, start?, db?, label?, sound?}` | Moves an effect, sets its level (−60 to +12 dB) or swaps its sound |
+| `narration.effect.remove` | `{id}` | Removes an effect |
+| `narration.stems` | `{folder}` | Writes the four stems into `folder` |
+
+Points on the Music lane are in output seconds; points on a clip are seconds from its start.
+
+```python
+s = sx.session()
+s.execute("narration.mix", target=-16, duck={"depth": 10, "release": 0.6})
+fx = s.execute("narration.effect.add", sound="builtin:chime", start=12.4, db=-6)
+s.execute("narration.envelope", target="music", points=[[58, 0], [62, -30]])   # fade the bed out
+s.execute("narration.envelope", target={"effect": fx["id"]}, fadeOut=0.5)
+print(s.execute("narration.loudness"))
+```
+
+## Background
+
+<Background>
+
+Loudness here follows ITU-R BS.1770-4 and the EBU R128 recommendation built on it, the measure broadcasters and
+streaming platforms use. It answers one question: how loud does this sound to a listener? This section shows how
+it is measured, why it differs from the peak level, and how the ducking and the limiter work.
+
+### Why loudness rather than peak
+
+The oldest way to set levels is by the peak: scale a sound until its highest sample reaches a chosen level. The
+peak, though, says little about how loud a sound is. Loudness depends on the energy over a stretch of time, on how
+much of the time the sound is at its peak, and on its frequencies, since the ear hears some better than others.
+A sound with short, sharp peaks and little between them is quiet at the same peak as a dense sound that stays near
+it.
+
+<Figure file="bg-lufs-vs-peak" caption="Three sounds with the same sample peak of −1 dBFS, measured by the app's meter (splinx-cli audio loudness): a line of the neural voice, the same line squashed by hard saturation, and the built-in tick twice a second. Normalising by peak leaves all three as they are, yet they are 17 LU apart: the squashed line is 12 LU louder than the original, the ticks 5 LU quieter." />
+
+Normalising by peak therefore leaves a heavily compressed voice much louder than a natural one, and a video with
+a few loud effects quieter than it should be. Normalising by loudness brings the three to the same perceived level,
+and the true-peak ceiling then handles the peaks separately.
+
+<AudioCompare label="three sounds at one peak" variants={[
+  { src: "lufs-peak-voice", label: "Narration", meta: "peak −7 dBFS · −22.0 LUFS" },
+  { src: "lufs-peak-squashed", label: "Squashed", meta: "peak −7 dBFS · −9.9 LUFS" },
+  { src: "lufs-peak-ticks", label: "Ticks", meta: "peak −7 dBFS · −27.2 LUFS" },
+]} caption="The three sounds of the figure above, each with its sample peak at −7 dBFS. Switch between them while they play: no sample of the squashed line is higher than the original's, yet it is far louder, and the ticks are quieter than both. A peak meter reads the three alike; the loudness meter puts them 17 LU apart." />
+
+### K-weighting
+
+Before the energy is measured, each channel passes through the K-weighting filter: two second-order sections that
+approximate how loudness depends on frequency. A **high shelf**, centred near 1.68 kHz with a gain of about +4 dB,
+models the head, which raises the sound reaching the ear at high frequencies. A **high-pass** at 38 Hz models the
+ear's weak response to the lowest notes. The two are designed for any sample rate by the bilinear transform from
+the standard's analogue prototypes, so 44.1 kHz and 48 kHz give the same curve.
+
+<Figure file="bg-k-weighting" caption="The K-weighting response the app's meter uses at 48 kHz (splinx-cli audio kweight): about 0 dB through the middle of the voice's range, +0.7 dB at 1 kHz, +4 dB above a few kHz, −6 dB at 38 Hz and −13 dB at 20 Hz." />
+
+<AudioCompare label="K-weighting" variants={[
+  { src: "kweight-voice", label: "Speech" },
+  { src: "kweight-hum", label: "Deep hum" },
+]} caption="A line of speech and a 42 Hz hum, set to exactly the same plain level (RMS). The hum sounds much quieter, and the meter agrees: through K-weighting it measures −26.3 LUFS against −21.2 LUFS for the speech, about 5 LU less. A plain level meter would call them equal." />
+
+### Momentary, short-term and integrated loudness
+
+With $z_c$ the mean square of channel $c$ after K-weighting over a window, the loudness is
+
+$$
+L = -0.691 + 10 \log_{10} \sum_c z_c \quad \text{LUFS},
+$$
+
+summed over the left and right channels; the constant makes a 1 kHz sine at −23 dBFS on both channels read
+−23 LUFS. The **momentary** loudness uses a window of 400 ms and the **short-term** one of 3 s, both updated every
+100 ms. A difference of loudness is measured in LU (loudness units); 1 LU is 1 dB.
+
+The **integrated** loudness, of a whole programme, cannot simply average the energy: the pauses between sentences
+would pull it down, and a narration with long pauses would be turned up until its speech was too loud. It is gated
+twice. The programme is cut into blocks of 400 ms, a new one every 100 ms (75 % overlap), each with its loudness
+$\ell_j$. Blocks under −70 LUFS, silence, are dropped (the absolute gate). Of the rest, $J_a$, the mean power gives
+a relative threshold 10 LU lower,
+
+$$
+\Gamma_r = -0.691 + 10 \log_{10}\Big(\frac{1}{|J_a|}\sum_{j \in J_a} z_j\Big) - 10,
+$$
+
+and blocks under $\Gamma_r$, the quiet room tone and the fading ends of words, are dropped too. The integrated
+loudness is the loudness of the mean power of the blocks left. The meter's tests reproduce EBU Tech 3341's test
+signals: a 1 kHz sine at −23 dBFS reads −23 LUFS and one at −33 dBFS reads −33 LUFS, within 0.1 LU, and the two
+cases that check the gates (quiet stretches before and after a −23 dBFS tone, and silence beyond those) read −23.
+
+<Figure file="bg-loudness-gating" caption="Two lines of the neural voice with 2 s of room tone between them and silence at the ends, measured by the app's meter (splinx-cli audio loudness --series). Each dot is a 400 ms block at its middle. The silent blocks fall under the absolute gate; the room tone and the fading words fall under the relative gate at −34.3 (10 LU under the mean of the rest). The 49 blocks left give −22.3 LUFS; without the gates the same mix would read −25.6." />
+
+### Normalisation and the master gain
+
+A voice clip $c$ with integrated loudness $I_c$ gets the gain
+
+$$
+g_c = \operatorname{clamp}(S - I_c,\; -24,\; 24)\ \text{dB}
+$$
+
+for the speech loudness $S$ (−18 LUFS by default). BS.1770 counts a mono sound as one channel, but a mono clip plays
+on both channels, so its reading is raised by $10 \log_{10} 2 \approx 3$ dB first. Each clip is measured once when it
+is loaded.
+
+The whole mix is then rendered offline, at unit master gain, in the background, and measured: integrated loudness
+$I$ and true peak. The master gain $T - I$ (within ±30 dB) brings it to the target $T$. Every block of sound the
+speakers play, and every export, is scaled by it, so the target holds in playback as well.
+
+<AudioCompare label="normalisation" variants={[
+  { src: "normalise-before", label: "As mixed", meta: "−26.0 LUFS" },
+  { src: "normalise-after", label: "At −16 LUFS", meta: "master gain +10.0 dB" },
+]} caption="Two lines of narration over a music bed 14 dB under the voice, as mixed and with the master gain that brings the mix to −16 LUFS. The balance between the voice and the music stays as it was; only the whole comes up, to the level of other videos on the web, with the limiter keeping the peaks under −1 dBTP." />
+
+### True peak and the limiter
+
+A digital signal is a series of samples, and the analogue wave a converter makes from them passes between the
+samples, sometimes above the highest of them. A sine at a quarter of the sample rate, sampled 45° from its crests,
+has samples at 0.71 of its amplitude: its true peak is 3 dB above its sample peak. Lossy encoders and cheap
+converters clip such peaks. The meter finds the **true peak** by oversampling 4 times with a windowed-sinc filter
+(48 taps, a Blackman window) and taking the largest value.
+
+Exports and stems then pass the mix through a look-ahead limiter. For each frame it works out the gain that keeps
+the louder channel 0.5 dB under the ceiling (the margin covers peaks between samples); the gain applied is the
+smallest of those needed over the next 5 ms, so it is already down when a peak arrives, and it recovers with an
+80 ms release. On a mix brought to −16 LUFS it rarely acts at all, and then only for a few milliseconds.
+
+<AudioCompare label="the true-peak limiter" variants={[
+  { src: "limiter-off", label: "Limiter off", meta: "clipped · true peak +0.2 dBTP" },
+  { src: "limiter-on", label: "Limiter on", meta: "true peak −1.0 dBTP" },
+]} caption="A mix pushed to −9 LUFS, hotter than any target, so that two soft impacts and the loudest syllables reach up to 7 dB over full scale. Without the limiter everything above full scale is cut off: listen for a brief crackle at the start of each impact and a harder edge on the loudest words. With it, the gain dips 5 ms ahead of each peak and recovers over 80 ms; the impacts stay clean and lose a little punch. At −16 LUFS the two are much closer, often impossible to tell apart." />
+
+### Ducking
+
+The ducking is a side-chain: the narration controls the music's gain. The narration's level is read every 10 ms
+as the RMS in dBFS of each voice clip, with the clip's gain. A 10 ms step counts as speech when any clip is above
+−45 dBFS there, and pauses shorter than 0.35 s between speech steps are filled in, so the music does not bob up
+between words. The target gain is $-D$ (the depth) at a step that is speech now or will be 150 ms later (the
+look-ahead), and 0 dB elsewhere. The gain follows it with a one-pole filter in decibels,
+
+$$
+g_k = g_{k-1} + \big(\tau_k - g_{k-1}\big)\big(1 - e^{-\Delta / T}\big), \qquad \Delta = 10\ \text{ms},
+$$
+
+with $T$ the attack (80 ms) when the target is below the gain and the release (450 ms) when it is above. Smoothing
+in decibels makes the fade even to the ear. The music's gain is the ducking times the points drawn on its lane, and
+a clip's own envelope multiplies with its fades.
+
+<Figure file="bg-ducking-gain" caption="The app's ducking over two lines of the neural voice (splinx-cli audio duck, the default settings). Top: the voice's level every 10 ms; shaded, the steps that count as speech, with the short pauses inside each line filled in. Bottom: the music's gain. It starts down 0.15 s before each line, is about −7 dB by the first syllable and holds −8 dB while the voice speaks; in the pause between the lines it comes back up with the slower release." />
+
+<AudioCompare label="ducking" variants={[
+  { src: "duck-off", label: "No ducking" },
+  { src: "duck-on", label: "Ducked, −8 dB" },
+]} caption="The two lines of the figure over a music bed 10 dB under the voice, with one master gain for both versions so that the voice is the same in each. Without ducking the music still sits close behind the words. With the default settings it dips by 8 dB just before each line and swells back in the pause between them: listen to the first syllable of each line and to the gap." />
+
+### Trade-offs
+
+- **Ducking follows the level, not the words.** A loud breath counts as speech and a whispered word may not. Draw
+  a point on the Music lane where it matters.
+- **One target for the whole video.** The master gain is one number. A video with a loud music intro and quiet
+  narration meets the target on average; even out the parts with the envelopes.
+- **The limiter runs on exports.** Playback is not limited, so a peak above the ceiling can be heard in the app
+  even though the exported file keeps it under. The true peak in the readout shows how far there is to go.
+- **Measured, not predicted.** After each change the mix is rendered and measured again in the background. Until
+  that finishes, playback keeps the previous master gain.
+
+</Background>
+
+## See also
+
+- [Recording your voice](/docs/guide/explainer-video/record-your-voice): takes and their clean-up
+- [Sound effects and music](/docs/guide/explainer-video/sound-and-music): sounds from a script, the music bed and its loop
+- [Narration panel and tracks](/docs/guide/explainer-video/narration-panel): the tracks, levels, mute and solo

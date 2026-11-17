@@ -1,0 +1,257 @@
+---
+title: "Recording your voice"
+description: "Record each narration line from the microphone with a teleprompter and a count-in, keep several takes and compare them, and clean them up without touching the files: rumble, plosives, clicks, steady noise and the silence at the ends."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+The neural voice is good for timing a video; for the final version many people record their own. In Splinx you
+record line by line, straight onto the line cards of the [Narration panel](/docs/guide/explainer-video/narration-panel).
+A recording is a **take** of a line. A line can keep any number of takes next to its voice, and you choose which
+one is heard. Everything that depends on the line follows the take: its clip on the Narration track, the holds,
+the word timing, the captions and the cues on words.
+
+## Record a take
+
+<Steps>
+<Step>
+Open the panel with <Click><Ui kind="menu">Window</Ui><Ui icon="dt-narration">Narration</Ui></Click> and click a
+line to select it. Its card shows a row of chips under the text: <Click><Ui kind="button">Record</Ui></Click>,
+then **Neural voice** (or **System voice**) and the takes recorded so far.
+</Step>
+<Step>
+Click <Click><Ui kind="button">Record</Ui></Click>. Playback stops, and a teleprompter covers the window: the line
+in large type, the next line greyed below it, and **Line 3 of 12 · take 2** at the top.
+</Step>
+<Step>
+A count-in shows 3, 2, 1 (0.7 s a beat). Then a pulsing dot and **Recording 0:04.2** show that the take is
+running. Read the line.
+</Step>
+<Step>
+Press <Kbd>Space</Kbd> or click <Click><Ui kind="button">Stop and keep</Ui></Click>. The take is saved, added to the
+line as **Take 1**, **Take 2** and so on, and becomes the one heard. <Kbd>Esc</Kbd> or
+<Click><Ui kind="button">Discard</Ui></Click> throws the take away.
+</Step>
+</Steps>
+
+Under the time the teleprompter shows the input level from −60 to 0 dB, with marks at −18, −12 and −6 dB and a tick
+that holds the recent peak. The bar changes colour above −6 dB. The hint above it reads **Very quiet: move closer or
+raise the input level** when the peaks stay below −40 dB, and **Too loud: it may clip** when they pass −3 dB.
+
+A take shorter than 0.3 s is not kept, so a stop pressed during the count-in keeps nothing. For another take of
+the same line, click <Click><Ui kind="button">Record</Ui></Click> again; earlier takes stay.
+
+### Choose the microphone
+
+The panel's **Mix and loudness** section has a <Click><Ui kind="field">Microphone</Ui></Click> menu, with the
+system's default first and every input after it. The **Count in** checkbox next to it turns the 3-2-1 off, and
+recording then starts at once. Both settings belong to the app, not to the document.
+
+### Allow the microphone on macOS
+
+The first time you record, macOS asks whether Splinx may use the microphone. If the request was refused, the
+microphone sends pure digital silence. Splinx notices this: after 1.5 s of exact zeros it stops the recording and
+says **Splinx can't hear the microphone. Allow it in System Settings › Privacy & Security › Microphone, then try
+again.** Turn Splinx on in <Click><Ui kind="menu">System Settings</Ui><Ui kind="menu">Privacy & Security</Ui><Ui>Microphone</Ui></Click>
+and record again. On other systems the message asks you to check that the microphone is connected, not muted, and
+that Splinx may use it.
+
+## Compare takes
+
+Each chip on the card is a way to read the line. Click a chip to make it the one heard. The line then plays from
+its start, with the animation, so clicking **Take 1**, **Take 2** and **Neural voice** one after another compares
+them directly. The chip being heard is filled.
+
+When the take is longer or shorter than the voice, the line's clip changes length and everything after it moves,
+as it does when a line is edited (see [When a line is longer than its segment](/docs/guide/explainer-video/narration-panel#when-a-line-is-longer-than-its-segment)).
+The word timing of a take is found by forced alignment against the neural voice, as for any recording (see
+[Word timing](/docs/guide/explainer-video/narration-panel#word-timing)).
+
+Right-click a take for its menu:
+
+| Item | What it does |
+| --- | --- |
+| **Name** | Renames the take; the chip shows the new name |
+| **Clean up** | The clean-up steps below, each on or off, and the noise reduction's strength |
+| **Delete take** | Removes the take from the line. The file stays in the takes folder |
+
+## Clean up a take
+
+A recording made at a desk usually needs some help: low rumble from traffic or the desk, a puff of air on "p" and
+"b", a click of the mouth, the hiss of the room or the preamplifier, and silence before the first word and after
+the last. The **Clean up** items in a take's menu deal with each of these. The steps run each time the take is
+loaded, from the settings saved with the take. **The recording itself is never changed**: turn a step off and the
+take sounds as recorded again.
+
+| Step | Default | What it does |
+| --- | --- | --- |
+| **Trim the silence before and after** | on | Cuts the silence before the first word and after the last, keeping 0.15 s |
+| **Reduce noise** | off | Takes out a steady noise (hiss, a fan, air conditioning), learnt from the quietest half second of the take; **strength** 0 to 1 sets how far |
+| **Cut rumble (high-pass 80 Hz)** | on | Takes out everything well below the voice |
+| **Soften plosives (p, b)** | off | Turns down the bursts of low air on plosive consonants |
+| **Remove clicks** | off | Replaces single samples far off their neighbours, such as mouth clicks |
+
+They are applied in the order high-pass, plosives, clicks, noise reduction, trim. Try noise reduction at 0.5
+first and go higher only if the noise is still distracting: at 1 it is stronger, and soft consonants such as "f"
+and "s" begin to dull.
+
+## Where the takes are kept
+
+A take is written as a 48 kHz mono WAV file of 32-bit floats, so nothing is lost before the clean-up runs.
+
+- For a saved document the files go into a folder named after it, next to it: `Lecture 3.splinx` keeps its takes
+  in `Lecture 3 takes/`. The document stores the paths relative to its folder, so the document and its takes
+  folder can be moved together.
+- For a document that has not been saved yet, the takes go into the app's support folder, and the document keeps
+  their full paths. Save the document before recording to keep its takes next to it.
+
+A file you already have can be added as a take with the `narration.take.add` command below.
+
+## Tips for a good take
+
+- **Distance.** Speak from 15 to 25 cm away, about a hand's width or two. Closer makes the voice boomy and the
+  plosives strong; further brings in more of the room. Aim slightly past the microphone rather than straight into
+  it, which keeps the air of "p" and "b" off it.
+- **Room.** A small room with soft furnishing (curtains, a sofa, a bookshelf) sounds better than a large bare one.
+  Close the window and turn off fans; noise reduction handles a steady hiss well, but not traffic or voices.
+- **Level.** Let the peaks land around −18 to −12 dBFS on the teleprompter's meter, between its first two marks.
+  That leaves room for a louder word. A take that is a little quiet is fine: every line is brought to the same
+  loudness when it plays (see [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing)). A clipped
+  take cannot be repaired.
+- **Wait a beat.** Stay silent for about a second before the first word and after the last. The noise reduction
+  learns the noise from such a pause, and the trim removes it afterwards.
+- **Same set-up.** Record all lines in one session with the same microphone and distance where you can. Takes made
+  on different days are evened out in loudness, but not in tone.
+
+## From scripts and agents
+
+Every step is a command, so an agent can record, compare and clean up takes:
+
+| Command | Parameters | What it does |
+| --- | --- | --- |
+| `narration.record.start` | `{id, countIn?}` | Starts recording a take of line `id`, with the teleprompter |
+| `narration.record.stop` | `{keep?}` | Stops; `keep: false` throws the take away. Returns `{kept, seconds}` |
+| `narration.record.status` | `{}` | `{recording: {line, phase, seconds, level}, saving, device, countIn, error}` |
+| `narration.inputs` | `{use?, refresh?}` | Lists the microphones; `use` picks one by name (`""`: the default) |
+| `narration.take.add` | `{id, file, name?, activate?, clean?}` | Adds a sound file as a take (relative to the document's folder, or absolute) |
+| `narration.take.activate` | `{id, take}` | Chooses the take heard; `take: null` goes back to the voice |
+| `narration.take.rename` | `{id, take, name}` | Renames a take |
+| `narration.take.remove` | `{id, take}` | Removes a take from the line; its file stays |
+| `narration.clean` | `{id, take?, highpass?, highpassHz?, plosives?, declick?, denoise?, strength?, trim?, margin?}` | The clean-up of a take (default: the one heard); `highpassHz` 40 to 200, `margin` 0 to 1 s |
+
+`narration.list` lists each line's takes with their ids, names, files and clean-up settings.
+
+```python
+s = sx.session()
+t = s.execute("narration.take.add", id=4, file="takes/line-4.wav", name="Studio")
+s.execute("narration.clean", id=4, take=t["take"], denoise=True, strength=0.4, plosives=True)
+s.execute("narration.take.activate", id=4, take=None)   # back to the neural voice
+```
+
+## Background
+
+<Background>
+
+Two steps of the clean-up need more than a filter. Noise reduction must tell the voice from a noise that covers
+the same frequencies, and trimming must find where the voice starts in a recording that is never quite silent.
+
+### Noise reduction by spectral gating
+
+The take is cut into overlapping frames of 1024 samples, a new one every 256 (about 5 ms at 48 kHz), each
+multiplied by a $\sqrt{\text{Hann}}$ window and turned into a spectrum $X_k(m)$ by the Fourier transform: bin $k$
+of frame $m$, 47 Hz wide. A steady noise has about the same power in each bin all the time; speech comes and
+goes. The noise's power $N_k$ in each bin is measured in the quietest half second of the take: the 0.5 s stretch
+of frames with the least total energy. Each bin of each frame then gets a gain
+
+$$
+g_k(m) = \max\!\left(g_{\min},\; 1 - \alpha\, \frac{N_k}{|X_k(m)|^2}\right),
+\qquad \alpha = 1 + 2s, \qquad g_{\min} = 10^{-(6 + 18 s)/20},
+$$
+
+for strength $s$ from 0 to 1. A bin far above the noise keeps its level ($g \approx 1$); a bin that holds noise
+only is turned down to the floor $g_{\min}$, from −6 dB at strength 0 to −24 dB at strength 1. The factor $\alpha$
+subtracts a little more than the mean noise, since the noise's power in one frame scatters around $N_k$.
+
+Gains computed this way flicker: a bin of noise that happens to be strong in one frame is let through, and the
+noise left over turns into short tones that come and go, which sounds watery. Two steps prevent that. Each gain
+is averaged with the two bins on either side,
+
+$$
+\bar g_k(m) = \tfrac{1}{5} \sum_{j=-2}^{2} g_{k+j}(m),
+$$
+
+and it may rise at once but falls by at most a factor of 0.85 a frame,
+
+$$
+G_k(m) = \min\!\big(1,\; \max\!\big(\bar g_k(m),\; 0.85\, G_k(m-1)\big)\big),
+$$
+
+so a gate closes over about 90 ms and the noise that remains is steady and quiet. Each spectrum is multiplied by
+$G_k(m)$, turned back into samples, windowed again and added up. The two $\sqrt{\text{Hann}}$ windows multiply to a
+Hann window, and Hann windows a quarter of their length apart add up to the constant 2, so a take with no noise
+comes back unchanged once that factor is divided out.
+
+<Figure file="bg-take-denoise" caption="A line read by the neural voice with a steady hiss added at −50 dBFS and 0.9 s of room tone before it, cleaned by the app's code (splinx-cli audio clean) with the high-pass and noise reduction at strength 0.5. Top and middle: spectrograms (1024-sample frames, 0 to 8 kHz) before and after; the noise profile came from the first half second. Bottom: the level every 10 ms. The room tone drops from −50 to −63 dBFS, close to the −15 dB floor at this strength, while the speech keeps its level." />
+
+<AudioCompare label="noise reduction" variants={[
+  { src: "denoise-take", label: "As recorded" },
+  { src: "denoise-0", label: "Strength 0", meta: "floor −6 dB" },
+  { src: "denoise-4", label: "0.4", meta: "floor −13 dB" },
+  { src: "denoise-8", label: "0.8", meta: "floor −20 dB" },
+]} caption="A reading by a person (LJ Speech, public domain) with a room's steady noise added under it, pink noise at −46 dBFS and a 60 Hz hum, then cleaned by the app's noise reduction at three strengths, with the high-pass off so that only the gate is heard. At 0 the hiss only softens; at 0.4 it sits well under the voice; at 0.8 the pauses are nearly silent. Listen to the second before the first word, and to the ends of words, where a strong setting begins to thin the voice." />
+
+### Trimming the silence
+
+The level of the take is measured every 10 ms, as the RMS in decibels of each 480-sample stretch. A recording is
+never silent, so the threshold has to sit between the noise of the room and the voice. Let $p_{10}$ be the 10th
+percentile of the levels (in a take with pauses, the room) and $p_{95}$ the 95th (the louder syllables). The
+threshold is
+
+$$
+\theta = \min\!\big(\max(p_{10} + 8,\; p_{95} - 40),\; p_{95} - 6\big)\ \text{dBFS}:
+$$
+
+8 dB above the room, but no more than 40 dB under the speech when the room is very quiet, and at least 6 dB under
+it when the room is loud. The first and the last frame above $\theta$ mark the speech; the take is cut 0.15 s (the
+margin) before the first and after the last, so a breath and the end of the last word are kept. A take whose
+$p_{95}$ is less than 10 dB above $p_{10}$ has no clear speech in it and is kept whole.
+
+<Figure file="bg-take-trim" caption="The same take, trimmed by the app's code with the default settings. Top: the high-passed take, the kept part blue. Bottom: its level every 10 ms; the room sits at −50 dBFS (p10), the speech at −18 (p95), so the threshold is −50 + 8 = −42 dBFS. The first and last frames above it (dashed), widened by 0.15 s, give the range splinx-cli audio clean reports, 0.79 to 5.93 s." />
+
+<AudioCompare label="trimming" variants={[
+  { src: "trim-before", label: "As recorded", marks: [{ from: 1.15, to: 5.87, label: "kept" }] },
+  { src: "trim-after", label: "Trimmed", offset: 1.15, meta: "kept 1.15 to 5.87 s" },
+]} caption="Another reading from LJ Speech, with 1.3 s of room before it and 1.2 s after, as recorded and as the app trims it with the default settings. The trimmed take starts 0.15 s before the first word and ends 0.15 s after the last, so the breath before the sentence and the end of its last word stay. Switching keeps the place in the sentence." />
+
+The other steps are short. The **high-pass** is a second-order Butterworth filter at 80 Hz, which falls by 12 dB
+an octave below that; a voice has little energy below 80 Hz (a low male voice starts around 85 Hz). **Plosive
+softening** splits off the band below 100 Hz and, in each 10 ms frame where that band's level jumps above 2.5
+times its usual level (the 75th percentile over the take), turns it back down to the usual level. **De-click**
+compares each sample $x_i$ with the straight line through its neighbours, $\tfrac12(x_{i-1} + x_{i+1})$, and
+replaces it by that value when it lies more than 12 times the typical sample-to-sample change away, and three
+times further than its neighbours are from each other.
+
+<AudioCompare label="the high-pass" variants={[
+  { src: "highpass-before", label: "With rumble" },
+  { src: "highpass-after", label: "High-pass at 80 Hz" },
+]} caption="A reading from LJ Speech with low rumble added under it, noise below 55 Hz and a 31 Hz tone, as from traffic or a knock on the desk. The high-pass lowers the rumble by about 7 dB at 55 Hz and 16 dB at 31 Hz and leaves the voice as it was; the waveform shows how much of the level was rumble. Best heard on headphones: small speakers hardly play these notes at all." />
+
+### Trade-offs
+
+- **The noise needs a pause.** The profile comes from the quietest half second of the take. A take without one
+  (speech from the first sample to the last) gives a profile that contains speech, and noise reduction then thins
+  the voice. Leave a second of silence at one end.
+- **Steady noise only.** A spectral gate removes what stays the same: hiss, hum, a fan. A car passing, a door or a
+  second voice change from moment to moment and are left in.
+- **Not a restoration.** Clipping, a room's echo and a voice off the microphone cannot be undone by these steps; a
+  new take is the better fix.
+- **Cleaned when loaded.** The steps run each time the take is loaded, in the background, a fraction of a second
+  for a line. In return the file is never altered and every setting can be undone.
+
+</Background>
+
+## See also
+
+- [Narration panel and tracks](/docs/guide/explainer-video/narration-panel): lines, takes on the line cards, word timing
+- [Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing): every take brought to the same loudness, the mix, stems
+- [Narration](/docs/guide/explainer-video/narration) in scripts, with `sx.voiceover`
