@@ -92,12 +92,16 @@ $$
 which runs from $1$ (the same colour) to $21$ (black on white). The $0.05$ stands for the light a screen reflects,
 which keeps very dark pairs from counting as high contrast.
 
+<Figure file="bg-contrast-ratio" caption="The contrast ratio of a colour with relative luminance Y against white, 1.05 / (Y + 0.05), and against black, (Y + 0.05) / 0.05, on a log scale. The curves cross at Y = 0.179 with C = 4.58, so only colours with Y between 0.175 and 0.183 reach 4.5 against both. The dots are the text roles of the light palette derived from #0E7A6D on its white slide; main and muted have nearly the same luminance (muted is the ring)." />
+
 When a role falls short, its lightness is moved in OKLCh (the polar form of OKLab, lightness $L$, chroma $C$ and
 hue $h$) in steps of $0.01$ away from the background, with $h$ kept and $C$ reduced only as far as needed to stay
 inside sRGB. The colour therefore keeps its identity, a teal stays a teal, and changes only as much as the
 contrast requires. The figure series are spaced around the main hue: the main colour, the accent, then three
 colours at $h + 90^\circ$, $h + 210^\circ$ and $h + 270^\circ$ at a common lightness, $L = 0.60$ on light slides
 and $0.74$ on dark ones.
+
+<Figure file="bg-contrast-push" caption="Pushing the main colour of a light palette from #2BB3A3 to 4.5:1 on white, computed with the palette code. (a) The slice of OKLCh at the colour's hue, coloured where sRGB can show it. Each step lowers L by 0.01 at the requested chroma; where that chroma falls outside sRGB, it is cut back to the edge. (b) The contrast of each step on white: after 14 steps #008578 reaches 4.54, still a teal." />
 
 </Background>
 

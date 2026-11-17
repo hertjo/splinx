@@ -191,7 +191,19 @@
  "bg-check-crossing": {
   "media": "shot"
  },
+ "bg-cite-hang": {
+  "media": "shot"
+ },
+ "bg-cite-order": {
+  "media": "shot"
+ },
  "bg-colormap-interp": {
+  "media": "shot"
+ },
+ "bg-contrast-push": {
+  "media": "shot"
+ },
+ "bg-contrast-ratio": {
   "media": "shot"
  },
  "bg-culling": {
@@ -264,6 +276,9 @@
   "media": "shot"
  },
  "bg-follow-keys": {
+  "media": "shot"
+ },
+ "bg-footnote-place": {
   "media": "shot"
  },
  "bg-frame-times": {
@@ -645,6 +660,12 @@
   "media": "shot"
  },
  "bg-thin-lens": {
+  "media": "shot"
+ },
+ "bg-tikz-map": {
+  "media": "shot"
+ },
+ "bg-tikz-round-shade": {
   "media": "shot"
  },
  "bg-timeline-strip": {
