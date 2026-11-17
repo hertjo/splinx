@@ -253,6 +253,20 @@ impl Transport {
     }
 }
 
+/// Where the soft knee starts (−1 dBFS).
+const KNEE: f32 = 0.891;
+
+/// Unchanged below the knee; above it, bent smoothly towards full scale and never past it.
+#[inline]
+pub fn soft_clip(x: f32) -> f32 {
+    let a = x.abs();
+    if a <= KNEE {
+        return x;
+    }
+    let room = 1.0 - KNEE;
+    x.signum() * (KNEE + room * ((a - KNEE) / room).tanh())
+}
+
 /// The audio thread's side: makes each block of output.
 pub struct Renderer {
     shared: Arc<Shared>,
@@ -314,6 +328,11 @@ impl Renderer {
         self.block.resize(2 * frames, 0.0);
         let mut block = std::mem::take(&mut self.block);
         self.make(&mut block, now_ms);
+        // a mix brought up to its loudness target can peak above full scale between exports' limiting: a soft knee
+        // above −1 dBFS keeps the speakers from clipping (exports use the true-peak limiter instead)
+        for x in block.iter_mut() {
+            *x = soft_clip(*x);
+        }
         // stereo onto the device's channels
         for (f, s) in out.chunks_mut(channels).zip(block.chunks(2)) {
             match f {
@@ -641,5 +660,17 @@ mod tests {
         v.take(4800, 200.0);
         v.take(4800, 300.0);
         assert_eq!(t.meter().peak, [0.0, 0.0], "a track at zero is silent");
+    }
+
+    #[test]
+    fn the_soft_knee_never_passes_full_scale_and_leaves_normal_levels_alone() {
+        assert_eq!(soft_clip(0.5), 0.5);
+        assert_eq!(soft_clip(-0.89), -0.89);
+        for x in [0.95f32, 1.0, 1.5, 4.0] {
+            let y = soft_clip(x);
+            assert!(y <= 1.0 && y > KNEE, "{x} → {y}");
+            assert_eq!(soft_clip(-x), -y);
+        }
+        assert!(soft_clip(1.2) > soft_clip(1.0), "still rising");
     }
 }
