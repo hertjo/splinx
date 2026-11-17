@@ -29,6 +29,10 @@ the frame, seen from the capture's own camera.
 </Step>
 </Steps>
 
+<Click><Ui kind="menu">File</Ui><Ui>Import Gaussian Splats…</Ui></Click> does the same in one step: its file chooser
+lists only splat captures (`.ply`, `.splat`, `.spz`, `.sog`), and the capture is placed in the middle of the view
+without the **Place** dialog.
+
 From a script, the agent or the command line, the same is the `splats.import` command; as a live object the scene
 keeps the file in the document and redraws it whenever the camera changes.
 

@@ -77,11 +77,16 @@ fn text_files_report_and_queue_with_their_options() {
 
 #[test]
 fn place_reads_what_open_reads_and_text_files_and_3d_models() {
-    use cmd::fileio::{MODEL_EXTS, OPEN_EXTS, PLACE_EXTS, TEXT_EXTS, TIKZ_EXTS};
-    assert_eq!(PLACE_EXTS, [OPEN_EXTS, TEXT_EXTS, MODEL_EXTS, TIKZ_EXTS].concat());
+    use cmd::fileio::{MODEL_EXTS, OPEN_EXTS, PLACE_EXTS, SPLAT_EXTS, TEXT_EXTS, TIKZ_EXTS};
+    // Splat captures: .ply is a model's extension too.
+    let splats: Vec<&str> = SPLAT_EXTS.iter().copied().filter(|e| !MODEL_EXTS.contains(e)).collect();
+    assert_eq!(PLACE_EXTS, [OPEN_EXTS, TEXT_EXTS, MODEL_EXTS, &splats, TIKZ_EXTS].concat());
     let filters: Vec<_> = cmd::fileio::place_filters().collect();
     assert_eq!(filters.first(), Some(&("All placeable files", PLACE_EXTS)));
-    assert_eq!(&filters[filters.len() - 3..], [("Text", TEXT_EXTS), ("3D models", MODEL_EXTS), ("TikZ figures", TIKZ_EXTS)]);
+    assert_eq!(
+        &filters[filters.len() - 4..],
+        [("Text", TEXT_EXTS), ("3D models", MODEL_EXTS), ("Gaussian splats", SPLAT_EXTS), ("TikZ figures", TIKZ_EXTS)]
+    );
     assert!(!cmd::fileio::open_filters().any(|(_, exts)| exts.contains(&"txt")), "Open doesn't read text files");
     assert!(!cmd::fileio::open_filters().any(|(_, exts)| exts.contains(&"obj")), "nor 3D models (they are placed into a document)");
 }

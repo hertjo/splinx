@@ -1566,6 +1566,9 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "file.recentFiles" => Ok(json!(io::recent_files(app))),
         "file.place" => crate::place::run(app, p),
         "file.importTikz" => crate::place::import_tikz(app, p),
+        // From the menu (no file given): a file chooser for splat captures, then placed as File ›
+        // Place places them.
+        "splats.import" if ["path", "dataBase64", "key"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => crate::place::import_splats(app),
         "object.editTikz" => crate::tikz::edit_command(app, p),
         "file.place.queue" => crate::place::queue(app, p),
         "file.export.svg" if p.as_object().is_none_or(|o| o.is_empty()) => {
@@ -2638,6 +2641,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 c("Place…", "file.place"),
                 c("Import TikZ…", "file.importTikz"),
+                c("Import Gaussian Splats…", "splats.import"),
                 Sep,
                 sub(
                     "Export",
