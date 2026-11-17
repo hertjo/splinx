@@ -94,6 +94,7 @@ fn voice_menu(
     current: Option<&str>,
     default_label: &str,
     width: f32,
+    recording: bool,
 ) -> Option<Option<String>> {
     let mut pick = None;
     let shown = current.map_or_else(|| default_label.to_string(), str::to_string);
@@ -119,8 +120,25 @@ fn voice_menu(
                 }
             }
         }
+        if recording {
+            ui.separator();
+            if ui.selectable_label(false, tl!("Use a recording of the line…")).clicked() {
+                pick = Some(Some(USE_FILE.to_string()));
+            }
+        }
     });
     pick
+}
+
+/// What [`voice_menu`] returns for "Use a recording of the line…".
+const USE_FILE: &str = "\u{1}file";
+
+/// Choose a sound file as the line's take.
+fn pick_recording(app: &mut SplinxApp, id: u64) {
+    let pick = crate::FilePick { filters: vec![("Sound", &["wav", "aif", "aiff", "mp3", "m4a", "flac"])], ..Default::default() };
+    if let Some(path) = app.services.pick_open.as_mut().and_then(|f| f(&pick)) {
+        cmd(app, "narration.edit", json!({"id": id, "file": path}));
+    }
 }
 
 /// The narrator: the document's voice and rate.
@@ -131,7 +149,7 @@ fn narrator(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, t: &Tokens) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tl!("Narrator")).size(12.0).strong().color(t.text_strong));
             ui.add_space(8.0);
-            if let Some(v) = voice_menu(app, ui, "narrator-voice", n.voice.as_deref(), tl!("Best installed (af_heart)"), 170.0) {
+            if let Some(v) = voice_menu(app, ui, "narrator-voice", n.voice.as_deref(), tl!("Best installed (af_heart)"), 170.0, false) {
                 cmd(app, "narration.narrator", json!({"voice": v}));
             }
             let busy = app.narration.preview_want.is_some() || app.narration.preview.is_some();
@@ -412,8 +430,10 @@ fn meta_row(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, clip:
         ui.spacing_mut().item_spacing.x = 5.0;
         // voice
         let def = format!("{} ({})", tl!("Narrator"), n.voice.as_deref().unwrap_or("af_heart"));
-        if let Some(v) = voice_menu(app, ui, ("line-voice", line.id), line.voice.as_deref(), &def, 132.0) {
-            cmd(app, "narration.edit", json!({"id": line.id, "voice": v}));
+        match voice_menu(app, ui, ("line-voice", line.id), line.voice.as_deref(), &def, 132.0, true) {
+            Some(Some(v)) if v == USE_FILE => pick_recording(app, line.id),
+            Some(v) => cmd(app, "narration.edit", json!({"id": line.id, "voice": v})),
+            None => {}
         }
         // rate
         let rate_text = match line.rate {
@@ -436,23 +456,21 @@ fn meta_row(app: &mut SplinxApp, ui: &mut Ui, asm: &Assembly, line: &Line, clip:
                 ui.close();
             }
         });
-        // a recording instead of the voice
-        let rec = line.file.as_deref().and_then(|f| std::path::Path::new(f).file_name()).map(|f| f.to_string_lossy().into_owned());
-        let rr = chip(ui, ("rec", line.id), rec.as_deref().unwrap_or(tl!("recording…")), if rec.is_some() { t.track_voice } else { t.text_dim }, t)
-            .on_hover_text(tl!("Read by the voice, or a recording of the line"));
-        egui::Popup::menu(&rr).show(|ui| {
-            if ui.button(tl!("Use a recording…")).clicked() {
-                let pick = crate::FilePick { filters: vec![("Sound", &["wav", "aif", "aiff", "mp3", "m4a", "flac"])], ..Default::default() };
-                if let Some(path) = app.services.pick_open.as_mut().and_then(|f| f(&pick)) {
-                    cmd(app, "narration.edit", json!({"id": line.id, "file": path}));
+        // a recording instead of the voice: shown only on lines that use one (the voice menu offers it)
+        if let Some(name) = line.file.as_deref().and_then(|f| std::path::Path::new(f).file_name()).map(|f| f.to_string_lossy().into_owned()) {
+            let rr = chip(ui, ("rec", line.id), &format!("{} {name}", tl!("take:")), t.track_voice, t)
+                .on_hover_text(tl!("This line plays a recording instead of a voice"));
+            egui::Popup::menu(&rr).show(|ui| {
+                if ui.button(tl!("Use another recording…")).clicked() {
+                    pick_recording(app, line.id);
+                    ui.close();
                 }
-                ui.close();
-            }
-            if line.file.is_some() && ui.button(tl!("Read it with the voice")).clicked() {
-                cmd(app, "narration.edit", json!({"id": line.id, "file": null}));
-                ui.close();
-            }
-        });
+                if ui.button(tl!("Read it with the voice")).clicked() {
+                    cmd(app, "narration.edit", json!({"id": line.id, "file": null}));
+                    ui.close();
+                }
+            });
+        }
         // pause after
         let pr = chip(ui, ("pause", line.id), &format!("{} {:.2} s", tl!("pause"), line.pause), t.text_dim, t)
             .on_hover_text(tl!("Silence after the line before the next flowing line"));
