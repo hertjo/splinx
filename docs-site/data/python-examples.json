@@ -1019,6 +1019,30 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.deck.notes.escape": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.notes.list_frames": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.notes.move_frame": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.notes.notes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.notes.set_notes": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.deck.notes.unescape": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.deck.offline.cache_dir": {
   "media": "shot",
   "ok": true

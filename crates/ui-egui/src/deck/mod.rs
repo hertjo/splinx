@@ -9,13 +9,20 @@
 //! the previous slide stop to its own and holds, as the web build does; a press while it plays
 //! finishes it.
 //!
+//! Each slide has speaker notes, typed in the strip under it (Beamer `\note`s in the source, see
+//! [`source`]); a slide moves by dragging it in the slide strip or with ⌥↑ / ⌥↓, which moves its
+//! frame in the source. Both are undone with ⌘Z ([`arrange`]).
+//!
 //! Commands: `deck.open {path?}`, `deck.close`, `deck.show {on?}`, `deck.goto {slide, play?}`,
-//! `deck.next`, `deck.back`, `deck.status`.
+//! `deck.next`, `deck.back`, `deck.status`, `deck.notes {slide?, all?}`, `deck.setNotes {slide?,
+//! notes}`, `deck.moveSlide {slide?, to? | by?}`, `deck.undo`, `deck.redo`.
 
+pub mod arrange;
 pub mod build;
 pub mod edit;
 pub mod model;
 pub mod pages;
+pub mod source;
 mod view;
 
 use std::path::{Path, PathBuf};
@@ -33,6 +40,8 @@ use pages::{Pages, Source};
 pub struct Decks {
     pub open: Option<Box<DeckView>>,
     pub shown: bool,
+    /// The notes strip under the slide is hidden.
+    pub notes_hidden: bool,
 }
 
 /// An animation playing on the current slide.
@@ -85,6 +94,16 @@ pub struct DeckView {
     pub held: Option<(usize, f64)>,
     /// What the slide area drew last: the page and the animation frame over it (for tests).
     pub painted: Option<(usize, Option<usize>)>,
+    /// The PDF page each slide shows after slides moved, until the rebuild (empty: in order).
+    pub order: Arc<Vec<usize>>,
+    /// The deck's own undo and redo (notes and moves).
+    pub history: arrange::History,
+    /// The notes being typed in the strip.
+    pub notes_draft: Option<arrange::NotesDraft>,
+    /// A text field has the keyboard (⌘Z is the field's then).
+    pub typing: bool,
+    /// The frame being dragged in the slide strip and where it would go (0-based frames).
+    pub drag: Option<(usize, Option<usize>)>,
 }
 
 /// Presenting the deck full screen: the screen mode and full-screen state to go back to.
@@ -211,12 +230,21 @@ pub fn open(app: &mut SplinxApp, dir: &Path) -> Result<Value, String> {
         present: None,
         held: None,
         painted: None,
+        order: Arc::default(),
+        history: arrange::History::default(),
+        notes_draft: None,
+        typing: false,
+        drag: None,
     };
     v.prints = splinx_pdf::page_fingerprints(&v.pdf).unwrap_or_default();
-    // The same deck again keeps its place and its editor.
-    if let Some(old) = app.decks.open.take().filter(|o| o.deck.dir == v.deck.dir) {
+    // The same deck again keeps its place, its editor and its undo.
+    if let Some(mut old) = app.decks.open.take().filter(|o| o.deck.dir == v.deck.dir) {
+        if let Err(e) = arrange::commit(&mut old) {
+            app.ui.status = e;
+        }
         v.current = old.current.min(v.count().saturating_sub(1));
         v.editor = old.editor;
+        v.history = old.history;
     }
     let slides = v.count();
     app.decks.open = Some(Box::new(v));
@@ -248,7 +276,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(v) = app.decks.open.as_mut() else { return };
     if v.pages.is_none() && app.decks.shown {
         let anims = v.deck.anims.iter().map(|a| (a.prefix.clone(), a.width, a.height)).collect();
-        v.pages = Some(Pages::new(ctx, Source { pdf: v.pdf.clone(), anims, generation: 0 }));
+        v.pages = Some(Pages::new(ctx, Source { pdf: v.pdf.clone(), anims, generation: 0, order: v.order.clone() }));
     }
     if let Some(p) = v.pages.as_mut() {
         p.poll(ctx);
@@ -270,6 +298,10 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
 /// Present the deck full screen from the slide shown (F5), or stop.
 pub fn present(app: &mut SplinxApp, on: bool) -> Result<Value, String> {
     let Some(v) = app.decks.open.as_mut() else { return Err(tl!("No deck is open: File › Open Deck…").to_string()) };
+    if let Err(e) = arrange::commit(v) {
+        app.ui.status = e;
+    }
+    let Some(v) = app.decks.open.as_mut() else { return Ok(json!({"presenting": false})) };
     match (on, v.present) {
         (true, None) => {
             v.present = Some(Presenting { screen_mode: app.ui.screen_mode, was_fullscreen: None, set: Some(true), blank: false });
@@ -310,6 +342,15 @@ pub fn handle_keys(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
     });
     let mut took = false;
     for (key, m) in keys {
+        // ⌥↑ / ⌥↓: the slide's frame one up or down.
+        if m.alt && !m.command && !m.ctrl && !presenting && matches!(key, Key::ArrowUp | Key::ArrowDown) {
+            let by = if key == Key::ArrowUp { -1 } else { 1 };
+            if let Err(e) = app.run("deck.moveSlide", json!({"by": by})) {
+                app.status(e);
+            }
+            took = true;
+            continue;
+        }
         if m.command || m.ctrl || m.alt {
             continue;
         }
@@ -378,6 +419,7 @@ pub fn status(app: &SplinxApp) -> Value {
         })
         .collect();
     let frame = d.pages.get(v.current).and_then(|p| d.frames.get(p.frame));
+    let notes = v.notes_draft.as_ref().filter(|n| d.pages.get(v.current).is_some_and(|p| p.frame == n.frame)).map(|n| n.text.trim());
     json!({
         "open": true,
         "shown": app.decks.shown,
@@ -387,6 +429,10 @@ pub fn status(app: &SplinxApp) -> Value {
         "slides": v.count(),
         "current": v.current + 1,
         "frame": frame.map(|f| json!({"title": f.title, "file": f.file.as_ref().map(|p| p.display().to_string()), "line": f.line, "slides": [f.first + 1, f.first + f.pages]})),
+        "notes": notes.or(frame.map(|f| f.notes.as_str())),
+        "undo": v.history.undo.last().map(|c| c.label),
+        "redo": v.history.redo.last().map(|c| c.label),
+        "rebuildPending": v.rebuild_at.is_some() || !v.order.is_empty(),
         "playing": v.play.map(|p| json!({"frame": p.shown, "from": p.from, "to": p.to})),
         "animations": anims,
         "problem": v.problem,
@@ -421,6 +467,11 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         },
         "deck.close" => {
             let _ = present(app, false);
+            if let Some(v) = app.decks.open.as_mut()
+                && let Err(e) = arrange::commit(v)
+            {
+                app.ui.status = e;
+            }
             app.decks.open = None;
             app.decks.shown = false;
             Ok(json!({"open": false}))
@@ -478,8 +529,76 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             let on = p.get("on").and_then(Value::as_bool).unwrap_or(!presenting(app));
             present(app, on)
         }),
+        "deck.notes" => need(app).and_then(|()| notes(app, p)),
+        "deck.setNotes" => need(app).and_then(|()| {
+            let text = p.get("notes").and_then(Value::as_str).ok_or("notes must be text (\"\" removes them)")?;
+            let v = app.decks.open.as_mut().ok_or("no deck")?;
+            let i = slide_param(v, p)?;
+            let f = arrange::frame_of(v, i).ok_or("no such slide")?;
+            v.notes_draft = None;
+            arrange::set_notes(v, f, text)
+        }),
+        "deck.moveSlide" => need(app).and_then(|()| {
+            let v = app.decks.open.as_mut().ok_or("no deck")?;
+            arrange::commit(v)?;
+            let i = slide_param(v, p)?;
+            let from = arrange::frame_of(v, i).ok_or("no such slide")?;
+            let last = v.deck.frames.len().saturating_sub(1);
+            let to = match (p.get("to").and_then(Value::as_u64), p.get("by").and_then(Value::as_i64)) {
+                (Some(t), _) => {
+                    let t =
+                        usize::try_from(t).ok().filter(|t| (1..=v.count()).contains(t)).ok_or_else(|| format!("to must be 1 to {}", v.count()))?;
+                    arrange::frame_of(v, t - 1).ok_or("no such slide")?
+                }
+                (None, Some(by)) => from.saturating_add_signed(by.clamp(-10_000, 10_000) as isize).min(last),
+                (None, None) => return Err("give to (the slide whose place it takes) or by (frames up, negative, or down)".into()),
+            };
+            arrange::move_frame(v, from, to)
+        }),
+        "deck.undo" | "deck.redo" => need(app).and_then(|()| {
+            let v = app.decks.open.as_mut().ok_or("no deck")?;
+            arrange::commit(v)?;
+            arrange::undo(v, id == "deck.redo")
+        }),
         _ => Err(format!("unknown deck command {id}")),
     })
+}
+
+/// The slide a command names (`slide`, 1-based; default the one shown), 0-based.
+fn slide_param(v: &DeckView, p: &Value) -> Result<usize, String> {
+    let n = v.count();
+    match p.get("slide").and_then(Value::as_u64) {
+        Some(i) => usize::try_from(i).ok().filter(|i| (1..=n).contains(i)).map(|i| i - 1).ok_or_else(|| format!("slide must be 1 to {n}")),
+        None if n > 0 => Ok(v.current.min(n - 1)),
+        None => Err(tl!("The deck has no slides yet").to_string()),
+    }
+}
+
+/// `deck.notes {slide?, all?}`: a slide's speaker notes, or every slide's.
+fn notes(app: &SplinxApp, p: &Value) -> Result<Value, String> {
+    let v = app.decks.open.as_ref().ok_or("no deck")?;
+    let draft = |i: usize| v.notes_draft.as_ref().filter(|d| d.frame == i).map(|d| d.text.trim().to_string());
+    let one = |i: usize, f: &model::Frame| json!({"slide": f.first + 1, "slides": [f.first + 1, f.first + f.pages], "title": f.title, "notes": draft(i).unwrap_or_else(|| f.notes.clone())});
+    if p.get("all").and_then(Value::as_bool).unwrap_or(false) {
+        return Ok(json!({"slides": v.deck.frames.iter().enumerate().map(|(i, f)| one(i, f)).collect::<Vec<_>>()}));
+    }
+    let i = slide_param(v, p)?;
+    let f = arrange::frame_of(v, i).ok_or("no such slide")?;
+    Ok(one(f, &v.deck.frames[f]))
+}
+
+/// ⌘Z / ⇧⌘Z (Edit › Undo, Redo) while the Deck view shows and no field has the keyboard: the
+/// deck's own undo, when it has something to undo.
+pub fn redirect(app: &SplinxApp, id: &str) -> Option<&'static str> {
+    let v = app.decks.open.as_ref().filter(|_| shown(app) && !presenting(app))?;
+    if v.typing {
+        return None;
+    }
+    match id {
+        "edit.undo" if !v.history.undo.is_empty() => Some("deck.undo"),
+        "edit.redo" if !v.history.redo.is_empty() => Some("deck.redo"),
+        _ => None,
+    }
 }
 
 /// `deck.sheet {slides?: [first, last], cols?, width?}`: the slides small side by side in one PNG,
@@ -503,7 +622,7 @@ fn sheet(app: &SplinxApp, p: &Value) -> Result<Value, String> {
     let mut r = splinx_render::Renderer::new();
     let mut tiles = vec![];
     for i in first - 1..last {
-        let doc = pages::import(&v.pdf, i)?;
+        let doc = pages::import(&v.pdf, v.order.get(i).copied().unwrap_or(i))?;
         let img = pages::render(&mut r, &doc, width, [255, 255, 255])?;
         let [w, h] = img.size;
         let px: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();

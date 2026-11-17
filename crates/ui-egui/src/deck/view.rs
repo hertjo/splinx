@@ -3,8 +3,8 @@
 
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use super::DeckView;
 use super::pages::{Key, MAX_WIDTH, What};
+use super::{DeckView, arrange};
 use crate::SplinxApp;
 use crate::theme::{self, Tokens};
 
@@ -115,13 +115,25 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
     let strip = Rect::from_min_max(pos2(full.left(), bar.bottom()), pos2((full.left() + STRIP).min(full.right()), full.bottom()));
     let editing = app.decks.open.as_ref().is_some_and(|v| v.editor.is_some());
     let pane_w = if editing { ((full.width() - STRIP) * 0.46).clamp(300.0, 760.0).min((full.width() - STRIP - 200.0).max(0.0)) } else { 0.0 };
-    let stage = Rect::from_min_max(pos2(strip.right(), bar.bottom()), pos2(full.right() - pane_w, full.bottom()));
-    let pane = Rect::from_min_max(pos2(stage.right(), bar.bottom()), full.max);
+    let below = Rect::from_min_max(pos2(strip.right(), bar.bottom()), pos2(full.right() - pane_w, full.bottom()));
+    let has_slides = app.decks.open.as_ref().is_some_and(|v| v.count() > 0);
+    let notes_h =
+        if app.decks.notes_hidden || !has_slides { 0.0 } else { (below.height() * 0.24).clamp(NOTES_MIN, NOTES_MAX).min(below.height() * 0.5) };
+    let stage = Rect::from_min_max(below.min, pos2(below.right(), below.bottom() - notes_h));
+    let notes = Rect::from_min_max(pos2(below.left(), stage.bottom()), below.max);
+    let pane = Rect::from_min_max(pos2(below.right(), bar.bottom()), full.max);
     show_bar(app, ui, bar, &t);
     if let Some(v) = app.decks.open.as_mut() {
+        v.typing = ui.ctx().memory(|m| m.focused().is_some());
         let r = slide_rect(v, stage);
         tick(v, r, ppp, ui.ctx());
-        thumbnails(v, ui, strip, &t);
+        if let Some((from, to)) = thumbnails(v, ui, strip, &t) {
+            let (slide, to) = (v.deck.frames[from].first + 1, v.deck.frames[to].first + 1);
+            if let Err(e) = app.run("deck.moveSlide", serde_json::json!({"slide": slide, "to": to})) {
+                app.status(e);
+            }
+        }
+        let Some(v) = app.decks.open.as_mut() else { return };
         let resp = slide(v, ui, r, stage, &t, ppp, true);
         want(v, r, ppp);
         if resp.double_clicked() {
@@ -135,8 +147,75 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
         }
     }
     error_card(app, ui, stage, &t);
+    if notes_h > 0.0 {
+        notes_strip(app, ui, notes, &t);
+    }
     if editing {
         editor_pane(app, ui, pane, &t);
+    }
+}
+
+/// The notes strip's height range (points).
+const NOTES_MIN: f32 = 96.0;
+const NOTES_MAX: f32 = 220.0;
+
+/// The notes strip under the slide: the current slide's speaker notes, typed in place. They are
+/// written into the frame's source when the strip lets go of the keyboard or the slide changes.
+fn notes_strip(app: &mut SplinxApp, ui: &mut Ui, r: Rect, t: &Tokens) {
+    let Some(v) = app.decks.open.as_mut() else { return };
+    let Some(fi) = v.deck.pages.get(v.current).map(|p| p.frame) else { return };
+    let p = ui.painter_at(r);
+    p.rect_filled(r, 0.0, t.panel);
+    p.line_segment([r.left_top() + vec2(0.0, 0.5), r.right_top() + vec2(0.0, 0.5)], Stroke::new(1.0, t.border));
+    let f = &v.deck.frames[fi];
+    let editable = f.is_frame && f.file.is_some() && f.end_line.is_some();
+    let head = Rect::from_min_size(r.min + vec2(18.0, 8.0), vec2(r.width() - 36.0, 18.0));
+    let label = p.layout_no_wrap(tl!("Notes").to_uppercase(), theme::semibold(10.5), t.text_dim);
+    let lw = label.size().x;
+    p.galley(pos2(head.left(), head.center().y - label.size().y / 2.0), label, t.text_dim);
+    if !f.title.is_empty() && !f.title.contains('\\') {
+        let g = p.layout_no_wrap(f.title.clone(), FontId::proportional(11.5), t.text_disabled);
+        p.with_clip_rect(head).galley(pos2(head.left() + lw + 12.0, head.center().y - g.size().y / 2.0), g, t.text_disabled);
+    }
+    if v.notes_draft.as_ref().is_some_and(|d| d.frame != fi)
+        && let Err(e) = arrange::commit(v)
+    {
+        app.status(e);
+        return;
+    }
+    let Some(v) = app.decks.open.as_mut() else { return };
+    let f = &v.deck.frames[fi];
+    let draft = v.notes_draft.get_or_insert_with(|| arrange::NotesDraft { frame: fi, text: f.notes.clone() });
+    let body = Rect::from_min_max(pos2(r.left() + 16.0, head.bottom() + 2.0), r.max - vec2(16.0, 6.0));
+    let hint = if editable {
+        tl!("Speaker notes for this slide: they show in the presenter view")
+    } else {
+        tl!("Notes go on slides made with \\begin{frame}")
+    };
+    let resp = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(body).id_salt("deck-notes"), |ui| {
+            ui.set_clip_rect(body.intersect(ui.clip_rect()));
+            egui::ScrollArea::vertical().id_salt("deck-notes-scroll").auto_shrink([false, false]).show(ui, |ui| {
+                ui.add_enabled(
+                    editable,
+                    egui::TextEdit::multiline(&mut draft.text)
+                        .id_salt("deck-notes-text")
+                        .frame(egui::Frame::NONE)
+                        .font(theme::serif(14.5))
+                        .text_color(t.text)
+                        .hint_text(hint)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(3)
+                        .lock_focus(false),
+                )
+            })
+        })
+        .inner
+        .inner;
+    if resp.lost_focus()
+        && let Err(e) = arrange::commit(v)
+    {
+        app.status(e);
     }
 }
 
@@ -170,6 +249,7 @@ fn bar_button(ui: &mut Ui, r: Rect, icon: &str, tip: &str, enabled: bool, on: bo
         ui.painter().rect_filled(r, t.cr(), t.hover);
     }
     crate::icons::paint(ui, icon, Rect::from_center_size(r.center(), vec2(15.0, 15.0)), if enabled { t.icon } else { t.text_disabled });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, tip));
     resp.on_hover_text(tip).clicked()
 }
 
@@ -228,11 +308,20 @@ fn show_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, t: &Tokens) {
     let next = bar_button(ui, slot(), "chevron-right", tl!("Next (→, Space)"), !last || playing, false, t);
     let back = bar_button(ui, slot(), "chevron-left", tl!("Back (←)"), !first, false, t);
     let present = bar_button(ui, slot(), "monitor", tl!("Present (F5)"), n > 0, false, t);
+    let notes = bar_button(ui, slot(), "file-text", tl!("Show or hide the speaker notes"), n > 0, !app.decks.notes_hidden && n > 0, t);
     let rebuild = bar_button(ui, slot(), "rotate-cw", tl!("Rebuild the PDF"), !building, building, t);
     let edit = bar_button(ui, slot(), "pencil", edit_tip, target.is_some(), editing, t);
     if close {
         let _ = app.run("deck.close", serde_json::json!({}));
         return;
+    }
+    if notes {
+        app.decks.notes_hidden = !app.decks.notes_hidden;
+        if let Some(v) = app.decks.open.as_mut()
+            && let Err(e) = arrange::commit(v)
+        {
+            app.status(e);
+        }
     }
     let r = if edit {
         super::edit::edit(app).map(|_| ())
@@ -349,8 +438,10 @@ fn editor_pane(app: &mut SplinxApp, ui: &mut Ui, pane: Rect, t: &Tokens) {
     }
 }
 
-/// The thumbnail strip: every slide small, the current one outlined, animations marked.
-fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) {
+/// The thumbnail strip: every slide small, the current one outlined, animations and notes
+/// marked. Dragging a slide moves its frame: a line shows where it goes. Returns a move asked for
+/// (frames, 0-based: from, to).
+fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) -> Option<(usize, usize)> {
     ui.painter().rect_filled(strip, 0.0, t.panel_darker);
     ui.painter().line_segment([strip.right_top() + vec2(-0.5, 0.0), strip.right_bottom() + vec2(-0.5, 0.0)], Stroke::new(1.0, t.border));
     let n = v.count();
@@ -364,15 +455,56 @@ fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) {
         area = area.vertical_scroll_offset((v.current as f32 * step - strip.height() / 2.0 + step / 2.0).max(0.0));
     }
     let mut go = None;
+    let (pointer, down) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down()));
+    let mut moved = None;
     area.show_viewport(&mut child, |ui, viewport| {
         ui.set_min_height(n as f32 * step + 12.0);
         let top = ui.min_rect().top();
         let first = ((viewport.top() - 12.0) / step).floor().max(0.0) as usize;
         let last = (((viewport.bottom()) / step).ceil().max(0.0) as usize).min(n);
+        // Between two frames: the middle of the gap above a frame's first slide (or below the last).
+        let gap = |page: usize| top + 10.0 + page as f32 * step - (step - th) / 2.0;
+        if let Some((from, _)) = v.drag {
+            let frames = &v.deck.frames;
+            let to = pointer.filter(|_| frames.len() > 1).map(|pos| {
+                let at = |b: usize| gap(frames.get(b).map_or(n, |f| f.first));
+                let b = (0..=frames.len()).min_by(|&a, &b| (at(a) - pos.y).abs().total_cmp(&(at(b) - pos.y).abs())).unwrap_or(from);
+                if b > from { b - 1 } else { b }
+            });
+            let to = to.filter(|&to| to != from);
+            v.drag = Some((from, to));
+            if let Some(pos) = pointer {
+                // Near the strip's ends, it scrolls.
+                let edge = 28.0;
+                let dy = if pos.y < strip.top() + edge {
+                    10.0
+                } else if pos.y > strip.bottom() - edge {
+                    -10.0
+                } else {
+                    0.0
+                };
+                if dy != 0.0 {
+                    ui.scroll_with_delta(vec2(0.0, dy));
+                    ui.ctx().request_repaint();
+                }
+            }
+            if !down {
+                v.drag = None;
+                moved = to.map(|to| (from, to));
+            }
+        }
         for i in first..last {
             let y = top + 10.0 + i as f32 * step;
             let r = Rect::from_min_size(pos2(strip.left() + (STRIP - THUMB) / 2.0 + 4.0, y), vec2(THUMB, th));
-            let resp = ui.interact(r.expand(3.0), ui.id().with(("deck-thumb", i)), Sense::click());
+            let resp = ui.interact(r.expand(3.0), ui.id().with(("deck-thumb", i)), Sense::click_and_drag());
+            resp.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, crate::i18n::fmt(tl!("Slide {n}"), &[("n", &(i + 1).to_string())]))
+            });
+            if resp.drag_started()
+                && let Some(pg) = v.deck.pages.get(i)
+            {
+                v.drag = Some((pg.frame, None));
+            }
             let p = ui.painter();
             let current = i == v.current;
             match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(i), THUMB_PX)) {
@@ -399,15 +531,54 @@ fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) {
                 let tri = vec![c + vec2(-3.0, -4.0), c + vec2(4.5, 0.0), c + vec2(-3.0, 4.0)];
                 p.add(egui::Shape::convex_polygon(tri, if current { t.accent } else { t.text_dim }, Stroke::NONE));
             }
+            let pg = v.deck.pages.get(i);
+            if pg.filter(|pg| pg.overlay == 0).and_then(|pg| v.deck.frames.get(pg.frame)).is_some_and(|f| !f.notes.is_empty()) {
+                let c = pos2(r.left() - 13.0, r.bottom() - 7.0);
+                crate::icons::paint(ui, "file-text", Rect::from_center_size(c, vec2(10.0, 10.0)), t.text_dim);
+            }
+            // The frame being dragged stays in place, faded.
+            if v.drag.is_some_and(|(from, to)| to.is_some() && pg.is_some_and(|pg| pg.frame == from)) {
+                ui.painter().rect_filled(r.expand(3.0), 2.0, t.panel_darker.gamma_multiply(0.7));
+            }
             if resp.clicked() {
                 go = Some(i);
             }
         }
+        // Where it goes: a line in the gap, a dot at its start.
+        if let Some((from, Some(to))) = v.drag {
+            let frames = &v.deck.frames;
+            let b = if to > from { to + 1 } else { to };
+            let y = gap(frames.get(b).map_or(n, |f| f.first));
+            let (x0, x1) = (strip.left() + (STRIP - THUMB) / 2.0 - 2.0, strip.left() + (STRIP + THUMB) / 2.0 + 10.0);
+            let p = ui.painter();
+            p.line_segment([pos2(x0, y), pos2(x1, y)], Stroke::new(2.5, t.accent));
+            p.circle(pos2(x0, y), 3.5, t.panel_darker, Stroke::new(2.0, t.accent));
+        }
     });
+    // The slide dragged, under the pointer.
+    if let (Some((from, Some(_))), Some(pos)) = (v.drag, pointer)
+        && let Some(f) = v.deck.frames.get(from)
+    {
+        // (beside the pointer, below it: the line where it goes stays in sight)
+        let r = Rect::from_min_size(pos + vec2(14.0, 12.0), vec2(THUMB * 0.62, th * 0.62));
+        let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, ui.id().with("deck-drag")));
+        p.rect_filled(r.translate(vec2(0.0, 3.0)).expand(1.0), 3.0, Color32::from_black_alpha(60));
+        match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(f.first), THUMB_PX)) {
+            Some(tex) => {
+                p.image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE.gamma_multiply(0.92));
+            }
+            None => {
+                p.rect_filled(r, 2.0, t.panel);
+            }
+        }
+        p.rect_stroke(r, 2.0, Stroke::new(1.5, t.accent), StrokeKind::Outside);
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    }
     if let Some(i) = go {
         v.go(i, false);
         v.reveal = false;
     }
+    moved
 }
 
 /// The picture of an animation frame on the current slide's colour.

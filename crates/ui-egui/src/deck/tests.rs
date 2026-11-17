@@ -309,6 +309,236 @@ fn the_view_draws_the_slides_it_is_given() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+fn tex(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("main.tex")).unwrap()
+}
+
+/// Speaker notes: written into the frame's source as `\note`, read back as typed, on every slide
+/// of the frame, undone and redone.
+#[test]
+fn notes_live_in_the_source_and_undo() {
+    let dir = sample("notes");
+    let original = tex(&dir);
+    let mut app = app_with(&dir);
+    let r = app.run("deck.setNotes", json!({"slide": 2, "notes": "Say 50% & more\nthen pause"})).unwrap();
+    assert_eq!(r["notes"], "Say 50% & more\nthen pause");
+    assert!(tex(&dir).contains("  \\note{Say 50\\% \\& more\\par\nthen pause}\n\\end{frame}"), "{}", tex(&dir));
+    assert_eq!(app.run("deck.notes", json!({"slide": 2})).unwrap()["notes"], "Say 50% & more\nthen pause");
+    // An animation frame's notes hold for each of its slides; a frame on one line takes them too.
+    app.run("deck.setNotes", json!({"slide": 4, "notes": "The wave"})).unwrap();
+    app.run("deck.setNotes", json!({"slide": 1, "notes": "Welcome"})).unwrap();
+    let all = app.run("deck.notes", json!({"all": true})).unwrap();
+    let got: Vec<(u64, &str)> =
+        all["slides"].as_array().unwrap().iter().map(|s| (s["slide"].as_u64().unwrap(), s["notes"].as_str().unwrap())).collect();
+    assert_eq!(got, [(1, "Welcome"), (2, "Say 50% & more\nthen pause"), (3, "The wave")]);
+    app.run("deck.goto", json!({"slide": 5})).unwrap();
+    assert_eq!(app.run("deck.status", json!({})).unwrap()["notes"], "The wave");
+    // The lines moved: the frames' lines follow (Edit still goes to the frame).
+    let v = app.decks.open.as_ref().unwrap();
+    assert_eq!(
+        v.deck.frames.iter().map(|f| (f.line, f.end_line)).collect::<Vec<_>>(),
+        [(Some(3), Some(5)), (Some(6), Some(10)), (Some(11), Some(14))]
+    );
+    // Opened again, the notes come from the source.
+    let mut again = app_with(&dir);
+    assert_eq!(again.run("deck.notes", json!({"slide": 1})).unwrap()["notes"], "Welcome");
+    // Undo, redo: the file as it was each time.
+    let st = app.run("deck.status", json!({})).unwrap();
+    assert_eq!((st["undo"].as_str(), st["redo"].as_str()), (Some("Notes"), None));
+    for _ in 0..3 {
+        app.run("deck.undo", json!({})).unwrap();
+    }
+    assert_eq!(tex(&dir), original);
+    assert!(app.run("deck.undo", json!({})).unwrap_err().contains("Nothing to undo"));
+    app.run("deck.redo", json!({})).unwrap();
+    assert_eq!(app.run("deck.notes", json!({"slide": 2})).unwrap()["notes"], "Say 50% & more\nthen pause");
+    // Empty notes remove them.
+    app.run("deck.setNotes", json!({"slide": 2, "notes": ""})).unwrap();
+    assert_eq!(tex(&dir), original);
+    // A change made elsewhere since: the deck's undo stops there instead of overwriting it.
+    std::fs::write(dir.join("main.tex"), format!("{original}% edited by hand\n")).unwrap();
+    assert!(app.run("deck.undo", json!({})).unwrap_err().contains("changed since"));
+    assert!(app.run("deck.setNotes", json!({"slide": 9, "notes": "x"})).is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The titles of `\begin{frame}`s in main.tex, in order.
+fn frame_order(dir: &Path) -> Vec<String> {
+    tex(dir)
+        .lines()
+        .filter(|l| l.contains("\\begin{frame}"))
+        .map(|l| if l.contains("titlepage") { "title".into() } else { l.split('{').nth(2).unwrap_or("").trim_end_matches('}').to_string() })
+        .collect()
+}
+
+/// Moving a slide moves its frame's lines in the source, shows the new order at once (pages,
+/// pictures, the slide shown) and asks for a rebuild; undo puts both back.
+#[test]
+fn moving_a_slide_moves_its_frame_and_undoes() {
+    let dir = sample("move");
+    let original = tex(&dir);
+    let mut app = app_with(&dir);
+    app.run("deck.setNotes", json!({"slide": 3, "notes": "Wave notes"})).unwrap();
+    app.run("deck.goto", json!({"slide": 2})).unwrap();
+    let r = app.run("deck.moveSlide", json!({"slide": 4, "to": 1})).unwrap();
+    assert_eq!((r["slide"].as_u64(), r["slides"].clone()), (Some(1), json!([1, 3])));
+    assert_eq!(frame_order(&dir), ["Moving", "title", "Text"]);
+    let v = app.decks.open.as_ref().unwrap();
+    assert_eq!(*v.order, vec![2, 3, 4, 0, 1], "slide i shows PDF page order[i] until the rebuild");
+    assert_eq!(v.deck.frames.iter().map(|f| (f.first, f.pages, f.anim.is_some())).collect::<Vec<_>>(), [(0, 3, true), (3, 1, false), (4, 1, false)]);
+    assert_eq!(v.deck.segment(0).map(|s| (s.1, s.2)), Some((1, 2)), "the animation plays on its new place");
+    assert_eq!(v.current, 4, "the slide shown (Text) stays shown");
+    assert_eq!(v.deck.frames[0].notes, "Wave notes", "its notes went with it");
+    assert_eq!(v.deck.frames[0].line, Some(3));
+    assert!(v.rebuild_at.is_some(), "a rebuild follows");
+    // One down with ⌥↓ (the slide shown: Text, already last, stays), then the title up.
+    app.run("deck.goto", json!({"slide": 4})).unwrap();
+    let alt = egui::Modifiers { alt: true, ..Default::default() };
+    press_with(&mut app, &[Key::ArrowUp], alt);
+    assert_eq!(frame_order(&dir), ["title", "Moving", "Text"]);
+    assert_eq!(current(&app), 0);
+    press_with(&mut app, &[Key::ArrowUp], alt);
+    assert_eq!(frame_order(&dir), ["title", "Moving", "Text"], "the first stays first");
+    // Undo all: the source and the view as they were.
+    app.run("deck.undo", json!({})).unwrap();
+    app.run("deck.undo", json!({})).unwrap();
+    app.run("deck.undo", json!({})).unwrap();
+    assert_eq!(tex(&dir), original);
+    let v = app.decks.open.as_ref().unwrap();
+    assert_eq!(*v.order, vec![0, 1, 2, 3, 4]);
+    assert_eq!(v.deck.frames.iter().map(|f| f.line).collect::<Vec<_>>(), [Some(3), Some(4), Some(7)]);
+    app.run("deck.redo", json!({})).unwrap();
+    assert_eq!(frame_order(&dir), ["title", "Text", "Moving"]);
+    // ⌘Z in the Deck view is the deck's undo.
+    crate::menus::invoke(&mut app, "edit.undo", json!({}));
+    assert_eq!(tex(&dir), original);
+    // The source open with unsaved changes in the editor: the move waits for it.
+    app.run("deck.goto", json!({"slide": 2})).unwrap();
+    app.run("deck.edit", json!({})).unwrap();
+    app.decks.open.as_mut().unwrap().editor.as_mut().unwrap().text.push_str("% typing\n");
+    assert!(app.run("deck.moveSlide", json!({"by": 1})).unwrap_err().contains("unsaved"));
+    assert_eq!(tex(&dir), original);
+    assert!(app.run("deck.moveSlide", json!({})).is_err(), "to or by");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A frame moves into another file the deck `\input`s, and back.
+#[test]
+fn a_slide_moves_between_input_files() {
+    let dir = sample("inputs");
+    std::fs::write(
+        dir.join("main.tex"),
+        "\\documentclass{beamer}\n\\begin{document}\n\\begin{frame}\\titlepage\\end{frame}\n\\input{part}\n\\begin{frame}{Moving}\n  \\input{figs/wave-slides}\n\\end{frame}\n\\end{document}\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("part.tex"), "\\begin{frame}{Text}\n  Hello\n\\end{frame}\n").unwrap();
+    let mut app = app_with(&dir);
+    app.run("deck.moveSlide", json!({"slide": 3, "to": 2})).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(dir.join("part.tex")).unwrap(),
+        "\\begin{frame}{Moving}\n  \\input{figs/wave-slides}\n\\end{frame}\n\\begin{frame}{Text}\n  Hello\n\\end{frame}\n"
+    );
+    assert!(!tex(&dir).contains("Moving"));
+    let v = app.decks.open.as_ref().unwrap();
+    assert_eq!(v.deck.frames[1].file, Some(dir.join("part.tex")));
+    app.run("deck.undo", json!({})).unwrap();
+    assert!(tex(&dir).contains("Moving"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// One headless frame delivering `keys` with `m` held.
+fn press_with(app: &mut SplinxApp, keys: &[Key], m: egui::Modifiers) {
+    let ctx = egui::Context::default();
+    let events = keys
+        .iter()
+        .flat_map(|&key| [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m }))
+        .collect();
+    ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| crate::shortcuts::handle(app, ui.ctx())).textures_delta.clear();
+}
+
+/// The Deck view in a test harness (no GPU): the app's whole window.
+fn harness(app: SplinxApp) -> egui_kittest::Harness<'static, SplinxApp> {
+    egui_kittest::Harness::builder().with_size(vec2(1200.0, 760.0)).build_ui_state(
+        |ui, app: &mut SplinxApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        app,
+    )
+}
+
+/// Dragging a slide in the strip shows where it goes and moves its frame on release; a click
+/// still only goes to the slide.
+#[test]
+fn dragging_a_thumbnail_reorders_the_slides() {
+    use egui_kittest::kittest::Queryable;
+    let dir = sample("drag");
+    let mut h = harness(app_with(&dir));
+    h.run_steps(3);
+    let text = h.get_by_label("Slide 2").rect();
+    let moving = h.get_by_label("Slide 3").rect();
+    let title = h.get_by_label("Slide 1").rect();
+    h.get_by_label("Slide 2").click();
+    h.run_steps(2);
+    assert_eq!(h.state().decks.open.as_ref().unwrap().current, 1, "a click goes to the slide");
+    // Drag "Text" (slide 2) under "Moving" (slides 3–5)… the strip shows the line, nothing moved yet.
+    h.drag_at(text.center());
+    h.run_steps(1);
+    for y in [text.center().y + 20.0, moving.center().y, moving.bottom() + 200.0] {
+        h.hover_at(egui::pos2(text.center().x, y));
+        h.run_steps(1);
+    }
+    let v = h.state().decks.open.as_ref().unwrap();
+    assert_eq!(v.drag, Some((1, Some(2))), "dragging Text to the end");
+    assert_eq!(frame_order(&dir), ["title", "Text", "Moving"]);
+    h.drop_at(egui::pos2(text.center().x, moving.bottom() + 200.0));
+    h.run_steps(2);
+    // (no TeX run in the test)
+    h.state_mut().decks.open.as_mut().unwrap().rebuild_at = None;
+    assert_eq!(frame_order(&dir), ["title", "Moving", "Text"]);
+    let v = h.state().decks.open.as_ref().unwrap();
+    assert!(v.drag.is_none());
+    assert_eq!((v.current, v.count()), (4, 5), "Text, now the last slide, is still the one shown");
+    // Back above the title.
+    let text = h.get_by_label("Slide 5").rect();
+    h.drag_at(text.center());
+    h.run_steps(1);
+    h.hover_at(egui::pos2(text.center().x, title.top() - 4.0));
+    h.run_steps(1);
+    h.drop_at(egui::pos2(text.center().x, title.top() - 4.0));
+    h.run_steps(2);
+    h.state_mut().decks.open.as_mut().unwrap().rebuild_at = None;
+    assert_eq!(frame_order(&dir), ["Text", "title", "Moving"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The notes strip under the slide: typed notes are written into the source when it lets go of
+/// the keyboard; the strip hides with its bar button.
+#[test]
+fn the_notes_strip_writes_what_is_typed() {
+    use egui_kittest::kittest::Queryable;
+    let dir = sample("strip");
+    let mut h = harness(app_with(&dir));
+    h.run_steps(3);
+    h.get_by_label("Slide 2").click();
+    h.run_steps(2);
+    let field = h.get_by_role(egui::accesskit::Role::MultilineTextInput);
+    field.focus();
+    h.run_steps(1);
+    h.get_by_role(egui::accesskit::Role::MultilineTextInput).type_text("Mention the sketch");
+    h.run_steps(2);
+    assert!(!tex(&dir).contains("\\note"), "written when the strip lets go");
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    assert!(tex(&dir).contains("\\note{Mention the sketch}"), "{}", tex(&dir));
+    // The thumbnail of a slide with notes carries a mark; the strip hides.
+    h.get_by_label("Show or hide the speaker notes").click();
+    h.run_steps(2);
+    assert!(h.state().decks.notes_hidden);
+    assert!(h.query_by_role(egui::accesskit::Role::MultilineTextInput).is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Draw `app` dark or light. The preference is what decides (each frame puts it into
 /// `app.ui.brightness`): setting `app.ui.brightness` alone is undone on the first frame, which
 /// left "light" previews dark (the default, System, is dark without a system appearance).
@@ -419,6 +649,61 @@ fn previews() {
                 let theme = if dark { "dark" } else { "light" };
                 image.save(format!("{out}/deck-{name}-{state}-{theme}.png")).unwrap();
             }
+        }
+    }
+}
+
+/// Pictures of the notes strip and of a slide being dragged in the strip (`SPLINX_PREVIEW_DIR`,
+/// `SPLINX_DECKS` as for [`previews`]; use a copy of a deck: nothing is written, but a drop would
+/// move a frame): `deck-<name>-notes-<theme>.png`, `deck-<name>-dragging-<theme>.png`.
+#[test]
+#[ignore = "writes preview images; needs a GPU adapter"]
+fn arrange_previews() {
+    use egui_kittest::kittest::Queryable;
+    let Ok(out) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
+    let decks = std::env::var("SPLINX_DECKS").unwrap_or_default();
+    for deck in decks.split(':').filter(|d| !d.is_empty()) {
+        let name = Path::new(deck).file_name().unwrap().to_string_lossy().to_string();
+        for dark in [true, false] {
+            let theme = if dark { "dark" } else { "light" };
+            let mut app = app_with(Path::new(deck));
+            set_theme(&mut app, dark);
+            app.run("deck.goto", json!({"slide": 3})).unwrap();
+            let v = app.decks.open.as_mut().unwrap();
+            let frame = v.deck.pages[2].frame;
+            v.notes_draft = Some(arrange::NotesDraft {
+                frame,
+                text: "Start from the picture: a form eats vectors and gives numbers.\nAsk who has seen the determinant as a volume.\n\nThen the definition, slowly.".into(),
+            });
+            v.deck.frames[3].notes = "x".into();
+            let mut h = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
+                |ui, app: &mut SplinxApp| {
+                    app.logic(ui.ctx());
+                    app.ui(ui);
+                },
+                app,
+            );
+            for _ in 0..400 {
+                h.run_steps(1);
+                let v = h.state().decks.open.as_ref().unwrap();
+                if v.first_slide_ms.is_some() && v.pages.as_ref().is_some_and(|p| p.idle()) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            h.render().unwrap().save(format!("{out}/deck-{name}-notes-{theme}.png")).unwrap();
+            let a = h.get_by_label("Slide 3").rect();
+            let b = h.get_by_label("Slide 8").rect();
+            h.drag_at(a.center());
+            h.run_steps(1);
+            for y in [a.center().y + 30.0, b.top() - 8.0] {
+                h.hover_at(egui::pos2(a.center().x, y));
+                h.run_steps(1);
+            }
+            h.run_steps(2);
+            let v = h.state().decks.open.as_ref().unwrap();
+            println!("{name} {theme}: drag {:?}", v.drag);
+            h.render().unwrap().save(format!("{out}/deck-{name}-dragging-{theme}.png")).unwrap();
         }
     }
 }

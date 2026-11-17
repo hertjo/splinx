@@ -570,11 +570,13 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
     a ready-to-build deck (main.tex, preamble, theme, palette.json, figs/intro.py sample); options: sx.deck.OPTIONS
   sx.deck.new(dir, title=, presenter=, palette_json=p.json, slides=[{"title": "Spirals", "animation": "s.py"}])
     the title slide, then one frame per spec: a title or {title, body (text | [bullets]), figure, animation (an
-    sx.Anim or its script, via Anim.beamer), base, section}; no sample, closing or thanks slides unless asked
+    sx.Anim or its script, via Anim.beamer), base, section, notes}; no sample, closing or thanks slides unless asked
   sx.deck.add_animation(dir, anim | "s.py", slide_title="…", body=None)   renders figs/<base>-*.pdf + the \janim
     frame into main.tex   sx.deck.add_frame(dir, "Title", body=[…], figure="figs/f.pdf")
     CLI: python -m splinx deck new DIR --title … [--palette-json p.json]   sx.deck.theme_file() install_theme(dir)
-  sx.deck.build(dir, only=None|"pdf"|"handout"|"web"|"animated", workers=None, animated_pdf=False, max_mb=90)
+  sx.deck.set_notes(dir, frame, "text")   speaker notes (Beamer \note) of frame n (1-based)   sx.deck.notes(dir)
+  sx.deck.move_frame(dir, frame, to)   reorders frames (lines move, notes with them)   sx.deck.list_frames(dir)
+  sx.deck.build(dir, only=None|"pdf"|"handout"|"notes"|"web"|"animated", workers=None, animated_pdf=False, max_mb=90)
     build/<slug>.pdf, -handout.pdf, web/ (SVG + MP4 + manifest), <slug>.html offline   CLI: deck build DIR
   a.web(slides=True, deck=…) one animation alone as a styled HTML player (an approximation of the deck); a deck's
     HTML is deck build's (the real template pages)   CLI: python -m splinx slides s.py --html --deck talk/

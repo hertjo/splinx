@@ -26,7 +26,7 @@ Click the entry's shortcut and press the new chord (<Kbd>{"Esc"}</Kbd> cancels).
 </Step>
 </Steps>
 
-<Clip name="reference-shortcuts-editor" caption="Edit › Keyboard Shortcuts… (⌥⇧⌘K): search for rect, click the Rounded Rectangle Tool's shortcut and press ⇧J; the set becomes Custom." />
+<Clip name="reference-shortcuts-editor" caption="Edit › Keyboard Shortcuts…: search, then click a shortcut to change it." />
 
 The same is reachable from the control channel and the MCP server as UI commands: `shortcuts.set`, `shortcuts.list`, `shortcuts.conflicts`, `shortcuts.reset`, `shortcuts.preset`, `shortcuts.export`, `shortcuts.import`. `shortcuts.list` returns every shortcut in effect, with its default and whether it was changed.
 
@@ -258,6 +258,8 @@ These have a shortcut but no place in the menus. Single keys (without ⌘, ⌥ o
 | None | <Kbd>{"/"}</Kbd> | `paint.none` |
 | Swap Fill and Stroke | <Kbd>{"⇧X"}</Kbd> | `paint.swap` |
 | Toggle Fill/Stroke Focus | <Kbd>{"X"}</Kbd> | `paint.toggleActive` |
+| Decrease Font Size | <Kbd>{"⇧⌘,"}</Kbd> | `type.decreaseSize` |
+| Increase Font Size | <Kbd>{"⇧⌘."}</Kbd> | `type.increaseSize` |
 | Drawing Mode | <Kbd>{"⇧D"}</Kbd> | `view.drawMode` |
 | Panels | <Kbd>{"⇥"}</Kbd> | `window.dock` |
 
@@ -299,6 +301,7 @@ These keys are built into the canvas, the drawing tools and the presenter, so th
 | <Kbd>{"B"}</Kbd> <Kbd>{"."}</Kbd> | Blank the screen, and back. |
 | <Kbd>{"Esc"}</Kbd> <Kbd>{"F5"}</Kbd> | Stop presenting (F5 in the deck view also starts it). |
 | <Kbd>{"E"}</Kbd> | In the deck view, not presenting: edit the slide shown. |
+| <Kbd>{"⌥↑"}</Kbd> <Kbd>{"⌥↓"}</Kbd> | In the deck view: move the slide shown one frame up or down. |
 
 ## Text fields
 

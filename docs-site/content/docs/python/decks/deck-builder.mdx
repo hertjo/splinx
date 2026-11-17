@@ -13,7 +13,7 @@ of the web deck are cached by content, so a rebuild redraws only what changed.
 
 ```python
 sx.deck.build("talk")                         # everything deck.json asks for, into talk/build/
-sx.deck.build("talk", only="pdf")             # pdf | handout | web | animated
+sx.deck.build("talk", only="pdf")             # pdf | handout | notes | web | animated
 python -m splinx deck build talk [--only pdf] [--workers 2] [--animated-pdf] [--max-mb 90]
 ```
 
@@ -21,6 +21,8 @@ python -m splinx deck build talk [--only pdf] [--workers 2] [--animated-pdf] [--
   `main.pagemap`, "page frame anim" per page).
 * **Handout** `build/<slug>-handout.pdf`: a copy of main.tex with Beamer's `handout` option (one page per
   frame, animations at their last frame).
+* **Notes** `build/<slug>-notes.pdf` (only when asked: `only="notes"` or `"notes": true` in `deck.json`):
+  the handout with each frame's speaker notes (its `\note`) on a page after it (Beamer's `show notes`).
 * **Web deck** `build/web/`: `main-web.tex` defines `\webdensemode` (every `\janim` shows all its frames),
   then every static page becomes a vector SVG (`pdftocairo`) and every animation one MP4 (`ffmpeg`: dense
   animations at their `\animfps` rate, sparse ones held 0.65 s with 0.2 s cross-fades; 2160 px high by default),
@@ -107,8 +109,8 @@ Builds the deck in `dir` and returns the path of each output made.
 splinx.deck.builder.build(dir: str, only=None, out: str | None = None, workers: int | None = None, animated_pdf: bool = False, offline: bool | None = None, max_mb: float | None = None, video_height: int = 2160, fonts: dict | None = None, quiet: bool = False) -> dict
 ```
 
-`only` is one of, or a list of, `"pdf"`, `"handout"`, `"web"` and `"animated"` (default: the PDF,
-plus handout and web as `deck.json` asks). `out` is the output folder (default `dir/build`) and
+`only` is one of, or a list of, `"pdf"`, `"handout"`, `"notes"`, `"web"` and `"animated"` (default:
+the PDF, plus handout, notes and web as `deck.json` asks). `out` is the output folder (default `dir/build`) and
 `workers` the number of rasterising threads for the videos (default half the CPUs, at most 8). The result
 maps each output to its path, with `"skipped"` mapping outputs that were not made to the reason. The module
 text describes each output.
@@ -195,8 +197,9 @@ Writes a handout or web variant of the deck's LaTeX next to `main` and returns i
 splinx.deck.builder.variant(deck: str, main: str, kind: str) -> str
 ```
 
-The variant is `<job>-handout.tex` (Beamer's handout option), `<job>-web.tex` (`\webdensemode` before
-the preamble) or `<job>-web-handout.tex`.
+The variant is `<job>-handout.tex` (Beamer's handout option), `<job>-notes.tex` (the handout with the
+speaker notes on pages of their own), `<job>-web.tex` (`\webdensemode` before the preamble) or
+`<job>-web-handout.tex`.
 
 <Example title="variant">
 

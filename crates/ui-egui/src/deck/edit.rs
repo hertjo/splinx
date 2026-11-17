@@ -188,7 +188,8 @@ pub fn finished(app: &mut SplinxApp, o: Outcome) {
     if let Step::Frames(base, _) = &o.step {
         v.rerendered.push(base.clone());
     }
-    if o.step == Step::Pdf {
+    // (a newer change waits to build: its build reads the deck, this one's PDF is already old)
+    if o.step == Step::Pdf && v.rebuild_at.is_none() {
         v.build_error = None;
         reload(v);
         app.ui.status = crate::i18n::fmt(tl!("Deck rebuilt in {secs} s"), &[("secs", &format!("{:.1}", o.secs))]);
@@ -198,6 +199,8 @@ pub fn finished(app: &mut SplinxApp, o: Outcome) {
 /// Read the deck again after a build: the pages that changed are drawn again, the others keep
 /// their pictures; the slide shown stays (the same frame and overlay when it still exists).
 pub fn reload(v: &mut DeckView) {
+    // Notes being typed are written first: the frames are read again.
+    let _ = super::arrange::commit(v);
     let (pdf, sizes, problem) = read_pdf(&model::pdf_path(&v.deck.dir));
     let deck = model::load(&v.deck.dir, Some(sizes.len()));
     let old_prints = std::mem::take(&mut v.prints);
@@ -213,6 +216,7 @@ pub fn reload(v: &mut DeckView) {
     v.pdf = Arc::new(pdf);
     v.sizes = sizes;
     v.deck = deck;
+    v.order = Arc::default();
     let unchanged: Vec<bool> = prints.iter().enumerate().map(|(i, p)| old_prints.get(i) == Some(p)).collect();
     v.prints = prints;
     v.changed = unchanged.iter().filter(|u| !**u).count();
@@ -222,7 +226,7 @@ pub fn reload(v: &mut DeckView) {
             pages.regions.iter().filter(|(p, _)| unchanged.get(**p).copied().unwrap_or(false)).map(|(p, r)| (*p, *r)).collect();
         let fresh: Vec<String> = anims_changed;
         let deck_anims: Vec<String> = v.deck.anims.iter().map(|a| a.base.clone()).collect();
-        pages.set_source(Source { pdf: v.pdf.clone(), anims, generation: 0 });
+        pages.set_source(Source { pdf: v.pdf.clone(), anims, generation: 0, order: Arc::default() });
         pages.carry(|w| match w {
             What::Page(i) => unchanged.get(*i).copied().unwrap_or(false),
             What::Frame { anim, .. } => deck_anims.get(*anim).is_some_and(|b| !fresh.contains(b)),
