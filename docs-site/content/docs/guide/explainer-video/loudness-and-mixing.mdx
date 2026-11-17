@@ -226,9 +226,9 @@ the standard's analogue prototypes, so 44.1 kHz and 48 kHz give the same curve.
 <Figure file="bg-k-weighting" caption="The K-weighting response the app's meter uses at 48 kHz (splinx-cli audio kweight): about 0 dB through the middle of the voice's range, +0.7 dB at 1 kHz, +4 dB above a few kHz, −6 dB at 38 Hz and −13 dB at 20 Hz." />
 
 <AudioCompare label="K-weighting" variants={[
-  { src: "kweight-off", label: "As it is" },
-  { src: "kweight-on", label: "K-weighted" },
-]} caption="A line of the neural voice over a music bed with a sub bass, as it is and passed through the K-weighting filter, which is what the meter measures. The filtered version is a little brighter, its consonants more present, and the lowest notes of the bass are thinner. The change is mild by design: the filter only tilts the measurement towards what the ear hears." />
+  { src: "kweight-voice", label: "Speech" },
+  { src: "kweight-hum", label: "Deep hum" },
+]} caption="A line of speech and a 42 Hz hum, set to exactly the same plain level (RMS). The hum sounds much quieter, and the meter agrees: through K-weighting it measures −26.3 LUFS against −21.2 LUFS for the speech, about 5 LU less. A plain level meter would call them equal." />
 
 ### Momentary, short-term and integrated loudness
 

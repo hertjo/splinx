@@ -186,13 +186,19 @@ def lufs_vs_peak():
 
 
 def kweighting():
-    """Voice over a bed with a sub bass, as it is and through the K-weighting filter: what the meter measures."""
-    voice, _ = say("The meter hears the voice a little brighter, and the bass a little less.", "af_heart", 160)
-    x = music_bed(30.0, len(voice) / R + 1.2) * db(-5)
-    x[int(0.6 * R):int(0.6 * R) + len(voice)] += voice * db(-5)
-    x = fades(x * db(-4) / np.abs(x).max(), 0.05)
-    encode("kweight-off", x)
-    encode("kweight-on", k_weight(x))
+    """Two sounds of the same plain level (RMS): a line of speech and a deep hum. The ear hears the hum as much
+    quieter, and so does the meter, because K-weighting turns the lowest frequencies down before measuring."""
+    voice, _ = say("This line and the hum after it have exactly the same level.", "af_heart", 160)
+    t = np.arange(int(3.2 * R)) / R
+    hum = sum(a * np.sin(2 * np.pi * f * t) for f, a in ((42, 1.0), (84, 0.35), (126, 0.12)))
+    hum *= np.minimum(1, np.minimum(t, t[::-1]) / 0.25)                  # soft in and out
+    rms = lambda v: np.sqrt(np.mean(v[np.abs(v) > 1e-4] ** 2))
+    level = db(-24)
+    v, h = voice / rms(voice) * level, hum / rms(hum) * level
+    out = {}
+    for name, x in (("kweight-voice", v), ("kweight-hum", h)):
+        out[name] = encode(name, fades(np.r_[gap(0.4), x, gap(0.5)], 0.03))
+    print("LUFS:", {k: m["integrated"] for k, m in out.items()})
 
 
 def normalise():
