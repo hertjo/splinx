@@ -259,6 +259,9 @@ pub struct DocState {
     /// The transaction open in this document ([`Session::begin_transaction`]), once it edited
     /// (or a command of it ran here).
     pub(crate) txn: Option<Transaction>,
+    /// Select → Global Edit: the object edited together with its copies ([`cmd::globaledit`]);
+    /// view state, not saved or undoable.
+    pub global_edit: Option<cmd::globaledit::GlobalEdit>,
 }
 
 static NEXT_DOC_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -294,6 +297,7 @@ impl DocState {
             print_tiling: false,
             last_perspective: None,
             txn: None,
+            global_edit: None,
         }
     }
     /// A transaction is open in this document ([`Session::begin_transaction`]).
@@ -366,6 +370,10 @@ impl DocState {
         self.open_txn();
         let doc = Arc::make_mut(&mut self.doc);
         let result = f(doc, &mut self.selection).and_then(|v| {
+            // Global Edit: the source's copies follow it (from where the transaction started).
+            if let (Some(ge), Some(t)) = (self.global_edit.as_mut(), self.txn.as_ref()) {
+                cmd::globaledit::propagate(&t.doc, doc, ge);
+            }
             let Some(t) = self.txn.as_mut() else { return Ok(v) };
             if *t.fields.get_or_insert_with(|| cmd::fields::needed(doc)) {
                 cmd::fields::refresh(doc);
@@ -1527,6 +1535,13 @@ impl Session {
         let doc = Arc::make_mut(&mut st.doc);
         let result = match f(doc, &mut st.selection) {
             Ok(v) => {
+                // Global Edit: the source's copies follow it, in this same edit.
+                if let Some(ge) = st.global_edit.as_mut() {
+                    cmd::globaledit::propagate(&before, Arc::make_mut(&mut st.doc), ge);
+                    if ge.matches.is_empty() {
+                        st.global_edit = None;
+                    }
+                }
                 // Live fields: citation labels, footnotes, reference lists, list numbers (before
                 // text wrap: footnotes are wrap objects).
                 if cmd::fields::needed(&st.doc) {

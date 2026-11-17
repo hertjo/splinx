@@ -1,6 +1,8 @@
 """Examples for the select.* commands. The selection itself is not drawn, so most examples paint what got
 selected orange afterwards to show which objects it holds."""
 
+import math
+
 HL = "#F08C00"
 NAVY, RED, BLUE, GREY = "#1B2A6B", "#C92A2A", "#3B5BDB", "#CED4DA"
 
@@ -40,7 +42,27 @@ FIXTURES = {
         (None, "select.set", {"ids": []}),
     ],
 }
+DART = [[0, 0], [-34, -13], [-24, 0], [-34, 13]]
+
+
+def dart(x, y, angle, k):
+    c, sn = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return {"anchors": [{"x": x + k * (c * px - sn * py), "y": y + k * (sn * px + c * py)} for px, py in DART], "closed": True,
+            "appearance": look(NAVY, None, 0)}
+
+
+FIXTURES["select-darts"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    ("d1", "path.create", dart(80, 70, 0, 1.0)),
+    ("d2", "path.create", dart(190, 60, 40, 0.8)),
+    ("d3", "path.create", dart(270, 140, -70, 1.3)),
+    ("d4", "path.create", dart(110, 150, 180, 0.7)),
+    ("box", "shape.rectangle", {"x": 170, "y": 120, "width": 40, "height": 40, "appearance": look(GREY, None, 0)}),
+    (None, "select.set", {"ids": []}),
+]
+
 FIXTURE_NOTES = {
+    "select-darts": "four copies of one arrowhead, moved, turned and scaled, and a grey square",
     "select-mix": "six shapes: blue and grey fills, navy and red strokes of 2 and 4 pt, some at 50 % opacity or Multiply",
     "select-type": "four text objects in two fonts, sizes and colours, one of them area type, and a rectangle",
 }
@@ -188,4 +210,16 @@ EXAMPLES = {
         ("select.set", {"ids": ["$rect"]}), ("select.save", {"name": "Box"}),
         ("select.set", {"ids": ["$circle"]}), ("select.save", {"name": "Dot"}),
         ("select.savedList", {})]},
+    "select.sameShape": {"title": "Find the copies of an arrowhead", "fixture": "select-darts", "calls": [
+        ("select.sameShape", {"id": "$d1", "select": True}), ORANGE]},
+    "select.globalEdit": {"title": "Edit one arrowhead and its copies together", "fixture": "select-darts", "calls": [
+        ("select.set", {"ids": ["$d1"]}),
+        ("select.globalEdit", {}),
+        ("path.setAnchors", {"id": "$d1", "subpaths": [{"anchors": [{"x": 92, "y": 70}, {"x": 46, "y": 60},
+                                                                     {"x": 56, "y": 70}, {"x": 46, "y": 80}],
+                                                         "closed": True}]}),
+        ("select.globalEdit", {"on": False})]},
+    "select.globalEdit.status": {"title": "Is Global Edit on, and for which objects", "fixture": "select-darts", "picture": False,
+                                 "calls": [("select.set", {"ids": ["$d1"]}), ("select.globalEdit", {}),
+                                           ("select.globalEdit.status", {})]},
 }

@@ -94,6 +94,37 @@ A selection you need again can be kept: <Click><Ui kind="menu">Select</Ui><Ui>Sa
 in the document under a name, and the saved selection appears at the bottom of the **Select** menu. <Click><Ui kind="menu">Select</Ui><Ui>Edit Selection…</Ui></Click> lists the saved selections: pick one to rename it
 in <Ui kind="field">Name:</Ui> or <Ui>Delete</Ui> it. The changes apply together when you click OK, as one undo step.
 
+## Edit copies together with Global Edit
+
+A figure often repeats one shape: the same arrowhead on every leader line, the same marker in a legend and in the
+plot, an icon pasted onto several panels. Global Edit finds every copy of the selected object, whether moved,
+rotated or scaled, and passes each edit of it on to them, as if they had been made instances of a symbol.
+
+<Steps>
+<Step>
+Select one of the copies: a path, or a group or compound path of paths.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Select</Ui><Ui>Start Global Edit</Ui></Click>. The other copies are outlined in orange.
+</Step>
+<Step>
+Edit the selected object: move its anchors with the <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui>,
+change its fill or stroke, add an effect. Every copy changes with it while you drag, carried by its own move,
+rotation and scale, and the whole change is one undo step.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Select</Ui><Ui>Stop Global Edit</Ui></Click> when you are done.
+</Step>
+</Steps>
+
+Moving, rotating or scaling the source as a whole moves only the source; the copies stay where they are. A copy
+keeps its own fill and stroke while only the shape is matched. To match only copies that also look the same, and
+pass changes of the look on too, start it from a script or an agent with `appearance=True`; `size="same"` leaves out
+scaled copies, `rotation=False` rotated ones, and `reflection=True` also takes mirror images. `select.sameShape`
+finds the copies without starting Global Edit, and with `select=True` selects them.
+
+<PyExample file="arranging-global-edit" title="Three copies of an arrowhead edited through one" alt="Left: three arrowheads of the same shape at different angles and sizes, the first one selected. Right: after one of its anchors is moved, all three have the longer, narrower point, each at its own angle and size" />
+
 ## Isolation mode
 
 To work inside a group without ungrouping it, double-click the group, or select it and choose <Ui>Isolate</Ui> in the
@@ -127,6 +158,28 @@ cube.
 
 <Figure file="bg-wand-tolerance" caption="A reference colour changed in one channel at a time by 16, 32 and 48. At the default tolerance of 32 the first two pass (solid outlines) and the last fails (dashed). The same distance is plain to see in green and hard to see in blue." />
 
+### Global Edit's shape match
+
+Two objects are copies when their parts agree in structure (the same number of subpaths, anchors per subpath, open
+or closed) and one set of points maps onto the other by a similarity transform: a move, a rotation and a uniform
+scale. The points compared are every anchor and both of its handles, $x_1, \dots, x_n$ in the selected object and
+$y_1, \dots, y_n$ in the candidate, written as complex numbers. With both sets taken about their centroids, the
+transform $z \mapsto a z + b$ that fits best in the least-squares sense has
+$$
+a = \frac{\sum_k \bar{x}_k \, y_k}{\sum_k |x_k|^2}, \qquad b = \bar{y} - a \bar{x} ,
+$$
+where $\bar{x}$ and $\bar{y}$ are the centroids before centring. The scale is $|a|$ and the rotation $\arg a$; a
+mirror image is fitted the same way with $\bar{x}_k$ in place of $x_k$. The candidate is a copy when the misfit
+$$
+\varepsilon = \sqrt{\frac{\sum_k |a x_k + b - y_k|^2}{\sum_k |y_k - \bar{y}|^2}}
+$$
+is below the tolerance, $10^{-3}$ by default, so a copy may be off by a thousandth of its size. A closed path drawn
+from another anchor, or the other way round, lists its points in another order, so each of its $2n$ orderings is
+tried. While Global Edit is on, each edit of the source is passed on inside the same edit: a copy whose transform
+before the edit was $T$ becomes $T$ applied to the edited source.
+
+<Figure file="bg-global-edit-fit" caption="(a) The anchors and handles of an arrowhead (blue) and of a rotated, enlarged copy (orange). (b) The fitted transform carries every point of the first onto the second; the residuals, drawn a hundred times larger, are what the misfit measures." />
+
 ### Trade-offs
 
 - **RGB distance is not perceived difference.** The eye is most sensitive to green and least to blue, and more
@@ -139,7 +192,7 @@ cube.
 
 ## See also
 
-- [Select commands](/docs/reference/commands/select)
+- [Select commands](/docs/reference/commands/select) (`select.globalEdit`, `select.sameShape`)
 - [Magic Wand commands](/docs/reference/commands/magicWand)
 - [Object commands](/docs/reference/commands/object) (`object.isolate`)
 - [`splinx.client`](/docs/python/core/client) (running engine commands from Python)

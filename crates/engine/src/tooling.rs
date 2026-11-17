@@ -288,6 +288,20 @@ impl Session {
     pub fn overlays(&mut self, view: ViewInfo) -> Vec<Overlay> {
         let mut v = self.with_tool_cx(view, |t, cx| t.overlays(cx));
         self.smart_guide_look(&mut v);
+        // Global Edit: the copies edited with the source, outlined in orange.
+        if let Some(d) = self.active()
+            && let Some(ge) = &d.global_edit
+        {
+            for id in &ge.matches {
+                if let Some(n) = d.doc.node(*id) {
+                    n.walk(&mut |c| {
+                        if let splinx_doc::NodeKind::Path { path, .. } = &c.kind {
+                            v.push(Overlay::Path { path: path.to_bezpath(), color: [232, 89, 12], width: 1.0, dashed: false });
+                        }
+                    });
+                }
+            }
+        }
         if let Some(d) = self.active() {
             let w = self.prefs.perspective_widget;
             let place = w.show.then_some(WidgetPlace { screen: view.screen.as_ref(), corner: w.position });
