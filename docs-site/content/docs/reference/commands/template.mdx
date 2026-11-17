@@ -15,7 +15,7 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 {path: one of template.list's mine}
 ```
 
-remove one of your saved templates → \{path\}
+remove one of your saved templates: the file moves to the templates folder's .Deleted folder for a week, so template.restore can bring it back → \{path, deleted (where it went)\}
 
 <Example title="Remove one of your templates">
 
@@ -38,7 +38,7 @@ s.ex("template.delete", path=saved)
 Returns:
 
 ```json
-{"path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate"}
+{"path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate", "deleted": "~/Library/Application Support/Splinx/Templates/.Deleted/Two shapes.sxtemplate"}
 ```
 
 </Example>
@@ -101,6 +101,16 @@ Returns:
 ```
 
 </Example>
+
+### Restore My Template [#template-restore]
+
+`template.restore`
+
+```text
+{deleted: the path template.delete returned}
+```
+
+put a template you deleted back among yours (a template saved meanwhile under the same name keeps its place: the restored one gets a number) → \{name, path\}
 
 ### Save to My Templates [#template-save]
 
