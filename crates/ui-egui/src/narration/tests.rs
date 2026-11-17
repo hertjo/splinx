@@ -963,14 +963,14 @@ fn the_music_ducks_under_the_voice_and_envelopes_shape_it() {
     assert!((splinx_audio::db(duck.at(48_000 * 2)) + 6.0).abs() < 0.1);
     // stems add up to the mix, are aligned and of equal length
     let p = render::program(&app).unwrap();
-    let st = render::stems(&p);
+    let st = render::stems(&p, [1.0; 3]);
     assert!(st.iter().all(|x| x.len() == st[0].len()) && st[0].len() == 2 * p.end as usize);
     let mut sum = vec![0.0f32; st[0].len()];
     p.render(0, &mut sum[..], [1.0; 3], [1.0; 3]);
     let worst = (0..sum.len()).map(|i| (st[0][i] + st[1][i] + st[2][i] - sum[i]).abs()).fold(0.0f32, f32::max);
     assert!(worst < 1e-5, "{worst}");
     // and the mix's loudness is measured and brought to the target
-    let l = audio::measure_program(&p);
+    let l = audio::measure_program(&p, [1.0; 3]);
     assert!(l.integrated.is_finite());
     // the Music lane with its envelope and a selected clip's envelope and fades draw
     run(&mut app, "narration.envelope", json!({"target": {"line": id}, "points": [[0.5, -3]], "fadeIn": 0.2})).unwrap();

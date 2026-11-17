@@ -369,6 +369,10 @@ impl AudioState {
         let end = (asm.length * r).round().max(0.0) as u64;
         end.hash(&mut key);
         serde_json::to_string(mix).unwrap_or_default().hash(&mut key);
+        let gains = super::render::track_gains(&asm.narration);
+        for g in gains {
+            g.to_bits().hash(&mut key);
+        }
         let base = key.finish();
         if base != self.mix_key {
             self.mix_key = base;
@@ -397,7 +401,7 @@ impl AudioState {
             p.tracks[Track::Music.index()] = self.duck.clone();
             let p = Arc::new(p);
             self.program = Some(p.clone());
-            self.measure(base, p);
+            self.measure(base, p, gains);
         }
         // the master gain from the measured loudness
         let Some(p) = self.program.clone() else { return };
@@ -418,14 +422,14 @@ impl AudioState {
     }
 
     /// Measure the whole mix's loudness in the background (the program at unit master gain).
-    fn measure(&mut self, key: u64, p: Arc<Program>) {
+    fn measure(&mut self, key: u64, p: Arc<Program>, gains: [f32; 3]) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let (tx, rx) = channel();
             let spawned = std::thread::Builder::new()
                 .name("splinx-loudness".into())
                 .spawn(move || {
-                    let _ = tx.send((key, measure_program(&p)));
+                    let _ = tx.send((key, measure_program(&p, gains)));
                 })
                 .is_ok();
             if spawned {
@@ -433,7 +437,7 @@ impl AudioState {
             }
         }
         #[cfg(target_arch = "wasm32")]
-        let _ = (key, p);
+        let _ = (key, p, gains);
     }
 
     /// Take the mix's loudness when measured. True when it arrived.
@@ -488,7 +492,7 @@ impl AudioState {
 }
 
 /// The loudness of a whole program as mixed (its master gain left as it is).
-pub fn measure_program(p: &Program) -> splinx_audio::loudness::Loudness {
+pub fn measure_program(p: &Program, gains: [f32; 3]) -> splinx_audio::loudness::Loudness {
     let mut m = splinx_audio::loudness::Meter::new(p.rate, 2);
     let mut peak = 0.0f64;
     let block = 8192usize;
@@ -499,7 +503,7 @@ pub fn measure_program(p: &Program) -> splinx_audio::loudness::Loudness {
     while (at as u64) < p.end {
         let n = block.min((p.end - at as u64) as usize);
         buf[..2 * n].iter_mut().for_each(|x| *x = 0.0);
-        p.render(at, &mut buf[..2 * n], [1.0; 3], [1.0; 3]);
+        p.render(at, &mut buf[..2 * n], gains, gains);
         for f in buf[..2 * n].chunks(2) {
             m.push(f);
         }

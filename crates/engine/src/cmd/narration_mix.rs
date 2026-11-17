@@ -131,7 +131,13 @@ fn clean_params(c: &str, p: &Value, mut cl: Clean) -> Result<Clean> {
 fn take_add(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "narration.take.add";
     let id = line_id(C, p)?;
-    let file = p.get("file").and_then(Value::as_str).map(str::trim).filter(|f| !f.is_empty() && f.len() < 4096).ok_or_else(|| bad(C, "file: the take's sound file"))?.to_string();
+    let file = p
+        .get("file")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|f| !f.is_empty() && f.len() < 4096)
+        .ok_or_else(|| bad(C, "file: the take's sound file"))?
+        .to_string();
     let activate = p.get("activate").and_then(Value::as_bool).unwrap_or(true);
     let given = p.get("name").and_then(Value::as_str).map(|n| n.trim().chars().take(80).collect::<String>()).filter(|n| !n.is_empty());
     let cl = match p.get("clean") {
@@ -142,7 +148,9 @@ fn take_add(s: &mut Session, p: &Value) -> Result<Value> {
         let tid = n.next_id.max(1);
         n.next_id = tid + 1;
         let l = n.lines.iter_mut().find(|l| l.id == id).ok_or_else(|| bad(C, "no such line"))?;
-        let name = given.unwrap_or_else(|| format!("Take {}", l.takes.len() + 1));
+        // the next number not taken yet (a deleted take's name isn't reused)
+        let n = l.takes.iter().filter_map(|t| t.name.strip_prefix("Take ")?.parse::<usize>().ok()).max().unwrap_or(0).max(l.takes.len()) + 1;
+        let name = given.unwrap_or_else(|| format!("Take {n}"));
         l.takes.push(Take { id: tid, name, file, clean: cl });
         if activate {
             l.take = Some(tid);
@@ -179,7 +187,12 @@ fn take_rename(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "narration.take.rename";
     let id = line_id(C, p)?;
     let take = take_of(C, p)?;
-    let name = p.get("name").and_then(Value::as_str).map(|n| n.trim().chars().take(80).collect::<String>()).filter(|n| !n.is_empty()).ok_or_else(|| bad(C, "name"))?;
+    let name = p
+        .get("name")
+        .and_then(Value::as_str)
+        .map(|n| n.trim().chars().take(80).collect::<String>())
+        .filter(|n| !n.is_empty())
+        .ok_or_else(|| bad(C, "name"))?;
     edit_narration(s, "Rename Take", |n| {
         let l = n.lines.iter_mut().find(|l| l.id == id).ok_or_else(|| bad(C, "no such line"))?;
         let t = l.takes.iter_mut().find(|t| t.id == take).ok_or_else(|| bad(C, "no such take"))?;
@@ -309,7 +322,8 @@ fn envelope(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (fi, fo) = (fade("fadeIn")?, fade("fadeOut")?);
     let target = p.get("target").cloned().unwrap_or(Value::Null);
-    let json_of = |pts: &[Point], fi: f64, fo: f64| json!({"points": pts.iter().map(|q| json!([q.t, q.db])).collect::<Vec<_>>(), "fadeIn": fi, "fadeOut": fo});
+    let json_of =
+        |pts: &[Point], fi: f64, fo: f64| json!({"points": pts.iter().map(|q| json!([q.t, q.db])).collect::<Vec<_>>(), "fadeIn": fi, "fadeOut": fo});
     edit_narration(s, "Volume Envelope", |n| {
         if target.as_str() == Some("music") {
             if let Some(v) = points {
@@ -383,9 +397,11 @@ fn effect_add(s: &mut Session, p: &Value) -> Result<Value> {
     let start = start_param(C, p)?.ok_or_else(|| bad(C, "start: output seconds"))?;
     let db = level(C, p)?.unwrap_or(0.0);
     let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>()).unwrap_or_else(|| {
-        sound.strip_prefix("builtin:").and_then(|b| BUILTIN.iter().find(|x| x.0 == b)).map(|x| x.1.to_string()).unwrap_or_else(|| {
-            std::path::Path::new(&sound).file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
-        })
+        sound
+            .strip_prefix("builtin:")
+            .and_then(|b| BUILTIN.iter().find(|x| x.0 == b))
+            .map(|x| x.1.to_string())
+            .unwrap_or_else(|| std::path::Path::new(&sound).file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default())
     });
     edit_narration(s, "Add Sound Effect", |n| {
         let id = n.next_id.max(1);

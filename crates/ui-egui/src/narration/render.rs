@@ -26,9 +26,20 @@ pub fn program(app: &SplinxApp) -> Result<Arc<Program>, String> {
     Ok(Arc::new(q))
 }
 
-/// Each track rendered on its own (narration, sound, music) over the whole program, stereo interleaved.
-pub fn stems(p: &Program) -> [Vec<f32>; 3] {
-    p.stems(0, p.end as usize)
+/// Each track rendered on its own (narration, sound, music) over the whole program at the tracks' levels (a muted
+/// one silent; solo is for listening only), stereo interleaved.
+pub fn stems(p: &Program, gains: [f32; 3]) -> [Vec<f32>; 3] {
+    p.stems(0, p.end as usize, gains)
+}
+
+/// The tracks' gains from their levels and mutes (solo ignored: it is for listening).
+pub fn track_gains(n: &splinx_doc::narration::Narration) -> [f32; 3] {
+    let mut g = [1.0f32; 3];
+    for (i, tr) in Track::ALL.iter().enumerate() {
+        let lvl = n.tracks.get(tr.id()).unwrap_or_default();
+        g[i] = if lvl.mute { 0.0 } else { splinx_audio::amplitude(lvl.db as f32) };
+    }
+    g
 }
 
 fn stereo(rate: u32, x: &[f32]) -> Audio {
@@ -48,6 +59,7 @@ pub fn mix_of(stems: &[Vec<f32>; 3], rate: u32, ceiling: f64) -> (Vec<f32>, f64)
 pub fn write_stems(app: &mut SplinxApp, folder: &str) -> Result<Value, String> {
     let p = program(app)?;
     let ceiling = app.narration.asm.narration.mix.ceiling;
+    let gains = track_gains(&app.narration.asm.narration);
     let dir = std::path::PathBuf::from(folder);
     let names = ["voice.wav", "effects.wav", "music.wav", "mix.wav"];
     let files: Vec<String> = names.iter().map(|n| dir.join(n).to_string_lossy().into_owned()).collect();
@@ -60,7 +72,7 @@ pub fn write_stems(app: &mut SplinxApp, folder: &str) -> Result<Value, String> {
             .spawn(move || {
                 let r = (|| -> Result<f64, String> {
                     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-                    let s = stems(&p);
+                    let s = stems(&p, gains);
                     let (m, reduced) = mix_of(&s, p.rate, ceiling);
                     for (k, x) in [&s[Track::Narration.index()], &s[Track::Sound.index()], &s[Track::Music.index()], &m].iter().enumerate() {
                         std::fs::write(&out[k], splinx_audio::decode::wav_f32(&stereo(p.rate, x)))
@@ -81,12 +93,13 @@ pub fn write_stems(app: &mut SplinxApp, folder: &str) -> Result<Value, String> {
 pub fn write_mixdown(app: &SplinxApp, path: &str) -> Result<(), String> {
     let p = program(app)?;
     let ceiling = app.narration.asm.narration.mix.ceiling;
+    let gains = track_gains(&app.narration.asm.narration);
     let path = path.to_string();
     #[cfg(not(target_arch = "wasm32"))]
     std::thread::Builder::new()
         .name("splinx-mixdown".into())
         .spawn(move || {
-            let s = stems(&p);
+            let s = stems(&p, gains);
             let (m, _) = mix_of(&s, p.rate, ceiling);
             let part = format!("{path}.part");
             if std::fs::write(&part, splinx_audio::decode::wav_f32(&stereo(p.rate, &m))).is_ok() {
@@ -95,7 +108,7 @@ pub fn write_mixdown(app: &SplinxApp, path: &str) -> Result<(), String> {
         })
         .map_err(|e| e.to_string())?;
     #[cfg(target_arch = "wasm32")]
-    let _ = (p, ceiling, path);
+    let _ = (p, ceiling, path, gains);
     Ok(())
 }
 

@@ -136,6 +136,16 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
 /// The whole view in `rect` (also what the headless tests draw).
 pub fn body(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let t = Tokens::get(ui.ctx());
+    // Delete (or Backspace) removes a selected sound effect
+    if let Some(Source::Effect(id)) = app.narration.view.selected
+        && !ui.ctx().egui_wants_keyboard_input()
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace))
+    {
+        app.narration.view.selected = None;
+        if let Err(e) = super::run(app, "narration.effect.remove", json!({"id": id})) {
+            app.status(e);
+        }
+    }
     let asm = app.narration.asm.clone();
     let bar = Rect::from_min_size(rect.min, vec2(rect.width(), BAR_H));
     let lanes_x = rect.left() + HEAD_W;

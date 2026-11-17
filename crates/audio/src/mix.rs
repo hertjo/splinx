@@ -211,13 +211,13 @@ impl Program {
         Program::new(rate, Vec::new(), 0)
     }
 
-    /// Render frames `from .. from + n` of each track on its own (stereo interleaved, unit track gains, the master
-    /// applied): the stems, which add up to the mix.
-    pub fn stems(&self, from: i64, n: usize) -> [Vec<f32>; 3] {
+    /// Render frames `from .. from + n` of each track on its own (stereo interleaved, each at its gain in `gains`
+    /// — the track's level, 0 when muted — and the master applied): the stems, which add up to the mix.
+    pub fn stems(&self, from: i64, n: usize, gains: [f32; 3]) -> [Vec<f32>; 3] {
         let mut out = [vec![0.0; 2 * n], vec![0.0; 2 * n], vec![0.0; 2 * n]];
         for (t, o) in out.iter_mut().enumerate() {
             let mut g = [0.0f32; 3];
-            g[t] = 1.0;
+            g[t] = gains[t];
             for (k, chunk) in o.chunks_mut(2 * 4096).enumerate() {
                 self.render(from + (k * 4096) as i64, chunk, g, g);
             }
@@ -386,7 +386,7 @@ mod tests {
         let out = mix(&p, 0, 400, [1.0; 3]);
         let music = 0.5 * crate::amplitude(-6.0) * crate::amplitude(-12.0) * 0.5;
         assert!((out[400] - (music + 0.25)).abs() < 1e-3, "{}", out[400]);
-        let stems = p.stems(0, 400);
+        let stems = p.stems(0, 400, [1.0; 3]);
         for i in 0..800 {
             let sum = stems[0][i] + stems[1][i] + stems[2][i];
             assert!((sum - out[i]).abs() < 1e-6);

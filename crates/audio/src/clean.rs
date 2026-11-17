@@ -7,7 +7,7 @@
 //! 3. **De-click**: a lone sample far off its neighbours (a mouth click, a digital tick) is replaced by the line
 //!    through them.
 //! 4. **Noise reduction** by spectral gating. The take's quietest half second is taken as the noise: its average
-//!    power in each frequency band of a short-time Fourier transform (1024 samples, a quarter overlap). Each band of
+//!    power in each frequency band of a short-time Fourier transform (1024 samples, 75 % overlap). Each band of
 //!    each moment is then turned down by how little it rises above that noise, as a Wiener-like gain
 //!    $g = \max(g_{\min}, 1 - \alpha N_k / |X_k|^2)$, never below a floor (−6 to −24 dB by the strength). Noise
 //!    reduction sounds "watery" when single bands flicker on and off; here the gain is smoothed across neighbouring
@@ -216,7 +216,8 @@ pub fn denoise(x: &[f32], rate: u32, strength: f64) -> Vec<f32> {
     let over = 1.0 + 2.0 * strength;
     let floor = 10f64.powf(-(6.0 + 18.0 * strength) / 20.0);
     let release = 0.85f64;
-    let mut prev = vec![1.0f64; bins];
+    // the release starts from the first frame's own gain (not from 1: the room tone at the very start is gated too)
+    let mut prev: Option<Vec<f64>> = None;
     let mut out = vec![0.0f32; n + FFT];
     for (k, (re, im)) in spec.iter_mut().enumerate() {
         let raw: Vec<f64> = (0..bins)
@@ -226,6 +227,15 @@ pub fn denoise(x: &[f32], rate: u32, strength: f64) -> Vec<f32> {
             })
             .collect();
         // smoothed across ±2 bands, then released slowly over time (no flicker, no "water")
+        let prev = prev.get_or_insert_with(|| {
+            (0..bins)
+                .map(|b| {
+                    let lo = b.saturating_sub(2);
+                    let hi = (b + 2).min(bins - 1);
+                    raw[lo..=hi].iter().sum::<f64>() / (hi - lo + 1) as f64
+                })
+                .collect()
+        });
         for b in 0..bins {
             let lo = b.saturating_sub(2);
             let hi = (b + 2).min(bins - 1);
@@ -336,6 +346,15 @@ mod tests {
         assert!(20.0 * (pause(&y) / pause(&noisy)).log10() < -10.0, "{}", 20.0 * (pause(&y) / pause(&noisy)).log10());
         let mid = |v: &[f32]| rms(&v[(1.0 * 48_000.0) as usize..(3.0 * 48_000.0) as usize]);
         assert!((20.0 * (mid(&y) / mid(&noisy)).log10()).abs() < 1.5);
+    }
+
+    #[test]
+    fn noise_reduction_then_trim_still_cuts_the_room_tone_at_the_start() {
+        let mut x = speechy(2.0, 1.0);
+        let hiss = noise(x.len(), 0.004, 11);
+        x.iter_mut().zip(&hiss).for_each(|(a, b)| *a += b);
+        let c = clean(&x, R, &Clean { denoise: true, ..Clean::default() });
+        assert!(c.kept.0 > 0.7, "{:?}", c.kept);
     }
 
     #[test]
