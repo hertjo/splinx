@@ -292,7 +292,7 @@ impl Session {
         if let Some(d) = self.active() {
             for id in &d.selection.objects {
                 if let Some(n) = d.doc.node(*id).filter(|n| n.gap_detection.is_some()) {
-                    for (a, b) in cmd::buildcmds::gap_lines(n) {
+                    for (a, b) in crate::cmd::buildcmds::gap_lines(n) {
                         v.push(Overlay::Line { a, b, color: splinx_tools::builder::HIGHLIGHT_RED, dashed: true });
                     }
                 }

@@ -572,9 +572,10 @@ fn lp_gap_options(s: &mut Session, p: &Value) -> Result<Value> {
                 let lines = gap_lines(n);
                 let found = if lines.is_empty() {
                     let sizes = gap.unwrap_or(GAP_SIZES[0].1);
+                    let roots = source_nodes(n);
                     let mut srcs = vec![];
-                    for c in source_nodes(n) {
-                        b::leaf_shapes(&c, &mut srcs);
+                    for c in &roots {
+                        b::leaf_shapes(c, &mut srcs);
                     }
                     let paths: Vec<PathData> = srcs.iter().filter_map(|l| b::node_outline(l).map(|o| o.0)).collect();
                     po::gap_closers(&paths, sizes).into_iter().map(|c| (c.from, c.to)).collect()
