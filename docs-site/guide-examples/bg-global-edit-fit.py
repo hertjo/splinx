@@ -22,6 +22,9 @@ y = (Y[:, 0] - Y[:, 0].mean()) + 1j * (Y[:, 1] - Y[:, 1].mean())
 a = np.sum(np.conj(x) * y) / np.sum(np.abs(x) ** 2)
 F = np.stack([(a * x).real, (a * x).imag], 1) + Y.mean(0)                  # the source, fitted onto the copy
 eps = math.sqrt(np.sum(np.abs(a * x - y) ** 2) / np.sum(np.abs(y) ** 2))
+# drawn about their centroids, enlarged 1.5 times
+S = 1.5
+F, Y, X = (F - Y.mean(0)) * S, (Y - Y.mean(0)) * S, (X - X.mean(0)) * S
 
 
 def outline(P, ox, oy, color, width=1.4, dash=None):
@@ -44,21 +47,21 @@ def points(P, ox, oy, color):
         sx.circle(ox + P[i][0], oy + P[i][1], 2.4, fill=color, stroke=None)
 
 
-with sx.doc("bg-global-edit-fit", 560, 230):
+with sx.doc("bg-global-edit-fit", 560, 200):
     # (a) the source and its copy
-    outline(X, 130, 115, BLUE)
-    points(X, 130, 115, BLUE)
-    outline(Y, 250, 115, ORANGE)
-    points(Y, 250, 115, ORANGE)
-    sx.text("(a)", 24, 214, 12, INK)
+    outline(X, 90, 88, BLUE)
+    points(X, 90, 88, BLUE)
+    outline(Y, 220, 88, ORANGE)
+    points(Y, 220, 88, ORANGE)
+    sx.text("(a)", 24, 186, 12, INK)
     # (b) the fitted source over the copy; residuals ten times larger
-    ox, oy = 440, 110
+    ox, oy = 420, 88
     outline(Y, ox, oy, ORANGE)
     outline(F, ox, oy, BLUE, width=1.0, dash=[3, 2])
     for p, q in zip(F, Y):
-        d = (q - p) * 10
+        d = (q - p) * 10 / S
         sx.line(ox + p[0], oy + p[1], ox + p[0] + d[0], oy + p[1] + d[1], stroke=INK, width=0.8)
         sx.circle(ox + p[0], oy + p[1], 1.4, fill=INK, stroke=None)
-    sx.text("(b)", 330, 214, 12, INK)
-    sx.tex(rf"$|a| = {abs(a):.2f},\ \arg a = {-math.degrees(np.angle(a)):.0f}^\circ,\ \varepsilon = {eps:.3f}$", 545, 214, 11,
+    sx.text("(b)", 320, 186, 12, INK)
+    sx.tex(rf"$|a| = {abs(a):.2f},\ \arg a = {-math.degrees(np.angle(a)):.0f}^\circ,\ \varepsilon = {eps:.3f}$", 545, 186, 11,
            DIM, anchor="right")
