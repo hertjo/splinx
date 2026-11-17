@@ -226,7 +226,7 @@ def words(path: str) -> list[dict]:
         return []
 
 
-def align(path: str, written: list[str]) -> list[tuple[float, float]] | None:
+def align(path: str, written: list[str], start: float | None = None, end: float | None = None) -> list[tuple[float, float]] | None:
     """Find `written` words in the sound at `path` by forced alignment (``splinx-cli align``): their (start, end) in
     seconds, or None when the tool isn't there or fails. With the neural voice installed, the same words read by it are
     the reference the recording is matched to (median error a few milliseconds); else the words are found from the
@@ -237,6 +237,11 @@ def align(path: str, written: list[str]) -> list[tuple[float, float]] | None:
     except (FileNotFoundError, ImportError):
         return None
     args = [cli, "align", path, "--text", " ".join(written)]
+    # only the speech of a trimmed take (times stay the file's)
+    if start is not None:
+        args += ["--start", f"{float(start):.4f}"]
+    if end is not None:
+        args += ["--end", f"{float(end):.4f}"]
     # the same words read by the neural voice, whose timing is exact: the recording is matched to it (far closer than
     # finding the words from the loudness alone)
     if _neural() is not None and _kokoro_ready():

@@ -35,7 +35,8 @@ pub const MIN_ZOOM: f64 = 0.5;
 pub const MAX_ZOOM: f64 = 4000.0;
 const HEAD_W: f32 = 200.0;
 const BAR_H: f32 = 38.0;
-const RULER_H: f32 = 26.0;
+/// The ruler: time labels above, chapter flags below them, ticks at the bottom.
+const RULER_H: f32 = 36.0;
 const SPANS_H: f32 = 40.0;
 /// Narration, sound, music, captions.
 const LANE_H: [f32; 4] = [68.0, 46.0, 46.0, 36.0];
@@ -52,6 +53,8 @@ pub enum Drag {
     Clip { id: u64, grab: f64, start: f64, slip: bool, snapped: Option<f64>, effect: bool },
     /// A point of a gain envelope (`target` as narration.envelope takes it), now at `t` (its own seconds) and `db`.
     Env { target: String, index: usize, t: f64, db: f64 },
+    /// A named chapter being moved, now at `t`.
+    Chapter { id: u64, t: f64 },
     /// A clip's fade handle (`end`: the fade out), now `secs` long.
     Fade { target: String, end: bool, secs: f64 },
     /// The playhead.
@@ -905,6 +908,9 @@ fn ruler_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tok
         p.rect_filled(lr, CornerRadius::same(2), if app.script.timeline.looping { t.accent } else { t.text_disabled });
     }
     p.line_segment([pos2(r.left(), r.bottom() - 0.5), pos2(r.right(), r.bottom() - 0.5)], Stroke::new(1.0, t.divider));
+    if chapter_markers(app, ui, r, asm, t) {
+        return;
+    }
     // click / drag: the playhead (a snippet plays as it moves); Shift-drag: a loop range
     let resp = ui.interact(r, ui.id().with("tracks-ruler"), Sense::click_and_drag());
     let at = |pt: Pos2| (v.scroll + f64::from(pt.x - r.left()) / v.zoom).clamp(0.0, asm.length.max(0.0));
@@ -938,6 +944,133 @@ fn ruler_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tok
         app.narration.drag = None;
     }
     resp.on_hover_text(tl!("Click or drag to move the playhead; Shift-drag sets a loop range, double-click clears it"));
+}
+
+/// The chapters on the ruler: a small flag with its title at each start (named ones solid, scenes outlined). Drag a
+/// named one to move it; right-click a flag to rename or delete it, the ruler to add one. True when a flag has the
+/// pointer (the ruler then leaves it alone).
+fn chapter_markers(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tokens) -> bool {
+    let v = app.narration.view.clone();
+    let x_of = |s: f64| r.left() + ((s - v.scroll) * v.zoom) as f32;
+    let clip = r.intersect(ui.clip_rect());
+    let p = ui.painter().with_clip_rect(clip);
+    let tint = t.track_caption;
+    let mut took = false;
+    let mut act: Option<(&'static str, Option<u64>, f64, String)> = None;
+    for (i, c) in asm.chapters.iter().enumerate() {
+        let mut at = c.t;
+        if let Some(Drag::Chapter { id, t: tt }) = &app.narration.drag
+            && Some(*id) == c.id
+        {
+            at = *tt;
+        }
+        let x = x_of(at);
+        if x < r.left() - 120.0 || x > r.right() {
+            continue;
+        }
+        let named = c.id.is_some();
+        // below the time labels, above the ticks
+        let top = r.top() + 16.0;
+        let flag = vec![pos2(x, top), pos2(x + 9.0, top + 4.0), pos2(x, top + 8.0)];
+        if named {
+            p.add(Shape::convex_polygon(flag, tint, Stroke::NONE));
+        } else {
+            p.add(Shape::closed_line(flag, Stroke::new(1.0, tint.gamma_multiply(0.8))));
+        }
+        p.line_segment([pos2(x, top), pos2(x, r.bottom())], Stroke::new(1.0, tint.gamma_multiply(if named { 0.9 } else { 0.5 })));
+        let next = asm.chapters.get(i + 1).map_or(f32::INFINITY, |n| x_of(n.t));
+        let color = if named { t.text } else { t.text_dim };
+        let g = p.layout_no_wrap(c.title.clone(), egui::FontId::proportional(10.0), color);
+        if x + 12.0 + g.size().x < next - 4.0 {
+            p.galley(pos2(x + 12.0, top - 2.0), g, color);
+        }
+        let hit = Rect::from_min_max(pos2(x - 4.0, top), pos2(x + 11.0, top + 10.0));
+        let h = ui.interact(hit, ui.id().with(("chapter", i)), if named { Sense::click_and_drag() } else { Sense::click() });
+        h.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Chapter {}", c.title)));
+        let tip = if named {
+            tl!("Chapter: drag to move it, right-click to rename or delete it")
+        } else {
+            tl!("Chapter from the scene: right-click to name it (chapters named here replace the scenes)")
+        };
+        let h = h.on_hover_text(format!("{}\n{} · {}", c.title, clock(at), tip));
+        if h.hovered() || h.dragged() {
+            took = true;
+        }
+        if let Some(id) = c.id {
+            if h.dragged()
+                && let Some(pt) = h.interact_pointer_pos()
+            {
+                let tt = (v.scroll + f64::from(pt.x - r.left()) / v.zoom).clamp(0.0, asm.length.max(0.0));
+                app.narration.drag = Some(Drag::Chapter { id, t: (tt * 100.0).round() / 100.0 });
+            }
+            if h.drag_stopped()
+                && let Some(Drag::Chapter { t: tt, .. }) = app.narration.drag.take()
+            {
+                act = Some(("move", Some(id), tt, String::new()));
+            }
+        }
+        h.context_menu(|ui| {
+            let mut title = c.title.clone();
+            ui.horizontal(|ui| {
+                ui.label(tl!("Title"));
+                let r = ui.text_edit_singleline(&mut title);
+                if r.lost_focus() && title.trim() != c.title && !title.trim().is_empty() {
+                    act = Some(("rename", c.id, c.t, title.trim().to_string()));
+                }
+            });
+            if named && ui.button(tl!("Delete chapter")).clicked() {
+                act = Some(("delete", c.id, 0.0, String::new()));
+                ui.close();
+            }
+        });
+    }
+    // right-click the ruler: add a chapter there
+    if !took
+        && let Some(pt) = ui.input(|i| i.pointer.interact_pos()).filter(|pt| r.contains(*pt))
+        && ui.input(|i| i.pointer.secondary_clicked())
+    {
+        app.narration.chapter_menu = Some((v.scroll + f64::from(pt.x - r.left()) / v.zoom).max(0.0));
+    }
+    if let Some(tt) = app.narration.chapter_menu {
+        let mut open = true;
+        egui::Area::new(ui.id().with("chapter-add")).order(egui::Order::Foreground).fixed_pos(pos2(x_of(tt), r.bottom())).show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                if ui.button(format!("{} {}", tl!("Add a chapter at"), clock(tt))).clicked() {
+                    act = Some(("add", None, tt, String::new()));
+                    open = false;
+                }
+                if ui.button(tl!("Cancel")).clicked() {
+                    open = false;
+                }
+            });
+        });
+        if !open {
+            app.narration.chapter_menu = None;
+        }
+    }
+    let Some((what, id, tt, title)) = act else { return took };
+    // the first named chapter: the scenes become named chapters first, so naming one keeps the others
+    let mut id = id;
+    if asm.narration.chapters.is_empty() {
+        for c in &asm.chapters {
+            // from a scene: tied to it, so it keeps starting exactly where the scene does
+            let made = super::run(app, "narration.chapter.add", json!({"scene": c.title, "occurrence": c.occurrence, "title": c.title}));
+            if id.is_none() && (c.t - tt).abs() < 1e-9 && what != "add" {
+                id = made.ok().and_then(|v| v.get("id").and_then(serde_json::Value::as_u64));
+            }
+        }
+    }
+    let r = match (what, id) {
+        ("add", _) => super::run(app, "narration.chapter.add", json!({"t": (tt * 100.0).round() / 100.0, "title": tl!("Chapter")})),
+        ("move", Some(id)) => super::run(app, "narration.chapter.edit", json!({"id": id, "t": tt})),
+        ("rename", Some(id)) => super::run(app, "narration.chapter.edit", json!({"id": id, "title": title})),
+        ("delete", Some(id)) => super::run(app, "narration.chapter.remove", json!({"id": id})),
+        _ => Ok(json!(null)),
+    };
+    if let Err(e) = r {
+        app.status(e);
+    }
+    took
 }
 
 /// The time `s` snapped to a segment boundary (or the playhead) within reach, when snapping is on.

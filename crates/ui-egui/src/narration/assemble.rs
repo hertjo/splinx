@@ -115,6 +115,16 @@ impl Clip {
     }
 }
 
+/// A chapter on the timeline: its id when named in the panel (none: a scene), its start and title.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChapterOut {
+    pub id: Option<u64>,
+    pub t: f64,
+    pub title: String,
+    /// A scene's chapter: which occurrence of its label it is.
+    pub occurrence: u32,
+}
+
 /// A caption cue on the timeline: whose it is, its index among that line's cues, edited by hand or flowed.
 #[derive(Clone, Debug)]
 pub struct CueOut {
@@ -144,6 +154,8 @@ pub struct Assembly {
     pub clips: Vec<Clip>,
     /// The caption cues, in time order.
     pub cues: Vec<CueOut>,
+    /// The video's chapters (output seconds): the named ones (with their ids), else the scenes.
+    pub chapters: Vec<ChapterOut>,
     /// The animation's segments and scenes (animation seconds) and the same in output time.
     pub segments: Vec<Span>,
     pub scenes: Vec<Span>,
@@ -352,15 +364,50 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         SpanOut { label: s.label.clone(), start: a, end: b.max(a), held: (b - map.out_end(s.end)).max(0.0) }
     };
     let segments_out = segments.iter().map(out_span).collect();
-    let scenes_out = scenes.iter().map(out_span).collect();
+    let scenes_out: Vec<SpanOut> = scenes.iter().map(out_span).collect();
     let anim_length = if has_tl { tl.duration } else { 0.0 };
     let clip_end = clips.iter().map(|c| c.end).fold(0.0, f64::max);
     let length = if has_tl { anim_length + map.total() } else { clip_end };
     if has_tl {
         bed(&mut clips, &narration.music, anim_length, length);
     }
+    let chapters = if narration.chapters.is_empty() {
+        scenes_out
+            .iter()
+            .enumerate()
+            .map(|(i, s)| ChapterOut { id: None, t: s.start, title: s.label.clone(), occurrence: narration::occurrence_of(&scenes, i) })
+            .collect()
+    } else {
+        // a chapter tied to a scene starts exactly where that scene does (its time otherwise)
+        let mut v: Vec<ChapterOut> = narration
+            .chapters
+            .iter()
+            .map(|c| {
+                let t = c
+                    .scene
+                    .as_deref()
+                    .and_then(|label| {
+                        let mut k = 0;
+                        scenes.iter().position(|s| {
+                            if s.label == label {
+                                k += 1;
+                                k == c.occurrence.max(1)
+                            } else {
+                                false
+                            }
+                        })
+                    })
+                    .and_then(|i| scenes_out.get(i))
+                    .map_or(c.t, |s| s.start);
+                ChapterOut { id: Some(c.id), t, title: c.title.clone(), occurrence: c.occurrence.max(1) }
+            })
+            .collect();
+        v.sort_by(|a, b| a.t.total_cmp(&b.t));
+        v
+    };
     Assembly {
         doc: uid,
+        chapters,
         narration,
         map,
         clips,

@@ -42,6 +42,11 @@ impl Default for Clean {
 }
 
 impl Clean {
+    /// Every step off: the take as recorded.
+    pub fn off() -> Clean {
+        Clean { highpass: false, plosives: false, declick: false, denoise: false, trim: false, ..Clean::default() }
+    }
+
     /// A short tag of the settings (part of the cleaned sound's cache key).
     pub fn tag(&self) -> String {
         format!(
@@ -80,6 +85,26 @@ pub struct Effect {
     pub volume: Vec<Point>,
     pub fade_in: f64,
     pub fade_out: f64,
+}
+
+/// A chapter of the video: its start (output seconds) and title.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Chapter {
+    pub id: u64,
+    /// Its start (output seconds), when it isn't tied to a scene.
+    pub t: f64,
+    pub title: String,
+    /// The scene it starts with (its label and occurrence): the chapter follows it, starting exactly where the scene
+    /// starts in the video (holds included), however the timing changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+    #[serde(skip_serializing_if = "is_one")]
+    pub occurrence: u32,
+}
+
+fn is_one(v: &u32) -> bool {
+    *v <= 1
 }
 
 /// The music ducked under the voice.

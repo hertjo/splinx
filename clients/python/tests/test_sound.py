@@ -1,4 +1,5 @@
 """Sound in animations: sx.sound and sx.voiceover clips on a sequence, Anim(audio=…), mixed into exports' audio."""
+import json
 import os
 import shutil
 import subprocess
@@ -302,3 +303,37 @@ def test_the_panels_narration_is_mixed_into_the_export_with_its_captions(engine)
     on = rms > 0.1 * rms.max()
     # the music is muted: silence until the line at 1.2 s, which lasts 0.5 s
     assert not on[:11].any() and on[13:16].all() and not on[18:].any(), np.round(rms).tolist()
+
+
+def test_exports_carry_tagged_soft_subtitles_and_chapters(engine):
+    """MP4 and WebM get a subtitle stream tagged with its language, chapters at their times (ffprobe), and a WebVTT
+    chapters file next to the video."""
+    def anim():
+        seq = sx.Sequence()
+        seq.background("#203040")
+        seq.slide("Intro")
+        with seq.voiceover(tone(engine / "a.wav", 1.0), "Hello there."):
+            pass
+        seq.wait(0.5)
+        seq.slide("The idea")
+        with seq.voiceover(tone(engine / "b.wav", 1.0), "Here is the idea."):
+            pass
+        seq.wait(0.5)
+        return sx.Anim("chap", 240, 135, seq, fps=10)
+    a = anim()
+    a.narrate({"clips": [], "chapters": [{"start": 0.0, "title": "Intro"}, {"start": 1.5, "title": "The idea"}],
+               "captions": {"cues": [{"start": 0.0, "end": 1.0, "text": "Hello there."},
+                                     {"start": 1.5, "end": 2.5, "text": "Here is the idea."}], "mode": "track", "language": "de"}})
+    for path in (a.mp4(scale=1), a.webm(scale=1, path=str(engine / "chap.webm"))):
+        probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-show_streams", "-of", "json", path],
+                                          capture_output=True, text=True, check=True).stdout)
+        subs = [s for s in probe["streams"] if s["codec_type"] == "subtitle"]
+        assert subs and subs[0]["codec_name"] in ("mov_text", "webvtt") and subs[0]["tags"].get("language") == "deu", subs
+        ch = probe["chapters"]
+        assert [c["tags"]["title"] for c in ch] == ["Intro", "The idea"], ch
+        assert abs(float(ch[1]["start_time"]) - 1.5) < 0.01 and abs(float(ch[0]["start_time"])) < 0.01
+        assert abs(float(ch[-1]["end_time"]) - a.duration) < 0.15
+        vtt = open(os.path.splitext(path)[0] + ".chapters.vtt").read()
+        assert vtt.startswith("WEBVTT") and "00:00:01.500 --> " in vtt and "The idea" in vtt
+    # without the app, a sequence's slides are the chapters
+    assert [c["title"] for c in anim().chapters()] == ["Intro", "The idea"]

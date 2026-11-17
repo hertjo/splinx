@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Narration Line",
             [],
             None,
-            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg) played instead of a voice, pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
+            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
             has_doc,
             add
         ),
@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Narration Line",
             [],
             None,
-            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path | null (a voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
+            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as its heard take | null (the voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
             has_doc,
             edit
         ),
@@ -110,6 +110,15 @@ pub fn specs() -> Vec<CommandSpec> {
             track
         ),
         cmd!(
+            "narration.set",
+            "Set Narration Script",
+            [],
+            None,
+            "{lines: [{id? (keep that line: its takes, envelopes and anchors stay), text, voice?, rate?, pause?, pin?: {segment | scene: label, occurrence?, offset?} | null}]} the whole script in one undo step, in order: the way to write or rewrite a narration (draft, then tighten); lines left out are removed; new and changed lines are made in the background → {lines, kept, removed}",
+            has_doc,
+            set
+        ),
+        cmd!(
             "narration.anchor",
             "Anchor Line on a Word",
             [],
@@ -159,7 +168,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Caption Style",
             [],
             None,
-            "{mode?: popOn|rollUp|paintOn (how cues come and go: whole cues replaced, lines scrolling up as words arrive, words appearing as spoken), placement?: lowerThird|subtitle, highlight?: none|word (on pop-on cues: the word being spoken in the highlight colour), font?: family | null, size?: share of the frame's height (0.015–0.12), plate?: bool, position?: 0.05–0.98 from the top (0.86), color?, plateColor?, highlightColor?: #rrggbb, maxCps?: reading speed limit in characters a second (17)} → {style}",
+            "{mode?: popOn|rollUp|paintOn (how cues come and go: whole cues replaced, lines scrolling up as words arrive, words appearing as spoken), placement?: lowerThird|subtitle, highlight?: none|word (on pop-on cues: the word being spoken in the highlight colour), font?: family | null, size?: share of the frame's height (0.015–0.12), plate?: bool, position?: 0.05–0.98 from the top (0.86), color?, plateColor?, highlightColor?: #rrggbb, maxCps?: reading speed limit in characters a second (17), language?: two-letter code (en) tagged on the subtitle track} → {style}",
             has_doc,
             caption_style
         ),
@@ -288,6 +297,12 @@ pub(super) fn line_id(c: &str, p: &Value) -> Result<u64> {
 }
 
 fn pin_param(c: &str, p: &Value) -> Result<Option<Pin>> {
+    // a number (narration.plan's `index`) isn't a label: say so instead of leaving the line unpinned
+    for k in ["segment", "scene"] {
+        if let Some(v) = p.get(k).filter(|v| !v.is_string() && !v.is_null()) {
+            return Err(bad(c, format!("{k}: the {k}'s label as text (narration.plan lists them), not {v}")));
+        }
+    }
     let (kind, label) = match (p.get("segment").and_then(Value::as_str), p.get("scene").and_then(Value::as_str)) {
         (Some(l), _) => (PinKind::Segment, l),
         (None, Some(l)) => (PinKind::Scene, l),
@@ -317,7 +332,6 @@ fn line_json(n: &Narration, l: &Line, index: usize) -> Value {
             "word": p.word.as_ref().map(|w| json!({"index": w.index, "text": w.text, "lost": w.lost}))})),
         "at": l.at.map(|a| json!({"t": a.t, "extra": a.extra})),
         "signature": n.signature(l),
-        "file": l.file,
         "takes": l.takes.iter().map(|t| json!({"id": t.id, "name": t.name, "file": t.file, "active": l.take == Some(t.id), "clean": serde_json::to_value(t.clean).unwrap_or(Value::Null)})).collect::<Vec<_>>(),
         "take": l.take,
         "volume": l.volume.iter().map(|p| json!([p.t, p.db])).collect::<Vec<_>>(),
@@ -340,6 +354,7 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
         "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
         "mix": serde_json::to_value(&n.mix).unwrap_or(Value::Null),
         "effects": serde_json::to_value(&n.effects).unwrap_or(Value::Null),
+        "chapters": n.chapters.iter().map(|c| json!({"id": c.id, "t": c.t, "title": c.title})).collect::<Vec<_>>(),
     }))
 }
 
@@ -367,8 +382,71 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
             (None, None) => n.lines.len(),
         };
         let id = n.alloc();
-        n.lines.insert(at, Line { id, text, voice, rate, pause, pin, file, ..Default::default() });
+        let mut line = Line { id, text, voice, rate, pause, pin, file, ..Default::default() };
+        line.migrate_file();
+        n.lines.insert(at, line);
         Ok(json!({"id": id, "index": at + 1}))
+    })
+}
+
+/// `narration.set`: the whole script at once (one undo step): lines matched to the existing ones by `id` keep their
+/// takes, envelopes and captions; the rest are new; existing lines not given are removed.
+fn set(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.set";
+    let list = p.get("lines").and_then(Value::as_array).ok_or_else(|| bad(C, "lines: [{id?, text, voice?, rate?, pause?, pin?}] in order"))?;
+    if list.len() > MAX_LINES {
+        return Err(bad(C, format!("at most {MAX_LINES} lines")));
+    }
+    let mut parsed = Vec::with_capacity(list.len());
+    for (i, v) in list.iter().enumerate() {
+        let c = format!("{C} (line {})", i + 1);
+        let text = text_param(&c, v)?.ok_or_else(|| bad(&c, "text: what the line says"))?;
+        let pin = match v.get("pin") {
+            Some(x @ Value::Object(_)) => Some(pin_param(&c, x)?),
+            Some(Value::Null) => Some(None),
+            None => None,
+            Some(_) => return Err(bad(&c, "pin: {segment | scene: label, occurrence?, offset?} or null")),
+        };
+        parsed.push((v.get("id").and_then(Value::as_u64), text, voice_param(&c, v)?, rate_param(&c, v)?, seconds(&c, v, "pause", 60.0)?, pin));
+    }
+    edit_narration(s, "Set Narration Script", |n| {
+        let mut old: std::collections::HashMap<u64, Line> = n.lines.drain(..).map(|l| (l.id, l)).collect();
+        let mut out = Vec::with_capacity(parsed.len());
+        let mut kept = 0usize;
+        for (id, text, voice, rate, pause, pin) in parsed {
+            let mut line = match id.and_then(|i| old.remove(&i)) {
+                Some(l) => {
+                    kept += 1;
+                    l
+                }
+                None => Line { id: n.alloc(), pause: DEFAULT_PAUSE, ..Default::default() },
+            };
+            if line.text != text {
+                if let Some(pin) = line.pin.as_mut()
+                    && let Some(w) = pin.word.as_mut()
+                {
+                    *w = rebase_anchor(&line.text, &text, w);
+                }
+                line.text = text;
+            }
+            if let Some(v) = voice {
+                line.voice = v;
+            }
+            if let Some(r) = rate {
+                line.rate = r;
+            }
+            if let Some(p) = pause {
+                line.pause = p;
+            }
+            if let Some(p) = pin {
+                line.pin = p;
+            }
+            out.push(line);
+        }
+        let removed = old.len();
+        n.captions.edited.retain(|e| e.line.is_none_or(|id| !old.contains_key(&id)));
+        n.lines = out;
+        Ok(json!({"lines": n.lines.iter().map(|l| l.id).collect::<Vec<_>>(), "kept": kept, "removed": removed}))
     })
 }
 
@@ -407,7 +485,13 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
             l.tempo = t;
         }
         if let Some(f) = file {
-            l.file = f;
+            match f {
+                Some(f) => {
+                    l.file = Some(f);
+                    l.migrate_file();
+                }
+                None => l.take = None,
+            }
         }
         let stale = n.line(id).map(|l| n.signature(l)) != Some(before);
         Ok(json!({"id": id, "stale": stale}))
@@ -814,6 +898,11 @@ fn caption_style(s: &mut Session, p: &Value) -> Result<Value> {
     let size = ranged(C, p, "size", 0.015..=0.12)?;
     let position = ranged(C, p, "position", 0.05..=0.98)?;
     let max_cps = ranged(C, p, "maxCps", 5.0..=40.0)?;
+    let language = match p.get("language").and_then(Value::as_str).map(str::trim) {
+        None => None,
+        Some(l) if (2..=3).contains(&l.len()) && l.chars().all(|c| c.is_ascii_alphabetic()) => Some(l.to_lowercase()),
+        Some(l) => return Err(bad(C, format!("language: a two-letter code such as en or de, not {l:?}"))),
+    };
     let (c1, c2, c3) = (color("color")?, color("plateColor")?, color("highlightColor")?);
     let font = match p.get("font") {
         None => None,
@@ -857,7 +946,12 @@ fn caption_style(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = c3 {
             st.highlight_color = v;
         }
-        Ok(json!({"style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null)}))
+        if let Some(l) = language {
+            n.captions.language = if l == "en" { String::new() } else { l };
+        }
+        Ok(
+            json!({"style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null), "language": if n.captions.language.is_empty() { "en" } else { n.captions.language.as_str() }}),
+        )
     })
 }
 

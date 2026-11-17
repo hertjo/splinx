@@ -97,6 +97,10 @@ pub struct ScriptSound {
     pub track: splinx_audio::mix::Track,
     /// When a voiceover's words are spoken (seconds into its file), when the script knows.
     pub words: Option<std::sync::Arc<crate::narration::speech::Words>>,
+    /// The line of the script that made it (1-based), and the voice and rate it was given.
+    pub line: Option<u32>,
+    pub voice: Option<String>,
+    pub rate: Option<f64>,
 }
 
 /// Sounds kept at most.
@@ -108,6 +112,8 @@ pub struct Segment {
     pub label: String,
     pub start: f64,
     pub end: f64,
+    /// The line of the script that made it (1-based), when known.
+    pub line: Option<u32>,
 }
 
 /// The animation the last run recorded.
@@ -662,7 +668,8 @@ fn parse_segments(v: Option<&Value>, duration: f64) -> Result<Vec<Segment>, Stri
             continue;
         }
         let label: String = s.get("label").and_then(Value::as_str).unwrap_or("").chars().take(MAX_LABEL).collect();
-        out.push(Segment { label, start, end });
+        let line = s.get("line").and_then(Value::as_u64).filter(|l| *l > 0 && *l < 1_000_000).map(|l| l as u32);
+        out.push(Segment { label, start, end, line });
     }
     out.sort_by(|a, b| a.start.total_cmp(&b.start));
     Ok(out)
@@ -696,6 +703,9 @@ fn parse_sounds(v: Option<&Value>) -> Vec<ScriptSound> {
                     .and_then(crate::narration::speech::Words::parse)
                     .filter(|w| text.as_deref().is_some_and(|t| w.fits(t)))
                     .map(std::sync::Arc::new),
+                line: s.get("line").and_then(Value::as_u64).filter(|l| *l > 0 && *l < 1_000_000).map(|l| l as u32),
+                voice: s.get("voice").and_then(Value::as_str).map(|v| v.chars().take(100).collect()),
+                rate: num(s, "rate").filter(|r| (40.0..=500.0).contains(r)),
                 text,
                 track,
             })

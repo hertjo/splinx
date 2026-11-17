@@ -271,6 +271,8 @@ pub struct Runtime {
     run: Option<ScriptRun>,
     /// The file the last run ran (references to it are references to the editor's text).
     pub ran: Option<String>,
+    /// The text the last run ran (the Narration panel writes into a voiceover's call only while it still reads so).
+    pub ran_text: Option<String>,
     pub output: Vec<OutputLine>,
     pub status: Status,
     /// Put the editor on this line next frame (and give it the keyboard).
@@ -669,6 +671,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
             // A copy in the temporary folder reads as the script's own name in the output.
             app.script.alias = (job.path.as_deref() != Some(run.path.as_str())).then(|| (run.path.clone(), app.ui.script.name()));
             app.script.ran = Some(run.path.clone());
+            app.script.ran_text = Some(job.text.clone());
             app.script.status = Status::Running(crate::now_ms());
             crate::script_params::run_started(app, quiet);
             crate::script_timeline::run_started(app);
