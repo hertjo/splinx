@@ -25,10 +25,12 @@ from .brand import brand_palette
 from .generator import LANGUAGES, OPTIONS, new
 from .builder import build
 from .frames import add_animation, add_frame
+from .notes import list_frames, move_frame, notes, set_notes
 
 __all__ = ["palette", "DeckPalette", "PALETTES", "DEFAULT", "derive", "infer", "logo_colors", "named", "use",
            "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme",
-           "brand_palette", "new", "OPTIONS", "LANGUAGES", "build", "add_animation", "add_frame"]
+           "brand_palette", "new", "OPTIONS", "LANGUAGES", "build", "add_animation", "add_frame", "notes", "set_notes",
+           "move_frame", "list_frames"]
 
 THEME = "beamerthemesplinx.sty"
 

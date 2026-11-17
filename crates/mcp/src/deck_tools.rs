@@ -61,6 +61,48 @@ pub fn definitions() -> Vec<Value> {
             true,
         ),
         tool(
+            "deck_notes",
+            "Slide notes",
+            "The speaker notes of a slide of the open deck (default the one shown), or of every slide with all=true: plain text read from the frame's \\note in the deck's LaTeX, with the slide range and title of its frame.",
+            json!({
+                "slide": {"type": "integer", "minimum": 1, "description": "The slide, 1-based (default the one shown)"},
+                "all": {"type": "boolean", "description": "Every slide's notes (default false)"},
+            }),
+            &[],
+            true,
+        ),
+        tool(
+            "deck_set_notes",
+            "Set slide notes",
+            "Set the speaker notes of a slide of the open deck (default the one shown): plain text, written into its frame in the LaTeX as Beamer's \\note (special characters escaped); an empty text removes them. They show in the Deck view's notes strip and the presenter view. Undo with deck_undo.",
+            json!({
+                "slide": {"type": "integer", "minimum": 1, "description": "The slide, 1-based (default the one shown)"},
+                "notes": {"type": "string", "description": "The notes as plain text (new lines kept); \"\" removes them"},
+            }),
+            &["notes"],
+            false,
+        ),
+        tool(
+            "deck_move_slide",
+            "Move slide",
+            "Move a slide of the open deck (its whole frame, every overlay) to where the frame of slide `to` is, or `by` frames (-1 up, 1 down). Its lines move in the LaTeX (also between \\input files); the Deck view shows the new order at once and rebuilds the PDF. Undo with deck_undo.",
+            json!({
+                "slide": {"type": "integer", "minimum": 1, "description": "The slide to move, 1-based (default the one shown)"},
+                "to": {"type": "integer", "minimum": 1, "description": "The slide whose place it takes"},
+                "by": {"type": "integer", "description": "Frames to move: negative up, positive down"},
+            }),
+            &[],
+            false,
+        ),
+        tool(
+            "deck_undo",
+            "Undo deck change",
+            "Undo the open deck's last change of notes or slide order (redo=true: redo the last one undone). A source file changed elsewhere since stops it.",
+            json!({"redo": {"type": "boolean", "description": "Redo instead of undo (default false)"}}),
+            &[],
+            false,
+        ),
+        tool(
             "deck_rebuild",
             "Rebuild deck",
             "Rebuild the open deck in the background: animations whose script changed since their frames (or those named) render again with Anim.beamer, then the PDF (python -m splinx deck build DIR --only pdf). The view keeps its slide and redraws the pages that changed. Check deck_status for the result (building, buildError).",
@@ -121,6 +163,39 @@ pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<Tool
                 is_error: false,
             })
         }
+        "deck_notes" => {
+            let mut p = json!({"all": a.get("all").and_then(Value::as_bool).unwrap_or(false)});
+            if let Some(s) = int(a, "slide") {
+                p["slide"] = json!(s);
+            }
+            j(exec(b, "deck.notes", p))
+        }
+        "deck_set_notes" => {
+            let notes = a.get("notes").and_then(Value::as_str).ok_or("missing string argument `notes`")?;
+            let mut p = json!({"notes": notes});
+            if let Some(s) = int(a, "slide") {
+                p["slide"] = json!(s);
+            }
+            j(exec(b, "deck.setNotes", p))
+        }
+        "deck_move_slide" => {
+            let mut p = json!({});
+            if let Some(s) = int(a, "slide") {
+                p["slide"] = json!(s);
+            }
+            if let Some(t) = int(a, "to") {
+                p["to"] = json!(t);
+            }
+            let by = a.get("by").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())));
+            if let Some(by) = by {
+                p["by"] = json!(by);
+            }
+            if p.get("to").is_none() && p.get("by").is_none() {
+                return Err("give `to` (the slide whose place it takes) or `by` (frames, negative up)".into());
+            }
+            j(exec(b, "deck.moveSlide", p))
+        }
+        "deck_undo" => j(exec(b, if a.get("redo").and_then(Value::as_bool).unwrap_or(false) { "deck.redo" } else { "deck.undo" }, json!({}))),
         "deck_rebuild" => {
             let anims: Vec<&str> =
                 a.get("animations").and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
@@ -167,11 +242,15 @@ mod tests {
     fn the_schemas_are_strict_and_only_rebuild_changes_files() {
         let defs = definitions();
         let names: Vec<&str> = defs.iter().filter_map(|d| d["name"].as_str()).collect();
-        assert_eq!(names, ["deck_open", "deck_goto", "deck_status", "deck_sheet", "deck_rebuild"]);
+        assert_eq!(
+            names,
+            ["deck_open", "deck_goto", "deck_status", "deck_sheet", "deck_notes", "deck_set_notes", "deck_move_slide", "deck_undo", "deck_rebuild"]
+        );
+        let writes = ["deck_set_notes", "deck_move_slide", "deck_undo", "deck_rebuild"];
         for d in &defs {
             assert_eq!(d["inputSchema"]["type"], "object");
             assert_eq!(d["inputSchema"]["additionalProperties"], false, "{}", d["name"]);
-            assert_eq!(d["annotations"]["readOnlyHint"], d["name"] != "deck_rebuild", "{}", d["name"]);
+            assert_eq!(d["annotations"]["readOnlyHint"], !writes.contains(&d["name"].as_str().unwrap()), "{}", d["name"]);
             assert!(d["description"].as_str().unwrap().len() > 60);
         }
         assert_eq!(defs[0]["inputSchema"]["required"], json!(["path"]));
@@ -192,6 +271,15 @@ mod tests {
         dispatch(&mut app, "deck_rebuild", &args(json!({"animations": ["step1"]}))).unwrap().unwrap();
         assert_eq!(app.calls.last().unwrap(), &("deck.rebuild".to_string(), json!({"animations": ["step1"]})));
         dispatch(&mut app, "deck_status", &Args::new()).unwrap().unwrap();
+        dispatch(&mut app, "deck_set_notes", &args(json!({"slide": 2, "notes": "Say hi"}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap(), &("deck.setNotes".to_string(), json!({"slide": 2, "notes": "Say hi"})));
+        dispatch(&mut app, "deck_notes", &args(json!({"all": true}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap(), &("deck.notes".to_string(), json!({"all": true})));
+        dispatch(&mut app, "deck_move_slide", &args(json!({"slide": 3, "by": "-1"}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap(), &("deck.moveSlide".to_string(), json!({"slide": 3, "by": -1})));
+        assert!(dispatch(&mut app, "deck_move_slide", &args(json!({"slide": 3}))).unwrap().is_err());
+        dispatch(&mut app, "deck_undo", &args(json!({"redo": true}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap().0, "deck.redo");
         assert!(dispatch(&mut app, "deck_open", &Args::new()).unwrap().is_err());
         assert!(dispatch(&mut app, "deck_goto", &Args::new()).unwrap().is_err());
         assert!(dispatch(&mut app, "draw_shape", &Args::new()).is_none());

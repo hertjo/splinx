@@ -1,6 +1,6 @@
 ---
 title: "The deck view"
-description: "Opening a built lecture deck in the app, moving through its slides, playing its animations and editing a slide on the spot."
+description: "Opening a built lecture deck in the app, moving through its slides, playing its animations, editing a slide on the spot, writing speaker notes and reordering slides."
 ---
 
 The Deck view shows a built lecture deck as slides: a strip of thumbnails at the left, the current slide large,
@@ -38,6 +38,8 @@ Opening a deck opens no document: the Deck view sits beside your figures, with i
 | go back | <Kbd>←</Kbd>, <Kbd>↑</Kbd>, <Kbd>PageUp</Kbd>, <Kbd>⌫</Kbd>, <Kbd>P</Kbd>, or <Click><Ui icon="chevron-left">Back (←)</Ui></Click> |
 | first or last slide | <Kbd>Home</Kbd>, <Kbd>End</Kbd> |
 | any slide | a click on its thumbnail |
+| move the slide shown | <Kbd>⌥↑</Kbd>, <Kbd>⌥↓</Kbd>, or drag its thumbnail |
+| undo, redo a move or notes | <Kbd>⌘Z</Kbd>, <Kbd>⇧⌘Z</Kbd> |
 
 The bar and the status bar read "Slide n of N"; a frame with several overlays adds the overlay, "· 2/3".
 
@@ -71,8 +73,59 @@ The rebuild runs in the background; the bar shows its step and the seconds it ha
 changed are drawn again. If LaTeX fails, a card over the slide shows the error lines from its log:
 <Click><Ui icon="text-cursor-input">Show the line</Ui></Click> puts the editor's cursor on the line, and
 <Click><Ui icon="x">Dismiss</Ui></Click> closes the card. <Click><Ui icon="x">Close the editor</Ui></Click> at the
-top right of the editor pane closes it; with unsaved changes it asks first, and closing again drops them. The order of the slides is the order of the frames in `main.tex`: to move a slide,
-move its frame there.
+top right of the editor pane closes it; with unsaved changes it asks first, and closing again drops them.
+
+## Speaker notes
+
+Each slide can carry speaker notes: what to say, a question to ask, the time to reach it by. They are typed in the
+notes strip under the slide and stay in the deck's LaTeX, as Beamer's `\note` inside the slide's frame, so they
+travel with the deck and build without the app. Only you see them: the presentation PDF and the handout leave them
+out, and the presenter view shows them while you talk.
+
+<Steps>
+<Step>
+Go to the slide. The strip under it reads **Notes** and the frame's title. If it is hidden, show it with
+<Click><Ui icon="file-text">Show or hide the speaker notes</Ui></Click> in the bar.
+</Step>
+<Step>
+Click into the strip and type. Write plain text: line breaks are kept, and characters such as `%`, `&` or `_` are
+written so that LaTeX accepts them.
+</Step>
+<Step>
+Click the slide, press <Kbd>Esc</Kbd> or go to another slide. The notes are written into the frame's source then,
+and a small page mark appears beside the slide's thumbnail. A frame with several overlays shares one set of notes.
+</Step>
+</Steps>
+
+Notes need no rebuild: the slides don't change. Notes go on slides made with `\begin{frame}`; the title page,
+contents and section slides the theme makes by itself have none. To print them, build the notes PDF, the handout
+with each frame's notes on a page after it ([Handouts and exports](/docs/guide/decks/handouts-and-exports)).
+
+## Reorder slides
+
+The order of the slides is the order of their frames in the source. The Deck view moves a frame for you:
+
+<Steps>
+<Step>
+Drag a slide's thumbnail up or down the strip. A line between two slides shows where it will go; a frame with several
+overlays moves as a whole, so the line only stops between frames.
+</Step>
+<Step>
+Release it there. The strip and the slide show the new order at once, and the PDF is rebuilt in the background.
+</Step>
+</Steps>
+
+From the keyboard, <Kbd>⌥↑</Kbd> moves the slide shown one frame up and <Kbd>⌥↓</Kbd> one frame down (on
+Windows and Linux, <Kbd>Alt+↑</Kbd> and <Kbd>Alt+↓</Kbd>). The frame's lines move in its file, with its notes, also
+into or out of a file the deck `\input`s. A frame that shares a line with other source, or one followed by a slide
+the theme adds without a number of its own (the closing slide), is moved in the source instead.
+
+## Undo
+
+Notes and moves have their own undo while the Deck view shows: <Kbd>⌘Z</Kbd> undoes the last one and
+<Kbd>⇧⌘Z</Kbd> redoes it (<Kbd>Ctrl+Z</Kbd> and <Kbd>Ctrl+Shift+Z</Kbd> on Windows and Linux). While you type in
+the notes strip or the source editor, these keys undo your typing there. If a file was changed elsewhere since, the
+undo stops instead of overwriting it.
 
 ## Commands
 
@@ -85,6 +138,10 @@ The Deck view has app commands of its own, which the panel agent and scripts dri
 | `deck.next {}`, `deck.back {}` | one press forward or back |
 | `deck.status {}` | the slides, the one shown, which are animations and their scripts |
 | `deck.edit {}`, `deck.rebuild {}` | open the current slide's source; rebuild the PDF |
+| `deck.notes {slide?, all?}` | a slide's speaker notes, or every slide's |
+| `deck.setNotes {slide?, notes}` | sets a slide's speaker notes (`""` removes them) |
+| `deck.moveSlide {slide?, to? \| by?}` | moves a slide's frame to where slide `to`'s frame is, or `by` frames (negative: up) |
+| `deck.undo {}`, `deck.redo {}` | undo or redo the last change of notes or order |
 | `deck.close {}` | closes the deck |
 
 ## Background
@@ -162,6 +219,14 @@ page.
   not change.
 
 </Background>
+
+The same edits work without the app, on the deck's files, from Python:
+
+```python
+sx.deck.set_notes("talk", 2, "Start from the picture.\nThen the definition.")   # frame 2's notes
+sx.deck.notes("talk")                # every frame: frame, title, file, line, notes
+sx.deck.move_frame("talk", 4, 2)     # frame 4 becomes frame 2
+```
 
 ## See also
 

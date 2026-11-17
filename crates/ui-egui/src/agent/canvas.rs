@@ -40,6 +40,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "deck_goto",
     "deck_status",
     "deck_sheet",
+    "deck_notes",
 ];
 
 /// Splinx tools a session allows once the user allowed another one for it: `script_profile`

@@ -25,7 +25,7 @@ slides=[…])` takes the same specs as a list.
 Renders an animation into the deck and appends a frame that shows it.
 
 ```python
-splinx.deck.frames.add_animation(deck: str, anim, slide_title: str = '', body=None, base: str | None = None, fps: float | None = None, workers: int = 2, section: str | None = None) -> dict
+splinx.deck.frames.add_animation(deck: str, anim, slide_title: str = '', body=None, base: str | None = None, fps: float | None = None, workers: int = 2, section: str | None = None, notes: str | None = None) -> dict
 ```
 
 `anim` (an `sx.Anim` or the path of its script) is rendered with `Anim.beamer` into the deck's `figs/`,
@@ -33,7 +33,8 @@ and a frame for it is appended to `main.tex`, with `slide_title` in the template
 (`\input{figs/<base>-slides}`: each `sx.slide` is a click in the PDF, a video in the web deck) filling the
 frame, or beside `body` when given. Draw the animation with the deck's palette (`sx.deck.use(
 "<deck>/palette.json")`) and without its own title, then build the deck with
-`python -m splinx deck build <deck>`. Returns a dict with `base`, `frames`, `janim` and `tex`.
+`python -m splinx deck build <deck>`. `notes` are the frame's speaker notes. Returns a dict with `base`,
+`frames`, `janim` and `tex`.
 
 <Example title="add_animation">
 
@@ -84,12 +85,12 @@ with sx.doc("deck-frames-add-animation", 560, 200):
 Appends a frame of text or a figure to the deck's `main.tex` and returns the frame's LaTeX.
 
 ```python
-splinx.deck.frames.add_frame(deck: str, title: str = '', body=None, figure: str | None = None, section: str | None = None) -> str
+splinx.deck.frames.add_frame(deck: str, title: str = '', body=None, figure: str | None = None, section: str | None = None, notes: str | None = None) -> str
 ```
 
 `title` goes in the template's header, `body` (a string, LaTeX
 allowed, or a list of bullet points) and/or `figure` (a PDF / PNG path, relative to the deck). `section`
-starts a section (the template's divider slide) first.
+starts a section (the template's divider slide) first; `notes` are the frame's speaker notes (plain text).
 
 <Example title="add_frame">
 
@@ -137,11 +138,11 @@ with sx.doc("deck-frames-add-frame", 360, 210):
 The LaTeX of one frame in the template, with its title in the header band.
 
 ```python
-splinx.deck.frames.frame_tex(title: str = '', body=None, figure: str | None = None, anim_tex: str | None = None) -> str
+splinx.deck.frames.frame_tex(title: str = '', body=None, figure: str | None = None, anim_tex: str | None = None, notes: str | None = None) -> str
 ```
 
 The title is followed by the body, a figure or an animation; an animation with a body stands beside it, as in
-the template's sample frame.
+the template's sample frame. `notes` (plain text) become the frame's speaker notes, a `\note`.
 
 <Example title="frame_tex">
 

@@ -16,6 +16,7 @@ A deck's build writes every output its `deck.json` asks for into `build/`:
 |---|---|---|
 | presentation | `<slug>.pdf` | one page per overlay; each animation step at its stop |
 | handout | `<slug>-handout.pdf` | one page per frame, animations at their last frame |
+| notes | `<slug>-notes.pdf` | the handout with each frame's speaker notes on a page after it; only when asked |
 | web deck | `web/` | vector SVG slides, every animation an MP4, a manifest, a cover |
 | offline HTML | `<slug>.html` | the whole web deck in one file, for a laptop without network |
 | animated PDF | `<slug>-animated.pdf` | the presentation PDF with each animation playing on a click in full-screen PDF readers |
@@ -29,11 +30,12 @@ intrinsically disordered proteins in living cells* becomes
 
 ```python
 sx.deck.build("talk")                      # everything deck.json asks for
-sx.deck.build("talk", only="handout")      # pdf | handout | web | animated
+sx.deck.build("talk", only="handout")      # pdf | handout | notes | web | animated
 sx.deck.build("talk", animated_pdf=True)   # also the animated PDF
 ```
 
-The animated PDF needs `animated_pdf=True` (`--animated-pdf` on the command line). A tool that is missing (ffmpeg
+The animated PDF needs `animated_pdf=True` (`--animated-pdf` on the command line). The notes PDF is made with
+`only="notes"` (`--only notes`), or by every build once `deck.json` has `"notes": true`. A tool that is missing (ffmpeg
 for the videos, poppler for the SVG slides) skips its output with a message and the rest is still built.
 
 <PyExample file="decks-handouts-and-exports" title="A deck built to its PDF and handout, with a contact sheet of the handout" alt="Three handout pages side by side: the title slide Random walks, a frame with two bullet points, and a frame with a binomial formula" />

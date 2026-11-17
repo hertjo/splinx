@@ -116,6 +116,7 @@ FIXED_KEYS = [
     ("Presenting", ["B", "."], "Blank the screen, and back.", "present.rs, deck/mod.rs"),
     ("Presenting", ["Esc", "F5"], "Stop presenting (F5 in the deck view also starts it).", "present.rs, deck/mod.rs"),
     ("Presenting", ["E"], "In the deck view, not presenting: edit the slide shown.", "deck/mod.rs"),
+    ("Presenting", ["⌥↑", "⌥↓"], "In the deck view: move the slide shown one frame up or down.", "deck/mod.rs"),
 ]
 
 
@@ -495,7 +496,8 @@ TOOL_GROUPS = [
     ("Scripts and animation", ["script_run", "script_status", "script_get", "script_profile", "timeline_control",
                                "timeline_contact_sheet", "check_animation", "timeline_export", "python_help",
                                "find_examples", "get_example"]),
-    ("Slide decks", ["deck_open", "deck_goto", "deck_status", "deck_sheet", "deck_rebuild"]),
+    ("Slide decks", ["deck_open", "deck_goto", "deck_status", "deck_sheet", "deck_notes", "deck_set_notes", "deck_move_slide",
+                     "deck_undo", "deck_rebuild"]),
     ("Working with the user", ["ask_user", "propose_palette"]),
 ]
 

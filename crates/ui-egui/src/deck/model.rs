@@ -45,6 +45,12 @@ pub struct Frame {
     pub title: String,
     /// The animation it shows (index into [`Deck::anims`]), when the page map marks it as one.
     pub anim: Option<usize>,
+    /// Its speaker notes (the `\note`s in its source, as plain text).
+    pub notes: String,
+    /// Its source among the frames [`sources`] reads (the numbered ones when the page map is used).
+    pub src: Option<usize>,
+    /// Its source is a `\begin{frame}` (which can hold notes), not one of the theme's own slides.
+    pub is_frame: bool,
 }
 
 /// An animation rendered into the deck by `Anim.beamer`.
@@ -87,6 +93,9 @@ pub struct Deck {
     pub pages: Vec<Page>,
     pub frames: Vec<Frame>,
     pub anims: Vec<Anim>,
+    /// The pages come from the build's page map (which numbers only the numbered frames), not
+    /// guessed from the source.
+    pub mapped: bool,
 }
 
 /// What the Edit button does on a page.
@@ -164,7 +173,8 @@ pub fn deck_dir(path: &Path) -> Option<PathBuf> {
     if name == "deck.json" {
         return Some(parent.to_path_buf());
     }
-    if !name.to_ascii_lowercase().ends_with(".pdf") || name.to_ascii_lowercase().ends_with("-handout.pdf") {
+    let lower = name.to_ascii_lowercase();
+    if !lower.ends_with(".pdf") || lower.ends_with("-handout.pdf") || lower.ends_with("-notes.pdf") {
         return None;
     }
     let stem = &name[..name.len() - 4];
@@ -200,7 +210,7 @@ pub fn beamer_main(dir: &Path) -> Option<String> {
     }
     found.sort();
     // Variants the build writes (`-handout`, `-web`) aren't the deck.
-    found.retain(|n| !n.ends_with("-handout.tex") && !n.ends_with("-web.tex") && !n.ends_with("-web-handout.tex"));
+    found.retain(|n| !n.ends_with("-handout.tex") && !n.ends_with("-notes.tex") && !n.ends_with("-web.tex") && !n.ends_with("-web-handout.tex"));
     (found.len() == 1).then(|| found.remove(0))
 }
 
@@ -263,6 +273,15 @@ pub struct FrameSrc {
     pub title: String,
     pub text: String,
     pub numbered: bool,
+    /// Its speaker notes ([`super::source::notes_of`]).
+    pub notes: String,
+}
+
+impl FrameSrc {
+    /// A `\begin{frame}` (not a slide the theme makes).
+    pub fn is_frame(&self) -> bool {
+        self.text.trim_start().starts_with("\\begin{frame}")
+    }
 }
 
 /// A line of the document with its `\input`s spliced in (comments dropped): the file it is in
@@ -489,13 +508,22 @@ fn parse_lines(lines: &[SrcLine], files: &[PathBuf], sections: (bool, bool)) -> 
             title,
             text: format!("{line}\n"),
             numbered,
+            notes: String::new(),
         };
         if let Some(at) = line.find("\\begin{frame}") {
             // \begin{frame}<…>[…]{Title}{Subtitle}
             let (opts, rest) = options(&line[at + "\\begin{frame}".len()..]);
             let title = group(rest).unwrap_or_default().to_string();
             let numbered = !opts.contains("noframenumbering");
-            let mut f = FrameSrc { file: path(l.file), line: l.line, end_line: None, title, text: format!("{}\n", &line[at..]), numbered };
+            let mut f = FrameSrc {
+                file: path(l.file),
+                line: l.line,
+                end_line: None,
+                title,
+                text: format!("{}\n", &line[at..]),
+                numbered,
+                notes: String::new(),
+            };
             if f.text.contains("\\end{frame}") {
                 f.end_line = Some(l.line);
                 out.push(f);
@@ -525,7 +553,18 @@ fn parse_lines(lines: &[SrcLine], files: &[PathBuf], sections: (bool, bool)) -> 
         }
     }
     out.extend(open.map(|(_, f)| f));
+    for f in out.iter_mut().filter(|f| f.text.contains("\\note")) {
+        f.notes = super::source::notes_of(&f.text);
+    }
     out
+}
+
+/// The frames of the deck's source the page map numbers (all of them when the pages are guessed),
+/// each with the index into all of them it has.
+pub fn sources(dir: &Path, main: &str, mapped: bool) -> (Vec<FrameSrc>, Vec<usize>) {
+    let all = read_frames(dir, main);
+    let idx = (0..all.len()).filter(|&i| !mapped || all[i].numbered).collect();
+    (all, idx)
 }
 
 /// The animations `Anim.beamer` wrote into `figs/` (and the deck folder): their manifests.
@@ -633,7 +672,8 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
     // The page map only describes the PDF it was written with; without one, the frames' pages are
     // guessed from the source when the count adds up (an animation: a page per key frame; any other
     // frame: one page).
-    let (map, srcs): (_, Vec<&FrameSrc>) = if map.len() == n {
+    let mapped = map.len() == n;
+    let (map, srcs): (_, Vec<&FrameSrc>) = if mapped {
         // The page map numbers frames as Beamer does: a `noframenumbering` one shares the number
         // before it (its pages count with that frame's).
         (map, all.iter().filter(|s| s.numbered).collect())
@@ -656,6 +696,8 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
             // The frame numbered n is the n-th one of the source (without a map: page by page).
             let at = number.map_or(frames.len(), |f| f.saturating_sub(1));
             let src = srcs.get(at).copied();
+            let notes = src.map(|s| s.notes.clone()).unwrap_or_default();
+            let is_frame = src.is_some_and(FrameSrc::is_frame);
             src_of.push(src);
             frames.push(Frame {
                 first: i,
@@ -665,6 +707,9 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
                 end_line: src.and_then(|s| s.end_line),
                 title: src.map(|s| s.title.clone()).unwrap_or_default(),
                 anim: anim.then_some(usize::MAX),
+                notes,
+                src: src.is_some().then_some(at),
+                is_frame,
             });
         }
         let index = frames.len().saturating_sub(1);
@@ -680,7 +725,7 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
             f.anim = src_of.get(i).copied().flatten().and_then(|s| match_anim(&s.text, &anims, f.pages));
         }
     }
-    Deck { dir: dir.to_path_buf(), title, slug, main, pdf, pages, frames, anims }
+    Deck { dir: dir.to_path_buf(), title, slug, main, pdf, pages, frames, anims, mapped }
 }
 
 #[cfg(test)]

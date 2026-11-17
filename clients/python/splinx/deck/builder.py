@@ -5,13 +5,15 @@ A deck written by ``sx.deck.new`` is built here, from Python with ``sx.deck.buil
 of the web deck are cached by content, so a rebuild redraws only what changed.
 
     sx.deck.build("talk")                         # everything deck.json asks for, into talk/build/
-    sx.deck.build("talk", only="pdf")             # pdf | handout | web | animated
+    sx.deck.build("talk", only="pdf")             # pdf | handout | notes | web | animated
     python -m splinx deck build talk [--only pdf] [--workers 2] [--animated-pdf] [--max-mb 90]
 
 * **PDF** ``build/<slug>.pdf``: ``main.tex`` compiled with tectonic (one page per overlay; the theme writes
   ``main.pagemap``, "page frame anim" per page).
 * **Handout** ``build/<slug>-handout.pdf``: a copy of main.tex with Beamer's ``handout`` option (one page per
   frame, animations at their last frame).
+* **Notes** ``build/<slug>-notes.pdf`` (only when asked: ``only="notes"`` or ``"notes": true`` in ``deck.json``):
+  the handout with each frame's speaker notes (its ``\\note``) on a page after it (Beamer's ``show notes``).
 * **Web deck** ``build/web/``: ``main-web.tex`` defines ``\\webdensemode`` (every ``\\janim`` shows all its frames),
   then every static page becomes a vector SVG (``pdftocairo``) and every animation one MP4 (``ffmpeg``: dense
   animations at their ``\\animfps`` rate, sparse ones held 0.65 s with 0.2 s cross-fades; 2160 px high by default),
@@ -48,16 +50,20 @@ def _say(quiet, *a):
 def variant(deck: str, main: str, kind: str) -> str:
     """Writes a handout or web variant of the deck's LaTeX next to ``main`` and returns its file name.
 
-    The variant is ``<job>-handout.tex`` (Beamer's handout option), ``<job>-web.tex`` (``\\webdensemode`` before
-    the preamble) or ``<job>-web-handout.tex``."""
+    The variant is ``<job>-handout.tex`` (Beamer's handout option), ``<job>-notes.tex`` (the handout with the
+    speaker notes on pages of their own), ``<job>-web.tex`` (``\\webdensemode`` before the preamble) or
+    ``<job>-web-handout.tex``."""
     job = main[:-4]
     with open(os.path.join(deck, main), encoding="utf-8") as fh:
         src = fh.read()
-    if "handout" in kind:
+    if "handout" in kind or kind == "notes":
         src, n = re.subn(r"\\documentclass\[([^\]]*)\]\{beamer\}",
                          lambda m: "\\documentclass[" + m.group(1) + ",handout]{beamer}", src, count=1)
         if not n:
             src = src.replace("\\documentclass{beamer}", "\\documentclass[handout]{beamer}", 1)
+    if kind == "notes":
+        src = re.sub(r"(\\documentclass[^\n]*\{beamer\}[^\n]*\n)", lambda m: m.group(1) + "\\setbeameroption{show notes}\n",
+                     src, count=1)
     if "web" in kind:
         first, rest = src.split("\n", 1)
         src = first + "\n\\def\\webdensemode{}\n" + rest
@@ -305,8 +311,8 @@ def build(dir: str, only=None, out: str | None = None, workers: int | None = Non
           quiet: bool = False) -> dict:
     """Builds the deck in ``dir`` and returns the path of each output made.
 
-    ``only`` is one of, or a list of, ``"pdf"``, ``"handout"``, ``"web"`` and ``"animated"`` (default: the PDF,
-    plus handout and web as ``deck.json`` asks). ``out`` is the output folder (default ``dir/build``) and
+    ``only`` is one of, or a list of, ``"pdf"``, ``"handout"``, ``"notes"``, ``"web"`` and ``"animated"`` (default:
+    the PDF, plus handout, notes and web as ``deck.json`` asks). ``out`` is the output folder (default ``dir/build``) and
     ``workers`` the number of rasterising threads for the videos (default half the CPUs, at most 8). The result
     maps each output to its path, with ``"skipped"`` mapping outputs that were not made to the reason. The module
     text describes each output."""
@@ -327,11 +333,13 @@ def build(dir: str, only=None, out: str | None = None, workers: int | None = Non
             want.discard("handout")
         if not cfg.get("web", True):
             want.discard("web")
+        if cfg.get("notes", False):
+            want.add("notes")
         if animated_pdf:
             want.add("animated")
-    bad = want - {"pdf", "handout", "web", "animated"}
+    bad = want - {"pdf", "handout", "notes", "web", "animated"}
     if bad:
-        raise ValueError(f"build: unknown outputs {sorted(bad)} (pdf, handout, web, animated)")
+        raise ValueError(f"build: unknown outputs {sorted(bad)} (pdf, handout, notes, web, animated)")
     workers = workers or max(1, min(8, (os.cpu_count() or 2) // 2))
     out = os.path.abspath(os.path.expanduser(out)) if out else os.path.join(deck, "build")
     os.makedirs(out, exist_ok=True)
@@ -351,6 +359,9 @@ def build(dir: str, only=None, out: str | None = None, workers: int | None = Non
     if "handout" in want:
         h = _compile(deck, variant(deck, main, "handout"), quiet)
         done["handout"] = shutil.copyfile(h, os.path.join(out, f"{slug}-handout.pdf"))
+    if "notes" in want:
+        n = _compile(deck, variant(deck, main, "notes"), quiet)
+        done["notes"] = shutil.copyfile(n, os.path.join(out, f"{slug}-notes.pdf"))
     if "web" in want:
         miss = _missing(["pdftocairo", "pdftoppm", "ffmpeg"])
         try:
@@ -386,7 +397,7 @@ def build(dir: str, only=None, out: str | None = None, workers: int | None = Non
 def add_arguments(b):
     """Adds the options of ``deck build`` to an argument parser."""
     b.add_argument("dir", nargs="?", default=".", help="the deck's folder (default here)")
-    b.add_argument("--only", action="append", choices=["pdf", "handout", "web", "animated"],
+    b.add_argument("--only", action="append", choices=["pdf", "handout", "notes", "web", "animated"],
                    help="build only this (repeat for several)")
     b.add_argument("--out", help="output folder (default DIR/build)")
     b.add_argument("--workers", type=int, help="threads rasterising animation frames (default half the CPUs, max 8)")

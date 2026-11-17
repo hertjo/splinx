@@ -26,7 +26,7 @@ _ENDINGS = (r"\closingslide", r"\IfFileExists{figs/intro-final.pdf}{\closingslid
 ANIM_SIZE = r"\linewidth,height=0.78\textheight,keepaspectratio"
 # the same size for \includegraphics, whose options are key=value (\janim takes a bare width first)
 FIGURE_SIZE = r"width=\linewidth,height=0.78\textheight,keepaspectratio"
-SPEC_KEYS = ("title", "body", "figure", "animation", "base", "section")
+SPEC_KEYS = ("title", "body", "figure", "animation", "base", "section", "notes")
 
 
 def _tex(s) -> str:
@@ -45,11 +45,12 @@ def _body(body) -> str:
     return "  " + _cite_markers(str(body).strip())
 
 
-def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: str | None = None) -> str:
+def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: str | None = None,
+              notes: str | None = None) -> str:
     """The LaTeX of one frame in the template, with its title in the header band.
 
     The title is followed by the body, a figure or an animation; an animation with a body stands beside it, as in
-    the template's sample frame."""
+    the template's sample frame. ``notes`` (plain text) become the frame's speaker notes, a ``\\note``."""
     visual = None
     if anim_tex:
         visual = anim_tex
@@ -69,7 +70,9 @@ def frame_tex(title: str = "", body=None, figure: str | None = None, anim_tex: s
         inner = "  \\centering\n  " + visual
     else:
         inner = text
-    return head + "\n" + inner + "\n" + r"\end{frame}" + "\n"
+    from .notes import escape
+    note = f"  \\note{{{escape(notes)}}}\n" if notes and notes.strip() else ""
+    return head + "\n" + inner + "\n" + note + r"\end{frame}" + "\n"
 
 
 def _insert(deck: str, tex: str) -> None:
@@ -87,14 +90,15 @@ def _insert(deck: str, tex: str) -> None:
         fh.write(src[:at] + tex + "\n" + src[at:])
 
 
-def add_frame(deck: str, title: str = "", body=None, figure: str | None = None, section: str | None = None) -> str:
+def add_frame(deck: str, title: str = "", body=None, figure: str | None = None, section: str | None = None,
+              notes: str | None = None) -> str:
     """Appends a frame of text or a figure to the deck's ``main.tex`` and returns the frame's LaTeX.
 
     ``title`` goes in the template's header, ``body`` (a string, LaTeX
     allowed, or a list of bullet points) and/or ``figure`` (a PDF / PNG path, relative to the deck). ``section``
-    starts a section (the template's divider slide) first."""
+    starts a section (the template's divider slide) first; ``notes`` are the frame's speaker notes (plain text)."""
     deck = os.path.abspath(os.path.expanduser(str(deck)))
-    tex = (rf"\section{{{_tex(section)}}}" + "\n\n" if section else "") + frame_tex(title, body, figure)
+    tex = (rf"\section{{{_tex(section)}}}" + "\n\n" if section else "") + frame_tex(title, body, figure, notes=notes)
     _insert(deck, tex)
     return tex
 
@@ -139,7 +143,8 @@ def render_animation(deck: str, anim, base: str | None = None, fps: float | None
 
 
 def add_animation(deck: str, anim, slide_title: str = "", body=None, base: str | None = None,
-                  fps: float | None = None, workers: int = 2, section: str | None = None) -> dict:
+                  fps: float | None = None, workers: int = 2, section: str | None = None,
+                  notes: str | None = None) -> dict:
     """Renders an animation into the deck and appends a frame that shows it.
 
     ``anim`` (an ``sx.Anim`` or the path of its script) is rendered with ``Anim.beamer`` into the deck's ``figs/``,
@@ -147,12 +152,13 @@ def add_animation(deck: str, anim, slide_title: str = "", body=None, base: str |
     (``\\input{figs/<base>-slides}``: each ``sx.slide`` is a click in the PDF, a video in the web deck) filling the
     frame, or beside ``body`` when given. Draw the animation with the deck's palette (``sx.deck.use(
     "<deck>/palette.json")``) and without its own title, then build the deck with
-    ``python -m splinx deck build <deck>``. Returns a dict with ``base``, ``frames``, ``janim`` and ``tex``."""
+    ``python -m splinx deck build <deck>``. ``notes`` are the frame's speaker notes. Returns a dict with ``base``,
+    ``frames``, ``janim`` and ``tex``."""
     deck = os.path.abspath(os.path.expanduser(str(deck)))
     m = render_animation(deck, anim, base=base, fps=fps, workers=workers)
     b = _base(anim, base)
     tex = (rf"\section{{{_tex(section)}}}" + "\n\n" if section else "") + frame_tex(
-        slide_title, body, anim_tex=rf"\input{{figs/{b}-slides}}")
+        slide_title, body, anim_tex=rf"\input{{figs/{b}-slides}}", notes=notes)
     _insert(deck, tex)
     return {"base": b, "frames": m.get("frames"), "janim": m.get("janim"), "tex": tex}
 
@@ -173,8 +179,8 @@ def add_slides(deck: str, slides) -> list:
             raise TypeError(f"slides[{i}]: unknown keys {sorted(unknown)}; use {', '.join(SPEC_KEYS)}")
         if s.get("animation") is not None:
             done.append(add_animation(deck, s["animation"], s.get("title", ""), body=s.get("body"),
-                                      base=s.get("base"), section=s.get("section")))
+                                      base=s.get("base"), section=s.get("section"), notes=s.get("notes")))
         else:
             done.append({"tex": add_frame(deck, s.get("title", ""), body=s.get("body"), figure=s.get("figure"),
-                                          section=s.get("section"))})
+                                          section=s.get("section"), notes=s.get("notes"))})
     return done

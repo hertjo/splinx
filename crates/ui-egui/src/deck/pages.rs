@@ -41,6 +41,16 @@ pub struct Source {
     pub anims: Vec<(PathBuf, f64, f64)>,
     /// Bumped by every rebuild: pictures of an older one are stale.
     pub generation: u64,
+    /// The PDF page each slide shows while slides moved since the build (empty: slide `i` is
+    /// page `i`).
+    pub order: Arc<Vec<usize>>,
+}
+
+impl Source {
+    /// The PDF page of slide `n`.
+    pub fn page(&self, n: usize) -> usize {
+        self.order.get(n).copied().unwrap_or(n)
+    }
 }
 
 /// A finished job.
@@ -120,6 +130,36 @@ impl Pages {
 
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// The slides moved (`from[new] = old`; `order`: each slide's PDF page now): the pictures
+    /// move with them, nothing is drawn again. Jobs under way are for the old places, so they are
+    /// dropped.
+    pub fn permute(&mut self, from: &[usize], order: Arc<Vec<usize>>) {
+        let mut to = vec![usize::MAX; from.len()];
+        for (new, &old) in from.iter().enumerate() {
+            if let Some(t) = to.get_mut(old) {
+                *t = new;
+            }
+        }
+        let moved = |i: usize| to.get(i).copied().filter(|&n| n != usize::MAX);
+        self.generation += 1;
+        let g = self.generation;
+        let textures = std::mem::take(&mut self.textures);
+        for (mut k, (tex, _)) in textures {
+            if let What::Page(i) = k.what {
+                let Some(n) = moved(i) else { continue };
+                k.what = What::Page(n);
+            }
+            self.textures.insert(k, (tex, g));
+        }
+        let regions = std::mem::take(&mut self.regions);
+        self.regions = regions.into_iter().filter_map(|(p, r)| moved(p).map(|n| (n, r))).collect();
+        if let Ok(mut q) = self.shared.0.lock() {
+            q.source.order = order;
+            q.source.generation = g;
+            q.jobs.clear();
+        }
     }
 
     /// The jobs wanted now, most wanted first (replacing those still waiting).
@@ -260,7 +300,7 @@ type Made = (Option<egui::ColorImage>, Option<(Rect, [u8; 3])>);
 fn make(r: &mut Renderer, key: &Key, src: &Source, docs: &Docs) -> Result<Made, String> {
     match &key.what {
         What::Page(n) => {
-            let doc = page_doc(src, *n, docs)?;
+            let doc = page_doc(src, src.page(*n), docs)?;
             Ok((Some(render(r, &doc, key.width, [255, 255, 255])?), None))
         }
         What::Frame { anim, k, bg } => {
@@ -273,6 +313,7 @@ fn make(r: &mut Renderer, key: &Key, src: &Source, docs: &Docs) -> Result<Made, 
         }
         What::Region { page: n, anim } => {
             let Some((_, w, h)) = src.anims.get(*anim).cloned() else { return Ok((None, None)) };
+            let n = &src.page(*n);
             let rects = splinx_pdf::clip_rects(&src.pdf, *n).map_err(|e| e.to_string())?;
             let aspect = w / h.max(1e-6);
             let best = rects
@@ -368,7 +409,7 @@ mod tests {
     #[test]
     fn workers_make_what_is_wanted_most_first() {
         let ctx = egui::Context::default();
-        let src = Source { pdf: Arc::new(pdf(160.0, 90.0)), anims: vec![], generation: 0 };
+        let src = Source { pdf: Arc::new(pdf(160.0, 90.0)), anims: vec![], generation: 0, order: Arc::default() };
         let mut pages = Pages::new(&ctx, src);
         let big = Key { what: What::Page(0), width: 400 };
         let small = Key { what: What::Page(0), width: 100 };
@@ -385,7 +426,7 @@ mod tests {
         assert!(pages.error.as_deref().is_some_and(|e| e.contains("page 8")), "a missing page is an error, not a crash: {:?}", pages.error);
         assert_eq!(pages.best(&What::Page(0), 120).unwrap().size(), [100, 56]);
         // A rebuild: the old pictures stay as stand-ins, not as the current ones.
-        pages.set_source(Source { pdf: Arc::new(pdf(160.0, 90.0)), anims: vec![], generation: 0 });
+        pages.set_source(Source { pdf: Arc::new(pdf(160.0, 90.0)), anims: vec![], generation: 0, order: Arc::default() });
         assert!(pages.exact(&What::Page(0), 400).is_none());
         assert!(pages.best(&What::Page(0), 400).is_some());
     }

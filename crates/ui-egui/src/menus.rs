@@ -98,6 +98,26 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{on?: bool} present the open deck full screen from the slide shown (F5 in the Deck view; Esc leaves, B blanks)",
     ),
     (
+        "deck.notes",
+        "Slide Notes",
+        "",
+        "{slide?, all?: bool} the speaker notes of the slide shown (or that one, 1-based) → {slide, slides: [first, last], title, notes}; all: every slide's → {slides: […]}",
+    ),
+    (
+        "deck.setNotes",
+        "Set Slide Notes",
+        "",
+        "{slide?, notes} set the speaker notes of the slide shown (or that one): plain text, written into its frame in the source as Beamer's \\note (\"\" removes them); undoable with deck.undo",
+    ),
+    (
+        "deck.moveSlide",
+        "Move Slide",
+        "",
+        "{slide?, to? | by?} move the frame of the slide shown (or that one) to where the frame of slide `to` is, or `by` frames (−1 up, 1 down; ⌥↑ ⌥↓ in the Deck view): its lines move in the source, the view shows the new order at once and rebuilds; undoable with deck.undo",
+    ),
+    ("deck.undo", "Undo Deck Change", "", "{} undo the deck's last change of notes or slide order (⌘Z in the Deck view)"),
+    ("deck.redo", "Redo Deck Change", "", "{} redo the deck change last undone (⇧⌘Z in the Deck view)"),
+    (
         "deck.sheet",
         "Deck Contact Sheet",
         "",
@@ -2452,6 +2472,9 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
     if let Some(e) = crate::script::enabled(app, id).or_else(|| crate::agent::enabled(app, id)) {
         return e;
     }
+    if crate::deck::redirect(app, id).is_some() {
+        return true;
+    }
     if let Some(c) = splinx_engine::find_command(id) {
         // The system clipboard's contents can be pasted with an empty internal clipboard.
         return (c.enabled)(&app.session).is_ok() || app.system_paste && id.starts_with("edit.paste");
@@ -3578,6 +3601,8 @@ pub(crate) fn menu_dialog(id: &str) -> Option<(&'static str, Value)> {
 pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
     // ⌘S from the system menu bar while the Script panel's editor has the keyboard saves the script.
     let id = if id == "file.save" && app.script.focused { "script.save" } else { id };
+    // ⌘Z in the Deck view undoes the deck's own changes (notes, slide order).
+    let id = crate::deck::redirect(app, id).unwrap_or(id);
     if waits_for_ime(app, id) {
         return;
     }
