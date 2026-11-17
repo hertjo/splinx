@@ -173,6 +173,41 @@ Returns:
 
 </Example>
 
+### Export As TikZ… [#file-exportTikz]
+
+`file.exportTikz`
+
+```text
+{path? (.tex or .tikz), standalone?: true (a complete standalone LaTeX document; false: the tikzpicture alone, with the preamble it needs in a comment), units?: cm (default)|pt (PostScript points, as in the document), decimals?: 2 for cm, 1 for pt (0–6), selectedOnly?: false (the selected objects, the origin at their bounds; else the artboard, its bounding box the picture's), artboard?: 0 | range?: "2"}
+```
+
+write the figure as TikZ code people can read and edit: paths as coordinates with -- and .. controls .. (curves as their cubic Béziers), closed with cycle, compound paths as one path (even odd rule), rectangles, circles and ellipses as TikZ's own; fills and strokes with \definecolor'd colours named after their swatches (else by hue: blue1), line width, dashes, caps, joins, opacity, blend modes and arrows.meta tips; groups as scopes (clip groups clip), type as nodes in its size, weight and colour, live equations as $…$ nodes; y up from the region's bottom-left corner. Approximations come back in warnings: two-colour gradients become shadings, other gradients and patterns their middle colour, meshes their outline in their average colour; images are \includegraphics of PNG or JPEG files written next to the file (linked); effects and opacity masks are left out → \{path, bytes, warnings, linked?: [image files]\}; no path → \{text, bytes, warnings, linked?: [\{name, dataBase64\}]\}. Same as document.export \{format: tikz\}; file.importTikz reads the file back
+
+<Example title="Write the shapes as a TikZ picture in centimetres">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+s.ex("file.exportTikz", standalone=False, units="cm")
+```
+
+Returns:
+
+```json
+{"text": "% Untitled-1, artboard \"Artboard 1\": exported from Splinx.\n% 1 unit = 1 cm; y points up from the bottom-left corner of the artboard.\n% Preamble: \\usepackage{tikz}\n\\begin{tikzpicture}\n\\definecolor{blue1}{HTML}{3B5BDB}\n\\definecolor{blue2}{HTML}{1EAAF3}\n\\useasboundingbox (0,0) rectangle (11.29,7.06);\n% Layer 1\n\\filldraw[fill=blue1, draw=black, line width=1bp] (1.41,2.82) rectangle (4.94,5.29);\n\\filldraw[fill=blue2, draw=black, line width=1bp] (7.76,3.88) circle[radius=1.41];\n\\end{tikzpicture}\n", "bytes": "…", "warnings": []}
+```
+
+</Example>
+
 ### Format Options [#file-formatOptions]
 
 `file.formatOptions`
@@ -205,7 +240,7 @@ Returns:
 
 ### Import TikZ… [#file-importTikz]
 
-`file.importTikz`
+`file.importTikz` · <Click><Ui kind="menu">File</Ui><Ui>Import TikZ…</Ui></Click>
 
 ```text
 {code | path (a .tikz or .tex file; its folder is searched for \input and data files) | name+dataBase64, preamble?: extra preamble lines (\usepackage…, \newcommand…), libraries?: [extra TikZ library names], labels?: "text" (default: plain labels as editable type in LaTeX's font and size, maths and other LaTeX as live equations with LaTeX's own glyphs; generated labels such as tick numbers stay outlines) | "outlines" (all text as glyph outlines), replace?: id of a TikZ figure to compile again in place (same layer and stacking order, same transform, its centre or top-left corner kept; the group keeps its id and name), at?: [x, y] (default: the first artboard's centre), anchor?: "center" (default) | "topLeft" (what `at` places, or what `replace` keeps), rect?: [x, y, width, height] fit inside (aspect kept; wins over at), width?: pt (scaled to this width, aspect kept), scale?: 1 (factor; 1 TikZ pt = 1 pt), name?: "TikZ figure"}

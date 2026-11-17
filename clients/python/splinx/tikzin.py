@@ -1,4 +1,4 @@
-"""TikZ figures, compiled with LaTeX and placed as editable art that keeps its code.
+"""TikZ figures, compiled with LaTeX and placed as editable art that keeps its code, and figures written as TikZ.
 
 Use this to bring an existing TikZ figure (a diagram, a pgfplots plot, a commutative diagram) into a figure as it
 is. The engine's ``file.importTikz`` compiles the code with tectonic (cached by its source) and places the figure as
@@ -13,12 +13,18 @@ position, transform and stacking order::
     fig = sx.tikz(r"\\begin{tikzpicture} \\draw[->] (0,0) -- (2,1); \\end{tikzpicture}", 20, 20, w=160)
     fig.code = r"\\begin{tikzpicture} \\draw[->, red] (0,0) -- (3,1); \\end{tikzpicture}"   # updated in place
     sx.tikz(other_code, replace=fig)                                                    # the same, another way
+
+The other way round, :func:`export_tikz` writes the figure being drawn as TikZ code (the engine's
+``file.exportTikz``): a standalone ``.tex`` file, or the ``tikzpicture`` alone, to put in a paper::
+
+    sx.export_tikz("figure.tex")                     # the artboard, in centimetres
+    code = sx.export_tikz(standalone=False)["text"]  # the picture alone, as text
 """
 from __future__ import annotations
 
 from . import draw as _draw
 
-__all__ = ["tikz", "TikzFigure", "tikz_examples"]
+__all__ = ["tikz", "TikzFigure", "tikz_examples", "export_tikz"]
 
 
 def _figure_id(replace):
@@ -135,3 +141,29 @@ def tikz_examples() -> dict:
     """The starting points of File › Import TikZ… › Examples: ``{id: code}`` (``"transformer"``, ``"function"``,
     ``"pgfplots"``, ``"tikzcd"``, ``"flowchart"``, ``"network"``, ``"cube"``, ``"circuit"``)."""
     return {e["id"]: e["code"] for e in _draw.session().ex("tikz.examples")}
+
+
+def export_tikz(path: str | None = None, selection: bool = False, units: str = "cm", standalone: bool = True,
+                decimals: int | None = None, artboard: int | None = None) -> dict:
+    """Write the figure as TikZ code and return the engine's answer.
+
+    The artboard (``artboard``: its 0-based index, default the first) is written as a standalone LaTeX document,
+    or with ``standalone=False`` as the ``tikzpicture`` alone (the preamble it needs in a comment). ``selection``
+    writes the selected objects instead, the origin at their bounds. Coordinates are in ``units`` ``"cm"`` or ``"pt"``
+    (the document's points), y up, rounded to ``decimals`` (default 2 for cm, 1 for pt).
+
+    Paths, fills, strokes, dashes, arrow tips, groups, type and live equations become TikZ; two-colour gradients
+    become shadings; what is approximated comes back in ``warnings``. With ``path`` (a ``.tex`` file) the code is
+    written there, with the images it includes next to it: ``{path, bytes, warnings, linked?}``. Without one the code
+    comes back as text: ``{text, bytes, warnings, linked?: [{name, dataBase64}]}``."""
+    params: dict = {"units": units, "standalone": standalone, "selectedOnly": bool(selection)}
+    if path is not None:
+        import os
+        params["path"] = os.path.abspath(path)
+    if decimals is not None:
+        params["decimals"] = int(decimals)
+    if artboard is not None:
+        params["artboard"] = int(artboard)
+    s = _draw.session()
+    s.flush()
+    return s.ex("file.exportTikz", **params)

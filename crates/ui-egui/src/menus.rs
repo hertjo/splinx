@@ -199,6 +199,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("file.export.png", "Export As PNG…", "", "{path?, …document.export options}; no path: pick the file, then PNG Options"),
     (
+        "file.export.tikz",
+        "Export As TikZ…",
+        "",
+        "{path?, …file.exportTikz options (standalone, units, decimals, selectedOnly)} the artboard (selectedOnly: the selection) as TikZ code in a .tex file; no path: pick the file (the web downloads it); the images it includes are written next to it",
+    ),
+    (
         "file.exportForScreens",
         "Export for Screens…",
         "Cmd+Alt+E",
@@ -1547,6 +1553,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             Ok(Value::Null)
         }),
         "file.export.png" => io::export(app, Some("png"), s("path"), p),
+        "file.export.tikz" => io::export(app, Some("tikz"), s("path"), p),
         "file.documentSetup" => crate::dialogs::open_document_setup(app),
         "edit.preferences" => match s("focus") {
             Some(key) => {
@@ -2463,6 +2470,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "file.place"
         | "file.export.svg"
         | "file.export.png"
+        | "file.export.tikz"
         | "file.exportAs"
         | "file.exportForScreens"
         | "file.documentSetup"
@@ -2586,6 +2594,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Export As…", "file.exportAs"),
                         c("Export As SVG…", "file.export.svg"),
                         c("Export As PNG…", "file.export.png"),
+                        c("Export As TikZ…", "file.export.tikz"),
+                        cp("Export Selection As TikZ…", "file.export.tikz", json!({"selectedOnly": true})),
                         c("Save for Web (Legacy)…", "file.saveForWeb"),
                     ],
                 ),

@@ -101,6 +101,22 @@ fn export_as_png_picks_the_file_then_shows_png_options() {
 }
 
 #[test]
+fn export_as_tikz_picks_a_tex_file_and_writes_the_code() {
+    let (mut app, written) = app(1);
+    let r = app.run("file.export.tikz", json!({})).unwrap();
+    assert_eq!(r["path"], "/out/Untitled-1.tex");
+    let code = String::from_utf8(written.borrow()[0].1.clone()).unwrap();
+    assert!(
+        code.contains("\\documentclass[tikz, border=0pt]{standalone}") && code.contains("(0.71,0.92) ellipse[x radius=0.53, y radius=0.35];"),
+        "{code}"
+    );
+    // Export As offers TikZ too.
+    app.run("file.exportAs", json!({"format": "tikz"})).unwrap();
+    assert_eq!(app.ui.dialog.as_ref().unwrap().str("format"), "tikz");
+    assert!(crate::menus::enabled(&app, "file.export.tikz"));
+}
+
+#[test]
 fn export_as_with_a_range_then_png_options_writes_one_file_per_artboard() {
     let (mut app, written) = app(3);
     app.run("file.exportAs", json!({})).unwrap();

@@ -3,6 +3,7 @@
   "pages": [
     "formats",
     "importing-tikz",
+    "exporting-tikz",
     "document-setup",
     "export",
     "format-options",

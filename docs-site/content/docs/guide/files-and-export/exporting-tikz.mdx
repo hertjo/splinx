@@ -1,0 +1,191 @@
+---
+title: "Exporting TikZ"
+description: "Write a figure as TikZ code for a LaTeX paper or thesis: paths, colours, strokes, arrow tips, groups, type and live equations, in centimetres or points."
+---
+
+A paper written in LaTeX often keeps its figures as TikZ code, so that they use the document's fonts and can be
+changed in the source. Export As TikZ writes the artboard, or the selection, as a `tikzpicture` you can read and
+edit: every path becomes coordinates joined by straight lines and Bézier curves, colours are defined once by name,
+type becomes nodes in its size and colour, and live equations become `$…$` nodes that LaTeX typesets in the
+paper's own fonts. The file is a complete `standalone` document that compiles as it is, or, if you prefer, the
+picture alone to paste into a paper.
+
+## Export a figure
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export As TikZ…</Ui></Click> to write the first
+artboard, or <Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export Selection As TikZ…</Ui></Click> to write
+only the selected objects.
+</Step>
+<Step>
+Pick a name for the `.tex` file and click **Save**. Images in the figure are written next to it as PNG or JPEG
+files, and the code includes them by name.
+</Step>
+<Step>
+Compile the file with LaTeX, or copy the `tikzpicture` into your paper and add the lines the file has before
+`\begin{document}` to the paper's preamble.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export As…</Ui></Click> also offers **TikZ** as a format, and
+choosing a `.tex` file name there writes TikZ.
+
+## An example
+
+A blue rectangle with a dark outline, a curved arrow and a label, on a 6 × 4 cm artboard, comes out as:
+
+```latex
+% Untitled-1, artboard "Artboard 1": exported from Splinx.
+% 1 unit = 1 cm; y points up from the bottom-left corner of the artboard.
+\documentclass[tikz, border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,graphicx}
+\usetikzlibrary{arrows.meta}
+\definecolor{Accent}{HTML}{7C8CFF}
+\definecolor{blue1}{HTML}{16143C}
+\begin{document}
+\begin{tikzpicture}
+\useasboundingbox (0,0) rectangle (6,4);
+% Layer 1
+\filldraw[fill=Accent, draw=blue1, line width=1bp] (0.5,0.5) rectangle (2.5,1.5);
+\draw[-{Latex}, blue1, line width=1.5bp] (2.5,1) .. controls (3.5,1) and (4,2) .. (4,3);
+\node[anchor=base, inner sep=0, font=\fontsize{12}{14.4}\selectfont] at (4,3.3) {$f(x) = e^{-x}$};
+\end{tikzpicture}
+\end{document}
+```
+
+The preamble lines before `\usetikzlibrary` come from the equation's settings, so the maths is set as it is in
+Splinx. The colour linked to the swatch *Accent* keeps that name; a colour without a swatch is named by its hue
+(`blue1`). Black, white and the primary colours keep TikZ's own names (`black`, `red`).
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `standalone` | `true` (the default): a complete document with `\documentclass{standalone}`. `false`: the `tikzpicture` alone, with the preamble it needs in a comment and the colours defined inside the picture |
+| `units` | `cm` (the default), or `pt` for the document's own points, written as `[x=1bp, y=1bp]` |
+| `decimals` | Decimals of the coordinates: 2 for centimetres and 1 for points unless you choose 0 to 6 |
+| `selectedOnly` | Only the selected objects, the origin at the bottom-left corner of their bounds |
+| `artboard` | Which artboard to write (0-based); its rectangle becomes the picture's bounding box |
+
+The menu items use the defaults. The options are there for [scripts and agents](#for-agents-and-scripts).
+
+## What is written
+
+| In the figure | In TikZ |
+|---|---|
+| straight segments, curves, closed paths | `--`, `.. controls (a) and (b) ..`, `cycle` |
+| untouched rectangles, circles, ellipses, lines | `rectangle`, `circle[radius=…]`, `ellipse[…]`, `--` |
+| compound paths and even–odd fills | one path with `even odd rule` |
+| fill and stroke colours | `\definecolor` with the swatch's name, in RGB, CMYK or grey as the colour is |
+| stroke weight, dashes, caps, joins, miter limit | `line width`, `dash pattern`, `line cap`, `line join`, `miter limit` |
+| arrowheads | `arrows.meta` tips (`Latex`, `Stealth`, `Circle`, `Bar`…) at their scale |
+| opacity and blend modes | `opacity`, `fill opacity`, `draw opacity`, `blend mode` |
+| groups and layers | `scope` (a group with its own opacity as a transparency group); layers as comments |
+| clip groups | a `scope` that starts with `\clip` |
+| point and area type | `\node` at the baseline in its size, weight, slant and colour; area type with its `text width` |
+| live equations | `\node {$…$}` at the equation's anchor, in its size |
+| rotated type, equations and images | `rotate=` on the node |
+| symbols, blends, repeats, live effects | the art they show |
+
+Some things TikZ draws differently. They are written as close as possible, and the export says what it changed:
+
+- **Gradients.** A linear or radial gradient of two colours becomes a TikZ shading (`bottom color`, `top color`
+  and `shading angle`, or `inner color` and `outer color`). Gradients of more colours, freeform gradients and
+  gradients on strokes or type are written in their middle colour.
+- **Images** are written as files next to the `.tex` file and placed with `\includegraphics` at their size and
+  angle. Images in formats LaTeX can't read are converted to PNG.
+- **Gradient meshes** become their outline filled with their average colour; **patterns** a colour of the pattern.
+- **Effects** such as drop shadows, glows and blurs, and opacity masks, are left out.
+- **Type** is set in LaTeX's fonts: a sans-serif font becomes `\sffamily`, a monospaced one `\ttfamily`, others
+  LaTeX's serif. Type on a path is set on a straight line at the path's start.
+- **Variable-width and brush strokes** become plain strokes of their weight.
+
+## Back into Splinx
+
+The file opens again with <Click><Ui kind="menu">File</Ui><Ui>Import TikZ…</Ui></Click> or
+<Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click>, which compiles it with LaTeX and places it as paths, type
+and live equations (see [Importing TikZ](/docs/guide/files-and-export/importing-tikz)). Import reads TeX's points,
+which are 72.27 to the inch where the document's are 72, so a figure brought back this way is about 0.4% larger;
+**Fit to width** restores its exact size.
+
+## From Python
+
+`sx.export_tikz(path=None, selection=False, units="cm", standalone=True, decimals=None, artboard=None)` writes the
+figure being drawn. With a path it writes the `.tex` file and its images and returns
+`{path, bytes, warnings}`; without one it returns the code as `text`:
+
+```python
+import splinx.draw as sx
+
+sx.rect(20, 20, 120, 60, fill="#7C8CFF")
+sx.export_tikz("figure.tex")                        # the artboard, in centimetres
+code = sx.export_tikz(standalone=False)["text"]     # the picture alone, as text
+```
+
+## For agents and scripts
+
+The command is `file.exportTikz {path?, standalone?, units?, decimals?, selectedOnly?, artboard?}`. Without a
+path it returns `{text, warnings}`. `document.export {format: "tikz"}` writes the same file, and the MCP server's
+`export` tool takes `format: "tikz"`.
+
+## Background
+
+<Background>
+
+How positions and curves carry over, and why the curves in the code are the curves in the figure.
+
+### Coordinates
+
+Splinx measures in points from the top-left corner, with $y$ growing downwards; TikZ measures from an origin with
+$y$ growing upwards. A point $(x, y)$ of the document is written as
+
+$$
+x' = k\,(x - x_0), \qquad y' = k\,(y_1 - y),
+$$
+
+where $(x_0, y_1)$ is the bottom-left corner of the artboard (or of the selection's bounds) and $k$ is the number
+of units in a point: $k = 2.54/72 \approx 0.03528$ for centimetres and $k = 1$ for points. The map is affine: a
+scale by $k$, a reflection of the $y$ axis and a move.
+
+### Curves
+
+Each curved segment of a path is a cubic Bézier curve between two anchors $P_0$ and $P_3$ with the handles $P_1$
+(leaving $P_0$) and $P_2$ (arriving at $P_3$):
+
+$$
+B(t) = (1-t)^3 P_0 + 3(1-t)^2 t\, P_1 + 3(1-t)\, t^2 P_2 + t^3 P_3, \qquad 0 \le t \le 1 .
+$$
+
+TikZ's `(P0) .. controls (P1) and (P2) .. (P3)` is the same cubic. The four weights add up to 1 for every $t$, so
+for any affine map $F$
+
+$$
+F\big(B(t)\big) = (1-t)^3 F(P_0) + 3(1-t)^2 t\, F(P_1) + 3(1-t)\, t^2 F(P_2) + t^3 F(P_3) .
+$$
+
+Mapping the four points is therefore enough: the curve TikZ draws through the mapped points is the mapped curve,
+exactly. A segment whose handles sit on its anchors is a straight line and is written as `--`.
+
+### Rounding
+
+Coordinates are rounded to $d$ decimals, which moves each point by at most $\tfrac12 10^{-d}$ units along each
+axis. The weights are non-negative and add up to 1, so every point of the curve moves by no more than its points
+do: at the default two decimals in centimetres, at most $0.005\,\text{cm} \approx 0.14\,\text{pt}$.
+
+### Shading direction
+
+A linear gradient from $S$ to $E$ runs at the angle $\theta = \operatorname{atan2}(E'_y - S'_y,\; E'_x - S'_x)$
+in TikZ's coordinates. TikZ's axis shading runs from bottom to top, at $90^\circ$, and `shading angle` turns it
+counter-clockwise, so the export writes `shading angle` $= \theta - 90^\circ$.
+
+</Background>
+
+## See also
+
+- [Importing TikZ](/docs/guide/files-and-export/importing-tikz): TikZ figures placed as editable art
+- [Export](/docs/guide/files-and-export/export): PDF, SVG, PNG and the other formats
+- [Equations](/docs/guide/text/equations): live LaTeX labels that keep their source
+- Commands: [file](/docs/reference/commands/file)

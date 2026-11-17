@@ -122,6 +122,11 @@ natural size: its lines and fills become paths you can restyle, plain labels bec
 equations. The code stays with the figure, so **Edit TikZ** changes it later and updates the figure in place. See
 [Importing TikZ](/docs/guide/files-and-export/importing-tikz).
 
+The other way round, a diagram drawn in Splinx can go into a LaTeX paper as code:
+<Click><Ui kind="menu">File</Ui><Ui>Export</Ui><Ui>Export As TikZ…</Ui></Click> writes it as a `tikzpicture`
+whose paths, colours, arrow tips and labels you can edit in the paper's source, with maths as `$…$` nodes set in
+the paper's fonts. See [Exporting TikZ](/docs/guide/files-and-export/exporting-tikz).
+
 ## Diagrams from declared facts
 
 Some diagrams are defined by relations rather than positions: one set inside another, two sets disjoint, a point the
@@ -288,6 +293,7 @@ $\mu$ reaches $10^7$, or when from $\mu = 100$ on a heavier weight no longer bri
 ## See also
 
 - [Importing TikZ](/docs/guide/files-and-export/importing-tikz), for diagrams that already exist as TikZ code.
+- [Exporting TikZ](/docs/guide/files-and-export/exporting-tikz), for diagrams that go into a LaTeX paper as code.
 - Command reference: [connector](/docs/reference/commands/connector), [diagram](/docs/reference/commands/diagram) and
   [insert](/docs/reference/commands/insert).
 - Python: [`splinx.draw`](/docs/python/core/draw) (`sx.connect`, `sx.layout`), the
