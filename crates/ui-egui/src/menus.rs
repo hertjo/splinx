@@ -529,7 +529,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.export",
         "Export Animation",
         "",
-        "{format?: mp4|gif|webp|frames|mov (ProRes 4444 with alpha)|webm (VP9 with alpha), preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames|mov|webm, width?: px, fps?, bg?: document|transparent|#rrggbb (default transparent for mov and webm, else document), path?} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
+        "{format?: mp4|gif|webp|frames|mov (ProRes 4444 with alpha)|webm (VP9 with alpha), preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames|mov|webm, width?: px, fps?, bg?: document|transparent|#rrggbb (default transparent for mov and webm, else document), path?, captions?: track (default: a subtitle track, closed captions) | burn (open captions drawn on the frames in the caption style: narration.caption.style) | none} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
     ),
     (
         "script.export.status",
@@ -718,7 +718,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "narration.status",
         "Narration Status",
         "",
-        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, words, wpm (words a minute as placed: check pacing), voice, status: made|making|stale|failed, error, measured (end − start is the made sound's real length), path, pinned: {kind, index}, overflow, lost, fromScript}], captions: [{start, end, text, source}], segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
+        "{} the timeline's narration and sounds as placed (output seconds, the holds included) → {length, animation, held, clips: [{source: {line: id} | {script: n}, track: narration|sound|music, label, start, end, tempo, words, wpm (words a minute as placed: check pacing), voice, status: made|making|stale|failed, error, measured (end − start is the made sound's real length), path, pinned: {kind, index}, overflow, lost, anchor: {word, text, lost} (anchored on a word), timed (its word timing is known), fromScript}], captions: [{start, end, text, source, cue (index within its line), edited (by hand), cps (reading speed), tooFast (over the style's maxCps)}], captionStyle, music, segments: [{label, start, end, held}], playhead, playing, selected, making, device, speakers, tracksOpen, solo, loop}",
     ),
     (
         "narration.voices",
@@ -738,13 +738,31 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{line?: id | script?: n (1-based, narration.status)} select a line: its card in the Narration panel and its clip on the tracks (neither: none) → {selected}",
     ),
+    (
+        "narration.words",
+        "Narration Word Timing",
+        "",
+        "{line: id | script: n} when each written word of a line is spoken, in output seconds (exact for the neural voice; found by forced alignment for system voices and recordings) → {words: [{index, text, start, end, spoken (what a respelled word is read as)}], timed, anchor}. Use the index with narration.anchor",
+    ),
+    (
+        "narration.lexicon.test",
+        "Hear Pronunciation",
+        "",
+        "{text, voice?} hear a word or sentence read through the pronunciations in force (the document's, then the global ones; default: the narrator's voice) → {queued}",
+    ),
+    (
+        "narration.caption.export",
+        "Export Captions",
+        "",
+        "{path?: .srt | .vtt (none: the text is returned), format?: srt|vtt (default from the path), words?: bool (WebVTT: each word's timestamp inline, for word highlight or paint-on players)} the captions as subtitle files at their exact output times (the holds included) → {path | text, format, cues}",
+    ),
     ("narration.play", "Play Narration Line", "", "{line: id | script: n} play one line from its start to its end, with the animation → {from, to}"),
     ("narration.tracks", "Audio Tracks", "", "{on?} show or hide the audio tracks under the canvas (default: toggle) → {open}"),
     (
         "narration.view",
         "Tracks View",
         "",
-        "{fit?: true, zoom?: points a second (0.5–4000), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}} the tracks' view → {zoom, scroll, snap, height, collapsed}",
+        "{fit?: true, zoom?: points a second (0.5–4000; from about 45 a clip shows its words), scroll?: s at the left edge, snap?: bool (snap drags to segment boundaries), height?: points, collapse?: {narration|sound|music|captions: bool}, captions?: bool (draw the captions over the canvas at the playhead, in their style)} the tracks' view → {zoom, scroll, snap, height, collapsed, captions}",
     ),
     (
         "narration.solo",

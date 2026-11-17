@@ -141,7 +141,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pronunciation List",
             [],
             None,
-            "{} the document's entries → {lexicon: [{written, spoken, ipa, kind, case}]} (the app's narration.lexicon.test reads text through them and the global list)",
+            "{} the document's entries → {lexicon: [{written, spoken, ipa, kind, case}]} (in the app also {global}: the entries every document shares; narration.lexicon.test reads text through both)",
             has_doc,
             lexicon_list
         ),

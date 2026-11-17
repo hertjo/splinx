@@ -102,7 +102,8 @@ fn made(app: &mut SplinxApp, path: &str) {
     let uid = assemble::doc_uid(app).unwrap();
     let n = app.session.documents().iter().find(|d| d.uid == uid).unwrap().doc.narration.clone().unwrap();
     for l in &n.lines {
-        app.narration.speech.insert(&n.signature(l), path);
+        let k = super::key_of(app, &n, l);
+        app.narration.speech.insert(&k, path);
     }
     settle(app);
 }
@@ -196,7 +197,7 @@ fn panel_lines_are_placed_made_and_exported() {
     tick(&mut app);
     let st = app.run("narration.status", json!({})).unwrap();
     assert_eq!(st["clips"][0]["status"], "failed", "{st}");
-    assert!(crate::narration::export_spec(&app, true).is_err(), "an export would leave the lines out");
+    assert!(crate::narration::export_spec(&app, true, "track").is_err(), "an export would leave the lines out");
     made(&mut app, &line);
     let st = app.run("narration.status", json!({})).unwrap();
     let clip = |id: u64| st["clips"].as_array().unwrap().iter().find(|c| c["source"]["line"] == id).unwrap().clone();
@@ -216,7 +217,7 @@ fn panel_lines_are_placed_made_and_exported() {
     let st = app.run("narration.status", json!({})).unwrap();
     assert!(st["clips"].as_array().unwrap().iter().all(|c| c["overflow"] == 0.0));
     assert!((st["held"].as_f64().unwrap() - 0.6).abs() < 2e-3);
-    let spec = crate::narration::export_spec(&app, true).unwrap().unwrap();
+    let spec = crate::narration::export_spec(&app, true, "track").unwrap().unwrap();
     assert_eq!(spec["clips"][0]["start"], 1.0);
     assert_eq!(spec["clips"][0]["text"], "The cloud spreads.");
     assert_eq!(spec["holds"][0]["segment"], "spread");
@@ -269,7 +270,8 @@ fn a_recording_plays_instead_of_the_voice() {
     let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
     assert_eq!((c.status, c.path.as_deref()), (Status::Made, Some(rec.as_str())), "no voice needed");
     assert!((c.end - c.start - 1.25).abs() < 1e-3, "timed by the recording");
-    assert!(app.narration.speech.pending.is_empty() && app.narration.speech.failed.is_empty());
+    // no voice: only its words are looked for (by alignment, which needs Python: none here)
+    assert!(app.narration.speech.made.is_empty() && app.narration.speech.failed.keys().all(|k| k.starts_with("align|")));
     app.run("narration.edit", json!({"id": id, "file": null})).unwrap();
     settle(&mut app);
     assert_ne!(app.narration.asm.clip(Source::Line(id)).unwrap().status, Status::Made, "read by the voice again");
@@ -412,7 +414,7 @@ fn reordering_and_editing_through_the_app_are_undoable() {
     let order: Vec<u64> = app.narration.asm.narration.lines.iter().map(|l| l.id).collect();
     assert_eq!(order, [a, b]);
     // a new text: a new signature, so its old sound no longer counts
-    let sig = app.narration.asm.narration.signature(&app.narration.asm.narration.lines[0]);
+    let sig = super::key_of(&app, &app.narration.asm.narration, &app.narration.asm.narration.lines[0]);
     app.narration.speech.insert(&sig, "/nonexistent.wav");
     tick(&mut app);
     assert_eq!(app.narration.asm.clip(Source::Line(a)).unwrap().status, Status::Made);
@@ -435,7 +437,7 @@ fn previews() {
     let Ok(fx) = std::env::var("SPLINX_NARRATION_FIXTURE") else { return };
     let fx: Value = serde_json::from_str(&std::fs::read_to_string(&fx).unwrap()).unwrap();
     let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
-    for state in ["script", "panel", "overflow"] {
+    for state in ["script", "panel", "overflow", "words"] {
         if only.as_deref().is_some_and(|o| o != state) {
             continue;
         }
@@ -488,6 +490,10 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
     app.run("window.panel", json!({"panel": "narration"})).unwrap();
     let speech: Vec<String> =
         fx["sounds"].as_array().unwrap().iter().filter(|s| s["kind"] == "voice").filter_map(|s| s["path"].as_str().map(str::to_string)).collect();
+    if state == "words" {
+        // a pronunciation first: the lines' sounds are known by it
+        app.run("narration.lexicon.add", json!({"written": "nucleus", "spoken": "NEW klee us"})).unwrap();
+    }
     if state != "script" {
         // lines of the panel, pinned to segments of the sequence, made with the script's own voice files
         let lines = [
@@ -500,7 +506,13 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
             let n = app.session.active().unwrap().doc.narration.clone().unwrap();
             let l = n.line(id).unwrap().clone();
             if let Some(p) = speech.get(3 + k * 5) {
-                app.narration.speech.insert(&n.signature(&l), p);
+                let key = super::key_of(&app, &n, &l);
+                app.narration.speech.insert(&key, p);
+                if state == "words" {
+                    // stand-in word timing over the take's length
+                    let secs = splinx_audio::decode::decode(&std::fs::read(p).unwrap()).map(|a| a.frames() as f64 / f64::from(a.rate)).unwrap_or(3.0);
+                    app.narration.speech.words.insert(key, spread_words(&l.text, secs));
+                }
             }
         }
         if state == "overflow" {
@@ -512,7 +524,8 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
             let n = app.session.active().unwrap().doc.narration.clone().unwrap();
             let l = n.line(id).unwrap().clone();
             if let Some(p) = speech.get(14) {
-                app.narration.speech.insert(&n.signature(&l), p);
+                let k = super::key_of(&app, &n, &l);
+                app.narration.speech.insert(&k, p);
             }
         }
     }
@@ -533,6 +546,21 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
     if let Some(c) = pick.and_then(|s| app.narration.asm.clip(s)).cloned() {
         seek(&mut app, c.start + 0.4, false);
     }
+    if state == "words" {
+        // a word cue, a pronunciation, a hand-split caption, word highlight; zoomed in on the first line
+        let first = app.narration.asm.narration.lines[0].id;
+        run(&mut app, "narration.anchor", json!({"id": first, "word": "counter"})).unwrap();
+        run(&mut app, "narration.caption.style", json!({"highlight": "word"})).unwrap();
+        settle(&mut app);
+        run(&mut app, "narration.caption.split", json!({"line": first, "cue": 0, "at": 4})).unwrap();
+        settle(&mut app);
+        select(&mut app, Some(Source::Line(first)));
+        let c = app.narration.asm.clip(Source::Line(first)).cloned().unwrap();
+        seek(&mut app, c.start + 1.1, false);
+        app.narration.view.fit = false;
+        app.narration.view.zoom = 150.0;
+        app.narration.view.scroll = (c.start - 0.3).max(0.0);
+    }
     if state == "script" {
         // panned: clips run under the track headers, which must stay clear
         app.narration.view.fit = false;
@@ -541,4 +569,183 @@ pub(crate) fn preview_app(fx: &Value, state: &str, dark: bool) -> SplinxApp {
     }
     let _ = Path::new("");
     app
+}
+
+/// Words for `text` spread over `seconds` by their characters (a stand-in for a voice's word timing).
+fn spread_words(text: &str, seconds: f64) -> std::sync::Arc<speech::Words> {
+    let ws: Vec<&str> = text.split_whitespace().collect();
+    let total: usize = ws.iter().map(|w| w.chars().count() + 1).sum();
+    let mut acc = 0usize;
+    let list = ws
+        .iter()
+        .map(|w| {
+            let a = seconds * acc as f64 / total as f64;
+            acc += w.chars().count() + 1;
+            splinx_doc::captions::Word { text: (*w).to_string(), start: a, end: seconds * (acc - 1) as f64 / total as f64 }
+        })
+        .collect::<Vec<_>>();
+    std::sync::Arc::new(speech::Words { spoken: vec![None; list.len()], list })
+}
+
+/// A panel line made with `path`, its words spread over `seconds`.
+fn made_line(app: &mut SplinxApp, id: u64, path: &str, seconds: f64) {
+    let n = app.narration.asm.narration.clone();
+    let l = n.line(id).unwrap().clone();
+    let k = super::key_of(app, &n, &l);
+    app.narration.speech.insert(&k, path);
+    app.narration.speech.words.insert(k, spread_words(&l.text, seconds));
+    settle(app);
+}
+
+#[test]
+fn a_line_anchored_on_a_word_says_it_as_its_segment_starts() {
+    let s = Sounds::new();
+    let take = s.speech("take.wav", 2.0, 3);
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    let text = "Watch the curve bend as lambda grows.";
+    let id = app.run("narration.add", json!({"text": text, "pin": {"segment": "spread"}})).unwrap()["id"].as_u64().unwrap();
+    tick(&mut app);
+    made_line(&mut app, id, &take, 2.0);
+    // the word timing in output seconds, for agents
+    let w = app.run("narration.words", json!({"line": id})).unwrap();
+    assert_eq!(w["timed"], true);
+    assert_eq!(w["words"][5]["text"], "lambda");
+    let lambda = w["words"][5]["start"].as_f64().unwrap();
+    // anchored on "lambda": the line moves so lambda is said as "spread" starts (1 s)
+    run(&mut app, "narration.anchor", json!({"id": id, "word": "lambda"})).unwrap();
+    settle(&mut app);
+    let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
+    let at = c.timed_words().unwrap()[5].start;
+    assert!((at - 1.0).abs() < 1e-6, "lambda at {at} (was {lambda})");
+    assert_eq!(c.anchor, Some((5, false)));
+    let st = status(&app);
+    let clip = st["clips"].as_array().unwrap().iter().find(|c| c["source"]["line"] == id).unwrap().clone();
+    assert_eq!(clip["anchor"]["text"], "lambda");
+    // editing another word keeps the anchor; replacing the word marks it lost
+    run(&mut app, "narration.edit", json!({"id": id, "text": "Now watch the curve bend as lambda grows."})).unwrap();
+    tick(&mut app);
+    assert_eq!(app.narration.asm.clip(Source::Line(id)).unwrap().anchor, Some((6, false)));
+    run(&mut app, "narration.edit", json!({"id": id, "text": "Now watch the curve bend as mu grows."})).unwrap();
+    tick(&mut app);
+    assert_eq!(app.narration.asm.clip(Source::Line(id)).unwrap().anchor.map(|a| a.1), Some(true));
+    // zoomed in, the clip draws its words (and the panel its word strip) without trouble
+    app.narration.view.fit = false;
+    app.narration.view.zoom = 240.0;
+    app.narration.view.scroll = 0.6;
+    select(&mut app, Some(Source::Line(id)));
+    with_tracks(app, 900.0, 320.0, |h| h.run_steps(2));
+}
+
+#[test]
+fn captions_flow_from_word_timing_and_are_edited_on_the_lane() {
+    let s = Sounds::new();
+    let take = s.speech("take.wav", 6.0, 5);
+    let mut app = app_with(90, 30.0, segs(), json!([]));
+    let text = "Each point drifts towards the origin and gets a random kick, until only a Gaussian is left over at the end.";
+    let id = app.run("narration.add", json!({"text": text})).unwrap()["id"].as_u64().unwrap();
+    tick(&mut app);
+    made_line(&mut app, id, &take, 6.0);
+    let cues = app.narration.asm.cues_of(Source::Line(id));
+    assert!(cues.len() >= 2, "{cues:?}");
+    assert!(cues.iter().all(|c| c.text.split('\n').all(|l| l.chars().count() <= splinx_doc::captions::MAX_LINE)));
+    let joined: Vec<String> = cues.iter().map(|c| c.text.replace('\n', " ")).collect();
+    assert_eq!(joined.join(" "), text, "every word, in order");
+    assert!(joined[0].starts_with("Each point drifts"));
+    // word timing: a cue starts on its first word
+    let words = app.narration.asm.clip(Source::Line(id)).unwrap().timed_words().unwrap();
+    assert!((cues[1].start - words[cues[0].text.split_whitespace().count()].start).abs() < 1e-9);
+    // split the first cue before its third word, by hand: kept and marked edited
+    run(&mut app, "narration.caption.split", json!({"line": id, "cue": 0, "at": 3})).unwrap();
+    tick(&mut app);
+    let now = app.narration.asm.cues_of(Source::Line(id));
+    assert_eq!(now.len(), cues.len() + 1);
+    assert_eq!(now[0].text, "Each point");
+    assert!(app.narration.asm.cues.iter().all(|q| q.edited));
+    // edit a cue's text and its end
+    run(&mut app, "narration.caption.edit", json!({"line": id, "cue": 0, "text": "Every point", "end": now[0].end - 0.05})).unwrap();
+    tick(&mut app);
+    assert_eq!(app.narration.asm.cues_of(Source::Line(id))[0].text, "Every point");
+    // the edits move with the line
+    let before = app.narration.asm.cues_of(Source::Line(id))[0].start;
+    run(&mut app, "narration.retime", json!({"id": id, "start": 0.5})).unwrap();
+    tick(&mut app);
+    assert!((app.narration.asm.cues_of(Source::Line(id))[0].start - before - 0.5).abs() < 1e-6);
+    // merge back, then re-flow drops the edits
+    run(&mut app, "narration.caption.merge", json!({"line": id, "cue": 0})).unwrap();
+    tick(&mut app);
+    assert!(app.narration.asm.cues_of(Source::Line(id))[0].text.replace('\n', " ").starts_with("Every point drifts"));
+    run(&mut app, "narration.caption.reflow", json!({"line": id})).unwrap();
+    tick(&mut app);
+    assert!(app.narration.asm.cues.iter().all(|q| !q.edited));
+    // exported at their exact times: SubRip, WebVTT with word timestamps
+    let srt = app.run("narration.caption.export", json!({"format": "srt"})).unwrap();
+    let first = &app.narration.asm.cues[0].cue;
+    let ms = |s: f64| (s * 1000.0).round() as u64;
+    let stamp = format!("00:00:{:02},{:03} --> ", ms(first.start) / 1000, ms(first.start) % 1000);
+    assert!(srt["text"].as_str().unwrap().contains(&stamp), "{}", srt["text"]);
+    let vtt = app.run("narration.caption.export", json!({"format": "vtt", "words": true})).unwrap();
+    let v = vtt["text"].as_str().unwrap();
+    assert!(v.starts_with("WEBVTT") && v.contains("<00:00:"), "{v}");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("c.srt").to_string_lossy().into_owned();
+    app.run("narration.caption.export", json!({"path": path})).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), srt["text"].as_str().unwrap(), "the format follows the path");
+    // a cue read too fast is flagged
+    run(&mut app, "narration.caption.style", json!({"maxCps": 8})).unwrap();
+    tick(&mut app);
+    assert!(status(&app)["captions"].as_array().unwrap().iter().any(|c| c["tooFast"] == true));
+    // the lane and the panel draw (edges, marks, the style controls)
+    select(&mut app, Some(Source::Line(id)));
+    with_tracks(app, 900.0, 320.0, |h| h.run_steps(2));
+}
+
+#[test]
+fn pronunciations_go_into_the_sound_key_and_the_job() {
+    let mut app = app_with(30, 30.0, segs(), json!([]));
+    let id = app.run("narration.add", json!({"text": "DDPM learns to denoise."})).unwrap()["id"].as_u64().unwrap();
+    tick(&mut app);
+    let n = app.narration.asm.narration.clone();
+    let before = super::key_of(&app, &n, n.line(id).unwrap());
+    run(&mut app, "narration.lexicon.add", json!({"written": "DDPM", "spoken": "D D P M"})).unwrap();
+    tick(&mut app);
+    let n = app.narration.asm.narration.clone();
+    let after = super::key_of(&app, &n, n.line(id).unwrap());
+    assert_ne!(before, after, "a pronunciation makes the line again");
+    // without Python the job fails, under the new key: it was asked for with the entry
+    assert!(app.narration.speech.failed.contains_key(&after));
+    let list = app.run("narration.lexicon.list", json!({})).unwrap();
+    assert_eq!(list["lexicon"][0]["spoken"], "D D P M");
+    assert!(super::script_lexicon(&app).is_some_and(|l| l.contains("D D P M")), "script runs read through it too");
+    assert!(app.run("narration.lexicon.test", json!({})).is_err());
+    // the panel's Pronunciation section lists it, with its uses
+    let mut h = harness(app, 460.0, 900.0, panel::show);
+    h.run_steps(2);
+    h.get_by_label_contains("D D P M");
+}
+
+#[test]
+fn the_music_bed_loops_through_the_holds_and_fades_at_the_end() {
+    let s = Sounds::new();
+    let pad = s.pad("bed.wav", 10.0);
+    let sounds = json!([{"path": pad, "start": 0.0, "end": 10.0, "volume": 1.0, "offset": 0.0, "kind": "music"}]);
+    let mut app = app_with(300, 30.0, json!([{"label": "all", "start": 0.0, "end": 10.0}]), sounds);
+    settle(&mut app);
+    assert_eq!(app.narration.asm.on(splinx_audio::mix::Track::Music).count(), 1, "no hold: the bed as it is");
+    run(&mut app, "narration.hold", json!({"segment": "all", "seconds": 12.0})).unwrap();
+    settle(&mut app);
+    let asm = app.narration.asm.clone();
+    let bed: Vec<_> = asm.on(splinx_audio::mix::Track::Music).cloned().collect();
+    assert!(bed.len() >= 3, "{:?}", bed.iter().map(|c| (c.start, c.end)).collect::<Vec<_>>());
+    assert!(bed[1].looped && bed[1].fade_in == 2.0 && bed[0].fade_out == 2.0);
+    assert!((bed[1].start - 8.0).abs() < 1e-9, "overlapping by the crossfade");
+    let last = bed.last().unwrap();
+    assert!((last.end - asm.length).abs() < 1e-9 && last.fade_out == 3.0, "cut and faded at the end");
+    // played once instead
+    run(&mut app, "narration.music", json!({"loop": false})).unwrap();
+    settle(&mut app);
+    assert_eq!(app.narration.asm.on(splinx_audio::mix::Track::Music).count(), 1);
+    // the export carries the bed's settings and the captions' mode
+    let spec = crate::narration::export_spec(&app, true, "burn").unwrap().unwrap();
+    assert_eq!(spec["music"]["loop"], false);
+    assert_eq!(spec["captions"]["mode"], "burn");
 }

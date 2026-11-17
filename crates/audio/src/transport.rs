@@ -524,11 +524,7 @@ mod tests {
             v[k * rate as usize / 10] = 1.0;
         }
         let len = v.len();
-        Program::new(
-            rate,
-            vec![Clip { track: Track::Narration, audio: Arc::new(Audio::mono(rate, v)), start: 0, offset: 0, len, gain: 1.0 }],
-            len as u64,
-        )
+        Program::new(rate, vec![Clip::new(Track::Narration, Arc::new(Audio::mono(rate, v)), 0, 0, len, 1.0)], len as u64)
     }
 
     fn clicks(x: &[f32]) -> Vec<usize> {
@@ -581,11 +577,7 @@ mod tests {
         let (t, r) = Transport::new(48_000);
         // a steady tone so the snippet's window shows
         let tone: Vec<f32> = vec![0.5; 48_000];
-        t.set_program(Program::new(
-            48_000,
-            vec![Clip { track: Track::Music, audio: Arc::new(Audio::mono(48_000, tone)), start: 0, offset: 0, len: 48_000, gain: 1.0 }],
-            48_000,
-        ));
+        t.set_program(Program::new(48_000, vec![Clip::new(Track::Music, Arc::new(Audio::mono(48_000, tone)), 0, 0, 48_000, 1.0)], 48_000));
         let mut v = Virtual::new(r);
         t.scrub(0.3);
         let out = v.take(9600, 0.0);
@@ -613,11 +605,7 @@ mod tests {
     fn the_meter_reads_peak_and_rms() {
         let (t, r) = Transport::new(48_000);
         let tone: Vec<f32> = (0..48_000).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
-        t.set_program(Program::new(
-            48_000,
-            vec![Clip { track: Track::Music, audio: Arc::new(Audio::mono(48_000, tone)), start: 0, offset: 0, len: 48_000, gain: 1.0 }],
-            48_000,
-        ));
+        t.set_program(Program::new(48_000, vec![Clip::new(Track::Music, Arc::new(Audio::mono(48_000, tone)), 0, 0, 48_000, 1.0)], 48_000));
         let mut v = Virtual::new(r);
         t.play_from(0.0);
         v.take(4800, 0.0);

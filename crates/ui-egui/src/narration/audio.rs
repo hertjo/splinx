@@ -287,8 +287,14 @@ impl AudioState {
             let offset = (c.offset / c.tempo.max(0.25) * f64::from(rate)).round().max(0.0) as usize;
             let want = ((c.end - c.start) * f64::from(rate)).round().max(0.0) as usize;
             let len = want.min(l.audio.frames().saturating_sub(offset));
-            (path, start, offset, len, c.volume.to_bits(), c.track).hash(&mut key);
-            clips.push(splinx_audio::mix::Clip { track: c.track, audio: l.audio.clone(), start, offset, len, gain: c.volume });
+            let fade_in = (c.fade_in * f64::from(rate)).round().max(0.0) as usize;
+            let fade_out = (c.fade_out * f64::from(rate)).round().max(0.0) as usize;
+            (path, start, offset, len, c.volume.to_bits(), c.track, fade_in, fade_out).hash(&mut key);
+            clips.push(splinx_audio::mix::Clip {
+                fade_in,
+                fade_out,
+                ..splinx_audio::mix::Clip::new(c.track, l.audio.clone(), start, offset, len, c.volume)
+            });
         }
         let end = (asm.length * f64::from(rate)).round().max(0.0) as u64;
         end.hash(&mut key);

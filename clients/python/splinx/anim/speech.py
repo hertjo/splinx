@@ -202,10 +202,13 @@ _pick = engine  # speak() takes an argument named engine
 
 
 def _write_words(path: str, written: list[dict], times: list | None):
-    """Keep the written words' times next to the sound: ``[{"text", "start", "end"}]`` (none when unknown)."""
+    """Keep the written words' times next to the sound: ``[{"text", "start", "end", "spoken"?}]`` (``spoken``: what
+    the voice read for a respelled word; none when the times are unknown)."""
     if not times or len(times) != len(written):
         return
-    data = [{"text": w["written"], "start": round(a, 4), "end": round(b, 4)} for w, (a, b) in zip(written, times)]
+    data = [{"text": w["written"], "start": round(a, 4), "end": round(b, 4),
+             **({"spoken": w["spoken"]} if w.get("spoken") is not None and w["spoken"] != w["written"] else {})}
+            for w, (a, b) in zip(written, times)]
     tmp = f"{path}.words.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)

@@ -15,6 +15,8 @@
 
 pub mod assemble;
 pub mod audio;
+pub mod lexicon;
+pub mod overlay;
 pub mod panel;
 pub mod speech;
 pub mod tracks;
@@ -56,6 +58,8 @@ pub struct View {
     pub loop_range: Option<(f64, f64)>,
     /// The panel scrolls the selected line into view.
     pub reveal: bool,
+    /// The captions are drawn over the canvas at the playhead.
+    pub captions: bool,
 }
 
 impl Default for View {
@@ -73,7 +77,27 @@ impl Default for View {
             solo: [false; 3],
             loop_range: None,
             reveal: false,
+            captions: true,
         }
+    }
+}
+
+/// A pronunciation being typed in the panel.
+#[derive(Clone, Debug)]
+pub struct LexDraft {
+    pub written: String,
+    pub spoken: String,
+    /// word, regex or latex.
+    pub kind: String,
+    /// For every document (else this one).
+    pub global: bool,
+    /// Focus the "how it is said" field next frame.
+    pub focus: bool,
+}
+
+impl Default for LexDraft {
+    fn default() -> Self {
+        LexDraft { written: String::new(), spoken: String::new(), kind: "word".into(), global: false, focus: false }
     }
 }
 
@@ -82,6 +106,8 @@ impl Default for View {
 pub struct Runtime {
     pub audio: audio::AudioState,
     pub speech: speech::Speech,
+    /// The global pronunciations (every document's).
+    pub lexicon: lexicon::Global,
     /// This frame's timeline.
     pub asm: Arc<Assembly>,
     pub view: View,
@@ -90,6 +116,12 @@ pub struct Runtime {
     /// The panel's edit buffers: (line, text being typed), the new line being typed.
     pub editing: Option<(u64, String)>,
     pub draft: String,
+    /// The Pronunciation section's new entry.
+    pub lex_draft: LexDraft,
+    /// Present mode: the slide playing with sound (its start time, ms) and when its sound ends (output seconds).
+    pub present_sound: Option<(f64, f64)>,
+    /// A caption cue whose text is being edited on the Captions lane: (its line, its index, the text).
+    pub cue_edit: Option<(Source, usize, String)>,
     /// A line held by its grip: (its id, the pointer's y).
     pub reorder: Option<(u64, f32)>,
     /// The clip played on its own (▶ on a line).
@@ -101,19 +133,46 @@ pub struct Runtime {
     pub preview: Option<splinx_voice::audio::Player>,
 }
 
-/// The made line's sound, its state and its length (seconds) for the layout.
-fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line) -> (Status, Option<String>, Option<f64>) {
-    let key = n.signature(l);
-    // a recording: made already
-    let (st, path) = match &l.file {
-        Some(f) => (Status::Made, Some(f.clone())),
-        None => app.narration.speech.status(&key),
+/// The pronunciations in force for document narration `n` (its own, then the global ones).
+pub fn lexicon_of(app: &SplinxApp, n: &Narration) -> Value {
+    lexicon::effective(&n.lexicon, &app.narration.lexicon.entries)
+}
+
+/// A line's sound key: its signature and the pronunciations in force.
+pub fn line_key(n: &Narration, l: &splinx_doc::narration::Line, lexicon_tag: &str) -> String {
+    format!("{}|{lexicon_tag}", n.signature(l))
+}
+
+/// The pronunciations a script run reads its voiceovers through (`SPLINX_LEXICON`): the narration document's and
+/// the global ones, as JSON; none when there are none.
+pub fn script_lexicon(app: &SplinxApp) -> Option<String> {
+    let doc = assemble::doc_uid(app).and_then(|u| app.session.documents().iter().find(|d| d.uid == u)).and_then(|d| d.doc.narration.as_deref());
+    let entries = lexicon::effective(doc.map_or(&[][..], |n| &n.lexicon), &app.narration.lexicon.entries);
+    entries.as_array().is_some_and(|a| !a.is_empty()).then(|| entries.to_string())
+}
+
+/// A line's sound key with the pronunciations in force now.
+#[cfg(test)]
+pub(crate) fn key_of(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line) -> String {
+    line_key(n, l, &lexicon::tag(&lexicon_of(app, n)))
+}
+
+/// The made line's sound, its state, its length (seconds) for the layout and its words' timing.
+fn line_state(app: &SplinxApp, n: &Narration, l: &splinx_doc::narration::Line, tag: &str) -> assemble::LineState {
+    let key = line_key(n, l, tag);
+    // a recording: made already; its words found by alignment
+    let (st, path, words) = match &l.file {
+        Some(f) => (Status::Made, Some(f.clone()), app.narration.speech.words.get(&speech::align_key(f, l.text.trim())).cloned()),
+        None => {
+            let (st, path) = app.narration.speech.status(&key);
+            (st, path, app.narration.speech.words.get(&key).cloned())
+        }
     };
     let len = path.as_ref().and_then(|p| match app.narration.audio.loads.get(&audio::Key::new(p, app.narration.audio.rate(), 1.0)) {
         Some(audio::Load::Ready(l)) => Some(l.seconds),
         _ => None,
     });
-    (st, path, len)
+    (st, path, len, words)
 }
 
 /// Make the sounds of lines not made yet (in the background).
@@ -122,22 +181,34 @@ fn make_missing(app: &mut SplinxApp, force: bool, only: Option<&[u64]>) -> usize
     else {
         return 0;
     };
+    app.narration.lexicon.ensure();
+    let lex = lexicon_of(app, &n);
+    let tag = lexicon::tag(&lex);
     let jobs: Vec<speech::Job> = n
         .lines
         .iter()
         .filter(|l| only.is_none_or(|o| o.contains(&l.id)))
-        .filter(|l| !l.text.trim().is_empty() && l.file.is_none())
-        .map(|l| {
-            let voice = n.voice_of(l);
-            speech::Job {
-                key: n.signature(l),
-                text: l.text.trim().to_string(),
-                voice: (!voice.is_empty()).then(|| voice.to_string()),
-                rate: n.rate_of(l),
+        .filter(|l| !l.text.trim().is_empty())
+        .map(|l| match &l.file {
+            Some(f) => speech::Job::align(f, l.text.trim()),
+            None => {
+                let voice = n.voice_of(l);
+                speech::Job::speak(
+                    line_key(&n, l, &tag),
+                    l.text.trim().to_string(),
+                    (!voice.is_empty()).then(|| voice.to_string()),
+                    n.rate_of(l),
+                    lex.clone(),
+                )
             }
         })
         .collect();
-    if jobs.iter().all(|j| app.narration.speech.made.contains_key(&j.key) || app.narration.speech.pending.contains(&j.key)) {
+    let sp = &app.narration.speech;
+    let settled = |j: &speech::Job| {
+        sp.pending.contains(&j.key)
+            || if j.align.is_some() { sp.words.contains_key(&j.key) || sp.failed.contains_key(&j.key) } else { sp.made.contains_key(&j.key) }
+    };
+    if jobs.iter().all(settled) {
         return 0;
     }
     let py = python(app);
@@ -156,7 +227,12 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     let mut changed = app.narration.speech.poll();
     changed |= app.narration.audio.poll_loads();
     make_missing(app, false, None);
-    let asm = assemble::assemble(app, &|n, l| line_state(app, n, l));
+    app.narration.lexicon.ensure();
+    let tag = assemble::doc_uid(app)
+        .and_then(|u| app.session.documents().iter().find(|d| d.uid == u))
+        .and_then(|d| d.doc.narration.as_deref())
+        .map_or_else(|| lexicon::tag(&lexicon_of(app, &Narration::default())), |n| lexicon::tag(&lexicon_of(app, n)));
+    let asm = assemble::assemble(app, &|n, l| line_state(app, n, l, &tag));
     // a sound file gone from the cache: make it again
     let gone: Vec<String> = asm
         .clips
@@ -397,8 +473,24 @@ pub fn run(app: &mut SplinxApp, id: &str, params: Value) -> Result<Value, String
     r
 }
 
-/// Fill in what placing commands need from the timeline: `segments`, `scenes`, `lengths`.
+/// Fill in what placing commands need from the timeline (`segments`, `scenes`, `lengths`), and what editing a
+/// line's captions needs (its cues now as `current`, its start as `origin`, a script line's text as `scriptText`).
 pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
+    if matches!(id, "narration.caption.edit" | "narration.caption.split" | "narration.caption.merge" | "narration.caption.reflow") {
+        let asm = &app.narration.asm;
+        let Some(src) = source_of(params) else { return };
+        let Some(p) = params.as_object_mut() else { return };
+        let Some(c) = asm.clip(src) else { return };
+        if !p.contains_key("current") {
+            let cues = asm.cues_of(src);
+            p.insert("current".into(), serde_json::to_value(cues).unwrap_or(Value::Null));
+        }
+        p.entry("origin").or_insert(json!(c.start));
+        if let (Source::Script(_), Some(t)) = (src, &c.text) {
+            p.entry("scriptText").or_insert(json!(t));
+        }
+        return;
+    }
     if !matches!(id, "narration.retime" | "narration.fit" | "narration.layout") {
         return;
     }
@@ -422,7 +514,93 @@ pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
     }
 }
 
-fn source_json(s: Source) -> Value {
+/// Hear `text` read through the pronunciations in force (the narrator's voice unless `voice`): made in the
+/// background and played on its own.
+pub fn test_speak(app: &mut SplinxApp, text: &str, voice: Option<String>) -> Value {
+    app.narration.lexicon.ensure();
+    let n = app.narration.asm.narration.clone();
+    let lex = lexicon_of(app, &n);
+    let voice = voice.or_else(|| n.voice.clone()).filter(|v| !v.is_empty());
+    let key = format!("test|{}|{text}|{}", voice.as_deref().unwrap_or(""), lexicon::tag(&lex));
+    let job = speech::Job::speak(key.clone(), text.to_string(), voice, n.rate, lex);
+    let py = python(app);
+    app.narration.speech.request(vec![job], py, true);
+    app.narration.preview_want = Some(key);
+    json!({"queued": true})
+}
+
+/// Add or remove a global pronunciation (every document's), kept in the support folder.
+fn global_lexicon(app: &mut SplinxApp, id: &str, p: &Value) -> Result<Value, String> {
+    app.narration.lexicon.ensure();
+    let text = |k: &str, max: usize| {
+        p.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(|t| t.chars().take(max).collect::<String>())
+    };
+    let written = text("written", 200).ok_or("written: the word or phrase as written")?;
+    if id == "narration.lexicon.remove" {
+        if !app.narration.lexicon.set(None, &written) {
+            return Err(format!("no global entry for {written:?}"));
+        }
+    } else {
+        let kind = text("kind", 10).unwrap_or_else(|| "word".into());
+        if !["word", "regex", "latex"].contains(&kind.as_str()) {
+            return Err("kind: word, regex or latex".into());
+        }
+        let e = splinx_doc::narration::Respelling {
+            written: written.clone(),
+            spoken: text("spoken", 400),
+            ipa: text("ipa", 400),
+            kind: if kind == "word" { String::new() } else { kind },
+            case: p.get("case").and_then(Value::as_bool).unwrap_or(false),
+        };
+        if e.spoken.is_none() && e.ipa.is_none() {
+            return Err("give spoken (a respelling) or ipa (phonemes)".into());
+        }
+        app.narration.lexicon.set(Some(e), &written);
+    }
+    app.narration.lexicon.save()?;
+    Ok(json!({"global": serde_json::to_value(&app.narration.lexicon.entries).unwrap_or(Value::Null)}))
+}
+
+/// `narration.words`: when each word of a line is spoken (output seconds), and what a respelled one is read as.
+fn words_json(app: &SplinxApp, p: &Value) -> Result<Value, String> {
+    let asm = &app.narration.asm;
+    let src = source_of(p).ok_or("line: a line's id, or script: a script sound's number (narration.status)")?;
+    let c = asm.clip(src).ok_or("no such line")?;
+    let Some(ws) = c.timed_words() else {
+        return Ok(
+            json!({"words": [], "timed": false, "why": match c.status { Status::Made => "its word timing isn't known yet", _ => "its sound isn't made yet" }}),
+        );
+    };
+    let spoken = c.words.as_ref().map(|w| w.spoken.clone()).unwrap_or_default();
+    let list: Vec<Value> = ws
+        .iter()
+        .enumerate()
+        .map(|(i, w)| json!({"index": i, "text": w.text, "start": w.start, "end": w.end, "spoken": spoken.get(i).cloned().flatten()}))
+        .collect();
+    Ok(json!({"words": list, "timed": true, "anchor": c.anchor.map(|(i, lost)| json!({"word": i, "lost": lost}))}))
+}
+
+/// `narration.caption.export`: the captions as SubRip or WebVTT (with word timestamps), at their exact times.
+fn caption_export(app: &SplinxApp, p: &Value) -> Result<Value, String> {
+    let asm = &app.narration.asm;
+    let format = match p.get("format").and_then(Value::as_str) {
+        Some(f @ ("srt" | "vtt")) => f.to_string(),
+        None => p.get("path").and_then(Value::as_str).filter(|x| x.to_lowercase().ends_with(".srt")).map_or("vtt", |_| "srt").to_string(),
+        Some(f) => return Err(format!("format: srt or vtt, not {f:?}")),
+    };
+    let words = p.get("words").and_then(Value::as_bool).unwrap_or(false);
+    let cues: Vec<splinx_doc::captions::Cue> = asm.cues.iter().map(|c| c.cue.clone()).collect();
+    let text = splinx_doc::captions::subtitles(&cues, &format, words);
+    match p.get("path").and_then(Value::as_str).filter(|x| !x.is_empty()) {
+        Some(path) => {
+            std::fs::write(path, &text).map_err(|e| format!("couldn't write {path}: {e}"))?;
+            Ok(json!({"path": path, "format": format, "cues": cues.len()}))
+        }
+        None => Ok(json!({"text": text, "format": format, "cues": cues.len()})),
+    }
+}
+
+pub(crate) fn source_json(s: Source) -> Value {
     match s {
         Source::Line(id) => json!({"line": id}),
         Source::Script(i) => json!({"script": i + 1}),
@@ -470,6 +648,8 @@ pub fn status(app: &SplinxApp) -> Value {
             "pinned": c.pin.map(|(k, i)| json!({"kind": if k == splinx_doc::narration::PinKind::Segment { "segment" } else { "scene" }, "index": i + 1})),
             "overflow": c.overflow,
             "lost": c.lost,
+            "anchor": c.anchor.map(|(i, lost)| json!({"word": i, "text": c.text.as_deref().and_then(|t| t.split_whitespace().nth(i)), "lost": lost})),
+            "timed": c.timed_words().is_some(),
             "fromScript": matches!(c.source, Source::Script(_)),
         })
     };
@@ -479,7 +659,15 @@ pub fn status(app: &SplinxApp) -> Value {
         "animation": asm.anim_length,
         "held": asm.map.total(),
         "clips": asm.clips.iter().map(clip).collect::<Vec<_>>(),
-        "captions": asm.cues.iter().map(|(q, s)| json!({"start": q.start, "end": q.end, "text": q.text, "source": source_json(*s)})).collect::<Vec<_>>(),
+        "captions": asm.cues.iter().map(|q| {
+            let cps = q.cue.cps();
+            json!({
+                "start": q.cue.start, "end": q.cue.end, "text": q.cue.text, "source": source_json(q.source), "cue": q.index,
+                "edited": q.edited, "cps": (cps * 10.0).round() / 10.0, "tooFast": cps > asm.narration.captions.style.max_cps,
+            })
+        }).collect::<Vec<_>>(),
+        "captionStyle": serde_json::to_value(&asm.narration.captions.style).unwrap_or(Value::Null),
+        "music": serde_json::to_value(asm.narration.music).unwrap_or(Value::Null),
         "segments": asm.segments_out.iter().map(|s| json!({"label": s.label, "start": s.start, "end": s.end, "held": s.held})).collect::<Vec<_>>(),
         "playhead": playhead(app),
         "playing": app.narration.audio.driving,
@@ -494,12 +682,17 @@ pub fn status(app: &SplinxApp) -> Value {
 }
 
 /// The panel's narration for an export: its lines' sounds at their places (`sound`: for a format with sound), the
-/// holds and the tracks' levels (none: no panel narration). Lines not made yet are an error: the export would leave
-/// them out.
-pub fn export_spec(app: &SplinxApp, sound: bool) -> Result<Option<Value>, String> {
+/// holds, the tracks' levels, the music bed's loop and fade, and the captions (`captions`: `track`, `burn` or
+/// `none`) as the timeline shows them (cues with their word timing, hand edits included, and the style). None: no
+/// panel narration and nothing that changes the script's own. Lines not made yet are an error: the export would
+/// leave them out.
+pub fn export_spec(app: &SplinxApp, sound: bool, captions: &str) -> Result<Option<Value>, String> {
     let asm = &app.narration.asm;
     let lines: Vec<&assemble::Clip> = asm.clips.iter().filter(|c| matches!(c.source, Source::Line(_))).collect();
-    if lines.is_empty() && asm.narration.holds.is_empty() && asm.narration.tracks.is_default() {
+    let n = &asm.narration;
+    // the captions as the timeline flows them (also the script's voiceovers'), so the video's match what was seen
+    let plain = asm.cues.is_empty() && n.captions.is_default() && n.music == splinx_doc::narration::Music::default() && captions == "track";
+    if lines.is_empty() && n.holds.is_empty() && n.tracks.is_default() && plain {
         return Ok(None);
     }
     let lines: Vec<&assemble::Clip> = if sound { lines } else { Vec::new() };
@@ -511,10 +704,20 @@ pub fn export_spec(app: &SplinxApp, sound: bool) -> Result<Option<Value>, String
         .iter()
         .filter_map(|c| Some(json!({"path": c.path.as_ref()?, "start": c.start, "text": c.text, "volume": c.volume, "tempo": c.tempo})))
         .collect();
+    let cues: Vec<Value> = asm
+        .cues
+        .iter()
+        .map(|q| {
+            let words: Vec<Value> = q.cue.words.iter().map(|w| json!({"text": w.text, "start": w.start, "end": w.end})).collect();
+            json!({"start": q.cue.start, "end": q.cue.end, "text": q.cue.text, "words": words})
+        })
+        .collect();
     Ok(Some(json!({
         "clips": clips,
-        "holds": asm.narration.holds.iter().map(|h| json!({"segment": h.segment, "occurrence": h.occurrence, "seconds": h.seconds})).collect::<Vec<_>>(),
-        "tracks": serde_json::to_value(asm.narration.tracks).unwrap_or(Value::Null),
+        "holds": n.holds.iter().map(|h| json!({"segment": h.segment, "occurrence": h.occurrence, "seconds": h.seconds})).collect::<Vec<_>>(),
+        "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
+        "music": serde_json::to_value(n.music).unwrap_or(Value::Null),
+        "captions": {"cues": cues, "style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null), "mode": captions},
     })))
 }
 
@@ -522,6 +725,23 @@ pub fn export_spec(app: &SplinxApp, sound: bool) -> Result<Option<Value>, String
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         "narration.status" => Ok(status(app)),
+        "narration.words" => words_json(app, p),
+        "narration.lexicon.add" | "narration.lexicon.remove" if p.get("scope").and_then(Value::as_str) == Some("global") => {
+            global_lexicon(app, id, p)
+        }
+        "narration.lexicon.list" => {
+            app.narration.lexicon.ensure();
+            let all = |v: &[splinx_doc::narration::Respelling]| serde_json::to_value(v).unwrap_or(Value::Null);
+            Ok(json!({"lexicon": all(&app.narration.asm.narration.lexicon), "global": all(&app.narration.lexicon.entries)}))
+        }
+        "narration.lexicon.test" => {
+            let Some(text) = p.get("text").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()) else {
+                return Some(Err("text: the word or sentence to hear".into()));
+            };
+            let voice = p.get("voice").and_then(Value::as_str).map(str::to_string);
+            Ok(test_speak(app, text, voice))
+        }
+        "narration.caption.export" => caption_export(app, p),
         "narration.voices" => {
             app.narration.speech.list_system_voices();
             let neural: Vec<Value> = speech::KOKORO_VOICES.iter().map(|v| json!({"id": v, "description": speech::describe(v)})).collect();
@@ -571,6 +791,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             if let Some(s) = p.get("snap").and_then(Value::as_bool) {
                 v.snap = s;
             }
+            if let Some(c) = p.get("captions").and_then(Value::as_bool) {
+                v.captions = c;
+            }
             if let Some(h) = p.get("height").and_then(Value::as_f64).filter(|h| h.is_finite()) {
                 v.height = (h as f32).clamp(tracks::MIN_HEIGHT, tracks::MAX_HEIGHT);
             }
@@ -586,7 +809,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                     v.collapsed[i] = on.as_bool().unwrap_or(false);
                 }
             }
-            Ok(json!({"zoom": v.zoom, "scroll": v.scroll, "snap": v.snap, "height": v.height, "collapsed": v.collapsed}))
+            Ok(json!({"zoom": v.zoom, "scroll": v.scroll, "snap": v.snap, "height": v.height, "collapsed": v.collapsed, "captions": v.captions}))
         }
         "narration.solo" => match p.get("track").and_then(Value::as_str).and_then(Track::parse) {
             Some(t) => {
