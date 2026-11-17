@@ -19,7 +19,7 @@ mod docmenu;
 pub(crate) mod fields;
 pub use docmenu::MAX_SAVED_SELECTIONS;
 pub use typemenu::special_char;
-pub(crate) mod animation;
+pub mod animation;
 pub(crate) mod connectors;
 pub(crate) mod docsetup;
 mod draw2;
