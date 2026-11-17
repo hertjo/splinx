@@ -938,9 +938,11 @@ class Anim:
         try:
             # its narration, sounds and music, for the app to play with the frames and show as tracks
             from . import speech
-            params["sounds"] = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
-                                 "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
-                                for c in self.sounds]
+            sounds = [{**{k: c.get(k) for k in ("path", "start", "end", "volume", "offset", "text", "kind")},
+                       "words": speech.words(c["path"]) if c.get("kind") == "voice" else []}
+                      for c in self.sounds]
+            if sounds:  # a silent animation sends none
+                params["sounds"] = sounds
         except (RuntimeError, ValueError, OSError):
             pass  # no ffprobe to measure them: the timeline plays silent
         if quick:
