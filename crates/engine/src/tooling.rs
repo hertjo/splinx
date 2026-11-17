@@ -150,6 +150,7 @@ impl Session {
     {
         let Some(st) = self.active.and_then(|i| self.docs.get(i)) else { return R::default() };
         let (unit, stroke_unit) = (self.general_unit(), self.stroke_unit());
+        let auto_spell = crate::cmd::spell::AutoCheck { state: &self.spell, words: &self.prefs.custom_words, language: &self.prefs.spelling_language };
         let cx = ToolContext {
             doc: &st.doc,
             selection: &st.selection,
@@ -179,6 +180,7 @@ impl Session {
             screen: view.screen,
             plane_widget: self.prefs.perspective_widget.show.then_some(self.prefs.perspective_widget.position),
             prefs: self.tool_prefs(),
+            spelling: self.prefs.auto_spell_check.then_some(&auto_spell as &dyn splinx_tools::MisspelledWords),
         };
         let tool = &mut self.tool;
         match crate::guard::catch_panic(|| f(tool.as_mut(), &cx)) {

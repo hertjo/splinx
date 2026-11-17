@@ -190,6 +190,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     // Hidden until Splinx has alternate-glyph highlighting (HIDDEN_PREFS).
     p!("highlightAlternateGlyphs", "Type", "Options", "Highlight Alternate Glyphs", bool),
     p!("placeholderText", "Type", "Options", "Fill New Type Objects With Placeholder Text", bool),
+    p!("autoSpellCheck", "Type", "Spelling", "Auto Spell Check", bool),
     // Units
     p!("unitsGeneral", "Units", "", "General", choice(UNITS)),
     p!("unitsStroke", "Units", "", "Stroke", choice(UNITS)),

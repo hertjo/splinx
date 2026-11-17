@@ -51,6 +51,7 @@ INTROS = {
     "shape": "The basic shapes (rectangles, ellipses, polygons, stars, lines, arcs, spirals, grids and lens flares), drawn at exact positions and sizes. In the app, each has a tool in the tool dock.",
     "shapeBuilder": "The Shape Builder merges and splits overlapping shapes by the regions they form: drag across regions to combine them, or remove regions you do not need.",
     "slice": "Slices divide artwork into rectangular pieces exported as separate images, typically for the web.",
+    "spell": "Spell checking of text objects and of the text parts of equations against a Hunspell dictionary (English (USA) is bundled; more are read from `.aff` and `.dic` files): find misspelt and repeated words with suggestions ranked by edit distance, correct one or all, and keep the user's own words in the custom dictionary.",
     "splats": "Gaussian splat captures (3D scenes recorded as many soft, coloured ellipsoids) imported into a document and placed in a figure.",
     "stroke": "Stroke options (width, caps, joins, dashes and arrowheads) and variable-width strokes, with width profiles that can be saved and reused.",
     "swatch": "The Swatches panel: saved colours, gradients and patterns, global and spot colours, colour groups and swatch libraries.",

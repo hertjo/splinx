@@ -1,0 +1,141 @@
+---
+title: "Spelling"
+description: "Check the spelling of labels, captions and the text inside equations, step through each word with suggestions, and keep your own words in a custom dictionary."
+---
+
+A misspelt axis label survives every proofreading pass because nobody reads labels as prose. Splinx checks the words
+of text objects and the text parts of equations (`\text{…}`, `\textrm{…}`, `\mbox{…}` and the like) against a
+dictionary, finds words written twice in a row, and suggests replacements, closest first. English (USA) is built in;
+other languages are Hunspell dictionaries you add.
+
+## Check the spelling of a figure
+
+Check Spelling walks the misspelt and repeated words one at a time and selects the object each one is in, so you can
+see it on the canvas.
+
+<Steps>
+<Step>
+Select the labels to check, or nothing to check the whole document.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Edit</Ui><Ui>Spelling</Ui><Ui>Check Spelling…</Ui></Click> (<Kbd>⌘I</Kbd>). The
+dialog shows the first word it did not find, a few words of the text around it, and its suggestions.
+</Step>
+<Step>
+Pick a suggestion or type the right word in <Click><Ui kind="field">Change to</Ui></Click>, then choose what to do:
+<Click><Ui kind="button">Change</Ui></Click> replaces this one, <Click><Ui kind="button">Change All</Ui></Click>
+replaces the word everywhere being checked (as one undo step), <Click><Ui kind="button">Ignore</Ui></Click> skips
+it, <Click><Ui kind="button">Ignore All</Ui></Click> accepts it until Splinx quits, and
+<Click><Ui kind="button">Add</Ui></Click> puts it in the custom dictionary. Double-clicking a suggestion changes
+the word at once.
+</Step>
+<Step>
+When the dialog reports no misspelt or repeated words, click <Click><Ui kind="button">Close</Ui></Click>.
+</Step>
+</Steps>
+
+For a repeated word ("the the") the dialog offers to remove the second one: **Change** deletes it together with the
+space before it. Words in capitals (`SVG`, `NASA`), words with capitals inside them (`macOS`), words with digits or
+underscores (`3D`, `x_1`), web addresses, e-mail addresses and file paths are left alone; the first two can be
+checked too under <Click><Ui kind="field">Options</Ui></Click>, where the check of repeated words and of equations can
+also be turned off. A change inside an equation edits its LaTeX source, and the equation is typeset again.
+
+<PyExample file="text-spelling" title="Labels checked from a script" alt="Three figure labels, one of them an equation with a text part, with the misspelt words underlined in red; under each, the word and the first suggestions with their edit distances" />
+
+The example checks the labels of a drawing with `spell.check_drawing()` and lists the suggestions of each word with
+its edit distance. `spell.check(text)` checks a string without drawing it, and `spell.change_all(word, to)` fixes
+every occurrence.
+
+## Underline misspelt words while typing
+
+Turn on <Click><Ui kind="menu">Edit</Ui><Ui>Spelling</Ui><Ui>Auto Spell Check</Ui></Click> to have the
+<Ui kind="tool" icon="dt-type">Type Tool</Ui> draw a red wavy line under each misspelt word of the text you are
+editing. The word at the caret is not marked while you are still typing it. The setting is kept with the
+preferences (<Click><Ui kind="menu">Edit</Ui><Ui>Preferences</Ui><Ui kind="tab">Type</Ui><Ui kind="field">Auto Spell Check</Ui></Click>).
+
+## The custom dictionary
+
+Names, gene and protein symbols, and the terms of your field belong in the custom dictionary, which every document
+shares. Words get there with **Add** in Check Spelling, or in
+<Click><Ui kind="menu">Edit</Ui><Ui>Spelling</Ui><Ui>Edit Custom Dictionary…</Ui></Click>: type a word and click
+<Click><Ui kind="button">Add</Ui></Click>, or select one in the list to <Click><Ui kind="button">Change</Ui></Click>
+or <Click><Ui kind="button">Delete</Ui></Click> it. A word entered in lower case also accepts its capitalised form at
+the start of a sentence; one entered with capitals must match exactly. Words of the custom dictionary that are close
+to a misspelt word appear among its suggestions. Resetting the preferences keeps the custom dictionary.
+
+## Other languages
+
+Spell checking reads dictionaries in the Hunspell format: a pair of files, `<code>.aff` (the affix rules) and
+`<code>.dic` (the word list), such as `en_GB.aff` and `en_GB.dic` or `de_DE.aff` and `de_DE.dic`. Dictionaries for
+most languages are published with open licences by the projects that maintain them.
+
+<Steps>
+<Step>
+Put the two files in the `Dictionaries` folder next to Splinx's preferences (on macOS
+`~/Library/Application Support/Splinx/Dictionaries`).
+</Step>
+<Step>
+Open <Click><Ui kind="menu">Edit</Ui><Ui>Spelling</Ui><Ui>Check Spelling…</Ui></Click> and choose the language in
+<Click><Ui kind="field">Language</Ui></Click>. The choice is remembered.
+</Step>
+</Steps>
+
+From a script or an agent, `spell.loadDictionary` reads a dictionary from any folder for the session, and
+`spell.languages` lists the ones available. Files in UTF-8, ISO 8859-1 and ISO 8859-15 are read.
+
+## Background
+
+<Background>
+
+### Which words are checked
+
+The text is split at white space; a piece that looks like a web address, an e-mail address or a path is skipped.
+The rest is cut into runs of letters, where an apostrophe between letters belongs to the word (`don't`, typographic
+apostrophes included) and any other character, hyphens among them, separates words. Runs that contain a digit or an
+underscore are skipped. In an equation only the arguments of the text commands are read, without the names of
+commands inside them and without inline maths between `$` signs. A word is accepted when the dictionary knows it,
+the custom dictionary holds it or it was ignored this session; two equal words (ignoring case) separated only by
+white space are reported as a repetition.
+
+### The dictionary
+
+A Hunspell dictionary does not list every form of a word. The `.dic` file lists stems with flags, such as
+`walk/USDG`, and the `.aff` file says what each flag allows: here the suffixes `-s`, `-ed` and `-ing`, with the
+spelling changes they need (`try` → `tries`). Checking a word means undoing the possible affixes and looking the
+stem up with a flag that allows them, so the 49,000 stems of the English dictionary accept several hundred thousand
+words. The checker is a pure-Rust reading of this format, the same on macOS, Windows, Linux and the web.
+
+### Suggestions and the edit distance
+
+Candidates come from the dictionary's rules first: the replacements listed in the `.aff` file (common confusions
+such as `ie` for `ei`), and every single edit of the word whose result the dictionary accepts. Distant candidates
+are found by comparing letter n-grams with the dictionary's words. Splinx orders all of them by the
+Damerau–Levenshtein distance to the misspelt word, the fewest insertions, deletions, substitutions and swaps of two
+neighbouring letters that turn one word into the other, ignoring case. For words $a = a_1 \dots a_m$ and
+$b = b_1 \dots b_n$, the distance $d(i, j)$ between their first $i$ and $j$ letters is
+
+$$
+d(i, j) = \min \begin{cases}
+d(i-1, j) + 1 & \text{delete } a_i \\
+d(i, j-1) + 1 & \text{insert } b_j \\
+d(i-1, j-1) + [a_i \ne b_j] & \text{keep or substitute} \\
+d(i-2, j-2) + 1 & \text{swap, if } a_i = b_{j-1} \text{ and } a_{i-1} = b_j
+\end{cases}
+$$
+
+with $d(i, 0) = i$ and $d(0, j) = j$; the distance of the words is $d(m, n)$. Filling the table row by row takes
+$O(mn)$ steps, and only the last three rows are kept. Among candidates at the same distance, those that keep the
+first letter of the misspelt word come first, since the first letter is rarely the one mistyped, then those made of
+the same letters (two neighbours swapped, the commonest slip), then those of the same length, since a wrong letter
+is commoner than a lost or doubled one; after that they keep the dictionary's order.
+
+<Figure file="bg-spell-distance" caption="The table of distances between the misspelt recieve (rows) and receive (columns). Each cell is the distance between the first letters of both; the blue cells trace the cheapest way through, all matches but one step: the swap of i and e (orange), which counts once. Plain Levenshtein distance, without swaps, would count two substitutions." />
+
+</Background>
+
+## See also
+
+- [Character and paragraph styles](/docs/guide/text/styles) for Find and Replace and Find Font.
+- [Equations](/docs/guide/text/equations) for the LaTeX source that spell checking reads.
+- Command reference: [spell](/docs/reference/commands/spell) (`spell.check`, `spell.change`, `spell.changeAll`,
+  `spell.dictionary`) and the Python module `splinx.spell`.

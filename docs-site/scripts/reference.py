@@ -44,7 +44,7 @@ GROUPS = [
                             "flattener"]),
     ("Colour and appearance", ["paint", "swatch", "color", "colorTheme", "recolor", "gradient", "pattern", "stroke",
                                "appearance", "effect", "graphicStyle"]),
-    ("Text and equations", ["text", "type", "charStyle", "paraStyle", "equation", "bib"]),
+    ("Text and equations", ["text", "type", "charStyle", "paraStyle", "equation", "bib", "spell"]),
     ("Figures", ["insert", "graph", "diagram"]),
     ("3D and animation", ["threeD", "perspective", "splats", "anim"]),
     ("Narration and sound", ["narration"]),
@@ -61,7 +61,7 @@ AREA_TITLES = {
     "colorTheme": "Colour themes", "recolor": "Recolour", "gradient": "Gradients", "pattern": "Patterns",
     "stroke": "Stroke", "appearance": "Appearance", "effect": "Effects", "graphicStyle": "Graphic styles",
     "text": "Text", "type": "Type", "charStyle": "Character styles", "paraStyle": "Paragraph styles",
-    "equation": "Equations", "bib": "Bibliography", "insert": "Insert", "graph": "Graphs", "diagram": "Diagrams", "threeD": "3D",
+    "equation": "Equations", "bib": "Bibliography", "spell": "Spelling", "insert": "Insert", "graph": "Graphs", "diagram": "Diagrams", "threeD": "3D",
     "perspective": "Perspective", "splats": "Splats", "anim": "Animation", "narration": "Narration",
 }
 
