@@ -9,6 +9,11 @@
 //! A clip may fade in and out over its first and last frames on an equal-power curve, $\sin(\tfrac{\pi}{2} u)$:
 //! two copies of a music bed overlapping by a crossfade, one fading out while the other fades in, keep the bed's
 //! loudness through the seam ($\sin^2 + \cos^2 = 1$), and the bed fades out at the video's end.
+//!
+//! Gains that move over time are [`Envelope`]s, sampled curves read with linear interpolation: a clip's own volume
+//! envelope (points drawn on it), and one per track over the whole timeline (the music's, its ducking under the
+//! voice and the points drawn on its lane, multiplied). The program's `master` gain scales everything (the loudness
+//! target), so what plays is what the export writes.
 
 use std::sync::Arc;
 
@@ -60,12 +65,78 @@ pub struct Clip {
     /// Frames it fades in over from its start, and out over to its end (equal-power).
     pub fade_in: usize,
     pub fade_out: usize,
+    /// Its volume envelope, in frames from its start (none: flat).
+    pub volume: Option<Arc<Envelope>>,
+}
+
+/// A gain curve: `gains[k]` at frame `start + k * step`, straight lines between, held flat before and after.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Envelope {
+    pub start: i64,
+    pub step: u32,
+    pub gains: Vec<f32>,
+}
+
+impl Envelope {
+    /// Its gain at `frame`.
+    #[inline]
+    pub fn at(&self, frame: i64) -> f32 {
+        let n = self.gains.len();
+        if n == 0 {
+            return 1.0;
+        }
+        let x = (frame - self.start) as f64 / f64::from(self.step.max(1));
+        if x <= 0.0 {
+            return self.gains[0];
+        }
+        let k = x as usize;
+        if k + 1 >= n {
+            return self.gains[n - 1];
+        }
+        let t = (x - k as f64) as f32;
+        self.gains[k] + (self.gains[k + 1] - self.gains[k]) * t
+    }
+
+    /// From points `(frame, decibels)` in time order, sampled every `step` frames over `start .. end`, the decibels
+    /// joined by straight lines (a fade drawn as a line in dB sounds even).
+    pub fn from_points(points: &[(i64, f32)], start: i64, end: i64, step: u32) -> Envelope {
+        let step = step.max(1);
+        let n = ((end - start).max(0) as u64 / u64::from(step)) as usize + 2;
+        let db_at = |f: i64| -> f32 {
+            match points {
+                [] => 0.0,
+                [p] => p.1,
+                _ => {
+                    if f <= points[0].0 {
+                        return points[0].1;
+                    }
+                    let i = points.partition_point(|p| p.0 <= f);
+                    if i >= points.len() {
+                        return points[points.len() - 1].1;
+                    }
+                    let (a, b) = (points[i - 1], points[i]);
+                    let t = (f - a.0) as f32 / (b.0 - a.0).max(1) as f32;
+                    a.1 + (b.1 - a.1) * t
+                }
+            }
+        };
+        Envelope { start, step, gains: (0..n).map(|k| crate::amplitude(db_at(start + (k as i64) * i64::from(step)))).collect() }
+    }
+
+    /// This envelope times `other` (both sampled on this one's grid).
+    pub fn times(&self, other: &Envelope) -> Envelope {
+        Envelope {
+            start: self.start,
+            step: self.step,
+            gains: self.gains.iter().enumerate().map(|(k, g)| g * other.at(self.start + k as i64 * i64::from(self.step))).collect(),
+        }
+    }
 }
 
 impl Clip {
     /// A clip without fades.
     pub fn new(track: Track, audio: Arc<Audio>, start: i64, offset: usize, len: usize, gain: f32) -> Clip {
-        Clip { track, audio, start, offset, len, gain, fade_in: 0, fade_out: 0 }
+        Clip { track, audio, start, offset, len, gain, fade_in: 0, fade_out: 0, volume: None }
     }
 
     /// Its fade envelope at its frame `j` (0 … len).
@@ -94,6 +165,10 @@ pub struct Program {
     pub clips: Vec<Clip>,
     /// The timeline's length in frames (playback stops or loops there).
     pub end: u64,
+    /// Each track's gain over the timeline (narration, sound, music; none: flat).
+    pub tracks: [Option<Arc<Envelope>>; 3],
+    /// The gain of everything (the loudness target's).
+    pub master: f32,
 }
 
 /// Each track's gain: its level, or 0 when it is muted or another track is soloed.
@@ -128,7 +203,26 @@ impl Program {
     pub fn new(rate: u32, mut clips: Vec<Clip>, end: u64) -> Program {
         clips.retain(|c| c.len > 0 && c.gain.is_finite());
         clips.sort_by_key(|c| c.start);
-        Program { rate, clips, end }
+        Program { rate, clips, end, tracks: [None, None, None], master: 1.0 }
+    }
+
+    /// An empty program at `rate`.
+    pub fn empty(rate: u32) -> Program {
+        Program::new(rate, Vec::new(), 0)
+    }
+
+    /// Render frames `from .. from + n` of each track on its own (stereo interleaved, unit track gains, the master
+    /// applied): the stems, which add up to the mix.
+    pub fn stems(&self, from: i64, n: usize) -> [Vec<f32>; 3] {
+        let mut out = [vec![0.0; 2 * n], vec![0.0; 2 * n], vec![0.0; 2 * n]];
+        for (t, o) in out.iter_mut().enumerate() {
+            let mut g = [0.0f32; 3];
+            g[t] = 1.0;
+            for (k, chunk) in o.chunks_mut(2 * 4096).enumerate() {
+                self.render(from + (k * 4096) as i64, chunk, g, g);
+            }
+        }
+        out
     }
 
     /// Seconds to frames at this program's rate.
@@ -162,14 +256,21 @@ impl Program {
             let lo = c.start.max(at);
             let hi = end.min(block_end);
             let fades = c.fade_in > 0 || c.fade_out > 0;
+            let track_env = self.tracks[t].as_deref();
             for frame in lo..hi {
                 let i = (frame - at) as usize;
                 let k = (frame - c.start) as usize;
                 let j = c.offset + k;
                 let (l, r) = c.audio.frame(j);
-                let mut g = g0 + (g1 - g0) * (i as f32 * step);
+                let mut g = (g0 + (g1 - g0) * (i as f32 * step)) * self.master;
                 if fades {
                     g *= c.envelope(k);
+                }
+                if let Some(v) = &c.volume {
+                    g *= v.at(k as i64);
+                }
+                if let Some(e) = track_env {
+                    g *= e.at(frame);
                 }
                 if let Some(o) = out.get_mut(2 * i..2 * i + 2) {
                     o[0] += l * g;
@@ -266,6 +367,29 @@ mod tests {
             let (ea, eb) = (a.envelope(f), b.envelope(f - 300));
             assert!((ea * ea + eb * eb - 1.0).abs() < 0.02, "frame {f}: {ea} {eb}");
             assert!(out[2 * f] > 0.45 && out[2 * f] < 0.75, "frame {f}: {}", out[2 * f]);
+        }
+    }
+
+    #[test]
+    fn envelopes_shape_the_gain_and_stems_add_up_to_the_mix() {
+        // a −12 dB dip drawn from frame 100 to 200 and back by 300
+        let e = Envelope::from_points(&[(100, 0.0), (200, -12.0), (300, 0.0)], 0, 400, 10);
+        assert!((e.at(0) - 1.0).abs() < 1e-6 && (e.at(200) - crate::amplitude(-12.0)).abs() < 1e-4);
+        assert!((e.at(150) - crate::amplitude(-6.0)).abs() < 1e-3, "{}", e.at(150));
+        assert_eq!(e.at(10_000), 1.0);
+        let flat = Arc::new(Audio::mono(48_000, vec![0.5; 400]));
+        let mut c = Clip::new(Track::Music, flat.clone(), 0, 0, 400, 1.0);
+        c.volume = Some(Arc::new(e.clone()));
+        let mut p = Program::new(48_000, vec![c, Clip::new(Track::Narration, flat, 0, 0, 400, 1.0)], 400);
+        p.tracks[2] = Some(Arc::new(Envelope::from_points(&[(0, -6.0)], 0, 400, 10)));
+        p.master = 0.5;
+        let out = mix(&p, 0, 400, [1.0; 3]);
+        let music = 0.5 * crate::amplitude(-6.0) * crate::amplitude(-12.0) * 0.5;
+        assert!((out[400] - (music + 0.25)).abs() < 1e-3, "{}", out[400]);
+        let stems = p.stems(0, 400);
+        for i in 0..800 {
+            let sum = stems[0][i] + stems[1][i] + stems[2][i];
+            assert!((sum - out[i]).abs() < 1e-6);
         }
     }
 }

@@ -1,9 +1,13 @@
 //! Splinx audio: the sound of an explainer's timeline, heard in the app as it plays.
 //!
 //! - [`align`]: forced alignment, when each word of a known text is spoken in a recording;
+//! - [`clean`]: a recorded take cleaned up (high-pass, plosives, clicks, spectral-gating noise reduction, trim);
+//! - [`duck`]: the music ducked under the voice (side-chain from the narration, look-ahead, attack, release);
 //! - [`decode`]: WAV and AIFF read in pure Rust (8/16/24/32-bit integer and 32/64-bit float, AIFF-C included), other
 //!   formats (MP3, M4A, FLAC…) through `ffmpeg` when it is installed;
 //! - [`resample`]: a cubic resampler, so every clip plays at the output's rate;
+//! - [`loudness`]: loudness to ITU-R BS.1770 / EBU R128 (K-weighting, gating, momentary, short-term, integrated)
+//!   and true peak;
 //! - [`peaks`]: each sound's waveform summarised once as a pyramid of min/max/RMS buckets, so a waveform draws in
 //!   time proportional to the pixels shown at any zoom;
 //! - [`mix`]: the clips of the narration, sound and music tracks mixed sample-accurately at their places, with each
@@ -18,7 +22,10 @@
 //! caller advances, so playback, loops and the clock behave the same with or without speakers.
 
 pub mod align;
+pub mod clean;
 pub mod decode;
+pub mod duck;
+pub mod loudness;
 pub mod mix;
 pub mod peaks;
 pub mod resample;
