@@ -99,27 +99,52 @@ fn touch(s: &mut Session, p: &Value) -> Result<Value> {
     let lay = splinx_text::layout(FontDb::global(), &t);
     let prev = prev_on_line(&t, &lay, i);
     let moved_across = prev.is_some() && local.x.abs() > 1e-12;
+    // Work on a copy: manual kerning replaces the font's pair kerning, so measure where the
+    // characters land and take the difference back.
+    let mut t2 = t.clone();
+    let x_of = |t: &TextObject, at: usize| {
+        let lay = splinx_text::layout(FontDb::global(), t);
+        lay.glyphs.iter().find(|g| g.byte == at && g.marker.is_none()).map(|g| g.origin.x)
+    };
+    let next = plain.get(i + len..).and_then(|r| r.chars().next()).filter(|c| *c != '\n' && *c != '\u{2029}').map(|_| i + len);
+    let kern = |t: &mut TextObject, at: usize, pts: f64| {
+        let l = plain.get(at..).and_then(|r| r.chars().next()).map_or(1, char::len_utf8);
+        edit::style_range(&mut t.runs, at, at + l, |st| st.kerning = Some(st.kerning.unwrap_or(0.0) + pts / st.size.max(0.1) * 1000.0));
+    };
+    if let Some(pi) = prev.filter(|_| moved_across) {
+        let (x0, n0) = (x_of(&t2, i), next.and_then(|n| x_of(&t2, n)));
+        kern(&mut t2, pi, local.x);
+        kern(&mut t2, i, -local.x);
+        // The character itself lands `local.x` further, the next one where it was.
+        if let (Some(a), Some(b)) = (x0, x_of(&t2, i)) {
+            let err = b - a - local.x;
+            if err.abs() > 1e-9 {
+                kern(&mut t2, pi, -err);
+                kern(&mut t2, i, err);
+            }
+        }
+        if let (Some(a), Some(n)) = (n0, next)
+            && let Some(b) = x_of(&t2, n)
+            && (b - a).abs() > 1e-9
+        {
+            kern(&mut t2, i, a - b);
+        }
+    }
+    edit::style_range(&mut t2.runs, i, i + len, |st| {
+        // y grows down on the page; a baseline shift up is positive.
+        st.baseline_shift = (st.baseline_shift - local.y).clamp(-1296.0, 1296.0);
+        st.h_scale = (st.h_scale * sx).clamp(1.0, 10000.0);
+        st.v_scale = (st.v_scale * sy).clamp(1.0, 10000.0);
+        st.rotation = (st.rotation + rot).rem_euclid(360.0);
+        if st.rotation > 180.0 {
+            st.rotation -= 360.0;
+        }
+    });
+    let runs = t2.runs;
     let out = s.edit("Touch Type", |d, _| {
         let NodeKind::Text(t) = &mut d.node_mut(id).ok_or(EngineError::NoNode(id))?.kind else { return Err(bad(C, "not text")) };
-        if let Some(pi) = prev.filter(|_| moved_across) {
-            let plen = plain.get(pi..).and_then(|r| r.chars().next()).map_or(1, char::len_utf8);
-            edit::style_range(&mut t.runs, pi, pi + plen, |st| {
-                st.kerning = Some(st.kerning.unwrap_or(0.0) + local.x / st.size.max(0.1) * 1000.0);
-            });
-        }
-        edit::style_range(&mut t.runs, i, i + len, |st| {
-            if moved_across {
-                st.kerning = Some(st.kerning.unwrap_or(0.0) - local.x / st.size.max(0.1) * 1000.0);
-            }
-            // y grows down on the page; a baseline shift up is positive.
-            st.baseline_shift = (st.baseline_shift - local.y).clamp(-1296.0, 1296.0);
-            st.h_scale = (st.h_scale * sx).clamp(1.0, 10000.0);
-            st.v_scale = (st.v_scale * sy).clamp(1.0, 10000.0);
-            st.rotation = (st.rotation + rot).rem_euclid(360.0);
-            if st.rotation > 180.0 {
-                st.rotation -= 360.0;
-            }
-        });
+        t.runs = runs;
+        edit::normalize(&mut t.runs);
         refresh_bounds(t);
         let st = style_at(t, i).unwrap_or_default();
         Ok(json!({"id": id.0, "index": i, "kerning": st.kerning, "baselineShift": st.baseline_shift, "hScale": st.h_scale,
