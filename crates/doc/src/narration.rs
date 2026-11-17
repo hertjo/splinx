@@ -31,6 +31,8 @@ pub struct Narration {
     /// The narrator's rate, in words a minute (none: the voice's own).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rate: Option<f64>,
+    /// (Older documents' `file` recordings come back as takes.)
+    #[serde(deserialize_with = "lines_with_takes")]
     pub lines: Vec<Line>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub holds: Vec<Hold>,
@@ -75,8 +77,8 @@ pub struct Line {
     pub pin: Option<Pin>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<At>,
-    /// A recording of the line (a sound file), played instead of a voice reading it.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// A recording of the line from before takes (read from older documents, then kept as a take; never written).
+    #[serde(skip_serializing)]
     pub file: Option<String>,
     /// Recorded takes; `take` is the one heard (none: the voice, or `file`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -92,11 +94,38 @@ pub struct Line {
     pub fade_out: f64,
 }
 
+/// The id a migrated recording's take gets: past any id the document's counter hands out.
+pub const MIGRATED_TAKE: u64 = 1 << 40;
+
+/// Lines as read, an older document's `file` recording turned into the line's take (as recorded: no clean-up).
+fn lines_with_takes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Line>, D::Error> {
+    let mut lines = Vec::<Line>::deserialize(d)?;
+    for l in &mut lines {
+        l.migrate_file();
+    }
+    Ok(lines)
+}
+
 fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
 impl Line {
+    /// A `file` recording becomes the line's heard take (as recorded, no clean-up), `file` cleared.
+    pub fn migrate_file(&mut self) {
+        let Some(f) = self.file.take() else { return };
+        let id = MIGRATED_TAKE + self.id;
+        let name = std::path::Path::new(&f).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Recording".into());
+        match self.takes.iter_mut().find(|t| t.id == id) {
+            Some(t) => {
+                t.file = f;
+                t.name = name;
+            }
+            None => self.takes.push(crate::mix::Take { id, name, file: f, clean: crate::mix::Clean::off() }),
+        }
+        self.take = Some(id);
+    }
+
     /// The take heard, if any.
     pub fn active_take(&self) -> Option<&crate::mix::Take> {
         self.take.and_then(|id| self.takes.iter().find(|t| t.id == id))
@@ -809,5 +838,21 @@ mod tests {
         let partial: Narration = serde_json::from_value(serde_json::json!({"lines": [{"text": "x"}]})).unwrap();
         assert_eq!(partial.lines[0].tempo, 1.0);
         assert_eq!(partial.lines[0].pause, DEFAULT_PAUSE);
+    }
+
+    #[test]
+    fn an_older_documents_recording_comes_back_as_a_take() {
+        let old = r#"{"lines": [{"id": 3, "text": "Hi.", "file": "takes/hi.wav"}], "nextId": 4}"#;
+        let n: Narration = serde_json::from_str(old).unwrap_or_default();
+        let l = &n.lines[0];
+        assert!(l.file.is_none());
+        assert_eq!(l.sound_file(), Some("takes/hi.wav"));
+        assert_eq!((l.takes.len(), l.take), (1, Some(MIGRATED_TAKE + 3)));
+        assert_eq!(l.takes[0].clean, crate::mix::Clean::off(), "as recorded");
+        // written back without `file`, and read again unchanged
+        let s = serde_json::to_string(&n).unwrap_or_default();
+        assert!(!s.contains("\"file\":\"takes/hi.wav\",\"takes\"") && !s.contains("\"file\":null"));
+        let again: Narration = serde_json::from_str(&s).unwrap_or_default();
+        assert_eq!(again, n);
     }
 }

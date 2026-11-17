@@ -42,6 +42,11 @@ impl Default for Clean {
 }
 
 impl Clean {
+    /// Every step off: the take as recorded.
+    pub fn off() -> Clean {
+        Clean { highpass: false, plosives: false, declick: false, denoise: false, trim: false, ..Clean::default() }
+    }
+
     /// A short tag of the settings (part of the cleaned sound's cache key).
     pub fn tag(&self) -> String {
         format!(

@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Narration Line",
             [],
             None,
-            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg) played instead of a voice, pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
+            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
             has_doc,
             add
         ),
@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Narration Line",
             [],
             None,
-            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path | null (a voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
+            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as its heard take | null (the voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
             has_doc,
             edit
         ),
@@ -317,7 +317,6 @@ fn line_json(n: &Narration, l: &Line, index: usize) -> Value {
             "word": p.word.as_ref().map(|w| json!({"index": w.index, "text": w.text, "lost": w.lost}))})),
         "at": l.at.map(|a| json!({"t": a.t, "extra": a.extra})),
         "signature": n.signature(l),
-        "file": l.file,
         "takes": l.takes.iter().map(|t| json!({"id": t.id, "name": t.name, "file": t.file, "active": l.take == Some(t.id), "clean": serde_json::to_value(t.clean).unwrap_or(Value::Null)})).collect::<Vec<_>>(),
         "take": l.take,
         "volume": l.volume.iter().map(|p| json!([p.t, p.db])).collect::<Vec<_>>(),
@@ -367,7 +366,9 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
             (None, None) => n.lines.len(),
         };
         let id = n.alloc();
-        n.lines.insert(at, Line { id, text, voice, rate, pause, pin, file, ..Default::default() });
+        let mut line = Line { id, text, voice, rate, pause, pin, file, ..Default::default() };
+        line.migrate_file();
+        n.lines.insert(at, line);
         Ok(json!({"id": id, "index": at + 1}))
     })
 }
@@ -407,7 +408,13 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
             l.tempo = t;
         }
         if let Some(f) = file {
-            l.file = f;
+            match f {
+                Some(f) => {
+                    l.file = Some(f);
+                    l.migrate_file();
+                }
+                None => l.take = None,
+            }
         }
         let stale = n.line(id).map(|l| n.signature(l)) != Some(before);
         Ok(json!({"id": id, "stale": stale}))
