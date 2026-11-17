@@ -22,6 +22,7 @@ pub mod links;
 pub mod live;
 pub mod marks;
 pub mod metadata;
+pub mod mix;
 pub mod narration;
 pub mod node;
 pub mod orient;

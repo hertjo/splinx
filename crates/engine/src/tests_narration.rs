@@ -257,3 +257,59 @@ fn captions_are_edited_split_merged_and_reflowed() {
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(s.doc().unwrap().doc.narration.as_ref().unwrap().captions.edited.len(), 1, "undo brings the edits back");
 }
+
+#[test]
+fn takes_are_kept_switched_cleaned_and_removed() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "My own voice."})).unwrap()["id"].as_u64().unwrap();
+    let a = s.execute("narration.take.add", &json!({"id": id, "file": "takes/one.wav"})).unwrap()["take"].as_u64().unwrap();
+    let b = s.execute("narration.take.add", &json!({"id": id, "file": "takes/two.wav", "name": "Calmer"})).unwrap()["take"].as_u64().unwrap();
+    let l = &s.execute("narration.list", &json!({})).unwrap()["lines"][0];
+    assert_eq!(l["take"], b, "the newest take is heard");
+    assert_eq!((l["takes"][0]["name"].as_str(), l["takes"][1]["name"].as_str()), (Some("Take 1"), Some("Calmer")));
+    assert!(l["signature"].as_str().unwrap().contains("two.wav"));
+    // A/B: the first again, then the voice
+    s.execute("narration.take.activate", &json!({"id": id, "take": a})).unwrap();
+    assert_eq!(s.execute("narration.list", &json!({})).unwrap()["lines"][0]["take"], a);
+    s.execute("narration.take.activate", &json!({"id": id, "take": null})).unwrap();
+    assert!(s.execute("narration.list", &json!({})).unwrap()["lines"][0]["signature"].as_str().unwrap().contains("My own voice."));
+    assert!(s.execute("narration.take.activate", &json!({"id": id, "take": 999})).is_err());
+    // clean-up settings on the active take (none active: say so), kept non-destructively
+    assert!(s.execute("narration.clean", &json!({"id": id, "denoise": true})).is_err());
+    s.execute("narration.take.activate", &json!({"id": id, "take": b})).unwrap();
+    let c = s.execute("narration.clean", &json!({"id": id, "denoise": true, "strength": 0.7, "margin": 0.2})).unwrap();
+    assert_eq!((c["clean"]["denoise"].as_bool(), c["clean"]["strength"].as_f64(), c["clean"]["highpass"].as_bool()), (Some(true), Some(0.7), Some(true)));
+    assert!(s.execute("narration.clean", &json!({"id": id, "strength": 3})).is_err());
+    s.execute("narration.take.rename", &json!({"id": id, "take": b, "name": "Best"})).unwrap();
+    // removing the heard take goes back to the voice; undo brings it back
+    s.execute("narration.take.remove", &json!({"id": id, "take": b})).unwrap();
+    let l = &s.execute("narration.list", &json!({})).unwrap()["lines"][0];
+    assert!(l["take"].is_null() && l["takes"].as_array().unwrap().len() == 1);
+    s.execute("edit.undo", &json!({})).unwrap();
+    let l = &s.execute("narration.list", &json!({})).unwrap()["lines"][0];
+    assert_eq!((l["take"].as_u64(), l["takes"][1]["name"].as_str()), (Some(b), Some("Best")));
+}
+
+#[test]
+fn the_mix_envelopes_and_effects_are_kept() {
+    let mut s = session();
+    let id = s.execute("narration.add", &json!({"text": "One."})).unwrap()["id"].as_u64().unwrap();
+    let m = s.execute("narration.mix", &json!({"target": -23, "duck": {"depth": 10, "lookahead": 0.2}})).unwrap();
+    assert_eq!((m["mix"]["target"].as_f64(), m["mix"]["duck"]["depth"].as_f64(), m["mix"]["ceiling"].as_f64()), (Some(-23.0), Some(10.0), Some(-1.0)));
+    assert!(s.execute("narration.mix", &json!({"target": 3})).is_err());
+    // the music lane's points, sorted and clamped; a clip's envelope and fades
+    let e = s.execute("narration.envelope", &json!({"target": "music", "points": [[5, -6], [1, 0], [3, -100]]})).unwrap();
+    assert_eq!(e["points"], json!([[1.0, 0.0], [3.0, -60.0], [5.0, -6.0]]));
+    let e = s.execute("narration.envelope", &json!({"target": {"line": id}, "points": [[0, -3]], "fadeIn": 0.2})).unwrap();
+    assert_eq!(e["fadeIn"], 0.2);
+    // effects
+    let fx = s.execute("narration.effect.add", &json!({"sound": "builtin:whoosh", "start": 2.5, "db": -6})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.execute("narration.effect.add", &json!({"sound": "builtin:kazoo", "start": 1})).is_err());
+    s.execute("narration.effect.edit", &json!({"id": fx, "start": 3.0})).unwrap();
+    s.execute("narration.envelope", &json!({"target": {"effect": fx}, "fadeOut": 0.5})).unwrap();
+    let n = s.execute("narration.list", &json!({})).unwrap();
+    assert_eq!((n["effects"][0]["label"].as_str(), n["effects"][0]["start"].as_f64(), n["effects"][0]["fadeOut"].as_f64()), (Some("Whoosh"), Some(3.0), Some(0.5)));
+    assert_eq!(n["lines"][0]["volume"], json!([[0.0, -3.0]]));
+    s.execute("narration.effect.remove", &json!({"id": fx})).unwrap();
+    assert!(s.execute("narration.list", &json!({})).unwrap()["effects"].as_array().unwrap().is_empty());
+}

@@ -23,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Narration Script",
             [],
             None,
-            "{} the narration script → {voice, rate, lines: [{id, index (1-based), text, voice, rate, pause, tempo, pin: {kind: segment|scene, label, occurrence, offset} | null, at: {t, extra} | null, signature}], holds: [{segment, occurrence, seconds}], tracks: {narration|sound|music: {db, mute}}}. The app's narration.status adds each line's sound (made, stale or being made), its place on the timeline and its overflow",
+            "{} the narration script → {voice, rate, lines: [{id, index (1-based), text, voice, rate, pause, tempo, pin: {kind: segment|scene, label, occurrence, offset} | null, at: {t, extra} | null, signature, takes: [{id, name, file, active, clean}], take (the one heard; null: the voice), volume: [[t, dB]], fadeIn, fadeOut}], holds: [{segment, occurrence, seconds}], tracks: {narration|sound|music: {db, mute}}, mix: {normalize, speech, target, ceiling, duck, music}, effects: [{id, sound, label, start, db, volume, fadeIn, fadeOut}]}. The app's narration.status adds each line's sound (made, stale or being made), its place on the timeline and its overflow",
             has_doc,
             list
         ),
@@ -211,12 +211,12 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
-fn narration_of(d: &Document) -> Narration {
+pub(super) fn narration_of(d: &Document) -> Narration {
     d.narration.as_deref().cloned().unwrap_or_default()
 }
 
 /// Edit the narration of the active document (one undo step); an empty one goes.
-fn edit_narration<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Narration) -> Result<T>) -> Result<T> {
+pub(super) fn edit_narration<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Narration) -> Result<T>) -> Result<T> {
     s.edit(label, |d, _| {
         let mut n = narration_of(d);
         let r = f(&mut n)?;
@@ -283,7 +283,7 @@ fn file_param(c: &str, p: &Value) -> Result<Option<Option<String>>> {
     }
 }
 
-fn line_id(c: &str, p: &Value) -> Result<u64> {
+pub(super) fn line_id(c: &str, p: &Value) -> Result<u64> {
     p.get("id").and_then(Value::as_u64).ok_or_else(|| bad(c, "id: a line's id (narration.list)"))
 }
 
@@ -318,6 +318,11 @@ fn line_json(n: &Narration, l: &Line, index: usize) -> Value {
         "at": l.at.map(|a| json!({"t": a.t, "extra": a.extra})),
         "signature": n.signature(l),
         "file": l.file,
+        "takes": l.takes.iter().map(|t| json!({"id": t.id, "name": t.name, "file": t.file, "active": l.take == Some(t.id), "clean": serde_json::to_value(t.clean).unwrap_or(Value::Null)})).collect::<Vec<_>>(),
+        "take": l.take,
+        "volume": l.volume.iter().map(|p| json!([p.t, p.db])).collect::<Vec<_>>(),
+        "fadeIn": l.fade_in,
+        "fadeOut": l.fade_out,
     })
 }
 
@@ -333,6 +338,8 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
         "lines": n.lines.iter().enumerate().map(|(i, l)| line_json(&n, l, i)).collect::<Vec<_>>(),
         "holds": holds_json(&n),
         "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
+        "mix": serde_json::to_value(&n.mix).unwrap_or(Value::Null),
+        "effects": serde_json::to_value(&n.effects).unwrap_or(Value::Null),
     }))
 }
 
