@@ -100,7 +100,9 @@ pub fn gap_closers(paths: &[PathData], size: f64) -> Vec<GapCloser> {
             continue;
         }
         // The same gap seen from its other end (two ends facing each other): close it once.
-        if out.iter().any(|c| (c.from - q).hypot() <= size && (c.to - e).hypot() <= size) {
+        // (Both ends of this closer lie on, or close to, one already made.)
+        let near = |c: &GapCloser, p: Point| (project(p, c.from, c.to).0 - p).hypot() <= 0.5 * size;
+        if out.iter().any(|c| near(c, e) && near(c, q)) {
             continue;
         }
         let dir = (q - e) / d;
@@ -140,6 +142,13 @@ mod tests {
         assert_eq!(c.len(), 1, "{c:?}");
         assert!(gap_closers(&[], 6.0).is_empty());
         assert!(gap_closers(&[open(&[(0.0, 0.0), (1.0, 0.0)])], f64::NAN).is_empty());
+    }
+
+    #[test]
+    fn neighbouring_corners_each_get_their_closer() {
+        // A box of four lines, each stopping 4 short of the next: four gaps, four closers.
+        let lines = [open(&[(0.0, 0.0), (96.0, 0.0)]), open(&[(100.0, 4.0), (100.0, 96.0)]), open(&[(96.0, 100.0), (4.0, 100.0)]), open(&[(0.0, 96.0), (0.0, 4.0)])];
+        assert_eq!(gap_closers(&lines, 6.0).len(), 4);
     }
 
     #[test]
