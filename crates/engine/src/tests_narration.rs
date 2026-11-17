@@ -323,6 +323,57 @@ fn the_mix_envelopes_and_effects_are_kept() {
     assert!(s.execute("narration.list", &json!({})).unwrap()["effects"].as_array().unwrap().is_empty());
 }
 
+/// A recording given with narration.add (or narration.edit) becomes a take like one narration.take.add adds: an id
+/// from the script's own counter and the same default clean-up.
+#[test]
+fn a_recording_given_with_the_line_is_an_ordinary_take() {
+    let mut s = session();
+    let r = s.execute("narration.add", &json!({"text": "Recorded.", "file": "takes/mine.wav"})).unwrap();
+    let id = r["id"].as_u64().unwrap();
+    let first = r["take"].as_u64().unwrap();
+    assert!(first < 1000, "a small id, as narration.take.add gives: {first}");
+    let other = s.execute("narration.take.add", &json!({"id": id, "file": "takes/two.wav"})).unwrap()["take"].as_u64().unwrap();
+    assert!(other > first && other < 1000);
+    let n = s.execute("narration.list", &json!({})).unwrap();
+    let takes = n["lines"][0]["takes"].as_array().unwrap();
+    assert_eq!(takes[0]["clean"], takes[1]["clean"], "the same clean-up by default");
+    assert_eq!((takes[0]["clean"]["highpass"].as_bool(), takes[0]["clean"]["trim"].as_bool()), (Some(true), Some(true)));
+    assert_eq!(n["lines"][0]["take"].as_u64(), Some(other), "the newest take is heard");
+    // narration.edit with a file adds one more, its clean-up as asked
+    s.execute("narration.edit", &json!({"id": id, "file": "takes/three.wav", "clean": {"trim": false}})).unwrap();
+    let n = s.execute("narration.list", &json!({})).unwrap();
+    let takes = n["lines"][0]["takes"].as_array().unwrap();
+    assert_eq!(takes.len(), 3);
+    assert_eq!((takes[2]["clean"]["trim"].as_bool(), takes[2]["name"].as_str()), (Some(false), Some("Take 3")));
+    assert_eq!(n["lines"][0]["take"], takes[2]["id"]);
+    assert!(s.execute("narration.add", &json!({"text": "x", "file": "a.wav", "clean": 3})).is_err());
+}
+
+/// With nothing held, the layout's `held` is 0, not −0.
+#[test]
+fn nothing_held_is_zero() {
+    let mut s = session();
+    s.execute("narration.add", &json!({"text": "One."})).unwrap();
+    let l = s.execute("narration.layout", &timeline()).unwrap();
+    assert_eq!(serde_json::to_string(&l["held"]).unwrap(), "0.0");
+}
+
+/// Swapping an effect's sound renames it when its label was the old sound's automatic one, and keeps a label
+/// written by hand.
+#[test]
+fn an_automatic_effect_label_follows_its_sound() {
+    let mut s = session();
+    let fx = s.execute("narration.effect.add", &json!({"sound": "builtin:whoosh", "start": 1})).unwrap()["id"].as_u64().unwrap();
+    s.execute("narration.effect.edit", &json!({"id": fx, "sound": "sfx/door-slam.wav"})).unwrap();
+    let label = |s: &mut Session| s.execute("narration.list", &json!({})).unwrap()["effects"][0]["label"].as_str().unwrap().to_string();
+    assert_eq!(label(&mut s), "door-slam");
+    s.execute("narration.effect.edit", &json!({"id": fx, "label": "Front door"})).unwrap();
+    s.execute("narration.effect.edit", &json!({"id": fx, "sound": "builtin:whoosh"})).unwrap();
+    assert_eq!(label(&mut s), "Front door", "a label of one's own stays");
+    s.execute("narration.effect.edit", &json!({"id": fx, "sound": "sfx/bell.wav", "label": "Bell"})).unwrap();
+    assert_eq!(label(&mut s), "Bell");
+}
+
 #[test]
 fn the_whole_script_is_set_in_one_step_keeping_lines_by_id() {
     let mut s = session();
