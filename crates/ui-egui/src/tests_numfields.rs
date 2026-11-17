@@ -125,3 +125,20 @@ fn plain_fields_do_math_with_their_suffix() {
     f.frame(vec![Event::Text("45*2°".into())], &draw);
     assert_eq!(f.frame(vec![enter()], &draw), Some(90.0));
 }
+
+#[test]
+fn a_value_typed_then_left_with_a_click_elsewhere_is_kept() {
+    // Star › Radius 1: type, then click another field (or anywhere): the value commits.
+    let mut f = Field::new();
+    f.num(vec![]);
+    f.num(f.click(1));
+    f.num(vec![]);
+    f.num(vec![Event::Text("1".into())]);
+    let away = Pos2::new(300.0, 150.0);
+    let button = |pressed| Event::PointerButton { pos: away, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let mut got = vec![];
+    for events in [vec![Event::PointerMoved(away), button(true)], vec![button(false)], vec![], vec![]] {
+        got.extend(f.num(events));
+    }
+    assert_eq!(got, [1.0], "committed once");
+}

@@ -345,3 +345,43 @@ fn a_dialog_opens_with_its_first_field_focused_so_typing_and_enter_apply() {
     let after = bounds(&app);
     assert!((after.x0 - before.x0 - 15.0).abs() < 1e-6 && (after.y0 - before.y0).abs() < 1e-6, "{before:?} → {after:?}");
 }
+
+#[test]
+fn graph_data_takes_new_lines_and_command_enter_presses_ok() {
+    let mut app = app();
+    app.run("graph.create", json!({"type": "column", "x": 10, "y": 10, "width": 100, "height": 80})).unwrap();
+    // The CSV without line breaks still gets the box, as tall as with them.
+    open(&mut app, "command", json!({"__command": "graph.setData", "__label": "Graph Data", "csv": ",A\nx,1"}));
+    let ctx = egui::Context::default();
+    theme::install_fonts(&ctx);
+    let mut time = 0.0;
+    let mut run = |app: &mut SplinxApp, events: Vec<egui::Event>| {
+        time += 0.05;
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 800.0)));
+        let mut out = ctx.run_ui(egui::RawInput { events, time: Some(time), screen_rect, ..Default::default() }, |ui| show(app, ui.ctx()));
+        out.textures_delta.clear();
+        ctx.viewport(|v| v.prev_pass.widgets.layers().flat_map(|(_, w)| w.iter()).filter(|w| w.rect.width() == 260.0).map(|w| w.rect).next())
+    };
+    for _ in 0..3 {
+        run(&mut app, vec![]);
+    }
+    let tall = run(&mut app, vec![]).expect("the CSV box");
+    app.ui.dialog.as_mut().unwrap().fields.insert("csv".into(), json!(",A"));
+    let flat = run(&mut app, vec![]).expect("still a box without line breaks");
+    assert_eq!(flat.height(), tall.height(), "the box keeps its height");
+    // Into the box, at the end of its text: Enter adds a row and leaves the dialog open.
+    let at = flat.center();
+    let b = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    run(&mut app, vec![egui::Event::PointerMoved(at), b(true)]);
+    run(&mut app, vec![b(false)]);
+    let key = |modifiers| egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers };
+    let end = egui::Event::Key { key: egui::Key::End, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    run(&mut app, vec![end]);
+    run(&mut app, vec![key(egui::Modifiers::NONE)]);
+    run(&mut app, vec![egui::Event::Text("x,1".into())]);
+    let d = app.ui.dialog.as_ref().expect("Enter doesn't press OK in the box");
+    assert_eq!(d.str("csv"), ",A\nx,1");
+    run(&mut app, vec![key(egui::Modifiers::COMMAND)]);
+    assert!(app.ui.dialog.is_none(), "⌘/Ctrl+Enter presses OK");
+    assert_eq!(app.run("graph.setData", json!({})).unwrap()["csv"].as_str().map(|s| s.lines().count()), Some(2));
+}

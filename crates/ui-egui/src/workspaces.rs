@@ -415,12 +415,18 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(tl!("Name:")).color(t.text_dim));
                     let mut name = d.str("name");
-                    let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(240.0));
-                    // typing goes to the name at once (not to the canvas as tool shortcuts)
-                    if !d.bool("__focused") {
-                        r.request_focus();
+                    let id = egui::Id::new("new-workspace-name");
+                    // typing replaces the name at once (not the canvas's tool shortcuts); a new
+                    // window's first frame only measures it, so the focus waits for the next
+                    if !d.bool("__focused") && !ui.is_sizing_pass() {
+                        let mut st = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+                        let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(name.chars().count()));
+                        st.cursor.set_char_range(Some(all));
+                        st.store(ui.ctx(), id);
+                        ui.memory_mut(|m| m.request_focus(id));
                         d.fields.insert("__focused".into(), json!(true));
                     }
+                    let r = ui.add(egui::TextEdit::singleline(&mut name).id(id).desired_width(240.0));
                     if r.changed() {
                         d.fields.insert("name".into(), json!(name));
                     }
@@ -428,7 +434,10 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                 ui.label(egui::RichText::new(tl!("Saves the current bars, toolbar and panel layout.")).color(t.text_dim).size(11.0));
             }
             ui.add_space(16.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // A row as tall as the buttons: a right-to-left layout alone takes all the height
+            // left, which left a large empty area under the fields.
+            let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::primary_button(ui, tl!("OK")).clicked() {
                     ok = true;
                 }

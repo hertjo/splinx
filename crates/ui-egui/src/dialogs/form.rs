@@ -199,6 +199,11 @@ pub(super) fn spec_choices(doc: &str, key: &str) -> Option<Vec<String>> {
     None
 }
 
+/// String parameters edited as several lines (Graph Data's CSV), whatever their text.
+fn multiline(k: &str) -> bool {
+    k == "csv"
+}
+
 /// Keys whose numbers are counts: edited as whole numbers.
 fn counts(k: &str) -> bool {
     matches!(k, "rows" | "columns" | "cols" | "count" | "steps" | "sides" | "points" | "copies" | "levels" | "segments" | "colors" | "number")
@@ -311,11 +316,20 @@ pub(super) fn param_fields(ui: &mut egui::Ui, d: &mut Dialog, is_length: &dyn Fn
                         changed = true;
                     }
                 }
-                Value::String(mut s) if s.contains('\n') => {
-                    // Multi-line values (Graph Data CSV) get a text area.
-                    if ui.add(egui::TextEdit::multiline(&mut s).desired_width(260.0).desired_rows(8).font(egui::TextStyle::Monospace)).changed() {
+                Value::String(mut s) if multiline(&k) || s.contains('\n') => {
+                    // Multi-line values (Graph Data CSV) get a text area of a fixed size (it stays a
+                    // box when the text loses its line breaks). Enter adds a line; ⌘/Ctrl+Enter
+                    // presses OK.
+                    let r = ui.add_sized(
+                        [260.0, 8.0 * ui.text_style_height(&egui::TextStyle::Monospace) + 8.0],
+                        egui::TextEdit::multiline(&mut s).desired_rows(8).font(egui::TextStyle::Monospace),
+                    );
+                    if r.changed() {
                         d.fields.insert(k, json!(s));
                         changed = true;
+                    }
+                    if r.has_focus() {
+                        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
                     }
                 }
                 Value::String(mut s) => {

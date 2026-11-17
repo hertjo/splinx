@@ -138,7 +138,10 @@ pub fn num_field(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value:
     let shown = value.map(|v| unit.format(v)).unwrap_or_default();
     let mut buf: String = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
     let editing = ui.memory(|m| m.has_focus(id));
-    if !editing {
+    // A click on another field takes the focus before this frame: the text typed here stays for
+    // this frame, which commits it, and only then gives way to the value.
+    let was_editing = ui.data(|d| d.get_temp::<bool>(id.with("editing"))).unwrap_or(false);
+    if !editing && !was_editing {
         buf = shown.clone();
     }
     take_dialog_focus(ui, id, &buf);
@@ -165,8 +168,12 @@ pub fn num_field(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value:
         })
         .inner;
     select_all_on_focus(ui, &resp, &buf);
-    let commit = resp.lost_focus() && buf != shown;
-    ui.data_mut(|d| d.insert_temp(id, buf.clone()));
+    let commit = (resp.lost_focus() || (was_editing && !resp.has_focus())) && buf != shown;
+    let focused = resp.has_focus();
+    ui.data_mut(|d| {
+        d.insert_temp(id, buf.clone());
+        d.insert_temp(id.with("editing"), focused);
+    });
     if commit { parse_length(unit, &buf) } else { None }
 }
 
@@ -1596,4 +1603,102 @@ mod tab_bar_tests {
         crate::prefs_dialog::apply_runtime(&mut app, &egui::Context::default());
         assert_eq!(crate::widgets::parse_length(splinx_doc::Unit::Picas, "2"), Some(24.0));
     }
+}
+
+/// `name` shortened to fit `max_width` in `font`: unchanged when it fits; else cut after a whole
+/// word (at a space, `-`, `_` or `.`) with "…", keeping a file extension (`lecture-07-phase….pdf`);
+/// a single long word is cut between letters, the extension still kept. Lays text out only when
+/// the name is too long.
+pub fn elide_name(ui: &Ui, name: &str, font: &egui::FontId, max_width: f32) -> String {
+    let width = |s: &str| ui.fonts_mut(|f| f.layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE).size().x);
+    if width(name) <= max_width {
+        return name.to_string();
+    }
+    elide_with(name, max_width, width)
+}
+
+/// [`elide_name`] with `width` measuring a candidate.
+pub(crate) fn elide_with(name: &str, max_width: f32, width: impl Fn(&str) -> f32) -> String {
+    // A short alphanumeric extension stays (".pdf", ".svg"), unless it is all there is.
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 && (2..=6).contains(&(name.len() - i)) && name[i + 1..].chars().all(|c| c.is_ascii_alphanumeric()) => name.split_at(i),
+        _ => (name, ""),
+    };
+    let fits = |s: &str| width(s) <= max_width;
+    // Whole words first: the longest prefix ending before a separator.
+    let breaks: Vec<usize> = stem.char_indices().filter(|(i, c)| *i > 0 && matches!(c, ' ' | '-' | '_' | '.')).map(|(i, _)| i).collect();
+    for &b in breaks.iter().rev() {
+        let s = format!("{}…{ext}", &stem[..b]);
+        if fits(&s) {
+            return s;
+        }
+    }
+    // One long word: as many letters as fit (binary search over the character count).
+    let chars: Vec<usize> = stem.char_indices().map(|(i, _)| i).chain(std::iter::once(stem.len())).collect();
+    let (mut lo, mut hi) = (0usize, chars.len() - 1);
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if fits(&format!("{}…{ext}", &stem[..chars[mid]])) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if lo > 0 {
+        return format!("{}…{ext}", stem[..chars[lo]].trim_end());
+    }
+    if fits(&format!("…{ext}")) { format!("…{ext}") } else { "…".to_string() }
+}
+
+#[cfg(test)]
+mod elide_tests {
+    use super::elide_with;
+
+    /// 1 pt per character.
+    fn w(s: &str) -> f32 {
+        s.chars().count() as f32
+    }
+
+    #[test]
+    fn names_keep_whole_words_and_their_extension() {
+        assert_eq!(elide_with("lecture-07-phase-separation.pdf", 22.0, w), "lecture-07-phase….pdf");
+        assert_eq!(elide_with("lecture-07-phase-separation.pdf", 16.0, w), "lecture-07….pdf");
+        // A single long word is cut between letters, the extension kept.
+        assert_eq!(elide_with("phaseseparation.pdf", 12.0, w), "phasese….pdf");
+        // No extension: just the words.
+        assert_eq!(elide_with("Phase separation in cells", 18.0, w), "Phase separation…");
+        // Too narrow even for that.
+        assert_eq!(elide_with("abc.pdf", 5.0, w), "….pdf");
+        assert_eq!(elide_with("abc.pdf", 2.0, w), "…");
+    }
+}
+
+/// Close popover `id` (drawn at `rect` this frame) on a click outside it, as
+/// `PopupCloseBehavior::CloseOnClickOutside` does, except a click in another popup: a menu the
+/// popover opened (the Stroke options' arrowhead lists, a swatch panel's menu) lies outside its
+/// rect but belongs to it, and choosing from it must leave the popover open.
+pub fn close_popover_on_click_outside(ctx: &egui::Context, id: egui::Id, rect: Rect, was_open: bool) {
+    let Some(at) = ctx.input(|i| i.pointer.any_click().then(|| i.pointer.interact_pos()).flatten()) else { return };
+    if !was_open || rect.contains(at) {
+        return;
+    }
+    if ctx.layer_id_at(at).is_some_and(|l| l.order == egui::Order::Foreground) {
+        return;
+    }
+    egui::Popup::close_id(ctx, id);
+}
+
+/// A dropdown menu under `resp` that may open inside another popup (the Stroke options popover's
+/// arrowhead and profile lists). egui keeps one memory-held popup per window, so a nested
+/// `Popup::menu` would close the popover it sits in; this one keeps its open state itself. A click
+/// on `resp` toggles it; a click anywhere (an item included) closes it, as a menu.
+pub fn nested_menu<R>(resp: &Response, id: egui::Id, add_contents: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let key = id.with("nested-open");
+    let mut open = resp.ctx.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
+    if resp.clicked() {
+        open = !open;
+    }
+    let out = if open { egui::Popup::menu(resp).id(id).open_bool(&mut open).show(add_contents).map(|r| r.inner) } else { None };
+    resp.ctx.data_mut(|d| d.insert_temp(key, open));
+    out
 }
