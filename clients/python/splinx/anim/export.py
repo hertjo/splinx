@@ -276,6 +276,11 @@ def _draw_caption(text: str, W: float, H: float, style: dict):
         plaintext.text(line, W / 2, y + pad * 0.8 + 0.95 * size + i * lead, size, style["color"], anchor="center")
 
 
+# caption languages as MP4 and WebM tag them (ISO 639-2)
+_LANGUAGES = {"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "it": "ita", "pt": "por", "nl": "nld", "ja": "jpn",
+              "zh": "zho", "ko": "kor", "ru": "rus", "pl": "pol", "sv": "swe", "da": "dan", "fi": "fin", "nb": "nob",
+              "tr": "tur", "ar": "ara", "hi": "hin"}
+
 # roll-up: lines in view, and the seconds the newest takes to slide up (as the app's canvas preview)
 ROLL_LINES = 2
 ROLL_SLIDE = 0.18
@@ -634,6 +639,8 @@ class Anim:
         self._music: dict | None = None  # the app's music bed: {"loop", "crossfade", "fadeOut"}
         self._held = 0.0  # seconds of the app's holds (the animation's own end is that much before the video's)
         self._mixdown: str | None = None  # the app's own mix of everything heard (see narrate)
+        self._chapters: list[dict] | None = None  # the app's chapters (see narrate); none: the slides'
+        self._language = "eng"  # the captions' language (ISO 639-2, as MP4 and WebM tag it)
         self._previewed = False
         if not (0.0 <= float(motion_blur) <= 1.0):
             raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
@@ -696,6 +703,12 @@ class Anim:
         self._tracks = {k: tracks[k] for k in ("narration", "sound", "music") if isinstance(tracks.get(k), dict)}
         if narration.get("mixdown"):
             self._mixdown = str(narration["mixdown"])
+        if isinstance(narration.get("chapters"), list):
+            self._chapters = [{"start": float(c["start"]), "title": str(c.get("title") or "")}
+                              for c in narration["chapters"] if isinstance(c, dict) and "start" in c]
+        lang = (narration.get("captions") or {}).get("language") if isinstance(narration.get("captions"), dict) else None
+        if lang:
+            self._language = _LANGUAGES.get(str(lang).lower(), str(lang).lower()[:3])
         music = narration.get("music")
         if isinstance(music, dict):
             self._music = {"loop": bool(music.get("loop", True)), "crossfade": max(0.0, float(music.get("crossfade", 2.0))),
@@ -854,12 +867,56 @@ class Anim:
             with open(subs, "w", encoding="utf-8") as f:
                 f.write(_captions_text(cues, "srt"))
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", subs, "-map", "0", "-map", "1",
-                            "-c", "copy", "-c:s", codec, "-metadata:s:s:0", "language=eng", captioned], check=True)
+                            "-c", "copy", "-c:s", codec, "-metadata:s:s:0", f"language={self._language}",
+                            "-metadata:s:s:0", "title=Captions", "-map_chapters", "0", captioned], check=True)
             os.replace(captioned, video)
         finally:
             for f in (subs, captioned):
                 if os.path.exists(f):
                     os.remove(f)
+
+    def chapters(self, seconds: float | None = None) -> list[dict]:
+        """The video's chapters, ``[{"start", "end", "title"}]`` in seconds: the app's (named in its Narration
+        panel, or its scenes), else the slides' when there are two or more, else none."""
+        seconds = self.duration if seconds is None else seconds
+        marks = self._chapters
+        if marks is None:
+            sl = self.slides
+            marks = [{"start": s["start"], "title": s["label"]} for s in sl] if len(sl) >= 2 else []
+        marks = sorted((m for m in marks if 0 <= m["start"] < seconds), key=lambda m: m["start"])
+        out = []
+        for i, m in enumerate(marks):
+            end = marks[i + 1]["start"] if i + 1 < len(marks) else seconds
+            if end - m["start"] >= 0.5:
+                out.append({"start": m["start"], "end": end, "title": m["title"] or f"Chapter {i + 1}"})
+        if out:
+            out[0]["start"] = 0.0
+        return out
+
+    def _with_chapters(self, video: str, seconds: float):
+        """Add :meth:`chapters` to ``video`` as chapter metadata (MP4, MOV and WebM players list them), and write them
+        next to it as a WebVTT chapters file (``<video>.chapters.vtt``) for web players."""
+        ch = self.chapters(seconds)
+        if not ch:
+            return
+        root, ext = os.path.splitext(video)
+        meta, out = f"{root}.chapters.txt", f"{root}.chaptering{ext}"
+        esc = lambda t: re.sub(r"([=;#\\\n])", r"\\\1", t)  # noqa: E731
+        try:
+            with open(meta, "w", encoding="utf-8") as f:
+                f.write(";FFMETADATA1\n")
+                for c in ch:
+                    f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={round(c['start'] * 1000)}\nEND={round(c['end'] * 1000)}\n"
+                            f"title={esc(c['title'])}\n")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-f", "ffmetadata", "-i", meta, "-map", "0",
+                            "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", out], check=True)
+            os.replace(out, video)
+        finally:
+            for f in (meta, out):
+                if os.path.exists(f):
+                    os.remove(f)
+        with open(f"{root}.chapters.vtt", "w", encoding="utf-8") as f:
+            f.write(_captions_text([{"start": c["start"], "end": c["end"], "text": c["title"]} for c in ch], "vtt"))
 
     def _silent_note(self, fmt: str):
         if self.sounds and not draw.QUIET:
@@ -1431,6 +1488,7 @@ class Anim:
             subprocess.run(cmd, check=True)
         self._with_audio(path, n / fps, ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
         self._with_captions(path, n / fps, "mov_text")
+        self._with_chapters(path, n / fps)
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
         return path
@@ -1563,6 +1621,7 @@ class Anim:
             subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
         self._with_audio(path, n / fps, ["-c:a", "libopus", "-b:a", "160k"] if ext == "webm" else ["-c:a", "aac", "-b:a", "192k"])
         self._with_captions(path, n / fps, "webvtt" if ext == "webm" else "mov_text")
+        self._with_chapters(path, n / fps)
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps{'' if bg or keep else ', transparent'})", flush=True)
         return path

@@ -793,6 +793,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{folder} write voice.wav, effects.wav, music.wav and mix.wav (48 kHz 32-bit float stereo, aligned, equal length; the stems add up to the mix before its true-peak limiter) in the background → {files, writing}",
     ),
     (
+        "narration.chapters",
+        "Chapters",
+        "",
+        "{} the video's chapters as exports write them (MP4/MOV/WebM chapter metadata and a WebVTT chapters file): the ones named with narration.chapter.add, else the animation's scenes → {chapters: [{id (null: a scene), start, end, title}], from: named|scenes}",
+    ),
+    (
         "narration.effects",
         "Sound Effects Library",
         "",

@@ -115,6 +115,14 @@ impl Clip {
     }
 }
 
+/// A chapter on the timeline: its id when named in the panel (none: a scene), its start and title.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChapterOut {
+    pub id: Option<u64>,
+    pub t: f64,
+    pub title: String,
+}
+
 /// A caption cue on the timeline: whose it is, its index among that line's cues, edited by hand or flowed.
 #[derive(Clone, Debug)]
 pub struct CueOut {
@@ -144,6 +152,8 @@ pub struct Assembly {
     pub clips: Vec<Clip>,
     /// The caption cues, in time order.
     pub cues: Vec<CueOut>,
+    /// The video's chapters (output seconds): the named ones (with their ids), else the scenes.
+    pub chapters: Vec<ChapterOut>,
     /// The animation's segments and scenes (animation seconds) and the same in output time.
     pub segments: Vec<Span>,
     pub scenes: Vec<Span>,
@@ -352,15 +362,21 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         SpanOut { label: s.label.clone(), start: a, end: b.max(a), held: (b - map.out_end(s.end)).max(0.0) }
     };
     let segments_out = segments.iter().map(out_span).collect();
-    let scenes_out = scenes.iter().map(out_span).collect();
+    let scenes_out: Vec<SpanOut> = scenes.iter().map(out_span).collect();
     let anim_length = if has_tl { tl.duration } else { 0.0 };
     let clip_end = clips.iter().map(|c| c.end).fold(0.0, f64::max);
     let length = if has_tl { anim_length + map.total() } else { clip_end };
     if has_tl {
         bed(&mut clips, &narration.music, anim_length, length);
     }
+    let chapters = if narration.chapters.is_empty() {
+        scenes_out.iter().map(|s| ChapterOut { id: None, t: s.start, title: s.label.clone() }).collect()
+    } else {
+        narration.chapters.iter().map(|c| ChapterOut { id: Some(c.id), t: c.t, title: c.title.clone() }).collect()
+    };
     Assembly {
         doc: uid,
+        chapters,
         narration,
         map,
         clips,

@@ -999,3 +999,44 @@ fn effects_are_placed_at_the_playhead_moved_and_removed() {
     tick(&mut app);
     assert!(app.narration.asm.clip(Source::Effect(fx)).is_none());
 }
+
+#[test]
+fn chapters_come_from_the_scenes_until_named_and_show_on_the_ruler() {
+    let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+    app.run("file.new", json!({"name": "explainer", "width": 320, "height": 180})).unwrap();
+    app.run(
+        "script.timeline.begin",
+        json!({"name": "explainer", "frames": 90, "fps": 30.0, "duration": 3.0, "loop": false, "segments": segs(),
+               "slides": [{"label": "Opening", "start": 0.0, "end": 1.5}, {"label": "The result", "start": 1.5, "end": 3.0}]}),
+    )
+    .unwrap();
+    for k in 1..=90 {
+        app.run("script.timeline.clear", json!({})).unwrap();
+        app.run("shape.rectangle", json!({"x": k as f64, "y": 10, "width": 5, "height": 5})).unwrap();
+        app.run("script.timeline.frame", json!({"frame": k})).unwrap();
+    }
+    app.run("script.timeline.end", json!({})).unwrap();
+    tick(&mut app);
+    let ch = app.run("narration.chapters", json!({})).unwrap();
+    assert_eq!(ch["from"], "scenes");
+    assert_eq!(ch["chapters"].as_array().unwrap().iter().map(|c| c["title"].as_str().unwrap()).collect::<Vec<_>>(), ["Opening", "The result"]);
+    // named chapters replace them; the export carries them with the captions' language
+    run(&mut app, "narration.chapter.add", json!({"t": 0.0, "title": "Start"})).unwrap();
+    let id = run(&mut app, "narration.chapter.add", json!({"t": 2.0, "title": "End"})).unwrap()["id"].as_u64().unwrap();
+    run(&mut app, "narration.chapter.edit", json!({"id": id, "t": 2.5})).unwrap();
+    run(&mut app, "narration.caption.style", json!({"language": "de"})).unwrap();
+    app.run("narration.add", json!({"text": "Hello."})).unwrap();
+    tick(&mut app);
+    let ch = app.run("narration.chapters", json!({})).unwrap();
+    assert_eq!((ch["from"].as_str(), ch["chapters"][1]["start"].as_f64()), (Some("named"), Some(2.5)));
+    let spec = crate::narration::export_spec(&app, false, "track").unwrap().unwrap();
+    assert_eq!(spec["chapters"][1], json!({"start": 2.5, "title": "End"}));
+    assert_eq!(spec["captions"]["language"], "de");
+    // the ruler shows them as flags
+    app.narration.view.fit = true;
+    with_tracks(app, 900.0, 320.0, |h| {
+        h.run_steps(2);
+        h.get_by_label("Chapter End");
+        h.get_by_label("Chapter Start");
+    });
+}

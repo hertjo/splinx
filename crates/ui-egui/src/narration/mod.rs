@@ -126,6 +126,8 @@ pub struct Runtime {
     /// The panel's edit buffers: (line, text being typed), the new line being typed.
     pub editing: Option<(u64, String)>,
     pub draft: String,
+    /// The ruler's "add a chapter" menu, open at this output second.
+    pub chapter_menu: Option<f64>,
     /// A line to play once its sound is ready (a take chosen to compare).
     pub play_after: Option<u64>,
     /// The Pronunciation section's new entry.
@@ -802,7 +804,9 @@ pub fn export_spec(app: &SplinxApp, sound: bool, captions: &str) -> Result<Optio
         "holds": n.holds.iter().map(|h| json!({"segment": h.segment, "occurrence": h.occurrence, "seconds": h.seconds})).collect::<Vec<_>>(),
         "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
         "music": serde_json::to_value(n.music).unwrap_or(Value::Null),
-        "captions": {"cues": cues, "style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null), "mode": captions},
+        "captions": {"cues": cues, "style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null), "mode": captions,
+            "language": if n.captions.language.is_empty() { "en" } else { n.captions.language.as_str() }},
+        "chapters": asm.chapters.iter().map(|c| json!({"start": c.t, "title": c.title})).collect::<Vec<_>>(),
     })))
 }
 
@@ -822,6 +826,20 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "narration.record.stop" => record::stop(app, p.get("keep").and_then(Value::as_bool).unwrap_or(true)),
         "narration.record.status" => Ok(record::status(app)),
         "narration.loudness" => render::loudness(app, p),
+        "narration.chapters" => {
+            let asm = &app.narration.asm;
+            let named = !asm.narration.chapters.is_empty();
+            let list: Vec<Value> = asm
+                .chapters
+                .iter()
+                .enumerate()
+                .map(|(i, c)| {
+                    let end = asm.chapters.get(i + 1).map_or(asm.length, |n| n.t);
+                    json!({"id": c.id, "start": c.t, "end": end, "title": c.title})
+                })
+                .collect();
+            Ok(json!({"chapters": list, "from": if named { "named" } else { "scenes" }}))
+        }
         "narration.stems" => match p.get("folder").and_then(Value::as_str).filter(|f| !f.is_empty()) {
             Some(f) => render::write_stems(app, f),
             None => Err("folder: where to write voice.wav, effects.wav, music.wav and mix.wav".into()),

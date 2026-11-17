@@ -159,7 +159,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Caption Style",
             [],
             None,
-            "{mode?: popOn|rollUp|paintOn (how cues come and go: whole cues replaced, lines scrolling up as words arrive, words appearing as spoken), placement?: lowerThird|subtitle, highlight?: none|word (on pop-on cues: the word being spoken in the highlight colour), font?: family | null, size?: share of the frame's height (0.015–0.12), plate?: bool, position?: 0.05–0.98 from the top (0.86), color?, plateColor?, highlightColor?: #rrggbb, maxCps?: reading speed limit in characters a second (17)} → {style}",
+            "{mode?: popOn|rollUp|paintOn (how cues come and go: whole cues replaced, lines scrolling up as words arrive, words appearing as spoken), placement?: lowerThird|subtitle, highlight?: none|word (on pop-on cues: the word being spoken in the highlight colour), font?: family | null, size?: share of the frame's height (0.015–0.12), plate?: bool, position?: 0.05–0.98 from the top (0.86), color?, plateColor?, highlightColor?: #rrggbb, maxCps?: reading speed limit in characters a second (17), language?: two-letter code (en) tagged on the subtitle track} → {style}",
             has_doc,
             caption_style
         ),
@@ -339,6 +339,7 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
         "tracks": serde_json::to_value(n.tracks).unwrap_or(Value::Null),
         "mix": serde_json::to_value(&n.mix).unwrap_or(Value::Null),
         "effects": serde_json::to_value(&n.effects).unwrap_or(Value::Null),
+        "chapters": n.chapters.iter().map(|c| json!({"id": c.id, "t": c.t, "title": c.title})).collect::<Vec<_>>(),
     }))
 }
 
@@ -821,6 +822,11 @@ fn caption_style(s: &mut Session, p: &Value) -> Result<Value> {
     let size = ranged(C, p, "size", 0.015..=0.12)?;
     let position = ranged(C, p, "position", 0.05..=0.98)?;
     let max_cps = ranged(C, p, "maxCps", 5.0..=40.0)?;
+    let language = match p.get("language").and_then(Value::as_str).map(str::trim) {
+        None => None,
+        Some(l) if (2..=3).contains(&l.len()) && l.chars().all(|c| c.is_ascii_alphabetic()) => Some(l.to_lowercase()),
+        Some(l) => return Err(bad(C, format!("language: a two-letter code such as en or de, not {l:?}"))),
+    };
     let (c1, c2, c3) = (color("color")?, color("plateColor")?, color("highlightColor")?);
     let font = match p.get("font") {
         None => None,
@@ -864,7 +870,12 @@ fn caption_style(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = c3 {
             st.highlight_color = v;
         }
-        Ok(json!({"style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null)}))
+        if let Some(l) = language {
+            n.captions.language = if l == "en" { String::new() } else { l };
+        }
+        Ok(
+            json!({"style": serde_json::to_value(&n.captions.style).unwrap_or(Value::Null), "language": if n.captions.language.is_empty() { "en" } else { n.captions.language.as_str() }}),
+        )
     })
 }
 

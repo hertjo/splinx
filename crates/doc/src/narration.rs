@@ -54,6 +54,9 @@ pub struct Narration {
     /// Sound effects placed on the Sound track.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<crate::mix::Effect>,
+    /// The video's chapters, named in the panel (none: the animation's scenes are the chapters).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<crate::mix::Chapter>,
     /// The id the next line gets.
     pub next_id: u64,
 }
@@ -372,6 +375,7 @@ impl Narration {
             && self.music.is_default()
             && self.mix.is_default()
             && self.effects.is_empty()
+            && self.chapters.is_empty()
     }
 
     pub fn line(&self, id: u64) -> Option<&Line> {

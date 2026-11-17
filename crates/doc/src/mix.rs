@@ -87,6 +87,15 @@ pub struct Effect {
     pub fade_out: f64,
 }
 
+/// A chapter of the video: its start (output seconds) and title.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Chapter {
+    pub id: u64,
+    pub t: f64,
+    pub title: String,
+}
+
 /// The music ducked under the voice.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]

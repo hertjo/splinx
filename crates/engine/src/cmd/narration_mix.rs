@@ -5,7 +5,7 @@
 //! `narration.loudness`, `narration.stems`).
 
 use serde_json::{Value, json};
-use splinx_doc::mix::{Clean, Effect, Point, Take, tidy};
+use splinx_doc::mix::{Chapter, Clean, Effect, Point, Take, tidy};
 
 use super::narration::{edit_narration, line_id, narration_of};
 use super::*;
@@ -86,6 +86,17 @@ pub fn specs() -> Vec<CommandSpec> {
             effect_edit
         ),
         cmd!("narration.effect.remove", "Delete Sound Effect", [], None, "{id} → {effects}", has_doc, effect_remove),
+        cmd!(
+            "narration.chapter.add",
+            "Add Chapter",
+            [],
+            None,
+            "{t: output seconds, title} a chapter of the video (named chapters replace the scenes as chapters; the app's narration.chapters lists them) → {id}",
+            has_doc,
+            chapter_add
+        ),
+        cmd!("narration.chapter.edit", "Edit Chapter", [], None, "{id, t?, title?} move or rename a chapter → {chapter}", has_doc, chapter_edit),
+        cmd!("narration.chapter.remove", "Delete Chapter", [], None, "{id | all: true} → {chapters}", has_doc, chapter_remove),
     ]
 }
 
@@ -444,5 +455,70 @@ fn effect_remove(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(C, "no such effect"));
         }
         Ok(json!({"effects": n.effects.iter().map(|e| json!({"id": e.id, "label": e.label, "start": e.start})).collect::<Vec<_>>()}))
+    })
+}
+
+fn title_param(c: &str, p: &Value) -> Result<Option<String>> {
+    match p.get("title") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(t)) if !t.trim().is_empty() => Ok(Some(t.trim().chars().take(120).collect())),
+        Some(_) => Err(bad(c, "title: the chapter's name")),
+    }
+}
+
+fn chapters_json(n: &splinx_doc::narration::Narration) -> Value {
+    json!(n.chapters.iter().map(|c| json!({"id": c.id, "t": c.t, "title": c.title})).collect::<Vec<_>>())
+}
+
+fn chapter_add(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.chapter.add";
+    let t =
+        p.get("t").and_then(Value::as_f64).filter(|t| t.is_finite() && (0.0..=36_000.0).contains(t)).ok_or_else(|| bad(C, "t: output seconds"))?;
+    let title = title_param(C, p)?.unwrap_or_else(|| "Chapter".into());
+    edit_narration(s, "Add Chapter", |n| {
+        let id = n.next_id.max(1);
+        n.next_id = id + 1;
+        n.chapters.push(Chapter { id, t, title });
+        n.chapters.sort_by(|a, b| a.t.total_cmp(&b.t));
+        Ok(json!({"id": id, "chapters": chapters_json(n)}))
+    })
+}
+
+fn chapter_edit(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.chapter.edit";
+    let id = p.get("id").and_then(Value::as_u64).ok_or_else(|| bad(C, "id: a chapter's id"))?;
+    let t = match p.get("t") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().filter(|t| t.is_finite() && (0.0..=36_000.0).contains(t)).ok_or_else(|| bad(C, "t: output seconds"))?),
+    };
+    let title = title_param(C, p)?;
+    edit_narration(s, "Edit Chapter", |n| {
+        let c = n.chapters.iter_mut().find(|c| c.id == id).ok_or_else(|| bad(C, "no such chapter"))?;
+        if let Some(v) = t {
+            c.t = v;
+        }
+        if let Some(v) = title {
+            c.title = v;
+        }
+        let out = json!({"id": c.id, "t": c.t, "title": c.title});
+        n.chapters.sort_by(|a, b| a.t.total_cmp(&b.t));
+        Ok(json!({"chapter": out}))
+    })
+}
+
+fn chapter_remove(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "narration.chapter.remove";
+    let all = p.get("all").and_then(Value::as_bool) == Some(true);
+    let id = p.get("id").and_then(Value::as_u64);
+    if !all && id.is_none() {
+        return Err(bad(C, "id: a chapter's id, or all: true"));
+    }
+    edit_narration(s, "Delete Chapter", |n| {
+        let before = n.chapters.len();
+        n.chapters.retain(|c| !all && Some(c.id) != id);
+        if n.chapters.len() == before && !all {
+            return Err(bad(C, "no such chapter"));
+        }
+        Ok(json!({"chapters": chapters_json(n)}))
     })
 }
