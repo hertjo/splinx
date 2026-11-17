@@ -203,7 +203,7 @@ def kweighting():
 
 def normalise():
     voice = two_lines()
-    x = voice * db(-7) + music_bed(12.0, len(voice) / R) * db(-17)   # a quiet recording over a quiet bed
+    x = voice * db(-7) + music_bed(12.0, len(voice) / R) * db(-25)   # a quiet recording over a bed 14 dB under it
     before = loudness(x)["integrated"]
     encode("normalise-before", x)
     encode("normalise-after", limit(x * db(-16 - before)))
@@ -214,7 +214,7 @@ def ducking():
     d = cli("duck", wav(TMP / "voice.wav", voice))
     gain = np.array(d["gain"])
     g = db(np.interp(np.arange(len(voice)) / R, np.arange(len(gain)) * 0.01, gain))
-    music = music_bed(12.0, len(voice) / R) * db(-8)
+    music = music_bed(12.0, len(voice) / R) * db(-14)   # 10 dB under the voice; ducked, 18 dB under
     off, on = voice + music, voice + music * g
     master = -16 - loudness(on)["integrated"]      # one master gain for both: the voice is the same in each
     encode("duck-off", limit(off * db(master)))
@@ -226,7 +226,7 @@ def limiter():
     b, _ = say("The curve settles on its value.", "af_heart", 160)
     voice = np.concatenate([gap(1.0), a, gap(0.8), b, gap(0.8)])
     impact = load(SRC / "impact.wav")
-    x = voice + music_bed(40.0, len(voice) / R) * db(-10)
+    x = voice + music_bed(40.0, len(voice) / R) * db(-19)   # the bed 14 dB under the voice
     for at in (0.15, 1.0 + len(a) / R + 0.25):
         k = int(at * R)
         x[k:k + len(impact)] += impact[: len(x) - k] * db(-1)

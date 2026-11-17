@@ -276,9 +276,9 @@ $I$ and true peak. The master gain $T - I$ (within ±30 dB) brings it to the tar
 speakers play, and every export, is scaled by it, so the target holds in playback as well.
 
 <AudioCompare label="normalisation" variants={[
-  { src: "normalise-before", label: "As mixed", meta: "−26.5 LUFS" },
-  { src: "normalise-after", label: "At −16 LUFS", meta: "master gain +10.5 dB" },
-]} caption="Two lines of narration over a quiet music bed, as mixed and with the master gain that brings the mix to −16 LUFS. The balance between the voice and the music stays as it was; only the whole comes up, to the level of other videos on the web, with the limiter keeping the peaks under −1 dBTP." />
+  { src: "normalise-before", label: "As mixed", meta: "−26.0 LUFS" },
+  { src: "normalise-after", label: "At −16 LUFS", meta: "master gain +10.0 dB" },
+]} caption="Two lines of narration over a music bed 14 dB under the voice, as mixed and with the master gain that brings the mix to −16 LUFS. The balance between the voice and the music stays as it was; only the whole comes up, to the level of other videos on the web, with the limiter keeping the peaks under −1 dBTP." />
 
 ### True peak and the limiter
 
@@ -294,9 +294,9 @@ smallest of those needed over the next 5 ms, so it is already down when a peak a
 80 ms release. On a mix brought to −16 LUFS it rarely acts at all, and then only for a few milliseconds.
 
 <AudioCompare label="the true-peak limiter" variants={[
-  { src: "limiter-off", label: "Limiter off", meta: "clipped · true peak +0.7 dBTP" },
-  { src: "limiter-on", label: "Limiter on", meta: "true peak −0.8 dBTP" },
-]} caption="A mix pushed to −9 LUFS, hotter than any target, so that two soft impacts and the loudest syllables reach up to 8 dB over full scale. Without the limiter everything above full scale is cut off: listen for a brief crackle at the start of each impact and a harder edge on the loudest words. With it, the gain dips 5 ms ahead of each peak and recovers over 80 ms; the impacts stay clean and lose a little punch. At −16 LUFS the two are much closer, often impossible to tell apart." />
+  { src: "limiter-off", label: "Limiter off", meta: "clipped · true peak +0.2 dBTP" },
+  { src: "limiter-on", label: "Limiter on", meta: "true peak −1.0 dBTP" },
+]} caption="A mix pushed to −9 LUFS, hotter than any target, so that two soft impacts and the loudest syllables reach up to 7 dB over full scale. Without the limiter everything above full scale is cut off: listen for a brief crackle at the start of each impact and a harder edge on the loudest words. With it, the gain dips 5 ms ahead of each peak and recovers over 80 ms; the impacts stay clean and lose a little punch. At −16 LUFS the two are much closer, often impossible to tell apart." />
 
 ### Ducking
 
@@ -319,7 +319,7 @@ a clip's own envelope multiplies with its fades.
 <AudioCompare label="ducking" variants={[
   { src: "duck-off", label: "No ducking" },
   { src: "duck-on", label: "Ducked, −8 dB" },
-]} caption="The two lines of the figure over a music bed, with one master gain for both versions so that the voice is the same in each. Without ducking the music competes with the words. With the default settings it dips by 8 dB just before each line and swells back in the pause between them: listen to the first syllable of each line and to the gap." />
+]} caption="The two lines of the figure over a music bed 10 dB under the voice, with one master gain for both versions so that the voice is the same in each. Without ducking the music still sits close behind the words. With the default settings it dips by 8 dB just before each line and swells back in the pause between them: listen to the first syllable of each line and to the gap." />
 
 ### Trade-offs
 
