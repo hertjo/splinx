@@ -97,6 +97,11 @@ USAGE:
       10 ms under VOICE. sfx: a built-in sound effect (whoosh, impact, chime, riser, click, tick) as a WAV.
       Each prints JSON.
 
+  splinx-cli voiceover FILE LINE [--set FIELD=JSON]
+      The voiceover(…) call on LINE of the Python script FILE as the Narration panel finds it: the call's span and
+      each argument's (byte offsets, keyword or positional), and with --set (e.g. --set 'rate=170') the source as the
+      panel would write it. Prints JSON.
+
   splinx-cli convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text]
       Open IN (any readable format) and export OUT in the format its extension picks (see Writable
       formats). --artboard is 0-based, --range 1-based (\"1-3,5\"); a PDF gets every artboard
@@ -366,6 +371,28 @@ fn audio(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `voiceover FILE LINE [--set FIELD=JSON]`: the call the Narration panel edits, its spans, and an edit's result.
+fn voiceover(args: &[String]) -> Result<(), String> {
+    use splinx_doc::pysource;
+    let usage = "usage: splinx-cli voiceover FILE LINE [--set FIELD=JSON]";
+    let file = args.first().ok_or(usage)?;
+    let line: usize = args.get(1).and_then(|l| l.parse().ok()).ok_or(usage)?;
+    let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let call = pysource::find_call(&src, line, "voiceover").ok_or_else(|| format!("no voiceover call on line {line}"))?;
+    let args_json: Vec<serde_json::Value> =
+        call.args.iter().map(|(k, (a, b))| serde_json::json!({"keyword": k, "start": a, "end": b, "text": &src[*a..*b]})).collect();
+    let mut out = serde_json::json!({"line": line, "lineStart": pysource::line_start(&src, line), "span": [call.span.0, call.span.1], "call": &src[call.span.0..call.span.1], "args": args_json, "close": call.close});
+    if let Some(i) = args.iter().position(|a| a == "--set") {
+        let kv = args.get(i + 1).ok_or(usage)?;
+        let (field, value) = kv.split_once('=').ok_or(usage)?;
+        let v: serde_json::Value = serde_json::from_str(value).unwrap_or_else(|_| serde_json::Value::String(value.to_string()));
+        let edited = pysource::write_back(&src, &src, line, field, &v)?;
+        out["edited"] = serde_json::Value::String(pysource::call_text(&edited, line).unwrap_or_default());
+    }
+    out!("{out}");
+    Ok(())
+}
+
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
 fn usage() -> String {
     use splinx_engine::cmd::fileio::{OPEN_EXTS, export_extensions};
@@ -393,6 +420,7 @@ fn main() -> ExitCode {
         Some("cache") => cache(&args[1..]),
         Some("align") => align(&args[1..]),
         Some("audio") => audio(&args[1..]),
+        Some("voiceover") => voiceover(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
             out!("{}", usage());
             Ok(())

@@ -24,6 +24,7 @@ pub mod marks;
 pub mod metadata;
 pub mod mix;
 pub mod narration;
+pub mod pysource;
 pub mod node;
 pub mod orient;
 pub mod overprint;
