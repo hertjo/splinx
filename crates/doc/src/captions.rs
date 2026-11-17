@@ -204,6 +204,9 @@ pub struct Edited {
 #[serde(default)]
 pub struct Captions {
     pub style: Style,
+    /// Their language (ISO 639-1, as "en"; empty: English), tagged on subtitle tracks.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub language: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub edited: Vec<Edited>,
 }

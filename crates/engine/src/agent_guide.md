@@ -82,4 +82,4 @@ tools, redraw the same geometry in a script.
 
 **House style and skills.** The agent workspace (the session's default folder) holds CLAUDE.md with the packs, a
 quality checklist and the user's house style (palette by name, `sx.Palette.profile()` in scripts; what to avoid),
-and skills for figures, animations, chemistry and slides: follow them.
+and skills for figures, animations, narration (voice-overs, dialogue, captions, sound), chemistry and slides: follow them.

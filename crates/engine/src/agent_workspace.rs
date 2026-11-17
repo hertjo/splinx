@@ -22,6 +22,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
+    ("splinx-narration", include_str!("agent/skills/splinx-narration.md")),
 ];
 /// The workspace's Claude Code settings: the searches that would walk the user's protected folders (each one a
 /// macOS permission dialog in Splinx's name) and the private data folders figures never need are denied.
@@ -67,10 +68,12 @@ impl Machine {
     pub fn markdown(&self) -> String {
         let mut out = String::new();
         match &self.package {
-            Some(p) => out += &format!(
-                "- The `splinx` Python package: `{p}`; its examples: `{p}/examples` (`find_examples` and `get_example` \
+            Some(p) => {
+                out += &format!(
+                    "- The `splinx` Python package: `{p}`; its examples: `{p}/examples` (`find_examples` and `get_example` \
                  search and read them).\n"
-            ),
+                )
+            }
             None => out += "- `find_examples`, `get_example` and `python_help` reach the `splinx` package and its examples.\n",
         }
         if let Some(py) = &self.python {
@@ -186,11 +189,11 @@ pub fn style_markdown(style: &Value) -> String {
 
 /// The project instructions with this house style and this computer's paths.
 pub fn project_markdown(style: &Value, style_path: &str, machine: &Machine) -> String {
-    PROJECT
-        .replace("{{STYLE_PATH}}", style_path)
-        .replace("{{STYLE}}", style_markdown(style).trim_end())
-        .replace("{{MACHINE}}", &machine.markdown())
+    PROJECT.replace("{{STYLE_PATH}}", style_path).replace("{{STYLE}}", style_markdown(style).trim_end()).replace("{{MACHINE}}", &machine.markdown())
 }
+
+/// Further files of a skill (its folder, the file's name, its text): references the skill's SKILL.md points to.
+pub const SKILL_FILES: &[(&str, &str, &str)] = &[("splinx-narration", "reference.md", include_str!("agent/skills/splinx-narration-reference.md"))];
 
 /// Every file the workspace holds, relative to it: `CLAUDE.md`, `AGENTS.md` (the same text, for
 /// agents that read that name), the settings ([`SETTINGS`]) and each skill's `.claude/skills/<name>/SKILL.md`.
@@ -203,6 +206,9 @@ pub fn workspace_files(style: &Value, style_path: &str, machine: &Machine) -> Ve
     ];
     for (name, text) in SKILLS {
         files.push((Path::new(".claude/skills").join(name).join("SKILL.md"), text.to_string()));
+    }
+    for (name, file, text) in SKILL_FILES {
+        files.push((Path::new(".claude/skills").join(name).join(file), text.to_string()));
     }
     files
 }

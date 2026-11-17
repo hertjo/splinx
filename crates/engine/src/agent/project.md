@@ -73,7 +73,8 @@ Read the matching skill before you start: `splinx-figures` (static figures), `sp
 `splinx-chemistry` (molecules and reactions), `splinx-math` (linear algebra, matrices, complex analysis, calculus; math scenes),
 `splinx-math-prob` (probability, optimal transport, simplices, diffusion),
 `splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`),
-`splinx-3d` (live 3D solids, models, materials and textures).
+`splinx-3d` (live 3D solids, models, materials and textures),
+`splinx-narration` (voice-overs and dialogue for an animation: the script, voices, timing, captions, music, review).
 
 ## Quality checklist
 

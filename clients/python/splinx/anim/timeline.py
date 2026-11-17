@@ -1851,9 +1851,20 @@ class Type(FadeIn):
 
 
 # ---------------------------------------------------------------- sequences
+def _main_line():
+    """The line of the main script that made the current call (None when it isn't the main script's): the Narration
+    panel edits a voiceover there, and inserts new ones before a segment's line."""
+    try:
+        from ..client import _site
+        _, _, src = _site()
+    except (ImportError, AttributeError, ValueError):
+        return None
+    return src["line"] if src and "file" not in src else None
+
+
 class _Step:
     __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after", "cam0", "cam1",
-                 "cam_i", "anim_z")
+                 "cam_i", "anim_z", "line")
 
     def __init__(self, kind, start, end, label, anims=(), ease_fn=None, lag=0.0):
         self.kind, self.start, self.end, self.label = kind, start, end, label
@@ -1862,6 +1873,7 @@ class _Step:
         self.anim_z: dict = {}  # each animation's z (what it draws is drawn among the drawings by z)
         self.cam0 = self.cam1 = _CAM0
         self.cam_i = None
+        self.line = None
 
 
 class Sequence:
@@ -1872,6 +1884,7 @@ class Sequence:
 
     def __init__(self):
         self._ops: list = []
+        self._op_lines: list = []  # the main script's line of each op (None: elsewhere), for the app's editing
         self._steps: list | None = None
         self._vals: list | None = None
         self._now = 0.0
@@ -1881,6 +1894,7 @@ class Sequence:
     # ------------------------------------------------------------ building
     def _push(self, op):
         self._ops.append(op)
+        self.__dict__.setdefault("_op_lines", []).append(_main_line() if op[0] in ("play", "wait", "sound") else None)
         self._steps = self._vals = None
         self.__dict__.pop("_edge_cache", None)
         return self
@@ -1986,7 +2000,7 @@ class Sequence:
         if text is not None and not isinstance(text, str):
             raise TypeError(f"voiceover text must be text, not {type(text).__name__}")
         length = audio_duration(path)
-        self._push(("sound", path, float(volume), 0.0, text, "voice"))
+        self._push(("sound", path, float(volume), 0.0, text, "voice", voice, rate))
         key = object()
         self._push(("voice", key, None))
         spoken = Spoken(length, path, text)
@@ -2087,6 +2101,7 @@ class Sequence:
                 i -= 1
             scr.insert(i, e)
 
+        lines = self.__dict__.get("_op_lines", [])
         for oi, op in enumerate(self._ops):
             if op[0] in ("add", "remove") and oi > 0 and self._ops[oi - 1][0] == "slide" and t > 0:
                 import warnings
@@ -2112,7 +2127,9 @@ class Sequence:
                 marks.append((t, op[1], op[2]))
             elif op[0] == "sound":
                 sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4],
-                               "kind": op[5] if len(op) > 5 else "sound"})
+                               "kind": op[5] if len(op) > 5 else "sound",
+                               **({"voice": op[6], "rate": op[7]} if len(op) > 7 else {}),
+                               **({"line": lines[oi]} if oi < len(lines) and lines[oi] else {})})
             elif op[0] == "at":
                 pad = voices.get(op[1], t) + op[2] - t
                 if pad > 1e-9:  # hold until the word is spoken
@@ -2136,6 +2153,7 @@ class Sequence:
                         hold_after(st)
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
+                st.line = lines[oi] if oi < len(lines) else None
                 st.before = st.after = list(screen)
                 st.cam0 = st.cam1 = cam
                 steps.append(st)
@@ -2144,6 +2162,7 @@ class Sequence:
             else:
                 _, anims, dur, ease_name, lag, label = op
                 st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
+                st.line = lines[oi] if oi < len(lines) else None
                 for a in _all_anims(anims):
                     a._seq, a._span = self, (t, t + dur)
                 st.before = list(screen)
@@ -2199,6 +2218,11 @@ class Sequence:
         """The segments of the sequence, one per play or wait, as ``[{"label", "start", "end"}]`` in seconds."""
         return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
                 for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
+
+    def segment_lines(self) -> list:
+        """The main script's line of each of :attr:`segments` (None where unknown): the app inserts a voiceover moved
+        into the script before its segment's line."""
+        return [s.line for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
 
     @property
     def slides(self) -> list[dict]:

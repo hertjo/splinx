@@ -79,7 +79,7 @@ USAGE:
   splinx-cli commands
       Print the command catalogue as JSON.
 
-  splinx-cli align FILE --text TEXT [--reference REF]
+  splinx-cli align FILE --text TEXT [--reference REF] [--start S] [--end S]
       Forced alignment: when each word of TEXT is spoken in the sound FILE (WAV or AIFF; other formats
       through ffmpeg). With --reference, REF is the same text read by the neural voice, with its word
       times in REF.words.json: the recording is matched to it by dynamic time warping (far more exact).
@@ -96,6 +96,11 @@ USAGE:
       clicks, noise reduction, trim) written as a float WAV, and what was kept. duck: the music's gain every
       10 ms under VOICE. sfx: a built-in sound effect (whoosh, impact, chime, riser, click, tick) as a WAV.
       Each prints JSON.
+
+  splinx-cli voiceover FILE LINE [--set FIELD=JSON]
+      The voiceover(…) call on LINE of the Python script FILE as the Narration panel finds it: the call's span and
+      each argument's (byte offsets, keyword or positional), and with --set (e.g. --set 'rate=170') the source as the
+      panel would write it. Prints JSON.
 
   splinx-cli convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text]
       Open IN (any readable format) and export OUT in the format its extension picks (see Writable
@@ -185,6 +190,8 @@ fn align(args: &[String]) -> Result<(), String> {
     let mut text = None;
     // a reading of the same text with known word times (FILE.words.json next to it)
     let mut reference: Option<String> = None;
+    // only this part of the file (seconds): a take's speech after trimming; times stay the file's
+    let (mut from, mut to): (Option<f64>, Option<f64>) = (None, None);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -196,6 +203,15 @@ fn align(args: &[String]) -> Result<(), String> {
                 reference = args.get(i + 1).cloned();
                 i += 2;
             }
+            "--start" | "--end" => {
+                let v = args.get(i + 1).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0);
+                if args[i] == "--start" {
+                    from = v;
+                } else {
+                    to = v;
+                }
+                i += 2;
+            }
             f => {
                 file = Some(f.to_string());
                 i += 1;
@@ -204,7 +220,16 @@ fn align(args: &[String]) -> Result<(), String> {
     }
     let (file, text) = (file.ok_or("usage: splinx-cli align FILE --text TEXT")?, text.ok_or("usage: splinx-cli align FILE --text TEXT")?);
     let ffmpeg = splinx_engine::search_path::find_tool("ffmpeg").ok();
-    let audio = splinx_audio::decode::decode_file(std::path::Path::new(&file), ffmpeg.as_deref())?;
+    let mut audio = splinx_audio::decode::decode_file(std::path::Path::new(&file), ffmpeg.as_deref())?;
+    let offset = from.unwrap_or(0.0);
+    if from.is_some() || to.is_some() {
+        let r = f64::from(audio.rate);
+        let a = ((offset * r) as usize).min(audio.frames());
+        let b = to.map_or(audio.frames(), |t| ((t * r) as usize).clamp(a, audio.frames()));
+        for c in &mut audio.channels {
+            *c = c[a..b].to_vec();
+        }
+    }
     let words: Vec<&str> = text.split_whitespace().collect();
     let reference_words = reference.as_ref().and_then(|r| {
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(format!("{r}.words.json")).ok()?).ok()?;
@@ -225,7 +250,7 @@ fn align(args: &[String]) -> Result<(), String> {
     let out: Vec<serde_json::Value> = words
         .iter()
         .zip(&spans)
-        .map(|(w, s)| serde_json::json!({"text": w, "start": (s.start * 1000.0).round() / 1000.0, "end": (s.end * 1000.0).round() / 1000.0}))
+        .map(|(w, s)| serde_json::json!({"text": w, "start": ((s.start + offset) * 1000.0).round() / 1000.0, "end": ((s.end + offset) * 1000.0).round() / 1000.0}))
         .collect();
     out!("{}", serde_json::json!({"words": out, "method": method}));
     Ok(())
@@ -346,6 +371,28 @@ fn audio(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `voiceover FILE LINE [--set FIELD=JSON]`: the call the Narration panel edits, its spans, and an edit's result.
+fn voiceover(args: &[String]) -> Result<(), String> {
+    use splinx_doc::pysource;
+    let usage = "usage: splinx-cli voiceover FILE LINE [--set FIELD=JSON]";
+    let file = args.first().ok_or(usage)?;
+    let line: usize = args.get(1).and_then(|l| l.parse().ok()).ok_or(usage)?;
+    let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let call = pysource::find_call(&src, line, "voiceover").ok_or_else(|| format!("no voiceover call on line {line}"))?;
+    let args_json: Vec<serde_json::Value> =
+        call.args.iter().map(|(k, (a, b))| serde_json::json!({"keyword": k, "start": a, "end": b, "text": &src[*a..*b]})).collect();
+    let mut out = serde_json::json!({"line": line, "lineStart": pysource::line_start(&src, line), "span": [call.span.0, call.span.1], "call": &src[call.span.0..call.span.1], "args": args_json, "close": call.close});
+    if let Some(i) = args.iter().position(|a| a == "--set") {
+        let kv = args.get(i + 1).ok_or(usage)?;
+        let (field, value) = kv.split_once('=').ok_or(usage)?;
+        let v: serde_json::Value = serde_json::from_str(value).unwrap_or_else(|_| serde_json::Value::String(value.to_string()));
+        let edited = pysource::write_back(&src, &src, line, field, &v)?;
+        out["edited"] = serde_json::Value::String(pysource::call_text(&edited, line).unwrap_or_default());
+    }
+    out!("{out}");
+    Ok(())
+}
+
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
 fn usage() -> String {
     use splinx_engine::cmd::fileio::{OPEN_EXTS, export_extensions};
@@ -373,6 +420,7 @@ fn main() -> ExitCode {
         Some("cache") => cache(&args[1..]),
         Some("align") => align(&args[1..]),
         Some("audio") => audio(&args[1..]),
+        Some("voiceover") => voiceover(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
             out!("{}", usage());
             Ok(())
