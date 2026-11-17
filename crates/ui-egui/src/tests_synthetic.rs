@@ -83,6 +83,23 @@ fn a_typed_key_holds_its_modifiers_for_its_text() {
 }
 
 #[test]
+fn a_character_key_without_text_reaches_the_tool_shortcuts() {
+    let (mut app, _) = one_square();
+    let ctx = egui::Context::default();
+    control(&mut app, &ctx, "ui.key", json!({"key": "M"}));
+    run_synthetic(&mut app, &ctx, keys);
+    assert_eq!(app.session.tool_id(), "rectangle", "M alone, as a keyboard sends it");
+    control(&mut app, &ctx, "ui.key", json!({"key": "B", "shift": true}));
+    run_synthetic(&mut app, &ctx, keys);
+    assert_eq!(app.session.tool_id(), "blobBrush", "Shift+B");
+    // A bare key (no text) and a chord type nothing.
+    control(&mut app, &ctx, "ui.key", json!({"key": "P", "text": ""}));
+    control(&mut app, &ctx, "ui.key", json!({"key": "P", "cmd": true}));
+    run_synthetic(&mut app, &ctx, keys);
+    assert_eq!(app.session.tool_id(), "blobBrush");
+}
+
+#[test]
 fn a_drag_holds_its_modifiers_from_the_press_to_the_release() {
     let (mut app, _) = one_square();
     let ctx = egui::Context::default();

@@ -17,11 +17,14 @@ use crate::state::{Dialog, UiState};
 use crate::theme::{self, Tokens};
 use crate::{SplinxApp, menus, widgets};
 
-pub const PRESETS: &[&str] = &["Splinx Defaults", "Classic Defaults"];
+/// The built-in shortcut sets. Earlier versions also listed "Classic Defaults", which held exactly
+/// the same keys: it was dropped, and saved preferences naming it read as the defaults.
+pub const PRESETS: &[&str] = &["Splinx Defaults"];
 pub const CUSTOM: &str = "Custom";
 /// Set names earlier versions saved: (old name, current name).
 pub const LEGACY_PRESETS: &[(&str, &str)] = &[
-    ("Illustrator Defaults", "Classic Defaults"), // brand-ok: legacy preference value
+    ("Classic Defaults", "Splinx Defaults"),
+    ("Illustrator Defaults", "Splinx Defaults"), // brand-ok: legacy preference value
 ];
 
 /// The current name of a shortcut set: names earlier versions saved map to today's.
@@ -346,7 +349,7 @@ pub fn reset_one(overrides: &mut BTreeMap<String, String>, key: &str) {
     overrides.remove(key);
 }
 
-/// Overrides of a preset (both presets are the registry defaults for now).
+/// Overrides of a preset (the built-in set is the registry defaults).
 pub fn preset(name: &str) -> Option<BTreeMap<String, String>> {
     PRESETS.contains(&set_name(name)).then(BTreeMap::new)
 }

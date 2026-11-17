@@ -95,28 +95,26 @@ fn clipboard_preferences_name_the_legacy_format_neutrally() {
 }
 
 #[test]
-fn shortcut_set_old_name_is_accepted() {
-    use crate::shortcut_editor::{PRESETS, import_json};
-    let (old, _) = crate::shortcut_editor::LEGACY_PRESETS[0];
-    assert_eq!(PRESETS, ["Splinx Defaults", "Classic Defaults"]);
-    // UI preferences saved by an earlier version load (and save again) under the current name.
-    let ui: crate::state::UiState = serde_json::from_value(json!({ "shortcut_set": old })).unwrap();
-    assert_eq!(ui.shortcut_set, "Classic Defaults");
-    let saved = serde_json::to_value(&ui).unwrap();
-    assert_eq!(saved["shortcut_set"], "Classic Defaults");
-    let back: crate::state::UiState = serde_json::from_value(saved).unwrap();
-    assert_eq!(back.shortcut_set, "Classic Defaults");
+fn shortcut_set_old_names_are_accepted() {
+    use crate::shortcut_editor::{LEGACY_PRESETS, PRESETS, import_json};
+    // One built-in set: "Classic Defaults" held the same keys and was dropped.
+    assert_eq!(PRESETS, ["Splinx Defaults"]);
+    for (old, _) in LEGACY_PRESETS {
+        // UI preferences saved by an earlier version load (and save again) under the current name.
+        let ui: crate::state::UiState = serde_json::from_value(json!({ "shortcut_set": old })).unwrap();
+        assert_eq!(ui.shortcut_set, "Splinx Defaults", "{old}");
+        let saved = serde_json::to_value(&ui).unwrap();
+        assert_eq!(saved["shortcut_set"], "Splinx Defaults");
+        // The command and imported sets take the old names too.
+        let mut app = app();
+        app.run("shortcuts.preset", json!({ "name": old })).unwrap();
+        assert_eq!(app.ui.shortcut_set, "Splinx Defaults");
+        let (set, _) = import_json(&json!({ "set": old, "overrides": {} })).unwrap();
+        assert_eq!(set, "Splinx Defaults");
+    }
     let default: crate::state::UiState = serde_json::from_value(json!({})).unwrap();
     assert_eq!(default.shortcut_set, PRESETS[0]);
-    // The command and imported sets take the old name too.
-    let mut app = app();
-    app.run("shortcuts.preset", json!({ "name": old })).unwrap();
-    assert_eq!(app.ui.shortcut_set, "Classic Defaults");
-    app.run("shortcuts.preset", json!({ "name": "Splinx Defaults" })).unwrap();
-    assert_eq!(app.ui.shortcut_set, "Splinx Defaults");
-    assert!(app.run("shortcuts.preset", json!({ "name": "Nope" })).is_err());
-    let (set, _) = import_json(&json!({ "set": old, "overrides": {} })).unwrap();
-    assert_eq!(set, "Classic Defaults");
+    assert!(app().run("shortcuts.preset", json!({ "name": "Nope" })).is_err());
 }
 
 #[test]

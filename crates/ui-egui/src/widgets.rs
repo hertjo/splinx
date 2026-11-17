@@ -588,7 +588,50 @@ pub fn menu_scroll<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R
     let room = (ui.ctx().content_rect().bottom() - ui.next_widget_position().y - BOTTOM_GAP).max(MIN_HEIGHT);
     // The minimum lets the list grow past a popup's default 400 pt size; it still shrinks to
     // its items when they need less.
-    egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).show(ui, add_contents).inner
+    let out = egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).show(ui, add_contents);
+    menu_scroll_arrows(ui, &out);
+    out.inner
+}
+
+/// Height of the strips at a scrolling menu's ends that show (and scroll to) the items beyond.
+const MENU_ARROW_H: f32 = 16.0;
+
+/// A menu cut by the window's edge says so: a strip with an arrow at each end that has more items
+/// beyond it. Resting the pointer on a strip scrolls that way (as native menus do), besides the
+/// mouse wheel, the scroll bar and the arrow keys.
+fn menu_scroll_arrows<R>(ui: &Ui, out: &egui::scroll_area::ScrollAreaOutput<R>) {
+    let (view, offset, content) = (out.inner_rect, out.state.offset.y, out.content_size.y);
+    let max = (content - view.height()).max(0.0);
+    if max < 1.0 {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let pointer = ui.ctx().pointer_hover_pos().filter(|q| ui.ctx().layer_id_at(*q) == Some(ui.layer_id()));
+    let mut scroll = 0.0;
+    for (up, more) in [(true, offset > 0.5), (false, offset < max - 0.5)] {
+        if !more {
+            continue;
+        }
+        let strip = if up {
+            Rect::from_min_size(view.min, vec2(view.width(), MENU_ARROW_H))
+        } else {
+            Rect::from_min_max(pos2(view.left(), view.bottom() - MENU_ARROW_H), view.max)
+        };
+        let p = ui.painter_at(strip);
+        p.rect_filled(strip, 0.0, t.panel);
+        icons::paint(ui, if up { "chevron-up" } else { "chevron-down" }, Rect::from_center_size(strip.center(), vec2(12.0, 12.0)), t.icon);
+        if pointer.is_some_and(|q| strip.contains(q)) {
+            scroll = if up { -1.0 } else { 1.0 };
+        }
+    }
+    if scroll != 0.0 {
+        // About 25 rows a second, whatever the frame rate.
+        let dt = ui.input(|i| i.stable_dt).min(0.1);
+        let mut state = out.state;
+        state.offset.y = (offset + scroll * 700.0 * dt).clamp(0.0, max);
+        state.store(ui.ctx(), out.id);
+        ui.ctx().request_repaint();
+    }
 }
 
 /// A column of tool or panel buttons (the toolbar, the dock's icon column) that scrolls when the

@@ -19,8 +19,9 @@ use crate::widgets;
 pub enum Item {
     /// (label, command id, params)
     Cmd(&'static str, &'static str, Value),
-    /// Not implemented yet: (label, shortcut)
-    Todo(&'static str, &'static str),
+    /// Not implemented yet: its label only. An item without a command never shows a shortcut (its
+    /// keys do nothing).
+    Todo(&'static str),
     Sub(&'static str, Vec<Item>),
     Sep,
     /// Section header (disabled label, e.g. "Vector Effects").
@@ -34,10 +35,7 @@ fn cp(label: &'static str, id: &'static str, p: Value) -> Item {
     Item::Cmd(label, id, p)
 }
 fn todo(label: &'static str) -> Item {
-    Item::Todo(label, "")
-}
-fn todos(label: &'static str, sc: &'static str) -> Item {
-    Item::Todo(label, sc)
+    Item::Todo(label)
 }
 fn sub(label: &'static str, items: Vec<Item>) -> Item {
     Item::Sub(label, items)
@@ -47,6 +45,9 @@ fn library_placeholders() -> Vec<Item> {
     vec![todo("Built-in Libraries"), todo("User Defined"), Sep, todo("Other Library…")]
 }
 use Item::Sep;
+
+/// Where Help › Splinx Help… (F1) goes: the documentation site.
+pub const DOCS_URL: &str = "https://splinx-docs.vercel.app/docs";
 
 /// UI-level commands: (id, label, shortcut, params doc).
 pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
@@ -244,7 +245,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("shortcuts.list", "List Keyboard Shortcuts", "", "{query?} → [{id, label, group, shortcut, default, overridden}]"),
     ("shortcuts.conflicts", "Keyboard Shortcut Conflicts", "", "{} → [{shortcut, ids}]"),
     ("shortcuts.reset", "Reset Keyboard Shortcuts", "", "{}"),
-    ("shortcuts.preset", "Keyboard Shortcut Set", "", "{name: \"Splinx Defaults\" | \"Classic Defaults\"} (names of earlier versions are accepted)"),
+    ("shortcuts.preset", "Keyboard Shortcut Set", "", "{name: \"Splinx Defaults\"} (names of earlier versions, such as \"Classic Defaults\", are accepted)"),
     ("shortcuts.export", "Export Keyboard Shortcuts…", "", "{path?}"),
     ("shortcuts.import", "Import Keyboard Shortcuts…", "", "{path? | data?}"),
     ("view.outline", "Outline", "Cmd+Y", "{} toggle Outline/Preview"),
@@ -905,6 +906,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("help.about", "About Splinx", "", "{}"),
     ("help.commandPalette", "Search Commands…", "Cmd+Shift+/", "{}"),
+    (
+        "ui.recoverySettings",
+        "Data Recovery Settings…",
+        "",
+        "{} open Preferences at File Handling › Data Recovery › Folder; while no folder is set (and so no recovery copies are kept) the item reads No Recovery Folder: Choose One…, the only one in File › Data Recovery",
+    ),
+    ("help.docs", "Splinx Help…", "F1", "{} open the Splinx documentation in the system browser → {url}"),
     ("app.quit", "Quit Splinx", "Cmd+Q", "{}"),
     (
         "ui.swatchOptions",
@@ -1847,6 +1855,11 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             app.ui.about = true;
             Ok(Value::Null)
         }
+        "ui.recoverySettings" => app.run("edit.preferences", json!({ "focus": "recoveryFolder" })),
+        "help.docs" => {
+            app.open_url(DOCS_URL);
+            Ok(json!({ "url": DOCS_URL }))
+        }
         "help.commandPalette" => {
             app.ui.palette_open = !app.ui.palette_open;
             app.ui.palette_query.clear();
@@ -2157,6 +2170,8 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
     match id {
         "view.outline" => if v.outline { "Preview" } else { "Outline" }.into(),
         "window.workspace.reset" => format!("Reset {}", app.ui.workspace),
+        // The empty state of File › Data Recovery: nowhere to keep copies, so say so (and offer the fix).
+        "ui.recoverySettings" if splinx_engine::cmd::recovery::store(&app.session).is_none() => "No Recovery Folder: Choose One…".into(),
         "view.edges" => if v.edges { "Hide Edges" } else { "Show Edges" }.into(),
         "view.cornerWidget" => if v.corner_widgets { "Hide Corner Widget" } else { "Show Corner Widget" }.into(),
         "view.textThreads" => if v.text_threads { "Hide Text Threads" } else { "Show Text Threads" }.into(),
@@ -2285,8 +2300,13 @@ fn hidden_when_disabled(id: &str) -> bool {
 }
 
 /// Menu items another item stands in for right now: Envelope Distort's Reset with Warp and Reset
-/// with Mesh take the place of Make with Warp and Make with Mesh while an envelope is selected.
+/// with Mesh take the place of Make with Warp and Make with Mesh while an envelope is selected; the
+/// Data Recovery settings item stands in for its clean-up commands while there is no folder.
 fn swapped_out(app: &SplinxApp, id: &str) -> bool {
+    // Without a recovery folder there is nothing to clean up: Data Recovery Settings… says so.
+    if id == "file.recovery.clean" {
+        return splinx_engine::cmd::recovery::store(&app.session).is_none();
+    }
     let reset = match id {
         "object.envelope.makeWithWarp" | "object.envelope.makeWithMesh" => false,
         "object.envelope.resetWithWarp" | "object.envelope.resetWithMesh" => true,
@@ -2604,6 +2624,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     vec![
                         c("Clean Up Recovery Data", "file.recovery.clean"),
                         cp("Remove All Recovery Data Left Behind", "file.recovery.clean", json!({"all": true})),
+                        Sep,
+                        c("Data Recovery Settings…", "ui.recoverySettings"),
                     ],
                 ),
                 Sep,
@@ -2628,7 +2650,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Render 3D Video…", "ui.renderVideoDialog"),
                 Sep,
                 c("Package…", "ui.packageDialog"),
-                sub("Scripts", vec![todos("Other Script…", "Cmd+F12")]),
+                sub("Scripts", vec![todo("Other Script…")]),
                 Sep,
                 c("Document Setup…", "file.documentSetup"),
                 sub(
@@ -2661,7 +2683,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
                 c("Find Next", "edit.findNext"),
-                sub("Spelling", vec![todo("Auto Spell Check"), todos("Check Spelling…", "Cmd+I"), todo("Edit Custom Dictionary…")]),
+                sub("Spelling", vec![todo("Auto Spell Check"), todo("Check Spelling…"), todo("Edit Custom Dictionary…")]),
                 Sep,
                 sub(
                     "Edit Colors",
@@ -3103,7 +3125,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Hide Slices", "view.slices.hide"),
                 c("Lock Slices", "view.slices.lock"),
                 Sep,
-                sub("Rulers", vec![c("Show Rulers", "view.rulers"), todos("Change to Global Rulers", "Cmd+Alt+R"), todo("Show Video Rulers")]),
+                sub("Rulers", vec![c("Show Rulers", "view.rulers"), todo("Change to Global Rulers"), todo("Show Video Rulers")]),
                 c("Hide Bounding Box", "view.boundingBox"),
                 c("Show Transparency Grid", "view.transparencyGrid"),
                 c("Hide Text Threads", "view.textThreads"),
@@ -3255,7 +3277,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 sub("Symbol Libraries", library_placeholders()),
             ],
         ),
-        ("Help", vec![c("Search Commands…", "help.commandPalette"), todos("Splinx Help…", "F1"), Sep, c("About Splinx", "help.about")]),
+        ("Help", vec![c("Search Commands…", "help.commandPalette"), c("Splinx Help…", "help.docs"), Sep, c("About Splinx", "help.about")]),
     ]
 }
 
@@ -3506,9 +3528,9 @@ fn render_items(app: &SplinxApp, ui: &mut egui::Ui, items: &[Item], checks: bool
                     });
                 });
             }
-            Item::Todo(label, sc) => {
+            Item::Todo(label) => {
                 ui.add_enabled_ui(false, |ui| {
-                    ui.add(egui::Button::new(tl!(label)).shortcut_text(pretty_shortcut(sc)));
+                    ui.add(egui::Button::new(tl!(label)));
                 })
                 .response
                 .on_disabled_hover_text(tl!("Coming soon — tracked in the parity plan"));
@@ -3815,13 +3837,13 @@ fn flatten(app: &SplinxApp, path: Vec<String>, items: &[Item], out: &mut Vec<Men
                 enabled: enabled(app, id),
                 shortcut: item_shortcut(id, p).or_else(|| shortcut_of(id)).unwrap_or("").to_string(),
             }),
-            Item::Todo(l, sc) => out.push(MenuEntry {
+            Item::Todo(l) => out.push(MenuEntry {
                 path: path.clone(),
                 label: l.to_string(),
                 command: None,
                 params: Value::Null,
                 enabled: false,
-                shortcut: sc.to_string(),
+                shortcut: String::new(),
             }),
             Item::Sub(l, ch) => {
                 let mut p = path.clone();
@@ -4065,7 +4087,7 @@ pub fn menu_strings() -> std::collections::BTreeSet<String> {
                         out.insert(l.to_string());
                     }
                 }
-                Item::Todo(l, _) | Item::Header(l) => {
+                Item::Todo(l) | Item::Header(l) => {
                     out.insert(l.to_string());
                 }
                 Item::Sub(l, children) => {
