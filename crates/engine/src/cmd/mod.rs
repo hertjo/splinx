@@ -78,10 +78,13 @@ pub mod spell;
 mod stroke;
 mod style;
 pub mod stylelib;
+pub mod svgfilter;
 mod swatch;
 pub mod swatchlib;
 pub(crate) mod tabs;
 pub mod templates;
+#[cfg(test)]
+mod tests_svgfilter;
 mod textedit;
 pub mod textstyles;
 pub(crate) mod textwrap;
@@ -263,6 +266,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(threads::specs());
         v.extend(textwrap::specs());
         v.extend(graph::specs());
+        v.extend(svgfilter::specs());
         v.extend(rasterfx::specs());
         v.extend(views::specs());
         v.extend(maskedit::specs());

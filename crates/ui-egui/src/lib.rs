@@ -146,6 +146,8 @@ mod tests_studio;
 #[cfg(test)]
 mod tests_svg;
 #[cfg(test)]
+mod tests_svgfilter;
+#[cfg(test)]
 mod tests_svgsave;
 #[cfg(test)]
 mod tests_synthetic;

@@ -131,6 +131,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let changed = match splinx_plugins::effect::installed(&id) {
         Some(plugin) => form::schema_fields(ui, d, &plugin.manifest().params),
         None if splinx_effects::is_adjustment(&id) => adjust_fields(ui, d),
+        None if id == splinx_effects::SVG_FILTER => svg_filter_fields(app, ui, d),
         None => form::param_fields(ui, d, &|k| splinx_effects::is_length(&id, k, relative), app.session.general_unit()),
     };
     ui.add_space(6.0);
@@ -149,6 +150,69 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         let _ = app.session.cancel_interaction();
     }
     false
+}
+
+/// Apply SVG Filter (Effect › SVG Filters): the filter (the defaults, then the document's), its
+/// code, which may be edited (the effect then carries the edited code), and the scale. Returns
+/// whether the values differ from those last previewed.
+fn svg_filter_fields(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+    const LABEL_W: f32 = 84.0;
+    const CODE_W: f32 = 460.0;
+    let doc = app.session.active().map(|st| &*st.doc);
+    let listed = match doc {
+        Some(doc) => splinx_engine::cmd::svgfilter::listed(doc),
+        None => vec![],
+    };
+    if d.fields.get("xml").and_then(Value::as_str).is_none() {
+        let code = splinx_engine::cmd::svgfilter::code_of(doc, &d.str("name")).unwrap_or_default();
+        d.fields.insert("xml".into(), json!(code));
+    }
+    let names: Vec<&str> = listed.iter().map(|(f, _, _)| f.name.as_str()).collect();
+    let name = d.str("name");
+    widgets::label_row(ui, tl!("Filter"), LABEL_W, |ui| {
+        if let Some(i) = widgets::dropdown(ui, "svg-filter", &name, &names, 220.0)
+            && let Some((f, _, _)) = listed.get(i)
+        {
+            d.fields.insert("name".into(), json!(f.name));
+            d.fields.insert("xml".into(), json!(f.xml));
+        }
+    });
+    widgets::label_row(ui, tl!("Scale"), LABEL_W, |ui| {
+        let mut k = d.f64("scale", 1.0);
+        if ui.add(egui::DragValue::new(&mut k).speed(0.01).range(0.01..=100.0).max_decimals(3)).changed() {
+            d.fields.insert("scale".into(), json!(k));
+        }
+    });
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tl!("Code")).color(Tokens::get(ui.ctx()).text_dim));
+    let t = Tokens::get(ui.ctx());
+    let mut code = d.str("xml");
+    let edited = egui::Frame::NONE
+        .fill(t.input)
+        .stroke(egui::Stroke::new(1.0, t.input_border))
+        .corner_radius(egui::CornerRadius::same(3))
+        .inner_margin(egui::Margin::symmetric(6, 4))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
+                ui.add(egui::TextEdit::multiline(&mut code).code_editor().frame(egui::Frame::NONE).desired_width(CODE_W).desired_rows(6))
+            })
+        })
+        .inner
+        .inner;
+    if edited.has_focus() {
+        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    }
+    if edited.changed() {
+        d.fields.insert("xml".into(), json!(code));
+    }
+    if let Err(e) = splinx_effects::svg_filter::check(&code) {
+        ui.label(egui::RichText::new(e).color(t.error));
+        return false;
+    }
+    let params = form::params(d);
+    let changed = d.fields.get(form::PREVIEWED) != Some(&params);
+    d.fields.insert(form::PREVIEWED.into(), params);
+    changed
 }
 
 /// A slider of a colour adjustment dialog: (effect, field, label, range, rail colour at 0..1).

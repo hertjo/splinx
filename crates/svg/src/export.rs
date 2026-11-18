@@ -1573,8 +1573,29 @@ impl Writer<'_> {
         }
         let reach: f64 = fx.iter().map(RasterFx::outset).sum::<f64>() + 2.0;
         let region = n.visual_bounds().map(|b| self.xf.transform_rect_bbox(b).inflate(reach, reach));
+        let mut opened = 0;
         for f in fx.iter().rev() {
             let fid = self.fresh_id("filter");
+            // An SVG filter is written as it is, in its own user space: the group's transform maps
+            // that space to the page, and an inner group maps the art back.
+            if let RasterFx::SvgFilter(s) = f {
+                let Some(xml) = splinx_effects::svg_filter::with_name(&s.filter.xml, &fid) else { continue };
+                let name = format!(" {}=\"{}\"", crate::import::FILTER_NAME, xml_escape(&s.filter.name));
+                self.def(1, &format!("<filter{name}{}", &xml["<filter".len()..]));
+                let space = self.xf * s.to_doc();
+                if space == Affine::IDENTITY {
+                    self.line(&format!("<g filter=\"url(#{fid})\">"));
+                    self.depth += 1;
+                    opened += 1;
+                } else {
+                    self.line(&format!("<g transform=\"{}\" filter=\"url(#{fid})\">", self.unit_matrix(space)));
+                    self.depth += 1;
+                    self.line(&format!("<g transform=\"{}\">", self.unit_matrix(space.inverse())));
+                    self.depth += 1;
+                    opened += 2;
+                }
+                continue;
+            }
             let region_attr = match region {
                 Some(r) => format!(
                     " filterUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"",
@@ -1621,6 +1642,7 @@ impl Writer<'_> {
                     sd(*radius)
                 ),
                 RasterFx::GaussianBlur { radius } => format!("<feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"{}\"/>", sd(*radius)),
+                RasterFx::SvgFilter(_) => continue,
             };
             // Filters composite normally: a shadow's or glow's other blend mode is recorded for import.
             let mode = match f {
@@ -1634,8 +1656,9 @@ impl Writer<'_> {
             self.def(1, &format!("<filter id=\"{fid}\"{region_attr}{mode} color-interpolation-filters=\"sRGB\">{body}</filter>"));
             self.line(&format!("<g filter=\"url(#{fid})\">"));
             self.depth += 1;
+            opened += 1;
         }
-        fx.len()
+        opened
     }
 
     fn close_filters(&mut self, opened: usize) {

@@ -19,6 +19,56 @@ use usvg::roxmltree;
 /// (filters composite normally; the mode comes back on import).
 pub(crate) const BLEND: &str = "data-sx-blend";
 
+/// Attribute our export writes on a filter that is an `svg.filter` effect: the filter's name. Such a
+/// filter comes back as the same effect, never as a built-in one.
+pub(crate) const FILTER_NAME: &str = "data-name";
+
+/// A `<filter>` element kept as an `svg.filter` effect: its name, its code, and whether our export
+/// wrote it from one.
+#[derive(Clone, Debug)]
+pub(super) struct Kept {
+    name: String,
+    xml: String,
+    ours: bool,
+}
+
+/// The filter elements of the file Splinx reads, by id.
+pub(super) fn kept(xml: &roxmltree::Document) -> HashMap<String, Kept> {
+    if !xml.input_text().contains("<filter") {
+        return HashMap::new();
+    }
+    xml.descendants()
+        .filter(|n| n.tag_name().name() == "filter")
+        .filter_map(|n| {
+            let id = n.attribute("id")?;
+            let text = &xml.input_text()[n.range()];
+            let f = splinx_effects::svg_filter::parse(text).ok()?;
+            let name = n.attribute(FILTER_NAME).map(str::to_string);
+            let ours = name.is_some();
+            let name = name.unwrap_or_else(|| id.to_string());
+            Some((id.to_string(), Kept { xml: splinx_effects::svg_filter::with_name(&f.xml, &name)?, name, ours }))
+        })
+        .collect()
+}
+
+/// `filters` as `svg.filter` effects, their user space mapped to the document by `ts`, and whether
+/// that map is exact (no rotation, skew or uneven scale). `None` when one isn't a filter Splinx
+/// reads.
+pub(super) fn as_svg_filters(filters: &[Arc<Filter>], ts: Affine, kept: &HashMap<String, Kept>) -> Option<(Vec<Effect>, bool)> {
+    let [a, b, c, d, e, f] = ts.as_coeffs();
+    let k = ts.determinant().abs().sqrt();
+    let exact = b.abs() < 1e-9 && c.abs() < 1e-9 && a > 0.0 && (a - d).abs() <= 1e-9 * a.max(1.0);
+    let out = filters
+        .iter()
+        .map(|flt| {
+            let kept = kept.get(flt.id())?;
+            let params = json!({ "name": kept.name, "xml": kept.xml, "scale": k, "origin": [e, f] });
+            Some(Effect { id: splinx_effects::SVG_FILTER.into(), params, visible: true })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some((out, exact))
+}
+
 /// The blend modes our export recorded ([`BLEND`]), by filter id.
 pub(super) fn blends(xml: &roxmltree::Document) -> HashMap<String, String> {
     if !xml.input_text().contains(BLEND) {
@@ -207,7 +257,11 @@ fn eval(f: &Filter) -> Option<V> {
 /// The live effects `filters` (in the order they apply) stand for, in user space mapped to the
 /// document by `ts`; `blends`: the modes our export recorded ([`blends`]). `None` when one of
 /// them isn't an effect the canvas draws.
-pub(super) fn effects(filters: &[Arc<Filter>], ts: Affine, blends: &HashMap<String, String>) -> Option<Vec<Effect>> {
+pub(super) fn effects(filters: &[Arc<Filter>], ts: Affine, blends: &HashMap<String, String>, kept: &HashMap<String, Kept>) -> Option<Vec<Effect>> {
+    // Filters our export wrote from `svg.filter` effects come back as those.
+    if filters.iter().any(|f| kept.get(f.id()).is_some_and(|k| k.ours)) {
+        return None;
+    }
     let k = ts.determinant().abs().sqrt();
     let [a, b, c, d, _, _] = ts.as_coeffs();
     let along = |dx: f64, dy: f64| Vec2::new(a * dx + c * dy, b * dx + d * dy);
