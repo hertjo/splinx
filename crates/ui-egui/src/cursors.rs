@@ -186,6 +186,34 @@ fn blend(p: &Painter, o: Pos2, badge: Cursor) {
     poly(p, vec![b, b + vec2(7.0, 0.0), b + vec2(7.0, 7.0), b + vec2(0.0, 7.0)], fill, INK);
 }
 
+/// The Trim at Crossings cursor: the crosshair with a small blade below right, its edge over a
+/// stretch of path broken where the blade cuts it.
+fn trim(p: &Painter, o: Pos2) {
+    crosshair(p, o);
+    let b = o + vec2(9.0, 9.0);
+    poly(p, vec![b + vec2(1.0, 7.0), b + vec2(7.0, 1.0), b + vec2(9.0, 3.0), b + vec2(3.0, 9.0)], INK, INK);
+    line(p, b + vec2(-1.0, 11.0), b + vec2(1.5, 11.0));
+    line(p, b + vec2(5.5, 11.0), b + vec2(9.0, 11.0));
+}
+
+/// The Tangent Circle cursor: the crosshair with a circle resting on a line below right.
+fn tangent_circle(p: &Painter, o: Pos2) {
+    crosshair(p, o);
+    let b = o + vec2(9.0, 9.0);
+    p.circle_stroke(b + vec2(4.5, 3.5), 3.5, Stroke::new(3.0, HALO));
+    p.circle_stroke(b + vec2(4.5, 3.5), 3.5, Stroke::new(1.2, INK));
+    line(p, b + vec2(-0.5, 7.0), b + vec2(9.5, 7.0));
+}
+
+/// The Common Tangents cursor: the crosshair with a line touching a circle below right.
+fn tangent(p: &Painter, o: Pos2) {
+    crosshair(p, o);
+    let b = o + vec2(9.0, 9.0);
+    p.circle_stroke(b + vec2(5.0, 5.0), 3.0, Stroke::new(3.0, HALO));
+    p.circle_stroke(b + vec2(5.0, 5.0), 3.0, Stroke::new(1.2, INK));
+    line(p, b + vec2(-1.0, 2.0), b + vec2(10.0, 2.0));
+}
+
 /// Paint cursor `c` at `p` on the given (foreground) painter. Returns false for cursors that should
 /// stay system cursors (hand, zoom, busy states).
 pub fn paint(painter: &Painter, c: Cursor, p: Pos2) -> bool {
@@ -221,6 +249,9 @@ pub fn paint(painter: &Painter, c: Cursor, p: Pos2) -> bool {
         Cursor::WidthAdd => width(painter, p, "+"),
         Cursor::WidthPoint => width(painter, p, "point"),
         Cursor::Blend | Cursor::BlendObject | Cursor::BlendAnchor => blend(painter, p, c),
+        Cursor::Trim => trim(painter, p),
+        Cursor::TangentCircle => tangent_circle(painter, p),
+        Cursor::Tangent => tangent(painter, p),
         _ => return false,
     }
     let _ = pos2;

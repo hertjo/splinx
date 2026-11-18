@@ -22,6 +22,7 @@ pub use docmenu::MAX_SAVED_SELECTIONS;
 pub use typemenu::special_char;
 pub mod animation;
 pub(crate) mod connectors;
+mod construct;
 pub(crate) mod docsetup;
 mod draw2;
 mod edit;
@@ -310,6 +311,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(printtiling::specs());
         v.extend(plugin::specs());
         v.extend(cut::specs());
+        v.extend(construct::specs());
         v.extend(halftone::specs());
         v.extend(perspgrid::specs());
         v.extend(splats::specs());

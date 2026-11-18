@@ -25,7 +25,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
         "Shapes",
         &[
             &["rectangle", "roundedRectangle", "star", "lineSegment", "arc", "spiral", "rectangularGrid", "polarGrid", "flare"],
-            &["ellipse"],
+            &["ellipse", "tangentCircle", "commonTangents"],
             &["polygon"],
             &["shaper"],
             &["columnGraph", "stackedColumnGraph", "barGraph", "stackedBarGraph", "lineGraph", "areaGraph", "scatterGraph", "pieGraph", "radarGraph"],
@@ -35,7 +35,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
         "Draw",
         &[
             &["pencil", "smooth", "pathEraser", "join"],
-            &["eraser", "scissors", "knife", "mirrorCut", "lineCut", "rectCut"],
+            &["eraser", "scissors", "knife", "trimAtCrossings", "mirrorCut", "lineCut", "rectCut"],
             &["paintbrush", "blobBrush"],
             &["pen", "addAnchor", "deleteAnchor", "anchorPoint"],
             &["curvature", "connector"],
@@ -398,7 +398,8 @@ pub fn open_options(app: &mut SplinxApp, tool: &str) -> Result<serde_json::Value
 }
 
 /// The active tool's options in the Control bar: Mirror & Cut's axis and the side it keeps, Puppet
-/// Warp's mesh and pins (set through `tool.setOption`).
+/// Warp's mesh and pins, the Tangent Circle tool's radius, and the lines the Common Tangents tool
+/// draws (set through `tool.setOption`).
 pub fn control_bar_options(app: &mut SplinxApp, ui: &mut Ui) {
     /// (value, label) of each choice.
     type Choices = &'static [(&'static str, &'static str)];
@@ -406,8 +407,11 @@ pub fn control_bar_options(app: &mut SplinxApp, ui: &mut Ui) {
         ("axis", "Axis:", &[("free", "Free"), ("vertical", "Vertical"), ("horizontal", "Horizontal")]),
         ("keep", "Keep:", &[("left", "Left"), ("right", "Right"), ("top", "Top"), ("bottom", "Bottom")]),
     ];
-    if app.session.tool_id() == "puppetWarp" {
-        return puppet_warp_options(app, ui);
+    match app.session.tool_id() {
+        "puppetWarp" => return puppet_warp_options(app, ui),
+        "tangentCircle" => return tangent_circle_options(app, ui),
+        "commonTangents" => return common_tangents_options(app, ui),
+        _ => {}
     }
     if app.session.tool_id() != "mirrorCut" {
         return;
@@ -563,6 +567,38 @@ fn puppet_warp_options(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if widgets::flat_button(ui, "Select All Pins", 104.0).clicked() {
         app.run("tool.setOption", json!({ "key": "selectAllPins", "value": true })).ok();
+    }
+    ui.separator();
+}
+
+/// The Tangent Circle tool's radius: the circles that touch two shapes have it (three shapes set
+/// their own).
+fn tangent_circle_options(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let opts = app.session.tool_options();
+    ui.label(egui::RichText::new(tl!("Radius:")).size(12.0).color(t.text));
+    let unit = app.session.general_unit();
+    if let Some(v) = widgets::num_field(ui, ("cb-tool", "radius"), opts["radius"].as_f64(), unit, 64.0) {
+        app.run("tool.setOption", json!({ "key": "radius", "value": v })).ok();
+    }
+    ui.separator();
+}
+
+/// The Common Tangents tool's choice of lines, and whether it adds the line joining the centres.
+fn common_tangents_options(app: &mut SplinxApp, ui: &mut Ui) {
+    const KINDS: [(&str, &str); 3] = [("all", "All"), ("external", "Outer"), ("internal", "Inner")];
+    let t = Tokens::get(ui.ctx());
+    let opts = app.session.tool_options();
+    ui.label(egui::RichText::new(tl!("Tangents:")).size(12.0).color(t.text));
+    let cur = opts["tangents"].as_str().unwrap_or("all");
+    let shown = KINDS.iter().find(|(v, _)| *v == cur).map_or(cur, |(_, l)| *l);
+    let labels: Vec<&str> = KINDS.iter().map(|(_, l)| *l).collect();
+    if let Some((value, _)) = widgets::dropdown(ui, ("cb-tool", "tangents"), shown, &labels, 80.0).and_then(|i| KINDS.get(i)) {
+        app.run("tool.setOption", json!({ "key": "tangents", "value": value })).ok();
+    }
+    let centre = opts["centerline"].as_bool().unwrap_or(false);
+    if widgets::check(ui, "Centre Line", centre, true) {
+        app.run("tool.setOption", json!({ "key": "centerline", "value": !centre })).ok();
     }
     ui.separator();
 }

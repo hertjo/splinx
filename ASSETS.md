@@ -237,6 +237,9 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/dt-fit-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/dt-narration.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/dt-snap.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-common-tangents.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-tangent-circle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/dt-trim-crossings.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-wrinkle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-zoom-large.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-zoom-small.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
