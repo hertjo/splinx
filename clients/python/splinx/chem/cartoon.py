@@ -35,7 +35,7 @@ import numpy as np
 from ..three.iso import boundary, clip
 from .render import _hex, _rgb
 
-__all__ = ["CARTOON_COLORS", "ProteinItem", "cartoon_colors", "hydropathy_colors"]
+__all__ = ["CARTOON_COLORS", "ProteinItem", "Ribbon", "cartoon_colors", "hydropathy_colors"]
 
 SKY, CORNFLOWER, VIOLET, LAV, PERI, PALE, FROST, ICE = ("#1EAAF3", "#5D9CEC", "#6B67EE", "#9A93F5", "#9C9AE8",
                                                         "#C9C6FF", "#ECE9FF", "#BFDCEA")

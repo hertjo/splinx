@@ -201,3 +201,43 @@ fn the_control_bar_shows_the_image_file_link_colour_mode_and_ppi() {
     let text = crate::tests_labels::painted_text(&mut app, crate::chrome::control_bar);
     assert!(text.contains("Embedded"), "{text}");
 }
+
+/// A minimal binary PLY in the 3D Gaussian Splatting layout: `n` splats in a row.
+fn splat_ply(n: usize) -> Vec<u8> {
+    let props = ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"];
+    let mut out = format!("ply\nformat binary_little_endian 1.0\nelement vertex {n}\n").into_bytes();
+    for p in props {
+        out.extend(format!("property float {p}\n").bytes());
+    }
+    out.extend(b"end_header\n");
+    for i in 0..n {
+        let v = [i as f32 * 0.1, 0.0, 0.0, 0.5, 0.2, 0.1, 2.0, -3.0, -3.0, -3.0, 1.0, 0.0, 0.0, 0.0];
+        for x in v {
+            out.extend(x.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// File › Import Gaussian Splats… asks for a splat capture (its chooser lists the splat formats)
+/// and places it as a live splat scene; File › Place lists the splat formats too.
+#[test]
+fn import_gaussian_splats_places_a_capture_from_the_menu() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = temp_file(dir.path(), "capture.ply", &splat_ply(30));
+    let mut app = app();
+    let asked: Arc<std::sync::Mutex<Vec<&'static str>>> = Arc::default();
+    let seen = asked.clone();
+    app.services.pick_open = Some(Box::new(move |f: &crate::FilePick| {
+        *seen.lock().unwrap() = f.filters.iter().flat_map(|(_, e)| e.iter().copied()).collect();
+        Some(path.clone())
+    }));
+    assert!(crate::menus::menu_tree().iter().any(|(_, items)| format!("{items:?}").contains("splats.import")), "in the File menu");
+    let r = app.run("splats.import", json!({})).unwrap();
+    assert_eq!(r["format"], "splats", "{r}");
+    assert_eq!(r["splats"], 30);
+    for ext in ["ply", "splat", "spz", "sog"] {
+        assert!(asked.lock().unwrap().contains(&ext), "{ext}");
+        assert!(splinx_engine::cmd::fileio::PLACE_EXTS.contains(&ext), "File › Place reads .{ext}");
+    }
+}

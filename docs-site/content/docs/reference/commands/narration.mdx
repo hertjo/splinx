@@ -14,10 +14,10 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 `narration.add`
 
 ```text
-{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), pin?: {segment | scene: label, occurrence?: 1, offset?: s}}
+{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), clean?: {…narration.clean's settings} (the take's clean-up; default the standard one, high-pass and trim on, as narration.take.add gives), pin?: {segment | scene: label, occurrence?: 1, offset?: s}}
 ```
 
-add a line; the app makes its sound in the background → \{id, index\}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices
+add a line; the app makes its sound in the background → \{id, index, take? (the recording's take id)\}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices
 
 <Example title="Add a line pinned to a segment">
 
@@ -423,7 +423,7 @@ s.ex(
 Returns:
 
 ```json
-{"take": 1099511627777, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": true, "declick": false, "denoise": true, "strength": 0.5, "trim": true, "margin": 0.2}}
+{"take": 2, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": true, "declick": false, "denoise": true, "strength": 0.5, "trim": true, "margin": 0.2}}
 ```
 
 </Example>
@@ -433,7 +433,7 @@ Returns:
 `narration.edit`
 
 ```text
-{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as its heard take | null (the voice reads it again)}
+{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as a new take and heard (clean?: its clean-up, as for narration.add) | null (the voice reads it again)}
 ```
 
 change a line; a new text, voice or rate makes its sound stale and the app makes it again → \{id, stale\}
@@ -507,7 +507,7 @@ Returns:
 {id, start?, db?, label?, sound?}
 ```
 
-move an effect, change its level or swap its sound → \{effect\}
+move an effect, change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → \{effect\}
 
 <Example title="Swap the whoosh for a chime">
 
@@ -525,7 +525,7 @@ s.ex("narration.effect.edit", id=whoosh, sound="builtin:chime", start=6, db=-6)
 Returns:
 
 ```json
-{"effect": {"id": 1, "sound": "builtin:chime", "label": "Whoosh", "start": 6.0, "db": -6.0, "fadeIn": 0.0, "fadeOut": 0.0}}
+{"effect": {"id": 1, "sound": "builtin:chime", "label": "Chime", "start": 6.0, "db": -6.0, "fadeIn": 0.0, "fadeOut": 0.0}}
 ```
 
 </Example>
@@ -1195,7 +1195,7 @@ Returns:
 `narration.take.add`
 
 ```text
-{id: line, file: a sound file (relative to the document's folder, or absolute), name?, activate?: true, clean?: {…narration.clean's settings}}
+{id: line, file: a sound file (relative to the document's folder, or absolute), name?, activate?: true, clean?: {…narration.clean's settings} (default: the standard clean-up, high-pass and trim on, as for narration.add's file)}
 ```
 
 keep a recorded take of a line (the app's narration.record makes and adds them; this imports one) → \{take, takes\}
@@ -1220,7 +1220,7 @@ s.ex("narration.take.add", id=line, file="vo/01-circle-b.wav", name="Slower")
 Returns:
 
 ```json
-{"take": 2, "takes": [{"id": 1099511627777, "name": "01-circle", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": false, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": false, "margin": 0.15}}, {"id": 2, "name": "Slower", "file": "vo/01-circle-b.wav", "active": true, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}]}
+{"take": 3, "takes": [{"id": 2, "name": "Take 1", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}, {"id": 3, "name": "Slower", "file": "vo/01-circle-b.wav", "active": true, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}]}
 ```
 
 </Example>
@@ -1256,7 +1256,7 @@ s.ex("narration.take.remove", id=line, take=take)
 Returns:
 
 ```json
-{"takes": [{"id": 1099511627777, "name": "01-circle", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": false, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": false, "margin": 0.15}}]}
+{"takes": [{"id": 2, "name": "Take 1", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}]}
 ```
 
 </Example>
@@ -1292,7 +1292,7 @@ s.ex("narration.take.rename", id=line, take=take, name="Warmer")
 Returns:
 
 ```json
-{"takes": [{"id": 1099511627777, "name": "01-circle", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": false, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": false, "margin": 0.15}}, {"id": 2, "name": "Warmer", "file": "vo/01-circle-b.wav", "active": true, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}]}
+{"takes": [{"id": 2, "name": "Take 1", "file": "vo/01-circle.wav", "active": false, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}, {"id": 3, "name": "Warmer", "file": "vo/01-circle-b.wav", "active": true, "clean": {"highpass": true, "highpassHz": 80.0, "plosives": false, "declick": false, "denoise": false, "strength": 0.5, "trim": true, "margin": 0.15}}]}
 ```
 
 </Example>

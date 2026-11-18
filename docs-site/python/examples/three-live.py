@@ -140,3 +140,30 @@ with sx.doc("three-live-export_3d", 300, 170):
                       segments=48, turn=(-15, 0, 0))
     info = sx.export_3d("vase.glb", vase, units="mm")
     sx.text(f"vase.glb: {info['triangles']} triangles", 180, 90, 12, "#16143C", anchor="center")
+
+# %% union
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-union", 260, 170):
+    a = sx.extrude(sx.rect(60, 50, 80, 80, fill="#3B5BDB", stroke=None), depth=80)
+    b = sx.extrude(sx.rect(110, 40, 80, 80, fill="#E8862A", stroke=None), depth=80)
+    three.union(a, b, turn=(-25, 30, 0))    # one live solid, in the backmost one's colour
+
+# %% subtract
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-subtract", 260, 170):
+    block = sx.extrude(sx.rect(60, 45, 140, 90, fill="#3B5BDB", stroke=None), depth=60)   # the base: drawn first
+    slot = sx.extrude(sx.rect(110, 30, 40, 120, fill="#E8862A", stroke=None), depth=30)   # cut out of it
+    three.subtract(block, slot, turn=(-30, 35, 0))
+
+# %% intersect
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-intersect", 260, 170):
+    a = sx.extrude(sx.rect(70, 40, 100, 100, fill="#3B5BDB", stroke=None), depth=100)
+    b = sx.extrude(sx.poly([(120, 30), (190, 150), (50, 150)], fill="#E8862A", stroke=None), depth=100)
+    three.intersect(a, b, turn=(-25, 30, 0))   # only what both fill

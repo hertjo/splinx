@@ -755,6 +755,8 @@ pub struct Decor<'a> {
     pub latex: bool,
     /// A message shown at the end of a 1-based line (a compile error's), in the error colour.
     pub note: Option<(usize, &'a str)>,
+    /// Wrap lines longer than the editor is wide (else they run on and the editor scrolls sideways).
+    pub wrap: bool,
 }
 
 /// What happened in the editor this frame.
@@ -789,12 +791,13 @@ pub fn editor_id(ui: &Ui, id_salt: &str) -> egui::Id {
 }
 
 /// The colour job of `text`, cached per editor by the text's hash and the palette.
-fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens, latex: bool) -> Arc<LayoutJob> {
+fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens, latex: bool, wrap_width: f32) -> Arc<LayoutJob> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     t.dark.hash(&mut h);
     latex.hash(&mut h);
+    wrap_width.to_bits().hash(&mut h);
     let key = h.finish();
     let cache_id = id.with("layout-job");
     if let Some((k, job)) = ui.ctx().data(|d| d.get_temp::<(u64, Arc<LayoutJob>)>(cache_id))
@@ -802,7 +805,9 @@ fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens, latex: bool) -> Arc
     {
         return job;
     }
-    let job = Arc::new(layout_job_in(text, t, latex));
+    let mut job = layout_job_in(text, t, latex);
+    job.wrap.max_width = wrap_width;
+    let job = Arc::new(job);
     ui.ctx().data_mut(|d| d.insert_temp(cache_id, (key, job.clone())));
     job
 }
@@ -895,13 +900,19 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
     let gutter_w = (digits as f32 * char_w + 30.0 + count_w).round();
     let margin = egui::Margin { left: 10, right: 24, top: 8, bottom: 40 };
     // The code's width (no wrapping): the text edit is at least as wide, inside a horizontal scroll.
-    let job = cached_job(ui, id, text, &t, decor.latex);
+    // Wrapping: rows break at the view's width, and only the vertical scroll is left.
+    let wrap_width = if decor.wrap {
+        (outer.width() - gutter_w - f32::from(margin.left) - f32::from(margin.right)).max(4.0 * char_w).floor()
+    } else {
+        f32::INFINITY
+    };
+    let job = cached_job(ui, id, text, &t, decor.latex, wrap_width);
     let galley = ui.fonts_mut(|f| f.layout_job((*job).clone()));
     let mut response = EditorResponse { run, save, changed: changed_by_keys, ..Default::default() };
     let cursor_line =
         egui::text_edit::TextEditState::load(ui.ctx(), id).and_then(|s| s.cursor.char_range()).map_or(1, |r| line_of(text, r.primary.index.0));
     let focused = ui.memory(|m| m.has_focus(id));
-    egui::ScrollArea::both().id_salt(id.with("scroll")).auto_shrink([false, false]).show(ui, |ui| {
+    egui::ScrollArea::new([!decor.wrap, true]).id_salt(id.with("scroll")).auto_shrink([false, false]).show(ui, |ui| {
         let view = ui.clip_rect();
         let width = (galley.size().x + f32::from(margin.left) + f32::from(margin.right)).max(outer.width() - gutter_w);
         let height = (galley.size().y + f32::from(margin.top) + f32::from(margin.bottom)).max(outer.height());
@@ -909,7 +920,7 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
         // The current line's band and error lines' tint go under the text: placeholders now.
         let under = ui.painter().add(egui::Shape::Noop);
         let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
-            let job = cached_job(ui, id, buf.as_str(), &Tokens::get(ui.ctx()), decor.latex);
+            let job = cached_job(ui, id, buf.as_str(), &Tokens::get(ui.ctx()), decor.latex, wrap_width);
             ui.fonts_mut(|f| f.layout_job((*job).clone()))
         };
         let out = ui
@@ -1258,6 +1269,46 @@ mod tests {
         assert!(found.contains(&None), "not over the literal: no colour");
         let r = frame(egui::pos2(120.0, 8.0 + LINE_HEIGHT * 0.5));
         assert_eq!(r.hovered_color, None, "line 1 has no colour");
+    }
+
+    /// With wrapping on, a long line breaks into rows inside the editor's width and the next line's
+    /// number sits by its first row; off, the line runs on in one row.
+    #[test]
+    fn long_lines_wrap_when_asked() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        let code = format!("x = '{}'\ny = 2", "long ".repeat(60));
+        let frame = |wrap: bool| {
+            let mut text = code.clone();
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(420.0, 300.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| {
+                show(ui, "wrap", &mut text, &[], None, &Decor { wrap, ..Default::default() });
+            });
+            out.textures_delta.clear();
+            let mut texts = vec![];
+            fn walk(s: &egui::Shape, v: &mut Vec<(String, egui::Rect, usize)>) {
+                match s {
+                    egui::Shape::Text(t) => v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()), t.galley.rows.len())),
+                    egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+            texts
+        };
+        for _ in 0..2 {
+            frame(true);
+        }
+        let wrapped = frame(true);
+        let code_shape = wrapped.iter().find(|t| t.0 == code).expect("the code");
+        assert!(code_shape.2 > 3, "the long line wraps: {} rows", code_shape.2);
+        assert!(code_shape.1.right() <= 420.0 + 0.5, "inside the editor: {:?}", code_shape.1);
+        let two = wrapped.iter().find(|t| t.0 == "2").expect("line 2's number");
+        assert!(two.1.top() > code_shape.1.top() + 3.0 * LINE_HEIGHT, "line 2 is numbered under the wrapped rows");
+        let ran_on = frame(false);
+        let code_shape = ran_on.iter().find(|t| t.0 == code).expect("the code");
+        assert_eq!(code_shape.2, 2, "one row per line");
     }
 
     #[test]

@@ -10,6 +10,7 @@ pub mod artboards;
 pub mod asset_export;
 pub mod attributes;
 pub mod bibliography;
+pub mod brush_symbol_libraries;
 pub mod brushes;
 pub mod character;
 pub mod color;
@@ -59,6 +60,171 @@ use crate::{SplinxApp, icons};
 /// The first selected node (cloned), if any.
 pub fn first_selected(app: &SplinxApp) -> Option<Node> {
     first_node(app).cloned()
+}
+
+/// What the Fill and Stroke chips show for an object whose colours aren't a fill or stroke of its
+/// own: a gradient mesh, coloured point by point, and a symbol instance, drawn in its symbol's
+/// colours. An object with a fill (or stroke) of its own in its appearance shows that instead.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ProxyArt {
+    /// The mesh's point colours, row-major, `cols` + 1 to a row.
+    Mesh { rows: usize, cols: usize, colors: Vec<egui::Color32> },
+    /// The symbol's name and the solid and gradient colours its art fills and strokes with (the
+    /// first few, in paint order).
+    Symbol { name: String, fills: Vec<egui::Color32>, strokes: Vec<egui::Color32> },
+}
+
+impl ProxyArt {
+    /// The most colours a symbol's chip shows.
+    const MAX_COLORS: usize = 4;
+
+    fn of(n: &Node, doc: &splinx_doc::Document, stroke: bool) -> Option<Self> {
+        let own = if stroke { n.appearance.stroke_at(None).is_some() } else { n.appearance.fill_at(None).is_some() };
+        if own {
+            return None;
+        }
+        let c32 = |c: &Color, opacity: f32| {
+            let [r, g, b, a] = c.to_rgba8(opacity);
+            egui::Color32::from_rgba_unmultiplied(r, g, b, a)
+        };
+        match &n.kind {
+            splinx_doc::NodeKind::Mesh(m) => Some(ProxyArt::Mesh {
+                rows: m.rows as usize,
+                cols: m.cols as usize,
+                colors: m.points.iter().map(|p| c32(&p.color, p.opacity)).collect(),
+            }),
+            splinx_doc::NodeKind::SymbolInstance { symbol, .. } => {
+                let art = &doc.symbols.iter().find(|s| s.name == *symbol)?.art;
+                let (mut fills, mut strokes) = (vec![], vec![]);
+                let add = |out: &mut Vec<egui::Color32>, paint: &Paint| {
+                    let colors: Vec<Color> = match paint {
+                        Paint::Solid { color, .. } => vec![*color],
+                        Paint::Gradient(g) => g.gradient.stops.iter().map(|s| s.color).collect(),
+                        _ => vec![],
+                    };
+                    for c in colors {
+                        let c = c32(&c, 1.0);
+                        if out.len() < Self::MAX_COLORS && !out.contains(&c) {
+                            out.push(c);
+                        }
+                    }
+                };
+                art.walk(&mut |x: &Node| {
+                    for it in &x.appearance.items {
+                        match it {
+                            splinx_doc::AppearanceItem::Fill(f) if f.visible => add(&mut fills, &f.paint),
+                            splinx_doc::AppearanceItem::Stroke(s) if s.visible => add(&mut strokes, &s.paint),
+                            _ => {}
+                        }
+                    }
+                    if let splinx_doc::NodeKind::Text(t) = &x.kind {
+                        for run in &t.runs {
+                            add(&mut fills, &run.style.fill);
+                            add(&mut strokes, &run.style.stroke);
+                        }
+                    }
+                });
+                Some(ProxyArt::Symbol { name: symbol.clone(), fills, strokes })
+            }
+            _ => None,
+        }
+    }
+
+    /// Draw the chip into `rect` (`ring`: a stroke chip's frame width).
+    fn paint(&self, ui: &Ui, rect: Rect, stroke: bool, ring: Option<f32>) {
+        let t = Tokens::get(ui.ctx());
+        let p = ui.painter();
+        match self {
+            // A stroke chip of a mesh: it has none.
+            ProxyArt::Mesh { .. } if stroke => {
+                crate::widgets::proxy_chip(ui, rect, &Paint::None, false, ring);
+            }
+            ProxyArt::Mesh { rows, cols, colors } => {
+                // The mesh's own colours, blended across the chip as the mesh blends them.
+                p.rect_filled(rect, 0.0, egui::Color32::WHITE);
+                let mut mesh = egui::epaint::Mesh::default();
+                let at = |r: usize, c: usize| {
+                    egui::pos2(rect.left() + rect.width() * c as f32 / (*cols).max(1) as f32, rect.top() + rect.height() * r as f32 / (*rows).max(1) as f32)
+                };
+                for r in 0..=*rows {
+                    for c in 0..=*cols {
+                        let color = colors.get(r * (cols + 1) + c).copied().unwrap_or(egui::Color32::WHITE);
+                        mesh.colored_vertex(at(r, c), color);
+                    }
+                }
+                let w = (cols + 1) as u32;
+                for r in 0..*rows as u32 {
+                    for c in 0..*cols as u32 {
+                        let i = r * w + c;
+                        mesh.add_triangle(i, i + 1, i + w);
+                        mesh.add_triangle(i + 1, i + w + 1, i + w);
+                    }
+                }
+                p.add(mesh);
+            }
+            ProxyArt::Symbol { fills, strokes, .. } => {
+                let colors = if stroke { strokes } else { fills };
+                if colors.is_empty() {
+                    crate::widgets::proxy_chip(ui, rect, &Paint::None, false, ring);
+                    return;
+                }
+                // One band per colour.
+                let w = rect.width() / colors.len() as f32;
+                for (i, c) in colors.iter().enumerate() {
+                    let band = Rect::from_min_size(egui::pos2(rect.left() + i as f32 * w, rect.top()), vec2(w + 0.5, rect.height()));
+                    p.rect_filled(band.intersect(rect), 0.0, *c);
+                }
+                if let Some(w) = ring {
+                    p.rect_filled(rect.shrink(w), 0.0, t.panel);
+                }
+            }
+        }
+    }
+
+    /// What the chip stands for, under the Fill or Stroke label.
+    pub(crate) fn caption(&self, stroke: bool) -> Option<String> {
+        match self {
+            ProxyArt::Mesh { .. } if stroke => None,
+            ProxyArt::Mesh { rows, cols, .. } => {
+                Some(crate::i18n::fmt(tl!("Gradient mesh, {r} × {c}"), &[("r", &rows.to_string()), ("c", &cols.to_string())]))
+            }
+            ProxyArt::Symbol { name, .. } => Some(crate::i18n::fmt(tl!("From symbol “{name}”"), &[("name", name)])),
+        }
+    }
+
+    fn tooltip(&self, stroke: bool) -> String {
+        match self {
+            ProxyArt::Mesh { .. } if stroke => tl!("Stroke: a gradient mesh has no stroke").to_string(),
+            ProxyArt::Mesh { .. } => {
+                tl!("Fill: a gradient mesh, coloured point by point. To recolour a point, click it with the Mesh tool, then pick a colour.")
+                    .to_string()
+            }
+            ProxyArt::Symbol { name, .. } => crate::i18n::fmt(
+                if stroke {
+                    tl!("Stroke: the colours symbol “{name}” strokes with. Edit the symbol to change them.")
+                } else {
+                    tl!("Fill: the colours symbol “{name}” fills with. Edit the symbol to change them.")
+                },
+                &[("name", name)],
+            ),
+        }
+    }
+}
+
+/// The [`ProxyArt`] the first selected object's Fill (or `stroke`) chip shows, cached per document
+/// revision.
+pub(crate) fn proxy_art(app: &SplinxApp, ctx: &egui::Context, stroke: bool) -> Option<ProxyArt> {
+    let st = app.session.active()?;
+    let key = (st.uid, st.revision, stroke);
+    let cache = if stroke { "proxy-art-stroke" } else { "proxy-art-fill" };
+    if let Some((k, art)) = pstate::<Option<((u64, u64, bool), Option<ProxyArt>)>>(ctx, cache)
+        && k == key
+    {
+        return art;
+    }
+    let art = st.selection.subjects().first().and_then(|id| st.doc.node(*id)).and_then(|n| ProxyArt::of(n, &st.doc, stroke));
+    set_pstate(ctx, cache, Some((key, art.clone())));
+    art
 }
 
 /// Number of selected objects.
@@ -301,13 +467,18 @@ pub(crate) fn paint_chip(app: &mut SplinxApp, ui: &mut Ui, stroke: bool, size: f
     let (fill, stroke_paint) = current_paints(app);
     let mixed = mixed_paints(app, ui.ctx());
     let (paint, mixed) = if stroke { (stroke_paint, mixed.1) } else { (fill, mixed.0) };
-    let resp = crate::widgets::chip_button(ui, size, chevron, |ui, chip| {
-        crate::widgets::proxy_chip(ui, chip, &paint, mixed, stroke.then_some(size * 0.25));
+    // A gradient mesh or a symbol instance shows the colours it is drawn in.
+    let art = if mixed { None } else { proxy_art(app, ui.ctx(), stroke) };
+    let resp = crate::widgets::chip_button(ui, size, chevron, |ui, chip| match &art {
+        Some(a) => a.paint(ui, chip, stroke, stroke.then_some(size * 0.25)),
+        None => {
+            crate::widgets::proxy_chip(ui, chip, &paint, mixed, stroke.then_some(size * 0.25));
+        }
     });
-    let resp = resp.on_hover_text(if stroke {
-        "Stroke: click for swatches, Shift-click for the color mixer"
-    } else {
-        "Fill: click for swatches, Shift-click for the color mixer"
+    let resp = resp.on_hover_text(match &art {
+        Some(a) => a.tooltip(stroke),
+        None if stroke => tl!("Stroke: click for swatches, Shift-click for the color mixer").to_string(),
+        None => tl!("Fill: click for swatches, Shift-click for the color mixer").to_string(),
     });
     if resp.clicked() {
         app.run("paint.toggleActive", json!({ "fill": !stroke })).ok();
@@ -454,9 +625,71 @@ mod tests {
         let tint = Paint::Solid { color: Color::gray(0.5), swatch: Some("Ink".into()), tint: 0.5 };
         assert_eq!(paint_params(&tint), json!({"swatch": "Ink", "tint": 50.0}), "a tint keeps its percentage");
     }
+
+    /// The Inspector's Appearance rows, drawn headless: every text shown.
+    fn inspector_texts(app: &mut SplinxApp) -> Vec<String> {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut texts = vec![];
+        for _ in 0..2 {
+            let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(320.0, 1400.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| properties::show(app, ui));
+            out.textures_delta.clear();
+            texts.clear();
+            fn walk(s: &egui::Shape, v: &mut Vec<String>) {
+                match s {
+                    egui::Shape::Text(t) => v.push(t.galley.text().to_string()),
+                    egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        texts
+    }
+
+    /// A gradient mesh's Fill shows its point colours ("Gradient mesh"), not "none"; a symbol
+    /// instance shows the colours of its symbol.
+    #[test]
+    fn meshes_and_symbols_show_the_colours_they_are_drawn_in() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 80})).unwrap();
+        app.run("paint.setFill", json!({"color": "#3b5bdb"})).unwrap();
+        app.run("object.mesh.create", json!({"rows": 2, "cols": 3})).unwrap();
+        let ctx = egui::Context::default();
+        match proxy_art(&app, &ctx, false) {
+            Some(ProxyArt::Mesh { rows: 2, cols: 3, colors }) => {
+                assert_eq!(colors.len(), 12);
+                assert!(colors.contains(&egui::Color32::from_rgb(0x3b, 0x5b, 0xdb)), "{colors:?}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(proxy_art(&app, &ctx, false).and_then(|a| a.caption(false)).as_deref(), Some("Gradient mesh, 2 × 3"));
+        assert!(inspector_texts(&mut app).iter().any(|t| t == "Gradient mesh, 2 × 3"));
+
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 80})).unwrap();
+        app.run("paint.setFill", json!({"color": "#e03131"})).unwrap();
+        app.run("symbol.new", json!({"name": "Red"})).unwrap();
+        let ctx = egui::Context::default();
+        match proxy_art(&app, &ctx, false) {
+            Some(ProxyArt::Symbol { name, fills, .. }) => {
+                assert_eq!(name, "Red");
+                assert_eq!(fills, [egui::Color32::from_rgb(0xe0, 0x31, 0x31)]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(inspector_texts(&mut app).iter().any(|t| t == "From symbol “Red”"));
+        // An ordinary path: its own fill, no caption.
+        app.run("shape.rectangle", json!({"x": 200, "y": 20, "width": 40, "height": 40})).unwrap();
+        assert!(proxy_art(&app, &egui::Context::default(), false).is_none());
+    }
 }
 #[cfg(test)]
 mod tests_appearance;
+#[cfg(test)]
+mod tests_brush_symbol_libraries;
 #[cfg(test)]
 mod tests_asset_export;
 #[cfg(test)]

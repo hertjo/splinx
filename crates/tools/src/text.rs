@@ -719,6 +719,20 @@ impl Tool for TypeTool {
                 o.push(Overlay::Highlight { quad: q.map(|p| t.xf * p), color: [60, 120, 255, 90] });
             }
         }
+        // Auto Spell Check: a red wavy line under each misspelled word (not the one at the caret,
+        // still being typed).
+        if let Some(sc) = cx.spelling {
+            let text = t.plain_text();
+            let (amp, step) = (1.2 / cx.zoom.max(1e-6), 2.5 / cx.zoom.max(1e-6));
+            for r in sc.misspelled(&text) {
+                if self.preedit.is_some() || (r.start..=r.end).contains(&self.caret) {
+                    continue;
+                }
+                for q in splinx_text::selection_quads(&lay, r.start.min(len), r.end.min(len)) {
+                    o.push(Overlay::Path { path: squiggle(t.xf * q[3], t.xf * q[2], amp, step), color: [224, 49, 49], width: 1.0, dashed: false });
+                }
+            }
+        }
         Self::overflow_marker(&t, &lay, cx, &mut o);
         o
     }
@@ -728,6 +742,26 @@ impl Tool for TypeTool {
         }
         Cursor::Text
     }
+}
+
+/// A zigzag from `a` to `b`, `amp` to either side, a turn every `step` (document units).
+fn squiggle(a: Point, b: Point, amp: f64, step: f64) -> BezPath {
+    let d = b - a;
+    let len = d.hypot();
+    let mut p = BezPath::new();
+    p.move_to(a);
+    if !(len.is_finite() && step > 0.0) || len < 1e-9 {
+        return p;
+    }
+    let (u, n) = (d / len, splinx_geom::Vec2::new(-d.y, d.x) / len);
+    // At most 400 turns: a very long word at a high zoom is cut, not a huge path.
+    let k = ((len / step).ceil() as usize).clamp(1, 400);
+    for i in 1..=k {
+        let s = (i as f64 * step).min(len);
+        let side = if i % 2 == 1 { amp } else { -amp };
+        p.line_to(a + u * s + n * side);
+    }
+    p
 }
 
 #[cfg(test)]

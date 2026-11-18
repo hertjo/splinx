@@ -16,3 +16,22 @@ anim = sx.Anim("orbit", 300, 160, scene=scene, duration=2.0, fps=12)
 print(anim.n_frames(), "frames")
 anim.gif(scale=0.5)                                         # ... exported as GIF, WebP, PNG frames, a web player ...
 anim.mp4()                                                  # ... or an H.264 MP4 (2x the size in pt)
+
+# %% parse_frames
+from splinx.anim.export import parse_frames
+
+print(parse_frames("1,120,240", 240))   # [1, 120, 240]
+print(parse_frames("1-240:60", 240))    # every 60th: [1, 61, 121, 181]
+print(parse_frames("last", 240))        # [240]
+
+# %% contact_sheet
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.anim.export import contact_sheet
+
+frames = [Image.new("RGB", (90, 60), c) for c in ("#3B5BDB", "#E8862A", "#2E9E5B", "#8A63D2")]
+sheet = contact_sheet(frames, labels=["0 s", "1 s", "2 s", "3 s"], cols=4)   # one Pillow image
+im = np.asarray(sheet.convert("RGB"))
+with sx.doc("contact-sheet", 400, 400 * im.shape[0] / im.shape[1]):
+    sx.image(im, 0, 0, 400, 400 * im.shape[0] / im.shape[1], smooth=True)

@@ -132,8 +132,11 @@ impl Camera {
     /// the middle of the `1 − q`..`q` quantiles of the centres of splats ≥ 10% opaque, and the
     /// distance is the one at which the `q` quantile of them fits. Ignores stray splats that a
     /// box fit would make room for. Falls back to the box fit when there are too few splats.
+    /// `q` = 1 fits every one of them (in the whole bounds, not only the 1st–99th percentile box): what a
+    /// placement does by default, so a thin leg or an eye at the edge isn't cut off.
     pub fn fit_splats(&self, s: &crate::Splats, aspect: f64, margin: f64, q: f64) -> Camera {
-        let Some(b) = s.robust_bounds(0.01, 0.99) else { return *self };
+        let whole = q >= 1.0;
+        let Some(b) = (if whole { s.robust_bounds(0.0, 1.0) } else { s.robust_bounds(0.01, 0.99) }) else { return *self };
         let boxed = self.fit(&b, aspect, margin);
         let pts: Vec<V3> = s
             .means

@@ -549,6 +549,33 @@ mod tests {
         }
     }
 
+    /// A ball revolved from an open half circle (a polyline from the axis out and back to it, as `sx.revolve` sends
+    /// points) is a closed solid with outward faces, so booleans take it like any other.
+    #[test]
+    fn a_ball_revolved_from_an_open_half_circle_takes_part_in_booleans() {
+        let r = 10.0;
+        let half: Vec<P2> = (0..=32).map(|k| std::f64::consts::PI * f64::from(k) / 32.0).map(|a| [r * a.sin(), r - r * a.cos()]).collect();
+        let ball = crate::revolve(&half, false, 0.0, 360.0, 48);
+        assert!(ball.closed, "shut by the axis at both poles");
+        let v = vol(&ball);
+        let sphere = 4.0 / 3.0 * std::f64::consts::PI * r.powi(3);
+        assert!((v / sphere - 1.0).abs() < 0.02, "{v} vs {sphere}");
+        // the faces point outward: away from the centre (0, r, 0)
+        assert!(ball.faces.iter().all(|f| {
+            let c = f.contours[0].iter().fold([0.0; 3], |a, p| [a[0] + p[0], a[1] + p[1], a[2] + p[2]]).map(|x| x / f.contours[0].len() as f64);
+            dot(f.normal, [c[0], c[1] - r, c[2]]) > 0.0
+        }));
+        // a 40 pt cube over the half of the ball with y < r (x and z centred on the axis): about half of it
+        let mut upper = cube(-20.0, r - 40.0, 0.0, 40.0);
+        let zs: Vec<f64> = upper.faces.iter().flat_map(|f| f.contours.iter().flatten().map(|p| p[2])).collect();
+        let (lo, hi) = zs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(*z), b.max(*z)));
+        upper.translate([0.0, 0.0, -(lo + hi) / 2.0]);
+        let i = boolean(&[&ball, &upper], Op::Intersect).unwrap();
+        assert!((vol(&i) / v - 0.5).abs() < 0.05, "{} of {v}", vol(&i));
+        let s = boolean(&[&ball, &upper], Op::Subtract).unwrap();
+        assert!((vol(&s) + vol(&i) - v).abs() / v < 0.02);
+    }
+
     #[test]
     fn a_cube_keeps_its_volume() {
         let c = cube(0.0, 0.0, 0.0, 10.0);

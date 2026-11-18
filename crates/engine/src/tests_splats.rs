@@ -339,3 +339,56 @@ fn reset_to_captured_view_fits_the_scene_as_cropped() {
     let inside = seen.iter().filter(|e| e.mean[0] >= 0.0 && e.mean[0] <= 300.0 && e.mean[1] >= 0.0 && e.mean[1] <= 200.0).count();
     assert_eq!(inside, n, "every splat in view");
 }
+
+/// A grid at z = 0 with thin "legs": 6 opaque splats far out to the right, under 2% of the scene, which the robust box
+/// (1st–99th percentile) and a 98% fit would both leave out.
+fn grid_with_legs() -> (Vec<u8>, usize) {
+    let mut means: Vec<[f32; 3]> = (0..400).map(|i| [(i % 20) as f32, (i / 20) as f32, 0.0]).collect();
+    means.extend((0..6).map(|k| [30.0 + 2.0 * k as f32, 10.0, 0.0]));
+    let n = means.len();
+    let bytes = write_gaussians(
+        &means,
+        &vec![[(0.15f32).ln(); 3]; n],
+        &vec![[1.0, 0.0, 0.0, 0.0]; n],
+        &vec![[0.5, 0.0, -0.5]; n],
+        &vec![3.0; n],
+        &BTreeMap::new(),
+    );
+    (bytes, n)
+}
+
+/// How many of the node's splats its camera shows inside its `w` × `h` frame.
+fn in_view(node: &Node, w: u32, h: u32) -> (usize, usize) {
+    let job = splinx_render::effects::splat_job(node).unwrap();
+    let seen = splinx_splat::project(&job.splats, &job.camera.view(w, h));
+    let inside = seen.iter().filter(|e| e.mean[0] >= 0.0 && e.mean[0] <= w as f32 && e.mean[1] >= 0.0 && e.mean[1] <= h as f32).count();
+    (inside, job.splats.len())
+}
+
+/// With crop "none" the default camera fits every opaque splat, thin legs included; Reset to Captured View goes back
+/// to that same view.
+#[test]
+fn the_default_camera_fits_every_splat_and_reset_returns_to_it() {
+    let (bytes, n) = grid_with_legs();
+    let mut s = session();
+    let r = s.execute("splats.import", &with(data(&bytes), json!({"style": "live", "width": 300, "height": 200, "crop": "none"}))).unwrap();
+    let (node, p) = live(&s, &r);
+    assert_eq!(in_view(&node, 300, 200), (n, n), "every splat in view");
+    let v = splinx_render::effects::splat_reset_view(&node).unwrap();
+    let d = v["distance"].as_f64().unwrap();
+    assert!((d / p["captureView"]["distance"].as_f64().unwrap() - 1.0).abs() < 1e-6, "reset is the placed view: {d}");
+    assert!(v.get("keep").is_none());
+}
+
+/// A distance (or target) given to the import is part of the captured view: a reset keeps it.
+#[test]
+fn reset_to_captured_view_keeps_a_given_distance() {
+    let (bytes, _) = grid_with_legs();
+    let mut s = session();
+    let r = s.execute("splats.import", &with(data(&bytes), json!({"style": "live", "width": 300, "height": 200, "camera": {"distance": 123.0}}))).unwrap();
+    let (node, p) = live(&s, &r);
+    assert_eq!(p["captureView"]["keep"], json!(["distance"]));
+    let v = splinx_render::effects::splat_reset_view(&node).unwrap();
+    assert_eq!(v["distance"], json!(123.0));
+    assert!(v.get("keep").is_none(), "only the view's own fields go back into the effect");
+}

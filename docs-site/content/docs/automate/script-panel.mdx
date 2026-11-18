@@ -36,6 +36,11 @@ commands are in <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui></Click> for us
 palette: <Ui>Run Script</Ui> (<Kbd>⌘↩</Kbd>), <Ui>Stop Script</Ui>, <Ui>Live Run</Ui> (a switch, ticked while on)
 and <Ui>Save Script</Ui>, which asks for a file name the first time.
 
+A line longer than the editor is wide runs on past its right edge, and the editor scrolls sideways (with a trackpad,
+or Shift and the scroll wheel). <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Wrap Long Lines</Ui></Click>
+(also in the <Ui icon="menu">panel menu</Ui>) breaks such lines onto the next rows instead; the line numbers stay
+one per line of the script.
+
 **Output**, under the editor, shows what the script prints. Errors name the script's lines (`failed at fig.py:12`,
 a traceback, a layout report from `sx.check`), and each name is a link that puts the editor on that line; the gutter
 marks the line too. A missing module (`No module named 'scipy'`) comes with the command that installs it and

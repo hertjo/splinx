@@ -478,7 +478,7 @@ fn brush_freehand(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------- symbols ----------
 
-fn natural_size(d: &Document, name: &str) -> (f64, f64) {
+pub(crate) fn natural_size(d: &Document, name: &str) -> (f64, f64) {
     d.unknown
         .get(SIZES_KEY)
         .and_then(|m| m.get(name))
@@ -486,7 +486,7 @@ fn natural_size(d: &Document, name: &str) -> (f64, f64) {
         .unwrap_or((2.0 * HALF, 2.0 * HALF))
 }
 
-fn set_natural_size(d: &mut Document, name: &str, size: Option<(f64, f64)>) {
+pub(crate) fn set_natural_size(d: &mut Document, name: &str, size: Option<(f64, f64)>) {
     let m = d.unknown.entry(SIZES_KEY.to_string()).or_insert_with(|| json!({}));
     if let Some(o) = m.as_object_mut() {
         match size {
@@ -497,12 +497,12 @@ fn set_natural_size(d: &mut Document, name: &str, size: Option<(f64, f64)>) {
 }
 
 /// Instance transform for a symbol of natural size `(w, h)` centred at `c`.
-fn place_xf(c: Point, (w, h): (f64, f64)) -> Affine {
+pub(crate) fn place_xf(c: Point, (w, h): (f64, f64)) -> Affine {
     Affine::translate(c.to_vec2()) * Affine::scale_non_uniform(w / (2.0 * HALF), h / (2.0 * HALF))
 }
 
 /// Normalise art for a symbol definition: returns (art, natural size, centre in the document).
-fn normalize(mut art: Node) -> Result<(Node, (f64, f64), Point)> {
+pub(crate) fn normalize(mut art: Node) -> Result<(Node, (f64, f64), Point)> {
     let b = art.geometric_bounds().ok_or_else(|| EngineError::Other("the art has no bounds".into()))?;
     let (w, h) = (b.width().max(1.0), b.height().max(1.0));
     let c = b.center();

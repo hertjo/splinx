@@ -86,6 +86,39 @@ with sx.doc("chem-protein-item", 560, 300):
 
 </Example>
 
+### Ribbon [#ribbon-c]
+
+The cartoon mesh of a protein at one level of detail: `S` spline samples per residue, `K` points around
+a cross-section. Vertices `V` / normals `N` (protein coordinates), triangles `F`, the open edges `B`,
+per vertex its residue parameter `vt` and piece (`vp`); per piece its residue `res` and `centre`;
+per sample `width_dirs` (the ribbon's broad direction) at `width_t`.
+
+```python
+class splinx.chem.cartoon.Ribbon(p, S: int = 8, K: int = 12, helix: str = 'ribbon', chunk: int = 1, colors=None, guides=None, weights=None, arrow=None)
+```
+
+<Example title="Ribbon">
+
+```python
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem.cartoon import Ribbon
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+p = chem.protein(str(DATA / "1ubq.cif.gz"))
+coarse, fine = Ribbon(p, S=3, K=6), Ribbon(p, S=8, K=12)     # the cartoon's mesh at two levels of detail
+with sx.doc("chem-ribbon", 420, 90):
+    for k, (r, name) in enumerate([(coarse, "S = 3, K = 6"), (fine, "S = 8, K = 12")]):
+        sx.text(f"{name}: {len(r.V)} vertices, {len(r.F)} triangles", 20, 35 + 30 * k, 11)
+```
+
+<Shot name="py/chem-cartoon-ribbon-c" small alt="The figure the example draws with Ribbon" />
+
+</Example>
+
 ### cartoon_colors [#cartoon_colors]
 
 Give each residue of a protein its cartoon colour, as an array of RGB rows.

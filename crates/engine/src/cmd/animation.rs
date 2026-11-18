@@ -15,7 +15,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity 0–1, strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Follow Path",
             [],
             None,
-            "{ids?: [id] (the selection, but not the path), path: id (a path object: the route), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)} the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → {keys}",
+            "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)} the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → {keys}",
             has_doc,
             follow_path
         ),
@@ -132,12 +132,23 @@ fn ease_of(c: &str, p: &Value) -> Result<Option<Ease>> {
     }
 }
 
-/// A key's value as JSON (numbers, colours as #rrggbb).
-fn value_json(v: &AnimValue) -> Value {
+/// A key's value as JSON (numbers, colours as #rrggbb), in the units the commands speak: opacity in percent, as
+/// everywhere else (it is kept as 0–1 in the document).
+fn value_json(prop: &Prop, v: &AnimValue) -> Value {
     match v {
+        AnimValue::Number(n) if *prop == Prop::Opacity => json!(n * 100.0),
         AnimValue::Number(n) => json!(n),
         AnimValue::Color(c) => json!(c.to_hex()),
     }
+}
+
+/// What `anim.setKey` says when it reads opacity as 0–1.
+const OPACITY_FRACTION: &str = "opacity is 0–100 (%), as in every other command; a value of 0–1 is read as a fraction for now, but that form is deprecated";
+
+/// An opacity `value` given to `anim.setKey` → the document's 0–1, and whether it came in the deprecated 0–1 form.
+/// Percent (0–100) is the unit; a value in (0, 1] is still read as the old fraction.
+fn opacity_value(v: f64) -> (f64, bool) {
+    if v > 0.0 && v <= 1.0 { (v, true) } else { ((v / 100.0).clamp(0.0, 1.0), false) }
 }
 
 fn ease_name(e: Ease) -> String {
@@ -178,8 +189,16 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
     let t = time(C, p, "t")?;
     let ease = ease_of(C, p)?;
+    let mut fraction = false;
     let given = match p.get("value") {
         None | Some(Value::Null) => None,
+        Some(Value::Number(n)) if prop == Prop::Opacity => match n.as_f64().map(opacity_value) {
+            Some((v, old)) => {
+                fraction |= old;
+                Some(AnimValue::Number(v))
+            }
+            None => None,
+        },
         Some(Value::Number(n)) if !prop.is_color() => n.as_f64().map(AnimValue::Number),
         Some(Value::String(h)) if prop.is_color() => {
             Some(AnimValue::Color(Color::from_hex(h).ok_or_else(|| bad(C, format!("colour `{h}`: #rrggbb")))?))
@@ -209,7 +228,11 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
         a.duration = a.duration.max(t);
         Ok(())
     })?;
-    Ok(json!({"keys": n}))
+    let mut out = json!({"keys": n});
+    if fraction {
+        out["deprecated"] = json!(OPACITY_FRACTION);
+    }
+    Ok(out)
 }
 
 /// Run `f` on each matching track; drop tracks left empty, and the animation when it has none.
@@ -350,9 +373,38 @@ fn along(r: &[(splinx_geom::Point, f64)], d: f64) -> (splinx_geom::Point, f64) {
     (a + v * f, (-v.y).atan2(v.x).to_degrees())
 }
 
+/// The route Follow Path takes among the selected objects `selected` (in selection order), chosen deliberately rather
+/// than by stacking order. Of the selected paths (live rectangles, ellipses, polygons and stars are paths too), it
+/// prefers, in turn: the key object (the one clicked again after selecting, as for Align); a path that doesn't move
+/// yet (no x or y keys: the animated object isn't the route); a drawn path over a live shape; and the most recently
+/// selected. `None` without a path, or when the path would be the only object selected.
+pub fn follow_route(doc: &Document, selected: &[NodeId], key: Option<NodeId>) -> Option<NodeId> {
+    if selected.len() < 2 {
+        return None;
+    }
+    let anim = doc.animation.as_deref();
+    let moves = |id: NodeId| anim.is_some_and(|a| a.track(id, &Prop::X).is_some() || a.track(id, &Prop::Y).is_some());
+    selected
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| match doc.node(*id).map(|n| &n.kind) {
+            Some(splinx_doc::NodeKind::Path { live, .. }) => Some(((key == Some(*id), !moves(*id), live.is_none(), i), *id)),
+            _ => None,
+        })
+        .max_by_key(|(rank, _)| *rank)
+        .map(|(_, id)| id)
+}
+
 fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.followPath";
-    let path_id = p.get("path").and_then(Value::as_u64).map(NodeId).ok_or_else(|| bad(C, "path is required: the id of a path object"))?;
+    let path_id = match p.get("path").and_then(Value::as_u64) {
+        Some(id) => NodeId(id),
+        None => {
+            let st = s.doc()?;
+            follow_route(&st.doc, &st.selection.objects, st.selection.key)
+                .ok_or_else(|| bad(C, "path: the id of a path object (or select the route and the objects to move)"))?
+        }
+    };
     let ids: Vec<NodeId> = targets(s, C, p)?.into_iter().filter(|id| *id != path_id).collect();
     if ids.is_empty() {
         return Err(bad(C, "select the objects to move (besides the path) or pass ids"));
@@ -418,7 +470,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             json!({
                 "id": tr.node.0,
                 "prop": tr.prop.name(),
-                "keys": tr.keys.iter().map(|k| json!({"t": k.t, "value": value_json(&k.value), "ease": ease_name(k.ease)})).collect::<Vec<_>>(),
+                "keys": tr.keys.iter().map(|k| json!({"t": k.t, "value": value_json(&tr.prop, &k.value), "ease": ease_name(k.ease)})).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -433,7 +485,7 @@ fn value_at(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
     let t = time(C, p, "t")?;
     let st = s.doc()?;
-    current(&st.doc, id, &prop, t).map(|v| value_json(&v)).ok_or_else(|| bad(C, format!("object {} has no {}", id.0, prop.name())))
+    current(&st.doc, id, &prop, t).map(|v| value_json(&prop, &v)).ok_or_else(|| bad(C, format!("object {} has no {}", id.0, prop.name())))
 }
 
 #[cfg(test)]
@@ -477,6 +529,32 @@ mod tests {
         assert_eq!(s.execute("anim.settings", &json!({})).unwrap()["duration"], 5.0);
         s.execute("anim.setKey", &json!({"prop": "opacity", "t": 8, "value": 0})).unwrap();
         assert_eq!(s.execute("anim.settings", &json!({})).unwrap()["duration"], 8.0);
+    }
+
+    /// Opacity keys speak percent, as `transparency.set` and the drawing commands do; the old 0–1 form still works
+    /// and says it is deprecated.
+    #[test]
+    fn opacity_keys_are_percent_like_everywhere_else() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        let r = s.execute("anim.setKey", &json!({"prop": "opacity", "t": 0, "value": 100})).unwrap();
+        assert!(r.get("deprecated").is_none(), "{r}");
+        s.execute("anim.setKey", &json!({"prop": "opacity", "t": 2, "value": 20, "ease": "linear"})).unwrap();
+        s.execute("anim.setEase", &json!({"t": 0, "ease": "linear"})).unwrap();
+        assert_eq!(s.execute("anim.valueAt", &json!({"id": id, "prop": "opacity", "t": 1})).unwrap(), json!(60.0));
+        let l = s.execute("anim.list", &json!({})).unwrap();
+        assert_eq!(l["tracks"][0]["keys"][1]["value"], json!(20.0));
+        // drawn at 20 % at 2 s: the document keeps 0–1
+        assert!((s.doc().unwrap().doc.animation.as_ref().unwrap().number_at(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Opacity, 2.0) - 0.2).abs() < 1e-9);
+        // the old form: 0–1, read as a fraction, flagged
+        let r = s.execute("anim.setKey", &json!({"prop": "opacity", "t": 3, "value": 0.5})).unwrap();
+        assert!(r["deprecated"].as_str().unwrap().contains("0–100"), "{r}");
+        assert_eq!(s.execute("anim.valueAt", &json!({"id": id, "prop": "opacity", "t": 3})).unwrap(), json!(50.0));
+        // without a value: the object's own opacity, in percent when read back
+        s.execute("transparency.set", &json!({"opacity": 40})).unwrap();
+        s.execute("anim.clear", &json!({})).unwrap();
+        s.execute("anim.setKey", &json!({"prop": "opacity", "t": 1})).unwrap();
+        assert!((s.execute("anim.valueAt", &json!({"id": id, "prop": "opacity", "t": 1})).unwrap().as_f64().unwrap() - 40.0).abs() < 1e-3);
     }
 
     #[test]
