@@ -368,6 +368,10 @@ fn check(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(text) = str_param(p, "text") {
         return check_string(s, &sp, text, p);
     }
+    // Enabled without a document (for `text`), so say what to pass instead of `NoDocument`.
+    if s.active().is_none() {
+        return Err(bad("spell.check", "no document open: pass `text` to check a string"));
+    }
     let equations = bool_or(p, "equations", true);
     let ids = scope_ids(s, p, equations)?;
     let n_sugg = p.get("suggestions").and_then(Value::as_u64).unwrap_or(5).min(20) as usize;
