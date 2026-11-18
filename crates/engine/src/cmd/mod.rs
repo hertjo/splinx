@@ -89,6 +89,7 @@ mod three_boolean;
 mod three_export;
 mod three_material;
 pub(crate) mod typecmd;
+mod touchtype;
 mod typemenu;
 pub(crate) mod views;
 pub mod wand;
@@ -253,6 +254,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(colorcmds::specs());
         v.extend(colormgmt::specs());
         v.extend(typemenu::specs());
+        v.extend(touchtype::specs());
         v.extend(textedit::specs());
         v.extend(textstyles::specs());
         v.extend(spell::specs());

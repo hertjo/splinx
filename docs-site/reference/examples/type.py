@@ -42,4 +42,9 @@ EXAMPLES = {
     "type.fitHeadline": {"title": "Fit a headline to its frame width", "calls": [
         ("head", "text.create", {"x": 40, "y": 60, "text": "SUMMER", "size": 32, "area": {"width": 240, "height": 60}}),
         ("type.fitHeadline", {"ids": ["$head"]})]},
+    "type.touch": {"title": "Lift one letter and turn another", "fixture": "type-big", "calls": [
+        ("type.touch", {"id": "$word", "index": 1, "dy": -12}),
+        ("type.touch", {"id": "$word", "index": 6, "rotate": -20, "scaleX": 1.2, "scaleY": 1.2})]},
+    "type.touchInfo": {"title": "The boxes of a word's characters", "fixture": "type-big", "picture": False, "calls": [
+        ("type.touchInfo", {"id": "$word", "index": 0})]},
 }

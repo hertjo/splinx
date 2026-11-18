@@ -351,6 +351,28 @@ pub fn path_fraction_at(path: &BezPath, p: Point) -> (f64, f64) {
 }
 
 /// Highlight quads (text space, clockwise from top-left) covering the selected bytes `a..b`.
+/// The box of the character starting at byte `i` in text space (bottom left, bottom right, top
+/// right, top left): its advance wide and about its size tall, moved, scaled and turned with its
+/// glyph (baseline shift, horizontal and vertical scale, character rotation). The Touch Type
+/// tool's handles sit on it.
+pub fn char_box(t: &splinx_doc::TextObject, layout: &TextLayout, i: usize) -> Option<[Point; 4]> {
+    let g = layout.glyphs.iter().find(|g| g.byte == i && g.marker.is_none())?;
+    let st = t.runs.get(g.run).map(|r| &r.style)?;
+    let c = g.xf.as_coeffs();
+    let (u, v) = (Vec2::new(c[0], c[1]), Vec2::new(c[2], c[3]));
+    let (lu, lv) = (u.hypot(), v.hypot());
+    if lu < 1e-12 || lv < 1e-12 || !(lu.is_finite() && lv.is_finite()) {
+        return None;
+    }
+    let (along, up) = (u / lu, -(v / lv));
+    let o = g.xf * Point::ZERO;
+    let h = st.size * st.v_scale / 100.0;
+    let bl = o - up * (0.22 * h);
+    let br = bl + along * g.advance.max(0.2 * st.size);
+    let top = up * (0.95 * h);
+    Some([bl, br, br + top, bl + top])
+}
+
 pub fn selection_quads(layout: &TextLayout, a: usize, b: usize) -> Vec<[Point; 4]> {
     let (a, b) = (a.min(b), a.max(b));
     let mut out = vec![];

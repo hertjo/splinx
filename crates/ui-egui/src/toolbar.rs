@@ -51,7 +51,7 @@ pub const BASIC: &[(&str, &[&[&str]])] = &[
             &["symbolSprayer", "symbolShifter", "symbolScruncher", "symbolSizer", "symbolSpinner", "symbolStainer", "symbolScreener", "symbolStyler"],
         ],
     ),
-    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType"]]),
+    ("Type", &[&["areaType", "typeOnPath", "verticalAreaType", "verticalTypeOnPath"], &["type", "verticalType", "touchType"]]),
     ("Navigate", &[&["zoom"], &["hand", "printTiling"], &["rotateView"], &["artboard", "slice", "sliceSelection"]]),
     ("Color", &[&["gradient", "mesh"], &["eyedropper", "measure"]]),
 ];
@@ -592,11 +592,11 @@ pub(crate) mod tests {
         assert_eq!((o["diameter"].as_f64(), o["intensity"].as_f64()), (Some(120.0), Some(3.0)), "shared by the Symbolism tools");
     }
 
-    /// The Touch Type tool isn't implemented: it is neither in the toolbar nor on a shortcut.
+    /// The Touch Type tool sits with the Type tool and has its shortcut (Shift+T).
     #[test]
-    fn the_unimplemented_touch_type_tool_is_hidden() {
-        assert!(BASIC.iter().all(|(_, slots)| slots.iter().all(|s| !s.contains(&"touchType"))));
-        assert_eq!(splinx_tools::tool_info("touchType").and_then(|t| t.shortcut), None);
+    fn the_touch_type_tool_is_in_the_type_slot() {
+        assert!(BASIC.iter().any(|(_, slots)| slots.iter().any(|s| s.contains(&"touchType") && s.contains(&"type"))));
+        assert_eq!(splinx_tools::tool_info("touchType").and_then(|t| t.shortcut), Some("Shift+T"));
     }
 
     /// Every tool that works can be found in the default toolbar (in a slot or its flyout).
