@@ -1507,6 +1507,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.safe_areas": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.session": {
   "media": "shot",
   "ok": true

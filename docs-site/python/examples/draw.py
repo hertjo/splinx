@@ -434,6 +434,17 @@ with sx.doc("svg-filter", 320, 160):
               '<feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>')
     sx.circle(230, 80, 42, fill="#E8590C", stroke=None, effects=[sx.svg_filter("Wobble", xml=wobble)])
 
+# %% safe_areas
+from splinx import draw as sx
+
+with sx.doc("safe-areas", 320, 180):                       # a 16:9 frame
+    a = sx.safe_areas()                                    # action-safe 90 %, title-safe 80 %
+    for key, colour in (("action", "#3B5BDB"), ("title", "#E8590C")):
+        x, y, w, h = a[key]
+        sx.rect(x, y, w, h, fill=None, stroke=colour, width=1)
+    x, y, w, h = a["title"]
+    sx.text("A title kept inside title-safe", x + 6, y + 20, 12, "#16143C")
+
 # %% svg_filters
 from splinx import draw as sx
 

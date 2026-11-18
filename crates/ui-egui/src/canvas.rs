@@ -415,6 +415,9 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
             painter.text(r.left_top() - vec2(0.0, 4.0), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(11.0), t.text_dim);
         }
     }
+    if app.ui.view.video_rulers {
+        video_safe_overlay(&painter, &xf, &doc.artboards, &t);
+    }
     if app.ui.view.guides {
         // Guides & Grid › Guides: their colour and style (lines or dots).
         let prefs = &app.session.prefs;
@@ -479,7 +482,7 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
 
     if app.ui.view.rulers && app.ui.screen_mode < 3 {
         let hover = app.hover_doc.filter(|_| ui.rect_contains_pointer(full));
-        rulers(ui, full, &xf, hover, app.session.general_unit(), &t);
+        rulers(ui, full, &xf, hover, app.session.general_unit(), ruler_origin(app), &t);
         ruler_guides(app, ui, full, rect, &xf, &t, me);
     }
     // The equation editor takes the task bar's place under the selection.
@@ -1029,7 +1032,19 @@ fn ruler_guides(app: &mut SplinxApp, ui: &Ui, full: egui::Rect, canvas: egui::Re
     }
 }
 
-fn rulers(ui: &Ui, full: egui::Rect, xf: &Xf, hover: Option<Point>, unit: Unit, t: &Tokens) {
+/// Where the rulers count from: the active artboard's top-left corner (artboard rulers), or the canvas origin
+/// (View › Rulers › Change to Global Rulers).
+pub(crate) fn ruler_origin(app: &SplinxApp) -> Point {
+    if app.ui.view.global_rulers {
+        return Point::ZERO;
+    }
+    let Some(d) = app.session.active() else { return Point::ZERO };
+    let i = app.view().map_or(0, |v| v.artboard).min(d.doc.artboards.len().saturating_sub(1));
+    d.doc.artboards.get(i).map_or(Point::ZERO, |a| Point::new(a.rect.x0, a.rect.y0))
+}
+
+/// The rulers, numbered in `unit` (the General unit) from `origin` (document points).
+fn rulers(ui: &Ui, full: egui::Rect, xf: &Xf, hover: Option<Point>, unit: Unit, origin: Point, t: &Tokens) {
     let p = ui.painter();
     let [top, left, corner] = ruler_rects(full);
     for r in [top, left, corner] {
@@ -1047,12 +1062,13 @@ fn rulers(ui: &Ui, full: egui::Rect, xf: &Xf, hover: Option<Point>, unit: Unit, 
     let step = steps.iter().copied().find(|s| s * per * xf.zoom >= 50.0).unwrap_or(10000.0);
     let minor = step / 10.0;
     let font = egui::FontId::proportional(9.5);
-    let a = xf.to_doc(top.left_top());
-    let b = xf.to_doc(top.right_top());
+    // ruler values: document points less the origin, in `unit`
+    let a = xf.to_doc(top.left_top()) - origin.to_vec2();
+    let b = xf.to_doc(top.right_top()) - origin.to_vec2();
     let clip_top = p.with_clip_rect(top);
     let mut x = (a.x / per / minor).floor() * minor;
     while x * per <= b.x {
-        let sx = xf.to_screen(Point::new(x * per, 0.0)).x;
+        let sx = xf.to_screen(Point::new(x * per + origin.x, 0.0)).x;
         let is_major = ((x / step).round() * step - x).abs() < minor * 0.01;
         let is_mid = ((x / (step / 2.0)).round() * (step / 2.0) - x).abs() < minor * 0.01;
         let len = if is_major {
@@ -1068,12 +1084,12 @@ fn rulers(ui: &Ui, full: egui::Rect, xf: &Xf, hover: Option<Point>, unit: Unit, 
         }
         x += minor;
     }
-    let a = xf.to_doc(left.left_top());
-    let b = xf.to_doc(left.left_bottom());
+    let a = xf.to_doc(left.left_top()) - origin.to_vec2();
+    let b = xf.to_doc(left.left_bottom()) - origin.to_vec2();
     let clip_left = p.with_clip_rect(left);
     let mut y = (a.y / per / minor).floor() * minor;
     while y * per <= b.y {
-        let sy = xf.to_screen(Point::new(0.0, y * per)).y;
+        let sy = xf.to_screen(Point::new(0.0, y * per + origin.y)).y;
         let is_major = ((y / step).round() * step - y).abs() < minor * 0.01;
         let is_mid = ((y / (step / 2.0)).round() * (step / 2.0) - y).abs() < minor * 0.01;
         let len = if is_major {
@@ -1464,6 +1480,42 @@ fn slice_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
 /// The print tiling (View → Show Print Tiling, or the Print Tiling tool): each page of the
 /// document's print settings as `print.preview` lays it out, its paper edge and its imageable
 /// area dashed, numbered at its top left; tiles outside the tile range dimmer. Cached per revision.
+/// View › Rulers › Show Video Rulers: each artboard's action-safe area (dashed), title-safe area (solid) and centre
+/// marks (a cross at the centre and a tick at the middle of each edge), from [`splinx_engine::cmd::safe_areas`].
+fn video_safe_overlay(p: &egui::Painter, xf: &Xf, artboards: &[splinx_doc::Artboard], t: &Tokens) {
+    use splinx_engine::cmd::safe_areas::{ACTION_SAFE, TITLE_SAFE, safe_areas};
+    let color = t.text_dim;
+    let font = egui::FontId::proportional(9.5);
+    for ab in artboards {
+        let a = safe_areas(ab.rect, ACTION_SAFE, TITLE_SAFE);
+        let ring = |r: Rect| {
+            let q = xf.quad(r);
+            q.iter().chain(q.first()).copied().collect::<Vec<Pos2>>()
+        };
+        p.extend(Shape::dashed_line(&ring(a.action), Stroke::new(1.0, color), 5.0, 3.0));
+        p.add(Shape::closed_line(xf.quad(a.title), Stroke::new(1.0, color)));
+        // the labels inside each area's top-left corner, where nothing else is drawn
+        let label = |r: Rect, s: &str| {
+            p.text(xf.to_screen(Point::new(r.x0, r.y0)) + vec2(3.0, 2.0), egui::Align2::LEFT_TOP, s, font.clone(), color);
+        };
+        if xf.rect_to_screen(ab.rect).width() > 160.0 {
+            label(a.action, "Action safe");
+            label(a.title, "Title safe");
+        }
+        // centre cross, 6 % of the shorter side across, and ticks at the edges' midpoints
+        let c = a.center;
+        let arm = ab.rect.width().min(ab.rect.height()) * 0.03;
+        let seg = |u: Point, v: Point| p.line_segment([xf.to_screen(u), xf.to_screen(v)], Stroke::new(1.0, color));
+        seg(Point::new(c.x - arm, c.y), Point::new(c.x + arm, c.y));
+        seg(Point::new(c.x, c.y - arm), Point::new(c.x, c.y + arm));
+        let r = ab.rect;
+        seg(Point::new(c.x, r.y0), Point::new(c.x, r.y0 + arm));
+        seg(Point::new(c.x, r.y1), Point::new(c.x, r.y1 - arm));
+        seg(Point::new(r.x0, c.y), Point::new(r.x0 + arm, c.y));
+        seg(Point::new(r.x1, c.y), Point::new(r.x1 - arm, c.y));
+    }
+}
+
 fn print_tiling_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let key = (st.uid, st.revision);
@@ -2350,6 +2402,53 @@ mod tests {
         // At the canvas's centre: the square.
         click(&mut app, rect.center());
         assert_eq!(selected(&app), vec![splinx_doc::NodeId(id)]);
+    }
+
+    /// View › Rulers: artboard rulers count from the active artboard's corner, global ones from the canvas origin;
+    /// Show Video Rulers draws each artboard's safe areas. The menu items name what they switch to.
+    #[test]
+    fn rulers_count_from_the_active_artboard_or_the_canvas_and_video_rulers_show_safe_areas() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 640, "height": 360})).unwrap();
+        app.session.execute("artboard.new", &json!({"x": 700, "y": 40, "width": 640, "height": 360})).unwrap();
+        assert_eq!(ruler_origin(&app), Point::ZERO, "the first artboard is active");
+        if let Some(v) = app.view_mut() {
+            v.artboard = 1;
+        }
+        assert_eq!(ruler_origin(&app), Point::new(700.0, 40.0));
+        let label = |app: &SplinxApp, id: &str| crate::menus::dynamic_label(app, id, "");
+        assert_eq!(label(&app, "view.globalRulers"), "Change to Global Rulers");
+        app.run("view.globalRulers", json!({})).unwrap();
+        assert_eq!((ruler_origin(&app), label(&app, "view.globalRulers").as_str()), (Point::ZERO, "Change to Artboard Rulers"));
+        // the video rulers: drawn over each artboard, named in the menu by what the item does
+        let texts = |app: &mut SplinxApp| {
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 800.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+            out.textures_delta.clear();
+            let mut n = 0;
+            fn count(s: &Shape, n: &mut usize) {
+                match s {
+                    Shape::Text(t) if t.galley.text() == "Title safe" => *n += 1,
+                    Shape::Vec(v) => v.iter().for_each(|s| count(s, n)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| count(&c.shape, &mut n));
+            n
+        };
+        if let Some(v) = app.view_mut() {
+            v.zoom = 1.0;
+        }
+        assert_eq!(texts(&mut app), 0);
+        assert_eq!(label(&app, "view.videoRulers"), "Show Video Rulers");
+        app.run("view.videoRulers", json!({})).unwrap();
+        assert_eq!(label(&app, "view.videoRulers"), "Hide Video Rulers");
+        assert_eq!(texts(&mut app), 2, "one title-safe area per artboard");
+        let entries = crate::menus::menu_entries(&app);
+        let rulers: Vec<_> = entries.iter().filter(|e| e.path.last().is_some_and(|p| p == "Rulers") && e.path[0] == "View").collect();
+        assert!(rulers.iter().all(|e| e.command.is_some()) && rulers.len() == 3);
     }
 
     #[test]

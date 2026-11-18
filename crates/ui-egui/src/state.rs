@@ -180,6 +180,14 @@ pub struct ViewFlags {
     pub gradient_annotator: bool,
     /// Type → Show Hidden Characters.
     pub hidden_chars: bool,
+    /// View › Rulers › Change to Global Rulers: the rulers count from the canvas origin instead of the active
+    /// artboard's top-left corner.
+    #[serde(default)]
+    pub global_rulers: bool,
+    /// View › Rulers › Show Video Rulers: each artboard's action-safe (90 %) and title-safe (80 %) areas and
+    /// centre marks, for video frames.
+    #[serde(default)]
+    pub video_rulers: bool,
 }
 
 impl Default for ViewFlags {
@@ -202,6 +210,8 @@ impl Default for ViewFlags {
             text_threads: true,
             gradient_annotator: true,
             hidden_chars: false,
+            global_rulers: false,
+            video_rulers: false,
         }
     }
 }

@@ -43,7 +43,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "gradient", "check", "check_layout", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
+    "gradient", "check", "check_layout", "safe_areas", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset", "sound", "voiceover", "audio_duration", "narrator", "speak", "at_word",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -674,6 +674,19 @@ def svg_filter(name: str = "Soft Blur", xml: str | None = None, scale: float | N
     if origin is not None:
         params["origin"] = [float(origin[0]), float(origin[1])]
     return {"effect": "svg.filter", "params": params}
+
+
+def safe_areas(index: int = 0, action: float = 90, title: float = 80) -> dict:
+    """The video safe areas of artboard ``index`` (View › Rulers › Show Video Rulers; ``artboard.safeAreas``).
+
+    Each area is the artboard scaled about its centre to ``action`` or ``title`` per cent of its width and height:
+    keep what must be seen inside ``"action"`` and text inside ``"title"``. Returns ``{"frame", "action", "title":
+    (x, y, width, height), "center": (x, y), "aspect": width / height}`` in points, e.g. for a 1920 × 1080 frame
+    ``title`` is ``(192, 108, 1536, 864)``."""
+    r = session().ex("artboard.safeAreas", index=index, action=action, title=title)
+    box = lambda b: (b["x"], b["y"], b["width"], b["height"])  # noqa: E731
+    return {"frame": box(r["frame"]), "action": box(r["action"]), "title": box(r["title"]),
+            "center": tuple(r["center"]), "aspect": r["aspect"]}
 
 
 def svg_filters() -> list[dict]:

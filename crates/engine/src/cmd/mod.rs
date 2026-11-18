@@ -93,6 +93,7 @@ pub(crate) mod threads;
 mod three_boolean;
 mod three_export;
 mod three_map;
+pub mod safe_areas;
 mod three_kind;
 mod three_material;
 mod three_wire;
@@ -236,6 +237,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(three_boolean::specs());
         v.extend(three_map::specs());
         v.extend(three_kind::specs());
+        v.extend(safe_areas::specs());
         v.extend(three_material::specs());
         v.extend(three_wire::specs());
         v.extend(create::specs());

@@ -460,6 +460,13 @@
   "params": "{kind: \"plane\"|\"extrude\"|\"revolve\"|\"inflate\" (or the effect id: threeD.rotate, threeD.extrude…), params?: {..} options to set as well (the 3D effect's options, see effect.list), ids?: [..] (default: the selection)} make the objects 3D of that kind in one undo step: an object without a 3D effect gets one; a plane or solid changes kind in place (same place in its effects), keeping its rotation, perspective, lighting, material and render and dropping only the old kind's own options (depth, bevel, angle…); scenes, models and splats keep their kind → {ids, effect, created: [ids that had no 3D effect]}"
  },
  {
+  "id": "artboard.safeAreas",
+  "label": "Video Safe Areas",
+  "menu": [],
+  "shortcut": null,
+  "params": "{index?: artboard (0), action?: % of the frame (90), title?: % (80)} the safe areas of an artboard as a video frame (View › Rulers › Show Video Rulers draws them): action-safe, where everything that must be seen stays, and title-safe, where text stays; each is the artboard scaled about its centre, so a share s keeps an inset of (1 − s)/2 of the width and height on each side → {index, frame, action, title: {x, y, width, height}, center: [x, y], aspect: width/height}"
+ },
+ {
   "id": "threeD.materialPresets",
   "label": "3D Material Presets",
   "menu": [],
