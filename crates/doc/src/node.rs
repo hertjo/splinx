@@ -1160,6 +1160,29 @@ impl Node {
     }
 }
 
+/// The SVG event attributes an object can run JavaScript on (Window › SVG Interactivity), in the panel's order.
+pub const SVG_EVENTS: [&str; 19] = [
+    "onclick",
+    "onmousedown",
+    "onmouseup",
+    "onmouseover",
+    "onmousemove",
+    "onmouseout",
+    "onfocusin",
+    "onfocusout",
+    "onactivate",
+    "onkeydown",
+    "onkeypress",
+    "onkeyup",
+    "onload",
+    "onunload",
+    "onabort",
+    "onerror",
+    "onresize",
+    "onscroll",
+    "onzoom",
+];
+
 /// Window → Attributes: an object's settings that don't change how it prints.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1176,6 +1199,14 @@ pub struct ObjectAttributes {
     /// The note shown in the Attributes panel.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// Window › SVG Interactivity: JavaScript the object runs on an event in SVG output, by event attribute
+    /// (`onclick` → code); see [`SVG_EVENTS`].
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub events: std::collections::BTreeMap<String, String>,
+    /// Window › SVG Interactivity: the object's `<title>` in SVG output, which browsers show as a tooltip and screen
+    /// readers read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub svg_title: String,
     /// Outlined text: the path is a label drawn as glyph outlines (a script's text or LaTeX), so
     /// layout checks measure it as a label, by its glyph contours.
     #[serde(default, skip_serializing_if = "Option::is_none")]

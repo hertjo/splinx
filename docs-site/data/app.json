@@ -10359,9 +10359,11 @@
         "Window"
       ],
       "label": "SVG Interactivity",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "command": "window.panel",
+      "params": {
+        "panel": "svgInteractivity"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -14638,6 +14640,11 @@
       "id": "uvMap",
       "label": "UV Map",
       "icon": "sx-cube"
+    },
+    {
+      "id": "svgInteractivity",
+      "label": "SVG Interactivity",
+      "icon": "code"
     }
   ]
 }

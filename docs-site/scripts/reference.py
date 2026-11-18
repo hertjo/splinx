@@ -36,7 +36,7 @@ PENDING = SITE / "reference" / "pending.txt"
 
 # ---------------------------------------------------------------- areas: how the reference is grouped
 GROUPS = [
-    ("Documents and files", ["file", "tikz", "document", "artboard", "print", "pdf", "links", "assets", "webExport", "css",
+    ("Documents and files", ["file", "tikz", "document", "artboard", "print", "pdf", "links", "assets", "webExport", "svg", "css",
                              "clipboard", "prefs", "plugin", "command", "template"]),
     ("Selecting and editing", ["select", "edit", "magicWand", "view", "guide", "tool"]),
     ("Shapes and paths", ["shape", "path", "brush", "livePaint", "shapeBuilder", "connector", "node", "eyedropper"]),
@@ -51,7 +51,7 @@ GROUPS = [
 ]
 AREA_TITLES = {
     "file": "File", "tikz": "TikZ", "document": "Document", "artboard": "Artboards", "print": "Print", "pdf": "PDF", "links": "Links",
-    "assets": "Asset export", "webExport": "Web export", "css": "CSS", "clipboard": "Clipboard", "prefs": "Preferences",
+    "assets": "Asset export", "webExport": "Web export", "svg": "SVG interactivity", "css": "CSS", "clipboard": "Clipboard", "prefs": "Preferences",
     "plugin": "Plugins", "command": "Commands", "template": "Templates", "select": "Select", "edit": "Edit",
     "magicWand": "Magic wand", "view": "View", "guide": "Guides", "tool": "Tools", "shape": "Shapes", "path": "Paths",
     "brush": "Brushes", "livePaint": "Live paint", "shapeBuilder": "Shape builder", "connector": "Connectors",

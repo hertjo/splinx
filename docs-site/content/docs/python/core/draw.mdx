@@ -543,6 +543,33 @@ with sx.doc("ink", 320, 150):
 
 </Example>
 
+### interactive [#interactive]
+
+Give a drawn object JavaScript event handlers and an SVG `<title>` for SVG output (Window › SVG Interactivity).
+
+```python
+sx.interactive(obj, title: str | None = None, replace: bool = False, **events)
+```
+
+`events` are SVG event attributes and their code, e.g. `onclick="show('A')"`, `onmouseover="…"` (the
+`on` may be left off: `click=…`); `None` or `""` removes one. `title` is the tooltip a browser shows
+and a screen reader reads. `replace` drops the events not named here. The SVG export writes them on a `<g>`
+round the object (`svg.setInteractivity`). Returns the pending call.
+
+<Example title="interactive">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("interactive", 240, 120):
+    bar = sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)
+    sx.interactive(bar, title="Thursday: 22 samples", onclick="show('Thu', 22)")   # written by SVG export
+```
+
+<Shot name="py/draw-interactive" small alt="The figure the example draws with interactive" />
+
+</Example>
+
 ### label_size [#label_size]
 
 Return the default size of axis numbers, axis names and legend labels.
@@ -1066,6 +1093,29 @@ with sx.doc("style", 320, 150):
 ```
 
 <Shot name="py/draw-style" small alt="The figure the example draws with style" />
+
+</Example>
+
+### svg_scripts [#svg_scripts]
+
+Link JavaScript files to the document's SVG output, in order (`<script xlink:href>`; `svg.setScripts`);
+no arguments unlink them all.
+
+```python
+sx.svg_scripts(*urls: str)
+```
+
+<Example title="svg_scripts">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("svg-scripts", 240, 120):
+    sx.svg_scripts("bars.js")                      # <script xlink:href="bars.js"/> in the SVG
+    sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)
+```
+
+<Shot name="py/draw-svg_scripts" small alt="The figure the example draws with svg_scripts" />
 
 </Example>
 

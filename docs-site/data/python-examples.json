@@ -1451,6 +1451,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.interactive": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.label_size": {
   "media": "shot",
   "ok": true
@@ -1532,6 +1536,10 @@
   "ok": true
  },
  "splinx.draw.svg_filters": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.svg_scripts": {
   "media": "shot",
   "ok": true
  },

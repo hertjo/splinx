@@ -19593,5 +19593,56 @@
    ],
    "truncated": 0
   }
+ },
+ "svg.setInteractivity": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ]
+  }
+ },
+ "svg.interactivity": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "eventNames": [
+    "onclick",
+    "onmousedown",
+    "onmouseup",
+    "onmouseover",
+    "onmousemove",
+    "onmouseout",
+    "onfocusin",
+    "onfocusout",
+    "onactivate",
+    "onkeydown",
+    "onkeypress",
+    "onkeyup",
+    "onload",
+    "onunload",
+    "onabort",
+    "onerror",
+    "onresize",
+    "onscroll",
+    "onzoom"
+   ],
+   "events": {
+    "onmouseover": "evt.target.style.opacity = 0.7"
+   },
+   "id": 2,
+   "scripts": [],
+   "title": ""
+  }
+ },
+ "svg.setScripts": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "scripts": [
+    "bars.js"
+   ]
+  }
  }
 }

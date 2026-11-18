@@ -476,6 +476,27 @@
   "params": "{id?: a text object (default: the first selected)} what View › Snap to Glyph snaps to, in document points: each line's baseline, xHeight, capHeight, ascender and descender (y; the line runs from x0 to x1), and each glyph's ink box; horizontal type only (none for type on a path, vertical type or turned type) → {lines: [{baseline, xHeight, capHeight, ascender, descender, x0, x1}], glyphs: [{char, line (index into lines), x, y, width, height}]}"
  },
  {
+  "id": "svg.setInteractivity",
+  "label": "Set SVG Interactivity",
+  "menu": [],
+  "shortcut": null,
+  "params": "{events?: {onclick: \"JavaScript\", onmouseover: …} (an empty string or null removes that event; the names: onclick, onmousedown, onmouseup, onmouseover, onmousemove, onmouseout, onfocusin, onfocusout, onactivate, onkeydown, onkeypress, onkeyup, onload, onunload, onabort, onerror, onresize, onscroll, onzoom), title?: the object's SVG <title> (a browser tooltip; \"\" removes it), replace?: bool (false: merge into the events it has; true: these events only), ids?: [..] (default: the selection)} the objects' event handlers and title in SVG output, one undo step → {ids}"
+ },
+ {
+  "id": "svg.interactivity",
+  "label": "SVG Interactivity",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: an object (default: the first selected)} its SVG event handlers and title, and the document's linked JavaScript files → {id, events: {name: code}, title, scripts: [url], eventNames: [..]}"
+ },
+ {
+  "id": "svg.setScripts",
+  "label": "Link JavaScript Files",
+  "menu": [],
+  "shortcut": null,
+  "params": "{scripts: [url or path, ..]} the JavaScript files SVG output links (<script xlink:href>), in order; [] removes them all → {scripts}"
+ },
+ {
   "id": "artboard.safeAreas",
   "label": "Video Safe Areas",
   "menu": [],

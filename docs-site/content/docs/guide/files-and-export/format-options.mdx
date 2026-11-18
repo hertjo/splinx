@@ -109,6 +109,43 @@ Export As SVG, and Save As or Save a Copy to `.svg` or `.svgz`, show **SVG Optio
 
 <Ui>Show Code</Ui> shows the SVG the current options write, for the first chosen artboard.
 
+## Interactive SVG
+
+An SVG figure on a web page can respond to the reader: a bar that shows its value when hovered, a region that
+highlights its legend entry when clicked. The **SVG Interactivity** panel gives objects JavaScript event handlers
+and a title, and links the scripts they call; SVG export writes all of it.
+
+<Steps>
+<Step>
+Select an object and open <Click><Ui kind="menu">Window</Ui><Ui icon="code">SVG Interactivity</Ui></Click>.
+</Step>
+<Step>
+Type a **Title**. It becomes the object's `<title>`, which a browser shows as a tooltip and a screen reader reads.
+</Step>
+<Step>
+Pick an event in <Click><Ui kind="field">Event</Ui><Ui kind="option">onclick</Ui></Click> (mouse events such as
+`onmouseover` and `onmouseout`, keyboard and focus events, `onload` and others), then type the JavaScript to run in
+**JavaScript** and press <Kbd>↩</Kbd>. The events the object has are listed below; the
+<Ui icon="x">Remove this event</Ui> button takes one off, **Clear Events** all of them.
+</Step>
+<Step>
+Under **JavaScript Files**, type the URL or path of a script in **Link** and press <Kbd>↩</Kbd>. The file is linked
+from the SVG (`<script xlink:href="…">`) before the artwork, so the functions it defines are there when an event
+runs. <Ui icon="x">Unlink this file</Ui> removes it.
+</Step>
+</Steps>
+
+SVG export wraps each object that has events or a title in a group carrying them: `<g onclick="…"><title>…</title>`
+and then the object. With **Object IDs: Layer Names** the objects also keep their names as ids, so a script can find
+them with `document.getElementById`. Interactivity only works where the SVG is shown as a document (opened directly,
+or with `<object>` or inline in HTML); a browser runs no scripts in an SVG used as an `<img>`.
+
+<PyExample file="files-and-export-svg-interactivity" title="Bars with tooltips and a click handler, written as SVG" />
+
+From Python, `sx.interactive(obj, title="…", onclick="…")` sets an object's handlers and title and
+`sx.svg_scripts("figure.js")` links files; the engine commands are `svg.setInteractivity`, `svg.interactivity` and
+`svg.setScripts`.
+
 ## PNG, JPEG, WebP and GIF
 
 The raster formats share a first row of options:

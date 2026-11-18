@@ -66,6 +66,7 @@ INTROS = {
     "type": "Commands from the Type menu: orientation, case, smart punctuation, converting between point and area type, creating outlines, and placeholder text.",
     "view": "How the canvas shows a document: drawing modes, proofing and previews, saved views, the transparency grid, and guides and slices on screen.",
     "webExport": "Settings and presets for saving images for the web: format, quality and size.",
+    "svg": "Interactivity in SVG output (Window › SVG Interactivity): JavaScript event handlers and a `<title>` on objects, and the JavaScript files a document links. SVG export writes them; a browser runs them where the SVG is shown as a document.",
 }
 
 GROUP_INTROS = {

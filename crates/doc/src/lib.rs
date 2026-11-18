@@ -79,7 +79,7 @@ pub use live::{BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, Gradient
 pub use metadata::{CopyrightStatus, DocMetadata};
 pub use node::Knockout;
 pub use node::Scaling;
-pub use node::{ImageMap, ObjectAttributes, OutlinedLabel};
+pub use node::{ImageMap, ObjectAttributes, OutlinedLabel, SVG_EVENTS};
 pub use node::{ImageObject, LAYER_COLORS, LayerColor, LiveShape, Node, NodeId, NodeKind, OpacityMask, Source, SourceTag};
 pub use orient::OrientedBox;
 pub use pattern::{Overlap, PatternDef, PatternEdit, RepeatKind, RepeatSpec, TileType};
@@ -728,6 +728,9 @@ pub struct Document {
     /// Window › Narration: the narration script read over the document's animation ([`narration`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narration: Option<Box<narration::Narration>>,
+    /// Window › SVG Interactivity › JavaScript Files: the scripts SVG output links (`<script xlink:href>`), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub svg_scripts: Vec<String>,
 }
 
 fn ppi72() -> f64 {
@@ -816,6 +819,7 @@ impl Document {
             label_size: None,
             bibliography: Bibliography::default(),
             narration: None,
+            svg_scripts: vec![],
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));
