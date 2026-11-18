@@ -508,5 +508,8 @@ metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{splinx, splinx-
 MIT ([LICENSE-MIT](LICENSE-MIT)). Copyright (c) 2026 Johannes Herter. Bundled assets keep their own open licences,
 listed in [ASSETS.md](ASSETS.md) and [NOTICE](NOTICE).
 
+Splinx began as a fork of [VectorCraft](https://github.com/storytold/vectorcraft) (MIT), and some of its features are
+adapted from that project.
+
 <sub>Adobe and Illustrator are trademarks or registered trademarks of Adobe Inc. Splinx is an independent
 project, not affiliated with or endorsed by Adobe Inc.; the names describe the workflow it follows.</sub>
