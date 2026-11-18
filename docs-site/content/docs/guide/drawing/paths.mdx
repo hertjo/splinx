@@ -55,6 +55,7 @@ that has thousands of points. The same offset and outline are also available as 
 |---|---|
 | <Ui kind="tool" icon="dt-scissors">Scissors Tool</Ui> (<Kbd>C</Kbd>) | a path at the point you click: a closed path opens, an open one becomes two |
 | <Ui kind="tool" icon="dt-knife">Knife</Ui> | closed shapes along a freehand drag |
+| <Ui kind="tool" icon="dt-trim-crossings">Trim at Crossings Tool</Ui> | away the stretch of any path between two places where it is crossed (see [Tangents and crossings](/docs/guide/drawing/constructions)) |
 | <Ui kind="tool" icon="dt-line-cut">Line Cut Tool</Ui> | the selected shapes along a straight line, extended across them |
 | <Ui kind="tool" icon="dt-rect-cut">Rectangle Cut Tool</Ui> | the selected shapes to a rectangle, as real geometry rather than a mask |
 | <Ui kind="tool" icon="dt-mirror-cut">Mirror & Cut Tool</Ui> | the selection at an axis, keeping one half and reflecting it: a symmetric shape from half of it |
@@ -194,6 +195,7 @@ cubic or two of its own.
 ## See also
 
 - [Object commands](/docs/reference/commands/object) (`object.path.offsetPath`, `object.path.outlineStroke`, `object.path.simplify`, `object.path.splitIntoGrid`)
-- [Path commands](/docs/reference/commands/path) (`path.join`, `path.average`, `path.split`, `path.knife`, `path.lineCut`, `path.rectCut`, `path.mirrorCut`)
+- [Path commands](/docs/reference/commands/path) (`path.join`, `path.average`, `path.split`, `path.knife`, `path.lineCut`, `path.rectCut`, `path.mirrorCut`, `path.trimAtCrossings`)
+- [Tangents and crossings](/docs/guide/drawing/constructions) for tangent circles, common tangents and trimming at crossings
 - [Stroke commands](/docs/reference/commands/stroke) (`stroke.widthPoint.set`, `stroke.widthProfile.set`)
 - [`splinx.draw`](/docs/python/core/draw)

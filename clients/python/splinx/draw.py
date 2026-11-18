@@ -1586,6 +1586,7 @@ _PACK_NAMES = {
     ".svgin": ('svg',),
     ".tikzin": ('tikz', 'TikzFigure', 'tikz_examples', 'export_tikz'),
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
+    ".geo.tangents": ('tangent_circles', 'common_tangents', 'crossings', 'trim_at_crossings', 'path_data', 'BiTangent',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
     ".anim.morphs": ('Drawing', 'Item', 'Morph', 'capture', 'key', 'lerp_color', 'morph', 'parse_path', 'partial', 'path_d',
                      'resample',),
