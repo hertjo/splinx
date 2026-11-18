@@ -36,6 +36,17 @@ commands are in <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui></Click> for us
 palette: <Ui>Run Script</Ui> (<Kbd>⌘↩</Kbd>), <Ui>Stop Script</Ui>, <Ui>Live Run</Ui> (a switch, ticked while on)
 and <Ui>Save Script</Ui>, which asks for a file name the first time.
 
+### Run a script file in one step
+
+<Click><Ui kind="menu">File</Ui><Ui kind="menu">Scripts</Ui><Ui>Other Script…</Ui></Click> (<Kbd>⌘F12</Kbd>)
+opens a `.py` file and runs it at once: the file goes into the Script panel, as **Open Script…** puts it there, and
+runs as **Run** runs it. Use it for a script you keep with a paper or a batch of figures and only want to run, not
+edit. If the panel holds unsaved changes, it asks first, in the strip above the editor: **Discard** opens and runs
+the file, **Cancel** keeps your script. Cancelling the file dialog runs nothing.
+
+The same step from the agent or the MCP server is the app command `script.runFile {path}`; without `path` it shows
+the file dialog. A script that is already open runs with `script.run`.
+
 A line longer than the editor is wide runs on past its right edge, and the editor scrolls sideways (with a trackpad,
 or Shift and the scroll wheel). <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Wrap Long Lines</Ui></Click>
 (also in the <Ui icon="menu">panel menu</Ui>) breaks such lines onto the next rows instead; the line numbers stay

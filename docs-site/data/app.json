@@ -408,10 +408,10 @@
         "Scripts"
       ],
       "label": "Other Script…",
-      "command": null,
+      "command": "script.runFile",
       "params": null,
       "enabled": false,
-      "shortcut": ""
+      "shortcut": "Cmd+F12"
     },
     {
       "path": [
@@ -12609,6 +12609,12 @@
       "label": "Open Script…",
       "shortcut": "",
       "params": "{path?, discard?: bool} open a Python file in the Script panel (no path: the open dialog); with unsaved changes it asks first unless discard is true"
+    },
+    {
+      "id": "script.runFile",
+      "label": "Other Script…",
+      "shortcut": "Cmd+F12",
+      "params": "{path?, discard?: bool} File › Scripts › Other Script…: open a Python file in the Script panel and run it at once (script.open, then script.run); no path: the open dialog (cancelled: nothing runs); with unsaved changes in the panel it asks first (returns {confirm}) unless discard is true → {path, lines, running, port}"
     },
     {
       "id": "script.save",

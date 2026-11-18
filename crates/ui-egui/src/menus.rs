@@ -613,6 +613,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?, discard?: bool} open a Python file in the Script panel (no path: the open dialog); with unsaved changes it asks first unless discard is true",
     ),
     (
+        "script.runFile",
+        "Other Script…",
+        "Cmd+F12",
+        "{path?, discard?: bool} File › Scripts › Other Script…: open a Python file in the Script panel and run it at once (script.open, then script.run); no path: the open dialog (cancelled: nothing runs); with unsaved changes in the panel it asks first (returns {confirm}) unless discard is true → {path, lines, running, port}",
+    ),
+    (
         "script.save",
         "Save Script",
         "",
@@ -2781,7 +2787,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Render 3D Video…", "ui.renderVideoDialog"),
                 Sep,
                 c("Package…", "ui.packageDialog"),
-                sub("Scripts", vec![todo("Other Script…")]),
+                sub("Scripts", vec![c("Other Script…", "script.runFile")]),
                 Sep,
                 c("Document Setup…", "file.documentSetup"),
                 sub(
