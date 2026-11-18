@@ -45,6 +45,7 @@ pub mod text_styles;
 pub mod three_d;
 pub mod transform;
 pub mod transparency;
+pub mod svg_interactivity;
 pub mod uv_map;
 
 use egui::{Rect, Sense, Ui, vec2};
@@ -273,6 +274,7 @@ pub fn show_icon_panel(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
         css_properties::ID => css_properties::show(app, ui),
         three_d::ID => three_d::show(app, ui),
         uv_map::ID => uv_map::show(app, ui),
+        svg_interactivity::ID => svg_interactivity::show(app, ui),
         _ => {
             dim_label(ui, tl!("This panel is on the roadmap (see the parity plan)."));
         }

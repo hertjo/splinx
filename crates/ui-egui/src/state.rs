@@ -141,6 +141,7 @@ pub const ICON_PANELS: &[(&str, &str, &str)] = &[
     (crate::panels::css_properties::ID, "CSS Properties", "globe"),
     (crate::panels::three_d::ID, "3D and Materials", "sx-cube"),
     (crate::panels::uv_map::ID, "UV Map", "sx-cube"),
+    (crate::panels::svg_interactivity::ID, "SVG Interactivity", "code"),
 ];
 
 /// Groups of icon panels separated by dividers in the collapsed column.

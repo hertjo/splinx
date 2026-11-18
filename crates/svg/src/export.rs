@@ -131,6 +131,11 @@ fn write(doc: &Document, opts: &ExportOptions, native: Option<&[u8]>, id_prefix:
         out.push_str(&w.indent(1));
         out.push_str(&format!("<desc>{}</desc>{nl}", xml_escape(&doc.metadata.description)));
     }
+    // SVG Interactivity's JavaScript files, linked in order.
+    for src in doc.svg_scripts.iter().filter(|s| !s.trim().is_empty()) {
+        out.push_str(&w.indent(1));
+        out.push_str(&format!("<script type=\"text/ecmascript\" xlink:href=\"{}\"/>{nl}", xml_escape(src)));
+    }
     let latin1 = opts.encoding == Encoding::Latin1;
     if latin1 {
         latin1_refs(&mut out);
@@ -1233,12 +1238,28 @@ impl Writer<'_> {
             Some(url) => {
                 self.line(&format!("<a xlink:href=\"{}\">", xml_escape(url)));
                 self.depth += 1;
-                self.node_body(n);
+                self.interactive(n);
                 self.depth -= 1;
                 self.line("</a>");
             }
-            None => self.node_body(n),
+            None => self.interactive(n),
         }
+    }
+
+    /// An object inside a `<g>` that carries its event handlers and `<title>` (SVG Interactivity), when it has any.
+    fn interactive(&mut self, n: &Node) {
+        let Some(a) = n.attrs.as_deref().filter(|a| n.visible && !self.anonymous && (!a.events.is_empty() || !a.svg_title.is_empty())) else {
+            return self.node_body(n);
+        };
+        let handlers: String = a.events.iter().map(|(k, v)| format!(" {k}=\"{}\"", xml_escape(v))).collect();
+        self.line(&format!("<g{handlers}>"));
+        self.depth += 1;
+        if !a.svg_title.is_empty() {
+            self.line(&format!("<title>{}</title>", xml_escape(&a.svg_title)));
+        }
+        self.node_body(n);
+        self.depth -= 1;
+        self.line("</g>");
     }
 
     fn node_body(&mut self, n: &Node) {

@@ -454,3 +454,17 @@ with sx.doc("svg-filters", 360, 46 + 16 * rows):
     sx.text(f"{len(names)} SVG filters", 20, 24, 11, "#16143C")
     for k, n in enumerate(names):
         sx.text(n, 20 + 130 * (k // rows), 48 + 16 * (k % rows), 10, "#3B5BDB", maxw=120)
+
+# %% interactive
+from splinx import draw as sx
+
+with sx.doc("interactive", 240, 120):
+    bar = sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)
+    sx.interactive(bar, title="Thursday: 22 samples", onclick="show('Thu', 22)")   # written by SVG export
+
+# %% svg_scripts
+from splinx import draw as sx
+
+with sx.doc("svg-scripts", 240, 120):
+    sx.svg_scripts("bars.js")                      # <script xlink:href="bars.js"/> in the SVG
+    sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)

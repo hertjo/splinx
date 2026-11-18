@@ -43,7 +43,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "gradient", "check", "check_layout", "safe_areas", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
+    "gradient", "check", "check_layout", "safe_areas", "interactive", "svg_scripts", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset", "sound", "voiceover", "audio_duration", "narrator", "speak", "at_word",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -687,6 +687,28 @@ def safe_areas(index: int = 0, action: float = 90, title: float = 80) -> dict:
     box = lambda b: (b["x"], b["y"], b["width"], b["height"])  # noqa: E731
     return {"frame": box(r["frame"]), "action": box(r["action"]), "title": box(r["title"]),
             "center": tuple(r["center"]), "aspect": r["aspect"]}
+
+
+def interactive(obj, title: str | None = None, replace: bool = False, **events):
+    """Give a drawn object JavaScript event handlers and an SVG ``<title>`` for SVG output (Window › SVG Interactivity).
+
+    ``events`` are SVG event attributes and their code, e.g. ``onclick="show('A')"``, ``onmouseover="…"`` (the
+    ``on`` may be left off: ``click=…``); ``None`` or ``""`` removes one. ``title`` is the tooltip a browser shows
+    and a screen reader reads. ``replace`` drops the events not named here. The SVG export writes them on a ``<g>``
+    round the object (``svg.setInteractivity``). Returns the pending call."""
+    oid = obj.id if hasattr(obj, "id") else int(obj)
+    p: dict = {"ids": [oid], "events": {k: ("" if v is None else str(v)) for k, v in events.items()}}
+    if title is not None:
+        p["title"] = title
+    if replace:
+        p["replace"] = True
+    return session().queue("svg.setInteractivity", **p)
+
+
+def svg_scripts(*urls: str):
+    """Link JavaScript files to the document's SVG output, in order (``<script xlink:href>``; ``svg.setScripts``);
+    no arguments unlink them all."""
+    return session().queue("svg.setScripts", scripts=list(urls))
 
 
 def svg_filters() -> list[dict]:

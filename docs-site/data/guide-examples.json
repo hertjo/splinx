@@ -938,6 +938,9 @@
  "files-and-export-print": {
   "media": "shot"
  },
+ "files-and-export-svg-interactivity": {
+  "media": "shot"
+ },
  "files-and-export-tikz": {
   "media": "shot"
  },
