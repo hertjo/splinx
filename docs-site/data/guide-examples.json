@@ -326,16 +326,28 @@
  "bg-global-edit-fit": {
   "media": "shot"
  },
+ "bg-grad-conic-diamond": {
+  "media": "shot"
+ },
  "bg-grad-freeform": {
   "media": "shot"
  },
  "bg-grad-geometry": {
   "media": "shot"
  },
+ "bg-grad-hue-paths": {
+  "media": "shot"
+ },
  "bg-grad-midpoint": {
   "media": "shot"
  },
  "bg-grad-mixing": {
+  "media": "shot"
+ },
+ "bg-grad-phase-repeats": {
+  "media": "shot"
+ },
+ "bg-grad-spread": {
   "media": "shot"
  },
  "bg-graphene-zone": {
@@ -767,10 +779,16 @@
  "colour-and-look-gradient-mesh": {
   "media": "shot"
  },
+ "colour-and-look-gradient-types": {
+  "media": "shot"
+ },
  "colour-and-look-gradients": {
   "media": "shot"
  },
  "colour-and-look-pattern-options": {
+  "media": "shot"
+ },
+ "colour-and-look-phase-portrait": {
   "media": "shot"
  },
  "colour-and-look-swatches-and-themes": {

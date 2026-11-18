@@ -263,7 +263,7 @@ fn splat_node(d: &mut Document, e: &Ellipse, scale: f64, offset: Vec2) -> Option
     let dir = Vec2::new(e.angle.cos(), e.angle.sin());
     let geom = GradientGeom { start: centre, end: centre + dir * a, aspect: b / a, focal: None };
     let gp = GradientPaint {
-        gradient: Gradient { kind: GradientKind::Radial, stops },
+        gradient: Gradient::new(GradientKind::Radial, stops),
         geom: Some(geom),
         angle: geom.angle_deg(),
         swatch: None,

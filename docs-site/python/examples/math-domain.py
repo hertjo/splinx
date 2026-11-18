@@ -86,3 +86,29 @@ with sx.doc("math-domain-colouring", 480, 270):
     # lint-ok: the 0 / ∞ pole marks are drawn by the sphere itself, right where its net and phase lines meet
     sm.SphereMap(250, 15, 220, 240, f, net=False, colouring=look, grid=False)()
     sx.text("the same colouring in the plane and on the sphere", 240, 262, 9, t.soft, anchor="center")
+
+# %% phase_wheel
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-domain-phase_wheel", 480, 270):
+    sx.background(t.bg)
+    P = sx.Plot(0, 0, 330, 270, (-1.6, 1.6), (-1.309, 1.309))
+    sm.domain_color(P, lambda z: z**3 - 1)
+    # the key: a conic gradient through the same phase colours, arg 0 to the right, growing counter-clockwise
+    sm.phase_wheel(405, 105, 50, hole=22)
+    sm.phase_wheel(405, 215, 26, hue=True)          # the plain hue wheel, for HSV-style colourings
+    sx.text("arg f", 405, 170, 10, t.ink, anchor="center")
+
+# %% phase_wheel_stops
+from splinx import draw as sx
+import splinx.math as sm
+
+t = sm.math_theme()
+with sx.doc("math-domain-phase_wheel_stops", 480, 120):
+    sx.background(t.bg)
+    stops = sm.phase_wheel_stops()                   # offsets follow the OKLab distance round the loop
+    sx.rect(20, 30, 440, 40, fill=sx.gradient(stops, method="perceptual"))
+    for s in stops:
+        sx.line(20 + 440 * s["offset"], 74, 20 + 440 * s["offset"], 82, stroke=t.ink, width=1)

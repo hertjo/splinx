@@ -62,6 +62,9 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
     shape (roughen, zigZag, puckerBloat, twist, tweak, warp.*, stylize.scribble, roundCorners, feather…: effect.list)
   sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
+  sx.gradient(stops, kind="linear"|"radial"|"conic"|"diamond", angle=, center=, radius=, start=, end=, aspect=,
+              method="classic"|"perceptual"|"hue-clockwise"|"hue-counterclockwise", spread="pad"|"repeat"|"reflect",
+              repeats=, mirror=False) → a paint for fill= / stroke=
   sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
 LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)
   sx.group(*fns)  sx.shift(fn, dx, dy)  sx.scale(fn, k, about)  sx.rotate(fn, deg, about)  sx.move_to(fn, (x, y), anchor)
@@ -227,6 +230,7 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
   sm.domain_color(P, f, res="auto", stops=None, modulus="lines"|"shade"|None, base=2, line_width=1.1, strength=0.55,
     brightness=0.92, phase_lines=0)  phase → colour (stops: the loop, default sky lilac violet deep; arg 0 = first),
     |f| = base^k lines; one smooth image ~6 ms/frame; sm.domain_rgb(P, f, …) → uint8; colouring=sm.colouring(…) shares them
+  sm.phase_wheel(x, y, r, hole=0, hue=False)  conic-gradient key of a phase portrait (arg 0 right, counter-clockwise)
   sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
   sm.phase_net(P, f, n=12, color=None)  rays arg f = θ_k + circles |f| = 2^k (vector)   sm.phase_sectors(P, f, n)
 SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 0 = S, |z| = 1 the equator, ∞ = N)

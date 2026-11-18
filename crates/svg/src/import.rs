@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::Arc;
 
-use splinx_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientSpread, GradientStop, Paint};
 use splinx_doc::{
     Appearance, AppearanceItem, Dash, Document, FillLayer, ImageBlob, ImageObject, LayerColor, LineCap, LineJoin, Node, NodeKind, PatternDef,
     StrokeLayer, Unit,
@@ -23,7 +23,6 @@ pub(crate) use fx::BLEND;
 mod css;
 mod files;
 mod fx;
-mod spread;
 mod text;
 mod vector_effect;
 
@@ -681,10 +680,7 @@ impl Importer {
         // space; runs paint in text space.
         let to_text = obj.xf.inverse();
         let slot_paint = |im: &mut Self, k: usize, m: Affine| match kids.get(main + 1 + k) {
-            Some(usvg::Node::Path(p)) => p.fill().map_or(Paint::None, |f| {
-                let area = kurbo::Shape::bounding_box(&bezpath(p.data(), m));
-                im.paint(f.paint(), m, Some(area))
-            }),
+            Some(usvg::Node::Path(p)) => p.fill().map_or(Paint::None, |f| im.paint(f.paint(), m)),
             _ => Paint::None,
         };
         let resolved: Vec<Paint> = (0..paints).map(|k| slot_paint(self, k, to_text)).collect();
@@ -870,9 +866,8 @@ impl Importer {
         Some(self.named(&id, NodeKind::Compound { children, rule: r }))
     }
 
-    /// A usvg paint mapped by `m`, for art covering `area` (after `m`: where a reflected or
-    /// repeated gradient has to reach).
-    fn paint(&mut self, p: &usvg::Paint, m: Affine, area: Option<Rect>) -> Paint {
+    /// A usvg paint mapped by `m`.
+    fn paint(&mut self, p: &usvg::Paint, m: Affine) -> Paint {
         let (kind, base, mut geom) = match p {
             usvg::Paint::Color(c) => return Paint::solid(Color::rgb8(c.red, c.green, c.blue)),
             usvg::Paint::Pattern(pt) => return self.pattern(pt, m),
@@ -899,23 +894,16 @@ impl Importer {
             }
         };
         geom.transform(m * aff(base.transform()), kind);
-        let mut stops = self.stops(base);
-        let reflect = match base.spread_method() {
-            usvg::SpreadMethod::Pad => None,
-            usvg::SpreadMethod::Reflect => Some(true),
-            usvg::SpreadMethod::Repeat => Some(false),
+        let stops = self.stops(base);
+        // `spreadMethod` is the gradient's own spread: its stops run once along the vector and
+        // repeat or reflect past both ends.
+        let spread = match base.spread_method() {
+            usvg::SpreadMethod::Pad => GradientSpread::Pad,
+            usvg::SpreadMethod::Reflect => GradientSpread::Reflect,
+            usvg::SpreadMethod::Repeat => GradientSpread::Repeat,
         };
-        if let Some(reflect) = reflect {
-            match area.map(|a| spread::expand(kind, &mut geom, &mut stops, reflect, a)) {
-                Some(spread::Expanded::Whole) => {}
-                Some(spread::Expanded::Capped) => {
-                    self.warn(format!("gradient '{}': spreadMethod repeats more than {} times; it pads after that", base.id(), spread::MAX_PERIODS))
-                }
-                None => self.warn(format!("gradient '{}': spreadMethod approximated as pad", base.id())),
-            }
-        }
         Paint::Gradient(Box::new(GradientPaint {
-            gradient: Gradient { kind, stops },
+            gradient: Gradient { spread, ..Gradient::new(kind, stops) },
             geom: Some(geom),
             angle: geom.angle_deg(),
             swatch: None,
@@ -951,12 +939,12 @@ impl Importer {
         Paint::Pattern { pattern: name, xf }
     }
 
-    /// The fill and stroke of `p` mapped by `m`; `area`: the bounds of the path after `m`.
-    fn appearance(&mut self, p: &usvg::Path, m: Affine, area: Option<Rect>) -> (Appearance, FillRule) {
+    /// The fill and stroke of `p` mapped by `m`.
+    fn appearance(&mut self, p: &usvg::Path, m: Affine) -> (Appearance, FillRule) {
         let mut fill = None;
         let mut r = FillRule::NonZero;
         if let Some(f) = p.fill() {
-            let paint = self.paint(f.paint(), m, area);
+            let paint = self.paint(f.paint(), m);
             let mut fl = FillLayer::new(paint);
             fl.opacity = f.opacity().get();
             r = rule(f.rule());
@@ -967,9 +955,7 @@ impl Importer {
             // A non-scaling stroke is as wide on screen whatever `m` does: the path takes `m`, so a
             // stroke of that width in the document is exact.
             let scale = if self.non_scaling.contains(p.id()) { self.screen } else { m.determinant().abs().sqrt() };
-            // The stroke reaches past the path (miters further: a generous margin).
-            let reach = s.width().get() as f64 * scale * (s.miterlimit().get() as f64).max(1.0);
-            let paint = self.paint(s.paint(), m, area.map(|a| a.inflate(reach, reach)));
+            let paint = self.paint(s.paint(), m);
             let mut sl = StrokeLayer::new(paint, s.width().get() as f64 * scale);
             sl.opacity = s.opacity().get();
             sl.cap = match s.linecap() {
@@ -1007,7 +993,7 @@ impl Importer {
         if path.is_empty() {
             return None;
         }
-        let (appearance, r) = self.appearance(p, acc, path.bounds());
+        let (appearance, r) = self.appearance(p, acc);
         let mut n = if path.subpaths.len() > 1 {
             // Multi-subpath SVG paths are compound paths (as in Illustrator).
             let children = path

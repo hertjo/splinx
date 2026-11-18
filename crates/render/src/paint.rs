@@ -1,6 +1,6 @@
 //! Paint conversion (solid, gradients, patterns) and image decoding.
 
-use splinx_color::{GradientKind, Paint};
+use splinx_color::{GradientKind, GradientSpread, Paint};
 use splinx_geom::{Rect, Vec2};
 use vello_cpu::RenderContext;
 use vello_cpu::peniko::{self, ColorStop};
@@ -17,8 +17,20 @@ pub(crate) fn set_paint(ctx: &mut RenderContext, p: &Paint, bounds: Rect, f: &Fr
             true
         }
         Paint::Gradient(g) if g.gradient.kind == GradientKind::Freeform => crate::freeform::set_freeform_paint(ctx, g, bounds, f.ink),
+        Paint::Gradient(g) if g.gradient.kind == GradientKind::Diamond && !g.gradient.stops.is_empty() => {
+            crate::diamond::set_diamond_paint(ctx, g, bounds, f.ink)
+        }
         Paint::Gradient(g) => {
-            let geom = g.resolve(bounds);
+            // A gradient that repeats or reflects: one run of its stops over its period, which the
+            // renderer extends past both ends.
+            let spread = g.gradient.is_spread();
+            let n = g.gradient.repeat_count();
+            let geom = if spread { g.resolve(bounds).period(g.gradient.kind, n) } else { g.resolve(bounds) };
+            let extend = match g.gradient.spread {
+                _ if !spread => peniko::Extend::Pad,
+                GradientSpread::Reflect => peniko::Extend::Reflect,
+                _ => peniko::Extend::Repeat,
+            };
             let stops: Vec<ColorStop> = g.gradient.expanded_stops().iter().map(|(o, c, a)| ColorStop::from((*o, f.ink.color(c, *a)))).collect();
             if stops.is_empty() {
                 return false;
@@ -36,6 +48,14 @@ pub(crate) fn set_paint(ctx: &mut RenderContext, p: &Paint, bounds: Rect, f: &Fr
                     };
                     g.with_stops(stops.as_slice())
                 }
+                GradientKind::Conic => {
+                    // One turn about the origin, carried onto the extent ellipse: its frame starts
+                    // the sweep along the vector, and a mirrored frame reverses it. Repeated `n`
+                    // times, one run takes 1/n of the turn.
+                    ctx.set_paint_transform(geom.conic_frame());
+                    let turn = std::f32::consts::TAU / if spread { n as f32 } else { 1.0 };
+                    peniko::Gradient::new_sweep((0.0, 0.0), 0.0, turn).with_stops(stops.as_slice())
+                }
                 _ => {
                     ctx.reset_paint_transform();
                     let (s, e) =
@@ -43,7 +63,7 @@ pub(crate) fn set_paint(ctx: &mut RenderContext, p: &Paint, bounds: Rect, f: &Fr
                     peniko::Gradient::new_linear(s, e).with_stops(stops.as_slice())
                 }
             };
-            ctx.set_paint(grad);
+            ctx.set_paint(grad.with_extend(extend));
             true
         }
         Paint::Pattern { pattern, xf } => crate::pattern::set_pattern_paint(ctx, pattern, *xf, f),

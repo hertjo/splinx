@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod brush_fx;
+mod diamond;
 pub mod encode;
 pub mod finish;
 mod freeform;

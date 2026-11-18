@@ -25,7 +25,7 @@ fn name(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>().trim_matches('-').to_string()
 }
 
-fn shot(app: SplinxApp, dark: bool, path: &str) {
+pub(crate) fn shot(app: SplinxApp, dark: bool, path: &str) {
     let mut styled = false;
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 720.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
         move |ui, app: &mut SplinxApp| {

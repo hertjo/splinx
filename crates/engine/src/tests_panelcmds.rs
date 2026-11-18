@@ -57,7 +57,7 @@ fn edit_gradient_angle_reverse_and_errors() {
     let Paint::Gradient(g) = node(&s, id).appearance.fill_paint() else { panic!() };
     assert_eq!(g.gradient.stops[0].color.to_hex(), "#000000");
     assert!(s.execute("paint.editGradient", &json!({"stops": [{"offset": 0, "color": "#fff"}]})).is_err());
-    assert!(s.execute("paint.editGradient", &json!({"kind": "conic"})).is_err());
+    assert!(s.execute("paint.editGradient", &json!({"kind": "spiral"})).is_err());
 }
 
 #[test]

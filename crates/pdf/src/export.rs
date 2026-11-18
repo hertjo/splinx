@@ -12,7 +12,7 @@ use krilla::image::Image;
 use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
-use krilla::paint::{Fill, LinearGradient, RadialGradient, SpreadMethod, Stop, Stroke, StrokeDash};
+use krilla::paint::{Fill, LinearGradient, RadialGradient, SpreadMethod, Stop, Stroke, StrokeDash, SweepGradient};
 use krilla::surface::Surface;
 use krilla::text::{GlyphId, KrillaGlyph};
 use kurbo::{PathEl, Shape, Vec2};
@@ -466,6 +466,9 @@ pub(crate) struct Exporter<'a> {
     /// Gradient meshes may be smooth shadings, embedded as pages of their own: not in PDF/A or
     /// PDF/X (which refuse embedded pages) nor in a flat PDF 1.3 file (the pages are groups).
     native_mesh: bool,
+    /// Conic gradients may be function shadings with PostScript calculator functions: not in PDF/A,
+    /// which refuses them.
+    postscript: bool,
 }
 
 impl<'a> Exporter<'a> {
@@ -493,6 +496,7 @@ impl<'a> Exporter<'a> {
             overprint: false,
             overprinted: false,
             native_mesh: set.standard == Standard::None && !set.pdf13(),
+            postscript: set.standard != Standard::PdfA2b,
         }
     }
 
@@ -519,6 +523,13 @@ struct GlyphLine {
 
 /// Most pixels along a side of a freeform gradient's image (its colour field is smooth).
 const MAX_FIELD_PX: f64 = 512.0;
+
+/// Most pixels along a side of the image a conic or diamond gradient is exported as.
+const MAX_GRADIENT_PX: f64 = 2048.0;
+
+/// Most stops a conic gradient's sweep shading holds: its calculator function keeps them on a stack
+/// of at most 100 operands.
+const MAX_SWEEP_STOPS: usize = 97;
 
 fn xf(a: Affine) -> Transform {
     let c = a.as_coeffs();
@@ -720,6 +731,50 @@ impl Exporter<'_> {
             Paint::Solid { color: c, swatch, tint } => Some(self.solid(c, swatch.as_deref(), *tint).into()),
             Paint::Gradient(g) => {
                 let geom = g.resolve(bounds);
+                let kind = g.gradient.kind;
+                // A linear, radial or diamond gradient that repeats or reflects, where it isn't an
+                // area paint: its stops repeated over `bounds`, padding past them (PDF's axial and
+                // radial shadings only pad).
+                if matches!(kind, GradientKind::Linear | GradientKind::Radial) && g.gradient.is_spread() {
+                    let padded = g.gradient.padded_over(&geom, bounds);
+                    if padded.as_ref().is_none_or(|p| p.capped) {
+                        self.warn_capped();
+                    }
+                    let paint = match padded {
+                        Some(p) => {
+                            splinx_color::GradientPaint { gradient: p.gradient, geom: Some(p.geom), angle: p.geom.angle_deg(), ..(**g).clone() }
+                        }
+                        None => splinx_color::GradientPaint { gradient: g.gradient.runs(g.gradient.repeat_count()), ..(**g).clone() },
+                    };
+                    return self.paint_in(&Paint::Gradient(Box::new(paint)), bounds, space);
+                }
+                // A conic's runs lie around the turn; a diamond outside an area (type, gradient
+                // slices) takes the circle through its corners.
+                if kind == GradientKind::Conic && g.gradient.is_spread() {
+                    let paint = splinx_color::GradientPaint { gradient: g.gradient.runs(g.gradient.repeat_count()), ..(**g).clone() };
+                    return self.paint_in(&Paint::Gradient(Box::new(paint)), bounds, space);
+                }
+                if kind == GradientKind::Diamond {
+                    self.warn("diamond gradients on type and gradient slices are exported as radial gradients through their corners");
+                    let mut runs = g.gradient.runs(g.gradient.painted_spread().1);
+                    runs.kind = GradientKind::Radial;
+                    let paint = splinx_color::GradientPaint {
+                        gradient: runs,
+                        geom: Some(splinx_color::GradientGeom { aspect: 1.0, focal: None, ..geom }),
+                        ..(**g).clone()
+                    };
+                    return self.paint_in(&Paint::Gradient(Box::new(paint)), bounds, space);
+                }
+                if kind == GradientKind::Conic && !self.conic_shading(&g.gradient) {
+                    // PDF/A refuses the calculator function a conic shading needs: the vector's
+                    // linear gradient stands in outside areas.
+                    self.warn("conic gradients on type in PDF/A are exported as linear gradients");
+                    let paint = splinx_color::GradientPaint {
+                        gradient: splinx_color::Gradient { kind: GradientKind::Linear, ..g.gradient.clone() },
+                        ..(**g).clone()
+                    };
+                    return self.paint_in(&Paint::Gradient(Box::new(paint)), bounds, space);
+                }
                 let spot = (g.gradient.kind != GradientKind::Freeform).then(|| self.spot_stops(&g.gradient)).flatten();
                 let colored = match spot {
                     Some(v) => v,
@@ -790,9 +845,28 @@ impl Exporter<'_> {
                             .into(),
                         )
                     }
+                    // A function-based shading (ISO 32000-1, 8.7.4.5.2) whose calculator function
+                    // turns the angle about the origin into the ramp, once around, carried onto the
+                    // extent ellipse by its frame (mirrored, it sweeps the other way).
+                    GradientKind::Conic => {
+                        let frame = geom.conic_frame();
+                        Some(
+                            SweepGradient {
+                                cx: 0.0,
+                                cy: 0.0,
+                                start_angle: 0.0,
+                                end_angle: 360.0,
+                                transform: xf(space * frame),
+                                spread_method: SpreadMethod::Pad,
+                                stops,
+                                anti_alias: false,
+                            }
+                            .into(),
+                        )
+                    }
                     // Painted areas get an image of the field ([`Self::area`]); elsewhere (gradient
-                    // slices) the average colour stands in.
-                    GradientKind::Freeform => {
+                    // slices) the average colour stands in. Diamonds were turned radial above.
+                    GradientKind::Freeform | GradientKind::Diamond => {
                         self.warn("freeform gradients are exported as their average colour");
                         let n = g.gradient.stops.len().max(1) as f32;
                         let mut acc = [0.0f32; 3];
@@ -1143,14 +1217,100 @@ impl Exporter<'_> {
         }
     }
 
-    /// Is `p` a paint PDF has no paint for, which [`Self::area`] draws as art: a pattern swatch or
-    /// a freeform gradient?
+    /// Is `p` a paint PDF has no paint for, which [`Self::area`] draws as art: a pattern swatch, a
+    /// freeform or diamond gradient, a conic one PDF can't shade ([`Self::conic_shading`]), or a
+    /// linear or radial one that repeats or reflects (its runs written over the area)?
     fn area_paint(&self, p: &Paint) -> bool {
         match p {
             Paint::Pattern { pattern, .. } => self.doc.pattern(pattern).is_some(),
-            Paint::Gradient(g) => g.gradient.kind == GradientKind::Freeform,
+            Paint::Gradient(g) => match g.gradient.kind {
+                GradientKind::Freeform | GradientKind::Diamond => true,
+                GradientKind::Conic => !self.conic_shading(&g.gradient),
+                _ => g.gradient.is_spread(),
+            },
             _ => false,
         }
+    }
+
+    /// Can conic gradient `g` be a sweep shading: a file that allows calculator functions, with no
+    /// more stops (its runs and curve included) than such a function's stack holds?
+    fn conic_shading(&self, g: &splinx_color::Gradient) -> bool {
+        self.postscript && g.runs(g.painted_spread().1).expanded().nth(MAX_SWEEP_STOPS).is_none()
+    }
+
+    /// Warn that a gradient that repeats or reflects needed more runs of its stops than were
+    /// written.
+    fn warn_capped(&mut self) {
+        self.warn(format!(
+            "gradients that repeat or reflect are exported with at most {} runs of their stops; they pad past those",
+            splinx_color::gradient::MAX_SPREAD_RUNS
+        ));
+    }
+
+    /// Draw diamond gradient `g`, placed on `bounds`, over `area` (inside the current clip) as four
+    /// linear gradients, one for each quadrant of its frame, each equal to the diamond there (PDF
+    /// has no diamond shading; [`splinx_color::GradientGeom::diamond_quadrants`]). The quadrants
+    /// overlap so no hairline shows between them, which needs opaque stops. False (nothing drawn)
+    /// for a diamond with translucent stops or without a frame.
+    fn diamond(&mut self, s: &mut Surface, g: &splinx_color::GradientPaint, bounds: Rect, area: Rect) -> bool {
+        if g.gradient.stops.iter().any(|st| st.opacity < 1.0) {
+            return false;
+        }
+        // A diamond that repeats or reflects: its stops repeated over the levels the area reaches
+        // from the centre, then split into quadrants, each of which runs those levels.
+        let (diamond, geom) = match g.gradient.padded_over(&g.resolve(bounds), area.abs()) {
+            Some(p) => {
+                if p.capped {
+                    self.warn_capped();
+                }
+                (p.gradient, p.geom)
+            }
+            None => (g.gradient.clone(), g.resolve(bounds)),
+        };
+        let Some(quadrants) = geom.diamond_quadrants(area.abs()) else { return false };
+        let linear = splinx_color::Gradient { kind: GradientKind::Linear, ..diamond };
+        let mut drawn = Vec::with_capacity(4);
+        for (outline, q) in quadrants {
+            let paint = Paint::Gradient(Box::new(splinx_color::GradientPaint { gradient: linear.clone(), geom: Some(q), ..g.clone() }));
+            let mut bp = BezPath::new();
+            for (i, p) in outline.iter().enumerate() {
+                if i == 0 { bp.move_to(*p) } else { bp.line_to(*p) }
+            }
+            bp.close_path();
+            let (Some(paint), Some(path)) = (self.paint(&paint, bounds), to_path(&bp)) else { return false };
+            drawn.push((paint, path));
+        }
+        self.warn("diamond gradients are exported as four linear gradients");
+        for (paint, path) in drawn {
+            s.set_stroke(None);
+            s.set_fill(Some(Fill { paint, opacity: NormalizedF32::ONE, rule: krilla::paint::FillRule::NonZero }));
+            s.draw_path(&path);
+            s.set_fill(None);
+        }
+        true
+    }
+
+    /// Draw linear or radial gradient `g`, placed on `bounds`, that repeats or reflects, over
+    /// `area` (inside the current clip): its stops repeated as many times as the area needs
+    /// ([`splinx_color::Gradient::padded_over`]), one axial or radial shading. False (nothing
+    /// drawn) when its levels over the area are not finite.
+    fn padded(&mut self, s: &mut Surface, g: &splinx_color::GradientPaint, bounds: Rect, area: Rect) -> bool {
+        let Some(p) = g.gradient.padded_over(&g.resolve(bounds), area.abs()) else { return false };
+        if p.capped {
+            self.warn_capped();
+        }
+        let paint = Paint::Gradient(Box::new(splinx_color::GradientPaint {
+            gradient: p.gradient,
+            geom: Some(p.geom),
+            angle: p.geom.angle_deg(),
+            ..g.clone()
+        }));
+        let (Some(paint), Some(path)) = (self.paint(&paint, bounds), to_path(&area.abs().to_path(0.1))) else { return false };
+        s.set_stroke(None);
+        s.set_fill(Some(Fill { paint, opacity: NormalizedF32::ONE, rule: krilla::paint::FillRule::NonZero }));
+        s.draw_path(&path);
+        s.set_fill(None);
+        true
     }
 
     /// Paint the area `clip` (filled by `rule`; bounds `area`) with `p` at `transparency` (opacity,
@@ -1190,7 +1350,16 @@ impl Exporter<'_> {
                     self.node(s, &inst, area, true);
                 }
             }
-            Paint::Gradient(g) => self.field_image(s, g, bounds, area),
+            Paint::Gradient(g) => {
+                let drawn = match g.gradient.kind {
+                    GradientKind::Diamond => self.diamond(s, g, bounds, area),
+                    GradientKind::Linear | GradientKind::Radial => self.padded(s, g, bounds, area),
+                    _ => false,
+                };
+                if !drawn {
+                    self.field_image(s, g, bounds, area);
+                }
+            }
             _ => {}
         }
         for _ in 0..pushes {
@@ -1199,8 +1368,9 @@ impl Exporter<'_> {
         true
     }
 
-    /// Draw freeform gradient `g`, placed on `bounds`, as an image of its colour field over `area`,
-    /// sampled at the document's raster effects resolution (at most [`MAX_FIELD_PX`] a side).
+    /// Draw gradient `g`, placed on `bounds`, as an image over `area`, sampled at the document's
+    /// raster effects resolution: a freeform gradient's colour field (at most [`MAX_FIELD_PX`] a
+    /// side), or a conic or diamond gradient PDF can't shade (at most [`MAX_GRADIENT_PX`] a side).
     fn field_image(&mut self, s: &mut Surface, g: &splinx_color::GradientPaint, bounds: Rect, area: Rect) {
         use splinx_color::freeform::{painted_box, spread_scale};
         let Some(b) = painted_box(bounds) else { return };
@@ -1209,11 +1379,21 @@ impl Exporter<'_> {
         if !(long > 1e-9 && long.is_finite()) {
             return;
         }
-        let k = (self.doc.raster_effects_ppi / 72.0).min(MAX_FIELD_PX / long);
-        let along = |len: f64| (len * k).ceil().clamp(1.0, MAX_FIELD_PX) as u16;
+        let freeform = g.gradient.kind == GradientKind::Freeform;
+        let max = if freeform { MAX_FIELD_PX } else { MAX_GRADIENT_PX };
+        let k = (self.doc.raster_effects_ppi / 72.0).min(max / long);
+        let along = |len: f64| (len * k).ceil().clamp(1.0, max) as u16;
         let (cols, rows) = (along(area.width()), along(area.height()));
-        let field = g.freeform_on(b).field_with(spread_scale(b), &|c| c.to_rgb());
-        let rgba: Vec<u8> = field.grid(area, cols, rows).flat_map(|(c, a)| [q(c[0]), q(c[1]), q(c[2]), q(a)]).collect();
+        let rgba: Vec<u8> = if freeform {
+            let field = g.freeform_on(b).field_with(spread_scale(b), &|c| c.to_rgb());
+            field.grid(area, cols, rows).flat_map(|(c, a)| [q(c[0]), q(c[1]), q(c[2]), q(a)]).collect()
+        } else {
+            self.warn(match g.gradient.kind {
+                GradientKind::Conic => "conic gradients in PDF/A or with very many stops are exported as images",
+                _ => "diamond gradients with translucent stops or without an extent are exported as images",
+            });
+            g.pixels(b, area, cols, rows, &|c| c.to_rgb()).flatten().collect()
+        };
         let pixels = if self.convert { self.out.pixels() } else { None };
         let (Some(img), Some(size)) = (
             crate::images::from_rgba_in(rgba, cols.into(), rows.into(), self.interpolate, pixels),

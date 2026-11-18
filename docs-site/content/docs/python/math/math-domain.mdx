@@ -259,3 +259,35 @@ with sx.doc("math-domain-phase_sectors", 480, 292):
 <Shot name="py/math-domain-phase_sectors" small alt="The figure the example draws with phase_sectors" />
 
 </Example>
+
+### phase_wheel [#phase_wheel]
+
+Draw the key of a phase portrait: a disc coloured by angle, with $rg = 0$ to the right.
+
+```python
+sm.phase_wheel(x: float, y: float, r: float, hole: float = 0.0, stops=None, brightness: float = 0.92, hue: bool = False, **look)
+```
+
+The disc (or a ring, with `hole` the inner radius) is filled with a conic gradient that sweeps the phase loop
+of `domain_rgb` once around `(x, y)`, counter-clockwise as the argument grows, so it reads the colours
+of `domain_color` back as angles. With `hue=True` it is the plain hue wheel instead: red, green, blue
+and back to red mixed around the hue wheel (Hue Counterclockwise), for HSV-style domain colourings. Other
+keyword arguments (`stroke`, `width`…) are the shape's look; it has no stroke by default.
+
+```python
+P = sx.Plot(0, 0, 360, 270, (-2, 2), (-1.5, 1.5)); sm.domain_color(P, lambda z: z**3 - 1)
+sm.phase_wheel(410, 60, 34, hole=14)                     # the key beside the plot
+```
+
+### phase_wheel_stops [#phase_wheel_stops]
+
+The phase loop as gradient stops, for a conic gradient mixed in OKLab (`method="perceptual"`).
+
+```python
+sm.phase_wheel_stops(stops=None, brightness: float = 0.92) -> list
+```
+
+The loop's colours (default the theme's sky, lilac, violet, deep) sit at offsets proportional to the OKLab
+distance walked from the first, and the first closes the loop at 1, so the gradient runs the loop at an even
+perceptual speed exactly as `domain_rgb` colours phases. Each colour is darkened by `brightness`, as the
+domain colouring's are.

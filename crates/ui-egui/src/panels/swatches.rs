@@ -295,6 +295,8 @@ pub(crate) fn list_icons(ui: &Ui, r: Rect, paint: &Paint, global: bool, spot: bo
             let icon = match g.gradient.kind {
                 GradientKind::Linear => "sx-grad-linear",
                 GradientKind::Radial => "sx-grad-radial",
+                GradientKind::Conic => "sx-grad-conic",
+                GradientKind::Diamond => "sx-grad-diamond",
                 GradientKind::Freeform => "sx-grad-freeform",
             };
             icons::paint(ui, icon, kind.expand(1.0), t.icon);
@@ -1516,7 +1518,7 @@ mod tests {
         frame(&mut app, &ctx, vec![], 0.0, show);
         let grad = |c: &str| {
             let stops = vec![splinx_color::GradientStop::new(0.0, Color::from_hex(c).unwrap()), splinx_color::GradientStop::new(1.0, Color::WHITE)];
-            Paint::Gradient(Box::new(splinx_color::GradientPaint::new(splinx_color::Gradient { kind: GradientKind::Radial, stops })))
+            Paint::Gradient(Box::new(splinx_color::GradientPaint::new(splinx_color::Gradient::new(GradientKind::Radial, stops))))
         };
         let drop_on = |app: &mut SplinxApp, name: &str, paint: Paint, m: Modifiers, time: f64| {
             let at = tile_center(&ctx, name);
