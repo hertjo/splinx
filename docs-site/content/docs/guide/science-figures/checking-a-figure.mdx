@@ -106,7 +106,36 @@ every change, so a fixed issue leaves the list. Close the panel with <Click><Ui 
 </Step>
 </Steps>
 
-<PyExample file="science-figures-check-layout" title="A diagram with deliberate faults, outlined from the check's results" alt="Two blue boxes joined by an arrow, Encoder inside the first; the label Latent code half over the second box, the label loss curve on top of loss, an axis line through time (s) and tiny print at the bottom, each outlined in dashed orange with its number" />
+Here the check runs on a two-panel figure: the partial sums $S_N$ of the Fourier series of a square wave,
+and the height of their first peak, which tends to $\tfrac{2}{\pi}\,\mathrm{Si}(\pi) \approx 1.179$ instead of $1$
+(the Gibbs overshoot). In the first draft the check finds six issues, each fixed the way a person would fix it: the
+legend moves to a row above the plot, the formula and the annotation move to empty corners, the value of the limit
+moves inside the plot, and the axis title gets a readable size. Run again, the check finds nothing.
+
+<Figure file="science-figures-check-before-after" caption="Before: the first draft, each issue View › Check Layout returns outlined with its number and listed below the plot: (1) a label on the formula, (2) the value of the limit running past the right edge, (3, 4) a legend over the curves, (5) an annotation crossed by a curve, (6) an axis title at 3.6 pt. After: the same figure and data with each label moved or resized; each small orange number marks the change that fixed that issue. The check reports 0 issues." alt="Two copies of a figure of Fourier partial sums of a square wave with a plot of the first peak height against N. In the upper copy six labels are outlined in dashed orange and numbered, with the check's messages listed below; in the lower copy the legend sits in a row above the plot and every label is clear of the curves" />
+
+From a script the check is one call, here on the first draft:
+
+```python
+from splinx import draw as sx
+
+with sx.doc("gibbs", 660, 300):
+    ...  # the plots, the legend, the formula and the labels
+    for issue in sx.check_layout():
+        print(f"{issue['kind']}: {issue['message']}")
+```
+
+```text
+overlap: text 'square wave' and '$\displaystyle S_N(x) = \fr…' overlap by 3.5 pt
+off-canvas: text '$\tfrac{2}{\pi}\,\mathrm{Si…' runs past the right edge by 45.4 pt
+crossed: text '$N = 1$' is crossed by a line
+crossed: text '$N = 3$' is crossed by 4 lines
+crossed: text 'Gibbs overshoot' is crossed by a line
+tiny: text '$N$, log scale' is 3.6 pt (min 4.5)
+```
+
+A live equation is named by its LaTeX source. Each issue also carries the ids and bounds of the objects involved,
+from which the outlines above are drawn.
 
 The labels it checks are text objects and live equations. A label drawn as outlines (`sx.text`, or `sx.tex` outside
 the app's Script panel) is a filled shape to it, so check such scripts with `sx.check()` as above. A label wholly
@@ -116,8 +145,8 @@ To keep a deliberate overlap out of the check, write `lint-ok` and a reason in t
 <Click><Ui kind="menu">Window</Ui><Ui icon="settings">Attributes</Ui></Click>, field **Note**. The object, and
 everything in it if it is a group, is then left out. An object whose name contains `lint-ok` is left out too.
 
-From a script, `sx.check_layout()` returns the issues as data, each with its kind, message, object ids, bounds and
-the script lines that drew the objects; `sx.check(engine=True)` prints them as `sx.check()` does. The agent runs the
+Each issue from `sx.check_layout()` has its kind, message, object ids, bounds and the script lines that drew the
+objects; `sx.check(engine=True)` prints them as `sx.check()` does. The agent runs the
 same check with its `check_layout` tool after it builds or edits a figure, and fixes what it finds. The engine
 command is [`document.checkLayout`](/docs/reference/commands/document#document-checkLayout).
 
