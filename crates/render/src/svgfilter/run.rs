@@ -174,7 +174,7 @@ impl Space {
     fn user_of(&self, x: f64, y: f64) -> (f64, f64) {
         (self.corner.0 + x / self.ppu, self.corner.1 + y / self.ppu)
     }
-    fn to_px(&self, r: Rect) -> PxRect {
+    fn px_rect(&self, r: Rect) -> PxRect {
         PxRect { x0: self.px_x(r.x0), y0: self.px_y(r.y0), x1: self.px_x(r.x1), y1: self.px_y(r.y1) }
     }
 }
@@ -195,7 +195,7 @@ pub(crate) fn run(filter: &Filter, source: Img, space: &Space) -> Img {
     } else {
         Units { kx: space.ppu, ky: space.ppu }
     };
-    let region = space.to_px(space.region);
+    let region = space.px_rect(space.region);
     let prims = &filter.primitives;
     // The last primitive that reads each result: it may take the image instead of copying it.
     let mut last_use = vec![usize::MAX; prims.len()];

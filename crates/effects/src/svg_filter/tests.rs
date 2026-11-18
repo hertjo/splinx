@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn every_default_filter_reads_and_keeps_its_name() {
     for d in DEFAULT_FILTERS {
-        let f = parse(d.xml).unwrap_or_else(|e| panic!("{}: {e}", d.name));
+        let f = parse(d.xml).map_err(|e| format!("{}: {e}", d.name)).unwrap();
         assert_eq!(f.name, d.name);
         assert!(!f.primitives.is_empty());
         // Written back, it reads the same.
@@ -40,9 +40,13 @@ fn inputs_resolve_to_named_results_and_the_previous_one() {
 
 #[test]
 fn color_matrix_types_become_matrices() {
-    let m = |t: &str, v: &str| match parse(&format!(r#"<filter><feColorMatrix type="{t}" values="{v}"/></filter>"#)).unwrap().primitives[0].kind {
-        Kind::ColorMatrix(m) => m,
-        _ => unreachable!(),
+    let m = |t: &str, v: &str| {
+        let f = parse(&format!(r#"<filter><feColorMatrix type="{t}" values="{v}"/></filter>"#)).unwrap();
+        match f.primitives[0].kind {
+            Kind::ColorMatrix(m) => Some(m),
+            _ => None,
+        }
+        .unwrap()
     };
     // Saturate 1 and a turn by 0° are the identity.
     for k in [m("saturate", "1"), m("hueRotate", "0")] {

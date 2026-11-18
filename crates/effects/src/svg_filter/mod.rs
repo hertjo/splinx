@@ -532,7 +532,7 @@ fn read_filter(f: roxmltree::Node) -> Result<Filter, String> {
             "feBlend" => (Kind::Blend(blend_op(attr(n, "mode").unwrap_or("normal"))), vec![in1, in2]),
             "feColorMatrix" => (Kind::ColorMatrix(color_matrix(n)), vec![in1]),
             "feComponentTransfer" => {
-                let func = |t: &str| n.children().filter(|c| c.tag_name().name() == t).last().map_or(Transfer::Identity, transfer);
+                let func = |t: &str| n.children().rfind(|c| c.tag_name().name() == t).map_or(Transfer::Identity, transfer);
                 (Kind::ComponentTransfer(Box::new([func("feFuncR"), func("feFuncG"), func("feFuncB"), func("feFuncA")])), vec![in1])
             }
             "feComposite" => (Kind::Composite(composite_op(n)), vec![in1, in2]),
