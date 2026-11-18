@@ -18195,6 +18195,81 @@
   "picture": true,
   "result": null
  },
+ "text.glyphGuides": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "glyphs": [
+    {
+     "char": "R",
+     "height": 7.872,
+     "line": 0,
+     "width": 5.448,
+     "x": 41.08,
+     "y": 92.128
+    },
+    {
+     "char": "e",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.956,
+     "x": 47.248,
+     "y": 94.024
+    },
+    {
+     "char": "s",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.308,
+     "x": 52.996,
+     "y": 94.024
+    },
+    {
+     "char": "u",
+     "height": 5.976,
+     "line": 0,
+     "width": 4.644,
+     "x": 58.588,
+     "y": 94.168
+    },
+    {
+     "char": "l",
+     "height": 8.652,
+     "line": 0,
+     "width": 1.608,
+     "x": 65.2,
+     "y": 91.456
+    },
+    {
+     "char": "t",
+     "height": 7.812,
+     "line": 0,
+     "width": 3.624,
+     "x": 67.564,
+     "y": 92.296
+    },
+    {
+     "char": "s",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.308,
+     "x": 71.548,
+     "y": 94.024
+    }
+   ],
+   "lines": [
+    {
+     "ascender": 88.0,
+     "baseline": 100.0,
+     "capHeight": 92.08,
+     "descender": 103.912,
+     "x0": 40.0,
+     "x1": 76.24,
+     "xHeight": 94.168
+    }
+   ]
+  }
+ },
  "threeD.applyMaterial": {
   "ok": true,
   "picture": true,
@@ -18899,6 +18974,16 @@
      "vScale": 100.0
     }
    ]
+  }
+ },
+ "type.opticalMargin": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "on": true
   }
  },
  "view.drawMode": {

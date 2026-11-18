@@ -296,6 +296,11 @@ pub struct ParaStyle {
     /// nested one level per tab it starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list: Option<ListStyle>,
+    /// Type › Optical Margin Alignment: punctuation and the open sides of some letters at a line's ends hang
+    /// slightly outside the frame (or the alignment edge), so the margins look straight
+    /// (`splinx_text::layout::protrusion`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optical_margin: bool,
 }
 
 /// Bullets or numbers.

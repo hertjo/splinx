@@ -24,7 +24,7 @@ pub mod thread;
 pub use features::OtFeatures;
 pub use fontdb::{FALLBACK_FAMILY, FontClass, FontDb, FontFace, FontMatch, FontTraits, style_weight, system_font_dirs};
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
-pub use layout::{layout, layout_with};
+pub use layout::{layout, layout_with, protrusion};
 pub use splinx_doc::TextObject;
 
 pub use splinx_doc::FirstBaseline;
@@ -371,6 +371,40 @@ pub fn char_box(t: &splinx_doc::TextObject, layout: &TextLayout, i: usize) -> Op
     let br = bl + along * g.advance.max(0.2 * st.size);
     let top = up * (0.95 * h);
     Some([bl, br, br + top, bl + top])
+}
+
+/// The heights of one line of type that View › Snap to Glyph snaps to, in text space (y down): its baseline and,
+/// from the font of its first character, the x-height, cap height, ascender and descender; with the line's
+/// horizontal extent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LineGuides {
+    pub baseline: f64,
+    pub x_height: f64,
+    pub cap_height: f64,
+    pub ascender: f64,
+    pub descender: f64,
+    pub x0: f64,
+    pub x1: f64,
+}
+
+/// [`LineGuides`] of each horizontal line of `layout` (none for vertical type or type on a path, whose lines are
+/// not level).
+pub fn line_guides(db: &FontDb, t: &TextObject, layout: &TextLayout) -> Vec<LineGuides> {
+    if layout.vertical || layout.on_path {
+        return vec![];
+    }
+    layout
+        .lines
+        .iter()
+        .filter_map(|l| {
+            let g = layout.glyphs.get(l.glyph_start..l.glyph_end)?.iter().find(|g| g.marker.is_none())?;
+            let st = &t.runs.get(g.run)?.style;
+            let (asc, desc, _) = shape::style_metrics(db, st);
+            let (cap, xh) = shape::cap_x_heights(db, st);
+            let b = l.baseline;
+            Some(LineGuides { baseline: b, x_height: b - xh, cap_height: b - cap, ascender: b - asc, descender: b + desc, x0: l.x0, x1: l.x1 })
+        })
+        .collect()
 }
 
 pub fn selection_quads(layout: &TextLayout, a: usize, b: usize) -> Vec<[Point; 4]> {

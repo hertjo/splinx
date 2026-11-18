@@ -227,6 +227,9 @@ pub struct ToolContext<'a> {
     pub snap_to_pixel: bool,
     /// View → Snap to Point: picked points (a transform's reference point) land on anchors.
     pub snap_to_point: bool,
+    /// View › Snap to Glyph: with Smart Guides, drawing and moving also snap to type: the lines' baselines,
+    /// x-heights, cap heights, ascenders and descenders, and the glyphs' bounds.
+    pub snap_to_glyph: bool,
     /// View → Show Corner Widget: live rectangles show draggable Live Corners widgets.
     pub corner_widgets: bool,
     /// Which paint proxy is in front (true = Fill): the one the Gradient tool edits.
@@ -609,6 +612,7 @@ pub(crate) mod testutil {
             show_bbox: true,
             snap_to_pixel: false,
             snap_to_point: true,
+            snap_to_glyph: false,
             corner_widgets: true,
             fill_active: true,
             gradient_stop: None,

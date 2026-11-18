@@ -347,6 +347,9 @@
  "bg-global-edit-fit": {
   "media": "shot"
  },
+ "bg-glyph-guides": {
+  "media": "shot"
+ },
  "bg-grad-conic-diamond": {
   "media": "shot"
  },
@@ -510,6 +513,9 @@
   "media": "shot"
  },
  "bg-oklab-mix": {
+  "media": "shot"
+ },
+ "bg-optical-margin": {
   "media": "shot"
  },
  "bg-otf-features": {
@@ -1092,6 +1098,9 @@
   "media": "shot"
  },
  "text-opentype-and-glyphs": {
+  "media": "shot"
+ },
+ "text-optical-margin": {
   "media": "shot"
  },
  "text-spelling": {

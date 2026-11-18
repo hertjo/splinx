@@ -260,6 +260,46 @@ Returns:
 
 </Example>
 
+### Optical Margin Alignment [#type-opticalMargin]
+
+`type.opticalMargin` · <Click><Ui kind="menu">Type</Ui><Ui>Optical Margin Alignment</Ui></Click>
+
+```text
+{on?: bool (default: the opposite of the first selected text's), ids?: [..]}
+```
+
+hang punctuation (full stops, commas, hyphens, quotation marks) and the open sides of some letters (A, T, V, W, Y, O…) slightly outside the frame at each line's ends, so the margins look straight; per text object, one undo step → \{ids, on\}
+
+<Example title="Hang a quotation's marks outside the frame">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+quote = s.ex(
+    "text.create",
+    x=60,
+    y=40,
+    size=16,
+    area=dict(width=200, height=120),
+    text="“A plotted line is a claim.” Each axis should help a reader test it.",
+)["id"]
+s.ex("type.opticalMargin", on=True)
+```
+
+<Shot name="ref/type-opticalMargin" small alt="The result of type.opticalMargin" />
+
+Returns:
+
+```json
+{"ids": [2], "on": true}
+```
+
+</Example>
+
 ### Horizontal [#type-orientation-horizontal]
 
 `type.orientation.horizontal` · <Click><Ui kind="menu">Type</Ui><Ui kind="menu">Type Orientation</Ui><Ui>Horizontal</Ui></Click>

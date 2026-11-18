@@ -273,6 +273,43 @@ Text** on in the Type preferences, new type starts filled that way, selected, so
 invisible: a dot for each space, ¶ at the end of each paragraph and # at the end of the story. Use it to find double
 spaces or a stray empty paragraph. Choose the item again (now **Hide Hidden Characters**) to turn the marks off.
 
+## Optical margin alignment
+
+A line that starts with a quotation mark or ends with a full stop looks indented, because the mark is small and
+leaves white space where the eye expects the edge of the text. **Optical margin alignment** hangs such marks, and
+the open sides of letters like A, T, V, W, Y and O, a little outside the frame, so the column looks straight.
+
+<Steps>
+<Step>
+Select the area type (or point type) with the Selection tool.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Type</Ui><Ui>Optical Margin Alignment</Ui></Click>. The item is ticked while the
+selected text has it; choose it again to turn it off. Each text object keeps its own setting.
+</Step>
+</Steps>
+
+Full stops, commas and hyphens hang the furthest, quotation marks next, then dashes, brackets and a few letters and
+figures. The text stays in its frame for editing and wrapping; only the glyphs at the line ends move. Justified
+lines grow by what hangs out at both ends, so their word spaces stay even; centred lines are centred on what is
+visible.
+
+<PyExample file="text-optical-margin" title="The same quotation without and with optical margin alignment" />
+
+The engine command is `type.opticalMargin {on?, ids?}`, also available as `opticalMargin` in `text.setFormat`.
+
+## Snap to type
+
+<Click><Ui kind="menu">View</Ui><Ui>Snap to Glyph</Ui></Click> makes type a snapping target. With Smart Guides on
+(<Kbd>⌘U</Kbd>), a point you draw, an anchor you drag or an object you move lands on a line of type's baseline,
+x-height, cap height, ascender or descender, and on the corners and edges of each glyph's ink. The guide is labelled
+with what it is: **baseline**, **x-height**, **cap height**, **ascender**, **descender** or **glyph**. Use it to
+underline a word exactly on its baseline, to start an arrow at the top of a capital, or to align an icon with the
+x-height of a label beside it. Choose the item again to turn it off.
+
+The same heights, in document points, come from `text.glyphGuides {id}`, for scripts that place marks against
+type: `s.ex("text.glyphGuides", id=label)["lines"][0]["baseline"]`.
+
 ## Vertical type
 
 East Asian text and narrow labels along a vertical axis can be set top to bottom.
@@ -365,6 +402,56 @@ centre of the path's bounding box, but never closer than about $17^\circ$ to the
 legible on tight curves. On a closed path the arc length wraps round, and text longer than the path is overset.
 
 <Figure file="bg-type-path-placement" caption="The same string on the same arch with two path effects, placed from the real glyph advances. The dots mark where each glyph's middle lands. Rainbow turns each glyph to the tangent; Skew keeps the uprights vertical and slants the glyphs instead." />
+
+### Optical margins
+
+Optical margin alignment moves a line by what its first and last glyphs leave empty. Each character $c$ has two
+protrusion factors, $f_\ell(c)$ at the start of a line and $f_r(c)$ at its end, given as shares of the glyph's
+advance width $a(c)$. A line whose first glyph is $c_1$ and last visible glyph is $c_n$ (or the hyphen that breaks
+it) hangs out by
+
+$$
+h_\ell = f_\ell(c_1)\,a(c_1), \qquad h_r = f_r(c_n)\,a(c_n).
+$$
+
+A left-aligned line starts $h_\ell$ further left, a right-aligned line ends $h_r$ further right, and a justified
+line is set to the measure $w + h_\ell + h_r$ from $x_0 - h_\ell$, so its spaces stretch as if the marks were not
+there. A centred line is centred on its visible part, $w - h_\ell - h_r$. Because the shares are of the advance,
+the hang grows with the type size and follows the font's own widths.
+
+The factors are the standard protrusion table of margin kerning:
+
+| Characters | start $f_\ell$ | end $f_r$ |
+|---|---|---|
+| `.` and `…` | 0 | 0.7 |
+| `,` `:` `;` | 0 | 0.5 |
+| hyphen | 0.2 | 0.5 |
+| en dash, em dash | 0.2, 0.15 | 0.2, 0.15 |
+| single quotes | 0.3 | 0.4 |
+| double quotes | 0.3 | 0.3 |
+| `(` `[` `{` / `)` `]` `}` | 0.1 / 0 | 0 / 0.2 |
+| `!` `?` | 0 | 0.1, 0.2 |
+| A T V W X Y v w x, O C G Q o | 0.05 | 0.05 |
+| F K L k r y, t | 0 | 0.05, 0.07 |
+| 1, 4, 7 | 0.1, 0.1, 0.05 | 0.2, 0.05, 0.08 |
+
+<Figure file="bg-optical-margin" caption="The left ends of seven lines in 16 pt type, read from their layout; the frame's edge is dashed, each orange tick is the left of a line's first ink and the number its distance from the edge in points. (a) Without optical margins every line's pen starts at the edge and the ink a little inside it, by the glyph's side bearing; the quote, the hyphen and the bracket leave the widest gaps. (b) With them the quote, the hyphen, the T, W and V move left by their hang, the quote and hyphen past the edge; the H, which has no hang, stays where it was." />
+
+### Glyph guides
+
+Snap to Glyph uses the heights the layout already knows. For a line with baseline $y_b$ whose first character is set
+at size $s$ in a font with units per em $u$, x-height $X$, cap height $C$, ascender $A$ and descender $D$ (in font
+units, from its OS/2 and hhea tables), the guides lie at
+
+$$
+y_b - \frac{s}{u}X,\qquad y_b - \frac{s}{u}C,\qquad y_b - \frac{s}{u}A,\qquad y_b + \frac{s}{u}D
+$$
+
+(with $y$ pointing down the page), each across the line from its first to its last glyph. Each glyph adds its ink
+box, the bounding box of its outline, as four corners and four edges. The targets of one text object are kept until
+the object changes, so a drag does not lay out its type again on every move.
+
+<Figure file="bg-glyph-guides" caption="The five heights of a line of type, read from its layout, and the ink box of each glyph (dashed). Round letters overshoot the baseline and the x-height slightly, which is why their boxes reach a little past the lines." />
 
 ### Trade-offs
 
