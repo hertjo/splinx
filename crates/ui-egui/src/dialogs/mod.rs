@@ -33,6 +33,7 @@ pub mod flatten;
 pub mod flattener_presets;
 pub mod graph_design;
 pub mod gap_options;
+pub mod onpath_options;
 mod form;
 mod gradient_stop;
 pub mod graphic_style_options;
@@ -294,6 +295,7 @@ registry! {
     GraphColumn: [graph_design::COLUMN] => graph_design::COLUMN_SPEC,
     GraphMarker: [graph_design::MARKER] => graph_design::MARKER_SPEC,
     GapOptions: [gap_options::KIND] => gap_options::SPEC,
+    OnPathOptions: [onpath_options::KIND] => onpath_options::SPEC,
     SaveBrushLibrary: [save_brush_symbol_library::BRUSHES] => save_brush_symbol_library::BRUSH_SPEC,
     SaveSymbolLibrary: [save_brush_symbol_library::SYMBOLS] => save_brush_symbol_library::SYMBOL_SPEC,
     CheckSpelling: [spelling::KIND] => spelling::SPEC,

@@ -24,6 +24,7 @@ pub mod marks;
 pub mod metadata;
 pub mod mix;
 pub mod narration;
+pub mod onpath;
 pub mod pysource;
 pub mod node;
 pub mod orient;
@@ -1193,6 +1194,16 @@ impl Document {
         if let Some(ch) = n.children_mut() {
             let old: Vec<Arc<Node>> = std::mem::take(ch);
             *ch = old.iter().map(|c| Arc::new(self.reid(c))).collect();
+        }
+        // An Objects on Path group keeps its path and objects by their new ids.
+        if n.on_path.is_some() {
+            let ids: std::collections::HashMap<NodeId, NodeId> = match (node.children(), n.children()) {
+                (Some(a), Some(b)) => a.iter().zip(b).map(|(x, y)| (x.id, y.id)).collect(),
+                _ => Default::default(),
+            };
+            if let Some(r) = n.on_path.as_mut() {
+                r.rename(&ids);
+            }
         }
         n
     }

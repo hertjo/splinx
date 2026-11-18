@@ -42,7 +42,7 @@ from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
-    "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
+    "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "attach_to_path", "markers_along", "path_info", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "gradient", "check", "check_layout", "safe_areas", "interactive", "svg_scripts", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset", "sound", "voiceover", "audio_duration", "narrator", "speak", "at_word",
@@ -952,6 +952,65 @@ def layout(objects=None, kind="layered", direction="down", gap=40, layer_gap=60)
     if objects is not None:
         p["ids"] = [_oid(o) for o in objects]
     return session().queue("diagram.layout", **p)
+
+
+def attach_to_path(path, objects, spacing=None, start=None, offset=None, align=None, rotate=None, pivot=None,
+                   positions=None, fractions=False) -> Pending:
+    """Attach ``objects`` (handles or ids) to ``path`` as an Objects on Path group: each object's reference point
+    sits on the path, turned to its tangent, and editing the path carries them along.
+
+    ``spacing``: pt between neighbours along the path, or None to spread them evenly (the last at the end of an
+    open path). ``start``: pt from the first anchor to the first object. ``offset``: pt along the normal, + to the
+    left of the direction of travel. ``align``: rotate with the path (True). ``rotate``: extra degrees
+    counter-clockwise. ``pivot``: 0–8 reference point, row by row from the top left (4, the centre).
+    ``positions``: an arc length per object (pt, or 0–1 of the length with ``fractions=True``), which overrides
+    the spacing. Returns the group's handle; its result also gives the path's ``length``."""
+    p = {"path": _oid(path), "ids": [_oid(o) for o in objects]}
+    for k, v in (("spacing", spacing), ("start", start), ("offset", offset), ("align", align), ("rotate", rotate),
+                 ("pivot", pivot)):
+        if v is not None:
+            p[k] = v
+    h = session().queue("object.onPath.attach", **p)
+    if positions is not None:
+        session().queue("object.onPath.place", id=h.id, positions=list(positions), fractions=bool(fractions))
+    return h
+
+
+def _marker_shape(shape, size, color, width):
+    """One marker drawn about the origin, its x axis the direction of travel."""
+    s = float(size)
+    if shape == "arrow":
+        return poly([(-0.6 * s, -0.45 * s), (0.6 * s, 0.0), (-0.6 * s, 0.45 * s)], closed=True, fill=color, stroke=None)
+    if shape == "chevron":
+        return poly([(-0.4 * s, -0.5 * s), (0.3 * s, 0.0), (-0.4 * s, 0.5 * s)], fill=None, stroke=color, width=width)
+    if shape == "tick":
+        return poly([(0.0, -0.5 * s), (0.0, 0.5 * s)], fill=None, stroke=color, width=width)
+    if shape == "dot":
+        return circle(0.0, 0.0, 0.5 * s, fill=color, stroke=None)
+    raise SplinxError(f"marker shape {shape!r}: arrow, chevron, tick or dot")
+
+
+def markers_along(path, n=None, positions=None, fractions=False, shape="arrow", size=6.0, color=INK, width=1.0,
+                  offset=None, rotate=None, spacing=None, start=None) -> Pending:
+    """Place markers along ``path`` (a handle or id) as one Objects on Path group, spaced by arc length.
+
+    Give ``n`` to spread that many evenly (the first on the first anchor, the last at the end of an open path;
+    ``spacing`` and ``start`` in pt set the gap and where they begin), or ``positions``: an arc length per marker
+    in pt, or 0–1 of the path's length with ``fractions=True``. ``shape``: "arrow" (filled, pointing along the
+    path), "chevron", "tick" (across the path) or "dot"; ``size`` in pt. Arrowheads on field lines, ticks along
+    an arc, dots at equal distances: the markers stay on the path when it is edited."""
+    if positions is None and not n:
+        raise SplinxError("pass n (how many markers) or positions (arc lengths)")
+    count = len(positions) if positions is not None else int(n)
+    marks = [_marker_shape(shape, size, color, width) for _ in range(count)]
+    return attach_to_path(path, marks, spacing=spacing, start=start, offset=offset, rotate=rotate,
+                          positions=positions, fractions=fractions)
+
+
+def path_info(group) -> dict:
+    """The settings of an Objects on Path group and where each object sits: ``{length, closed, spacing, start,
+    offset, align, rotate, pivot, members: [{id, at, own}]}`` (``at``: arc length in pt)."""
+    return session().call("object.onPath.info", {"id": _oid(group)})
 
 
 _LABEL_GROUPS = iter(range(1, 1 << 62))

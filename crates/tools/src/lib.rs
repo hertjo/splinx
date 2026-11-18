@@ -21,6 +21,7 @@ pub mod guides;
 pub mod hit3d;
 pub mod meshblend;
 pub mod meshedit;
+pub mod onpath;
 pub mod params;
 pub mod pen;
 pub mod place;

@@ -1662,6 +1662,22 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
             p.circle_filled(sp, 1.0, color);
         }
     }
+    // Objects on Path widgets (Selection tool on one Objects on Path group): a ring on the point
+    // each object sits on, and the Move All diamond beside the first one.
+    if tool == "selection"
+        && let Some(w) = splinx_tools::onpath::OnPathWidgets::of(&st.doc, &st.selection, xf.zoom)
+    {
+        let color = c32(st.doc.layer_color(w.group));
+        for (_, q) in &w.members {
+            let sp = xf.to_screen(*q);
+            p.circle_filled(sp, 3.5, Color32::WHITE);
+            p.circle_stroke(sp, 3.5, Stroke::new(1.2, color));
+        }
+        let c = xf.to_screen(w.move_all);
+        let r = 4.5;
+        let diamond = vec![c + vec2(0.0, -r), c + vec2(r, 0.0), c + vec2(0.0, r), c + vec2(-r, 0.0)];
+        p.add(Shape::convex_polygon(diamond, color, Stroke::new(1.0, Color32::WHITE)));
+    }
     // Bounding box with handles (Selection tool).
     if let Some(b) = bbox {
         let color = c32(st.doc.layer_color(st.selection.objects[0]));

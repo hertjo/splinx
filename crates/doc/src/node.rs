@@ -384,6 +384,10 @@ pub struct Node {
     /// Connector: the path joins two objects and is drawn again when they move ([`crate::connector`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector: Option<Box<crate::connector::Connector>>,
+    /// Objects on Path: the group's objects sit along one of its children, a path
+    /// ([`crate::onpath`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_path: Option<Box<crate::onpath::ObjectsOnPath>>,
     /// TikZ figure: the group was compiled from this source and can be compiled again in place
     /// ([`crate::tikz`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -497,6 +501,7 @@ impl Node {
             graph: None,
             equation: None,
             connector: None,
+            on_path: None,
             tikz: None,
             gap_detection: None,
             kind,
@@ -754,6 +759,9 @@ impl Node {
         }
         if let Some(t) = &mut self.tikz {
             t.xf = a * t.xf;
+        }
+        if let Some(r) = &mut self.on_path {
+            r.transform(a);
         }
         match &mut self.kind {
             NodeKind::Path { path, live, .. } => {

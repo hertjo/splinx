@@ -1027,6 +1027,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} open Graph Marker for the selected line or scatter graph (or series) (dialog `graphMarker`: `design`); OK runs graph.marker",
     ),
     (
+        "ui.onPathOptions",
+        "Options…",
+        "",
+        "{} open Objects on Path Options for the selected Objects on Path group (dialog `onPathOptions`, fields `auto`, `spacing` pt, `start` pt, `offset` pt, `align`, `rotate` degrees, `preview`): previews live, OK runs object.onPath.options as one undo step",
+    ),
+    (
         "ui.gapOptions",
         "Gap Options…",
         "",
@@ -2034,6 +2040,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "ui.graphColumn" => crate::dialogs::graph_design::open(app, crate::dialogs::graph_design::COLUMN),
         "ui.graphMarker" => crate::dialogs::graph_design::open(app, crate::dialogs::graph_design::MARKER),
         "ui.gapOptions" => crate::dialogs::gap_options::open(app),
+        "ui.onPathOptions" => crate::dialogs::onpath_options::open(app),
         "ui.checkSpelling" => {
             crate::dialogs::spelling::open(app);
             Ok(Value::Null)
@@ -2709,6 +2716,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "ui.graphDesign" => app.session.active().is_some(),
         "ui.graphColumn" | "ui.graphMarker" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "object.onPath.release" | "object.onPath.detach" | "ui.onPathOptions" => app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| splinx_engine::cmd::onpath_group(&d.doc, *id).is_some())),
         "ui.gapOptions" => app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| d.doc.node(*id).is_some_and(splinx_tools::builder::is_live_paint))),
         "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
@@ -2999,6 +3007,16 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Release", "object.repeat.release"),
                         c("Expand", "object.repeat.expand"),
                         c("Options…", "object.repeat.options"),
+                    ],
+                ),
+                sub(
+                    "Objects on Path",
+                    vec![
+                        c("Attach", "object.onPath.attach"),
+                        c("Options…", "ui.onPathOptions"),
+                        Sep,
+                        c("Detach", "object.onPath.detach"),
+                        c("Release", "object.onPath.release"),
                     ],
                 ),
                 sub(
