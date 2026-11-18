@@ -246,3 +246,18 @@ fn a_filter_reaching_into_view_is_drawn_for_an_object_outside_it() {
     let img = Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &opts());
     assert_eq!(img.pixel(50, 50), [0, 0, 255, 255]);
 }
+
+#[test]
+fn neon_is_a_pale_tube_with_a_coloured_glow_round_it() {
+    // A red square: its edge becomes a near-white tube, the inside keeps its colour, and a saturated
+    // glow in its own hue spreads out from it, still visible well past a soft blur's reach.
+    let d = doc_with(vec![json!({"name": "Neon"})]);
+    let img = Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &opts());
+    let edge = img.pixel(31, 50);
+    assert!(edge[..3].iter().all(|&c| c > 185), "tube {edge:?}");
+    assert_eq!(img.pixel(50, 50), [255, 0, 0, 255]);
+    let near = img.pixel(26, 50);
+    assert!(near[0] > 240 && near[1] < 200 && near[2] > near[1], "near glow {near:?}");
+    let far = img.pixel(20, 50);
+    assert!(far[1] < 245 && far[0] > far[1], "far glow {far:?}");
+}
