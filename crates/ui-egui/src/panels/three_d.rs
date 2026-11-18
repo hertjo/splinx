@@ -92,10 +92,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             app.run("effect.apply", json!({"effect": THREE_D_SCENE, "item": null})).ok();
         }
         // one solid and flat art beside it: print the art onto the solid's front
-        if several && solids_selected(app) == 1 && widgets::flat_button(ui, tl!("Map Art onto Solid"), 160.0).clicked() {
-            if let Err(e) = app.run("threeD.mapArt", json!({})) {
-                app.status(e);
-            }
+        if several
+            && solids_selected(app) == 1
+            && widgets::flat_button(ui, tl!("Map Art onto Solid"), 160.0).clicked()
+            && let Err(e) = app.run("threeD.mapArt", json!({}))
+        {
+            app.status(e);
         }
         // several solids: one solid made of them, live
         if several {
