@@ -213,8 +213,19 @@ pub fn open_bytes(s: &mut Session, name: &str, bytes: &[u8], path: Option<String
 
 /// [`open_bytes`] with the `document.open` options in `p` ([`LoadOptions::from_params`]).
 pub fn open_bytes_with(s: &mut Session, name: &str, bytes: &[u8], path: Option<String>, p: &Value) -> Result<Value> {
+    // `importer` picks an importer plug-in; otherwise one opens a file no built-in format reads.
+    if p.get("importer").is_some() {
+        let plugin = crate::cmd::plugin::importer_for(name, p).ok_or_else(|| bad("document.open", "`importer` names no installed importer plug-in"))?;
+        return crate::cmd::plugin::import_document(s, &plugin, name, bytes);
+    }
     let opts = LoadOptions::from_params("document.open", p)?;
-    open_loaded(s, load_with(name, bytes, &opts)?, path, &opts, false)
+    match load_with(name, bytes, &opts) {
+        Ok(loaded) => open_loaded(s, loaded, path, &opts, false),
+        Err(e) => match crate::cmd::plugin::importer_for(name, p) {
+            Some(plugin) => crate::cmd::plugin::import_document(s, &plugin, name, bytes),
+            None => Err(e),
+        },
+    }
 }
 
 /// File → New from Template: any readable file (at `path`, if it is one: its links are looked for

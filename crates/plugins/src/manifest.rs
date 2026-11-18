@@ -3,12 +3,17 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::permissions::{self, API_LEVEL, Permission};
 use crate::{Error, Result};
 
 /// Longest manifest the host reads.
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 /// Most parameters a plug-in may declare.
 pub const MAX_PARAMS: usize = 64;
+/// Most menu commands a filter may declare.
+pub const MAX_COMMANDS: usize = 32;
+/// Most file extensions an importer may declare.
+pub const MAX_EXTENSIONS: usize = 16;
 
 /// What a plug-in is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +25,9 @@ pub enum Kind {
     /// A live effect: rewrites one object's geometry each time it is drawn, from its appearance
     /// stack (Effect › Plug-ins, `effect.apply`).
     Effect,
+    /// An importer: reads files of the extensions it declares into a new document (File › Open,
+    /// `plugin.import`). API level 2.
+    Importer,
 }
 
 impl Kind {
@@ -27,6 +35,7 @@ impl Kind {
         match self {
             Kind::Filter => "filter",
             Kind::Effect => "effect",
+            Kind::Importer => "importer",
         }
     }
 }
@@ -96,6 +105,32 @@ pub struct Manifest {
     /// Parameters in declaration (dialog) order; a JSON object `{"name": spec, …}` in the manifest.
     #[serde(default, deserialize_with = "ordered_params", serialize_with = "params_as_object")]
     pub params: Vec<(String, ParamSpec)>,
+    /// The plug-in API level it is written for: 1 (left out) or 2 ([`API_LEVEL`]).
+    #[serde(default = "api_one")]
+    pub api: u32,
+    /// What it asks to be allowed to do ([`Permission`]); left out, what its kind implies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<Vec<String>>,
+    /// An importer's file extensions, lower case without the dot (`["hpgl", "plt"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extensions: Vec<String>,
+    /// A filter's menu commands: each an item of its own under Object › Plug-ins › its name, run
+    /// with `plugin.run {id, command}` (the plug-in reads it as `_context.command`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<MenuCommand>,
+}
+
+/// One menu command a filter declares.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MenuCommand {
+    /// `[A-Za-z0-9_.-]{1,64}`, unique in the manifest.
+    pub id: String,
+    /// The menu label.
+    pub name: String,
+}
+
+fn api_one() -> u32 {
+    1
 }
 
 impl Manifest {
@@ -120,6 +155,18 @@ impl Manifest {
             description: String::new(),
             author: String::new(),
             params: Vec::new(),
+            api: 1,
+            permissions: None,
+            extensions: Vec::new(),
+            commands: Vec::new(),
+        }
+    }
+
+    /// The permissions it asks for: those it lists, else what its kind implies.
+    pub fn requested(&self) -> Vec<Permission> {
+        match &self.permissions {
+            Some(names) => permissions::validate(self.kind, self.api, names).unwrap_or_default(),
+            None => Permission::implied(self.kind).to_vec(),
         }
     }
 
@@ -133,6 +180,48 @@ impl Manifest {
         }
         if self.version.len() > 32 || self.description.len() > 1024 || self.author.len() > 128 {
             return Err(Error::Manifest("`version`, `description` or `author` is too long".into()));
+        }
+        if self.api == 0 || self.api > API_LEVEL {
+            return Err(Error::Manifest(format!("`api` {} is not one this host implements (1 to {API_LEVEL})", self.api)));
+        }
+        if let Some(names) = &self.permissions {
+            permissions::validate(self.kind, self.api, names)?;
+        }
+        let level2 = |what: &str| Error::Manifest(format!("{what} need `\"api\": 2`"));
+        match self.kind {
+            Kind::Importer => {
+                if self.api < 2 {
+                    return Err(level2("importers"));
+                }
+                if self.extensions.is_empty() || self.extensions.len() > MAX_EXTENSIONS {
+                    return Err(Error::Manifest(format!("an importer lists 1 to {MAX_EXTENSIONS} `extensions`")));
+                }
+                if let Some(e) = self.extensions.iter().find(|e| !valid_extension(e)) {
+                    return Err(Error::Manifest(format!("extension {e:?}: 1-16 characters from a-z 0-9, without the dot")));
+                }
+            }
+            _ if !self.extensions.is_empty() => return Err(Error::Manifest("only importers list `extensions`".into())),
+            _ => {}
+        }
+        if !self.commands.is_empty() {
+            if self.kind != Kind::Filter {
+                return Err(Error::Manifest("only filters declare menu `commands`".into()));
+            }
+            if self.api < 2 {
+                return Err(level2("menu commands"));
+            }
+            if self.commands.len() > MAX_COMMANDS {
+                return Err(Error::Manifest(format!("at most {MAX_COMMANDS} `commands`")));
+            }
+            for (i, c) in self.commands.iter().enumerate() {
+                let name = c.name.trim();
+                if !valid_id(&c.id) || name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+                    return Err(Error::Manifest(format!("commands[{i}]: an `id` of 1-64 characters from A-Z a-z 0-9 . _ - and a printable `name`")));
+                }
+                if self.commands[..i].iter().any(|o| o.id == c.id) {
+                    return Err(Error::Manifest(format!("command `{}` is declared twice", c.id)));
+                }
+            }
         }
         for (k, spec) in &self.params {
             if !valid_key(k) {
@@ -260,6 +349,11 @@ fn params_as_object<S: serde::Serializer>(p: &[(String, ParamSpec)], s: S) -> st
     m.end()
 }
 
+/// `[a-z0-9]{1,16}`.
+fn valid_extension(e: &str) -> bool {
+    (1..=16).contains(&e.len()) && e.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
 /// `[A-Za-z0-9._-]{1,64}`.
 pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
@@ -306,6 +400,19 @@ mod tests {
     }
 
     #[test]
+    fn level_two_manifests_ask_for_permissions_and_declare_commands_and_extensions() {
+        let m = Manifest::parse(br#"{"id":"a","name":"x","kind":"filter","api":2,"permissions":["doc.read","progress"],
+            "commands":[{"id":"tidy","name":"Tidy"},{"id":"count","name":"Count Anchors"}]}"#)
+        .unwrap();
+        assert_eq!(m.requested(), [Permission::DocRead, Permission::Progress]);
+        assert_eq!(m.commands.len(), 2);
+        let i = Manifest::parse(br#"{"id":"b","name":"Plotter","kind":"importer","api":2,"extensions":["plt","hpgl"]}"#).unwrap();
+        assert_eq!(i.requested(), [Permission::ImportRead]);
+        let v1 = Manifest::parse(br#"{"id":"c","name":"x","kind":"filter"}"#).unwrap();
+        assert_eq!((v1.api, v1.requested()), (1, vec![Permission::DocRead, Permission::DocWrite]));
+    }
+
+    #[test]
     fn rejects_bad_manifests() {
         for bad in [
             "",
@@ -322,6 +429,15 @@ mod tests {
             r#"{"id":"a","name":"x","kind":"filter","params":{"preview":{"type":"bool"}}}"#,
             r#"{"id":"a","name":"x","kind":"filter","params":{"a":{"type":"bool"},"a":{"type":"bool"}}}"#,
             r#"{"id":"a","name":"x","kind":"filter","params":[1]}"#,
+            r#"{"id":"a","name":"x","kind":"filter","api":3}"#,
+            r#"{"id":"a","name":"x","kind":"filter","permissions":["progress"]}"#,
+            r#"{"id":"a","name":"x","kind":"importer","api":2,"permissions":["import.read"]}"#,
+            r#"{"id":"a","name":"x","kind":"importer","extensions":["plt"]}"#,
+            r#"{"id":"a","name":"x","kind":"importer","api":2,"extensions":[".plt"]}"#,
+            r#"{"id":"a","name":"x","kind":"filter","api":2,"extensions":["plt"]}"#,
+            r#"{"id":"a","name":"x","kind":"filter","commands":[{"id":"a","name":"A"}]}"#,
+            r#"{"id":"a","name":"x","kind":"filter","api":2,"commands":[{"id":"a","name":"A"},{"id":"a","name":"B"}]}"#,
+            r#"{"id":"a","name":"x","kind":"effect","api":2,"commands":[{"id":"a","name":"A"}]}"#,
         ] {
             assert!(Manifest::parse(bad.as_bytes()).is_err(), "{bad}");
         }

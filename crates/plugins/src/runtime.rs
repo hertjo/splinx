@@ -1,11 +1,14 @@
 //! The wasmi host: loading, instantiating and calling a plug-in under resource limits.
 
+use std::sync::{Arc, RwLock};
+
 use wasmi::{
-    Config, EnforcedLimits, Engine, Instance, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, TypedResumableCall,
-    WasmParams, WasmResults,
+    Config, EnforcedLimits, Engine, Instance, Memory, Module, Store, StoreLimitsBuilder, TypedFunc, TypedResumableCall, WasmParams, WasmResults,
 };
 
+use crate::host::{self, Host, RunControl};
 use crate::manifest::{MAX_MANIFEST_BYTES, Manifest};
+use crate::permissions::{HOST, Permission};
 use crate::{Error, Result};
 
 /// The plug-in ABI version this host implements (`sx_abi_version` must return it).
@@ -58,6 +61,15 @@ pub struct Plugin {
     size: usize,
     source: Option<String>,
     serial: u64,
+    /// The permissions the user granted (see [`crate::permissions`]).
+    granted: RwLock<Vec<Permission>>,
+}
+
+/// How one run goes: who watches it ([`RunControl`]) and, if not the plug-in's own, its limits.
+#[derive(Clone, Debug, Default)]
+pub struct RunOptions {
+    pub control: Option<Arc<RunControl>>,
+    pub limits: Option<Limits>,
 }
 
 impl std::fmt::Debug for Plugin {
@@ -92,7 +104,7 @@ impl Deadline {
 
 /// One live instance: a store with its own memory limit, and the module's exports.
 struct Live {
-    store: Store<StoreLimits>,
+    store: Store<Host>,
     instance: Instance,
     memory: Memory,
 }
@@ -134,16 +146,19 @@ impl Plugin {
         config.consume_fuel(true).enforced_limits(EnforcedLimits::strict()).set_max_recursion_depth(limits.max_recursion_depth.max(16));
         let engine = Engine::new(&config);
         let module = Module::new(&engine, bytes).map_err(|e| Error::Module(e.to_string()))?;
-        if let Some(imp) = module.imports().next() {
-            return Err(Error::Abi(format!(
-                "the module imports `{}.{}`, but plug-ins get no host imports (no WASI, files or network)",
-                imp.module(),
-                imp.name()
-            )));
-        }
-        let mut p = Plugin { manifest: Manifest::placeholder(), engine, module, limits, size: bytes.len(), source: None, serial: 0 };
+        host::check_offered(&module)?;
+        let mut p = Plugin {
+            manifest: Manifest::placeholder(),
+            engine,
+            module,
+            limits,
+            size: bytes.len(),
+            source: None,
+            serial: 0,
+            granted: RwLock::new(vec![]),
+        };
         let deadline = Deadline::new(&p.limits);
-        let mut live = p.instantiate()?;
+        let mut live = p.instantiate(&[], true, None)?;
         let version: TypedFunc<(), i32> = live.func("sx_abi_version")?;
         let v = p.call(&mut live, &version, (), p.limits.fuel_base, &deadline)?;
         if v != ABI_VERSION {
@@ -156,6 +171,11 @@ impl Plugin {
             e => e,
         })?;
         p.manifest = Manifest::parse(&text)?;
+        let requested = p.manifest.requested();
+        host::check_declared(&p.module, &requested)?;
+        // Until the user grants more, a plug-in has the document permissions it asks for and none
+        // of the host calls: those are granted one by one ([`Plugin::grant`]).
+        *p.granted.write().unwrap_or_else(|e| e.into_inner()) = requested.into_iter().filter(|q| !HOST.contains(q)).collect();
         // The other exports must exist with the right types.
         live.func::<i32, i32>("sx_alloc")?;
         live.func::<RunArgs, i64>("sx_run")?;
@@ -192,14 +212,46 @@ impl Plugin {
         self.serial = serial;
     }
 
-    fn instantiate(&self) -> Result<Live> {
+    /// The permissions it was granted.
+    pub fn granted(&self) -> Vec<Permission> {
+        self.granted.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Was it granted `p`?
+    pub fn has(&self, p: Permission) -> bool {
+        self.granted.read().unwrap_or_else(|e| e.into_inner()).contains(&p)
+    }
+
+    /// Grants exactly `grant`: each must be one the manifest asks for, and the ones its kind can't
+    /// work without must be among them.
+    pub fn grant(&self, grant: &[Permission]) -> Result<()> {
+        let requested = self.manifest.requested();
+        if let Some(p) = grant.iter().find(|p| !requested.contains(p)) {
+            return Err(Error::Permission(format!("`{}` doesn't ask for `{}`", self.manifest.id, p.name())));
+        }
+        if let Some(p) = Permission::required(self.manifest.kind).iter().find(|p| !grant.contains(p)) {
+            return Err(Error::Permission(format!("a plug-in of kind `{}` can't work without `{}`", self.manifest.kind.name(), p.name())));
+        }
+        let mut g = grant.to_vec();
+        g.sort();
+        g.dedup();
+        *self.granted.write().unwrap_or_else(|e| e.into_inner()) = g;
+        Ok(())
+    }
+
+    /// The host-call permissions its module imports need.
+    pub fn imports(&self) -> Vec<Permission> {
+        host::needed(&self.module).into_iter().map(|(_, p)| p).collect()
+    }
+
+    fn instantiate(&self, granted: &[Permission], stubs: bool, control: Option<Arc<RunControl>>) -> Result<Live> {
         let limits =
             StoreLimitsBuilder::new().memory_size(self.limits.max_memory_bytes).memories(1).tables(4).table_elements(100_000).instances(1).build();
-        let mut store = Store::new(&self.engine, limits);
-        store.limiter(|l| l);
+        let mut store = Store::new(&self.engine, Host::new(limits, &self.manifest.id, control));
+        store.limiter(|h| &mut h.limits);
         // The start function (if any) runs on this fuel.
         store.set_fuel(self.limits.fuel_base).map_err(wasm_err)?;
-        let linker = Linker::<StoreLimits>::new(&self.engine);
+        let linker = host::linker(&self.engine, granted, stubs);
         let instance = linker.instantiate_and_start(&mut store, &self.module).map_err(wasm_err)?;
         let memory =
             instance.get_memory(&store, "memory").ok_or_else(|| Error::Abi("the module must export its linear memory as `memory`".into()))?;
@@ -223,6 +275,9 @@ impl Plugin {
                         return Err(Error::Limit("instruction budget".into()));
                     }
                     deadline.check()?;
+                    if live.store.data().control.as_ref().is_some_and(|c| c.cancelled()) {
+                        return Err(Error::Cancelled);
+                    }
                     let give = left.min(FUEL_SLICE.max(need));
                     left -= give;
                     live.store.set_fuel(give).map_err(wasm_err)?;
@@ -240,17 +295,28 @@ impl Plugin {
 
     /// [`Plugin::run`] with other time and instruction budgets (live effects get a shorter one).
     pub fn run_limited(&self, input: &[u8], params: &[u8], limits: &Limits) -> Result<Vec<u8>> {
+        self.run_with(input, params, &RunOptions { control: None, limits: Some(limits.clone()) })
+    }
+
+    /// [`Plugin::run`] watched by `opts.control` (progress, Cancel, the log), with `opts.limits`.
+    pub fn run_with(&self, input: &[u8], params: &[u8], opts: &RunOptions) -> Result<Vec<u8>> {
+        let limits = opts.limits.as_ref().unwrap_or(&self.limits);
         // wasmi reports misbehaving modules as errors; a panic would be a bug in it, and must
         // still not take the document down (native builds; wasm aborts on panic anyway).
-        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_inner(input, params, limits)));
+        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_inner(input, params, limits, opts.control.clone())));
         run.map_err(|_| Error::Trap("the runtime panicked".into()))?
     }
 
-    fn run_inner(&self, input: &[u8], params: &[u8], limits: &Limits) -> Result<Vec<u8>> {
+    fn run_inner(&self, input: &[u8], params: &[u8], limits: &Limits, control: Option<Arc<RunControl>>) -> Result<Vec<u8>> {
         let total = input.len().checked_add(params.len()).filter(|b| *b <= i32::MAX as usize && *b <= self.limits.max_memory_bytes / 2);
         total.ok_or_else(|| Error::Limit("memory budget (the selection is too large to hand over)".into()))?;
+        let granted = self.granted();
+        host::check_granted(&self.module, &self.manifest.id, &granted)?;
+        if control.as_ref().is_some_and(|c| c.cancelled()) {
+            return Err(Error::Cancelled);
+        }
         let deadline = Deadline::new(limits);
-        let mut live = self.instantiate()?;
+        let mut live = self.instantiate(&granted, false, control)?;
         let alloc: TypedFunc<i32, i32> = live.func("sx_alloc")?;
         let run: TypedFunc<RunArgs, i64> = live.func("sx_run")?;
         let place = |live: &mut Live, bytes: &[u8]| -> Result<usize> {

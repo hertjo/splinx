@@ -211,3 +211,89 @@ fn plugin_management_commands() {
     assert_eq!(run(&mut s, "plugin.list", json!({}))["folder"]["loaded"], json!(["test.engine.folder"]));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A level-2 filter `id` that asks for `perms` and always returns `output`, with menu `commands`.
+fn level_two(id: &str, perms: &str, commands: &str, output: &str) -> Vec<u8> {
+    let m = format!(r#"{{"id":"{id}","name":"Two","version":"1","kind":"filter","api":2,"permissions":[{perms}],"commands":[{commands}]}}"#);
+    wat::parse_str(tpl::returning(&m, output)).unwrap()
+}
+
+fn install_granted(s: &mut Session, wasm: &[u8], grant: Value) -> Result<Value> {
+    s.execute("plugin.install", &json!({"dataBase64": splinx_format::base64_encode(wasm), "grant": grant}))
+}
+
+#[test]
+fn without_doc_write_a_filter_cannot_change_the_document() {
+    let mut s = session();
+    let a = rect(&mut s, 10.0, "#ff0000");
+    run(&mut s, "select.all", json!({}));
+    let paints = format!(r#"{{"objects":[{{"id":{},"name":"renamed"}},{{"type":"path","path":{}}}]}}"#, a.0, serde_json::to_string(&triangle()).unwrap());
+    let wasm = level_two("t.writer", r#""doc.read","doc.write""#, "", &paints);
+    // Installed without doc.write: the run is refused and the document stays as it was.
+    let info = install_granted(&mut s, &wasm, json!(["doc.read"])).unwrap();
+    assert_eq!(info["granted"], json!(["doc.read"]));
+    assert_eq!(info["permissions"], json!(["doc.read", "doc.write"]));
+    let undo = s.doc().unwrap().history.undo.len();
+    let e = s.execute("plugin.run", &json!({"id": "t.writer"})).unwrap_err().to_string();
+    assert!(e.contains("doc.write"), "{e}");
+    assert_eq!(s.doc().unwrap().history.undo.len(), undo);
+    assert!(node(&s, a).name.is_none());
+    // Granted, the same output applies.
+    run(&mut s, "plugin.grant", json!({"id": "t.writer", "grant": ["doc.read", "doc.write"]}));
+    run(&mut s, "plugin.run", json!({"id": "t.writer"}));
+    assert_eq!(node(&s, a).name.as_deref(), Some("renamed"));
+    // A grant can't hold what the manifest doesn't ask for, or names that aren't permissions.
+    assert!(s.execute("plugin.grant", &json!({"id": "t.writer", "grant": ["cache"]})).is_err());
+    assert!(s.execute("plugin.grant", &json!({"id": "t.writer", "grant": ["root"]})).is_err());
+    run(&mut s, "plugin.remove", json!({"id": "t.writer"}));
+}
+
+#[test]
+fn without_doc_read_a_filter_is_handed_no_objects() {
+    let mut s = session();
+    rect(&mut s, 10.0, "#ff0000");
+    run(&mut s, "select.all", json!({}));
+    // Echoes its input as its output: with doc.read it sees the rectangle, without it nothing.
+    let m = r#"{"id":"t.reader","name":"Reader","version":"1","kind":"filter","api":2,"permissions":["doc.read","doc.write"]}"#;
+    let wasm = wat::parse_str(tpl::module(m, tpl::ECHO, "", 1)).unwrap();
+    install_granted(&mut s, &wasm, json!(["doc.write"])).unwrap();
+    let r = run(&mut s, "plugin.run", json!({"id": "t.reader"}));
+    assert_eq!(r["ids"], json!([]), "it saw no objects, so it returned none and nothing was deleted");
+    assert_eq!(s.doc().unwrap().doc.layers[0].children().unwrap().len(), 1);
+    run(&mut s, "plugin.remove", json!({"id": "t.reader"}));
+}
+
+#[test]
+fn menu_commands_reach_the_plugin_and_name_the_undo_step() {
+    let mut s = session();
+    let a = rect(&mut s, 10.0, "#ff0000");
+    run(&mut s, "select.all", json!({}));
+    let out = format!(r#"{{"objects":[{{"id":{}}}]}}"#, a.0);
+    let wasm = level_two("t.menu", r#""doc.read","doc.write""#, r#"{"id":"tidy","name":"Tidy Up"},{"id":"count","name":"Count"}"#, &out);
+    let info = install(&mut s, &wasm);
+    assert_eq!(info["commands"][0], json!({"id": "tidy", "name": "Tidy Up"}));
+    run(&mut s, "plugin.run", json!({"id": "t.menu", "command": "tidy"}));
+    assert_eq!(s.doc().unwrap().history.undo.last().unwrap().label, "Tidy Up");
+    assert!(s.execute("plugin.run", &json!({"id": "t.menu", "command": "nope"})).is_err());
+    run(&mut s, "plugin.remove", json!({"id": "t.menu"}));
+}
+
+#[test]
+fn an_importer_opens_files_of_its_extension_as_a_new_document() {
+    let mut s = session();
+    let tri = serde_json::to_string(&triangle()).unwrap();
+    let m = r#"{"id":"t.plotter","name":"Plotter","version":"1","kind":"importer","api":2,"extensions":["plt"]}"#;
+    let out = format!(r#"{{"size":[200,100],"objects":[{{"type":"path","path":{tri}}}]}}"#);
+    let wasm = wat::parse_str(tpl::returning(m, &out)).unwrap();
+    let info = install(&mut s, &wasm);
+    assert_eq!((info["kind"].as_str(), info["extensions"].clone()), (Some("importer"), json!(["plt"])));
+    let r = run(&mut s, "document.open", json!({"name": "drawing.plt", "dataBase64": splinx_format::base64_encode(b"IN;PU0,0;PD100,0;")}));
+    assert_eq!(r["format"], "plugin.t.plotter");
+    let st = s.doc().unwrap();
+    assert_eq!(st.doc.artboards[0].rect.width(), 200.0);
+    assert_eq!(st.doc.layers[0].children().unwrap().len(), 1);
+    // Taken back, import.read leaves the importer unable to run: it can't be installed without it.
+    assert!(s.execute("plugin.grant", &json!({"id": "t.plotter", "grant": []})).is_err());
+    run(&mut s, "plugin.remove", json!({"id": "t.plotter"}));
+    assert!(s.execute("document.open", &json!({"name": "drawing.plt", "dataBase64": splinx_format::base64_encode(b"IN;")})).is_err());
+}
