@@ -267,6 +267,8 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("sx-free-transform", include_bytes!("../../../assets/icons/sx-free-transform.svg")),
     ("sx-fx", include_bytes!("../../../assets/icons/sx-fx.svg")),
     ("sx-gamut", include_bytes!("../../../assets/icons/sx-gamut.svg")),
+    ("sx-grad-conic", include_bytes!("../../../assets/icons/sx-grad-conic.svg")),
+    ("sx-grad-diamond", include_bytes!("../../../assets/icons/sx-grad-diamond.svg")),
     ("sx-grad-freeform", include_bytes!("../../../assets/icons/sx-grad-freeform.svg")),
     ("sx-grad-linear", include_bytes!("../../../assets/icons/sx-grad-linear.svg")),
     ("sx-grad-radial", include_bytes!("../../../assets/icons/sx-grad-radial.svg")),

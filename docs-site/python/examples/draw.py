@@ -216,6 +216,18 @@ with sx.doc("image", 320, 170):
     v = np.sin(x / 3.0) * np.cos(y / 4.0)
     sx.image(sx.cmap(v, -1, 1, sx.DIV), 170, 20, 130, 130, smooth=True)        # blended
 
+# %% gradient
+from splinx import draw as sx
+
+WHEEL = ["#ff0000", "#00ff00", "#0000ff", "#ff0000"]
+with sx.doc("gradient", 480, 160):
+    # a colour wheel: conic, mixed around the hue wheel
+    sx.circle(80, 80, 60, fill=sx.gradient(WHEEL, kind="conic", center=(80, 80), radius=60, method="hue-counterclockwise"))
+    # stripes: a linear gradient that reflects four times along its vector
+    sx.rect(160, 20, 140, 120, fill=sx.gradient(["#1f2a5c", "#F08C00"], angle=30, spread="reflect", repeats=4))
+    # a diamond, mixed perceptually (OKLab)
+    sx.rect(330, 20, 120, 120, fill=sx.gradient(["#F3F0FF", "#3B5BDB"], kind="diamond", method="perceptual"))
+
 # %% cmap
 import numpy as np
 from splinx import draw as sx

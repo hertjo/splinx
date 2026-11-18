@@ -238,13 +238,13 @@ mod tests {
     use crate::{Gradient, GradientPaint, GradientStop};
 
     fn sample() -> SwatchLibrary {
-        let grad = Paint::Gradient(Box::new(GradientPaint::new(Gradient {
-            kind: GradientKind::Linear,
-            stops: vec![
+        let grad = Paint::Gradient(Box::new(GradientPaint::new(Gradient::new(
+            GradientKind::Linear,
+            vec![
                 GradientStop { midpoint: 0.4, ..GradientStop::new(0.0, Color::cmyk(0.1, 0.2, 0.3, 0.0)) },
                 GradientStop { opacity: 0.5, ..GradientStop::new(1.0, Color::rgb8(255, 0, 0)) },
             ],
-        })));
+        ))));
         SwatchLibrary {
             name: "Brand */ Colours".into(),
             swatches: vec![

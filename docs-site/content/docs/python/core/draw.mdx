@@ -396,6 +396,33 @@ with sx.doc("glow-effects", 320, 160):
 
 </Example>
 
+### gradient [#gradient]
+
+Build a gradient paint for `fill=` or `stroke=` of any shape.
+
+```python
+sx.gradient(stops, kind: str = 'linear', angle: float | None = None, start=None, end=None, center=None, radius: float | None = None, aspect: float | None = None, method: str | None = None, spread: str | None = None, repeats: int | None = None, mirror: bool = False) -> dict
+```
+
+`stops` are colours spread evenly from 0 to 1, `(offset, colour)` pairs, or dicts with `offset`,
+`color` and optionally `opacity` and `midpoint`. `kind` is "linear", "radial", "conic" (the stops sweep
+once around the centre, clockwise on the page from the vector) or "diamond" (they run from the centre out to a
+square whose half-diagonal is the vector).
+
+Placement: `start` and `end` (document coordinates), or for the centred kinds `center` and `radius`
+with `angle` (degrees, counter-clockwise from the right) giving the vector's direction; with neither, the
+gradient fits the shape's box at `angle`. `aspect` (%) stretches the extent across the vector, and
+`mirror=True` turns a conic's sweep counter-clockwise, the way angles run in mathematics.
+
+`method` mixes the colours between stops: "classic" (display RGB), "perceptual" (OKLab), "hue-clockwise" or
+"hue-counterclockwise" (around the hue wheel, the hue falling or rising). `spread` is "pad", "repeat" or
+"reflect", with `repeats` runs of the stops along the vector (around the turn, for a conic).
+
+```python
+sx.circle(100, 100, 60, fill=sx.gradient(["#ff0000", "#00ff00", "#0000ff", "#ff0000"], kind="conic",
+                                         method="hue-counterclockwise"))
+```
+
 ### image [#image]
 
 Place an RGB(A) uint8 array as a raster stretched to fill the box (x, y, w, h). By default it is

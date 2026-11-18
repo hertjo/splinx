@@ -44,10 +44,11 @@ EXAMPLES = {
         ("shape.ellipse", {"x": 90, "y": 30, "width": 140, "height": 140, "appearance": LINE}),
         ("paint.toggleActive", {"fill": True}),
         ("paint.none", {})]},
-    "paint.editGradient": {"title": "Recolour and turn a gradient", "fixture": "paint-gradient", "calls": [
+    "paint.editGradient": {"title": "Turn a gradient into a conic colour wheel", "fixture": "paint-gradient", "calls": [
         ("select.set", {"ids": ["$rect"]}),
-        ("paint.editGradient", {"stops": [{"offset": 0, "color": "#0B7285"}, {"offset": 1, "color": "#C3FAE8"}],
-                                "angle": 90})]},
+        ("paint.editGradient", {"kind": "conic", "method": "hue-counterclockwise", "angle": 90,
+                                "stops": [{"offset": 0, "color": "#FF0000"}, {"offset": 0.5, "color": "#00FFFF"},
+                                          {"offset": 1, "color": "#FF0000"}]})]},
     "paint.setGradientGeom": {"title": "An off-centre radial gradient", "calls": [
         ("rect", "shape.rectangle", WIDE),
         ("paint.setStroke", {"none": True}),

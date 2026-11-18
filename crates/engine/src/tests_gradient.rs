@@ -33,14 +33,14 @@ fn fill_gradient(s: &Session, id: NodeId) -> GradientPaint {
 /// A three-stop freeform gradient with a 0.3 midpoint, partial opacity and a placed vector.
 fn three_stops() -> GradientPaint {
     let stop = |offset, color, opacity, midpoint| GradientStop { opacity, midpoint, ..GradientStop::new(offset, color) };
-    let mut g = GradientPaint::new(Gradient {
-        kind: GradientKind::Freeform,
-        stops: vec![
+    let mut g = GradientPaint::new(Gradient::new(
+        GradientKind::Freeform,
+        vec![
             stop(0.0, Color::rgb(1.0, 0.0, 0.0), 1.0, 0.3),
             stop(0.4, Color::cmyk(0.1, 0.2, 0.3, 0.4), 0.5, 0.5),
             stop(1.0, Color::gray(0.25), 0.75, 0.5),
         ],
-    });
+    ));
     g.geom = Some(GradientGeom { start: Point::new(10.0, 20.0), end: Point::new(110.0, 70.0), aspect: 0.5, focal: None });
     g.angle = g.geom.unwrap().angle_deg();
     g
@@ -82,7 +82,8 @@ fn bad_gradients_are_rejected_without_editing() {
         json!({"stops": [{"offset": 0, "color": "#ff0000"}, {"color": "#000000"}]}),
         json!({"stops": [{"offset": "a", "color": "#ff0000"}, {"offset": 1, "color": "#000000"}]}),
         json!({"stops": "red"}),
-        json!({"kind": "conic"}),
+        json!({"kind": "spiral"}),
+        json!({"method": "hue"}),
         json!({"start": [0, 0]}),
         json!({"aspect": "wide"}),
     ] {
@@ -388,4 +389,52 @@ fn swatches_and_new_art_fit_a_placed_gradient_to_themselves() {
     let (_, doc) = node(&s, t).proxy_gradient(false, None).unwrap();
     let tb = node(&s, t).geometric_bounds().unwrap();
     assert!(doc.start.distance(tb.center()) < 1e-9 && (doc.aspect - 0.5).abs() < 1e-9, "{doc:?} on {tb:?}");
+}
+
+#[test]
+fn conic_diamond_methods_and_spread_through_commands() {
+    use splinx_color::{GradientMethod, GradientSpread};
+    let mut s = session();
+    let id = rect(&mut s, 100.0, 100.0, 200.0, 100.0);
+    s.execute("paint.editGradient", &json!({"ids": [id.0], "kind": "conic", "method": "hue-counterclockwise", "spread": "reflect", "repeats": 3}))
+        .unwrap();
+    let g = fill_gradient(&s, id);
+    assert_eq!(g.gradient.kind, GradientKind::Conic);
+    assert_eq!((g.gradient.method, g.gradient.spread, g.gradient.repeats), (GradientMethod::HueCounterclockwise, GradientSpread::Reflect, 3));
+    // The params round-trip losslessly, a mirrored conic's negative aspect included.
+    let mut placed = g.clone();
+    placed.geom = Some(GradientGeom { start: Point::new(200.0, 150.0), end: Point::new(260.0, 150.0), aspect: -0.5, focal: None });
+    let mut params = gradient_param(&placed);
+    params["ids"] = json!([id.0]);
+    s.execute("paint.setFill", &params).unwrap();
+    assert_eq!(fill_gradient(&s, id), placed);
+    // Reverse turns a hue method the other way, so the colours stay where they were.
+    s.execute("paint.editGradient", &json!({"ids": [id.0], "reverse": true})).unwrap();
+    assert_eq!(fill_gradient(&s, id).gradient.method, GradientMethod::HueClockwise);
+    // Diamond keeps its options; a bad method, spread or count is refused without editing.
+    s.execute("paint.editGradient", &json!({"ids": [id.0], "kind": "diamond", "spread": "pad"})).unwrap();
+    let d = fill_gradient(&s, id);
+    assert_eq!((d.gradient.kind, d.gradient.spread), (GradientKind::Diamond, GradientSpread::Pad));
+    for bad in [json!({"method": "hue"}), json!({"spread": "mirror"}), json!({"repeats": 0}), json!({"repeats": 101}), json!({"kind": "spiral"})] {
+        let mut p = bad.clone();
+        p["ids"] = json!([id.0]);
+        assert!(s.execute("paint.editGradient", &p).is_err(), "{bad}");
+    }
+    assert_eq!(fill_gradient(&s, id), d);
+}
+
+#[test]
+fn a_mirror_turns_a_conic_sweep_the_other_way() {
+    let mut s = session();
+    let id = rect(&mut s, 100.0, 100.0, 100.0, 100.0);
+    s.execute("paint.editGradient", &json!({"ids": [id.0], "kind": "conic"})).unwrap();
+    s.execute("paint.setGradientGeom", &json!({"ids": [id.0], "start": [150.0, 150.0], "end": [190.0, 150.0]})).unwrap();
+    let before = fill_gradient(&s, id).geom.unwrap();
+    s.execute("select.set", &json!({"ids": [id.0]})).unwrap();
+    s.execute("object.reflect", &json!({"axis": "horizontal", "origin": [150.0, 150.0]})).unwrap();
+    let after = fill_gradient(&s, id).geom.unwrap();
+    // Mirrored about the horizontal line through the centre: a point and its mirror image share a turn.
+    assert!(after.is_mirrored() && !before.is_mirrored(), "{after:?}");
+    let (p, q) = (Point::new(170.0, 120.0), Point::new(170.0, 180.0));
+    assert!((before.param_at(GradientKind::Conic, p) - after.param_at(GradientKind::Conic, q)).abs() < 1e-6);
 }

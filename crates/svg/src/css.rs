@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
-use splinx_color::{BlendMode, Color, GradientKind, GradientPaint, Paint};
+use splinx_color::{BlendMode, Color, GradientGeom, GradientKind, GradientPaint, Paint};
 use splinx_doc::{AppearanceItem, CharStyle, Document, Justify, LineCap, LiveShape, Node, NodeId, NodeKind, StrokeAlign, StrokeLayer, TextKind};
 use splinx_effects::RasterFx;
 use splinx_geom::{Affine, PathData, Point, Rect};
@@ -473,16 +473,33 @@ impl Rules<'_> {
         }
     }
 
-    /// A linear or radial gradient over `b` at `opacity`, with the stops SVG export writes
-    /// (midpoints as stops of their own). `None` for freeform gradients.
+    /// A linear, radial, conic or diamond gradient over `b` at `opacity`, with the stops SVG export
+    /// writes (midpoints as stops of their own). One that repeats or reflects is a repeating
+    /// gradient of one cycle (a run, or a run and its mirror); a conic one has its runs laid around
+    /// the turn. `None` for freeform gradients.
     fn gradient(&mut self, g: &GradientPaint, b: Rect, opacity: f32) -> Option<String> {
+        let kind = g.gradient.kind;
         let geom = g.resolve(b);
+        let n = g.gradient.repeat_count();
+        let (gradient, geom, repeating) = match g.gradient.painted_spread() {
+            (splinx_color::GradientSpread::Pad, _) => (std::borrow::Cow::Borrowed(&g.gradient), geom, ""),
+            _ if kind == GradientKind::Conic => (std::borrow::Cow::Owned(g.gradient.runs(n)), geom, ""),
+            (spread, _) => {
+                // CSS has no reflect: a cycle of a run and its mirror repeats instead.
+                let per = if spread == splinx_color::GradientSpread::Reflect { 2 } else { 1 };
+                let centred = GradientGeom { focal: None, ..geom };
+                let cycle = centred.levels_scaled(kind, f64::from(per) / f64::from(n));
+                (std::borrow::Cow::Owned(g.gradient.runs(per)), GradientGeom { focal: geom.focal, ..cycle }, "repeating-")
+            }
+        };
+        // A repeating gradient's positions get more decimals: their rounding adds up over the cycles.
+        let dec = if g.gradient.is_spread() { 4 } else { 2 };
         let stops = |pos: &dyn Fn(f32) -> f64| {
             let stops: Vec<String> =
-                g.gradient.expanded().map(|(t, c, o, _)| format!("{} {}%", color_css(&c, o * opacity), fmt_num(pos(t) * 100.0, 2))).collect();
+                gradient.expanded().map(|(t, c, o, _)| format!("{} {}%", color_css(&c, o * opacity), fmt_num(pos(t) * 100.0, dec))).collect();
             stops.join(", ")
         };
-        match g.gradient.kind {
+        match kind {
             GradientKind::Linear => {
                 // CSS runs the gradient along a line through the box's centre at its angle (0deg up,
                 // 90deg right), long enough for the corners: the stops are placed on it.
@@ -496,14 +513,17 @@ impl Rules<'_> {
                 let line = (b.width() * dir.x).abs() + (b.height() * dir.y).abs();
                 let from = (geom.start - b.center()).dot(dir);
                 let pos = |t: f32| if line > 1e-9 { (from + t as f64 * length) / line + 0.5 } else { t as f64 };
-                Some(format!("linear-gradient({}deg, {})", fmt_num(angle, 2), stops(&pos)))
+                Some(format!("{repeating}linear-gradient({}deg, {})", fmt_num(angle, 2), stops(&pos)))
             }
-            GradientKind::Radial => {
+            // CSS has no diamond gradient: the circle through the square's corners stands in.
+            GradientKind::Radial | GradientKind::Diamond => {
                 let r = (geom.end - geom.start).hypot();
-                if geom.focal.is_some() {
+                if kind == GradientKind::Diamond {
+                    self.warn("diamond gradients are written as radial gradients through their corners");
+                } else if geom.focal.is_some() {
                     self.warn("radial gradients start at their centre (an off-centre focal point is left out)");
                 }
-                let shape = if (geom.aspect - 1.0).abs() < 1e-9 {
+                let shape = if kind == GradientKind::Diamond || (geom.aspect - 1.0).abs() < 1e-9 {
                     format!("circle {}", self.len(r))
                 } else {
                     // CSS ellipses are axis-aligned: a vector along y swaps the radii; any other
@@ -519,7 +539,27 @@ impl Rules<'_> {
                     format!("ellipse {} {}", self.len(rx), self.len(ry))
                 };
                 let at = format!("at {} {}", self.len(geom.start.x - b.x0), self.len(geom.start.y - b.y0));
-                Some(format!("radial-gradient({shape} {at}, {})", stops(&|t| t as f64)))
+                Some(format!("{repeating}radial-gradient({shape} {at}, {})", stops(&|t| t as f64)))
+            }
+            GradientKind::Conic => {
+                // CSS sweeps clockwise from the `from` angle, 0deg straight up: the vector's
+                // direction is where the sweep starts. A mirrored sweep turns the other way, so its
+                // stops are written mirrored about the seam; CSS has no elliptical sweep.
+                let frame = geom.conic_frame();
+                let v = frame * Point::new(1.0, 0.0) - frame * Point::ORIGIN;
+                let from = v.x.atan2(-v.y).to_degrees().rem_euclid(360.0);
+                if (geom.aspect.abs() - 1.0).abs() > 1e-9 && geom.unit_frame().is_some() {
+                    self.warn("conic gradients are written circular (an elliptical sweep is left out)");
+                }
+                let mut ex: Vec<(f32, Color, f32)> = gradient.expanded_stops();
+                if geom.is_mirrored() {
+                    ex.reverse();
+                    ex.iter_mut().for_each(|s| s.0 = 1.0 - s.0);
+                }
+                let list: Vec<String> =
+                    ex.iter().map(|(t, c, o)| format!("{} {}%", color_css(c, o * opacity), fmt_num(f64::from(*t) * 100.0, dec))).collect();
+                let at = format!("at {} {}", self.len(geom.start.x - b.x0), self.len(geom.start.y - b.y0));
+                Some(format!("conic-gradient(from {}deg {at}, {})", fmt_num(from, 2), list.join(", ")))
             }
             GradientKind::Freeform => None,
         }

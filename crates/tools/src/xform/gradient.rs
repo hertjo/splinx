@@ -97,10 +97,15 @@ impl Annotator {
     }
     /// An annotator showing `stops` on `geom` (the state a drag started from).
     fn with(geom: GradientGeom, stops: &[GradientStop]) -> Self {
-        Self { geom, gradient: Gradient { kind: GradientKind::Linear, stops: stops.to_vec() } }
+        Self { geom, gradient: Gradient::new(GradientKind::Linear, stops.to_vec()) }
     }
     fn radial(&self) -> bool {
         self.gradient.kind == GradientKind::Radial
+    }
+    /// Placed by a centre and an extent (radial, conic, diamond): a centre ring and an aspect
+    /// handle.
+    fn centred(&self) -> bool {
+        self.gradient.kind.is_centered()
     }
     /// A radial's aspect handle: on the extent ellipse, across the bar from the stops.
     pub fn aspect_point(&self) -> Point {
@@ -159,14 +164,14 @@ impl Annotator {
         if near(Some(self.geom.end), HANDLE) {
             return Some(Part::End);
         }
-        let radial = self.radial();
+        let (radial, centred) = (self.radial(), self.centred());
         if radial && near(Some(self.geom.focal_point()), FOCAL_HIT) {
             return Some(Part::Focal);
         }
-        if near(Some(self.geom.start), if radial { CENTRE_HIT } else { HANDLE }) {
+        if near(Some(self.geom.start), if centred { CENTRE_HIT } else { HANDLE }) {
             return Some(Part::Start);
         }
-        if radial && near(Some(self.aspect_point()), HANDLE) {
+        if centred && near(Some(self.aspect_point()), HANDLE) {
             return Some(Part::Aspect);
         }
         let (t, d) = self.project(p);
@@ -177,7 +182,7 @@ impl Annotator {
         if self.vector().hypot() > 1e-12 && (0.0..=1.0).contains(&t) && across.contains(&d) {
             return Some(Part::Bar(t as f32));
         }
-        if radial && self.off_ellipse(p).is_some_and(|d| d <= cx.tol(BAR_HIT)) {
+        if centred && self.off_ellipse(p).is_some_and(|d| d <= cx.tol(BAR_HIT)) {
             return Some(Part::Rotate);
         }
         None
@@ -244,9 +249,14 @@ fn annotator_overlays(cx: &ToolContext, a: &Annotator) -> Vec<Overlay> {
     let (s, e) = (a.geom.start, a.geom.end);
     let shade = Vec2::new(0.0, cx.tol(1.0));
     let mut o = vec![];
-    if let Some(m) = a.geom.unit_frame().filter(|_| a.radial()) {
-        // Dark dashes over a light line: readable on any art.
-        let path = splinx_geom::kurbo::Ellipse::from_affine(m).to_path(cx.tol(0.25));
+    if let Some(m) = a.geom.unit_frame().filter(|_| a.centred()) {
+        // The extent (an ellipse; a diamond's square), dark dashes over a light line: readable on
+        // any art.
+        let path = if a.gradient.kind == GradientKind::Diamond {
+            super::polygon(&[m * Point::new(1.0, 0.0), m * Point::new(0.0, 1.0), m * Point::new(-1.0, 0.0), m * Point::new(0.0, -1.0)], true)
+        } else {
+            splinx_geom::kurbo::Ellipse::from_affine(m).to_path(cx.tol(0.25))
+        };
         o.push(Overlay::Path { path: path.clone(), color: LIGHT, width: 1.0, dashed: false });
         o.push(Overlay::Path { path, color: BAR, width: 1.0, dashed: true });
         o.push(Overlay::Handle { p: a.aspect_point(), color: BAR });
@@ -387,7 +397,9 @@ impl GradientTool {
                 // The pointer's distance across the bar, as a fraction of the radius.
                 let across = Annotator::with(*geom, &[]).project(p).1.abs();
                 let mut params = Self::geom_params(cx, geom.start, geom.end);
-                params["aspect"] = json!(across / geom.length().max(1e-12) * 100.0);
+                // A mirrored conic keeps its sign.
+                let sign = if geom.aspect < 0.0 { -1.0 } else { 1.0 };
+                params["aspect"] = json!(sign * across / geom.length().max(1e-12) * 100.0);
                 ("paint.setGradientGeom", params)
             }
             Grab::Stop { index, from, copy } => {
@@ -602,7 +614,7 @@ mod tests {
     /// The test rectangle (100..200) with a horizontal gradient of `stops` from (100,150) to (200,150).
     fn graded(stops: Vec<GradientStop>) -> (Document, Selection) {
         let (mut d, id) = doc_with_rect();
-        let mut g = GradientPaint::new(Gradient { kind: GradientKind::Linear, stops });
+        let mut g = GradientPaint::new(Gradient::new(GradientKind::Linear, stops));
         g.geom = Some(GradientGeom { start: Point::new(100.0, 150.0), end: Point::new(200.0, 150.0), aspect: 1.0, focal: None });
         d.node_mut(id).unwrap().appearance.set_fill(Paint::Gradient(Box::new(g)));
         let mut s = Selection::default();

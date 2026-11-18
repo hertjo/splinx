@@ -1,14 +1,15 @@
 ---
 title: "Gradients"
-description: "Linear, radial and freeform gradients on fills and strokes, edited in the Gradient panel or on the canvas with the Gradient tool."
+description: "Linear, radial, conic, diamond and freeform gradients on fills and strokes, mixed in RGB, OKLab or around the hue wheel, padded, repeated or reflected; edited in the Gradient panel or on the canvas with the Gradient tool."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 A gradient blends between colours, called **stops**, along a direction. In figures gradients encode quantities (a
 temperature along a rod, a concentration across a membrane), suggest depth on a schematic sphere, or shade a
-background for a slide. Splinx has three kinds: **linear** (along a line), **radial** (outwards from a centre) and
-**freeform** (from colour points placed anywhere on the shape).
+background for a slide. Splinx has five kinds: **linear** (along a line), **radial** (outwards from a centre),
+**conic** (around a centre, as on a colour wheel or a phase portrait), **diamond** (out from a centre in nested
+squares) and **freeform** (from colour points placed anywhere on the shape).
 
 <Clip name="guide-colour-and-look-gradients" caption="The Gradient tool: a drag across the selected shape sets the gradient's direction and length." />
 
@@ -20,15 +21,16 @@ Select the shape and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradien
 </Step>
 <Step>
 Choose the <Ui kind="option">Type:</Ui>: <Ui icon="sx-grad-linear">Linear Gradient</Ui>,
-<Ui icon="sx-grad-radial">Radial Gradient</Ui> or <Ui icon="sx-grad-freeform">Freeform Gradient</Ui>. The fill
+<Ui icon="sx-grad-radial">Radial Gradient</Ui>, <Ui icon="sx-grad-conic">Conic Gradient</Ui>,
+<Ui icon="sx-grad-diamond">Diamond Gradient</Ui> or <Ui icon="sx-grad-freeform">Freeform Gradient</Ui>. The fill
 becomes a gradient; for the stroke, bring the stroke forward first (<Kbd>X</Kbd>).
 </Step>
 <Step>
 Edit the stops under the ramp: click below it to add a stop, drag a stop to move it (or type its
 <Ui kind="field">Location:</Ui>), double-click it to change its colour, set its <Ui kind="field">Opacity:</Ui>, and
 drag it off the ramp to delete it. The diamonds above the ramp move the midpoint between two stops.
-<Ui kind="field">Angle</Ui> turns a linear gradient; <Ui kind="field">Aspect Ratio</Ui> squashes a radial one into an
-ellipse.
+<Ui kind="field">Angle</Ui> turns a gradient; <Ui kind="field">Aspect Ratio</Ui> squashes a radial, conic or diamond
+one across its vector.
 </Step>
 </Steps>
 
@@ -47,6 +49,60 @@ More of the panel:
   colour, opacity and <Ui kind="field">Spread:</Ui>, with <Ui icon="trash-2">Delete Point</Ui>.
 - The panel menu has **Hide Options** (only the thumbnail and the type), **Add to Swatches**, **Reverse Gradient** and
   **Reset to White, Black**, which sets the gradient back to the default white-to-black ramp.
+
+## Conic and diamond gradients
+
+A **conic** gradient sweeps its stops once around its centre, clockwise from its vector, so the first and last stops
+meet along the vector (the seam). It is the gradient of a colour wheel, a pie of hues, or the key of a phase
+portrait. A **diamond** gradient runs its stops from the centre out to a square whose corner is the end of the
+vector: the colours are nested squares, turned into diamonds when the vector is level.
+
+<Steps>
+<Step>
+Select the shape and click <Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradient">Gradient</Ui><Ui icon="sx-grad-conic">Conic Gradient</Ui></Click>
+or <Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradient">Gradient</Ui><Ui icon="sx-grad-diamond">Diamond Gradient</Ui></Click>.
+</Step>
+<Step>
+Turn the gradient with <Ui kind="field">Angle</Ui>: for a conic it moves the seam, for a diamond the first corner.
+<Ui kind="field">Aspect Ratio</Ui> stretches the circle or the square across the vector.
+</Step>
+<Step>
+With the <Ui kind="tool" icon="dt-gradient">Gradient Tool</Ui>, drag the round centre to move the gradient, the square end
+handle to turn it and change its size, and the handle on the dashed outline to change the aspect ratio.
+</Step>
+</Steps>
+
+Mirroring an object (<Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Reflect…</Ui></Click>) turns a conic's sweep
+counter-clockwise, the way angles run in mathematics.
+
+## How the stops mix
+
+<Ui kind="option">Method:</Ui> in the Gradient panel chooses how the colours between two stops are mixed:
+
+- **Classic** mixes the stored RGB values, as PDF and SVG gradients do.
+- **Perceptual** mixes in OKLab, a colour space in which equal steps look equal: blue to yellow passes through a
+  light grey-blue instead of a dull grey, and lightness changes evenly.
+- **Hue Clockwise** and **Hue Counterclockwise** go around the hue wheel, with saturation and brightness changing
+  evenly. Red to blue clockwise passes through magenta, counter-clockwise through yellow, green and cyan. Two stops
+  of the same colour at either end of a conic, mixed this way through stops in between, give a full colour wheel.
+
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradient">Gradient</Ui><Ui kind="option">Method:</Ui><Ui>Hue Clockwise</Ui></Click>
+sets it. Reversing a hue gradient also turns its direction, so the colours stay the same, read the other way.
+
+## Repeat and reflect
+
+<Ui kind="option">Spread:</Ui> sets what a gradient paints past the ends of its stops. **Pad** carries the end colours
+on. **Repeat** starts the stops again, and **Reflect** runs them back the other way, so every other run is mirrored.
+<Ui kind="field">Repeats:</Ui> sets how many times the stops run between the start and the end of the vector (around
+the circle, for a conic): stripes, rings, square ripples or the sectors of a pie, from one run of stops.
+
+<PyExample file="colour-and-look-gradient-types" title="Conic, diamond, reflected and hue-mixed gradients" />
+
+<PyExample file="colour-and-look-phase-portrait" title="A phase portrait with a conic-gradient key" />
+
+The key in the second example is `sm.phase_wheel` from the [mathematics pack](/docs/python/math/math-domain): a
+conic gradient through the phase colours, mixed in OKLab and swept counter-clockwise, so it shows the argument
+$\arg f(z)$ that each colour of the picture stands for.
 
 ## On the canvas
 
@@ -80,9 +136,12 @@ stroke to the other: a tube with shading).
 
 <PyExample file="colour-and-look-gradients" title="Linear, radial, and along a stroke" />
 
-A gradient is given as `kind`, `stops` (each an `offset` from 0 to 1 and a `color`, optionally `opacity` and
-`midpoint`) and an `angle`, or `start` and `end` points in document coordinates. `paint.editGradient` changes a
-gradient in place; its `strokeMode` is `within`, `along` or `across`.
+A gradient is given as `kind` (`linear`, `radial`, `conic`, `diamond`, `freeform`), `stops` (each an `offset` from 0
+to 1 and a `color`, optionally `opacity` and `midpoint`) and an `angle`, or `start` and `end` points in document
+coordinates; `method` (`classic`, `perceptual`, `hue-clockwise`, `hue-counterclockwise`), `spread` (`pad`,
+`repeat`, `reflect`) and `repeats` (1 to 100) are optional. `paint.editGradient` changes a gradient in place; its
+`strokeMode` is `within`, `along` or `across`. In Python, [`sx.gradient`](/docs/python/core/draw) builds the paint
+for any shape's `fill=` or `stroke=`.
 
 ## Background
 
@@ -102,7 +161,7 @@ t(\mathbf{p}) = \frac{(\mathbf{p} - \mathbf{s}) \cdot (\mathbf{e} - \mathbf{s})}
 $$
 
 Every line at right angles to the vector therefore has one colour. Before $t = 0$ and after $t = 1$ the end colours
-continue (the gradient is padded, not repeated). With no placement of its own, a gradient spans the object's
+continue, unless the gradient repeats or reflects (see below). With no placement of its own, a gradient spans the object's
 bounding box through its centre at the chosen angle $\varphi$: the half length is
 $\tfrac12 (w \lvert\cos\varphi\rvert + h \lvert\sin\varphi\rvert)$, the box's corners projected onto the
 direction, so the first and last colours just reach the farthest corners.
@@ -120,6 +179,21 @@ $$
 The circles shrink onto the focal point and crowd on its side, which reads as light falling on a sphere from that
 side. The focal point is kept inside the ellipse, at most 0.99 of the way to its edge; on the edge the equation
 would have no solution beyond it.
+
+A **conic** gradient's $t$ is a turn. In the frame $M$ that takes the unit circle onto the extent ellipse (the
+vector to $(1, 0)$, the aspect ratio times the radius across it to $(0, 1)$), the point $\mathbf{q} = M^{-1}\mathbf{p}$
+gets
+
+$$
+t(\mathbf{p}) = \frac{\operatorname{atan2}(q_y, q_x)}{2\pi} \bmod 1 ,
+$$
+
+which grows clockwise on the page, where $y$ points down. A mirror transform makes the frame's determinant negative
+(stored as a negative aspect ratio), and the sweep then runs counter-clockwise. A **diamond** gradient uses the same
+frame and the $\ell^1$ norm: $t = \lvert q_x \rvert + \lvert q_y \rvert$, so its levels are squares with corners on the
+vector and across it. Fitted to a shape, its square passes through the box's farthest corner.
+
+<Figure file="bg-grad-conic-diamond" caption="(a) A conic gradient: point p takes the angle θ of its direction, clockwise from the vector, as a fraction of a turn; the vector is also the seam. (b) A diamond gradient: in the vector's frame, p's level is |u| + |v|; dashed, the levels 1/3, 2/3 and 1." />
 
 <Figure file="bg-grad-geometry" caption="Lines and circles of equal colour. Linear: a point takes the colour of the foot of its perpendicular on the gradient vector. Radial: circles about the centre. With a focal point: circles of growing radius whose centres slide from the focal point to the centre, so they crowd on the focal point's side." />
 
@@ -152,10 +226,44 @@ dark and a light colour of one hue it makes little difference. Between two satur
 both of which are bright, the middle is darker than either end: the encoding spends more values on dark tones, so
 the average of two encoded values stands for less light than the average of the two lights.
 
-<Figure file="bg-grad-mixing" caption="Red to green mixed in stored values, as Splinx does (top), and in linear light (bottom). The vertical lines mark the middle. Right, the relative luminance along each: the first dips to well below both ends, the second runs straight." />
+<Figure file="bg-grad-mixing" caption="Red to green mixed in stored values, as Classic does (top), and in linear light (bottom). The vertical lines mark the middle. Right, the relative luminance along each: the first dips to well below both ends, the second runs straight." />
 
-Where a gradient should stay even in brightness, add a stop in the middle with the colour you want there, for example
-one picked from the lower strip's middle, or choose two stops that differ mainly in lightness.
+Where a gradient should stay even in brightness, choose the Perceptual method, add a stop in the middle with the
+colour you want there, or choose two stops that differ mainly in lightness.
+
+### Mixing in OKLab and around the hue wheel
+
+The other methods mix the same two stops through other paths. **Perceptual** converts both colours to OKLab, a space
+built so that distances match how different colours look: $L$ is lightness, and $a$ and $b$ run from green to red
+and from blue to yellow. The colour at $v$ is the straight line between them,
+
+$$
+\mathbf{c}(v) = \mathrm{OKLab}^{-1}\big((1 - v)\,\mathrm{OKLab}(\mathbf{c}_a) + v\,\mathrm{OKLab}(\mathbf{c}_b)\big),
+$$
+
+so lightness changes evenly and a mix of two hues does not sink towards grey as fast as in RGB.
+
+The **hue** methods mix in hue, saturation and brightness $(h, s, b)$: saturation and brightness change evenly, and
+the hue turns from $h_a$ to $h_b$ in one direction only. With $\delta = h_b - h_a$ reduced to $(-180^\circ, 180^\circ]$,
+the end hue is
+
+$$
+h_b' = \begin{cases} h_a + (\delta \bmod 360^\circ), & \text{counter-clockwise (hue rising)}, \\[4pt]
+h_a + (\delta \bmod 360^\circ) - 360^\circ, & \text{clockwise (hue falling)}, \end{cases}
+\qquad h(v) = h_a + v\,(h_b' - h_a),
+$$
+
+the fixed-direction rule of CSS Color 4. A grey has no hue of its own and takes the other stop's, so white to red
+only gains saturation; black also takes the other stop's saturation, so black to red darkens the red instead of
+passing through grey. Two colours whose hues differ by less than half a colour level count as one hue, so a colour
+and a tint of it never turn the whole wheel.
+
+<Figure file="bg-grad-hue-paths" caption="(a) Blue to yellow with each method, drawn by Splinx. (b) The colours along each strip in the OKLab a-b plane, hue as angle and chroma as distance from the grey centre; the dots are the two stops and the ring marks the hue circle. Classic and Perceptual cut across the grey centre; the hue methods go around the outside, through cyan and green (clockwise) or through magenta and red (counter-clockwise). (c) OKLab lightness along each strip: Perceptual is a straight line, Classic sags below it, and the hue methods swing up through green or down through blue and magenta." />
+
+Renderers, PDF and SVG mix only in RGB. A gradient with another method is therefore written as stops on its own
+curve: each segment is halved until a straight RGB line between neighbouring stops strays from the true mix by less
+than half a colour level (at most ten halvings each side of the midpoint), so every output shows the same colours
+as the canvas.
 
 ### Freeform gradients
 
@@ -181,6 +289,45 @@ Evaluating every source at every pixel would be slow, so the field is sampled on
 four device pixels, in power-of-two steps from 8 to 256 cells along the longer side (so zooming reuses grids),
 and the grid is drawn as an image with bilinear smoothing between cell centres.
 
+### Repeat and reflect
+
+Spread maps the parameter $t$ to the position $s$ along the stops. With $n$ runs,
+
+$$
+s_{\text{pad}} = \min(\max(t, 0), 1), \qquad s_{\text{repeat}} = nt - \lfloor nt \rfloor, \qquad
+s_{\text{reflect}} = 1 - \big\lvert (nt \bmod 2) - 1 \big\rvert ,
+$$
+
+a clamp, a sawtooth and a triangle wave. Reflect is continuous wherever the stops are; Repeat jumps from the last
+stop's colour to the first's at every whole multiple of $1/n$. For a conic, $t$ is the turn, so $n$ runs give $n$
+sectors around the centre.
+
+For a conic, repeats have a neat reading in complex analysis. With $z = re^{i\theta}$, the phase of $z^n$ is
+$n\theta$, so a picture coloured by $\arg z^n$ (a domain colouring) is a conic gradient through a cyclic colour loop,
+swept the way angles turn and repeated $n$ times. `sm.phase_wheel` draws exactly that gradient as the key of a
+phase portrait.
+
+<Figure file="bg-grad-phase-repeats" caption="Left of each pair, the phase of z and of z³ on the square [−1, 1]², each pixel coloured by splinx.math's domain colouring; right, one conic gradient through the same colour loop (Perceptual, mirrored so it turns counter-clockwise), with one and with three runs. Each pair is the same picture." />
+
+<Figure file="bg-grad-spread" caption="Top, the position along the stops that the parameter t samples, for Pad, Repeat and Reflect with three runs. Below, the same gradient drawn by Splinx, its vector (arrow) from t = 0 to 1 over the middle of each strip." />
+
+The canvas draws one run over the vector's first $1/n$ and lets the renderer repeat or reflect it. PDF's axial and
+radial shadings only pad, so for PDF the runs the shape reaches are written out as one long list of stops (at most
+256 runs; past those the gradient pads, with a warning). SVG has `spreadMethod`, which carries one run on in both
+directions.
+
+### Conic and diamond gradients in PDF and SVG
+
+PDF draws a conic gradient as a function-based shading whose calculator function turns the angle into the ramp, so
+it stays sharp at any zoom; in PDF/A, which forbids calculator functions, and for ramps of more than 97 stops, it is
+an image at the document's raster resolution. A diamond is four axial shadings, one in each quadrant of its frame:
+in a quadrant, $\lvert q_x \rvert + \lvert q_y \rvert$ is a linear function of the point, so an ordinary linear
+gradient equals the diamond there exactly. SVG has neither kind: a conic of opaque stops is written as solid wedges,
+one a degree for each run, clipped to the shape; a diamond as the same four linear gradients. Each wedge or quadrant
+runs on under the next, so no hairline of the background shows between them. With translucent stops, where overlaps
+would add up, both are written as images. CSS (the CSS Properties panel) writes a conic as `conic-gradient()` and a
+diamond as the circle through its corners.
+
 ### Gradients on strokes
 
 **Within** a stroke the gradient is placed on the page like a fill. **Along** and **across** need the path's own
@@ -194,8 +341,14 @@ outside, painted in the corner's colour.
 
 - **Display values, not light.** Mixing the stored values keeps every output identical, at the cost of the dark band
   between saturated hues shown above. An extra stop fixes it where it matters.
-- **Padding, not repeating.** Colours beyond the ends continue unchanged. A repeating pattern of bands is made with
-  repeated stops or with a pattern swatch.
+- **Hue mixing is not perceptual.** Hue, saturation and brightness are a convenient wheel, not an even one: yellow and
+  cyan look far lighter than blue at the same brightness, so a hue gradient flickers in lightness. For data, where
+  equal steps should look equal, prefer Perceptual.
+- **Curves become stops.** Methods other than Classic reach PDF and SVG as many stops on the curve (within half a
+  colour level), which makes files larger than two stops would.
+- **Diamonds as pixels on the canvas.** The renderer has no diamond gradient, so the canvas samples it on a grid of
+  about a cell per device pixel (up to 1024 cells a side), cached between redraws; very large diamonds on screen are
+  smoothed between cells. Exports write it exactly, as four linear gradients.
 - **Freeform as a weighted mean.** Inverse-distance weighting needs no triangulation and stays smooth whatever the
   points' arrangement, but its colours flatten towards the mean of all points far from every point, and a point's
   influence reaches across the whole shape. Spread, or more points, keeps a colour local.
@@ -209,5 +362,6 @@ outside, painted in the corner's colour.
 - [Gradient mesh](/docs/guide/colour-and-look/gradient-mesh): colour that varies in every direction, from points on a grid
 - [Paint commands](/docs/reference/commands/paint) (`paint.setFill`, `paint.editGradient`, `paint.setGradientGeom`, `paint.freeform.*`)
 - [Gradient commands](/docs/reference/commands/gradient)
+- [Domain colouring](/docs/python/math/math-domain) (`sm.phase_wheel`: the key of a phase portrait)
 - [Swatch commands](/docs/reference/commands/swatch) (gradient swatches)
 - [`splinx.draw`](/docs/python/core/draw)

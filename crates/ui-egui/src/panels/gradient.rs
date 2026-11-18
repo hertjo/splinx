@@ -189,6 +189,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 for (k, icon, tip) in [
                     (GradientKind::Linear, "sx-grad-linear", tl!("Linear Gradient")),
                     (GradientKind::Radial, "sx-grad-radial", tl!("Radial Gradient")),
+                    (GradientKind::Conic, "sx-grad-conic", tl!("Conic Gradient")),
+                    (GradientKind::Diamond, "sx-grad-diamond", tl!("Diamond Gradient")),
                     (GradientKind::Freeform, "sx-grad-freeform", tl!("Freeform Gradient")),
                 ] {
                     if widgets::icon_button(ui, icon, tip, is_grad && kind == k, 24.0).clicked() {
@@ -251,17 +253,22 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                     edit(app, json!({"reverse": true}), Live::Released);
                 }
             });
-            let radial = kind == GradientKind::Radial && placed;
+            // Radial, conic and diamond gradients have an extent across the vector.
+            let centred = kind.is_centered() && placed;
             ui.horizontal(|ui| {
-                icons::icon(ui, "scaling", 15.0, if radial { t.icon } else { t.text_disabled }).on_hover_text(tl!("Aspect Ratio"));
-                let asp = g.geom.map_or(100.0, |x| (x.aspect * 1000.0).round() / 10.0);
-                let set = ui.add_enabled_ui(radial, |ui| widgets::spin_plain(ui, "grad-aspect", asp, "%", 1, 104.0, 1.0, 0.5, &ASPECT_PRESETS)).inner;
+                icons::icon(ui, "scaling", 15.0, if centred { t.icon } else { t.text_disabled }).on_hover_text(tl!("Aspect Ratio"));
+                // A mirrored conic keeps its sign: the field edits the size.
+                let mirrored = g.geom.is_some_and(|x| x.aspect < 0.0);
+                let asp = g.geom.map_or(100.0, |x| (x.aspect.abs() * 1000.0).round() / 10.0);
+                let set =
+                    ui.add_enabled_ui(centred, |ui| widgets::spin_plain(ui, "grad-aspect", asp, "%", 1, 104.0, 1.0, 0.5, &ASPECT_PRESETS)).inner;
                 if let Some(a) = set {
-                    edit(app, json!({"aspect": a}), Live::Released);
+                    edit(app, json!({"aspect": if mirrored { -a } else { a }}), Live::Released);
                 }
             });
         });
     });
+    options_row(app, ui, &g.gradient, is_grad);
     ui.add_space(6.0);
     ramp(app, ui, &g.gradient, is_grad);
     ui.add_space(4.0);
@@ -269,6 +276,45 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if !is_grad {
         widgets::dim_label(ui, tl!("Click the ramp or a type button to apply a gradient."));
     }
+}
+
+/// Repeats field presets.
+const REPEAT_PRESETS: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 12.0];
+
+/// Method (how the colours between stops mix) and Spread (Pad, Repeat, Reflect) with the number of
+/// repeats, which Pad leaves off.
+fn options_row(app: &mut SplinxApp, ui: &mut Ui, g: &Gradient, is_grad: bool) {
+    use splinx_color::{GradientMethod, GradientSpread};
+    ui.add_space(4.0);
+    ui.add_enabled_ui(is_grad, |ui| {
+        ui.horizontal(|ui| {
+            widgets::dim_label(ui, tl!("Method:"));
+            let labels: Vec<&str> = GradientMethod::ALL.iter().map(|m| m.label()).collect();
+            if let Some(i) = widgets::dropdown(ui, "grad-method", g.method.label(), &labels, 160.0) {
+                edit(app, json!({"method": GradientMethod::ALL[i].id()}), Live::Released);
+            }
+        })
+        .response
+        .on_hover_text(tl!("How the colours between stops mix: in RGB, perceptually (OKLab), or around the hue wheel"));
+        ui.horizontal(|ui| {
+            widgets::dim_label(ui, tl!("Spread:"));
+            let labels: Vec<&str> = GradientSpread::ALL.iter().map(|m| m.label()).collect();
+            if let Some(i) = widgets::dropdown(ui, "grad-spread", g.spread.label(), &labels, 76.0) {
+                edit(app, json!({"spread": GradientSpread::ALL[i].label().to_lowercase()}), Live::Released);
+            }
+            let spread = !g.spread.is_pad();
+            widgets::dim_label(ui, tl!("Repeats:"))
+                .on_hover_text(tl!("How many times the stops run along the vector (around the circle for a conic)"));
+            let set = ui
+                .add_enabled_ui(spread, |ui| {
+                    widgets::spin_plain(ui, "grad-repeats", f64::from(g.repeat_count()), "", 0, 64.0, 1.0, 1.0, &REPEAT_PRESETS)
+                })
+                .inner;
+            if let Some(n) = set {
+                edit(app, json!({"repeats": n.round().clamp(1.0, f64::from(splinx_color::gradient::MAX_REPEATS))}), Live::Released);
+            }
+        });
+    });
 }
 
 /// The freeform points shown: the gradient's own, else (unplaced) as many as it places, coloured

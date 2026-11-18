@@ -63,6 +63,13 @@ pub fn gradient_params(g: &GradientPaint) -> Value {
             v["focal"] = json!([f.x, f.y]);
         }
     }
+    if !g.gradient.method.is_classic() {
+        v["method"] = json!(g.gradient.method.id());
+    }
+    if !g.gradient.spread.is_pad() {
+        v["spread"] = json!(g.gradient.spread.label().to_lowercase());
+        v["repeats"] = json!(g.gradient.repeat_count());
+    }
     if let Some(s) = &g.swatch {
         v["swatch"] = json!(s);
     }
