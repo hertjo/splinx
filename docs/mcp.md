@@ -42,7 +42,7 @@ accepted too, and `initialize` answers with whichever of those the client asked 
 
 | Capability | What it covers |
 |---|---|
-| `tools` | The 25 tools below |
+| `tools` | Every tool; [Tools](#tools) below describes the main ones, and the docs site's MCP tools reference (`docs-site/content/docs/reference/mcp-tools.mdx`, generated from `tools/list` by `docs-site/scripts/reference_more.py`) lists all of them with their count |
 | `resources` | Two fixed documents and four templates |
 | `prompts` | Five ready-made workflows |
 | `completions` | `completion/complete` for prompt arguments and template variables |

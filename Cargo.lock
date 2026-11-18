@@ -5284,6 +5284,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash 0.2.0",
+ "hashbrown 0.17.1",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5469,12 +5479,14 @@ dependencies = [
  "splinx-pdf",
  "splinx-plugins",
  "splinx-render",
+ "splinx-spell",
  "splinx-splat",
  "splinx-svg",
  "splinx-testkit",
  "splinx-text",
  "splinx-tools",
  "splinx-trace",
+ "tempfile",
  "thiserror 2.0.21",
  "wat",
 ]
@@ -5649,6 +5661,13 @@ dependencies = [
 [[package]]
 name = "splinx-sim"
 version = "0.4.0"
+
+[[package]]
+name = "splinx-spell"
+version = "0.4.0"
+dependencies = [
+ "spellbook",
+]
 
 [[package]]
 name = "splinx-splat"

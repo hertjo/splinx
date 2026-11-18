@@ -27,6 +27,7 @@ splinx-metafile = { workspace = true }
 splinx-plugins = { workspace = true }
 splinx-splat = { workspace = true }
 splinx-cite = { workspace = true }
+splinx-spell = { workspace = true }
 image = { workspace = true }
 flate2 = { workspace = true }
 kurbo = { workspace = true }

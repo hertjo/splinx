@@ -611,6 +611,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("script.stop", "Stop Script", "", "{} stop the running script (kills its process)"),
     ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
+    (
+        "script.wrap",
+        "Wrap Long Lines",
+        "",
+        "{on?: bool} the Script panel's editor wraps lines longer than the panel is wide onto the next row (the line numbers stay per line); off, long lines run on and the editor scrolls sideways; toggles when omitted",
+    ),
     ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
     (
         "threeD.exportFile",
@@ -951,6 +957,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Color Guide Options…",
         "",
         "{} open Color Guide Options (dialog `colorGuideOptions`, fields `steps` 1–20 and `amount` 0–100): OK sets the Color Guide panel's variation grid (read back with `ui.inspect`: ui.color_guide; engine: color.harmony)",
+    ),
+    (
+        "ui.checkSpelling",
+        "Check Spelling…",
+        "Cmd+I",
+        "{} open Check Spelling (dialog `checkSpelling`): the misspelled and repeated words of the selected text and equations (else the document) one at a time, with suggestions; fields `changeTo`, `scope`, `language`, the options, and `action` = ignore|ignoreAll|change|changeAll|add|recheck (engine: spell.check, spell.change, spell.changeAll, spell.ignore, spell.dictionary)",
+    ),
+    (
+        "ui.customDictionary",
+        "Edit Custom Dictionary…",
+        "",
+        "{} open Edit Custom Dictionary (dialog `customDictionary`, fields `word`, `selected`, `action` = add|change|remove): the user's words spell checking accepts (engine: spell.dictionary)",
     ),
     (
         "ui.colorBalanceDialog",
@@ -1575,6 +1593,9 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "file.recentFiles" => Ok(json!(io::recent_files(app))),
         "file.place" => crate::place::run(app, p),
         "file.importTikz" => crate::place::import_tikz(app, p),
+        // From the menu (no file given): a file chooser for splat captures, then placed as File ›
+        // Place places them.
+        "splats.import" if ["path", "dataBase64", "key"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => crate::place::import_splats(app),
         "object.editTikz" => crate::tikz::edit_command(app, p),
         "file.place.queue" => crate::place::queue(app, p),
         "file.export.svg" if p.as_object().is_none_or(|o| o.is_empty()) => {
@@ -1907,6 +1928,14 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::color_balance::open(app);
             Ok(Value::Null)
         }
+        "ui.checkSpelling" => {
+            crate::dialogs::spelling::open(app);
+            Ok(Value::Null)
+        }
+        "ui.customDictionary" => {
+            crate::dialogs::spelling::open_dictionary(app);
+            Ok(Value::Null)
+        }
         "ui.saturateDialog" => {
             crate::dialogs::saturate::open(app);
             Ok(Value::Null)
@@ -2120,6 +2149,7 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
             t.vertical == (id == "type.orientation.vertical")
         }
         "view.outline" => v.outline,
+        "spell.auto" => app.session.prefs.auto_spell_check,
         "view.pixelPreview" => v.pixel_preview,
         "view.trimView" => v.trim_view,
         "view.snapToPixel" => v.snap_to_pixel,
@@ -2155,6 +2185,7 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
         }
         "window.collapseDock" => app.ui.dock_collapsed,
         "script.live" => app.ui.script.live,
+        "script.wrap" => app.ui.script.wrap,
         "script.showChanges" => app.ui.script.show_changes,
         "script.compare" => app.script.changes.compare,
         "window.workspace" => p.get("name").and_then(Value::as_str) == Some(app.ui.workspace.as_str()),
@@ -2184,6 +2215,7 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
     let v = &app.ui.view;
     match id {
         "view.outline" => if v.outline { "Preview" } else { "Outline" }.into(),
+        "select.globalEdit" if app.session.active().is_some_and(|d| d.global_edit.is_some()) => "Stop Global Edit".into(),
         "window.workspace.reset" => format!("Reset {}", app.ui.workspace),
         // The empty state of File › Data Recovery: nowhere to keep copies, so say so (and offer the fix).
         "ui.recoverySettings" if splinx_engine::cmd::recovery::store(&app.session).is_none() => "No Recovery Folder: Choose One…".into(),
@@ -2558,6 +2590,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
@@ -2646,6 +2679,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 c("Place…", "file.place"),
                 c("Import TikZ…", "file.importTikz"),
+                c("Import Gaussian Splats…", "splats.import"),
                 Sep,
                 sub(
                     "Export",
@@ -2698,7 +2732,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
                 c("Find Next", "edit.findNext"),
-                sub("Spelling", vec![todo("Auto Spell Check"), todo("Check Spelling…"), todo("Edit Custom Dictionary…")]),
+                sub("Spelling", vec![c("Auto Spell Check", "spell.auto"), c("Check Spelling…", "ui.checkSpelling"), c("Edit Custom Dictionary…", "ui.customDictionary")]),
                 Sep,
                 sub(
                     "Edit Colors",
@@ -3084,7 +3118,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Area Text Objects", "select.object.areaText"),
                     ],
                 ),
-                todo("Start Global Edit"),
+                c("Start Global Edit", "select.globalEdit"),
                 Sep,
                 c("Save Selection…", "select.save"),
                 c("Edit Selection…", "select.editSaved"),
@@ -3259,6 +3293,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Run Script", "script.run"),
                         c("Stop Script", "script.stop"),
                         c("Live Run", "script.live"),
+                        c("Wrap Long Lines", "script.wrap"),
                         c("Show Changes", "script.showChanges"),
                         c("Compare with Previous Run", "script.compare"),
                         c("Show Source Line", "script.sourceOf"),

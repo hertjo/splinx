@@ -62,6 +62,9 @@
  "arranging-artboards": {
   "media": "shot"
  },
+ "arranging-global-edit": {
+  "media": "shot"
+ },
  "arranging-layers": {
   "media": "shot"
  },
@@ -309,6 +312,9 @@
   "media": "shot"
  },
  "bg-gibbs-peak": {
+  "media": "shot"
+ },
+ "bg-global-edit-fit": {
   "media": "shot"
  },
  "bg-grad-freeform": {
@@ -615,6 +621,9 @@
   "media": "shot"
  },
  "bg-soundtrack-mix": {
+  "media": "shot"
+ },
+ "bg-spell-distance": {
   "media": "shot"
  },
  "bg-splat-bounds": {
@@ -984,6 +993,9 @@
   "media": "shot"
  },
  "text-opentype-and-glyphs": {
+  "media": "shot"
+ },
+ "text-spelling": {
   "media": "shot"
  },
  "text-styles": {

@@ -14,7 +14,7 @@ object's one property and its keys; a key is a time, a value and the ease of the
 | `x`, `y` | pt | moved from the rest pose (right, down) |
 | `rotation` | ° | turned about the centre of the rest bounds (counter-clockwise on the page) |
 | `scale`, `scaleX`, `scaleY` | × | scaled about the rest centre (1: as drawn; strokes scale with it) |
-| `opacity` | 0–1 | the object's opacity |
+| `opacity` | % (0–100) | the object's opacity, in percent as in every other command (stored as 0–1; a value of 0–1 is still read as a fraction, a deprecated form that `anim.setKey` flags with `deprecated` in its result) |
 | `fill`, `stroke` | colour | a solid fill or stroke colour |
 | `strokeWidth` | pt | the stroke's width |
 | `effect:<id>:<path>` | number | a number in a live effect's parameters, e.g. `effect:threeD.extrude:rotateY`, `effect:threeD.scene:fog.smokeTime` |
@@ -41,7 +41,7 @@ dark one.
 | `anim.setEase {ids?, prop?, t, ease}` | how the value moves on from the keys at `t` |
 | `anim.settings {duration?, fps?, loop?}` | the timeline |
 | `anim.clear {ids?, prop?}` | removes tracks (all: the animation) |
-| `anim.followPath {ids?, path, from?, to?, orient?, keys?}` | the objects travel along a path (evenly fast; turning with it with `orient`) |
+| `anim.followPath {ids?, path?, from?, to?, orient?, keys?}` | the objects travel along a path (evenly fast; turning with it with `orient`); without `path`, the route is picked from the selection as the Timeline picks it (see the guide's Follow Path) |
 | `anim.list {ids?}`, `anim.valueAt {id, prop, t}` | read it |
 
 Each change is one undo step; a key past the end lengthens the timeline.

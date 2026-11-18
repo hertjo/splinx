@@ -113,6 +113,8 @@ pub struct Tokens {
     pub tab_strip: Color32,
     /// Outline of secondary (outlined) buttons.
     pub button_border: Color32,
+    /// The rail of sliders and scrubbers (the part the handle travels along), set off from the panel.
+    pub track: Color32,
     /// Default Layer 1 selection colour and selected-anchor fill.
     pub selection: Color32,
     pub anchor_selected: Color32,
@@ -194,6 +196,7 @@ impl Tokens {
             text_strong: hex(0xf7f8fe),
             tab_strip: hex(0x10142e),
             button_border: hex(0x2f386c),
+            track: hex(0x323b72),
             selection: hex(0x7c8cff),
             anchor_selected: hex(0x7c8cff),
             flyout_active: hex(0xa9b4f5),
@@ -256,6 +259,7 @@ impl Tokens {
             text_strong: hex(0x13113a),
             tab_strip: hex(0xf5f5fa),
             button_border: hex(0xdcdbe8),
+            track: hex(0xd3d2e2),
             selection: hex(0x3b5bdb),
             anchor_selected: hex(0x3b5bdb),
             flyout_active: hex(0x2b3fc4),
@@ -379,6 +383,10 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         wv.fg_stroke = Stroke::new(1.0, t.text);
     }
     w.noninteractive.bg_stroke = Stroke::new(1.0, t.divider);
+    // egui paints a slider's rail (and its resting handle) in the inactive fill. Buttons, combo
+    // boxes and fields use the weak fill, so the rail gets a colour of its own that shows on the
+    // panel.
+    w.inactive.bg_fill = t.track;
     // A hairline keeps checkboxes and buttons visible where their fill is close to the panel.
     w.inactive.bg_stroke = Stroke::new(1.0, t.button_border);
     w.hovered.bg_stroke = Stroke::new(1.0, t.input_border);
@@ -510,6 +518,24 @@ mod tests {
                 contrast(t.text_dim, t.app_bar),
                 contrast(Color32::WHITE, t.accent_strong)
             );
+        }
+    }
+
+    /// Every slider (the Script panel's scrubber, the Parameters strip, panels) shows its rail in
+    /// both themes: egui draws it in the inactive widget fill, which must stand off the panels.
+    #[test]
+    fn slider_rails_show_on_the_panels() {
+        for dark in [false, true] {
+            let ctx = egui::Context::default();
+            apply(&ctx, dark);
+            let t = Tokens::get(&ctx);
+            let v = ctx.global_style().visuals.clone();
+            let rail = v.widgets.inactive.bg_fill;
+            for bg in [t.panel, t.panel_darker, t.input] {
+                assert!(contrast(rail, bg) >= 1.3, "dark {dark}: rail {rail:?} on {bg:?}: {}", contrast(rail, bg));
+            }
+            // Buttons and fields keep their own fill.
+            assert_eq!(v.widgets.inactive.weak_bg_fill, t.button);
         }
     }
 

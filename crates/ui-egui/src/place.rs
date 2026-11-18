@@ -162,6 +162,16 @@ pub fn import_tikz(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     Ok(json!({ "compiling": true }))
 }
 
+/// File › Import Gaussian Splats… (`splats.import` without a file): a file chooser for splat
+/// captures; the one picked is placed as a live splat scene in the middle of the view, as File ›
+/// Place places it. Where the app has no file chooser of its own (the web), File › Place's.
+pub fn import_splats(app: &mut SplinxApp) -> Result<Value, String> {
+    let Some(pick) = app.services.pick_open.as_mut() else { return run(app, &json!({})) };
+    let filters = vec![("Gaussian splats", fileio::SPLAT_EXTS)];
+    let path = pick(&crate::FilePick { filters, ..Default::default() }).ok_or("cancelled")?;
+    run(app, &json!({ "path": path }))
+}
+
 /// Pick files to place: the Place dialog opens with them (on the web once they arrive).
 fn pick(app: &mut SplinxApp) -> Result<(), String> {
     if let Some(f) = app.services.place_async.as_mut() {

@@ -328,6 +328,9 @@ fn main() -> eframe::Result {
             app.session.brush_libraries.set_user_dir(brushes);
             let symbols = prefs_path().and_then(|p| Some(p.parent()?.join("Symbols").to_string_lossy().to_string()));
             app.session.symbol_libraries.set_user_dir(symbols);
+            // Spelling dictionaries (<code>.aff + <code>.dic) the user adds.
+            let dictionaries = prefs_path().and_then(|p| Some(p.parent()?.join("Dictionaries").to_string_lossy().to_string()));
+            app.session.spell.set_user_dir(dictionaries);
             // Data Recovery copies live next to the preferences too (none for runs without
             // preferences, such as agents' test runs, unless the recoveryFolder preference is set).
             if std::env::var_os("SPLINX_NO_PREFS").is_none() {

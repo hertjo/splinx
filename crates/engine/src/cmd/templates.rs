@@ -45,9 +45,18 @@ pub fn specs() -> Vec<CommandSpec> {
             "Delete My Template",
             [],
             None,
-            "{path: one of template.list's mine} remove one of your saved templates → {path}",
+            "{path: one of template.list's mine} remove one of your saved templates: the file moves to the templates folder's .Deleted folder for a week, so template.restore can bring it back → {path, deleted (where it went)}",
             always,
             delete_template
+        ),
+        cmd!(
+            "template.restore",
+            "Restore My Template",
+            [],
+            None,
+            "{deleted: the path template.delete returned} put a template you deleted back among yours (a template saved meanwhile under the same name keeps its place: the restored one gets a number) → {name, path}",
+            always,
+            restore_template
         ),
     ]
 }
@@ -1495,12 +1504,66 @@ fn my_template(c: &str, path: &str) -> Result<std::path::PathBuf> {
     }
 }
 
+/// The folder deleted templates wait in (for [`TRASH_DAYS`]) until restored.
+fn trash_dir() -> Option<std::path::PathBuf> {
+    my_templates_dir().map(|d| d.join(".Deleted"))
+}
+
+/// How long a deleted template can be restored.
+const TRASH_DAYS: u64 = 7;
+
+/// Remove deleted templates older than [`TRASH_DAYS`].
+fn empty_old_trash(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let max = std::time::Duration::from_secs(TRASH_DAYS * 24 * 3600);
+    for e in entries.flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok()).is_some_and(|age| age > max);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// A path in `dir` for `stem` that no file has: `stem.sxtemplate`, else `stem 2.sxtemplate`, …
+fn free_path(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
+    (1..)
+        .map(|n| dir.join(if n == 1 { format!("{stem}.sxtemplate") } else { format!("{stem} {n}.sxtemplate") }))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| dir.join(format!("{stem}.sxtemplate")))
+}
+
 fn delete_template(_s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "template.delete";
     let path = p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "pass path"))?;
     let file = my_template(C, path)?;
-    std::fs::remove_file(&file).map_err(|e| bad(C, format!("can't delete: {e}")))?;
-    Ok(json!({ "path": path }))
+    let trash = trash_dir().ok_or_else(|| bad(C, "no templates folder"))?;
+    std::fs::create_dir_all(&trash).map_err(|e| bad(C, format!("can't make {}: {e}", trash.display())))?;
+    empty_old_trash(&trash);
+    let stem = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let to = free_path(&trash, &stem);
+    std::fs::rename(&file, &to).map_err(|e| bad(C, format!("can't delete: {e}")))?;
+    // Its age in the trash counts from now.
+    if let Ok(f) = std::fs::File::options().write(true).open(&to) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+    Ok(json!({ "path": path, "deleted": to.to_string_lossy() }))
+}
+
+fn restore_template(_s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "template.restore";
+    let deleted = p.get("deleted").and_then(Value::as_str).ok_or_else(|| bad(C, "pass deleted: the path template.delete returned"))?;
+    let (dir, trash) = my_templates_dir().zip(trash_dir()).ok_or_else(|| bad(C, "no templates folder"))?;
+    let file = std::path::PathBuf::from(deleted);
+    match (file.canonicalize(), trash.canonicalize()) {
+        (Ok(f), Ok(t)) if f.starts_with(&t) && f.extension().is_some_and(|x| x == "sxtemplate") => {
+            let stem = f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let to = free_path(&dir, &stem);
+            std::fs::rename(&f, &to).map_err(|e| bad(C, format!("can't restore: {e}")))?;
+            let name = to.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            Ok(json!({ "name": name, "path": to.to_string_lossy() }))
+        }
+        _ => Err(bad(C, format!("`{deleted}` is not a deleted template (template.delete's deleted)"))),
+    }
 }
 
 fn new_template(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1632,8 +1695,21 @@ mod tests {
         assert_eq!(objects(&s), before);
         // only your templates can be opened or deleted by path
         assert!(s.execute("template.delete", &json!({"path": "/etc/hosts"})).is_err());
-        s.execute("template.delete", &json!({"path": path})).unwrap();
+        let gone = s.execute("template.delete", &json!({"path": path})).unwrap();
         assert!(s.execute("template.list", &json!({})).unwrap()["mine"].as_array().unwrap().is_empty());
+        // a deleted template can be restored, under its name
+        let deleted = gone["deleted"].as_str().unwrap().to_string();
+        assert!(std::path::Path::new(&deleted).exists(), "kept in the trash");
+        assert!(s.execute("template.restore", &json!({"deleted": path})).is_err(), "only a deleted template");
+        let back = s.execute("template.restore", &json!({"deleted": deleted})).unwrap();
+        assert_eq!(back["name"], "Lab- results - v2");
+        assert_eq!(s.execute("template.list", &json!({})).unwrap()["mine"][0]["path"], back["path"]);
+        // a template saved meanwhile under the same name keeps its place
+        let gone = s.execute("template.delete", &json!({"path": back["path"]})).unwrap();
+        s.execute("template.save", &json!({"name": "Lab- results - v2"})).unwrap();
+        let back = s.execute("template.restore", &json!({"deleted": gone["deleted"]})).unwrap();
+        assert_eq!(back["name"], "Lab- results - v2 2");
+        assert_eq!(s.execute("template.list", &json!({})).unwrap()["mine"].as_array().unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

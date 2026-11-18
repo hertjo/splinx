@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Narration Line",
             [],
             None,
-            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
+            "{text, index?: 0-based place in the script (default: the end) | after?: id of the line it follows, voice?: a voice (Kokoro names such as af_heart, bm_george; or a system voice), rate?: words a minute (40–500), pause?: seconds of silence after it (0.4), file?: a recording of the line (WAV, AIFF; MP3 or M4A with ffmpeg), kept as its take and heard instead of a voice (narration.take.add adds more), clean?: {…narration.clean's settings} (the take's clean-up; default the standard one, high-pass and trim on, as narration.take.add gives), pin?: {segment | scene: label, occurrence?: 1, offset?: s}} add a line; the app makes its sound in the background → {id, index, take? (the recording's take id)}. Calm explainer pacing is about 150–165 words a minute; once made, narration.status gives each line's real length, words a minute and overflow past its segment (narration.fit resolves it), and narration.voices lists the voices",
             has_doc,
             add
         ),
@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Narration Line",
             [],
             None,
-            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as its heard take | null (the voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
+            "{id, text?, voice?: name | null (the narrator's), rate?: words a minute | null, pause?: s, tempo?: 0.5–2 (played that many times as fast, pitch kept), file?: a recording's path, added as a new take and heard (clean?: its clean-up, as for narration.add) | null (the voice reads it again)} change a line; a new text, voice or rate makes its sound stale and the app makes it again → {id, stale}",
             has_doc,
             edit
         ),
@@ -365,6 +365,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = rate_param(C, p)?.flatten();
     let pause = seconds(C, p, "pause", 60.0)?.unwrap_or(DEFAULT_PAUSE);
     let file = file_param(C, p)?.flatten();
+    let clean = super::narration_mix::take_clean(C, p)?;
     let pin = match p.get("pin") {
         Some(v @ Value::Object(_)) => pin_param(C, v)?,
         None | Some(Value::Null) => None,
@@ -382,10 +383,16 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
             (None, None) => n.lines.len(),
         };
         let id = n.alloc();
-        let mut line = Line { id, text, voice, rate, pause, pin, file, ..Default::default() };
-        line.migrate_file();
-        n.lines.insert(at, line);
-        Ok(json!({"id": id, "index": at + 1}))
+        n.lines.insert(at, Line { id, text, voice, rate, pause, pin, ..Default::default() });
+        let take = match file {
+            Some(f) => Some(super::narration_mix::add_take(n, id, f, None, clean, true).ok_or_else(|| bad(C, "no such line"))?),
+            None => None,
+        };
+        let mut out = json!({"id": id, "index": at + 1});
+        if let Some(t) = take {
+            out["take"] = json!(t);
+        }
+        Ok(out)
     })
 }
 
@@ -458,6 +465,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = rate_param(C, p)?;
     let pause = seconds(C, p, "pause", 60.0)?;
     let file = file_param(C, p)?;
+    let clean = super::narration_mix::take_clean(C, p)?;
     let tempo = match p.get("tempo") {
         None | Some(Value::Null) => None,
         Some(v) => Some(v.as_f64().filter(|t| t.is_finite() && (0.5..=MAX_TEMPO).contains(t)).ok_or_else(|| bad(C, "tempo: 0.5 to 2"))?),
@@ -484,14 +492,11 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(t) = tempo {
             l.tempo = t;
         }
-        if let Some(f) = file {
-            match f {
-                Some(f) => {
-                    l.file = Some(f);
-                    l.migrate_file();
-                }
-                None => l.take = None,
-            }
+        if let Some(None) = file {
+            l.take = None;
+        }
+        if let Some(Some(f)) = file {
+            super::narration_mix::add_take(n, id, f, None, clean, true);
         }
         let stale = n.line(id).map(|l| n.signature(l)) != Some(before);
         Ok(json!({"id": id, "stale": stale}))

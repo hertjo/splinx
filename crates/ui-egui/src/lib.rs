@@ -88,6 +88,8 @@ mod tests_controlpaint;
 #[cfg(test)]
 mod tests_cut;
 #[cfg(test)]
+mod tests_globaledit;
+#[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
 mod tests_docsetup;
