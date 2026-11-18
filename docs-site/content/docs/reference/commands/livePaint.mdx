@@ -108,6 +108,56 @@ Returns:
 
 </Example>
 
+### Gap Options… [#livePaint-gapOptions]
+
+`livePaint.gapOptions`
+
+```text
+{id?|ids? (default: the selected Live Paint groups), gapDetection?: false | true | "small" (3 pt) | "medium" (6 pt) | "large" (12 pt) | size in pt, closeGaps?: bool (turn the gaps found into real paths)}
+```
+
+where Live Paint stops: with gap detection, an open path's end within that distance of another path closes the area, so it fills as one face. The group is built again, keeping its paint. No options → \{group, gapDetection, size, gaps: [[x0,y0,x1,y1]]\}; else → \{groups: [\{group, faces, edges, gaps, closed, size\}]\}
+
+<Example title="Close the gaps of a sketch and fill it">
+
+```python
+from splinx import Session
+
+s = Session()
+# three lines that almost make a triangle, each stopping 4–5 pt short of the next
+s.ex("file.new", width=320, height=200)
+l1 = s.ex(
+    "path.create",
+    anchors=[dict(x=80, y=160), dict(x=237, y=160)],
+    appearance=dict(fill=None, stroke="#16143C", width=2),
+)["id"]
+l2 = s.ex(
+    "path.create",
+    anchors=[dict(x=240, y=156), dict(x=162, y=45)],
+    appearance=dict(fill=None, stroke="#16143C", width=2),
+)["id"]
+l3 = s.ex(
+    "path.create",
+    anchors=[dict(x=158, y=45), dict(x=80, y=155)],
+    appearance=dict(fill=None, stroke="#16143C", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+group = s.ex("livePaint.make", ids=[l1, l2, l3])["id"]
+s.ex("livePaint.gapOptions", id=group, gapDetection="medium")
+s.ex("livePaint.fill", group=group, point=[160, 120], color="#1EAAF3")
+```
+
+<Shot name="ref/livePaint-gapOptions" small alt="The result of livePaint.gapOptions" />
+
+Returns:
+
+```json
+{"groups": [{"group": 9, "faces": 1, "edges": 3, "gaps": 3, "closed": 0, "size": 6.0}]}
+```
+
+</Example>
+
 ### Live Paint Info [#livePaint-info]
 
 `livePaint.info`
@@ -161,7 +211,7 @@ Returns:
 `livePaint.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Live Paint</Ui><Ui>Make</Ui></Click> · <Kbd>{"⌘⌥X"}</Kbd>
 
 ```text
-{ids?}
+{ids?, gapDetection?: false | small | medium | large | pt (as livePaint.gapOptions; default off)}
 ```
 
 build a Live Paint group from the selected paths → \{id, faces, edges\}

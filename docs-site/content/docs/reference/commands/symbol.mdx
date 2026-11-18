@@ -7,6 +7,61 @@ description: "Symbols are reusable artwork: place many instances of one definiti
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Add to Symbols [#symbol-addFromLibrary]
+
+`symbol.addFromLibrary`
+
+```text
+{library: id or name, name? | names?: [symbol names] (default: all of it), place?: false (also place an instance of the first one), x?, y? (where; default: the first artboard's centre)}
+```
+
+copy library symbols into the document's Symbols panel as one undo step (with the instance). A symbol the document already has (same name and art) isn't added again; a name taken by another symbol gets a number → \{library, added, existing, placed?: instance id\}
+
+<Example title="Place lab equipment from a library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "symbol.addFromLibrary",
+    library="lab-equipment",
+    name="Erlenmeyer Flask",
+    place=True,
+    x=90,
+    y=100,
+)
+s.ex(
+    "symbol.addFromLibrary",
+    library="lab-equipment",
+    name="Beaker",
+    place=True,
+    x=160,
+    y=100,
+)
+s.ex(
+    "symbol.addFromLibrary",
+    library="lab-equipment",
+    name="Test Tube",
+    place=True,
+    x=230,
+    y=100,
+)
+```
+
+<Shot name="ref/symbol-addFromLibrary" small alt="The result of symbol.addFromLibrary" />
+
+Returns:
+
+```json
+{"library": "lab-equipment", "added": ["Test Tube"], "existing": [], "placed": 16}
+```
+
+</Example>
+
 ### Symbolism Tool [#symbol-adjust]
 
 `symbol.adjust`
@@ -223,6 +278,66 @@ Returns:
 
 </Example>
 
+### Symbol Libraries [#symbol-libraries]
+
+`symbol.libraries`
+
+```text
+{}
+```
+
+→ \{libraries: [\{id, name, category: "builtIn"|"user" (the .sxsymbols files in the user library folder, rescanned now)|"loaded" (symbol.loadLibrary), count, path?\}], userFolder\} every symbol library the library panel opens, in menu order
+
+<Example title="The symbol libraries">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("symbol.libraries")
+```
+
+Returns:
+
+```json
+{"libraries": [{"id": "plot-markers", "name": "Plot Markers", "category": "builtIn", "count": 14, "path": null}, {"id": "arrows-pointers", "name": "Arrows and Pointers", "category": "builtIn", "count": 7, "path": null}, {"id": "circuit-elements", "name": "Circuit Elements", "category": "builtIn", "count": 10, "path": null}, {"id": "lab-equipment", "name": "Lab Equipment", "category": "builtIn", "count": 7, "path": null}, {"id": "cells-molecules", "name": "Cells and Molecules", "category": "builtIn", "count": 7, "path": null}, {"id": "annotations", "name": "Annotations", "category": "builtIn",  …
+```
+
+</Example>
+
+### Symbol Library [#symbol-library]
+
+`symbol.library`
+
+```text
+{library: id or name}
+```
+
+→ \{id, name, category, symbols: [\{name, size: [w, h]\}]\}
+
+<Example title="The symbols of one library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("symbol.library", library="Lab Equipment")
+```
+
+Returns:
+
+```json
+{"id": "lab-equipment", "name": "Lab Equipment", "category": "builtIn", "symbols": [{"name": "Beaker", "size": [23.0, 32.0]}, {"name": "Erlenmeyer Flask", "size": [26.0, 34.0]}, {"name": "Round-Bottom Flask", "size": [23.9961, 36.0]}, {"name": "Test Tube", "size": [8.0, 38.0]}, {"name": "Petri Dish", "size": [32.0, 10.0]}, {"name": "Graduated Cylinder", "size": [18.0, 36.0]}, {"name": "Pipette", "size": [5.0, 40.0]}]}
+```
+
+</Example>
+
 ### Symbols [#symbol-list]
 
 `symbol.list`
@@ -260,6 +375,48 @@ Returns:
 
 ```json
 {"symbols": [{"name": "Star", "instances": 1, "size": [57.0634, 54.2705]}], "current": "Star"}
+```
+
+</Example>
+
+### Other Library… [#symbol-loadLibrary]
+
+`symbol.loadLibrary`
+
+```text
+{path? | data? | dataBase64?, name?}
+```
+
+load a .sxsymbols library, or the symbols of any document Splinx opens, for the library panel (listed until the app quits) → \{library: id, name, count\}
+
+<Example title="Open a symbol library file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with an instance of the symbol “Star”
+s.ex("file.new", width=320, height=200)
+star = s.ex(
+    "shape.star",
+    cx=70,
+    cy=100,
+    radius1=30,
+    radius2=13,
+    points=5,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=1.5),
+)["id"]
+inst = s.ex("symbol.new", name="Star", ids=[star])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("symbol.saveLibrary", path="/tmp/sx-docs-stars.sxsymbols", name="Stars")
+s.ex("symbol.loadLibrary", path="/tmp/sx-docs-stars.sxsymbols")
+```
+
+Returns:
+
+```json
+{"library": "loaded//tmp/sx-docs-stars.sxsymbols", "name": "Stars", "count": 1}
 ```
 
 </Example>
@@ -397,6 +554,47 @@ Returns:
 
 ```json
 {"ids": [4]}
+```
+
+</Example>
+
+### Save Symbol Library… [#symbol-saveLibrary]
+
+`symbol.saveLibrary`
+
+```text
+{path?, names?: [symbol names] (default: all), name?: library name, user?: false (into the user library folder)}
+```
+
+save the document's symbols, at their natural size, as a .sxsymbols library → \{path, count, library?\}; without path or user → \{data, count\}
+
+<Example title="Save the document's symbols as a library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with an instance of the symbol “Star”
+s.ex("file.new", width=320, height=200)
+star = s.ex(
+    "shape.star",
+    cx=70,
+    cy=100,
+    radius1=30,
+    radius2=13,
+    points=5,
+    appearance=dict(fill="#1EAAF3", stroke="#3B5BDB", width=1.5),
+)["id"]
+inst = s.ex("symbol.new", name="Star", ids=[star])["id"]
+s.ex("select.set", ids=[])
+
+s.ex("symbol.saveLibrary", path="/tmp/sx-docs-symbols.sxsymbols", name="Stars")
+```
+
+Returns:
+
+```json
+{"count": 1, "path": "/tmp/sx-docs-symbols.sxsymbols"}
 ```
 
 </Example>

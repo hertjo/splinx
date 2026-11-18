@@ -34,11 +34,13 @@ EXAMPLES = {
         ("graph.design", {"name": "Drop", "ids": ["$drop"]}),
         ("select.set", {"ids": ["$drop"]}), ("edit.clear", {}),
         ("graph.column", {"id": "$chart", "design": "Drop", "style": "repeat", "unit": 5})]},
-    "graph.marker": {"title": "Stars as the markers of a line graph", "calls": [
+    "graph.marker": {"title": "Stars as the markers of a line graph",
+                     "lint_ok": "a line graph's first category label sits under the value axis, below its 0, as every line graph draws it",
+                     "calls": [
         ("star", "shape.star", {"cx": 290, "cy": 30, "radius1": 8, "radius2": 3.5, "points": 5, "appearance": {"fill": "#E8590C", "stroke": None}}),
         ("graph.design", {"name": "Star", "ids": ["$star"]}),
         ("select.set", {"ids": ["$star"]}), ("edit.clear", {}),
-        ("chart", "graph.create", {"type": "line", "x": 20, "y": 20, "width": 230, "height": 160,
+        ("chart", "graph.create", {"type": "line", "x": 50, "y": 20, "width": 200, "height": 150,
                                    "csv": ",Mean\nMon,12\nTue,14\nWed,11\nThu,15"}),
         ("graph.marker", {"id": "$chart", "design": "Star"})]},
 }
