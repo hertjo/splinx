@@ -7,7 +7,10 @@
 //! active Node of the usual version managers ([`node_dirs`]: nvm, fnm, Volta, asdf, mise, n), the
 //! usual tool folders ([`common_dirs`]) and then the user's shell PATH (on Unix: `$SHELL -i -l -c`,
 //! so setups in `.zshrc`/`.bashrc` count, else `$SHELL -l -c`; run once on a thread of its own with a
-//! short timeout and remembered; until it answers it is left out, so nothing ever waits for it).
+//! short timeout and remembered; until it answers it is left out, so nothing ever waits for it; not
+//! at all when started from a terminal, whose PATH it has already). The shell runs in a process
+//! group of its own that is killed, whatever it started included, once it answers or times out,
+//! and by a watchdog of its own should the process that asked have exited first.
 //! Windows keeps its PATH and adds only `%USERPROFILE%\.cargo\bin`.
 
 use std::ffi::{OsStr, OsString};
@@ -187,12 +190,24 @@ static LOGIN_PATH: OnceLock<Option<OsString>> = OnceLock::new();
 static LOGIN_STARTED: OnceLock<()> = OnceLock::new();
 
 /// Ask the user's shell for its PATH on a thread of its own (once per process; Unix only): an
-/// interactive login shell first (Node version managers such as nvm are set up in `.zshrc` or
-/// `.bashrc`, which only interactive shells read), else a login shell.
+/// interactive login shell first (setups in `.zshrc` or `.bashrc`, which only interactive shells
+/// read), else a login shell. Skipped when this process has a terminal: it was started from a
+/// shell, so its PATH is that shell's already, and an interactive shell would only stop itself
+/// (it can't take over a terminal it doesn't own).
 pub fn prefetch_login_path() {
-    if cfg!(windows) || env_var("SPLINX_NO_LOGIN_PATH").is_some() {
+    if cfg!(windows) || env_var("SPLINX_NO_LOGIN_PATH").is_some() || has_terminal() {
         return;
     }
+    start_login_shell();
+}
+
+/// Whether this process has a controlling terminal.
+fn has_terminal() -> bool {
+    cfg!(unix) && std::fs::OpenOptions::new().read(true).open("/dev/tty").is_ok()
+}
+
+/// Start the login-shell thread, unless it ran already.
+fn start_login_shell() {
     if LOGIN_STARTED.set(()).is_err() {
         return;
     }
@@ -214,48 +229,73 @@ fn marked_path(out: &str) -> Option<&str> {
     (!path.is_empty()).then_some(path)
 }
 
-/// The PATH `$SHELL <flags> 'printf …'` prints, if it does within `timeout` (killed after it).
+/// Runs `"$@"` (the shell) in place of `/bin/sh`, with a watchdog beside it that kills the whole
+/// process group `$1` seconds later. The group is the shell's own (see [`login_shell_path`]), so
+/// the shell, whatever its startup files started, and the watchdog all end by then, even when the
+/// process that asked is gone (a short CLI run that exited, a crash).
+const WATCHDOG: &str = r#"(sleep "$1"; kill -9 "-$$") </dev/null >/dev/null 2>&1 &
+shift
+exec "$@""#;
+
+/// The PATH `$SHELL <flags> 'printf …'` prints, if it does within `timeout`. The shell and all it
+/// started are killed by then (or right after it answers). Unix only.
+#[cfg(unix)]
 fn login_shell_path(flags: &[&str], timeout: Duration) -> Option<OsString> {
-    use std::io::Read as _;
+    use std::io::{Read as _, Seek as _};
     use std::process::{Command, Stdio};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static RUN: AtomicU32 = AtomicU32::new(0);
     let shell = env_var("SHELL").unwrap_or_else(|| OsString::from("/bin/sh"));
-    let mut cmd = Command::new(shell);
-    cmd.args(flags).arg(format!("printf '{MARK}%s{MARK_END}' \"$PATH\"")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-    // A group of its own: an interactive shell never takes over the terminal Splinx may have been
-    // started from (it stops instead, and the timeout ends it).
-    #[cfg(unix)]
+    // Output into a file, not a pipe: a pipe whose reader is gone (this process exited) makes the
+    // shell's printf raise SIGPIPE, and zsh runs its exit hooks from that signal handler, where a
+    // forked hook deadlocks on the stdio lock and both hang for good. The name is gone at once;
+    // the open file stays readable through `out`.
+    let name = std::env::temp_dir().join(format!("splinx-login-path-{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed)));
+    let mut out = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&name).ok()?;
+    let _ = std::fs::remove_file(&name);
+    let mut cmd = Command::new("/bin/sh");
+    cmd.arg("-c").arg(WATCHDOG).arg("sh").arg((timeout.as_secs() + 1).to_string()).arg(&shell).args(flags);
+    cmd.arg(format!("printf '{MARK}%s{MARK_END}' \"$PATH\""));
+    cmd.stdin(Stdio::null()).stdout(Stdio::from(out.try_clone().ok()?)).stderr(Stdio::null());
+    // A group of its own, so the whole group can be killed, and it never takes over a terminal.
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let mut child = cmd.spawn().ok()?;
-    // Read while it runs: a chatty startup file never fills the pipe and stalls it.
-    let mut stdout = child.stdout.take()?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    let reader = std::thread::Builder::new().name("login-path-read".into()).spawn(move || {
-        let mut out = String::new();
-        let _ = stdout.read_to_string(&mut out);
-        // The caller may have given up already.
-        let _ = tx.send(out);
-    });
-    if reader.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
+    let end = std::time::Instant::now() + timeout;
+    let answered = loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break true,
+            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(20)),
+            _ => break false,
+        }
+    };
+    // The shell, what its startup files left running and the watchdog: all done now.
+    kill_group(child.id());
+    let _ = child.wait();
+    if !answered {
         return None;
     }
-    let end = std::time::Instant::now() + timeout;
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(20)),
-            _ => {
-                // Too slow: without its folders. It may have ended meanwhile.
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    }
-    // Something it started in the background may keep the pipe open: wait only a little longer.
-    let out = rx.recv_timeout(end.saturating_duration_since(std::time::Instant::now()) + Duration::from_millis(200)).ok()?;
-    marked_path(&out).map(OsString::from)
+    let mut text = String::new();
+    out.rewind().ok()?;
+    // Startup files may print anything; only the marked part counts.
+    let _ = out.read_to_string(&mut text);
+    marked_path(&text).map(OsString::from)
+}
+
+#[cfg(not(unix))]
+fn login_shell_path(_flags: &[&str], _timeout: Duration) -> Option<OsString> {
+    None
+}
+
+/// Kill process group `pgid` (gone already: nothing happens).
+#[cfg(unix)]
+fn kill_group(pgid: u32) {
+    use std::process::{Command, Stdio};
+    let _ = Command::new("/bin/sh")
+        .args(["-c", "kill -9 \"-$1\"", "sh", &pgid.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// The login shell's PATH, when it has answered already (never waits).
@@ -418,7 +458,61 @@ mod tests {
     fn the_login_shell_prints_its_path() {
         // A shell that can't run gives nothing (and never hangs).
         assert!(login_shell_path(&["-l", "-c"], Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
-        assert!(login_shell_path(&["-i", "-l", "-c"], Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
+        // With a terminal an interactive shell stops itself (the app never asks then).
+        if !has_terminal() {
+            assert!(login_shell_path(&["-i", "-l", "-c"], Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
+        }
+    }
+
+    /// A process that starts the login shell and exits at once leaves no shell behind, nor anything
+    /// the shell started (the test runs such a process: [`login_shell_helper`]).
+    #[cfg(unix)]
+    #[test]
+    fn no_login_shell_outlives_a_process_that_exits_at_once() {
+        use std::os::unix::fs::PermissionsExt as _;
+        use std::process::{Command, Stdio};
+        let d = dir("orphan");
+        let pids = d.0.join("pids");
+        // A shell whose startup hangs, with a child of its own (like a `$(…)` in a `.zshrc`).
+        let shell = d.0.join("slow-shell");
+        std::fs::write(&shell, format!("#!/bin/sh\nsleep 600 &\necho \"$$ $!\" > '{}'\nwait\n", pids.display())).unwrap();
+        std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "search_path::tests::login_shell_helper", "--test-threads=1"])
+            .env("SPLINX_TEST_LOGIN_HELPER", &d.0)
+            .env("SHELL", &shell)
+            .env_remove("SPLINX_NO_LOGIN_PATH")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "the helper process failed: {status}");
+        let text = std::fs::read_to_string(&pids).expect("the shell never started");
+        let pids: Vec<&str> = text.split_whitespace().collect();
+        assert_eq!(pids.len(), 2, "{text:?}");
+        let alive = |pid: &str| Command::new("/bin/sh").args(["-c", "kill -0 \"$1\"", "sh", pid]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        // The watchdog ends them one second after the timeout; a little slack for a busy machine.
+        let end = std::time::Instant::now() + LOGIN_SHELL_TIMEOUT + Duration::from_secs(5);
+        while pids.iter().any(|p| alive(p)) {
+            assert!(std::time::Instant::now() < end, "left behind: {:?}", pids.iter().filter(|p| alive(p)).collect::<Vec<_>>());
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// The process [`no_login_shell_outlives_a_process_that_exits_at_once`] runs: starts the login
+    /// shell, waits until it runs, then exits. Does nothing in a normal test run.
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_helper() {
+        let Some(dir) = std::env::var_os("SPLINX_TEST_LOGIN_HELPER") else { return };
+        start_login_shell();
+        let pids = Path::new(&dir).join("pids");
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while !std::fs::read_to_string(&pids).is_ok_and(|t| t.ends_with('\n')) && std::time::Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::process::exit(0);
     }
 
     #[test]

@@ -67,9 +67,15 @@ document of its own and updates in place on every run.
   `~/.cargo/bin`, `~/.local/bin` and `/Library/TeX/texbin` exist (Linux: `/usr/local/bin`, `~/.cargo/bin`,
   `~/.local/bin`, Linuxbrew, `/usr/local/texlive/bin`; Windows: only `%USERPROFILE%\.cargo\bin`), then the folders
   of the user's shell PATH. The app asks `$SHELL -i -l -c` for it once at startup on a thread of its own (interactive,
-  so setups in `.zshrc`/`.bashrc` count; its own process group, so it never takes over a terminal; marked output, so
-  startup noise is skipped), falling back to `$SHELL -l -c` (3 s timeout each,
-  remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never asks); until it answers it is simply left out.
+  so setups in `.zshrc`/`.bashrc` count; marked output, so startup noise is skipped), falling back to `$SHELL -l -c`
+  (3 s timeout each, remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never asks); until it answers it is simply
+  left out. A process with a controlling terminal never asks: its PATH is the terminal shell's already, and an
+  interactive shell in a background process group would only stop itself. The shell runs in a process group of its
+  own, started through `/bin/sh` with a watchdog beside it that kills the whole group one second after the timeout,
+  so neither the shell nor anything its startup files started outlives a short CLI run that exits first; the asking
+  process also kills the group as soon as the shell answers or times out. The shell writes into an unlinked temporary
+  file, not a pipe: with a pipe whose reader has exited, zsh's printf raises SIGPIPE and its exit hooks, run from the
+  signal handler, can deadlock a forked hook on the stdio lock for good.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
   (`… failed at <file>:<line>: …`) and `sx.check()` report lines (`(<file>:<line>; …)`) that name the script are links
