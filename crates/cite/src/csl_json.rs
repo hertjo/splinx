@@ -31,7 +31,7 @@ pub const NAME_VARS: [&str; 26] = [
     "executive-producer",
     "guest",
     "host",
-    "illustrator",
+    "illustrator", // brand-ok: a CSL-JSON contributor role
     "interviewer",
     "narrator",
     "organizer",

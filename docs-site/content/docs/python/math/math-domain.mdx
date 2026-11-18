@@ -265,7 +265,7 @@ with sx.doc("math-domain-phase_sectors", 480, 292):
 Draw the key of a phase portrait: a disc coloured by angle, with $\arg = 0$ to the right.
 
 ```python
-sm.phase_wheel(x: float, y: float, r: float, hole: float = 0.0, stops=None, brightness: float = 0.92, hue: bool = False, **look)
+sx.phase_wheel(x: float, y: float, r: float, hole: float = 0.0, stops=None, brightness: float = 0.92, hue: bool = False, **look)
 ```
 
 The disc (or a ring, with `hole` the inner radius) is filled with a conic gradient that sweeps the phase loop
@@ -305,7 +305,7 @@ with sx.doc("math-domain-phase_wheel", 480, 270):
 The phase loop as gradient stops, for a conic gradient mixed in OKLab (`method="perceptual"`).
 
 ```python
-sm.phase_wheel_stops(stops=None, brightness: float = 0.92) -> list
+sx.phase_wheel_stops(stops=None, brightness: float = 0.92) -> list
 ```
 
 The loop's colours (default the theme's sky, lilac, violet, deep) sit at offsets proportional to the OKLab
