@@ -68,6 +68,7 @@ mod save_changes;
 pub mod save_for_web;
 pub(crate) mod save_options;
 mod save_pdf;
+pub mod save_brush_symbol_library;
 pub mod save_style_library;
 pub mod save_swatch_library;
 mod shapes;
@@ -287,6 +288,8 @@ registry! {
     Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
     AddDoi: [citation::DOI] => citation::DOI_SPEC,
     PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
+    SaveBrushLibrary: [save_brush_symbol_library::BRUSHES] => save_brush_symbol_library::BRUSH_SPEC,
+    SaveSymbolLibrary: [save_brush_symbol_library::SYMBOLS] => save_brush_symbol_library::SYMBOL_SPEC,
     CheckSpelling: [spelling::KIND] => spelling::SPEC,
     CustomDictionary: [spelling::DICTIONARY] => spelling::DICTIONARY_SPEC,
 }

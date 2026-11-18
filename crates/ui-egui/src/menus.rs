@@ -40,10 +40,6 @@ fn todo(label: &'static str) -> Item {
 fn sub(label: &'static str, items: Vec<Item>) -> Item {
     Item::Sub(label, items)
 }
-/// Window → … Libraries until the code-generated libraries land (disabled entries).
-fn library_placeholders() -> Vec<Item> {
-    vec![todo("Built-in Libraries"), todo("User Defined"), Sep, todo("Other Library…")]
-}
 use Item::Sep;
 
 /// Where Help › Splinx Help… (F1) goes: the documentation site.
@@ -1069,6 +1065,22 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{highlight?: none|rasterizedRegions|transparentObjects|allAffected|expandedPatterns|outlinedStrokes|outlinedText|allRasterized, overprints?: preserve|simulate|discard, preset?: name (loads its options), options?: {option keys, over the preset's}, showOptions?} set the Flattener Preview panel (ui.inspect: ui.flattener_preview), show it and refresh its snapshot → what flattener.preview answers for it",
     ),
     (
+        "window.brushLibrary",
+        "Brush Library",
+        "",
+        "{library: id or name | null} open a brush library in the library panel (null closes it); a click on a brush adds it to the Brushes panel and applies it to the selected paths",
+    ),
+    ("window.brushLibrary.other", "Other Library…", "", "{path?} (default: pick a file) load a .sxbrushes library, or another document's brushes, and open it in the library panel"),
+    ("ui.saveBrushLibrary", "Save Brush Library…", "", "{names?} open Save Brush Library (dialog `saveBrushLibrary`: name, user, selectedOnly); OK runs brush.saveLibrary"),
+    (
+        "window.symbolLibrary",
+        "Symbol Library",
+        "",
+        "{library: id or name | null} open a symbol library in the library panel (null closes it); a click on a symbol adds it to the Symbols panel and places an instance",
+    ),
+    ("window.symbolLibrary.other", "Other Library…", "", "{path?} (default: pick a file) load a .sxsymbols library, or another document's symbols, and open it in the library panel"),
+    ("ui.saveSymbolLibrary", "Save Symbol Library…", "", "{names?} open Save Symbol Library (dialog `saveSymbolLibrary`); OK runs symbol.saveLibrary"),
+    (
         "window.graphicStyleLibrary",
         "Graphic Style Library",
         "",
@@ -1504,6 +1516,9 @@ fn normalize_panel(input: &str) -> Option<&'static str> {
 
 /// Handle a UI command. `None` = not a UI command (the engine handles it).
 pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+    if let Some(r) = crate::panels::brush_symbol_libraries::run_ui_command(app, id, p) {
+        return Some(r);
+    }
     if id == "app.language" {
         let lang = p.get("lang").and_then(Value::as_str).unwrap_or("");
         let value = if lang.eq_ignore_ascii_case("auto") {
@@ -3306,10 +3321,10 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("UV Map", crate::panels::uv_map::ID),
                 todo("Variables"),
                 Sep,
-                sub("Brush Libraries", library_placeholders()),
+                sub("Brush Libraries", crate::panels::brush_symbol_libraries::brush_window_menu()),
                 sub("Graphic Style Libraries", crate::panels::graphic_styles::window_menu()),
                 sub("Swatch Libraries", crate::panels::swatches::window_menu()),
-                sub("Symbol Libraries", library_placeholders()),
+                sub("Symbol Libraries", crate::panels::brush_symbol_libraries::symbol_window_menu()),
             ],
         ),
         ("Help", vec![c("Search Commands…", "help.commandPalette"), c("Splinx Help…", "help.docs"), Sep, c("About Splinx", "help.about")]),

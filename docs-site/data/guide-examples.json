@@ -788,6 +788,9 @@
  "drawing-blends-and-repeats": {
   "media": "shot"
  },
+ "drawing-brush-libraries": {
+  "media": "shot"
+ },
  "drawing-combining-shapes": {
   "media": "shot"
  },
@@ -801,6 +804,9 @@
   "media": "shot"
  },
  "drawing-shapes": {
+  "media": "shot"
+ },
+ "drawing-symbol-libraries": {
   "media": "shot"
  },
  "drawing-symbols": {

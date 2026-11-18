@@ -73,6 +73,42 @@ Pattern Brushes**), and **Thumbnail View** or **List View**.
 `path.freehand` is the Pencil: it takes the raw points and a `fidelity` in points (larger: smoother, fewer anchors).
 `brush.apply` gives the selected paths, or `ids`, a brush by name; `brush.list` lists them.
 
+## Brush libraries
+
+Beyond the brushes every document starts with, Splinx has libraries of ready-made brushes for figures: arrows with
+solid, open or barbed heads, lines that physics and chemistry diagrams use (springs, waves, zigzags, hatched
+surfaces, double lines), pens of several nib sizes, scattered marks and decorative borders.
+
+| Library | Brushes |
+|---|---|
+| Arrows | solid head, open head, both ends, tapered, harpoon, dashed, bar ends |
+| Science Lines | spring, wave, fine wave, zigzag, double line, hatched surface, ladder, dash dot, dotted bond |
+| Pens and Nibs | round and flat calligraphic nibs from 0.5 pt to 12 pt, tapered strokes |
+| Scatter Marks | small dots, open circles, plus signs, stars, triangles, particles |
+| Borders | tick marks, ruler, beads, squares, dotted rule, rope |
+
+<Steps>
+<Step>
+Open a library: <Click><Ui kind="menu">Window</Ui><Ui>Brush Libraries</Ui><Ui>Science Lines</Ui></Click>, or in the
+Brushes panel <Click><Ui kind="panel">Brushes</Ui><Ui icon="menu">panel menu</Ui><Ui>Open Brush Library</Ui><Ui>Science Lines</Ui></Click>.
+The library opens in its own floating panel.
+</Step>
+<Step>
+Select a path and click a brush in the library: it is added to the document's Brushes panel and applied, as one
+undo step. <Kbd>⇧</Kbd>- or <Kbd>⌘</Kbd>-click to select several and add them with <Ui>Add to Brushes</Ui> in the
+library panel's menu.
+</Step>
+</Steps>
+
+Your own brushes can become a library: <Click><Ui kind="panel">Brushes</Ui><Ui icon="menu">panel menu</Ui><Ui>Save Brush Library…</Ui></Click>
+saves the document's brushes (or only the selected ones) under a name, either to the user library folder, where it
+is listed under **User Defined** in the library menus, or to a `.sxbrushes` file. Opening a `.sxbrushes` file, or
+<Click><Ui kind="menu">Window</Ui><Ui>Brush Libraries</Ui><Ui>Other Library…</Ui></Click>, opens it as a library;
+picking a document there offers its brushes. From scripts: `brush.libraries`, `brush.library`,
+`brush.addFromLibrary {library, names, apply}`, `brush.saveLibrary` and `brush.loadLibrary`.
+
+<PyExample file="drawing-brush-libraries" title="Brushes from the Science Lines and Arrows libraries" alt="A spring between two blocks, a wave, a hatched wall, and arrows with solid, open and barbed heads, each drawn with a brush from a built-in library and labelled with its name" />
+
 ## The Blob Brush and the Eraser
 
 <Click><Ui kind="tool" icon="dt-blob-brush">Blob Brush Tool</Ui></Click> (<Kbd>⇧B</Kbd>) paints filled shapes rather

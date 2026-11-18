@@ -324,6 +324,10 @@ fn main() -> eframe::Result {
             app.session.swatch_libraries.set_user_dir(swatches);
             let styles = prefs_path().and_then(|p| Some(p.parent()?.join("Graphic Styles").to_string_lossy().to_string()));
             app.session.style_libraries.set_user_dir(styles);
+            let brushes = prefs_path().and_then(|p| Some(p.parent()?.join("Brushes").to_string_lossy().to_string()));
+            app.session.brush_libraries.set_user_dir(brushes);
+            let symbols = prefs_path().and_then(|p| Some(p.parent()?.join("Symbols").to_string_lossy().to_string()));
+            app.session.symbol_libraries.set_user_dir(symbols);
             // Spelling dictionaries (<code>.aff + <code>.dic) the user adds.
             let dictionaries = prefs_path().and_then(|p| Some(p.parent()?.join("Dictionaries").to_string_lossy().to_string()));
             app.session.spell.set_user_dir(dictionaries);

@@ -5,6 +5,7 @@ mod assets;
 mod attributes;
 pub mod bib;
 mod brushsym;
+pub mod brushsymlib;
 mod buildcmds;
 pub mod clipboard;
 mod colorcmds;
@@ -268,6 +269,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(panelcmds::specs());
         v.extend(buildcmds::specs());
         v.extend(brushsym::specs());
+        v.extend(brushsymlib::specs());
         v.extend(patterncmds::specs());
         v.extend(prefscmds::specs());
         v.extend(distortcmds::specs());

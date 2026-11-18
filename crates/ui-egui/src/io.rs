@@ -46,6 +46,19 @@ pub fn open_bytes(app: &mut SplinxApp, name: &str, bytes: &[u8], path: Option<St
         let load = if swatches { crate::panels::swatches::load_library } else { crate::panels::graphic_styles::load_library };
         return load(app, p).map(|_| ());
     }
+    // Brush and symbol libraries open in the library panel.
+    for (lib_ext, load, open) in [
+        (splinx_engine::cmd::brushsymlib::BRUSHES_EXT, "brush.loadLibrary", "window.brushLibrary"),
+        (splinx_doc::symbol_libs::SYMBOLS_EXT, "symbol.loadLibrary", "window.symbolLibrary"),
+    ] {
+        if lib_ext == ext.as_str() {
+            let p = match path {
+                Some(path) => serde_json::json!({ "path": path }),
+                None => serde_json::json!({"name": name, "data": String::from_utf8_lossy(bytes)}),
+            };
+            return crate::panels::brush_symbol_libraries::load_library(app, load, open, p).map(|_| ());
+        }
+    }
     // A PDF with several pages or a password asks first (the Import PDF dialog), and so does a
     // DXF drawing (DXF Import Options).
     if crate::dialogs::import_pdf::offer(app, name, bytes, path.clone(), None)
