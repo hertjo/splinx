@@ -467,6 +467,34 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.bib.bibliography": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.citations": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.cite": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.references": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.reset": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.resolve": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.bib.tex_resolve": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.check.Item": {
   "media": "shot",
   "ok": true
@@ -3064,6 +3092,46 @@
   "ok": true
  },
  "splinx.scratch.tempdir": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.add_words": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.change_all": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.check": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.check_drawing": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.is_correct": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.languages": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.remove_words": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.set_language": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.suggest": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.spell.words": {
   "media": "shot",
   "ok": true
  },

@@ -3,6 +3,7 @@
   "icon": "dt-pen",
   "pages": [
     "annotate",
+    "bib",
     "check",
     "client",
     "compute_cache",
@@ -16,6 +17,7 @@
     "params",
     "plaintext",
     "scratch",
+    "spell",
     "storage",
     "svgin",
     "tex",
