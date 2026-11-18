@@ -488,6 +488,8 @@ const COMPACT_BELOW: f32 = 900.0;
 const MIN_CARD: f32 = 130.0;
 /// The height of the Look chips' own row, when they don't fit beside the title.
 const LOOKS_ROW: f32 = 34.0;
+/// The Blank list's shortest row; a list that doesn't fit at this height scrolls.
+const BLANK_ROW_MIN: f32 = 24.0;
 
 /// A card's caption under its thumbnail: the name, cut short with … when the card is narrow, the detail below.
 fn meta(ui: &Ui, t: &Tokens, card: Rect, name: &str, detail: &str) {
@@ -1154,34 +1156,46 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
                 app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
             }
         }
+        // the blank sizes: rows as tall as the room allows, and in a short window (Home over a document with the
+        // dock open) a list that scrolls rather than running under the status bar
         let bx = x0 + left_w + between;
-        let row_h = ((main.bottom() - 28.0 - ly) / BLANK.len() as f32).clamp(24.0, 34.0);
-        for (k, (preset, label, size)) in BLANK.iter().enumerate() {
-            let Some(s) = splinx_engine::cmd::newdoc::find(&app.session, preset) else { continue };
-            let r = Rect::from_min_size(pos2(bx, ly + k as f32 * row_h), vec2(right_w, row_h));
-            let resp = ui.interact(r, ui.id().with(("blank", k)), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, CornerRadius::same(7), t.hover);
+        let room = (main.bottom() - 28.0 - ly).max(BLANK_ROW_MIN);
+        let row_h = (room / BLANK.len() as f32).clamp(BLANK_ROW_MIN, 34.0);
+        let list = Rect::from_min_size(pos2(bx, ly), vec2(right_w, room));
+        let mut lui = ui.new_child(egui::UiBuilder::new().max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
+        let mut new_preset: Option<String> = None;
+        egui::ScrollArea::vertical().id_salt("home-blank").max_height(room).auto_shrink([false, true]).show(&mut lui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (k, (preset, label, size)) in BLANK.iter().enumerate() {
+                let Some(s) = splinx_engine::cmd::newdoc::find(&app.session, preset) else { continue };
+                let (r, resp) = ui.allocate_exact_size(vec2(right_w, row_h), Sense::click());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *label));
+                if resp.hovered() {
+                    ui.painter().rect_filled(r, CornerRadius::same(7), t.hover);
+                }
+                if k + 1 < BLANK.len() {
+                    ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, t.divider));
+                }
+                let g = 15.0 / s.width.max(s.height) as f32;
+                let glyph = Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(s.width as f32 * g, s.height as f32 * g));
+                ui.painter().rect_stroke(glyph, CornerRadius::same(1), Stroke::new(1.2, t.text), StrokeKind::Inside);
+                let name = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(13.0), t.text_strong);
+                let dims = ui.painter().layout_no_wrap(size.to_string(), egui::FontId::proportional(11.5), t.text_dim);
+                // a narrow list keeps the names and shows the sizes as tooltips
+                let both = 32.0 + name.size().x + 12.0 + dims.size().x + 6.0 <= r.width();
+                let dims_w = dims.size().x;
+                if both {
+                    ui.painter().galley(pos2(r.right() - 6.0 - dims_w, r.center().y - dims.size().y / 2.0), dims, t.text_dim);
+                }
+                ui.painter().galley(pos2(r.left() + 32.0, r.center().y - name.size().y / 2.0), name, t.text_strong);
+                let resp = if both { resp } else { resp.on_hover_text(*size) };
+                if resp.clicked() {
+                    new_preset = Some(s.name.clone());
+                }
             }
-            if k + 1 < BLANK.len() {
-                ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, t.divider));
-            }
-            let g = 15.0 / s.width.max(s.height) as f32;
-            let glyph = Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(s.width as f32 * g, s.height as f32 * g));
-            ui.painter().rect_stroke(glyph, CornerRadius::same(1), Stroke::new(1.2, t.text), StrokeKind::Inside);
-            let name = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(13.0), t.text_strong);
-            let dims = ui.painter().layout_no_wrap(size.to_string(), egui::FontId::proportional(11.5), t.text_dim);
-            // a narrow list keeps the names and shows the sizes as tooltips
-            let both = 32.0 + name.size().x + 12.0 + dims.size().x + 6.0 <= r.width();
-            let dims_w = dims.size().x;
-            if both {
-                ui.painter().galley(pos2(r.right() - 6.0 - dims_w, r.center().y - dims.size().y / 2.0), dims, t.text_dim);
-            }
-            ui.painter().galley(pos2(r.left() + 32.0, r.center().y - name.size().y / 2.0), name, t.text_strong);
-            let resp = if both { resp } else { resp.on_hover_text(*size) };
-            if resp.clicked() {
-                app.run("file.new", json!({ "preset": s.name })).ok();
-            }
+        });
+        if let Some(name) = new_preset {
+            app.run("file.new", json!({ "preset": name })).ok();
         }
     }
     confirm_delete(app, ui, &t, &mut st, now);
@@ -1259,6 +1273,61 @@ mod tests {
                     assert!(!ra.shrink(1.0).intersects(rb.shrink(1.0)), "{width}: {a:?} {ra:?} overlaps {b:?} {rb:?}");
                 }
             }
+        }
+    }
+
+    /// The Blank list in a short Home (760 × 560 with the dock open leaves Home about 384 × 470): no row runs out
+    /// of Home, and the wheel brings the last size into view.
+    #[test]
+    fn the_blank_list_scrolls_in_a_short_window() {
+        for size in [vec2(384.0, 470.0), vec2(560.0, 440.0)] {
+            let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            ctx.all_styles_mut(|s| s.scroll_animation = egui::style::ScrollAnimation::none());
+            let rect = Rect::from_min_size(Pos2::ZERO, size);
+            let labels: Vec<&str> = BLANK.iter().map(|b| b.1).collect();
+            // each Blank label: (text, its rect, the rect it shows in)
+            let mut frame = |events: Vec<egui::Event>, time: f64| {
+                let raw = egui::RawInput { screen_rect: Some(rect), events, time: Some(time), ..Default::default() };
+                let mut out = ctx.run_ui(raw, |ui| show(&mut app, ui, rect));
+                out.textures_delta.clear();
+                let mut v = vec![];
+                for c in &out.shapes {
+                    if let egui::Shape::Text(t) = &c.shape
+                        && labels.contains(&t.galley.text())
+                    {
+                        v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()), c.clip_rect));
+                    }
+                }
+                v
+            };
+            frame(vec![], 0.0);
+            let mut rows = frame(vec![], 0.1);
+            assert_eq!(rows.len(), BLANK.len(), "{size:?}: {rows:?}");
+            for (s, r, clip) in &rows {
+                assert!(!clip.intersects(*r) || rect.contains_rect(clip.intersect(*r)), "{size:?}: {s:?} at {r:?} (shown in {clip:?}) runs out of Home");
+            }
+            let (_, first, _) = &rows[0];
+            let last = |rows: &[(String, Rect, Rect)]| rows.iter().find(|x| x.0 == BLANK[BLANK.len() - 1].1).map(|x| (x.1, x.2)).unwrap();
+            if !last(&rows).1.contains_rect(last(&rows).0) {
+                let at = first.center();
+                for i in 0..6 {
+                    let ev = vec![
+                        egui::Event::PointerMoved(at),
+                        egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: vec2(0.0, -120.0),
+                            phase: egui::TouchPhase::Move,
+                            modifiers: Default::default(),
+                        },
+                    ];
+                    frame(ev, 1.0 + i as f64 * 0.1);
+                }
+                rows = frame(vec![], 3.0);
+            }
+            let (r, clip) = last(&rows);
+            assert!(clip.contains_rect(r) && rect.contains_rect(r), "{size:?}: the last size {r:?} stays hidden (shown in {clip:?})");
         }
     }
 
