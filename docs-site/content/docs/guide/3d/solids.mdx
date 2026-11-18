@@ -113,7 +113,9 @@ solid's material and colour. The solids inside the scene stay editable: move one
 <PyExample file="3d-solids-boolean" title="Union, subtract and intersect" />
 
 `sx.solids(..., boolean="subtract")` groups the solids into a scene with that boolean; the engine command is
-`threeD.boolean {op}` on the selection.
+`threeD.boolean {op}` on the selection. Only closed solids take part. A revolved profile drawn as points from the
+axis out and back to it, such as a half circle for a ball, closes on the axis after a full turn and counts as
+closed; a profile that leaves the axis open, or a turn of less than $360^\circ$, is a surface and is left out.
 
 ## Export solids as a 3D model
 

@@ -623,6 +623,9 @@
  "bg-soundtrack-mix": {
   "media": "shot"
  },
+ "bg-spell-distance": {
+  "media": "shot"
+ },
  "bg-splat-bounds": {
   "media": "shot"
  },
@@ -984,6 +987,9 @@
   "media": "shot"
  },
  "text-opentype-and-glyphs": {
+  "media": "shot"
+ },
+ "text-spelling": {
   "media": "shot"
  },
  "text-styles": {

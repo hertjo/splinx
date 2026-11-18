@@ -355,6 +355,10 @@ fn appearance_section(app: &mut SplinxApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             super::paint_chip(app, ui, !is_fill, 22.0, false);
             ui.label(egui::RichText::new(label).size(12.0));
+            // A gradient mesh or a symbol: what its colours come from.
+            if let Some(caption) = super::proxy_art(app, ui.ctx(), !is_fill).and_then(|a| a.caption(!is_fill)) {
+                ui.label(egui::RichText::new(caption).size(11.5).color(Tokens::get(ui.ctx()).text_dim));
+            }
             if !is_fill {
                 ui.add_space(8.0);
                 if let Some(w) = widgets::num_field(ui, "ap-w", weight, app.session.stroke_unit(), 70.0) {

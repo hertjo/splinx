@@ -1329,7 +1329,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcxODQ5MTRaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzE4NDkxNFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMTg6NDk6MTQrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDE4OjQ5OjE0KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+VzM1YWp2bFBsSkdadEN2aXl0RFRwZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPlczNWFqdmxQbEpHWnRDdml5dERUcGc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoVzM1YWp2bFBsSkdadEN2aXl0RFRwZz09KShXMzVhanZsUGxKR1p0Q3ZpeXREVHBnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcyMDUwNTVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzIwNTA1NVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMjA6NTA6NTUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDIwOjUwOjU1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+aWdHUllFWHhjSFFtMGZlbUlVNDBlZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPmlnR1JZRVh4Y0hRbTBmZW1JVTQwZWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoaWdHUllFWHhjSFFtMGZlbUlVNDBlZz09KShpZ0dSWUVYeGNIUW0wZmVtSVU0MGVnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -3271,6 +3271,55 @@
      "raster": true,
      "read": false,
      "write": true
+    },
+    {
+     "extensions": [
+      "tex",
+      "tikz"
+     ],
+     "id": "tikz",
+     "label": "TikZ",
+     "mime": "application/x-tex",
+     "options": {
+      "artboard": {
+       "default": 0,
+       "description": "0-based artboard to export (`artboards: [i]` or `range: \"n\"` naming one artboard work too)",
+       "type": "integer"
+      },
+      "artboards": {
+       "default": null,
+       "description": "0-based artboards (PDF: one page each, default all; SVG, and raster formats with useArtboards: one file each)",
+       "type": "array"
+      },
+      "decimals": {
+       "default": null,
+       "description": "decimals of coordinates, 0–6 (default 2 for cm, 1 for pt)",
+       "type": "integer"
+      },
+      "range": {
+       "default": null,
+       "description": "1-based artboards such as \"1-3, 5\", or \"all\" (wins over artboards and artboard)",
+       "type": "string"
+      },
+      "selectedOnly": {
+       "default": false,
+       "description": "only the selected objects, the origin at their bounds' bottom-left corner",
+       "type": "boolean"
+      },
+      "standalone": {
+       "default": true,
+       "description": "a complete standalone LaTeX document (false: the tikzpicture alone, its preamble in a comment)",
+       "type": "boolean"
+      },
+      "units": {
+       "default": "cm",
+       "description": "cm, or pt (PostScript points, the document's unit)",
+       "type": "string"
+      }
+     },
+     "raster": false,
+     "read": false,
+     "write": true
     }
    ],
    "openExtensions": [
@@ -3352,7 +3401,8 @@
     "emf",
     "wmf",
     "tga",
-    "psd"
+    "psd",
+    "tikz"
    ]
   }
  },
@@ -6548,7 +6598,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{key: the scene's blob (a 3D Gaussian Splatting .ply or .splat, placed with splats.import style \"live\"), rotateX: ° the camera's elevation above the scene's horizon (−89.9…89.9), rotateY: ° its azimuth about the scene's up, distance: from the target to the eye (scene units), target: [x, y, z] what the camera looks at, fov: ° vertical field of view (50), up: [x, y, z] the scene's up ([0, −1, 0], the 3DGS/COLMAP convention), orthographic: bool, crop: {min: [x,y,z], max: [x,y,z]} or null (keep only the splats centred inside: scene coordinates), minOpacity: % (0: drop splats fainter than this), dropLargest: % (0: off; drop this share of the splats, the biggest: the soft blobs a capture leaves in the sky and round its edges), captureView: {rotateX, rotateY, distance, target, fov} (the view it was placed with, for the 3D panel's Reset to Captured View), captureCrop: {min, max} (the box it was cropped to when placed: the panel scales the crop about it)} a live 3D Gaussian splat scene drawn in the object's frame through an orbit camera, re-rendered at the output's resolution as the camera or the clean-up change (the canvas's orbit puck and the 3D panel turn it; animate it by setting these from a script); exports bake it to an image",
+     "params": "{key: the scene's blob (a 3D Gaussian Splatting .ply or .splat, placed with splats.import style \"live\"), rotateX: ° the camera's elevation above the scene's horizon (−89.9…89.9), rotateY: ° its azimuth about the scene's up, distance: from the target to the eye (scene units), target: [x, y, z] what the camera looks at, fov: ° vertical field of view (50), up: [x, y, z] the scene's up ([0, −1, 0], the 3DGS/COLMAP convention), orthographic: bool, crop: {min: [x,y,z], max: [x,y,z]} or null (keep only the splats centred inside: scene coordinates), minOpacity: % (0: drop splats fainter than this), dropLargest: % (0: off; drop this share of the splats, the biggest: the soft blobs a capture leaves in the sky and round its edges), captureView: {rotateX, rotateY, distance, target, fov, keep?: [\"distance\"|\"target\"] (given to the import, so kept by a reset)} (the view it was placed with, for the 3D panel's Reset to Captured View), captureCrop: {min, max} (the box it was cropped to when placed: the panel scales the crop about it)} a live 3D Gaussian splat scene drawn in the object's frame through an orbit camera, re-rendered at the output's resolution as the camera or the clean-up change (the canvas's orbit puck and the 3D panel turn it; animate it by setting these from a script); exports bake it to an image",
      "raster": false
     },
     {
@@ -15147,14 +15197,14 @@
   "result": {
    "camera": {
     "azimuth": 20.0,
-    "distance": 1.8398,
+    "distance": 1.8791,
     "elevation": 35.0,
     "fov": 50.0,
     "orthographic": false,
     "target": [
-     0.0022,
-     0.1094,
-     -0.1244
+     0.0152,
+     0.1136,
+     -0.1283
     ],
     "up": [
      0.0,
@@ -15167,7 +15217,7 @@
     404
    ],
    "image": true,
-   "ms": 3,
+   "ms": "…",
    "name": "Gaussian Splats spiral.ply",
    "splats": 400,
    "vector": 400,

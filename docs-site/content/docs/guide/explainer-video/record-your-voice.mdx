@@ -133,13 +133,15 @@ Every step is a command, so an agent can record, compare and clean up takes:
 | `narration.record.stop` | `{keep?}` | Stops; `keep: false` throws the take away. Returns `{kept, seconds}` |
 | `narration.record.status` | `{}` | `{recording: {line, phase, seconds, level}, saving, device, countIn, error}` |
 | `narration.inputs` | `{use?, refresh?}` | Lists the microphones; `use` picks one by name (`""`: the default) |
-| `narration.take.add` | `{id, file, name?, activate?, clean?}` | Adds a sound file as a take (relative to the document's folder, or absolute) |
+| `narration.take.add` | `{id, file, name?, activate?, clean?}` | Adds a sound file as a take (relative to the document's folder, or absolute), with the default clean-up unless `clean` changes it |
 | `narration.take.activate` | `{id, take}` | Chooses the take heard; `take: null` goes back to the voice |
 | `narration.take.rename` | `{id, take, name}` | Renames a take |
 | `narration.take.remove` | `{id, take}` | Removes a take from the line; its file stays |
 | `narration.clean` | `{id, take?, highpass?, highpassHz?, plosives?, declick?, denoise?, strength?, trim?, margin?}` | The clean-up of a take (default: the one heard); `highpassHz` 40 to 200, `margin` 0 to 1 s |
 
-`narration.list` lists each line's takes with their ids, names, files and clean-up settings.
+`narration.list` lists each line's takes with their ids, names, files and clean-up settings. A file given with the
+line, `narration.add {text, file}` or `narration.edit {id, file}`, becomes a take in the same way: the next "Take N",
+the default clean-up (high-pass and trim on; `clean` changes it) and heard at once.
 
 ```python
 s = sx.session()

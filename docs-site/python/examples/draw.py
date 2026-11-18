@@ -361,3 +361,38 @@ with sx.doc("use-palette-svg", 300, 150):
     sx.circle(70, 60, 35, fill=pal.blue, stroke=None)
     sx.rect(140, 25, 70, 70, fill=pal.orange, stroke="#1F1F1F")
     sx.text("the SVG's colours: " + ", ".join(found), 150, 130, 8, anchor="center", color="#6C6A8E")
+
+# %% raster_scale
+from splinx import draw as sx
+
+with sx.doc("raster-scale", 320, 100):
+    sx.text(f"sx.raster_scale() = {sx.raster_scale()}", 20, 45, 12)
+    sx.text("1 for full previews; the quick preview's scale while it records", 20, 70, 9, color="#6C6A8E")
+
+# %% connect
+from splinx import draw as sx
+
+with sx.doc("connect", 320, 140):
+    a = sx.rect(20, 45, 80, 50, fill="#DDEFFA", stroke="#3B5BDB")
+    b = sx.rect(220, 20, 80, 50, fill="#FCE8D4", stroke="#E8862A")
+    c = sx.rect(220, 80, 80, 50, fill="#FCE8D4", stroke="#E8862A")
+    sx.connect(a, b, route="elbow", label="yes")        # stays joined when either box moves
+    sx.connect(a, c, route="curved", label="no")
+
+# %% layout
+from splinx import draw as sx
+
+with sx.doc("layout", 320, 260):
+    boxes = [sx.rect(20 + 30 * k, 20, 60, 34, fill="#DDEFFA", stroke="#3B5BDB") for k in range(4)]
+    for a, b in [(0, 1), (0, 2), (1, 3), (2, 3)]:
+        sx.connect(boxes[a], boxes[b])
+    sx.layout(boxes, kind="layered", direction="down", gap=40, layer_gap=50)   # laid out by their connectors
+
+# %% quick_settings
+from splinx import draw as sx
+
+with sx.doc("quick-settings", 320, 100):
+    sx.quick(3, scale=0.5)
+    sx.text(f"sx.quick_settings() = {sx.quick_settings()}", 20, 45, 11)
+    sx.quick(False)
+    sx.text(f"after sx.quick(False): {sx.quick_settings()}", 20, 70, 11)

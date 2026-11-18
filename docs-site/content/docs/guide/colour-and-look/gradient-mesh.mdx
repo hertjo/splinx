@@ -89,11 +89,17 @@ no colour of its own: it shows a blend of its four corners, so colouring a patch
   Artwork…, Adjust Color Balance…, Invert Colors, Convert to Grayscale) change all of a mesh's points
   together and keep the shading. Blend Front to Back, Horizontally and Vertically treat a mesh by the average of its
   points and shift them all by the same amount.
-- **One existing point**: `object.mesh.setPointColor` sets a point's colour, and optionally its opacity, by its index.
+- **One existing point**: <Click><Ui kind="tool" icon="dt-mesh">Mesh Tool</Ui><Ui kind="canvas">click the point</Ui></Click>,
+  then pick a colour for the fill (a swatch, the Color panel, or the Fill chip in the Inspector): the point takes it,
+  as one undo step. From scripts, `object.mesh.setPointColor` sets a point's colour, and optionally its opacity, by its index.
   Points are numbered row by row from the top left, so in a mesh with $c$ columns the point in row $i$ and column
   $j$ (both counted from 0) has index $i\,(c+1) + j$. Run it from the Script panel, Python or the agent.
 
 A point's **opacity** blends like its colour, so a mesh can fade to transparent on one side.
+
+With a mesh selected, the Inspector's Fill chip shows the mesh's own colours, blended as on the canvas, and the
+row reads "Gradient mesh" with its rows and columns: a mesh has no single fill. Its Stroke shows none. A symbol
+instance shows the colours its symbol is drawn in, in the same way ("From symbol" and the symbol's name).
 
 ## Moving points and handles
 

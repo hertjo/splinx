@@ -489,9 +489,9 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     ui.close();
                 }
             }
-            // a path among the selection: the others travel along it
-            let path = selected.iter().rev().copied().find(|id| doc.node(*id).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Path { .. })));
-            if let Some(path) = path.filter(|_| selected.len() > 1) {
+            // a path among the selection: the others travel along it (which one: the engine's rule)
+            let key = app.session.active().and_then(|st| st.selection.key);
+            if let Some(path) = splinx_engine::cmd::animation::follow_route(doc, selected, key) {
                 ui.separator();
                 for (lab, orient) in [("Follow the selected path", false), ("Follow it, turning with it", true)] {
                     if ui
@@ -751,10 +751,14 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
         let mut times: Vec<f64> = tx.into_iter().chain(ty).flat_map(|tr| tr.keys.iter().map(|k| k.t)).collect();
         times.sort_by(f64::total_cmp);
         times.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
+        // where it is at the playhead: a key dot there is left to the object, so a drag from its centre moves the object
+        // (recorded as a key with Record on) instead of picking up the key under it
+        let now = xf.to_screen(at(anim.time(app.timeline.t)));
         for kt in times {
             let dragged = app.timeline.path_drag.filter(|(n2, t2, _)| *n2 == id && (*t2 - kt).abs() < 1e-4).map(|d| d.2);
             let p = xf.to_screen(dragged.unwrap_or_else(|| at(kt)));
-            let resp = ui.interact(Rect::from_center_size(p, vec2(14.0, 14.0)), ui.id().with(("motion-key", id.0, (kt * 1e4) as i64)), Sense::drag());
+            let sense = if dragged.is_none() && key_dot_yields(p, now) { Sense::hover() } else { Sense::drag() };
+            let resp = ui.interact(Rect::from_center_size(p, vec2(14.0, 14.0)), ui.id().with(("motion-key", id.0, (kt * 1e4) as i64)), sense);
             painter.circle(p, if resp.hovered() || resp.dragged() { 6.0 } else { 4.5 }, t.panel, Stroke::new(2.0, t.accent));
             if resp.hovered() {
                 painter.text(p + vec2(9.0, -9.0), Align2::LEFT_BOTTOM, format!("{kt:.2} s"), FontId::proportional(10.5), t.text_strong);
@@ -771,12 +775,18 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
             }
         }
         // where it is now
-        painter.circle_filled(xf.to_screen(at(anim.time(app.timeline.t))), 3.5, t.accent);
+        painter.circle_filled(now, 3.5, t.accent);
     }
     if let Some((id, kt, off)) = commit {
         let step = |prop: &str, v: f64| json!({"command": "anim.setKey", "params": {"ids": [id.0], "prop": prop, "t": kt, "value": v}});
         crate::menus::invoke(app, "command.batch", json!({"commands": [step("x", off.x), step("y", off.y)]}));
     }
+}
+
+/// Whether a motion path's key dot at `dot` (screen) gives way to the object whose centre is at `now`: under the
+/// object's own centre a press is meant for the object.
+fn key_dot_yields(dot: Pos2, now: Pos2) -> bool {
+    dot.distance(now) < 8.0
 }
 
 /// The ease presets: (name, label, the curve's handles).
@@ -940,6 +950,78 @@ mod tests {
         app.run("edit.undo", json!({})).unwrap();
         let c = center(&app);
         assert!((c.y - 60.0).abs() < 1e-6, "{c:?}");
+    }
+
+    /// One headless frame of the canvas on an 800 × 600 window.
+    fn canvas_frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
+        out.textures_delta.clear();
+    }
+
+    /// A key dot under the object's own centre gives way to the object: dragging from the centre moves the object
+    /// at the playhead instead of moving the key under it.
+    #[test]
+    fn dragging_from_the_objects_centre_moves_the_object_not_the_key_under_it() {
+        use egui::{Event, PointerButton};
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 60, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        // still from 0 s to 2 s (two keys where it rests), then off to the right by 4 s
+        for (t, v) in [(0.0, 0.0), (2.0, 0.0), (4.0, 120.0)] {
+            app.run("anim.setKey", json!({"prop": "x", "t": t, "value": v, "ease": "linear"})).unwrap();
+        }
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        app.run("timeline.record", json!({"on": true})).unwrap();
+        app.select_tool("selection");
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        canvas_frame(&mut app, &ctx, vec![]);
+        let xf = crate::canvas::Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
+        let from = xf.to_screen(splinx_geom::Point::new(130.0, 130.0));
+        let to = from + egui::vec2(60.0, 0.0);
+        let press = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        canvas_frame(&mut app, &ctx, vec![Event::PointerMoved(from)]);
+        canvas_frame(&mut app, &ctx, vec![press(from, true)]);
+        for k in 1..=6 {
+            canvas_frame(&mut app, &ctx, vec![Event::PointerMoved(from + egui::vec2(10.0 * k as f32, 0.0))]);
+        }
+        canvas_frame(&mut app, &ctx, vec![press(to, false)]);
+        canvas_frame(&mut app, &ctx, vec![]);
+        // the selection tool moved the object (Record turns that into a key in the app's frame), and the keys under
+        // its centre are where they were: before, the drag picked up the key dot there and moved the key instead
+        let last = app.session.active().unwrap().history.undo.last().map(|h| h.label.clone());
+        assert_eq!(last.as_deref(), Some("Move"), "the object was moved");
+        let x = |app: &mut SplinxApp, t: f64| app.run("anim.valueAt", json!({"id": id, "prop": "x", "t": t})).unwrap().as_f64().unwrap();
+        assert!(x(&mut app, 0.0).abs() < 1e-6 && x(&mut app, 2.0).abs() < 1e-6, "the keys under the centre stay where they were");
+        assert!(super::key_dot_yields(from, from + egui::vec2(3.0, 0.0)) && !super::key_dot_yields(from, to));
+    }
+
+    /// Follow Path's route is chosen by a rule, not by stacking order: the key object, else a path that doesn't move
+    /// yet, else a drawn path before a live shape, else the most recently selected.
+    #[test]
+    fn follow_path_takes_the_route_by_the_rule() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let curve = app.run("path.create", json!({"d": "M20 200 C120 40 240 40 380 200"})).unwrap()["id"].as_u64().unwrap();
+        // a polygon drawn after (in front of) the curve: frontmost, but a live shape
+        let poly = app.run("shape.polygon", json!({"cx": 60, "cy": 60, "radius": 20, "sides": 6})).unwrap()["id"].as_u64().unwrap();
+        let route = |app: &mut SplinxApp, ids: &[u64]| {
+            app.run("select.set", json!({"ids": ids})).unwrap();
+            let st = app.session.active().unwrap();
+            splinx_engine::cmd::animation::follow_route(&st.doc, &st.selection.objects, st.selection.key).map(|n| n.0)
+        };
+        assert_eq!(route(&mut app, &[curve, poly]), Some(curve), "the drawn path, not the frontmost polygon");
+        assert_eq!(route(&mut app, &[poly, curve]), Some(curve));
+        assert_eq!(route(&mut app, &[curve]), None, "nothing else to move");
+        // a moving object isn't the route, whatever its kind
+        app.run("anim.setKey", json!({"ids": [curve], "prop": "x", "t": 1, "value": 5})).unwrap();
+        assert_eq!(route(&mut app, &[curve, poly]), Some(poly));
+        // the engine command takes the same route when none is named
+        app.run("select.set", json!({"ids": [poly, curve]})).unwrap();
+        app.run("anim.followPath", json!({"from": 0, "to": 2})).unwrap();
+        let l = app.run("anim.list", json!({"ids": [curve]})).unwrap();
+        assert!(l["tracks"].as_array().unwrap().iter().any(|t| t["keys"].as_array().unwrap().len() > 2), "the curve travels along the polygon");
     }
 
     #[test]

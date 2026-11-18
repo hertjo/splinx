@@ -1146,8 +1146,9 @@ fn spans_lane(app: &mut SplinxApp, ui: &mut Ui, r: Rect, asm: &Assembly, t: &Tok
         p.rect_stroke(sr, CornerRadius::same(4), stroke, StrokeKind::Inside);
         if sr.width() > 34.0 {
             let color = if current == Some(i) || pinned { t.text_strong } else { t.text };
-            let galley = p.layout_no_wrap(s.label.clone(), FontId::proportional(11.0), color);
-            p.with_clip_rect(sr.shrink2(vec2(5.0, 0.0)).intersect(r)).galley(
+            // Cut with "…" when the span is narrower than the label (the tooltip has it whole).
+            let galley = crate::widgets::elided(&p, &s.label, FontId::proportional(11.0), color, sr.width() - 12.0);
+            p.with_clip_rect(sr.intersect(r)).galley(
                 pos2(sr.left() + 6.0, sr.center().y - galley.size().y / 2.0),
                 galley,
                 color,

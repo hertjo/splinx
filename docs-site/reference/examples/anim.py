@@ -15,7 +15,7 @@ EXAMPLES = {
     "anim.setKey": {"title": "Key a fade-in", "picture": False, "calls": [
         ("ball", "shape.ellipse", {"x": 140, "y": 80, "width": 40, "height": 40}),
         ("anim.setKey", {"ids": ["$ball"], "prop": "opacity", "t": 0, "value": 0}),
-        ("anim.setKey", {"ids": ["$ball"], "prop": "opacity", "t": 1, "value": 1, "ease": "out"})]},
+        ("anim.setKey", {"ids": ["$ball"], "prop": "opacity", "t": 1, "value": 100, "ease": "out"})]},
     "anim.removeKey": {"title": "Remove the last key", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.removeKey", {"ids": ["$ball"], "prop": "x", "t": 2})]},
     "anim.moveKey": {"title": "Make the move take three seconds", "fixture": "anim-ball", "picture": False, "calls": [

@@ -69,6 +69,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("audio", Class::Standalone),
     // citations: BibTeX/CSL-JSON reading and CSL formatting (no workspace dependencies)
     ("cite", Class::Standalone),
+    // spell checking: Hunspell dictionaries, word splitting, suggestions (no workspace dependencies)
+    ("spell", Class::Standalone),
     // the GPU path tracer and splat compositor (wgpu): desktop only, used by the apps alone
     ("gpu", Class::Exempt),
 ];
