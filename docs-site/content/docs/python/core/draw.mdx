@@ -423,6 +423,25 @@ sx.circle(100, 100, 60, fill=sx.gradient(["#ff0000", "#00ff00", "#0000ff", "#ff0
                                          method="hue-counterclockwise"))
 ```
 
+<Example title="gradient">
+
+```python
+from splinx import draw as sx
+
+WHEEL = ["#ff0000", "#00ff00", "#0000ff", "#ff0000"]
+with sx.doc("gradient", 480, 160):
+    # a colour wheel: conic, mixed around the hue wheel
+    sx.circle(80, 80, 60, fill=sx.gradient(WHEEL, kind="conic", center=(80, 80), radius=60, method="hue-counterclockwise"))
+    # stripes: a linear gradient that reflects four times along its vector
+    sx.rect(160, 20, 140, 120, fill=sx.gradient(["#1f2a5c", "#F08C00"], angle=30, spread="reflect", repeats=4))
+    # a diamond, mixed perceptually (OKLab)
+    sx.rect(330, 20, 120, 120, fill=sx.gradient(["#F3F0FF", "#3B5BDB"], kind="diamond", method="perceptual"))
+```
+
+<Shot name="py/draw-gradient" small alt="The figure the example draws with gradient" />
+
+</Example>
+
 ### image [#image]
 
 Place an RGB(A) uint8 array as a raster stretched to fill the box (x, y, w, h). By default it is

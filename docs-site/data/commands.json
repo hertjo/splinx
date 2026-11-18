@@ -1772,14 +1772,14 @@
    "Gradient"
   ],
   "shortcut": null,
-  "params": "{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|freeform (freeform places points on each object, coloured along the stops), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)} edit the gradient in place (keeps its placement); solid/none paints become the default gradient"
+  "params": "{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|conic|diamond|freeform (conic: the stops sweep once around the centre, clockwise from the vector; diamond: they run from the centre out to a square whose half-diagonal is the vector; freeform places points on each object, coloured along the stops), method?: classic|perceptual|hue-clockwise|hue-counterclockwise (how colours between stops mix: display RGB, OKLab, or around the hue wheel with the hue falling or rising), spread?: pad|repeat|reflect (past the ends: the end colours carry on, the stops start again, or run back), repeats?: 1..100 (how many times the stops run along the vector, or around a conic, with repeat and reflect), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)} edit the gradient in place (keeps its placement); solid/none paints become the default gradient"
  },
  {
   "id": "paint.setGradientGeom",
   "label": "Gradient Vector",
   "menu": [],
   "shortcut": null,
-  "params": "{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial: the extent ellipse's height / width; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)} set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)"
+  "params": "{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial, conic, diamond: the extent's height / width across the vector; a negative value mirrors a conic's sweep; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)} set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)"
  },
  {
   "id": "gradient.selectStop",
@@ -3751,6 +3751,44 @@
   ],
   "shortcut": null,
   "params": "{id?, series?, design: name | null (plain squares)} draw a line or scatter graph's markers with a design (scaled to 8 pt across, centred on the points) → {id, series}"
+ },
+ {
+  "id": "svgFilter.list",
+  "label": "SVG Filters",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {filters: [{name, xml, default: bool (a default filter, or the document's filter in its place), inDocument: bool}…]} every filter Effect › SVG Filters lists: the defaults first (Splinx's own set: blurs, shadows, glow, neon, outline, bevel, emboss, rough edges, ripple, grain, grayscale, sepia, posterize, invert, hue shift), then the document's other filters in the order they were added"
+ },
+ {
+  "id": "svgFilter.define",
+  "label": "New SVG Filter",
+  "menu": [],
+  "shortcut": null,
+  "params": "{xml: one SVG <filter> element (at most 64 KB and 64 primitives; its id is its name), name?: the name (default: the element's id), replace?: the name of the filter it replaces} add a filter to the document, or replace one, as one undo step; with replace, every svg.filter effect naming it draws the new code (a default's name adds the document's own version, which then stands in its place); a name the document already has is refused unless it is replace → {name, filters}"
+ },
+ {
+  "id": "svgFilter.delete",
+  "label": "Delete SVG Filter",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name} remove the document's filter `name`, as one undo step; effects that use it keep drawing with their own copy of the code, and a default of that name is listed again → {filters}"
+ },
+ {
+  "id": "svgFilter.import",
+  "label": "Import SVG Filter…",
+  "menu": [
+   "Effect",
+   "SVG Filters"
+  ],
+  "shortcut": null,
+  "params": "{path?|svg?: SVG text} add the <filter> elements of an SVG file (at most 16 MB) to the document's filters, as one undo step; a name the document already has gets a number; filters Splinx can't read are left out → {added: [names…], skipped: count, filters}"
+ },
+ {
+  "id": "svgFilter.apply",
+  "label": "Apply SVG Filter",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name?: a filter of svgFilter.list (default \"Soft Blur\"), xml?: a <filter> element to apply instead (not added to the document), scale?: pt per filter user unit (1), origin?: [x, y] pt, ids?, item?, index?: replace the svg.filter effect at that index instead of adding one} apply an SVG filter to the selection or ids as a live svg.filter effect (the effect carries the filter's code), like effect.apply → {ids, index, item}"
  },
  {
   "id": "document.rasterEffectsSettings",

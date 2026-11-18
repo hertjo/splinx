@@ -8285,9 +8285,256 @@
         "SVG Filters"
       ],
       "label": "Apply SVG Filter…",
-      "command": null,
+      "command": "effect.dialog",
+      "params": {
+        "effect": "svg.filter"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Import SVG Filter…",
+      "command": "svgFilter.import",
       "params": null,
-      "enabled": false,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Soft Blur",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Soft Blur"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Strong Blur",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Strong Blur"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Drop Shadow",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Drop Shadow"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Hard Shadow",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Hard Shadow"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Inner Shadow",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Inner Shadow"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Glow",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Glow"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Neon",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Neon"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Outline",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Outline"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Bevel",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Bevel"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Emboss",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Emboss"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Rough Edges",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Rough Edges"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Ripple",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Ripple"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Grain",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Grain"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Grayscale",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Grayscale"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Sepia",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Sepia"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Posterize",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Posterize"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Invert",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Invert"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "SVG Filters"
+      ],
+      "label": "Hue Shift",
+      "command": "svgFilter.apply",
+      "params": {
+        "name": "Hue Shift"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {

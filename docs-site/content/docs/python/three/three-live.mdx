@@ -116,6 +116,28 @@ with sx.doc("three-live-decal", 220, 200):
 
 </Example>
 
+### expand_wireframes [#expand_wireframes]
+
+Turn 3D solids into the edges of their faces as plain stroked paths: a vector line drawing of the solid.
+
+```python
+sx.expand_wireframes(*items, edges: str | None = None, hidden: str | None = None, color=None, width: float | None = None, crease: float | None = None) -> Pending
+```
+
+Each of `items` (a `Solid`, a scene from `solids` or an object id; none: the selection) is replaced
+by a group of its edges, seen as the page shows it, one path per line of edges that meet end to end.
+`edges`: "all" (every edge of every face) or "outline" (the outline where the surface turns away, creases
+sharper than `crease` degrees (30) and open borders: a cylinder becomes its rims and two side lines).
+`hidden`: "show" (hidden edges drawn like the others), "hide" (left out) or "dash" (dashed, in a group of
+their own named "Hidden edges"). `color` and `width` (points) style the lines; options not given are the
+solid's own (`wire_edges`, `wire_hidden`…). The hidden parts are found exactly, in vector, so the figure
+stays sharp at any size. Returns the pending result `{ids, paths}`.
+
+```python
+cube = sx.extrude(sx.rect(60, 60, 80, 80), depth=80, turn=(-28, 38, 0))
+sx.expand_wireframes(cube, hidden="dash", width=1)
+```
+
 ### export_3d [#export_3d]
 
 Write 3D solids and scenes to one glTF or OBJ file for use in other 3D applications.
