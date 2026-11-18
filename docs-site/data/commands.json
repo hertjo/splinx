@@ -453,6 +453,13 @@
   "params": "{symbol?: a document symbol's name, art?: [ids] of flat art (default: the selected objects without a 3D effect), ids?: [..] the 3D objects (default: the selected ones), island?: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front; sides: an extrusion's walls, a revolve's swept side, wrapped round it), x?, y?: pt (0: moved in the island's own coordinates), scale?: (1), rotate?: ° (0), align?: \"art\"|\"center\" (a symbol: center, on the island's middle; selected art on the front or back: art, where it was drawn over the solid), shade?: bool (true: lit like the surface), keep?: bool (false: the selected art is removed once it is on the solid)} print art onto the faces of 3D solids through their UV layout (the effect's `maps`), live as they turn; filled shapes keep their colour and opacity, strokes and images are left out. One undo step → {ids, maps (on the first), shapes}"
  },
  {
+  "id": "threeD.setKind",
+  "label": "Make 3D",
+  "menu": [],
+  "shortcut": null,
+  "params": "{kind: \"plane\"|\"extrude\"|\"revolve\"|\"inflate\" (or the effect id: threeD.rotate, threeD.extrude…), params?: {..} options to set as well (the 3D effect's options, see effect.list), ids?: [..] (default: the selection)} make the objects 3D of that kind in one undo step: an object without a 3D effect gets one; a plane or solid changes kind in place (same place in its effects), keeping its rotation, perspective, lighting, material and render and dropping only the old kind's own options (depth, bevel, angle…); scenes, models and splats keep their kind → {ids, effect, created: [ids that had no 3D effect]}"
+ },
+ {
   "id": "threeD.materialPresets",
   "label": "3D Material Presets",
   "menu": [],

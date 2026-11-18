@@ -646,6 +646,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left",
     ),
     ("threeD.cancelVideo", "Stop Video Render", "", "{} stop the video rendering after the frame it is on"),
+    (
+        "threeD.materials",
+        "Materials…",
+        "",
+        "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material",
+    ),
     ("ui.renderVideoDialog", "Render 3D Video…", "", "{} the Render 3D Video dialog: length, frame rate, motion, resolution, quality, GPU"),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
@@ -1905,13 +1911,34 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         },
         "tool.setOption" => app.session.set_tool_option_cmd(p),
         // a 3D effect from the menu: applied, and edited where its controls are (the 3D and Materials panel, with
-        // its trackball, light ball, materials and render), not as a list of numbers
+        // its trackball, light ball, materials and render), not as a list of numbers. Extrude & Bevel, Revolve,
+        // Inflate and Rotate switch a solid that is 3D already to that kind (threeD.setKind) instead of stacking a
+        // second 3D effect on it.
         "effect.dialog"
             if p.get("item").is_none()
                 && p.get("effect").and_then(Value::as_str).is_some_and(|e| splinx_effects::is_three_d(e) && e != splinx_effects::THREE_D_SPLATS) =>
         {
-            let fx = p.get("effect").cloned().unwrap_or(Value::Null);
-            app.run("effect.apply", json!({"effect": fx})).and_then(|_| app.run("window.panel", json!({"panel": crate::panels::three_d::ID})))
+            let fx = p.get("effect").and_then(Value::as_str).unwrap_or_default();
+            let kind = [splinx_effects::THREE_D_ROTATE, splinx_effects::THREE_D_EXTRUDE, splinx_effects::THREE_D_REVOLVE, splinx_effects::THREE_D_INFLATE]
+                .contains(&fx);
+            match kind {
+                true => app.run("threeD.setKind", json!({"kind": fx})),
+                false => app.run("effect.apply", json!({"effect": fx})),
+            }
+            .and_then(|_| app.run("window.panel", json!({"panel": crate::panels::three_d::ID})))
+        }
+        "threeD.materials" => {
+            let three_d = |app: &SplinxApp| {
+                crate::panels::first_selected(app).is_some_and(|n| n.appearance.effects.iter().any(|e| splinx_effects::is_three_d(&e.id)))
+            };
+            let made = match three_d(app) {
+                true => Ok(Value::Null),
+                false => app.run("threeD.setKind", json!({"kind": "plane", "params": {"render": "raytraced", "quality": "draft"}})),
+            };
+            made.and_then(|_| {
+                app.ui.three_d_materials = true;
+                app.run("window.panel", json!({"panel": crate::panels::three_d::ID}))
+            })
         }
         "effect.dialog" => crate::dialogs::open_effect_dialog(app, p),
         "ui.recolorDialog" => crate::dialogs::recolor::open(app, p),
@@ -2647,6 +2674,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
+        "threeD.materials" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
         id if id.starts_with(crate::panels::swatches::USER_SLOT) => crate::panels::swatches::user_library(app, id).is_some(),
         "ui.flattenTransparencyDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
@@ -4125,11 +4153,14 @@ fn effect_menu() -> Vec<Item> {
             continue;
         }
         if items.is_empty() {
-            let placeholder = match sub_name {
-                "3D and Materials" => vec![todo("Extrude & Bevel…"), todo("Revolve…"), todo("Inflate…"), todo("Rotate…"), todo("Materials…")],
-                _ => continue,
-            };
-            out.push(sub(sub_name, placeholder));
+            continue;
+        }
+        if sub_name == "3D and Materials" {
+            // the kinds (and models, splats, scenes), then the panel opened at the material
+            let mut list = items;
+            list.push(Sep);
+            list.push(c("Materials…", "threeD.materials"));
+            out.push(sub(sub_name, list));
         } else {
             out.push(sub(sub_name, items));
         }

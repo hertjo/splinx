@@ -212,3 +212,38 @@ Returns:
 ```
 
 </Example>
+
+### Make 3D [#threeD-setKind]
+
+`threeD.setKind`
+
+```text
+{kind: "plane"|"extrude"|"revolve"|"inflate" (or the effect id: threeD.rotate, threeD.extrude…), params?: {..} options to set as well (the 3D effect's options, see effect.list), ids?: [..] (default: the selection)}
+```
+
+make the objects 3D of that kind in one undo step: an object without a 3D effect gets one; a plane or solid changes kind in place (same place in its effects), keeping its rotation, perspective, lighting, material and render and dropping only the old kind's own options (depth, bevel, angle…); scenes, models and splats keep their kind → \{ids, effect, created: [ids that had no 3D effect]\}
+
+<Example title="Turn the block into a puffed cushion, keeping its view">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+s.ex("threeD.setKind", kind="inflate", params=dict(depth=24), ids=[block])
+```
+
+<Shot name="ref/threeD-setKind" small alt="The result of threeD.setKind" />
+
+Returns:
+
+```json
+{"ids": [2], "effect": "threeD.inflate", "created": "…"}
+```
+
+</Example>

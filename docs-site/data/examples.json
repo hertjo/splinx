@@ -18484,6 +18484,17 @@
    ]
   }
  },
+ "threeD.setKind": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "created": "…",
+   "effect": "threeD.inflate",
+   "ids": [
+    2
+   ]
+  }
+ },
  "tikz.examples": {
   "ok": true,
   "picture": false,

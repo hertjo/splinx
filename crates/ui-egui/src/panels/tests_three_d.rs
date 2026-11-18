@@ -307,3 +307,37 @@ fn map_art_maps_a_symbol_and_takes_it_off() {
     let (_, p) = params(&app);
     assert_eq!(p["maps"].as_array().map(Vec::len), Some(0), "{p}");
 }
+
+#[test]
+fn the_3d_menu_items_switch_the_kind_and_materials_opens_the_material_rows() {
+    let mut app = app();
+    // every item of Effect › 3D and Materials runs a command (no placeholders), Materials… last
+    let menu: Vec<_> = crate::menus::menu_entries(&app)
+        .into_iter()
+        .filter(|e| e.path.last().is_some_and(|p| p == "3D and Materials") && e.path[0] == "Effect")
+        .collect();
+    let labels: Vec<&str> = menu.iter().map(|e| e.label.as_str()).collect();
+    assert!(menu.iter().all(|e| e.command.is_some()), "{labels:?}");
+    for want in ["Extrude & Bevel…", "Revolve…", "Inflate…", "Rotate…", "Materials…"] {
+        assert!(labels.contains(&want), "{want} missing: {labels:?}");
+    }
+    assert_eq!(labels.last(), Some(&"Materials…"));
+    // Revolve… on an extruded object: the same one 3D effect, now a revolve, turned as it was
+    run(&mut app, "effect.setParams", json!({"index": 0, "params": {"rotateX": -50}}));
+    app.run("effect.dialog", json!({"effect": "threeD.revolve"})).unwrap();
+    let n = first_selected(&app).unwrap();
+    assert_eq!(n.appearance.effects.len(), 1, "no second 3D effect stacked");
+    let (id, p) = params(&app);
+    assert_eq!((id.as_str(), p["rotateX"].as_f64()), ("threeD.revolve", Some(-50.0)));
+    // Materials… on flat art: a ray-traced plane, the panel open, scrolled to the material once
+    run(&mut app, "shape.ellipse", json!({"x": 20, "y": 20, "width": 60, "height": 60}));
+    app.run("threeD.materials", json!({})).unwrap();
+    let (id, p) = params(&app);
+    assert_eq!((id.as_str(), p["render"].as_str()), ("threeD.rotate", Some("raytraced")));
+    assert!(app.ui.three_d_materials);
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let texts = frame(&ctx, &mut app, vec![]);
+    at(&texts, "Preset");
+    assert!(!app.ui.three_d_materials, "the scroll request is used once");
+}

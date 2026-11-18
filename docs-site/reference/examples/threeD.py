@@ -37,4 +37,6 @@ EXAMPLES = {
         ("threeD.mapArt", {"symbol": "Dot", "island": "front", "scale": 1.5, "ids": ["$block"]})]},
     "threeD.applyMaterial": {"title": "A block in polished gold", "fixture": "threeD-block", "calls": [
         ("threeD.applyMaterial", {"preset": "gold", "ids": ["$block"]})]},
+    "threeD.setKind": {"title": "Turn the block into a puffed cushion, keeping its view", "fixture": "threeD-block", "calls": [
+        ("threeD.setKind", {"kind": "inflate", "params": {"depth": 24}, "ids": ["$block"]})]},
 }
