@@ -1,7 +1,9 @@
 """The guide's examples: every script in `guide-examples/` run headlessly, its figure written to
 `public/media/guide/<name>.webp` (or `.mp4`), with the layout check, as the Python reference does.
 
-    python scripts/guide_examples.py [--try name,…] [--check]
+    python scripts/guide_examples.py [--try name,…] [--check] [--jobs n]
+
+Each script may run for 1800 s; set SX_GUIDE_TIMEOUT (seconds) to give the longest videos more on a busy machine.
 
 A page shows one with `<PyExample file="<name>" title="…" />`: the script as written and what it drew.
 """
@@ -40,7 +42,9 @@ def main():
     bad = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         assets = tuple(p for p in (SRC / "assets").glob("*") if p.name != "README.md")
-        futs = {ex.submit(pr.run_cell, f.read_text(), 1800, assets): f for f in files}  # a narrated video takes minutes
+        # a narrated video takes minutes; on a busy machine the longest takes more (SX_GUIDE_TIMEOUT, in seconds)
+        limit = int(os.environ.get("SX_GUIDE_TIMEOUT", 1800))
+        futs = {ex.submit(pr.run_cell, f.read_text(), limit, assets): f for f in files}
         for fut in cf.as_completed(futs):
             f = futs[fut]
             r = fut.result()
