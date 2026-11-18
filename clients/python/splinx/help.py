@@ -11,10 +11,9 @@ import inspect
 SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down); sx.help(obj | "Name"): one signature, any pack
 
 DOCUMENTS
-  sx.OUT = "figs"                         output folder
   sx.single(name, W, H, draw, check=False)            draw() → OUT/name.pdf
   sx.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
-  with sx.doc(name, W, H): ...            the same by hand
+  with sx.doc(name, W, H): ...            the same by hand   sx.OUT = "figs": the output folder
   sx.INCREMENTAL = True   unchanged frames are skipped (images / read-backs always redraw)   sx.QUIET = False: "wrote …"
   sx.quick(stride=3, scale=0.5) or $SPLINX_QUICK=1: preview() keeps every 3rd frame, rasters at half resolution,
     exports skipped, timeline labelled "quick": check layout, then run without it; sx.quick_settings(), sx.raster_scale()
@@ -42,8 +41,7 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   sx.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
   sx.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
-  sx.texw(s, size) → width   sx.texbox(s, size) → {w, h, ascent, descent}   measure, then place
-  sx.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
+  sx.texw(s, size) → width   sx.texbox(s, size) → {w, h, ascent, descent}   sx.tex_row([labels], x, y, size, gap=6) → x after the last
   splinx.tex.set_preamble(r"\documentclass…\begin{document}")
 PLAIN TEXT  (ordinary fonts, as glyph outlines: Write, Transform and FadeIn(lag=) work glyph by glyph like LaTeX)
   sx.text(s, x, y, size=12, color, anchor, valign, font="Inter", weight="regular"|"semibold"|100–900, italic=False,
@@ -58,21 +56,17 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   sx.label_size(size=None, base=6.5) default label size: base × sx.type_scale() (1 up to a 300 pt canvas, in proportion beyond)
   glow=True | "#hex" | size | {color, size, opacity, mode} on any shape, P.line, sx.arrow: a halo in its colour (screen on
     dark backgrounds)   shadow=True | {x, y, blur, opacity, color}   blur=radius   sx.glow_effects(glow, appearance)
-  effects=[sx.effect("distort.roughen", size=4), ("warp.flag", {"bend": 40}), "distort.twist", …] any live effect on any
-    shape (roughen, zigZag, puckerBloat, twist, tweak, warp.*, stylize.scribble, roundCorners, feather…: effect.list)
-  effects=[sx.svg_filter("Glow" | "Bevel" | "Rough Edges" | …, xml=None, scale=None)] an SVG filter on the shape's
-    pixels (sx.svg_filters() lists them; xml: your own <filter> element)
-  sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background
+  effects=[sx.effect("distort.roughen", size=4), ("warp.flag", {"bend": 40}), sx.svg_filter("Glow", xml=None, scale=None)]
+    live effects on any shape (roughen, zigZag, puckerBloat, twist, tweak, warp.*, stylize.scribble, roundCorners,
+    feather…: effect.list) and SVG filters on its pixels ("Bevel", "Rough Edges"…: sx.svg_filters(); xml: your <filter>)
+  sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background (sx.INK, sx.MUTED, sx.HAIR)
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
-  sx.gradient(stops, kind="linear"|"radial"|"conic"|"diamond", angle=, center=, radius=, start=, end=, aspect=,
-              method="classic"|"perceptual"|"hue-clockwise"|"hue-counterclockwise", spread="pad"|"repeat"|"reflect",
-              repeats=, mirror=False) → a paint for fill= / stroke=
-  sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
+  sx.gradient(stops, kind="linear"|"radial"|"conic"|"diamond", angle=, center=, radius=, start=, end=, aspect=, repeats=,
+    method="classic"|"perceptual"|"hue-clockwise"|"hue-counterclockwise", spread="pad"|"repeat"|"reflect", mirror=False) → a fill= / stroke= paint
 LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)
   sx.group(*fns)  sx.shift(fn, dx, dy)  sx.scale(fn, k, about)  sx.rotate(fn, deg, about)  sx.move_to(fn, (x, y), anchor)
   sx.next_to(fn, target, "right"|"left"|"above"|"below", buff=6, align="center"|"top"|…)  sx.align_to(fn, target, "left")
-  sx.to_edge(fn, "top"|"bottom right"…, buff=10)  sx.arrange(*fns, direction="right", buff=8, at=None) → placed fns
-  sx.grid(fns, cols, buff=8, at=None, cell=None) → placed fns
+  sx.to_edge(fn, "top"|…, buff=10)  sx.arrange(*fns, direction="right", buff=8, at=None)  sx.grid(fns, cols, buff=8, cell=None)
 PALETTES
   pal = sx.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
   sx.use_palette(pal); with sx.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
@@ -81,6 +75,7 @@ PALETTES
 
 LOOKING WITHOUT RENDERING
   sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
+  sx.check_layout(ids=None, artboard=None) → [{kind, message, ids, bounds}]: the engine's View › Check Layout
   sx.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
 
 PARAMETERS  (Script panel: a control each, moving it re-runs; else the default or $SPLINX_PARAMS {name: value})
@@ -180,7 +175,7 @@ PACK_SHEETS = {
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)
-  sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
+  sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)   sm.phase_wheel(x, y, r, hole=0, hue=False): their key (a disc)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
   more sx.help(…): "math-calculus", "math-dynamics" (fractals), "math-number" (primes, zeta), "math-geometry" (proofs),
@@ -232,7 +227,6 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
   sm.domain_color(P, f, res="auto", stops=None, modulus="lines"|"shade"|None, base=2, line_width=1.1, strength=0.55,
     brightness=0.92, phase_lines=0)  phase → colour (stops: the loop, default sky lilac violet deep; arg 0 = first),
     |f| = base^k lines; one smooth image ~6 ms/frame; sm.domain_rgb(P, f, …) → uint8; colouring=sm.colouring(…) shares them
-  sm.phase_wheel(x, y, r, hole=0, hue=False)  conic-gradient key of a phase portrait (arg 0 right, counter-clockwise)
   sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
   sm.phase_net(P, f, n=12, color=None)  rays arg f = θ_k + circles |f| = 2^k (vector)   sm.phase_sectors(P, f, n)
 SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 0 = S, |z| = 1 the equator, ∞ = N)
