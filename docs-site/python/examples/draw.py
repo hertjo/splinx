@@ -408,3 +408,20 @@ with sx.doc("quick-settings", 320, 100):
     sx.text(f"sx.quick_settings() = {sx.quick_settings()}", 20, 45, 11)
     sx.quick(False)
     sx.text(f"after sx.quick(False): {sx.quick_settings()}", 20, 70, 11)
+
+# %% svg_filter
+from splinx import draw as sx
+
+with sx.doc("svg-filter", 320, 160):
+    sx.rect(30, 40, 110, 80, radius=14, fill="#3B5BDB", stroke=None, effects=[sx.svg_filter("Bevel", scale=2)])
+    wobble = ('<filter id="Wobble" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">'
+              '<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4"/>'
+              '<feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>')
+    sx.circle(230, 80, 42, fill="#E8590C", stroke=None, effects=[sx.svg_filter("Wobble", xml=wobble)])
+
+# %% svg_filters
+from splinx import draw as sx
+
+with sx.doc("svg-filters", 320, 60):
+    names = [f["name"] for f in sx.svg_filters()]
+    sx.text(", ".join(names[:6]) + " …", 10, 34, 11)

@@ -5442,6 +5442,7 @@ name = "splinx-effects"
 version = "0.4.0"
 dependencies = [
  "kurbo 0.13.1",
+ "roxmltree 0.21.1",
  "serde_json",
  "splinx-color",
  "splinx-doc",
@@ -5452,6 +5453,7 @@ dependencies = [
  "splinx-splat",
  "splinx-text",
  "splinx-three",
+ "svgtypes 0.16.1",
 ]
 
 [[package]]

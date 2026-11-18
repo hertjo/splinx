@@ -160,6 +160,14 @@ fn built_in_effect(id: &str) -> bool {
     catalog().iter().any(|c| c.0 == id)
 }
 
+/// An applied effect's row: its label, an SVG filter's with the filter's name.
+fn row_label(e: &Effect) -> String {
+    match e.params.get("name").and_then(serde_json::Value::as_str) {
+        Some(name) if e.id == splinx_effects::SVG_FILTER => format!("{}: {name}", tl!("SVG Filter")),
+        _ => shown_effect_label(&e.id),
+    }
+}
+
 /// [`effect_label`] as shown: a built-in effect's in the UI language, a plug-in's as it is.
 fn shown_effect_label(id: &str) -> String {
     match catalog().iter().find(|c| c.0 == id) {
@@ -334,7 +342,7 @@ fn default_stack(app: &mut SplinxApp, ui: &mut Ui) {
     let fx = |ui: &mut Ui, e: &Effect, id: (Option<usize>, usize)| {
         let (r, _) = row(ui, false);
         eye(ui, r, ("ap-def-fx", id), e.visible, false);
-        text(ui, pos2(r.left() + EYE_W + 24.0 + if id.0.is_some() { 12.0 } else { 0.0 }, r.center().y), &shown_effect_label(&e.id), false);
+        text(ui, pos2(r.left() + EYE_W + 24.0 + if id.0.is_some() { 12.0 } else { 0.0 }, r.center().y), &row_label(e), false);
         icons::paint(ui, "sx-fx", Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)), t.icon);
     };
     for (i, it) in ap.items.iter().enumerate().rev() {
@@ -700,7 +708,7 @@ fn effect_row(app: &mut SplinxApp, ui: &mut Ui, item: Option<usize>, k: usize, e
         set_pstate(ui.ctx(), &open_key, !open);
     }
     let lx = r.left() + EYE_W + 24.0;
-    if link(ui, pos2(lx, r.center().y), ("ap-fx-link", item, k), &shown_effect_label(&e.id)) {
+    if link(ui, pos2(lx, r.center().y), ("ap-fx-link", item, k), &row_label(e)) {
         select_row(app, ui.ctx(), this);
         if has_options(&e.id) {
             app.run("effect.dialog", json!({"effect": e.id, "index": k, "item": item})).ok();

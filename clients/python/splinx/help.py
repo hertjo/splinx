@@ -60,6 +60,8 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
     dark backgrounds)   shadow=True | {x, y, blur, opacity, color}   blur=radius   sx.glow_effects(glow, appearance)
   effects=[sx.effect("distort.roughen", size=4), ("warp.flag", {"bend": 40}), "distort.twist", …] any live effect on any
     shape (roughen, zigZag, puckerBloat, twist, tweak, warp.*, stylize.scribble, roundCorners, feather…: effect.list)
+  effects=[sx.svg_filter("Glow" | "Bevel" | "Rough Edges" | …, xml=None, scale=None)] an SVG filter on the shape's
+    pixels (sx.svg_filters() lists them; xml: your own <filter> element)
   sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
   sx.gradient(stops, kind="linear"|"radial"|"conic"|"diamond", angle=, center=, radius=, start=, end=, aspect=,

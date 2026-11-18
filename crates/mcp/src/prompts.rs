@@ -347,7 +347,7 @@ Method:
 3. export without a path to get the bytes back as dataBase64 instead of a file.
 4. Report the `warnings` each export returns: they name what that format cannot carry.
 
-Live effects are kept on export (geometry baked; shadows, glows and blur become SVG filters),
+Live effects are kept on export (geometry baked; shadows, glows, blur and SVG filter effects become SVG filters),
 and text stays text unless you pass outlineText.",
     },
 ];

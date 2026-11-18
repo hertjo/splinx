@@ -357,7 +357,7 @@ fn all_tools() -> Vec<Value> {
         tool(
             "apply_effect",
             "Apply live effect",
-            "Append a live effect (Effect menu) to the selection or `ids`. Omit `effect` to get the catalogue (ids, parameters, defaults). Examples: stylize.dropShadow {x, y, blur, opacity}, distort.roughen, warp.arc {bend}, path.offsetPath {offset}, pathfinder.add (on groups), blur.gaussian {radius}.",
+            "Append a live effect (Effect menu) to the selection or `ids`. Omit `effect` to get the catalogue (ids, parameters, defaults). Examples: stylize.dropShadow {x, y, blur, opacity}, distort.roughen, warp.arc {bend}, path.offsetPath {offset}, pathfinder.add (on groups), blur.gaussian {radius}, svg.filter {name: a filter of run_command svgFilter.list (\"Drop Shadow\", \"Glow\", \"Bevel\", \"Rough Edges\"…) or xml: one SVG <filter> element, scale}.",
             obj(
                 json!({
                     "effect": {"type": "string", "description": "Effect id (see the catalogue)"},

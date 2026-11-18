@@ -19,6 +19,10 @@ splinx-sim = { workspace = true }
 splinx-splat = { workspace = true }
 kurbo = { workspace = true }
 serde_json = { workspace = true }
+# Reading SVG filter elements (Effect › SVG Filters).
+roxmltree = { workspace = true }
+# Number lists and colours of filter attributes (MIT OR Apache-2.0; already used by usvg).
+svgtypes = "0.16"
 
 [dev-dependencies]
 splinx-color = { workspace = true }

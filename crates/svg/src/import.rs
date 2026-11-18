@@ -18,7 +18,7 @@ use crate::{ImportOptions, SvgError, fnv1a};
 use css::XNode;
 use text::TextSlots;
 
-pub(crate) use fx::BLEND;
+pub(crate) use fx::{BLEND, FILTER_NAME};
 
 mod css;
 mod files;
@@ -61,6 +61,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions) -> Result<(Document, Vec<S
         uses: found.uses,
         symbols: HashMap::new(),
         blends: fx::blends(&xml),
+        kept: fx::kept(&xml),
         files,
         non_scaling: found.non_scaling,
         screen: (kx * ky).sqrt(),
@@ -191,6 +192,8 @@ struct Importer {
     symbols: HashMap<String, SymbolMade>,
     /// Blend modes of the shadows and glows our export wrote, by filter id ([`fx::blends`]).
     blends: HashMap<String, String>,
+    /// The `<filter>` elements as `svg.filter` effects keep them, by id ([`fx::kept`]).
+    kept: HashMap<String, fx::Kept>,
     /// The files `<image>` elements link to.
     files: files::Files,
     /// Ids of the shapes whose strokes don't scale ([`vector_effect`]).
@@ -734,10 +737,21 @@ impl Importer {
         // Blurs, shadows and glows become live effects (see [`fx`]).
         let effects = match g.filters() {
             [] => vec![],
-            filters => fx::effects(filters, ts, &self.blends).unwrap_or_else(|| {
-                self.warn(format!("filter on {label} ignored"));
-                vec![]
-            }),
+            filters => match fx::effects(filters, ts, &self.blends, &self.kept) {
+                Some(fx) => fx,
+                None => match fx::as_svg_filters(filters, ts, &self.kept) {
+                    Some((fx, exact)) => {
+                        if !exact {
+                            self.warn(format!("filter on {label} is drawn without its rotation or skew"));
+                        }
+                        fx
+                    }
+                    None => {
+                        self.warn(format!("filter on {label} ignored"));
+                        vec![]
+                    }
+                },
+            },
         };
         let mut children = match text {
             Some(t) => t,

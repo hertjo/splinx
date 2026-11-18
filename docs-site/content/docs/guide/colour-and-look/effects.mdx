@@ -1,6 +1,6 @@
 ---
 title: "Effect options"
-description: "Every dialog of the Effect menu and what its options do: Convert to Shape, Distort & Transform, Path, Pathfinder, Stylize, Blur, Warp, Color Adjustments, Crop Marks and the raster resolution."
+description: "Every dialog of the Effect menu and what its options do: Convert to Shape, Distort & Transform, Path, Pathfinder, Stylize, SVG Filters, Blur, Warp, Color Adjustments, Crop Marks and the raster resolution."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -97,6 +97,49 @@ move a member and the combined shape follows. None of them has options.
 
 Drop Shadow, the glows and Feather produce pixels; see [Raster resolution](#raster-resolution).
 
+## SVG Filters
+
+An SVG filter is a small program of image operations, the filter primitives of the SVG standard, that runs on the
+pixels of an object. <Click><Ui kind="menu">Effect</Ui><Ui>SVG Filters</Ui></Click> lists eighteen ready-made
+filters: choose one and it is applied at once as a live effect, at the end of the selection's appearance. The object
+stays editable underneath; move a point or change the fill and the filter is computed again.
+
+<PyExample file="colour-and-look-svg-filters" title="The eighteen default SVG filters on the same star" alt="Eighteen blue stars in three rows of six, each drawn through one default SVG filter: soft and strong blur, drop, hard and inner shadow, glow, neon, outline, bevel, emboss, rough edges, ripple, grain, grayscale, sepia, posterize, invert and hue shift" />
+
+To choose the filter in a dialog, change its scale or edit its code:
+
+<Steps>
+<Step>
+Select the objects and choose <Click><Ui kind="menu">Effect</Ui><Ui>SVG Filters</Ui><Ui>Apply SVG Filter…</Ui></Click>.
+</Step>
+<Step>
+Pick the filter in <Ui kind="field">Filter</Ui>. <Ui kind="field">Scale</Ui> is how many points one unit of the
+filter is: at 2, every blur, offset and radius in the code is twice as large. <Ui kind="field">Code</Ui> shows the
+filter's `<filter>` element; edit it and the preview follows. A mistake in the code is named below the box, and the
+preview keeps the last filter that worked.
+</Step>
+<Step>
+<Ui>OK</Ui> applies the filter as one undo step.
+</Step>
+</Steps>
+
+The effect appears in the Appearance panel under the name of its filter; double-click it to open the dialog again.
+The effect carries its own copy of the code, so it draws the same when the object is pasted into another document.
+<Click><Ui kind="menu">Effect</Ui><Ui>SVG Filters</Ui><Ui>Import SVG Filter…</Ui></Click> adds the `<filter>`
+elements of an SVG file to the document's list, after the defaults.
+
+All the primitives of Filter Effects Level 1 are drawn: blur, offset, flood, composite, merge, blend (every blend
+mode), colour matrix, component transfer, convolution, morphology, turbulence, displacement, tile, drop shadow, and
+diffuse and specular lighting with distant, point and spot lights. `feImage` is read but draws nothing, and the
+`BackgroundImage`, `BackgroundAlpha`, `FillPaint` and `StrokePaint` inputs are transparent. Convolution and lighting
+sample one user unit apart unless `kernelUnitLength` says otherwise, so they look the same at every zoom.
+
+An SVG filter changes the object itself: Drop Shadow, the glows and the other raster effects in the same appearance
+go around the filtered object. On export, SVG keeps the `<filter>` element (opening the file in Splinx gives the
+effect back), and PDF, PNG and the other formats get the filtered pixels at the document's
+[raster resolution](#raster-resolution). Opening an SVG file whose filters are not a shadow, glow or blur keeps them
+as SVG filter effects.
+
 ## Blur
 
 <Click><Ui kind="menu">Effect</Ui><Ui>Blur</Ui><Ui>Gaussian Blur…</Ui></Click> softens the object by **Radius**.
@@ -152,7 +195,7 @@ style (Roman or Japanese) follows the preference for Japanese crop marks at the 
 
 ## Raster resolution
 
-Drop Shadow, Inner and Outer Glow, Feather and Gaussian Blur are computed as pixels. How fine those pixels are is
+Drop Shadow, Inner and Outer Glow, Feather, Gaussian Blur and SVG filters are computed as pixels. How fine those pixels are is
 set once per document in <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>:
 
 - **Resolution**: Screen (72 ppi), Medium (150 ppi), High (300 ppi), or **Other** for any value. Match the output:
@@ -253,6 +296,66 @@ with $s$ the Size and $\mathbf{n}$ the unit normal of the segment; at an anchor 
 meeting there are averaged. **Corner** joins the points with straight lines, **Smooth** with a curve through them.
 
 <Figure file="bg-fx-distort" caption="The live effects on a square, the square itself dashed. Pucker draws the sides in and pushes the corners out; Bloat does the reverse. Zig Zag with five ridges puts six points on each side and moves them alternately to either side of it, joined by straight lines (corner) or a smooth curve." />
+
+### How filter primitives compose
+
+A filter is a directed graph of images. Each primitive reads one or two images, its `in` and `in2`, and writes one,
+which later primitives may read by its `result` name; without an `in` a primitive reads the result just before it,
+and the first one reads `SourceGraphic`, the object as drawn. `SourceAlpha` is the same image with every colour set
+to black, so only its opacity $\alpha$ remains. The last result is the filter's output, cut to the filter region,
+by default the object's box widened by 10 % on each side.
+
+Every image holds premultiplied colour: a pixel stores $(\alpha r, \alpha g, \alpha b, \alpha)$. Blurs, offsets and
+the compositing operators then act on all four channels alike. The default Drop Shadow, for instance, is a chain of
+four steps. With $I$ the object, $G_\sigma$ a Gaussian of standard deviation $\sigma$ and $\Delta$ the offset,
+
+$$
+S = G_\sigma * \alpha_I, \qquad C = c\,a\;\alpha_S(x - \Delta), \qquad O = I + (1 - \alpha_I)\, C,
+$$
+
+where $c$ and $a$ are the flood colour and opacity. The last step is `feMerge`, which lays its inputs over each other
+with the operator *over*.
+
+<Figure file="bg-svgfilter-pipeline" caption="The default Drop Shadow filter cut after each primitive, computed by the app's interpreter at scale 2. The blur spreads the opacity of the star, the offset moves it by (6, 8) pt, the flood and composite tint it, and the merge puts the star back on top. The checkerboard shows transparency." />
+
+The blur is computed as three box blurs in a row for $\sigma \ge 2$ pixels, whose sum of variances matches $\sigma^2$
+within a fraction of a pixel; below that the Gaussian kernel itself is used. Dilate and erode take the maximum or
+minimum over a rectangle in a constant number of steps per pixel, whatever the radius.
+
+`feComposite` combines two images with the Porter–Duff operators. For premultiplied $A$ (`in`) and $B$ (`in2`),
+
+$$
+\text{over: } A + (1 - \alpha_A) B, \qquad \text{in: } A\,\alpha_B, \qquad \text{out: } A (1 - \alpha_B),
+$$
+
+$$
+\text{atop: } A\,\alpha_B + (1 - \alpha_A) B, \qquad \text{xor: } A (1 - \alpha_B) + (1 - \alpha_A) B,
+$$
+
+and *arithmetic* computes $k_1 A B + k_2 A + k_3 B + k_4$ for each channel, clamped to $[0, 1]$.
+
+<Figure file="bg-svgfilter-composite" caption="The feComposite operators on a blue disc A and an orange disc B, the second made from the first inside the filter. In keeps A where B is, out where it is not; atop draws A only over B; xor keeps what does not overlap; arithmetic with k₂ = k₃ = 0.7 adds 70 % of each, so the overlap mixes the two colours and the rest is drawn at 70 % opacity." />
+
+`feTurbulence` makes the textures of Rough Edges, Ripple and Grain. It sums Perlin noise $N$ (smooth random values
+on a lattice of gradients, the specification's reference algorithm with its seeded generator) at doubling
+frequencies and halving amplitudes. With base frequency $f$ and $n$ octaves, at the user-space point $p$,
+
+$$
+\text{fractal noise: } \tfrac12 \Big( \sum_{k=0}^{n-1} \frac{N(2^k f p)}{2^k} + 1 \Big), \qquad
+\text{turbulence: } \sum_{k=0}^{n-1} \frac{\lvert N(2^k f p) \rvert}{2^k},
+$$
+
+computed separately for each of the four channels. Each octave adds detail half the size of the one before and half
+as strong, so the coarse pattern stays. The absolute value in turbulence folds the noise at its zeros, which leaves
+the dark creases. `feDisplacementMap` then moves each pixel of its input by $s\,(c - \tfrac12)$, with $s$ its scale
+and $c$ the chosen channel of the noise.
+
+<Figure file="bg-svgfilter-turbulence" caption="feTurbulence at base frequency 0.035 per point, seed 2, the same square each time, computed by the app's interpreter and shown in grey. Fractal noise with more octaves keeps the coarse pattern and adds finer detail; turbulence with four octaves folds the noise at its zeros into dark creases." />
+
+Colours are computed in linear RGB unless the filter says `color-interpolation-filters="sRGB"`: each input is
+converted, the primitive runs, and the output is converted back. Mixing in linear RGB adds light the way it adds in
+the physical world, so a 50 % grey multiplied by itself gives 23.7 % in sRGB terms rather than 25 %. The default
+filters all compute in sRGB, so that colours that pass through unchanged stay exactly as drawn.
 
 </Background>
 

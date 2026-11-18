@@ -176,11 +176,20 @@ fn drop_shadow_chains_become_drop_shadows() {
 }
 
 #[test]
-fn other_filters_are_reported() {
+fn other_filters_are_kept_as_svg_filters() {
     let (d, w) =
         open(r##"<defs><filter id="t"><feTurbulence baseFrequency="0.05"/></filter></defs><rect width="60" height="40" filter="url(#t)"/>"##);
-    assert!(w.iter().any(|w| w.contains("filter")), "{w:?}");
-    assert!(effects(&d).is_empty());
+    assert!(!w.iter().any(|w| w.contains("filter")), "{w:?}");
+    let fx = effects(&d);
+    assert_eq!(fx.len(), 1);
+    assert_eq!((fx[0].id.as_str(), fx[0].params["name"].as_str()), ("svg.filter", Some("t")));
+    assert!(fx[0].params["xml"].as_str().unwrap().contains("feTurbulence"));
+    // Moved and scaled art keeps the filter's user space: its origin and unit follow the transform.
+    let (d, _) = open(
+        r##"<defs><filter id="t"><feTurbulence baseFrequency="0.05"/></filter></defs><g transform="translate(10 20) scale(2)"><rect width="30" height="20" filter="url(#t)"/></g>"##,
+    );
+    let p = &effects(&d)[0].params;
+    assert_eq!((p["scale"].as_f64(), p["origin"][0].as_f64(), p["origin"][1].as_f64()), (Some(2.0), Some(10.0), Some(20.0)));
 }
 
 #[test]

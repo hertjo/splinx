@@ -641,6 +641,30 @@ def effect(spec, **params) -> dict:
     return e
 
 
+def svg_filter(name: str = "Soft Blur", xml: str | None = None, scale: float | None = None,
+               origin: tuple[float, float] | None = None) -> dict:
+    """Build an SVG filter effect (Effect › SVG Filters) for a shape's ``effects=[…]``.
+
+    ``name`` is one of the default filters (``"Drop Shadow"``, ``"Glow"``, ``"Neon"``, ``"Bevel"``, ``"Emboss"``,
+    ``"Rough Edges"``, ``"Ripple"``, ``"Grain"``, ``"Sepia"``…; :func:`svg_filters` lists them) or a filter the
+    document holds. ``xml`` gives the code instead: one SVG ``<filter>`` element, whose primitives run on the
+    shape's pixels. ``scale`` is how many points one unit of the filter is (1), so ``scale=2`` doubles every
+    blur, offset and radius; ``origin`` is where the filter's user space starts, in points."""
+    params: dict = {"name": name}
+    if xml is not None:
+        params["xml"] = xml
+    if scale is not None:
+        params["scale"] = float(scale)
+    if origin is not None:
+        params["origin"] = [float(origin[0]), float(origin[1])]
+    return {"effect": "svg.filter", "params": params}
+
+
+def svg_filters() -> list[dict]:
+    """The SVG filters Effect › SVG Filters lists for the document: ``[{name, xml, default, inDocument}, …]``."""
+    return session().ex("svgFilter.list")["filters"]
+
+
 def _effects(glow, shadow, blur, ap) -> list:
     """The live effects of a shape's ``glow``, ``shadow`` and ``blur`` options (see :func:`glow_effect`)."""
     fx = []

@@ -64,6 +64,7 @@ pub(crate) mod skip {
 }
 
 pub use appearance::StrokeGradientMode;
+pub use appearance::SvgFilter;
 pub use appearance::{
     Appearance, AppearanceItem, ArrowAlign, Arrowhead, Dash, Effect, FillLayer, LineCap, LineJoin, ProfilePreset, SavedProfile, StrokeAlign,
     StrokeLayer, WidthProfile,
@@ -616,6 +617,10 @@ pub struct Document {
     /// Object → Graph → Design…: art graph columns and markers can be drawn with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub graph_designs: Vec<GraphDesign>,
+    /// Effect › SVG Filters: the SVG filters the document holds besides the default ones (defined,
+    /// imported or edited here), in the order they were added.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub svg_filters: Vec<SvgFilter>,
     #[serde(default)]
     pub guides: Vec<Guide>,
     /// View → New View… (up to 25, like Illustrator).
@@ -778,6 +783,7 @@ impl Document {
             text_threads: vec![],
             symbols: vec![],
             graph_designs: vec![],
+            svg_filters: vec![],
             guides: vec![],
             views: vec![],
             saved_selections: vec![],

@@ -671,6 +671,15 @@
  "bg-svg-decimals": {
   "media": "shot"
  },
+ "bg-svgfilter-composite": {
+  "media": "shot"
+ },
+ "bg-svgfilter-pipeline": {
+  "media": "shot"
+ },
+ "bg-svgfilter-turbulence": {
+  "media": "shot"
+ },
  "bg-symbol-redefine": {
   "media": "shot"
  },
@@ -789,6 +798,9 @@
   "media": "shot"
  },
  "colour-and-look-phase-portrait": {
+  "media": "shot"
+ },
+ "colour-and-look-svg-filters": {
   "media": "shot"
  },
  "colour-and-look-swatches-and-themes": {
