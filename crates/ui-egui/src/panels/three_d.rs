@@ -582,6 +582,10 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     if !materials {
         return;
     }
+    // Effect › 3D and Materials › Materials…: bring the material rows into view once
+    if std::mem::take(&mut app.ui.three_d_materials) {
+        ui.scroll_to_cursor(Some(egui::Align::TOP));
+    }
     preset_row(app, ui, p);
     let materials = ["plastic", "matte", "metal", "glass", "jelly", "water"];
     let labels = ["Plastic", "Matte", "Metal", "Glass", "Jelly", "Water"];

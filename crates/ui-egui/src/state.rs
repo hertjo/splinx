@@ -393,6 +393,10 @@ pub struct UiState {
     /// The Agent panel: open, docked or floating, the sent messages, the working folder.
     #[serde(default)]
     pub agent: crate::agent::AgentPrefs,
+    /// Effect › 3D and Materials › Materials… asked the 3D and Materials panel to show the material rows; the
+    /// panel scrolls there once and clears it.
+    #[serde(skip)]
+    pub three_d_materials: bool,
 }
 
 /// The desktop window's geometry, kept across launches.
@@ -509,6 +513,7 @@ impl Default for UiState {
             window: None,
             script: Default::default(),
             agent: Default::default(),
+            three_d_materials: false,
         }
     }
 }

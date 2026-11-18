@@ -137,6 +137,19 @@ class Solid:
         _session().queue("threeD.applyMaterial", preset=name, ids=[self.id])
         return self
 
+    def change_kind(self, kind: str, **opts) -> "Solid":
+        """Make it a ``"plane"``, ``"extrude"``, ``"revolve"`` or ``"inflate"`` in place (``threeD.setKind``).
+
+        The rotation, lighting, material and render stay; only the old kind's own options (depth, bevel, angle…)
+        go. Keyword options are set as well, as in :meth:`set`."""
+        kinds = {"plane": "threeD.rotate", "extrude": "threeD.extrude", "revolve": "threeD.revolve", "inflate": "threeD.inflate"}
+        if kind not in kinds:
+            raise ValueError(f"kind={kind!r}: one of {', '.join(kinds)}")
+        p = _params(kinds[kind], None, opts)
+        _session().queue("threeD.setKind", kind=kind, params=p, ids=[self.id])
+        self.effect, self.params = kinds[kind], {**self.params, **p}
+        return self
+
     def turn(self, x: float, y: float = 0.0, z: float = 0.0) -> "Solid":
         """Turn it to ``x``, ``y``, ``z`` degrees (about its centre, or the scene's)."""
         return self.set(turn=(x, y, z))

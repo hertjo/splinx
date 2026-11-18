@@ -26,6 +26,9 @@
  "3d-solids-boolean": {
   "media": "shot"
  },
+ "3d-solids-change-kind": {
+  "media": "shot"
+ },
  "3d-solids-export": {
   "media": "shot"
  },

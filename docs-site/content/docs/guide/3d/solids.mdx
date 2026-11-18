@@ -39,23 +39,26 @@ sides**.
 </Step>
 </Steps>
 
-The same solids are under <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Extrude & Bevel…</Ui></Click>,
-**Revolve…** and **Inflate…**, which open the effect's options as a dialog.
+The same kinds are in the menu:
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Extrude & Bevel…</Ui></Click>,
+**Revolve…**, **Inflate…** and **Rotate…** (the plane). Each makes the selection a solid of that kind and opens
+the 3D and Materials panel on it. On an object that is a solid already, the item changes its kind in place, as the
+panel's kind row does: the rotation, perspective, light, material and render mode stay, only the old kind's own
+options (depth, bevel, angle) go, and the object never carries two 3D effects. **Materials…** opens the panel at
+the material rows; see [Materials and lights](/docs/guide/3d/materials-and-lights#open-the-material-from-the-menu).
 
-The other items of <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui></Click> open the same kind
-of dialog, one field per option, with Preview:
+The other items of <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui></Click>:
 
-- **3D Model…**, for an OBJ or PLY model placed with File › Place: **Detail**, the most triangles the model is
-  simplified to (100 to 20,000; a ray-traced render uses all of them); **Unwrap**, how art is mapped onto it (`auto`
-  uses the file's own texture coordinates, else `smart`, `box`, `spherical`, `cylindrical` or `planar`); then the
-  rotation, perspective, material and light fields every solid has.
-- **Rotate…** turns flat art in space without depth: **Rotate X**, **Rotate Y**, **Rotate Z** and **Perspective**,
-  and **Render**: `vector` keeps the art's own fills and strokes, `raytraced` lights it as a flat surface with a
-  material.
+- **3D Model…**, for an OBJ or PLY model placed with File › Place, opens the panel with **Detail**, the most
+  triangles the model is simplified to (100 to 20,000; a ray-traced render uses all of them), then the rotation,
+  material and light every solid has. Its **Unwrap** (how art is mapped onto it: `auto` uses the file's own texture
+  coordinates, else `smart`, `box`, `spherical`, `cylindrical` or `planar`) is set from Python with `unwrap=`.
+- **Rotate…** turns flat art in space without depth: rotation and **Perspective**, and **Render**: Vector keeps the
+  art's own fills and strokes, Ray traced lights it as a flat surface with a material.
 - **Scene…**, on a group of solids, sets what they share: the camera's rotation and **Spin**, the **Lights**
   (`standard`, `studio` with a fill and a rim light, `soft` or `dramatic`), the **Light Color**, and **Shadows**
   that nearer solids cast on the ones behind.
-- **Gaussian Splats…**, on a placed splat capture, holds the camera of [Gaussian splats](/docs/guide/3d/splats):
+- **Gaussian Splats…**, on a placed splat capture, opens a dialog with the camera of [Gaussian splats](/docs/guide/3d/splats):
   elevation (**Rotate X**) and azimuth (**Rotate Y**), **Distance**, **Target**, **Fov**, **Up**, **Orthographic**,
   **Crop**, and the clean-up values **Min Opacity** and **Drop Largest**.
 
@@ -65,7 +68,11 @@ half circle becomes a sphere, a stepped line a flask.
 <PyExample file="3d-solids-extrude-revolve-inflate" title="Extrude, revolve and inflate" />
 
 `sx.extrude`, `sx.revolve` and `sx.inflate` take a drawn shape (or points, or SVG path data) and the effect's
-options in snake_case; each returns a `Solid` whose `set(...)` and `turn(x, y, z)` change it later.
+options in snake_case; each returns a `Solid` whose `set(...)` and `turn(x, y, z)` change it later, and whose
+`change_kind("revolve")` switches it to another kind in place. The engine command behind the menu items is
+`threeD.setKind {kind, params?, ids?}`, with `kind` one of `plane`, `extrude`, `revolve` and `inflate`.
+
+<PyExample file="3d-solids-change-kind" title="One profile, four kinds, one turn" />
 
 ## Turn and place a solid
 

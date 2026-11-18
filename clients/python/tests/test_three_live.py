@@ -284,3 +284,16 @@ def test_a_symbol_is_mapped_round_a_revolve(s):
     assert (m["island"], m["scale"], m["art"][0]["fill"]) == ("sides", 1.5, "#e64980")
     with pytest.raises(ValueError, match="one of the two"):
         cup.map_art()
+
+
+def test_a_solid_changes_kind_in_place_keeping_its_turn(s):
+    b = sx.extrude(sx.rect(40, 40, 120, 80, fill="#3b5bdb"), depth=30, turn=(-30, 20, 0), material="metal")
+    b.change_kind("inflate", depth=12)
+    s.flush()
+    (fx,) = effects_of(s, b.id)
+    assert fx["id"] == "threeD.inflate" and b.effect == "threeD.inflate"
+    p = fx["params"]
+    assert (p["depth"], p["rotateX"], p["material"]) == (12, -30.0, "metal")
+    assert "bevel" not in p, "the extrusion's own options went"
+    with pytest.raises(ValueError, match="plane, extrude"):
+        b.change_kind("cube")

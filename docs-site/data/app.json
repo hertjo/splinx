@@ -7828,6 +7828,17 @@
     {
       "path": [
         "Effect",
+        "3D and Materials"
+      ],
+      "label": "Materials…",
+      "command": "threeD.materials",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
         "Color Adjustments"
       ],
       "label": "Brightness/Contrast…",
@@ -12652,6 +12663,12 @@
       "label": "Stop Video Render",
       "shortcut": "",
       "params": "{} stop the video rendering after the frame it is on"
+    },
+    {
+      "id": "threeD.materials",
+      "label": "Materials…",
+      "shortcut": "",
+      "params": "{} Effect › 3D and Materials › Materials…: the 3D and Materials panel opened at the selection's material (preset, material, roughness…); a selection without a 3D effect first becomes a ray-traced plane (threeD.setKind plane), the flat art as a lit surface that takes a material"
     },
     {
       "id": "ui.renderVideoDialog",
