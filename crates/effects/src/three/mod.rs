@@ -700,6 +700,66 @@ fn map_arts(p: &Value, mesh: &Mesh) -> Vec<splinx_three::MapArt> {
         .collect()
 }
 
+/// At most this many shapes, and this deep a nesting of symbols, in art turned into map art ([`map_art_shapes`]).
+const MAX_ART_SHAPES: usize = 2000;
+const MAX_ART_DEPTH: usize = 8;
+
+/// The art of `n` as map art for a 3D effect's `maps` (`[{d, fill, opacity}]`, in paint order): every visible
+/// filled path, compound path and type outline in it, with its fill's colour (a gradient by its first stop) and
+/// opacity (the fill's times the objects'), in the coordinates the art has; symbol instances as their symbol's art
+/// (`symbols` looks a symbol's art up by name). Strokes, images and unfilled shapes add nothing.
+pub fn map_art_shapes(n: &Node, symbols: &dyn Fn(&str) -> Option<Arc<Node>>) -> Vec<Value> {
+    fn walk(n: &Node, opacity: f64, depth: usize, symbols: &dyn Fn(&str) -> Option<Arc<Node>>, out: &mut Vec<Value>) {
+        if !n.visible || depth > MAX_ART_DEPTH || out.len() >= MAX_ART_SHAPES {
+            return;
+        }
+        let opacity = opacity * f64::from(n.opacity).clamp(0.0, 1.0);
+        match &n.kind {
+            NodeKind::Path { guide: false, clipping: false, .. } | NodeKind::Compound { .. } => {
+                let Some(fill) = n.appearance.fill() else { return };
+                let rgb = match &fill.paint {
+                    Paint::Gradient(g) => g.gradient.stops.first().map(|s| s.color.to_rgb()),
+                    p => p.color().map(|c| c.to_rgb()),
+                };
+                let Some([r, g, b]) = rgb else { return };
+                let Some((path, _)) = crate::reshape::leaf_geometry(n) else { return };
+                let d = path.to_bezpath().to_svg();
+                if d.is_empty() {
+                    return;
+                }
+                let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                out.push(serde_json::json!({
+                    "d": d,
+                    "fill": format!("#{:02x}{:02x}{:02x}", q(r), q(g), q(b)),
+                    "opacity": (opacity * f64::from(fill.opacity).clamp(0.0, 1.0) * 100.0 * 10.0).round() / 10.0,
+                }));
+            }
+            NodeKind::Text(_) => {
+                if let Some(o) = crate::reshape::outline_text(n) {
+                    walk(&o, opacity / f64::from(n.opacity).clamp(1e-9, 1.0), depth + 1, symbols, out);
+                }
+            }
+            NodeKind::SymbolInstance { symbol, .. } => {
+                if let Some(art) = symbols(symbol) {
+                    let placed = crate::reshape::as_art(n, Some(&art));
+                    if let Some(p) = placed {
+                        walk(&p, opacity / f64::from(n.opacity).clamp(1e-9, 1.0), depth + 1, symbols, out);
+                    }
+                }
+            }
+            _ => {
+                let clip = usize::from(n.clips());
+                for c in n.children().into_iter().flatten().skip(clip) {
+                    walk(c, opacity, depth + 1, symbols, out);
+                }
+            }
+        }
+    }
+    let mut out = vec![];
+    walk(n, 1.0, 0, symbols, &mut out);
+    out
+}
+
 /// At most this many squares in a checker (larger squares past it).
 const MAX_CHECKER_SQUARES: f64 = 40_000.0;
 

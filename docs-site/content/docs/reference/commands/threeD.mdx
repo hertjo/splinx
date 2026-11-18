@@ -147,6 +147,45 @@ Returns:
 
 </Example>
 
+### Map Art [#threeD-mapArt]
+
+`threeD.mapArt`
+
+```text
+{symbol?: a document symbol's name, art?: [ids] of flat art (default: the selected objects without a 3D effect), ids?: [..] the 3D objects (default: the selected ones), island?: "front"|"back"|"sides"|"surface"|"all" (front; sides: an extrusion's walls, a revolve's swept side, wrapped round it), x?, y?: pt (0: moved in the island's own coordinates), scale?: (1), rotate?: ° (0), align?: "art"|"center" (a symbol: center, on the island's middle; selected art on the front or back: art, where it was drawn over the solid), shade?: bool (true: lit like the surface), keep?: bool (false: the selected art is removed once it is on the solid)}
+```
+
+print art onto the faces of 3D solids through their UV layout (the effect's `maps`), live as they turn; filled shapes keep their colour and opacity, strokes and images are left out. One undo step → \{ids, maps (on the first), shapes\}
+
+<Example title="A symbol printed on the front of a block">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+dot = s.ex("shape.ellipse", x=10, y=10, width=30, height=30)["id"]
+s.ex("paint.setFill", color="#F2C6A8")
+s.ex("symbol.new", name="Dot", ids=[dot])
+s.ex("edit.clear")
+s.ex("threeD.mapArt", symbol="Dot", island="front", scale=1.5, ids=[block])
+```
+
+<Shot name="ref/threeD-mapArt" small alt="The result of threeD.mapArt" />
+
+Returns:
+
+```json
+{"ids": [2], "maps": 1, "shapes": 1}
+```
+
+</Example>
+
 ### 3D Material Presets [#threeD-materialPresets]
 
 `threeD.materialPresets`

@@ -446,6 +446,13 @@
   "params": "{op: \"union\"|\"subtract\"|\"intersect\"|\"none\", ids?: [..] (default: the selection)} combine 3D solids into one, live: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour. Several solids (Extrude, Revolve, Inflate, models) are grouped into a 3D scene that combines them; a selected scene takes the boolean, \"none\" turns it off. One undo step; the solids stay editable and the result follows them → {id (the scene), op}"
  },
  {
+  "id": "threeD.mapArt",
+  "label": "Map Art",
+  "menu": [],
+  "shortcut": null,
+  "params": "{symbol?: a document symbol's name, art?: [ids] of flat art (default: the selected objects without a 3D effect), ids?: [..] the 3D objects (default: the selected ones), island?: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front; sides: an extrusion's walls, a revolve's swept side, wrapped round it), x?, y?: pt (0: moved in the island's own coordinates), scale?: (1), rotate?: ° (0), align?: \"art\"|\"center\" (a symbol: center, on the island's middle; selected art on the front or back: art, where it was drawn over the solid), shade?: bool (true: lit like the surface), keep?: bool (false: the selected art is removed once it is on the solid)} print art onto the faces of 3D solids through their UV layout (the effect's `maps`), live as they turn; filled shapes keep their colour and opacity, strokes and images are left out. One undo step → {ids, maps (on the first), shapes}"
+ },
+ {
   "id": "threeD.materialPresets",
   "label": "3D Material Presets",
   "menu": [],

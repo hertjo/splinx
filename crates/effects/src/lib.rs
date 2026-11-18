@@ -78,6 +78,7 @@ pub use svg_filter::{SVG_FILTER, SvgFilterFx};
 pub use three::export_solids as three_d_export_solids;
 pub use three::lights_replaced as three_d_lights_replaced;
 pub use three::renders_wireframe as three_d_renders_wireframe;
+pub use three::map_art_shapes;
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, RayJob,
     SCENE as THREE_D_SCENE, SPLATS as THREE_D_SPLATS, SPLATS_MIME_PLY, SPLATS_MIME_SPLAT, SplatJob, UvMap, bake_three_d, faces_on_page, has_model,

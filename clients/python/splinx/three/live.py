@@ -141,6 +141,31 @@ class Solid:
         """Turn it to ``x``, ``y``, ``z`` degrees (about its centre, or the scene's)."""
         return self.set(turn=(x, y, z))
 
+    def map_art(self, symbol: str | None = None, art=None, island: str = "front", x: float | None = None,
+                y: float | None = None, scale: float | None = None, rotate: float | None = None,
+                align: str | None = None, shade: bool | None = None, keep: bool = False) -> Pending:
+        """Print a document symbol, or drawn objects, onto the solid's faces through its UV layout (``threeD.mapArt``).
+
+        ``symbol``: a symbol's name (``sx.symbol``…), centred on the faces; or ``art``: drawn objects (handles or
+        ids), which land on the front where they were drawn and are removed from the page unless ``keep``.
+        ``island``: "front", "back", "sides" (an extrusion's walls, a revolve's side: wrapped round it), "surface"
+        or "all"; ``x``, ``y`` move it in the faces' own coordinates, ``scale`` and ``rotate`` (degrees) size and
+        turn it. Filled shapes keep their colours and opacity; strokes and images are left out."""
+        if island not in ISLANDS:
+            raise ValueError(f"island={island!r}: one of {', '.join(ISLANDS)}")
+        if (symbol is None) == (art is None):
+            raise ValueError("map_art: give a symbol or art, one of the two")
+        params = {"ids": [self.id], "island": island, "keep": keep}
+        if symbol is not None:
+            params["symbol"] = symbol
+        else:
+            items = art if isinstance(art, (list, tuple)) else [art]
+            params["art"] = [it.id if isinstance(it, (Solid, Pending)) else int(it) for it in items]
+        for k, v in (("x", x), ("y", y), ("scale", scale), ("rotate", rotate), ("align", align), ("shade", shade)):
+            if v is not None:
+                params[k] = v
+        return _session().queue("threeD.mapArt", **params)
+
     def expand_wireframes(self, edges: str | None = None, hidden: str | None = None, color=None,
                           width: float | None = None, crease: float | None = None) -> Pending:
         """Replace the solid with the edges of its faces as plain stroked paths (:func:`expand_wireframes`)."""
