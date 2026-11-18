@@ -1556,6 +1556,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
     }
     if let Some(r) = crate::script::command(app, id, p)
+        .or_else(|| crate::layout_check::command(app, id, p))
         .or_else(|| crate::agent::command(app, id, p))
         .or_else(|| crate::deck::command(app, id, p))
         .or_else(|| crate::video::command(app, id, p))
@@ -3193,6 +3194,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     ],
                 ),
                 c("Proof Colors", "view.proofColors"),
+                Sep,
+                c("Check Layout", "document.checkLayout"),
                 Sep,
                 c("Zoom In", "view.zoomIn"),
                 c("Zoom Out", "view.zoomOut"),

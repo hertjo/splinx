@@ -212,6 +212,9 @@
  "bg-check-crossing": {
   "media": "shot"
  },
+ "bg-check-glyph-area": {
+  "media": "shot"
+ },
  "bg-cite-hang": {
   "media": "shot"
  },
@@ -978,6 +981,9 @@
   "media": "shot"
  },
  "science-figures-check": {
+  "media": "shot"
+ },
+ "science-figures-check-layout": {
   "media": "shot"
  },
  "science-figures-chemistry-mechanism": {

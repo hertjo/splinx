@@ -447,6 +447,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     // What the last script run changed.
     crate::script_changes::paint(app, ui, &painter, &xf);
+    // View › Check Layout: the problems it found.
+    crate::layout_check::paint(app, &painter, &xf);
     crate::script_source::paint_glow(app, ui, &painter, &xf);
     crate::script_source::paint_hover(app, ui, &painter, &xf);
     ime_output(app, ui.ctx(), &xf);

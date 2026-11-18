@@ -88,8 +88,10 @@ with sx.doc("arrows", 320, 200):
 Layout messages for the document being drawn (see `splinx.check`); call it inside `draw`.
 
 ```python
-sx.check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]
+sx.check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True, engine: bool = False) -> list[str]
 ```
+
+`engine=True` has the engine check the document's objects instead (`check_layout`).
 
 <Example title="check">
 
@@ -109,6 +111,43 @@ with sx.doc("check", 340, 170):
 ```
 
 <Shot name="py/draw-check" small alt="The figure the example draws with check" />
+
+</Example>
+
+### check_layout [#check_layout]
+
+Check the layout of the open document in the engine (View › Check Layout) and return its issues.
+
+```python
+sx.check_layout(ids=None, artboard: int | None = None, min_pt: float = 4.5, scale: float = 1.0) -> list[dict]
+```
+
+It looks at the document's objects, however they were drawn (by this script, by hand in the app, by engine
+commands), with labels measured by their glyphs and lines by their curves. Each issue is `{"kind", "message",
+"ids", "bounds", "lines"?}`; the kinds are those of `check` (overlap, off-canvas, crossed, covered, tiny,
+empty). `ids`: only issues involving these objects; `artboard`: only objects on that artboard; `min_pt`:
+the smallest label size as shown at `scale`. An object whose Attributes note or name holds `lint-ok` is left
+out. `[check.format_issue(i) for i in issues]` gives `check`'s messages.
+
+<Example title="check_layout">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("check-layout", 340, 170):
+    s = sx.session()                       # objects made by engine commands count as much as drawn ones
+    s.ex("text.create", x=30, y=50, text="Alpha", size=14)
+    s.ex("text.create", x=36, y=53, text="Beta", size=14)
+    s.ex("text.create", x=150, y=50, text="fine print", size=3)
+    issues = sx.check_layout()             # View › Check Layout: the document's own objects, by their glyphs
+    # lint-ok: the clashes above are drawn on purpose, to show the check reporting them
+    for i, issue in enumerate(issues):
+        x0, y0, x1, y1 = issue["bounds"]
+        sx.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, fill=None, stroke="#C0392B", width=0.8, dash=[2, 2])
+        sx.text(f"{issue['kind']}: {issue['message']}", 20, 100 + 16 * i, 8, color="#C0392B", maxw=300)
+```
+
+<Shot name="py/draw-check_layout" small alt="The figure the example draws with check_layout" />
 
 </Example>
 

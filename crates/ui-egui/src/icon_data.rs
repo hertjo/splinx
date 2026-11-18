@@ -240,6 +240,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("sx-cap-square", include_bytes!("../../../assets/icons/sx-cap-square.svg")),
     ("sx-center-hide", include_bytes!("../../../assets/icons/sx-center-hide.svg")),
     ("sx-center-show", include_bytes!("../../../assets/icons/sx-center-show.svg")),
+    ("sx-check-layout", include_bytes!("../../../assets/icons/sx-check-layout.svg")),
     ("sx-clear", include_bytes!("../../../assets/icons/sx-clear.svg")),
     ("sx-color-guide", include_bytes!("../../../assets/icons/sx-color-guide.svg")),
     ("sx-crystallize", include_bytes!("../../../assets/icons/sx-crystallize.svg")),

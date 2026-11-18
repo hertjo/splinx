@@ -25,6 +25,13 @@ messages, which cost far less to read than a rendered image:
 
 Use it through `draw.check()`, `single(..., check=True)` or `frames(..., check=True)`.
 
+The engine runs the same checks on any open document, from its objects (`document.checkLayout`, View › Check
+Layout in the app): `engine_issues` returns its findings, `format_issue` words one as a message here,
+and `report(engine=True)` reports the engine's findings for the document being drawn instead of the recorded
+geometry. The engine measures labels by their glyphs and lines by their curves, and it also sees what was not drawn
+through `splinx.draw`; its labels are text objects and live equations (as `tex` draws them in
+live mode).
+
 ### Item [#item-c]
 
 One recorded piece of a drawing, a label, line, shape or image, with its box and the script line that drew it.
@@ -109,6 +116,62 @@ with sx.doc("check-begin", 320, 110):
 
 </Example>
 
+### engine_issues [#engine_issues]
+
+Return the engine's layout issues for the active document of `session` (default: `splinx.draw`'s).
+
+```python
+splinx.check.engine_issues(session=None, ids=None, artboard: int | None = None, min_pt: float = 4.5, scale: float = 1.0, tol: float = 0.3, max_issues: int | None = None) -> list[dict]
+```
+
+Each issue is `{"kind", "message", "ids", "bounds": [x0, y0, x1, y1], "lines"?}`, `lines` being the script
+line that drew each of `ids` (0: not known). `ids`: only issues involving these objects; `artboard`: only
+objects on that artboard (0-based); `min_pt` is in points as shown at `scale`. What is queued is sent first.
+
+<Example title="engine_issues">
+
+```python
+from splinx import draw as sx
+from splinx import check
+
+with sx.doc("check-engine-issues", 320, 130):
+    s = sx.session()
+    s.ex("text.create", x=20, y=50, text="on the line", size=14)
+    s.ex("path.create", anchors=[{"x": 10, "y": 45}, {"x": 300, "y": 45}],
+         appearance={"fill": None, "stroke": "#3B5BDB", "width": 1})
+    issues = check.engine_issues()               # the engine's check of the active document, as data
+    # lint-ok: the line runs through the label on purpose, to show the check reporting it
+    for i, issue in enumerate(issues):
+        sx.text(f"{issue['kind']}: ids {issue['ids']}", 20, 90 + 15 * i, 9, color="#C0392B")
+```
+
+<Shot name="py/check-engine_issues" small alt="The figure the example draws with engine_issues" />
+
+</Example>
+
+### format_issue [#format_issue]
+
+One engine issue as a message like `report`'s: `"kind: message (line 12; line 15)"`.
+
+```python
+splinx.check.format_issue(issue: dict) -> str
+```
+
+<Example title="format_issue">
+
+```python
+from splinx import draw as sx
+from splinx import check
+
+msg = check.format_issue({"kind": "crossed", "message": "text 'x' is crossed by a line", "lines": [12, 15]})
+with sx.doc("check-format-issue", 320, 60):
+    sx.text(msg, 20, 34, 9, color="#C0392B", maxw=290)  # the words sx.check() prints
+```
+
+<Shot name="py/check-format_issue" small alt="The figure the example draws with format_issue" />
+
+</Example>
+
 ### items [#items]
 
 Return a copy of the items recorded so far.
@@ -144,12 +207,13 @@ with sx.doc("check-items", 320, 150):
 Return the layout messages for the document being drawn; an empty list means nothing to report.
 
 ```python
-splinx.check.report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: bool = True) -> list[str]
+splinx.check.report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: bool = True, engine: bool = False) -> list[str]
 ```
 
 `scale`: how big the figure is shown relative to its size in points (0.5 = at half size); `min_pt`: the
 smallest label size, in points as shown; `tol`: overlaps smaller than this (pt) are ignored; `lines`: also
-report lines and curves that pass through labels.
+report lines and curves that pass through labels. `engine=True`: the engine's check of the document's objects
+(`engine_issues`) instead of the recorded geometry.
 
 <Example title="report">
 

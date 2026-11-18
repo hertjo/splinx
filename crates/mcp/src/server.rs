@@ -26,7 +26,7 @@ const RESOURCE_NOT_FOUND: i64 = -32002;
 
 const INSTRUCTIONS: &str = "Splinx is a professional vector illustration app. Coordinates are \
 points in document space (y down, origin at the first artboard's top-left; a new document is 612×792). \
-Draw with draw_shape / draw_path, change colours with set_paint, look with screenshot and inspect_document. \
+Draw with draw_shape / draw_path, change colours with set_paint, look with screenshot and inspect_document, and find layout faults with check_layout. \
 Every menu action is a command: find it with list_commands and run it with run_command. New objects become \
 the selection, and most commands act on the selection (or on explicit `ids`). prompts/list has ready-made \
 workflows, completion/complete finishes a command id, a format, an effect or a swatch name, and \
@@ -48,6 +48,7 @@ pub const CONCURRENT_TOOLS: &[&str] = &[
     "get_example",
     "list_commands",
     "inspect_document",
+    "check_layout",
     "inspect_ui",
     "screenshot",
     "script_status",

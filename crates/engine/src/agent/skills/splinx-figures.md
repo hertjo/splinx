@@ -7,11 +7,11 @@ description: Static figures and diagrams in Splinx (plots, geometry, labelled di
 
 ## Workflow
 
-1. **Ask** (one question card) only what has no obvious default: what to show, size or aspect, light or dark.
+1. **Ask** (one question card) only what lacks an obvious default: content, size or aspect, light or dark.
 2. **Choose the route.** A few shapes or a small diagram: the drawing tools (draw_shape, draw_path, add_text,
    set_paint, transform; `list_commands` finds any command). Anything with data, repetition, LaTeX, plots, 3D or
    chemistry: a script run with `script_run`.
-3. **Call `find_examples`** first and adapt the closest example when one fits. **Build** in named helpers, one per part of the figure (clicking an object in the app jumps to its line):
+3. **Call `find_examples`** and adapt the closest example. **Build** in named helpers, one per part (clicking an object in the app jumps to its line):
 
 ```python
 import numpy as np
@@ -32,8 +32,8 @@ def figure():
 sx.single("sine", W, H, figure, check=True)
 ```
 
-4. **Check** with `sx.check()` (overlaps, off-canvas, crossed labels, tiny text; it names the lines) and look with
-   `screenshot`. Fix, run again.
+4. **Check** after building or editing: `check_layout` (the open document's overlaps, off-canvas, crossed or
+   covered labels, tiny text, with ids and script lines; `sx.check()` in scripts), fix each, check again; then `screenshot`.
 
 ## Layout
 
@@ -61,6 +61,6 @@ sx.single("sine", W, H, figure, check=True)
   First try a bundled domain (Venn/sets, graphs, vectors, geometry, simplicial, trianglemesh, exterior): one line,
   `sx.penrose("sets", "Set A, B\nSubset(B, A)\nAutoLabel All", theme="light")` on a white page; DDG figures:
   `examples/diagram/crane/`.
-- Only the figure's own labels and equations: no title or caption unless asked.
+- Only the figure's own labels: no title or caption unless asked.
 - Interactive figures: `sx.slider`, `sx.checkbox`, `sx.color` become controls in the Script panel.
 - For an organisation (a talk at a university or company): its brand colours, as in `splinx-slides` (Brand palette).

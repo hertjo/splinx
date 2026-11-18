@@ -37,6 +37,53 @@ s.ex("document.activate", index=0)
 
 </Example>
 
+### Check Layout [#document-checkLayout]
+
+`document.checkLayout` · <Click><Ui kind="menu">View</Ui><Ui>Check Layout</Ui></Click>
+
+```text
+{ids?: [id] (only issues that involve these objects or their members; every object still counts as an obstacle), artboard?: 0-based index (only objects on it, checked against its edges; default: each object against the artboard it lies on), minPt?: smallest label size in pt at the document's size (4.5), tol?: pt below which overlaps and overruns are ignored (0.3), maxIssues?: (500)}
+```
+
+find layout faults from the objects themselves: overlap (two labels' glyphs overlap), off-canvas (text or an image runs past the artboard), crossed (a stroked path runs through a label's glyphs), covered (a label lies partly over a filled shape or image; wholly inside is fine), tiny (text below minPt), empty (nothing drawn). Labels are text objects and live equations. An object whose name or note contains `lint-ok` is left out. → \{issues: [\{kind, message, ids (the label first), bounds: [x0, y0, x1, y1], lines?: [the script line that drew each id, 0: none]\}], checked: objects looked at, truncated: issues past maxIssues\}
+
+<Example title="Find a crossed label and a label half over a box">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+box = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=60,
+    width=120,
+    height=70,
+    appearance=dict(fill="#DDE3F5", stroke=None),
+)["id"]
+label = s.ex("text.create", x=120, y=100, text="Half on the box", size=14)["id"]
+axis = s.ex(
+    "path.create",
+    anchors=[dict(x=30, y=160), dict(x=290, y=160)],
+    appearance=dict(fill=None, stroke="#16143C", width=1),
+)["id"]
+note = s.ex("text.create", x=200, y=165, text="time (s)", size=14)["id"]
+s.ex("document.checkLayout")
+```
+
+<Shot name="ref/document-checkLayout" small alt="The result of document.checkLayout" />
+
+Returns:
+
+```json
+{"issues": [{"kind": "crossed", "message": "text 'time (s)' is crossed by a line", "ids": [5, 4], "bounds": [200.336, 154.752, 242.728, 167.464]}, {"kind": "covered", "message": "text 'Half on the box' lies partly over a shape (45 % of it)", "ids": [3, 2], "bounds": [121.26, 89.864, 207.92, 100.168]}], "checked": 4, "truncated": 0}
+```
+
+</Example>
+
 ### DXF Info [#document-dxfInfo]
 
 `document.dxfInfo`

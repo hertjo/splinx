@@ -8955,6 +8955,16 @@
       "path": [
         "View"
       ],
+      "label": "Check Layout",
+      "command": "document.checkLayout",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "View"
+      ],
       "label": "Zoom In",
       "command": "view.zoomIn",
       "params": null,

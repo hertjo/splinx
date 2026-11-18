@@ -54,6 +54,16 @@ EXAMPLES = {
         ("document.save", {"path": "/tmp/sx-docs-shapes.splinx", "compress": True, "preview": True})]},
     "document.rasterEffectsSettings": {"title": "Raster effects at 300 ppi on white", "picture": False, "calls": [
         ("document.rasterEffectsSettings", {"resolution": "high", "background": "white"})]},
+    "document.checkLayout": {"title": "Find a crossed label and a label half over a box",
+                             "lint_ok": "the two faults are drawn on purpose, for the check to find",
+                             "calls": [
+        ("box", "shape.rectangle", {"x": 40, "y": 60, "width": 120, "height": 70,
+                                    "appearance": {"fill": "#DDE3F5", "stroke": None}}),
+        ("label", "text.create", {"x": 120, "y": 100, "text": "Half on the box", "size": 14}),
+        ("axis", "path.create", {"anchors": [{"x": 30, "y": 160}, {"x": 290, "y": 160}],
+                                 "appearance": {"fill": None, "stroke": "#16143C", "width": 1}}),
+        ("note", "text.create", {"x": 200, "y": 165, "text": "time (s)", "size": 14}),
+        ("document.checkLayout", {})]},
     "document.info": {"title": "What the document holds", "fixture": "shapes", "picture": False, "calls": [
         ("document.info", {"category": "objects"})]},
     "document.exportPdf": {"title": "Export a PDF/X-4 file", "fixture": "shapes", "picture": False, "calls": [
