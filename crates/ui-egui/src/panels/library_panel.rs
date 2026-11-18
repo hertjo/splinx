@@ -99,6 +99,8 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
     match open.kind.as_str() {
         super::swatches::SwatchLibraries::KIND => window::<super::swatches::SwatchLibraries>(app, ctx, &open.id),
         super::graphic_styles::GraphicStyleLibraries::KIND => window::<super::graphic_styles::GraphicStyleLibraries>(app, ctx, &open.id),
+        super::brush_symbol_libraries::BrushLibraries::KIND => window::<super::brush_symbol_libraries::BrushLibraries>(app, ctx, &open.id),
+        super::brush_symbol_libraries::SymbolLibraries::KIND => window::<super::brush_symbol_libraries::SymbolLibraries>(app, ctx, &open.id),
         _ => app.ui.library_panel = None,
     }
 }

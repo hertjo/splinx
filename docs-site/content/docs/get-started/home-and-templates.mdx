@@ -16,7 +16,9 @@ With no document open, Home is showing. With documents open, click the Splinx ma
 (its tooltip reads **Home**); choosing a document's tab goes back to it. The side panel holds
 <Click><Ui icon="plus">New</Ui></Click> (the New Document dialog, <Kbd>⌘N</Kbd>),
 <Click><Ui icon="folder-open">Open…</Ui></Click> (<Kbd>⌘O</Kbd>), the sections **Home**, **Templates** and
-**Recent**, and **Settings** at the bottom (the preferences).
+**Recent**, and **Settings** at the bottom (the preferences). When Home has little room, as over a document with
+the panel dock open, the side panel shows its icons alone (their names as tooltips), the templates take fewer
+columns, and the Looks show their colours alone or move to a row of their own.
 
 The New Document dialog, with its presets and options, is described in
 [New documents and document settings](/docs/guide/files-and-export/document-setup#the-new-document-dialog).
@@ -95,17 +97,22 @@ Go Home: it is the first card in the row, marked **Yours**. A click opens a new,
 
 <Clip name="get-started-home-and-templates-2" caption="File › Save to My Templates…, then Home with Lab two-panel under Yours." />
 
+To delete one of yours, rest the pointer on its card and click <Click><Ui icon="trash-2">Delete Template…</Ui></Click>
+in its corner (or <Click><Ui kind="canvas">right-click the card</Ui><Ui>Delete Template…</Ui></Click>), then confirm with
+<Click><Ui kind="button">Delete</Ui></Click>. For a few seconds a note at the foot of Home offers
+<Click><Ui>Undo</Ui></Click>, which puts the template back.
+
 Your templates are files, `<name>.sxtemplate`, in the `Templates` folder of the Splinx support folder
 ([where Splinx keeps its files](/docs/get-started/install#where-splinx-keeps-its-files)): copy one to a colleague's
-folder to share it, delete the file to remove it. <Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click>
+folder to share it. A deleted template waits a week in the folder's `.Deleted` folder before it is removed for good. <Click><Ui kind="menu">File</Ui><Ui>Save as Template…</Ui></Click>
 writes a template anywhere you choose, and <Click><Ui kind="menu">File</Ui><Ui>New from Template…</Ui></Click>
 (<Kbd>⇧⌘N</Kbd>) opens one from any folder.
 
 <PyExample file="get-started-home-and-templates" title="Templates from Python" alt="The Two panels template in the Ink look: a grey heat map with a colour bar (a) and a scatter plot with a fitted line and a bar strip above it (b)" />
 
 `template.list` returns the templates, the Looks and your own; `template.new` opens one (`{template, look}`, or
-`{path}` for yours); `template.save {name}` keeps the active document as one of yours and `template.delete {path}`
-removes it.
+`{path}` for yours); `template.save {name}` keeps the active document as one of yours, `template.delete {path}`
+removes it and `template.restore {deleted}` brings a deleted one back.
 
 ## See also
 

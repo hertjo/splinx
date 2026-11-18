@@ -13,6 +13,7 @@
 mod calli;
 mod colorize;
 mod defaults;
+pub mod libraries;
 pub mod track;
 mod warp;
 

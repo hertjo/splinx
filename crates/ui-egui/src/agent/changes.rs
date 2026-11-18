@@ -84,7 +84,10 @@ pub fn restore(app: &mut SplinxApp, id: u64, undo: bool) -> Result<Value, String
         app.session
             .edit(label, |d, sel| {
                 *d = (*doc).clone();
-                *sel = Default::default();
+                // What stays in the document stays selected (whole objects: anchor numbers may
+                // differ in the other version).
+                sel.prune(d);
+                sel.anchors.clear();
                 Ok(())
             })
             .map_err(|e| e.to_string())?;
@@ -301,6 +304,27 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// Undoing a turn keeps the objects that are still there selected.
+    #[test]
+    fn undoing_a_turn_keeps_the_selection() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        let mine = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 20})).unwrap()["id"].clone();
+        begin(&mut app);
+        // the agent recolours it and adds a second object
+        app.run("paint.setFill", json!({"color": "#3b5bdb"})).unwrap();
+        app.run("shape.ellipse", json!({"x": 80, "y": 10, "width": 30, "height": 30})).unwrap();
+        finish(&mut app);
+        let id = match app.agent.entries.last() {
+            Some(Entry::Changes { id, .. }) => *id,
+            e => panic!("{e:?}"),
+        };
+        app.run("select.set", json!({"ids": [mine]})).unwrap();
+        app.run("agent.undoTurn", json!({"id": id})).unwrap();
+        let sel: Vec<u64> = app.session.doc().unwrap().selection.objects.iter().map(|n| n.0).collect();
+        assert_eq!(sel, [mine.as_u64().unwrap()], "the rectangle stays selected");
+    }
 
     #[test]
     fn a_turn_that_changes_a_document_can_be_undone_and_redone() {

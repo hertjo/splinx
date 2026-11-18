@@ -1438,6 +1438,14 @@ pub fn harmony_wheel(ui: &mut Ui, id: &str, size: f32, colors: &[Color], base: O
 
 /// A row of text tabs, the current one underlined in the accent colour (New Document's
 /// categories, Document Setup's sections). Returns the clicked tab's index.
+/// `text` on one line, laid out to `width`: whole when it fits, else cut at a character and ended
+/// with "…" (a label in a span too narrow for it; give the whole text as a tooltip).
+pub fn elided(painter: &egui::Painter, text: &str, font: egui::FontId, color: egui::Color32, width: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(1.0));
+    painter.layout_job(job)
+}
+
 pub fn tab_bar(ui: &mut Ui, tabs: &[&str], current: usize) -> Option<usize> {
     let t = Tokens::get(ui.ctx());
     let mut clicked = None;

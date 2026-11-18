@@ -88,6 +88,8 @@ pub struct ScriptState {
     pub params_open: bool,
     /// The Timeline strip's playback speed (1: real time).
     pub timeline_speed: f64,
+    /// The editor wraps long lines (`script.wrap`); off, they run on and the editor scrolls sideways.
+    pub wrap: bool,
 }
 
 impl Default for ScriptState {
@@ -103,6 +105,7 @@ impl Default for ScriptState {
             params: Default::default(),
             params_open: true,
             timeline_speed: 1.0,
+            wrap: false,
         }
     }
 }
@@ -495,6 +498,17 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             Some(Value::Bool(b)) => {
                 app.ui.script.live = *b;
+                Ok(json!(b))
+            }
+            Some(_) => Err("on must be true or false".into()),
+        },
+        "script.wrap" => match p.get("on") {
+            None | Some(Value::Null) => {
+                app.ui.script.wrap = !app.ui.script.wrap;
+                Ok(json!(app.ui.script.wrap))
+            }
+            Some(Value::Bool(b)) => {
+                app.ui.script.wrap = *b;
                 Ok(json!(b))
             }
             Some(_) => Err("on must be true or false".into()),
@@ -935,6 +949,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 counts: app.script.source.counts.as_ref().map(|c| &c.1),
                 latex: false,
                 note: None,
+                wrap: app.ui.script.wrap,
             };
             code_editor::show(ui, "script", &mut text, &markers, goto, &decor)
         })
@@ -1632,13 +1647,14 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let running = app.script.running() || app.script.waiting();
     let has_params = app.ui.script.params.get(&crate::script_params::script_key(&app.ui.script)).is_some_and(|m| !m.is_empty());
-    let items: [(&str, &str, bool, bool); 10] = [
+    let items: [(&str, &str, bool, bool); 11] = [
         ("New Script", "script.new", true, false),
         ("Open Script…", "script.open", app.services.pick_open.is_some(), false),
         ("Save Script", "script.save", true, false),
         ("Run Script", "script.run", app.services.run_script.is_some() && !running, false),
         ("Stop Script", "script.stop", running, false),
         ("Live Run", "script.live", true, app.ui.script.live),
+        ("Wrap Long Lines", "script.wrap", true, app.ui.script.wrap),
         ("Show Changes", "script.showChanges", true, app.ui.script.show_changes),
         ("Compare with Previous Run", "script.compare", app.script.changes.result.is_some(), app.script.changes.compare),
         ("Clear Output", "script.clearOutput", !app.script.output.is_empty(), false),

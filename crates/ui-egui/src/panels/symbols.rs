@@ -188,6 +188,15 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     ui.separator();
+    ui.menu_button(tl!("Open Symbol Library"), |ui| {
+        super::library_panel::library_menu::<super::brush_symbol_libraries::SymbolLibraries>(app, ui)
+    });
+    if menu_item(ui, tl!("Save Symbol Library…"), app.session.active().is_some(), false)
+        && let Err(e) = app.run("ui.saveSymbolLibrary", json!({}))
+    {
+        app.status(e);
+    }
+    ui.separator();
     let list: bool = pstate(ui.ctx(), "sym-list");
     if menu_item(ui, tl!("Thumbnail View"), true, !list) {
         set_pstate(ui.ctx(), "sym-list", false);

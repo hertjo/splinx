@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Take",
             [],
             None,
-            "{id: line, file: a sound file (relative to the document's folder, or absolute), name?, activate?: true, clean?: {…narration.clean's settings}} keep a recorded take of a line (the app's narration.record makes and adds them; this imports one) → {take, takes}",
+            "{id: line, file: a sound file (relative to the document's folder, or absolute), name?, activate?: true, clean?: {…narration.clean's settings} (default: the standard clean-up, high-pass and trim on, as for narration.add's file)} keep a recorded take of a line (the app's narration.record makes and adds them; this imports one) → {take, takes}",
             has_doc,
             take_add
         ),
@@ -81,7 +81,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Sound Effect",
             [],
             None,
-            "{id, start?, db?, label?, sound?} move an effect, change its level or swap its sound → {effect}",
+            "{id, start?, db?, label?, sound?} move an effect, change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → {effect}",
             has_doc,
             effect_edit
         ),
@@ -151,23 +151,39 @@ fn take_add(s: &mut Session, p: &Value) -> Result<Value> {
         .to_string();
     let activate = p.get("activate").and_then(Value::as_bool).unwrap_or(true);
     let given = p.get("name").and_then(Value::as_str).map(|n| n.trim().chars().take(80).collect::<String>()).filter(|n| !n.is_empty());
-    let cl = match p.get("clean") {
-        Some(c @ Value::Object(_)) => clean_params(C, c, Clean::default())?,
-        _ => Clean::default(),
-    };
+    let cl = take_clean(C, p)?;
     edit_narration(s, "Add Take", |n| {
-        let tid = n.next_id.max(1);
-        n.next_id = tid + 1;
-        let l = n.lines.iter_mut().find(|l| l.id == id).ok_or_else(|| bad(C, "no such line"))?;
-        // the next number not taken yet (a deleted take's name isn't reused)
-        let n = l.takes.iter().filter_map(|t| t.name.strip_prefix("Take ")?.parse::<usize>().ok()).max().unwrap_or(0).max(l.takes.len()) + 1;
-        let name = given.unwrap_or_else(|| format!("Take {n}"));
-        l.takes.push(Take { id: tid, name, file, clean: cl });
-        if activate {
-            l.take = Some(tid);
-        }
+        let tid = add_take(n, id, file, given, cl, activate).ok_or_else(|| bad(C, "no such line"))?;
+        let l = n.lines.iter().find(|l| l.id == id).ok_or_else(|| bad(C, "no such line"))?;
         Ok(json!({"take": tid, "takes": l.takes.iter().map(|t| take_json(t, l.take)).collect::<Vec<_>>()}))
     })
+}
+
+/// A new take's clean-up: the standard one ([`Clean::default`]), changed by a `clean` object's settings. The same
+/// for every way a recording comes in (narration.take.add, narration.add and narration.edit with a `file`).
+pub(super) fn take_clean(c: &str, p: &Value) -> Result<Clean> {
+    match p.get("clean") {
+        Some(v @ Value::Object(_)) => clean_params(c, v, Clean::default()),
+        None | Some(Value::Null) => Ok(Clean::default()),
+        Some(_) => Err(bad(c, "clean: {…narration.clean's settings}")),
+    }
+}
+
+/// Keep `file` as a new take of line `id` (named `name`, else the next "Take N"), heard when `activate`: its id, from
+/// the script's own counter (as line ids are). `None`: no such line.
+pub(super) fn add_take(n: &mut splinx_doc::narration::Narration, id: u64, file: String, name: Option<String>, clean: Clean, activate: bool) -> Option<u64> {
+    n.lines.iter().position(|l| l.id == id)?;
+    let tid = n.next_id.max(1);
+    n.next_id = tid + 1;
+    let l = n.lines.iter_mut().find(|l| l.id == id)?;
+    // the next number not taken yet (a deleted take's name isn't reused)
+    let k = l.takes.iter().filter_map(|t| t.name.strip_prefix("Take ")?.parse::<usize>().ok()).max().unwrap_or(0).max(l.takes.len()) + 1;
+    let name = name.unwrap_or_else(|| format!("Take {k}"));
+    l.takes.push(Take { id: tid, name, file, clean });
+    if activate {
+        l.take = Some(tid);
+    }
+    Some(tid)
 }
 
 fn take_of(c: &str, p: &Value) -> Result<u64> {
@@ -407,19 +423,22 @@ fn effect_add(s: &mut Session, p: &Value) -> Result<Value> {
     let sound = sound_param(C, p)?.ok_or_else(|| bad(C, "sound: builtin:<name> or a sound file"))?;
     let start = start_param(C, p)?.ok_or_else(|| bad(C, "start: output seconds"))?;
     let db = level(C, p)?.unwrap_or(0.0);
-    let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>()).unwrap_or_else(|| {
-        sound
-            .strip_prefix("builtin:")
-            .and_then(|b| BUILTIN.iter().find(|x| x.0 == b))
-            .map(|x| x.1.to_string())
-            .unwrap_or_else(|| std::path::Path::new(&sound).file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default())
-    });
+    let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>()).unwrap_or_else(|| auto_label(&sound));
     edit_narration(s, "Add Sound Effect", |n| {
         let id = n.next_id.max(1);
         n.next_id = id + 1;
         n.effects.push(Effect { id, sound, label, start, db, ..Default::default() });
         Ok(json!({"id": id}))
     })
+}
+
+/// The label an effect gets when none is given: a built-in's name, else the sound file's name.
+fn auto_label(sound: &str) -> String {
+    sound
+        .strip_prefix("builtin:")
+        .and_then(|b| BUILTIN.iter().find(|x| x.0 == b))
+        .map(|x| x.1.to_string())
+        .unwrap_or_else(|| std::path::Path::new(sound).file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
 fn effect_edit(s: &mut Session, p: &Value) -> Result<Value> {
@@ -436,6 +455,10 @@ fn effect_edit(s: &mut Session, p: &Value) -> Result<Value> {
             e.db = v;
         }
         if let Some(v) = sound {
+            // a label that was only the old sound's name follows the new sound; one the user wrote stays
+            if label.is_none() && e.label == auto_label(&e.sound) {
+                e.label = auto_label(&v);
+            }
             e.sound = v;
         }
         if let Some(v) = label {

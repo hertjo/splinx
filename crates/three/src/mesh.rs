@@ -433,7 +433,12 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
     let edges = if closed { pts.len() } else { pts.len() - 1 };
     // keep within the face budget: fewer profile points before fewer steps around
     let step = edges.div_ceil((MAX_FACES / segments).max(1)).max(1);
-    let mut pts: Vec<P2> = pts.iter().step_by(step).copied().collect();
+    let mut kept: Vec<P2> = pts.iter().step_by(step).copied().collect();
+    // an open profile keeps its last point, where it may meet the axis again
+    if !closed && !(pts.len() - 1).is_multiple_of(step) {
+        kept.extend(pts.last().copied());
+    }
+    let mut pts = kept;
     // a closed profile drawn against the axis (half a silhouette) has an edge on the axis, which sweeps
     // no surface: start right after it, so the profile (and v) runs from one pole to the other
     let on_axis = |p: P2| (p[0] - axis).abs() < 1e-6;
@@ -442,13 +447,16 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
         pts.rotate_left((k + 1) % n);
     }
     let edges = if closed { pts.len() } else { pts.len().saturating_sub(1) };
+    // an open profile from the axis out and back to it (half a silhouette drawn as a polyline: a ball, a vase)
+    // closes on the axis, so a full turn of it bounds a body just as a closed one does
+    let shut = closed || (pts.len() > 2 && pts.first().is_some_and(|p| on_axis(*p)) && pts.last().is_some_and(|p| on_axis(*p)));
     let at = |p: P2, t: f64| -> V3 {
         let r = p[0] - axis;
         [axis + r * t.cos(), p[1], -r * t.sin()]
     };
-    // Each profile edge's normal in the art plane, out of a closed profile (as for extrude); an
-    // open profile's surface shows both sides, so either side will do.
-    let flip = closed && area2(&pts) > 0.0;
+    // Each profile edge's normal in the art plane, out of a closed profile (as for extrude; one shut by the axis
+    // counts, its area closed along the axis); an open profile's surface shows both sides, so either side will do.
+    let flip = shut && area2(&pts) > 0.0;
     // Cylindrical texture coordinates: u the distance around at the widest radius (art there keeps its
     // size; nearer the axis it narrows with the surface), v the distance down the profile.
     let widest = pts.iter().map(|p| (p[0] - axis).abs()).fold(0.0, f64::max).max(1e-9);
@@ -485,7 +493,7 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
         }
     }
     let full = (angle - std::f64::consts::TAU).abs() < 1e-9;
-    Mesh { faces, closed: closed && full, vertex_normals: vec![], vertex_colors: vec![], concave: false }
+    Mesh { faces, closed: shut && full, vertex_normals: vec![], vertex_colors: vec![], concave: false }
 }
 
 /// Does the face's texture run the right way round seen from outside (u right, v down, as in the art

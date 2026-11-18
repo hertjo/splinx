@@ -40,4 +40,17 @@ EXAMPLES = {
     "brush.freehand": {"title": "Paint a stroke with the Paintbrush", "calls": [
         ("brush.freehand", {"points": [[40, 120], [70, 80], [100, 70], [130, 100], [160, 130], [190, 130],
                                        [220, 100], [250, 70], [280, 80]], "brush": "Tapered Stroke"})]},
+    "brush.libraries": {"title": "The brush libraries", "picture": False, "calls": [("brush.libraries", {})]},
+    "brush.library": {"title": "The brushes of one library", "picture": False, "calls": [
+        ("brush.library", {"library": "Science Lines"})]},
+    "brush.addFromLibrary": {"title": "Take a spring from Science Lines and apply it", "fixture": "brush-wave", "calls": [
+        ("select.set", {"ids": ["$wave"]}),
+        ("brush.addFromLibrary", {"library": "science-lines", "name": "Spring", "apply": True})]},
+    "brush.saveLibrary": {"title": "Save brushes as a library file", "picture": False, "calls": [
+        ("brush.addFromLibrary", {"library": "arrows", "names": ["Harpoon", "Arrow, Open Head"]}),
+        ("brush.saveLibrary", {"path": "/tmp/sx-docs-arrows.sxbrushes", "names": ["Harpoon", "Arrow, Open Head"],
+                               "name": "My arrows"})]},
+    "brush.loadLibrary": {"title": "Open a brush library file", "picture": False, "calls": [
+        ("brush.saveLibrary", {"path": "/tmp/sx-docs-brushes.sxbrushes", "name": "Saved brushes"}),
+        ("brush.loadLibrary", {"path": "/tmp/sx-docs-brushes.sxbrushes"})]},
 }

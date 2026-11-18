@@ -635,8 +635,7 @@ fn format_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .zip(&citations)
         .map(|(c, keys)| {
-            let text = splinx_cite::plain(c);
-            let text = if text.trim().is_empty() { format!("[{}?]", keys.join(", ")) } else { text };
+            let text = fields::cite_text(Some(splinx_cite::plain(c)), keys, |k| fields::has_work(d, k));
             json!({"text": text, "superscript": sup})
         })
         .collect();

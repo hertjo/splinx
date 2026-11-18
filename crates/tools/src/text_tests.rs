@@ -319,3 +319,28 @@ fn arrows_follow_the_columns_of_vertical_type() {
     key(&mut tool, &d, ToolKey::Up, Mods::default());
     assert_eq!(tool.caret, 0);
 }
+
+struct Wrong;
+impl crate::MisspelledWords for Wrong {
+    fn misspelled(&self, text: &str) -> Vec<std::ops::Range<usize>> {
+        text.find("wrod").map(|a| a..a + 4).into_iter().collect()
+    }
+}
+
+#[test]
+fn auto_spell_check_draws_a_wavy_line_under_misspelled_words() {
+    let (d, _, mut tool) = editing("A wrod here");
+    let (sel, p) = (Selection::default(), paint());
+    let red = |o: &[Overlay]| o.iter().filter(|o| matches!(o, Overlay::Path { color: [224, 49, 49], .. })).count();
+    assert_eq!(red(&tool.overlays(&cx(&d, &sel, &p))), 0);
+    let with = ToolContext { spelling: Some(&Wrong), ..cx(&d, &sel, &p) };
+    let o = tool.overlays(&with);
+    assert_eq!(red(&o), 1);
+    let Some(Overlay::Path { path, .. }) = o.iter().find(|o| matches!(o, Overlay::Path { color: [224, 49, 49], .. })) else { panic!() };
+    let b = path.bounding_box();
+    assert!(b.width() > 10.0 && b.height() < 4.0, "{b:?}");
+    // Not under the word at the caret (still being typed).
+    tool.caret = 4;
+    tool.anchor = 4;
+    assert_eq!(red(&tool.overlays(&with)), 0);
+}

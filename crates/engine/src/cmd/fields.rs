@@ -210,6 +210,23 @@ fn list_scope(d: &Document, order: &[Txt]) -> (Vec<NodeId>, ListScope) {
     (ids, scope)
 }
 
+/// A citation's text: the style's `label` for the works the bibliography has, then the keys of those it doesn't
+/// (deleted, or never added) with a question mark, so a work cited together with others isn't dropped silently:
+/// `[1] [watson2023?]`. All missing (or no label): `[watson2023, ho2020?]`.
+pub(crate) fn cite_text(label: Option<String>, keys: &[String], known: impl Fn(&str) -> bool) -> String {
+    let missing: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !known(k)).collect();
+    match label.filter(|l| !l.trim().is_empty()) {
+        Some(l) if missing.is_empty() => l,
+        Some(l) if missing.len() < keys.len() => format!("{l}\u{a0}[{}?]", missing.join(", ")),
+        _ => format!("[{}?]", keys.join(", ")),
+    }
+}
+
+/// Whether the bibliography has a work with `key`.
+pub(crate) fn has_work(d: &Document, key: &str) -> bool {
+    d.bibliography.entries.iter().any(|e| e.get("id").and_then(Value::as_str) == Some(key))
+}
+
 fn citations(d: &mut Document, order: &[Txt]) {
     let sites = sites(d, order);
     let (lists, scope) = list_scope(d, order);
@@ -222,9 +239,9 @@ fn citations(d: &mut Document, order: &[Txt]) {
     let setup_sup = d.setup.superscript;
     let mut changed: Vec<NodeId> = vec![];
     for (i, (id, ri, keys)) in sites.iter().enumerate() {
-        let label = formatted.as_ref().and_then(|f| f.citations.get(i)).map(|p| splinx_cite::plain(p)).filter(|s| !s.trim().is_empty());
+        let label = formatted.as_ref().and_then(|f| f.citations.get(i)).map(|p| splinx_cite::plain(p));
         // A citation of works the bibliography doesn't have shows their keys, to be fixed.
-        let text = label.unwrap_or_else(|| format!("[{}?]", keys.join(", ")));
+        let text = cite_text(label, keys, |k| has_work(d, k));
         let position = if sup { CharPosition::Superscript(setup_sup) } else { CharPosition::Normal };
         let Some(t) = text_mut(d, *id) else { continue };
         // A citation in the line follows a word with a no-break space ("model [1]"); a raised one

@@ -643,6 +643,34 @@ mod tests {
         assert!(shows(&ctx), "on: the tooltip shows");
     }
 
+    /// One click on a category opens it, also on a category whose name the Inspector behind the
+    /// dialog shows too ("Units").
+    #[test]
+    fn one_click_opens_a_category_named_like_an_inspector_row() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = app();
+        a.run("file.new", json!({})).unwrap();
+        a.run("window.panel", json!({"panel": "properties"})).unwrap();
+        open(&mut a, None);
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 720.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            a,
+        );
+        h.run_steps(4);
+        let all: Vec<egui::Rect> = h.query_all_by_label("Units").map(|n| n.rect()).collect();
+        // the dialog's list is on the left of the window (the Inspector docks on the right)
+        let row = all.iter().min_by(|a, b| a.left().total_cmp(&b.left())).copied().expect("the Units category");
+        let c = row.center();
+        h.event(egui::Event::PointerMoved(c));
+        h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+        h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+        h.run_steps(2);
+        assert_eq!(h.state().ui.dialog.as_ref().map(|d| d.str("__category")), Some("Units".to_string()));
+    }
+
     #[test]
     fn the_rounded_rectangle_dialog_starts_at_the_corner_radius() {
         let mut a = app();

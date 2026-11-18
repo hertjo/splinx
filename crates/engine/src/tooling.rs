@@ -150,6 +150,7 @@ impl Session {
     {
         let Some(st) = self.active.and_then(|i| self.docs.get(i)) else { return R::default() };
         let (unit, stroke_unit) = (self.general_unit(), self.stroke_unit());
+        let auto_spell = crate::cmd::spell::AutoCheck { state: &self.spell, words: &self.prefs.custom_words, language: &self.prefs.spelling_language };
         let cx = ToolContext {
             doc: &st.doc,
             selection: &st.selection,
@@ -179,6 +180,7 @@ impl Session {
             screen: view.screen,
             plane_widget: self.prefs.perspective_widget.show.then_some(self.prefs.perspective_widget.position),
             prefs: self.tool_prefs(),
+            spelling: self.prefs.auto_spell_check.then_some(&auto_spell as &dyn splinx_tools::MisspelledWords),
         };
         let tool = &mut self.tool;
         match crate::guard::catch_panic(|| f(tool.as_mut(), &cx)) {
@@ -295,6 +297,20 @@ impl Session {
                     for (a, b) in crate::cmd::buildcmds::gap_lines(n) {
                         v.push(Overlay::Line { a, b, color: splinx_tools::builder::HIGHLIGHT_RED, dashed: true });
                     }
+                }
+            }
+        }
+        // Global Edit: the copies edited with the source, outlined in orange.
+        if let Some(d) = self.active()
+            && let Some(ge) = &d.global_edit
+        {
+            for id in &ge.matches {
+                if let Some(n) = d.doc.node(*id) {
+                    n.walk(&mut |c| {
+                        if let splinx_doc::NodeKind::Path { path, .. } = &c.kind {
+                            v.push(Overlay::Path { path: path.to_bezpath(), color: [232, 89, 12], width: 1.0, dashed: false });
+                        }
+                    });
                 }
             }
         }

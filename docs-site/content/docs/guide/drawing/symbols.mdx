@@ -161,6 +161,39 @@ With something selected, only the selected instances change. While a symbolism t
 <Kbd>[</Kbd> make the brush larger and smaller by 10 pt, and <Kbd>⇧]</Kbd> and <Kbd>⇧[</Kbd> raise and lower its
 intensity (how much each pass changes, from 1 to 10). <Kbd>Esc</Kbd> during a drag cancels it.
 
+## Symbol libraries
+
+Symbol libraries hold symbols ready to place: plot markers, block and curved arrows, circuit elements, lab
+equipment, cells and molecules, and annotations such as a scale bar or a north arrow. A symbol taken from a library
+becomes a symbol of the document, so every instance of it updates when you redefine it.
+
+| Library | Symbols |
+|---|---|
+| Plot Markers | filled and open circle, square, diamond, triangles, pentagon, hexagon, star, plus, cross |
+| Arrows and Pointers | block arrows, chevron, curved arrow, pointer, callout, equilibrium arrows |
+| Circuit Elements | resistor, capacitor, inductor, battery, voltage source, diode, switch, ground, lamp, junction |
+| Lab Equipment | beaker, Erlenmeyer flask, round-bottom flask, test tube, Petri dish, graduated cylinder, pipette |
+| Cells and Molecules | animal cell, bacterium, virus, DNA double helix, atom, lipid bilayer, mitochondrion |
+| Annotations | scale bar, north arrow, check and cross marks, warning sign, magnifier, info, bracket, ring |
+
+<Steps>
+<Step>
+Open a library: <Click><Ui kind="menu">Window</Ui><Ui>Symbol Libraries</Ui><Ui>Circuit Elements</Ui></Click>, or
+<Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Open Symbol Library</Ui><Ui>Circuit Elements</Ui></Click>.
+</Step>
+<Step>
+Click a symbol: it is added to the Symbols panel and an instance is placed at the centre of the artboard, selected,
+ready to move. To add symbols without placing them, select several and choose <Ui>Add to Symbols</Ui> in the library
+panel's menu.
+</Step>
+</Steps>
+
+<Click><Ui kind="panel">Symbols</Ui><Ui icon="menu">panel menu</Ui><Ui>Save Symbol Library…</Ui></Click> saves the
+document's symbols at their natural size, to the user library folder (listed under **User Defined**) or to a
+`.sxsymbols` file that opens as a library. A lab can keep its own set of icons this way and share the file.
+
+<PyExample file="drawing-symbol-libraries" title="A circuit drawn from the Circuit Elements library" alt="A series circuit: a battery, a resistor, a lamp and a switch from the Circuit Elements library joined by wires in a rectangle, with a ground symbol below" />
+
 ## From scripts and the agent
 
 Every action above is a `symbol.*` command; a symbol is addressed by its `name`, and the commands that act on
@@ -180,6 +213,8 @@ instances take their `ids` or the selection.
 | [`symbol.list`](/docs/reference/commands/symbol#symbol-list) | the symbols, their sizes and instance counts, and the current symbol |
 | [`symbol.setCurrent`](/docs/reference/commands/symbol#symbol-setCurrent), [`symbol.selectInstances`](/docs/reference/commands/symbol#symbol-selectInstances) | make a symbol current; select all its instances |
 | [`symbol.spray`](/docs/reference/commands/symbol#symbol-spray), [`symbol.adjust`](/docs/reference/commands/symbol#symbol-adjust) | the Symbol Sprayer and the other symbolism tools |
+| [`symbol.libraries`](/docs/reference/commands/symbol#symbol-libraries), [`symbol.addFromLibrary`](/docs/reference/commands/symbol#symbol-addFromLibrary) | list the symbol libraries; copy symbols from one, optionally placing an instance (`place`, `x`, `y`) |
+| [`symbol.saveLibrary`](/docs/reference/commands/symbol#symbol-saveLibrary), [`symbol.loadLibrary`](/docs/reference/commands/symbol#symbol-loadLibrary) | write the document's symbols as a `.sxsymbols` library; read one |
 
 ## Background
 
