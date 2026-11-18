@@ -34,9 +34,6 @@ fn c(label: &'static str, id: &'static str) -> Item {
 fn cp(label: &'static str, id: &'static str, p: Value) -> Item {
     Item::Cmd(label, id, p)
 }
-fn todo(label: &'static str) -> Item {
-    Item::Todo(label)
-}
 fn sub(label: &'static str, items: Vec<Item>) -> Item {
     Item::Sub(label, items)
 }
@@ -670,6 +667,14 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left",
     ),
     ("threeD.cancelVideo", "Stop Video Render", "", "{} stop the video rendering after the frame it is on"),
+    ("ui.variablesImport", "Import Data Sets…", "", "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog"),
+    ("ui.variablesExport", "Export Data Sets…", "", "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog"),
+    (
+        "ui.variablesBatch",
+        "Batch Export Data Sets…",
+        "",
+        "{folder?, format?: \"pdf\"} Window › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog",
+    ),
     (
         "threeD.materials",
         "Materials…",
@@ -1609,6 +1614,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         .or_else(|| crate::timeline::command(app, id, p))
         .or_else(|| crate::narration::command(app, id, p))
         .or_else(|| crate::three_export::command(app, id, p))
+        .or_else(|| crate::panels::variables::command(app, id, p))
     {
         return Some(r);
     }
@@ -3454,7 +3460,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     ],
                 ),
                 panel("UV Map", crate::panels::uv_map::ID),
-                todo("Variables"),
+                panel("Variables", crate::panels::variables::ID),
                 Sep,
                 sub("Brush Libraries", crate::panels::brush_symbol_libraries::brush_window_menu()),
                 sub("Graphic Style Libraries", crate::panels::graphic_styles::window_menu()),

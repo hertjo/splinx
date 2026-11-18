@@ -10522,9 +10522,11 @@
         "Window"
       ],
       "label": "Variables",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "command": "window.panel",
+      "params": {
+        "panel": "variables"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -12691,6 +12693,24 @@
       "params": "{} stop the video rendering after the frame it is on"
     },
     {
+      "id": "ui.variablesImport",
+      "label": "Import Data Sets…",
+      "shortcut": "",
+      "params": "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog"
+    },
+    {
+      "id": "ui.variablesExport",
+      "label": "Export Data Sets…",
+      "shortcut": "",
+      "params": "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog"
+    },
+    {
+      "id": "ui.variablesBatch",
+      "label": "Batch Export Data Sets…",
+      "shortcut": "",
+      "params": "{folder?, format?: \"pdf\"} Window › Variables › Batch Export…: one file per data set into a folder (variables.batch); no folder: the folder dialog"
+    },
+    {
       "id": "threeD.materials",
       "label": "Materials…",
       "shortcut": "",
@@ -14645,6 +14665,11 @@
       "id": "svgInteractivity",
       "label": "SVG Interactivity",
       "icon": "code"
+    },
+    {
+      "id": "variables",
+      "label": "Variables",
+      "icon": "sx-list-view"
     }
   ]
 }

@@ -46,6 +46,7 @@ pub mod symbol_libs;
 pub mod swatches;
 pub mod text;
 pub mod tikz;
+pub mod variables;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -731,6 +732,9 @@ pub struct Document {
     /// Window › SVG Interactivity › JavaScript Files: the scripts SVG output links (`<script xlink:href>`), in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub svg_scripts: Vec<String>,
+    /// Window › Variables: variables bound to objects and data sets of their values ([`variables`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variables: Option<Box<variables::Variables>>,
 }
 
 fn ppi72() -> f64 {
@@ -820,6 +824,7 @@ impl Document {
             bibliography: Bibliography::default(),
             narration: None,
             svg_scripts: vec![],
+            variables: None,
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));

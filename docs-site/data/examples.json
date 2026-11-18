@@ -19644,5 +19644,135 @@
     "bars.js"
    ]
   }
+ },
+ "variables.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "current": null,
+   "dataSets": [
+    {
+     "name": "control",
+     "values": {
+      "highlight": false,
+      "title": "Control"
+     }
+    },
+    {
+     "name": "drug-a",
+     "values": {
+      "highlight": true,
+      "title": "Drug A"
+     }
+    }
+   ],
+   "variables": [
+    {
+     "kind": "text",
+     "name": "title",
+     "object": 2,
+     "objectName": "<Type>"
+    },
+    {
+     "kind": "visibility",
+     "name": "highlight",
+     "object": 3,
+     "objectName": "<Ellipse>"
+    }
+   ]
+  }
+ },
+ "variables.add": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "kind": "text",
+   "name": "sample",
+   "object": 2
+  }
+ },
+ "variables.bind": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "name": "title",
+   "object": 4
+  }
+ },
+ "variables.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "highlight"
+  }
+ },
+ "variables.capture": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "index": 2,
+   "name": "drug-b",
+   "values": {
+    "highlight": true,
+    "title": "Drug B"
+   }
+  }
+ },
+ "variables.setDataSet": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "index": 2,
+   "name": "drug-c",
+   "values": {
+    "highlight": true,
+    "title": "Drug C"
+   }
+  }
+ },
+ "variables.removeDataSet": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "control"
+  }
+ },
+ "variables.apply": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "applied": [
+    "title",
+    "highlight"
+   ],
+   "index": 1,
+   "name": "drug-a",
+   "skipped": []
+  }
+ },
+ "variables.import": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "dataSets": 4,
+   "variables": []
+  }
+ },
+ "variables.export": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "text": "dataset,title,#highlight\ncontrol,Control,false\ndrug-a,Drug A,true\n"
+  }
+ },
+ "variables.batch": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "files": [
+    "/tmp/sx-docs/variables/control.svg",
+    "/tmp/sx-docs/variables/drug-a.svg"
+   ]
+  }
  }
 }
