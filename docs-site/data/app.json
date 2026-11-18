@@ -9005,6 +9005,16 @@
       "path": [
         "View"
       ],
+      "label": "Zoom to Selection",
+      "command": "view.zoomSelection",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "View"
+      ],
       "label": "Actual Size",
       "command": "view.actualSize",
       "params": null,
@@ -9480,12 +9490,57 @@
     },
     {
       "path": [
-        "Window"
+        "Window",
+        "Split View"
       ],
-      "label": "New Window",
-      "command": null,
+      "label": "Side by Side",
+      "command": "view.split.sideBySide",
+      "params": null,
+      "enabled": true,
+      "shortcut": "Cmd+\\"
+    },
+    {
+      "path": [
+        "Window",
+        "Split View"
+      ],
+      "label": "Stacked",
+      "command": "view.split.stacked",
+      "params": null,
+      "enabled": true,
+      "shortcut": "Cmd+Shift+\\"
+    },
+    {
+      "path": [
+        "Window",
+        "Split View"
+      ],
+      "label": "Single",
+      "command": "view.split.single",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Split View"
+      ],
+      "label": "Next Pane",
+      "command": "view.split.nextPane",
       "params": null,
       "enabled": false,
+      "shortcut": "Cmd+Alt+\\"
+    },
+    {
+      "path": [
+        "Window",
+        "Split View"
+      ],
+      "label": "Zoom to Selection",
+      "command": "view.zoomSelection",
+      "params": null,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -9507,50 +9562,6 @@
       "params": null,
       "enabled": false,
       "shortcut": "Cmd+Alt+Left"
-    },
-    {
-      "path": [
-        "Window",
-        "Arrange"
-      ],
-      "label": "Cascade",
-      "command": null,
-      "params": null,
-      "enabled": false,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Arrange"
-      ],
-      "label": "Tile",
-      "command": null,
-      "params": null,
-      "enabled": false,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Arrange"
-      ],
-      "label": "Float in Window",
-      "command": null,
-      "params": null,
-      "enabled": false,
-      "shortcut": ""
-    },
-    {
-      "path": [
-        "Window",
-        "Arrange"
-      ],
-      "label": "Consolidate All Windows",
-      "command": null,
-      "params": null,
-      "enabled": false,
-      "shortcut": ""
     },
     {
       "path": [
@@ -11458,61 +11469,61 @@
       "id": "view.goto1",
       "label": "Saved View 1",
       "shortcut": "",
-      "params": "{} go to the 1. saved view"
+      "params": "{pane?} go to the 1. saved view"
     },
     {
       "id": "view.goto2",
       "label": "Saved View 2",
       "shortcut": "",
-      "params": "{} go to the 2. saved view"
+      "params": "{pane?} go to the 2. saved view"
     },
     {
       "id": "view.goto3",
       "label": "Saved View 3",
       "shortcut": "",
-      "params": "{} go to the 3. saved view"
+      "params": "{pane?} go to the 3. saved view"
     },
     {
       "id": "view.goto4",
       "label": "Saved View 4",
       "shortcut": "",
-      "params": "{} go to the 4. saved view"
+      "params": "{pane?} go to the 4. saved view"
     },
     {
       "id": "view.goto5",
       "label": "Saved View 5",
       "shortcut": "",
-      "params": "{} go to the 5. saved view"
+      "params": "{pane?} go to the 5. saved view"
     },
     {
       "id": "view.goto6",
       "label": "Saved View 6",
       "shortcut": "",
-      "params": "{} go to the 6. saved view"
+      "params": "{pane?} go to the 6. saved view"
     },
     {
       "id": "view.goto7",
       "label": "Saved View 7",
       "shortcut": "",
-      "params": "{} go to the 7. saved view"
+      "params": "{pane?} go to the 7. saved view"
     },
     {
       "id": "view.goto8",
       "label": "Saved View 8",
       "shortcut": "",
-      "params": "{} go to the 8. saved view"
+      "params": "{pane?} go to the 8. saved view"
     },
     {
       "id": "view.goto9",
       "label": "Saved View 9",
       "shortcut": "",
-      "params": "{} go to the 9. saved view"
+      "params": "{pane?} go to the 9. saved view"
     },
     {
       "id": "view.goto10",
       "label": "Saved View 10",
       "shortcut": "",
-      "params": "{} go to the 10. saved view"
+      "params": "{pane?} go to the 10. saved view"
     },
     {
       "id": "select.recall1",
@@ -11884,7 +11895,7 @@
       "id": "view.outline",
       "label": "Outline",
       "shortcut": "Cmd+Y",
-      "params": "{} toggle Outline/Preview"
+      "params": "{pane?} toggle Outline/Preview (in a split view, of the active pane, or of `pane`)"
     },
     {
       "id": "view.pixelPreview",
@@ -11938,43 +11949,79 @@
       "id": "view.zoomIn",
       "label": "Zoom In",
       "shortcut": "Cmd+=",
-      "params": "{}"
+      "params": "{pane?}"
     },
     {
       "id": "view.zoomOut",
       "label": "Zoom Out",
       "shortcut": "Cmd+-",
-      "params": "{}"
+      "params": "{pane?}"
     },
     {
       "id": "view.fitArtboard",
       "label": "Fit Artboard in Window",
       "shortcut": "Cmd+0",
-      "params": "{}"
+      "params": "{pane?}"
     },
     {
       "id": "view.fitAll",
       "label": "Fit All in Window",
       "shortcut": "Cmd+Alt+0",
-      "params": "{}"
+      "params": "{pane?}"
     },
     {
       "id": "view.actualSize",
       "label": "Actual Size",
       "shortcut": "Cmd+1",
-      "params": "{}"
+      "params": "{pane?}"
+    },
+    {
+      "id": "view.zoomSelection",
+      "label": "Zoom to Selection",
+      "shortcut": "",
+      "params": "{pane?} fit the view on the selection, with a margin → {zoom}"
     },
     {
       "id": "view.setZoom",
       "label": "Set Zoom",
       "shortcut": "",
-      "params": "{zoom: percent, center?: [x,y]}"
+      "params": "{zoom: percent, center?: [x,y], pane?}"
+    },
+    {
+      "id": "view.split",
+      "label": "Split View",
+      "shortcut": "",
+      "params": "{mode?: off|horizontal|vertical, ratio?: 0.15..0.85, active?: 0|1, detail?: bool} two canvases on the same document in this window, each with its own zoom, scroll, rotation and Outline/Preview, sharing the document, selection and undo: horizontal = side by side, vertical = stacked, off = one canvas (the active pane's view stays). ratio: the first (left or top) pane's share; active: the pane view commands and shortcuts act on; detail: zoom pane 1 to the selection (a split opens that way). The view commands take `pane` (0|1, left|right, top|bottom, overview|detail, active, other) to act on one pane → {mode, ratio, active, panes: [{pane, zoom, center, rotation, outline, rect}]}"
+    },
+    {
+      "id": "view.split.sideBySide",
+      "label": "Side by Side",
+      "shortcut": "Cmd+\\",
+      "params": "{} split the canvas into two panes side by side; again: one canvas → view.split's result"
+    },
+    {
+      "id": "view.split.stacked",
+      "label": "Stacked",
+      "shortcut": "Cmd+Shift+\\",
+      "params": "{} split the canvas into two panes, one above the other; again: one canvas → view.split's result"
+    },
+    {
+      "id": "view.split.single",
+      "label": "Single",
+      "shortcut": "",
+      "params": "{} one canvas again, keeping the active pane's view → view.split's result"
+    },
+    {
+      "id": "view.split.nextPane",
+      "label": "Next Pane",
+      "shortcut": "Cmd+Alt+\\",
+      "params": "{} make the other pane of the split view the active one → view.split's result"
     },
     {
       "id": "view.goToArtboard",
       "label": "Go to Artboard",
       "shortcut": "",
-      "params": "{index: 0-based number | \"first\" | \"previous\" | \"next\" | \"last\"} make that artboard the status bar navigator's (the one Fit Artboard in Window and Actual Size show) and fit it in the window → {index}"
+      "params": "{index: 0-based number | \"first\" | \"previous\" | \"next\" | \"last\", pane?} make that artboard the status bar navigator's (the one Fit Artboard in Window and Actual Size show) and fit it in the window → {index}"
     },
     {
       "id": "view.edges",
@@ -12046,7 +12093,7 @@
       "id": "view.rotateReset",
       "label": "Reset Rotate View",
       "shortcut": "Cmd+Shift+1",
-      "params": "{}"
+      "params": "{pane?}"
     },
     {
       "id": "window.control",
@@ -12165,12 +12212,6 @@
     {
       "id": "window.workspace.list",
       "label": "List Workspaces",
-      "shortcut": "",
-      "params": "{}"
-    },
-    {
-      "id": "window.newWindow",
-      "label": "New Window",
       "shortcut": "",
       "params": "{}"
     },

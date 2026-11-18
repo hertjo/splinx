@@ -143,6 +143,7 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
             app.canvas.worker_started = false;
         }
         app.canvas.key = None;
+        app.split.invalidate();
         ctx.data_mut(|d| d.insert_temp(id, Some(want)));
     }
     crate::widgets::set_bare_numbers_are_points(app.session.prefs.numbers_without_units_are_points);

@@ -214,7 +214,8 @@ pub fn show_dock(app: &mut SplinxApp, ctx: &egui::Context) {
     if !dock_visible(app) {
         return;
     }
-    let Some(canvas) = app.canvas_rect else { return };
+    // over both panes of a split view
+    let Some(canvas) = crate::split::area(app) else { return };
     let t = Tokens::get(ctx);
     let all = slots(app);
     let active = app.session.tool_id().to_string();

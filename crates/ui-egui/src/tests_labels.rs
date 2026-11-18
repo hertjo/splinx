@@ -128,11 +128,3 @@ fn object_repeat_menu_offers_expand() {
     assert_eq!(e.command.as_deref(), Some("object.repeat.expand"));
     assert!(e.enabled, "a repeat is selected");
 }
-
-#[test]
-fn new_window_is_disabled_until_it_is_supported() {
-    let app = app();
-    let entries = menus::menu_entries(&app);
-    let e = entries.iter().find(|e| e.path == ["Window"] && e.label == "New Window").expect("Window › New Window");
-    assert!(!e.enabled && e.command.is_none(), "disabled, not enabled-but-failing");
-}

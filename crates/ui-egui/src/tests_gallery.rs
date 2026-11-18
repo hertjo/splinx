@@ -26,8 +26,13 @@ fn name(s: &str) -> String {
 }
 
 pub(crate) fn shot(app: SplinxApp, dark: bool, path: &str) {
+    shot_sized(app, dark, path, egui::vec2(1000.0, 720.0));
+}
+
+/// [`shot`] of a window `size` points large.
+pub(crate) fn shot_sized(app: SplinxApp, dark: bool, path: &str, size: egui::Vec2) {
     let mut styled = false;
-    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 720.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
+    let mut h = egui_kittest::Harness::builder().with_size(size).with_pixels_per_point(2.0).wgpu().build_ui_state(
         move |ui, app: &mut SplinxApp| {
             let ctx = ui.ctx().clone();
             if !styled {

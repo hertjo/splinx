@@ -83,6 +83,8 @@ pub fn inspect(app: &SplinxApp, ctx: &egui::Context) -> Value {
         "toolOptions": app.session.tool_options(),
         "ui": serde_json::to_value(&app.ui).unwrap_or_default(),
         "view": app.view().map(|v| serde_json::to_value(v).unwrap_or_default()),
+        // Window › Split View: the mode, the active pane and each pane's view.
+        "split": crate::split::status(app),
         "canvasRect": app.canvas_rect.map(|c| json!([c.left(), c.top(), c.width(), c.height()])),
         "window": [r.width(), r.height()],
         "documents": app.session.documents().iter().map(|d| json!({"doc": d.uid, "title": d.title(), "dirty": d.is_dirty()})).collect::<Vec<_>>(),

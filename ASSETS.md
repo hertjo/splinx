@@ -218,6 +218,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/sx-shape-builder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-shear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-smooth.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-split-columns.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-split-rows.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-stroke-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-stroke-inside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-stroke-outside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |

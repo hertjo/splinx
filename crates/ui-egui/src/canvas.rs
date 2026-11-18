@@ -85,8 +85,15 @@ enum Drag {
     },
 }
 
-fn drag_id() -> egui::Id {
-    egui::Id::new("canvas-drag")
+/// The drag in progress on pane `pane`'s canvas (see [`crate::split`]).
+fn drag_id(pane: usize) -> egui::Id {
+    pane_id("canvas-drag", pane)
+}
+
+/// The id of something each canvas pane has its own of: the first pane keeps the plain id.
+fn pane_id(name: &str, pane: usize) -> egui::Id {
+    let id = egui::Id::new(name);
+    if pane == 0 { id } else { id.with(pane) }
 }
 fn temp_tool_id() -> egui::Id {
     egui::Id::new("canvas-temp-tool")
@@ -172,6 +179,20 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         empty_workspace(ui, full, &t);
         return;
     }
+    if app.split.on() && !crate::present::active(app) {
+        crate::split::show(app, ui, full);
+    } else {
+        pane(app, ui, full);
+    }
+}
+
+/// One canvas in `full`: the live pane's view of the active document ([`crate::split`]), with its rulers,
+/// overlays and input.
+pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
+    let t = Tokens::get(ui.ctx());
+    let me = app.split.live();
+    // The floating controls exist once: the active pane draws them.
+    let lead = app.split.live_is_active();
     let rect = if app.ui.view.rulers && app.ui.screen_mode < 3 { egui::Rect::from_min_max(full.min + vec2(RULER, RULER), full.max) } else { full };
     app.canvas_rect = Some(rect);
     // Present mode: the artboard fills the window, a click plays on (crate::present).
@@ -182,7 +203,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     } else if !fitted {
         fit(app, "view.fitArtboard");
     }
-    let resp = ui.interact(rect, egui::Id::new("canvas"), Sense::click_and_drag());
+    let resp = ui.interact(rect, pane_id("canvas", me), Sense::click_and_drag());
     if presenting {
         if resp.clicked() {
             crate::present::next(app);
@@ -194,7 +215,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         // alone would leave open); the tool doesn't get it.
         egui::Popup::close_all(ui.ctx());
     } else {
-        handle_input(app, ui, &resp, rect);
+        handle_input(app, ui, &resp, rect, me);
     }
     let v = *app.view().unwrap_or(&View::default());
     let xf = Xf::new(rect, &v);
@@ -451,18 +472,21 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     crate::layout_check::paint(app, &painter, &xf);
     crate::script_source::paint_glow(app, ui, &painter, &xf);
     crate::script_source::paint_hover(app, ui, &painter, &xf);
-    ime_output(app, ui.ctx(), &xf);
+    if lead {
+        ime_output(app, ui.ctx(), &xf);
+    }
     crate::place::paint_drop_highlight(app, ui.ctx(), &painter, rect);
 
     if app.ui.view.rulers && app.ui.screen_mode < 3 {
-        rulers(ui, full, &xf, app.hover_doc, app.session.general_unit(), &t);
-        ruler_guides(app, ui, full, rect, &xf, &t);
+        let hover = app.hover_doc.filter(|_| ui.rect_contains_pointer(full));
+        rulers(ui, full, &xf, hover, app.session.general_unit(), &t);
+        ruler_guides(app, ui, full, rect, &xf, &t, me);
     }
     // The equation editor takes the task bar's place under the selection.
-    if app.ui.task_bar && !app.session.tool_busy() && app.ui.screen_mode < 3 && app.equations.editor.is_none() {
+    if lead && app.ui.task_bar && !app.session.tool_busy() && app.ui.screen_mode < 3 && app.equations.editor.is_none() {
         task_bar(app, ui, &xf);
     }
-    if !app.session.tool_busy() && app.ui.screen_mode < 3 {
+    if lead && !app.session.tool_busy() && app.ui.screen_mode < 3 {
         three_d_gizmo(app, ui, &xf);
         uv_highlight(app, ui, &xf);
     }
@@ -470,7 +494,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if resp.hovered() {
         let m = ui.input(|i| i.modifiers);
         let space = ui.input(|i| i.key_down(egui::Key::Space));
-        let panning = matches!(ui.data(|d| d.get_temp::<Drag>(drag_id())), Some(Drag::Pan { .. }));
+        let panning = matches!(ui.data(|d| d.get_temp::<Drag>(drag_id(me))), Some(Drag::Pan { .. }));
         let zooming = if space { m.command } else { app.session.tool_id() == "zoom" };
         let cur = if panning {
             egui::CursorIcon::Grabbing
@@ -567,7 +591,11 @@ fn cursor_icon(c: Cursor) -> egui::CursorIcon {
     }
 }
 
-fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect) {
+fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect, me: usize) {
+    // A drag that began in the other pane of a split view belongs to that pane until it ends.
+    if app.split.on() && ui.data(|d| d.get_temp::<Drag>(drag_id(1 - me))).is_some() {
+        return;
+    }
     let (pointer, m, space, scroll, zoom_delta, gesture) = ui.input(|i| {
         // The part of the zoom a pinch made (trackpad or touch screen), not a Cmd-scroll.
         let pinch = match i.multi_touch() {
@@ -581,9 +609,12 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
     let v = *app.view().unwrap_or(&View::default());
     let xf = Xf::new(rect, &v);
     let hover = pointer.hover_pos().filter(|p| rect.contains(*p));
-    app.hover_doc = hover.map(|p| xf.to_doc(p));
+    // In a split view each pane sets the position only while the pointer is over it.
+    if hover.is_some() || !app.split.on() {
+        app.hover_doc = hover.map(|p| xf.to_doc(p));
+    }
     let view = app.view_info();
-    let drag: Option<Drag> = ui.data(|d| d.get_temp(drag_id()));
+    let drag: Option<Drag> = ui.data(|d| d.get_temp(drag_id(me)));
 
     // Zoom around the pointer, or pan ([`zoom_or_pan`]).
     let wheel_zooms = app.session.prefs.zoom_with_mouse_wheel;
@@ -640,14 +671,14 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
             dispatch(app, &ev, view);
             kind
         };
-        ui.data_mut(|dd| dd.insert_temp(drag_id(), d));
+        ui.data_mut(|dd| dd.insert_temp(drag_id(me), d));
     } else if drag.is_none()
         && resp.hovered()
         && pointer.button_pressed(egui::PointerButton::Middle)
         && let Some(start) = hover
     {
         // Middle-button drag pans the view whatever the tool.
-        ui.data_mut(|dd| dd.insert_temp(drag_id(), Drag::Pan { start, center: v.center, middle: true }));
+        ui.data_mut(|dd| dd.insert_temp(drag_id(me), Drag::Pan { start, center: v.center, middle: true }));
     } else if let Some(d) = drag {
         let p = pointer.interact_pos().unwrap_or(rect.center());
         let held = if middle_pan { pointer.button_down(egui::PointerButton::Middle) } else { pointer.primary_down() };
@@ -672,7 +703,7 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                 }
                 Drag::ZoomBox { .. } | Drag::Art { .. } => {}
                 Drag::Tool | Drag::TempSelect if drag_art_out(app, ui, resp, p, view) => {
-                    ui.data_mut(|dd| dd.insert_temp(drag_id(), Drag::Art { temp: d == Drag::TempSelect }));
+                    ui.data_mut(|dd| dd.insert_temp(drag_id(me), Drag::Art { temp: d == Drag::TempSelect }));
                 }
                 Drag::Tool | Drag::TempSelect => {
                     if pointer.delta() != egui::Vec2::ZERO {
@@ -689,7 +720,7 @@ fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui:
                 }
             }
         } else {
-            ui.data_mut(|dd| dd.remove::<Drag>(drag_id()));
+            ui.data_mut(|dd| dd.remove::<Drag>(drag_id(me)));
             match d {
                 Drag::ZoomBox { start } => {
                     let r = egui::Rect::from_two_pos(start, p);
@@ -978,10 +1009,10 @@ fn ruler_rects(full: egui::Rect) -> [egui::Rect; 3] {
 /// A drag from a ruler onto the canvas makes a guide where the button is released: a horizontal
 /// one from the top ruler, a vertical one from the left ruler. Released anywhere else, it makes
 /// none.
-fn ruler_guides(app: &mut SplinxApp, ui: &Ui, full: egui::Rect, canvas: egui::Rect, xf: &Xf, t: &Tokens) {
+fn ruler_guides(app: &mut SplinxApp, ui: &Ui, full: egui::Rect, canvas: egui::Rect, xf: &Xf, t: &Tokens, pane: usize) {
     let [top, left, _] = ruler_rects(full);
     for (r, vertical, id) in [(top, false, "ruler-top"), (left, true, "ruler-left")] {
-        let resp = ui.interact(r, egui::Id::new(id), Sense::drag());
+        let resp = ui.interact(r, pane_id(id, pane), Sense::drag());
         let Some(p) = resp.interact_pointer_pos().filter(|p| canvas.contains(*p)) else { continue };
         if resp.drag_stopped() {
             let d = xf.to_doc(p);

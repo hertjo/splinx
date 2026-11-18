@@ -272,7 +272,7 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
     // User Interface › Auto-Collapse Iconic Panels: a click on the canvas puts the panel away.
     if app.session.prefs.auto_collapse_icon_panels
         && let Some(at) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
-        && app.canvas_rect.is_some_and(|r| r.contains(at))
+        && crate::split::area(app).is_some_and(|r| r.contains(at))
         && ctx.layer_id_at(at).is_none_or(|l| l.order == egui::Order::Background)
     {
         open = false;

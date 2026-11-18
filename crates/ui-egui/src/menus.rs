@@ -148,16 +148,16 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("file.openRecent8", "Open Recent File 8", "", "{}"),
     ("file.openRecent9", "Open Recent File 9", "", "{}"),
     ("file.openRecent10", "Open Recent File 10", "", "{}"),
-    ("view.goto1", "Saved View 1", "", "{} go to the 1. saved view"),
-    ("view.goto2", "Saved View 2", "", "{} go to the 2. saved view"),
-    ("view.goto3", "Saved View 3", "", "{} go to the 3. saved view"),
-    ("view.goto4", "Saved View 4", "", "{} go to the 4. saved view"),
-    ("view.goto5", "Saved View 5", "", "{} go to the 5. saved view"),
-    ("view.goto6", "Saved View 6", "", "{} go to the 6. saved view"),
-    ("view.goto7", "Saved View 7", "", "{} go to the 7. saved view"),
-    ("view.goto8", "Saved View 8", "", "{} go to the 8. saved view"),
-    ("view.goto9", "Saved View 9", "", "{} go to the 9. saved view"),
-    ("view.goto10", "Saved View 10", "", "{} go to the 10. saved view"),
+    ("view.goto1", "Saved View 1", "", "{pane?} go to the 1. saved view"),
+    ("view.goto2", "Saved View 2", "", "{pane?} go to the 2. saved view"),
+    ("view.goto3", "Saved View 3", "", "{pane?} go to the 3. saved view"),
+    ("view.goto4", "Saved View 4", "", "{pane?} go to the 4. saved view"),
+    ("view.goto5", "Saved View 5", "", "{pane?} go to the 5. saved view"),
+    ("view.goto6", "Saved View 6", "", "{pane?} go to the 6. saved view"),
+    ("view.goto7", "Saved View 7", "", "{pane?} go to the 7. saved view"),
+    ("view.goto8", "Saved View 8", "", "{pane?} go to the 8. saved view"),
+    ("view.goto9", "Saved View 9", "", "{pane?} go to the 9. saved view"),
+    ("view.goto10", "Saved View 10", "", "{pane?} go to the 10. saved view"),
     ("select.recall1", "Saved Selection 1", "", "{} select the 1. saved selection"),
     ("select.recall2", "Saved Selection 2", "", "{} select the 2. saved selection"),
     ("select.recall3", "Saved Selection 3", "", "{} select the 3. saved selection"),
@@ -244,7 +244,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("shortcuts.preset", "Keyboard Shortcut Set", "", "{name: \"Splinx Defaults\"} (names of earlier versions, such as \"Classic Defaults\", are accepted)"),
     ("shortcuts.export", "Export Keyboard Shortcuts…", "", "{path?}"),
     ("shortcuts.import", "Import Keyboard Shortcuts…", "", "{path? | data?}"),
-    ("view.outline", "Outline", "Cmd+Y", "{} toggle Outline/Preview"),
+    ("view.outline", "Outline", "Cmd+Y", "{pane?} toggle Outline/Preview (in a split view, of the active pane, or of `pane`)"),
     ("view.pixelPreview", "Pixel Preview", "Cmd+Alt+Y", "{}"),
     ("view.trimView", "Trim View", "", "{} toggle: hide everything outside the artboards"),
     ("view.cornerWidget", "Hide Corner Widget", "", "{} toggle the live corner widgets"),
@@ -253,17 +253,33 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("view.gradientAnnotator", "Hide Gradient Annotator", "Cmd+Alt+G", "{} toggle the Gradient tool's annotator"),
     ("type.hiddenCharacters", "Show Hidden Characters", "Cmd+Alt+I", "{} toggle markers for spaces, paragraph ends and story ends"),
     ("effect.last", "Last Effect…", "Cmd+Alt+Shift+E", "{} open the dialog of the last effect applied"),
-    ("view.zoomIn", "Zoom In", "Cmd+=", "{}"),
-    ("view.zoomOut", "Zoom Out", "Cmd+-", "{}"),
-    ("view.fitArtboard", "Fit Artboard in Window", "Cmd+0", "{}"),
-    ("view.fitAll", "Fit All in Window", "Cmd+Alt+0", "{}"),
-    ("view.actualSize", "Actual Size", "Cmd+1", "{}"),
-    ("view.setZoom", "Set Zoom", "", "{zoom: percent, center?: [x,y]}"),
+    ("view.zoomIn", "Zoom In", "Cmd+=", "{pane?}"),
+    ("view.zoomOut", "Zoom Out", "Cmd+-", "{pane?}"),
+    ("view.fitArtboard", "Fit Artboard in Window", "Cmd+0", "{pane?}"),
+    ("view.fitAll", "Fit All in Window", "Cmd+Alt+0", "{pane?}"),
+    ("view.actualSize", "Actual Size", "Cmd+1", "{pane?}"),
+    ("view.zoomSelection", "Zoom to Selection", "", "{pane?} fit the view on the selection, with a margin → {zoom}"),
+    ("view.setZoom", "Set Zoom", "", "{zoom: percent, center?: [x,y], pane?}"),
+    (
+        "view.split",
+        "Split View",
+        "",
+        "{mode?: off|horizontal|vertical, ratio?: 0.15..0.85, active?: 0|1, detail?: bool} two canvases on the same document in this window, each with its own zoom, scroll, rotation and Outline/Preview, sharing the document, selection and undo: horizontal = side by side, vertical = stacked, off = one canvas (the active pane's view stays). ratio: the first (left or top) pane's share; active: the pane view commands and shortcuts act on; detail: zoom pane 1 to the selection (a split opens that way). The view commands take `pane` (0|1, left|right, top|bottom, overview|detail, active, other) to act on one pane → {mode, ratio, active, panes: [{pane, zoom, center, rotation, outline, rect}]}",
+    ),
+    ("view.split.sideBySide", "Side by Side", "Cmd+\\", "{} split the canvas into two panes side by side; again: one canvas → view.split's result"),
+    (
+        "view.split.stacked",
+        "Stacked",
+        "Cmd+Shift+\\",
+        "{} split the canvas into two panes, one above the other; again: one canvas → view.split's result",
+    ),
+    ("view.split.single", "Single", "", "{} one canvas again, keeping the active pane's view → view.split's result"),
+    ("view.split.nextPane", "Next Pane", "Cmd+Alt+\\", "{} make the other pane of the split view the active one → view.split's result"),
     (
         "view.goToArtboard",
         "Go to Artboard",
         "",
-        "{index: 0-based number | \"first\" | \"previous\" | \"next\" | \"last\"} make that artboard the status bar navigator's (the one Fit Artboard in Window and Actual Size show) and fit it in the window → {index}",
+        "{index: 0-based number | \"first\" | \"previous\" | \"next\" | \"last\", pane?} make that artboard the status bar navigator's (the one Fit Artboard in Window and Actual Size show) and fit it in the window → {index}",
     ),
     ("view.edges", "Hide Edges", "Cmd+H", "{}"),
     ("view.artboards", "Hide Artboards", "Cmd+Shift+H", "{}"),
@@ -276,7 +292,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("view.snapToPoint", "Snap to Point", "Cmd+Alt+'", "{}"),
     ("view.presentation", "Presentation Mode", "Shift+F", "{}"),
     ("view.screenMode", "Screen Mode", "F", "{mode?: 0..2} (no param cycles)"),
-    ("view.rotateReset", "Reset Rotate View", "Cmd+Shift+1", "{}"),
+    ("view.rotateReset", "Reset Rotate View", "Cmd+Shift+1", "{pane?}"),
     ("window.control", "Control", "", "{}"),
     ("window.toolbar", "Tools", "", "{}"),
     ("window.toolbarColumns", "Toolbar: Single/Double Column", "", "{}"),
@@ -327,7 +343,6 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("window.workspace.delete", "Delete Workspace", "", "{name}"),
     ("window.workspace.rename", "Rename Workspace", "", "{name, to}"),
     ("window.workspace.list", "List Workspaces", "", "{}"),
-    ("window.newWindow", "New Window", "", "{}"),
     ("window.nextDocument", "Next Document", "Cmd+Alt+Right", "{} make the next open document (tab) the current one, wrapping around → {index}"),
     (
         "window.previousDocument",
@@ -1555,7 +1570,8 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         };
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
     }
-    if let Some(r) = crate::script::command(app, id, p)
+    if let Some(r) = crate::split::command(app, id, p)
+        .or_else(|| crate::script::command(app, id, p))
         .or_else(|| crate::layout_check::command(app, id, p))
         .or_else(|| crate::agent::command(app, id, p))
         .or_else(|| crate::deck::command(app, id, p))
@@ -1867,7 +1883,6 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             }
             None => Err("brightness must be system|light|dark".into()),
         },
-        "window.newWindow" => Err("New Window isn't supported yet: each document opens as a tab in this window".into()),
         "window.nextDocument" | "window.previousDocument" => {
             let n = app.session.documents().len();
             if n == 0 {
@@ -2180,6 +2195,9 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
             t.vertical == (id == "type.orientation.vertical")
         }
         "view.outline" => v.outline,
+        "view.split.sideBySide" => app.split.mode == crate::split::Mode::Horizontal,
+        "view.split.stacked" => app.split.mode == crate::split::Mode::Vertical,
+        "view.split.single" => !app.split.on(),
         "spell.auto" => app.session.prefs.auto_spell_check,
         "view.pixelPreview" => v.pixel_preview,
         "view.trimView" => v.trim_view,
@@ -2601,6 +2619,8 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         | "view.fitAll"
         | "view.actualSize" => app.session.active().is_some(),
         "window.nextDocument" | "window.previousDocument" => app.session.documents().len() > 1,
+        "view.split.nextPane" => app.split.on(),
+        "view.zoomSelection" => app.session.active().is_some_and(|d| !d.selection.objects.is_empty()),
         id if id.starts_with("file.openRecent") => recent_slot(app, id).is_some(),
         "file.clearRecent" => !app.ui.recent_files.is_empty(),
         id if id.starts_with("type.recentFont") => {
@@ -3201,6 +3221,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Zoom Out", "view.zoomOut"),
                 c("Fit Artboard in Window", "view.fitArtboard"),
                 c("Fit All in Window", "view.fitAll"),
+                c("Zoom to Selection", "view.zoomSelection"),
                 c("Actual Size", "view.actualSize"),
                 Sep,
                 c("Reset Rotate View", "view.rotateReset"),
@@ -3270,11 +3291,20 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
         (
             "Window",
             vec![
-                // Not supported yet: shown disabled, with a tooltip, rather than failing.
-                todo("New Window"),
+                // A second view of the document: in this window, as two panes (crate::split).
+                sub(
+                    "Split View",
+                    vec![
+                        c("Side by Side", "view.split.sideBySide"),
+                        c("Stacked", "view.split.stacked"),
+                        c("Single", "view.split.single"),
+                        Sep,
+                        c("Next Pane", "view.split.nextPane"),
+                        c("Zoom to Selection", "view.zoomSelection"),
+                    ],
+                ),
                 c("Next Document", "window.nextDocument"),
                 c("Previous Document", "window.previousDocument"),
-                sub("Arrange", vec![todo("Cascade"), todo("Tile"), todo("Float in Window"), todo("Consolidate All Windows")]),
                 sub("Workspace", crate::workspaces::menu_items()),
                 Sep,
                 c("Control", "window.control"),
