@@ -28,7 +28,7 @@ s.ex("file.new", width=320, height=200)
 
 s.ex(
     "equation.create",
-    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
     x=160,
     y=110,
     size=24,
@@ -67,7 +67,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 eq = s.ex(
     "equation.create",
-    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
     x=160,
     y=110,
     size=24,
@@ -77,7 +77,7 @@ eq = s.ex(
 s.ex(
     "equation.edit",
     id=eq,
-    latex=\displaystyle\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}$,
+    latex="$\\displaystyle\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$",
     color="#3B5BDB",
 )
 ```
@@ -112,7 +112,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 eq = s.ex(
     "equation.create",
-    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
     x=160,
     y=110,
     size=24,
@@ -150,14 +150,14 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 eq = s.ex(
     "equation.create",
-    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
     x=160,
     y=110,
     size=24,
     anchor="center",
 )["id"]
 
-s.ex("equation.create", latex=E = mc^2$, x=160, y=170, size=18, anchor="center")
+s.ex("equation.create", latex="$E = mc^2$", x=160, y=170, size=18, anchor="center")
 s.ex("equation.list")
 ```
 
@@ -189,7 +189,7 @@ s = Session()
 s.ex("file.new", width=320, height=200)
 eq = s.ex(
     "equation.create",
-    latex=\displaystyle\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$,
+    latex="$\\displaystyle\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$",
     x=160,
     y=110,
     size=24,

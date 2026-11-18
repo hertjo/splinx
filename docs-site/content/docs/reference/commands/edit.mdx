@@ -164,7 +164,7 @@ Returns:
 {}
 ```
 
-≥3 filled objects (solid fills or gradient meshes, which keep their shading): intermediate fills graded between the frontmost and backmost fill → \{changed\}
+three or more filled objects (solid fills or gradient meshes, which keep their shading): intermediate fills graded between the frontmost and backmost fill → \{changed\}
 
 <Example title="Grade the fills from front to back">
 
@@ -238,7 +238,7 @@ Returns:
 {}
 ```
 
-≥3 filled objects or meshes: fills graded between the leftmost and rightmost → \{changed\}
+three or more filled objects or meshes: fills graded between the leftmost and rightmost → \{changed\}
 
 <Example title="Grade the fills from left to right">
 
@@ -312,7 +312,7 @@ Returns:
 {}
 ```
 
-≥3 filled objects or meshes: fills graded between the topmost and bottommost → \{changed\}
+three or more filled objects or meshes: fills graded between the topmost and bottommost → \{changed\}
 
 <Example title="Grade the fills from top to bottom">
 
@@ -445,7 +445,7 @@ Returns:
 {remove?: false, percentage?: 100, fill?: true, stroke?: true, includeCmyBlacks?: false, includeSpotBlacks?: false, ids?}
 ```
 
-make the black fills and/or strokes of the selection (or ids; groups: their contents; type: its characters) overprint, or stop (remove). Black: K ≥ percentage with no C, M or Y (any with includeCmyBlacks), not linked to a spot swatch (unless includeSpotBlacks); a gradient is black when every stop is → \{changed: objects\}
+make the black fills and/or strokes of the selection (or ids; groups: their contents; type: its characters) overprint, or stop (remove). Black: $K \ge$ percentage with no C, M or Y (any with includeCmyBlacks), not linked to a spot swatch (unless includeSpotBlacks); a gradient is black when every stop is → \{changed: objects\}
 
 <Example title="Make black fills overprint">
 

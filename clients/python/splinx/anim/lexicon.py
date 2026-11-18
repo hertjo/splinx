@@ -16,8 +16,8 @@ Each entry of a pronunciation list is a dict:
   maths reader below.
 
 Without entries, maths is read with a default table (:data:`GREEK`, :data:`SYMBOLS`, and the reader in
-:func:`read_maths`): Greek letters, accents (``\bar{x}`` "x bar"), sub- and superscripts (``x_t`` "x sub t",
-``x^2`` "x squared", ``T_{1/2}`` "T one half"), fractions (``\frac{a}{b}`` "a over b") and common operators.
+:func:`read_maths`): Greek letters, accents ($\bar{x}$ "x bar"), sub- and superscripts ($x_t$ "x sub t",
+$x^2$ "x squared", $T_{1/2}$ "T one half"), fractions ($\frac{a}{b}$ "a over b") and common operators.
 """
 from __future__ import annotations
 
