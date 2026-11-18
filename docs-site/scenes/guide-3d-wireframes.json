@@ -1,0 +1,150 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "file.place",
+   {
+    "name": "dodecahedron.obj",
+    "dataBase64": "diAtMC41NzczNSAtMC41NzczNSAtMC41NzczNQp2IC0wLjU3NzM1IC0wLjU3NzM1IDAuNTc3MzUKdiAtMC41NzczNSAwLjU3NzM1IC0wLjU3NzM1CnYgLTAuNTc3MzUgMC41NzczNSAwLjU3NzM1CnYgMC41NzczNSAtMC41NzczNSAtMC41NzczNQp2IDAuNTc3MzUgLTAuNTc3MzUgMC41NzczNQp2IDAuNTc3MzUgMC41NzczNSAtMC41NzczNQp2IDAuNTc3MzUgMC41NzczNSAwLjU3NzM1CnYgMCAtMC4zNTY4MjIgLTAuOTM0MTcyCnYgMCAtMC4zNTY4MjIgMC45MzQxNzIKdiAwIDAuMzU2ODIyIC0wLjkzNDE3Mgp2IDAgMC4zNTY4MjIgMC45MzQxNzIKdiAtMC4zNTY4MjIgLTAuOTM0MTcyIDAKdiAtMC4zNTY4MjIgMC45MzQxNzIgMAp2IDAuMzU2ODIyIC0wLjkzNDE3MiAwCnYgMC4zNTY4MjIgMC45MzQxNzIgMAp2IC0wLjkzNDE3MiAwIC0wLjM1NjgyMgp2IDAuOTM0MTcyIDAgLTAuMzU2ODIyCnYgLTAuOTM0MTcyIDAgMC4zNTY4MjIKdiAwLjkzNDE3MiAwIDAuMzU2ODIyCmYgNyAxOCA1IDkgMTEKZiAxNiAxNCA0IDEyIDgKZiAyMCAxOCA3IDE2IDgKZiAxOSAxNyAxIDEzIDIKZiA2IDEwIDIgMTMgMTUKZiA0IDE5IDIgMTAgMTIKZiAxNSAxMyAxIDkgNQpmIDcgMTEgMyAxNCAxNgpmIDEyIDEwIDYgMjAgOApmIDYgMTUgNSAxOCAyMApmIDExIDkgMSAxNyAzCmYgNCAxNCAzIDE3IDE5Cg==",
+    "rect": [
+     40,
+     50,
+     180,
+     180
+    ]
+   }
+  ],
+  [
+   "paint.setFill",
+   {
+    "color": "#C9CCDA"
+   }
+  ],
+  [
+   "effect.setParams",
+   {
+    "index": 0,
+    "params": {
+     "rotateX": -24.0,
+     "rotateY": 32.0,
+     "rotateZ": 0.0
+    }
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    52,
+    22
+   ]
+  },
+  {
+   "click": "Window"
+  },
+  {
+   "move": [
+    390,
+    292
+   ]
+  },
+  {
+   "click": "3D and Materials"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "move": [
+    550,
+    450
+   ]
+  },
+  {
+   "scroll": [
+    0,
+    -1100
+   ]
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "click": "Vector"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Wireframe"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "click": "All"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Outline"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": "Show"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Dashed"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "0.5 pt"
+  },
+  {
+   "key": "Cmd+A"
+  },
+  {
+   "type": "1.2"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "click": "Expand as Wireframes"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "key": "Cmd+Shift+A"
+  },
+  {
+   "wait": 1.0
+  }
+ ]
+}

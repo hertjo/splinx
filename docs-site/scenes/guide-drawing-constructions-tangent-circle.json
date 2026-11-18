@@ -1,0 +1,139 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 149,
+    "y": 120,
+    "width": 72,
+    "height": 72,
+    "appearance": {
+     "fill": "#E9EBF2",
+     "stroke": "#16143C",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 266,
+    "y": 72,
+    "width": 52,
+    "height": 52,
+    "appearance": {
+     "fill": "#E9EBF2",
+     "stroke": "#16143C",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 280,
+    "y": 171,
+    "width": 40,
+    "height": 40,
+    "appearance": {
+     "fill": "#E9EBF2",
+     "stroke": "#16143C",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ],
+  [
+   "paint.setFill",
+   {
+    "none": true
+   }
+  ],
+  [
+   "paint.setStroke",
+   {
+    "color": "#3B5BDB"
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    207,
+    539
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Tangent Circle Tool"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": {
+    "doc": [
+     180,
+     164
+    ]
+   }
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": {
+    "doc": [
+     292,
+     94
+    ]
+   }
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": {
+    "doc": [
+     302,
+     194
+    ]
+   }
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "key": "Cmd+Shift+A"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}
