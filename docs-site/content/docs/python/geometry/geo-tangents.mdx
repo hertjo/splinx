@@ -39,6 +39,19 @@ A common tangent of two shapes: `kind` is `"external"` (both shapes on one side)
 class sx.BiTangent(kind: str, start: tuple, end: tuple)
 ```
 
+<Example title="BiTangent">
+
+```python
+from splinx import draw as sx
+
+a = lambda: sx.circle(70, 60, 30)
+b = lambda: sx.circle(200, 60, 20)
+outer = [t for t in sx.common_tangents(a, b) if t.kind == "external"]
+print(outer[0].start, outer[0].end)
+```
+
+</Example>
+
 ### common_tangents [#common_tangents]
 
 The common tangents of two convex closed shapes (an ellipse, a circle, any convex Bézier path):
@@ -50,6 +63,24 @@ overlapping ones two, nested ones none.
 sx.common_tangents(a, b, kind: str = 'all') -> list
 ```
 
+<Example title="common_tangents">
+
+```python
+from splinx import draw as sx
+
+a = lambda: sx.circle(80, 90, 30, fill="#E9EBF2", stroke="#16143C")
+b = lambda: sx.ellipse(200, 90, 50, 30, fill="#E9EBF2", stroke="#16143C")
+
+with sx.doc("geo-tangents-common_tangents", 280, 180):
+    for t in sx.common_tangents(a, b):                  # BiTangent(kind, start, end)
+        sx.line(t.start, t.end, stroke="#3B5BDB" if t.kind == "external" else "#E8590C", width=1.2)
+    a(), b()
+```
+
+<Shot name="py/geo-tangents-common_tangents" small alt="The figure the example draws with common_tangents" />
+
+</Example>
+
 ### crossings [#crossings]
 
 The points where the drawings' curves cross one another (and, with `self_crossings`, themselves), found
@@ -59,6 +90,26 @@ on the exact curves: `[(x, y), …]`, each crossing once.
 sx.crossings(*drawings, self_crossings: bool = True) -> list
 ```
 
+<Example title="crossings">
+
+```python
+from splinx import draw as sx
+import numpy as np
+
+t = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+figure = lambda: sx.poly(np.c_[140 + 110 * np.sin(3 * t), 90 + 70 * np.sin(2 * t)], closed=True,
+                         stroke="#16143C", width=1.2)
+
+with sx.doc("geo-tangents-crossings", 280, 180):
+    figure()
+    for x, y in sx.crossings(figure):                     # where the curve crosses itself
+        sx.dot(x, y, 3, col="#E8590C")
+```
+
+<Shot name="py/geo-tangents-crossings" small alt="The figure the example draws with crossings" />
+
+</Example>
+
 ### path_data [#path_data]
 
 Draw SVG path data `d` (as `trim_at_crossings` returns it); the look as for `sx.poly`
@@ -67,6 +118,19 @@ Draw SVG path data `d` (as `trim_at_crossings` returns it); the look as for `sx.
 ```python
 sx.path_data(d: str, **look)
 ```
+
+<Example title="path_data">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("geo-tangents-path_data", 280, 120):
+    sx.path_data("M40,90 C80,10 200,10 240,90", fill=None, stroke="#3B5BDB", width=2)
+```
+
+<Shot name="py/geo-tangents-path_data" small alt="The figure the example draws with path_data" />
+
+</Example>
 
 ### tangent_circles [#tangent_circles]
 
@@ -79,6 +143,25 @@ then top to bottom; an empty list when none touches them all.
 sx.tangent_circles(a, b, c=None, *, radius: float | None = None) -> list
 ```
 
+<Example title="tangent_circles">
+
+```python
+from splinx import draw as sx
+
+a = lambda: sx.circle(110, 160, 18, fill="#E9EBF2", stroke="#16143C")
+b = lambda: sx.circle(205, 150, 24, fill="#E9EBF2", stroke="#16143C")
+c = lambda: sx.circle(158, 218, 11, fill="#E9EBF2", stroke="#16143C")
+
+with sx.doc("geo-tangents-tangent_circles", 320, 320):
+    for x, y, r in sx.tangent_circles(a, b, c):        # the eight Apollonius circles
+        sx.circle(x, y, r, fill=None, stroke="#3B5BDB", width=0.8)
+    a(), b(), c()
+```
+
+<Shot name="py/geo-tangents-tangent_circles" small alt="The figure the example draws with tangent_circles" />
+
+</Example>
+
 ### trim_at_crossings [#trim_at_crossings]
 
 What is left of the drawings' curves once stretches between crossings are removed: the stretch nearest
@@ -88,3 +171,20 @@ What is left of the drawings' curves once stretches between crossings are remove
 ```python
 sx.trim_at_crossings(*drawings, at=None, rect=None, points=None, tolerance: float = 3.0) -> list
 ```
+
+<Example title="trim_at_crossings">
+
+```python
+from splinx import draw as sx
+
+a = lambda: sx.circle(110, 90, 50)
+b = lambda: sx.circle(170, 90, 50)
+
+with sx.doc("geo-tangents-trim_at_crossings", 280, 180):
+    for d in sx.trim_at_crossings(a, b, at=(120, 90)):   # remove the arc of b inside a
+        sx.path_data(d, fill=None, stroke="#16143C", width=1.4)
+```
+
+<Shot name="py/geo-tangents-trim_at_crossings" small alt="The figure the example draws with trim_at_crossings" />
+
+</Example>

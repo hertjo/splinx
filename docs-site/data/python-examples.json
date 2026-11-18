@@ -952,8 +952,8 @@
   "ok": true
  },
  "splinx.deck.builder.variant": {
-  "media": "shot",
-  "ok": true
+  "error": "note: Running TeX ... | error: beamerbasemodes.sty:16: ! LaTeX Error: File `etoolbox.sty' not found. | error: halted on potentially-recoverable error as specified",
+  "ok": false
  },
  "splinx.deck.card.card": {
   "media": "shot",
@@ -1367,6 +1367,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.gradient": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.image": {
   "media": "shot",
   "ok": true
@@ -1444,6 +1448,17 @@
   "ok": true
  },
  "splinx.draw.style": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.svg_filter": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.svg_filters": {
+  "issues": [
+   "off-canvas: text 'Soft Blur, Strong Blur, Dro\u2026' runs past the right edge by 70.7 pt (<string>:16)"
+  ],
   "media": "shot",
   "ok": true
  },
@@ -1540,6 +1555,30 @@
   "ok": true
  },
  "splinx.geo.shapes.star": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.tangents.BiTangent": {
+  "media": null,
+  "ok": true
+ },
+ "splinx.geo.tangents.common_tangents": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.tangents.crossings": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.tangents.path_data": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.tangents.tangent_circles": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.geo.tangents.trim_at_crossings": {
   "media": "shot",
   "ok": true
  },
@@ -1752,6 +1791,14 @@
   "ok": true
  },
  "splinx.math.domain.phase_sectors": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.phase_wheel": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.math.domain.phase_wheel_stops": {
   "media": "shot",
   "ok": true
  },
