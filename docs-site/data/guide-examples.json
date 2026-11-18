@@ -62,6 +62,9 @@
  "arranging-artboards": {
   "media": "shot"
  },
+ "arranging-global-edit": {
+  "media": "shot"
+ },
  "arranging-layers": {
   "media": "shot"
  },
@@ -309,6 +312,9 @@
   "media": "shot"
  },
  "bg-gibbs-peak": {
+  "media": "shot"
+ },
+ "bg-global-edit-fit": {
   "media": "shot"
  },
  "bg-grad-freeform": {

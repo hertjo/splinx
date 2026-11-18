@@ -2200,6 +2200,7 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
     let v = &app.ui.view;
     match id {
         "view.outline" => if v.outline { "Preview" } else { "Outline" }.into(),
+        "select.globalEdit" if app.session.active().is_some_and(|d| d.global_edit.is_some()) => "Stop Global Edit".into(),
         "window.workspace.reset" => format!("Reset {}", app.ui.workspace),
         // The empty state of File › Data Recovery: nowhere to keep copies, so say so (and offer the fix).
         "ui.recoverySettings" if splinx_engine::cmd::recovery::store(&app.session).is_none() => "No Recovery Folder: Choose One…".into(),
@@ -3102,7 +3103,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Area Text Objects", "select.object.areaText"),
                     ],
                 ),
-                todo("Start Global Edit"),
+                c("Start Global Edit", "select.globalEdit"),
                 Sep,
                 c("Save Selection…", "select.save"),
                 c("Edit Selection…", "select.editSaved"),
