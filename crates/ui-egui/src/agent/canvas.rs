@@ -19,6 +19,7 @@ pub const SERVER: &str = "splinx";
 pub const READ_ONLY_TOOLS: &[&str] = &[
     "list_commands",
     "inspect_document",
+    "check_layout",
     "inspect_ui",
     "screenshot",
     "script_status",
@@ -236,7 +237,7 @@ pub fn context_parts(app: &mut SplinxApp, chips: &[Chip]) -> Vec<PromptPart> {
 /// its project instructions and skills are ([`super::workspace::note`]).
 pub fn intro(canvas: bool, workspace: Option<&str>) -> PromptPart {
     let tools = if canvas {
-        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; before writing one, call find_examples and adapt the closest example; before finishing an animation, review it with timeline_contact_sheet and check_animation; never render frames or GIFs with other tools or open a browser; export an animation with timeline_export, never by rewriting or re-running the script. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
+        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; before writing one, call find_examples and adapt the closest example; after building or editing a figure, run check_layout and fix what it finds; before finishing an animation, review it with timeline_contact_sheet and check_animation; never render frames or GIFs with other tools or open a browser; export an animation with timeline_export, never by rewriting or re-running the script. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
     } else {
         "Splinx's canvas tools are not connected in this session."
     };

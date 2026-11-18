@@ -1,6 +1,6 @@
 ---
 title: "Checking a figure"
-description: "Find overlapping labels, text running off the page, lines through labels and labels half over shapes from the figure script, without looking at the picture."
+description: "Find overlapping labels, text running off the page, lines through labels and labels half over shapes, from the figure script or with View › Check Layout on any open document, without looking at the picture."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -8,7 +8,8 @@ description: "Find overlapping labels, text running off the page, lines through 
 A label that collides with a curve or runs off the edge is easy to miss on screen and obvious in print. Splinx can
 check a figure for these faults from the figure script alone. While a script draws, it records the box of every
 label, every stroked line and every filled shape, with the script line that drew it, and `sx.check()` turns that
-record into short messages. Every example in this guide passes the check.
+record into short messages. Every example in this guide passes the check. The app runs the same checks on any open
+document, whoever drew it, from the objects themselves: [View › Check Layout](#check-any-document-in-the-app).
 
 ## Run the check
 
@@ -83,6 +84,43 @@ A figure that will be shown smaller than its size, such as a panel shrunk into a
 you have looked at and is right, such as lone-pair dots that touch their atom's letter by convention, a comment
 `# lint-ok: reason` in the script records why.
 
+## Check any document in the app
+
+<Click><Ui kind="menu">View</Ui><Ui icon="sx-check-layout">Check Layout</Ui></Click> runs the same six checks on the
+open document, from its objects rather than from a script's record. It sees everything on the page, whether it was
+drawn by hand, by engine commands, by a script or by the agent, and it measures each label by its glyphs and each
+line by its curve.
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="menu">View</Ui><Ui icon="sx-check-layout">Check Layout</Ui></Click>, or type `check layout`
+in the command palette (<Kbd>⇧⌘/</Kbd>).
+</Step>
+<Step>
+A small panel at the top right of the canvas lists the issues, numbered, and the canvas outlines each one with its
+number. Hover over an issue to highlight its outline.
+</Step>
+<Step>
+Click an issue to select the objects involved, and fix it. While the panel is open the check runs again after
+every change, so a fixed issue leaves the list. Close the panel with <Click><Ui icon="x">Close</Ui></Click>.
+</Step>
+</Steps>
+
+<PyExample file="science-figures-check-layout" title="A diagram with deliberate faults, outlined from the check's results" alt="Two blue boxes joined by an arrow, Encoder inside the first; the label Latent code half over the second box, the label loss curve on top of loss, an axis line through time (s) and tiny print at the bottom, each outlined in dashed orange with its number" />
+
+The labels it checks are text objects and live equations. A label drawn as outlines (`sx.text`, or `sx.tex` outside
+the app's Script panel) is a filled shape to it, so check such scripts with `sx.check()` as above. A label wholly
+inside a shape, such as a box and its name, is never reported.
+
+To keep a deliberate overlap out of the check, write `lint-ok` and a reason in the object's note:
+<Click><Ui kind="menu">Window</Ui><Ui icon="settings">Attributes</Ui></Click>, field **Note**. The object, and
+everything in it if it is a group, is then left out. An object whose name contains `lint-ok` is left out too.
+
+From a script, `sx.check_layout()` returns the issues as data, each with its kind, message, object ids, bounds and
+the script lines that drew the objects; `sx.check(engine=True)` prints them as `sx.check()` does. The agent runs the
+same check with its `check_layout` tool after it builds or edits a figure, and fixes what it finds. The engine
+command is [`document.checkLayout`](/docs/reference/commands/document#document-checkLayout).
+
 ## Background
 
 <Background>
@@ -150,20 +188,52 @@ before that shape are therefore hidden from the label, and not reported. The sam
 backing with `bg=`: it covers whatever was drawn before it. A shape drawn by the label's own call, such as the
 lone pairs round an atom symbol, is part of the label and never reported against it.
 
+### Glyphs and curves in the engine
+
+View › Check Layout works on the document's objects, so it can measure what a script's record only approximates.
+A label's glyph area is the union of its glyphs' ink boxes, $G = \bigcup_i g_i$, read from the text layout (or,
+for a live equation, from its outline contours); its box is the smallest box holding $G$. Two labels overlap when
+some $g_i$ of one meets some $g_j$ of the other by more than $\tau$ in both directions.
+
+A stroked path is flattened to a polyline within $0.1$ pt of its curve, and each segment $pq$ is clipped against
+each glyph box grown by half the stroke weight $w$:
+
+$$
+g_i' = g_i \oplus \left(\tfrac{w}{2} - \tau\right).
+$$
+
+The segment meets $g_i'$ when the parameter interval $\{t \in [0, 1] : p + t(q - p) \in g_i'\}$ is not empty;
+each of the four sides cuts the interval from one end (Liang–Barsky clipping), so the test is four divisions and
+some comparisons. A line through the label's box that runs between the glyphs, or above the lower-case letters,
+is not reported.
+
+For `covered`, the fraction $\phi$ is measured against the shape itself rather than its bounding box: the filled
+region $R$, under its fill rule, is intersected with the label's box $B$ by the same Pathfinder intersection the
+Pathfinder panel uses, and $\phi = |R \cap B| / |B|$. Rectangles and unrotated images take a shortcut, two
+interval intersections.
+
+<Figure file="bg-check-glyph-area" caption="(a) The label Iowa, its glyph boxes (blue) and its box (dashed). The horizontal line enters the box above the lower-case letters and meets no glyph box: it passes. The steep line runs through the w and is reported. Both verdicts are the check's own. (b) A label beside a circle. Measured by the circle's bounding box (dashed), the shape takes 31 % of the label's box; measured by the circle itself it takes none, and the check passes it." />
+
+Every test pairs a label with what lies near it. The items' boxes go into a uniform grid with cells of side
+$c = 2\sqrt{A/n}$, for $n$ items over an area $A$; a query visits only the cells a box covers, and items covering
+more than 64 cells (backdrops, frames) sit in one list every query visits. For a figure of $n$ items spread over the
+page the work is close to $O(n)$: a document of 10,000 objects is checked in a fraction of a second.
+
 #### Limits
 
-- **Boxes, not ink.** A filled shape counts as its bounding box. A label beside a circle, inside the box's corner
-  but off the circle, is reported as covered; draw such shapes as polygons near labels, or move the label.
+- **Boxes, not ink.** In `sx.check()`, a filled shape counts as its bounding box. A label beside a circle, inside the
+  box's corner but off the circle, is reported as covered; View › Check Layout measures the circle itself.
 - **Lines, not fills.** Only stroked lines are tested for crossing. The outline of a filled shape through a label is
   seen only through the shape's box, by the covered test.
 - **Colour is not seen.** A light label on a light fill passes, though it may be hard to read. Contrast needs a
   look at the picture.
-- **Pairwise cost.** Label pairs are compared all against all, $O(n^2)$ in the number of labels, which stays
-  quick for the few hundred labels of a figure.
+- **Pairwise cost.** In `sx.check()`, label pairs are compared all against all, $O(n^2)$ in the number of labels,
+  which stays quick for the few hundred labels of a figure; View › Check Layout uses the grid above.
 
 </Background>
 
 ## See also
 
 - Python: [`splinx.check`](/docs/python/core/check) and [`sx.backdrop`](/docs/python/core/annotate).
+- The engine command [`document.checkLayout`](/docs/reference/commands/document#document-checkLayout).
 - [The Script panel](/docs/automate/script-panel) for running scripts and reading their output.

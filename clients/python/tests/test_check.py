@@ -153,3 +153,51 @@ def test_a_label_among_scattered_dots_is_judged_by_the_dots_it_touches():
         sx.tex("on a dot", 60, 50, 7)
 
     assert kinds(report(touching)) == ["covered"]
+
+
+# ---------------------------------------------------------------- the engine's check (View › Check Layout)
+
+def test_check_layout_finds_faults_in_the_documents_own_objects():
+    """sx.check_layout() checks the open document in the engine: objects made by engine commands count too, and
+    lines are measured against the glyphs."""
+    def draw():
+        s = sx.session()
+        s.ex("text.create", x=20, y=40, text="Alpha", size=12)
+        s.ex("text.create", x=24, y=42, text="Beta", size=12)
+        s.ex("text.create", x=20, y=80, text="fine print", size=3)
+        out["issues"] = sx.check_layout()
+        out["msgs"] = sx.check(engine=True)
+
+    out = {}
+    sx.single("c", 200, 100, draw)
+    kinds_found = [i["kind"] for i in out["issues"]]
+    assert kinds_found == ["overlap", "tiny"], out["issues"]
+    assert all(set(i) >= {"kind", "message", "ids", "bounds"} for i in out["issues"])
+    assert out["msgs"][0].startswith("overlap: text 'Alpha' and 'Beta' overlap by")
+    assert out["msgs"][1] == "tiny: text 'fine print' is 3.0 pt (min 4.5)"
+
+
+def test_check_layout_honours_lint_ok_ids_and_scale():
+    from splinx import check
+
+    def draw():
+        s = sx.session()
+        t = s.ex("text.create", x=20, y=50, text="Struck through", size=12)["id"]
+        line = s.ex("path.create", anchors=[{"x": 10, "y": 46}, {"x": 190, "y": 46}],
+                    appearance={"fill": None, "stroke": "#000000", "width": 1})["id"]
+        out["crossed"] = [i["kind"] for i in sx.check_layout(ids=[t])]
+        out["ids"] = sx.check_layout()[0]["ids"]
+        out["other"] = sx.check_layout(ids=[s.ex("text.create", x=20, y=90, text="else", size=12)["id"]])
+        out["small"] = [i["kind"] for i in sx.check_layout(min_pt=7, scale=0.5)]
+        s.ex("attributes.set", ids=[line], note="lint-ok: strikes it out")
+        out["after"] = check.engine_issues(s)
+        out["t"], out["line"] = t, line
+
+    out = {}
+    sx.single("c", 200, 100, draw)
+    assert out["crossed"] == ["crossed"]
+    assert out["ids"] == [out["t"], out["line"]]
+    assert out["other"] == []
+    assert out["small"] == ["crossed", "tiny", "tiny"], "12 pt shown at half size is 6 pt"
+    assert out["after"] == []
+    assert check.format_issue({"kind": "tiny", "message": "m", "lines": [12, 0]}) == "tiny: m (line 12)"

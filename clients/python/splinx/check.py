@@ -17,6 +17,13 @@ messages, which cost far less to read than a rendered image:
 * ``empty``: nothing was drawn.
 
 Use it through ``draw.check()``, ``single(..., check=True)`` or ``frames(..., check=True)``.
+
+The engine runs the same checks on any open document, from its objects (``document.checkLayout``, View › Check
+Layout in the app): :func:`engine_issues` returns its findings, :func:`format_issue` words one as a message here,
+and ``report(engine=True)`` reports the engine's findings for the document being drawn instead of the recorded
+geometry. The engine measures labels by their glyphs and lines by their curves, and it also sees what was not drawn
+through :mod:`splinx.draw`; its labels are text objects and live equations (as :func:`splinx.draw.tex` draws them in
+live mode).
 """
 from __future__ import annotations
 
@@ -24,7 +31,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-__all__ = ["Item", "begin", "report", "items", "advise"]
+__all__ = ["Item", "begin", "report", "items", "advise", "engine_issues", "format_issue"]
 
 
 @dataclass
@@ -119,14 +126,51 @@ def _short(s: str, n=28) -> str:
     return repr(s if len(s) <= n else s[: n - 1] + "…")
 
 
-def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: bool = True) -> list[str]:
+def engine_issues(session=None, ids=None, artboard: int | None = None, min_pt: float = 4.5, scale: float = 1.0,
+                  tol: float = 0.3, max_issues: int | None = None) -> list[dict]:
+    """Return the engine's layout issues for the active document of ``session`` (default: :mod:`splinx.draw`'s).
+
+    Each issue is ``{"kind", "message", "ids", "bounds": [x0, y0, x1, y1], "lines"?}``, ``lines`` being the script
+    line that drew each of ``ids`` (0: not known). ``ids``: only issues involving these objects; ``artboard``: only
+    objects on that artboard (0-based); ``min_pt`` is in points as shown at ``scale``. What is queued is sent first.
+    """
+    if session is None:
+        from .draw import session as _session
+        session = _session()
+    session.flush()
+    params: dict = {"minPt": float(min_pt) / max(float(scale), 1e-9), "tol": float(tol)}
+    if ids:
+        params["ids"] = [int(getattr(i, "id", i)) for i in ids]
+    if artboard is not None:
+        params["artboard"] = int(artboard)
+    if max_issues is not None:
+        params["maxIssues"] = int(max_issues)
+    return session.ex("document.checkLayout", **params)["issues"]
+
+
+def format_issue(issue: dict) -> str:
+    """One engine issue as a message like :func:`report`'s: ``"kind: message (line 12; line 15)"``."""
+    msg = f"{issue['kind']}: {issue['message']}"
+    lines = [n for n in issue.get("lines") or [] if n]
+    if lines:
+        msg += " (" + "; ".join(f"line {n}" for n in lines) + ")"
+    return msg
+
+
+def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: bool = True, engine: bool = False) -> list[str]:
     """Return the layout messages for the document being drawn; an empty list means nothing to report.
 
     ``scale``: how big the figure is shown relative to its size in points (0.5 = at half size); ``min_pt``: the
     smallest label size, in points as shown; ``tol``: overlaps smaller than this (pt) are ignored; ``lines``: also
-    report lines and curves that pass through labels.
+    report lines and curves that pass through labels. ``engine=True``: the engine's check of the document's objects
+    (:func:`engine_issues`) instead of the recorded geometry.
     """
     out: list[str] = list(_advice)
+    if engine:
+        found = [format_issue(i) for i in engine_issues(min_pt=min_pt, scale=scale, tol=tol)]
+        if not lines:
+            found = [m for m in found if not m.startswith("crossed:")]
+        return out + found
     W, H = _canvas
     if not _items:
         return out + ["empty: nothing was drawn"]

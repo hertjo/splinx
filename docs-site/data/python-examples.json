@@ -479,6 +479,14 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.check.engine_issues": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.check.format_issue": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.check.items": {
   "media": "shot",
   "ok": true
@@ -1356,6 +1364,10 @@
   "ok": true
  },
  "splinx.draw.check": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.draw.check_layout": {
   "media": "shot",
   "ok": true
  },

@@ -32,6 +32,7 @@ pub mod i18n;
 pub mod icon_data;
 pub mod icons;
 pub mod io;
+pub mod layout_check;
 pub mod menus;
 pub mod narration;
 pub mod palette;
@@ -105,6 +106,8 @@ mod tests_gallery;
 mod tests_home;
 #[cfg(test)]
 mod tests_labels;
+#[cfg(test)]
+mod tests_layoutcheck;
 #[cfg(test)]
 mod tests_menus;
 #[cfg(test)]
@@ -442,6 +445,8 @@ pub struct SplinxApp {
     pub equations: equations::Equations,
     /// TikZ figures compiling in the background and the Import TikZ preview ([`tikz`]).
     pub tikz: tikz::TikzState,
+    /// View › Check Layout: the issues found and the panel listing them ([`layout_check`]).
+    pub layout_check: layout_check::LayoutCheck,
     /// The deck open in the Deck view ([`deck`]).
     pub decks: deck::Decks,
     /// The Agent panel's chat and input ([`agent`]).
@@ -527,6 +532,7 @@ impl SplinxApp {
             ime_discard: false,
             equations: Default::default(),
             tikz: Default::default(),
+            layout_check: Default::default(),
             decks: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             agent: Default::default(),
@@ -1145,6 +1151,9 @@ impl SplinxApp {
         });
         equations::show_inline(self, &ctx);
         equations::show_window(self, &ctx);
+        if !home {
+            layout_check::show(self, &ctx);
+        }
         if !home {
             toolbar::show_dock(self, &ctx);
             dock::floating_panel(self, &ctx);

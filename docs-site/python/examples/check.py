@@ -65,3 +65,25 @@ with sx.doc("check-advise", 320, 100):
     check.advise("morph: the two equations share no parts; a cross-fade may read better")
     msgs = check.report()                        # advice comes first in the report
     sx.text(msgs[0], 20, 75, 8, color="#C0392B", maxw=290)
+
+# %% engine_issues
+from splinx import draw as sx
+from splinx import check
+
+with sx.doc("check-engine-issues", 320, 130):
+    s = sx.session()
+    s.ex("text.create", x=20, y=50, text="on the line", size=14)
+    s.ex("path.create", anchors=[{"x": 10, "y": 45}, {"x": 300, "y": 45}],
+         appearance={"fill": None, "stroke": "#3B5BDB", "width": 1})
+    issues = check.engine_issues()               # the engine's check of the active document, as data
+    # lint-ok: the line runs through the label on purpose, to show the check reporting it
+    for i, issue in enumerate(issues):
+        sx.text(f"{issue['kind']}: ids {issue['ids']}", 20, 90 + 15 * i, 9, color="#C0392B")
+
+# %% format_issue
+from splinx import draw as sx
+from splinx import check
+
+msg = check.format_issue({"kind": "crossed", "message": "text 'x' is crossed by a line", "lines": [12, 15]})
+with sx.doc("check-format-issue", 320, 60):
+    sx.text(msg, 20, 34, 9, color="#C0392B", maxw=290)  # the words sx.check() prints

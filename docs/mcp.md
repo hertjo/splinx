@@ -110,7 +110,7 @@ app (`script_run`, drawing, commands, `ask_user`…) run one at a time, in the o
 tools that only read, look things up or wait on work the app does in the background run beside
 them, each on a connection of its own to the app (at most 4 at once; the app answers every
 connection between frames): `python_help`, `find_examples`, `get_example`, `list_commands`,
-`inspect_document`, `inspect_ui`, `screenshot`, `script_status`, `script_get`,
+`inspect_document`, `check_layout`, `inspect_ui`, `screenshot`, `script_status`, `script_get`,
 `timeline_contact_sheet`, `check_animation`, `script_profile`, `timeline_export` and `propose_palette`
 (`splinx_mcp::CONCURRENT_TOOLS`). So a lookup or a status read answers in its own time while a
 `script_run` records for a minute; before, it waited for the run to end. Headless, only the first
@@ -248,6 +248,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `list_commands` | `{filter?, enabledOnly?}` | The command catalogue: id, label, menu, shortcut, params doc, enablement. A search for animation or script words (`anim`, `timeline`, `gif`, `slider`…) adds a `hint` (animations are scripts run with `script_run`) and, when nothing matched, the `script.timeline.*` / `script.*` commands. |
 | `run_command` | `{command, params?}` | Runs any command. Use it for everything without a dedicated tool. |
 | `inspect_document` | `{}` | Artboards, layer tree (ids, kinds, bounds, paint), selection, history, tool. A type node's `fill`, `stroke` and `strokeWidth` are the paint its characters show (its first run's); fills and strokes of the type object itself come as `objectFill`, `objectStroke` and `objectStrokeWidth`. Paint comes as a label (`"#ff0000"`, `"None"`, `"G1 40% (#ff9999)"` for a swatch at a tint); `paint.proxies` gives it as an object. |
+| `check_layout` | `{ids?, artboard?, minPt?, maxIssues?}` | `document.checkLayout`: the layout faults of the document from its objects, `{issues: [{kind, message, ids, bounds, lines?}], checked, truncated}`. Kinds: `overlap`, `off-canvas`, `crossed`, `covered`, `tiny`, `empty`. Run it after building or editing a figure; `lint-ok` in an object's note or name leaves it out. In the app it also opens the Check Layout panel. |
 | `inspect_ui` | `{}` | UI state. Remote mode only. |
 | `select_tool` | `{tool}` | `selection`, `directSelection`, `pen`, `rectangle`, `ellipse`, `polygon`, `star`, `lineSegment`, … |
 | `pointer_gesture` | `{events:[{kind,x,y,mods?}], tool?, mods?}` | `kind` is one of `down`, `drag`, `up`, `move`, `doubleclick`. Events go through the same path as the mouse. |

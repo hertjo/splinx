@@ -6660,6 +6660,15 @@
   "params": "{id | all: true} → {chapters}"
  },
  {
+  "id": "document.checkLayout",
+  "label": "Check Layout",
+  "menu": [
+   "View"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (only issues that involve these objects or their members; every object still counts as an obstacle), artboard?: 0-based index (only objects on it, checked against its edges; default: each object against the artboard it lies on), minPt?: smallest label size in pt at the document's size (4.5), tol?: pt below which overlaps and overruns are ignored (0.3), maxIssues?: (500)} find layout faults from the objects themselves: overlap (two labels' glyphs overlap), off-canvas (text or an image runs past the artboard), crossed (a stroked path runs through a label's glyphs), covered (a label lies partly over a filled shape or image; wholly inside is fine), tiny (text below minPt), empty (nothing drawn). Labels are text objects and live equations. An object whose name or note contains `lint-ok` is left out. → {issues: [{kind, message, ids (the label first), bounds: [x0, y0, x1, y1], lines?: [the script line that drew each id, 0: none]}], checked: objects looked at, truncated: issues past maxIssues}"
+ },
+ {
   "id": "file.open",
   "label": "Open…",
   "menu": [],

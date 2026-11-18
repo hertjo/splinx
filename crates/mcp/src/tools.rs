@@ -78,6 +78,7 @@ pub const DOC_TOOLS: &[&str] = &[
     "run_command",
     "invoke_menu",
     "inspect_document",
+    "check_layout",
     "pointer_gesture",
     "draw_path",
     "draw_shape",
@@ -143,6 +144,21 @@ fn all_tools() -> Vec<Value> {
             "Inspect document",
             "Summary of the active document: artboards, layer tree (ids, names, kinds, bounds, fill/stroke), selection, undo history, current tool and default paint.",
             empty(),
+            true,
+        ),
+        tool(
+            "check_layout",
+            "Check layout",
+            "Find the layout faults of the active document from its objects (whoever drew them): overlap (two labels' glyphs overlap), off-canvas (text or an image runs past the artboard), crossed (a stroked path runs through a label's glyphs), covered (a label lies partly over a filled shape or image; wholly inside one is fine), tiny (text below minPt), empty. Labels are text objects and live equations, measured by their glyphs. Run it after building or editing a figure and fix what it finds; an object whose Attributes note or name contains `lint-ok` is left out (for a deliberate overlap). Returns {issues: [{kind, message, ids, bounds, lines?}], checked, truncated}; `lines` are the script lines that drew the objects.",
+            obj(
+                json!({
+                    "ids": {"type": "array", "items": {"type": "integer"}, "description": "Only issues involving these objects (or their members)"},
+                    "artboard": {"type": "integer", "minimum": 0, "description": "Only objects on this artboard, checked against its edges"},
+                    "minPt": num("Smallest label size in pt at the document's size (default 4.5)"),
+                    "maxIssues": {"type": "integer", "minimum": 1, "description": "Issues listed at most (default 500)"},
+                }),
+                &[],
+            ),
             true,
         ),
         tool(
@@ -804,6 +820,15 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, Str
             j(b.call(method, json!({"command": cmd, "params": params}))?)
         }
         "inspect_document" => j(b.call("document.inspect", json!({}))?),
+        "check_layout" => {
+            let mut p = json!({});
+            for k in ["ids", "artboard", "minPt", "maxIssues"] {
+                if let Some(v) = a.get(k).filter(|v| !v.is_null()) {
+                    p[k] = v.clone();
+                }
+            }
+            j(exec(b, "document.checkLayout", p)?)
+        }
         "inspect_ui" => {
             need_ui(b, name)?;
             j(b.call("ui.inspect", json!({}))?)

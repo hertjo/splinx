@@ -280,6 +280,21 @@ with sx.doc("check", 340, 170):
     for i, m in enumerate(msgs):
         sx.text(m.split(" (")[0], 20, 110 + 16 * i, 8, color="#C0392B", maxw=300)
 
+# %% check_layout
+from splinx import draw as sx
+
+with sx.doc("check-layout", 340, 170):
+    s = sx.session()                       # objects made by engine commands count as much as drawn ones
+    s.ex("text.create", x=30, y=50, text="Alpha", size=14)
+    s.ex("text.create", x=36, y=53, text="Beta", size=14)
+    s.ex("text.create", x=150, y=50, text="fine print", size=3)
+    issues = sx.check_layout()             # View › Check Layout: the document's own objects, by their glyphs
+    # lint-ok: the clashes above are drawn on purpose, to show the check reporting them
+    for i, issue in enumerate(issues):
+        x0, y0, x1, y1 = issue["bounds"]
+        sx.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4, fill=None, stroke="#C0392B", width=0.8, dash=[2, 2])
+        sx.text(f"{issue['kind']}: {issue['message']}", 20, 100 + 16 * i, 8, color="#C0392B", maxw=300)
+
 # %% single
 from splinx import draw as sx
 

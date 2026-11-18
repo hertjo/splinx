@@ -16,7 +16,9 @@ asked for.
 
 **Simple static drawings** (a few shapes and labels): use draw_shape, draw_path, add_text, set_paint,
 transform and run_command (`list_commands` finds any command); points, y down, origin at the artboard's top-left;
-`file.new {width, height}` starts another document. Check the result with screenshot.
+`file.new {width, height}` starts another document. After building or editing a figure (by hand, commands or a
+script), run `check_layout` and fix what it finds (overlaps, off-canvas, crossed or covered labels, tiny text), then
+look with screenshot.
 
 **Geometric constructions** on the exact curves: `path.tangentCircle {ids, radius?, circle?}` draws the circles
 touching two shapes (with a radius) or three (Apollonius), `path.commonTangents {ids, tangents?, centerline?}` the

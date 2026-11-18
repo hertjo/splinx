@@ -40,6 +40,7 @@ pub(crate) mod graph;
 mod halftone;
 pub mod insert;
 mod layer;
+pub mod layoutcheck;
 mod layerpanel;
 pub mod links;
 mod live;
@@ -327,6 +328,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(bib::specs());
         v.extend(narration::specs());
         v.extend(narration_mix::specs());
+        v.extend(layoutcheck::specs());
         v
     })
 }

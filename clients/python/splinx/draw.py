@@ -43,7 +43,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "gradient", "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
+    "gradient", "check", "check_layout", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset", "sound", "voiceover", "audio_duration", "narrator", "speak", "at_word",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -402,9 +402,23 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
             s.ex("file.close", index=state["index"])
 
 
-def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]:
-    """Layout messages for the document being drawn (see :mod:`splinx.check`); call it inside ``draw``."""
-    return _check.report(scale=scale, min_pt=min_pt, lines=lines)
+def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True, engine: bool = False) -> list[str]:
+    """Layout messages for the document being drawn (see :mod:`splinx.check`); call it inside ``draw``.
+
+    ``engine=True`` has the engine check the document's objects instead (:func:`check_layout`)."""
+    return _check.report(scale=scale, min_pt=min_pt, lines=lines, engine=engine)
+
+
+def check_layout(ids=None, artboard: int | None = None, min_pt: float = 4.5, scale: float = 1.0) -> list[dict]:
+    """Check the layout of the open document in the engine (View › Check Layout) and return its issues.
+
+    It looks at the document's objects, however they were drawn (by this script, by hand in the app, by engine
+    commands), with labels measured by their glyphs and lines by their curves. Each issue is ``{"kind", "message",
+    "ids", "bounds", "lines"?}``; the kinds are those of :func:`check` (overlap, off-canvas, crossed, covered, tiny,
+    empty). ``ids``: only issues involving these objects; ``artboard``: only objects on that artboard; ``min_pt``:
+    the smallest label size as shown at ``scale``. An object whose Attributes note or name holds ``lint-ok`` is left
+    out. ``[check.format_issue(i) for i in issues]`` gives :func:`check`'s messages."""
+    return _check.engine_issues(session(), ids=ids, artboard=artboard, min_pt=min_pt, scale=scale)
 
 
 def _check_opts(check) -> dict | None:

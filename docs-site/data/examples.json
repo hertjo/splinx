@@ -19429,5 +19429,43 @@
     "width": null
    }
   }
+ },
+ "document.checkLayout": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "checked": 4,
+   "issues": [
+    {
+     "bounds": [
+      200.336,
+      154.752,
+      242.728,
+      167.464
+     ],
+     "ids": [
+      5,
+      4
+     ],
+     "kind": "crossed",
+     "message": "text 'time (s)' is crossed by a line"
+    },
+    {
+     "bounds": [
+      121.26,
+      89.864,
+      207.92,
+      100.168
+     ],
+     "ids": [
+      3,
+      2
+     ],
+     "kind": "covered",
+     "message": "text 'Half on the box' lies partly over a shape (45 % of it)"
+    }
+   ],
+   "truncated": 0
+  }
  }
 }
