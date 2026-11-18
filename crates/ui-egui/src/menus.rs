@@ -963,6 +963,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} open Color Guide Options (dialog `colorGuideOptions`, fields `steps` 1–20 and `amount` 0–100): OK sets the Color Guide panel's variation grid (read back with `ui.inspect`: ui.color_guide; engine: color.harmony)",
     ),
     (
+        "ui.checkSpelling",
+        "Check Spelling…",
+        "Cmd+I",
+        "{} open Check Spelling (dialog `checkSpelling`): the misspelled and repeated words of the selected text and equations (else the document) one at a time, with suggestions; fields `changeTo`, `scope`, `language`, the options, and `action` = ignore|ignoreAll|change|changeAll|add|recheck (engine: spell.check, spell.change, spell.changeAll, spell.ignore, spell.dictionary)",
+    ),
+    (
+        "ui.customDictionary",
+        "Edit Custom Dictionary…",
+        "",
+        "{} open Edit Custom Dictionary (dialog `customDictionary`, fields `word`, `selected`, `action` = add|change|remove): the user's words spell checking accepts (engine: spell.dictionary)",
+    ),
+    (
         "ui.colorBalanceDialog",
         "Adjust Color Balance…",
         "",
@@ -1901,6 +1913,14 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::color_balance::open(app);
             Ok(Value::Null)
         }
+        "ui.checkSpelling" => {
+            crate::dialogs::spelling::open(app);
+            Ok(Value::Null)
+        }
+        "ui.customDictionary" => {
+            crate::dialogs::spelling::open_dictionary(app);
+            Ok(Value::Null)
+        }
         "ui.saturateDialog" => {
             crate::dialogs::saturate::open(app);
             Ok(Value::Null)
@@ -2114,6 +2134,7 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
             t.vertical == (id == "type.orientation.vertical")
         }
         "view.outline" => v.outline,
+        "spell.auto" => app.session.prefs.auto_spell_check,
         "view.pixelPreview" => v.pixel_preview,
         "view.trimView" => v.trim_view,
         "view.snapToPixel" => v.snap_to_pixel,
@@ -2553,6 +2574,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
@@ -2694,7 +2716,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
                 c("Find Next", "edit.findNext"),
-                sub("Spelling", vec![todo("Auto Spell Check"), todo("Check Spelling…"), todo("Edit Custom Dictionary…")]),
+                sub("Spelling", vec![c("Auto Spell Check", "spell.auto"), c("Check Spelling…", "ui.checkSpelling"), c("Edit Custom Dictionary…", "ui.customDictionary")]),
                 Sep,
                 sub(
                     "Edit Colors",

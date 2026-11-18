@@ -600,6 +600,16 @@ pub struct Prefs {
     pub missing_glyph_protection: bool,
     pub highlight_alternate_glyphs: bool,
     pub placeholder_text: bool,
+    /// Edit → Spelling → Auto Spell Check: misspelled words are underlined while text is edited.
+    pub auto_spell_check: bool,
+    /// The spelling dictionary (`spell.setLanguage`; a code such as `en_US`), also set in Check
+    /// Spelling.
+    pub spelling_language: String,
+    /// Edit → Spelling → Edit Custom Dictionary: the user's words, which spell checking accepts
+    /// (`spell.dictionary`). A local library, not a Preferences dialog field: resetting the
+    /// preferences keeps it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub custom_words: Vec<String>,
     // Units
     pub units_general: String,
     pub units_stroke: String,
@@ -834,6 +844,9 @@ impl Default for Prefs {
             highlight_alternate_glyphs: true,
             // Off: Splinx's Type tool has always started new type empty.
             placeholder_text: false,
+            auto_spell_check: false,
+            spelling_language: s("en_US"),
+            custom_words: vec![],
             units_general: s("points"),
             units_stroke: s("points"),
             units_type: s("points"),
@@ -984,6 +997,8 @@ pub struct Session {
     pub(crate) freeform_point: Option<(usize, cmd::gradient::StopOwner)>,
     /// User Defined and loaded graphic style libraries (Window → Graphic Style Libraries); not saved.
     pub style_libraries: cmd::stylelib::Libraries,
+    /// Spell checking: words ignored this session and the dictionaries read from files; not saved.
+    pub spell: cmd::spell::SpellState,
     /// URLs recently given in the Attributes panel (`attributes.set {url}`), newest first; not saved.
     pub recent_urls: Vec<String>,
     /// Parameters the running top-level command resolved from the preferences or the clock, added
@@ -1069,6 +1084,7 @@ impl Session {
             swatch_libraries: Default::default(),
             freeform_point: None,
             style_libraries: Default::default(),
+            spell: Default::default(),
             recent_urls: vec![],
             journal_note: Default::default(),
             note_depth: 1,
