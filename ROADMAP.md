@@ -21,9 +21,9 @@ _Last updated: 2026-10-08 (after M4.14–M4.98, M8.1–M8.20, M14.4–M14.7, the
 
 | Dimension | Estimate | Evidence and what's missing |
 |---|---|---|
-| **Breadth:** menus, tools and panels exist | ~92% | 1 menu item still stubbed (Variables); every tool implemented; 52 panel modules |
+| **Breadth:** menus, tools and panels exist | ~92% | No menu item stubbed; every tool implemented; 53 panel modules |
 | **Depth:** each feature behaves like Illustrator | ~69–75% | Strong: paint, appearance and colour (M3), Pathfinder and booleans, selection, drawing, files (M4). Weak: advanced type (~45%), brushes and symbols (in progress), raster effects (~20%) |
-| **Large missing subsystems** | 0–20% | Photoshop-style raster effects and the Effect Gallery (~1 of ~56 filters), SVG Filters, CJK composition (vertical type with kinsoku, tate-chu-yoko and the font's vertical metrics; ruby, mojikumi and proportional vertical metrics open), Variables (data merge), scripting |
+| **Large missing subsystems** | 0–20% | Photoshop-style raster effects and the Effect Gallery (~1 of ~56 filters), SVG Filters, CJK composition (vertical type with kinsoku, tate-chu-yoko and the font's vertical metrics; ruby, mojikumi and proportional vertical metrics open), scripting |
 | **Interaction fidelity:** modifiers, cursors, small behaviours | ~30–40% | The dedicated pass hasn't started, and there has been no side-by-side session with Illustrator yet. A power user notices this first |
 | **Look & feel** | ~75–80% | Measured against Illustrator 2026 screenshots (2026-10-02); the panels added since haven't been re-measured |
 | **File interop** | ~85% | SVG/SVGZ, PDF and PDF-compatible `.ai`, EPS, DXF, EMF/WMF, raster formats, PSD export, Place and Links, Package, Print, clipboard flavours. Native `.ai` private data is out of scope by design; DWG has no open spec |
@@ -52,9 +52,10 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
    initial support. 35–48 h across type core and advanced.
 5. **Brushes, symbols and libraries:** brush options depth; more original libraries generated in code (never
    Adobe's; brush, symbol and graphic-style libraries and Global Edit are done); dynamic symbols. 8–14 h.
-6. **Automation:** Variables (data merge), a scripting surface over the command registry, batch. 8–12 h.
-7. **Views:** video rulers and global rulers. A second view of a document is a split view (Window › Split View,
-   done) instead of a second window. 2–4 h.
+6. **Automation:** a scripting surface over the command registry (Variables with data sets, CSV/XML import and
+   batch export are done; left: graph data from XML in the original library format, an image variable's paths
+   relative to the data file). 4–8 h.
+7. **Views:** done (video and global rulers, Split View instead of a second window).
 8. **Hardening at scale:** a corpus of real-world SVG/PDF/EPS files, idle-machine perf budgets, Windows, Linux and
    browser QA, accessibility, packaging. 50–80 h.
 
@@ -84,7 +85,7 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
   turntable video), run them, read `splinx-cli agent-log report`, and turn its top failure clusters into small PRs
   (tool descriptions, aliases for names models guess, missing functions, faster tools). Repeat after each large
   feature. Six logged sessions (the last on 2026-10-23) are too few to steer by.
-- **Alongside:** keep closing the stubbed menu items. Re-run `splinx-cli perf` (within budget on 2026-10-29) after
+- **Alongside:** no menu item is stubbed any more (2026-11-18). Re-run `splinx-cli perf` (within budget on 2026-10-29) after
   renderer changes and before 1.0.
 - **1.0:** feature parity plus the fidelity pass, hardening (8) and packaging for all three desktop OSes and the web.
 
@@ -225,8 +226,8 @@ about 1–1.5 agent-hours each, so the other rows (estimated on the older scale)
 | File formats | 6 | 85% | DWG (no open spec: DXF instead), PSD placement as layers, Illustrator EPS checked against more real files (two Illustrator 30 files open as vectors so far), the remaining fidelity polish; EPS, DXF, EMF/WMF, TIFF, BMP, Targa, PSD export, SVGZ, PDF security, PDF/X, PDF layers and presets are done | 6–10 |
 | Export for Screens, Asset Export, slices, Save for Web | 3 | 85% | polish only (all four are done) | 2–4 |
 | Print, colour management, separations, flattener | 3 | 80% | print preview fidelity (flattener presets in PDF and print, overprint in PDF and composite print, Print dialog, presets, PostScript, marks, separations, Print Tiling, print overprint/flattener/bitmap options and printer profile are done) | 1–2 |
-| Automation | 3 | 60% | Variables (data merge), scripting surface, batch | 8–12 |
-| UI chrome (panels, contextual Properties, workspaces, prefs) | 6 | 78% | Variables, SVG Interactivity, Properties per context, context menus beyond the canvas (Links, Asset Export, CSS Properties, Attributes and the canvas context menu are done) | 15–25 |
+| Automation | 3 | 75% | scripting surface (Variables, data sets and batch export are done) | 4–8 |
+| UI chrome (panels, contextual Properties, workspaces, prefs) | 6 | 80% | Properties per context, context menus beyond the canvas (Links, Asset Export, CSS Properties, Attributes and the canvas context menu are done) | 15–25 |
 | Libraries, Links, Package | 2 | 50% | a local Libraries panel (no cloud by design); Links and Package are done | 5–8 |
 | **Feature parity** | **103** | **~75%** | | **~210–330** |
 | Interaction-fidelity pass (side by side with Illustrator: every tool modifier, cursor, dialog, Properties context) | | | | 60–90 |
@@ -237,8 +238,8 @@ With 4–6 agents working on disjoint crates (as the layering allows) the wall-c
 (integration, review and shared files such as `menus.rs` serialize some work): **~55–95 h** to feature parity,
 **~80–145 h** to full parity.
 
-_Inventories (2026-11-18):_ 1 menu item still stubbed (`todo(…)` in `crates/ui-egui/src/menus.rs`); every tool
-implemented; 52 panel modules; Illustrator-style live
+_Inventories (2026-11-18):_ 0 menu items stubbed (`todo(…)` in `crates/ui-egui/src/menus.rs`); every tool
+implemented; 53 panel modules; Illustrator-style live
 effects ~44/54, Photoshop-style raster effects ~1/56, 3D 5/5 (Extrude & Bevel, Revolve, Inflate, Rotate, Materials); ~2,840 tests; ~221k lines of Rust.
 
 _Where we already beat Illustrator:_ exact curve booleans, off-thread multithreaded rendering, undo that never runs out,

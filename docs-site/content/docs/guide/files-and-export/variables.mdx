@@ -1,0 +1,124 @@
+---
+title: "Variables and data sets"
+description: "Data-driven figures: bind a text, an object's visibility, a placed image or a graph to a variable, load data sets from CSV or XML, switch between them and export one file per data set."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Many figures come in versions that share one design: a panel per sample, a card per condition, a title slide per
+lecture, a chart per site. **Variables** make such a figure from data. A variable names what changes in one object
+(its words, whether it shows, the image file it links to, or a graph's numbers) and a **data set** gives every
+variable a value. Applying a data set writes its values into the figure; a batch export writes one file per data
+set.
+
+<PyExample file="files-and-export-variables" title="One card design, three data sets" />
+
+## Make objects dynamic
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-list-view">Variables</Ui></Click>.
+</Step>
+<Step>
+Select the object that changes and choose what changes in it:
+<Click><Ui kind="button">Make Text Dynamic</Ui></Click> for a text object's words,
+<Click><Ui kind="button">Make Visibility Dynamic</Ui></Click> for any object that shows in some versions and not in
+others, <Click><Ui kind="button">Make Linked File Dynamic</Ui></Click> for a placed image, or
+<Click><Ui kind="button">Make Graph Dynamic</Ui></Click> for a graph made with the Graph tools.
+</Step>
+<Step>
+The new variable appears in the list with its kind and the object it is bound to. Select a row, then
+<Click><Ui kind="button">Bind to Selection</Ui></Click> to move the variable to the selected object,
+<Click><Ui kind="button">Unbind</Ui></Click> to free it, or <Click><Ui kind="button">Delete Variable</Ui></Click>.
+</Step>
+</Steps>
+
+A variable is bound to one object. To change several objects together, group them and bind the group's
+visibility, or give each its own variable.
+
+## Data sets
+
+The row at the top of the panel shows the current data set.
+
+- <Click><Ui icon="file-plus">Capture Data Set</Ui></Click> keeps what the figure shows now as a new data set: edit
+  the words, hide the badge, capture, and repeat for each version.
+- Pick a data set in the menu, or step with <Ui icon="chevron-left">Previous Data Set</Ui> and
+  <Ui icon="chevron-right">Next Data Set</Ui>, to apply it. Applying is one undo step.
+- <Ui icon="trash-2">Delete Data Set</Ui> removes the current one.
+
+### From a spreadsheet
+
+<Click><Ui kind="button">Import…</Ui></Click> reads data sets from a CSV, TSV or XML file. In CSV, the first row
+names the variables and every further row is one data set:
+
+```csv
+dataset,title,value,#new,@photo,%growth
+control,Control,1.00 ± 0.04,false,img/control.png,1.0;0.9;1.1
+drug-a,Drug A,0.62 ± 0.05,false,img/drug-a.png,0.8;0.6;0.5
+drug-b,"Drug B, high dose",0.31 ± 0.03,true,img/drug-b.png,0.7;0.4;0.2
+```
+
+- A column named `dataset` (or `name`) names the data sets; without one they are numbered.
+- A header starting with `#` is a visibility variable (`true`, `false`, `yes`, `no`, `1`, `0`), `@` a linked-file
+  variable (a path) and `%` a graph variable (numbers separated by semicolons for one series, CSV text with a
+  header row for several, or a JSON object `{"series", "categories", "rows"}`). Any other column is text.
+- Variables the file names that the document does not have yet are added, unbound: bind them afterwards.
+- Fields with commas, quotes or line breaks are quoted as in any spreadsheet export.
+
+<Click><Ui kind="button">Export…</Ui></Click> writes the variables and data sets as XML (which keeps the kinds,
+the bindings and graph data) or as CSV in the format above.
+
+## One file per data set
+
+<Click><Ui kind="button">Batch Export…</Ui></Click> asks for a folder, then applies each data set in turn and
+exports the document as PDF, one file per data set, named after the data set. The figure is left showing what it
+showed before. From the agent or a script the command takes the format, the data sets and a file name pattern:
+`variables.batch {folder, format: "svg", name: "fig-{index}-{set}"}`.
+
+## From Python
+
+```python
+from splinx import draw as sx
+from splinx import variables as var
+
+with sx.doc("sample-card", 200, 140):
+    title = sx.session().ex("text.create", x=20, y=40, text="Sample", size=18)["id"]
+    var.bind(title, "title")
+    var.data_sets("results.csv")          # or a list of dicts, or CSV text
+    var.batch("figs/cards", format="pdf")  # figs/cards/<dataset>.pdf
+```
+
+`var.apply(name)` shows one data set and `var.listing()` returns the variables and data sets. The engine
+commands are in [Variables commands](/docs/reference/commands/variables).
+
+## Background
+
+<Background>
+
+### How a data set is applied
+
+A data set is a map from variable names to values. Applying data set $d$ visits each variable $v$ that has a value
+$d(v)$ and is bound to an object $o(v)$, and sets that object's property by the variable's kind: the text's words
+(keeping the first character's style), the visibility, the image's link (the image keeps its bounds, as with
+Relink), or the graph's data (the graph is drawn again). Variables without a value in $d$ leave their objects as
+they are, so a data set may change only some of them. All changes of one apply form a single undo step.
+
+A batch export first records what every bound object shows, as a data set $d_0$. It then applies each chosen data
+set $d_1, \dots, d_n$ and exports after each, and finally applies $d_0$, so the document ends as it began. The file
+of $d_k$ is named by the pattern with `{set}` replaced by the data set's name and `{index}` by $k$; characters that
+some systems refuse in file names (`/ \ : * ? " < > |`) become underscores.
+
+### Reading CSV
+
+CSV has no single standard, but spreadsheets agree on the rules of RFC 4180: fields are separated by commas
+(tabs in TSV), records end at a line break, and a field in double quotes may hold commas, line breaks and quotes,
+the last doubled (`""`). The reader is a small state machine with two states, inside and outside quotes; a byte
+order mark at the start is skipped, and both `\r\n` and `\n` end records.
+
+</Background>
+
+## See also
+
+- [Plots and graphs](/docs/guide/science-figures/plots) for the Graph tools' data
+- [Placing and links](/docs/guide/images/placing-and-links) for placed images
+- [Export](/docs/guide/files-and-export/export) for the formats a batch writes

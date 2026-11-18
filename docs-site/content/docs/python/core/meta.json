@@ -21,6 +21,7 @@
     "storage",
     "svgin",
     "tex",
-    "tikzin"
+    "tikzin",
+    "variables"
   ]
 }

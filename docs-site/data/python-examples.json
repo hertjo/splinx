@@ -3362,5 +3362,25 @@
  "splinx.tikzin.tikz_examples": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.variables.apply": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.variables.batch": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.variables.bind": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.variables.data_sets": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.variables.listing": {
+  "media": "shot",
+  "ok": true
  }
 }

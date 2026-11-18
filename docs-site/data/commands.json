@@ -497,6 +497,83 @@
   "params": "{scripts: [url or path, ..]} the JavaScript files SVG output links (<script xlink:href>), in order; [] removes them all → {scripts}"
  },
  {
+  "id": "variables.list",
+  "label": "Variables",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} the document's variables and data sets → {variables: [{name, kind: text|visibility|image|graph, object: id|null, objectName}], dataSets: [{name, values: {variable: value}}], current: index|null}"
+ },
+ {
+  "id": "variables.add",
+  "label": "New Variable",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name?: (default Variable1, Variable2…), kind?: \"text\"|\"visibility\"|\"image\"|\"graph\" (default: from the object: text → text, a placed image → image, a graph → graph, else visibility), id?: object to bind (default: the first selected; null: unbound)} add a variable bound to an object; a text, image or graph variable needs an object of that kind → {name, kind, object}"
+ },
+ {
+  "id": "variables.bind",
+  "label": "Bind Variable",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name, id?: (default: the first selected; null unbinds)} bind a variable to an object of its kind → {name, object}"
+ },
+ {
+  "id": "variables.remove",
+  "label": "Delete Variable",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name} delete a variable and its values in every data set → {name}"
+ },
+ {
+  "id": "variables.capture",
+  "label": "Capture Data Set",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name?: (default Data Set 1, 2…)} a new data set holding what every bound variable's object shows now, made the current one → {index, name, values}"
+ },
+ {
+  "id": "variables.setDataSet",
+  "label": "Set Data Set",
+  "menu": [],
+  "shortcut": null,
+  "params": "{set?: index or name (absent or unknown name: a new data set), name?: rename it, values?: {variable: value} (merged; null removes a value)} add or change a data set without applying it → {index, name, values}"
+ },
+ {
+  "id": "variables.removeDataSet",
+  "label": "Delete Data Set",
+  "menu": [],
+  "shortcut": null,
+  "params": "{set: index or name} delete a data set → {name}"
+ },
+ {
+  "id": "variables.apply",
+  "label": "Apply Data Set",
+  "menu": [],
+  "shortcut": null,
+  "params": "{set: index or name} write a data set's values into the bound objects (text: the words, keeping the first character style; visibility: true/false; image: relink to the file; graph: {series?, categories?, rows} or CSV text, or numbers separated by semicolons for one series), one undo step; it becomes the current data set → {index, name, applied: [variable names], skipped: [{name, reason}]}"
+ },
+ {
+  "id": "variables.import",
+  "label": "Import Data Sets",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path? | text?, format?: \"csv\"|\"tsv\"|\"xml\" (default: from the path's extension, else csv), replace?: false (true: drop the data sets there are)} read data sets: CSV/TSV with one column per variable and one row per data set (a column named dataset or name gives the data sets' names; a header @name is an image variable, #name a visibility variable, %name a graph variable), or the XML variables.export writes; variables it names that don't exist yet are added unbound → {variables: [names added], dataSets: count}"
+ },
+ {
+  "id": "variables.export",
+  "label": "Export Data Sets",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path?, format?: \"csv\"|\"xml\" (default: from the path's extension, else xml)} write the variables and data sets (XML keeps kinds, bindings and graph data; CSV one row per data set) → {path} or, without one, {text}"
+ },
+ {
+  "id": "variables.batch",
+  "label": "Batch Export Data Sets",
+  "menu": [],
+  "shortcut": null,
+  "params": "{folder, format?: \"pdf\"|\"svg\"|\"png\"|… (any document.export format, default pdf), sets?: [index or name] (default: all), name?: file name pattern (\"{set}\": the data set's name, \"{index}\": its 1-based number; default \"{set}\"), plus document.export options (artboard, ppi…)} apply each data set and export the document, one file per data set; the document is left showing the data set it showed before → {files: [path]}"
+ },
+ {
   "id": "artboard.safeAreas",
   "label": "Video Safe Areas",
   "menu": [],

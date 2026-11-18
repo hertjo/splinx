@@ -43,7 +43,7 @@ BLOCKS = [
      ["splinx.draw", "splinx.layout", "splinx.annotate", "splinx.look", "splinx.palette", "splinx.tex", "splinx.tikzin",
       "splinx.plaintext", "splinx.params", "splinx.check", "splinx.svgin", "splinx.storage", "splinx.compute_cache",
       "splinx.scratch", "splinx.native", "splinx.headless", "splinx.help", "splinx.client", "splinx.bib",
-      "splinx.spell"], "dt-pen"),
+      "splinx.spell", "splinx.variables"], "dt-pen"),
     ("animation", "Animation", "Timelines, easing, morphs, insets, narration and video export.", ["splinx.anim"], "dt-keyframe"),
     ("plots", "Plots", "Number lines, polar axes, implicit curves, fields, charts and tables.", ["splinx.plot"], "dt-chart"),
     ("geometry", "Geometry", "Regular polygons, stars, arcs, sectors, boolean operations and tangent constructions on drawings.", ["splinx.geo"], "sx-pathfinder"),
