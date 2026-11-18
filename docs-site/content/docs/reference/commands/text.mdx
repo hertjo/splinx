@@ -377,6 +377,38 @@ Returns:
 
 </Example>
 
+### Glyph Guides [#text-glyphGuides]
+
+`text.glyphGuides`
+
+```text
+{id?: a text object (default: the first selected)}
+```
+
+what View › Snap to Glyph snaps to, in document points: each line's baseline, xHeight, capHeight, ascender and descender (y; the line runs from x0 to x1), and each glyph's ink box; horizontal type only (none for type on a path, vertical type or turned type) → \{lines: [\{baseline, xHeight, capHeight, ascender, descender, x0, x1\}], glyphs: [\{char, line (index into lines), x, y, width, height\}]\}
+
+<Example title="The baseline, x-height and cap height of a label">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the label “Results”
+s.ex("file.new", width=320, height=200)
+label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+s.ex("select.set", ids=[])
+
+s.ex("text.glyphGuides", id=label)
+```
+
+Returns:
+
+```json
+{"lines": [{"baseline": 100.0, "xHeight": 94.168, "capHeight": 92.08, "ascender": 88.0, "descender": 103.912, "x0": 40.0, "x1": 76.24}], "glyphs": [{"char": "R", "line": 0, "x": 41.08, "y": 92.128, "width": 5.448, "height": 7.872}, {"char": "e", "line": 0, "x": 47.248, "y": 94.024, "width": 4.956, "height": 6.12}, {"char": "s", "line": 0, "x": 52.996, "y": 94.024, "width": 4.308, "height": 6.12}, {"char": "u", "line": 0, "x": 58.588, "y": 94.168, "width": 4.644, "height": 5.976}, {"char": "l", "line": 0, "x": 65.2, "y": 91.456, "width": 1.608, "height": 8.652}, {"char": "t", "line": 0, "x": 67 …
+```
+
+</Example>
+
 ### Insert Citation [#text-insertCitation]
 
 `text.insertCitation`
@@ -938,7 +970,7 @@ s.ex("text.reshapeArea", id=story, anchors=[[0, 1], [0, 2]], dx=-60, dy=0)
 `text.setFormat`
 
 ```text
-{ids?|id?, kerning?: 1/1000 em|"auto", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: "normal"|"superscript"|"subscript" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt, hyphenate?: bool, mojikumi?: "none"|"lineEndHalf" (Japanese punctuation spacing)}
+{ids?|id?, kerning?: 1/1000 em|"auto", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: "normal"|"superscript"|"subscript" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt, hyphenate?: bool, opticalMargin?: bool (Type › Optical Margin Alignment), mojikumi?: "none"|"lineEndHalf" (Japanese punctuation spacing)}
 ```
 
 <Example title="Small capitals, set wide">

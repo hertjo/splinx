@@ -1042,7 +1042,6 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para_style: &ParaStyle, region
                 break (baseline, x0, x1, end, hyph, m);
             };
             let (ax0, ax1) = if regions.is_some() { (x0 + ind_l, x1 - para.right_indent) } else { (x0, x1) };
-            let width = ax1 - ax0;
             pen.pending = 0.0;
             let last_of_para = end >= n;
             let mut trimmed = end;
@@ -1060,6 +1059,13 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para_style: &ParaStyle, region
                 None => 0.0,
             };
             let w: f64 = sg[i..trimmed].iter().map(|g| g.adv).sum::<f64>() + hyphen.as_ref().map_or(0.0, |h| h.adv) - end_trim;
+            // Optical margin alignment: the line's measure grows by what its first and last glyphs hang out
+            let (hang_l, hang_r) = match para.optical_margin {
+                true => line_protrusion(&sg[i..trimmed], hyphen.as_ref()),
+                false => (0.0, 0.0),
+            };
+            let (ax0, ax1) = (ax0 - hang_l, ax1 + hang_r);
+            let width = ax1 - ax0;
             let (align, justify) = match para.justify {
                 Justify::Left => (0, false),
                 Justify::Center => (1, false),
@@ -1102,9 +1108,10 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para_style: &ParaStyle, region
                 ax0
             } else if regions.is_none() {
                 match align {
-                    0 => ind_l,
-                    1 => (ind_l - para.right_indent - w) * 0.5,
-                    _ => -para.right_indent - w,
+                    0 => ind_l - hang_l,
+                    // centred on what the eye sees: the line less what hangs out at either end
+                    1 => (ind_l - para.right_indent - w + hang_l + hang_r) * 0.5 - hang_l,
+                    _ => -para.right_indent - w + hang_r,
                 }
             } else {
                 match align {
@@ -1190,6 +1197,53 @@ fn flow(cx: &mut Ctx<'_>, paras: &[Range<usize>], para_style: &ParaStyle, region
         }
         pen.pending += para.space_after;
     }
+}
+
+/// How far a glyph hangs outside the margin with optical margin alignment, as a share of its advance: (at the
+/// start of a line, at its end). The standard protrusion table of margin kerning: full stops, commas, hyphens
+/// and quotation marks hang the most, round and open letters a little, everything else not at all.
+pub fn protrusion(c: char) -> (f64, f64) {
+    match c {
+        '.' | '\u{2026}' => (0.0, 0.7),
+        ',' | ':' | ';' => (0.0, 0.5),
+        '-' | '\u{2010}' | '\u{00AD}' => (0.2, 0.5),
+        '\u{2013}' => (0.2, 0.2),
+        '\u{2014}' => (0.15, 0.15),
+        '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' => (0.3, 0.4),
+        '"' | '\u{201C}' | '\u{201D}' | '\u{201E}' => (0.3, 0.3),
+        '\u{00AB}' | '\u{2039}' => (0.2, 0.1),
+        '\u{00BB}' | '\u{203A}' => (0.1, 0.2),
+        '!' => (0.0, 0.1),
+        '?' => (0.0, 0.2),
+        '(' | '[' | '{' => (0.1, 0.0),
+        ')' | ']' | '}' => (0.0, 0.2),
+        '/' => (0.1, 0.2),
+        'A' | 'T' | 'V' | 'W' | 'X' | 'Y' | 'v' | 'w' | 'x' => (0.05, 0.05),
+        'F' | 'K' | 'L' | 'k' | 'r' | 'y' => (0.0, 0.05),
+        't' => (0.0, 0.07),
+        'J' => (0.05, 0.0),
+        'O' | 'C' | 'G' | 'Q' | 'o' => (0.05, 0.05),
+        '1' => (0.1, 0.2),
+        '2' | '3' => (0.05, 0.05),
+        '4' => (0.1, 0.05),
+        '7' => (0.05, 0.08),
+        _ => (0.0, 0.0),
+    }
+}
+
+/// What the first and last glyphs of a line (`line`, trailing spaces trimmed; `hyphen` when the line ends in one)
+/// hang outside its margins, in points.
+fn line_protrusion(line: &[SGlyph], hyphen: Option<&SGlyph>) -> (f64, f64) {
+    let hang = |g: &SGlyph, end: bool| {
+        if g.marker || g.tcy.is_some() || g.is_space() {
+            return 0.0;
+        }
+        let (l, r) = protrusion(g.ch);
+        g.adv * if end { r } else { l }
+    };
+    let left = line.first().map_or(0.0, |g| hang(g, false));
+    let right = hyphen.or(line.last()).map_or(0.0, |g| hang(g, true));
+    (left, right)
 }
 
 /// Arc-length parameterised path.

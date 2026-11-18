@@ -283,3 +283,20 @@ fn an_arrowhead_chosen_in_the_stroke_options_keeps_them_open() {
     assert!(!w.visible("Arrowheads:"), "a click outside closes it");
 }
 
+/// View › Snap to Glyph is a switch the tools see; Type › Optical Margin Alignment is ticked while the selected text
+/// has it.
+#[test]
+fn snap_to_glyph_and_optical_margin_alignment_are_switches() {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    let entry = |app: &SplinxApp, label: &str| crate::menus::menu_entries(app).into_iter().find(|e| e.label == label).unwrap();
+    assert_eq!(entry(&app, "Snap to Glyph").command.as_deref(), Some("view.snapToGlyph"));
+    assert!(!app.view_info().snap_to_glyph);
+    app.run("view.snapToGlyph", json!({})).unwrap();
+    assert!(app.view_info().snap_to_glyph && crate::menus::checked(&app, "view.snapToGlyph", &serde_json::Value::Null) == Some(true));
+    app.run("text.create", json!({"x": 20, "y": 40, "text": "\u{201C}Hi", "area": {"width": 100, "height": 60}})).unwrap();
+    assert_eq!(entry(&app, "Optical Margin Alignment").command.as_deref(), Some("type.opticalMargin"));
+    assert_eq!(crate::menus::checked(&app, "type.opticalMargin", &serde_json::Value::Null), Some(false));
+    app.run("type.opticalMargin", json!({})).unwrap();
+    assert_eq!(crate::menus::checked(&app, "type.opticalMargin", &serde_json::Value::Null), Some(true));
+}

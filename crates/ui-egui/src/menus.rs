@@ -302,6 +302,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("view.grid", "Show Grid", "Cmd+'", "{}"),
     ("view.snapToGrid", "Snap to Grid", "Cmd+Shift+'", "{}"),
     ("view.snapToPoint", "Snap to Point", "Cmd+Alt+'", "{}"),
+    (
+        "view.snapToGlyph",
+        "Snap to Glyph",
+        "",
+        "{} with Smart Guides on, drawing and moving also snap to type: each line's baseline, x-height, cap height, ascender and descender, and each glyph's bounds (text.glyphGuides lists them); toggles",
+    ),
     ("view.presentation", "Presentation Mode", "Shift+F", "{}"),
     ("view.screenMode", "Screen Mode", "F", "{mode?: 0..2} (no param cycles)"),
     ("view.rotateReset", "Reset Rotate View", "Cmd+Shift+1", "{pane?}"),
@@ -1774,6 +1780,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "view.grid" => flag(&mut app.ui.view.grid),
         "view.snapToGrid" => flag(&mut app.ui.view.snap_to_grid),
         "view.snapToPoint" => flag(&mut app.ui.view.snap_to_point),
+        "view.snapToGlyph" => flag(&mut app.ui.view.snap_to_glyph),
         "view.zoomIn" | "view.zoomOut" => {
             let up = id == "view.zoomIn";
             // Selection & Anchor Display › Zoom to Selection: around the selection's centre.
@@ -2262,6 +2269,10 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
         "view.grid" => v.grid,
         "view.snapToGrid" => v.snap_to_grid,
         "view.snapToPoint" => v.snap_to_point,
+        "view.snapToGlyph" => v.snap_to_glyph,
+        "type.opticalMargin" => app.session.active().is_some_and(|d| {
+            d.selection.objects.first().and_then(|id| d.doc.node(*id)).is_some_and(|n| matches!(&n.kind, splinx_doc::NodeKind::Text(t) if t.para.optical_margin))
+        }),
         "view.rulers" => v.rulers,
         "window.control" => app.ui.control_bar,
         "window.toolbar" => app.ui.toolbar,
@@ -3162,7 +3173,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 cp("Smart Punctuation…", "type.smartPunctuation", json!({"quotes": true, "dashes": true, "ellipsis": true, "scope": "selection"})),
                 Sep,
                 c("Create Outlines", "type.createOutlines"),
-                todo("Optical Margin Alignment"),
+                c("Optical Margin Alignment", "type.opticalMargin"),
                 Sep,
                 c("Fill with Placeholder Text", "type.fillPlaceholder"),
                 Sep,
@@ -3328,7 +3339,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Snap to Grid", "view.snapToGrid"),
                 c("Snap to Pixel", "view.snapToPixel"),
                 c("Snap to Point", "view.snapToPoint"),
-                todo("Snap to Glyph"),
+                c("Snap to Glyph", "view.snapToGlyph"),
                 Sep,
                 c("New View…", "view.saved.new"),
                 c("Edit Views…", "view.saved.edit"),

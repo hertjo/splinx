@@ -156,4 +156,6 @@ EXAMPLES = {
         ("text.insertFootnote", {"id": "$note", "at": 36, "note": "On one GPU, about two seconds per sample."})]},
     "text.nudgeStyle": {"title": "Four steps larger", "fixture": "text", "calls": [
         ("text.nudgeStyle", {"id": "$label", "attr": "size", "steps": 4})]},
+    "text.glyphGuides": {"title": "The baseline, x-height and cap height of a label", "fixture": "text", "picture": False,
+                         "calls": [("text.glyphGuides", {"id": "$label"})]},
 }

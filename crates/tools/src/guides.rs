@@ -17,6 +17,13 @@ enum Kind {
     Edge,
     Artboard,
     Bleed,
+    /// View › Snap to Glyph: a glyph's bounds, and the heights of a line of type.
+    Glyph,
+    Baseline,
+    XHeight,
+    CapHeight,
+    Ascender,
+    Descender,
 }
 
 impl Kind {
@@ -27,8 +34,72 @@ impl Kind {
             Kind::Edge => "path",
             Kind::Artboard => "artboard",
             Kind::Bleed => "bleed",
+            Kind::Glyph => "glyph",
+            Kind::Baseline => "baseline",
+            Kind::XHeight => "x-height",
+            Kind::CapHeight => "cap height",
+            Kind::Ascender => "ascender",
+            Kind::Descender => "descender",
         }
     }
+
+    /// A target of the type itself, named by its own label where it snaps (not "align").
+    fn is_glyph(self) -> bool {
+        matches!(self, Kind::Glyph | Kind::Baseline | Kind::XHeight | Kind::CapHeight | Kind::Ascender | Kind::Descender)
+    }
+}
+
+/// The glyph targets of one text object, in document space, kept while the object is unchanged: a drag snaps on
+/// every pointer move, and laying out its type each time would be wasted work.
+#[derive(Default)]
+struct GlyphTargets {
+    points: Vec<(Point, Kind)>,
+    xs: Vec<(f64, Point, Kind)>,
+    ys: Vec<(f64, Point, Kind)>,
+}
+
+type GlyphCache = std::collections::HashMap<NodeId, (splinx_doc::TextObject, std::sync::Arc<GlyphTargets>)>;
+static GLYPH_CACHE: std::sync::Mutex<Option<GlyphCache>> = std::sync::Mutex::new(None);
+/// The most text objects whose glyph targets are kept (and gathered per snap).
+const GLYPH_TEXTS: usize = 256;
+
+/// The glyph targets of text `t`: each line's baseline, x-height, cap height, ascender and descender across the
+/// line, and each glyph's ink bounds (edges and corners). Type turned or slanted on the page has none: its lines
+/// are not level.
+fn glyph_targets(t: &splinx_doc::TextObject) -> GlyphTargets {
+    use splinx_geom::Shape;
+    use splinx_text::FontDb;
+    let mut out = GlyphTargets::default();
+    let [a, b, c, d, _, _] = t.xf.as_coeffs();
+    if b.abs() > 1e-9 || c.abs() > 1e-9 || a <= 0.0 || d <= 0.0 {
+        return out;
+    }
+    let layout = splinx_text::layout(FontDb::global(), t);
+    for l in splinx_text::line_guides(FontDb::global(), t, &layout) {
+        for (y, kind) in [
+            (l.baseline, Kind::Baseline),
+            (l.x_height, Kind::XHeight),
+            (l.cap_height, Kind::CapHeight),
+            (l.ascender, Kind::Ascender),
+            (l.descender, Kind::Descender),
+        ] {
+            let from = t.xf * Point::new(l.x0, y);
+            out.ys.push((from.y, from, kind));
+        }
+    }
+    for g in layout.glyphs.iter().filter(|g| g.marker.is_none()).take(4_000) {
+        let r = g.outline.bounding_box();
+        if r.width() <= 0.0 || r.height() <= 0.0 {
+            continue;
+        }
+        let r = t.xf.transform_rect_bbox(r);
+        for p in [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)] {
+            out.points.push((p, Kind::Glyph));
+            out.xs.push((p.x, p, Kind::Glyph));
+            out.ys.push((p.y, p, Kind::Glyph));
+        }
+    }
+    out
 }
 
 /// Snap targets gathered from the document (excluding the objects being edited).
@@ -117,6 +188,48 @@ impl Targets {
         t
     }
 
+    /// With View › Snap to Glyph on in `cx`, these targets plus those of the type in the document (not under
+    /// `exclude`): the lines' baselines, x-heights, cap heights, ascenders and descenders, and the glyphs' bounds.
+    pub fn glyphs(mut self, cx: &ToolContext, exclude: &[NodeId]) -> Self {
+        if cx.snap_to_glyph {
+            self.add_glyphs(cx.doc, exclude);
+        }
+        self
+    }
+
+    fn add_glyphs(&mut self, doc: &Document, exclude: &[NodeId]) {
+        let excluded = |id: NodeId| exclude.iter().any(|e| doc.ancestry(id).is_some_and(|a| a.contains(e)));
+        let mut texts = vec![];
+        doc.walk(|n| {
+            if texts.len() < GLYPH_TEXTS
+                && n.visible
+                && !excluded(n.id)
+                && let NodeKind::Text(t) = &n.kind
+            {
+                texts.push((n.id, &**t));
+            }
+        });
+        let mut cache = GLYPH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = cache.get_or_insert_with(Default::default);
+        // only the type still in a document is kept
+        if cache.len() > 2 * GLYPH_TEXTS {
+            cache.clear();
+        }
+        for (id, t) in texts {
+            let g = match cache.get(&id) {
+                Some((k, g)) if k == t => g.clone(),
+                _ => {
+                    let g = std::sync::Arc::new(glyph_targets(t));
+                    cache.insert(id, (t.clone(), g.clone()));
+                    g
+                }
+            };
+            self.points.extend_from_slice(&g.points);
+            self.xs.extend_from_slice(&g.xs);
+            self.ys.extend_from_slice(&g.ys);
+        }
+    }
+
     /// These targets as the Smart Guides preferences of `cx` want them: without Alignment Guides,
     /// nothing snaps into line with edges and centres (anchors and centres still snap).
     pub fn aligning(mut self, cx: &ToolContext) -> Self {
@@ -134,20 +247,28 @@ impl Targets {
         }
         let mut out = p;
         let mut ov = vec![];
-        if let Some((x, from, _)) =
+        // the label: a line of type's height or a glyph names itself, anything else lines up ("align")
+        let mut label = "align";
+        if let Some((x, from, kind)) =
             self.xs.iter().filter(|(x, _, _)| (x - p.x).abs() <= tol).min_by(|a, b| (a.0 - p.x).abs().total_cmp(&(b.0 - p.x).abs()))
         {
             out.x = *x;
             ov.push(Overlay::Line { a: *from, b: Point::new(*x, p.y), color: MAGENTA, dashed: false });
+            if kind.is_glyph() {
+                label = kind.label();
+            }
         }
-        if let Some((y, from, _)) =
+        if let Some((y, from, kind)) =
             self.ys.iter().filter(|(y, _, _)| (y - p.y).abs() <= tol).min_by(|a, b| (a.0 - p.y).abs().total_cmp(&(b.0 - p.y).abs()))
         {
             out.y = *y;
             ov.push(Overlay::Line { a: *from, b: Point::new(p.x, *y), color: MAGENTA, dashed: false });
+            if kind.is_glyph() {
+                label = kind.label();
+            }
         }
         if !ov.is_empty() {
-            ov.push(Overlay::Label { p: out, text: "align".into(), color: MAGENTA });
+            ov.push(Overlay::Label { p: out, text: label.into(), color: MAGENTA });
         }
         (out, ov)
     }
@@ -299,7 +420,7 @@ impl Targets {
 
 /// Snap `p` for a drawing tool when smart guides (or grid snapping) are on.
 pub fn snap_draw(cx: &ToolContext, p: Point, exclude: &[NodeId]) -> (Point, Vec<Overlay>) {
-    snap_with(cx, p, || Targets::collect(cx.doc, exclude, None))
+    snap_with(cx, p, || Targets::collect(cx.doc, exclude, None).aligning(cx).glyphs(cx, exclude))
 }
 
 /// Snap `p` to pixels or the grid when they are on, else to the smart guide `targets`.
@@ -314,7 +435,7 @@ fn snap_with(cx: &ToolContext, p: Point, targets: impl FnOnce() -> Targets) -> (
     if !cx.smart_guides {
         return (p, vec![]);
     }
-    targets().aligning(cx).snap_point(p, cx.snap_tol())
+    targets().snap_point(p, cx.snap_tol())
 }
 
 /// Where a dragged direction handle of anchor `ai` of subpath `si` of path `id` goes for the
@@ -334,7 +455,7 @@ pub fn snap_handle(cx: &ToolContext, (id, si, ai): (NodeId, usize, usize), p: Po
             t.xs.push((a.p.x, a.p, Kind::Anchor));
             t.ys.push((a.p.y, a.p, Kind::Anchor));
         }
-        t
+        t.aligning(cx).glyphs(cx, &[id])
     })
 }
 
@@ -357,6 +478,39 @@ pub fn snap_pick(cx: &ToolContext, p: Point) -> (Point, Vec<Overlay>) {
 mod tests {
     use super::*;
     use crate::testutil::*;
+
+    /// View › Snap to Glyph: a drawn point near a line of type lands on its baseline (or x-height…) and on a glyph's
+    /// corner, labelled by what it is; off, the type offers nothing.
+    #[test]
+    fn snap_to_glyph_lands_on_the_baseline_and_glyph_corners() {
+        use splinx_geom::Shape;
+        let (d, id) = doc_with_area_type();
+        let Some(NodeKind::Text(t)) = d.node(id).map(|n| &n.kind) else { panic!() };
+        let lay = splinx_text::layout(splinx_text::FontDb::global(), t);
+        let guides = splinx_text::line_guides(splinx_text::FontDb::global(), t, &lay);
+        let base = (t.xf * Point::new(0.0, guides[0].baseline)).y;
+        let xh = (t.xf * Point::new(0.0, guides[0].x_height)).y;
+        let (sel, p) = (Default::default(), paint());
+        let mut c = cx(&d, &sel, &p);
+        c.snap_to_glyph = true;
+        // right of the type, just above its baseline: onto the baseline (a round letter's overshoot lies below it,
+        // a flat letter's foot on it)
+        let probe = Point::new(460.0, base - 0.6);
+        let (q, ov) = snap_draw(&c, probe, &[]);
+        assert!((q.y - base).abs() < 1e-6, "{q:?} vs baseline {base}");
+        assert!(ov.iter().any(|o| matches!(o, Overlay::Label { text, .. } if text == "baseline" || text == "glyph")), "{ov:?}");
+        let (q, _) = snap_draw(&c, Point::new(probe.x, xh + 0.3), &[]);
+        assert!((q.y - xh).abs() < 1e-9, "x-height {xh}: {q:?}");
+        // a glyph's corner: the S's ink box
+        let s = t.xf.transform_rect_bbox(lay.glyphs[0].outline.bounding_box());
+        let (q, ov) = snap_draw(&c, Point::new(s.x0 - 1.0, s.y0 + 1.0), &[]);
+        assert_eq!(q, Point::new(s.x0, s.y0));
+        assert!(ov.iter().any(|o| matches!(o, Overlay::Label { text, .. } if text == "glyph")), "{ov:?}");
+        // off: the type is no target
+        c.snap_to_glyph = false;
+        let (q, _) = snap_draw(&c, probe, &[]);
+        assert_eq!(q, probe);
+    }
 
     #[test]
     fn artboard_bleed_is_a_target() {

@@ -188,6 +188,10 @@ pub struct ViewFlags {
     /// centre marks, for video frames.
     #[serde(default)]
     pub video_rulers: bool,
+    /// View › Snap to Glyph: with Smart Guides, drawing and moving snap to type (baselines, x-heights, cap
+    /// heights, ascenders, descenders and glyph bounds).
+    #[serde(default)]
+    pub snap_to_glyph: bool,
 }
 
 impl Default for ViewFlags {
@@ -212,6 +216,7 @@ impl Default for ViewFlags {
             hidden_chars: false,
             global_rulers: false,
             video_rulers: false,
+            snap_to_glyph: false,
         }
     }
 }

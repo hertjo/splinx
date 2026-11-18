@@ -7249,9 +7249,9 @@
         "Type"
       ],
       "label": "Optical Margin Alignment",
-      "command": null,
+      "command": "type.opticalMargin",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -9474,9 +9474,9 @@
         "View"
       ],
       "label": "Snap to Glyph",
-      "command": null,
+      "command": "view.snapToGlyph",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -12099,6 +12099,12 @@
       "label": "Snap to Point",
       "shortcut": "Cmd+Alt+'",
       "params": "{}"
+    },
+    {
+      "id": "view.snapToGlyph",
+      "label": "Snap to Glyph",
+      "shortcut": "",
+      "params": "{} with Smart Guides on, drawing and moving also snap to type: each line's baseline, x-height, cap height, ascender and descender, and each glyph's bounds (text.glyphGuides lists them); toggles"
     },
     {
       "id": "view.presentation",

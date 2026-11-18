@@ -174,8 +174,9 @@ impl Tool for SelectionTool {
                             let label = if areas && cx.selection.objects.iter().all(is_area) { "Resize Type Area" } else { "Scale" };
                             // Smart Guides align what the handle moves with the other objects.
                             // (Smart Guides › Transform Tools.)
-                            self.targets = (cx.smart_guides && cx.prefs.transform_guides)
-                                .then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx));
+                            self.targets = (cx.smart_guides && cx.prefs.transform_guides).then(|| {
+                                crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx).glyphs(cx, &cx.selection.objects)
+                            });
                             self.state = State::Scaling { handle, bx, areas };
                             return vec![Action::Begin(label.into())];
                         }
@@ -233,7 +234,9 @@ impl Tool for SelectionTool {
                 let mut d = move_delta(start, p, m.shift);
                 if !began {
                     self.start_bounds = selection_bounds(cx);
-                    self.targets = cx.smart_guides.then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx));
+                    self.targets = cx
+                        .smart_guides
+                        .then(|| crate::guides::Targets::collect(cx.doc, &cx.selection.objects, None).aligning(cx).glyphs(cx, &cx.selection.objects));
                 }
                 self.guides.clear();
                 if let (Some(t), Some(b)) = (&self.targets, self.start_bounds) {

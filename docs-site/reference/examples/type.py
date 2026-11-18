@@ -47,4 +47,8 @@ EXAMPLES = {
         ("type.touch", {"id": "$word", "index": 6, "rotate": -20, "scaleX": 1.2, "scaleY": 1.2})]},
     "type.touchInfo": {"title": "The boxes of a word's characters", "fixture": "type-big", "picture": False, "calls": [
         ("type.touchInfo", {"id": "$word", "index": 0})]},
+    "type.opticalMargin": {"title": "Hang a quotation's marks outside the frame", "calls": [
+        ("quote", "text.create", {"x": 60, "y": 40, "size": 16, "area": {"width": 200, "height": 120},
+                                  "text": "“A plotted line is a claim.” Each axis should help a reader test it."}),
+        ("type.opticalMargin", {"on": True})]},
 }

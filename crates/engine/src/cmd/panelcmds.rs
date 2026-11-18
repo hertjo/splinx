@@ -24,7 +24,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Character / Paragraph",
             [],
             None,
-            "{ids?|id?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt, hyphenate?: bool, mojikumi?: \"none\"|\"lineEndHalf\" (Japanese punctuation spacing)}",
+            "{ids?|id?, kerning?: 1/1000 em|\"auto\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg, underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt, hyphenate?: bool, opticalMargin?: bool (Type › Optical Margin Alignment), mojikumi?: \"none\"|\"lineEndHalf\" (Japanese punctuation spacing)}",
             has_doc,
             set_format
         ),
@@ -124,6 +124,7 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         "spaceBefore",
         "spaceAfter",
         "hyphenate",
+        "opticalMargin",
         "mojikumi",
     ];
     if !keys.iter().any(|k| p.get(*k).is_some()) {
@@ -192,6 +193,9 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
             }
             if let Some(v) = flag("hyphenate") {
                 para.hyphenate = v;
+            }
+            if let Some(v) = flag("opticalMargin") {
+                para.optical_margin = v;
             }
             if let Some(v) = mojikumi {
                 para.mojikumi = v;
