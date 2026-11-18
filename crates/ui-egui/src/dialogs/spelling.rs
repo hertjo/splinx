@@ -27,10 +27,10 @@ fn close(app: &mut SplinxApp, _: &Dialog) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Check Spelling").into(), body, confirm: close, ok: None, min_width: 460.0, ..DialogSpec::FORM };
+pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Check Spelling").into(), body, confirm: close, ok: None, min_width: 460.0, max_width: Some(460.0), ..DialogSpec::FORM };
 
 pub(super) const DICTIONARY_SPEC: DialogSpec =
-    DialogSpec { heading: |_| tl!("Edit Custom Dictionary").into(), body: dictionary_body, confirm: close, ok: None, min_width: 380.0, ..DialogSpec::FORM };
+    DialogSpec { heading: |_| tl!("Edit Custom Dictionary").into(), body: dictionary_body, confirm: close, ok: None, min_width: 380.0, max_width: Some(420.0), ..DialogSpec::FORM };
 
 /// Open Check Spelling and check at once: the selected text and equations, else the document.
 pub fn open(app: &mut SplinxApp) {
@@ -357,6 +357,33 @@ mod tests {
     fn set(app: &mut SplinxApp, k: &str, v: Value) {
         app.ui.dialog.as_mut().unwrap().fields.insert(k.into(), v);
         frame(app);
+    }
+
+    /// Check Spelling and Edit Custom Dictionary keep their width in a wide window, with a word to show or none.
+    #[test]
+    fn the_dialogs_keep_their_width_in_a_wide_window() {
+        for (text, kind, cmd, max) in [
+            ("Teh end", KIND, "ui.checkSpelling", 460.0),
+            ("All fine", KIND, "ui.checkSpelling", 460.0),
+            ("All fine", DICTIONARY, "ui.customDictionary", 420.0),
+        ] {
+            let mut app = SplinxApp::new(Session::new(), Default::default());
+            app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+            app.run("text.create", json!({"x": 10, "y": 50, "text": text})).unwrap();
+            app.run("select.none", json!({})).unwrap();
+            app.run(cmd, json!({})).unwrap();
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            let raw = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800.0, 900.0))), ..Default::default() };
+            for _ in 0..4 {
+                let mut out = ctx.run_ui(raw(), |ui| super::super::show(&mut app, ui.ctx()));
+                out.textures_delta.clear();
+            }
+            assert_eq!(app.ui.dialog.as_ref().map(|d| d.kind.as_str()), Some(kind));
+            let r = ctx.memory(|m| m.area_rect(egui::Id::new(("dialog", kind)))).expect("the dialog's window");
+            // the width plus the window's margins
+            assert!(r.width() <= max + 50.0, "{cmd} with {text:?}: {} wide", r.width());
+        }
     }
 
     #[test]

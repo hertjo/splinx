@@ -24,8 +24,14 @@ const MAX_LINE: u64 = 64 * 1024;
 
 /// Start `job`.
 pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
-    let dir = run_dir();
-    let path = script_file(job, &dir)?;
+    let (n, dir) = run_dir();
+    let path = match script_file(job, &dir) {
+        Ok(p) => p,
+        Err(e) => {
+            run_ended(n, &dir);
+            return Err(e);
+        }
+    };
     // The run's scratch folder (export frames): removed when the run ends, however it ends.
     let scratch = dir.join("tmp");
     let cwd = working_dir(job.path.as_deref());
@@ -90,7 +96,13 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         // A process group of its own: Stop reaches what the script started (render workers and their engines).
         cmd.process_group(0);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("can't run {program}: {e} (set Preferences › Performance & Storage › Python Interpreter)"))?;
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            run_ended(n, &dir);
+            return Err(format!("can't run {program}: {e} (set Preferences › Performance & Storage › Python Interpreter)"));
+        }
+    };
     let (tx, rx) = channel();
     let readers = [
         child.stdout.take().map(|o| reader(o, tx.clone(), ScriptEvent::Stdout)),
@@ -108,6 +120,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         let _ = std::fs::remove_dir_all(&scratch);
         // A run of a saved script leaves no folder (fails, harmlessly, while it holds a copy).
         let _ = std::fs::remove_dir(&dir);
+        run_ended(n, &dir);
         // The panel may be gone (the app quitting): nobody to tell.
         let _ = tx.send(ScriptEvent::Exit(code));
     });
@@ -212,15 +225,45 @@ const RUNS_KEPT: u64 = 8;
 /// unsaved script's copy and the run's scratch folder go in it. The folder of the run
 /// [`RUNS_KEPT`] runs ago goes; the app's next launch removes the rest once this process is gone
 /// (`splinx_engine::temp_sweep`).
-fn run_dir() -> PathBuf {
-    static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let base = std::env::temp_dir().join(format!("splinx-scripts-{}", std::process::id()));
-    if let Some(old) = n.checked_sub(RUNS_KEPT) {
+/// A run still going keeps its folder (its script copy, the frames of an export) however many runs
+/// start meanwhile; it goes when the run ends ([`run_ended`]).
+fn run_dir() -> (u64, PathBuf) {
+    let (n, prune) = {
+        let mut runs = RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let n = runs.next;
+        runs.next += 1;
+        runs.live.insert(n);
+        (n, n.checked_sub(RUNS_KEPT).filter(|old| !runs.live.contains(old)))
+    };
+    if let Some(old) = prune {
         // Best effort: what's left is swept at the next launch.
-        let _ = std::fs::remove_dir_all(base.join(old.to_string()));
+        let _ = std::fs::remove_dir_all(runs_base().join(old.to_string()));
     }
-    base.join(n.to_string())
+    (n, runs_base().join(n.to_string()))
+}
+
+/// Run `n` (in `dir`) ended: its folder goes now when [`RUNS_KEPT`] runs started since.
+fn run_ended(n: u64, dir: &Path) {
+    let old = {
+        let mut runs = RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        runs.live.remove(&n);
+        runs.next > n + RUNS_KEPT
+    };
+    if old {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The runs of this process: the next run's number and those still going.
+struct Runs {
+    next: u64,
+    live: std::collections::BTreeSet<u64>,
+}
+
+static RUNS: Mutex<Runs> = Mutex::new(Runs { next: 0, live: std::collections::BTreeSet::new() });
+
+fn runs_base() -> PathBuf {
+    std::env::temp_dir().join(format!("splinx-scripts-{}", std::process::id()))
 }
 
 /// The file Python runs: the script's own when it holds the editor's text, else a copy of the text
@@ -460,13 +503,14 @@ mod tests {
 
     #[test]
     fn unsaved_text_runs_from_a_copy_named_like_the_script() {
-        let dir = run_dir();
+        let (n, dir) = run_dir();
         let f = script_file(&job("print(1)\n", Some("/somewhere/fig.py"), false), &dir).unwrap();
         assert_eq!(f.file_name().unwrap(), "fig.py");
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "print(1)\n");
         assert_eq!(script_file(&job("x", Some("/somewhere/fig.py"), true), &dir).unwrap(), PathBuf::from("/somewhere/fig.py"));
         assert_eq!(script_file(&job("x", None, false), &dir).unwrap().file_name().unwrap(), "untitled.py");
-        std::fs::remove_dir_all(&dir).unwrap();
+        run_ended(n, &dir);
+        let _ = std::fs::remove_dir_all(&dir);
         assert!(working_dir(Some("/no/such/folder/fig.py")).is_dir(), "falls back to the home folder");
     }
 
@@ -613,7 +657,12 @@ mod tests {
         let mut run = run(&j).unwrap();
         let pid = loop {
             match run.events.recv_timeout(Duration::from_secs(120)).unwrap() {
-                ScriptEvent::Stdout(l) => break l.trim().parse::<i32>().unwrap(),
+                // uv may write its own lines (an install note) to stdout before the script's first one
+                ScriptEvent::Stdout(l) => {
+                    if let Ok(pid) = l.trim().parse::<i32>() {
+                        break pid;
+                    }
+                }
                 ScriptEvent::Exit(c) => panic!("ended before printing: {c:?}"),
                 ScriptEvent::Stderr(_) => {}
             }
@@ -633,8 +682,7 @@ mod tests {
 
     /// The run folders of `n` finished runs: at most [`RUNS_KEPT`], none with a scratch folder left.
     fn run_folders() -> Vec<PathBuf> {
-        let base = std::env::temp_dir().join(format!("splinx-scripts-{}", std::process::id()));
-        std::fs::read_dir(base).map(|r| r.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+        std::fs::read_dir(runs_base()).map(|r| r.flatten().map(|e| e.path()).collect()).unwrap_or_default()
     }
 
     /// Runs until `Exit`.
@@ -657,9 +705,51 @@ mod tests {
             let r = run(&job(script, None, false)).unwrap();
             assert_eq!(finish(&r), ScriptEvent::Exit(Some(0)));
         }
-        let folders = run_folders();
+        // the folders of finished runs (other tests run scripts meanwhile, whose folders stay while they go)
+        let finished = || {
+            let folders = run_folders();
+            let runs = RUNS.lock().unwrap();
+            let done = |f: &PathBuf| f.file_name().and_then(|n| n.to_str()?.parse::<u64>().ok()).is_some_and(|m| !runs.live.contains(&m));
+            folders.into_iter().filter(done).collect::<Vec<_>>()
+        };
+        // a run that just ended may still be removing its folder
+        let mut folders = finished();
+        for _ in 0..50 {
+            if folders.len() as u64 <= RUNS_KEPT {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+            folders = finished();
+        }
         assert!(folders.len() as u64 <= RUNS_KEPT, "{folders:?}");
         assert!(folders.iter().all(|f| !f.join("tmp").exists()), "every run's scratch folder went with it");
+    }
+
+    /// A run still going keeps its folder while more than [`RUNS_KEPT`] runs start and end (tests running in
+    /// parallel once lost their script copies this way: Python found no file and ended with code 2).
+    #[test]
+    fn a_run_keeps_its_folder_while_others_start() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let script = "import os, time\nprint(os.environ['SPLINX_TMP'], flush=True)\ntime.sleep(60)\n";
+        let mut long = run(&job(script, None, false)).unwrap();
+        let tmp = loop {
+            match long.events.recv_timeout(Duration::from_secs(30)).unwrap() {
+                ScriptEvent::Stdout(l) => break PathBuf::from(l.trim()),
+                ScriptEvent::Exit(c) => panic!("ended before printing: {c:?}"),
+                ScriptEvent::Stderr(_) => {}
+            }
+        };
+        let folder = tmp.parent().unwrap().to_path_buf();
+        for _ in 0..=RUNS_KEPT {
+            let r = run(&job("pass\n", None, false)).unwrap();
+            finish(&r);
+        }
+        assert!(Path::new(&long.path).is_file(), "the running script's copy is gone");
+        (long.stop)();
+        finish(&long);
+        assert!(!folder.exists(), "{folder:?} outlived its run");
     }
 
     #[test]
