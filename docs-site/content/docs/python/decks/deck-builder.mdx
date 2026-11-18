@@ -200,3 +200,47 @@ splinx.deck.builder.variant(deck: str, main: str, kind: str) -> str
 The variant is `<job>-handout.tex` (Beamer's handout option), `<job>-notes.tex` (the handout with the
 speaker notes on pages of their own), `<job>-web.tex` (`\webdensemode` before the preamble) or
 `<job>-web-handout.tex`.
+
+<Example title="variant">
+
+```python
+import subprocess
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.deck.builder import variant
+import splinx.cs as cs
+
+# a frame that reveals three points one click at a time
+sx.deck.new("talk", title="Overlays", palette="forest", handout=False, web=False,
+            slides=[{"title": "Three steps", "body": r"""\begin{itemize}
+    \item<1-> guess a solution
+    \item<2-> check it
+    \item<3-> improve it
+  \end{itemize}"""}])
+name = variant("talk", "main.tex", "handout")    # talk/main-handout.tex: Beamer's handout option
+out = sx.deck.build("talk", only=["pdf", "handout"], quiet=True)
+
+
+def page(pdf, n, dpi=80):                         # page n of a PDF as pixels
+    subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", "-f", str(n), "-l", str(n), pdf, "page"],
+                   check=True)
+    return np.asarray(Image.open("page.png").convert("RGB"))
+
+
+first = lambda f: open(f).readline().strip()      # noqa: E731
+with sx.doc("deck-builder-variant", 560, 280):
+    cs.code(f"main.tex:  {first('talk/main.tex')}\n{name}:  {first('talk/' + name)}", 20, 16, 7.5,
+            language="plain", numbers=False)
+    sx.text("PDF: one page per click", 20, 76, 9, color="#6B6878")
+    for k in range(3):
+        sx.image(page(out["pdf"], k + 2), 20 + k * 180, 84, 165, 93, smooth=True)
+        sx.rect(20 + k * 180, 84, 165, 93, stroke="#D9D6E0", width=0.6)
+    sx.text("handout: one page per frame", 20, 196, 9, color="#6B6878")
+    sx.image(page(out["handout"], 2), 20, 204, 120, 68, smooth=True)
+    sx.rect(20, 204, 120, 68, stroke="#D9D6E0", width=0.6)
+```
+
+<Shot name="py/deck-builder-variant" small alt="The figure the example draws with variant" />
+
+</Example>

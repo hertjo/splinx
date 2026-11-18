@@ -422,6 +422,9 @@ with sx.doc("svg-filter", 320, 160):
 # %% svg_filters
 from splinx import draw as sx
 
-with sx.doc("svg-filters", 320, 60):
-    names = [f["name"] for f in sx.svg_filters()]
-    sx.text(", ".join(names[:6]) + " …", 10, 34, 11)
+names = [f["name"] for f in sx.svg_filters()]               # the SVG filters an object can take, by name
+rows = (len(names) + 2) // 3
+with sx.doc("svg-filters", 360, 46 + 16 * rows):
+    sx.text(f"{len(names)} SVG filters", 20, 24, 11, "#16143C")
+    for k, n in enumerate(names):
+        sx.text(n, 20 + 130 * (k // rows), 48 + 16 * (k % rows), 10, "#3B5BDB", maxw=120)

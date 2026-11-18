@@ -19,6 +19,18 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.lexicon.is_maths": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.lexicon.read_maths": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.lexicon.respell": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.lift.dissolve": {
   "media": "clip",
   "ok": true
@@ -79,11 +91,19 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.speech.align": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.speech.engine": {
   "media": "shot",
   "ok": true
  },
  "splinx.anim.speech.engines": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.lexicon": {
   "media": "shot",
   "ok": true
  },
@@ -96,6 +116,10 @@
   "ok": true
  },
  "splinx.anim.speech.voices": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.speech.words": {
   "media": "shot",
   "ok": true
  },
@@ -235,6 +259,10 @@
   "media": "clip",
   "ok": true
  },
+ "splinx.anim.timeline.Spoken": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.timeline.Swap": {
   "media": "clip",
   "ok": true
@@ -300,6 +328,10 @@
   "ok": true
  },
  "splinx.anim.timeline.add": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.timeline.at_word": {
   "media": "clip",
   "ok": true
  },
@@ -952,8 +984,8 @@
   "ok": true
  },
  "splinx.deck.builder.variant": {
-  "error": "note: Running TeX ... | error: beamerbasemodes.sty:16: ! LaTeX Error: File `etoolbox.sty' not found. | error: halted on potentially-recoverable error as specified",
-  "ok": false
+  "media": "shot",
+  "ok": true
  },
  "splinx.deck.card.card": {
   "media": "shot",
@@ -1456,9 +1488,6 @@
   "ok": true
  },
  "splinx.draw.svg_filters": {
-  "issues": [
-   "off-canvas: text 'Soft Blur, Strong Blur, Dro\u2026' runs past the right edge by 70.7 pt (<string>:16)"
-  ],
   "media": "shot",
   "ok": true
  },
@@ -3146,6 +3175,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.three.live.expand_wireframes": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.three.live.export_3d": {
   "media": "shot",
   "ok": true
@@ -3223,6 +3256,10 @@
   "ok": true
  },
  "splinx.tikzin.TikzFigure": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.tikzin.export_tikz": {
   "media": "shot",
   "ok": true
  },

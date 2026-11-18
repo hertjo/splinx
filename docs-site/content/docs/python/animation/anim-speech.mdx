@@ -42,6 +42,42 @@ sound's loudness (about a tenth of a second).
 splinx.anim.speech.align(path: str, written: list[str], start: float | None = None, end: float | None = None) -> list[tuple[float, float]] | None
 ```
 
+<Example title="align">
+
+```python
+import subprocess
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import speech
+
+line = "The slope of the tangent is the derivative."
+voice = sx.speak(line)
+# a stand-in for a recording: the same line spoken 25 % slower, after 0.7 s of silence
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voice, "-af", "atempo=0.8,adelay=700:all=1", "take.wav"], check=True)
+found = speech.align("take.wav", line.split())             # [(start, end)] of each word in the take, or None
+truth = [(0.7 + w["start"] / 0.8, 0.7 + w["end"] / 0.8) for w in speech.words(voice)]
+err = 1000 * np.median([abs(a - b) for f, t in zip(found, truth) for a, b in zip(f, t)])
+d = sx.audio_duration("take.wav")
+with sx.doc("speech-align", 460, 156):
+    P = sx.Plot(110, 20, 330, 80, (0, d), (0, 2))
+    for row, (label, spans, fill) in enumerate([("the voice's timing,\nmoved and slowed", truth, "#FFFFFF"),
+                                                ("found by align", found, "#DDEFFA")]):
+        y = 26 + 40 * row
+        sx.text(label, 100, y + 13, 9, "#6C6A8E", anchor="right", valign="middle")
+        for k, (a, b) in enumerate(spans):
+            x0, x1 = float(P.X(a)), float(P.X(b))
+            sx.rect(x0, y, x1 - x0, 26, fill=fill, stroke="#3B5BDB", width=0.8)
+    sx.line(110, 104, 440, 104, stroke="#16143C", width=0.8)
+    for t in range(0, int(d) + 1):
+        sx.line(float(P.X(t)), 104, float(P.X(t)), 108, stroke="#16143C", width=0.8)
+        sx.text(f"{t} s", float(P.X(t)), 121, 9, "#6C6A8E", anchor="center")
+    sx.text(f"median difference between the two: {err:.0f} ms", 440, 142, 9, "#16143C", anchor="right")
+```
+
+<Shot name="py/anim-speech-align" small alt="The figure the example draws with align" />
+
+</Example>
+
 ### engine [#engine]
 
 Return the engine that speaks narration with engine `name` and `voice`, or None when there is none.
@@ -106,6 +142,41 @@ global entries), else none (the maths reading table still applies).
 ```python
 splinx.anim.speech.lexicon() -> list[dict]
 ```
+
+<Example title="lexicon">
+
+```python
+import json
+import os
+from splinx import draw as sx
+from splinx.anim import speech
+from splinx.anim.lexicon import respell
+
+# the app passes the document's and the global pronunciations this way; a script can set them the same way
+os.environ["SPLINX_LEXICON"] = json.dumps([
+    {"written": "DDPM", "spoken": "D D P M"},
+    {"kind": "regex", "written": r"v(\d+)", "spoken": r"version \1"},
+    {"kind": "latex", "written": r"\mathcal{L}", "spoken": "the loss"},
+])
+entries = speech.lexicon()                                 # the list sx.speak reads every line through
+spoken, _ = respell(r"In v2 the DDPM trains on $\mathcal{L}$.", entries)
+with sx.doc("speech-lexicon", 380, 40 + 26 * len(entries) + 50):
+    sx.text("kind", 20, 24, 9, "#6C6A8E")
+    sx.text("written", 90, 24, 9, "#6C6A8E")
+    sx.text("spoken", 220, 24, 9, "#6C6A8E")
+    for k, e in enumerate(entries):
+        y = 48 + 26 * k
+        sx.text(e.get("kind", "word"), 20, y, 10, "#6C6A8E")
+        sx.text(e["written"], 90, y, 10, "#16143C", font="JetBrains Mono")
+        sx.text(e["spoken"], 220, y, 10, "#3B5BDB")
+    y = 48 + 26 * len(entries) + 14
+    sx.line(20, y - 18, 360, y - 18, stroke="#C9CCDA", width=0.6)
+    sx.text(f"read as: {spoken}", 20, y, 10, "#16143C")
+```
+
+<Shot name="py/anim-speech-lexicon" small alt="The figure the example draws with lexicon" />
+
+</Example>
 
 ### narrator [#narrator]
 
@@ -218,3 +289,39 @@ the file at `path` (empty when it isn't known).
 ```python
 splinx.anim.speech.words(path: str) -> list[dict]
 ```
+
+<Example title="words">
+
+```python
+import subprocess
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import speech
+
+path = sx.speak("The slope of the tangent is the derivative.")
+ws = speech.words(path)                                    # [{"text", "start", "end"}], seconds into the file
+d = sx.audio_duration(path)
+raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", "4000", "-"],
+                     capture_output=True).stdout
+s = np.frombuffer(raw, "<i2") / 32768
+env = np.abs(s[: len(s) // 20 * 20]).reshape(-1, 20).max(1)       # the loudness, 200 per second
+env /= env.max()
+with sx.doc("speech-words", 440, 170):
+    P = sx.Plot(20, 20, 400, 60, (0, d), (-1, 1))
+    for k, w in enumerate(ws):                             # each word's span, shaded in turn
+        x0, x1 = float(P.X(w["start"])), float(P.X(w["end"]))
+        sx.rect(x0, 18, x1 - x0, 64, fill="#EEF2FB" if k % 2 == 0 else "#FFFFFF", stroke=None)
+        y = 100 if k % 2 == 0 else 118                     # short words alternate rows so labels never touch
+        sx.line(x0, 84, x0, y - 10, stroke="#C9CCDA", width=0.6)
+        sx.text(w["text"], x0 + 2, y, 9, "#16143C")
+    xs = np.linspace(0, d, len(env))
+    P.area(xs, -env, env, "#3B5BDB", 70)
+    sx.line(20, 140, 420, 140, stroke="#16143C", width=0.8)
+    for t in np.arange(0, d, 0.5):
+        sx.line(float(P.X(t)), 140, float(P.X(t)), 144, stroke="#16143C", width=0.8)
+        sx.text(f"{t:.1f} s", float(P.X(t)), 158, 9, "#6C6A8E", anchor="center")
+```
+
+<Shot name="py/anim-speech-words" small alt="The figure the example draws with words" />
+
+</Example>

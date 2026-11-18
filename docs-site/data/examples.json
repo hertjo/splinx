@@ -17757,6 +17757,14 @@
    "template": "results"
   }
  },
+ "template.restore": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "Draft figure",
+   "path": "~/Library/Application Support/Splinx/Templates/Draft figure.sxtemplate"
+  }
+ },
  "template.save": {
   "ok": true,
   "picture": false,

@@ -167,3 +167,17 @@ with sx.doc("three-live-intersect", 260, 170):
     a = sx.extrude(sx.rect(70, 40, 100, 100, fill="#3B5BDB", stroke=None), depth=100)
     b = sx.extrude(sx.poly([(120, 30), (190, 150), (50, 150)], fill="#E8862A", stroke=None), depth=100)
     three.intersect(a, b, turn=(-25, 30, 0))   # only what both fill
+
+# %% expand_wireframes
+import numpy as np
+from splinx import draw as sx
+
+turn = (-24, 34, 0)
+with sx.doc("three-live-expand_wireframes", 440, 176):
+    # the same extruded hexagon three times: as a solid, then as its edges in vector (one path per run of edges)
+    shapes = [sx.extrude(sx.poly([(70 + 140 * k + 50 * np.cos(a), 85 + 50 * np.sin(a)) for a in np.arange(6) * np.pi / 3],
+                                  closed=True, fill="#3B5BDB", stroke=None), depth=60, turn=turn) for k in range(3)]
+    sx.expand_wireframes(shapes[1], edges="all", hidden="hide", color="#16143C", width=1)
+    sx.expand_wireframes(shapes[2], edges="outline", hidden="dash", color="#16143C", width=1)
+    for k, label in enumerate(["the solid", "all edges, hidden left out", "outline, hidden dashed"]):
+        sx.text(label, 70 + 140 * k, 164, 10, "#6C6A8E", anchor="center")

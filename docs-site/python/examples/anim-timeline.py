@@ -839,3 +839,31 @@ with sx.doc("narrator", 340, 150):
         sx.text(f"{r} wpm", 70, y + 14, 10, "#6C6A8E", anchor="right")
         sx.rect(80, y, unit * d * 0.82, 20, radius=3, fill=["#9FD3F5", "#3B5BDB", "#16143C"][k], stroke=None)
         sx.text(f"{d:.1f} s", 86 + unit * d * 0.82, y + 14, 10, "#16143C")
+
+# %% at_word
+from splinx import draw as sx
+
+circle = lambda: sx.circle(150, 80, 50, fill=None, stroke="#3B5BDB", width=3)
+radius = lambda: sx.line(150, 80, 200, 80, stroke="#E8862A", width=3)
+label = lambda: sx.tex("$r$", 175, 72, 16, "#E8862A", anchor="center")
+with sx.voiceover(text="Take a circle, and draw its radius.") as d:
+    sx.play(sx.Create(circle), duration=1.0)
+    sx.at_word("radius")                                    # wait until the voice says "radius"
+    sx.play(sx.Create(radius), sx.FadeIn(label), duration=0.6)
+sx.wait(0.3)
+sx.Anim("at-word", 300, 160, fps=12, captions=True).mp4()
+
+# %% Spoken
+from splinx import draw as sx
+
+with sx.voiceover(text="The derivative is the slope of the tangent.") as d:   # d is a Spoken: a length in seconds
+    at = d.word("slope")                                    # when "slope" starts, from the start of the line
+with sx.doc("spoken", 460, 120):
+    P = sx.Plot(20, 20, 420, 40, (0, float(d)), (0, 1))
+    for k, w in enumerate(d.words):                         # [{"text", "start", "end"}]
+        x0, x1 = float(P.X(w["start"])), float(P.X(w["end"]))
+        sx.rect(x0, 30, x1 - x0, 24, fill="#9FD3F5" if w["text"] != "slope" else "#3B5BDB", stroke="#FFFFFF", width=1)
+        sx.text(w["text"], (x0 + x1) / 2, 72 + 12 * (k % 2), 9, "#16143C", anchor="center")
+    sx.line(float(P.X(at)), 22, float(P.X(at)), 56, stroke="#E8862A", width=1.5)
+    sx.text(f'd.word("slope") = {at:.2f} s', float(P.X(at)) + 4, 18, 9, "#E8862A")
+    sx.text(f"d = {float(d):.2f} s", 440, 108, 9, "#6C6A8E", anchor="right")
