@@ -794,6 +794,9 @@
  "drawing-combining-shapes": {
   "media": "shot"
  },
+ "drawing-live-paint-gaps": {
+  "media": "shot"
+ },
  "drawing-paths": {
   "media": "shot"
  },
