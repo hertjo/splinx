@@ -52,6 +52,42 @@ A graph is a group, so its parts can be recoloured: double-click into it, or use
 <Click><Ui kind="tool" icon="dt-group-select">Group Selection Tool</Ui></Click>, to select one series' bars and give them a fill.
 New graphs start in black and greys, which print well; set your colours after the data is final.
 
+## Pictures as columns and markers
+
+A pictogram chart draws each column with a picture: a stack of people for a population, flasks for a yield, a
+symbol of the thing being counted. In Splinx such a picture is a **graph design**, art saved under a name, and a
+column or bar graph draws a series' columns with it, a line or scatter graph its markers.
+
+<Steps>
+<Step>
+Draw the art, select it and choose <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Design…</Ui></Click>,
+then <Click><Ui kind="button">New Design</Ui></Click>. Name it in <Click><Ui kind="field">Name</Ui></Click> and click
+<Click><Ui kind="button">Rename</Ui></Click>.
+</Step>
+<Step>
+Select the graph, or one series of it with the <Ui kind="tool" icon="dt-group-select">Group Selection Tool</Ui>,
+and choose <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Column…</Ui></Click>.
+</Step>
+<Step>
+Pick the design and a <Click><Ui kind="field">Column Type</Ui></Click>, then click **OK**.
+</Step>
+</Steps>
+
+| Column Type | The design |
+|---|---|
+| Vertically Scaled | is stretched to each column's width and height |
+| Uniformly Scaled | is scaled evenly to each column's height; its width follows |
+| Repeating | is stacked, one copy for every so many units (**Each Design Represents**); the last copy is cut off (**Chop Design**) or squashed (**Scale Design**) |
+| Sliding | keeps the part above its sliding line at its size and stretches the part below, so a bottle's neck stays a neck |
+
+The sliding line is set per design in Design… as a percentage of the art's height from its top. For line and
+scatter graphs, <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Marker…</Ui></Click> draws each
+data point with a design, scaled to 8 pt across. Choose **None** to go back to plain columns or squares. Designs
+belong to the document; renaming or deleting one updates the graphs that use it. From scripts: `graph.design`,
+`graph.column {design, style, unit, chop, series}` and `graph.marker {design, series}`.
+
+<PyExample file="science-figures-graph-designs" title="A pictogram column graph and a line graph with designed markers" alt="Left: a column graph whose columns are stacks of small flasks, one per ten units, the last one cut off. Right: a line graph whose points are small stars" />
+
 ## Axes, ticks and gridlines
 
 The value axis of a graph runs between round numbers that enclose the values, in steps of 1, 2, 2.5 or 5 times a

@@ -31,6 +31,7 @@ pub mod eyedropper;
 pub mod file_info;
 pub mod flatten;
 pub mod flattener_presets;
+pub mod graph_design;
 pub mod gap_options;
 mod form;
 mod gradient_stop;
@@ -289,6 +290,9 @@ registry! {
     Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
     AddDoi: [citation::DOI] => citation::DOI_SPEC,
     PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
+    GraphDesign: [graph_design::DESIGN] => graph_design::DESIGN_SPEC,
+    GraphColumn: [graph_design::COLUMN] => graph_design::COLUMN_SPEC,
+    GraphMarker: [graph_design::MARKER] => graph_design::MARKER_SPEC,
     GapOptions: [gap_options::KIND] => gap_options::SPEC,
     SaveBrushLibrary: [save_brush_symbol_library::BRUSHES] => save_brush_symbol_library::BRUSH_SPEC,
     SaveSymbolLibrary: [save_brush_symbol_library::SYMBOLS] => save_brush_symbol_library::SYMBOL_SPEC,

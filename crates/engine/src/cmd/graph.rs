@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
-use splinx_doc::{Appearance, CharStyle, Document, GraphKind, GraphSpec, Justify, Node, NodeId, NodeKind, TextObject};
+use splinx_doc::{Appearance, CharStyle, ColumnDesign, ColumnStyle, Document, GraphDesign, GraphKind, GraphSpec, Justify, Node, NodeId, NodeKind, SeriesDesign, TextObject};
 use splinx_geom::{Affine, BezPath, PathData, Point, Rect, shapes};
 
 use super::typecmd::refresh_bounds;
@@ -44,7 +44,258 @@ pub fn specs() -> Vec<CommandSpec> {
             has_selection,
             set_type
         ),
+        cmd!(
+            "graph.design",
+            "Design…",
+            ["Object", "Graph"],
+            None,
+            "{name?: (default \"New Design\"), ids?: the art (default: the selection), slide?: 0..1 (the sliding line, from the art's top; 0.5)} New Design: save art under a name for graph columns and markers (a name taken gets a number) → {name, designs}",
+            has_doc,
+            design_new
+        ),
+        cmd!(
+            query "graph.design.list",
+            "Graph Designs",
+            [],
+            None,
+            "{} → {designs: [{name, size: [w, h], slide, used: graph count]}",
+            has_doc,
+            design_list
+        ),
+        cmd!(
+            "graph.design.edit",
+            "Edit Graph Design",
+            [],
+            None,
+            "{name, newName?, slide?, delete?: bool} rename a design, move its sliding line, or delete it (its graphs draw plain columns and markers again); the graphs using it are drawn again → {designs}",
+            has_doc,
+            design_edit
+        ),
+        cmd!(
+            "graph.column",
+            "Column…",
+            ["Object", "Graph"],
+            None,
+            "{id?, series?: index or [indices] (default: the series selected with the Group Selection tool, else all), design: name | null (plain columns), style?: vertical|uniform|repeat|sliding (vertical), unit?: the value one copy stands for (repeat; 1), chop?: true (repeat: cut the last copy, else squash it)} draw a column or bar graph's columns with a design → {id, series}",
+            has_selection,
+            column
+        ),
+        cmd!(
+            "graph.marker",
+            "Marker…",
+            ["Object", "Graph"],
+            None,
+            "{id?, series?, design: name | null (plain squares)} draw a line or scatter graph's markers with a design (scaled to 8 pt across, centred on the points) → {id, series}",
+            has_selection,
+            marker_cmd
+        ),
     ]
+}
+
+// ---------- designs ----------
+
+fn design_new(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "graph.design";
+    let ids = match ids_param(p, "ids") {
+        Some(v) => v,
+        None => s.doc()?.selection.in_paint_order(&s.doc()?.doc),
+    };
+    if ids.is_empty() {
+        return Err(bad(C, "select the art for the design"));
+    }
+    let d = &s.doc()?.doc;
+    if ids.iter().any(|id| d.node(*id).is_some_and(|n| n.graph.is_some())) {
+        return Err(bad(C, "a graph can't be a design: select other art"));
+    }
+    let nodes: Vec<Arc<Node>> = ids.iter().filter_map(|id| d.node(*id).cloned().map(Arc::new)).collect();
+    let art = if nodes.len() == 1 { (*nodes[0]).clone() } else { Node::group(NodeId(0), nodes) };
+    if art.geometric_bounds().is_none_or(|b| b.width() < 1e-6 || b.height() < 1e-6) {
+        return Err(bad(C, "the art has no area"));
+    }
+    let slide = f64_or(p, "slide", 0.5);
+    if !(0.0..=1.0).contains(&slide) {
+        return Err(bad(C, "slide is between 0 (the top) and 1 (the bottom)"));
+    }
+    let base = str_param(p, "name").map(str::trim).filter(|n| !n.is_empty()).unwrap_or("New Design").to_string();
+    let name = s.edit("New Design", |d, _| {
+        let name = unique_name(&base, |n| d.graph_designs.iter().any(|g| g.name == n));
+        let art = d.reid(&art);
+        d.graph_designs.push(GraphDesign { name: name.clone(), art: Arc::new(art), slide });
+        Ok(name)
+    })?;
+    let designs: Vec<&String> = s.doc()?.doc.graph_designs.iter().map(|g| &g.name).collect();
+    Ok(json!({"name": name, "designs": designs}))
+}
+
+fn graphs_using(d: &Document, name: &str) -> Vec<NodeId> {
+    let mut v = vec![];
+    d.walk(|n| {
+        if let Some(g) = &n.graph
+            && g.designs.iter().any(|sd| sd.column.as_ref().is_some_and(|c| c.design == name) || sd.marker.as_deref() == Some(name))
+        {
+            v.push(n.id);
+        }
+    });
+    v
+}
+
+fn design_list(s: &mut Session, _: &Value) -> Result<Value> {
+    let d = &s.doc()?.doc;
+    let v: Vec<Value> = d
+        .graph_designs
+        .iter()
+        .map(|g| {
+            let b = g.art.geometric_bounds().unwrap_or(Rect::ZERO);
+            json!({"name": g.name, "size": [b.width(), b.height()], "slide": g.slide, "used": graphs_using(d, &g.name).len()})
+        })
+        .collect();
+    Ok(json!({"designs": v}))
+}
+
+fn design_edit(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "graph.design.edit";
+    let name = str_param(p, "name").ok_or_else(|| bad(C, "missing `name`"))?.to_string();
+    if !s.doc()?.doc.graph_designs.iter().any(|g| g.name == name) {
+        return Err(bad(C, format!("no graph design `{name}`")));
+    }
+    let new_name = str_param(p, "newName").map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+    if let Some(n) = &new_name
+        && *n != name
+        && s.doc()?.doc.graph_designs.iter().any(|g| &g.name == n)
+    {
+        return Err(bad(C, format!("a design is named `{n}` already")));
+    }
+    let slide = p.get("slide").and_then(Value::as_f64);
+    if slide.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
+        return Err(bad(C, "slide is between 0 and 1"));
+    }
+    let delete = bool_or(p, "delete", false);
+    s.edit(if delete { "Delete Design" } else { "Edit Design" }, |d, _| {
+        let graphs = graphs_using(d, &name);
+        if delete {
+            d.graph_designs.retain(|g| g.name != name);
+        } else if let Some(g) = d.graph_designs.iter_mut().find(|g| g.name == name) {
+            if let Some(v) = slide {
+                g.slide = v;
+            }
+            if let Some(n) = &new_name {
+                g.name = n.clone();
+            }
+        }
+        for id in graphs {
+            let Some(mut spec) = d.node(id).and_then(|n| n.graph.as_deref().cloned()) else { continue };
+            for sd in &mut spec.designs {
+                if sd.column.as_ref().is_some_and(|c| c.design == name) {
+                    match (&new_name, delete) {
+                        (_, true) => sd.column = None,
+                        (Some(n), false) => sd.column.as_mut().into_iter().for_each(|c| c.design = n.clone()),
+                        _ => {}
+                    }
+                }
+                if sd.marker.as_deref() == Some(name.as_str()) {
+                    sd.marker = if delete { None } else { new_name.clone().or(Some(name.clone())) };
+                }
+            }
+            regenerate(d, id, spec)?;
+        }
+        Ok(())
+    })?;
+    design_list(s, &json!({}))
+}
+
+/// The series `p` names (`series`), else those selected inside graph `id` (their series groups),
+/// else all of them.
+fn series_param(s: &Session, p: &Value, id: NodeId, spec: &GraphSpec, cmd: &str) -> Result<Vec<usize>> {
+    let n = spec.rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+    let n = if spec.kind == GraphKind::Scatter { n.div_ceil(2) } else { n };
+    match p.get("series") {
+        Some(Value::Number(v)) => {
+            let i = v.as_u64().map(|i| i as usize).filter(|i| *i < n).ok_or_else(|| bad(cmd, format!("series is 0–{}", n - 1)))?;
+            return Ok(vec![i]);
+        }
+        Some(Value::Array(a)) => {
+            return a.iter().map(|v| v.as_u64().map(|i| i as usize).filter(|i| *i < n).ok_or_else(|| bad(cmd, format!("series are 0–{}", n - 1)))).collect();
+        }
+        _ => {}
+    }
+    let st = s.doc()?;
+    let d = &st.doc;
+    let label = |i: usize| spec.series.get(i).cloned().filter(|l| !l.is_empty()).unwrap_or_else(|| format!("Series {}", i + 1));
+    let mut picked = vec![];
+    for sel in &st.selection.objects {
+        // The selected object's ancestor right under the graph: a series group.
+        let mut cur = *sel;
+        while let Some(par) = d.parent_of(cur) {
+            if par == id {
+                if let Some(name) = d.node(cur).and_then(|g| g.name.clone())
+                    && let Some(i) = (0..n).find(|i| label(*i) == name)
+                    && !picked.contains(&i)
+                {
+                    picked.push(i);
+                }
+                break;
+            }
+            cur = par;
+        }
+    }
+    Ok(if picked.is_empty() { (0..n).collect() } else { picked })
+}
+
+fn design_name(s: &Session, p: &Value, cmd: &str) -> Result<Option<String>> {
+    match p.get("design") {
+        None => Err(bad(cmd, "give `design`: a design's name (graph.design.list) or null")),
+        Some(Value::Null) => Ok(None),
+        Some(Value::String(n)) if s.doc()?.doc.graph_designs.iter().any(|g| &g.name == n) => Ok(Some(n.clone())),
+        Some(v) => Err(bad(cmd, format!("no graph design {v}"))),
+    }
+}
+
+fn column(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "graph.column";
+    let id = target(s, p, C)?;
+    let mut spec = spec_of(s, id)?;
+    if !matches!(spec.kind, GraphKind::Column | GraphKind::StackedColumn | GraphKind::Bar | GraphKind::StackedBar) {
+        return Err(bad(C, "column designs are for column and bar graphs"));
+    }
+    let design = design_name(s, p, C)?;
+    let style = match str_param(p, "style") {
+        Some(t) => ColumnStyle::parse(t).ok_or_else(|| bad(C, "style is vertical, uniform, repeat or sliding"))?,
+        None => ColumnStyle::Vertical,
+    };
+    let unit = f64_or(p, "unit", 1.0);
+    if !(unit.is_finite() && unit > 0.0) {
+        return Err(bad(C, "unit must be above 0"));
+    }
+    let series = series_param(s, p, id, &spec, C)?;
+    for &i in &series {
+        if spec.designs.len() <= i {
+            spec.designs.resize(i + 1, SeriesDesign::default());
+        }
+        spec.designs[i].column = design.clone().map(|d| ColumnDesign { design: d, style, unit, chop: bool_or(p, "chop", true) });
+    }
+    spec.designs.truncate(spec.designs.iter().rposition(|d| *d != SeriesDesign::default()).map_or(0, |i| i + 1));
+    s.edit("Graph Column", |d, _| regenerate(d, id, spec))?;
+    Ok(json!({"id": id.0, "series": series}))
+}
+
+fn marker_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "graph.marker";
+    let id = target(s, p, C)?;
+    let mut spec = spec_of(s, id)?;
+    if !matches!(spec.kind, GraphKind::Line | GraphKind::Scatter) {
+        return Err(bad(C, "marker designs are for line and scatter graphs"));
+    }
+    let design = design_name(s, p, C)?;
+    let series = series_param(s, p, id, &spec, C)?;
+    for &i in &series {
+        if spec.designs.len() <= i {
+            spec.designs.resize(i + 1, SeriesDesign::default());
+        }
+        spec.designs[i].marker = design.clone();
+    }
+    spec.designs.truncate(spec.designs.iter().rposition(|d| *d != SeriesDesign::default()).map_or(0, |i| i + 1));
+    s.edit("Graph Marker", |d, _| regenerate(d, id, spec))?;
+    Ok(json!({"id": id.0, "series": series}))
 }
 
 // ---------- data ----------
@@ -177,6 +428,113 @@ impl Gen<'_> {
         g.name = Some(name.into());
         Arc::new(g)
     }
+    /// A copy of design art with fresh ids, mapped point by point by `f` (paths) or by `xf`.
+    fn art(&mut self, art: &Node, xf: Affine, f: Option<&dyn Fn(Point) -> Point>) -> Arc<Node> {
+        let mut n = self.d.reid(art);
+        match f {
+            Some(f) => map_points(&mut n, f),
+            None => n.transform(xf, false),
+        }
+        Arc::new(n)
+    }
+    /// Column `rect` drawn with design `cd` (art `g`): `value_len` is the column's length along the
+    /// value axis per unit of value (repeating designs), `value` the column's value.
+    fn design_column(&mut self, g: &GraphDesign, cd: &ColumnDesign, rect: Rect, horizontal: bool, value: f64, unit_len: f64) -> Vec<Arc<Node>> {
+        let Some(b) = g.art.geometric_bounds().filter(|b| b.width() > 1e-9 && b.height() > 1e-9) else { return vec![] };
+        let (w, h) = (b.width(), b.height());
+        // Column space: x across the column, y along the value from the base.
+        let (across, along) = if horizontal { (rect.height(), rect.width()) } else { (rect.width(), rect.height()) };
+        let to_page = if horizontal {
+            Affine::new([0.0, 1.0, 1.0, 0.0, rect.x0, rect.y0])
+        } else {
+            Affine::new([1.0, 0.0, 0.0, -1.0, rect.x0, rect.y1])
+        };
+        // Art (y down) into a box `bw` × `bh` of column space at `y0` up the column.
+        let place = |x0: f64, bw: f64, y0: f64, bh: f64| Affine::new([bw / w, 0.0, 0.0, -bh / h, x0 - b.x0 * bw / w, y0 + b.y1 * bh / h]);
+        match cd.style {
+            ColumnStyle::Vertical => vec![self.art(&g.art, to_page * place(0.0, across, 0.0, along), None)],
+            ColumnStyle::Uniform => {
+                let k = along / h;
+                vec![self.art(&g.art, to_page * place((across - w * k) / 2.0, w * k, 0.0, along), None)]
+            }
+            ColumnStyle::Repeat => {
+                let unit = cd.unit.abs().max(1e-9);
+                let n = (value.abs() / unit).min(500.0);
+                let step = unit * unit_len;
+                let mut out = vec![];
+                let whole = n.floor() as usize;
+                for k in 0..whole {
+                    out.push(self.art(&g.art, to_page * place(0.0, across, k as f64 * step, step), None));
+                }
+                let part = n - whole as f64;
+                if part > 1e-6 {
+                    let y0 = whole as f64 * step;
+                    if cd.chop {
+                        let copy = self.art(&g.art, to_page * place(0.0, across, y0, step), None);
+                        let clip_rect = to_page.transform_rect_bbox(Rect::new(0.0, y0, across, y0 + part * step));
+                        let mut clip = Node::path(self.d.alloc_id(), shapes::rectangle(clip_rect), Appearance::default());
+                        if let NodeKind::Path { clipping, .. } = &mut clip.kind {
+                            *clipping = true;
+                        }
+                        let grp = Node::new(self.d.alloc_id(), NodeKind::Group { children: vec![Arc::new(clip), copy], clip: true });
+                        out.push(Arc::new(grp));
+                    } else {
+                        out.push(self.art(&g.art, to_page * place(0.0, across, y0, part * step), None));
+                    }
+                }
+                out
+            }
+            ColumnStyle::Sliding => {
+                // Above the sliding line: scaled with the column's width only; below: stretched.
+                let kx = across / w;
+                let split = b.y0 + g.slide.clamp(0.0, 1.0) * h;
+                let top = (split - b.y0) * kx;
+                let rest = (along - top).max(0.0);
+                let below = (b.y1 - split).max(1e-9);
+                let k = if along < top { along / top.max(1e-9) } else { 1.0 };
+                let f = move |p: Point| {
+                    let x = (p.x - b.x0) * kx;
+                    let y = if p.y <= split { rest + (split - p.y) * kx } else { (b.y1 - p.y) / below * rest };
+                    to_page * Point::new(x, y * if k < 1.0 { k } else { 1.0 })
+                };
+                vec![self.art(&g.art, Affine::IDENTITY, Some(&f))]
+            }
+        }
+    }
+    /// A marker at `p` drawn with design `g`: scaled evenly to `size` across, centred on `p`.
+    fn design_marker(&mut self, g: &GraphDesign, p: Point, size: f64) -> Option<Arc<Node>> {
+        let b = g.art.geometric_bounds()?;
+        let k = size / b.width().max(b.height()).max(1e-9);
+        let xf = Affine::translate(p.to_vec2()) * Affine::scale(k) * Affine::translate(-b.center().to_vec2());
+        Some(self.art(&g.art, xf, None))
+    }
+}
+
+/// Map every anchor and handle of the paths in `n` by `f` (other objects by its effect on their
+/// centre).
+fn map_points(n: &mut Node, f: &dyn Fn(Point) -> Point) {
+    match &mut n.kind {
+        NodeKind::Path { path, live, .. } => {
+            *live = None;
+            for sp in &mut path.subpaths {
+                for a in &mut sp.anchors {
+                    a.p = f(a.p);
+                    a.h_in = f(a.h_in);
+                    a.h_out = f(a.h_out);
+                }
+            }
+        }
+        _ => {
+            if let Some(ch) = n.children_mut() {
+                for c in ch.iter_mut() {
+                    map_points(Arc::make_mut(c), f);
+                }
+            } else if let Some(c) = n.geometric_bounds().map(|b| b.center()) {
+                let to = f(c);
+                n.transform(Affine::translate(to - c), false);
+            }
+        }
+    }
 }
 
 fn polyline(pts: &[Point], closed: bool) -> PathData {
@@ -200,6 +558,11 @@ fn marker(p: Point, s: f64) -> PathData {
 
 /// Build the graph's children.
 fn generate(d: &mut Document, g: &GraphSpec) -> Vec<Arc<Node>> {
+    // The designs the series use (Object → Graph → Column… / Marker…), by series.
+    let design = |name: &str| d.graph_designs.iter().find(|x| x.name == name).cloned();
+    let columns: Vec<Option<(GraphDesign, ColumnDesign)>> =
+        g.designs.iter().map(|sd| sd.column.as_ref().and_then(|c| Some((design(&c.design)?, c.clone())))).collect();
+    let markers: Vec<Option<GraphDesign>> = g.designs.iter().map(|sd| sd.marker.as_deref().and_then(design)).collect();
     let mut b = Gen { d, out: vec![] };
     let r = g.rect;
     let nser = g.rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
@@ -363,7 +726,8 @@ fn generate(d: &mut Document, g: &GraphSpec) -> Vec<Arc<Node>> {
                     }
                     if g.mark_points {
                         for p in &pts {
-                            series[si].push(b.path(marker(*p, 5.0), series_paint(si), Paint::None, 0.0));
+                            let m = markers.get(si).and_then(Option::as_ref).and_then(|gd| b.design_marker(gd, *p, 8.0));
+                            series[si].push(m.unwrap_or_else(|| b.path(marker(*p, 5.0), series_paint(si), Paint::None, 0.0)));
                         }
                     }
                 }
@@ -385,7 +749,10 @@ fn generate(d: &mut Document, g: &GraphSpec) -> Vec<Arc<Node>> {
                             } else {
                                 Rect::new(a, v0.min(v1), a + bar, v0.max(v1))
                             };
-                            items.push(b.path(shapes::rectangle(rect), series_paint(s), Paint::None, 0.0));
+                            match columns.get(s).and_then(Option::as_ref) {
+                                Some((gd, cd)) => items.extend(b.design_column(gd, cd, rect, horizontal, val(c, s), (vpos(1.0) - vpos(0.0)).abs())),
+                                None => items.push(b.path(shapes::rectangle(rect), series_paint(s), Paint::None, 0.0)),
+                            }
                         }
                     }
                 }
@@ -405,7 +772,10 @@ fn generate(d: &mut Document, g: &GraphSpec) -> Vec<Arc<Node>> {
                             } else {
                                 Rect::new(a, v0.min(v1), a + bar, v0.max(v1))
                             };
-                            items.push(b.path(shapes::rectangle(rect), series_paint(s), Paint::solid(Color::WHITE), 0.25));
+                            match columns.get(s).and_then(Option::as_ref) {
+                                Some((gd, cd)) => items.extend(b.design_column(gd, cd, rect, horizontal, v, (vpos(1.0) - vpos(0.0)).abs())),
+                                None => items.push(b.path(shapes::rectangle(rect), series_paint(s), Paint::solid(Color::WHITE), 0.25)),
+                            }
                         }
                     }
                 }
@@ -417,7 +787,8 @@ fn generate(d: &mut Document, g: &GraphSpec) -> Vec<Arc<Node>> {
                         }
                         if g.mark_points {
                             for p in &pts {
-                                items.push(b.path(marker(*p, 5.0), series_paint(s), Paint::None, 0.0));
+                                let m = markers.get(s).and_then(Option::as_ref).and_then(|gd| b.design_marker(gd, *p, 8.0));
+                                items.push(m.unwrap_or_else(|| b.path(marker(*p, 5.0), series_paint(s), Paint::None, 0.0)));
                             }
                         }
                     }
@@ -672,5 +1043,83 @@ mod tests {
         assert!(s.is_empty() && c.is_empty());
         assert_eq!(r.len(), 2);
         assert_eq!(super::nice_axis(0.0, 7.0, 0), (0.0, 8.0, 2.0));
+    }
+
+    fn series_children(s: &Session, id: NodeId, name: &str) -> Vec<splinx_doc::Node> {
+        let n = s.doc().unwrap().doc.node(id).unwrap().clone();
+        group(&n, name).children().unwrap().iter().map(|c| (**c).clone()).collect()
+    }
+
+    fn design(s: &mut Session, name: &str) {
+        // A small "bottle": a body and a neck, 10 × 30.
+        let a = s.execute("shape.rectangle", &json!({"x": 500, "y": 600, "width": 10, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("shape.rectangle", &json!({"x": 503, "y": 590, "width": 4, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        s.execute("graph.design", &json!({"name": name, "ids": [a, b]})).unwrap();
+    }
+
+    #[test]
+    fn column_designs_fill_columns_four_ways() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 800, "height": 800})).unwrap();
+        let id = graph(&mut s, "column");
+        design(&mut s, "Bottle");
+        let plain = series_children(&s, id, "2024");
+        let undo = s.doc().unwrap().history.undo.len();
+        s.execute("graph.column", &json!({"id": id.0, "series": 0, "design": "Bottle"})).unwrap();
+        assert_eq!(s.doc().unwrap().history.undo.len(), undo + 1);
+        let vert = series_children(&s, id, "2024");
+        // Each column is now the design (a group of two parts) filling the column's box.
+        let (pb, vb) = (plain[1].geometric_bounds().unwrap(), vert[1].geometric_bounds().unwrap());
+        assert!(matches!(vert[1].kind, NodeKind::Group { .. }), "{:?}", vert[1].kind);
+        assert!((pb.width() - vb.width()).abs() < 1e-6 && (pb.height() - vb.height()).abs() < 1e-6, "{pb:?} {vb:?}");
+        // The other series keeps rectangles.
+        assert!(matches!(series_children(&s, id, "2025")[0].kind, NodeKind::Path { .. }));
+        // Uniform: height kept, width from the design's proportions (1:3).
+        s.execute("graph.column", &json!({"id": id.0, "series": 0, "design": "Bottle", "style": "uniform"})).unwrap();
+        let ub = series_children(&s, id, "2024")[1].geometric_bounds().unwrap();
+        assert!((ub.height() - pb.height()).abs() < 1e-6 && (ub.width() * 3.0 - ub.height()).abs() < 1e-6, "{ub:?}");
+        // Repeating: one bottle per unit; Q2 = 5 → five copies.
+        s.execute("graph.column", &json!({"id": id.0, "series": 0, "design": "Bottle", "style": "repeat", "unit": 1})).unwrap();
+        let rep = series_children(&s, id, "2024");
+        let q2: Vec<_> = rep.iter().filter(|n| (n.geometric_bounds().unwrap().center().x - pb.center().x).abs() < 1e-6).collect();
+        assert_eq!(q2.len(), 5, "{}", rep.len());
+        // A partial last copy is clipped.
+        s.execute("graph.column", &json!({"id": id.0, "series": 0, "design": "Bottle", "style": "repeat", "unit": 2})).unwrap();
+        let rep = series_children(&s, id, "2024");
+        assert!(rep.iter().any(|n| matches!(n.kind, NodeKind::Group { clip: true, .. })));
+        // Sliding: the top part keeps its size.
+        s.execute("graph.column", &json!({"id": id.0, "series": 0, "design": "Bottle", "style": "sliding"})).unwrap();
+        let sl = series_children(&s, id, "2024")[1].geometric_bounds().unwrap();
+        assert!((sl.height() - pb.height()).abs() < 1e-6, "{sl:?}");
+        // Back to plain columns.
+        s.execute("graph.column", &json!({"id": id.0, "design": null})).unwrap();
+        assert!(matches!(series_children(&s, id, "2024")[1].kind, NodeKind::Path { .. }));
+        assert!(s.execute("graph.column", &json!({"id": id.0, "design": "Nope"})).is_err());
+    }
+
+    #[test]
+    fn marker_designs_and_design_edits() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 800, "height": 800})).unwrap();
+        let id = graph(&mut s, "line");
+        design(&mut s, "Bottle");
+        s.execute("graph.marker", &json!({"id": id.0, "design": "Bottle"})).unwrap();
+        let m = series_children(&s, id, "2025");
+        let marks: Vec<_> = m.iter().filter(|n| matches!(n.kind, NodeKind::Group { .. })).collect();
+        assert_eq!(marks.len(), 3);
+        let b = marks[0].geometric_bounds().unwrap();
+        assert!((b.height() - 8.0).abs() < 1e-6, "{b:?}");
+        assert!(s.execute("graph.column", &json!({"id": id.0, "design": "Bottle"})).is_err(), "not a column graph");
+        // Renaming follows into the graph; deleting turns markers back into squares.
+        s.execute("graph.design.edit", &json!({"name": "Bottle", "newName": "Flask"})).unwrap();
+        let spec = s.doc().unwrap().doc.node(id).unwrap().graph.clone().unwrap();
+        assert!(spec.designs.iter().all(|d| d.marker.as_deref() == Some("Flask")));
+        assert_eq!(s.execute("graph.design.list", &json!({})).unwrap()["designs"][0]["used"], 1);
+        s.execute("graph.design.edit", &json!({"name": "Flask", "delete": true})).unwrap();
+        let m = series_children(&s, id, "2025");
+        assert!(m.iter().all(|n| matches!(n.kind, NodeKind::Path { .. })));
+        // A graph can't be a design.
+        s.execute("select.set", &json!({"ids": [id.0]})).unwrap();
+        assert!(s.execute("graph.design", &json!({})).is_err());
     }
 }
