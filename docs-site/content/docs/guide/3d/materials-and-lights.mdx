@@ -167,6 +167,41 @@ The UV Map panel shows the solid's mesh laid out flat; place the art on the isla
 </Step>
 </Steps>
 
+### Map a symbol or drawn art
+
+Art from the document can be printed straight onto the faces: a logo on the front of a box, a label wrapped round
+a bottle. It is drawn with the face it lands on, foreshortened as the solid turns, lit like the surface and hidden
+when the face turns away.
+
+<Steps>
+<Step>
+Make the art a symbol: select it and choose <Click><Ui kind="menu">Object</Ui><Ui>Symbol</Ui><Ui>New Symbol…</Ui></Click>
+(or drag it into the Symbols panel).
+</Step>
+<Step>
+Select the solid and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+In the **Map Art** section choose the faces with <Click><Ui kind="field">Faces</Ui><Ui kind="option">Sides</Ui></Click>
+(Front, Back, Sides, Whole Surface) and pick the symbol from <Click><Ui kind="field">Symbol</Ui><Ui kind="option">Map a symbol…</Ui></Click>.
+On a revolve, **Sides** is the swept side, so the art wraps round it.
+</Step>
+<Step>
+Each mapped piece of art is listed under the section with its **Scale** and **Rotate**;
+<Ui icon="trash-2">Take this art off the solid</Ui> removes it.
+</Step>
+</Steps>
+
+To map art drawn on the page instead, select it together with the solid and click
+<Click><Ui kind="button">Map Art onto Solid</Ui></Click>: the art moves onto the solid's front where it was drawn, and
+leaves the page. Filled shapes keep their colours and opacity; strokes and images are left out, so outline strokes
+first (Object › Path › Outline Stroke) to keep them.
+
+<PyExample file="3d-materials-and-lights-map-symbols" title="A symbol on the front of a box and wrapped round a can" />
+
+`solid.map_art(symbol="Logo", island="sides", scale=…, rotate=…, x=…, y=…)` maps a symbol; `art=[…]` maps drawn
+objects. The engine command is `threeD.mapArt`.
+
 <PyExample file="3d-materials-and-lights-map-art" title="A label on a bottle, and the checker that shows its UV layout" />
 
 `maps=[sx.decal(art, island="sides", x=…, y=…)]` centres the art on an island and moves it in the island's own
@@ -321,6 +356,41 @@ $(\lambda_1, \lambda_2, \lambda_3)$ takes its colour from the art at
 $$
 (u, v) = \lambda_1 (u_1, v_1) + \lambda_2 (u_2, v_2) + \lambda_3 (u_3, v_3).
 $$
+
+### Placing art on a face
+
+Art is placed in the UV plane, then carried onto each face by a map from that face's UV polygon to its corners in
+space. A flat face, such as a cap, has UVs that are its own plane, so an **affine** map suffices. It is fixed by
+three corners $t_0, t_1, t_2$ of the face's UV polygon (the first corner, the one farthest from it and the one
+making the largest triangle with them, the best-shaped triangle available) and their points $P_0, P_1, P_2$ in
+space. With $\mathbf{d}_i = t_i - t_0$ and $\mathbf{e}_i = P_i - P_0$, the partial derivatives solve
+$\mathbf{e}_i = P_u\, d_{i,u} + P_v\, d_{i,v}$:
+
+$$
+P_u = \frac{\mathbf{e}_1 d_{2,v} - \mathbf{e}_2 d_{1,v}}{\det}, \qquad
+P_v = \frac{\mathbf{e}_2 d_{1,u} - \mathbf{e}_1 d_{2,u}}{\det}, \qquad
+\det = d_{1,u} d_{2,v} - d_{2,u} d_{1,v},
+$$
+
+and a point $(u, v)$ of the art lands at $P(u, v) = P_0 + P_u (u - u_0) + P_v (v - v_0)$. An affine map keeps
+straight lines straight, so each piece of art, clipped to the face's UV polygon, maps exactly; the camera then
+projects it like the face.
+
+A revolve's side is made of quads, each between two steps of the sweep and two points of the profile. Its UVs are
+the side unrolled: $u = \theta\, r_{\max}$, the distance round at the widest radius, and $v$ the distance down the
+profile, so each quad's UVs are a rectangle $[u_0, u_1] \times [v_0, v_1]$. Such a quad maps **bilinearly**:
+
+$$
+P(s, t) = (1 - s)(1 - t)\,Q_{00} + s(1 - t)\,Q_{10} + s\,t\,Q_{11} + (1 - s)\,t\,Q_{01},
+\qquad s = \frac{u - u_0}{u_1 - u_0},\; t = \frac{v - v_0}{v_1 - v_0}.
+$$
+
+A quad of a revolve is a trapezoid, so a straight line in UV bends slightly across it; the art's edges are cut into
+pieces of a quarter of the quad's smaller side before they are mapped. Every piece of art is drawn right after its
+face, in the face's place in the back-to-front order, so nearer faces cover it and a face turned away hides it.
+Neighbouring pieces overlap by a quarter of a point to leave no seam.
+
+<Figure file="bg-map-faces" caption="(a) A pentagonal cap in its UV plane with a mark placed on it, and the triangle of corners that fixes the map (orange). (b) The cap turned by the camera: the affine map solved from that triangle carries the mark onto it; P_u and P_v are the map's two directions. (c) A revolve's side unrolled, one column per step of the sweep, with a label on it, and wrapped: each quad maps its rectangle bilinearly, and quads turned away from the eye are left out." />
 
 ### Measuring distortion
 

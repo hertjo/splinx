@@ -29,6 +29,12 @@ EXAMPLES = {
     "threeD.expandWireframes": {"title": "A block as a line drawing with dashed hidden edges", "fixture": "threeD-block",
                                 "calls": [
         ("threeD.expandWireframes", {"edges": "outline", "hidden": "dash", "color": "#16143C", "width": 1.2})]},
+    "threeD.mapArt": {"title": "A symbol printed on the front of a block", "fixture": "threeD-block", "calls": [
+        ("dot", "shape.ellipse", {"x": 10, "y": 10, "width": 30, "height": 30}),
+        ("paint.setFill", {"color": "#F2C6A8"}),
+        ("symbol.new", {"name": "Dot", "ids": ["$dot"]}),
+        ("edit.clear", {}),
+        ("threeD.mapArt", {"symbol": "Dot", "island": "front", "scale": 1.5, "ids": ["$block"]})]},
     "threeD.applyMaterial": {"title": "A block in polished gold", "fixture": "threeD-block", "calls": [
         ("threeD.applyMaterial", {"preset": "gold", "ids": ["$block"]})]},
 }

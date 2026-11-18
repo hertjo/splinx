@@ -278,3 +278,32 @@ fn wireframe_rows_and_expand_as_wireframes() {
     assert!(n.appearance.effects.is_empty(), "plain paths now");
     assert_eq!(app.session.doc().map(|d| d.history.undo.len()).unwrap_or(0), undo + 1, "one undo step");
 }
+
+/// Map Art: a document symbol picked under Map Art is printed onto the chosen faces; the mapped art shows with
+/// its Scale, and the bin takes it off again.
+#[test]
+fn map_art_maps_a_symbol_and_takes_it_off() {
+    let mut app = app();
+    let solid = first_selected(&app).unwrap().id;
+    run(&mut app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20}));
+    run(&mut app, "symbol.new", json!({"name": "Mark"}));
+    run(&mut app, "select.set", json!({"ids": [solid.0]}));
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let texts = frame(&ctx, &mut app, vec![]);
+    for label in ["MAP ART", "Faces", "Front", "Symbol"] {
+        at(&texts, label);
+    }
+    // what picking Mark from the Symbol list runs
+    app.run("threeD.mapArt", json!({"symbol": "Mark", "island": "sides"})).unwrap();
+    let texts = frame(&ctx, &mut app, vec![]);
+    at(&texts, "Art on Sides");
+    at(&texts, "Scale");
+    let (_, p) = params(&app);
+    assert_eq!(p["maps"][0]["island"], "sides");
+    // the bin sits at the end of the "Art on Sides" row
+    let row = at(&texts, "Art on Sides");
+    click(&ctx, &mut app, Pos2::new(row.x + 50.0, row.y));
+    let (_, p) = params(&app);
+    assert_eq!(p["maps"].as_array().map(Vec::len), Some(0), "{p}");
+}

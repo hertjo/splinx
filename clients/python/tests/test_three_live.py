@@ -269,3 +269,18 @@ def test_wireframe_and_shadow_options_are_checked():
                  "shadowBounds": 150, "lightSoftness": 40}
     with pytest.raises(ValueError, match="behind, below"):
         so._params("threeD.extrude", None, {"shadow_position": "under"})
+
+
+def test_a_symbol_is_mapped_round_a_revolve(s):
+    a = sx.rect(10, 10, 20, 20, fill="#e64980")
+    s.flush()
+    s.ex("select.set", ids=[a.id])
+    s.ex("symbol.new", name="Mark")
+    cup = sx.revolve([(0, 0), (30, 0), (30, 60), (0, 60)], x=200, y=40)
+    r = cup.map_art(symbol="Mark", island="sides", scale=1.5)
+    s.flush()
+    assert r.result["maps"] == 1
+    m = effects_of(s, cup.id)[0]["params"]["maps"][0]
+    assert (m["island"], m["scale"], m["art"][0]["fill"]) == ("sides", 1.5, "#e64980")
+    with pytest.raises(ValueError, match="one of the two"):
+        cup.map_art()

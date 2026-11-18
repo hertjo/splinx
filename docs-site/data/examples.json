@@ -17500,6 +17500,17 @@
    "triangles": 12
   }
  },
+ "threeD.mapArt": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "maps": 1,
+   "shapes": 1
+  }
+ },
  "threeD.materialPresets": {
   "ok": true,
   "picture": false,

@@ -5,6 +5,9 @@
  "3d-materials-and-lights-map-art": {
   "media": "shot"
  },
+ "3d-materials-and-lights-map-symbols": {
+  "media": "shot"
+ },
  "3d-materials-and-lights-materials": {
   "media": "shot"
  },
@@ -411,6 +414,9 @@
   "media": "shot"
  },
  "bg-lufs-vs-peak": {
+  "media": "shot"
+ },
+ "bg-map-faces": {
   "media": "shot"
  },
  "bg-mask-clip": {
