@@ -705,7 +705,7 @@ def phase_wheel_stops(stops=None, brightness: float = 0.92) -> list:
 
 def phase_wheel(x: float, y: float, r: float, hole: float = 0.0, stops=None, brightness: float = 0.92,
                 hue: bool = False, **look):
-    r"""Draw the key of a phase portrait: a disc coloured by angle, with $rg = 0$ to the right.
+    r"""Draw the key of a phase portrait: a disc coloured by angle, with $\arg = 0$ to the right.
 
     The disc (or a ring, with ``hole`` the inner radius) is filled with a conic gradient that sweeps the phase loop
     of :func:`domain_rgb` once around ``(x, y)``, counter-clockwise as the argument grows, so it reads the colours
