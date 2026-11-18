@@ -205,8 +205,10 @@ objects. The engine command is `threeD.mapArt`.
 <PyExample file="3d-materials-and-lights-map-art" title="A label on a bottle, and the checker that shows its UV layout" />
 
 `maps=[sx.decal(art, island="sides", x=…, y=…)]` centres the art on an island and moves it in the island's own
-coordinates; `sx.checker(size)` is the test pattern whose squares stay square where the layout is even and stretch
-where it is not, as on the bottle's shoulder.
+coordinates. On a revolve the side's $u$ runs to the right round the solid, measured at its widest radius $r$, and the
+island's centre is the solid's left edge as drawn, so $x = r\pi/2$ brings the art to the front. `sx.checker(size)`
+is the test pattern whose squares stay square where the layout is even and stretch where it is not, as on the
+bottle's shoulder.
 
 ### Choose how the surface is unwrapped
 
