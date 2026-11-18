@@ -12,6 +12,33 @@ the **Common Tangents Tool** draws the lines that touch two convex shapes, and t
 the stretch of a path between two places where it is crossed. Each result is ordinary art: circles are live ellipses,
 tangents are open paths, and trimmed paths keep their appearance.
 
+## A worked example: Monge's theorem
+
+Take three circles of different sizes. For each pair, the two outer common tangents meet in a point (the centre of
+the scaling that maps one circle onto the other). Monge's theorem says that the three meeting points lie on one
+line. Drawing this by hand means placing six tangents exactly; with the tools it is three clicks per pair:
+
+<Steps>
+<Step>
+Draw the three circles with the <Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui>.
+</Step>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui><Ui kind="tool" icon="dt-common-tangents">Common Tangents Tool</Ui></Click>,
+set **Tangents** to **Outer** in the Control bar, and click each pair of circles in turn: six tangent lines, each
+from one touching point to the other.
+</Step>
+<Step>
+Extend each pair of tangents to where they meet (drag their ends with the <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui>,
+or draw them dashed as here), and draw the line through the three meeting points.
+</Step>
+</Steps>
+
+The figure is drawn by the script under it, which asks the same command the tool runs (`sx.common_tangents`) for the
+lines and intersects them. The three points come out on one line to within rounding, a check of the theorem and of
+the tangents alike.
+
+<PyExample file="drawing-monge" title="Monge's theorem: the outer tangents of three circles meet in three collinear points" alt="Three circles A, B and C of different sizes. For each pair, two blue outer tangents run between their touching points (blue dots) and on, dashed, to the point where they meet; the three meeting points X_AB, X_AC and X_BC lie on one orange line" />
+
 ## Circles that touch shapes
 
 <Steps>
@@ -36,7 +63,13 @@ corner. The shapes can be any paths or compound paths, open or closed, not only 
 eight touching circles (the problem of Apollonius); other shapes can have more or fewer. Circles are drawn with the
 current fill and stroke and are selected afterwards, as one undo step.
 
-<PyExample file="drawing-tangent-circles" title="The circles touching a disc, an ellipse and a rounded square" alt="A disc, an ellipse and a rounded square, with the circles that touch all three drawn as thin blue outlines" />
+A **Pappus chain** shows the tool at work. An arbelos is the region between three half circles on one line; its
+outline is three full circles and the line with the lower halves trimmed away. Each circle of the chain is the one
+touching the big arc, the left arc and the circle before it: pick those three shapes, and click the circle that lies
+inside the arbelos. Pappus's theorem says that the centre of the n-th circle lies n of its diameters above the
+line.
+
+<PyExample file="drawing-pappus-chain" title="A Pappus chain in an arbelos, grown with the Tangent Circle tool" alt="Left, how it is built: three circles on a line with their lower halves as faint dashed ghosts, and the first three chain circles dashed in blue. Right, the finished arbelos with seven chain circles shaded, blue dots where neighbours touch, and orange dashed heights from the centres of P1, P2 and P3 down to the line, labelled h_n = n d_n" />
 
 ## Lines that touch two shapes
 
@@ -62,7 +95,12 @@ where a straight side lies along the line, over that whole side. An ellipse draw
 an exact ellipse at any rotation and scale; any other path must be closed and convex. The pointer shows a
 no-entry sign over a path that can't be used, and the label next to it says why.
 
-<PyExample file="drawing-common-tangents" title="Outer and inner tangents of a disc and a turned ellipse" alt="A small disc and a larger turned ellipse joined by two outer tangents in blue and two crossing inner tangents in orange, with dots at the touching points" />
+A **belt drive** is a loop of common tangents. Between two pulleys the belt wraps the same way, its straight run is
+an outer tangent; where it runs over the back of an idler, an inner one. Click each neighbouring pair, keep the run on
+the belt's side and delete the other line; the belt wraps each pulley between the touching points of the runs on
+either side.
+
+<PyExample file="drawing-belt-drive" title="A serpentine belt over four pulleys, its runs drawn with the Common Tangents tool" alt="A crank pulley, an idler, an alternator and a water pump joined by a thick blue belt. Orange dots mark where each straight run touches a pulley; the tangents the belt does not take are faint dashed lines. Labels give each wrap angle, and a line at the bottom gives the belt length and checks that the wraps, the idler's counting back, add up to 360 degrees" />
 
 ## Trim at crossings
 
@@ -87,7 +125,12 @@ crosses is removed whole. Hidden and locked paths, guides and clipping paths are
 crossing. In isolation mode only the paths inside the isolated group are trimmed. This is the quick way to clean up a
 construction: draw full circles and lines, then click away the parts you don't want.
 
-<PyExample file="drawing-trim-crossings" title="Three circles trimmed to the curved triangle where all three overlap" alt="Left, three overlapping circles in grey; right, the same circles after clicking away the outer arcs, leaving the curved triangle where all three overlap" />
+A **knot diagram** needs a small gap wherever a strand passes under another. Draw the knot as one closed path, then
+at each crossing draw two short cutting lines across the strand that goes under, a little either side of the
+crossing. Two clicks with the tool remove the bits of that strand between the cutting lines and the crossing;
+delete the cutting lines and the gaps remain, exactly centred on the crossings.
+
+<PyExample file="drawing-trim-knot" title="A trefoil knot, its under-crossings cut with the Trim at Crossings tool" alt="Left, how it is built: a trefoil curve with its three crossings marked in orange, short blue dashed cutting lines across the under strand at each, and the removed bits as faint dashed ghosts. Right, the finished trefoil drawn thick, with a gap in the under strand at each crossing" />
 
 ## From Python and the agent
 

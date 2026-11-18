@@ -794,6 +794,9 @@
  "decks-presenting": {
   "media": "clip"
  },
+ "drawing-belt-drive": {
+  "media": "shot"
+ },
  "drawing-blends-and-repeats": {
   "media": "shot"
  },
@@ -803,10 +806,13 @@
  "drawing-combining-shapes": {
   "media": "shot"
  },
- "drawing-common-tangents": {
+ "drawing-live-paint-gaps": {
   "media": "shot"
  },
- "drawing-live-paint-gaps": {
+ "drawing-monge": {
+  "media": "shot"
+ },
+ "drawing-pappus-chain": {
   "media": "shot"
  },
  "drawing-paths": {
@@ -827,10 +833,7 @@
  "drawing-symbols": {
   "media": "shot"
  },
- "drawing-tangent-circles": {
-  "media": "shot"
- },
- "drawing-trim-crossings": {
+ "drawing-trim-knot": {
   "media": "shot"
  },
  "explainer-video-captions": {

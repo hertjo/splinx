@@ -33,7 +33,7 @@ def ellipse_d(cx, cy, rx, ry, deg):
             ((k * rx, -ry), (rx, -k * ry))]
     segs = [(q(*c1), q(*c2), q(*pts[(i + 1) % 4])) for i, (c1, c2) in enumerate(ctrl)]
     s0 = q(*pts[0])
-    d = f"M{s0[0]:.4f},{s0[1]:.4f} " + " ".join(f"C{a[0]:.4f},{a[1]:.4f} {b[0]:.4f},{b[1]:.4f} {e[0]:.4f},{e[1]:.4f}" for a, b, e in segs)
+    d = f"M{s0[0]:.9f},{s0[1]:.9f} " + " ".join(f"C{a[0]:.9f},{a[1]:.9f} {b[0]:.9f},{b[1]:.9f} {e[0]:.9f},{e[1]:.9f}" for a, b, e in segs)
     return d + " Z"
 
 
