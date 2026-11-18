@@ -259,31 +259,36 @@ $$
 w(p) = \frac{1}{2\pi} \oint d\theta .
 $$
 
-In practice a ray is cast from $p$ in any direction, and each crossing adds $+1$ or $-1$ by the direction in which
-the path crosses it.
+In practice a ray is cast from $p$ to infinity in any direction, and each crossing of the path adds $+1$ where the
+path passes $p$ anticlockwise and $-1$ where it passes clockwise; the sum is $w(p)$ whichever direction the ray takes.
 
 - **Non-zero**: $p$ is inside when $w(p) \neq 0$. A hole needs an inner path running the opposite way to the outer
   one, which is why **Reverse Path Direction** matters under this rule.
 - **Even-odd**: $p$ is inside when $w(p)$ is odd. Every nested ring alternates between filled and empty, whatever
   the directions.
 
-For the star in the example above, the centre is wound around twice, $w = 2$: filled under non-zero, empty under even-odd.
+For the star in the example above, the centre is wound around twice, $w = 2$: filled under non-zero, empty under
+even-odd. The two rules agree wherever $|w| \le 1$, and differ only where the path winds around a point two or more
+times.
 
-<Figure file="bg-fill-rings" caption="One compound path of two nested squares, filled by the renderer under each rule; the numbers are the winding numbers of the ring and the middle. With both squares running the same way the middle has winding number 2, filled under non-zero; with the inner square reversed it is 0, a hole under both rules. Even-odd makes a hole either way." />
+<Figure file="bg-fill-rings" caption="(a) A pentagram traced as one path, with rays from two test points: each crossing is marked +1 or −1 by the direction in which the path passes the point, and the sums are the winding numbers, 2 in the middle and 0 outside. (b) One compound path of the pentagram, a small disc in its middle (both anticlockwise) and a clockwise loop over one leg, filled by the renderer under each rule. The numbers are the winding numbers of the regions: non-zero fills every region with w ≠ 0, even-odd only those with w odd. The leg's tip inside the loop has w = 0, a hole under both rules." />
 
 ### Distance and angle in the Info panel
 
-With the selection's centre at $c = (c_x, c_y)$ and the pointer at $p = (x, y)$, the panel shows
+With the selection's centre at $c = (c_x, c_y)$ and the pointer at $p = (x, y)$, the panel takes the offsets
+$dx = x - c_x$ and $dy = y - c_y$ in document coordinates and shows
 
 $$
-D = \sqrt{(x - c_x)^2 + (y - c_y)^2}, \qquad
-A = \operatorname{atan2}\bigl(-(y - c_y),\; x - c_x\bigr).
+D = \sqrt{dx^2 + dy^2}, \qquad
+A = \operatorname{atan2}\bigl(-dy,\; dx\bigr).
 $$
 
-The minus sign turns the document's downward $y$ axis into the usual upward one, so that $A$ grows anticlockwise
-and $A = 90^\circ$ points straight up. The centre is that of the selection's bounding box.
+The document's $y$ axis points down, so a pointer above the centre has $dy < 0$. The minus sign turns this into the
+usual upward axis: $A$ grows anticlockwise, $A = 90^\circ$ points straight up and $A = -90^\circ$ straight down.
+$A$ runs from $-180^\circ$ to $180^\circ$ and jumps between the two across the horizontal to the left of $c$; it is
+shown to one decimal place, and $D$ in the document's units. The centre is that of the selection's bounding box.
 
-<Figure file="bg-info-angle" caption="The distance and angle the Info panel shows for a pointer p up and to the right of a selection with centre c. The angle is measured anticlockwise from the horizontal, although the document's y axis points down." />
+<Figure file="bg-info-angle" caption="(a) A pointer p up and to the right of the selection's centre c: the legs dx = 144 pt and dy = −108 pt (negative, as y points down), the distance D = 180 pt and the angle A = 36.9° the panel shows. (b) Pointers in all four quadrants around one centre, each with the angle the panel reads: positive above c, negative below, jumping from 180° to −180° across the left horizontal." />
 
 ### The Navigator's zoom slider
 
@@ -294,10 +299,13 @@ $$
 z(t) = 3.13 \cdot \left(\frac{64\,000}{3.13}\right)^{t} \,\%.
 $$
 
-On a logarithmic zoom axis this is a straight line. $100\,\%$ sits at $t = \ln(100/3.13) / \ln(64\,000/3.13) \approx 0.35$,
-so a third of the slider covers the zooms below actual size.
+Equal distances along the slider therefore multiply the zoom by equal factors: a stretch $\Delta t$ multiplies it by
+$(64\,000/3.13)^{\Delta t}$, so each doubling takes $\ln 2 / \ln(64\,000/3.13) \approx 0.070$ of the track, and the
+whole slider spans about $14.3$ doublings. $100\,\%$ sits at $t = \ln(100/3.13) / \ln(64\,000/3.13) \approx 0.35$,
+so a third of the slider covers the zooms below actual size. A linear slider, $z(t) = 3.13 + t\,(64\,000 - 3.13)\,\%$,
+would put $100\,\%$ at $t \approx 0.0015$ and leave everything up to actual size in a sliver at its start.
 
-<Figure file="bg-navigator-zoom" caption="The Navigator slider's zoom against its position, on a logarithmic zoom axis: a straight line from 3.13 % to 64 000 %. The dots are the preset steps of Zoom In and Zoom Out, crowded where they go up by factors of 1.5 and 4/3 and sparser at the top." />
+<Figure file="bg-navigator-zoom" caption="(a) The Navigator's slider with the preset steps of Zoom In and Zoom Out where they fall: every doubling (bold ticks, ×2 brackets) takes the same length of track, with the intermediate steps at factors of 1.5 and 4/3 in between (short ticks). (b) The same range mapped linearly: 19 of the 26 steps fall in the first 2.5 % of the track, and 3.13 % to 100 % in less than a point of it; the enlargement shows the start of the track." />
 
 </Background>
 
