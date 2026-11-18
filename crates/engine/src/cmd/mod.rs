@@ -91,6 +91,7 @@ pub(crate) mod textwrap;
 pub(crate) mod threads;
 mod three_boolean;
 mod three_export;
+mod three_map;
 mod three_material;
 mod three_wire;
 pub(crate) mod typecmd;
@@ -231,6 +232,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(fileio::specs());
         v.extend(three_export::specs());
         v.extend(three_boolean::specs());
+        v.extend(three_map::specs());
         v.extend(three_material::specs());
         v.extend(three_wire::specs());
         v.extend(create::specs());

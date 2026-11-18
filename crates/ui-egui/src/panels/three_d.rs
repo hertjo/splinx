@@ -91,6 +91,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             }
             app.run("effect.apply", json!({"effect": THREE_D_SCENE, "item": null})).ok();
         }
+        // one solid and flat art beside it: print the art onto the solid's front
+        if several && solids_selected(app) == 1 && widgets::flat_button(ui, tl!("Map Art onto Solid"), 160.0).clicked() {
+            if let Err(e) = app.run("threeD.mapArt", json!({})) {
+                app.status(e);
+            }
+        }
         // several solids: one solid made of them, live
         if several {
             widgets::divider(ui);
@@ -173,6 +179,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         render_mode(app, ui, index, &p);
         export_button(app, ui);
         widgets::divider(ui);
+        widgets::section_header(ui, tl!("Map Art"));
+        map_art(app, ui, index, &p);
+        widgets::divider(ui);
         widgets::section_header(ui, tl!("Simulation"));
         simulation(app, ui, index, &p);
         widgets::divider(ui);
@@ -182,6 +191,80 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
         }
+    }
+}
+
+/// How many of the selected objects carry a 3D effect art can be mapped onto (a solid or a plane).
+fn solids_selected(app: &SplinxApp) -> usize {
+    let Some(d) = app.session.active() else { return 0 };
+    d.selection
+        .subjects()
+        .iter()
+        .filter_map(|id| d.doc.node(*id))
+        .filter(|n| target(n).is_some_and(|(_, id, _)| id != THREE_D_SCENE && id != THREE_D_SPLATS))
+        .count()
+}
+
+/// The faces art can be mapped onto, as `threeD.mapArt` names them, and as the panel shows them.
+const ISLANDS: [(&str, &str); 4] = [("front", "Front"), ("back", "Back"), ("sides", "Sides"), ("all", "Whole Surface")];
+
+/// Map Art: a document symbol printed onto the chosen faces (Front, Back, Sides: an extrusion's walls or a
+/// revolve's side, wrapped round it; or the whole surface), and the art already mapped, each with its size and
+/// turn, and a button that takes it off.
+fn map_art(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let id = egui::Id::new("3d-map-island");
+    let island = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0).min(ISLANDS.len() - 1);
+    let labels: Vec<&str> = ISLANDS.iter().map(|(_, l)| tl!(l)).collect();
+    widgets::label_row(ui, tl!("Faces"), 92.0, |ui| {
+        if let Some(k) = widgets::dropdown(ui, "3d-map-faces", labels[island], &labels, 110.0) {
+            ui.data_mut(|d| d.insert_temp(id, k));
+        }
+    });
+    let symbols: Vec<String> = app.session.active().map(|d| d.doc.symbols.iter().map(|s| s.name.clone()).collect()).unwrap_or_default();
+    if symbols.is_empty() {
+        dim_label(ui, tl!("Make a symbol of some art to map it, or select art with the solid."));
+    } else {
+        let names: Vec<&str> = symbols.iter().map(String::as_str).collect();
+        let mut pick = None;
+        widgets::label_row(ui, tl!("Symbol"), 92.0, |ui| {
+            pick = widgets::dropdown_names(ui, "3d-map-symbol", tl!("Map a symbol…"), &names, 130.0);
+        });
+        if let Some(name) = pick.and_then(|k| names.get(k))
+            && let Err(e) = app.run("threeD.mapArt", json!({"symbol": name, "island": ISLANDS[island].0}))
+        {
+            app.status(e);
+        }
+    }
+    let maps: Vec<Value> = p.get("maps").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut remove = None;
+    for (k, m) in maps.iter().enumerate() {
+        if m.get("art").is_none() {
+            continue;
+        }
+        let face = m.get("island").and_then(Value::as_str).unwrap_or("front");
+        let shown = ISLANDS.iter().find(|(i, _)| *i == face).map_or(face, |(_, l)| tl!(l));
+        ui.horizontal(|ui| {
+            dim_label(ui, &format!("{} {} {shown}", tl!("Art"), tl!("on")));
+            if widgets::icon_button(ui, "trash-2", tl!("Take this art off the solid"), false, 20.0).clicked() {
+                remove = Some(k);
+            }
+        });
+        for (label, key, default, suffix, step) in [("Scale", "scale", 1.0, "×", 0.05), ("Rotate", "rotate", 0.0, "°", 5.0)] {
+            let mut out = None;
+            widgets::label_row(ui, tl!(label), 92.0, |ui| {
+                out = widgets::spin_plain(ui, ("3d-map", k, key), num(m, key, default), suffix, 2, 64.0, step, f64::MIN, &[]);
+            });
+            if let Some(v) = out {
+                let mut maps = maps.clone();
+                maps[k][key] = json!(v);
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"maps": maps}})).ok();
+            }
+        }
+    }
+    if let Some(k) = remove {
+        let mut maps = maps;
+        maps.remove(k);
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"maps": maps}})).ok();
     }
 }
 
