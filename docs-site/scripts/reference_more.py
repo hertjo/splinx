@@ -266,6 +266,8 @@ MEANINGS = {
     "fontPreviewSize": "The size of the font previews in font menus.",
     "recentFontsCount": "How many recently used fonts Type › Recent Fonts lists (up to 15).",
     "placeholderText": "New type made with the Type tools starts filled with placeholder text, selected, so typing replaces it.",
+    "autoSpellCheck": "The Type tool underlines misspelt words with a red wavy line while text is edited (Edit › Spelling › Auto Spell Check).",
+    "spellingLanguage": "The dictionary spell checking uses: `en_US`, or the code of a Hunspell dictionary in the Dictionaries folder or loaded with `spell.loadDictionary`.",
     "overrideCharColor": "A graphic style applied to type replaces its characters' fill and stroke with the style's.",
     # Units
     "unitsGeneral": "The unit of lengths in fields and rulers; also sets the active document's units.",

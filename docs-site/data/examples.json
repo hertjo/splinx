@@ -1119,6 +1119,18 @@
    "key": "ho2020ddpm"
   }
  },
+ "brush.addFromLibrary": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "added": [
+    "Spring"
+   ],
+   "applied": "Spring",
+   "existing": [],
+   "library": "science-lines"
+  }
+ },
  "brush.apply": {
   "ok": true,
   "picture": true,
@@ -1161,6 +1173,97 @@
     0.0,
     0.0
    ]
+  }
+ },
+ "brush.libraries": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "libraries": [
+    {
+     "category": "builtIn",
+     "count": 7,
+     "id": "arrows",
+     "name": "Arrows",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 9,
+     "id": "science-lines",
+     "name": "Science Lines",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 9,
+     "id": "pens-and-nibs",
+     "name": "Pens and Nibs",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 6,
+     "id": "scatter-marks",
+     "name": "Scatter Marks",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 6,
+     "id": "borders",
+     "name": "Borders",
+     "path": null
+    }
+   ],
+   "userFolder": null
+  }
+ },
+ "brush.library": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "brushes": [
+    {
+     "name": "Spring",
+     "type": "pattern"
+    },
+    {
+     "name": "Wave",
+     "type": "pattern"
+    },
+    {
+     "name": "Wave, Fine",
+     "type": "pattern"
+    },
+    {
+     "name": "Zigzag",
+     "type": "pattern"
+    },
+    {
+     "name": "Double Line",
+     "type": "pattern"
+    },
+    {
+     "name": "Hatched Surface",
+     "type": "pattern"
+    },
+    {
+     "name": "Ladder",
+     "type": "pattern"
+    },
+    {
+     "name": "Dash Dot",
+     "type": "pattern"
+    },
+    {
+     "name": "Dotted Bond",
+     "type": "pattern"
+    }
+   ],
+   "category": "builtIn",
+   "id": "science-lines",
+   "name": "Science Lines"
   }
  },
  "brush.list": {
@@ -1228,6 +1331,15 @@
    "current": null
   }
  },
+ "brush.loadLibrary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "count": 14,
+   "library": "loaded//tmp/sx-docs-brushes.sxbrushes",
+   "name": "Saved brushes"
+  }
+ },
  "brush.new": {
   "ok": true,
   "picture": true,
@@ -1249,6 +1361,14 @@
    "ids": [
     2
    ]
+  }
+ },
+ "brush.saveLibrary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "count": 2,
+   "path": "/tmp/sx-docs-arrows.sxbrushes"
   }
  },
  "brush.setCurrent": {
@@ -1329,7 +1449,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcyMDUwNTVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzIwNTA1NVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMjA6NTA6NTUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDIwOjUwOjU1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+aWdHUllFWHhjSFFtMGZlbUlVNDBlZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPmlnR1JZRVh4Y0hRbTBmZW1JVTQwZWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoaWdHUllFWHhjSFFtMGZlbUlVNDBlZz09KShpZ0dSWUVYeGNIUW0wZmVtSVU0MGVnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTgwMzAzNTVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExODAzMDM1NVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMThUMDM6MDM6NTUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE4VDAzOjAzOjU1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+dDRXVEdvTnlieWQ4Um53cFBkS0FvQT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPnQ0V1RHb055YnlkOFJud3BQZEtBb0E9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsodDRXVEdvTnlieWQ4Um53cFBkS0FvQT09KSh0NFdUR29OeWJ5ZDhSbndwUGRLQW9BPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -7652,11 +7772,76 @@
    "index": 1
   }
  },
+ "graph.column": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 2,
+   "series": [
+    0,
+    1
+   ]
+  }
+ },
  "graph.create": {
   "ok": true,
   "picture": true,
   "result": {
    "id": 2
+  }
+ },
+ "graph.design": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "designs": [
+    "Drop"
+   ],
+   "name": "Drop"
+  }
+ },
+ "graph.design.edit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "designs": [
+    {
+     "name": "Rain drop",
+     "size": [
+      12.0,
+      16.0
+     ],
+     "slide": 0.5,
+     "used": 0
+    }
+   ]
+  }
+ },
+ "graph.design.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "designs": [
+    {
+     "name": "Drop",
+     "size": [
+      12.0,
+      16.0
+     ],
+     "slide": 0.5,
+     "used": 0
+    }
+   ]
+  }
+ },
+ "graph.marker": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 4,
+   "series": [
+    0
+   ]
   }
  },
  "graph.setData": {
@@ -8945,6 +9130,22 @@
    "group": 12
   }
  },
+ "livePaint.gapOptions": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "groups": [
+    {
+     "closed": 0,
+     "edges": 3,
+     "faces": 1,
+     "gaps": 3,
+     "group": 9,
+     "size": 6.0
+    }
+   ]
+  }
+ },
  "livePaint.info": {
   "ok": true,
   "picture": false,
@@ -9212,7 +9413,7 @@
     "strength": 0.5,
     "trim": true
    },
-   "take": 1099511627777
+   "take": 2
   }
  },
  "narration.edit": {
@@ -9239,7 +9440,7 @@
     "fadeIn": 0.0,
     "fadeOut": 0.0,
     "id": 1,
-    "label": "Whoosh",
+    "label": "Chime",
     "sound": "builtin:chime",
     "start": 6.0
    }
@@ -9307,7 +9508,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "held": -0.0,
+   "held": 0.0,
    "holds": [],
    "lines": [
     {
@@ -9609,23 +9810,23 @@
   "ok": true,
   "picture": false,
   "result": {
-   "take": 2,
+   "take": 3,
    "takes": [
     {
      "active": false,
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     },
     {
      "active": true,
@@ -9640,7 +9841,7 @@
       "trim": true
      },
      "file": "vo/01-circle-b.wav",
-     "id": 2,
+     "id": 3,
      "name": "Slower"
     }
    ]
@@ -9656,16 +9857,16 @@
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     }
    ]
   }
@@ -9680,16 +9881,16 @@
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     },
     {
      "active": true,
@@ -9704,7 +9905,7 @@
       "trim": true
      },
      "file": "vo/01-circle-b.wav",
-     "id": 2,
+     "id": 3,
      "name": "Warmer"
     }
    ]
@@ -13336,6 +13537,22 @@
     "value": false
    },
    {
+    "category": "Type",
+    "key": "autoSpellCheck",
+    "kind": "bool",
+    "label": "Auto Spell Check",
+    "section": "Spelling",
+    "value": false
+   },
+   {
+    "category": "Type",
+    "key": "spellingLanguage",
+    "kind": "text",
+    "label": "Dictionary",
+    "section": "Spelling",
+    "value": "en_US"
+   },
+   {
     "category": "Units",
     "key": "unitsGeneral",
     "kind": "choice",
@@ -13705,6 +13922,14 @@
     "value": -1
    },
    {
+    "category": "Performance",
+    "key": "showFrameTimings",
+    "kind": "bool",
+    "label": "Show Frame Timings in the Status Bar",
+    "section": "",
+    "value": false
+   },
+   {
     "category": "File Handling",
     "key": "backgroundSave",
     "kind": "bool",
@@ -13922,6 +14147,7 @@
     "appendConverted": true,
     "autoCollapseIconPanels": false,
     "autoSizeAreaType": false,
+    "autoSpellCheck": false,
     "autosaveInterval": 2,
     "autosaveRecovery": true,
     "backgroundExport": true,
@@ -14075,6 +14301,7 @@
     "selectSameTintPercent": false,
     "selectionTolerance": 3.0,
     "showEastAsianOptions": false,
+    "showFrameTimings": false,
     "showHandlesMultipleAnchors": true,
     "showHomeScreen": true,
     "showIndicOptions": false,
@@ -14086,6 +14313,7 @@
     "snapToPointTolerance": 2.0,
     "snappingTolerance": 4.0,
     "spacingGuides": true,
+    "spellingLanguage": "en_US",
     "templatesFolder": "",
     "touchGestures": true,
     "touchWorkspace": true,
@@ -14727,6 +14955,27 @@
    "count": 3
   }
  },
+ "select.globalEdit": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "on": false
+  }
+ },
+ "select.globalEdit.status": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "appearance": false,
+   "matches": [
+    3,
+    4,
+    5
+   ],
+   "on": true,
+   "source": 2
+  }
+ },
  "select.inverse": {
   "ok": true,
   "picture": true,
@@ -14965,6 +15214,36 @@
   "picture": true,
   "result": {
    "count": 2
+  }
+ },
+ "select.sameShape": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "matches": [
+    {
+     "id": 3,
+     "misfit": 0.0,
+     "reflected": false,
+     "rotation": -40.0,
+     "scale": 0.8
+    },
+    {
+     "id": 4,
+     "misfit": 0.0,
+     "reflected": false,
+     "rotation": 70.0,
+     "scale": 1.3
+    },
+    {
+     "id": 5,
+     "misfit": 0.0,
+     "reflected": false,
+     "rotation": -180.0,
+     "scale": 0.7
+    }
+   ],
+   "source": 2
   }
  },
  "select.save": {
@@ -15335,6 +15614,174 @@
      "y": 130.5
     }
    ]
+  }
+ },
+ "spell.auto": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "on": true
+  }
+ },
+ "spell.change": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 3,
+   "text": "Response time (s)"
+  }
+ },
+ "spell.changeAll": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "count": 1,
+   "ids": [
+    2
+   ]
+  }
+ },
+ "spell.check": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "checked": 2,
+   "issues": [
+    {
+     "context": "Temprature of the the sample",
+     "end": 10,
+     "id": 2,
+     "kind": "misspelled",
+     "source": "text",
+     "start": 0,
+     "suggestions": [
+      {
+       "distance": 1,
+       "word": "Temperature"
+      },
+      {
+       "distance": 3,
+       "word": "Temperate"
+      },
+      {
+       "distance": 4,
+       "word": "Tempura"
+      }
+     ],
+     "word": "Temprature"
+    },
+    {
+     "context": "Temprature of the the sample",
+     "end": 21,
+     "id": 2,
+     "kind": "repeated",
+     "source": "text",
+     "start": 17,
+     "suggestions": [
+      {
+       "distance": 4,
+       "word": ""
+      }
+     ],
+     "word": "the"
+    },
+    {
+     "context": "Responce time (s)",
+     "end": 8,
+     "id": 3,
+     "kind": "misspelled",
+     "source": "text",
+     "start": 0,
+     "suggestions": [
+      {
+       "distance": 1,
+       "word": "Response"
+      },
+      {
+       "distance": 1,
+       "word": "Res ponce"
+      },
+      {
+       "distance": 1,
+       "word": "Res-ponce"
+      }
+     ],
+     "word": "Responce"
+    }
+   ],
+   "language": "en_US"
+  }
+ },
+ "spell.dictionary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "words": [
+    "photoactivation",
+    "Splinx"
+   ]
+  }
+ },
+ "spell.ignore": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "ignored": [
+    "Splinx"
+   ]
+  }
+ },
+ "spell.languages": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "language": "en_US",
+   "languages": [
+    {
+     "code": "en_US",
+     "name": "English (USA)",
+     "source": "bundled"
+    }
+   ],
+   "userFolder": null
+  }
+ },
+ "spell.loadDictionary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "code": "physics",
+   "name": "Physics terms"
+  }
+ },
+ "spell.setLanguage": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "language": "en_US",
+   "name": "English (USA)"
+  }
+ },
+ "spell.suggest": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "correct": false,
+   "suggestions": [
+    {
+     "distance": 1,
+     "word": "receive"
+    },
+    {
+     "distance": 1,
+     "word": "relieve"
+    },
+    {
+     "distance": 4,
+     "word": "reverie"
+    }
+   ],
+   "word": "recieve"
   }
  },
  "splats.import": {
@@ -16374,6 +16821,18 @@
    ]
   }
  },
+ "symbol.addFromLibrary": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "added": [
+    "Test Tube"
+   ],
+   "existing": [],
+   "library": "lab-equipment",
+   "placed": 16
+  }
+ },
  "symbol.adjust": {
   "ok": true,
   "picture": true,
@@ -16412,6 +16871,117 @@
    "name": "Star"
   }
  },
+ "symbol.libraries": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "libraries": [
+    {
+     "category": "builtIn",
+     "count": 14,
+     "id": "plot-markers",
+     "name": "Plot Markers",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 7,
+     "id": "arrows-pointers",
+     "name": "Arrows and Pointers",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 10,
+     "id": "circuit-elements",
+     "name": "Circuit Elements",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 7,
+     "id": "lab-equipment",
+     "name": "Lab Equipment",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 7,
+     "id": "cells-molecules",
+     "name": "Cells and Molecules",
+     "path": null
+    },
+    {
+     "category": "builtIn",
+     "count": 9,
+     "id": "annotations",
+     "name": "Annotations",
+     "path": null
+    }
+   ],
+   "userFolder": null
+  }
+ },
+ "symbol.library": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "category": "builtIn",
+   "id": "lab-equipment",
+   "name": "Lab Equipment",
+   "symbols": [
+    {
+     "name": "Beaker",
+     "size": [
+      23.0,
+      32.0
+     ]
+    },
+    {
+     "name": "Erlenmeyer Flask",
+     "size": [
+      26.0,
+      34.0
+     ]
+    },
+    {
+     "name": "Round-Bottom Flask",
+     "size": [
+      23.9961,
+      36.0
+     ]
+    },
+    {
+     "name": "Test Tube",
+     "size": [
+      8.0,
+      38.0
+     ]
+    },
+    {
+     "name": "Petri Dish",
+     "size": [
+      32.0,
+      10.0
+     ]
+    },
+    {
+     "name": "Graduated Cylinder",
+     "size": [
+      18.0,
+      36.0
+     ]
+    },
+    {
+     "name": "Pipette",
+     "size": [
+      5.0,
+      40.0
+     ]
+    }
+   ]
+  }
+ },
  "symbol.list": {
   "ok": true,
   "picture": false,
@@ -16427,6 +16997,15 @@
      ]
     }
    ]
+  }
+ },
+ "symbol.loadLibrary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "count": 1,
+   "library": "loaded//tmp/sx-docs-stars.sxsymbols",
+   "name": "Stars"
   }
  },
  "symbol.new": {
@@ -16451,6 +17030,14 @@
    "ids": [
     4
    ]
+  }
+ },
+ "symbol.saveLibrary": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "count": 1,
+   "path": "/tmp/sx-docs-symbols.sxsymbols"
   }
  },
  "symbol.selectInstances": {
@@ -16485,6 +17072,7 @@
   "ok": true,
   "picture": false,
   "result": {
+   "deleted": "~/Library/Application Support/Splinx/Templates/.Deleted/Two shapes.sxtemplate",
    "path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate"
   }
  },
@@ -17679,6 +18267,56 @@
   "picture": true,
   "result": {
    "changed": 1
+  }
+ },
+ "type.touch": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "baselineShift": 0.0,
+   "hScale": 120.0,
+   "id": 2,
+   "index": 6,
+   "kerning": null,
+   "movedAcross": false,
+   "rotation": -20.0,
+   "vScale": 120.0
+  }
+ },
+ "type.touchInfo": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "characters": [
+    {
+     "baselineShift": 0.0,
+     "char": "R",
+     "hScale": 100.0,
+     "index": 0,
+     "kerning": null,
+     "lineStart": true,
+     "quad": [
+      [
+       40.0,
+       120.56
+      ],
+      [
+       66.832,
+       120.56
+      ],
+      [
+       66.832,
+       74.96
+      ],
+      [
+       40.0,
+       74.96
+      ]
+     ],
+     "rotation": 0.0,
+     "vScale": 100.0
+    }
+   ]
   }
  },
  "view.drawMode": {

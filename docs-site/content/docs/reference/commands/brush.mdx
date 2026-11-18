@@ -9,6 +9,45 @@ These commands manage the brush library, apply a brush to strokes and define new
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Add to Brushes [#brush-addFromLibrary]
+
+`brush.addFromLibrary`
+
+```text
+{library: id or name, name? | names?: [brush names] (default: all of it), apply?: false (also apply the first one to the selected paths, as brush.apply)}
+```
+
+copy library brushes into the document's Brushes panel as one undo step (with the apply). A brush the document already has (same name and definition) isn't added again; a name taken by another brush gets a number → \{library, added: [names in the document], existing: [names], applied?: name\}
+
+<Example title="Take a spring from Science Lines and apply it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue wavy path
+s.ex("file.new", width=320, height=200)
+wave = s.ex(
+    "path.create",
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[wave])
+s.ex("brush.addFromLibrary", library="science-lines", name="Spring", apply=True)
+```
+
+<Shot name="ref/brush-addFromLibrary" small alt="The result of brush.addFromLibrary" />
+
+Returns:
+
+```json
+{"library": "science-lines", "added": ["Spring"], "existing": [], "applied": "Spring"}
+```
+
+</Example>
+
 ### Apply Brush [#brush-apply]
 
 `brush.apply`
@@ -176,6 +215,66 @@ Returns:
 
 </Example>
 
+### Brush Libraries [#brush-libraries]
+
+`brush.libraries`
+
+```text
+{}
+```
+
+→ \{libraries: [\{id, name, category: "builtIn"|"user" (User Defined: the .sxbrushes files in the user library folder, rescanned now)|"loaded" (brush.loadLibrary), count, path?\}], userFolder\} every brush library the library panel opens, in menu order
+
+<Example title="The brush libraries">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.libraries")
+```
+
+Returns:
+
+```json
+{"libraries": [{"id": "arrows", "name": "Arrows", "category": "builtIn", "count": 7, "path": null}, {"id": "science-lines", "name": "Science Lines", "category": "builtIn", "count": 9, "path": null}, {"id": "pens-and-nibs", "name": "Pens and Nibs", "category": "builtIn", "count": 9, "path": null}, {"id": "scatter-marks", "name": "Scatter Marks", "category": "builtIn", "count": 6, "path": null}, {"id": "borders", "name": "Borders", "category": "builtIn", "count": 6, "path": null}], "userFolder": null}
+```
+
+</Example>
+
+### Brush Library [#brush-library]
+
+`brush.library`
+
+```text
+{library: id or name}
+```
+
+→ \{id, name, category, brushes: [\{name, type\}]\}
+
+<Example title="The brushes of one library">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.library", library="Science Lines")
+```
+
+Returns:
+
+```json
+{"id": "science-lines", "name": "Science Lines", "category": "builtIn", "brushes": [{"name": "Spring", "type": "pattern"}, {"name": "Wave", "type": "pattern"}, {"name": "Wave, Fine", "type": "pattern"}, {"name": "Zigzag", "type": "pattern"}, {"name": "Double Line", "type": "pattern"}, {"name": "Hatched Surface", "type": "pattern"}, {"name": "Ladder", "type": "pattern"}, {"name": "Dash Dot", "type": "pattern"}, {"name": "Dotted Bond", "type": "pattern"}]}
+```
+
+</Example>
+
 ### Brushes [#brush-list]
 
 `brush.list`
@@ -202,6 +301,37 @@ Returns:
 
 ```json
 {"brushes": [{"name": "3 pt. Round", "type": "calligraphic"}, {"name": "6 pt. Flat", "type": "calligraphic"}, {"name": "10 pt. Oval", "type": "calligraphic"}, {"name": "Charcoal", "type": "art"}, {"name": "Tapered Stroke", "type": "art"}, {"name": "Arrow", "type": "art"}, {"name": "Dots", "type": "scatter"}, {"name": "Confetti", "type": "scatter"}, {"name": "Leaves", "type": "scatter"}, {"name": "Chain", "type": "pattern"}, {"name": "Stitches", "type": "pattern"}, {"name": "Diamonds", "type": "pattern"}, {"name": "Bristle Round", "type": "bristle"}, {"name": "Bristle Flat Fan", "type": "bristl …
+```
+
+</Example>
+
+### Other Library… [#brush-loadLibrary]
+
+`brush.loadLibrary`
+
+```text
+{path? | data?: file text | dataBase64?, name?: file name}
+```
+
+load a .sxbrushes library, or the brushes of any document Splinx opens, for the library panel (listed until the app quits) → \{library: id, name, count\}
+
+<Example title="Open a brush library file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.saveLibrary", path="/tmp/sx-docs-brushes.sxbrushes", name="Saved brushes")
+s.ex("brush.loadLibrary", path="/tmp/sx-docs-brushes.sxbrushes")
+```
+
+Returns:
+
+```json
+{"library": "loaded//tmp/sx-docs-brushes.sxbrushes", "name": "Saved brushes", "count": 14}
 ```
 
 </Example>
@@ -326,6 +456,42 @@ Returns:
 
 ```json
 {"ids": [2]}
+```
+
+</Example>
+
+### Save Brush Library… [#brush-saveLibrary]
+
+`brush.saveLibrary`
+
+```text
+{path?, names?: [brush names] (default: all), name?: library name (default: the document's), user?: false (save into the user library folder, listed under User Defined)}
+```
+
+save the document's brushes as a .sxbrushes library → \{path, count, library?\}; without path or user → \{data: the file's text, count\}
+
+<Example title="Save brushes as a library file">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("brush.addFromLibrary", library="arrows", names=["Harpoon", "Arrow, Open Head"])
+s.ex(
+    "brush.saveLibrary",
+    path="/tmp/sx-docs-arrows.sxbrushes",
+    names=["Harpoon", "Arrow, Open Head"],
+    name="My arrows",
+)
+```
+
+Returns:
+
+```json
+{"count": 2, "path": "/tmp/sx-docs-arrows.sxbrushes"}
 ```
 
 </Example>

@@ -19,9 +19,9 @@ def seg(a, b):
 
 FIXTURES["livePaint-sketch"] = [
     (None, "file.new", {"width": 320, "height": 200}),
-    ("l1", "path.create", seg((80, 160), (236, 160))),
-    ("l2", "path.create", seg((240, 155), (164, 45))),
-    ("l3", "path.create", seg((156, 45), (80, 155))),
+    ("l1", "path.create", seg((80, 160), (237, 160))),
+    ("l2", "path.create", seg((240, 156), (162, 45))),
+    ("l3", "path.create", seg((158, 45), (80, 155))),
     (None, "select.set", {"ids": []}),
 ]
 
