@@ -66,3 +66,18 @@ with sx.doc("chem-hydropathy-colors", 560, 220):
         sx.rect(100 + i * w, min(y0, y0 - 18 * v), w * 0.8, abs(18 * v), fill=col, stroke=None)
     sx.text("hydrophobic", 20, 60, 9, "#6B67EE")
     sx.text("polar", 20, 185, 9, "#1EAAF3")
+
+# %% Ribbon
+from pathlib import Path
+
+import splinx
+from splinx import chem
+from splinx import draw as sx
+from splinx.chem.cartoon import Ribbon
+
+DATA = Path(splinx.__file__).parents[1] / "tests" / "data"
+p = chem.protein(str(DATA / "1ubq.cif.gz"))
+coarse, fine = Ribbon(p, S=3, K=6), Ribbon(p, S=8, K=12)     # the cartoon's mesh at two levels of detail
+with sx.doc("chem-ribbon", 420, 90):
+    for k, (r, name) in enumerate([(coarse, "S = 3, K = 6"), (fine, "S = 8, K = 12")]):
+        sx.text(f"{name}: {len(r.V)} vertices, {len(r.F)} triangles", 20, 35 + 30 * k, 11)

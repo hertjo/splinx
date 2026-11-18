@@ -51,7 +51,7 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "tikz", "TikzFigure", "tikz_examples", "export_tikz", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
-    "bibliography", "cite", "references", "citations",
+    "bibliography", "cite", "references", "citations", "connect", "layout", "quick_settings", "raster_scale",
     "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold", "reaction", "Reaction", "curly", "Curly", "textbook", "Mechanism",
 ]
 

@@ -200,6 +200,33 @@ with sx.doc("three-live-inflate", 320, 170):
 
 </Example>
 
+### intersect [#intersect]
+
+Keep only the part that all the given solids fill, their intersection.
+
+```python
+splinx.three.live.intersect(*items, **opts) -> Solid
+```
+
+The solids `items` are intersected (a scene with `boolean="intersect"`). Live; options as for
+`solids`.
+
+<Example title="intersect">
+
+```python
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-intersect", 260, 170):
+    a = sx.extrude(sx.rect(70, 40, 100, 100, fill="#3B5BDB", stroke=None), depth=100)
+    b = sx.extrude(sx.poly([(120, 30), (190, 150), (50, 150)], fill="#E8862A", stroke=None), depth=100)
+    three.intersect(a, b, turn=(-25, 30, 0))   # only what both fill
+```
+
+<Shot name="py/three-live-intersect" small alt="The figure the example draws with intersect" />
+
+</Example>
+
 ### material_presets [#material_presets]
 
 List the 3D material presets, such as chrome, gold, glass, oak and marble, with their parameters.
@@ -429,5 +456,59 @@ with sx.doc("three-live-splat_scene", 340, 170):
 ```
 
 <Shot name="py/three-live-splat_scene" small alt="The figure the example draws with splat_scene" />
+
+</Example>
+
+### subtract [#subtract]
+
+Cut solids out of a base solid, making holes, slots and notches that stay live.
+
+```python
+splinx.three.live.subtract(base, *cutters, **opts) -> Solid
+```
+
+The solid `base` has `cutters` cut out of it (a scene with `boolean="subtract"`). `base` must be the
+backmost in the stacking order (drawn first). Live; options as for `solids`.
+
+<Example title="subtract">
+
+```python
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-subtract", 260, 170):
+    block = sx.extrude(sx.rect(60, 45, 140, 90, fill="#3B5BDB", stroke=None), depth=60)   # the base: drawn first
+    slot = sx.extrude(sx.rect(110, 30, 40, 120, fill="#E8862A", stroke=None), depth=30)   # cut out of it
+    three.subtract(block, slot, turn=(-30, 35, 0))
+```
+
+<Shot name="py/three-live-subtract" small alt="The figure the example draws with subtract" />
+
+</Example>
+
+### union [#union]
+
+Merge several solids into one live solid, their union.
+
+```python
+splinx.three.live.union(*items, **opts) -> Solid
+```
+
+The solids `items` become one (a scene with `boolean="union"`). Live: move or reshape a
+solid and the union follows. It takes the backmost solid's material and colour. Options as for `solids`.
+
+<Example title="union">
+
+```python
+from splinx import draw as sx
+from splinx import three
+
+with sx.doc("three-live-union", 260, 170):
+    a = sx.extrude(sx.rect(60, 50, 80, 80, fill="#3B5BDB", stroke=None), depth=80)
+    b = sx.extrude(sx.rect(110, 40, 80, 80, fill="#E8862A", stroke=None), depth=80)
+    three.union(a, b, turn=(-25, 30, 0))    # one live solid, in the backmost one's colour
+```
+
+<Shot name="py/three-live-union" small alt="The figure the example draws with union" />
 
 </Example>

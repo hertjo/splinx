@@ -28,3 +28,20 @@ def test_caption_plates_on_off_or_coloured():
     assert _caption_style({"plate": True})["plate"] == "#000000"
     assert _caption_style({"plate": False})["plate"] is None
     assert _caption_style({"plate": "#16143C"})["plate"] == "#16143C"
+
+
+def test_public_names_are_exported():
+    """Documented names are in their module's __all__ (so help, the reference and star imports see them)."""
+    import importlib
+    for mod, names in {"splinx.chem.cartoon": ["Ribbon"], "splinx.three.live": ["union", "subtract", "intersect"],
+                       "splinx.anim.export": ["contact_sheet", "parse_frames"],
+                       "splinx.draw": ["connect", "layout", "quick_settings", "raster_scale"]}.items():
+        m = importlib.import_module(mod)
+        for n in names:
+            assert n in m.__all__ and callable(getattr(m, n)), f"{mod}.{n}"
+
+
+def test_the_caption_docstring_matches_the_subtitle_track():
+    """Burned-in captions get no subtitle track (it would show them twice): the docstring says so."""
+    doc = " ".join(sx.Anim.__doc__.split())
+    assert "burned in, they get no track" in doc
