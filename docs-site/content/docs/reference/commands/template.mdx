@@ -112,6 +112,33 @@ Returns:
 
 put a template you deleted back among yours (a template saved meanwhile under the same name keeps its place: the restored one gets a number) → \{name, path\}
 
+<Example title="Bring back a template you deleted">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue rectangle and a sky circle
+s.ex("file.new", width=320, height=200)
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("select.set", ids=[])
+
+saved = s.ex("template.save", name="Draft figure")["path"]
+gone = s.ex("template.delete", path=saved)["deleted"]
+s.ex("template.restore", deleted=gone)
+```
+
+Returns:
+
+```json
+{"name": "Draft figure", "path": "~/Library/Application Support/Splinx/Templates/Draft figure.sxtemplate"}
+```
+
+</Example>
+
 ### Save to My Templates [#template-save]
 
 `template.save` · <Click><Ui kind="menu">File</Ui><Ui>Save to My Templates…</Ui></Click>

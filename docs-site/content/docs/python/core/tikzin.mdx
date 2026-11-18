@@ -74,6 +74,30 @@ become shadings; what is approximated comes back in `warnings`. With `path` (a `
 written there, with the images it includes next to it: `{path, bytes, warnings, linked?}`. Without one the code
 comes back as text: `{text, bytes, warnings, linked?: [{name, dataBase64}]}`.
 
+<Example title="export_tikz">
+
+```python
+import tempfile
+from splinx import draw as sx
+from splinx.tikzin import export_tikz
+
+# a small figure, written out as TikZ code (cm, y up); the code is then placed back with sx.tikz
+with sx.doc("tikzin-source", 160, 110, out=tempfile.mkdtemp()):
+    sx.rect(20, 20, 80, 60, fill="#DDEFFA", stroke="#3B5BDB", width=1.5)
+    sx.circle(100, 80, 14, fill="#E8862A", stroke=None)
+    sx.line(20, 104, 140, 104, stroke="#16143C", width=1, dash=[4, 3])
+    code = export_tikz(standalone=False)["text"]           # {text, bytes, warnings}
+body = [ln for ln in code.splitlines() if ln.strip() and not ln.startswith("%")]
+with sx.doc("tikzin-export_tikz", 620, 160 + 13 * len(body)):
+    sx.tikz(code, 20, 20)                                   # the exported code, read back
+    for k, ln in enumerate(body):
+        sx.text(ln, 20, 160 + 13 * k, 8, "#16143C", font="JetBrains Mono")
+```
+
+<Shot name="py/tikzin-export_tikz" small alt="The figure the example draws with export_tikz" />
+
+</Example>
+
 ### tikz [#tikz]
 
 Place a TikZ figure with its top-left corner at `(x, y)` and return it as a `TikzFigure`.

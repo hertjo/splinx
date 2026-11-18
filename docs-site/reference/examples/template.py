@@ -10,4 +10,8 @@ EXAMPLES = {
     "template.delete": {"title": "Remove one of your templates", "fixture": "shapes", "picture": False, "calls": [
         ("saved:path", "template.save", {"name": "Two shapes"}),
         ("template.delete", {"path": "$saved"})]},
+    "template.restore": {"title": "Bring back a template you deleted", "fixture": "shapes", "picture": False, "calls": [
+        ("saved:path", "template.save", {"name": "Draft figure"}),
+        ("gone:deleted", "template.delete", {"path": "$saved"}),
+        ("template.restore", {"deleted": "$gone"})]},
 }
