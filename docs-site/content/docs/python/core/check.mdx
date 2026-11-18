@@ -29,8 +29,9 @@ The engine runs the same checks on any open document, from its objects (`documen
 Layout in the app): `engine_issues` returns its findings, `format_issue` words one as a message here,
 and `report(engine=True)` reports the engine's findings for the document being drawn instead of the recorded
 geometry. The engine measures labels by their glyphs and lines by their curves, and it also sees what was not drawn
-through `splinx.draw`; its labels are text objects and live equations (as `tex` draws them in
-live mode).
+through `splinx.draw`; its labels are text objects, live equations and text drawn as glyph outlines
+(`tex` outside the app's Script panel, `text`), which these calls tag with
+their text so the engine measures them by their glyph contours.
 
 ### Item [#item-c]
 

@@ -2727,7 +2727,8 @@ def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: 
         bottoms = [t + g["height"] * sc for t, (g, _) in zip(tops, parts)]
         _check.add(_check.Item("text", (x0 + pre + gap, min(tops), cx, max(bottoms)), _draw._origin(), label=text,
                                size=size))
-        _draw.session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": color, "stroke": None})
+        _draw.session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": color, "stroke": None},
+                              label=_draw._label_tag(text, size))
     if suffix:
         _draw.tex(suffix, cx, y, size, color)
     return w

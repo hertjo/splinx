@@ -113,9 +113,10 @@ every change, so a fixed issue leaves the list. Close the panel with <Click><Ui 
 </Step>
 </Steps>
 
-The labels it checks are text objects and live equations. A label drawn as outlines (`sx.text`, or `sx.tex` outside
-the app's Script panel) is a filled shape to it, so check such scripts with `sx.check()` as above. A label wholly
-inside a shape, such as a box and its name, is never reported.
+The labels it checks are text objects, live equations and labels drawn as outlines. `sx.text`, and `sx.tex` outside
+the app's Script panel, draw text as filled glyph outlines; they tag each such path with its text and size, so the
+check measures it as a label, by its glyph contours, and `sx.check_layout()` covers those scripts too. A label
+wholly inside a shape, such as a box and its name, is never reported.
 
 To keep a deliberate overlap out of the check, write `lint-ok` and a reason in the object's note:
 <Click><Ui kind="menu">Window</Ui><Ui icon="settings">Attributes</Ui></Click>, field **Note**. The object, and
@@ -197,7 +198,7 @@ lone pairs round an atom symbol, is part of the label and never reported against
 
 View › Check Layout works on the document's objects, so it can measure what a script's record only approximates.
 A label's glyph area is the union of its glyphs' ink boxes, $G = \bigcup_i g_i$, read from the text layout (or,
-for a live equation, from its outline contours); its box is the smallest box holding $G$. Two labels overlap when
+for a live equation or a label drawn as outlines, from its outline contours); its box is the smallest box holding $G$. Two labels overlap when
 some $g_i$ of one meets some $g_j$ of the other by more than $\tau$ in both directions.
 
 A stroked path is flattened to a polyline within $0.1$ pt of its curve, and each segment $pq$ is clipped against

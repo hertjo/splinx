@@ -104,7 +104,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Path",
             [],
             None,
-            "{anchors: [{x, y, in?: [x,y], out?: [x,y]}], closed?: bool, d?: SVG path data, appearance?: {fill?, stroke?, width?, dash?, opacity?, …}} → {id}",
+            "{anchors: [{x, y, in?: [x,y], out?: [x,y]}], closed?: bool, d?: SVG path data, appearance?: {fill?, stroke?, width?, dash?, opacity?, …}, label?: {text, size: pt, group?: n} (the path is text drawn as glyph outlines: document.checkLayout measures it as a label; pieces of one label in several colours share a group)} → {id}",
             has_doc,
             path_create
         ),
@@ -143,6 +143,18 @@ pub(crate) fn add_node(s: &mut Session, label: &str, kind: NodeKind, appearance:
 
 /// Insert a new object looking like `look` (drawing modes apply); select it.
 pub(crate) fn add_look(s: &mut Session, label: &str, kind: NodeKind, look: NewArt, name: Option<String>) -> Result<Value> {
+    add_look_with(s, label, kind, look, name, None)
+}
+
+/// [`add_look`], the new object carrying `attrs` (Window → Attributes) from the start.
+fn add_look_with(
+    s: &mut Session,
+    label: &str,
+    kind: NodeKind,
+    look: NewArt,
+    name: Option<String>,
+    attrs: Option<splinx_doc::ObjectAttributes>,
+) -> Result<Value> {
     let parent = s.doc()?.insertion_parent();
     let mode = s.draw_mode;
     let inside = s.draw_inside;
@@ -152,6 +164,9 @@ pub(crate) fn add_look(s: &mut Session, label: &str, kind: NodeKind, look: NewAr
         let mut n = Node::new(id, kind);
         look.apply(d, &mut n);
         n.name = name;
+        if let Some(a) = attrs {
+            n.edit_attrs(|x| *x = a);
+        }
         match (mode, inside) {
             (crate::DrawMode::Inside, Some(target)) if d.node(target).is_some() => {
                 // Wrap the target once in a clip group [mask copy, target, …new art].
@@ -465,7 +480,18 @@ fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
     if !path.is_closed() && ap.stroke_paint().is_none() && ap.fill_paint().is_none() {
         ap.set_stroke(splinx_color::Paint::solid(splinx_color::Color::BLACK));
     }
-    add_look(s, "Pen", path_kind(path, None), look, None)
+    let attrs = outlined_label(p)?.map(|label| splinx_doc::ObjectAttributes { label: Some(label), ..Default::default() });
+    add_look_with(s, "Pen", path_kind(path, None), look, None, attrs)
+}
+
+/// `path.create`'s `label: {text, size, group?}`: the path is text drawn as glyph outlines.
+fn outlined_label(p: &Value) -> Result<Option<splinx_doc::OutlinedLabel>> {
+    let Some(l) = p.get("label").filter(|v| !v.is_null()) else { return Ok(None) };
+    let text = l.get("text").and_then(Value::as_str).ok_or_else(|| bad("path.create", "`label.text` must be a string"))?;
+    let size = l.get("size").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0);
+    let size = size.ok_or_else(|| bad("path.create", "`label.size` must be a positive number (pt)"))?;
+    let group = l.get("group").and_then(Value::as_u64).unwrap_or(0);
+    Ok(Some(splinx_doc::OutlinedLabel { text: text.to_string(), size, group }))
 }
 
 fn text_create(s: &mut Session, p: &Value) -> Result<Value> {

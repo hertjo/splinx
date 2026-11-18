@@ -248,7 +248,7 @@ s.ex("path.convertAnchors", to="smooth")
 `path.create`
 
 ```text
-{anchors: [{x, y, in?: [x,y], out?: [x,y]}], closed?: bool, d?: SVG path data, appearance?: {fill?, stroke?, width?, dash?, opacity?, …}}
+{anchors: [{x, y, in?: [x,y], out?: [x,y]}], closed?: bool, d?: SVG path data, appearance?: {fill?, stroke?, width?, dash?, opacity?, …}, label?: {text, size: pt, group?: n} (the path is text drawn as glyph outlines: document.checkLayout measures it as a label; pieces of one label in several colours share a group)}
 ```
 
 → \{id\}

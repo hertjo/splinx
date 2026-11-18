@@ -313,3 +313,68 @@ fn ten_thousand_objects_check_quickly() {
     // Release builds take a fraction of this; unoptimised test builds are several times slower.
     assert!(took.as_secs_f64() < 10.0, "{took:?}");
 }
+
+// ---------- outlined text (scripts' sx.text and sx.tex outside the app) ----------
+
+/// Two glyph-like contours (8 × 10 pt boxes, 4 pt apart) from `x`, top at `y`, as one filled path; tagged as
+/// outlined text when `label` is given.
+fn outlined(s: &mut Session, x: f64, y: f64, label: Option<Value>) -> u64 {
+    let d = format!("M{x} {y} h8 v10 h-8 Z M{} {y} h8 v10 h-8 Z", x + 12.0);
+    let mut p = json!({"d": d, "closed": true, "appearance": {"fill": "#16143c", "stroke": null}});
+    if let Some(l) = label {
+        p["label"] = l;
+    }
+    id_of(run(s, "path.create", p))
+}
+
+#[test]
+fn outlined_text_tagged_as_a_label_is_checked_as_one() {
+    // Untagged, two overlapping outline paths are just shapes: nothing to say about labels.
+    let mut s = session();
+    outlined(&mut s, 20.0, 20.0, None);
+    outlined(&mut s, 24.0, 24.0, None);
+    assert!(of_kind(&check(&mut s, json!({})), "overlap").is_empty());
+
+    // Tagged, they are labels: measured by their contours and named by their text.
+    let mut s = session();
+    let a = outlined(&mut s, 20.0, 20.0, Some(json!({"text": "Alpha", "size": 12})));
+    let b = outlined(&mut s, 24.0, 24.0, Some(json!({"text": "Beta", "size": 12})));
+    let issues = check(&mut s, json!({}));
+    let over = of_kind(&issues, "overlap");
+    assert_eq!(over.len(), 1, "{issues:?}");
+    assert_eq!(over[0]["ids"], json!([a, b]));
+    assert!(over[0]["message"].as_str().unwrap().contains("'Alpha' and 'Beta'"), "{}", over[0]["message"]);
+    assert!(of_kind(&issues, "covered").is_empty(), "a tagged path is no filled shape: {issues:?}");
+    let n = s.doc().unwrap().doc.node(NodeId(a)).unwrap().clone();
+    assert_eq!(n.attrs.unwrap().label.unwrap().text, "Alpha");
+}
+
+#[test]
+fn outlined_labels_are_measured_by_their_glyph_contours() {
+    let mut s = session();
+    outlined(&mut s, 40.0, 40.0, Some(json!({"text": "ab", "size": 3})));
+    // A vertical line through the gap between the two contours (x = 50) crosses no glyph.
+    line(&mut s, (50.0, 30.0), (50.0, 60.0));
+    let issues = check(&mut s, json!({}));
+    assert!(of_kind(&issues, "crossed").is_empty(), "{issues:?}");
+    // The size it was set at counts for `tiny`.
+    assert_eq!(kinds(&of_kind(&issues, "tiny").into_iter().cloned().collect::<Vec<_>>()), ["tiny"]);
+    // One through a contour does cross it.
+    line(&mut s, (44.0, 30.0), (44.0, 60.0));
+    let issues = check(&mut s, json!({}));
+    let crossed = of_kind(&issues, "crossed");
+    assert_eq!(crossed.len(), 1, "{issues:?}");
+    assert!(crossed[0]["message"].as_str().unwrap().contains("'ab'"));
+}
+
+#[test]
+fn pieces_of_one_outlined_label_never_overlap_each_other() {
+    // A label drawn in two colours is two paths sharing a group.
+    let mut s = session();
+    outlined(&mut s, 20.0, 20.0, Some(json!({"text": "x+y", "size": 12, "group": 7})));
+    outlined(&mut s, 24.0, 24.0, Some(json!({"text": "x+y", "size": 12, "group": 7})));
+    assert!(of_kind(&check(&mut s, json!({})), "overlap").is_empty());
+    // A bad tag is refused.
+    let e = s.execute("path.create", &json!({"d": "M0 0 h5 v5 Z", "label": {"text": "x"}}));
+    assert!(e.is_err());
+}

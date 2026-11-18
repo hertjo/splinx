@@ -123,7 +123,9 @@ sx.check_layout(ids=None, artboard: int | None = None, min_pt: float = 4.5, scal
 ```
 
 It looks at the document's objects, however they were drawn (by this script, by hand in the app, by engine
-commands), with labels measured by their glyphs and lines by their curves. Each issue is `{"kind", "message",
+commands), with labels measured by their glyphs and lines by their curves. Text this library draws as glyph
+outlines (`tex` outside the app's Script panel, `text`) is tagged with its text, so it
+counts as a label too. Each issue is `{"kind", "message",
 "ids", "bounds", "lines"?}`; the kinds are those of `check` (overlap, off-canvas, crossed, covered, tiny,
 empty). `ids`: only issues involving these objects; `artboard`: only objects on that artboard; `min_pt`:
 the smallest label size as shown at `scale`. An object whose Attributes note or name holds `lint-ok` is left
