@@ -110,6 +110,9 @@
  "bg-align-reference": {
   "media": "shot"
  },
+ "bg-apollonius": {
+  "media": "shot"
+ },
  "bg-arc-length": {
   "media": "shot"
  },
@@ -129,6 +132,9 @@
   "media": "shot"
  },
  "bg-bezier-newton": {
+  "media": "shot"
+ },
+ "bg-bitangents": {
   "media": "shot"
  },
  "bg-blend-contrast": {
@@ -207,6 +213,9 @@
   "media": "shot"
  },
  "bg-contrast-ratio": {
+  "media": "shot"
+ },
+ "bg-crossings": {
   "media": "shot"
  },
  "bg-culling": {
@@ -794,6 +803,9 @@
  "drawing-combining-shapes": {
   "media": "shot"
  },
+ "drawing-common-tangents": {
+  "media": "shot"
+ },
  "drawing-live-paint-gaps": {
   "media": "shot"
  },
@@ -813,6 +825,12 @@
   "media": "shot"
  },
  "drawing-symbols": {
+  "media": "shot"
+ },
+ "drawing-tangent-circles": {
+  "media": "shot"
+ },
+ "drawing-trim-crossings": {
   "media": "shot"
  },
  "explainer-video-captions": {

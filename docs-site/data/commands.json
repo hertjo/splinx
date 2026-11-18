@@ -1221,6 +1221,29 @@
   "params": "{item?: appearance item index} the objects sharing an appearance attribute of the first selected object: its fill or stroke `item` (default: the Appearance panel's active item), else its first effect, else its topmost fill"
  },
  {
+  "id": "select.globalEdit",
+  "label": "Start Global Edit",
+  "menu": [
+   "Select"
+  ],
+  "shortcut": null,
+  "params": "{on?: bool (default: toggles), id?: the source (default: the selected object), appearance?: false (only objects with the same appearance too; they also take the source's appearance), size?: \"any\"|\"same\" (\"any\"), rotation?: true (rotated copies match), reflection?: false (mirrored copies match), tolerance?: 0.001 (relative misfit), scope?: \"document\"|\"artboard\" (the source's artboard)} edit the selected object together with every object of the same shape: while on, each edit of the source is passed on to them in the same undo step; moving, rotating or scaling the source as a whole moves only it → {on, source, matches: [{id, scale, rotation, reflected}]}"
+ },
+ {
+  "id": "select.globalEdit.status",
+  "label": "Global Edit Status",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {on, source?, matches: [ids], appearance}"
+ },
+ {
+  "id": "select.sameShape",
+  "label": "Same Shape",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?, appearance?, size?, rotation?, reflection?, tolerance?, scope?, select?: false (select them with the source)} the objects with the selected object's shape, as Global Edit finds them → {source, matches: [{id, scale, rotation, reflected, misfit}]}"
+ },
+ {
   "id": "select.magicWand",
   "label": "Magic Wand",
   "menu": [],
@@ -3259,6 +3282,20 @@
   "params": "{center?, dx?, dy?, swatchConflict?} paste as edit.paste; pasted text takes the default character style (one run) and leaves its character and paragraph styles behind → {ids, added, merged, renamed}"
  },
  {
+  "id": "type.touch",
+  "label": "Touch Type",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, index: the character's byte offset in the plain text, dx?, dy? (pt, on the page), scaleX?, scaleY? (factors: 1.2 = 20 % larger), rotate?: degrees counter-clockwise (added)} move, scale or turn one character, which stays editable text: across the line as kerning before and after it (so the rest stays put; the first character of a line can't move across, as nothing comes before it on the line), up and down as baseline shift, scale as horizontal and vertical scale, turn as character rotation → {id, index, kerning, baselineShift, hScale, vScale, rotation, movedAcross}"
+ },
+ {
+  "id": "type.touchInfo",
+  "label": "Touch Type Character",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, index?} the characters of a text object with their boxes on the page (or the one at `index`) → {characters: [{index, char, quad: [[x,y]×4] (bottom left, bottom right, top right, top left), baselineShift, hScale, vScale, rotation, kerning, lineStart}]}"
+ },
+ {
   "id": "text.editRange",
   "label": "Edit Text",
   "menu": [],
@@ -3454,6 +3491,79 @@
   "params": "{name} (text keeps its look)"
  },
  {
+  "id": "spell.check",
+  "label": "Check Spelling",
+  "menu": [],
+  "shortcut": null,
+  "params": "{text?: a string to check instead of the document (issues without id), latex?: true (with text: check it as LaTeX, only its \\text{…} parts), ids?, scope?: \"selection\"|\"document\" (default: the selected text objects and equations, else the document), language?: code (default: the spellingLanguage preference), suggestions?: count per word (5; 0: none), equations?: true (check the text parts of equations: \\text{…}, \\textrm{…}, \\mbox{…}…), ignoreUppercase?: true, ignoreMixedCase?: true, repeated?: true (report a word written twice)} → {language, checked: objects, issues: [{id, source: \"text\"|\"equation\", kind: \"misspelled\"|\"repeated\", word, start, end (byte range in the object's plain text, or in the equation's LaTeX), context, suggestions: [{word, distance}]}]}. Words of the custom dictionary and words ignored this session pass; a repeated word's range covers the space before it, so changing it to \"\" removes it"
+ },
+ {
+  "id": "spell.suggest",
+  "label": "Spelling Suggestions",
+  "menu": [],
+  "shortcut": null,
+  "params": "{word, language?, limit?: 8} → {word, correct: bool, suggestions: [{word, distance}]} replacements closest first (Damerau–Levenshtein distance; the custom dictionary's words join within distance 2)"
+ },
+ {
+  "id": "spell.change",
+  "label": "Change",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, start, end, to, word?: the text expected there (an error when it differs)} replace one word of a text object (bytes start..end of its plain text) or of an equation's LaTeX (typeset again) → {id, text}"
+ },
+ {
+  "id": "spell.changeAll",
+  "label": "Change All",
+  "menu": [],
+  "shortcut": null,
+  "params": "{word, to, ids?, scope?: \"selection\"|\"document\" (as spell.check), equations?: true} replace every occurrence of the whole word (case-sensitive) in text objects and the text parts of equations, as one undo step → {count, ids}"
+ },
+ {
+  "id": "spell.ignore",
+  "label": "Ignore All",
+  "menu": [],
+  "shortcut": null,
+  "params": "{word?, remove?: bool, clear?: bool} accept a word for the rest of the session without adding it to the custom dictionary (remove: take it back; clear: forget them all) → {ignored: [words]}"
+ },
+ {
+  "id": "spell.dictionary",
+  "label": "Edit Custom Dictionary",
+  "menu": [],
+  "shortcut": null,
+  "params": "{add?: word or [words], remove?: word or [words], clear?: bool} the user's own words, accepted by spell checking in every document (kept in the preferences as customWords; matching is exact, and a lower-case word also accepts its capitalised form) → {words}"
+ },
+ {
+  "id": "spell.languages",
+  "label": "Spelling Dictionaries",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {language: the current one, languages: [{code, name, source: \"bundled\"|\"user\"|\"loaded\", path?}], userFolder} the dictionaries spell checking can use (the user dictionary folder is rescanned: every <code>.aff with its <code>.dic)"
+ },
+ {
+  "id": "spell.setLanguage",
+  "label": "Spelling Language",
+  "menu": [],
+  "shortcut": null,
+  "params": "{language: code (spell.languages)} the dictionary spell checking uses, kept as the spellingLanguage preference → {language, name}"
+ },
+ {
+  "id": "spell.loadDictionary",
+  "label": "Load Dictionary…",
+  "menu": [],
+  "shortcut": null,
+  "params": "{aff: path | affData: the .aff text, dic?: path (default: the .aff's name with .dic) | dicData: the .dic text, code?: (default: the file name, en_GB; required with affData), name?, use?: true (make it the spelling language)} read a Hunspell dictionary (UTF-8, ISO8859-1 or ISO8859-15) for this session; copy the two files into the user dictionary folder to keep it → {code, name, words?: true}"
+ },
+ {
+  "id": "spell.auto",
+  "label": "Auto Spell Check",
+  "menu": [
+   "Edit",
+   "Spelling"
+  ],
+  "shortcut": null,
+  "params": "{on?: bool} underline misspelled words while text is edited (the autoSpellCheck preference); toggles when omitted → {on}"
+ },
+ {
   "id": "text.fonts",
   "label": "Fonts in Document",
   "menu": [],
@@ -3581,6 +3691,50 @@
   ],
   "shortcut": null,
   "params": "{id?, type?, columnWidth?: %, clusterWidth?: %, legend?: bool, markPoints?: bool, connectPoints?: bool, ticks?: n, axisMin?, axisMax?} change the graph type and options; no options → the current ones"
+ },
+ {
+  "id": "graph.design",
+  "label": "Design…",
+  "menu": [
+   "Object",
+   "Graph"
+  ],
+  "shortcut": null,
+  "params": "{name?: (default \"New Design\"), ids?: the art (default: the selection), slide?: 0..1 (the sliding line, from the art's top; 0.5)} New Design: save art under a name for graph columns and markers (a name taken gets a number) → {name, designs}"
+ },
+ {
+  "id": "graph.design.list",
+  "label": "Graph Designs",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {designs: [{name, size: [w, h], slide, used: graph count]}"
+ },
+ {
+  "id": "graph.design.edit",
+  "label": "Edit Graph Design",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name, newName?, slide?, delete?: bool} rename a design, move its sliding line, or delete it (its graphs draw plain columns and markers again); the graphs using it are drawn again → {designs}"
+ },
+ {
+  "id": "graph.column",
+  "label": "Column…",
+  "menu": [
+   "Object",
+   "Graph"
+  ],
+  "shortcut": null,
+  "params": "{id?, series?: index or [indices] (default: the series selected with the Group Selection tool, else all), design: name | null (plain columns), style?: vertical|uniform|repeat|sliding (vertical), unit?: the value one copy stands for (repeat; 1), chop?: true (repeat: cut the last copy, else squash it)} draw a column or bar graph's columns with a design → {id, series}"
+ },
+ {
+  "id": "graph.marker",
+  "label": "Marker…",
+  "menu": [
+   "Object",
+   "Graph"
+  ],
+  "shortcut": null,
+  "params": "{id?, series?, design: name | null (plain squares)} draw a line or scatter graph's markers with a design (scaled to 8 pt across, centred on the points) → {id, series}"
  },
  {
   "id": "document.rasterEffectsSettings",
@@ -3990,7 +4144,7 @@
    "Live Paint"
   ],
   "shortcut": "Cmd+Alt+X",
-  "params": "{ids?} build a Live Paint group from the selected paths → {id, faces, edges}"
+  "params": "{ids?, gapDetection?: false | small | medium | large | pt (as livePaint.gapOptions; default off)} build a Live Paint group from the selected paths → {id, faces, edges}"
  },
  {
   "id": "livePaint.merge",
@@ -4021,6 +4175,16 @@
   ],
   "shortcut": null,
   "params": "{id?} turn Live Paint groups into plain groups of their painted faces and edges → {ids}"
+ },
+ {
+  "id": "livePaint.gapOptions",
+  "label": "Gap Options…",
+  "menu": [
+   "Object",
+   "Live Paint"
+  ],
+  "shortcut": null,
+  "params": "{id?|ids? (default: the selected Live Paint groups), gapDetection?: false | true | \"small\" (3 pt) | \"medium\" (6 pt) | \"large\" (12 pt) | size in pt, closeGaps?: bool (turn the gaps found into real paths)} where Live Paint stops: with gap detection, an open path's end within that distance of another path closes the area, so it fills as one face. The group is built again, keeping its paint. No options → {group, gapDetection, size, gaps: [[x0,y0,x1,y1]]}; else → {groups: [{group, faces, edges, gaps, closed, size}]}"
  },
  {
   "id": "livePaint.fill",
@@ -4257,6 +4421,94 @@
   "menu": [],
   "shortcut": null,
   "params": "{tool: shift|scrunch|size|spin|stain|screen|style, points: [[x,y]…], radius?: 40, intensity?: 1..10 (5), alt?: bool, color?, style?: name} adjust instances near the points (selection, else all) → {count}"
+ },
+ {
+  "id": "brush.libraries",
+  "label": "Brush Libraries",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {libraries: [{id, name, category: \"builtIn\"|\"user\" (User Defined: the .sxbrushes files in the user library folder, rescanned now)|\"loaded\" (brush.loadLibrary), count, path?}], userFolder} every brush library the library panel opens, in menu order"
+ },
+ {
+  "id": "brush.library",
+  "label": "Brush Library",
+  "menu": [],
+  "shortcut": null,
+  "params": "{library: id or name} → {id, name, category, brushes: [{name, type}]}"
+ },
+ {
+  "id": "brush.addFromLibrary",
+  "label": "Add to Brushes",
+  "menu": [
+   "Window",
+   "Brush Libraries"
+  ],
+  "shortcut": null,
+  "params": "{library: id or name, name? | names?: [brush names] (default: all of it), apply?: false (also apply the first one to the selected paths, as brush.apply)} copy library brushes into the document's Brushes panel as one undo step (with the apply). A brush the document already has (same name and definition) isn't added again; a name taken by another brush gets a number → {library, added: [names in the document], existing: [names], applied?: name}"
+ },
+ {
+  "id": "brush.saveLibrary",
+  "label": "Save Brush Library…",
+  "menu": [
+   "Window",
+   "Brushes"
+  ],
+  "shortcut": null,
+  "params": "{path?, names?: [brush names] (default: all), name?: library name (default: the document's), user?: false (save into the user library folder, listed under User Defined)} save the document's brushes as a .sxbrushes library → {path, count, library?}; without path or user → {data: the file's text, count}"
+ },
+ {
+  "id": "brush.loadLibrary",
+  "label": "Other Library…",
+  "menu": [
+   "Window",
+   "Brush Libraries"
+  ],
+  "shortcut": null,
+  "params": "{path? | data?: file text | dataBase64?, name?: file name} load a .sxbrushes library, or the brushes of any document Splinx opens, for the library panel (listed until the app quits) → {library: id, name, count}"
+ },
+ {
+  "id": "symbol.libraries",
+  "label": "Symbol Libraries",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} → {libraries: [{id, name, category: \"builtIn\"|\"user\" (the .sxsymbols files in the user library folder, rescanned now)|\"loaded\" (symbol.loadLibrary), count, path?}], userFolder} every symbol library the library panel opens, in menu order"
+ },
+ {
+  "id": "symbol.library",
+  "label": "Symbol Library",
+  "menu": [],
+  "shortcut": null,
+  "params": "{library: id or name} → {id, name, category, symbols: [{name, size: [w, h]}]}"
+ },
+ {
+  "id": "symbol.addFromLibrary",
+  "label": "Add to Symbols",
+  "menu": [
+   "Window",
+   "Symbol Libraries"
+  ],
+  "shortcut": null,
+  "params": "{library: id or name, name? | names?: [symbol names] (default: all of it), place?: false (also place an instance of the first one), x?, y? (where; default: the first artboard's centre)} copy library symbols into the document's Symbols panel as one undo step (with the instance). A symbol the document already has (same name and art) isn't added again; a name taken by another symbol gets a number → {library, added, existing, placed?: instance id}"
+ },
+ {
+  "id": "symbol.saveLibrary",
+  "label": "Save Symbol Library…",
+  "menu": [
+   "Window",
+   "Symbols"
+  ],
+  "shortcut": null,
+  "params": "{path?, names?: [symbol names] (default: all), name?: library name, user?: false (into the user library folder)} save the document's symbols, at their natural size, as a .sxsymbols library → {path, count, library?}; without path or user → {data, count}"
+ },
+ {
+  "id": "symbol.loadLibrary",
+  "label": "Other Library…",
+  "menu": [
+   "Window",
+   "Symbol Libraries"
+  ],
+  "shortcut": null,
+  "params": "{path? | data? | dataBase64?, name?} load a .sxsymbols library, or the symbols of any document Splinx opens, for the library panel (listed until the app quits) → {library: id, name, count}"
  },
  {
   "id": "object.pattern.make",
@@ -5070,7 +5322,14 @@
   "label": "Delete My Template",
   "menu": [],
   "shortcut": null,
-  "params": "{path: one of template.list's mine} remove one of your saved templates → {path}"
+  "params": "{path: one of template.list's mine} remove one of your saved templates: the file moves to the templates folder's .Deleted folder for a week, so template.restore can bring it back → {path, deleted (where it went)}"
+ },
+ {
+  "id": "template.restore",
+  "label": "Restore My Template",
+  "menu": [],
+  "shortcut": null,
+  "params": "{deleted: the path template.delete returned} put a template you deleted back among yours (a template saved meanwhile under the same name keeps its place: the restored one gets a number) → {name, path}"
  },
  {
   "id": "file.newPresets",
@@ -5739,6 +5998,34 @@
   "menu": [],
   "shortcut": null,
   "params": "{rect: [x, y, width, height]} or {from: [x,y], to: [x,y]} (opposite corners) crop the selected paths and compound paths to the rectangle as real geometry (not a clipping mask): filled shapes are intersected with it, open paths keep their parts inside, art wholly outside is deleted; as one undo step → {ids, removed}"
+ },
+ {
+  "id": "path.tangentCircle",
+  "label": "Tangent Circle",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id…] (two or three paths or compound paths, in order; default: the selection), radius?: pt 0.01..1000000 (needed with two shapes; three shapes set the radius themselves and take none), circle?: 0..64 (0: every circle found; n: only the nth, the circles listed by radius, then top to bottom, then left to right)} draw the circles of the radius that touch two shapes, or the circles that touch three (the problem of Apollonius, on any outlines). A circle touches a shape when it meets its outline without crossing it, the whole outline lying outside the circle or inside it: tangent at a smooth point, through a corner or an open end; a compound path's members count as one outline. With three shapes, circles up to 64 times the diagonal of the shapes' box are found. Each circle is a new live ellipse with the current paint, on top of the current layer (or the isolated group); the circles are selected; one undo step. No circle is an error, and so are more than 64 (shapes touched along a whole curve, such as two concentric circles), an object named twice and more than 2000 segments in all → {ids, found (how many circles touch the shapes), circles: [[cx, cy, r]…] (the ones drawn)}"
+ },
+ {
+  "id": "path.commonTangents",
+  "label": "Common Tangents",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id, id] (two convex closed paths; default: the selection, lower one first), tangents?: \"all\" | \"external\" (both paths on one side of the line) | \"internal\" (the line runs between them) (\"all\"), centerline?: bool (false: true also draws the line joining the two centres, an ellipse's centre or a path's centre of area)} draw the straight lines touching both paths without entering either, each from where it touches the first path to where it touches the second (the whole stretch where a straight side lies along it), as open paths stroked with the current stroke colour and weight (black when the stroke is None) and unfilled, directly above the second path; the lines are selected; one undo step. A live ellipse, turned or scaled, is measured as an exact ellipse; any other path must be closed, have one outline, bend one way all around and have at most 10000 segments. Separate paths have two external and two internal tangents, overlapping ones only external ones, one inside the other none; paths that touch share one line there, centred on the touching point and as long as the narrower path is wide. With no line of the kind asked for, nothing changes and the result has a `warning` → {ids, external, internal, centerline (its id or null), lines: [[x1, y1, x2, y2]…], warning?}"
+ },
+ {
+  "id": "path.trimAtCrossings",
+  "label": "Trim at Crossings",
+  "menu": [],
+  "shortcut": null,
+  "params": "{at: [x, y], tolerance?: pt 0..100 (3; how near `at` a path counts as under it)} or {rect: [x, y, width, height]} or {points: [[x, y]…] (2 to 100000 points)} remove stretches of paths, a stretch running between two neighbouring places where the path is crossed by another path or by itself, or from such a place to an open end: `at` removes the stretch of the nearest path at that point, `rect` every stretch the rectangle touches, `points` every stretch the line through the points crosses. Give exactly one. Every editable path takes part, selected or not, compound path members included; hidden and locked paths, guides and clipping paths are neither trimmed nor counted as crossing; in isolation mode only paths inside the isolated group are trimmed. A path that ends on another, or within 0.001 pt of it, marks a place on the other; paths lying along each other don't cross. A closed path that loses a stretch opens, an open path that loses a middle stretch becomes two paths with its appearance, a path nothing crosses goes whole; a live shape becomes a plain path. One undo step, none when nothing is removed → {ids (the paths left of those trimmed), removed (stretches)}"
+ },
+ {
+  "id": "path.crossings",
+  "label": "Path Crossings",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id…] (paths or compound paths; default: the selection), self?: bool (true: also where a path crosses itself)} the places where the paths cross one another, found on the exact curves (a path ending within 0.001 pt of another meets it there; paths lying along each other don't cross); changes nothing → {points: [[x, y]…] (each crossing once), places: [[{subpath, segment, t, point: [x, y]}…]…] (per object, in path order)}"
  },
  {
   "id": "object.vectorHalftone",

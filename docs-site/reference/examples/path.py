@@ -118,4 +118,25 @@ EXAMPLES = {
     "path.rectCut": {"title": "Crop the circle to a rectangle", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$circle"]}),
         ("path.rectCut", {"rect": [180, 50, 50, 80]})]},
+    "path.tangentCircle": {"title": "The circles touching three circles (Apollonius)", "calls": [
+        ("a", "shape.ellipse", {"x": 92, "y": 72, "width": 40, "height": 40, "appearance": LOOK}),
+        ("b", "shape.ellipse", {"x": 182, "y": 60, "width": 52, "height": 52, "appearance": LOOK}),
+        ("c", "shape.ellipse", {"x": 148, "y": 128, "width": 24, "height": 24, "appearance": LOOK}),
+        ("select.none", {}),
+        ("paint.setFill", {"none": True}),
+        ("paint.setStroke", {"color": "#E8590C"}),
+        ("path.tangentCircle", {"ids": ["$a", "$b", "$c"]})]},
+    "path.commonTangents": {"title": "Outer and inner tangents of two circles", "calls": [
+        ("a", "shape.ellipse", {"x": 50, "y": 70, "width": 60, "height": 60, "appearance": LOOK}),
+        ("b", "shape.ellipse", {"x": 190, "y": 50, "width": 100, "height": 100, "appearance": LOOK}),
+        ("path.commonTangents", {"ids": ["$a", "$b"], "centerline": True})]},
+    "path.trimAtCrossings": {"title": "Remove the stretch of a line between two crossings", "calls": [
+        ("h", "path.create", {"anchors": [{"x": 30, "y": 100}, {"x": 290, "y": 100}], "appearance": LINE}),
+        ("u", "path.create", {"anchors": [{"x": 120, "y": 40}, {"x": 120, "y": 160}], "appearance": LINE}),
+        ("v", "path.create", {"anchors": [{"x": 200, "y": 40}, {"x": 200, "y": 160}], "appearance": LINE}),
+        ("path.trimAtCrossings", {"at": [160, 100]})]},
+    "path.crossings": {"title": "Where a bow tie crosses itself", "picture": False, "calls": [
+        ("bow", "path.create", {"anchors": [{"x": 60, "y": 40}, {"x": 260, "y": 160}, {"x": 260, "y": 40},
+                                            {"x": 60, "y": 160}], "appearance": LINE}),
+        ("path.crossings", {"ids": ["$bow"]})]},
 }

@@ -712,6 +712,12 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
     (drawing functions; also sx.Union …): exact, by the engine's Pathfinder (cached); the first operand's look unless
     given; operands nest and may read values (worked out again per frame); results morph, trace and inset like any
     shape; b.d() path data, b.drawing(), b.bbox()
+  sx.tangent_circles(a, b, c) → [(cx, cy, r)…]  the circles touching three shapes (Apollonius, any outlines);
+    sx.tangent_circles(a, b, radius=r) those of radius r touching two
+  sx.common_tangents(a, b, kind="all"|"external"|"internal") → [BiTangent(kind, start, end)…]  convex shapes
+  sx.crossings(*drawings, self_crossings=True) → [(x, y)…]  where the exact curves cross (themselves too)
+  sx.trim_at_crossings(*drawings, at=(x, y) | rect=(x, y, w, h) | points=[…]) → [path data…]  curves with the
+    stretch between neighbouring crossings removed; sx.path_data(d, stroke=…) draws one
   Warps of drawings are animations: sx.Warp, sx.ApplyMatrix, sx.ApplyComplex, sx.Homotopy (anim)
 """,
     "three": r"""LIVE SOLIDS  (the app's 3D effects: editable objects in the 3D and UV Map panels, vector faces in every export)

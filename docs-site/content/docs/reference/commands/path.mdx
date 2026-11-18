@@ -129,6 +129,54 @@ s.ex("path.close", id=line)
 
 </Example>
 
+### Common Tangents [#path-commonTangents]
+
+`path.commonTangents`
+
+```text
+{ids?: [id, id] (two convex closed paths; default: the selection, lower one first), tangents?: "all" | "external" (both paths on one side of the line) | "internal" (the line runs between them) ("all"), centerline?: bool (false: true also draws the line joining the two centres, an ellipse's centre or a path's centre of area)}
+```
+
+draw the straight lines touching both paths without entering either, each from where it touches the first path to where it touches the second (the whole stretch where a straight side lies along it), as open paths stroked with the current stroke colour and weight (black when the stroke is None) and unfilled, directly above the second path; the lines are selected; one undo step. A live ellipse, turned or scaled, is measured as an exact ellipse; any other path must be closed, have one outline, bend one way all around and have at most 10000 segments. Separate paths have two external and two internal tangents, overlapping ones only external ones, one inside the other none; paths that touch share one line there, centred on the touching point and as long as the narrower path is wide. With no line of the kind asked for, nothing changes and the result has a `warning` → \{ids, external, internal, centerline (its id or null), lines: [[x1, y1, x2, y2]…], warning?\}
+
+<Example title="Outer and inner tangents of two circles">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+a = s.ex(
+    "shape.ellipse",
+    x=50,
+    y=70,
+    width=60,
+    height=60,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=190,
+    y=50,
+    width=100,
+    height=100,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("path.commonTangents", ids=[a, b], centerline=True)
+```
+
+<Shot name="ref/path-commonTangents" small alt="The result of path.commonTangents" />
+
+Returns:
+
+```json
+{"ids": [4, 5, 6, 7, 8], "external": 2, "internal": 2, "centerline": 8, "lines": [[76.25, 129.7647, 233.75, 149.6078], [76.25, 70.2353, 233.75, 50.3922], [95.0, 125.9808, 215.0, 56.6987], [95.0, 74.0192, 215.0, 143.3013]]}
+```
+
+</Example>
+
 ### Convert Anchor Point [#path-convertAnchor]
 
 `path.convertAnchor`
@@ -228,6 +276,41 @@ Returns:
 
 ```json
 {"id": 2}
+```
+
+</Example>
+
+### Path Crossings [#path-crossings]
+
+`path.crossings`
+
+```text
+{ids?: [id…] (paths or compound paths; default: the selection), self?: bool (true: also where a path crosses itself)}
+```
+
+the places where the paths cross one another, found on the exact curves (a path ending within 0.001 pt of another meets it there; paths lying along each other don't cross); changes nothing → \{points: [[x, y]…] (each crossing once), places: [[\{subpath, segment, t, point: [x, y]\}…]…] (per object, in path order)\}
+
+<Example title="Where a bow tie crosses itself">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+bow = s.ex(
+    "path.create",
+    anchors=[dict(x=60, y=40), dict(x=260, y=160), dict(x=260, y=40), dict(x=60, y=160)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.crossings", ids=[bow])
+```
+
+Returns:
+
+```json
+{"points": [[160.0, 100.0]], "places": [[{"subpath": 0, "segment": 0, "t": 0.5, "point": [160.0, 100.0]}, {"subpath": 0, "segment": 2, "t": 0.5, "point": [160.0, 100.0]}]]}
 ```
 
 </Example>
@@ -1088,6 +1171,112 @@ Returns:
 
 ```json
 {"ids": [2, 3]}
+```
+
+</Example>
+
+### Tangent Circle [#path-tangentCircle]
+
+`path.tangentCircle`
+
+```text
+{ids?: [id…] (two or three paths or compound paths, in order; default: the selection), radius?: pt 0.01..1000000 (needed with two shapes; three shapes set the radius themselves and take none), circle?: 0..64 (0: every circle found; n: only the nth, the circles listed by radius, then top to bottom, then left to right)}
+```
+
+draw the circles of the radius that touch two shapes, or the circles that touch three (the problem of Apollonius, on any outlines). A circle touches a shape when it meets its outline without crossing it, the whole outline lying outside the circle or inside it: tangent at a smooth point, through a corner or an open end; a compound path's members count as one outline. With three shapes, circles up to 64 times the diagonal of the shapes' box are found. Each circle is a new live ellipse with the current paint, on top of the current layer (or the isolated group); the circles are selected; one undo step. No circle is an error, and so are more than 64 (shapes touched along a whole curve, such as two concentric circles), an object named twice and more than 2000 segments in all → \{ids, found (how many circles touch the shapes), circles: [[cx, cy, r]…] (the ones drawn)\}
+
+<Example title="The circles touching three circles (Apollonius)">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+a = s.ex(
+    "shape.ellipse",
+    x=92,
+    y=72,
+    width=40,
+    height=40,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+b = s.ex(
+    "shape.ellipse",
+    x=182,
+    y=60,
+    width=52,
+    height=52,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+c = s.ex(
+    "shape.ellipse",
+    x=148,
+    y=128,
+    width=24,
+    height=24,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=2),
+)["id"]
+s.ex("select.none")
+s.ex("paint.setFill", none=True)
+s.ex("paint.setStroke", color="#E8590C")
+s.ex("path.tangentCircle", ids=[a, b, c])
+```
+
+<Shot name="ref/path-tangentCircle" small alt="The result of path.tangentCircle" />
+
+Returns:
+
+```json
+{"ids": [5, 6, 7, 8, 9, 10, 11, 12], "found": 8, "circles": [[157.6733, 101.4359, 26.6338], [158.3252, 118.6338, 33.4324], [136.8242, 87.7064, 45.1961], [135.8617, 110.4446, 50.1603], [182.8388, 80.4564, 51.7702], [186.0896, 105.4475, 55.2966], [162.5022, 80.1813, 71.8712], [161.0001, 24.9838, 103.0205]]}
+```
+
+</Example>
+
+### Trim at Crossings [#path-trimAtCrossings]
+
+`path.trimAtCrossings`
+
+```text
+{at: [x, y], tolerance?: pt 0..100 (3; how near `at` a path counts as under it)}
+```
+
+or \{rect: [x, y, width, height]\} or \{points: [[x, y]…] (2 to 100000 points)\} remove stretches of paths, a stretch running between two neighbouring places where the path is crossed by another path or by itself, or from such a place to an open end: `at` removes the stretch of the nearest path at that point, `rect` every stretch the rectangle touches, `points` every stretch the line through the points crosses. Give exactly one. Every editable path takes part, selected or not, compound path members included; hidden and locked paths, guides and clipping paths are neither trimmed nor counted as crossing; in isolation mode only paths inside the isolated group are trimmed. A path that ends on another, or within 0.001 pt of it, marks a place on the other; paths lying along each other don't cross. A closed path that loses a stretch opens, an open path that loses a middle stretch becomes two paths with its appearance, a path nothing crosses goes whole; a live shape becomes a plain path. One undo step, none when nothing is removed → \{ids (the paths left of those trimmed), removed (stretches)\}
+
+<Example title="Remove the stretch of a line between two crossings">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+h = s.ex(
+    "path.create",
+    anchors=[dict(x=30, y=100), dict(x=290, y=100)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+u = s.ex(
+    "path.create",
+    anchors=[dict(x=120, y=40), dict(x=120, y=160)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+v = s.ex(
+    "path.create",
+    anchors=[dict(x=200, y=40), dict(x=200, y=160)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
+)["id"]
+s.ex("path.trimAtCrossings", at=[160, 100])
+```
+
+<Shot name="ref/path-trimAtCrossings" small alt="The result of path.trimAtCrossings" />
+
+Returns:
+
+```json
+{"ids": [2, 5], "removed": 1}
 ```
 
 </Example>
