@@ -9,6 +9,8 @@
 //! - **Drawing** ([`draw`]): every visible face projected to the art plane and shaded, in paint
 //!   order (back to front), as polygons the caller turns into filled paths. A cap keeps its holes:
 //!   it is one face with several contours, filled even-odd.
+//! - **Wireframes** ([`wireframe`]): the edges of the faces as lines, their hidden parts found exactly.
+//! - **Shadows** ([`cast_shadow_on`]): the solid cast along a light onto the wall behind or the floor below.
 //!
 //! Coordinates follow the document: x to the right, y down, z towards the viewer. The art lies in
 //! the plane z = 0 before the camera turns it. Everything is plain `f64` maths with no
@@ -28,8 +30,10 @@ mod mesh;
 mod model;
 pub mod raster;
 pub mod trace;
+mod shadow;
 mod unwrap;
 mod view;
+mod wire;
 
 pub use detail::{Detail, Pattern};
 pub use export::{ExportOptions, ExportSolid, METRES_PER_POINT, to_glb, to_gltf, to_obj};
@@ -38,8 +42,10 @@ pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};
 pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, newell, revolve};
 pub use model::{MAX_READ, Model};
+pub use shadow::{ShadowPlane, cast_shadow_on};
 pub use unwrap::Unwrap;
 pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_mapped_with, draw_with, shade};
+pub use wire::{MAX_WIRE_EDGES, Wire, WireEdges, WireOptions, wireframe};
 
 /// A point in the art plane.
 pub type P2 = [f64; 2];
@@ -62,3 +68,5 @@ pub(crate) fn unit(a: V3) -> Option<V3> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_wire;

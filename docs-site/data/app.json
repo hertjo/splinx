@@ -265,6 +265,16 @@
     },
     {
       "path": [
+        "File"
+      ],
+      "label": "Import Gaussian Splats…",
+      "command": "splats.import",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
         "File",
         "Export"
       ],
@@ -600,9 +610,9 @@
         "Spelling"
       ],
       "label": "Auto Spell Check",
-      "command": null,
+      "command": "spell.auto",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -611,10 +621,10 @@
         "Spelling"
       ],
       "label": "Check Spelling…",
-      "command": null,
+      "command": "ui.checkSpelling",
       "params": null,
-      "enabled": false,
-      "shortcut": ""
+      "enabled": true,
+      "shortcut": "Cmd+I"
     },
     {
       "path": [
@@ -622,9 +632,9 @@
         "Spelling"
       ],
       "label": "Edit Custom Dictionary…",
-      "command": null,
+      "command": "ui.customDictionary",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -1254,6 +1264,16 @@
       ],
       "label": "Expand Appearance",
       "command": "effect.expandAppearance",
+      "params": null,
+      "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object"
+      ],
+      "label": "Expand as Wireframes",
+      "command": "threeD.expandWireframes",
       "params": null,
       "enabled": false,
       "shortcut": ""
@@ -1953,7 +1973,7 @@
         "Live Paint"
       ],
       "label": "Gap Options…",
-      "command": null,
+      "command": "ui.gapOptions",
       "params": null,
       "enabled": false,
       "shortcut": ""
@@ -2193,9 +2213,9 @@
         "Graph"
       ],
       "label": "Design…",
-      "command": null,
+      "command": "ui.graphDesign",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -2204,9 +2224,9 @@
         "Graph"
       ],
       "label": "Column…",
-      "command": null,
+      "command": "ui.graphColumn",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -2215,9 +2235,9 @@
         "Graph"
       ],
       "label": "Marker…",
-      "command": null,
+      "command": "ui.graphMarker",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -7659,9 +7679,9 @@
         "Select"
       ],
       "label": "Start Global Edit",
-      "command": null,
+      "command": "select.globalEdit",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -9992,6 +10012,17 @@
         "Window",
         "Script"
       ],
+      "label": "Wrap Long Lines",
+      "command": "script.wrap",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Script"
+      ],
       "label": "Show Changes",
       "command": "script.showChanges",
       "params": null,
@@ -10220,10 +10251,12 @@
         "Window",
         "Brush Libraries"
       ],
-      "label": "Built-in Libraries",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "label": "Arrows",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "arrows"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -10231,10 +10264,51 @@
         "Window",
         "Brush Libraries"
       ],
-      "label": "User Defined",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "label": "Science Lines",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "science-lines"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Brush Libraries"
+      ],
+      "label": "Pens and Nibs",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "pens-and-nibs"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Brush Libraries"
+      ],
+      "label": "Scatter Marks",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "scatter-marks"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Brush Libraries"
+      ],
+      "label": "Borders",
+      "command": "window.brushLibrary",
+      "params": {
+        "library": "borders"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -10243,9 +10317,20 @@
         "Brush Libraries"
       ],
       "label": "Other Library…",
-      "command": null,
+      "command": "window.brushLibrary.other",
       "params": null,
-      "enabled": false,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Brush Libraries"
+      ],
+      "label": "Save Brush Library…",
+      "command": "ui.saveBrushLibrary",
+      "params": null,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -10573,10 +10658,12 @@
         "Window",
         "Symbol Libraries"
       ],
-      "label": "Built-in Libraries",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "label": "Plot Markers",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "plot-markers"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -10584,10 +10671,64 @@
         "Window",
         "Symbol Libraries"
       ],
-      "label": "User Defined",
-      "command": null,
-      "params": null,
-      "enabled": false,
+      "label": "Arrows and Pointers",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "arrows-pointers"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Symbol Libraries"
+      ],
+      "label": "Circuit Elements",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "circuit-elements"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Symbol Libraries"
+      ],
+      "label": "Lab Equipment",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "lab-equipment"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Symbol Libraries"
+      ],
+      "label": "Cells and Molecules",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "cells-molecules"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Symbol Libraries"
+      ],
+      "label": "Annotations",
+      "command": "window.symbolLibrary",
+      "params": {
+        "library": "annotations"
+      },
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -10596,9 +10737,20 @@
         "Symbol Libraries"
       ],
       "label": "Other Library…",
-      "command": null,
+      "command": "window.symbolLibrary.other",
       "params": null,
-      "enabled": false,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Window",
+        "Symbol Libraries"
+      ],
+      "label": "Save Symbol Library…",
+      "command": "ui.saveSymbolLibrary",
+      "params": null,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -12174,6 +12326,12 @@
       "params": "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"
     },
     {
+      "id": "script.wrap",
+      "label": "Wrap Long Lines",
+      "shortcut": "",
+      "params": "{on?: bool} the Script panel's editor wraps lines longer than the panel is wide onto the next row (the line numbers stay per line); off, long lines run on and the editor scrolls sideways; toggles when omitted"
+    },
+    {
       "id": "script.goto",
       "label": "Go to Line",
       "shortcut": "",
@@ -12600,6 +12758,42 @@
       "params": "{} open Color Guide Options (dialog `colorGuideOptions`, fields `steps` 1–20 and `amount` 0–100): OK sets the Color Guide panel's variation grid (read back with `ui.inspect`: ui.color_guide; engine: color.harmony)"
     },
     {
+      "id": "ui.graphDesign",
+      "label": "Design…",
+      "shortcut": "",
+      "params": "{} open Graph Design (dialog `graphDesign`: `selected`, `name`, `slide`, `action` = new|rename|slide|delete): designs are art saved for graph columns and markers (engine: graph.design, graph.design.edit)"
+    },
+    {
+      "id": "ui.graphColumn",
+      "label": "Column…",
+      "shortcut": "",
+      "params": "{} open Graph Column for the selected column or bar graph (or the series selected in it) (dialog `graphColumn`: `design` (\"\" = none), `style` vertical|uniform|repeat|sliding, `unit`, `chop`); OK runs graph.column"
+    },
+    {
+      "id": "ui.graphMarker",
+      "label": "Marker…",
+      "shortcut": "",
+      "params": "{} open Graph Marker for the selected line or scatter graph (or series) (dialog `graphMarker`: `design`); OK runs graph.marker"
+    },
+    {
+      "id": "ui.gapOptions",
+      "label": "Gap Options…",
+      "shortcut": "",
+      "params": "{} open Live Paint Gap Options for the selected Live Paint group (dialog `gapOptions`, fields `detect`, `stops` small|medium|large|custom, `custom` pt, `preview`, `action` = closeGaps): previews live, OK runs livePaint.gapOptions as one undo step"
+    },
+    {
+      "id": "ui.checkSpelling",
+      "label": "Check Spelling…",
+      "shortcut": "Cmd+I",
+      "params": "{} open Check Spelling (dialog `checkSpelling`): the misspelled and repeated words of the selected text and equations (else the document) one at a time, with suggestions; fields `changeTo`, `scope`, `language`, the options, and `action` = ignore|ignoreAll|change|changeAll|add|recheck (engine: spell.check, spell.change, spell.changeAll, spell.ignore, spell.dictionary)"
+    },
+    {
+      "id": "ui.customDictionary",
+      "label": "Edit Custom Dictionary…",
+      "shortcut": "",
+      "params": "{} open Edit Custom Dictionary (dialog `customDictionary`, fields `word`, `selected`, `action` = add|change|remove): the user's words spell checking accepts (engine: spell.dictionary)"
+    },
+    {
       "id": "ui.colorBalanceDialog",
       "label": "Adjust Color Balance…",
       "shortcut": "",
@@ -12742,6 +12936,42 @@
       "label": "Flattener Preview",
       "shortcut": "",
       "params": "{highlight?: none|rasterizedRegions|transparentObjects|allAffected|expandedPatterns|outlinedStrokes|outlinedText|allRasterized, overprints?: preserve|simulate|discard, preset?: name (loads its options), options?: {option keys, over the preset's}, showOptions?} set the Flattener Preview panel (ui.inspect: ui.flattener_preview), show it and refresh its snapshot → what flattener.preview answers for it"
+    },
+    {
+      "id": "window.brushLibrary",
+      "label": "Brush Library",
+      "shortcut": "",
+      "params": "{library: id or name | null} open a brush library in the library panel (null closes it); a click on a brush adds it to the Brushes panel and applies it to the selected paths"
+    },
+    {
+      "id": "window.brushLibrary.other",
+      "label": "Other Library…",
+      "shortcut": "",
+      "params": "{path?} (default: pick a file) load a .sxbrushes library, or another document's brushes, and open it in the library panel"
+    },
+    {
+      "id": "ui.saveBrushLibrary",
+      "label": "Save Brush Library…",
+      "shortcut": "",
+      "params": "{names?} open Save Brush Library (dialog `saveBrushLibrary`: name, user, selectedOnly); OK runs brush.saveLibrary"
+    },
+    {
+      "id": "window.symbolLibrary",
+      "label": "Symbol Library",
+      "shortcut": "",
+      "params": "{library: id or name | null} open a symbol library in the library panel (null closes it); a click on a symbol adds it to the Symbols panel and places an instance"
+    },
+    {
+      "id": "window.symbolLibrary.other",
+      "label": "Other Library…",
+      "shortcut": "",
+      "params": "{path?} (default: pick a file) load a .sxsymbols library, or another document's symbols, and open it in the library panel"
+    },
+    {
+      "id": "ui.saveSymbolLibrary",
+      "label": "Save Symbol Library…",
+      "shortcut": "",
+      "params": "{names?} open Save Symbol Library (dialog `saveSymbolLibrary`); OK runs symbol.saveLibrary"
     },
     {
       "id": "window.graphicStyleLibrary",
@@ -13408,7 +13638,7 @@
     {
       "id": "touchType",
       "label": "Touch Type Tool",
-      "shortcut": null,
+      "shortcut": "Shift+T",
       "icon": "dt-touch-type"
     },
     {

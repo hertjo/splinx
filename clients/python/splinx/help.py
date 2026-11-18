@@ -729,6 +729,10 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   maps: sx.checker(size=20, colors=(a, b), island="all")  sx.decal([(path | points, fill, opacity%)], island="front"|
     "back"|"sides"|"surface"|"all", scale=1, rotate=0, x=0, y=0, align="center"|"art")  art printed through the UV map
   s.turn(x, y, z)  s.set(**options)  s.id  (one effect.setParams; per frame in an animation)
+  shadow=True, shadow_position="behind"|"below", shadow_distance=30 (pt), shadow_bounds=100 (%), light_softness=0..100
+  render="wireframe": the edges, live; wire_edges="all"|"outline", wire_hidden="show"|"hide"|"dash", wire_width, wire_color
+  sx.expand_wireframes(s, edges="outline", hidden="dash", color=, width=) / s.expand_wireframes(...)  the solid
+    replaced by its edges as plain paths, hidden parts found exactly (vector line drawings of polyhedra, cylinders)
 
 3D SCENES  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")

@@ -34,6 +34,12 @@ s.turn(-20, 45, 0)
   the island (front, back, sides, surface, all). `unwrap=` picks the layout (smart, box, spherical, cylindrical,
   planar); the UV Map panel shows it.
 - Change a solid with `s.set(**options)` or `s.turn(x, y, z)` (one `effect.setParams`: cheap per frame).
+- Shadows: `shadow=True` with `shadow_position="behind"` (the wall) or `"below"` (the floor under the solid),
+  `shadow_distance` (pt), `shadow_bounds` (%, where the plane ends), `light_softness` (0 hard … 100 soft edge).
+- Line drawings: `render="wireframe"` draws the edges live (`wire_edges="all"|"outline"`, `wire_hidden="show"|"hide"|
+  "dash"`, `wire_width`, `wire_color`). `sx.expand_wireframes(s, edges="outline", hidden="dash", width=1)` replaces the
+  solid with its edges as plain paths, hidden parts found exactly: the clean choice for maths figures of polyhedra
+  (`sx.model(sm.PLATONIC["dodecahedron"], …)`), cylinders and cones.
 - A Gaussian splat capture (`.ply`, `.splat`, `.sog`, `.spz`): `sx.splat_scene(path, x, y, w, h, camera={"azimuth",
   "elevation", "distance", "target"})`; `s.set(turn=(elevation, azimuth), distance=)` each frame flies round it.
   Clean it with `min_opacity` and `drop_largest` (2–5 %). Keep the camera near the captured view.
@@ -44,6 +50,9 @@ s.turn(-20, 45, 0)
 group), with `params` and `ids`. `effect.list` gives every option and its default. `effect.setParams` with `index`
 changes one. A model comes in with `file.place` (`path`, or `name` + `dataBase64`, and `rect`). A splat scene comes in live with
 `splats.import {path, style: "live", width, height, at, camera}`; its effect is `threeD.splats`.
+
+`threeD.expandWireframes {edges, hidden, color, width}` (Object › Expand as Wireframes) turns the selected solids
+into their edges as plain paths.
 
 ## Export
 

@@ -27,20 +27,24 @@ import numpy as np
 from ..client import Pending
 
 __all__ = ["Solid", "extrude", "revolve", "inflate", "model", "plane", "solids",
-           "union", "subtract", "intersect", "checker", "decal", "obj_text", "material_presets", "splat_scene", "export_3d",
-           "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS"]
+           "union", "subtract", "intersect", "checker", "decal", "obj_text", "expand_wireframes", "material_presets", "splat_scene", "export_3d",
+           "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS", "WIRE_EDGES", "WIRE_HIDDEN"]
 
 MATERIALS = ("plastic", "matte", "metal", "glass", "jelly", "water")
 LIGHTS = ("standard", "studio", "soft", "dramatic")
 BEVELS = ("none", "classic", "round", "cove", "steps")
 UNWRAPS = ("auto", "smart", "box", "spherical", "cylindrical", "planar")
 ISLANDS = ("all", "front", "back", "sides", "surface")
+WIRE_EDGES = ("all", "outline")
+WIRE_HIDDEN = ("show", "hide", "dash")
+_SHADOW = ("shadowPosition", "shadowBounds", "lightSoftness")
+_WIRE = ("wireEdges", "wireHidden", "wireCrease", "wireColor", "wireWidth")
 
 # The parameters each effect reads (camelCase, as the engine names them), from its catalog entry (effect.list).
 _COMMON = ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "dispersion", "detail", "offsetZ", "pivotX",
            "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
            "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap",
-           "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog")
+           "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog") + _SHADOW + _WIRE
 _SIM = ("melt", "time", "gravity", "box", "boxZ", "shelfX0", "shelfX1", "shelfY", "floorY", "waterVolume", "mixing",
         "dropHeight", "jiggle")
 _PARAMS = {
@@ -54,10 +58,11 @@ _PARAMS = {
     "threeD.rotate": _COMMON,
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
-                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time", "boolean"),
+                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time", "boolean") + _SHADOW + _WIRE,
 }
 _CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right"),
-            "render": ("vector", "raytraced"), "quality": ("draft", "good", "best"),
+            "render": ("vector", "wireframe", "raytraced"), "quality": ("draft", "good", "best"),
+            "shadowPosition": ("behind", "below"), "wireEdges": WIRE_EDGES, "wireHidden": WIRE_HIDDEN,
             "boolean": ("none", "union", "subtract", "intersect")}
 
 
@@ -135,6 +140,11 @@ class Solid:
     def turn(self, x: float, y: float = 0.0, z: float = 0.0) -> "Solid":
         """Turn it to ``x``, ``y``, ``z`` degrees (about its centre, or the scene's)."""
         return self.set(turn=(x, y, z))
+
+    def expand_wireframes(self, edges: str | None = None, hidden: str | None = None, color=None,
+                          width: float | None = None, crease: float | None = None) -> Pending:
+        """Replace the solid with the edges of its faces as plain stroked paths (:func:`expand_wireframes`)."""
+        return expand_wireframes(self, edges=edges, hidden=hidden, color=color, width=width, crease=crease)
 
     def __repr__(self):
         return f"<Solid {self.effect.split('.')[1]} {self.id}>"
@@ -468,3 +478,45 @@ def decal(art, island: str = "front", scale: float = 1.0, rotate: float = 0.0, x
         raise ValueError(f"align={align!r}: \"center\" or \"art\"")
     m["align"] = align
     return m
+
+
+def expand_wireframes(*items, edges: str | None = None, hidden: str | None = None, color=None, width: float | None = None,
+                      crease: float | None = None) -> Pending:
+    """Turn 3D solids into the edges of their faces as plain stroked paths: a vector line drawing of the solid.
+
+    Each of ``items`` (a :class:`Solid`, a scene from :func:`solids` or an object id; none: the selection) is replaced
+    by a group of its edges, seen as the page shows it, one path per line of edges that meet end to end.
+    ``edges``: "all" (every edge of every face) or "outline" (the outline where the surface turns away, creases
+    sharper than ``crease`` degrees (30) and open borders: a cylinder becomes its rims and two side lines).
+    ``hidden``: "show" (hidden edges drawn like the others), "hide" (left out) or "dash" (dashed, in a group of
+    their own named "Hidden edges"). ``color`` and ``width`` (points) style the lines; options not given are the
+    solid's own (``wire_edges``, ``wire_hidden``…). The hidden parts are found exactly, in vector, so the figure
+    stays sharp at any size. Returns the pending result ``{ids, paths}``.
+
+        cube = sx.extrude(sx.rect(60, 60, 80, 80), depth=80, turn=(-28, 38, 0))
+        sx.expand_wireframes(cube, hidden="dash", width=1)
+    """
+    params = {}
+    if edges is not None:
+        if edges not in WIRE_EDGES:
+            raise ValueError(f"edges={edges!r}: one of {', '.join(WIRE_EDGES)}")
+        params["edges"] = edges
+    if hidden is not None:
+        if hidden not in WIRE_HIDDEN:
+            raise ValueError(f"hidden={hidden!r}: one of {', '.join(WIRE_HIDDEN)}")
+        params["hidden"] = hidden
+    if color is not None:
+        params["color"] = color
+    if width is not None:
+        params["width"] = float(width)
+    if crease is not None:
+        params["crease"] = float(crease)
+    ids = []
+    for it in items:
+        i = it.id if isinstance(it, (Solid, Pending)) else int(it)
+        if i is None:
+            raise ValueError(f"{it!r}: not an object")
+        ids.append(i)
+    if ids:
+        params["ids"] = ids
+    return _session().queue("threeD.expandWireframes", **params)
