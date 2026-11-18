@@ -266,6 +266,8 @@ pub struct OutputLine {
 pub enum Confirm {
     New,
     Open(Option<String>),
+    /// File › Scripts › Other Script…: open the file, then run it.
+    RunFile(Option<String>),
 }
 
 /// The Script panel's state that isn't saved: the running script and its output.
@@ -428,6 +430,7 @@ pub fn shortcut_active(app: &SplinxApp) -> bool {
 pub fn enabled(app: &SplinxApp, id: &str) -> Option<bool> {
     Some(match id {
         "script.run" => app.services.run_script.is_some() && shortcut_active(app),
+        "script.runFile" => app.services.run_script.is_some(),
         "script.stop" => app.script.running() || app.script.waiting(),
         "script.clearOutput" => !app.script.output.is_empty(),
         "script.compare" => app.script.changes.result.is_some(),
@@ -476,6 +479,24 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             app.script.confirm = None;
             open(app, path)
+        }
+        "script.runFile" => {
+            if app.ui.script.dirty && !discard {
+                return Some(ask(app, Confirm::RunFile(path)));
+            }
+            app.script.confirm = None;
+            match open(app, path) {
+                // the file dialog was cancelled: nothing opened, nothing runs
+                Ok(Value::Null) => Ok(Value::Null),
+                Ok(opened) => run(app).map(|ran| {
+                    let mut out = opened;
+                    if let (Some(o), Value::Object(r)) = (out.as_object_mut(), ran) {
+                        o.extend(r);
+                    }
+                    out
+                }),
+                Err(e) => Err(e),
+            }
         }
         "script.save" => save(app, path),
         "script.run" => {
@@ -1210,6 +1231,7 @@ fn confirm_strip(app: &mut SplinxApp, ui: &mut Ui, strip: Rect) {
         let r = match what {
             Some(Confirm::New) => app.run("script.new", json!({"discard": true})),
             Some(Confirm::Open(path)) => app.run("script.open", json!({"discard": true, "path": path})),
+            Some(Confirm::RunFile(path)) => app.run("script.runFile", json!({"discard": true, "path": path})),
             None => Ok(Value::Null),
         };
         if let Err(e) = r {
@@ -1706,6 +1728,38 @@ mod tests {
             ..Default::default()
         };
         (SplinxApp::new(Session::new(), services), jobs, sender)
+    }
+
+    #[test]
+    fn other_script_opens_a_file_and_runs_it_asking_first_over_unsaved_changes() {
+        let dir = splinx_testkit::temp_dir("script-runfile");
+        let file = dir.join("other.py");
+        std::fs::write(&file, "import splinx\nprint('other')\n").unwrap();
+        let path = file.to_string_lossy().to_string();
+        let (mut app, jobs, _sender) = app_with_runner();
+        app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
+        // in the File › Scripts menu, with its shortcut
+        let entry = crate::menus::menu_entries(&app).into_iter().find(|e| e.label == "Other Script…").expect("menu item");
+        assert_eq!((entry.path.as_slice(), entry.command.as_deref()), (&["File".to_string(), "Scripts".to_string()][..], Some("script.runFile")));
+        assert!(entry.enabled && !entry.shortcut.is_empty());
+        // unsaved changes: it asks, and nothing runs
+        app.run("script.setText", json!({"text": "print('mine')\n"})).unwrap();
+        let r = app.run("script.runFile", json!({"path": path})).unwrap();
+        assert!(r["confirm"].is_string() && app.script.confirm == Some(Confirm::RunFile(Some(path.clone()))));
+        assert!(jobs.lock().unwrap().is_empty());
+        // discarded: the file is in the panel and runs
+        let r = app.run("script.runFile", json!({"path": path, "discard": true})).unwrap();
+        assert_eq!((r["path"].as_str(), r["lines"].as_u64(), r["port"].as_u64()), (Some(path.as_str()), Some(3), Some(54321)));
+        assert_eq!(app.ui.script.path.as_deref(), Some(path.as_str()));
+        assert!(panel_shown(&app));
+        {
+            let jobs = jobs.lock().unwrap();
+            assert_eq!((jobs.len(), jobs[0].text.as_str()), (1, "import splinx\nprint('other')\n"));
+        }
+        // a missing file runs nothing
+        assert!(app.run("script.runFile", json!({"path": dir.join("missing.py").to_string_lossy()})).is_err());
+        assert_eq!(jobs.lock().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
