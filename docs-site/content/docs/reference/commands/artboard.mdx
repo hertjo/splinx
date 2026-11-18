@@ -329,6 +329,37 @@ s.ex("artboard.reorder", index=1, to=0)
 
 </Example>
 
+### Video Safe Areas [#artboard-safeAreas]
+
+`artboard.safeAreas`
+
+```text
+{index?: artboard (0), action?: % of the frame (90), title?: % (80)}
+```
+
+the safe areas of an artboard as a video frame (View › Rulers › Show Video Rulers draws them): action-safe, where everything that must be seen stays, and title-safe, where text stays; each is the artboard scaled about its centre, so a share s keeps an inset of (1 − s)/2 of the width and height on each side → \{index, frame, action, title: \{x, y, width, height\}, center: [x, y], aspect: width/height\}
+
+<Example title="The safe areas of a 16:9 frame">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("file.new", width=1920, height=1080)
+s.ex("artboard.safeAreas")
+```
+
+Returns:
+
+```json
+{"index": 0, "frame": {"x": 0.0, "y": 0.0, "width": 1920.0, "height": 1080.0}, "action": {"x": 96.0, "y": 54.0, "width": 1728.0, "height": 972.0}, "title": {"x": 192.0, "y": 108.0, "width": 1536.0, "height": 864.0}, "center": [960.0, 540.0], "aspect": 1.7778}
+```
+
+</Example>
+
 ### Artboard Options… [#artboard-setProps]
 
 `artboard.setProps`

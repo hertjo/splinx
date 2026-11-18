@@ -92,6 +92,9 @@
  "arranging-transforming-liquify": {
   "media": "shot"
  },
+ "arranging-video-safe-areas": {
+  "media": "shot"
+ },
  "automate-control-protocol": {
   "media": "shot"
  },
@@ -777,6 +780,9 @@
   "media": "shot"
  },
  "bg-uv-squeeze": {
+  "media": "shot"
+ },
+ "bg-video-safe-areas": {
   "media": "shot"
  },
  "bg-voice-sentences": {

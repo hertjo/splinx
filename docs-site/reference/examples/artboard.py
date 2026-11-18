@@ -33,4 +33,7 @@ EXAMPLES = {
         ("artboard.reorder", {"index": 1, "to": 0})]},
     "artboard.duplicate": {"title": "Duplicate an artboard with its art", "fixture": "shapes", "picture": False,
                            "calls": [("artboard.duplicate", {"index": 0})]},
+    "artboard.safeAreas": {"title": "The safe areas of a 16:9 frame", "picture": False, "calls": [
+        ("file.new", {"width": 1920, "height": 1080}),
+        ("artboard.safeAreas", {})]},
 }

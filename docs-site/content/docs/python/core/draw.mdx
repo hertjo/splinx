@@ -924,6 +924,37 @@ with sx.doc("rects", 320, 200):
 
 </Example>
 
+### safe_areas [#safe_areas]
+
+The video safe areas of artboard `index` (View › Rulers › Show Video Rulers; `artboard.safeAreas`).
+
+```python
+sx.safe_areas(index: int = 0, action: float = 90, title: float = 80) -> dict
+```
+
+Each area is the artboard scaled about its centre to `action` or `title` per cent of its width and height:
+keep what must be seen inside `"action"` and text inside `"title"`. Returns `{"frame", "action", "title":
+(x, y, width, height), "center": (x, y), "aspect": width / height}` in points, e.g. for a 1920 × 1080 frame
+`title` is `(192, 108, 1536, 864)`.
+
+<Example title="safe_areas">
+
+```python
+from splinx import draw as sx
+
+with sx.doc("safe-areas", 320, 180):                       # a 16:9 frame
+    a = sx.safe_areas()                                    # action-safe 90 %, title-safe 80 %
+    for key, colour in (("action", "#3B5BDB"), ("title", "#E8590C")):
+        x, y, w, h = a[key]
+        sx.rect(x, y, w, h, fill=None, stroke=colour, width=1)
+    x, y, w, h = a["title"]
+    sx.text("A title kept inside title-safe", x + 6, y + 20, 12, "#16143C")
+```
+
+<Shot name="py/draw-safe_areas" small alt="The figure the example draws with safe_areas" />
+
+</Example>
+
 ### session [#session]
 
 Return this process's engine, made on first use.

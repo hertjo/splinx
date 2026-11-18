@@ -9109,10 +9109,10 @@
         "Rulers"
       ],
       "label": "Change to Global Rulers",
-      "command": null,
+      "command": "view.globalRulers",
       "params": null,
-      "enabled": false,
-      "shortcut": ""
+      "enabled": true,
+      "shortcut": "Cmd+Alt+R"
     },
     {
       "path": [
@@ -9120,9 +9120,9 @@
         "Rulers"
       ],
       "label": "Show Video Rulers",
-      "command": null,
+      "command": "view.videoRulers",
       "params": null,
-      "enabled": false,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -12051,6 +12051,18 @@
       "label": "Show Rulers",
       "shortcut": "Cmd+R",
       "params": "{}"
+    },
+    {
+      "id": "view.globalRulers",
+      "label": "Change to Global Rulers",
+      "shortcut": "Cmd+Alt+R",
+      "params": "{} switch the rulers between artboard rulers (0 at the active artboard's top-left corner, the default) and global rulers (0 at the canvas origin); the menu item names the other kind"
+    },
+    {
+      "id": "view.videoRulers",
+      "label": "Show Video Rulers",
+      "shortcut": "",
+      "params": "{} show or hide each artboard's video safe areas: action-safe (90 % of the frame), title-safe (80 %) and centre marks (artboard.safeAreas gives the same rectangles)"
     },
     {
       "id": "view.boundingBox",

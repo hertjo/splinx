@@ -71,6 +71,13 @@ Drag from a ruler onto the canvas to place a guide. <Click><Ui kind="menu">View<
 (<Kbd>⌘5</Kbd>) turns any selected path into a guide, for a diagonal or a circle to align along.
 </Step>
 <Step>
+Choose where the rulers count from:
+<Click><Ui kind="menu">View</Ui><Ui>Rulers</Ui><Ui>Change to Global Rulers</Ui></Click> (<Kbd>⌥⌘R</Kbd>).
+Artboard rulers, the default, put 0 at the top-left corner of the active artboard (the one highlighted in the
+Artboards panel), so positions read as distances on that page. Global rulers put 0 at the canvas origin, the same
+for every artboard, which suits measuring across pages. The item then reads **Change to Artboard Rulers**.
+</Step>
+<Step>
 Lock them with <Ui>Lock Guides</Ui> (<Kbd>⌥⌘;</Kbd>), hide them with <Ui>Hide Guides</Ui> (<Kbd>⌘;</Kbd>), all in
 <Click><Ui kind="menu">View</Ui><Ui>Guides</Ui></Click>. <Ui>Release Guides</Ui> (<Kbd>⌥⌘5</Kbd>) turns the selected guides,
 or all guides made from paths when none is selected, back into ordinary paths; <Ui>Clear Guides</Ui> deletes every
@@ -95,6 +102,31 @@ The <Click><Ui kind="option">Smart Guides</Ui></Click> preferences (<Kbd>⌘K</K
 - **Color**: the guides' colour, for art in a similar magenta.
 
 <Figure file="guide-smart-guides-tolerance" caption="Snapping Tolerance: the pointer (cross) 6 points from a corner stays put with the default 4 points (left) and snaps onto the anchor with 8 (right). The dashed circles show the reach." />
+
+## Video safe areas
+
+A frame of video may lose its edges on a screen or projector that overscans, and viewers' eyes rarely go to the
+edges anyway. Video work therefore keeps everything that must be seen inside the **action-safe** area and every word
+inside the smaller **title-safe** area. For an explainer video at 16:9 make the artboard the size of the frame, for
+example 1920 × 1080, and turn on the guides:
+
+<Steps>
+<Step>
+<Click><Ui kind="menu">View</Ui><Ui>Rulers</Ui><Ui>Show Video Rulers</Ui></Click>. Every artboard shows its
+action-safe area (dashed, 90 % of the frame), its title-safe area (solid, 80 %), a cross at its centre and a tick at
+the middle of each edge. The guides are not part of the artwork and never export.
+</Step>
+<Step>
+Place titles and captions inside the inner rectangle and the important action inside the outer one. Choose
+**Hide Video Rulers** in the same menu to take them away.
+</Step>
+</Steps>
+
+<PyExample file="arranging-video-safe-areas" title="A title card kept inside the safe areas" />
+
+`sx.safe_areas(index=0, action=90, title=80)` returns the same rectangles in points, `(x, y, width, height)`, so
+a script can place its titles where the guides show them; the engine command is `artboard.safeAreas`. Other shares
+are one argument away, for example `action=93, title=90` for the HD recommendation described below.
 
 ## Grid and snapping
 
@@ -132,6 +164,32 @@ so the common view switches need no menu:
 - **Preferences**: <Ui kind="field">Keyboard Increment</Ui>, the distance an arrow key moves the selection
   (<Kbd>⇧</Kbd> with an arrow moves ten times as far), and <Ui kind="option">Scale Strokes & Effects</Ui>.
 - **Quick Actions**: <Ui>Document Setup</Ui> and <Ui>Preferences</Ui>.
+
+## Background
+
+<Background>
+
+### The safe areas of a frame
+
+A safe area is the frame scaled about its centre. For a frame of width $W$ and height $H$ and a share $s$ (between 0
+and 1), it keeps the inset
+
+$$
+d_x = \frac{1 - s}{2}\,W, \qquad d_y = \frac{1 - s}{2}\,H
+$$
+
+on the left and right and on the top and bottom. Because both sides shrink by the same factor, the safe area has the
+frame's aspect ratio, and its area is $s^2 W H$: the 90 % action-safe area keeps 81 % of the picture, the 80 %
+title-safe area 64 %. A fixed margin in points would instead cut more, relatively, from the shorter side.
+
+The shares come from television on cathode-ray tubes, whose pictures overscanned by different amounts from set to
+set: 90 % for action and 80 % for titles were the usual allowances. Flat panels crop far less, and the HD
+recommendation (SMPTE ST 2046-1) shrinks the margins to 93 % for action and 90 % for titles. The video rulers use the
+classic values, which are safe on every screen; a script can ask for others.
+
+<Figure file="bg-video-safe-areas" caption="Safe areas of a 1920 × 1080 frame, each the frame scaled about its centre. (a) The classic shares: action-safe at s = 90 % (dashed) and title-safe at s = 80 % (solid), with their insets. (b) The HD recommendation, 93 % and 90 %, with the classic title-safe area dotted for comparison." />
+
+</Background>
 
 ## See also
 

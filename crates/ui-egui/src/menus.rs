@@ -284,6 +284,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("view.edges", "Hide Edges", "Cmd+H", "{}"),
     ("view.artboards", "Hide Artboards", "Cmd+Shift+H", "{}"),
     ("view.rulers", "Show Rulers", "Cmd+R", "{}"),
+    (
+        "view.globalRulers",
+        "Change to Global Rulers",
+        "Cmd+Alt+R",
+        "{} switch the rulers between artboard rulers (0 at the active artboard's top-left corner, the default) and global rulers (0 at the canvas origin); the menu item names the other kind",
+    ),
+    (
+        "view.videoRulers",
+        "Show Video Rulers",
+        "",
+        "{} show or hide each artboard's video safe areas: action-safe (90 % of the frame), title-safe (80 %) and centre marks (artboard.safeAreas gives the same rectangles)",
+    ),
     ("view.boundingBox", "Hide Bounding Box", "Cmd+Shift+B", "{}"),
     ("view.guides", "Hide Guides", "Cmd+;", "{}"),
     ("view.smartGuides", "Smart Guides", "Cmd+U", "{}"),
@@ -1754,6 +1766,8 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "view.edges" => flag(&mut app.ui.view.edges),
         "view.artboards" => flag(&mut app.ui.view.artboards),
         "view.rulers" => flag(&mut app.ui.view.rulers),
+        "view.globalRulers" => flag(&mut app.ui.view.global_rulers),
+        "view.videoRulers" => flag(&mut app.ui.view.video_rulers),
         "view.boundingBox" => flag(&mut app.ui.view.bounding_box),
         "view.guides" => flag(&mut app.ui.view.guides),
         "view.smartGuides" => flag(&mut app.ui.view.smart_guides),
@@ -2321,6 +2335,8 @@ pub fn dynamic_label(app: &SplinxApp, id: &str, label: &str) -> String {
         id if saved_selection_slot(id).is_some() => saved_selection_name(app, id).unwrap_or_else(|| "—".into()),
         "view.artboards" => if v.artboards { "Hide Artboards" } else { "Show Artboards" }.into(),
         "view.rulers" => if v.rulers { "Hide Rulers" } else { "Show Rulers" }.into(),
+        "view.globalRulers" => if v.global_rulers { "Change to Artboard Rulers" } else { "Change to Global Rulers" }.into(),
+        "view.videoRulers" => if v.video_rulers { "Hide Video Rulers" } else { "Show Video Rulers" }.into(),
         "view.boundingBox" => if v.bounding_box { "Hide Bounding Box" } else { "Show Bounding Box" }.into(),
         "view.transparencyGrid" => {
             if app.session.active().is_some_and(|d| d.transparency_grid) { "Hide Transparency Grid" } else { "Show Transparency Grid" }.into()
@@ -3266,7 +3282,14 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Hide Slices", "view.slices.hide"),
                 c("Lock Slices", "view.slices.lock"),
                 Sep,
-                sub("Rulers", vec![c("Show Rulers", "view.rulers"), todo("Change to Global Rulers"), todo("Show Video Rulers")]),
+                sub(
+                    "Rulers",
+                    vec![
+                        c("Show Rulers", "view.rulers"),
+                        c("Change to Global Rulers", "view.globalRulers"),
+                        c("Show Video Rulers", "view.videoRulers"),
+                    ],
+                ),
                 c("Hide Bounding Box", "view.boundingBox"),
                 c("Show Transparency Grid", "view.transparencyGrid"),
                 c("Hide Text Threads", "view.textThreads"),

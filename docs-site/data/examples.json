@@ -311,6 +311,36 @@
   "picture": true,
   "result": null
  },
+ "artboard.safeAreas": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "action": {
+    "height": 972.0,
+    "width": 1728.0,
+    "x": 96.0,
+    "y": 54.0
+   },
+   "aspect": 1.7778,
+   "center": [
+    960.0,
+    540.0
+   ],
+   "frame": {
+    "height": 1080.0,
+    "width": 1920.0,
+    "x": 0.0,
+    "y": 0.0
+   },
+   "index": 0,
+   "title": {
+    "height": 864.0,
+    "width": 1536.0,
+    "x": 192.0,
+    "y": 108.0
+   }
+  }
+ },
  "assets.add": {
   "ok": true,
   "picture": false,
