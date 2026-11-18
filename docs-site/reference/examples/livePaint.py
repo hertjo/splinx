@@ -10,7 +10,23 @@ FIXTURES = {
         (None, "select.set", {"ids": []}),
     ],
 }
-FIXTURE_NOTES = {"livePaint-circles": "a document with two overlapping unfilled circles"}
+LINE = {"fill": None, "stroke": "#16143C", "width": 2}
+
+
+def seg(a, b):
+    return {"anchors": [{"x": a[0], "y": a[1]}, {"x": b[0], "y": b[1]}], "appearance": LINE}
+
+
+FIXTURES["livePaint-sketch"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    ("l1", "path.create", seg((80, 160), (236, 160))),
+    ("l2", "path.create", seg((240, 155), (164, 45))),
+    ("l3", "path.create", seg((156, 45), (80, 155))),
+    (None, "select.set", {"ids": []}),
+]
+
+FIXTURE_NOTES = {"livePaint-circles": "a document with two overlapping unfilled circles",
+                 "livePaint-sketch": "three lines that almost make a triangle, each stopping 4–5 pt short of the next"}
 
 EXAMPLES = {
     "livePaint.make": {"title": "Make a Live Paint group and fill the overlap", "fixture": "livePaint-circles", "calls": [
@@ -41,4 +57,8 @@ EXAMPLES = {
                        "picture": False, "calls": [
         ("group", "livePaint.make", {"ids": ["$a", "$b"]}),
         ("livePaint.info", {"group": "$group"})]},
+    "livePaint.gapOptions": {"title": "Close the gaps of a sketch and fill it", "fixture": "livePaint-sketch", "calls": [
+        ("group", "livePaint.make", {"ids": ["$l1", "$l2", "$l3"]}),
+        ("livePaint.gapOptions", {"id": "$group", "gapDetection": "medium"}),
+        ("livePaint.fill", {"group": "$group", "point": [160, 120], "color": "#1EAAF3"})]},
 }

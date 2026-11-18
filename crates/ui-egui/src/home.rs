@@ -53,6 +53,20 @@ struct State {
     /// Your saved templates (name, path), newest first, and when the folder was last read.
     mine: Vec<(String, String)>,
     mine_read: Option<f64>,
+    /// One of yours asked to be deleted, waiting for the confirmation: (name, path).
+    confirm_delete: Option<(String, String)>,
+    /// The last of yours deleted, which Undo brings back for a while: (name, where it went, when).
+    deleted: Option<(String, String, f64)>,
+}
+
+/// How long Home offers to undo a deleted template (seconds).
+const UNDO_FOR: f64 = 12.0;
+
+/// What a card of yours was asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MineAction {
+    Open,
+    Delete,
 }
 
 fn state(ui: &Ui) -> State {
@@ -468,6 +482,12 @@ fn when(path: &str) -> String {
 
 /// Height of a card's caption: its name, then a quieter detail (size, length, when) under it.
 const META: f32 = 40.0;
+/// Below this width Home's side panel shows its icons alone.
+const COMPACT_BELOW: f32 = 900.0;
+/// The narrowest a template card gets before a column goes.
+const MIN_CARD: f32 = 130.0;
+/// The height of the Look chips' own row, when they don't fit beside the title.
+const LOOKS_ROW: f32 = 34.0;
 
 /// A card's caption under its thumbnail: the name, cut short with … when the card is narrow, the detail below.
 fn meta(ui: &Ui, t: &Tokens, card: Rect, name: &str, detail: &str) {
@@ -487,14 +507,20 @@ fn heading(ui: &Ui, t: &Tokens, at: Pos2, title: &str) {
     ui.painter().text(at, egui::Align2::LEFT_BOTTOM, title, theme::serif(19.0), t.text_strong);
 }
 
-fn nav_item(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, on: bool) -> egui::Response {
+/// A side panel entry; `compact`: the icon alone, its label as the tooltip.
+fn nav_item(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, on: bool, compact: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
     if on {
         ui.painter().rect_filled(r, CornerRadius::same(8), t.tool_active);
     } else if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(8), t.hover);
     }
-    crate::icons::paint(ui, icon, Rect::from_min_size(r.min + vec2(10.0, 8.0), vec2(18.0, 18.0)), if on { t.accent_strong } else { t.icon });
+    let color = if on { t.accent_strong } else { t.icon };
+    if compact {
+        crate::icons::paint(ui, icon, Rect::from_center_size(r.center(), vec2(18.0, 18.0)), color);
+        return resp.on_hover_text(label);
+    }
+    crate::icons::paint(ui, icon, Rect::from_min_size(r.min + vec2(10.0, 8.0), vec2(18.0, 18.0)), color);
     ui.painter().text(
         pos2(r.left() + 38.0, r.center().y),
         egui::Align2::LEFT_CENTER,
@@ -505,41 +531,48 @@ fn nav_item(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, on: bool) -> egui:
     resp
 }
 
-fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_to: &mut Option<&'static str>) {
+/// The side panel; `compact` (a narrow window): icons alone, their names as tooltips.
+fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, compact: bool, scroll_to: &mut Option<&'static str>) {
     ui.add_space(20.0);
     ui.horizontal(|ui| {
-        ui.add_space(8.0);
+        ui.add_space(if compact { (ui.available_width() - 26.0) / 2.0 } else { 8.0 });
         let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
         crate::brand::paint_mark(ui, r);
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new("Splinx").font(theme::semibold(16.0)).color(t.text_strong));
+        if !compact {
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("Splinx").font(theme::semibold(16.0)).color(t.text_strong));
+        }
     });
     ui.add_space(20.0);
     // New: a solid blue button
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
     ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() { t.accent } else { t.accent_strong });
-    crate::icons::paint(ui, "plus", Rect::from_min_size(r.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), Color32::WHITE);
-    ui.painter().text(pos2(r.left() + 40.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("New"), theme::semibold(14.0), Color32::WHITE);
-    if resp.clicked() {
+    if compact {
+        crate::icons::paint(ui, "plus", Rect::from_center_size(r.center(), vec2(18.0, 18.0)), Color32::WHITE);
+    } else {
+        crate::icons::paint(ui, "plus", Rect::from_min_size(r.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), Color32::WHITE);
+        ui.painter().text(pos2(r.left() + 40.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("New"), theme::semibold(14.0), Color32::WHITE);
+    }
+    if resp.on_hover_text(tl!("New")).clicked() {
         app.run("file.newDialog", json!({})).ok();
     }
     ui.add_space(8.0);
-    if nav_item(ui, t, "folder-open", tl!("Open…"), false).clicked() {
+    if nav_item(ui, t, "folder-open", tl!("Open…"), false, compact).clicked() {
         app.run("file.open", json!({})).ok();
     }
     ui.add_space(14.0);
-    if nav_item(ui, t, "dt-select", tl!("Home"), !gallery).clicked() {
+    if nav_item(ui, t, "dt-select", tl!("Home"), !gallery, compact).clicked() {
         *scroll_to = Some("top");
     }
-    if nav_item(ui, t, "sx-graphic-styles", tl!("Templates"), gallery).clicked() {
+    if nav_item(ui, t, "sx-graphic-styles", tl!("Templates"), gallery, compact).clicked() {
         *scroll_to = Some("templates");
     }
-    if nav_item(ui, t, "history", tl!("Recent"), false).clicked() {
+    if nav_item(ui, t, "history", tl!("Recent"), false, compact).clicked() {
         *scroll_to = Some("recent");
     }
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
         ui.add_space(14.0);
-        if nav_item(ui, t, "settings", tl!("Settings"), false).clicked() {
+        if nav_item(ui, t, "settings", tl!("Settings"), false, compact).clicked() {
             app.run("edit.preferences", json!({})).ok();
         }
     });
@@ -584,7 +617,8 @@ fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut Sta
     for (i, (name, _, _)) in CHIPS.iter().enumerate() {
         let w = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(12.5), t.text).size().x + 32.0;
         let r = Rect::from_min_size(pos2(x, row_y - 13.0), vec2(w, 26.0));
-        if r.right() > send.left() - 80.0 {
+        // the shortcuts that fit before the drawing (and dictation and send)
+        if r.right() > stage.left().min(send.left() - 80.0) - 8.0 {
             break;
         }
         let resp = ui.interact(r, ui.id().with(("home-chip", i)), Sense::click());
@@ -662,10 +696,15 @@ fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut Sta
     paint_line(ui, stage, &pts, now, resting);
 }
 
-/// One of your saved templates as a card like the built-in ones: its first artboard, its name, "Yours".
-fn mine_card(ui: &mut Ui, t: &Tokens, r: Rect, name: &str, path: &str) -> egui::Response {
+/// One of your saved templates as a card like the built-in ones: its first artboard, its name, "Yours". Hovered, a
+/// delete button shows in its corner; its context menu has Delete Template… too.
+fn mine_card(ui: &mut Ui, t: &Tokens, r: Rect, name: &str, path: &str) -> Option<MineAction> {
     let resp = ui.interact(r, ui.id().with(("mine", path)), Sense::click());
-    let hov = resp.hovered();
+    let thumb_r = Rect::from_min_size(r.min, vec2(r.width(), r.height() - META));
+    let bin = Rect::from_min_size(pos2(thumb_r.right() - 30.0, thumb_r.top() + 6.0), vec2(24.0, 24.0));
+    let pointer_on = ui.rect_contains_pointer(r);
+    let bin_resp = pointer_on.then(|| ui.interact(bin, ui.id().with(("mine-delete", path)), Sense::click()));
+    let hov = resp.hovered() || bin_resp.as_ref().is_some_and(|b| b.hovered());
     let lift = ui.ctx().animate_bool_with_time(resp.id, hov, 0.16);
     let thumb = Rect::from_min_size(r.min - vec2(0.0, 2.0 * lift), vec2(r.width(), r.height() - META));
     ui.painter().add(
@@ -696,7 +735,87 @@ fn mine_card(ui: &mut Ui, t: &Tokens, r: Rect, name: &str, path: &str) -> egui::
         StrokeKind::Inside,
     );
     meta(ui, t, r, name, tl!("Yours"));
-    resp
+    let mut action = None;
+    if let Some(b) = bin_resp {
+        let on = b.hovered();
+        ui.painter().rect_filled(bin.translate(vec2(0.0, -2.0 * lift)), CornerRadius::same(6), if on { t.error } else { t.panel });
+        ui.painter().rect_stroke(bin.translate(vec2(0.0, -2.0 * lift)), CornerRadius::same(6), Stroke::new(1.0, t.border), StrokeKind::Inside);
+        crate::icons::paint(ui, "trash-2", bin.translate(vec2(0.0, -2.0 * lift)).shrink(5.0), if on { Color32::WHITE } else { t.icon });
+        if b.on_hover_text(tl!("Delete Template…")).clicked() {
+            action = Some(MineAction::Delete);
+        }
+    }
+    resp.context_menu(|ui| {
+        if ui.button(tl!("Open as a New Document")).clicked() {
+            action = Some(MineAction::Open);
+        }
+        if ui.button(tl!("Delete Template…")).clicked() {
+            action = Some(MineAction::Delete);
+        }
+    });
+    if action.is_none() && resp.clicked() {
+        action = Some(MineAction::Open);
+    }
+    action
+}
+
+/// The confirmation before one of yours is deleted (Undo can still bring it back afterwards).
+fn confirm_delete(app: &mut SplinxApp, ui: &Ui, t: &Tokens, st: &mut State, now: f64) {
+    let Some((name, path)) = st.confirm_delete.clone() else { return };
+    let mut close = false;
+    let modal = egui::Modal::new(egui::Id::new("home-delete-template")).show(ui.ctx(), |ui| {
+        ui.set_width(340.0);
+        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Delete the template “{name}”?"), &[("name", &name)])).font(theme::semibold(14.0)).color(t.text_strong));
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(tl!("It leaves Home and your templates. You can undo this for a few seconds afterwards.")).size(12.5).color(t.text_dim));
+        ui.add_space(14.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if crate::widgets::primary_button(ui, tl!("Delete")).clicked() {
+                match app.run("template.delete", json!({ "path": path })) {
+                    Ok(r) => {
+                        let gone = r["deleted"].as_str().unwrap_or_default().to_string();
+                        st.deleted = Some((name.clone(), gone, now));
+                    }
+                    Err(e) => app.status(e),
+                }
+                st.mine_read = None;
+                close = true;
+            }
+            ui.add_space(8.0);
+            if crate::widgets::secondary_button(ui, tl!("Cancel")).clicked() {
+                close = true;
+            }
+        });
+    });
+    if close || modal.should_close() {
+        st.confirm_delete = None;
+    }
+}
+
+/// After a template of yours was deleted: a note at the foot of Home with Undo, for [`UNDO_FOR`] seconds.
+fn undo_note(app: &mut SplinxApp, ui: &mut Ui, main: Rect, st: &mut State, now: f64) {
+    let Some((name, gone, at)) = st.deleted.clone() else { return };
+    if now - at > UNDO_FOR {
+        st.deleted = None;
+        return;
+    }
+    let text = ui.painter().layout_no_wrap(crate::i18n::fmt(tl!("Deleted “{name}”."), &[("name", &name)]), egui::FontId::proportional(13.0), Color32::WHITE);
+    let undo = ui.painter().layout_no_wrap(tl!("Undo").to_string(), theme::semibold(13.0), Color32::WHITE);
+    let w = (text.size().x + undo.size().x + 52.0).min(main.width() - 24.0);
+    let note = Rect::from_center_size(pos2(main.center().x, main.bottom() - 34.0), vec2(w, 36.0));
+    ui.painter().rect_filled(note, CornerRadius::same(10), Color32::from_rgba_unmultiplied(19, 17, 58, 235));
+    let undo_r = Rect::from_min_size(pos2(note.right() - undo.size().x - 18.0, note.top()), vec2(undo.size().x + 12.0, note.height()));
+    let resp = ui.interact(undo_r, ui.id().with("home-undo-delete"), Sense::click());
+    ui.painter().with_clip_rect(note.shrink(2.0)).galley(pos2(note.left() + 16.0, note.center().y - text.size().y / 2.0), text, Color32::WHITE);
+    let uy = note.center().y - undo.size().y / 2.0;
+    ui.painter().galley(pos2(undo_r.left() + 6.0, uy), undo, if resp.hovered() { Color32::from_rgb(0xC9, 0xD3, 0xFA) } else { Color32::WHITE });
+    if resp.clicked() {
+        if let Err(e) = app.run("template.restore", json!({ "deleted": gone })) {
+            app.status(e);
+        }
+        st.deleted = None;
+        st.mine_read = None;
+    }
 }
 
 /// A template's thumbnail fitted into `r` (a dark page fills it; a light figure sits inside with a margin).
@@ -735,16 +854,27 @@ fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64
     }
 }
 
-/// The Look chips, right-aligned so they end at `right`; returns the look picked.
-fn looks(ui: &mut Ui, t: &Tokens, right: Pos2, look: usize, bg: Color32) -> usize {
+/// A Look chip's width: its swatches and name, or (`compact`) its swatches alone.
+fn look_chip_width(ui: &Ui, name: &str, compact: bool) -> f32 {
+    if compact { 34.0 } else { ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(12.0), Color32::PLACEHOLDER).size().x + 40.0 }
+}
+
+/// How wide the row of Look chips is.
+fn looks_width(ui: &Ui, compact: bool) -> f32 {
+    LOOKS.iter().map(|l| look_chip_width(ui, l.name, compact) + 2.0).sum::<f32>() - 2.0
+}
+
+/// The Look chips, right-aligned so they end at `right`; returns the look picked. `compact`: the
+/// swatches alone, the name as the tooltip.
+fn looks(ui: &mut Ui, t: &Tokens, right: Pos2, look: usize, bg: Color32, compact: bool) -> usize {
     let mut picked = look;
     let mut x = right.x;
     for (i, l) in LOOKS.iter().enumerate().rev() {
-        let galley = ui.painter().layout_no_wrap(l.name.to_string(), egui::FontId::proportional(12.0), t.text);
-        let w = galley.size().x + 40.0;
+        let w = look_chip_width(ui, l.name, compact);
         let r = Rect::from_min_size(pos2(x - w, right.y - 13.0), vec2(w, 26.0));
         x -= w + 2.0;
         let resp = ui.interact(r, ui.id().with(("look", i)), Sense::click());
+        let resp = if compact { resp.on_hover_text(l.name) } else { resp };
         if i == look {
             ui.painter().rect_filled(r, CornerRadius::same(13), if t.dark { t.input } else { Color32::WHITE });
             ui.painter().rect_stroke(r, CornerRadius::same(13), Stroke::new(1.0, Color32::from_rgb(0xD9, 0xDF, 0xFB)), StrokeKind::Inside);
@@ -757,12 +887,48 @@ fn looks(ui: &mut Ui, t: &Tokens, right: Pos2, look: usize, bg: Color32) -> usiz
             // a ring that shows each swatch on either theme (a black ink on a dark page)
             ui.painter().circle_stroke(cc, 4.5, Stroke::new(1.1, if t.dark { t.text_dim } else { bg }));
         }
-        ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if i == look { t.accent_strong } else { t.text });
+        if !compact {
+            let color = if i == look { t.accent_strong } else { t.text };
+            let galley = ui.painter().layout_no_wrap(l.name.to_string(), egui::FontId::proportional(12.0), color);
+            ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, color);
+        }
         if resp.clicked() {
             picked = i;
         }
     }
     picked
+}
+
+/// What the empty Recent shows in `inner`: an icon, "Drop a file here, or open one" and the formats,
+/// each line wrapped to the width; what doesn't fit the height goes, the formats first, then the icon.
+fn drop_zone_text(ui: &Ui, t: &Tokens, inner: Rect, lit: bool) {
+    let wrap = |s: &str, size: f32, color: Color32| {
+        let mut job = egui::text::LayoutJob::simple(s.to_string(), egui::FontId::proportional(size), color, inner.width().max(10.0));
+        job.halign = egui::Align::Center;
+        ui.painter().layout_job(job)
+    };
+    let title = wrap(tl!("Drop a file here, or open one"), 13.5, t.text_strong);
+    let formats = wrap(tl!("SVG, PDF, AI, EPS, PNG and Splinx files"), 11.5, t.text_dim);
+    let (icon, gap) = (26.0, 8.0);
+    let full = icon + gap + title.size().y + 4.0 + formats.size().y;
+    let (show_icon, show_formats) = if full <= inner.height() {
+        (true, true)
+    } else if icon + gap + title.size().y <= inner.height() {
+        (true, false)
+    } else {
+        (false, title.size().y + 4.0 + formats.size().y <= inner.height())
+    };
+    let h = if show_icon { icon + gap } else { 0.0 } + title.size().y + if show_formats { 4.0 + formats.size().y } else { 0.0 };
+    let mut y = inner.center().y - h / 2.0;
+    if show_icon {
+        crate::icons::paint(ui, "file-plus", Rect::from_center_size(pos2(inner.center().x, y + icon / 2.0), vec2(icon, icon)), if lit { t.accent_strong } else { t.icon });
+        y += icon + gap;
+    }
+    let th = title.size().y;
+    ui.painter().galley(pos2(inner.center().x, y), title, t.text_strong);
+    if show_formats {
+        ui.painter().galley(pos2(inner.center().x, y + th + 4.0), formats, t.text_dim);
+    }
 }
 
 pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
@@ -775,13 +941,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         st.to = resample(&shape(None));
         st.from = st.to.clone();
     }
-    // the side panel
-    let side = Rect::from_min_size(rect.min, vec2(208.0, rect.height()));
+    // the side panel, icons alone in a narrow window (Home over a document with the dock open)
+    let compact_side = rect.width() < COMPACT_BELOW;
+    let side = Rect::from_min_size(rect.min, vec2(if compact_side { 60.0 } else { 208.0 }, rect.height()));
     ui.painter().rect_filled(side, 0.0, t.panel);
     ui.painter().line_segment([side.right_top(), side.right_bottom()], Stroke::new(1.0, t.divider));
     let mut nav: Option<&'static str> = None;
-    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(side.shrink2(vec2(12.0, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
-    sidebar(app, &mut sui, &t, st.gallery, &mut nav);
+    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(side.shrink2(vec2(if compact_side { 8.0 } else { 12.0 }, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+    sidebar(app, &mut sui, &t, st.gallery, compact_side, &mut nav);
     if nav == Some("templates") {
         st.gallery = true;
     } else if nav.is_some() {
@@ -789,19 +956,34 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     }
     // one page, laid out to the window: composer, featured templates, recent and blank
     let main = rect.with_min_x(side.right());
-    let w = (main.width() - 72.0).min(1240.0);
+    let w = (main.width() - if compact_side { 40.0 } else { 72.0 }).min(1240.0);
     let x0 = main.center().x - w / 2.0;
     let top = main.top() + 28.0;
     let avail = main.height() - 56.0;
     let comp_h = 104.0;
     let gap = 18.0;
     let head = 34.0;
-    let cols = 6.0;
+    // as many columns as fit cards at least MIN_CARD wide, at most six
+    let ncols = (((w + gap) / (MIN_CARD + gap)).floor() as usize).clamp(2, 6);
+    let cols = ncols as f32;
     let cw = (w - gap * (cols - 1.0)) / cols;
     // thumbnails as large as the height allows (two rows of cards and the lists under them)
     // as many rows of templates as fit over the recent files and blank sizes (one or two), each card as large as
     // its share of the height and its width allow
-    let for_rows = avail - comp_h - 30.0 - head - 30.0 - head - BLANK.len() as f32 * 30.0;
+    // the Look chips between the Templates title and All templates: with their names, else their swatches alone,
+    // else on a row of their own under the title
+    let title = if st.gallery { tl!("All templates") } else { tl!("Templates") };
+    let title_w = ui.painter().layout_no_wrap(title.to_string(), theme::serif(19.0), t.text_strong).size().x;
+    let all_w = ui.painter().layout_no_wrap(tl!("All templates").to_string(), egui::FontId::proportional(12.5), t.text).size().x + 4.0;
+    let room = w - all_w - 18.0 - (title_w + 20.0);
+    let (compact_looks, looks_row) = if looks_width(ui, false) <= room {
+        (false, false)
+    } else if looks_width(ui, true) <= room {
+        (true, false)
+    } else {
+        (looks_width(ui, false) > w, true)
+    };
+    let for_rows = avail - comp_h - 30.0 - head - 30.0 - head - BLANK.len() as f32 * 30.0 - if looks_row { LOOKS_ROW } else { 0.0 };
     let rows = if (for_rows - gap) / 2.0 - META >= 96.0 { 2 } else { 1 };
     let th = ((for_rows - gap * (rows as f32 - 1.0)) / rows as f32 - META).min(cw * 0.72).max(40.0);
     let mut clicked: Option<&'static str> = None;
@@ -816,8 +998,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     banner(app, ui, comp, &t, &mut st, now);
     // templates
     let ty = comp.bottom() + 30.0;
-    heading(ui, &t, pos2(x0, ty + 22.0), if st.gallery { tl!("All templates") } else { tl!("Templates") });
-    let all = Rect::from_min_size(pos2(x0 + w - 108.0, ty + 4.0), vec2(108.0, 24.0));
+    heading(ui, &t, pos2(x0, ty + 22.0), title);
+    let all = Rect::from_min_size(pos2(x0 + w - all_w, ty + 4.0), vec2(all_w, 24.0));
     let all_resp = ui.interact(all, ui.id().with("all-templates"), Sense::click());
     ui.painter().text(
         all.right_center(),
@@ -829,7 +1011,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     if all_resp.clicked() {
         st.gallery = !st.gallery;
     }
-    st.look = looks(ui, &t, pos2(all.left() - 18.0, all.center().y), st.look, bg);
+    let looks_at = if looks_row { pos2(x0 + w, ty + head + 14.0) } else { pos2(all.left() - 18.0, all.center().y) };
+    st.look = looks(ui, &t, looks_at, st.look, bg, compact_looks);
     let look = st.look;
     let mut hover_now = None;
     let card_at = |ui: &mut Ui, r: Rect, tp: &'static Template, st: &State| {
@@ -859,10 +1042,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         meta(ui, &t, r, tp.name, tp.size);
         (resp, hov)
     };
-    let grid_top = ty + head;
+    let grid_top = ty + head + if looks_row { LOOKS_ROW } else { 0.0 };
     if st.gallery {
         // every template, as many rows as it takes, smaller
-        let gc = 6usize;
+        let gc = ncols;
         let gw = (w - gap * (gc as f32 - 1.0)) / gc as f32;
         let gh = ((main.bottom() - 28.0 - grid_top - gap * 2.0) / 3.0).min(gw * 0.72 + META);
         let at = |i: usize| {
@@ -870,8 +1053,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             Rect::from_min_size(pos2(x0 + col as f32 * (gw + gap), grid_top + row as f32 * (gh + gap)), vec2(gw, gh))
         };
         for (i, (name, path)) in mine.iter().enumerate() {
-            if mine_card(ui, &t, at(i), name, path).clicked() {
-                open_mine = Some(path.clone());
+            match mine_card(ui, &t, at(i), name, path) {
+                Some(MineAction::Open) => open_mine = Some(path.clone()),
+                Some(MineAction::Delete) => st.confirm_delete = Some((name.clone(), path.clone())),
+                None => {}
             }
         }
         for (i, tp) in TEMPLATES.iter().enumerate() {
@@ -890,21 +1075,21 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             .iter()
             .filter_map(|id| TEMPLATES.iter().find(|tp| tp.id == *id))
             .chain(TEMPLATES.iter().filter(|tp| !FEATURED.contains(&tp.id)))
-            .take((6usize * rows as usize).saturating_sub(mine.len().min(6)))
+            .take((ncols * rows as usize).saturating_sub(mine.len().min(ncols)))
             .collect();
         let slot = |i: usize| {
-            let (row, col) = (i / 6, i % 6);
+            let (row, col) = (i / ncols, i % ncols);
             Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + META + gap)), vec2(cw, th + META))
         };
-        for (i, (name, path)) in mine.iter().take(6).enumerate() {
-            if mine_card(ui, &t, slot(i), name, path).clicked() {
-                open_mine = Some(path.clone());
+        for (i, (name, path)) in mine.iter().take(ncols).enumerate() {
+            match mine_card(ui, &t, slot(i), name, path) {
+                Some(MineAction::Open) => open_mine = Some(path.clone()),
+                Some(MineAction::Delete) => st.confirm_delete = Some((name.clone(), path.clone())),
+                None => {}
             }
         }
         for (i, tp) in order.into_iter().enumerate() {
-            let i = i + mine.len().min(6);
-            let (row, col) = (i / 6, i % 6);
-            let r = Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + META + gap)), vec2(cw, th + META));
+            let r = slot(i + mine.len().min(ncols));
             let (resp, hov) = card_at(ui, r, tp, &st);
             if hov {
                 hover_now = Some(tp.id);
@@ -915,43 +1100,28 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         }
         // recent files and blank sizes, side by side
         let by = grid_top + rows as f32 * (th + META) + (rows as f32 - 1.0) * gap + 30.0;
-        let right_w = 300.0;
-        let left_w = w - right_w - 40.0;
+        let right_w = (w * 0.42).clamp(150.0, 300.0);
+        let between = if w < 640.0 { 24.0 } else { 40.0 };
+        let left_w = w - right_w - between;
         heading(ui, &t, pos2(x0, by + 22.0), tl!("Recent"));
-        heading(ui, &t, pos2(x0 + left_w + 40.0, by + 22.0), tl!("Blank"));
+        heading(ui, &t, pos2(x0 + left_w + between, by + 22.0), tl!("Blank"));
         let ly = by + head;
-        let recent: Vec<String> = crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(4).cloned().collect();
-        let rw = (left_w - gap * 3.0) / 4.0;
+        // up to four recent files, each at least 110 points wide
+        let nrecent = (((left_w + gap) / (110.0 + gap)).floor() as usize).clamp(1, 4);
+        let recent: Vec<String> =
+            crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(nrecent).cloned().collect();
+        let rw = (left_w - gap * (nrecent as f32 - 1.0)) / nrecent as f32;
         let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + META).max(60.0);
         if recent.is_empty() {
             // nothing yet: a quiet place to drop a file (or click to open one), lit while files are dragged in
-            let zone = Rect::from_min_size(pos2(x0, ly), vec2(left_w, (rh - 6.0).min(BLANK.len() as f32 * 30.0)));
+            let zone_h = (main.bottom() - 28.0 - ly).min(BLANK.len() as f32 * 30.0).max(48.0);
+            let zone = Rect::from_min_size(pos2(x0, ly), vec2(left_w, zone_h));
             let resp = ui.interact(zone, ui.id().with("recent-drop"), Sense::click());
             let dragging = ui.input(|i| !i.raw.hovered_files.is_empty());
             let lit = dragging || resp.hovered();
             ui.painter().rect_filled(zone, CornerRadius::same(12), if lit { t.hover } else { t.panel });
             ui.painter().rect_stroke(zone, CornerRadius::same(12), Stroke::new(1.0, if dragging { t.accent } else { t.border }), StrokeKind::Inside);
-            let c = zone.center();
-            crate::icons::paint(
-                ui,
-                "file-plus",
-                Rect::from_center_size(c - vec2(0.0, 22.0), vec2(26.0, 26.0)),
-                if lit { t.accent_strong } else { t.icon },
-            );
-            ui.painter().text(
-                c + vec2(0.0, 10.0),
-                egui::Align2::CENTER_CENTER,
-                tl!("Drop a file here, or open one"),
-                egui::FontId::proportional(13.5),
-                t.text_strong,
-            );
-            ui.painter().text(
-                c + vec2(0.0, 30.0),
-                egui::Align2::CENTER_CENTER,
-                tl!("SVG, PDF, AI, EPS, PNG and Splinx files"),
-                egui::FontId::proportional(11.5),
-                t.text_dim,
-            );
+            drop_zone_text(ui, &t, zone.shrink2(vec2(12.0, 8.0)), lit);
             if resp.clicked() {
                 app.run("file.open", json!({})).ok();
             }
@@ -984,7 +1154,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
                 app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
             }
         }
-        let bx = x0 + left_w + 40.0;
+        let bx = x0 + left_w + between;
         let row_h = ((main.bottom() - 28.0 - ly) / BLANK.len() as f32).clamp(24.0, 34.0);
         for (k, (preset, label, size)) in BLANK.iter().enumerate() {
             let Some(s) = splinx_engine::cmd::newdoc::find(&app.session, preset) else { continue };
@@ -999,19 +1169,23 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             let g = 15.0 / s.width.max(s.height) as f32;
             let glyph = Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(s.width as f32 * g, s.height as f32 * g));
             ui.painter().rect_stroke(glyph, CornerRadius::same(1), Stroke::new(1.2, t.text), StrokeKind::Inside);
-            ui.painter().text(
-                pos2(r.left() + 32.0, r.center().y),
-                egui::Align2::LEFT_CENTER,
-                *label,
-                egui::FontId::proportional(13.0),
-                t.text_strong,
-            );
-            ui.painter().text(pos2(r.right() - 6.0, r.center().y), egui::Align2::RIGHT_CENTER, *size, egui::FontId::proportional(11.5), t.text_dim);
+            let name = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(13.0), t.text_strong);
+            let dims = ui.painter().layout_no_wrap(size.to_string(), egui::FontId::proportional(11.5), t.text_dim);
+            // a narrow list keeps the names and shows the sizes as tooltips
+            let both = 32.0 + name.size().x + 12.0 + dims.size().x + 6.0 <= r.width();
+            let dims_w = dims.size().x;
+            if both {
+                ui.painter().galley(pos2(r.right() - 6.0 - dims_w, r.center().y - dims.size().y / 2.0), dims, t.text_dim);
+            }
+            ui.painter().galley(pos2(r.left() + 32.0, r.center().y - name.size().y / 2.0), name, t.text_strong);
+            let resp = if both { resp } else { resp.on_hover_text(*size) };
             if resp.clicked() {
                 app.run("file.new", json!({ "preset": s.name })).ok();
             }
         }
     }
+    confirm_delete(app, ui, &t, &mut st, now);
+    undo_note(app, ui, main, &mut st, now);
     match (hover_now, st.hovered) {
         (Some(id), Some((cur, _))) if id == cur => {}
         (Some(id), _) => st.hovered = Some((id, now)),
@@ -1043,6 +1217,48 @@ mod tests {
             // the logo at rest may stand twice the box's height
             let ys = if which.is_none() { -95.0..=285.0 } else { -10.0..=200.0 };
             assert!(r.iter().all(|p| p[0].is_finite() && p[1].is_finite() && (0.0..=560.0).contains(&p[0]) && ys.contains(&p[1])), "{which:?}");
+        }
+    }
+
+    /// Home's texts at `width` × 720 (over a document with the dock open it gets the canvas's room): (text, rect).
+    fn home_texts(width: f32) -> (Rect, Vec<(String, Rect)>) {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(width, 720.0));
+        let mut texts = vec![];
+        for _ in 0..3 {
+            let raw = egui::RawInput { screen_rect: Some(rect), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(&mut app, ui, rect));
+            out.textures_delta.clear();
+            texts.clear();
+            fn walk(s: &egui::Shape, v: &mut Vec<(String, Rect)>) {
+                match s {
+                    egui::Shape::Text(t) => v.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))),
+                    egui::Shape::Vec(x) => x.iter().for_each(|s| walk(s, v)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+        }
+        // the mark's picture shows a placeholder headless (no image loaders)
+        texts.retain(|(s, r)| !s.trim().is_empty() && s != "⚠" && r.width() > 0.5);
+        (rect, texts)
+    }
+
+    /// At every width, from Home over a document in a 1000-point window up to a wide screen, no text runs into
+    /// another (the Look chips never sit on "Templates", the drop note stays in its box) or out of the window.
+    #[test]
+    fn home_lays_out_without_overlaps_at_any_width() {
+        for width in [560.0, 700.0, 860.0, 1000.0, 1440.0] {
+            let (rect, texts) = home_texts(width);
+            assert!(texts.iter().any(|(s, _)| s == "Templates"), "{width}: {texts:?}");
+            for (i, (a, ra)) in texts.iter().enumerate() {
+                assert!(rect.expand(0.5).contains_rect(*ra), "{width}: {a:?} at {ra:?} leaves Home");
+                for (b, rb) in &texts[i + 1..] {
+                    assert!(!ra.shrink(1.0).intersects(rb.shrink(1.0)), "{width}: {a:?} {ra:?} overlaps {b:?} {rb:?}");
+                }
+            }
         }
     }
 

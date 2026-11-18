@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
 use splinx_doc::appearance::{AppearanceItem, FillLayer, StrokeLayer};
 use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
-use splinx_geom::{FillRule, Point, Rect, Shape as _};
+use splinx_geom::{FillRule, PathData, Point, Rect, Shape as _};
 use splinx_pathops as po;
 use splinx_tools::builder::{
     self as b, EDGE_NAME, FACE_NAME, LIVE_PAINT_NAME, SOURCES_NAME, edge_near, face_at, is_live_paint, sample_polyline, shapes_for, sorted_roots,
@@ -56,7 +56,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Make",
             ["Object", "Live Paint"],
             Some("Cmd+Alt+X"),
-            "{ids?} build a Live Paint group from the selected paths → {id, faces, edges}",
+            "{ids?, gapDetection?: false | small | medium | large | pt (as livePaint.gapOptions; default off)} build a Live Paint group from the selected paths → {id, faces, edges}",
             has_selection_or_ids,
             lp_make
         ),
@@ -86,6 +86,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{id?} turn Live Paint groups into plain groups of their painted faces and edges → {ids}",
             has_selection_or_ids,
             lp_expand
+        ),
+        cmd!(
+            "livePaint.gapOptions",
+            "Gap Options…",
+            ["Object", "Live Paint"],
+            None,
+            "{id?|ids? (default: the selected Live Paint groups), gapDetection?: false | true | \"small\" (3 pt) | \"medium\" (6 pt) | \"large\" (12 pt) | size in pt, closeGaps?: bool (turn the gaps found into real paths)} where Live Paint stops: with gap detection, an open path's end within that distance of another path closes the area, so it fills as one face. The group is built again, keeping its paint. No options → {group, gapDetection, size, gaps: [[x0,y0,x1,y1]]}; else → {groups: [{group, faces, edges, gaps, closed, size}]}",
+            has_selection_or_ids,
+            lp_gap_options
         ),
         cmd!(
             "livePaint.fill",
@@ -323,8 +332,14 @@ fn source_nodes(n: &Node) -> Vec<Arc<Node>> {
     if is_live_paint(n) { b::sources(n).and_then(|g| g.children().cloned()).unwrap_or_default() } else { vec![Arc::new(n.clone())] }
 }
 
-/// Planar map children (sources group, faces, edges) for `sources`.
-fn build_children(d: &mut Document, sources: Vec<Arc<Node>>) -> Result<(Vec<Arc<Node>>, usize, usize)> {
+/// The hidden child of a Live Paint group holding the segments that close its gaps (Gap Options).
+pub const GAPS_NAME: &str = "Live Paint Gaps";
+
+/// Gap Options' sizes (points): Small, Medium and Large Gaps.
+pub const GAP_SIZES: [(&str, f64); 3] = [("small", 3.0), ("medium", 6.0), ("large", 12.0)];
+
+/// Planar map children (sources group, faces, edges, and the gap closers with `gap`) for `sources`.
+fn build_children(d: &mut Document, sources: Vec<Arc<Node>>, gap: Option<f64>) -> Result<(Vec<Arc<Node>>, usize, usize)> {
     let mut lv = vec![];
     for n in &sources {
         b::leaf_shapes(n, &mut lv);
@@ -349,6 +364,13 @@ fn build_children(d: &mut Document, sources: Vec<Arc<Node>>) -> Result<(Vec<Arc<
     src_group.name = Some(SOURCES_NAME.into());
     src_group.visible = false;
     children.push(Arc::new(src_group));
+    // Gap Options: invisible segments close the gaps up to `gap`; they bound faces but are no edges
+    // (their keys have no style).
+    let closers = gap.map(|g| po::gap_closers(&shapes.iter().map(|s| s.path.clone()).collect::<Vec<_>>(), g)).unwrap_or_default();
+    for (k, c) in closers.iter().enumerate() {
+        let line = PathData::single(splinx_geom::SubPath::polyline(&[c.from, c.to], false));
+        shapes.push(po::Shape::new(line, FillRule::NonZero, (styles.len() + k) as u64));
+    }
     // Every path is an edge, open ones included; faces are the areas they enclose.
     let (regs, edges) = po::live_paint(&shapes);
     if regs.is_empty() && edges.is_empty() {
@@ -362,28 +384,55 @@ fn build_children(d: &mut Document, sources: Vec<Arc<Node>>) -> Result<(Vec<Arc<
         n.name = Some(FACE_NAME.into());
         children.push(Arc::new(n));
     }
-    let nedges = edges.len();
+    let mut nedges = 0;
     for e in edges {
         let Some((_, stroke, w)) = styles.get(e.key as usize) else { continue };
+        nedges += 1;
         let id = d.alloc_id();
         let mut n = Node::path(id, e.path, stroke_only(stroke.clone(), *w));
         n.name = Some(EDGE_NAME.into());
         children.push(Arc::new(n));
     }
+    if !closers.is_empty() {
+        let lines: Vec<Arc<Node>> = closers
+            .iter()
+            .map(|c| Arc::new(Node::path(d.alloc_id(), PathData::single(splinx_geom::SubPath::polyline(&[c.from, c.to], false)), Appearance::default())))
+            .collect();
+        let mut g = Node::group(d.alloc_id(), lines);
+        g.name = Some(GAPS_NAME.into());
+        g.visible = false;
+        children.push(Arc::new(g));
+    }
     Ok((children, nfaces, nedges))
 }
 
+/// The gap closers of a Live Paint group, as (from, to).
+pub fn gap_lines(group: &Node) -> Vec<(Point, Point)> {
+    let Some(g) = group.children().and_then(|c| c.iter().find(|n| n.name.as_deref() == Some(GAPS_NAME))) else { return vec![] };
+    g.children()
+        .map(|c| {
+            c.iter()
+                .filter_map(|l| {
+                    let sp = l.path_data()?.subpaths.first()?;
+                    Some((sp.anchors.first()?.p, sp.anchors.last()?.p))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Make a Live Paint group from `roots`; returns (group, faces, edges).
-fn make_live(d: &mut Document, sel: &mut Selection, roots: &[NodeId]) -> Result<(NodeId, usize, usize)> {
+fn make_live(d: &mut Document, sel: &mut Selection, roots: &[NodeId], gap: Option<f64>) -> Result<(NodeId, usize, usize)> {
     let mut sources = vec![];
     for r in roots {
         let n = d.node(*r).ok_or(EngineError::NoNode(*r))?;
         sources.extend(source_nodes(n));
     }
-    let (children, nf, ne) = build_children(d, sources)?;
+    let (children, nf, ne) = build_children(d, sources, gap)?;
     let gid = d.alloc_id();
     let mut g = Node::group(gid, children);
     g.name = Some(LIVE_PAINT_NAME.into());
+    g.gap_detection = gap;
     replace_roots(d, roots, vec![g])?;
     sel.set([gid]);
     Ok((gid, nf, ne))
@@ -391,7 +440,8 @@ fn make_live(d: &mut Document, sel: &mut Selection, roots: &[NodeId]) -> Result<
 
 fn lp_make(s: &mut Session, p: &Value) -> Result<Value> {
     let roots = root_ids(s, p)?;
-    let (id, faces, edges) = s.edit("Make Live Paint", |d, sel| make_live(d, sel, &roots))?;
+    let gap = gap_param(p, "livePaint.make")?.flatten();
+    let (id, faces, edges) = s.edit("Make Live Paint", |d, sel| make_live(d, sel, &roots, gap))?;
     Ok(json!({ "id": id.0, "faces": faces, "edges": edges }))
 }
 
@@ -403,46 +453,10 @@ fn lp_merge(s: &mut Session, p: &Value) -> Result<Value> {
             .copied()
             .find(|r| d.node(*r).is_some_and(is_live_paint))
             .ok_or_else(|| EngineError::Other("Live Paint Merge: select a Live Paint group and the paths to add".into()))?;
-        let old = d.node(target).cloned().ok_or(EngineError::NoNode(target))?;
-        // Paint to carry over: (point inside face, fill) and (point on edge, stroke).
-        let keep_faces: Vec<(Point, Paint)> = b::faces(&old)
-            .iter()
-            .filter(|f| !f.appearance.fill_paint().is_none())
-            .filter_map(|f| Some((po::interior_point(f.path_data()?)?, f.appearance.fill_paint())))
-            .collect();
-        let keep_edges: Vec<(Point, Appearance)> = b::edges(&old)
-            .iter()
-            .filter_map(|e| {
-                let pd = e.path_data()?;
-                let sp = pd.subpaths.first().filter(|sp| sp.segment_count() > 0)?;
-                Some((kurbo::ParamCurve::eval(&sp.segment(0), 0.5), e.appearance.clone()))
-            })
-            .collect();
-        let mut sources = source_nodes(&old);
+        let mut extra = vec![];
         for r in &roots {
             if *r != target {
-                sources.extend(source_nodes(d.node(*r).ok_or(EngineError::NoNode(*r))?));
-            }
-        }
-        let (children, nf, ne) = build_children(d, sources)?;
-        let mut g = Node::group(target, children);
-        g.name = old.name.clone();
-        g.opacity = old.opacity;
-        g.blend = old.blend;
-        for (pt, paint) in keep_faces {
-            if let Some(fid) = face_at(&g, pt).map(|f| f.id)
-                && let Some(ch) = g.children_mut()
-                && let Some(f) = ch.iter_mut().find(|c| c.id == fid)
-            {
-                Arc::make_mut(f).appearance.set_fill(paint);
-            }
-        }
-        for (pt, app) in keep_edges {
-            if let Some(eid) = edge_near(&g, pt, 0.5).map(|e| e.id)
-                && let Some(ch) = g.children_mut()
-                && let Some(e) = ch.iter_mut().find(|c| c.id == eid)
-            {
-                Arc::make_mut(e).appearance = app;
+                extra.extend(source_nodes(d.node(*r).ok_or(EngineError::NoNode(*r))?));
             }
         }
         for r in roots.iter().filter(|r| **r != target) {
@@ -450,13 +464,138 @@ fn lp_merge(s: &mut Session, p: &Value) -> Result<Value> {
                 d.remove(*r)?;
             }
         }
-        let (par, idx, _) = d.position(target).ok_or(EngineError::NoNode(target))?;
-        d.remove(target)?;
-        d.insert(par, idx, g)?;
+        let gap = d.node(target).and_then(|n| n.gap_detection);
+        let r = rebuild(d, target, extra, gap)?;
         sel.set([target]);
-        Ok((target, nf, ne))
+        Ok(r)
     })?;
     Ok(json!({ "id": id.0, "faces": faces, "edges": edges }))
+}
+
+/// Build Live Paint group `target` again from its sources plus `extra`, closing gaps up to `gap`,
+/// keeping the paint of its faces and edges (by a point inside each). Returns (id, faces, edges).
+fn rebuild(d: &mut Document, target: NodeId, extra: Vec<Arc<Node>>, gap: Option<f64>) -> Result<(NodeId, usize, usize)> {
+    let old = d.node(target).cloned().ok_or(EngineError::NoNode(target))?;
+    // Paint to carry over: (point inside face, fill) and (point on edge, stroke).
+    let keep_faces: Vec<(Point, Paint)> = b::faces(&old)
+        .iter()
+        .filter(|f| !f.appearance.fill_paint().is_none())
+        .filter_map(|f| Some((po::interior_point(f.path_data()?)?, f.appearance.fill_paint())))
+        .collect();
+    let keep_edges: Vec<(Point, Appearance)> = b::edges(&old)
+        .iter()
+        .filter_map(|e| {
+            let pd = e.path_data()?;
+            let sp = pd.subpaths.first().filter(|sp| sp.segment_count() > 0)?;
+            Some((kurbo::ParamCurve::eval(&sp.segment(0), 0.5), e.appearance.clone()))
+        })
+        .collect();
+    let mut sources = source_nodes(&old);
+    sources.extend(extra);
+    let (children, nf, ne) = build_children(d, sources, gap)?;
+    let mut g = Node::group(target, children);
+    g.name = old.name.clone();
+    g.opacity = old.opacity;
+    g.blend = old.blend;
+    g.gap_detection = gap;
+    for (pt, paint) in keep_faces {
+        if let Some(fid) = face_at(&g, pt).map(|f| f.id)
+            && let Some(ch) = g.children_mut()
+            && let Some(f) = ch.iter_mut().find(|c| c.id == fid)
+        {
+            Arc::make_mut(f).appearance.set_fill(paint);
+        }
+    }
+    for (pt, app) in keep_edges {
+        if let Some(eid) = edge_near(&g, pt, 0.5).map(|e| e.id)
+            && let Some(ch) = g.children_mut()
+            && let Some(e) = ch.iter_mut().find(|c| c.id == eid)
+        {
+            Arc::make_mut(e).appearance = app;
+        }
+    }
+    let (par, idx, _) = d.position(target).ok_or(EngineError::NoNode(target))?;
+    d.remove(target)?;
+    d.insert(par, idx, g)?;
+    Ok((target, nf, ne))
+}
+
+/// `gapDetection` (or `size`): `false` → Some(None) (off), a size in points or
+/// small|medium|large → Some(Some(size)); absent → None.
+fn gap_param(p: &Value, cmd: &str) -> Result<Option<Option<f64>>> {
+    let v = match p.get("gapDetection").or_else(|| p.get("size")) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(v) => v,
+    };
+    match v {
+        Value::Bool(false) => Ok(Some(None)),
+        Value::Bool(true) => Ok(Some(Some(GAP_SIZES[0].1))),
+        Value::String(n) => GAP_SIZES
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(n))
+            .map(|(_, v)| Some(Some(*v)))
+            .ok_or_else(|| bad(cmd, "gap size must be small, medium, large or a size in points")),
+        Value::Number(n) => match n.as_f64() {
+            Some(x) if x.is_finite() && (0.0..=72.0).contains(&x) => Ok(Some(if x > 0.0 { Some(x) } else { None })),
+            _ => Err(bad(cmd, "a gap size is 0–72 pt")),
+        },
+        _ => Err(bad(cmd, "gapDetection: false, true, small, medium, large or a size in points")),
+    }
+}
+
+fn lp_gap_options(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "livePaint.gapOptions";
+    let targets = live_targets(s, p)?;
+    let set = gap_param(p, C)?;
+    let close = bool_or(p, "closeGaps", false);
+    if set.is_none() && !close {
+        // A query: the first group's options and gaps.
+        let d = &s.doc()?.doc;
+        let n = d.node(targets[0]).ok_or(EngineError::NoNode(targets[0]))?;
+        let gaps: Vec<Value> = gap_lines(n).iter().map(|(a, b)| json!([a.x, a.y, b.x, b.y])).collect();
+        return Ok(json!({"group": targets[0].0, "gapDetection": n.gap_detection.is_some(), "size": n.gap_detection, "gaps": gaps}));
+    }
+    let label = if close { "Close Gaps with Paths" } else { "Live Paint Gap Options" };
+    let out = s.edit(label, |d, _| {
+        let mut out = vec![];
+        for g in &targets {
+            let n = d.node(*g).ok_or(EngineError::NoNode(*g))?;
+            let mut gap = match set {
+                Some(v) => v,
+                None => n.gap_detection,
+            };
+            let mut extra = vec![];
+            if close {
+                // The closers become real paths among the sources (stroked as the group's first
+                // edge is), and detection is no longer needed for them.
+                let look = b::edges(n).first().map(|e| e.appearance.clone()).unwrap_or_default();
+                let lines = gap_lines(n);
+                let found = if lines.is_empty() {
+                    let sizes = gap.unwrap_or(GAP_SIZES[0].1);
+                    let roots = source_nodes(n);
+                    let mut srcs = vec![];
+                    for c in &roots {
+                        b::leaf_shapes(c, &mut srcs);
+                    }
+                    let paths: Vec<PathData> = srcs.iter().filter_map(|l| b::node_outline(l).map(|o| o.0)).collect();
+                    po::gap_closers(&paths, sizes).into_iter().map(|c| (c.from, c.to)).collect()
+                } else {
+                    lines
+                };
+                for (a, b2) in found {
+                    let id = d.alloc_id();
+                    extra.push(Arc::new(Node::path(id, PathData::single(splinx_geom::SubPath::polyline(&[a, b2], false)), look.clone())));
+                }
+                gap = None;
+            }
+            let closed = extra.len();
+            let (id, faces, edges) = rebuild(d, *g, extra, gap)?;
+            let gaps = d.node(id).map(|n| gap_lines(n).len()).unwrap_or(0);
+            out.push(json!({"group": id.0, "faces": faces, "edges": edges, "gaps": gaps, "closed": closed, "size": gap}));
+        }
+        Ok(out)
+    })?;
+    Ok(json!({"groups": out}))
 }
 
 fn live_targets(s: &Session, p: &Value) -> Result<Vec<NodeId>> {
@@ -493,7 +632,7 @@ fn lp_expand(s: &mut Session, p: &Value) -> Result<Value> {
             n.trace = None;
             if let Some(ch) = n.children_mut() {
                 ch.retain(|c| match c.name.as_deref() {
-                    Some(SOURCES_NAME) => false,
+                    Some(SOURCES_NAME) | Some(GAPS_NAME) => false,
                     Some(FACE_NAME) => !c.appearance.fill_paint().is_none(),
                     Some(EDGE_NAME) => !c.appearance.stroke_paint().is_none() && c.appearance.stroke_width() > 0.0,
                     _ => true,
@@ -522,7 +661,7 @@ fn lp_fill(s: &mut Session, p: &Value) -> Result<Value> {
             }
             None => match roots.iter().copied().find(|r| d.node(*r).is_some_and(|n| is_live_paint(n) && face_at(n, pt).is_some())) {
                 Some(g) => g,
-                None => make_live(d, sel, &roots)?.0,
+                None => make_live(d, sel, &roots, None)?.0,
             },
         };
         let fid =

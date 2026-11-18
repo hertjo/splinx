@@ -260,6 +260,22 @@ fn the_desktop_apps_instructions_carry_the_guide() {
     assert!((300..=800).contains(&words), "{words} words");
 }
 
+/// docs/mcp.md names no tool count of its own that could go stale (it once said 25 with 31 listed): any "N tools"
+/// it states is the real number. The full list, with its count, is generated into the docs site.
+#[test]
+fn the_mcp_doc_states_no_stale_tool_count() {
+    let doc = include_str!("../../../docs/mcp.md");
+    let n = crate::tools::tool_definitions().len();
+    let words: Vec<&str> = doc.split_whitespace().collect();
+    for w in words.windows(2) {
+        if w[1].trim_end_matches(|c: char| !c.is_alphanumeric()) == "tools"
+            && let Ok(k) = w[0].parse::<usize>()
+        {
+            assert_eq!(k, n, "docs/mcp.md says {k} tools; tools/list has {n}");
+        }
+    }
+}
+
 /// The guide makes asking first a rule: a structured question tool, when to use it, how to
 /// shape the options, and asking when blocked instead of working around it.
 #[test]

@@ -41,6 +41,7 @@ splinx-voice = { path = "crates/voice" }
 splinx-audio = { path = "crates/audio" }
 splinx-agent = { path = "crates/agent" }
 splinx-cite = { path = "crates/cite" }
+splinx-spell = { path = "crates/spell" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }

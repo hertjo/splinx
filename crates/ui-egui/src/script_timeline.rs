@@ -1308,7 +1308,7 @@ fn segments(app: &mut SplinxApp, ui: &mut Ui, band: Rect, tl: &Timeline, ready: 
         let fill = if resp.hovered() && ready {
             t.hover
         } else if i % 2 == 0 {
-            t.button
+            t.panel_darker
         } else {
             t.panel
         };
@@ -1316,11 +1316,10 @@ fn segments(app: &mut SplinxApp, ui: &mut Ui, band: Rect, tl: &Timeline, ready: 
         let stroke = if current == Some(i) { Stroke::new(1.0, t.accent) } else { Stroke::new(1.0, t.button_border) };
         ui.painter().rect_stroke(r.shrink2(vec2(0.5, 0.0)), CornerRadius::same(3), stroke, egui::StrokeKind::Inside);
         if r.width() > 14.0 {
-            let font = egui::FontId::proportional(10.5);
             let color = if current == Some(i) { t.text_strong } else { t.text_dim };
-            let galley = ui.painter().layout(s.label.clone(), font, color, f32::INFINITY);
+            let galley = crate::widgets::elided(ui.painter(), &s.label, egui::FontId::proportional(10.5), color, r.width() - 8.0);
             let pos = egui::pos2(r.left() + 4.0, r.center().y - galley.size().y / 2.0);
-            ui.painter().with_clip_rect(r.shrink2(vec2(3.0, 0.0))).galley(pos, galley, color);
+            ui.painter().galley(pos, galley, color);
         }
         let tip = format!("{} · {:.2}–{:.2} s", s.label, s.start, s.end);
         if resp.on_hover_text(tip).clicked() {
@@ -1463,6 +1462,36 @@ mod tests {
 
     fn frame_counts(app: &SplinxApp) -> Vec<usize> {
         app.script.timeline.frames.iter().map(|f| f.as_ref().map_or(0, |l| l.iter().map(|l| l.children().map_or(0, |c| c.len())).sum())).collect()
+    }
+
+    /// A segment label longer than its span ends in "…" inside the span; a short one shows whole.
+    #[test]
+    fn long_segment_labels_end_in_an_ellipsis() {
+        let mut app = app();
+        let long = "Transform the parabola into its vertex form";
+        record(&mut app, &[1; 10], json!([{"label": long, "start": 0.0, "end": 0.3}, {"label": "Hold", "start": 0.3, "end": 1.0}]));
+        app.run("script.timeline.end", json!({})).unwrap();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 160.0));
+        let h = height(&app);
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+            show(&mut app, ui, Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, h)));
+        });
+        out.textures_delta.clear();
+        let labels: Vec<(String, bool, f32)> = out
+            .shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.galley.elided, t.galley.size().x)),
+                _ => None,
+            })
+            .collect();
+        let hold = labels.iter().find(|l| l.0 == "Hold").expect("the short label");
+        assert!(!hold.1);
+        let cut = labels.iter().find(|l| l.0 == long).expect("the long label");
+        // 30% of a 600-point strip, less the margins
+        assert!(cut.1 && cut.2 < 0.3 * 600.0, "{cut:?}");
     }
 
     #[test]

@@ -17,7 +17,7 @@ DOCUMENTS
   with sx.doc(name, W, H): ...            the same by hand
   sx.INCREMENTAL = True   unchanged frames are skipped (images / read-backs always redraw)   sx.QUIET = False: "wrote …"
   sx.quick(stride=3, scale=0.5) or $SPLINX_QUICK=1: preview() keeps every 3rd frame, rasters at half resolution,
-    exports skipped, the timeline labelled "quick": check layout fast, then run once without it
+    exports skipped, timeline labelled "quick": check layout, then run without it; sx.quick_settings(), sx.raster_scale()
 
 LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0..100)
   sx.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow

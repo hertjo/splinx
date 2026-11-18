@@ -16,8 +16,13 @@ another, outline by outline.
 
 <Steps>
 <Step>
-Draw the route as a path, and the object that travels on it. Keep the route in front (drawn last): the Timeline
-takes the frontmost selected path as the route.
+Draw the route as a path, and the object that travels on it. Rectangles, ellipses, polygons and stars are paths
+too, so the Timeline picks the route among the selected paths by a fixed rule, not by which is in front:
+
+1. the key object, if it is a path (click the route once more after selecting both, as for Align);
+2. else a path that doesn't move yet (one with position keys is the animated object, not the route);
+3. else a drawn path before a rectangle, ellipse, polygon or star;
+4. else the path selected last.
 </Step>
 <Step>
 Select both: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">⇧-click each</Ui></Click>, and
@@ -36,7 +41,8 @@ The object travels from the playhead to the end of the timeline at an even speed
 writes ordinary keys (position, and rotation when it turns), one every four frames, so you can still ease, move or
 delete them; the route itself is left as it is, and you can hide it.
 
-From a script or the agent: `anim.followPath {ids, path, from, to, orient}`.
+From a script or the agent: `anim.followPath {ids, path, from, to, orient}`; without `path` it takes the route from
+the selection by the same rule.
 
 ## Draw on and move along a path in Python
 
@@ -137,10 +143,12 @@ at eased progress $u$ the object's centre goes to the point at distance $u\,L$, 
   the difference in length is far below a pixel, and the cost is paid once.
 - **Linear keys.** Follow Path's keys can be edited, eased and moved like any others, but between them the motion
   is straight. Give the journey more time, or pass `keys` to `anim.followPath`, for a tighter fit on a tight curve.
-- **Half turns.** Rotation keys are stored between $-180^\circ$ and $180^\circ$ from the start direction. On a route
-  that turns further, such as a full orbit, the one stretch where the angle wraps from $180^\circ$ to $-180^\circ$
-  is interpolated the long way round, and the object spins once between two keys. Split such a route into two
-  Follow Path journeys, or animate it from a script, where every frame takes the direction directly.
+- **Turns past half a turn.** The tangent's direction $\theta$ is only known up to whole turns, so each rotation key
+  is unwrapped against the one before: it takes the value within $180^\circ$ of the last key's that has the same
+  direction, $r_k = r_{k-1} + \operatorname{wrap}(\theta_k - \theta_0 - r_{k-1})$ with $\operatorname{wrap}$ into
+  $(-180^\circ, 180^\circ]$. A full orbit therefore ends at $\pm 360^\circ$ and turns smoothly all the way round.
+  The one assumption is that the route turns by less than half a turn between two keys, which a key every four
+  frames meets on any route the eye can follow; on a sharper corner, pass more `keys`.
 
 ### Drawing a shape on
 

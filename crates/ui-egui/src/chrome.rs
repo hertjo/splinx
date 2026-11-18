@@ -372,7 +372,7 @@ fn breadcrumbs(app: &mut SplinxApp, ui: &mut Ui) {
 }
 
 /// The status bar: zoom, view rotation, the artboard navigator, the tool, then the pointer's
-/// position and messages at the right (and the frame timings, in debug builds). Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
+/// position and messages at the right (and the frame timings, when the preference is on). Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
 /// and dim, without separators or the frame timings, the rotation only while the view is rotated,
 /// and the tool's hint in place of the hint bar.
 pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
@@ -477,8 +477,9 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                     ui.label(egui::RichText::new(tool).size(11.5).color(t.text_dim));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // Frame timings are a developer readout: debug builds only.
-                    if !quiet && cfg!(debug_assertions) {
+                    // Frame timings are a readout for tracking down slow documents: shown only
+                    // when Preferences › Performance › Show Frame Timings is on.
+                    if !quiet && app.session.prefs.show_frame_timings {
                         ui.label(
                             egui::RichText::new(format!(
                                 "render {:.1} ms · ui {:.1} ms · {:.0} fps",
@@ -820,6 +821,21 @@ mod tests {
         }
         out.shapes.iter().for_each(|c| walk(&c.shape, &mut v));
         v
+    }
+
+    /// The Classic status bar shows the frame timings only with Preferences › Performance › Show
+    /// Frame Timings on, in every build.
+    #[test]
+    fn frame_timings_show_only_when_the_preference_is_on() {
+        let mut app = crate::SplinxApp::new(Session::new(), Default::default());
+        app.ui.quiet_chrome = false;
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let timings = |app: &mut crate::SplinxApp| bar_texts(app, &ctx, 1200.0, 0.0).iter().any(|(s, _)| s.contains("fps"));
+        assert!(!timings(&mut app), "off by default");
+        app.run("prefs.set", json!({"key": "showFrameTimings", "value": true})).unwrap();
+        assert!(timings(&mut app));
     }
 
     #[test]

@@ -71,6 +71,23 @@ fn import_list_and_edit_works() {
     assert_eq!(plain(&s, t), "See [1]");
 }
 
+/// Deleting one of several works cited together keeps its key in the citation, with a question mark, as the
+/// citation of a lone deleted work does: nothing is dropped silently.
+#[test]
+fn a_deleted_work_cited_with_others_keeps_its_key() {
+    let mut s = session();
+    let t = text(&mut s, 20.0, 40.0, "See ");
+    cite(&mut s, t, None, &["smith2021", "doe2019"]);
+    assert_eq!(plain(&s, t), "See [1,2]");
+    s.execute("bib.remove", &json!({"keys": ["doe2019"]})).unwrap();
+    assert_eq!(plain(&s, t), "See [1]\u{a0}[doe2019?]");
+    let f = s.execute("bib.format", &json!({"citations": [["smith2021", "doe2019"], ["doe2019"]]})).unwrap();
+    assert_eq!(f["citations"][0]["text"], "[1]\u{a0}[doe2019?]");
+    assert_eq!(f["citations"][1]["text"], "[doe2019?]");
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(plain(&s, t), "See [1,2]");
+}
+
 #[test]
 fn citations_number_by_first_appearance_and_renumber_when_moved() {
     let mut s = session();

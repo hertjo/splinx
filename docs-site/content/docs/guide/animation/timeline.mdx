@@ -40,7 +40,10 @@ Play it: <Click><Ui kind="button">⏮</Ui></Click> back to the start, then <Clic
 Each animated object gets a row, with a row per property beneath it and every key a diamond. Click a key to select
 it (the playhead jumps there), drag it to another time, press <Kbd>⌫</Kbd> to delete it, or right-click it for its
 ease and **Delete Keyframe**. A selected object that moves shows its path on the canvas as a dashed line with a dot
-per key; drag a dot to move the object there at that time.
+per key; drag a dot to move the object there at that time. A dot that sits under the object's own centre (the
+object is at that key now, or rests there between keys) is left to the object: dragging from the centre moves the
+object at the playhead, which Record turns into a key at that time. To move such a key instead, put the playhead
+elsewhere first.
 
 <Example title="Keys from Python">
 
@@ -62,7 +65,8 @@ print(s.ex("anim.valueAt", id=dot, prop="fill", t=1))  # the colour half way, mi
 </Example>
 
 Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest pose in points, degrees and factors;
-`opacity` is 0 to 1; `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
+`opacity` is a percentage from 0 to 100, as in every other command (a value from 0 to 1 is still read as a
+fraction, but that form is deprecated and the result says so); `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
 effect.
 
 ## Shape the easing

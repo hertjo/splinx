@@ -479,7 +479,8 @@ impl TimeMap {
 
     /// Seconds held in all.
     pub fn total(&self) -> f64 {
-        self.holds.iter().map(|h| h.1).sum()
+        // folded from +0.0: an empty f64 sum is −0.0, which JSON shows as "-0.0"
+        self.holds.iter().fold(0.0, |a, h| a + h.1)
     }
 
     /// The output time where animation time `t` starts (after the holds at `t`).

@@ -259,6 +259,9 @@ pub struct DocState {
     /// The transaction open in this document ([`Session::begin_transaction`]), once it edited
     /// (or a command of it ran here).
     pub(crate) txn: Option<Transaction>,
+    /// Select → Global Edit: the object edited together with its copies ([`cmd::globaledit`]);
+    /// view state, not saved or undoable.
+    pub global_edit: Option<cmd::globaledit::GlobalEdit>,
 }
 
 static NEXT_DOC_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -294,6 +297,7 @@ impl DocState {
             print_tiling: false,
             last_perspective: None,
             txn: None,
+            global_edit: None,
         }
     }
     /// A transaction is open in this document ([`Session::begin_transaction`]).
@@ -366,6 +370,10 @@ impl DocState {
         self.open_txn();
         let doc = Arc::make_mut(&mut self.doc);
         let result = f(doc, &mut self.selection).and_then(|v| {
+            // Global Edit: the source's copies follow it (from where the transaction started).
+            if let (Some(ge), Some(t)) = (self.global_edit.as_mut(), self.txn.as_ref()) {
+                cmd::globaledit::propagate(&t.doc, doc, ge);
+            }
             let Some(t) = self.txn.as_mut() else { return Ok(v) };
             if *t.fields.get_or_insert_with(|| cmd::fields::needed(doc)) {
                 cmd::fields::refresh(doc);
@@ -600,6 +608,16 @@ pub struct Prefs {
     pub missing_glyph_protection: bool,
     pub highlight_alternate_glyphs: bool,
     pub placeholder_text: bool,
+    /// Edit → Spelling → Auto Spell Check: misspelled words are underlined while text is edited.
+    pub auto_spell_check: bool,
+    /// The spelling dictionary (`spell.setLanguage`; a code such as `en_US`), also set in Check
+    /// Spelling.
+    pub spelling_language: String,
+    /// Edit → Spelling → Edit Custom Dictionary: the user's words, which spell checking accepts
+    /// (`spell.dictionary`). A local library, not a Preferences dialog field: resetting the
+    /// preferences keeps it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub custom_words: Vec<String>,
     // Units
     pub units_general: String,
     pub units_stroke: String,
@@ -667,6 +685,9 @@ pub struct Prefs {
     pub gpu_preference: String,
     pub history_states: u32,
     pub real_time_drawing: bool,
+    /// Performance › Show Frame Timings: the status bar shows how long the last frame took to
+    /// render and lay out, and the frame rate (a readout for tracking down slow documents).
+    pub show_frame_timings: bool,
     /// Rasterizer worker threads; -1 = automatic.
     pub render_threads: i32,
     // File Handling
@@ -831,6 +852,9 @@ impl Default for Prefs {
             highlight_alternate_glyphs: true,
             // Off: Splinx's Type tool has always started new type empty.
             placeholder_text: false,
+            auto_spell_check: false,
+            spelling_language: s("en_US"),
+            custom_words: vec![],
             units_general: s("points"),
             units_stroke: s("points"),
             units_type: s("points"),
@@ -877,6 +901,7 @@ impl Default for Prefs {
             gpu_preference: s("powerSaving"),
             history_states: 500,
             real_time_drawing: true,
+            show_frame_timings: false,
             render_threads: -1,
             background_save: true,
             background_export: true,
@@ -980,6 +1005,12 @@ pub struct Session {
     pub(crate) freeform_point: Option<(usize, cmd::gradient::StopOwner)>,
     /// User Defined and loaded graphic style libraries (Window → Graphic Style Libraries); not saved.
     pub style_libraries: cmd::stylelib::Libraries,
+    /// User Defined and loaded brush libraries (Window → Brush Libraries); not saved.
+    pub brush_libraries: cmd::brushsymlib::BrushLibraries,
+    /// User Defined and loaded symbol libraries (Window → Symbol Libraries); not saved.
+    pub symbol_libraries: cmd::brushsymlib::SymbolLibraries,
+    /// Spell checking: words ignored this session and the dictionaries read from files; not saved.
+    pub spell: cmd::spell::SpellState,
     /// URLs recently given in the Attributes panel (`attributes.set {url}`), newest first; not saved.
     pub recent_urls: Vec<String>,
     /// Parameters the running top-level command resolved from the preferences or the clock, added
@@ -1065,6 +1096,9 @@ impl Session {
             swatch_libraries: Default::default(),
             freeform_point: None,
             style_libraries: Default::default(),
+            brush_libraries: Default::default(),
+            symbol_libraries: Default::default(),
+            spell: Default::default(),
             recent_urls: vec![],
             journal_note: Default::default(),
             note_depth: 1,
@@ -1527,6 +1561,13 @@ impl Session {
         let doc = Arc::make_mut(&mut st.doc);
         let result = match f(doc, &mut st.selection) {
             Ok(v) => {
+                // Global Edit: the source's copies follow it, in this same edit.
+                if let Some(ge) = st.global_edit.as_mut() {
+                    cmd::globaledit::propagate(&before, Arc::make_mut(&mut st.doc), ge);
+                    if ge.matches.is_empty() {
+                        st.global_edit = None;
+                    }
+                }
                 // Live fields: citation labels, footnotes, reference lists, list numbers (before
                 // text wrap: footnotes are wrap objects).
                 if cmd::fields::needed(&st.doc) {

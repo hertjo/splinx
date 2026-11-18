@@ -65,8 +65,9 @@ each of several), mixed with the sequence's `sx.sound` and `sx.voiceover` clips 
 MP4, MOV and WebM exports (see `sounds`).
 
 `captions` draws the voiceovers' text (see `captions`) on the frames, at the bottom, while each is
-spoken (`True`; or a dict of `size`, `color`, `plate`, `margin`). Either way MP4, MOV and WebM exports
-carry them as a subtitle track a player can turn on, and `srt` / `vtt` write them.
+spoken (`True`; or a dict of `size`, `color`, `plate`, `margin`). Without it, MP4, MOV and WebM exports
+carry the captions as a subtitle track a player can turn on instead; burned in, they get no track, which would
+show them twice. Either way `srt` / `vtt` write them.
 
 `motion_blur` is the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter).
 Exported frames (video, GIF, PNG frames) average `blur_samples` moments over it, so fast moves smear as on
@@ -92,5 +93,56 @@ anim.mp4()                                                  # ... or an H.264 MP
 ```
 
 <Clip name="py/anim-export-anim-c" />
+
+</Example>
+
+### contact_sheet [#contact_sheet]
+
+Arrange images in a grid with each label under its image, as one Pillow image.
+
+```python
+splinx.anim.export.contact_sheet(images: list, labels: list | None = None, cols: int | None = None, pad: int = 12, bg: str = '#F7F5F2', ink: str = '#6B6878')
+```
+
+`cols` defaults to a roughly square grid.
+
+<Example title="contact_sheet">
+
+```python
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.anim.export import contact_sheet
+
+frames = [Image.new("RGB", (90, 60), c) for c in ("#3B5BDB", "#E8862A", "#2E9E5B", "#8A63D2")]
+sheet = contact_sheet(frames, labels=["0 s", "1 s", "2 s", "3 s"], cols=4)   # one Pillow image
+im = np.asarray(sheet.convert("RGB"))
+with sx.doc("contact-sheet", 400, 400 * im.shape[0] / im.shape[1]):
+    sx.image(im, 0, 0, 400, 400 * im.shape[0] / im.shape[1], smooth=True)
+```
+
+<Shot name="py/anim-export-contact_sheet" small alt="The figure the example draws with contact_sheet" />
+
+</Example>
+
+### parse_frames [#parse_frames]
+
+Parse a frame selection such as "1,120,240", "1-240:30" (every 30th), "last" or "-1" into frame numbers.
+
+```python
+splinx.anim.export.parse_frames(text: str, n: int) -> list
+```
+
+The numbers count from 1, of `n` frames; "-1" is the last.
+
+<Example title="parse_frames">
+
+```python
+from splinx.anim.export import parse_frames
+
+print(parse_frames("1,120,240", 240))   # [1, 120, 240]
+print(parse_frames("1-240:60", 240))    # every 60th: [1, 61, 121, 181]
+print(parse_frames("last", 240))        # [240]
+```
 
 </Example>

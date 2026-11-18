@@ -101,6 +101,35 @@ To add more paths to a Live Paint group, select the group and the paths and choo
 and the colours already painted stay. <Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Release</Ui></Click>
 gives back the original paths, without the paint applied to faces and edges.
 
+### Gaps between paths
+
+Sketched outlines rarely meet exactly: a line stops a point short of the next one, and the area it almost encloses
+is not a face, so the Live Paint Bucket cannot fill it. Gap detection closes such gaps with invisible segments.
+
+<Steps>
+<Step>
+Select the Live Paint group and choose <Click><Ui kind="menu">Object</Ui><Ui>Live Paint</Ui><Ui>Gap Options…</Ui></Click>.
+</Step>
+<Step>
+Tick <Click><Ui kind="option">Gap Detection</Ui></Click> and choose where paint stops in
+<Click><Ui kind="field">Paint stops at</Ui></Click>: <Ui>Small Gaps</Ui> (3 pt), <Ui>Medium Gaps</Ui> (6 pt),
+<Ui>Large Gaps</Ui> (12 pt) or <Ui>Custom</Ui> with a size of your own. The gaps it closes show as red dashes on
+the canvas while the group is selected, and the faces update as you change the size.
+</Step>
+<Step>
+Click <Click><Ui kind="button">OK</Ui></Click>. To make the closing segments part of the drawing instead, click
+<Click><Ui kind="button">Close Gaps with Paths</Ui></Click>: they become paths of the group, stroked like its first
+edge, and detection is turned off.
+</Step>
+</Steps>
+
+The closing segments bound faces but are not edges: they are not stroked and are not exported. Changing the gap
+size builds the group again and keeps the paint of every face that is still there. From scripts:
+`livePaint.gapOptions {gapDetection: "medium"}` (or a size in points, or `false`), `closeGaps: true`, and
+`livePaint.make {gapDetection}` to make a group with detection on from the start.
+
+<PyExample file="drawing-live-paint-gaps" title="A sketch whose lines don't quite meet, filled once gap detection is on" alt="Two copies of a sketched house whose lines stop short of each other: on the left, without gap detection, nothing fills; on the right, with medium gaps, the walls and the roof are filled and the closed gaps show as short red dashes" />
+
 ## Background
 
 <Background>
@@ -167,6 +196,20 @@ contours whose mean width $2A/P$ (twice the area over the perimeter) is below th
 numerical slivers, such as the thin lens the sweep can leave between two curves that coincide.
 
 <Figure file="bg-boolean-anchors" caption="Two discs of four anchors each, and their union as Splinx computes it. The anchors of the discs that lie on the result's boundary are kept, the two crossings become anchors, and every piece in between is one exact piece of an input curve." />
+
+### Closing gaps
+
+Each end $e$ of an open path is compared with every other part of the drawing, flattened into line segments within
+a twentieth of the gap size. The nearest point on a segment $ab$ is the projection
+$$
+q = a + t\,(b - a), \qquad t = \operatorname{clamp}\!\left(\frac{(e - a)\cdot(b - a)}{\lVert b - a \rVert^2},\ 0,\ 1\right),
+$$
+and the end is joined to the nearest $q$ over all segments when $\lVert q - e \rVert$ is at most the gap size. The
+path's own segments within twice the gap size of the end, measured along the path, are left out, so an end is not
+joined to the line it is part of; an almost-closed path still closes on itself, because its other end is far along
+it. Two ends facing each other are joined once. Each closing segment is extended a little past $q$, so the planar
+sweep sees it cross the path there; it then takes part in finding faces like any open path, but it has no style,
+so it is never an edge.
 
 ### Trade-offs
 

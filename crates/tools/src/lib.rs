@@ -262,6 +262,14 @@ pub struct ToolContext<'a> {
     pub plane_widget: Option<distort::perspective::widget::WidgetCorner>,
     /// The preferences the tools follow (Edit › Preferences).
     pub prefs: ToolPrefs,
+    /// Edit › Spelling › Auto Spell Check: finds the misspelled words the Type tool underlines
+    /// while text is edited (none when it's off).
+    pub spelling: Option<&'a dyn MisspelledWords>,
+}
+
+/// Auto Spell Check for the Type tool: the byte ranges of the misspelled words of a text.
+pub trait MisspelledWords {
+    fn misspelled(&self, text: &str) -> Vec<std::ops::Range<usize>>;
 }
 
 /// The preferences (Edit › Preferences) the tools follow. The defaults are the preferences'.
@@ -605,6 +613,7 @@ pub(crate) mod testutil {
             screen: None,
             plane_widget: Some(Default::default()),
             prefs: ToolPrefs::default(),
+            spelling: None,
         }
     }
 }

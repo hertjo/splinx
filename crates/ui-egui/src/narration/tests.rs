@@ -264,7 +264,9 @@ fn a_recording_plays_instead_of_the_voice() {
     let s = Sounds::new();
     let rec = s.speech("my-take.wav", 1.25, 5);
     let mut app = app_with(90, 30.0, segs(), json!([]));
-    let id = app.run("narration.add", json!({"text": "My own take.", "file": rec})).unwrap()["id"].as_u64().unwrap();
+    // heard as recorded: no clean-up (the default, as for narration.take.add, high-passes and trims)
+    let clean = json!({"highpass": false, "trim": false});
+    let id = app.run("narration.add", json!({"text": "My own take.", "file": rec, "clean": clean})).unwrap()["id"].as_u64().unwrap();
     settle(&mut app);
     let c = app.narration.asm.clip(Source::Line(id)).unwrap().clone();
     assert_eq!((c.status, c.path.as_deref()), (Status::Made, Some(rec.as_str())), "no voice needed");

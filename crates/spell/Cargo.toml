@@ -1,0 +1,13 @@
+[package]
+name = "splinx-spell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Splinx spell checking: Hunspell dictionaries, word splitting, LaTeX text parts and ranked suggestions"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Hunspell-compatible checker and suggester in pure Rust (MPL-2.0; no_std, builds for wasm).
+spellbook = "0.4.2"

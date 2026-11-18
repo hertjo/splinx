@@ -31,6 +31,7 @@ pub mod eyedropper;
 pub mod file_info;
 pub mod flatten;
 pub mod flattener_presets;
+pub mod gap_options;
 mod form;
 mod gradient_stop;
 pub mod graphic_style_options;
@@ -68,10 +69,12 @@ mod save_changes;
 pub mod save_for_web;
 pub(crate) mod save_options;
 mod save_pdf;
+pub mod save_brush_symbol_library;
 pub mod save_style_library;
 pub mod save_swatch_library;
 mod shapes;
 pub mod slices;
+pub mod spelling;
 pub mod spot_colors;
 pub(crate) mod svg_options;
 pub mod swatch_conflict;
@@ -286,6 +289,11 @@ registry! {
     Footnote: [citation::FOOTNOTE] => citation::FOOTNOTE_SPEC,
     AddDoi: [citation::DOI] => citation::DOI_SPEC,
     PasteBibliography: [citation::PASTE] => citation::PASTE_SPEC,
+    GapOptions: [gap_options::KIND] => gap_options::SPEC,
+    SaveBrushLibrary: [save_brush_symbol_library::BRUSHES] => save_brush_symbol_library::BRUSH_SPEC,
+    SaveSymbolLibrary: [save_brush_symbol_library::SYMBOLS] => save_brush_symbol_library::SYMBOL_SPEC,
+    CheckSpelling: [spelling::KIND] => spelling::SPEC,
+    CustomDictionary: [spelling::DICTIONARY] => spelling::DICTIONARY_SPEC,
 }
 
 /// The button labels the shared dialog frame can show (OK, discard and the fixed Cancel/Close),
