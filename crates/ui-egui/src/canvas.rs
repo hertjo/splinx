@@ -528,6 +528,9 @@ pub(crate) fn precise(c: Cursor, on: bool) -> Cursor {
             | Cursor::Blend
             | Cursor::BlendObject
             | Cursor::BlendAnchor
+            | Cursor::Trim
+            | Cursor::TangentCircle
+            | Cursor::Tangent
     );
     if on && drawing { Cursor::Crosshair } else { c }
 }
@@ -558,6 +561,7 @@ fn cursor_icon(c: Cursor) -> egui::CursorIcon {
         Cursor::Width | Cursor::WidthAdd => C::Crosshair,
         Cursor::WidthPoint => C::Move,
         Cursor::Blend | Cursor::BlendObject | Cursor::BlendAnchor => C::Crosshair,
+        Cursor::Trim | Cursor::TangentCircle | Cursor::Tangent => C::Crosshair,
     }
 }
 
