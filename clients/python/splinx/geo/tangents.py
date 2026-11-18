@@ -25,8 +25,49 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+import numpy as np
+
 from .. import draw as _draw
-from .booleans import _engine, _node_d, _object_d
+from ..anim.morphs import Drawing, capture, path_d
+from .booleans import _engine, _node_d
+
+
+_KAPPA = 0.5522847498307936
+
+
+def _exact_circle(sub):
+    """A captured circle (four quarter arcs, rounded to 0.01 pt when it was drawn) as the exact Bézier circle it
+    stands for; anything else as it is. The engine solves circles in closed form only when they are true ones."""
+    segs, closed = sub
+    segs = np.asarray(segs, float)
+    if not closed or segs.shape != (4, 4, 2):
+        return sub
+    lo, hi = segs.reshape(-1, 2).min(0), segs.reshape(-1, 2).max(0)
+    c, r = (lo + hi) / 2, (hi - lo).mean() / 2
+    if r <= 0 or abs((hi - lo)[0] - (hi - lo)[1]) > 0.03:
+        return sub
+    out = segs.copy()
+    for k, seg in enumerate(segs):
+        # The ends sit on the axes (as the Ellipse tool puts them): snap their directions to them.
+        a, b = np.round((seg[0] - c) / r), np.round((seg[3] - c) / r)
+        if abs(np.hypot(*a) - 1) > 1e-9 or abs(np.hypot(*b) - 1) > 1e-9 or abs(a @ b) > 1e-9:
+            return sub
+        exact = [c + r * a, c + r * (a + _KAPPA * b), c + r * (b + _KAPPA * a), c + r * b]
+        if max(np.hypot(*(np.array(e) - q)) for e, q in zip(exact, seg)) > 0.03:
+            return sub
+        out[k] = exact
+    return out, closed
+
+
+def _object_d(obj) -> str:
+    """Path data of what a drawing draws, its circles exact (to a millionth of a point)."""
+    d = obj if isinstance(obj, Drawing) else capture(obj)
+    out = []
+    for it in d.items:
+        for sc in it.subs:
+            exact = _exact_circle(sc)
+            out.append(path_d([exact], digits=6) if exact is not sc else path_d([sc]))
+    return " ".join(out)
 
 __all__ = ["tangent_circles", "common_tangents", "crossings", "trim_at_crossings", "path_data", "BiTangent"]
 
