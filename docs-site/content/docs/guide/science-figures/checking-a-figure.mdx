@@ -35,28 +35,36 @@ each distinct issue is printed once with the frames it occurs in.
 
 ## What it finds
 
-The check reports six kinds of fault, each with the script lines that drew the items involved. This figure has
-four of them: the legend sits on a grid line and touches a label, the label lies on a curve, and the axis title runs
-past the right edge.
+The check reports six kinds of fault, each with the items involved. Here it runs on a two-panel figure: the partial sums $S_N$ of the Fourier series of a square wave,
+and the height of their first peak, which tends to $\tfrac{2}{\pi}\,\mathrm{Si}(\pi) \approx 1.179$ instead of $1$
+(the Gibbs overshoot). In the first draft the check finds six issues, each fixed the way a person would fix it: the
+legend moves to a row above the plot, the formula and the annotation move to empty corners, the value of the limit
+moves inside the plot, and the axis title gets a readable size. Run again, the check finds nothing.
+
+<Figure file="science-figures-check-before-after" caption="Before: the first draft, each issue View › Check Layout returns outlined with its number and listed below the plot: (1) a label on the formula, (2) the value of the limit running past the right edge, (3, 4) a legend over the curves, (5) an annotation crossed by a curve, (6) an axis title at 3.6 pt. After: the same figure and data with each label moved or resized; each small orange number marks the change that fixed that issue. The check reports 0 issues." alt="Two copies of a figure of Fourier partial sums of a square wave with a plot of the first peak height against N. In the upper copy six labels are outlined in dashed orange and numbered, with the check's messages listed below; in the lower copy the legend sits in a row above the plot and every label is clear of the curves" />
+
+From a script it is one call, here on the first draft:
 
 ```python
-with sx.doc("decay", 300, 180):
-    p = sx.Plot(40, 20, 240, 130, xlim=(0, 10), ylim=(0, 1.05))
-    p.frame(xt="auto", yt="auto", grid="y", xl="time (s)")
-    for tau, col in [(1, "#3B5BDB"), (3, "#E8590C")]:
-        p.line(t, np.exp(-t / tau), col=col, w=1.2)
-    sx.legend([(r"$\tau = 1$ s", "#3B5BDB", "line"), (r"$\tau = 3$ s", "#E8590C", "line")], 60, 60)
-    p.text(r"$e^{-t/\tau}$", 0.8, 0.62, size=8)
-    for m in sx.check():
-        print(m)
+from splinx import draw as sx
+
+with sx.doc("gibbs", 660, 300):
+    ...  # the plots, the legend, the formula and the labels
+    for issue in sx.check_layout():
+        print(f"{issue['kind']}: {issue['message']}")
 ```
 
 ```text
-overlap: text '$\tau = 3$ s' and '$e^{-t/\tau}$' overlap by 0.5 pt (fig.py:10; fig.py:11)
-off-canvas: text 'time (s)' runs past the right edge by 9.8 pt (fig.py:7)
-crossed: text '$\tau = 1$ s' is crossed by a line (fig.py:10; line fig.py:7)
-crossed: text '$e^{-t/\tau}$' is crossed by a line (fig.py:11; line fig.py:9)
+overlap: text 'square wave' and '$\displaystyle S_N(x) = \fr…' overlap by 3.5 pt
+off-canvas: text '$\tfrac{2}{\pi}\,\mathrm{Si…' runs past the right edge by 45.4 pt
+crossed: text '$N = 1$' is crossed by a line
+crossed: text '$N = 3$' is crossed by 4 lines
+crossed: text 'Gibbs overshoot' is crossed by a line
+tiny: text '$N$, log scale' is 3.6 pt (min 4.5)
 ```
+
+A live equation is named by its LaTeX source. Each issue also carries the ids and bounds of the objects involved,
+from which the outlines above are drawn.
 
 | Message | Meaning |
 |---|---|
@@ -69,15 +77,14 @@ crossed: text '$e^{-t/\tau}$' is crossed by a line (fig.py:11; line fig.py:9)
 
 ## Fix what it finds
 
-Most faults have a standard fix, and the examples of this guide use all of them. Each keeps the data in view and
+Most faults have a standard fix, and the after panel of the figure above uses them. Each keeps the data in view and
 the labels readable.
 
-- Move a legend out of the data, into a row above the plot: `sx.legend(…, row=True)`.
+- Move a legend out of the data, into a row above the plot: `sx.legend(…, row=True)` (issues 3 and 4).
 - Where a legend or label must sit inside the plot, put it on a plate: `sx.backdrop(fn)` before drawing it, or
   `bg="#FFFFFF"` on a single label. Lines and shapes drawn before the plate lie under it and are not reported.
-- Centre the axis title under the axis instead of at its end.
-
-<PyExample file="science-figures-check" title="The same figure, fixed" alt="Two exponential decays in blue and orange, the legend in a row above the plot, the label x of t equals e to the minus t over tau on a white plate between the curves, and the axis title Time (s) centred below" />
+- Move a label that runs off the page, or sits on another, into empty space inside the plot (issues 1, 2 and 5).
+- Centre the axis title under the axis instead of at its end, at a readable size (issue 6).
 
 A figure that will be shown smaller than its size, such as a panel shrunk into a slide, is checked at that size:
 `sx.check(scale=0.6)` reports labels that would be smaller than $4.5$ pt as shown. When a report names something
@@ -105,37 +112,6 @@ Click an issue to select the objects involved, and fix it. While the panel is op
 every change, so a fixed issue leaves the list. Close the panel with <Click><Ui icon="x">Close</Ui></Click>.
 </Step>
 </Steps>
-
-Here the check runs on a two-panel figure: the partial sums $S_N$ of the Fourier series of a square wave,
-and the height of their first peak, which tends to $\tfrac{2}{\pi}\,\mathrm{Si}(\pi) \approx 1.179$ instead of $1$
-(the Gibbs overshoot). In the first draft the check finds six issues, each fixed the way a person would fix it: the
-legend moves to a row above the plot, the formula and the annotation move to empty corners, the value of the limit
-moves inside the plot, and the axis title gets a readable size. Run again, the check finds nothing.
-
-<Figure file="science-figures-check-before-after" caption="Before: the first draft, each issue View › Check Layout returns outlined with its number and listed below the plot: (1) a label on the formula, (2) the value of the limit running past the right edge, (3, 4) a legend over the curves, (5) an annotation crossed by a curve, (6) an axis title at 3.6 pt. After: the same figure and data with each label moved or resized; each small orange number marks the change that fixed that issue. The check reports 0 issues." alt="Two copies of a figure of Fourier partial sums of a square wave with a plot of the first peak height against N. In the upper copy six labels are outlined in dashed orange and numbered, with the check's messages listed below; in the lower copy the legend sits in a row above the plot and every label is clear of the curves" />
-
-From a script the check is one call, here on the first draft:
-
-```python
-from splinx import draw as sx
-
-with sx.doc("gibbs", 660, 300):
-    ...  # the plots, the legend, the formula and the labels
-    for issue in sx.check_layout():
-        print(f"{issue['kind']}: {issue['message']}")
-```
-
-```text
-overlap: text 'square wave' and '$\displaystyle S_N(x) = \fr…' overlap by 3.5 pt
-off-canvas: text '$\tfrac{2}{\pi}\,\mathrm{Si…' runs past the right edge by 45.4 pt
-crossed: text '$N = 1$' is crossed by a line
-crossed: text '$N = 3$' is crossed by 4 lines
-crossed: text 'Gibbs overshoot' is crossed by a line
-tiny: text '$N$, log scale' is 3.6 pt (min 4.5)
-```
-
-A live equation is named by its LaTeX source. Each issue also carries the ids and bounds of the objects involved,
-from which the outlines above are drawn.
 
 The labels it checks are text objects and live equations. A label drawn as outlines (`sx.text`, or `sx.tex` outside
 the app's Script panel) is a filled shape to it, so check such scripts with `sx.check()` as above. A label wholly
