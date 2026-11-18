@@ -177,12 +177,14 @@ def load_examples() -> dict[str, dict]:
 
 
 VOLATILE = re.compile(r"(date|time|modified|created|bytes)$", re.I)
+# timings: "ms", "elapsedMs" (case-sensitive, so "items" isn't one)
+TIMING = re.compile(r"ms|.*[a-z]Ms")
 
 
 def stable(v, key=""):
     """A result as the page shows it: the same on every run (times, sizes of files that embed a date, generated
     keys and float noise from parallel sums left out or rounded)."""
-    if VOLATILE.search(key) and v is not None:
+    if (VOLATILE.search(key) or TIMING.fullmatch(key)) and v is not None:
         return "…"
     if isinstance(v, dict):
         return {k: stable(x, k) for k, x in v.items()}

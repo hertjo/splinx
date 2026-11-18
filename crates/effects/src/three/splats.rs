@@ -225,8 +225,9 @@ pub fn splat_job(n: &Node) -> Option<SplatJob> {
 }
 
 /// The view Reset to Captured View goes back to: the captured angles and field of view (`captureView`), moved and
-/// pulled back to frame the scene as it is now cleaned up. With a crop, the splats inside it, fitted as the import
-/// fitted them; without one, every splat at least 10% opaque, so nothing the crop no longer cuts away is cut off.
+/// pulled back to frame the scene as it is now cleaned up, fitted as the import fitted it: every splat kept (inside
+/// the crop, if any) at least 10% opaque in view. A distance or target given to the import (`captureView.keep`)
+/// is kept as captured.
 pub fn reset_view(n: &Node) -> Option<Value> {
     let fx = effect(n)?;
     let p = crate::merged_params(&fx.id, &fx.params);
@@ -238,14 +239,19 @@ pub fn reset_view(n: &Node) -> Option<Value> {
     }
     let cam = camera_of(&at);
     let aspect = job.frame.width() / job.frame.height();
-    let fitted = if filter_of(&p).crop.is_some() {
-        cam.fit_splats(&job.splats, aspect, 1.05, 0.98)
-    } else {
-        cam.fit(&job.splats.robust_bounds(0.0, 1.0)?, aspect, 1.05)
-    };
+    let fitted = cam.fit_splats(&job.splats, aspect, 1.05, 1.0);
+    let keep = |k: &str| view.get("keep").and_then(Value::as_array).is_some_and(|a| a.iter().any(|v| v == k));
+    let (keep_distance, keep_target) = (keep("distance"), keep("target"));
     let mut out = view;
-    out["distance"] = Value::from(fitted.distance);
-    out["target"] = Value::from(fitted.target.to_vec());
+    if let Some(o) = out.as_object_mut() {
+        o.remove("keep");
+    }
+    if !keep_distance {
+        out["distance"] = Value::from(fitted.distance);
+    }
+    if !keep_target {
+        out["target"] = Value::from(fitted.target.to_vec());
+    }
     Some(out)
 }
 
