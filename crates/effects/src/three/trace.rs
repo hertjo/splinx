@@ -161,10 +161,13 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             grow([0, 1, 2].map(|k| if corner >> k & 1 == 1 { f.hi[k] } else { f.lo[k] }));
         }
     }
-    // the wall behind (as the vector drawing's soft shadow): the page, shadowDistance behind the solids
+    // the wall behind (as the vector drawing's soft shadow): the page, shadowDistance behind the solids; or the
+    // floor below them (shadowPosition "below"), shadowDistance under their lowest point
+    let gap = num(&p, "shadowDistance", 30.0).max(0.0);
+    let below = p.get("shadowPosition").and_then(Value::as_str) == Some("below");
     let catcher = p.get("shadow").and_then(Value::as_bool).unwrap_or(false).then(|| Catcher {
-        point: [center[0], center[1], back - num(&p, "shadowDistance", 30.0).max(0.0)],
-        normal: [0.0, 0.0, 1.0],
+        point: if below { [center[0], b1[1] + gap, center[2]] } else { [center[0], center[1], back - gap] },
+        normal: if below { [0.0, -1.0, 0.0] } else { [0.0, 0.0, 1.0] },
         darkness: (num(&p, "shadowDarkness", 45.0) / 100.0).clamp(0.0, 1.0),
         environment: 0.0,
     });
@@ -181,13 +184,16 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         let env = environment_of(&p).map(|(e, _)| e.brightest());
         for dir in lighting.lights.iter().map(|l| l.dir).chain(env) {
             let d = camera.to_object(dir);
-            if d[2].is_nan() || d[2] <= 0.08 {
+            let n = c.normal;
+            let reach = n[0] * d[0] + n[1] * d[1] + n[2] * d[2];
+            if reach.is_nan() || reach <= 0.08 {
                 continue;
             }
+            let level = n[0] * c.point[0] + n[1] * c.point[1] + n[2] * c.point[2];
             for corner in 0..8 {
                 let q = [0, 1, 2].map(|k| if corner >> k & 1 == 1 { bhi[k] } else { blo[k] });
-                let t = (q[2] - c.point[2]) / d[2];
-                let (s, _) = pr.project([q[0] - t * d[0], q[1] - t * d[1], c.point[2]]);
+                let t = (n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - level) / reach;
+                let (s, _) = pr.project([q[0] - t * d[0], q[1] - t * d[1], q[2] - t * d[2]]);
                 lo = [lo[0].min(s[0]), lo[1].min(s[1])];
                 hi = [hi[0].max(s[0]), hi[1].max(s[1])];
             }

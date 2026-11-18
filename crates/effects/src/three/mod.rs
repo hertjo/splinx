@@ -157,23 +157,32 @@ fn hex_rgb(s: &str) -> Option<[f64; 3]> {
     Some([c(0)?, c(2)?, c(4)?])
 }
 
-/// Soft shadows of `casters` on the plane z = `plane` (object space) from the key light, projected with
-/// `pr`: a core and two wider, fainter passes from slightly moved lights (a penumbra), each one
-/// path filled with the non-zero rule so overlapping parts don't darken twice. With `clip`, the
-/// shadows are clipped to those outlines (the faces that receive them).
-/// How a shadow is seen: the camera and lights, the projection, and its darkness (0–1).
+/// How a shadow is seen: the camera and lights, the projection, its darkness (0–1) and the key light's
+/// softness (0–1; `None`: the blur follows the casters' height above the plane).
 struct ShadowView<'a> {
     camera: &'a Camera,
     lighting: &'a Lighting,
     pr: &'a splinx_three::Projector,
     darkness: f64,
+    softness: Option<f64>,
 }
 
-fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: f64, v: &ShadowView, clip: Option<Vec<Vec<P2>>>) -> Vec<Arc<Node>> {
-    let ShadowView { camera, lighting, pr, darkness } = *v;
+/// The blur radius of a shadow at full softness on a plane touching the solid, as a share of the solid's
+/// largest size, and what each point of distance between them adds.
+const BLUR_NEAR: f64 = 0.05;
+const BLUR_PER_POINT: f64 = 0.2;
+
+/// The most blur a shadow takes, in points (as the Gaussian Blur effect).
+const MAX_SHADOW_BLUR: f64 = 1000.0;
+
+/// The soft shadow of `casters` on `plane` (object space) from the key light, projected with `v.pr`: one
+/// path filled with the non-zero rule (overlapping parts don't darken twice), blurred like a penumbra. With
+/// the light's softness the blur grows with the solid's size and its distance from the plane; without it,
+/// with the casters' mean height above the plane. With `clip`, the shadow is clipped to those outlines (the
+/// faces that receive it).
+fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: &splinx_three::ShadowPlane, v: &ShadowView, clip: Option<Vec<Vec<P2>>>) -> Vec<Arc<Node>> {
+    let ShadowView { camera, lighting, pr, darkness, softness } = *v;
     let Some(key) = lighting.lights.first() else { return vec![] };
-    // one shadow, its edge blurred like a penumbra: the farther the casters stand from the plane, the
-    // softer (several offset copies read as several shadows once the shadow falls far from the solid)
     let mut passes = vec![];
     let d = key.dir;
     let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
@@ -181,20 +190,32 @@ fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: f64, v: &Shado
         let obj = camera.to_object([d[0] / l, d[1] / l, d[2] / l]);
         let subs: Vec<SubPath> = casters
             .iter()
-            .flat_map(|m| splinx_three::cast_shadow(m, obj, plane))
+            .flat_map(|m| splinx_three::cast_shadow_on(m, obj, plane))
             .map(|ring| SubPath::polyline(&ring.iter().map(|q| Point::new(pr.project(*q).0[0], pr.project(*q).0[1])).collect::<Vec<_>>(), true))
             .collect();
         if !subs.is_empty() {
-            let (sum, cnt) = casters
-                .iter()
-                .flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten()))
-                .fold((0.0, 0usize), |(s, k), q| (s + (q[2] - plane).max(0.0), k + 1));
-            let height = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
-            let radius = (0.12 * height / obj[2].max(0.2)).clamp(1.5, 24.0);
+            let n = plane.normal;
+            let above = |q: &[f64; 3]| n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - plane.level;
+            let pts = || casters.iter().flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten()));
+            let (sum, cnt, gap) = pts().fold((0.0, 0usize, f64::INFINITY), |(s, k, g), q| (s + above(q).max(0.0), k + 1, g.min(above(q))));
+            let (lo, hi) = pts().fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), q| {
+                ([lo[0].min(q[0]), lo[1].min(q[1]), lo[2].min(q[2])], [hi[0].max(q[0]), hi[1].max(q[1]), hi[2].max(q[2])])
+            });
+            let size = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max);
+            let radius = match softness {
+                Some(s) => (s * (BLUR_NEAR * size + BLUR_PER_POINT * gap.max(0.0))).min(MAX_SHADOW_BLUR),
+                None => {
+                    let height = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
+                    let reach = n[0] * obj[0] + n[1] * obj[1] + n[2] * obj[2];
+                    (0.12 * height / reach.max(0.2)).clamp(1.5, 24.0)
+                }
+            };
             let mut fill = FillLayer::new(Paint::solid(Color::rgb(0.02, 0.02, 0.06)));
             fill.opacity = (0.85 * darkness) as f32;
             let mut ap = Appearance { items: vec![AppearanceItem::Fill(fill)], ..Appearance::default() };
-            ap.effects.push(splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": radius }), visible: true });
+            if radius.is_finite() && radius >= 0.01 {
+                ap.effects.push(splinx_doc::Effect { id: "blur.gaussian".into(), params: serde_json::json!({ "radius": radius }), visible: true });
+            }
             let mut node = Node::path(id, PathData::new(subs), ap);
             if let NodeKind::Path { rule, .. } = &mut node.kind {
                 *rule = FillRule::NonZero;
@@ -218,6 +239,36 @@ fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: f64, v: &Shado
         }
         _ => passes,
     }
+}
+
+/// The key light's softness an effect sets (`lightSoftness`: %, 0 hard-edged … 100), or `None` when unset.
+fn softness_of(p: &Value) -> Option<f64> {
+    p.get("lightSoftness").and_then(Value::as_f64).filter(|v| v.is_finite()).map(|v| (v / 100.0).clamp(0.0, 1.0))
+}
+
+/// Where a single solid's shadow falls (`shadowPosition`): on the wall behind it (`behind`, the default: a plane
+/// facing the viewer before the turn, `shadowDistance` points behind its back) or on the floor below it (`below`:
+/// square to its own vertical axis, `shadowDistance` under its lowest point). `shadowBounds` (%, 100) ends the
+/// plane at a square about the foot of the solid's centre, four times the solid's largest size across at 100.
+fn shadow_plane(p: &Value, mesh: &Mesh) -> Option<splinx_three::ShadowPlane> {
+    let below = p.get("shadowPosition").and_then(Value::as_str) == Some("below");
+    // y points down: the floor's normal points up, towards the solid
+    let normal = if below { [0.0, -1.0, 0.0] } else { [0.0, 0.0, 1.0] };
+    let pts = || mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
+    let (lo, hi) = pts().fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), q| {
+        ([lo[0].min(q[0]), lo[1].min(q[1]), lo[2].min(q[2])], [hi[0].max(q[0]), hi[1].max(q[1]), hi[2].max(q[2])])
+    });
+    if lo[0] > hi[0] {
+        return None;
+    }
+    let dot = |q: [f64; 3]| normal[0] * q[0] + normal[1] * q[1] + normal[2] * q[2];
+    let level = pts().map(|q| dot(*q)).fold(f64::INFINITY, f64::min) - num(p, "shadowDistance", 30.0).max(0.0);
+    let centre = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0];
+    let off = dot(centre) - level;
+    let foot = [centre[0] - normal[0] * off, centre[1] - normal[1] * off, centre[2] - normal[2] * off];
+    let size = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max);
+    let bounds = (num(p, "shadowBounds", 100.0) / 100.0).clamp(0.1, 4.0);
+    Some(splinx_three::ShadowPlane { normal, level, bounds: Some((foot, 2.0 * bounds * size.max(1e-6))) })
 }
 
 /// The solid an effect makes of the object's outline polygons.
@@ -726,6 +777,85 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
     face_nodes(n, faces, b.material.transparent())
 }
 
+/// Does this 3D effect draw the edges of its faces (Render › Wireframe, `render: "wireframe"`)?
+pub fn renders_wireframe(p: &Value) -> bool {
+    p.get("render").and_then(Value::as_str) == Some("wireframe")
+}
+
+/// How hidden edges are drawn: left out, dashed, or like the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HiddenEdges {
+    Show,
+    Hide,
+    Dash,
+}
+
+/// The look of a wireframe from a 3D effect's parameters: `wireEdges` ("all" | "outline"), `wireHidden`
+/// ("show" | "hide" | "dash"), `wireCrease` (°, 30), `wireColor` (#rrggbb; the object's stroke colour, else black)
+/// and `wireWidth` (pt, 0.5).
+struct WireLook {
+    opts: splinx_three::WireOptions,
+    hidden: HiddenEdges,
+    color: Color,
+    width: f64,
+}
+
+fn wire_look(n: &Node, p: &Value) -> WireLook {
+    let edges = p.get("wireEdges").and_then(Value::as_str).and_then(splinx_three::WireEdges::parse).unwrap_or_default();
+    let hidden = match p.get("wireHidden").and_then(Value::as_str) {
+        Some("hide") => HiddenEdges::Hide,
+        Some("dash" | "dashed") => HiddenEdges::Dash,
+        _ => HiddenEdges::Show,
+    };
+    let own = || n.appearance.stroke().and_then(|s| s.paint.color());
+    let color = match p.get("wireColor").and_then(Value::as_str).and_then(hex_rgb) {
+        Some([r, g, b]) => Color::rgb(r as f32, g as f32, b as f32),
+        None => own().unwrap_or(Color::BLACK),
+    };
+    let opts = splinx_three::WireOptions { edges, hidden: hidden != HiddenEdges::Show, crease: num(p, "wireCrease", 30.0).clamp(0.0, 180.0) };
+    WireLook { opts, hidden, color, width: num(p, "wireWidth", 0.5).clamp(0.01, 100.0) }
+}
+
+/// The wireframe of `meshes` seen through `pr` as stroked paths, one per line of edges met end to end: a
+/// group of the hidden edges (dashed, when asked) under a group of the seen ones.
+fn wire_nodes(n: &Node, meshes: &[&Mesh], pr: &splinx_three::Projector, look: &WireLook) -> Vec<Arc<Node>> {
+    let wire = splinx_three::wireframe(meshes, pr, &look.opts);
+    let lines = |lines: &[Vec<P2>], dash: bool| -> Vec<Arc<Node>> {
+        let mut stroke = StrokeLayer::new(Paint::solid(look.color), look.width);
+        (stroke.join, stroke.cap) = (splinx_doc::LineJoin::Round, splinx_doc::LineCap::Round);
+        if dash {
+            // dashes a few widths long, so a thin or a thick line reads as dashed alike
+            let k = (look.width * 4.0).max(1.5);
+            stroke.dash = Some(splinx_doc::Dash { pattern: vec![k, 0.75 * k], offset: 0.0, align_corners: false });
+            stroke.cap = splinx_doc::LineCap::Butt;
+        }
+        let ap = Appearance { items: vec![AppearanceItem::Stroke(stroke)], ..Appearance::default() };
+        lines
+            .iter()
+            .filter(|l| l.len() >= 2)
+            .map(|l| {
+                let closed = l.len() > 3 && l.first().zip(l.last()).is_some_and(|(a, b)| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 1e-6);
+                let pts: Vec<Point> = l[..if closed { l.len() - 1 } else { l.len() }].iter().map(|q| Point::new(q[0], q[1])).collect();
+                Arc::new(Node::path(n.id, PathData::new(vec![SubPath::polyline(&pts, closed)]), ap.clone()))
+            })
+            .collect()
+    };
+    let mut out = vec![];
+    if look.hidden == HiddenEdges::Dash && !wire.hidden.is_empty() {
+        let mut g = Node::group(n.id, lines(&wire.hidden, true));
+        g.name = Some("Hidden edges".into());
+        out.push(Arc::new(g));
+    }
+    let mut seen = wire.visible;
+    if look.hidden == HiddenEdges::Show {
+        seen.extend(wire.hidden);
+    }
+    let mut g = Node::group(n.id, lines(&seen, false));
+    g.name = Some("Edges".into());
+    out.push(Arc::new(g));
+    out
+}
+
 /// The art of an object with a 3D effect: a group (with the object's id, name and transparency)
 /// of the solid's visible faces as filled paths, back to front. Each face is filled with its
 /// shaded colour and edged with a hairline of the same colour, so neighbouring faces meet without
@@ -757,7 +887,15 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
         return scene_art(n, &crate::merged_params(&fx.id, &fx.params));
     }
     if fx.id == ROTATE {
-        return rotated_art(n, &crate::merged_params(&fx.id, &fx.params), None);
+        let p = crate::merged_params(&fx.id, &fx.params);
+        if renders_wireframe(&p) {
+            // the art's outline, flat and turned: its edges about the art's centre, as Rotate turns it
+            let b = n.geometric_bounds()?;
+            let mesh = build(n, fx, false).mesh;
+            let (c, size) = ([(b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, 0.0], (b.width().powi(2) + b.height().powi(2)).sqrt());
+            return Some(group_like(n, wire_nodes(n, &[&mesh], &view(&p).0.projector(c, size), &wire_look(n, &p))));
+        }
+        return rotated_art(n, &p, None);
     }
     if fx.id == SPLATS {
         return Some(splat_frame_art(n));
@@ -765,20 +903,21 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     let b = build(n, fx, false);
     let (camera, lighting) = view(&b.p);
     let pivot = pivot_of(&b.p);
+    if renders_wireframe(&b.p) {
+        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        return Some(group_like(n, wire_nodes(n, &[&b.mesh], &camera.projector(c, size), &wire_look(n, &b.p))));
+    }
     let mut art = vec![];
-    // a single solid can throw a soft shadow on the wall just behind it
-    if b.p.get("shadow").and_then(Value::as_bool).unwrap_or(false) && !b.water {
+    // a single solid can throw a soft shadow on the wall just behind it or the floor below it
+    if b.p.get("shadow").and_then(Value::as_bool).unwrap_or(false)
+        && !b.water
+        && let Some(plane) = shadow_plane(&b.p, &b.mesh)
+    {
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         let pr = camera.projector(c, size);
-        let back = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]).fold(f64::INFINITY, f64::min);
-        let gap = num(&b.p, "shadowDistance", 30.0).max(0.0);
-        art.extend(shadow_nodes(
-            n.id,
-            &[&b.mesh],
-            back - gap,
-            &ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness: num(&b.p, "shadowDarkness", 45.0) / 100.0 },
-            None,
-        ));
+        let darkness = num(&b.p, "shadowDarkness", 45.0) / 100.0;
+        let v = ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness, softness: softness_of(&b.p) };
+        art.extend(shadow_nodes(n.id, &[&b.mesh], &plane, &v, None));
     }
     art.extend(draw_built(n, &b, &camera, &lighting, pivot));
     Some(group_like(n, art))
@@ -978,6 +1117,27 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     let pivot = Some((center, size));
     let (camera, lighting) = view(p);
     let pr = camera.projector(center, size);
+    if renders_wireframe(p) {
+        // every solid's edges at once, so nearer solids hide the edges of farther ones (flat art as flat faces)
+        let flats: Vec<Mesh> = members
+            .iter()
+            .filter_map(|m| match m {
+                Member::Flat(c) => Some(splinx_three::flat(
+                    &outline(c).iter().flat_map(|(path, _)| crate::stylize::flatten(path)).map(|r| r.iter().map(|q| [q.x, q.y]).collect()).collect::<Vec<_>>(),
+                )),
+                Member::Solid(..) => None,
+            })
+            .collect();
+        let meshes: Vec<&Mesh> = members
+            .iter()
+            .filter_map(|m| match m {
+                Member::Solid(_, b) => Some(&b.mesh),
+                Member::Flat(_) => None,
+            })
+            .chain(flats.iter())
+            .collect();
+        return Some(group_like(n, wire_nodes(n, &meshes, &pr, &wire_look(n, p))));
+    }
     // each member's art and its depth (the mean depth of its points: larger is nearer)
     // (depth, art, the member it draws)
     let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
@@ -1065,7 +1225,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                     .flat_map(|f| f.contours.iter().map(|c| c.iter().map(|q| pr.project(*q).0).collect::<Vec<P2>>()))
                     .collect();
                 let darkness = num(p, "shadowDarkness", 45.0) / 100.0;
-                let shade = shadow_nodes(n.id, &meshes, plane, &ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness }, Some(clip));
+                let v = ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness, softness: softness_of(p) };
+                let shade = shadow_nodes(n.id, &meshes, &splinx_three::ShadowPlane::wall(plane), &v, Some(clip));
                 let (front, rest): (Vec<_>, Vec<_>) = layers.into_iter().partition(|l| l.2.is_some_and(|i| casters.contains(&i)));
                 let last_receiver = rest.iter().rposition(|l| l.2.is_some_and(|i| receivers.contains(&i)));
                 let mut ordered = rest;

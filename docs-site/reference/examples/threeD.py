@@ -26,6 +26,9 @@ EXAMPLES = {
         ("threeD.boolean", {"op": "subtract", "ids": ["$block", "$drill"]})]},
     "threeD.materialPresets": {"title": "The material presets", "fixture": "none", "picture": False, "calls": [
         ("threeD.materialPresets", {})]},
+    "threeD.expandWireframes": {"title": "A block as a line drawing with dashed hidden edges", "fixture": "threeD-block",
+                                "calls": [
+        ("threeD.expandWireframes", {"edges": "outline", "hidden": "dash", "color": "#16143C", "width": 1.2})]},
     "threeD.applyMaterial": {"title": "A block in polished gold", "fixture": "threeD-block", "calls": [
         ("threeD.applyMaterial", {"preset": "gold", "ids": ["$block"]})]},
 }

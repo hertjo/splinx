@@ -17663,6 +17663,16 @@
    "op": "subtract"
   }
  },
+ "threeD.expandWireframes": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "paths": 4
+  }
+ },
  "threeD.export": {
   "ok": true,
   "picture": false,

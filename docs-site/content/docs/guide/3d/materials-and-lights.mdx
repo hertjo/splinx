@@ -64,8 +64,8 @@ Dramatic add a fill, rim or top light to the bulb) and a colour with
 <Click><Ui kind="field">Light Colour</Ui><Ui kind="option">Warm</Ui></Click>.
 </Step>
 <Step>
-Turn on **Cast shadows** for a shadow on the wall behind the solid, with its darkness (**Shadow**) and
-**Wall Distance**. A 3D scene's solids shadow the scene's largest face.
+Turn on **Cast shadows** for a soft shadow behind the solid or below it ([Shadows](#shadows)). A 3D scene's solids
+shadow the scene's largest face.
 </Step>
 </Steps>
 
@@ -76,6 +76,48 @@ centre to raise it, <Kbd>⌥</Kbd> to put it behind.
 
 `light_angle` is the angle round the page in degrees, `light_height` the elevation above it (90° is straight from
 the viewer); `lights` picks the rig, `light_color`, `ambient`, `shadow` the rest.
+
+## Shadows
+
+A single solid can cast its shadow on a plane, as if it stood in front of a wall or on a floor. The shadow is one
+vector shape, the solid cast along the key light, softened by a blur; it stays sharp at any size and exports as
+a path with a blur effect.
+
+<Steps>
+<Step>
+Select the solid and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>.
+</Step>
+<Step>
+In the **Lighting** section tick <Click><Ui kind="option">Cast shadows</Ui></Click> and set its darkness with
+<Click><Ui kind="field">Shadow</Ui></Click>.
+</Step>
+<Step>
+Choose where it falls: <Click><Ui kind="field">Position</Ui><Ui kind="option">Below</Ui></Click> puts it on the floor
+under the solid (square to the solid's own vertical axis, so it turns with the solid); **Behind** puts it on the
+wall behind.
+</Step>
+<Step>
+Set **Distance**, how far the plane is from the solid in points, and **Bounds**, how far the plane reaches: at 100 %
+it is a square four times the solid's largest size across, centred under the solid; a low light that would cast
+a long shadow is cut where the plane ends.
+</Step>
+<Step>
+Tick <Click><Ui kind="option">Light softness</Ui></Click> and set **Softness** to soften the shadow's edge: 0 % is
+hard-edged, higher values blur it more, the more so the farther the plane is from the solid. Untick it to let the
+blur follow the solid's height above the plane.
+</Step>
+</Steps>
+
+Move the light with the light ball to move the shadow: a light from the side throws it sideways, a light from
+above shortens it. A light that grazes the plane or comes from behind it casts no shadow. Ray traced, the same
+plane catches the solid's shadows ([Ray tracing](/docs/guide/3d/ray-tracing)).
+
+<PyExample file="3d-materials-and-lights-shadows" title="A shadow on the wall behind a star and one on the floor below a vase" />
+
+`shadow=True` with `shadow_position="behind"` or `"below"`, `shadow_distance` (points), `shadow_bounds` (per cent),
+`shadow_darkness` and `light_softness` (0 to 100) set it from Python. The softening is a blur, a raster effect: the
+canvas and image exports show it, while a PDF export writes the shadow with a hard edge, as it leaves out raster
+effects.
 
 ## Water in motion
 
@@ -174,8 +216,8 @@ Stanford Computer Graphics Laboratory, loaded with `sm.stanford_bunny()`.
 
 <Background>
 
-The first subsection gives the formula by which vector mode shades a face from its material and the light. The
-rest is about unwrapping, the old problem of the map maker: a curved surface cannot be laid flat without
+The first subsection gives the formula by which vector mode shades a face from its material and the light, the
+second how a solid's shadow is cast and softened. The rest is about unwrapping, the old problem of the map maker: a curved surface cannot be laid flat without
 stretching or cutting it, so every method chooses which property to keep and where to put the damage. This part
 sets up a way to measure that damage, compares the five methods in a table, and then derives each one.
 
@@ -224,6 +266,51 @@ $F = F_0 + (1 - F_0)(1 - \cos\theta)^5$ with $F_0 = 0.04$ for glass and $0.02$ f
 where they reflect more. A set **Roughness** $r$ widens the highlight to the exponent $2/\alpha^2 - 2$ of the
 microfacet lobe with $\alpha = r^2$, dims it in proportion, and blurs the reflected surroundings towards their
 average.
+
+### How shadows are computed
+
+The shadow falls on a plane $\mathbf{n}\cdot\mathbf{q} = c$ in the solid's own space, with unit normal $\mathbf{n}$
+pointing towards the solid: $(0, 0, 1)$ for the wall behind, $(0, -1, 0)$ for the floor below (the page's $y$ points
+down). The plane is placed **Distance** $d$ beyond the solid, $c = \min_{\mathbf{p}} \mathbf{n}\cdot\mathbf{p} - d$
+over the solid's points. Let $\mathbf{l}$ be the unit direction towards the key light, turned into the solid's
+space by undoing the camera's rotation, $\mathbf{l} = R^{\mathsf T}\mathbf{l}_{\text{view}}$. A point
+$\mathbf{p}$ slides away from the light until it meets the plane:
+
+$$
+\mathbf{q} = \mathbf{p} - \mathbf{l}\,\frac{\mathbf{n}\cdot\mathbf{p} - c}{\mathbf{n}\cdot\mathbf{l}} .
+$$
+
+The denominator $\mathbf{n}\cdot\mathbf{l}$ is the cosine of the light's angle to the plane's normal. When it is
+small the light grazes the plane and the shadow runs off to infinity, so no shadow is cast below
+$\mathbf{n}\cdot\mathbf{l} = 0.08$, a light within about $5^\circ$ of the plane.
+
+Every face of the solid is cast this way into a polygon in the plane, written in two unit axes $\mathbf{u}$,
+$\mathbf{w}$ along it. A shadow is the union of these polygons; rather than computing the union, each face's
+contours are turned so that the face winds the same way (by the sign of its total signed area) and the whole is
+filled with the non-zero rule, which fills every point covered by at least one face once. Holes in a cap keep the
+opposite winding, so a ring casts a ring, and the walls fill in between the cast caps, so the shadow of a tall
+extrusion is one shape however far the light is from its axis.
+
+**Bounds** $b$ ends the plane at the square $|x|, |y| \le 2bS$ about the foot $\mathbf{f}$ of the solid's centre
+on the plane, with $S$ the solid's largest size. Each cast polygon is clipped to the square one side at a time; the
+square is convex, so clipping keeps each polygon's winding and the non-zero fill still gives the union.
+
+<Figure file="bg-shadow-cast" caption="(a) A section through a solid and the floor d below it: each corner slides along the light's direction l to the floor (orange), and the cast corners span the shadow (dark band). (b) A grazing light casts far beyond the solid; with a small Bounds the floor ends at the ticks about the foot f and the shadow is cut there (the dashed part is cut away)." />
+
+A real light is not a point: seen from the floor it has a size, so the shadow's edge fades over a penumbra that
+widens with the distance between the caster and the plane. The vector shadow imitates this with a Gaussian blur of
+radius
+
+$$
+r = \sigma\,(0.05\,S + 0.2\,d),
+$$
+
+where $\sigma$ is the light's **Softness** from 0 to 1. At $\sigma = 0$ the shadow is the exact cast shape. Without
+a Softness the radius follows the solid's mean height $\bar h$ above the plane instead,
+$r = 0.12\,\bar h / \max(\mathbf{n}\cdot\mathbf{l}, 0.2)$, kept between 1.5 and 24 points. The shadow is drawn
+first, in a near-black at $0.85$ times **Shadow**'s darkness, so the solid's faces cover it.
+
+<Figure file="bg-shadow-softness" caption="One block with its shadow on the floor 40 points below, drawn by the engine at four settings of Softness. The blur radius r grows in proportion to the softness; a farther floor would blur it more." />
 
 ### UV coordinates
 

@@ -460,6 +460,15 @@
   "params": "{preset: id or name (threeD.materialPresets: e.g. \"chrome\", \"hammered-copper\", \"frosted-glass\", \"oak\", \"marble\", \"neon\"), ids?: [..] (default: the selection)} give the 3D solids and planes a material preset in one undo step: its material options (material, roughness, opacity, subsurface, emission, dispersion, surface detail; the ones it doesn't set back to their defaults) and its fill colour where the preset has one; a selected scene's solids all take it → {ids, preset}"
  },
  {
+  "id": "threeD.expandWireframes",
+  "label": "Expand as Wireframes",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [..] (default: the selection), edges?: \"all\"|\"outline\" (outline: the silhouette, creases sharper than crease and open borders), hidden?: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), crease?: ° (30), color?: #rrggbb (the object's stroke colour, else black), width?: pt (0.5)} replace each 3D object (solid, plane or scene) with the edges of its faces as plain stroked paths, seen as the page shows it: a group of the seen edges and, with hidden \"dash\", a group of the hidden ones, each line of edges meeting end to end one path. Options not given are the effect's own (wireEdges, wireHidden, wireCrease, wireColor, wireWidth). One undo step → {ids, paths}"
+ },
+ {
   "id": "shape.rectangle",
   "label": "Rectangle",
   "menu": [],

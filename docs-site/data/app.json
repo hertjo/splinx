@@ -1272,6 +1272,16 @@
       "path": [
         "Object"
       ],
+      "label": "Expand as Wireframes",
+      "command": "threeD.expandWireframes",
+      "params": null,
+      "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object"
+      ],
       "label": "Crop Image",
       "command": "object.cropImage",
       "params": null,

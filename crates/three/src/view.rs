@@ -81,6 +81,30 @@ impl Projector {
         };
         ([c[0] + q[0] * s, c[1] + q[1] * s], q[2])
     }
+
+    /// `p` turned about the centre, relative to it (view space: x right, y down, z towards the viewer).
+    pub(crate) fn in_view(&self, p: V3) -> V3 {
+        apply(&self.m, sub(p, self.center))
+    }
+
+    /// A direction in the solid's space turned into view space.
+    pub(crate) fn turn(&self, v: V3) -> V3 {
+        apply(&self.m, v)
+    }
+
+    /// How much a view-space point at depth `z` is enlarged on the page (1 without perspective).
+    pub(crate) fn scale_at(&self, z: f64) -> f64 {
+        match self.eye {
+            Some(d) => d / (d - z).max(1e-6),
+            None => 1.0,
+        }
+    }
+
+    /// The page point of view-space point `q`.
+    pub(crate) fn page(&self, q: V3) -> P2 {
+        let s = self.scale_at(q[2]);
+        [self.center[0] + q[0] * s, self.center[1] + q[1] * s]
+    }
 }
 
 impl Camera {

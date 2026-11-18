@@ -468,8 +468,30 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     }
     if on {
         row(app, ui, index, "Shadow", "shadowDarkness", (num(p, "shadowDarkness", 45.0), "%", 5.0));
+        // the key light's softness blurs the shadow's edge (off: the blur follows the height above the plane)
+        let soft = p.get("lightSoftness").and_then(Value::as_f64);
+        if widgets::check(ui, tl!("Light softness"), soft.is_some(), true) {
+            let v = if soft.is_some() { Value::Null } else { json!(50) };
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"lightSoftness": v}})).ok();
+        }
+        if let Some(soft) = soft {
+            row(app, ui, index, "Softness", "lightSoftness", (soft, "%", 5.0));
+        }
         if materials {
-            row(app, ui, index, "Wall Distance", "shadowDistance", (num(p, "shadowDistance", 30.0), " pt", 5.0));
+            // where it falls: the wall behind or the floor below, how far off, and where the plane ends
+            let positions = ["behind", "below"];
+            let labels = ["Behind", "Below"];
+            let current = p.get("shadowPosition").and_then(Value::as_str).unwrap_or("behind");
+            let shown = positions.iter().position(|x| *x == current).and_then(|i| labels.get(i)).copied().unwrap_or("Behind");
+            let mut pick = None;
+            widgets::label_row(ui, tl!("Position"), 92.0, |ui| {
+                pick = widgets::dropdown(ui, "3d-shadow-position", shown, &labels, 110.0);
+            });
+            if let Some(v) = pick.and_then(|i| positions.get(i)) {
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"shadowPosition": v}})).ok();
+            }
+            row(app, ui, index, "Distance", "shadowDistance", (num(p, "shadowDistance", 30.0), " pt", 5.0));
+            row(app, ui, index, "Bounds", "shadowBounds", (num(p, "shadowBounds", 100.0), "%", 10.0));
         }
     }
     if !materials {
@@ -688,8 +710,8 @@ fn detail_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
 /// render with real shadows, reflections and refraction, as pixels that sharpen while the view is still), and a
 /// ray-traced render's quality (how long it refines).
 fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
-    let modes = ["vector", "raytraced"];
-    let labels = ["Vector", "Ray traced"];
+    let modes = ["vector", "wireframe", "raytraced"];
+    let labels = ["Vector", "Wireframe", "Ray traced"];
     let current = p.get("render").and_then(Value::as_str).unwrap_or("vector");
     let shown = modes.iter().position(|m| *m == current).and_then(|i| labels.get(i)).copied().unwrap_or("Vector");
     let mut pick = None;
@@ -698,6 +720,9 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     });
     if let Some(m) = pick.and_then(|i| modes.get(i)) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"render": m}})).ok();
+    }
+    if current == "wireframe" {
+        wire_rows(app, ui, index, p);
     }
     if current != "raytraced" {
         return;
@@ -752,6 +777,35 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         app.status(e);
     }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
+}
+
+/// Render › Wireframe: which edges are drawn, how hidden ones look, the lines' weight, and Expand as
+/// Wireframes, which makes them plain paths.
+fn wire_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let pick_row = |app: &mut SplinxApp, ui: &mut Ui, (label, key, id): (&str, &str, &str), values: &[&str], labels: &[&str]| {
+        let current = p.get(key).and_then(Value::as_str).unwrap_or(values[0]);
+        let shown = values.iter().position(|v| *v == current).and_then(|i| labels.get(i)).copied().unwrap_or(labels[0]);
+        let mut pick = None;
+        widgets::label_row(ui, tl!(label), 92.0, |ui| {
+            pick = widgets::dropdown(ui, id, shown, labels, 110.0);
+        });
+        if let Some(v) = pick.and_then(|i| values.get(i)) {
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {key: v}})).ok();
+        }
+    };
+    pick_row(app, ui, ("Edges", "wireEdges", "3d-wire-edges"), &["all", "outline"], &["All", "Outline"]);
+    pick_row(app, ui, ("Hidden", "wireHidden", "3d-wire-hidden"), &["show", "hide", "dash"], &["Show", "Hide", "Dashed"]);
+    row(app, ui, index, "Line Weight", "wireWidth", (num(p, "wireWidth", 0.5), " pt", 0.25));
+    if p.get("wireEdges").and_then(Value::as_str) == Some("outline") {
+        row(app, ui, index, "Crease", "wireCrease", (num(p, "wireCrease", 30.0), "°", 5.0));
+    }
+    if widgets::secondary_button(ui, tl!("Expand as Wireframes"))
+        .on_hover_text(tl!("Replace the selection with its edges as plain paths"))
+        .clicked()
+        && let Err(e) = app.run("threeD.expandWireframes", json!({}))
+    {
+        app.status(e);
+    }
 }
 
 /// Preset: a named material (chrome, hammered copper, frosted glass, oak, marble, neon…) in one pick: its options and,

@@ -8,6 +8,9 @@
  "3d-materials-and-lights-materials": {
   "media": "shot"
  },
+ "3d-materials-and-lights-shadows": {
+  "media": "shot"
+ },
  "3d-materials-and-lights-simulation": {
   "media": "shot"
  },
@@ -30,6 +33,12 @@
   "media": "shot"
  },
  "3d-splats-helix": {
+  "media": "shot"
+ },
+ "3d-wireframes-cylinder": {
+  "media": "shot"
+ },
+ "3d-wireframes-polyhedra": {
   "media": "shot"
  },
  "agent-setup-house-style": {
@@ -608,6 +617,12 @@
  "bg-shade-highlight": {
   "media": "shot"
  },
+ "bg-shadow-cast": {
+  "media": "shot"
+ },
+ "bg-shadow-softness": {
+  "media": "shot"
+ },
  "bg-shape-kappa": {
   "media": "shot"
  },
@@ -768,6 +783,15 @@
   "media": "shot"
  },
  "bg-welch-df": {
+  "media": "shot"
+ },
+ "bg-wire-cuts": {
+  "media": "shot"
+ },
+ "bg-wire-outline": {
+  "media": "shot"
+ },
+ "bg-wire-projection": {
   "media": "shot"
  },
  "bg-worker-frames": {

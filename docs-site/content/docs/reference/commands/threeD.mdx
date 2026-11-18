@@ -79,6 +79,41 @@ Returns:
 
 </Example>
 
+### Expand as Wireframes [#threeD-expandWireframes]
+
+`threeD.expandWireframes` · <Click><Ui kind="menu">Object</Ui><Ui>Expand as Wireframes</Ui></Click>
+
+```text
+{ids?: [..] (default: the selection), edges?: "all"|"outline" (outline: the silhouette, creases sharper than crease and open borders), hidden?: "show"|"hide"|"dash" (show: hidden edges drawn like the others; hide: left out; dash: dashed), crease?: ° (30), color?: #rrggbb (the object's stroke colour, else black), width?: pt (0.5)}
+```
+
+replace each 3D object (solid, plane or scene) with the edges of its faces as plain stroked paths, seen as the page shows it: a group of the seen edges and, with hidden "dash", a group of the hidden ones, each line of edges meeting end to end one path. Options not given are the effect's own (wireEdges, wireHidden, wireCrease, wireColor, wireWidth). One undo step → \{ids, paths\}
+
+<Example title="A block as a line drawing with dashed hidden edges">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a blue extruded block, selected
+s.ex("file.new", width=320, height=200)
+block = s.ex("shape.rectangle", x=110, y=60, width=100, height=80)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+s.ex("effect.apply", effect="threeD.extrude", params=dict(depth=50))
+
+s.ex("threeD.expandWireframes", edges="outline", hidden="dash", color="#16143C", width=1.2)
+```
+
+<Shot name="ref/threeD-expandWireframes" small alt="The result of threeD.expandWireframes" />
+
+Returns:
+
+```json
+{"ids": [2], "paths": 4}
+```
+
+</Example>
+
 ### Export 3D [#threeD-export]
 
 `threeD.export`

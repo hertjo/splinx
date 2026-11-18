@@ -424,6 +424,8 @@ presets.
 - Material presets: chrome, gold, brushed steel, hammered copper, clear and frosted glass, crystal, water, plastics, rubber, ceramic, oak, walnut, marble, jade, wax, stone, neon (3D panel › Preset, `threeD.applyMaterial`, `preset="hammered-copper"` in Python).
 - Booleans on solids, live: union, subtract (holes, slots, notches) and intersect. Select two or more solids and pick Union, Subtract or Intersect in the 3D panel, or switch a scene's Combine tabs (`threeD.boolean`, `sx.three.union`, `sx.three.subtract`, `sx.three.intersect`). The solids stay editable and the result follows them, drawn as vector art, ray traced and exported.
 - File › Export › Export 3D… (or the panel's Export 3D…, `threeD.export`, `sx.export_3d`): solids and scenes as glTF (`.glb`, `.gltf`) or OBJ with materials, for Blender, game engines and the web.
+- Line drawings of solids: Render › Wireframe draws a solid or scene as the edges of its faces, live (all edges, or the outline: silhouettes and creases), with hidden edges shown, dashed or left out; Object › Expand as Wireframes (`threeD.expandWireframes`, `sx.expand_wireframes`) turns it into plain paths with the hidden parts found exactly, for vector figures of polyhedra, cylinders and cones.
+- Shadows behind the solid or on the floor below it (`shadowPosition`), with Distance, Bounds and the light's Softness.
 
 </details>
 

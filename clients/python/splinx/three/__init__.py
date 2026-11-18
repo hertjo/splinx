@@ -5,7 +5,8 @@ stay editable in the document, and scenes computed here in Python with a depth b
 surfaces and animations. Splats and isosurfaces supply the data that either route can show.
 
 * Live solids (``extrude``, ``revolve``, ``inflate``, ``model``, ``solids``) are the app's own 3D effects, with
-  ``checker`` and ``decal`` maps laid on their surfaces.
+  ``checker`` and ``decal`` maps laid on their surfaces; ``render="wireframe"`` draws them as their edges, and
+  ``expand_wireframes`` turns them into plain paths with exact hidden lines (clean vector line drawings).
 * ``Scene3D`` draws shaded surfaces in a z-buffer, with vector lines cut where they are hidden, solids, 3D axes with
   ticks, 3D arrows and vector fields, a floor and axis labels; cameras and orbits animate it.
 * Gaussian splats are drawn in 2D or projected from 3D.
@@ -18,7 +19,7 @@ from .scene import *  # noqa: F401,F403
 from .gaussians import splats  # noqa: F401
 from .iso import Grid, Mesh, isosurface  # noqa: F401
 from .axes3d import ThreeDAxes  # noqa: F401
-from .live import (Solid, checker, decal, export_3d, extrude, inflate, intersect, material_presets, model, obj_text, plane,  # noqa: F401
+from .live import (Solid, checker, decal, expand_wireframes, export_3d, extrude, inflate, intersect, material_presets, model, obj_text, plane,  # noqa: F401
                    revolve, solids, splat_scene, subtract, union)
 from .video import render_video, turntable  # noqa: F401
 

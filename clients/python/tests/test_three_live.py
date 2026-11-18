@@ -249,3 +249,23 @@ def test_solids_combine_into_one_live(s):
     assert effects_of(s, holed.id)[0]["params"]["boolean"] == "union"
     with pytest.raises(ValueError, match="union, subtract"):
         so._params("threeD.scene", None, {"boolean": "glue"})
+
+
+def test_a_solid_expands_into_its_edges_with_hidden_lines(s):
+    cube = sx.extrude(sx.rect(100, 100, 80, 80, fill="#dbe4ff"), depth=80, turn=(-28, 38, 0))
+    r = sx.expand_wireframes(cube, hidden="dash", color="#1d1b2a", width=1)
+    s.flush()
+    assert r.result["ids"] == [cube.id] and r.result["paths"] >= 2
+    tree = s.ex("document.node", id=cube.id)
+    assert "Hidden edges" in str(tree) and "Edges" in str(tree)
+    with pytest.raises(ValueError, match="show, hide, dash"):
+        sx.expand_wireframes(cube, hidden="dotted")
+
+
+def test_wireframe_and_shadow_options_are_checked():
+    p = so._params("threeD.revolve", None, {"render": "wireframe", "wire_edges": "outline", "wire_hidden": "dash",
+                                            "shadow_position": "below", "shadow_bounds": 150, "light_softness": 40})
+    assert p == {"render": "wireframe", "wireEdges": "outline", "wireHidden": "dash", "shadowPosition": "below",
+                 "shadowBounds": 150, "lightSoftness": 40}
+    with pytest.raises(ValueError, match="behind, below"):
+        so._params("threeD.extrude", None, {"shadow_position": "under"})

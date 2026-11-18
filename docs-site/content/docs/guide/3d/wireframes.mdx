@@ -1,0 +1,196 @@
+---
+title: "Wireframes and line drawings"
+description: "Draw a live 3D solid as the edges of its faces, with hidden edges shown, dashed or left out, and expand it into plain paths for clean vector figures of polyhedra, cylinders and cones."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A solid can be drawn as a **wireframe**: the edges of its faces as lines instead of shaded faces. The edges stay
+live, so the solid can still be turned, resized and reshaped; **Expand as Wireframes** then turns them into plain
+paths. Splinx finds the parts of each edge that other faces hide exactly, in vector, and can leave them out or dash
+them. This is the usual way to draw solids in geometry and engineering: a cube or a dodecahedron with its far edges
+dashed, a cylinder as two rims and two side lines, labelled and ready for a paper or a lecture.
+
+<PyExample file="3d-wireframes-polyhedra" title="A cube, a dodecahedron and an icosahedron with dashed hidden edges" />
+
+## Draw a solid as its edges
+
+<Steps>
+<Step>
+Select the solid or 3D scene: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">click the solid</Ui></Click>
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui icon="sx-cube">3D and Materials</Ui></Click>
+</Step>
+<Step>
+In the **Render** section choose <Click><Ui kind="field">Render</Ui><Ui kind="option">Wireframe</Ui></Click>.
+</Step>
+<Step>
+Choose which edges are drawn: <Click><Ui kind="field">Edges</Ui><Ui kind="option">Outline</Ui></Click> keeps the
+lines a drawing needs (the outline, creases and open borders); **All** draws every edge of every face. With
+Outline, **Crease** sets how sharp an edge must be to count (30° by default).
+</Step>
+<Step>
+Choose how hidden edges look: <Click><Ui kind="field">Hidden</Ui><Ui kind="option">Dashed</Ui></Click>, **Hide**
+or **Show** (drawn like the others), and the **Line Weight** in points.
+</Step>
+</Steps>
+
+The lines take the object's stroke colour, or black when it has none. A wireframe draws no shading, shadow or
+mapped art; switch **Render** back to **Vector** to see the shaded faces again. In a 3D scene every solid is drawn
+at once, so nearer solids hide the edges of farther ones, and flat art in the scene hides what lies behind it.
+
+## Expand as Wireframes
+
+Expanding replaces the selected solids with their edges as ordinary stroked paths, which can be recoloured,
+restyled, labelled and exported like any other art.
+
+<Steps>
+<Step>
+Select one or more solids or scenes.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Object</Ui><Ui>Expand as Wireframes</Ui></Click>, or click
+<Click><Ui kind="button">Expand as Wireframes</Ui></Click> under the panel's Wireframe settings.
+</Step>
+</Steps>
+
+Each solid becomes a group named after it with a group **Edges** and, when hidden edges are dashed, a group
+**Hidden edges** beneath it. Edges that meet end to end are joined into one path, so a cylinder's rim is a single
+closed path. The expansion uses the solid's own wireframe settings; one undo step brings
+the solid back.
+
+<PyExample file="3d-wireframes-cylinder" title="A cylinder as a line drawing, labelled with its radius and height" />
+
+`sx.expand_wireframes(solid, edges="outline", hidden="dash", color=…, width=…)` (or `solid.expand_wireframes(…)`)
+expands from Python; `render="wireframe"` with `wire_edges`, `wire_hidden`, `wire_width` and `wire_color` draws the
+live wireframe instead. The engine command is `threeD.expandWireframes`. Regular polyhedra come from
+`sm.PLATONIC[name]` as vertices and faces, placed with `sx.model((V, F), x, y, w, h)`. Since a model's faces are
+triangulated, `edges="outline"` leaves out the diagonals inside its flat faces, which meet at an angle of $0^\circ$.
+
+The labels in the cylinder example are placed with the camera's own maths: turned $20^\circ$ about the horizontal
+axis, the centre of the top rim lies $\tfrac{h}{2}\cos 20^\circ$ above the middle of the solid, and the radius stays
+horizontal on the page.
+
+## Background
+
+<Background>
+
+A wireframe answers three questions for every edge of every face: where it lands on the page, whether it belongs
+in the drawing at all, and which parts of it are hidden by other faces. The first is the camera's projection, the
+second a test on the two faces that meet at the edge, and the third the classical hidden-line problem, solved here
+exactly on the vector edges rather than on pixels.
+
+### Projection
+
+The camera turns the solid about its centre $\mathbf{c}$ by the rotation $R = R_z R_y R_x$ (the panel's X, Y and Z
+angles, applied X first), so a point $\mathbf{p}$ of the solid has view coordinates
+
+$$
+\mathbf{q} = R\,(\mathbf{p} - \mathbf{c}),
+$$
+
+with $x$ to the right, $y$ down and $z$ towards the viewer. Without perspective, $\mathbf{q}$ lands on the page at
+$\mathbf{c}_{xy} + (q_x, q_y)$: a **parallel projection**, which keeps parallel edges parallel and equal lengths in
+one direction equal, the convention of technical drawing. With a field of view $\varphi$ the eye stands at distance
+
+$$
+d = \frac{S/2}{\tan(\varphi/2)} + \frac{S}{2}
+$$
+
+in front of the centre, $S$ the diameter of the solid's bounding sphere, so that the solid just fills the view, and
+the point lands at $\mathbf{c}_{xy} + s\,(q_x, q_y)$ with the enlargement
+
+$$
+s(q_z) = \frac{d}{d - q_z}.
+$$
+
+Nearer points are enlarged more, so parallel edges now meet at a vanishing point.
+
+<Figure file="bg-wire-projection" caption="(a) A cube in parallel projection: its three families of parallel edges stay parallel. (b) The same cube with a 64° field of view: the vertical edges, extended (dotted), meet at their vanishing point (orange). Hidden edges are dashed in both. (c) The fraction t along an edge in space against the fraction u along its image on the page, for three ratios k of the enlargements at its ends; only without perspective (k = 1) are they equal." />
+
+A straight edge from $\mathbf{a}$ to $\mathbf{b}$ projects to a straight segment, but not uniformly. Write
+$s_a$ and $s_b$ for the enlargements at its ends. Since $1/s = (d - q_z)/d$ is linear along the edge, a point a
+fraction $u$ along the segment on the page is the fraction
+
+$$
+t = \frac{u\, s_b}{u\, s_b + (1 - u)\, s_a}
+$$
+
+along the edge in space. The hidden-line search below works on the page but compares depths in space, and uses
+this formula to find the depth $q_z = a_z + t\,(b_z - a_z)$ of any page point of an edge.
+
+### Which edges are drawn
+
+Every face is a polygon, and each edge is found once by rounding its two end points to a fine grid (a ten-millionth
+of the solid's size) and matching them, so the edge shared by two faces is stored with both. **All** draws every
+edge. **Outline** keeps an edge when
+
+- it borders one face only: the open edge of a surface, such as a revolve of less than a full turn;
+- its two faces turn different ways to the eye: the outline, or silhouette, of the solid; or
+- the angle between the faces' outward normals $\mathbf{n}_1, \mathbf{n}_2$ is larger than the crease angle
+  $\theta$: $\mathbf{n}_1\cdot\mathbf{n}_2 < \cos\theta$.
+
+A face turns towards the eye when $\mathbf{n}\cdot\mathbf{v} > 0$, where $\mathbf{v}$ points from the face to the
+eye: $(0, 0, 1)$ in view space without perspective, $(0, 0, d) - \mathbf{q}$ with it. On a smooth surface made of
+many small faces the second rule picks out the curve where the surface turns away, which is exactly the outline an
+artist draws, and the third keeps sharp rims such as a cylinder's.
+
+<Figure file="bg-wire-outline" caption="(a) Every edge of a torus, the hidden ones left out: the mesh of 40 steps round the axis. (b) The outline of the same torus, drawn by the engine: the edges where the surface turns away from the eye, with the hidden parts dashed. (c) The rule in cross-section: of a ring of 16 faces, those with n · v > 0 are seen (blue); the outline runs through the two corners where the sign changes (orange)." />
+
+### Finding the hidden parts
+
+A point of an edge is hidden when it lies inside another face on the page and that face is nearer the eye there.
+Along one edge this can only change at two kinds of point: where the edge crosses the outline of a face on the page,
+and where the edge passes through the face's plane in space. The plane of a face is $\mathbf{n}\cdot\mathbf{q} = c$
+in view space, and the edge $\mathbf{a} + t(\mathbf{b} - \mathbf{a})$ meets it at
+
+$$
+t^\ast = \frac{\mathbf{n}\cdot\mathbf{a} - c}{(\mathbf{n}\cdot\mathbf{a} - c) - (\mathbf{n}\cdot\mathbf{b} - c)},
+$$
+
+which the inverse of the formula above turns into a page fraction $u^\ast = t^\ast s_a / \big((1 - t^\ast) s_b + t^\ast s_a\big)$.
+Between two consecutive cuts nothing changes, so a single test point per piece decides the whole piece.
+
+<Figure file="bg-wire-cuts" caption="One step of the search, computed with the engine's rules. (a) An edge 40 points behind a square face: it is cut where it crosses the face's outline (orange rings) and each piece is decided by its test point (open dots): seen, hidden, seen. (b) An edge that pierces the face: it is also cut where it passes through the face's plane (orange disc), so it is hidden only from where it enters the face's outline until it comes through." />
+
+To test a point $\mathbf{x}$ on the page against a face, the point must first lie inside the face's projected
+outline, counted with the even-odd rule so that a cap with holes works. The face's own depth there is where the
+eye's ray through $\mathbf{x}$ meets its plane. Writing $(X, Y) = \mathbf{x} - \mathbf{c}_{xy}$, the ray is
+$\mathbf{q} = (X\,\tfrac{d - z}{d},\; Y\,\tfrac{d - z}{d},\; z)$, and $\mathbf{n}\cdot\mathbf{q} = c$ gives
+
+$$
+z_{\text{face}} = \frac{c - a\,d}{n_z - a}, \qquad a = \frac{n_x X + n_y Y}{d},
+$$
+
+or $z_{\text{face}} = (c - n_x X - n_y Y)/n_z$ without perspective. The piece is hidden when
+$z_{\text{face}} > z_{\text{edge}} + \varepsilon$, with $\varepsilon$ a millionth of the solid's size so that an edge
+is never hidden by the faces it lies in. Those two faces are skipped altogether, and on a closed solid the faces
+turned away from the eye are skipped too, since the faces in front of them hide whatever they could.
+
+The faces are sorted into a grid of cells on the page by their bounding boxes, about as many cells as faces, so an
+edge only looks at the faces whose boxes overlap its own. Finally the seen pieces and the hidden pieces are joined
+end to end into polylines, and points where a line goes straight on are dropped, so edges of neighbouring faces that run on
+in a straight line become one segment.
+
+### Trade-offs
+
+- The search compares each edge with the faces near it on the page, so its cost grows with the number of edges
+  times the faces per cell: instant for polyhedra and the default revolve, a fraction of a second for a model of
+  thousands of triangles.
+- Edges are straight. A curved rim is drawn as the polygon of its mesh; raise **Segments** on a revolve for a
+  smoother outline.
+- On a smooth surface the outline follows the mesh, so it is exact for the faces drawn and within the mesh's
+  accuracy of the true curve: the outline of a revolve with 64 steps lies within $0.12\,\%$ of its radius of the
+  smooth surface's.
+- Faces that cut through one another are handled where an edge passes through a face's plane, but no new edge is
+  drawn along the line where two faces cross.
+
+</Background>
+
+## See also
+
+- [Solids and booleans](/docs/guide/3d/solids) for making the solids
+- [3D commands](/docs/reference/commands/threeD): `threeD.expandWireframes`
+- Python: [Live solids](/docs/python/three/three-live) (`render="wireframe"`, `expand_wireframes`)
+- [Materials and lights](/docs/guide/3d/materials-and-lights#shadows) for shadows behind or below a solid

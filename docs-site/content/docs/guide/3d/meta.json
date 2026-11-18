@@ -3,6 +3,7 @@
   "pages": [
     "solids",
     "materials-and-lights",
+    "wireframes",
     "ray-tracing",
     "splats",
     "perspective"

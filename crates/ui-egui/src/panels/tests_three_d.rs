@@ -33,7 +33,7 @@ fn frame(ctx: &egui::Context, app: &mut SplinxApp, events: Vec<Event>) -> Vec<(S
             _ => {}
         }
     }
-    let input = egui::RawInput { events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(280.0, 1200.0))), ..Default::default() };
+    let input = egui::RawInput { events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(280.0, 1800.0))), ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| three_d::show(app, ui));
     out.textures_delta.clear();
     let mut v = vec![];
@@ -242,4 +242,39 @@ fn several_solids_combine_into_one_and_the_scene_switches_its_boolean() {
     assert_eq!(params(&app).1["boolean"], "union");
     click(&ctx, &mut app, "Separate");
     assert!(params(&app).1.get("boolean").is_none());
+}
+
+fn click(ctx: &egui::Context, app: &mut SplinxApp, pos: Pos2) {
+    let b = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(ctx, app, vec![Event::PointerMoved(pos)]);
+    frame(ctx, app, vec![b(true)]);
+    frame(ctx, app, vec![b(false)]);
+    frame(ctx, app, vec![]);
+}
+
+/// Render › Wireframe shows the wireframe rows (Edges, Hidden, Line Weight) and Expand as Wireframes, which turns
+/// the solid into plain stroked paths in one undo step; Cast shadows shows where the shadow falls.
+#[test]
+fn wireframe_rows_and_expand_as_wireframes() {
+    let mut app = app();
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let texts = frame(&ctx, &mut app, vec![]);
+    assert!(!texts.iter().any(|(t, _)| t == "Expand as Wireframes"), "vector: no wireframe rows");
+    run(&mut app, "effect.setParams", json!({"index": 0, "params": {"render": "wireframe", "wireHidden": "dash", "shadow": true}}));
+    let texts = frame(&ctx, &mut app, vec![]);
+    for label in ["Edges", "Hidden", "Line Weight", "Dashed", "Position", "Distance", "Bounds", "Light softness"] {
+        at(&texts, label);
+    }
+    // the live wireframe draws stroked edges only
+    let n = first_selected(&app).unwrap();
+    let art = splinx_effects::three_d_art(&n).expect("wireframe art");
+    let names: Vec<_> = art.children().unwrap().iter().map(|c| c.name.clone().unwrap_or_default()).collect();
+    assert_eq!(names, ["Hidden edges", "Edges"]);
+    let id = n.id;
+    let undo = app.session.doc().map(|d| d.history.undo.len()).unwrap_or(0);
+    click(&ctx, &mut app, at(&texts, "Expand as Wireframes"));
+    let n = app.session.doc().unwrap().doc.node(id).unwrap().clone();
+    assert!(n.appearance.effects.is_empty(), "plain paths now");
+    assert_eq!(app.session.doc().map(|d| d.history.undo.len()).unwrap_or(0), undo + 1, "one undo step");
 }
