@@ -1,0 +1,173 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 78,
+    "y": 78,
+    "width": 144,
+    "height": 144,
+    "appearance": {
+     "fill": "#E9EBF2",
+     "stroke": "#16143C",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 141,
+    "y": 141,
+    "width": 18,
+    "height": 18,
+    "appearance": {
+     "fill": "#6B6F86",
+     "stroke": "#16143C",
+     "width": 1
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 324,
+    "y": 94,
+    "width": 72,
+    "height": 72,
+    "appearance": {
+     "fill": "#E9EBF2",
+     "stroke": "#16143C",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 354,
+    "y": 124,
+    "width": 12,
+    "height": 12,
+    "appearance": {
+     "fill": "#6B6F86",
+     "stroke": "#16143C",
+     "width": 1
+    }
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ],
+  [
+   "paint.setFill",
+   {
+    "none": true
+   }
+  ],
+  [
+   "paint.setStroke",
+   {
+    "color": "#3B5BDB"
+   }
+  ],
+  [
+   "stroke.set",
+   {
+    "weight": 2.5
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    207,
+    539
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Common Tangents Tool"
+  },
+  {
+   "run": [
+    "tool.setOption",
+    {
+     "key": "tangents",
+     "value": "external"
+    }
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": {
+    "doc": [
+     120,
+     190
+    ]
+   }
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "move": {
+    "doc": [
+     345,
+     160
+    ]
+   }
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "move": {
+    "doc": [
+     372,
+     150
+    ]
+   }
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "click": {
+    "doc": [
+     372,
+     150
+    ]
+   }
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "key": "Cmd+Shift+A"
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

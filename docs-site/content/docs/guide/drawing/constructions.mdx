@@ -57,6 +57,8 @@ every circle that touches all three.
 </Step>
 </Steps>
 
+<Clip name="guide-drawing-constructions-tangent-circle" caption="The Tangent Circle Tool picks three discs one after another; the eight circles that touch all three appear as dashed previews, and Enter draws them all." />
+
 A circle **touches** a shape when it meets the shape's outline without crossing it: the whole outline lies outside
 the circle, or inside it. At a smooth point the circle is tangent to the outline; at a corner it passes through the
 corner. The shapes can be any paths or compound paths, open or closed, not only circles. Three separate circles have
@@ -87,6 +89,8 @@ preview, with their touching points.
 <Click><Ui kind="canvas">click the second path</Ui></Click> to draw the lines.
 </Step>
 </Steps>
+
+<Clip name="guide-drawing-constructions-tangents" caption="A belt round two pulleys with the Common Tangents Tool set to Outer: a click on the large pulley, then hovering and clicking the small one draws the two runs of the belt." />
 
 An **outer** tangent has both shapes on the same side; an **inner** one runs between them. Two separate shapes have
 two of each, overlapping shapes only the two outer ones, and a shape inside another has none (the command then says
@@ -129,6 +133,8 @@ A **knot diagram** needs a small gap wherever a strand passes under another. Dra
 at each crossing draw two short cutting lines across the strand that goes under, a little either side of the
 crossing. Two clicks with the tool remove the bits of that strand between the cutting lines and the crossing;
 delete the cutting lines and the gaps remain, exactly centred on the crossings.
+
+<Clip name="guide-drawing-constructions-trim" caption="A trefoil drawn as one closed path with short cutting lines across each under strand. The Trim at Crossings Tool shows in red the stretch a click removes; six clicks open the gaps, and Select › Same › Stroke Color with Delete removes the cutting lines." />
 
 <PyExample file="drawing-trim-knot" title="A trefoil knot, its under-crossings cut with the Trim at Crossings tool" alt="Left, how it is built: a trefoil curve with its three crossings marked in orange, short blue dashed cutting lines across the under strand at each, and the removed bits as faint dashed ghosts. Right, the finished trefoil drawn thick, with a gap in the under strand at each crossing" />
 
