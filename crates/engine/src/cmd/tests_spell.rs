@@ -168,3 +168,12 @@ fn auto_check_finds_misspelled_ranges_with_the_users_words() {
     s.execute("spell.ignore", &json!({"word": "wrod"})).unwrap();
     assert!(check(&s).is_empty());
 }
+
+#[test]
+fn without_a_document_it_checks_text_and_asks_for_it_otherwise() {
+    let mut s = Session::new();
+    assert_eq!(words(&s.execute("spell.check", &json!({"text": "recieve"})).unwrap()), vec!["recieve"]);
+    let e = s.execute("spell.check", &json!({})).unwrap_err();
+    assert!(matches!(e, EngineError::BadParams { .. }), "{e}");
+    assert!(e.to_string().contains("text"), "{e}");
+}
