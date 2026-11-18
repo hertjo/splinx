@@ -413,7 +413,9 @@ def check_layout(ids=None, artboard: int | None = None, min_pt: float = 4.5, sca
     """Check the layout of the open document in the engine (View › Check Layout) and return its issues.
 
     It looks at the document's objects, however they were drawn (by this script, by hand in the app, by engine
-    commands), with labels measured by their glyphs and lines by their curves. Each issue is ``{"kind", "message",
+    commands), with labels measured by their glyphs and lines by their curves. Text this library draws as glyph
+    outlines (:func:`tex` outside the app's Script panel, :func:`splinx.plaintext.text`) is tagged with its text, so it
+    counts as a label too. Each issue is ``{"kind", "message",
     "ids", "bounds", "lines"?}``; the kinds are those of :func:`check` (overlap, off-canvas, crossed, covered, tiny,
     empty). ``ids``: only issues involving these objects; ``artboard``: only objects on that artboard; ``min_pt``:
     the smallest label size as shown at ``scale``. An object whose Attributes note or name holds ``lint-ok`` is left
@@ -917,6 +919,19 @@ def layout(objects=None, kind="layered", direction="down", gap=40, layer_gap=60)
     return session().queue("diagram.layout", **p)
 
 
+_LABEL_GROUPS = iter(range(1, 1 << 62))
+
+
+def _label_tag(text: str, size: float, pieces: bool = False) -> dict:
+    """The ``label`` tag for a ``path.create`` that draws text as glyph outlines: ``{"text", "size"}``, so the
+    engine's layout check (:func:`check_layout`) measures the path as a label, by its glyph contours. ``pieces``:
+    the label is drawn as several paths (one per colour); they get a shared group so they never overlap each other."""
+    tag = {"text": str(text), "size": round(float(size), 3)}
+    if pieces:
+        tag["group"] = next(_LABEL_GROUPS)
+    return tag
+
+
 def texbox(s, size) -> dict:
     """Return the box that ``tex(s, …, size)`` will occupy, so a label can be measured before it is placed.
 
@@ -976,8 +991,10 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         by: dict = {}
         for (dd, _), g in zip(t["paths"], t["glyphs"]):
             by.setdefault(ink(g["tag"]), []).append(xform(dd, sc, 0, 0, sc, tx, top))
+        tag = _label_tag(_tex.strip_morphid(s), size, pieces=len(by) > 1)
         for col, ds in by.items():
-            session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None, **fade})
+            session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None, **fade},
+                            label=tag)
         return w
     # The app's live equations accept 0.5–2000 pt; a label animated outside that range (e.g. shrinking away) is drawn as
     # plain outlines instead, so a transition never fails on a momentarily tiny label.
@@ -991,7 +1008,8 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         return w
     d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
     if d:
-        session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None, **fade})
+        session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None, **fade},
+                        label=_label_tag(_tex.strip_morphid(s), size))
     return w
 
 

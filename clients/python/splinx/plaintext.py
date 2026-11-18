@@ -315,10 +315,11 @@ def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font:
         by: dict = {}
         for (dd, _), tag in zip(L["paths"], tags):
             by.setdefault(ink(tag), []).append(xform(dd, k, 0, 0, k, tx, base))
+        tag = _draw._label_tag(s, size, pieces=len(by) > 1)
         for col, ds in by.items():
-            ses.queue("path.create", d=" ".join(ds), closed=True, appearance={**ap, "fill": col})
+            ses.queue("path.create", d=" ".join(ds), closed=True, appearance={**ap, "fill": col}, label=tag)
         return w
     if L["paths"]:
         d = " ".join(xform(dd, k, 0, 0, k, tx, base) for dd, _ in L["paths"])
-        ses.queue("path.create", d=d, closed=True, appearance=ap)
+        ses.queue("path.create", d=d, closed=True, appearance=ap, label=_draw._label_tag(s, size))
     return w

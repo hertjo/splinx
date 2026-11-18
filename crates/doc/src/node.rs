@@ -1176,6 +1176,23 @@ pub struct ObjectAttributes {
     /// The note shown in the Attributes panel.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// Outlined text: the path is a label drawn as glyph outlines (a script's text or LaTeX), so
+    /// layout checks measure it as a label, by its glyph contours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<OutlinedLabel>,
+}
+
+/// [`ObjectAttributes::label`]: what an outlined label says and how big it was set.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OutlinedLabel {
+    /// The source text (LaTeX for an equation).
+    pub text: String,
+    /// The size it was set at, in points.
+    pub size: f64,
+    /// Pieces of one label drawn as several paths (one per colour) share a nonzero group, so they
+    /// never count as overlapping each other.
+    #[serde(default, skip_serializing_if = "crate::skip::is_default")]
+    pub group: u64,
 }
 
 /// The Attributes panel's Image Map shapes.

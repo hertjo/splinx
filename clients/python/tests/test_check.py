@@ -201,3 +201,27 @@ def test_check_layout_honours_lint_ok_ids_and_scale():
     assert out["small"] == ["crossed", "tiny", "tiny"], "12 pt shown at half size is 6 pt"
     assert out["after"] == []
     assert check.format_issue({"kind": "tiny", "message": "m", "lines": [12, 0]}) == "tiny: m (line 12)"
+
+
+def test_check_layout_sees_text_drawn_as_outlines():
+    """sx.text and sx.tex outside the app draw glyph outlines; they tag those paths with their text, so the engine
+    checks them as labels: overlaps by glyph, named by their text, and one label in several colours is one label."""
+    from splinx import plaintext
+
+    def draw():
+        s = sx.session()
+        plaintext.text("Alpha", 20, 40, 12)
+        plaintext.text("Beta", 24, 42, 12)
+        sx.tex(r"$x^2$", 120, 40, 12, colors={"x": "#c0392b"})
+        sx.tex(r"$e^{i\pi}$", 20, 85, 12)
+        line = s.ex("path.create", anchors=[{"x": 10, "y": 81}, {"x": 60, "y": 81}],
+                    appearance={"fill": None, "stroke": "#000000", "width": 1})["id"]
+        out["issues"] = sx.check_layout()
+        out["line"] = line
+
+    out = {}
+    sx.single("c", 200, 100, draw)
+    msgs = [check_msg["message"] for check_msg in out["issues"]]
+    assert [i["kind"] for i in out["issues"]] == ["overlap", "crossed"], msgs
+    assert "'Alpha' and 'Beta'" in msgs[0]
+    assert r"'$e^{i\pi}$'" in msgs[1] and out["issues"][1]["ids"][1] == out["line"]

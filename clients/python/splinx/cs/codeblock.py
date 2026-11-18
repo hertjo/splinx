@@ -148,6 +148,7 @@ def code(src: str, x: float, y: float, size: float = 9.0, language: str = "pytho
     by: dict = {}
     for dd, col in t["paths"]:
         by.setdefault(col, []).append(xform(dd, sc, 0, 0, sc, tx, top))
+    tag = _draw._label_tag(src[:80], size, pieces=len(by) > 1)
     for col, ds in by.items():
-        ses.queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None})
+        ses.queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None}, label=tag)
     return box

@@ -11,8 +11,9 @@
 //! * `tiny`: a label is set smaller than `minPt` at the document's size;
 //! * `empty`: nothing is drawn.
 //!
-//! **Labels.** Text objects and live equations. A label's glyph area is the union of its glyphs' ink boxes: for
-//! text, from the text layout (each glyph's outline, placed); for an equation, from its outlines (one box per
+//! **Labels.** Text objects, live equations and outlined text (a path tagged with the text it draws, as scripts
+//! draw `sx.text` and `sx.tex`). A label's glyph area is the union of its glyphs' ink boxes: for text, from the
+//! text layout (each glyph's outline, placed); for an equation or outlined text, from its outlines (one box per
 //! contour). Its box is their union, so a label is measured by its ink, never by its frame or line height.
 //!
 //! **Geometry.** Strokes are the paths' real curves, flattened to within 0.1 pt and widened by half their stroke
@@ -44,7 +45,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Check Layout",
         ["View"],
         None,
-        "{ids?: [id] (only issues that involve these objects or their members; every object still counts as an obstacle), artboard?: 0-based index (only objects on it, checked against its edges; default: each object against the artboard it lies on), minPt?: smallest label size in pt at the document's size (4.5), tol?: pt below which overlaps and overruns are ignored (0.3), maxIssues?: (500)} find layout faults from the objects themselves: overlap (two labels' glyphs overlap), off-canvas (text or an image runs past the artboard), crossed (a stroked path runs through a label's glyphs), covered (a label lies partly over a filled shape or image; wholly inside is fine), tiny (text below minPt), empty (nothing drawn). Labels are text objects and live equations. An object whose name or note contains `lint-ok` is left out. → {issues: [{kind, message, ids (the label first), bounds: [x0, y0, x1, y1], lines?: [the script line that drew each id, 0: none]}], checked: objects looked at, truncated: issues past maxIssues}",
+        "{ids?: [id] (only issues that involve these objects or their members; every object still counts as an obstacle), artboard?: 0-based index (only objects on it, checked against its edges; default: each object against the artboard it lies on), minPt?: smallest label size in pt at the document's size (4.5), tol?: pt below which overlaps and overruns are ignored (0.3), maxIssues?: (500)} find layout faults from the objects themselves: overlap (two labels' glyphs overlap), off-canvas (text or an image runs past the artboard), crossed (a stroked path runs through a label's glyphs), covered (a label lies partly over a filled shape or image; wholly inside is fine), tiny (text below minPt), empty (nothing drawn). Labels are text objects, live equations and text drawn as outlines (paths made with path.create's `label`). An object whose name or note contains `lint-ok` is left out. → {issues: [{kind, message, ids (the label first), bounds: [x0, y0, x1, y1], lines?: [the script line that drew each id, 0: none]}], checked: objects looked at, truncated: issues past maxIssues}",
         has_doc,
         run
     )]
@@ -177,6 +178,8 @@ struct Item {
     label: String,
     /// Text: its smallest size, as the document sets it.
     size: f64,
+    /// Outlined text: pieces of one label (one path per colour) share a nonzero group.
+    group: u64,
     /// Line: polylines and half the stroke weight.
     polys: Vec<Vec<Point>>,
     half: f64,
@@ -194,6 +197,13 @@ struct Walk<'a> {
 /// Is the object marked `lint-ok` (in its name or its Attributes note)?
 pub fn lint_ok(n: &Node) -> bool {
     n.name.as_deref().is_some_and(|s| s.contains("lint-ok")) || n.attrs.as_deref().is_some_and(|a| a.note.contains("lint-ok"))
+}
+
+/// Text drawn as glyph outlines (a path or compound path a script tagged with its text): a label.
+fn outlined(n: &Node) -> Option<&splinx_doc::OutlinedLabel> {
+    matches!(n.kind, NodeKind::Path { clipping: false, guide: false, .. } | NodeKind::Compound { .. })
+        .then(|| n.attrs.as_deref()?.label.as_ref())
+        .flatten()
 }
 
 fn source_line(n: &Node) -> u32 {
@@ -306,6 +316,7 @@ impl Walk<'_> {
             glyphs: vec![],
             label: String::new(),
             size: 0.0,
+            group: 0,
             polys: vec![],
             half: 0.0,
             region: None,
@@ -361,6 +372,19 @@ impl Walk<'_> {
                 contour_boxes(p, &mut glyphs);
             }
             self.label(n, glyphs, eq.latex.clone(), eq.shown_size(), clip);
+            return;
+        }
+        if let Some(lab) = outlined(n) {
+            let mut paths = vec![];
+            collect_paths(n, &mut paths);
+            let mut glyphs = vec![];
+            for p in paths {
+                contour_boxes(p, &mut glyphs);
+            }
+            self.label(n, glyphs, lab.text.clone(), lab.size, clip);
+            if let Some(it) = self.items.last_mut().filter(|it| it.id == n.id) {
+                it.group = lab.group;
+            }
             return;
         }
         match &n.kind {
@@ -625,7 +649,7 @@ pub fn check(doc: &Document, opts: &CheckOptions) -> Report {
         grid.query(items[a].bbox, &mut cand);
         for &b in &cand {
             let b = b as usize;
-            if b <= a || items[b].kind != Kind::Text || items[b].id == items[a].id {
+            if b <= a || items[b].kind != Kind::Text || items[b].id == items[a].id || (items[a].group != 0 && items[a].group == items[b].group) {
                 continue;
             }
             let (ta, tb) = (&items[a], &items[b]);
