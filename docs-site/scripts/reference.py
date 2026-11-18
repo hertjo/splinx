@@ -100,8 +100,8 @@ def resolve(v, env):
 
 
 def py(v) -> str:
-    """A value as Python source, `$name` as the variable."""
-    if isinstance(v, str) and v.startswith("$"):
+    """A value as Python source, `$name` as the variable (a string such as `"$E = mc^2$"` stays a string)."""
+    if isinstance(v, str) and re.fullmatch(r"\$[A-Za-z_]\w*", v):
         return v[1:]
     if isinstance(v, bool) or v is None:
         return repr(v)
@@ -300,10 +300,12 @@ def webp(png: bytes) -> bytes:
 
 # ---------------------------------------------------------------- MDX writing
 def esc(text: str) -> str:
-    """Prose for MDX: braces and angle brackets escaped outside `code` spans."""
+    """Prose for MDX: braces and angle brackets escaped outside `code` spans and $…$ formulas."""
     parts = text.split("`")
     for i in range(0, len(parts), 2):
-        parts[i] = parts[i].replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;").replace(">", "&gt;")
+        bits = re.split(r"(\$[^$\n]+?\$)", parts[i])
+        parts[i] = "".join(b if j % 2 else b.replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;")
+                           .replace(">", "&gt;") for j, b in enumerate(bits))
     return "`".join(parts) if len(parts) % 2 == 1 else text.replace("`", "'").replace("{", "\\{").replace("}", "\\}").replace("<", "&lt;")
 
 

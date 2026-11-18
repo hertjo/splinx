@@ -9,7 +9,7 @@ motion module) and unfold its molecules into 3D (the unfold module)::
     rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above=r"$\Delta$")
     rxn.draw(20, 40, 560)
 
-``chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` takes molecules or names; a string
+``chem.reaction([A, B], [C, D], above="H2SO4", below=r"$\Delta$, 2 h")`` takes molecules or names; a string
 ``"A + B -> C"`` resolves its names with :func:`~splinx.chem.molecule`. The arrows are ``"->"`` (a reaction,
 $\rightarrow$), ``"<=>"`` (an equilibrium, $\rightleftharpoons$) and ``"=>"`` (a retrosynthetic step,
 $\Rightarrow$).
@@ -88,12 +88,12 @@ def parse(s: str) -> tuple:
 
 def reaction(reactants, products=None, above: str | None = None, below: str | None = None, arrow: str = "->",
              mapping: dict | None = None, name: str = "") -> "Reaction":
-    """A reaction scheme from molecules or names, ready to draw, place and animate.
+    r"""A reaction scheme from molecules or names, ready to draw, place and animate.
 
-    Give the two sides, as in ``reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` with molecules or names, or
-    one string, ``reaction("butadiene + ethylene -> cyclohexene")``. ``arrow`` is "->", "<=>" (an equilibrium) or
-    "=>" (a retrosynthetic step); in a string, the arrow written decides. ``mapping`` pairs atoms by hand for the
-    animation (see :meth:`Reaction.animate`)."""
+    Give the two sides, as in ``reaction([A, B], [C, D], above="H2SO4", below=r"$\Delta$, 2 h")`` with molecules or
+    names, or one string, ``reaction("butadiene + ethylene -> cyclohexene")``. ``arrow`` is "->", "<=>" (an
+    equilibrium) or "=>" (a retrosynthetic step); in a string, the arrow written decides. ``mapping`` pairs atoms by
+    hand for the animation (see :meth:`Reaction.animate`)."""
     if isinstance(reactants, str) and products is None:
         left, right, arrow = parse(reactants)
         name = name or reactants
