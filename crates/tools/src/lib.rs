@@ -30,8 +30,10 @@ pub mod settings;
 pub mod shape;
 pub mod slice;
 pub mod symbolism;
+pub mod tangent;
 pub mod text;
 pub mod touchtype;
+pub mod trim;
 pub mod xform;
 
 use serde::{Deserialize, Serialize};
@@ -209,6 +211,8 @@ impl ScreenFrame {
 /// Read-only context a tool sees.
 pub struct ToolContext<'a> {
     pub doc: &'a Document,
+    /// The document's revision (it changes with every edit): what a tool caches is for one revision.
+    pub revision: u64,
     pub selection: &'a Selection,
     /// Screen pixels per document point.
     pub zoom: f64,
@@ -430,6 +434,12 @@ pub enum Cursor {
     BlendObject,
     /// The Blend tool over an anchor point (the blend starts there): a crosshair with a target.
     BlendAnchor,
+    /// The Trim at Crossings tool: a crosshair with a small blade.
+    Trim,
+    /// The Tangent Circle tool: a crosshair with a circle resting on a line.
+    TangentCircle,
+    /// The Common Tangents tool: a crosshair with a line touching a circle.
+    Tangent,
 }
 
 /// A tool state machine.
@@ -517,6 +527,7 @@ pub fn create(id: &str) -> Box<dyn Tool> {
         "pen" => Box::new(pen::PenTool::default()),
         "type" | "areaType" | "typeOnPath" | "verticalType" | "verticalAreaType" | "verticalTypeOnPath" => Box::new(text::TypeTool::new(id)),
         "touchType" => Box::new(touchtype::TouchTypeTool::default()),
+        trim::ID => Box::new(trim::TrimTool::default()),
         "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star" | "lineSegment" => Box::new(shape::ShapeTool::new(id)),
         // Not in the toolbar: `file.place.queue` loads it.
         "place" => Box::new(place::PlaceTool::default()),
@@ -531,6 +542,7 @@ pub fn create(id: &str) -> Box<dyn Tool> {
             .or_else(|| connect::create(other))
             .or_else(|| printtiling::create(other))
             .or_else(|| cut::create(other))
+            .or_else(|| tangent::create(other))
             .unwrap_or_else(|| Box::new(NoopTool(tool_info(other).map(|t| t.id).unwrap_or("selection")))),
     }
 }
@@ -586,6 +598,7 @@ pub(crate) mod testutil {
     pub fn cx<'a>(d: &'a Document, s: &'a Selection, p: &'a PaintDefaults) -> ToolContext<'a> {
         ToolContext {
             doc: d,
+            revision: 0,
             selection: s,
             zoom: 1.0,
             isolation: None,

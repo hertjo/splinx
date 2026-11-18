@@ -53,3 +53,19 @@ fn gradient_annotator_end_to_end() {
     let dbl = ok(&mut h, "pointer_gesture", json!({"events": [{"kind": "doubleclick", "x": 100, "y": 160}]}));
     assert_eq!(dbl["requests"][0]["dialog"], "gradientStop", "{dbl}");
 }
+
+#[test]
+fn conic_hue_wheels_and_repeats_through_run_command() {
+    use splinx_doc::color::{GradientKind, GradientMethod, GradientSpread};
+    let mut h = Headless::new();
+    h.call("engine.execute", json!({"command": "file.new", "params": {"width": 300, "height": 300}})).unwrap();
+    ok(&mut h, "draw_shape", json!({"shape": "ellipse", "x": 100, "y": 100, "width": 100, "height": 100}));
+    let wheel = json!({"kind": "conic", "method": "hue-counterclockwise", "spread": "repeat", "repeats": 2,
+        "stops": [{"offset": 0, "color": "#ff0000"}, {"offset": 0.5, "color": "#0000ff"}, {"offset": 1, "color": "#ff0000"}]});
+    ok(&mut h, "run_command", json!({"command": "paint.setFill", "params": {"gradient": wheel}}));
+    let g = gradient(&h).gradient;
+    assert_eq!((g.kind, g.method, g.spread, g.repeats), (GradientKind::Conic, GradientMethod::HueCounterclockwise, GradientSpread::Repeat, 2));
+    ok(&mut h, "run_command", json!({"command": "paint.editGradient", "params": {"kind": "diamond", "method": "perceptual"}}));
+    let g = gradient(&h).gradient;
+    assert_eq!((g.kind, g.method), (GradientKind::Diamond, GradientMethod::Perceptual));
+}

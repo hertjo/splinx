@@ -543,6 +543,15 @@ agent can call directly. Mirror & Cut's tool options (`tool.setOption`, shown in
 (`free` | `vertical` | `horizontal`; a constrained axis follows the pointer and a click places it) and `keep`
 (`left` | `right` | `top` | `bottom`); Alt on release keeps the other side.
 
+Construction tools: Trim at Crossings (`trimAtCrossings`) removes the stretch of any editable path between the places
+it is crossed: a click at a point, a drag for every stretch a rectangle touches, an Alt-drag for every stretch a
+freehand line crosses; hovering highlights what a click removes. Tangent Circle (`tangentCircle`) picks two or three
+shapes with clicks, previews the touching circles (two shapes take the `radius` tool option), draws the one clicked
+or all of them on Enter. Common Tangents (`commonTangents`) picks a convex closed path, previews the lines touching it
+and the hovered one, and draws them on the second click (`tangents`: `all` | `external` | `internal`, `centerline`:
+bool). They run `path.trimAtCrossings`, `path.tangentCircle` and `path.commonTangents`; `path.crossings` lists where
+paths cross without changing anything.
+
 Puppet Warp (`puppetWarp`): with art selected, the tool shows pins at once (automatic ones at the centre and the end
 of each limb until pins are placed). `ui.pointer` clicks on the art add pins (each new pin is selected; Shift-click
 adds a pin to the selection or takes it out), dragging a pin moves every selected pin and warps the art, and

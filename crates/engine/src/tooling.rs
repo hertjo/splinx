@@ -153,6 +153,7 @@ impl Session {
         let auto_spell = crate::cmd::spell::AutoCheck { state: &self.spell, words: &self.prefs.custom_words, language: &self.prefs.spelling_language };
         let cx = ToolContext {
             doc: &st.doc,
+            revision: st.revision,
             selection: &st.selection,
             zoom: view.zoom,
             isolation: st.isolation,

@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod brush_fx;
+mod diamond;
 pub mod encode;
 pub mod finish;
 mod freeform;
@@ -18,6 +19,7 @@ mod paint;
 mod pattern;
 pub mod proof;
 mod splats;
+mod svgfilter;
 mod trace;
 
 use std::collections::HashMap;
@@ -322,6 +324,8 @@ pub struct Renderer {
     live: live::LiveCache,
     /// Blurred, tinted drop shadow / outer glow rasters per object and effect (see `fx`).
     shadows: PtrMap<(usize, usize, Ink), fx::ShadowEntry>,
+    /// SVG filter results per object, effect and zoom (see `svgfilter`).
+    svg_filters: PtrMap<(usize, usize, Ink), svgfilter::FilterEntry>,
     /// Whether the group being drawn is a knockout group (what its neutral children inherit).
     knockout: bool,
     /// Address of the knockout-group element being drawn as its knockout shape: at full object
@@ -421,6 +425,7 @@ impl Renderer {
             stats: FrameStats::default(),
             brushes: Default::default(),
             shadows: PtrMap::default(),
+            svg_filters: PtrMap::default(),
             live: live::LiveCache::default(),
             knockout: false,
             shape_of: 0,
@@ -491,6 +496,7 @@ impl Renderer {
         if self.shadows.len() > 256 {
             self.shadows.retain(|_, e| g - e.stamp <= 3);
         }
+        svgfilter::evict(&mut self.svg_filters, g);
         if !inks && !opts.outline {
             // The artboards' finish passes (grading, bloom, vignette, grain) on what they show.
             for a in &doc.artboards {

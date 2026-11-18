@@ -4,7 +4,10 @@ use serde_json::Value;
 use splinx_doc::Effect;
 use splinx_doc::color::{BlendMode, Color};
 
+use splinx_geom::Rect;
+
 use crate::merged_params;
+use crate::svg_filter::{SVG_FILTER, SvgFilterFx};
 use crate::util::*;
 
 /// A painted effect, in document units. `blur` is Illustrator's blur distance; the renderer uses
@@ -40,6 +43,8 @@ pub enum RasterFx {
     GaussianBlur {
         radius: f64,
     },
+    /// An SVG filter run on the object's pixels (see [`crate::svg_filter`]).
+    SvgFilter(Box<SvgFilterFx>),
 }
 
 impl RasterFx {
@@ -54,6 +59,20 @@ impl RasterFx {
             RasterFx::OuterGlow { blur, .. } => 1.5 * blur,
             RasterFx::InnerGlow { .. } | RasterFx::Feather { .. } => 0.0,
             RasterFx::GaussianBlur { radius } => 1.5 * radius,
+            // Its region depends on the object's box: see [`Self::outset_around`].
+            RasterFx::SvgFilter(f) => f.reach(Rect::ZERO).unwrap_or(0.0),
+        }
+    }
+
+    /// How far this effect reaches beyond `bounds`, the object's box (an SVG filter draws over
+    /// its whole region, which is measured against the box).
+    pub fn outset_around(&self, bounds: Rect) -> f64 {
+        match self {
+            RasterFx::SvgFilter(f) => {
+                let r = f.region(bounds);
+                [bounds.x0 - r.x0, bounds.y0 - r.y0, r.x1 - bounds.x1, r.y1 - bounds.y1].into_iter().fold(0.0, f64::max)
+            }
+            fx => fx.outset(),
         }
     }
 }
@@ -113,6 +132,7 @@ pub fn raster_effects(effects: &[Effect]) -> Vec<RasterFx> {
                 },
                 "stylize.feather" => RasterFx::Feather { radius: num(&p, "radius", 5.0).clamp(0.0, 1000.0) },
                 "blur.gaussian" => RasterFx::GaussianBlur { radius: num(&p, "radius", 5.0).clamp(0.0, 1000.0) },
+                SVG_FILTER => RasterFx::SvgFilter(Box::new(SvgFilterFx::of(&p)?)),
                 _ => return None,
             })
         })
@@ -123,4 +143,9 @@ pub fn raster_effects(effects: &[Effect]) -> Vec<RasterFx> {
 /// document units. Geometry effects are accounted for by evaluating them.
 pub fn outset(effects: &[Effect]) -> f64 {
     raster_effects(effects).iter().map(RasterFx::outset).fold(0.0, f64::max)
+}
+
+/// [`outset`] for an object whose box is `bounds`: SVG filters reach to the edges of their regions.
+pub fn outset_around(effects: &[Effect], bounds: Rect) -> f64 {
+    raster_effects(effects).iter().map(|f| f.outset_around(bounds)).fold(0.0, f64::max)
 }

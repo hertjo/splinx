@@ -55,6 +55,7 @@ INTROS = {
     "splats": "Gaussian splat captures (3D scenes recorded as many soft, coloured ellipsoids) imported into a document and placed in a figure.",
     "stroke": "Stroke options (width, caps, joins, dashes and arrowheads) and variable-width strokes, with width profiles that can be saved and reused.",
     "swatch": "The Swatches panel: saved colours, gradients and patterns, global and spot colours, colour groups and swatch libraries.",
+    "svgFilter": "SVG filters as live effects: the default filters and the document's own, defined from a <filter> element or imported from an SVG file, and applied to objects (Effect › SVG Filters).",
     "symbol": "Symbols are reusable artwork: place many instances of one definition, and editing the symbol updates them all.",
     "template": "Templates are starting documents: the built-in figures, posters and slides, and templates of your own saved from a document.",
     "tikz": "Importing TikZ: compile TikZ code or a LaTeX document and place it as an editable figure, list the built-in examples, and read a placed figure's code back to edit it.",

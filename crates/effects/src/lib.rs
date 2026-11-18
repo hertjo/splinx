@@ -5,7 +5,8 @@
 //!
 //! - **Geometry effects** (Distort & Transform, Path, Convert to Shape, Round Corners, Scribble,
 //!   Warp) rewrite a path: [`apply_geometry`] evaluates them in stack order.
-//! - **Raster effects** (Drop Shadow, Inner/Outer Glow, Feather, Gaussian Blur) are described by
+//! - **Raster effects** (Drop Shadow, Inner/Outer Glow, Feather, Gaussian Blur, SVG filters
+//!   ([`svg_filter`])) are described by
 //!   [`raster_effects`] and painted by the renderer; [`outset`] says how far they reach beyond
 //!   the geometry.
 //! - **Stroke geometry** ([`stroke`]): arrowheads, dash patterns and width profiles, shared by the
@@ -40,6 +41,7 @@ mod raster;
 mod reshape;
 pub mod stroke;
 mod stylize;
+pub mod svg_filter;
 mod three;
 mod util;
 mod warp;
@@ -65,13 +67,14 @@ pub use group::{
 };
 pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner};
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
-pub use raster::{RasterFx, outset, raster_effects};
+pub use raster::{RasterFx, outset, outset_around, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
 pub use splinx_three::{
     ExportOptions as ThreeDExportOptions, ExportSolid as ThreeDExportSolid, to_glb as three_d_to_glb, to_gltf as three_d_to_gltf,
     to_obj as three_d_to_obj,
 };
+pub use svg_filter::{SVG_FILTER, SvgFilterFx};
 pub use three::export_solids as three_d_export_solids;
 pub use three::lights_replaced as three_d_lights_replaced;
 pub use three::renders_wireframe as three_d_renders_wireframe;
@@ -141,6 +144,7 @@ fn lengths_of(id: &str) -> Lengths {
         "stylize.scribble" => always(&["overlap", "strokeWidth", "spacing", "variation"]),
         "stylize.dropShadow" => always(&["x", "y", "blur"]),
         "stylize.innerGlow" | "stylize.outerGlow" => always(&["blur"]),
+        svg_filter::SVG_FILTER => always(&["scale"]),
         three::EXTRUDE => always(&["depth", "bevelWidth", "bevelHeight"]),
         three::REVOLVE => always(&["offset"]),
         three::INFLATE => always(&["depth"]),
@@ -160,6 +164,7 @@ const THREE_D: &[&str] = &["Effect", "3D and Materials"];
 const PATHFINDER: &[&str] = &["Effect", "Pathfinder"];
 const PLUGINS: &[&str] = &["Effect", "Plug-ins"];
 const ADJUST: &[&str] = &["Effect", "Color Adjustments"];
+const SVG_FILTERS: &[&str] = &["Effect", "SVG Filters"];
 
 /// The warp styles in Illustrator's Style menu order: (id suffix, label).
 pub const WARP_STYLES: [(&str, &str); 15] = [
@@ -288,6 +293,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         ),
         r("stylize.feather", "Feather…", STYLIZE, "{radius: pt (5)}", json!({"radius": 5.0})),
         r("blur.gaussian", "Gaussian Blur…", BLUR, "{radius: pt (5)}", json!({"radius": 5.0})),
+        r(
+            svg_filter::SVG_FILTER,
+            "Apply SVG Filter…",
+            SVG_FILTERS,
+            "{name: a default filter (svgFilter.list: \"Soft Blur\", \"Drop Shadow\", \"Glow\", \"Bevel\", \"Rough Edges\", \"Grayscale\"…) or the document's (\"Soft Blur\"), xml?: one SVG <filter> element (the code drawn; default: the filter called name), scale: pt per filter user unit (1), origin?: [x, y] pt (where the filter's user space starts; [0, 0])} the SVG filter run on the object's pixels: all Filter Effects primitives but feImage (drawn transparent); kernelUnitLength defaults to one user unit",
+            json!({"name": "Soft Blur", "scale": 1.0}),
+        ),
     ];
     v.extend([
         g(
@@ -499,7 +511,7 @@ pub fn scale_effect(e: &mut Effect, s: f64) {
 
 /// Is `id` a raster (painted) effect?
 pub fn is_raster(id: &str) -> bool {
-    matches!(id, "stylize.dropShadow" | "stylize.innerGlow" | "stylize.outerGlow" | "stylize.feather" | "blur.gaussian")
+    matches!(id, "stylize.dropShadow" | "stylize.innerGlow" | "stylize.outerGlow" | "stylize.feather" | "blur.gaussian" | svg_filter::SVG_FILTER)
 }
 
 /// Does `id` change geometry? (Crop Marks adds art of its own instead, [`crop_marks_art`]; colour

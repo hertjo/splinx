@@ -3,6 +3,7 @@
   "icon": "sx-pathfinder",
   "pages": [
     "geo-booleans",
-    "geo-shapes"
+    "geo-shapes",
+    "geo-tangents"
   ]
 }

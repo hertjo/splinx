@@ -347,6 +347,143 @@ Returns:
 
 </Example>
 
+### Start Global Edit [#select-globalEdit]
+
+`select.globalEdit` · <Click><Ui kind="menu">Select</Ui><Ui>Start Global Edit</Ui></Click>
+
+```text
+{on?: bool (default: toggles), id?: the source (default: the selected object), appearance?: false (only objects with the same appearance too; they also take the source's appearance), size?: "any"|"same" ("any"), rotation?: true (rotated copies match), reflection?: false (mirrored copies match), tolerance?: 0.001 (relative misfit), scope?: "document"|"artboard" (the source's artboard)}
+```
+
+edit the selected object together with every object of the same shape: while on, each edit of the source is passed on to them in the same undo step; moving, rotating or scaling the source as a whole moves only it → \{on, source, matches: [\{id, scale, rotation, reflected\}]\}
+
+<Example title="Edit one arrowhead and its copies together">
+
+```python
+from splinx import Session
+
+s = Session()
+# four copies of one arrowhead, moved, turned and scaled, and a grey square
+s.ex("file.new", width=320, height=200)
+d1 = s.ex(
+    "path.create",
+    anchors=[dict(x=80.0, y=70.0), dict(x=46.0, y=57.0), dict(x=56.0, y=70.0), dict(x=46.0, y=83.0)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d2 = s.ex(
+    "path.create",
+    anchors=[dict(x=190.0, y=60.0), dict(x=175.8485822879038, y=34.54931480808876), dict(x=175.29194669211563, y=47.658477894018446), dict(x=162.4786000064238, y=50.483039224963505)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d3 = s.ex(
+    "path.create",
+    anchors=[dict(x=270.0, y=140.0), dict(x=239.0019043737236, y=175.75427341653335), dict(x=259.32897152823915, y=169.31840976852033), dict(x=270.7635149562873, y=187.31455426094095)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d4 = s.ex(
+    "path.create",
+    anchors=[dict(x=110.0, y=150.0), dict(x=133.8, y=159.1), dict(x=126.8, y=150.0), dict(x=133.8, y=140.9)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+box = s.ex(
+    "shape.rectangle",
+    x=170,
+    y=120,
+    width=40,
+    height=40,
+    appearance=dict(fill="#CED4DA", stroke=None, width=0),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[d1])
+s.ex("select.globalEdit")
+s.ex(
+    "path.setAnchors",
+    id=d1,
+    subpaths=[dict(anchors=[dict(x=92, y=70), dict(x=46, y=60), dict(x=56, y=70), dict(x=46, y=80)], closed=True)],
+)
+s.ex("select.globalEdit", on=False)
+```
+
+<Shot name="ref/select-globalEdit" small alt="The result of select.globalEdit" />
+
+Returns:
+
+```json
+{"on": false}
+```
+
+</Example>
+
+### Global Edit Status [#select-globalEdit-status]
+
+`select.globalEdit.status`
+
+```text
+{}
+```
+
+→ \{on, source?, matches: [ids], appearance\}
+
+<Example title="Is Global Edit on, and for which objects">
+
+```python
+from splinx import Session
+
+s = Session()
+# four copies of one arrowhead, moved, turned and scaled, and a grey square
+s.ex("file.new", width=320, height=200)
+d1 = s.ex(
+    "path.create",
+    anchors=[dict(x=80.0, y=70.0), dict(x=46.0, y=57.0), dict(x=56.0, y=70.0), dict(x=46.0, y=83.0)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d2 = s.ex(
+    "path.create",
+    anchors=[dict(x=190.0, y=60.0), dict(x=175.8485822879038, y=34.54931480808876), dict(x=175.29194669211563, y=47.658477894018446), dict(x=162.4786000064238, y=50.483039224963505)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d3 = s.ex(
+    "path.create",
+    anchors=[dict(x=270.0, y=140.0), dict(x=239.0019043737236, y=175.75427341653335), dict(x=259.32897152823915, y=169.31840976852033), dict(x=270.7635149562873, y=187.31455426094095)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d4 = s.ex(
+    "path.create",
+    anchors=[dict(x=110.0, y=150.0), dict(x=133.8, y=159.1), dict(x=126.8, y=150.0), dict(x=133.8, y=140.9)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+box = s.ex(
+    "shape.rectangle",
+    x=170,
+    y=120,
+    width=40,
+    height=40,
+    appearance=dict(fill="#CED4DA", stroke=None, width=0),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.set", ids=[d1])
+s.ex("select.globalEdit")
+s.ex("select.globalEdit.status")
+```
+
+Returns:
+
+```json
+{"on": true, "source": 2, "matches": [3, 4, 5], "appearance": false}
+```
+
+</Example>
+
 ### Inverse [#select-inverse]
 
 `select.inverse` · <Click><Ui kind="menu">Select</Ui><Ui>Inverse</Ui></Click>
@@ -2851,6 +2988,72 @@ Returns:
 
 ```json
 {"count": 2}
+```
+
+</Example>
+
+### Same Shape [#select-sameShape]
+
+`select.sameShape`
+
+```text
+{id?, appearance?, size?, rotation?, reflection?, tolerance?, scope?, select?: false (select them with the source)}
+```
+
+the objects with the selected object's shape, as Global Edit finds them → \{source, matches: [\{id, scale, rotation, reflected, misfit\}]\}
+
+<Example title="Find the copies of an arrowhead">
+
+```python
+from splinx import Session
+
+s = Session()
+# four copies of one arrowhead, moved, turned and scaled, and a grey square
+s.ex("file.new", width=320, height=200)
+d1 = s.ex(
+    "path.create",
+    anchors=[dict(x=80.0, y=70.0), dict(x=46.0, y=57.0), dict(x=56.0, y=70.0), dict(x=46.0, y=83.0)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d2 = s.ex(
+    "path.create",
+    anchors=[dict(x=190.0, y=60.0), dict(x=175.8485822879038, y=34.54931480808876), dict(x=175.29194669211563, y=47.658477894018446), dict(x=162.4786000064238, y=50.483039224963505)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d3 = s.ex(
+    "path.create",
+    anchors=[dict(x=270.0, y=140.0), dict(x=239.0019043737236, y=175.75427341653335), dict(x=259.32897152823915, y=169.31840976852033), dict(x=270.7635149562873, y=187.31455426094095)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+d4 = s.ex(
+    "path.create",
+    anchors=[dict(x=110.0, y=150.0), dict(x=133.8, y=159.1), dict(x=126.8, y=150.0), dict(x=133.8, y=140.9)],
+    closed=True,
+    appearance=dict(fill="#1B2A6B", stroke=None, width=0),
+)["id"]
+box = s.ex(
+    "shape.rectangle",
+    x=170,
+    y=120,
+    width=40,
+    height=40,
+    appearance=dict(fill="#CED4DA", stroke=None, width=0),
+)["id"]
+s.ex("select.set", ids=[])
+
+s.ex("select.sameShape", id=d1, select=True)
+s.ex("paint.setFill", color="#F08C00")
+```
+
+<Shot name="ref/select-sameShape" small alt="The result of select.sameShape" />
+
+Returns:
+
+```json
+{"source": 2, "matches": [{"id": 3, "scale": 0.8, "rotation": -40.0, "reflected": false, "misfit": 0.0}, {"id": 4, "scale": 1.3, "rotation": 70.0, "reflected": false, "misfit": 0.0}, {"id": 5, "scale": 0.7, "rotation": -180.0, "reflected": false, "misfit": 0.0}]}
 ```
 
 </Example>

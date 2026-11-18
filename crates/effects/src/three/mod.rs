@@ -1248,13 +1248,13 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
             let rgb = |c: [f64; 3]| Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32);
             let paint = match f.gradient() {
                 Some(g) => {
-                    let mut gp = GradientPaint::new(Gradient {
-                        kind: GradientKind::Linear,
-                        stops: vec![
+                    let mut gp = GradientPaint::new(Gradient::new(
+                        GradientKind::Linear,
+                        vec![
                             GradientStop { opacity: g.from_alpha as f32, ..GradientStop::new(0.0, rgb(g.from)) },
                             GradientStop { opacity: g.to_alpha as f32, ..GradientStop::new(1.0, rgb(g.to)) },
                         ],
-                    });
+                    ));
                     gp.geom = Some(GradientGeom {
                         start: Point::new(g.start[0], g.start[1]),
                         end: Point::new(g.end[0], g.end[1]),

@@ -18,6 +18,11 @@ asked for.
 transform and run_command (`list_commands` finds any command); points, y down, origin at the artboard's top-left;
 `file.new {width, height}` starts another document. Check the result with screenshot.
 
+**Geometric constructions** on the exact curves: `path.tangentCircle {ids, radius?, circle?}` draws the circles
+touching two shapes (with a radius) or three (Apollonius), `path.commonTangents {ids, tangents?, centerline?}` the
+lines touching two convex shapes, `path.trimAtCrossings {at | rect | points}` removes a stretch between crossings, and
+`path.crossings {ids}` lists crossing points; in scripts `sx.tangent_circles`, `sx.common_tangents`, `sx.crossings`.
+
 **TikZ figures**: `file.importTikz {code}` places TikZ as editable art; `tikz.inspect {id}` gives its code,
 `file.importTikz {code, replace: id}` recompiles it in place, `tikz.examples` lists examples.
 

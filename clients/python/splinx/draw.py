@@ -43,7 +43,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
+    "gradient", "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset", "sound", "voiceover", "audio_duration", "narrator", "speak", "at_word",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -641,6 +641,30 @@ def effect(spec, **params) -> dict:
     return e
 
 
+def svg_filter(name: str = "Soft Blur", xml: str | None = None, scale: float | None = None,
+               origin: tuple[float, float] | None = None) -> dict:
+    """Build an SVG filter effect (Effect › SVG Filters) for a shape's ``effects=[…]``.
+
+    ``name`` is one of the default filters (``"Drop Shadow"``, ``"Glow"``, ``"Neon"``, ``"Bevel"``, ``"Emboss"``,
+    ``"Rough Edges"``, ``"Ripple"``, ``"Grain"``, ``"Sepia"``…; :func:`svg_filters` lists them) or a filter the
+    document holds. ``xml`` gives the code instead: one SVG ``<filter>`` element, whose primitives run on the
+    shape's pixels. ``scale`` is how many points one unit of the filter is (1), so ``scale=2`` doubles every
+    blur, offset and radius; ``origin`` is where the filter's user space starts, in points."""
+    params: dict = {"name": name}
+    if xml is not None:
+        params["xml"] = xml
+    if scale is not None:
+        params["scale"] = float(scale)
+    if origin is not None:
+        params["origin"] = [float(origin[0]), float(origin[1])]
+    return {"effect": "svg.filter", "params": params}
+
+
+def svg_filters() -> list[dict]:
+    """The SVG filters Effect › SVG Filters lists for the document: ``[{name, xml, default, inDocument}, …]``."""
+    return session().ex("svgFilter.list")["filters"]
+
+
 def _effects(glow, shadow, blur, ap) -> list:
     """The live effects of a shape's ``glow``, ``shadow`` and ``blur`` options (see :func:`glow_effect`)."""
     fx = []
@@ -1075,6 +1099,76 @@ def _png(arr, smooth=False) -> bytes:
     else:
         im.save(buf, "PNG")
     return buf.getvalue()
+
+
+GRADIENT_KINDS = ("linear", "radial", "conic", "diamond")
+GRADIENT_METHODS = ("classic", "perceptual", "hue-clockwise", "hue-counterclockwise")
+GRADIENT_SPREADS = ("pad", "repeat", "reflect")
+
+
+def gradient(stops, kind: str = "linear", angle: float | None = None, start=None, end=None, center=None,
+             radius: float | None = None, aspect: float | None = None, method: str | None = None,
+             spread: str | None = None, repeats: int | None = None, mirror: bool = False) -> dict:
+    r"""Build a gradient paint for ``fill=`` or ``stroke=`` of any shape.
+
+    ``stops`` are colours spread evenly from 0 to 1, ``(offset, colour)`` pairs, or dicts with ``offset``,
+    ``color`` and optionally ``opacity`` and ``midpoint``. ``kind`` is "linear", "radial", "conic" (the stops sweep
+    once around the centre, clockwise on the page from the vector) or "diamond" (they run from the centre out to a
+    square whose half-diagonal is the vector).
+
+    Placement: ``start`` and ``end`` (document coordinates), or for the centred kinds ``center`` and ``radius``
+    with ``angle`` (degrees, counter-clockwise from the right) giving the vector's direction; with neither, the
+    gradient fits the shape's box at ``angle``. ``aspect`` (%) stretches the extent across the vector, and
+    ``mirror=True`` turns a conic's sweep counter-clockwise, the way angles run in mathematics.
+
+    ``method`` mixes the colours between stops: "classic" (display RGB), "perceptual" (OKLab), "hue-clockwise" or
+    "hue-counterclockwise" (around the hue wheel, the hue falling or rising). ``spread`` is "pad", "repeat" or
+    "reflect", with ``repeats`` runs of the stops along the vector (around the turn, for a conic).
+
+        sx.circle(100, 100, 60, fill=sx.gradient(["#ff0000", "#00ff00", "#0000ff", "#ff0000"], kind="conic",
+                                                 method="hue-counterclockwise"))"""
+    if kind not in GRADIENT_KINDS:
+        raise ValueError(f"kind must be one of {GRADIENT_KINDS}, not {kind!r}")
+    if method is not None and method not in GRADIENT_METHODS:
+        raise ValueError(f"method must be one of {GRADIENT_METHODS}, not {method!r}")
+    if spread is not None and spread not in GRADIENT_SPREADS:
+        raise ValueError(f"spread must be one of {GRADIENT_SPREADS}, not {spread!r}")
+    stops = list(stops)
+    if len(stops) < 2:
+        raise ValueError("a gradient needs at least two stops")
+    out = []
+    for k, s in enumerate(stops):
+        if isinstance(s, dict):
+            out.append(dict(s))
+        elif isinstance(s, (tuple, list)) and len(s) == 2 and not isinstance(s[0], str):
+            out.append({"offset": float(s[0]), "color": s[1]})
+        else:
+            out.append({"offset": k / (len(stops) - 1), "color": s})
+    g: dict = {"kind": kind, "stops": out}
+    if angle is not None:
+        g["angle"] = float(angle)
+    if center is not None:
+        if radius is None:
+            raise ValueError("center needs a radius")
+        a = np.radians(angle or 0.0)
+        cx, cy = map(float, center)
+        start, end = (cx, cy), (cx + radius * np.cos(a), cy - radius * np.sin(a))
+    if (start is None) != (end is None):
+        raise ValueError("give both start and end, or neither")
+    if start is not None:
+        g["start"], g["end"] = [float(start[0]), float(start[1])], [float(end[0]), float(end[1])]
+    if aspect is not None or mirror:
+        if start is None and mirror:
+            raise ValueError("mirror needs a placement (center and radius, or start and end)")
+        a = 100.0 if aspect is None else float(aspect)
+        g["aspect"] = -abs(a) if mirror else a
+    if method is not None:
+        g["method"] = method
+    if spread is not None:
+        g["spread"] = spread
+    if repeats is not None:
+        g["repeats"] = int(repeats)
+    return {"gradient": g}
 
 
 def cmap(vals, lo, hi, stops):
@@ -1586,6 +1680,7 @@ _PACK_NAMES = {
     ".svgin": ('svg',),
     ".tikzin": ('tikz', 'TikzFigure', 'tikz_examples', 'export_tikz'),
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
+    ".geo.tangents": ('tangent_circles', 'common_tangents', 'crossings', 'trim_at_crossings', 'path_data', 'BiTangent',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
     ".anim.morphs": ('Drawing', 'Item', 'Morph', 'capture', 'key', 'lerp_color', 'morph', 'parse_path', 'partial', 'path_d',
                      'resample',),

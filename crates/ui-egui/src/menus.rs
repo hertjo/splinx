@@ -1621,6 +1621,8 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         // Place places them.
         "splats.import" if ["path", "dataBase64", "key"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => crate::place::import_splats(app),
         "object.editTikz" => crate::tikz::edit_command(app, p),
+        // From the menu (no file given): a file chooser for an SVG file with filters.
+        "svgFilter.import" if ["path", "svg"].iter().all(|k| p.get(*k).is_none_or(Value::is_null)) => import_svg_filters(app),
         "file.place.queue" => crate::place::queue(app, p),
         "file.export.svg" if p.as_object().is_none_or(|o| o.is_empty()) => {
             crate::dialogs::svg_options::open(app, crate::dialogs::svg_options::Mode::Export, None);
@@ -4021,6 +4023,15 @@ fn font_items() -> Vec<Item> {
     items.1.clone()
 }
 
+/// Effect › SVG Filters › Import SVG Filter… from the menu: an SVG file picked, its filters added.
+fn import_svg_filters(app: &mut SplinxApp) -> Result<Value, String> {
+    let path = io::pick_open(app, &crate::FilePick { filters: vec![("SVG", &["svg"])], ..Default::default() })?;
+    let r = app.run("svgFilter.import", json!({ "path": path }))?;
+    let n = r["added"].as_array().map_or(0, Vec::len);
+    app.status(format!("Imported {n} SVG filter(s)"));
+    Ok(r)
+}
+
 /// The Effect menu, built from the effects catalogue (vector effects), plus raster effects.
 fn effect_menu() -> Vec<Item> {
     let cat = splinx_effects::effect_catalog();
@@ -4071,10 +4082,18 @@ fn effect_menu() -> Vec<Item> {
             }
             continue;
         }
+        if sub_name == "SVG Filters" {
+            // Apply SVG Filter… (the dialog), Import SVG Filter…, then each default filter, applied as it is.
+            let mut list = items;
+            list.push(c("Import SVG Filter…", "svgFilter.import"));
+            list.push(Sep);
+            list.extend(splinx_effects::svg_filter::DEFAULT_FILTERS.iter().map(|f| cp(f.name, "svgFilter.apply", json!({ "name": f.name }))));
+            out.push(sub(sub_name, list));
+            continue;
+        }
         if items.is_empty() {
             let placeholder = match sub_name {
                 "3D and Materials" => vec![todo("Extrude & Bevel…"), todo("Revolve…"), todo("Inflate…"), todo("Rotate…"), todo("Materials…")],
-                "SVG Filters" => vec![todo("Apply SVG Filter…")],
                 _ => continue,
             };
             out.push(sub(sub_name, placeholder));

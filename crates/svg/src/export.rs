@@ -727,17 +727,36 @@ impl Writer<'_> {
     /// id. A midpoint other than halfway is written as an extra stop marked `data-sx-midpoint`
     /// (what import turns back into a midpoint).
     fn gradient_def(&mut self, g: &GradientPaint, bounds: Rect) -> String {
-        if g.gradient.kind == GradientKind::Freeform {
-            // Object fills and strokes are images (see `raster_paint`); characters' paints aren't.
-            self.warn("freeform gradients on characters are written as linear gradients");
+        // Object fills and strokes of these kinds are images, wedges or quadrants (see
+        // `raster_paint`); characters' paints take the nearest gradient element.
+        match g.gradient.kind {
+            GradientKind::Freeform => self.warn("freeform gradients on characters are written as linear gradients"),
+            GradientKind::Conic => self.warn("conic gradients on characters are written as linear gradients"),
+            GradientKind::Diamond => self.warn("diamond gradients on characters are written as radial gradients"),
+            _ => {}
         }
+        // The element written: a conic runs along its vector, a diamond's circle through its corners.
+        let written = match g.gradient.kind {
+            GradientKind::Conic | GradientKind::Freeform => GradientKind::Linear,
+            GradientKind::Diamond => GradientKind::Radial,
+            k => k,
+        };
         let mut geom = g.resolve(bounds);
-        geom.transform(self.xf, g.gradient.kind);
+        if g.gradient.kind == GradientKind::Diamond {
+            geom.aspect = 1.0;
+        }
+        // A gradient that repeats or reflects: one run of its stops, which `spreadMethod` carries on
+        // past both ends.
+        let spread = g.gradient.is_spread();
+        if spread {
+            geom = geom.period(written, g.gradient.repeat_count());
+        }
+        geom.transform(self.xf, written);
         let (s, e) = (geom.start, geom.end);
         // An off-centre focal point: `fx`/`fy`, in the gradient's own (unsquashed) space.
         let focal = |w: &Self, f: Point| format!(" fx=\"{}\" fy=\"{}\"", w.num(f.x), w.num(f.y));
-        let (tag, prefix, attrs) = match g.gradient.kind {
-            GradientKind::Radial => {
+        let (tag, prefix, attrs) = match written {
+            GradientKind::Radial | GradientKind::Diamond => {
                 let r = self.num((e - s).hypot());
                 let attrs = if (geom.aspect - 1.0).abs() < 1e-9 {
                     let f = geom.focal.map(|f| focal(self, f)).unwrap_or_default();
@@ -751,11 +770,16 @@ impl Writer<'_> {
                 };
                 ("radialGradient", "radial-gradient", attrs)
             }
-            GradientKind::Linear | GradientKind::Freeform => (
+            GradientKind::Linear | GradientKind::Freeform | GradientKind::Conic => (
                 "linearGradient",
                 "linear-gradient",
                 format!(" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"", self.num(s.x), self.num(s.y), self.num(e.x), self.num(e.y)),
             ),
+        };
+        let attrs = match g.gradient.spread {
+            _ if !spread => attrs,
+            splinx_color::GradientSpread::Reflect => format!("{attrs} spreadMethod=\"reflect\""),
+            _ => format!("{attrs} spreadMethod=\"repeat\""),
         };
         let stops: Vec<String> = g
             .gradient
@@ -908,7 +932,7 @@ impl Writer<'_> {
             && strokes <= 1
             && !items.iter().any(|i| has_raster(i.effects()))
             && items.iter().all(|i| i.blend() == BlendMode::Normal)
-            && !items.iter().any(|i| freeform(i.paint()).is_some())
+            && !items.iter().any(|i| pixel_gradient(i.paint()).is_some())
             && plans.iter().flatten().all(|p| matches!(p, StrokePlan::Written(Written { shape: WrittenShape::Stroke { .. }, side: None })));
         if simple {
             let mut p = Props::new();
@@ -942,7 +966,7 @@ impl Writer<'_> {
             match (it, plan) {
                 (AppearanceItem::Fill(f), _) => {
                     let blend = (f.blend != BlendMode::Normal).then(|| ("mix-blend-mode", blend_css(f.blend).to_string()));
-                    if let (Some(g), Some(b)) = (freeform(&f.paint), bounds) {
+                    if let (Some(g), Some(b)) = (pixel_gradient(&f.paint), bounds) {
                         p.extend((f.opacity < 1.0).then(|| ("opacity", fmt_num(f.opacity as f64, 3))));
                         p.extend(blend);
                         self.raster_paint(g, b, &[d.to_string()], rule, &p, "");
@@ -974,7 +998,7 @@ impl Writer<'_> {
                     let side = self.side_attr(w.side, d, rule, w.reach(s, bounds.unwrap_or_default()));
                     let blend = (s.blend != BlendMode::Normal).then(|| ("mix-blend-mode", blend_css(s.blend).to_string()));
                     let opacity = (s.opacity < 1.0).then(|| ("opacity", fmt_num(s.opacity as f64, 3)));
-                    match (&w.shape, freeform(&s.paint).zip(paint_bounds(s))) {
+                    match (&w.shape, pixel_gradient(&s.paint).zip(paint_bounds(s))) {
                         (WrittenShape::Stroke { width }, Some((g, b))) => {
                             // The stroke's outline clips the gradient's image.
                             let bp = bp.get_or_insert_with(|| doc_path(paths));
@@ -1376,25 +1400,77 @@ impl Writer<'_> {
         name
     }
 
-    /// A freeform gradient `g` painted over `bounds` (the space [`Self::xf`] maps into user
-    /// space), which SVG can't express: an `<image>` of the colour field over its painted box,
-    /// sampled as the canvas samples it (at twice the box's size in points) and clipped to
-    /// `clip` (outlines in user space filled by `rule`), in a group with `props` and the `side`
-    /// attribute. Nothing is written for an empty box.
+    /// A gradient SVG has no element for, `g`, painted over `bounds` (the space [`Self::xf`] maps
+    /// into user space), clipped to `clip` (outlines in user space filled by `rule`), in a group
+    /// with `props` and the `side` attribute: a freeform gradient as an `<image>` of its colour field
+    /// (sampled as the canvas samples it, at twice the box's size in points); a conic one of opaque
+    /// stops as solid wedges, one a degree for each run of its stops; a diamond one of opaque stops
+    /// as four linear gradients, one a quadrant ([`splinx_color::GradientGeom::diamond_quadrants`]);
+    /// translucent conic and diamond gradients as images too. Nothing is written for an empty box.
     fn raster_paint(&mut self, g: &GradientPaint, bounds: Rect, clip: &[String], rule: FillRule, props: &Props, side: &str) {
         use splinx_color::freeform::{grid_size, painted_box, spread_scale};
         let Some(b) = painted_box(bounds) else { return };
-        let (cols, rows) = grid_size(b, 2.0 * b.width().max(b.height()));
-        let field = g.freeform_on(b).field(spread_scale(b));
-        let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-        let rgba: Vec<u8> = field.grid(b, cols, rows).flat_map(|([r, g, bl], a)| [q(r), q(g), q(bl), q(a)]).collect();
-        let mut png = Vec::new();
-        let Some(img) = image::RgbaImage::from_raw(u32::from(cols), u32::from(rows), rgba) else { return };
-        if img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
-            return;
+        let kind = g.gradient.kind;
+        let opaque = g.gradient.stops.iter().all(|s| s.opacity >= 1.0);
+        // Wedges and quadrants reach past the box, so a stroke's miters stay covered.
+        let cover = b.inflate(b.width().max(b.height()) * 0.25, b.width().max(b.height()) * 0.25);
+        let geom = g.resolve(b);
+        let shape_d = |w: &Self, pts: &[Point]| {
+            let mut bp = splinx_geom::BezPath::new();
+            for (i, p) in pts.iter().enumerate() {
+                if i == 0 { bp.move_to(*p) } else { bp.line_to(*p) }
+            }
+            bp.close_path();
+            w.path_d(&PathData::from_bezpath(&bp), w.xf)
+        };
+        // The shapes drawn inside the clip: (path data, fill).
+        let mut body: Vec<(String, String)> = Vec::new();
+        let mut image = None;
+        match kind {
+            GradientKind::Conic if opaque => {
+                self.warn("conic gradients are written as solid wedges clipped to their shapes");
+                let (sample, spread) = (&g.gradient, g.gradient.spreader());
+                for (pts, t) in geom.conic_wedges(cover, g.gradient.conic_wedge_count(CONIC_WEDGES), true) {
+                    let d = shape_d(self, &pts);
+                    body.push((d, sample.sample(spread(t) as f32).0.to_hex()));
+                }
+            }
+            GradientKind::Diamond if opaque && geom.diamond_frame().is_some() => {
+                self.warn("diamond gradients are written as four linear gradients clipped to their shapes");
+                let linear = splinx_color::Gradient { kind: GradientKind::Linear, ..g.gradient.clone() };
+                for (pts, q) in geom.diamond_quadrants(cover).into_iter().flatten() {
+                    let paint = GradientPaint { gradient: linear.clone(), geom: Some(q), angle: q.angle_deg(), swatch: None, freeform: None };
+                    let id = self.gradient_def(&paint, b);
+                    let d = shape_d(self, &pts);
+                    body.push((d, format!("url(#{id})")));
+                }
+            }
+            _ => {
+                let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                let (cols, rows, rgba): (u16, u16, Vec<u8>) = if kind == GradientKind::Freeform {
+                    let (cols, rows) = grid_size(b, 2.0 * b.width().max(b.height()));
+                    let field = g.freeform_on(b).field(spread_scale(b));
+                    (cols, rows, field.grid(b, cols, rows).flat_map(|([r, g, bl], a)| [q(r), q(g), q(bl), q(a)]).collect())
+                } else {
+                    let along = |len: f64| (len * 2.0).ceil().clamp(1.0, MAX_GRADIENT_PX) as u16;
+                    let (cols, rows) = (along(b.width()), along(b.height()));
+                    (cols, rows, g.pixels(b, b, cols, rows, &|c| c.to_rgb()).flatten().collect())
+                };
+                let mut png = Vec::new();
+                let Some(img) = image::RgbaImage::from_raw(u32::from(cols), u32::from(rows), rgba) else { return };
+                if img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
+                    return;
+                }
+                self.warn(match kind {
+                    GradientKind::Conic => "conic gradients with translucent stops are written as images clipped to their shapes",
+                    GradientKind::Diamond => {
+                        "diamond gradients with translucent stops or without an extent are written as images clipped to their shapes"
+                    }
+                    _ => "freeform gradients are written as images clipped to their shapes",
+                });
+                image = Some(self.blob_href(&ImageBlob::new("image/png", png)));
+            }
         }
-        self.warn("freeform gradients are written as images clipped to their shapes");
-        let href = self.blob_href(&ImageBlob::new("image/png", png));
         let cid = self.fresh_id("clip-path");
         let r = if rule == FillRule::EvenOdd { " clip-rule=\"evenodd\"" } else { "" };
         self.def(1, &format!("<clipPath id=\"{cid}\">"));
@@ -1412,12 +1488,21 @@ impl Writer<'_> {
             self.line(&format!("<g clip-path=\"url(#{cid})\"{a}>"));
         }
         self.depth += 1;
-        let (x, y, w, h) = (self.num(b.x0), self.num(b.y0), self.num(b.width()), self.num(b.height()));
-        let tr = if self.xf == Affine::IDENTITY { String::new() } else { format!(" transform=\"{}\"", self.matrix(self.xf)) };
-        self.line(&format!(
-            "<image x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\"{tr} preserveAspectRatio=\"none\" xlink:href=\"{}\"/>",
-            xml_escape(&href)
-        ));
+        match image {
+            Some(href) => {
+                let (x, y, w, h) = (self.num(b.x0), self.num(b.y0), self.num(b.width()), self.num(b.height()));
+                let tr = if self.xf == Affine::IDENTITY { String::new() } else { format!(" transform=\"{}\"", self.matrix(self.xf)) };
+                self.line(&format!(
+                    "<image x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\"{tr} preserveAspectRatio=\"none\" xlink:href=\"{}\"/>",
+                    xml_escape(&href)
+                ));
+            }
+            None => {
+                for (d, fill) in &body {
+                    self.line(&format!("<path d=\"{d}\" fill=\"{fill}\"/>"));
+                }
+            }
+        }
         self.depth -= 1;
         self.line("</g>");
         if nested {
@@ -1488,8 +1573,29 @@ impl Writer<'_> {
         }
         let reach: f64 = fx.iter().map(RasterFx::outset).sum::<f64>() + 2.0;
         let region = n.visual_bounds().map(|b| self.xf.transform_rect_bbox(b).inflate(reach, reach));
+        let mut opened = 0;
         for f in fx.iter().rev() {
             let fid = self.fresh_id("filter");
+            // An SVG filter is written as it is, in its own user space: the group's transform maps
+            // that space to the page, and an inner group maps the art back.
+            if let RasterFx::SvgFilter(s) = f {
+                let Some(xml) = splinx_effects::svg_filter::with_name(&s.filter.xml, &fid) else { continue };
+                let name = format!(" {}=\"{}\"", crate::import::FILTER_NAME, xml_escape(&s.filter.name));
+                self.def(1, &format!("<filter{name}{}", &xml["<filter".len()..]));
+                let space = self.xf * s.to_doc();
+                if space == Affine::IDENTITY {
+                    self.line(&format!("<g filter=\"url(#{fid})\">"));
+                    self.depth += 1;
+                    opened += 1;
+                } else {
+                    self.line(&format!("<g transform=\"{}\" filter=\"url(#{fid})\">", self.unit_matrix(space)));
+                    self.depth += 1;
+                    self.line(&format!("<g transform=\"{}\">", self.unit_matrix(space.inverse())));
+                    self.depth += 1;
+                    opened += 2;
+                }
+                continue;
+            }
             let region_attr = match region {
                 Some(r) => format!(
                     " filterUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"",
@@ -1536,6 +1642,7 @@ impl Writer<'_> {
                     sd(*radius)
                 ),
                 RasterFx::GaussianBlur { radius } => format!("<feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"{}\"/>", sd(*radius)),
+                RasterFx::SvgFilter(_) => continue,
             };
             // Filters composite normally: a shadow's or glow's other blend mode is recorded for import.
             let mode = match f {
@@ -1549,8 +1656,9 @@ impl Writer<'_> {
             self.def(1, &format!("<filter id=\"{fid}\"{region_attr}{mode} color-interpolation-filters=\"sRGB\">{body}</filter>"));
             self.line(&format!("<g filter=\"url(#{fid})\">"));
             self.depth += 1;
+            opened += 1;
         }
-        fx.len()
+        opened
     }
 
     fn close_filters(&mut self, opened: usize) {
@@ -1876,13 +1984,20 @@ fn doc_path(paths: &[&PathData]) -> BezPath {
     bp
 }
 
+/// Wedges a conic gradient of opaque stops is written as, for each run of its stops: one a degree.
+const CONIC_WEDGES: usize = 360;
+
+/// Most pixels along a side of the image a conic or diamond gradient is written as.
+const MAX_GRADIENT_PX: f64 = 2048.0;
+
 /// How closely stroke outlines that clip an image follow the stroke (points).
 const OUTLINE_TOLERANCE: f64 = 0.01;
 
-/// The freeform gradient a paint is, if it is one (SVG has no freeform gradients).
-fn freeform(p: &Paint) -> Option<&GradientPaint> {
+/// The gradient a paint is when SVG has no element for it: a freeform, conic or diamond gradient
+/// ([`Writer::raster_paint`] writes it as an image, wedges or quadrants).
+fn pixel_gradient(p: &Paint) -> Option<&GradientPaint> {
     match p {
-        Paint::Gradient(g) if g.gradient.kind == GradientKind::Freeform => Some(g),
+        Paint::Gradient(g) if matches!(g.gradient.kind, GradientKind::Freeform | GradientKind::Conic | GradientKind::Diamond) => Some(g),
         _ => None,
     }
 }

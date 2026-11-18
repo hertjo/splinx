@@ -1449,7 +1449,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTcyMDUwNTVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExNzIwNTA1NVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMTdUMjA6NTA6NTUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE3VDIwOjUwOjU1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+aWdHUllFWHhjSFFtMGZlbUlVNDBlZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPmlnR1JZRVh4Y0hRbTBmZW1JVTQwZWc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoaWdHUllFWHhjSFFtMGZlbUlVNDBlZz09KShpZ0dSWUVYeGNIUW0wZmVtSVU0MGVnPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTgwMzAzNTVaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExODAzMDM1NVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMThUMDM6MDM6NTUrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE4VDAzOjAzOjU1KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+dDRXVEdvTnlieWQ4Um53cFBkS0FvQT09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPnQ0V1RHb055YnlkOFJud3BQZEtBb0E9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsodDRXVEdvTnlieWQ4Um53cFBkS0FvQT09KSh0NFdUR29OeWJ5ZDhSbndwUGRLQW9BPT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -6580,7 +6580,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{depth: pt (50), cap: bool (true: closed ends; false: a hollow tube), bevel: \"none\"|\"classic\"|\"round\"|\"cove\"|\"steps\" (none) on both caps' edges, bevelWidth: pt (4), bevelHeight: pt (4), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"wireframe\"|\"raytraced\" (vector; wireframe: the edges of the faces as lines, wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline pushed back into a lit solid, drawn as shaded vector faces",
+     "params": "{depth: pt (50), cap: bool (true: closed ends; false: a hollow tube), bevel: \"none\"|\"classic\"|\"round\"|\"cove\"|\"steps\" (none) on both caps' edges, bevelWidth: pt (4), bevelHeight: pt (4), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"raytraced\" (vector; raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline pushed back into a lit solid, drawn as shaded vector faces",
      "raster": false
     },
     {
@@ -6614,7 +6614,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{angle: ° (360), from: \"left\"|\"right\" edge the axis runs along (left), offset: pt (0, the axis's distance from that edge), segments: 3..360 (64), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"wireframe\"|\"raytraced\" (vector; wireframe: the edges of the faces as lines, wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline swept round a vertical axis into a lit solid",
+     "params": "{angle: ° (360), from: \"left\"|\"right\" edge the axis runs along (left), offset: pt (0, the axis's distance from that edge), segments: 3..360 (64), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"raytraced\" (vector; raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline swept round a vertical axis into a lit solid",
      "raster": false
     },
     {
@@ -6676,7 +6676,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{depth: pt (20, how far each side rises), bothSides: bool (true; false keeps the back flat), resolution: 8..96 (40 cells across), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"wireframe\"|\"raytraced\" (vector; wireframe: the edges of the faces as lines, wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline puffed up into a cushion",
+     "params": "{depth: pt (20, how far each side rises), bothSides: bool (true; false keeps the back flat), resolution: 8..96 (40 cells across), rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water: still, clear water), opacity: % (the body's opacity for glass, jelly and water; default 14, 72, 22), roughness: % (unset: plastic and metal as glossy as the lighting's highlight, glass, water and jelly smooth; 0: mirror-polished, 100: fully rough; frosted glass and water, brushed or satin metal, matt plastic), subsurface: % (0; plastic and matte: how much of the light that enters scatters inside and leaves elsewhere, for wax, jade, marble, skin, milk, soap; ray traced, with a soft translucent look in vector), scatterDistance: pt (10: how far light goes inside before it scatters away; larger is more translucent), emission: 0..1000 (0: how brightly the solid glows in its own colour; 1: as bright as white paper in full light; more glows and, ray traced, lights the scene round it: neon, lamps, screens), dispersion: % (0; glass, water and jelly, ray traced: how much white light splits into its colours, rainbow edges and caustics; 20 about crown glass, 100 a diamond's fire), detail: {pattern: \"noise\"|\"brushed\"|\"hammered\"|\"wood\", scale: pt (6), bump: % (50), roughness: % (0: how much the roughness varies, high parts worn glossier), color: % (0: how much darker the low parts are), angle: ° (0: brushed streaks along x)} (ray traced: fine surface detail, bumps catching the light, no unwrapping needed), simulation: melt: bool (false; true melts the solid into a simulated liquid that falls and pours), time: s (seconds into the simulation: since the melt or the drop), gravity: pt/s² (700), box: [[x, y]…] (an outline in object space the water is poured into), boxZ: pt, shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), waterVolume: 0.5..4 (1: as much water as the shape; more swells as it melts), mixing: 0..20 (1: how fast the colours of solids melting together blend where their waters meet; 0: they never blend), dropHeight: pt (a jelly falls from this height and bounces), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), lightIntensity, highlight, highlightSize, maps: [{art: [{d, fill, opacity?}], island: \"front\"|\"back\"|\"sides\"|\"surface\"|\"all\" (front), x, y: pt, scale (1), rotate: °, align: \"art\"|\"center\", shade: bool (true)} | {checker: {size: pt (20), colors: [#rrggbb, #rrggbb]}, island}] (art mapped onto the faces through their UVs), unwrap: \"auto\"|\"smart\"|\"box\"|\"spherical\"|\"cylindrical\"|\"planar\" (auto: as built), render: \"vector\"|\"raytraced\" (vector; raytraced: a photographic render with real shadows, reflections and refraction, drawn as pixels that sharpen while the view is still), quality: \"draft\"|\"good\"|\"best\" (good: how long a ray-traced render refines), samples: 1..4096 (exact samples per pixel, instead of the quality's), denoise: bool (true: smooth the noise while samples are few), caustics: bool (true: light focused by glass, water and metal, from photons traced from the lights), environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop)} the outline puffed up into a cushion",
      "raster": false
     },
     {
@@ -6696,7 +6696,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0), render: \"vector\"|\"wireframe\"|\"raytraced\" (vector: the art itself turned, keeping its fills and strokes; wireframe: the outline's edges as lines, wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: a flat surface of the art's outline in its fill colour, lit, with material, roughness, emission, maps, environment and the other ray-tracing options of Extrude & Bevel)} the art turned in space without depth (the 3D panel's Plane)",
+     "params": "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0), render: \"vector\"|\"raytraced\" (vector: the art itself turned, keeping its fills and strokes; raytraced: a flat surface of the art's outline in its fill colour, lit, with material, roughness, emission, maps, environment and the other ray-tracing options of Extrude & Bevel)} the art turned in space without depth (the 3D panel's Plane)",
      "raster": false
     },
     {
@@ -6744,7 +6744,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"wireframe\"|\"raytraced\" (wireframe: every solid's edges as lines, nearer solids hiding farther ones', wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
+     "params": "{rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"raytraced\" (raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
      "raster": false
     },
     {
@@ -9131,8 +9131,20 @@
   }
  },
  "livePaint.gapOptions": {
-  "error": "/Users/johannesherter/.claude/jobs/2c62e029/work/splinx-port-3d/docs-site/scripts/reference.py:249: no Live Paint face at that point",
-  "ok": false
+  "ok": true,
+  "picture": true,
+  "result": {
+   "groups": [
+    {
+     "closed": 0,
+     "edges": 3,
+     "faces": 1,
+     "gaps": 3,
+     "group": 9,
+     "size": 6.0
+    }
+   ]
+  }
  },
  "livePaint.info": {
   "ok": true,
@@ -9401,7 +9413,7 @@
     "strength": 0.5,
     "trim": true
    },
-   "take": 1099511627777
+   "take": 2
   }
  },
  "narration.edit": {
@@ -9428,7 +9440,7 @@
     "fadeIn": 0.0,
     "fadeOut": 0.0,
     "id": 1,
-    "label": "Whoosh",
+    "label": "Chime",
     "sound": "builtin:chime",
     "start": 6.0
    }
@@ -9496,7 +9508,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "held": -0.0,
+   "held": 0.0,
    "holds": [],
    "lines": [
     {
@@ -9798,23 +9810,23 @@
   "ok": true,
   "picture": false,
   "result": {
-   "take": 2,
+   "take": 3,
    "takes": [
     {
      "active": false,
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     },
     {
      "active": true,
@@ -9829,7 +9841,7 @@
       "trim": true
      },
      "file": "vo/01-circle-b.wav",
-     "id": 2,
+     "id": 3,
      "name": "Slower"
     }
    ]
@@ -9845,16 +9857,16 @@
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     }
    ]
   }
@@ -9869,16 +9881,16 @@
      "clean": {
       "declick": false,
       "denoise": false,
-      "highpass": false,
+      "highpass": true,
       "highpassHz": 80.0,
       "margin": 0.15,
       "plosives": false,
       "strength": 0.5,
-      "trim": false
+      "trim": true
      },
      "file": "vo/01-circle.wav",
-     "id": 1099511627777,
-     "name": "01-circle"
+     "id": 2,
+     "name": "Take 1"
     },
     {
      "active": true,
@@ -9893,7 +9905,7 @@
       "trim": true
      },
      "file": "vo/01-circle-b.wav",
-     "id": 2,
+     "id": 3,
      "name": "Warmer"
     }
    ]
@@ -11480,6 +11492,48 @@
   "picture": true,
   "result": null
  },
+ "path.commonTangents": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "centerline": 8,
+   "external": 2,
+   "ids": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "internal": 2,
+   "lines": [
+    [
+     76.25,
+     129.7647,
+     233.75,
+     149.6078
+    ],
+    [
+     76.25,
+     70.2353,
+     233.75,
+     50.3922
+    ],
+    [
+     95.0,
+     125.9808,
+     215.0,
+     56.6987
+    ],
+    [
+     95.0,
+     74.0192,
+     215.0,
+     143.3013
+    ]
+   ]
+  }
+ },
  "path.convertAnchor": {
   "ok": true,
   "picture": true,
@@ -11495,6 +11549,40 @@
   "picture": true,
   "result": {
    "id": 2
+  }
+ },
+ "path.crossings": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "places": [
+    [
+     {
+      "point": [
+       160.0,
+       100.0
+      ],
+      "segment": 0,
+      "subpath": 0,
+      "t": 0.5
+     },
+     {
+      "point": [
+       160.0,
+       100.0
+      ],
+      "segment": 2,
+      "subpath": 0,
+      "t": 0.5
+     }
+    ]
+   ],
+   "points": [
+    [
+     160.0,
+     100.0
+    ]
+   ]
   }
  },
  "path.curvature": {
@@ -11677,6 +11765,76 @@
     2,
     3
    ]
+  }
+ },
+ "path.tangentCircle": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "circles": [
+    [
+     157.6733,
+     101.4359,
+     26.6338
+    ],
+    [
+     158.3252,
+     118.6338,
+     33.4324
+    ],
+    [
+     136.8242,
+     87.7064,
+     45.1961
+    ],
+    [
+     135.8617,
+     110.4446,
+     50.1603
+    ],
+    [
+     182.8388,
+     80.4564,
+     51.7702
+    ],
+    [
+     186.0896,
+     105.4475,
+     55.2966
+    ],
+    [
+     162.5022,
+     80.1813,
+     71.8712
+    ],
+    [
+     161.0001,
+     24.9838,
+     103.0205
+    ]
+   ],
+   "found": 8,
+   "ids": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ]
+  }
+ },
+ "path.trimAtCrossings": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2,
+    5
+   ],
+   "removed": 1
   }
  },
  "pattern.delete": {
@@ -13379,6 +13537,22 @@
     "value": false
    },
    {
+    "category": "Type",
+    "key": "autoSpellCheck",
+    "kind": "bool",
+    "label": "Auto Spell Check",
+    "section": "Spelling",
+    "value": false
+   },
+   {
+    "category": "Type",
+    "key": "spellingLanguage",
+    "kind": "text",
+    "label": "Dictionary",
+    "section": "Spelling",
+    "value": "en_US"
+   },
+   {
     "category": "Units",
     "key": "unitsGeneral",
     "kind": "choice",
@@ -13748,6 +13922,14 @@
     "value": -1
    },
    {
+    "category": "Performance",
+    "key": "showFrameTimings",
+    "kind": "bool",
+    "label": "Show Frame Timings in the Status Bar",
+    "section": "",
+    "value": false
+   },
+   {
     "category": "File Handling",
     "key": "backgroundSave",
     "kind": "bool",
@@ -13965,6 +14147,7 @@
     "appendConverted": true,
     "autoCollapseIconPanels": false,
     "autoSizeAreaType": false,
+    "autoSpellCheck": false,
     "autosaveInterval": 2,
     "autosaveRecovery": true,
     "backgroundExport": true,
@@ -14118,6 +14301,7 @@
     "selectSameTintPercent": false,
     "selectionTolerance": 3.0,
     "showEastAsianOptions": false,
+    "showFrameTimings": false,
     "showHandlesMultipleAnchors": true,
     "showHomeScreen": true,
     "showIndicOptions": false,
@@ -14129,6 +14313,7 @@
     "snapToPointTolerance": 2.0,
     "snappingTolerance": 4.0,
     "spacingGuides": true,
+    "spellingLanguage": "en_US",
     "templatesFolder": "",
     "touchGestures": true,
     "touchWorkspace": true,
@@ -16887,6 +17072,7 @@
   "ok": true,
   "picture": false,
   "result": {
+   "deleted": "~/Library/Application Support/Splinx/Templates/.Deleted/Two shapes.sxtemplate",
    "path": "~/Library/Application Support/Splinx/Templates/Two shapes.sxtemplate"
   }
  },

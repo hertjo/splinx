@@ -128,6 +128,10 @@ pub(crate) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     if id == effects::CROP_MARKS && params.get("style").is_none() {
         params["style"] = json!(s.crop_mark_style().id());
     }
+    // An SVG filter carries its code: the named filter's, or the code given (checked).
+    if id == effects::SVG_FILTER {
+        super::svgfilter::resolve(s.doc().ok().map(|d| &*d.doc), &mut params, C)?;
+    }
     let effect = effects::new_effect(id, &params).ok_or_else(|| bad(C, format!("unknown effect `{id}`")))?;
     let label = effects::effect_info(id).map(|e| e.label.trim_end_matches('…').to_string()).unwrap_or_default();
     if let Some(loose) = loose_for_pathfinder(s, p, id)? {
@@ -249,12 +253,28 @@ fn move_effect(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "ids": ids_json(&ids), "index": index, "item": item.flatten() }))
 }
 
-fn set_params(s: &mut Session, p: &Value) -> Result<Value> {
+pub(crate) fn set_params(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "effect.setParams";
     let index = index_param(p, "index", C)?;
-    let params = p.get("params").cloned().unwrap_or(Value::Null);
+    let mut params = p.get("params").cloned().unwrap_or(Value::Null);
     if !params.is_null() && !params.is_object() {
         return Err(bad(C, "`params` must be an object"));
+    }
+    // A new SVG filter name or code: the effect takes the named filter's code, or the code checked.
+    if params.get("name").is_some() || params.get("xml").is_some() {
+        let item = item_target(s, p, C)?;
+        let roots = appearance_targets(s, p)?;
+        let d = &s.doc()?.doc;
+        let svg = roots.iter().filter_map(|id| d.node(*id)).any(|n| {
+            item.effects_item(&n.appearance, C)
+                .ok()
+                .and_then(|i| n.appearance.effects_at(i))
+                .and_then(|fx| fx.get(index))
+                .is_some_and(|e| e.id == effects::SVG_FILTER)
+        });
+        if svg {
+            super::svgfilter::resolve(Some(&**d), &mut params, C)?;
+        }
     }
     let visible = p.get("visible").and_then(Value::as_bool);
     let item = item_target(s, p, C)?;

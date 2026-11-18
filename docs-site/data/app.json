@@ -13672,6 +13672,12 @@
       "icon": "dt-polar-grid"
     },
     {
+      "id": "commonTangents",
+      "label": "Common Tangents Tool",
+      "shortcut": null,
+      "icon": "dt-common-tangents"
+    },
+    {
       "id": "rectangle",
       "label": "Rectangle Tool",
       "shortcut": "M",
@@ -13688,6 +13694,12 @@
       "label": "Ellipse Tool",
       "shortcut": "L",
       "icon": "dt-ellipse"
+    },
+    {
+      "id": "tangentCircle",
+      "label": "Tangent Circle Tool",
+      "shortcut": null,
+      "icon": "dt-tangent-circle"
     },
     {
       "id": "polygon",
@@ -13766,6 +13778,12 @@
       "label": "Knife",
       "shortcut": null,
       "icon": "dt-knife"
+    },
+    {
+      "id": "trimAtCrossings",
+      "label": "Trim at Crossings Tool",
+      "shortcut": null,
+      "icon": "dt-trim-crossings"
     },
     {
       "id": "mirrorCut",

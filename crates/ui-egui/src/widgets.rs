@@ -323,28 +323,52 @@ pub fn paint_chip(ui: &Ui, rect: Rect, paint: &Paint) {
 
 /// Draw a gradient preview into `rect` (linear left to right; radial from the centre).
 pub fn gradient_chip(ui: &Ui, rect: Rect, gradient: &splinx_color::Gradient) {
-    let p = ui.painter();
-    let radial = gradient.kind == splinx_color::GradientKind::Radial;
-    if radial {
-        // Outer colour fills the corners beyond the largest circle.
-        let (c, _) = gradient.sample(1.0);
+    use splinx_color::GradientKind;
+    let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let rgb = |t: f64| {
+        let (c, _) = gradient.sample(gradient.spread_param(t) as f32);
         let [r, g, b, _] = c.to_rgba8(1.0);
-        p.rect_filled(rect, 0.0, Color32::from_rgb(r, g, b));
-    }
-    let n = 24;
-    let w = rect.width() / n as f32;
-    for i in 0..n {
-        let tt = (i as f32 + 0.5) / n as f32;
-        if radial {
-            let (c, _) = gradient.sample(1.0 - tt);
-            let [r, g, b, _] = c.to_rgba8(1.0);
-            let s = rect.width().min(rect.height()) * tt / 2.0;
-            p.circle_filled(rect.center(), s.max(0.5), Color32::from_rgb(r, g, b));
-        } else {
-            let (c, _) = gradient.sample(tt);
-            let [r, g, b, _] = c.to_rgba8(1.0);
-            let rr = Rect::from_min_size(pos2(rect.left() + i as f32 * w, rect.top()), vec2(w + 0.5, rect.height()));
-            p.rect_filled(rr, 0.0, Color32::from_rgb(r, g, b));
+        Color32::from_rgb(r, g, b)
+    };
+    match gradient.kind {
+        GradientKind::Radial | GradientKind::Diamond => {
+            // Outer colour fills the corners beyond the largest ring.
+            p.rect_filled(rect, 0.0, rgb(1.0));
+            let n = 24;
+            let c = rect.center();
+            let half = rect.width().min(rect.height()) / 2.0;
+            for i in 0..n {
+                let tt = 1.0 - (i as f32 + 0.5) / n as f32;
+                let s = (half * tt).max(0.5);
+                let col = rgb(f64::from(tt));
+                if gradient.kind == GradientKind::Radial {
+                    p.circle_filled(c, s, col);
+                } else {
+                    let pts = vec![c + vec2(s, 0.0), c + vec2(0.0, s), c - vec2(s, 0.0), c - vec2(0.0, s)];
+                    p.add(egui::Shape::convex_polygon(pts, col, Stroke::NONE));
+                }
+            }
+        }
+        GradientKind::Conic => {
+            // Wedges clockwise from the right, reaching past the corners.
+            let n = 48;
+            let c = rect.center();
+            let r = rect.width().max(rect.height());
+            for i in 0..n {
+                let (a0, a1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+                let at = |a: f32| c + r * vec2((a * std::f32::consts::TAU).cos(), (a * std::f32::consts::TAU).sin());
+                let col = rgb(f64::from((a0 + a1) / 2.0));
+                p.add(egui::Shape::convex_polygon(vec![c, at(a0), at(a1)], col, Stroke::new(0.5, col)));
+            }
+        }
+        _ => {
+            let n = 24;
+            let w = rect.width() / n as f32;
+            for i in 0..n {
+                let tt = (i as f32 + 0.5) / n as f32;
+                let rr = Rect::from_min_size(pos2(rect.left() + i as f32 * w, rect.top()), vec2(w + 0.5, rect.height()));
+                p.rect_filled(rr, 0.0, rgb(f64::from(tt)));
+            }
         }
     }
 }

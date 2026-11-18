@@ -22,6 +22,7 @@ pub use docmenu::MAX_SAVED_SELECTIONS;
 pub use typemenu::special_char;
 pub mod animation;
 pub(crate) mod connectors;
+mod construct;
 pub(crate) mod docsetup;
 mod draw2;
 mod edit;
@@ -77,10 +78,13 @@ pub mod spell;
 mod stroke;
 mod style;
 pub mod stylelib;
+pub mod svgfilter;
 mod swatch;
 pub mod swatchlib;
 pub(crate) mod tabs;
 pub mod templates;
+#[cfg(test)]
+mod tests_svgfilter;
 mod textedit;
 pub mod textstyles;
 pub(crate) mod textwrap;
@@ -264,6 +268,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(threads::specs());
         v.extend(textwrap::specs());
         v.extend(graph::specs());
+        v.extend(svgfilter::specs());
         v.extend(rasterfx::specs());
         v.extend(views::specs());
         v.extend(maskedit::specs());
@@ -312,6 +317,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(printtiling::specs());
         v.extend(plugin::specs());
         v.extend(cut::specs());
+        v.extend(construct::specs());
         v.extend(halftone::specs());
         v.extend(perspgrid::specs());
         v.extend(splats::specs());

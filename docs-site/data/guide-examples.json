@@ -119,6 +119,9 @@
  "bg-align-reference": {
   "media": "shot"
  },
+ "bg-apollonius": {
+  "media": "shot"
+ },
  "bg-arc-length": {
   "media": "shot"
  },
@@ -138,6 +141,9 @@
   "media": "shot"
  },
  "bg-bezier-newton": {
+  "media": "shot"
+ },
+ "bg-bitangents": {
   "media": "shot"
  },
  "bg-blend-contrast": {
@@ -216,6 +222,9 @@
   "media": "shot"
  },
  "bg-contrast-ratio": {
+  "media": "shot"
+ },
+ "bg-crossings": {
   "media": "shot"
  },
  "bg-culling": {
@@ -326,16 +335,28 @@
  "bg-global-edit-fit": {
   "media": "shot"
  },
+ "bg-grad-conic-diamond": {
+  "media": "shot"
+ },
  "bg-grad-freeform": {
   "media": "shot"
  },
  "bg-grad-geometry": {
   "media": "shot"
  },
+ "bg-grad-hue-paths": {
+  "media": "shot"
+ },
  "bg-grad-midpoint": {
   "media": "shot"
  },
  "bg-grad-mixing": {
+  "media": "shot"
+ },
+ "bg-grad-phase-repeats": {
+  "media": "shot"
+ },
+ "bg-grad-spread": {
   "media": "shot"
  },
  "bg-graphene-zone": {
@@ -665,6 +686,15 @@
  "bg-svg-decimals": {
   "media": "shot"
  },
+ "bg-svgfilter-composite": {
+  "media": "shot"
+ },
+ "bg-svgfilter-pipeline": {
+  "media": "shot"
+ },
+ "bg-svgfilter-turbulence": {
+  "media": "shot"
+ },
  "bg-symbol-redefine": {
   "media": "shot"
  },
@@ -782,10 +812,19 @@
  "colour-and-look-gradient-mesh": {
   "media": "shot"
  },
+ "colour-and-look-gradient-types": {
+  "media": "shot"
+ },
  "colour-and-look-gradients": {
   "media": "shot"
  },
  "colour-and-look-pattern-options": {
+  "media": "shot"
+ },
+ "colour-and-look-phase-portrait": {
+  "media": "shot"
+ },
+ "colour-and-look-svg-filters": {
   "media": "shot"
  },
  "colour-and-look-swatches-and-themes": {
@@ -809,6 +848,9 @@
  "decks-presenting": {
   "media": "clip"
  },
+ "drawing-belt-drive": {
+  "media": "shot"
+ },
  "drawing-blends-and-repeats": {
   "media": "shot"
  },
@@ -819,6 +861,12 @@
   "media": "shot"
  },
  "drawing-live-paint-gaps": {
+  "media": "shot"
+ },
+ "drawing-monge": {
+  "media": "shot"
+ },
+ "drawing-pappus-chain": {
   "media": "shot"
  },
  "drawing-paths": {
@@ -837,6 +885,9 @@
   "media": "shot"
  },
  "drawing-symbols": {
+  "media": "shot"
+ },
+ "drawing-trim-knot": {
   "media": "shot"
  },
  "explainer-video-captions": {

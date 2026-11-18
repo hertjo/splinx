@@ -65,6 +65,7 @@ fn is_container(n: &Node) -> bool {
 }
 
 /// What [`Renderer::raster_fx`] paints effects around.
+#[derive(Clone, Copy)]
 struct Content<'a> {
     /// The object the effects belong to (cached shadows are checked against it).
     node: &'a Node,
@@ -75,6 +76,8 @@ struct Content<'a> {
     /// Its silhouette: Feather and Inner Glow clip to it (without one, Feather only blurs and
     /// Inner Glow is skipped).
     outline: Option<(&'a BezPath, FillRule)>,
+    /// The object's box: SVG filter regions and `objectBoundingBox` units measure against it.
+    bbox: Rect,
 }
 
 /// `f` with the content moved by (`dx`, `dy`) document units (a shadow's offset).
@@ -133,8 +136,10 @@ pub(crate) fn visual_bounds(n: &Node) -> Option<Rect> {
             }
         }
     }
-    let o = n.appearance.outset() + effects::outset(&n.appearance.effects);
-    r.map(|r| r.inflate(o, o))
+    r.map(|r| {
+        let o = n.appearance.outset() + effects::outset_around(&n.appearance.effects, r);
+        r.inflate(o, o)
+    })
 }
 
 /// Bounds used for culling: like `Node::visual_bounds`, but aware of live effects anywhere in
@@ -154,7 +159,7 @@ pub(crate) fn cull_bounds(n: &Node) -> Option<Rect> {
             } else {
                 art.children()?.iter().fold(None, |acc, c| splinx_geom::union_opt(acc, cull_bounds(c)))
             }?;
-            let o = effects::outset(&n.appearance.effects);
+            let o = effects::outset_around(&n.appearance.effects, b);
             Some(b.inflate(o, o))
         }
         NodeKind::Layer { children, clip: false, .. } | NodeKind::Group { children, clip: false } => {
@@ -164,7 +169,7 @@ pub(crate) fn cull_bounds(n: &Node) -> Option<Rect> {
         // The reshaped art (a symbol's art needs the document: its instance box stands in).
         _ if has_object_fx(n) => {
             let b = effects::reshape(n, None).and_then(|r| r.visual_bounds()).or_else(|| n.visual_bounds())?;
-            let o = effects::outset(&n.appearance.effects);
+            let o = effects::outset_around(&n.appearance.effects, b);
             Some(b.inflate(o, o))
         }
         _ => n.visual_bounds(),
@@ -362,7 +367,7 @@ impl Renderer {
         // Document-space reach of the painted geometry (strokes, arrowheads…).
         let outset = n.appearance.outset();
         let reach = g.bounding_box().inflate(outset, outset);
-        let content = Content { node: n, cache: Some(0), reach, outline: Some((&g, rule)) };
+        let content = Content { node: n, cache: Some(0), reach, outline: Some((&g, rule)), bbox: g.bounding_box() };
         self.raster_fx(ctx, f, &content, &rfx, &mut |r, c, fr| r.paint_items(c, fr, n, &g, rule, &gctx));
         ctx.set_transform(Affine::IDENTITY);
     }
@@ -410,7 +415,8 @@ impl Renderer {
                 let region = if clipped { self.clip_of(&art) } else { None };
                 // A symbol's art can change while the instance doesn't: no cached shadows.
                 let cache = (cache && !matches!(a.kind, NodeKind::SymbolInstance { .. })).then_some(0);
-                let content = Content { node: a, cache, reach, outline: region.as_deref().map(|r| (&r.0, r.1)) };
+                let bbox = art.geometric_bounds().unwrap_or(reach);
+                let content = Content { node: a, cache, reach, outline: region.as_deref().map(|r| (&r.0, r.1)), bbox };
                 self.raster_fx(ctx, f, &content, &rfx, &mut |r, c, fr| r.draw_node(c, fr, &art, true));
                 ctx.set_transform(Affine::IDENTITY);
             }
@@ -503,6 +509,22 @@ impl Renderer {
         rfx: &[RasterFx],
         paint: &mut dyn FnMut(&mut Self, &mut RenderContext, &Frame),
     ) {
+        // SVG filters change the content itself: the other effects go around the filtered content.
+        if rfx.iter().any(|x| matches!(x, RasterFx::SvgFilter(_))) {
+            let filters: Vec<(usize, &effects::SvgFilterFx)> = rfx
+                .iter()
+                .enumerate()
+                .filter_map(|(i, x)| match x {
+                    RasterFx::SvgFilter(s) => Some((i, &**s)),
+                    _ => None,
+                })
+                .collect();
+            let rest: Vec<RasterFx> = rfx.iter().filter(|x| !matches!(x, RasterFx::SvgFilter(_))).cloned().collect();
+            let reach = filters.iter().fold(content.reach, |r, (_, s)| r.union(s.region(content.bbox)));
+            let inner = Content { reach, ..*content };
+            let mut filtered = |r: &mut Self, c: &mut RenderContext, fr: &Frame| r.svg_chain(c, fr, content, &filters, paint);
+            return self.raster_fx(ctx, f, &inner, &rest, &mut filtered);
+        }
         let reach = content.reach;
         // Below the content: shadows and outer glows.
         for (i, fx) in rfx.iter().enumerate().filter(|(_, x)| x.is_below()) {
@@ -603,6 +625,22 @@ impl Renderer {
         }
     }
 
+    /// Draw `paint`'s content through `filters` (first innermost), each cached in its own slot.
+    fn svg_chain(
+        &mut self,
+        ctx: &mut RenderContext,
+        f: &Frame,
+        content: &Content,
+        filters: &[(usize, &effects::SvgFilterFx)],
+        paint: &mut dyn FnMut(&mut Self, &mut RenderContext, &Frame),
+    ) {
+        let Some(((i, fx), inner)) = filters.split_last() else { return paint(self, ctx, f) };
+        // Slots past the shadows' (which count up from the content's slot by effect index).
+        let key = content.cache.map(|slot| slot + 128 + i);
+        let mut below = |r: &mut Self, c: &mut RenderContext, fr: &Frame| r.svg_chain(c, fr, content, inner, paint);
+        self.draw_svg_filter(ctx, f, content.node, key, fx, content.bbox, &mut below);
+    }
+
     /// Run `draw`, which pushes filter layers. Single-threaded contexts draw directly and `draw`
     /// applies `composite` (blend mode, opacity) on its filter layer. On a multithreaded context
     /// the layer is drawn into an offscreen single-threaded context covering `reach` (document
@@ -672,7 +710,8 @@ impl Renderer {
             let outset = n.appearance.outset();
             let orule = if item.is_fill() { rule } else { FillRule::NonZero };
             // Each item's shadows get their own cache slots.
-            let content = Content { node: n, cache: Some((j + 1) << 8), reach: ib.inflate(outset, outset), outline: Some((&outline, orule)) };
+            let content =
+                Content { node: n, cache: Some((j + 1) << 8), reach: ib.inflate(outset, outset), outline: Some((&outline, orule)), bbox: ib };
             self.raster_fx(ctx, f, &content, &rfx, &mut |r, c, fr| r.paint_item(c, fr, n, item, &ig, rule, ib));
             ctx.set_transform(Affine::IDENTITY);
         }

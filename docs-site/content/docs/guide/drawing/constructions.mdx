@@ -1,0 +1,257 @@
+---
+title: "Tangents and crossings"
+description: "Draw the circles that touch two or three shapes, the lines that touch two convex shapes, and trim paths back to where they cross."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Geometric figures are full of constructions that are tedious to place by eye: the circle inscribed between three
+discs, the belt line around two pulleys, a curve cut back exactly where another crosses it. Splinx computes them on
+the exact Bézier curves of your shapes. The **Tangent Circle Tool** draws the circles that touch two or three shapes,
+the **Common Tangents Tool** draws the lines that touch two convex shapes, and the **Trim at Crossings Tool** removes
+the stretch of a path between two places where it is crossed. Each result is ordinary art: circles are live ellipses,
+tangents are open paths, and trimmed paths keep their appearance.
+
+## A worked example: Monge's theorem
+
+Take three circles of different sizes. For each pair, the two outer common tangents meet in a point (the centre of
+the scaling that maps one circle onto the other). Monge's theorem says that the three meeting points lie on one
+line. Drawing this by hand means placing six tangents exactly; with the tools it is three clicks per pair:
+
+<Steps>
+<Step>
+Draw the three circles with the <Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui>.
+</Step>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui><Ui kind="tool" icon="dt-common-tangents">Common Tangents Tool</Ui></Click>,
+set **Tangents** to **Outer** in the Control bar, and click each pair of circles in turn: six tangent lines, each
+from one touching point to the other.
+</Step>
+<Step>
+Extend each pair of tangents to where they meet (drag their ends with the <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui>,
+or draw them dashed as here), and draw the line through the three meeting points.
+</Step>
+</Steps>
+
+The figure is drawn by the script under it, which asks the same command the tool runs (`sx.common_tangents`) for the
+lines and intersects them. The three points come out on one line to within rounding, a check of the theorem and of
+the tangents alike.
+
+<PyExample file="drawing-monge" title="Monge's theorem: the outer tangents of three circles meet in three collinear points" alt="Three circles A, B and C of different sizes. For each pair, two blue outer tangents run between their touching points (blue dots) and on, dashed, to the point where they meet; the three meeting points X_AB, X_AC and X_BC lie on one orange line" />
+
+## Circles that touch shapes
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui><Ui kind="tool" icon="dt-tangent-circle">Tangent Circle Tool</Ui></Click>
+(it shares a button with the Ellipse Tool in the dock). For two shapes, set **Radius** in the Control bar first.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click two or three shapes</Ui></Click>. Each one you pick is outlined; a second click on a
+shape drops it again. With two shapes the circles of the radius that touch both appear as dashed previews; with three,
+every circle that touches all three.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click a previewed circle</Ui></Click> to draw it, or press <Kbd>Enter</Kbd> to draw them all.
+<Kbd>Esc</Kbd>, or a click on empty canvas, starts over.
+</Step>
+</Steps>
+
+A circle **touches** a shape when it meets the shape's outline without crossing it: the whole outline lies outside
+the circle, or inside it. At a smooth point the circle is tangent to the outline; at a corner it passes through the
+corner. The shapes can be any paths or compound paths, open or closed, not only circles. Three separate circles have
+eight touching circles (the problem of Apollonius); other shapes can have more or fewer. Circles are drawn with the
+current fill and stroke and are selected afterwards, as one undo step.
+
+A **Pappus chain** shows the tool at work. An arbelos is the region between three half circles on one line; its
+outline is three full circles and the line with the lower halves trimmed away. Each circle of the chain is the one
+touching the big arc, the left arc and the circle before it: pick those three shapes, and click the circle that lies
+inside the arbelos. Pappus's theorem says that the centre of the n-th circle lies n of its diameters above the
+line.
+
+<PyExample file="drawing-pappus-chain" title="A Pappus chain in an arbelos, grown with the Tangent Circle tool" alt="Left, how it is built: three circles on a line with their lower halves as faint dashed ghosts, and the first three chain circles dashed in blue. Right, the finished arbelos with seven chain circles shaded, blue dots where neighbours touch, and orange dashed heights from the centres of P1, P2 and P3 down to the line, labelled h_n = n d_n" />
+
+## Lines that touch two shapes
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui><Ui kind="tool" icon="dt-common-tangents">Common Tangents Tool</Ui></Click>.
+In the Control bar, **Tangents** chooses **All**, **Outer** or **Inner** lines, and **Centre Line** also draws the line
+joining the two centres.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click a convex closed path</Ui></Click>, then hover a second one: the lines appear as a
+preview, with their touching points.
+</Step>
+<Step>
+<Click><Ui kind="canvas">click the second path</Ui></Click> to draw the lines.
+</Step>
+</Steps>
+
+An **outer** tangent has both shapes on the same side; an **inner** one runs between them. Two separate shapes have
+two of each, overlapping shapes only the two outer ones, and a shape inside another has none (the command then says
+so and changes nothing). Each line runs from where it touches the first shape to where it touches the second, and
+where a straight side lies along the line, over that whole side. An ellipse drawn with the Ellipse Tool is measured as
+an exact ellipse at any rotation and scale; any other path must be closed and convex. The pointer shows a
+no-entry sign over a path that can't be used, and the label next to it says why.
+
+A **belt drive** is a loop of common tangents. Between two pulleys the belt wraps the same way, its straight run is
+an outer tangent; where it runs over the back of an idler, an inner one. Click each neighbouring pair, keep the run on
+the belt's side and delete the other line; the belt wraps each pulley between the touching points of the runs on
+either side.
+
+<PyExample file="drawing-belt-drive" title="A serpentine belt over four pulleys, its runs drawn with the Common Tangents tool" alt="A crank pulley, an idler, an alternator and a water pump joined by a thick blue belt. Orange dots mark where each straight run touches a pulley; the tangents the belt does not take are faint dashed lines. Labels give each wrap angle, and a line at the bottom gives the belt length and checks that the wraps, the idler's counting back, add up to 360 degrees" />
+
+## Trim at crossings
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-eraser">Eraser Tool</Ui><Ui kind="tool" icon="dt-trim-crossings">Trim at Crossings Tool</Ui></Click>.
+Nothing needs to be selected.
+</Step>
+<Step>
+Move the pointer over a path: the stretch a click would remove is highlighted in red, from the nearest crossing on one
+side to the nearest on the other (or to an open end).
+</Step>
+<Step>
+<Click><Ui kind="canvas">click</Ui></Click> to remove that stretch. <Click><Ui kind="canvas">drag a rectangle</Ui></Click>
+to remove every stretch it touches, or hold <Kbd>⌥</Kbd> and drag a freehand line to remove every stretch it crosses.
+</Step>
+</Steps>
+
+Every visible, unlocked path takes part, selected or not; a path also counts its own self-crossings. A closed path
+that loses a stretch becomes open, an open path that loses a middle stretch becomes two paths, and a path that nothing
+crosses is removed whole. Hidden and locked paths, guides and clipping paths are neither trimmed nor count as
+crossing. In isolation mode only the paths inside the isolated group are trimmed. This is the quick way to clean up a
+construction: draw full circles and lines, then click away the parts you don't want.
+
+A **knot diagram** needs a small gap wherever a strand passes under another. Draw the knot as one closed path, then
+at each crossing draw two short cutting lines across the strand that goes under, a little either side of the
+crossing. Two clicks with the tool remove the bits of that strand between the cutting lines and the crossing;
+delete the cutting lines and the gaps remain, exactly centred on the crossings.
+
+<PyExample file="drawing-trim-knot" title="A trefoil knot, its under-crossings cut with the Trim at Crossings tool" alt="Left, how it is built: a trefoil curve with its three crossings marked in orange, short blue dashed cutting lines across the under strand at each, and the removed bits as faint dashed ghosts. Right, the finished trefoil drawn thick, with a gap in the under strand at each crossing" />
+
+## From Python and the agent
+
+The same constructions are commands (`path.tangentCircle`, `path.commonTangents`, `path.trimAtCrossings` and the
+query `path.crossings`), so the panel agent and MCP clients can use them, and the Geometry pack exposes them for
+figures:
+
+```python
+from splinx import draw as sx
+
+a = lambda: sx.circle(60, 60, 30)
+b = lambda: sx.circle(170, 70, 18)
+c = lambda: sx.ellipse(110, 150, 40, 20)
+
+for x, y, r in sx.tangent_circles(a, b, c):           # the circles touching all three
+    sx.circle(x, y, r, fill=None, stroke="#3B5BDB")
+for t in sx.common_tangents(a, b, kind="external"):     # BiTangent(kind, start, end)
+    sx.line(t.start, t.end)
+print(sx.crossings(a, c))                               # the points where the outlines cross
+```
+
+## Background
+
+<Background>
+
+All three tools rest on two questions: how far a point is from a curve, and where two curves meet. This section
+shows how the tangent circles are found, why common tangents are roots of a single function of an angle, and how
+crossings are detected and the stretches between them cut out.
+
+### Tangent circles
+
+A circle with centre $\mathbf{c}$ and radius $r$ touches a circle with centre $\mathbf{c}_i$ and radius $r_i$ from
+outside when the centres are $r + r_i$ apart, and from inside (one holding the other) when they are $|r - r_i|$ apart.
+Squaring removes the absolute value, so with a sign $s_i = \pm 1$ for each given circle,
+
+$$
+\lVert \mathbf{c} - \mathbf{c}_i \rVert^2 = (r + s_i r_i)^2, \qquad i = 1, 2, 3 .
+$$
+
+For three circles this is the problem of Apollonius. Subtracting the first equation from the other two cancels the
+quadratic terms $\lVert\mathbf{c}\rVert^2 - r^2$ and leaves two **linear** equations in $(x, y, r)$:
+
+$$
+2(\mathbf{c}_i - \mathbf{c}_1)\cdot\mathbf{c} + 2(s_i r_i - s_1 r_1)\, r
+= \lVert\mathbf{c}_i\rVert^2 - \lVert\mathbf{c}_1\rVert^2 - r_i^2 + r_1^2, \qquad i = 2, 3 .
+$$
+
+Two of the unknowns follow linearly from the third, and putting them back into the first equation gives a quadratic
+in that one. Each of the $2^3 = 8$ sign choices gives at most two roots, but a root and its mirror describe the same
+circle, so three separate circles have eight touching circles, one per pattern of inside and outside.
+
+<Figure file="bg-apollonius" caption="(a) The eight circles touching three given discs (grey), from the closed-form solution above: the smallest (orange) touches all three from outside, the largest (blue) holds all three. (b) The same question for a disc, an ellipse and a square: no formula applies, and the circles are found by the search described below. Dots mark where the smallest and the largest circle touch." />
+
+For shapes that are not circles there is no such formula. Instead Splinx uses the distance from a point
+$\mathbf{q}$ to an outline $C$, $d_C(\mathbf{q}) = \min_{\mathbf{p}\in C}\lVert\mathbf{q}-\mathbf{p}\rVert$ (or the
+largest distance, for a shape inside the circle). It is **1-Lipschitz**: moving $\mathbf{q}$ by $\delta$ changes it by
+at most $\delta$. A centre must satisfy $d_{C_1} = d_{C_2} = d_{C_3}$ (three shapes) or $d_{C_1} = d_{C_2} = r$
+(two shapes and a radius). The search covers the plane with a quadtree: a cell of half-diagonal $h$ whose centre misses
+a condition by more than the cell allows (by $h$ for one distance, $2h$ for the difference of two) cannot hold a
+solution and is dropped, so only thin bands around the solution curves
+are subdivided. The surviving cells seed **Newton's method** on the exact curves, where each distance and its gradient
+(the unit vector from the nearest point) come from the Bézier segments themselves. Shapes touched along a whole curve,
+such as two concentric circles, have infinitely many answers and are reported instead of drawn.
+
+### Common tangents
+
+For a unit normal $\mathbf{n}(\theta) = (\cos\theta, \sin\theta)$, the **support function** of a convex shape $K$,
+
+$$
+h_K(\theta) = \max_{\mathbf{p}\in K} \mathbf{p}\cdot\mathbf{n}(\theta),
+$$
+
+is how far the shape reaches in that direction, and the line $\mathbf{p}\cdot\mathbf{n} = h_K(\theta)$ touches $K$
+with $K$ on one side. A line touches two shapes $A$ and $B$ with both on the same side when their support values agree,
+and with the shapes on opposite sides when one shape's reach in direction $\mathbf{n}$ meets the other's in direction
+$-\mathbf{n}$:
+
+$$
+f_{\text{outer}}(\theta) = h_A(\theta) - h_B(\theta) = 0, \qquad
+f_{\text{inner}}(\theta) = h_A(\theta) + h_B(\theta + \pi) = 0 .
+$$
+
+Both are periodic functions of one angle, so every common tangent is a root. On a Bézier segment
+$\mathbf{p}(t)\cdot\mathbf{n}$ is a cubic in $t$, whose maximum sits at an end or at a root of its quadratic
+derivative, so $h$ is evaluated exactly. Splinx samples $\theta$ at 720 angles plus every angle where the touching point
+moves to the next segment, brackets each sign change and refines it by bisection. Where the sampled $|f|$ has a
+minimum it is refined by golden-section search, which catches a double root (shapes that touch) and two roots closer
+than a sample apart. The touching points are the points where $\mathbf{p}\cdot\mathbf{n} = h(\theta)$; for an
+ellipse, the image of the unit circle under a linear map $M$, $h(\theta) = \mathbf{c}\cdot\mathbf{n} + \lVert M^{\mathsf
+T}\mathbf{n}\rVert$ in closed form.
+
+<Figure file="bg-bitangents" caption="(a) A disc and a turned ellipse with their two outer tangents (blue) and two inner tangents (orange); dots mark the touching points. (b) The two functions of the normal's angle whose roots they are, computed from the shapes in (a): each root gives one line." />
+
+### Crossings and stretches
+
+To find where two segments cross, both are split in half again and again while their control-point boxes overlap; a
+Bézier curve lies inside its control polygon, so boxes that don't overlap rule out a crossing. When both pieces are
+flat to within $10^{-4}$ pt, their chords are intersected, and the hit $(s, t)$ is polished by Newton's method on the
+exact curves, solving $\mathbf{a}(s) - \mathbf{b}(t) = \mathbf{0}$:
+
+$$
+\begin{pmatrix} \Delta s \\ \Delta t \end{pmatrix}
+= -\begin{bmatrix} \mathbf{a}'(s) & -\mathbf{b}'(t) \end{bmatrix}^{-1} \bigl(\mathbf{a}(s) - \mathbf{b}(t)\bigr) .
+$$
+
+A single cubic can cross itself once. Writing it as $\mathbf{a}t^3 + \mathbf{b}t^2 + \mathbf{k}t + \mathbf{p}_0$, two
+parameters $s \ne t$ meet where $\mathbf{a}(s^2 + st + t^2) + \mathbf{b}(s + t) + \mathbf{k} = \mathbf{0}$; with
+$u = s + t$ and $v = st$ this is linear, and $s, t$ are the roots of $z^2 - uz + v$. Segments that share an anchor are
+not counted as crossing there.
+
+<Figure file="bg-crossings" caption="(a) A closed curve that crosses itself seven times, and the boxes the search keeps while it halves pairs of segments, darker for deeper halvings: they shrink only around the crossings (orange). (b) The crossings divide the curve into stretches, shown in alternating shades; a click with the Trim at Crossings Tool removes the stretch under the pointer (dashed)." />
+
+The crossings divide each path into **stretches**. On an open path the ends also bound stretches; a closed path with
+$k$ crossings has $k$ stretches, the last one running through its first anchor. Removing a stretch keeps the rest of
+the path exactly: the segments it runs through are cut at the crossing parameters with de Casteljau's algorithm, so the
+remaining curve has the same shape and no extra anchors where stretches that stay meet.
+
+</Background>
+
+## See also
+
+- [Path commands](/docs/reference/commands/path) (`path.tangentCircle`, `path.commonTangents`, `path.trimAtCrossings`, `path.crossings`)
+- [Editing paths](/docs/guide/drawing/paths) for the other cutting tools
+- [`splinx.geo.tangents`](/docs/python/geometry/geo-tangents)

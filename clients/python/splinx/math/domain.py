@@ -30,7 +30,8 @@ import numpy as np
 from .. import draw as _draw
 from .theme import T, _hex_rgb, phase_lut
 
-__all__ = ["domain_color", "domain_rgb", "domain_color_vector", "phase_sectors", "phase_net", "colouring"]
+__all__ = ["domain_color", "domain_rgb", "domain_color_vector", "phase_sectors", "phase_net", "colouring", "phase_wheel",
+           "phase_wheel_stops"]
 
 # The colouring options every domain colouring takes (domain_color / domain_rgb, RiemannSphere, SphereMap,
 # PowerSeriesDisc), with domain_color's defaults.
@@ -679,3 +680,49 @@ def phase_net(P, f, n: int = 12, base: float = 2.0, phase: bool = True, modulus:
     if got["modulus"]:
         s.queue("path.create", d=got["modulus"], closed=False, appearance={**look, "stroke": color or T().ink})
     return got
+
+
+def phase_wheel_stops(stops=None, brightness: float = 0.92) -> list:
+    r"""The phase loop as gradient stops, for a conic gradient mixed in OKLab (``method="perceptual"``).
+
+    The loop's colours (default the theme's sky, lilac, violet, deep) sit at offsets proportional to the OKLab
+    distance walked from the first, and the first closes the loop at 1, so the gradient runs the loop at an even
+    perceptual speed exactly as :func:`domain_rgb` colours phases. Each colour is darkened by ``brightness``, as the
+    domain colouring's are."""
+    from .theme import _oklab, math_theme
+    t = math_theme()
+    loop = list(stops or (t.sky, t.lilac, t.violet, t.deep))
+    labs = np.array([_oklab(_hex_rgb(c)) for c in loop + loop[:1]])
+    at = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(labs, axis=0), axis=1))]
+    at = at / at[-1]
+
+    def dim(c):
+        r, g, b = np.clip(np.asarray(_hex_rgb(c)) * brightness, 0, 1)
+        return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
+    return [{"offset": float(o), "color": dim(c)} for o, c in zip(at, loop + loop[:1])]
+
+
+def phase_wheel(x: float, y: float, r: float, hole: float = 0.0, stops=None, brightness: float = 0.92,
+                hue: bool = False, **look):
+    r"""Draw the key of a phase portrait: a disc coloured by angle, with $rg = 0$ to the right.
+
+    The disc (or a ring, with ``hole`` the inner radius) is filled with a conic gradient that sweeps the phase loop
+    of :func:`domain_rgb` once around ``(x, y)``, counter-clockwise as the argument grows, so it reads the colours
+    of :func:`domain_color` back as angles. With ``hue=True`` it is the plain hue wheel instead: red, green, blue
+    and back to red mixed around the hue wheel (Hue Counterclockwise), for HSV-style domain colourings. Other
+    keyword arguments (``stroke``, ``width``…) are the shape's look; it has no stroke by default.
+
+        P = sx.Plot(0, 0, 360, 270, (-2, 2), (-1.5, 1.5)); sm.domain_color(P, lambda z: z**3 - 1)
+        sm.phase_wheel(410, 60, 34, hole=14)                     # the key beside the plot"""
+    from .. import draw as sx
+    if hue:
+        stops_, method = ["#ff0000", "#00ff00", "#0000ff", "#ff0000"], "hue-counterclockwise"
+    else:
+        stops_, method = phase_wheel_stops(stops, brightness), "perceptual"
+    fill = sx.gradient(stops_, kind="conic", center=(x, y), radius=r, mirror=True, method=method)
+    look.setdefault("stroke", None)
+    if hole > 0:
+        from ..geo.shapes import annulus
+        return annulus(x, y, r, hole, fill=fill, **look)
+    return sx.circle(x, y, r, fill=fill, **look)

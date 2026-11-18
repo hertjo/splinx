@@ -396,3 +396,68 @@ Returns:
 ```
 
 </Example>
+
+### Touch Type [#type-touch]
+
+`type.touch`
+
+```text
+{id, index: the character's byte offset in the plain text, dx?, dy? (pt, on the page), scaleX?, scaleY? (factors: 1.2 = 20 % larger), rotate?: degrees counter-clockwise (added)}
+```
+
+move, scale or turn one character, which stays editable text: across the line as kerning before and after it (so the rest stays put; the first character of a line can't move across, as nothing comes before it on the line), up and down as baseline shift, scale as horizontal and vertical scale, turn as character rotation → \{id, index, kerning, baselineShift, hScale, vScale, rotation, movedAcross\}
+
+<Example title="Lift one letter and turn another">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.touch", id=word, index=1, dy=-12)
+s.ex("type.touch", id=word, index=6, rotate=-20, scaleX=1.2, scaleY=1.2)
+```
+
+<Shot name="ref/type-touch" small alt="The result of type.touch" />
+
+Returns:
+
+```json
+{"id": 2, "index": 6, "kerning": null, "baselineShift": 0.0, "hScale": 120.0, "vScale": 120.0, "rotation": -20.0, "movedAcross": false}
+```
+
+</Example>
+
+### Touch Type Character [#type-touchInfo]
+
+`type.touchInfo`
+
+```text
+{id, index?}
+```
+
+the characters of a text object with their boxes on the page (or the one at `index`) → \{characters: [\{index, char, quad: [[x,y]×4] (bottom left, bottom right, top right, top left), baselineShift, hScale, vScale, rotation, kerning, lineStart\}]\}
+
+<Example title="The boxes of a word's characters">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with the word “Results” in 48 pt, selected
+s.ex("file.new", width=320, height=200)
+word = s.ex("text.create", x=40, y=110, text="Results", size=48)["id"]
+
+s.ex("type.touchInfo", id=word, index=0)
+```
+
+Returns:
+
+```json
+{"characters": [{"index": 0, "char": "R", "quad": [[40.0, 120.56], [66.832, 120.56], [66.832, 74.96], [40.0, 74.96]], "baselineShift": 0.0, "hScale": 100.0, "vScale": 100.0, "rotation": 0.0, "kerning": null, "lineStart": true}]}
+```
+
+</Example>

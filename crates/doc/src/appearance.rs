@@ -312,6 +312,17 @@ pub struct Effect {
     pub visible: bool,
 }
 
+/// An SVG filter a document holds (Effect › SVG Filters): a `<filter>` element under a name. An
+/// `svg.filter` effect carries its own copy of the code, so objects keep drawing when the
+/// document's filter is deleted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SvgFilter {
+    /// The filter's name (the `<filter>` element's `id`).
+    pub name: String,
+    /// The `<filter>` element.
+    pub xml: String,
+}
+
 fn yes() -> bool {
     true
 }

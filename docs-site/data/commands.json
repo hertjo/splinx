@@ -6009,6 +6009,34 @@
   "params": "{rect: [x, y, width, height]} or {from: [x,y], to: [x,y]} (opposite corners) crop the selected paths and compound paths to the rectangle as real geometry (not a clipping mask): filled shapes are intersected with it, open paths keep their parts inside, art wholly outside is deleted; as one undo step → {ids, removed}"
  },
  {
+  "id": "path.tangentCircle",
+  "label": "Tangent Circle",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id…] (two or three paths or compound paths, in order; default: the selection), radius?: pt 0.01..1000000 (needed with two shapes; three shapes set the radius themselves and take none), circle?: 0..64 (0: every circle found; n: only the nth, the circles listed by radius, then top to bottom, then left to right)} draw the circles of the radius that touch two shapes, or the circles that touch three (the problem of Apollonius, on any outlines). A circle touches a shape when it meets its outline without crossing it, the whole outline lying outside the circle or inside it: tangent at a smooth point, through a corner or an open end; a compound path's members count as one outline. With three shapes, circles up to 64 times the diagonal of the shapes' box are found. Each circle is a new live ellipse with the current paint, on top of the current layer (or the isolated group); the circles are selected; one undo step. No circle is an error, and so are more than 64 (shapes touched along a whole curve, such as two concentric circles), an object named twice and more than 2000 segments in all → {ids, found (how many circles touch the shapes), circles: [[cx, cy, r]…] (the ones drawn)}"
+ },
+ {
+  "id": "path.commonTangents",
+  "label": "Common Tangents",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id, id] (two convex closed paths; default: the selection, lower one first), tangents?: \"all\" | \"external\" (both paths on one side of the line) | \"internal\" (the line runs between them) (\"all\"), centerline?: bool (false: true also draws the line joining the two centres, an ellipse's centre or a path's centre of area)} draw the straight lines touching both paths without entering either, each from where it touches the first path to where it touches the second (the whole stretch where a straight side lies along it), as open paths stroked with the current stroke colour and weight (black when the stroke is None) and unfilled, directly above the second path; the lines are selected; one undo step. A live ellipse, turned or scaled, is measured as an exact ellipse; any other path must be closed, have one outline, bend one way all around and have at most 10000 segments. Separate paths have two external and two internal tangents, overlapping ones only external ones, one inside the other none; paths that touch share one line there, centred on the touching point and as long as the narrower path is wide. With no line of the kind asked for, nothing changes and the result has a `warning` → {ids, external, internal, centerline (its id or null), lines: [[x1, y1, x2, y2]…], warning?}"
+ },
+ {
+  "id": "path.trimAtCrossings",
+  "label": "Trim at Crossings",
+  "menu": [],
+  "shortcut": null,
+  "params": "{at: [x, y], tolerance?: pt 0..100 (3; how near `at` a path counts as under it)} or {rect: [x, y, width, height]} or {points: [[x, y]…] (2 to 100000 points)} remove stretches of paths, a stretch running between two neighbouring places where the path is crossed by another path or by itself, or from such a place to an open end: `at` removes the stretch of the nearest path at that point, `rect` every stretch the rectangle touches, `points` every stretch the line through the points crosses. Give exactly one. Every editable path takes part, selected or not, compound path members included; hidden and locked paths, guides and clipping paths are neither trimmed nor counted as crossing; in isolation mode only paths inside the isolated group are trimmed. A path that ends on another, or within 0.001 pt of it, marks a place on the other; paths lying along each other don't cross. A closed path that loses a stretch opens, an open path that loses a middle stretch becomes two paths with its appearance, a path nothing crosses goes whole; a live shape becomes a plain path. One undo step, none when nothing is removed → {ids (the paths left of those trimmed), removed (stretches)}"
+ },
+ {
+  "id": "path.crossings",
+  "label": "Path Crossings",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id…] (paths or compound paths; default: the selection), self?: bool (true: also where a path crosses itself)} the places where the paths cross one another, found on the exact curves (a path ending within 0.001 pt of another meets it there; paths lying along each other don't cross); changes nothing → {points: [[x, y]…] (each crossing once), places: [[{subpath, segment, t, point: [x, y]}…]…] (per object, in path order)}"
+ },
+ {
   "id": "object.vectorHalftone",
   "label": "Vector Halftone…",
   "menu": [

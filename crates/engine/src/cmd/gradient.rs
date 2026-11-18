@@ -1,7 +1,7 @@
 //! The Gradient panel and the Gradient tool: in-place gradient edits and the gradient vector.
 
 use serde_json::{Value, json};
-use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientMethod, GradientPaint, GradientSpread, GradientStop, Paint};
 use splinx_doc::appearance::stroke_paint_bounds;
 use splinx_doc::{Document, Node, NodeKind, StrokeGradientMode};
 use splinx_geom::{Affine, Point, Rect};
@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gradient",
             ["Window", "Gradient"],
             None,
-            "{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|freeform (freeform places points on each object, coloured along the stops), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)} edit the gradient in place (keeps its placement); solid/none paints become the default gradient",
+            "{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|conic|diamond|freeform (conic: the stops sweep once around the centre, clockwise from the vector; diamond: they run from the centre out to a square whose half-diagonal is the vector; freeform places points on each object, coloured along the stops), method?: classic|perceptual|hue-clockwise|hue-counterclockwise (how colours between stops mix: display RGB, OKLab, or around the hue wheel with the hue falling or rising), spread?: pad|repeat|reflect (past the ends: the end colours carry on, the stops start again, or run back), repeats?: 1..100 (how many times the stops run along the vector, or around a conic, with repeat and reflect), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)} edit the gradient in place (keeps its placement); solid/none paints become the default gradient",
             has_doc,
             edit_gradient
         ),
@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gradient Vector",
             [],
             None,
-            "{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial: the extent ellipse's height / width; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)} set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)",
+            "{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial, conic, diamond: the extent's height / width across the vector; a negative value mirrors a conic's sweep; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)} set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)",
             has_doc,
             set_gradient_geom
         ),
@@ -102,7 +102,42 @@ type Parsed<T> = std::result::Result<T, String>;
 
 /// Parse a kind name.
 fn parse_kind(k: &str) -> Parsed<GradientKind> {
-    GradientKind::parse(k).ok_or_else(|| format!("unknown gradient kind `{k}` (linear, radial, freeform)"))
+    GradientKind::parse(k).ok_or_else(|| format!("unknown gradient kind `{k}` (linear, radial, conic, diamond, freeform)"))
+}
+
+fn parse_method(m: &str) -> Parsed<GradientMethod> {
+    GradientMethod::parse(m).ok_or_else(|| format!("unknown gradient method `{m}` (classic, perceptual, hue-clockwise, hue-counterclockwise)"))
+}
+
+fn parse_spread(m: &str) -> Parsed<GradientSpread> {
+    GradientSpread::parse(m).ok_or_else(|| format!("unknown gradient spread `{m}` (pad, repeat, reflect)"))
+}
+
+/// The `repeats` param: a whole number from 1 to [`splinx_color::gradient::MAX_REPEATS`].
+fn repeats_param(p: &Value) -> Parsed<Option<u32>> {
+    let max = splinx_color::gradient::MAX_REPEATS;
+    p.get("repeats")
+        .map(|v| {
+            v.as_f64()
+                .filter(|n| n.is_finite() && *n >= 1.0 && *n <= f64::from(max))
+                .map(|n| n.round() as u32)
+                .ok_or_else(|| format!("`repeats` must be a number from 1 to {max}"))
+        })
+        .transpose()
+}
+
+/// Set the `method`, `spread` and `repeats` params on `g`.
+fn apply_options(g: &mut Gradient, p: &Value) -> Parsed<()> {
+    if let Some(m) = str_param(p, "method") {
+        g.method = parse_method(m)?;
+    }
+    if let Some(m) = str_param(p, "spread") {
+        g.spread = parse_spread(m)?;
+    }
+    if let Some(n) = repeats_param(p)? {
+        g.repeats = n;
+    }
+    Ok(())
 }
 
 /// `v` (params holding `stops`) with each stop that names a `swatch` resolved through `d`
@@ -178,12 +213,15 @@ pub(crate) fn parse_gradient(g: &Value) -> Parsed<GradientPaint> {
     }
     let kind = str_param(g, "kind").map(parse_kind).transpose()?.unwrap_or_default();
     let stops = g.get("stops").map(parse_stops).transpose()?.unwrap_or_else(|| Gradient::default().stops);
-    let mut gp = GradientPaint::new(Gradient { kind, stops });
+    let mut gradient = Gradient::new(kind, stops);
+    apply_options(&mut gradient, g)?;
+    let mut gp = GradientPaint::new(gradient);
     gp.angle = f64_or(g, "angle", 0.0);
     gp.swatch = str_param(g, "swatch").map(str::to_string);
     let geom = GeomEdit::parse(g)?;
     if let Some((start, end)) = geom.vector {
-        let mut g = GradientGeom { start, end, aspect: geom.aspect.unwrap_or(1.0), focal: None };
+        let aspect = geom.aspect.map_or(1.0, |a| if kind == GradientKind::Conic { a } else { a.abs() });
+        let mut g = GradientGeom { start, end, aspect, focal: None };
         g.set_focal(geom.focal.flatten());
         gp.angle = g.angle_deg();
         gp.geom = Some(g);
@@ -194,10 +232,16 @@ pub(crate) fn parse_gradient(g: &Value) -> Parsed<GradientPaint> {
     Ok(gp)
 }
 
-/// The `aspect` param (a percentage) as a ratio.
+/// The `aspect` param (a percentage) as a ratio, its size kept within 0.5 % to 32767 % and its
+/// sign kept (a negative aspect mirrors a conic gradient; other kinds take its size).
 fn aspect_param(p: &Value) -> Parsed<Option<f64>> {
     p.get("aspect")
-        .map(|v| v.as_f64().map(|a| (a / 100.0).clamp(0.005, 327.67)).ok_or_else(|| "`aspect` must be a number (%)".to_string()))
+        .map(|v| {
+            v.as_f64()
+                .filter(|a| a.is_finite() && *a != 0.0)
+                .map(|a| (a.abs() / 100.0).clamp(0.005, 327.67).copysign(a))
+                .ok_or_else(|| "`aspect` must be a non-zero number (%)".to_string())
+        })
         .transpose()
 }
 
@@ -264,6 +308,7 @@ pub(crate) fn apply_gradient_edit_in(
             switched = true;
         }
     }
+    apply_options(&mut gp.gradient, p)?;
     let recolor = p.get("stops").is_some() || bool_or(p, "reverse", false);
     if let Some(stops) = p.get("stops") {
         gp.gradient.stops = parse_stops(stops)?;
@@ -286,7 +331,7 @@ pub(crate) fn apply_gradient_edit_in(
         if let Some(g) = &mut gp.geom {
             let r = a.to_radians();
             let dir = splinx_geom::Vec2::new(r.cos(), -r.sin());
-            if gp.gradient.kind == GradientKind::Radial {
+            if gp.gradient.kind.is_centered() {
                 g.end = g.start + dir * g.length();
             } else {
                 let c = g.start.midpoint(g.end);
@@ -303,7 +348,7 @@ pub(crate) fn apply_gradient_edit_in(
             gp.geom = Some(gp.resolve(b));
         }
         if let Some(g) = &mut gp.geom {
-            g.aspect = asp;
+            g.aspect = if gp.gradient.kind == GradientKind::Conic { asp } else { asp.abs() };
         }
     }
     if let (Some(b), Some(g)) = (before, &mut gp.geom) {
@@ -491,6 +536,7 @@ fn vector_paint(cur: &Paint, e: &GeomEdit, to_doc: Affine, bounds: Option<Rect>)
     let shown = gp.geom.or_else(|| bounds.map(|b| gp.resolve(b))).map(|g| map(g, to_doc));
     let (start, end) = e.vector.or_else(|| shown.map(|g| (g.start, g.end)))?;
     let aspect = e.aspect.or_else(|| shown.map(|g| g.aspect)).unwrap_or(1.0);
+    let aspect = if kind == GradientKind::Conic { aspect } else { aspect.abs() };
     let mut geom = GradientGeom { start, end, aspect, focal: None };
     match (e.focal, shown) {
         _ if kind != GradientKind::Radial => {}

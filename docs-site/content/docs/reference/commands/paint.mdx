@@ -82,12 +82,12 @@ s.ex("paint.default")
 `paint.editGradient`
 
 ```text
-{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|freeform (freeform places points on each object, coloured along the stops), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)}
+{stroke?: bool (default: the targeted item's kind, else the active proxy), kind?: linear|radial|conic|diamond|freeform (conic: the stops sweep once around the centre, clockwise from the vector; diamond: they run from the centre out to a square whose half-diagonal is the vector; freeform places points on each object, coloured along the stops), method?: classic|perceptual|hue-clockwise|hue-counterclockwise (how colours between stops mix: display RGB, OKLab, or around the hue wheel with the hue falling or rising), spread?: pad|repeat|reflect (past the ends: the end colours carry on, the stops start again, or run back), repeats?: 1..100 (how many times the stops run along the vector, or around a conic, with repeat and reflect), mode?: points|lines (freeform: how the Gradient tool adds points), stops?: [{offset 0..1, color? (needed without swatch), opacity? 0..1 (or 0..100), midpoint? 0.13..0.87, swatch?: colour swatch name (a global or spot colour or tint swatch links the stop, so swatch edits recolour it and a spot stop prints on its plate; a process colour just gives its colour), tint?: 0..100 (% of the linked swatch; default 100, or a tint swatch's own)}] (at least 2; a freeform gradient's points are recoloured along them), angle?: deg, aspect?: %, reverse?: bool, item?: fill/stroke item index|null (omitted: the Appearance panel's active item when it is of the edited kind), ids?, strokeMode?: within|along|across (strokes only: the gradient lies on the page and shows through the stroke, runs from the start of each subpath to its end, or runs from the stroke's left edge to its right all along it; with nothing selected, for the next object drawn; type characters' own strokes always paint within)}
 ```
 
 edit the gradient in place (keeps its placement); solid/none paints become the default gradient
 
-<Example title="Recolour and turn a gradient">
+<Example title="Turn a gradient into a conic colour wheel">
 
 ```python
 from splinx import Session
@@ -105,8 +105,10 @@ s.ex(
 s.ex("select.set", ids=[rect])
 s.ex(
     "paint.editGradient",
-    stops=[dict(offset=0, color="#0B7285"), dict(offset=1, color="#C3FAE8")],
+    kind="conic",
+    method="hue-counterclockwise",
     angle=90,
+    stops=[dict(offset=0, color="#FF0000"), dict(offset=0.5, color="#00FFFF"), dict(offset=1, color="#FF0000")],
 )
 ```
 
@@ -693,7 +695,7 @@ s.ex("paint.setFill", color="#F08C00")
 `paint.setGradientGeom`
 
 ```text
-{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial: the extent ellipse's height / width; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)}
+{start?: [x,y], end?: [x,y] (document coordinates; both or neither: omitted, the vector stays), aspect?: % (radial, conic, diamond: the extent's height / width across the vector; a negative value mirrors a conic's sweep; default: kept), focal?: [x,y] (document coordinates) | null (radial: the focal point, where the first stop sits, pulled inside the extent ellipse; null centres it; default: it keeps its place in the ellipse), ids?, stroke?: bool (default: the targeted item's kind, else the active proxy), item?: fill/stroke item index|null (alias: index; omitted: the Appearance panel's active item when it is of the edited kind)}
 ```
 
 set the gradient vector, aspect ratio and focal point (solid paints become the default gradient; type objects set it on their runs, in text space)
