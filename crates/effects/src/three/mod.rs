@@ -2018,6 +2018,40 @@ mod tests {
     }
 
     #[test]
+    fn a_label_on_a_revolved_bottle_s_side_faces_the_viewer_a_quarter_turn_on_and_reads_left_to_right() {
+        // the guide's bottle: an open profile from the axis out and back to it (as sx.revolve sends it), radius 40
+        let bottle = [(0.0, 0.0), (12.0, 0.0), (12.0, 34.0), (40.0, 64.0), (40.0, 176.0), (0.0, 176.0)];
+        let path = PathData::single(SubPath::polyline(&bottle.map(|(x, y)| Point::new(x, y)), false));
+        let quarter = 40.0 * std::f64::consts::FRAC_PI_2;
+        let label = |x: f64| {
+            let mut n = Node::path(NodeId(7), path.clone(), Appearance::basic(Paint::solid(Color::rgb(0.2, 0.4, 0.3)), Paint::None, 0.0));
+            // red on the label's left half, blue on its right, unshaded so their colours stay exact
+            let art = json!([{"d": "M -40 -10 L 0 -10 L 0 10 L -40 10 Z", "fill": "#ff0000"}, {"d": "M 0 -10 L 40 -10 L 40 10 L 0 10 Z", "fill": "#0000ff"}]);
+            let params = json!({"rotateX": -12, "rotateY": 0, "rotateZ": 0, "maps": [{"island": "sides", "art": art, "x": x, "y": 36, "shade": false}]});
+            n.appearance.effects.push(Effect { id: REVOLVE.into(), params, visible: true });
+            let art = three_d_art(&n).unwrap();
+            // the mean x on the page of the pieces in one colour (none: nothing of it in view)
+            let mean_x = |rgb| {
+                let xs: Vec<f64> = art
+                    .children()
+                    .unwrap()
+                    .iter()
+                    .filter(|c| c.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb() == rgb))
+                    .filter_map(|c| c.visual_bounds().map(|b| (b.x0 + b.x1) / 2.0))
+                    .collect();
+                (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64)
+            };
+            (mean_x(Color::rgb(1.0, 0.0, 0.0).to_rgb()), mean_x(Color::rgb(0.0, 0.0, 1.0).to_rgb()))
+        };
+        // a quarter of the way round from the island's centre (the left edge as drawn) the label is in front, the
+        // right way round: its left half on the left
+        let (Some(l), Some(r)) = label(quarter) else { panic!("the label is hidden: {:?}", label(quarter)) };
+        assert!(l < r, "the label is mirrored: {l} {r}");
+        // a quarter turn the other way puts it on the far side, where the closed body hides it
+        assert_eq!(label(-quarter), (None, None));
+    }
+
+    #[test]
     fn the_uv_map_is_the_solid_s_faces_at_their_texture_coordinates() {
         let map = uv_map(&square_with(EXTRUDE, json!({"depth": 30}))).unwrap().faces;
         // four walls on the sides strip (100 pt each, 30 deep), the two caps on their islands
