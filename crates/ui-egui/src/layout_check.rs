@@ -201,7 +201,7 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     if !app.layout_check.open {
         return;
     }
-    let Some(canvas) = app.canvas_rect else { return };
+    let Some(canvas) = crate::split::area(app) else { return };
     let t = Tokens::get(ctx);
     let mut pick: Option<usize> = None;
     let mut hovered = None;

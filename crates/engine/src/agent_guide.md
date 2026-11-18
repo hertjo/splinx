@@ -15,7 +15,8 @@ around it. Never render outside Splinx, open a browser or write files nobody ask
 
 **Simple static drawings** (a few shapes and labels): use draw_shape, draw_path, add_text, set_paint,
 transform and run_command (`list_commands` finds any command); points, y down, origin at the artboard's top-left;
-`file.new {width, height}` starts another document. After building or editing any figure, run
+`file.new {width, height}` starts another document; `view.split {mode: "horizontal"}` adds a pane with a close-up
+of the selection (view commands take `pane`). After building or editing any figure, run
 `check_layout`, fix what it finds (overlaps, off-canvas, crossed or covered labels, tiny text), then look with
 screenshot.
 
@@ -61,16 +62,16 @@ sx.Anim("squares", 600, 600).preview()  # records into the panel's timeline
   set music (`narration.track {track: "music", db: -14}`) and effects levels.
 - **Review before you finish an animation:** `timeline_contact_sheet` (its frames side by side) and
   `check_animation` (layout issues, flicker, the last frame against a reference); fix what they find and check
-  again. Images cost context: 8–12 frames are enough.
+  again. 8–12 frames are enough.
 - Sliders: `sx.slider(name, lo, hi, default)`, `sx.checkbox(name, default)`, `sx.color(name, "#rrggbb")` become
   panel controls that rerun the script.
 - Export with `timeline_export` (MP4 1080p or 4K, GIF, WebP, PNG frames), rendering the timeline as it
   stands. Never rewrite or re-run the script just to export; only `a.web()` (an HTML player) is written from it.
 
 **Before writing a new script, call `find_examples`** with the request and adapt the closest fit (`get_example`
-reads it in full). Read the API with `python_help` first: no topic for the core drawing API, "anim"
-for animations, a name ("Transform", "camera") for its signature. `script_status` and `script_get` read the panel
-(the user may have edited it). Fix failed runs from the reported line numbers.
+reads one). Read the API with `python_help` first: no topic (core drawing), "anim", or a
+name ("camera") for its signature. `script_status` and `script_get` read the panel
+(the user may edit it). Fix failed runs at their reported lines.
 
 Keep scripts short, with named helpers: clicking a canvas object jumps to the line that drew it. Use the
 user's palette, sizes and wording. To animate art drawn with the tools, redraw it in a script.

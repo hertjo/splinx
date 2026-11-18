@@ -55,6 +55,7 @@ pub mod script_source;
 pub mod script_timeline;
 pub mod shortcut_editor;
 pub mod shortcuts;
+pub mod split;
 pub mod state;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod storage_prefs;
@@ -144,6 +145,8 @@ mod tests_save;
 mod tests_saveext;
 #[cfg(test)]
 mod tests_slices;
+#[cfg(test)]
+mod tests_split;
 #[cfg(test)]
 mod tests_studio;
 #[cfg(test)]
@@ -349,7 +352,10 @@ pub struct Perf {
 pub struct SplinxApp {
     pub session: Session,
     pub ui: UiState,
+    /// Each document's view (zoom, centre, rotation) in the live canvas pane ([`split`]).
     pub views: Vec<View>,
+    /// Window › Split View: the second canvas pane and which pane is active ([`split`]).
+    pub split: split::Split,
     pub services: Services,
     pub canvas: CanvasCache,
     pub perf: Perf,
@@ -471,6 +477,7 @@ impl SplinxApp {
             session,
             ui: UiState::default(),
             views,
+            split: Default::default(),
             services,
             canvas: CanvasCache {
                 renderer: splinx_render::Renderer::new(),
@@ -554,6 +561,7 @@ impl SplinxApp {
         let docs = self.session.documents();
         self.views.truncate(docs.len());
         self.views.extend(docs.iter().skip(self.views.len()).map(View::of));
+        self.split.sync(docs);
     }
 
     pub fn view(&self) -> Option<&View> {

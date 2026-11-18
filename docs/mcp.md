@@ -635,6 +635,26 @@ mask is edited; called again it shows the artwork, still editing. It is view sta
 like the mask view: the grid shows behind the artboards of the documents that turn it on, on the canvas and in
 `ui.screenshot`, never in exports. It returns `{on}`, isn't undoable and doesn't mark the document changed.
 
+## Split view
+
+`view.split {mode?: off|horizontal|vertical, ratio?, active?, detail?}` (Window › Split View, desktop app) shows the
+active document in two canvas panes in one window: `horizontal` side by side, `vertical` stacked, `off` one canvas
+again (keeping the active pane's view). Each pane has its own zoom, centre, rotation and Outline/Preview; both show
+the same document, selection and undo, and an edit appears in both. `ratio` is the first (left or top) pane's share
+(0.15–0.85), `active` the pane that zoom, the view commands and the shortcuts act on (a click in a pane makes it
+active). A split opens with the second pane zoomed in on the selection; `detail: true` does that again. The view
+commands (`view.zoomIn`, `view.zoomOut`, `view.setZoom`, `view.fitArtboard`, `view.fitAll`, `view.actualSize`,
+`view.zoomSelection`, `view.rotateReset`, `view.outline`, `view.goToArtboard`, `view.gotoN`) take `pane`: `0` or `1`,
+`left`/`right`, `top`/`bottom`, `overview`/`detail`, `active` or `other`. Every split command returns
+`{mode, ratio, active, panes: [{pane, zoom, center, rotation, outline, rect}]}`; `ui.inspect` reports the same as
+`split`. An overview with a detail of the selection:
+
+```json
+{"name":"run_command","arguments":{"command":"view.split","params":{"mode":"horizontal","ratio":0.6}}}
+{"name":"run_command","arguments":{"command":"view.setZoom","params":{"zoom":800,"pane":"detail"}}}
+{"name":"run_command","arguments":{"command":"view.outline","params":{"pane":1}}}
+```
+
 ## Clipping masks
 
 `object.clippingMask.make` clips the selected objects by the topmost one, which may be a path, a compound path or a

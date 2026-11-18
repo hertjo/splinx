@@ -347,6 +347,8 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("sx-shape-builder", include_bytes!("../../../assets/icons/sx-shape-builder.svg")),
     ("sx-shear", include_bytes!("../../../assets/icons/sx-shear.svg")),
     ("sx-smooth", include_bytes!("../../../assets/icons/sx-smooth.svg")),
+    ("sx-split-columns", include_bytes!("../../../assets/icons/sx-split-columns.svg")),
+    ("sx-split-rows", include_bytes!("../../../assets/icons/sx-split-rows.svg")),
     ("sx-stroke", include_bytes!("../../../assets/icons/sx-stroke.svg")),
     ("sx-stroke-center", include_bytes!("../../../assets/icons/sx-stroke-center.svg")),
     ("sx-stroke-inside", include_bytes!("../../../assets/icons/sx-stroke-inside.svg")),

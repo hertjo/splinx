@@ -147,13 +147,50 @@ change.
 where a particular CMYK profile, the rendering intent and paper simulation are chosen, and single ink plates can be
 viewed.
 
+## Split view
+
+A split view shows the document in two panes in the same window: the whole figure in one and a detail in the other,
+or Preview next to Outline. Each pane has its own zoom, scroll position, rotation and Preview or Outline mode. The
+two panes show the same document: they share the selection, the tools and undo, so an edit made in either pane
+appears in both at once.
+
+<Shot name="guide-workspace-split-view" alt="The canvas split side by side: the whole artboard at the left, the selected circle close up at the right, with the right pane framed as the active one" caption="Side by Side: the overview at the left, the selection close up in the active pane at the right." />
+
+<Steps>
+<Step>
+Select the part you want to see close up, then choose
+<Click><Ui kind="menu">Window</Ui><Ui>Split View</Ui><Ui>Side by Side</Ui></Click> (<Kbd>{"⌘\\"}</Kbd>) or
+<Click><Ui kind="menu">Window</Ui><Ui>Split View</Ui><Ui>Stacked</Ui></Click> (<Kbd>{"⇧⌘\\"}</Kbd>). The
+<Ui icon="sx-split-columns">Split View</Ui> button in the status bar does the same as Side by Side. The first pane
+keeps the view you had; the second zooms in on the selection, or shows the same view when nothing is selected.
+</Step>
+<Step>
+Click in a pane to make it the active one; a thin accent frame marks it. Zoom, the fit commands, Outline, saved
+views and the status bar's zoom and rotation act on the active pane.
+<Click><Ui kind="menu">Window</Ui><Ui>Split View</Ui><Ui>Next Pane</Ui></Click> (<Kbd>{"⌥⌘\\"}</Kbd>) makes the
+other pane active without clicking, and
+<Click><Ui kind="menu">View</Ui><Ui>Zoom to Selection</Ui></Click> fits the active pane on the selection again.
+</Step>
+<Step>
+Drag the divider between the panes to share the space differently; double-click it to give each pane half.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Window</Ui><Ui>Split View</Ui><Ui>Single</Ui></Click>, or the same Side by Side or
+Stacked shortcut again, to go back to one canvas. It keeps the active pane's view.
+</Step>
+</Steps>
+
+Scrolling, pinching and the <Ui icon="dt-hand">Hand Tool</Ui> move the pane under the pointer, whichever pane is
+active. A pane in Outline mode (<Kbd>⌘Y</Kbd> while it is active) is a quick way to see the paths behind a
+finished drawing while you edit it in the other pane.
+
 ## Windows and documents
 
 Each open document has a tab in the strip under the top bar.
 <Click><Ui kind="menu">Window</Ui><Ui>Next Document</Ui></Click> (<Kbd>⌥⌘→</Kbd>) and
 <Click><Ui kind="menu">Window</Ui><Ui>Previous Document</Ui></Click> (<Kbd>⌥⌘←</Kbd>) move between them, wrapping
-around at the ends. Each document keeps its own zoom, scroll position and rotation. <Ui>New Window</Ui>, a second
-window on the same document, is listed in the Window menu but not available yet.
+around at the ends. Each document keeps its own zoom, scroll position and rotation, in each pane of a split view.
+A second view of a document opens as a [split view](#split-view) in the same window rather than as a second window.
 
 ## Background
 
@@ -214,6 +251,23 @@ in that table with interpolation, so proofing costs little while you work.
 - **No tritanopia.** The rare blue–yellow deficiency is not simulated.
 - **Lightness is the safe cue.** Colours that differ in lightness, as the perceptual scales in the swatch libraries
   do, stay distinguishable under every simulation.
+
+### Two panes, one render cache
+
+The two panes of a split view are two views of one document, so they share the work that does not depend on the
+view. The renderer keeps, for each object, its flattened outline, its expanded stroke and its laid-out type, keyed by
+the object itself, and marks every entry with the number of the last frame that used it. An entry not used for three
+frames is dropped. The panes draw in turn, so an object visible in either pane is used at least every second frame
+and stays cached: the second pane costs its own rasterisation, not a second preparation of the document. Stroke
+outlines also depend on the zoom, through the flattening tolerance, so the overview and the detail keep one entry
+each.
+
+Each pane keeps its own last frame and the view $V_0$ it was drawn at. When the pane's view $V$ changes and the new
+frame is not ready yet, the old frame is shown moved to where it belongs: a screen point $p$ of the old frame is
+drawn at $V \circ V_0^{-1}(p)$, where a view maps document points to the screen as
+$V(x) = c + z\,R_\theta(x - x_0)$, with $c$ the centre of the pane, $z$ the zoom, $R_\theta$ the rotation and
+$x_0$ the document point at the centre. Only the pane whose view changed draws again; an edit changes the document,
+and both panes draw it.
 
 </Background>
 

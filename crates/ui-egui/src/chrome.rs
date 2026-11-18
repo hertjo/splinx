@@ -426,6 +426,16 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                         }
                     });
                 }
+                // Window › Split View: a click splits the canvas side by side (a stacked split stays
+                // stacked), another goes back to one canvas.
+                let stacked = app.split.mode == crate::split::Mode::Vertical;
+                let (icon, cmd) = if stacked { ("sx-split-rows", "view.split.stacked") } else { ("sx-split-columns", "view.split.sideBySide") };
+                let tip = if app.split.on() { "Single Canvas" } else { "Split View" };
+                if widgets::icon_button(ui, icon, tip, app.split.on(), 18.0).clicked()
+                    && let Err(e) = app.run(cmd, json!({}))
+                {
+                    app.status(e);
+                }
                 if !quiet {
                     ui.separator();
                 }
@@ -874,7 +884,8 @@ mod tests {
         let mut r: Vec<egui::Rect> =
             ctx.viewport(|vp| vp.prev_pass.widgets.layers().flat_map(|(_, w)| w.iter()).filter(|w| w.rect.size() == size).map(|w| w.rect).collect());
         r.sort_by(|a, b| a.left().total_cmp(&b.left()));
-        r
+        // the four right of the Split View button
+        r.split_off(r.len().saturating_sub(4))
     }
 
     #[test]

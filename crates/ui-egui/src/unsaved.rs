@@ -65,6 +65,7 @@ fn close_now(app: &mut SplinxApp, i: usize) -> Result<Value, String> {
     if i < app.views.len() {
         app.views.remove(i);
     }
+    app.split.remove_doc(i);
     app.sync_views();
     Ok(r)
 }

@@ -332,6 +332,16 @@ class Session:
                 req["source"] = src
         return self.call("engine.execute", req)
 
+    def split_view(self, mode: str = "horizontal", ratio: float | None = None, active: int | None = None,
+                   detail: bool | None = None) -> dict:
+        """Window › Split View in the desktop app (a session from :meth:`connect`): two canvases on the document,
+        ``"horizontal"`` side by side, ``"vertical"`` stacked, ``"off"`` one again. ``ratio`` is the first pane's
+        share (0.15–0.85), ``active`` the pane view commands act on, ``detail=True`` zooms pane 1 to the selection
+        (a split opens that way). View commands take ``pane``: ``s.ex("view.setZoom", zoom=400, pane=1)``.
+        Returns ``{mode, ratio, active, panes: [{pane, zoom, center, rotation, outline, rect}]}``."""
+        params = {"mode": mode, "ratio": ratio, "active": active, "detail": detail}
+        return self.ex("view.split", **{k: v for k, v in params.items() if v is not None})
+
     # ---------------------------------------------------------------- batching
     def queue(self, command: str, **params) -> Pending:
         """Queue one engine command; it is sent with the next batch. Returns a :class:`Pending`."""
