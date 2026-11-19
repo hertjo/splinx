@@ -20,7 +20,7 @@ def d_of(C):
     return f"M{C[0][0]},{C[0][1]} C{C[1][0]},{C[1][1]} {C[2][0]},{C[2][1]} {C[3][0]},{C[3][1]}"
 
 
-with sx.doc("bg-onpath-arc-length", 620, 290):
+with sx.doc("bg-onpath-arc-length", 680, 290):
     s = sx.session()
     # (a) equal parameter steps
     sx.poly(bez(np.linspace(0, 1, 200), CTRL), stroke=DIM, width=1.0)

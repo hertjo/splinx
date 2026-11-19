@@ -1010,7 +1010,7 @@ def markers_along(path, n=None, positions=None, fractions=False, shape="arrow", 
 def path_info(group) -> dict:
     """The settings of an Objects on Path group and where each object sits: ``{length, closed, spacing, start,
     offset, align, rotate, pivot, members: [{id, at, own}]}`` (``at``: arc length in pt)."""
-    return session().call("object.onPath.info", {"id": _oid(group)})
+    return session().ex("object.onPath.info", id=_oid(group))
 
 
 _LABEL_GROUPS = iter(range(1, 1 << 62))
