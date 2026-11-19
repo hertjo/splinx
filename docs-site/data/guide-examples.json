@@ -515,6 +515,9 @@
  "bg-oklab-mix": {
   "media": "shot"
  },
+ "bg-onpath-arc-length": {
+  "media": "shot"
+ },
  "bg-optical-margin": {
   "media": "shot"
  },
@@ -888,6 +891,9 @@
   "media": "shot"
  },
  "drawing-monge": {
+  "media": "shot"
+ },
+ "drawing-objects-on-path": {
   "media": "shot"
  },
  "drawing-pappus-chain": {

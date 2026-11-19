@@ -25,6 +25,11 @@ touching two shapes (with a radius) or three (Apollonius), `path.commonTangents 
 lines touching two convex shapes, `path.trimAtCrossings {at | rect | points}` removes a stretch between crossings, and
 `path.crossings {ids}` lists them; in scripts `sx.tangent_circles`, `sx.common_tangents`, `sx.crossings`.
 
+**Marks along a path** (arrowheads on field lines, ticks along an arc, labels on a curve):
+`object.onPath.attach {path, ids, spacing?, start?, offset?, align?}` puts objects on a path at equal arc lengths,
+turned to it; they follow when the path is edited. `object.onPath.place {positions, fractions?}` stands them at given
+lengths; in scripts `sx.markers_along(path, n | positions, shape)` and `sx.attach_to_path`.
+
 **TikZ figures**: `file.importTikz {code, replace?: id}` places TikZ as editable art (or recompiles `id` in
 place); `tikz.inspect {id}` gives its code, `tikz.examples` lists examples.
 

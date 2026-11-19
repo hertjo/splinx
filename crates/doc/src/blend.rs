@@ -810,6 +810,21 @@ impl Spine {
     pub fn anchor_length(&self, i: usize) -> Option<f64> {
         self.anchors.get(i).copied()
     }
+    /// The arc length of the point on the spine nearest `p`, and its distance from `p`.
+    pub fn nearest(&self, p: Point) -> (f64, f64) {
+        let mut best = (0.0, f64::INFINITY);
+        for (i, w) in self.pts.windows(2).enumerate() {
+            let (a, b) = (w[0], w[1]);
+            let d = b - a;
+            let l2 = d.hypot2();
+            let u = if l2 > 0.0 { ((p - a).dot(d) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let dist = p.distance(a + d * u);
+            if dist < best.1 {
+                best = (self.cum[i] + u * (self.cum[i + 1] - self.cum[i]), dist);
+            }
+        }
+        best
+    }
     /// Point and tangent angle (radians) at arc-length fraction `f` (0..1).
     pub fn at(&self, f: f64) -> (Point, f64) {
         self.at_length(f.clamp(0.0, 1.0) * self.length())

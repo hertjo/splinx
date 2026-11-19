@@ -1,0 +1,147 @@
+---
+title: "Objects on path"
+description: "Attach labels, arrowheads, ticks and markers to a path so that they sit along it at set arc lengths, turn with it and follow it when it is edited."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+Objects on Path attaches objects to a path: each object's reference point sits on the path, turned to the path's
+direction there, and the objects are spaced by length along the path rather than by position on the page. When the
+path is reshaped, moved or scaled, the objects follow it. This suits the many figures where marks belong to a
+curve: arrowheads on field lines, ticks along an arc, labels that follow a trajectory, beads on a string.
+
+<PyExample file="drawing-objects-on-path" title="Field lines of a dipole with arrowheads at equal arc lengths" />
+
+## Attach objects to a path
+
+<Steps>
+<Step>
+Draw the path and the objects to put on it. Objects are attached in their order on the page, from left to right.
+</Step>
+<Step>
+Select the path and the objects together: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">⇧-click each one</Ui></Click>.
+The backmost selected path with a length becomes the path; the other objects are attached to it.
+</Step>
+<Step>
+<Click><Ui kind="menu">Object</Ui><Ui>Objects on Path</Ui><Ui>Attach</Ui></Click>. The path and the objects become
+one Objects on Path group, the path at its bottom. With Auto spacing the first object sits on the path's first
+anchor and the last at its end; on a closed path they go evenly all the way round.
+</Step>
+</Steps>
+
+The group is an ordinary group otherwise: it can be moved, transformed, styled and exported. Editing the path with
+the <Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui> moves the objects along with it, and an object moved
+on its own goes back to its place on the path.
+
+### Slide objects along the path
+
+With one Objects on Path group selected, the <Ui kind="tool" icon="dt-select">Selection Tool</Ui> shows a small
+ring on the point where each object sits and a filled diamond beside the first object.
+
+- Drag a ring to slide that object alone along the path. It keeps its own position from then on, while the others
+  keep their spacing. The distance from the first anchor shows next to the pointer.
+- Drag the diamond (**Move All**) to slide every object along the path together, keeping the distances between
+  them. On an open path they stop where the first or last object reaches an end; on a closed path they go round.
+
+Each drag previews live and is one undo step.
+
+### Options
+
+<Click><Ui kind="menu">Object</Ui><Ui>Objects on Path</Ui><Ui>Options…</Ui></Click> opens on the selected group's
+settings and previews each change:
+
+- <Ui kind="option">Auto Spacing</Ui> spreads the objects evenly; off, <Ui kind="option">Spacing:</Ui> is the length
+  along the path from one object to the next. A path too short for the spacing draws the objects closer together,
+  and the value comes back when the path is long enough again.
+- <Ui kind="option">Start:</Ui> the length along the path from its first anchor to the first object.
+- <Ui kind="option">Offset:</Ui> a distance across the path, to the left of its direction (negative: to the right),
+  so that labels sit beside a curve instead of on it.
+- <Ui kind="option">Rotate with Path</Ui> turns each object to the path's direction where it sits; off, the objects
+  stay upright.
+- <Ui kind="option">Rotate:</Ui> an extra turn of every object, in degrees counter-clockwise.
+
+OK keeps the change as one undo step.
+
+### Detach and release
+
+To take one object off the path, select it inside the group (double-click into the group, or use the
+<Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui>) and choose
+<Click><Ui kind="menu">Object</Ui><Ui>Objects on Path</Ui><Ui>Detach</Ui></Click>. It leaves the group, just above
+it, where it was drawn, and the rest spread again. <Click><Ui kind="menu">Object</Ui><Ui>Objects on Path</Ui><Ui>Release</Ui></Click>
+leaves a plain group of the path and the objects where they are.
+
+## From scripts and agents
+
+The Python helpers in the Core pack place objects and markers by arc length:
+
+```python
+from splinx import draw as sx
+
+curve = sx.polyline(points, stroke="#3B5BDB")
+# five arrowheads at equal arc lengths, the first half a gap from the start
+sx.markers_along(curve, positions=[(k + 0.5) / 5 for k in range(5)], fractions=True, shape="arrow", size=7)
+# labels beside the curve, 12 pt to its left, upright
+sx.attach_to_path(curve, [label_a, label_b], spacing=80, start=20, offset=12, align=False)
+```
+
+`markers_along` draws arrows, chevrons, ticks or dots; `attach_to_path` attaches any objects; `path_info` reports
+where each object sits. The same commands are open to the MCP server and the panel agent:
+`object.onPath.attach`, `object.onPath.options`, `object.onPath.place` (objects at given arc lengths),
+`object.onPath.moveMember`, `object.onPath.slide`, `object.onPath.detach`, `object.onPath.release` and
+`object.onPath.info`.
+
+## Background
+
+<Background>
+
+### Arc-length parametrisation
+
+A path segment is a cubic Bézier curve $B(t)$, $0 \le t \le 1$. Equal steps of the parameter $t$ are not equal
+steps along the curve: the point moves with speed $|B'(t)|$, which is small near a short handle and large near a
+long one. The arc length from the start is
+
+$$
+s(t) = \int_0^t |B'(u)|\,\mathrm{d}u ,
+$$
+
+and the curve is parametrised by arc length when it is written as $B(t(s))$, with $t(s)$ the inverse of $s(t)$.
+Points at $s_k = k\,L/(n - 1)$, with $L = s(1)$ the length, are then evenly spaced along the curve whatever its
+shape.
+
+<Figure file="bg-onpath-arc-length" caption="(a) Nine points at equal parameter steps t = k/8 on one cubic Bézier crowd where the curve is slow; below, its speed |B′(t)|. (b) Nine dots attached to the same curve with Auto spacing sit at equal arc lengths; below, the share of the length s(t)/L, and the parameters where it crosses k/8, which are where the engine puts the dots." />
+
+The integral has no closed form for a cubic. The engine flattens the path once to a polyline with a tolerance of
+$0.1$ pt, keeps the cumulative length at each vertex, and finds the point at length $s$ by a binary search in that
+list and linear interpolation within the segment. The direction there is the segment's direction, which is what
+Rotate with Path turns each object to. For a path of $m$ flattened vertices one lookup costs $O(\log m)$.
+
+### Spacing, start and offset
+
+For $n$ objects on a path of length $L$ with start $s_0$, Auto spacing gives the gap
+
+$$
+g = \begin{cases} (L - s_0)/(n - 1) & \text{open path,} \\ L/n & \text{closed path,} \end{cases}
+$$
+
+and object $k$ sits at $s_k = s_0 + k g$, taken modulo $L$ on a closed path. A spacing set by hand is used as $g$
+when the path has room for it and otherwise reduced to the value above. An object with its own position (dragged
+by its ring, or placed with `object.onPath.place`) sits at that length instead. The offset $d$ moves each object
+from $B$ along the unit normal $\hat n = (\sin\theta, -\cos\theta)$, where $\theta$ is the direction of travel in
+page coordinates (with $y$ pointing down), so a positive offset is on the left as seen on the page.
+
+### Trade-offs
+
+- **Flattening.** Positions are exact to the flattening tolerance, well below what can be seen; directions change
+  in small steps at the polyline's vertices, so an object at a sharp corner turns to one side of it.
+- **Only the first subpath.** Objects attach to the first subpath of a compound path.
+- **Large art.** Each placement measures the object in its own frame; attaching many complex groups to a path that
+  is edited often costs more than attaching simple marks.
+
+</Background>
+
+## See also
+
+- [Blends and repeats](/docs/guide/drawing/blends-and-repeats)
+- [Paths](/docs/guide/drawing/paths)
+- [Motion along a path](/docs/guide/animation/motion)
+- Commands: [object](/docs/reference/commands/object)

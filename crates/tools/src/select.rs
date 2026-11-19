@@ -14,6 +14,7 @@ use splinx_geom::{Affine, Point, Rect};
 
 use crate::bbox::{Handle, hit_handle, in_rotate_zone, move_delta, rotate_for_drag, scale_for_drag};
 use crate::corners::{CornerDrag, over_widget};
+use crate::onpath::OnPathDrag;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, json_ids};
 
 #[derive(Clone, Debug, Default)]
@@ -45,6 +46,8 @@ enum State {
     },
     /// Dragging a Live Corners widget.
     Corner(CornerDrag),
+    /// Dragging an Objects on Path widget.
+    OnPath(OnPathDrag),
 }
 
 #[derive(Default)]
@@ -161,6 +164,10 @@ impl Tool for SelectionTool {
                 // 1. Live Corners widgets, then the bounding-box handles of the current selection.
                 if let Some(c) = CornerDrag::hit(cx, p) {
                     self.state = State::Corner(c);
+                    return vec![];
+                }
+                if let Some(o) = OnPathDrag::hit(cx, p) {
+                    self.state = State::OnPath(o);
                     return vec![];
                 }
                 if cx.show_bbox
@@ -289,6 +296,15 @@ impl Tool for SelectionTool {
                 self.state = State::Idle;
                 c.finish()
             }
+            (PointerKind::Drag, State::OnPath(mut c)) => {
+                let out = c.drag(cx, p);
+                self.state = State::OnPath(c);
+                out
+            }
+            (PointerKind::Up, State::OnPath(c)) => {
+                self.state = State::Idle;
+                c.finish()
+            }
             (PointerKind::Up, State::Moving { began, deselect, .. }) => {
                 self.state = State::Idle;
                 self.measure = None;
@@ -329,6 +345,7 @@ impl Tool for SelectionTool {
         match &self.state {
             State::Marquee { start, cur, .. } => o.push(Overlay::Marquee(Rect::from_points(*start, *cur))),
             State::Corner(c) => o.extend(c.overlays(cx)),
+            State::OnPath(c) => o.extend(c.overlays(cx)),
             _ => {}
         }
         o.extend(self.guides.iter().cloned());
@@ -344,10 +361,14 @@ impl Tool for SelectionTool {
             State::Scaling { handle, bx, .. } => return handle_cursor(handle, bx.angle),
             State::Moving { began: true, .. } => return Cursor::Arrow,
             State::Corner(_) => return Cursor::CornerRadius,
+            State::OnPath(_) => return Cursor::Move,
             _ => {}
         }
         if over_widget(cx, p) {
             return Cursor::CornerRadius;
+        }
+        if crate::onpath::over_widget(cx, p) {
+            return Cursor::Move;
         }
         if cx.show_bbox
             && let Some(bx) = selection_box(cx)

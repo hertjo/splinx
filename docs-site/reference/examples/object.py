@@ -99,6 +99,26 @@ FIXTURES = {
         ("petal", "shape.ellipse", {"x": 150, "y": 20, "width": 20, "height": 50, "appearance": solid("#3B5BDB")}),
         (None, "select.set", {"ids": ["$petal"]}),
     ],
+    # an arc and four small arrowheads above it, then the same attached to the arc
+    "object-arc": [
+        NEW,
+        ("arc", "path.create", {"d": "M40 160 C80 40 240 40 280 160", "appearance": {"fill": None, "stroke": "#3B5BDB", "width": 2}}),
+        ("m1", "path.create", {"d": "M20 20 L36 27 L20 34 Z", "appearance": solid("#E03131")}),
+        ("m2", "path.create", {"d": "M60 20 L76 27 L60 34 Z", "appearance": solid("#E03131")}),
+        ("m3", "path.create", {"d": "M100 20 L116 27 L100 34 Z", "appearance": solid("#E03131")}),
+        ("m4", "path.create", {"d": "M140 20 L156 27 L140 34 Z", "appearance": solid("#E03131")}),
+        (None, "select.set", {"ids": ["$arc", "$m1", "$m2", "$m3", "$m4"]}),
+    ],
+    "object-onpath": [
+        NEW,
+        ("arc", "path.create", {"d": "M40 160 C80 40 240 40 280 160", "appearance": {"fill": None, "stroke": "#3B5BDB", "width": 2}}),
+        ("m1", "path.create", {"d": "M20 20 L36 27 L20 34 Z", "appearance": solid("#E03131")}),
+        ("m2", "path.create", {"d": "M60 20 L76 27 L60 34 Z", "appearance": solid("#E03131")}),
+        ("m3", "path.create", {"d": "M100 20 L116 27 L100 34 Z", "appearance": solid("#E03131")}),
+        ("m4", "path.create", {"d": "M140 20 L156 27 L140 34 Z", "appearance": solid("#E03131")}),
+        ("group", "object.onPath.attach", {"path": "$arc", "ids": ["$m1", "$m2", "$m3", "$m4"]}),
+        (None, "select.set", {"ids": ["$group"]}),
+    ],
 }
 FIXTURE_NOTES = {
     "object-arrow": "an arrow, selected, over a dashed outline of where it starts",
@@ -113,6 +133,8 @@ FIXTURE_NOTES = {
     "object-wrap": "area type filled with placeholder text, and a circle above it, selected",
     "object-tile": "a small dot, selected, and a panel",
     "object-petal": "a narrow ellipse, selected",
+    "object-arc": "an arc and four small arrowheads, all selected",
+    "object-onpath": "four arrowheads attached to an arc (Objects on Path), selected",
 }
 
 SEL_RECT = ("select.set", {"ids": ["$rect"]})
@@ -319,6 +341,21 @@ EXAMPLES = {
         ("object.vectorHalftone", {"shape": "circle", "frequency": 18, "color": "#1B2A4A"})], "object-image"),
     "object.createTrimMarks": ex("Trim marks round a rectangle", [
         SEL_RECT, ("object.createTrimMarks", {"offset": 6, "length": 14, "weight": 0.5})], "shapes"),
+    # ---------------------------------------------------------------- objects on path
+    "object.onPath.attach": ex("Attach four arrowheads to an arc", [("object.onPath.attach", {})], "object-arc"),
+    "object.onPath.options": ex("Space the arrowheads 40 pt apart, 8 pt above the arc", [
+        ("object.onPath.options", {"spacing": 40, "start": 60, "offset": 8})], "object-onpath"),
+    "object.onPath.place": ex("Stand the arrowheads at fixed shares of the arc's length", [
+        ("object.onPath.place", {"positions": [0.1, 0.3, 0.7, 0.9], "fractions": True})], "object-onpath"),
+    "object.onPath.moveMember": ex("Slide the last arrowhead back along the arc", [
+        ("object.onPath.moveMember", {"member": "$m4", "by": -60})], "object-onpath"),
+    "object.onPath.slide": ex("Slide every arrowhead 30 pt along the arc", [
+        ("object.onPath.options", {"spacing": 40}),
+        ("object.onPath.slide", {"by": 30})], "object-onpath"),
+    "object.onPath.detach": ex("Take one arrowhead off the arc", [
+        ("object.onPath.detach", {"member": "$m2"})], "object-onpath"),
+    "object.onPath.release": ex("Leave a plain group", [("object.onPath.release", {})], "object-onpath"),
+    "object.onPath.info": ex("Where each arrowhead sits", [("object.onPath.info", {})], "object-onpath", picture=False),
     # ---------------------------------------------------------------- blends
     "object.blend.make": ex("Blend a circle into a square in 6 steps", [
         ("object.blend.make", {"steps": 6})], "object-pair"),

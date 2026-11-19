@@ -20,8 +20,10 @@ mod docmenu;
 pub(crate) mod fields;
 pub use docmenu::MAX_SAVED_SELECTIONS;
 pub use typemenu::special_char;
+pub use onpath::group_of as onpath_group;
 pub mod animation;
 pub(crate) mod connectors;
+pub(crate) mod onpath;
 mod construct;
 pub(crate) mod docsetup;
 mod draw2;
@@ -309,6 +311,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(docsetup::specs());
         v.extend(animation::specs());
         v.extend(connectors::specs());
+        v.extend(onpath::specs());
         v.extend(insert::specs());
         v.extend(templates::specs());
         v.extend(newdoc::specs());
