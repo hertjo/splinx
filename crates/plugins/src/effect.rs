@@ -126,5 +126,6 @@ fn run(plugin: &crate::Plugin, mut params: Value, path: &PathData, bounds: Rect,
     let (input, params) = (serde_json::to_vec(&input), serde_json::to_vec(&params));
     let (Ok(input), Ok(params)) = (input, params) else { return Err(Error::Params("can't encode the input".into())) };
     let limits = Limits { wall_time_ms: WALL_TIME_MS, ..plugin.limits().clone() };
-    Ok(output_geometry(decode(&plugin.run_limited(&input, &params, &limits)?)?))
+    let opts = crate::RunOptions { control: None, limits: Some(limits) };
+    Ok(output_geometry(decode(&crate::registry::run(plugin, &input, &params, &opts)?)?))
 }

@@ -33,12 +33,30 @@ fn label(name: &str, has_params: bool) -> &'static str {
     registry::intern(&format!("{name}{dots}"))
 }
 
-/// Object › Plug-ins: the installed object filters, then Install Plug-in… and Reload Plug-ins.
+/// Object › Plug-ins' header in Safe Mode.
+pub const SAFE_MODE: &str = "Safe Mode: plug-ins are off";
+
+/// Object › Plug-ins: the installed object filters (a filter with menu commands as a submenu of
+/// them), then Install Plug-in… and Reload Plug-ins. In Safe Mode: a header and Turn Plug-ins On.
 pub fn object_menu() -> Vec<Item> {
+    if splinx_plugins::safe_mode::on() {
+        return vec![Item::Header(SAFE_MODE), Item::Cmd("Turn Plug-ins On", "plugin.safeMode", json!({"on": false}))];
+    }
     let mut items: Vec<Item> = registry::list()
         .iter()
         .filter(|p| p.manifest().kind == Kind::Filter)
-        .map(|p| Item::Cmd(label(&p.manifest().name, !p.manifest().params.is_empty()), "plugin.dialog", json!({ "id": p.id() })))
+        .map(|p| {
+            let m = p.manifest();
+            if m.commands.is_empty() {
+                return Item::Cmd(label(&m.name, !m.params.is_empty()), "plugin.dialog", json!({ "id": p.id() }));
+            }
+            let cmds = m
+                .commands
+                .iter()
+                .map(|c| Item::Cmd(label(&c.name, !m.params.is_empty()), "plugin.dialog", json!({ "id": p.id(), "command": c.id })))
+                .collect();
+            Item::Sub(registry::intern(&m.name), cmds)
+        })
         .collect();
     if items.is_empty() {
         items.push(Item::Header(NO_FILTERS));
@@ -74,10 +92,17 @@ pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         return Err(format!("{} is a live effect (Effect › Plug-ins)", m.name));
     }
     let given = p.get("params").filter(|v| v.as_object().is_some_and(|o| !o.is_empty()));
+    let command = p.get("command").cloned().unwrap_or(Value::Null);
     if m.params.is_empty() || given.is_some() {
-        return app.run(CMD, json!({"id": id, "params": given.cloned().unwrap_or(Value::Null)}));
+        let r = app.run(CMD, json!({"id": id, "command": command, "params": given.cloned().unwrap_or(Value::Null)}))?;
+        // What the plug-in logged shows in the status bar (its last line).
+        if let Some(last) = r["log"].as_array().and_then(|l| l.last()).and_then(Value::as_str) {
+            app.status(format!("{}: {last}", m.name));
+        }
+        return Ok(r);
     }
     let mut fields: Map<String, Value> = m.defaults();
+    fields.insert("__command".into(), command);
     fields.insert("__plugin".into(), json!(id));
     fields.insert("__label".into(), json!(m.name.trim_end_matches('…')));
     fields.insert("preview".into(), json!(true));
@@ -86,7 +111,7 @@ pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
 }
 
 fn params(d: &Dialog) -> Value {
-    json!({"id": d.str("__plugin"), "params": form::params(d)})
+    json!({"id": d.str("__plugin"), "command": d.fields.get("__command").cloned().unwrap_or(Value::Null), "params": form::params(d)})
 }
 
 fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {

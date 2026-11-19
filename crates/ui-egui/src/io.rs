@@ -21,8 +21,8 @@ pub fn open_bytes(app: &mut SplinxApp, name: &str, bytes: &[u8], path: Option<St
     let ext = fileio::extension(name);
     // A WebAssembly plug-in is installed.
     if splinx_engine::cmd::plugin::EXTS.contains(&ext.as_str()) {
-        let r = app.run("plugin.install", json!({"dataBase64": splinx_format::base64_encode(bytes), "name": path.as_deref().unwrap_or(name)}))?;
-        app.status(format!("Installed plug-in {}", r["name"].as_str().unwrap_or(name)));
+        // The permission prompt installs it with what the user ticks.
+        crate::dialogs::plugin_permissions::open(app, None, Some((path.as_deref().unwrap_or(name), splinx_format::base64_encode(bytes))))?;
         return Ok(());
     }
     let presets = [
@@ -93,9 +93,8 @@ pub fn install_plugin(app: &mut SplinxApp, path: Option<String>) -> Result<Value
         None if app.services.open_async.is_some() => return open_dialog(app).map(|_| Value::Null),
         None => pick_open(app, &FilePick { filters: vec![("Plug-ins", splinx_engine::cmd::plugin::EXTS)], ..Default::default() })?,
     };
-    let r = app.run("plugin.install", json!({ "path": path }))?;
-    app.status(format!("Installed plug-in {}", r["name"].as_str().unwrap_or_default()));
-    Ok(r)
+    // The permission prompt installs it with what the user ticks.
+    crate::dialogs::plugin_permissions::open(app, Some(&path), None)
 }
 
 /// File → Open…

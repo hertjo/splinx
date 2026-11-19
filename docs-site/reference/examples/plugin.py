@@ -21,4 +21,22 @@ EXAMPLES = {
         ("plugin.remove", {"id": PLUGIN})]},
     "plugin.reload": {"title": "Install every plug-in in a folder", "picture": False, "calls": [
         ("plugin.reload", {"path": "../crates/plugins/tests/fixtures"})]},
+    "plugin.inspect": {"title": "What a plug-in asks for, before installing it", "picture": False, "calls": [
+        ("plugin.inspect", {"path": WASM})]},
+    "plugin.grant": {"title": "Let a plug-in read objects but not change them", "picture": False, "calls": [
+        ("plugin.install", {"path": WASM}),
+        ("plugin.grant", {"id": PLUGIN, "grant": ["doc.read"]})]},
+    "plugin.cancel": {"title": "Stop the plug-in run in progress", "picture": False, "calls": [
+        ("plugin.cancel", {})]},
+    "plugin.log": {"title": "The lines a plug-in's last run wrote", "picture": False, "calls": [
+        ("plugin.install", {"path": WASM}),
+        ("plugin.log", {"id": PLUGIN})]},
+    "plugin.data": {"title": "A plug-in's settings and cache keys", "picture": False, "calls": [
+        ("plugin.install", {"path": WASM}),
+        ("plugin.data", {"id": PLUGIN})]},
+    "plugin.clearData": {"title": "Clear a plug-in's cache", "picture": False, "calls": [
+        ("plugin.install", {"path": WASM}),
+        ("plugin.clearData", {"id": PLUGIN, "what": "cache"})]},
+    "plugin.safeMode": {"title": "Whether plug-ins are off", "picture": False, "calls": [
+        ("plugin.safeMode", {})]},
 }

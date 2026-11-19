@@ -58,6 +58,7 @@ pub mod perspective_presets;
 pub mod place;
 pub mod placement_options;
 pub mod plugin;
+pub mod plugin_permissions;
 mod png_options;
 pub mod print;
 pub mod print_presets;
@@ -275,6 +276,7 @@ registry! {
     PrintPreset: [print::PRESET_KIND] => print::PRESET_SPEC,
     PrintPresets: [print_presets::KIND] => print_presets::SPEC,
     Plugin: [plugin::KIND] => plugin::SPEC,
+    PluginPermissions: [plugin_permissions::KIND] => plugin_permissions::SPEC,
     VectorHalftone: [halftone::KIND] => halftone::SPEC,
     PerspectiveGrid: [perspective_grid::KIND] => perspective_grid::SPEC,
     Envelope: [envelope::WARP, envelope::MESH, envelope::OPTIONS] => envelope::SPEC,

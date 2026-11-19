@@ -3,8 +3,9 @@
 //! A plug-in is a WebAssembly module that implements the Splinx plug-in ABI (v1, documented
 //! in `docs/plugins.md`). It runs in [`wasmi`], a pure-Rust interpreter, with:
 //!
-//! - **no host imports**: no WASI, file system, network, clock or randomness. A module that
-//!   imports anything is rejected;
+//! - **no host imports but the `splinx` host calls** ([`host`]): no WASI, file system, network,
+//!   clock or randomness. A module that imports anything else is rejected, and each host call
+//!   needs a permission the user granted ([`permissions`]);
 //! - an **instruction budget** (fuel) per call, metered in slices so a wall-clock deadline is
 //!   also enforced (native builds), so infinite loops end with an error;
 //! - a **linear-memory cap**, a **recursion-depth cap** and wasmi's strict module limits;
@@ -22,14 +23,21 @@
 #![forbid(unsafe_code)]
 
 pub mod effect;
+pub mod host;
+pub mod import;
 pub mod manifest;
 pub mod objects;
+pub mod permissions;
 pub mod registry;
 mod runtime;
+pub mod safe_mode;
+pub mod storage;
 pub mod wat;
 
-pub use manifest::{Kind, Manifest, ParamSpec};
-pub use runtime::{ABI_VERSION, Limits, Plugin};
+pub use host::RunControl;
+pub use manifest::{Kind, Manifest, MenuCommand, ParamSpec};
+pub use permissions::Permission;
+pub use runtime::{ABI_VERSION, Limits, Plugin, RunOptions};
 
 /// A plug-in error. Every way a module can misbehave ends here, never in a panic.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -52,6 +60,12 @@ pub enum Error {
     Failed(String),
     #[error("no plug-in {0:?} is installed")]
     NotFound(String),
+    #[error("plug-in permission: {0}")]
+    Permission(String),
+    #[error("the plug-in run was cancelled")]
+    Cancelled,
+    #[error("plug-ins are off (Safe Mode)")]
+    SafeMode,
     #[error("{0}")]
     Io(String),
 }

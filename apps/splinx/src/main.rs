@@ -1,6 +1,9 @@
 //! Splinx desktop app.
 //!
-//! Usage: `splinx [--control <port>] [files…]`
+//! Usage: `splinx [--control <port>] [--safe-mode] [files…]`
+//!
+//! `--safe-mode` starts without plug-ins (Object › Plug-ins › Turn Plug-ins On loads them); a
+//! launch after one that stopped while a plug-in was loading starts that way by itself.
 //!
 //! `--control <port>` (or `SPLINX_CONTROL_PORT`) starts a localhost JSON-lines control server:
 //! `{"id":1,"method":"ui.inspect","params":{}}` → `{"id":1,"ok":true,"result":…}`.
@@ -277,10 +280,12 @@ fn main() -> eframe::Result {
     splinx_gpu::register();
     let mut control_port: Option<u16> = std::env::var("SPLINX_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
+    let mut safe_mode = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--control" => control_port = args.next().and_then(|p| p.parse().ok()),
+            "--safe-mode" => safe_mode = true,
             "--version" => {
                 println!("splinx {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
@@ -314,7 +319,21 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut app = SplinxApp::new(Session::new(), services());
+            // Plug-in data (settings, cache, grants) lives next to the preferences; a launch after
+            // one that stopped while a plug-in was loading starts in Safe Mode. Both before the
+            // preferences load the plug-ins folder.
+            let plugin_data = prefs_path().filter(|_| prefs_enabled()).and_then(|p| Some(p.parent()?.join("Plug-in Data")));
+            let crashed = match &plugin_data {
+                Some(dir) => splinx_engine::cmd::plugin::start_launch(dir, safe_mode),
+                None => {
+                    splinx_engine::cmd::plugin::force_safe_mode(safe_mode);
+                    None
+                }
+            };
             load_prefs(&mut app, saved);
+            if let Some(name) = crashed {
+                app.status(format!("Splinx stopped while loading the plug-in {name}: plug-ins are off (Safe Mode). Object › Plug-ins › Turn Plug-ins On loads them."));
+            }
             // Fit the window to its monitor, or put it back where it was (still hidden).
             if let Some(w) = cc.winit_window() {
                 app.ui.window = Some(window::restore(w, saved_window));

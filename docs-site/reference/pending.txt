@@ -7,3 +7,5 @@ file.recovery.restore
 file.recovery.save
 # Needs an ICC profile file; the repository ships none:
 color.loadProfile
+# Needs an importer plug-in; the repository ships only the Desaturate filter:
+plugin.import

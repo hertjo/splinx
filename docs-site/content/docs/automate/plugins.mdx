@@ -1,16 +1,21 @@
 ---
 title: "Plugins"
-description: "Extend Splinx with WebAssembly plug-ins: object filters that rework the selected paths and live effects that reshape an object each time it is drawn; installing, writing and the sandbox they run in."
+description: "Extend Splinx with WebAssembly plug-ins: object filters, live effects and importers, with permissions you grant at install; installing, writing and the sandbox they run in."
 ---
 
 A plug-in adds an operation of your own to Splinx: a recolouring rule for figures, a clean-up for traced paths, a
 halftone, a generative pattern. Plug-ins are WebAssembly modules, so one `.wasm` file runs unchanged on macOS,
-Windows, Linux and the web build, inside a sandbox that cannot read your files or the network. There are two kinds:
+Windows, Linux and the web build, inside a sandbox that cannot read your files or the network. There are three kinds:
 
 - **Object filters** read the selected paths and compound paths (geometry, fills, strokes, gradients, opacity) and
   return what to keep, change or add. A run is one undo step. They appear under **Object › Plug-ins**.
 - **Live effects** reshape one object's geometry each time it is drawn, like the built-in Distort & Transform
   effects; the object stays editable and the effect follows its changes. They appear under **Effect › Plug-ins**.
+- **Importers** read files of a format of their own (a plotter's, a lab instrument's, a cutting machine's) into a
+  new document. **File › Open** uses one for the extensions it lists when no built-in format reads the file.
+
+A plug-in can do only what you allow it to: it lists the **permissions** it needs, you grant them when you install
+it, and Splinx refuses everything else.
 
 <Clip name="automate-plugins" caption="The Desaturate filter's dialog, generated from its manifest: Amount at 60 with Preview on, then OK." />
 
@@ -22,16 +27,60 @@ Choose <Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Install Plug-in…
 file. <Click><Ui kind="menu">File</Ui><Ui>Open…</Ui></Click> on a `.wasm` file installs it too.
 </Step>
 <Step>
-It is checked (no imports, a valid manifest, within the size limits) and listed: a filter in
-**Object › Plug-ins**, a live effect in **Effect › Plug-ins** and in the Appearance panel's effect menu.
+It is checked (only Splinx's own host calls as imports, a valid manifest, within the size limits), and the
+**Install** prompt lists what it asks to do, one checkbox per permission. Nothing is allowed until you tick it;
+what its kind can't work without (an effect reading its object, an importer reading its file) is ticked and fixed.
+<Click><Ui kind="option">Allow All</Ui></Click> ticks everything it asks for.
+</Step>
+<Step>
+<Click><Ui>OK</Ui></Click> installs it with the ticked permissions. It is listed: a filter in **Object › Plug-ins**
+(a filter with menu commands as a submenu of them), a live effect in **Effect › Plug-ins** and in the Appearance
+panel's effect menu, an importer in File › Open.
 </Step>
 </Steps>
 
 To install a folder of plug-ins at every start, set
 <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Additional Plug-ins Folder</Ui></Click>;
 every `*.wasm` in it is installed at start-up and when the preference changes, and
-<Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Reload Plug-ins</Ui></Click> reads it again. Installing a
-plug-in with the id of an installed one replaces it.
+<Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Reload Plug-ins</Ui></Click> reads it again. A plug-in from
+the folder keeps what you granted it before; one you have not granted anything yet gets the document permissions it
+asks for and none of the host calls. Installing a plug-in with the id of an installed one replaces it.
+
+## Permissions
+
+| Permission | What it allows | Kinds | Without it |
+|---|---|---|---|
+| `doc.read` | Read the objects it is given: a filter's selection, the object an effect is drawn on | filter, effect (needed) | a filter is handed no objects |
+| `doc.write` | Change, add and delete objects, as one undo step | filter | the run is refused if its output would change the document |
+| `import.read` | Read a file you open in its format and make a document from it | importer (needed) | it can't be installed |
+| `progress` | Report progress, see Cancel and write log lines | any, API level 2 | its `sx_progress`, `sx_cancelled` and `sx_log` calls are refused |
+| `settings` | Keep settings of its own between runs and sessions | any, API level 2 | its `sx_settings_*` calls are refused |
+| `cache` | Keep a cache of its own, which you can clear | any, API level 2 | its `sx_cache_*` calls are refused |
+
+A manifest that leaves out `permissions` asks for what its kind implies (`doc.read` and `doc.write` for a filter,
+`doc.read` for an effect), which is what every plug-in could do before permissions existed. The host calls are
+never implied. Enforcement happens in three places: when a module loads, an import of a host call its manifest does
+not ask for is refused; before each run, a module that imports a host call it was not granted is refused with the
+permission's name; and the document permissions are checked around the run itself. `plugin.grant {id, grant}`
+changes what an installed plug-in may do, and the grant is kept for the next launch.
+
+## Settings, cache and log
+
+A plug-in with `settings` keeps key-value settings of its own (each value text, usually JSON; 256 KiB in all), and
+one with `cache` a cache of up to 16 MiB. No plug-in can reach another's. They are saved with the preferences in
+**Plug-in Data**; `plugin.data {id}` shows them and `plugin.clearData {id, what}` clears the cache, the settings or
+both. A plug-in with `progress` reports how far it has got and writes log lines: the last line shows in the status
+bar after a run, `plugin.log {id}` lists them all, and `plugin.cancel` stops a long run (the plug-in sees it with
+`sx_cancelled`, and the host stops it at the next slice of its instruction budget anyway).
+
+## Safe Mode
+
+If Splinx stops while a plug-in is loading, for example because the plug-in brought the app down, the next start is
+in **Safe Mode**: no plug-in loads or runs, the status bar names the plug-in that was loading, and live effects from
+plug-ins draw their objects unchanged. **Object › Plug-ins** then shows only
+<Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Turn Plug-ins On</Ui></Click>, which loads the plug-ins
+folder again; remove the plug-in from the folder first if it was the cause. The start after that is normal again.
+`splinx --safe-mode` starts in Safe Mode on purpose, and `plugin.safeMode` reports or changes it.
 
 ## Running a filter or applying an effect
 
@@ -57,13 +106,15 @@ to come back.
 
 <PyExample file="automate-plugins" title="Install and run a plug-in from Python" alt="Two rows of five circles: red, orange, green, blue and purple at the top, and the same colours greyed by 80 % below" />
 
-`plugin.install` takes a `path` or the module's bytes (`dataBase64`); `plugin.list` and `plugin.info` describe the
-installed plug-ins with their parameters; `plugin.run` runs a filter on the selection or on `ids`;
-`effect.apply {effect: "plugin.<id>"}` applies a live effect.
+`plugin.install` takes a `path` or the module's bytes (`dataBase64`) and the permissions to `grant`;
+`plugin.inspect` lists what a module asks for without installing it; `plugin.list` and `plugin.info` describe the
+installed plug-ins with their parameters, permissions and grants; `plugin.run` runs a filter on the selection or on
+`ids` (with `command` for one of its menu commands); `effect.apply {effect: "plugin.<id>"}` applies a live effect;
+`plugin.import` opens a file with an importer.
 
 ## Writing a plug-in
 
-A plug-in is a core WebAssembly module with **no imports** and five exports:
+A plug-in is a core WebAssembly module with five exports and no imports other than Splinx's host calls (below):
 
 | Export | Signature | Meaning |
 |---|---|---|
@@ -88,8 +139,41 @@ The **manifest** names the plug-in and declares its parameters, which become the
 }
 ```
 
-`kind` is `"filter"` or `"effect"`; a live effect's id in documents is `plugin.<id>`. The host checks the user's
-values before the call: missing ones take the default, numbers are clamped to their range.
+`kind` is `"filter"`, `"effect"` or `"importer"`; a live effect's id in documents is `plugin.<id>`. The host checks
+the user's values before the call: missing ones take the default, numbers are clamped to their range.
+
+API level 2 adds four manifest keys:
+
+```json
+{
+  "id": "org.example.tidy", "name": "Tidy", "version": "2.0.0", "kind": "filter", "api": 2,
+  "permissions": ["doc.read", "doc.write", "progress", "settings"],
+  "commands": [{"id": "tidy", "name": "Tidy Paths"}, {"id": "report", "name": "Count Anchors"}]
+}
+```
+
+- `api`: `1` (left out) or `2`. Permissions for host calls, importers and menu commands need `2`.
+- `permissions`: what it asks for (the table above).
+- `commands`: a filter's menu commands, each an item under **Object › Plug-ins › Tidy**. The chosen one arrives as
+  `_context.command`, and its name labels the undo step.
+- `extensions`: an importer's file extensions, lower case without the dot (`["plt", "hpgl"]`). An importer is
+  handed the file's bytes as they are as its input and `_context` with `mode: "import"`, `name` and `extension`;
+  it returns `{"objects": [...]}` of new objects and, if it likes, `"size": [width, height]` for the artboard in
+  points.
+
+The host calls are imported from module `splinx`:
+
+| Import | Signature | Permission |
+|---|---|---|
+| `sx_progress` | `(permille: i32)` | `progress` |
+| `sx_cancelled` | `() -> i32` (1: stop) | `progress` |
+| `sx_log` | `(ptr, len)` UTF-8 text | `progress` |
+| `sx_settings_get` / `sx_cache_get` | `(key_ptr, key_len, out_ptr, out_cap) -> i32` | `settings` / `cache` |
+| `sx_settings_set` / `sx_cache_set` | `(key_ptr, key_len, value_ptr, value_len) -> i32` | `settings` / `cache` |
+
+A `get` returns the value's length and copies it when it fits in `out_cap` bytes, or `-1` for a key that is not set;
+a `set` with `value_len` `-1` deletes the key. Keys are 1 to 128 characters from `A-Z a-z 0-9 . _ -`. Other negative
+results are errors: `-2` a bad key or a block outside memory, `-3` a limit reached.
 
 The **input** is `{"objects": [...]}`: for a filter, the selected paths and compound paths in paint order, each with
 its `id`, `path` (subpaths of anchors `p` with handles `in` and `out`, in points with $y$ down), `fills`,
@@ -108,12 +192,14 @@ rustup target add wasm32-unknown-unknown
 crates/plugins/example/build.sh              # cargo build --release --target wasm32-unknown-unknown
 ```
 
-Any language that compiles to core WebAssembly without imports works (C, Zig, AssemblyScript, WebAssembly text).
+Any language that compiles to core WebAssembly works (C, Zig, AssemblyScript, WebAssembly text), as long as the
+module imports nothing but the host calls above.
 
 ## The sandbox
 
-Each run gets a fresh instance of the module, so nothing survives between calls, and the module has no access to
-files, the network, the clock or randomness. The limits:
+Each run gets a fresh instance of the module, so nothing survives between calls except what a plug-in with
+`settings` or `cache` stores through the host, and the module has no access to files, the network, the clock or
+randomness. The limits:
 
 | Limit | Default |
 |---|---|
@@ -122,13 +208,17 @@ files, the network, the clock or randomness. The limits:
 | output | 64 MiB of JSON |
 | instructions | 50 million per call, plus 4,000 per byte of input |
 | time | 60 s per filter run, 5 s per live-effect run |
+| importer input | 128 MiB file |
+| settings / cache | 256 KiB / 16 MiB per plug-in, 1 MiB per value, 100,000 calls per run |
+| log | 1,000 lines of 1,000 characters per run |
 
 A run that breaks a limit, traps or returns invalid output becomes an error and the document is left as it was; a
 failing live effect draws the object unchanged and `plugin.info` reports why. Results of live effects are cached by
 plug-in, parameters and input geometry, so an effect runs again only when one of them changes.
 
-Not in this version: tool and panel plug-ins, live effects that change paint, and filters on type, images or
-symbols.
+Not in this version: tool and panel plug-ins, exporters, live effects that change paint, filters on type, images
+or symbols, and calling Splinx commands from a plug-in. Safe Mode notices a stop during a module's load, not one
+during a later run.
 
 ## See also
 
