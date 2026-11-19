@@ -6,7 +6,9 @@
 //!
 //! Fields: `spacing` (`smooth` | `steps` | `distance`), `steps` (1..1000), `distance` (pt),
 //! `orientation` (`page` | `path`), `preview`, and `__target` (`blend` or `defaults`, from
-//! `object.blend.info`).
+//! `object.blend.info`). On a blend also `ease` (`easeIn` | `easeOut` | `easeInOut` |
+//! `easeOutIn`), `ramp` (0..100: how strongly the easing applies) and `colorShift` (-100..100),
+//! which the blend's on-canvas widgets set too.
 
 use egui::{CornerRadius, Sense, Stroke, Vec2, pos2, vec2};
 use serde_json::{Value, json};
@@ -35,7 +37,7 @@ pub fn open(app: &mut SplinxApp) -> Result<Value, String> {
     let mut fields = app.session.execute("object.blend.info", &json!({})).map_err(|e| e.to_string())?;
     let target = fields["target"].clone();
     let Some(o) = fields.as_object_mut() else { return Err("no blend options".into()) };
-    o.retain(|k, _| matches!(k.as_str(), "spacing" | "steps" | "distance" | "orientation"));
+    o.retain(|k, _| matches!(k.as_str(), "spacing" | "steps" | "distance" | "orientation" | "ease" | "ramp" | "colorShift"));
     o.insert("__target".into(), target);
     o.insert("preview".into(), json!(true));
     app.ui.dialog = Some(Dialog::new(KIND, fields));
@@ -55,7 +57,38 @@ fn params(d: &Dialog) -> Value {
         "distance" => p["distance"] = json!(d.f64("distance", 10.0)),
         _ => {}
     }
+    if on_blend(d) {
+        p["ease"] = json!(d.str("ease"));
+        p["ramp"] = json!(d.f64("ramp", 0.0).round().clamp(0.0, 100.0));
+        p["colorShift"] = json!(d.f64("colorShift", 0.0).round().clamp(-100.0, 100.0));
+    }
     p
+}
+
+/// Easing curves: (value, label).
+const EASES: [(&str, &str); 4] = [("easeIn", "Ease In"), ("easeOut", "Ease Out"), ("easeInOut", "Ease In Out"), ("easeOutIn", "Ease Out In")];
+
+/// The Easing, Ramp and Color Shift rows (a blend only).
+fn easing_rows(ui: &mut egui::Ui, d: &mut Dialog) {
+    ui.add_space(6.0);
+    let kind = d.str("ease");
+    let shown = EASES.iter().find(|(v, _)| *v == kind).map_or(EASES[0].1, |(_, l)| l);
+    let labels = EASES.map(|(_, l)| l);
+    widgets::label_row(ui, tl!("Easing:"), LABEL_W, |ui| {
+        if let Some((value, _)) = widgets::dropdown(ui, "blend-ease", shown, &labels, 150.0).and_then(|i| EASES.get(i)) {
+            d.fields.insert("ease".into(), json!(value));
+        }
+        ui.add_space(6.0);
+        if let Some(v) = widgets::plain_field(ui, "blend-ramp", d.f64("ramp", 0.0), "%", 0, 60.0) {
+            d.fields.insert("ramp".into(), json!(v.round().clamp(0.0, 100.0)));
+        }
+    });
+    ui.add_space(6.0);
+    widgets::label_row(ui, tl!("Color Shift:"), LABEL_W, |ui| {
+        if let Some(v) = widgets::plain_field(ui, "blend-shift", d.f64("colorShift", 0.0), "", 0, 72.0) {
+            d.fields.insert("colorShift".into(), json!(v.round().clamp(-100.0, 100.0)));
+        }
+    });
 }
 
 fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
@@ -93,6 +126,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         }
     });
     if on_blend(d) {
+        easing_rows(ui, d);
         let p = params(d);
         form::preview(app, ui, d, "Blend Options", CMD, p);
     }
@@ -189,6 +223,27 @@ mod tests {
         assert!(app.ui.dialog.is_none());
         assert_eq!(spec(&app, id).spacing, BlendSpacing::Distance(25.0));
         assert_eq!(app.session.doc().unwrap().history.undo.len(), depth + 1);
+    }
+
+    #[test]
+    fn easing_and_colour_shift_preview_on_the_blend() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
+        app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
+        app.run("shape.rectangle", json!({"x": 200, "y": 0, "width": 20, "height": 20})).unwrap();
+        app.run("select.all", json!({})).unwrap();
+        let id = app.run("object.blend.make", json!({"steps": 4})).unwrap()["id"].as_u64().unwrap();
+        app.run("ui.blendOptions", json!({})).unwrap();
+        let d = app.ui.dialog.as_mut().unwrap();
+        assert_eq!((d.str("ease"), d.f64("ramp", -1.0), d.f64("colorShift", -1.0)), ("easeIn".to_string(), 0.0, 0.0));
+        d.fields.insert("ease".into(), json!("easeInOut"));
+        d.fields.insert("ramp".into(), json!(80));
+        d.fields.insert("colorShift".into(), json!(-40));
+        frame(&mut app);
+        let s = spec(&app, id);
+        assert_eq!((s.ease.kind, s.ease.ramp, s.color_shift), (splinx_doc::live::BlendEaseType::InOut, 0.8, -40.0), "previewed");
+        crate::dialogs::confirm(&mut app).unwrap();
+        assert_eq!(spec(&app, id).color_shift, -40.0);
     }
 
     #[test]

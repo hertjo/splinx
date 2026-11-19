@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
 use splinx_doc::live::{
-    self, BlendDefaults, BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, EnvelopeMap, EnvelopeOptions, GradientMesh, MeshAppearance,
+    self, BlendDefaults, BlendEaseType, BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, EnvelopeMap, EnvelopeOptions, GradientMesh, MeshAppearance,
     PreserveShape, Spine,
 };
 use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Blend Options…",
             ["Object", "Blend"],
             None,
-            "{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path} set the options of the selected blends; with no blend selected, the options new blends start with (a tool setting, not an undo step) → {defaults?: true}",
+            "{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path, ease?: easeIn|easeOut|easeInOut|easeOutIn (how the steps crowd between two keys), ramp?: 0–100 (how strongly the easing applies; 0: even), colorShift?: -100–100 (+ holds the first key's colour longer, − reaches the second's sooner; 0: even)} set the options of the selected blends (Smooth Color: one step per level of colour change); with no blend selected, the spacing and orientation new blends start with (a tool setting, not an undo step) → {defaults?: true}",
             always,
             blend_options
         ),
@@ -709,10 +709,43 @@ fn blend_options(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let spacing = spacing_param(p, C, cur.spacing)?;
     let orientation = orientation_param(p, cur.orientation);
+    let (kind, ramp, shift) = easing_params(p, C)?;
     edit_blends(s, "Blend Options", |_, spec| {
         spec.spacing = spacing;
         spec.orientation = orientation;
+        if let Some(k) = kind {
+            spec.ease.kind = k;
+        }
+        if let Some(r) = ramp {
+            spec.ease.ramp = r;
+        }
+        if let Some(c) = shift {
+            spec.color_shift = c;
+        }
     })
+}
+
+/// `ease`, `ramp` (0–100, kept as 0–1) and `colorShift` (-100–100) when given.
+fn easing_params(p: &Value, c: &str) -> Result<(Option<BlendEaseType>, Option<f64>, Option<f64>)> {
+    let kind = match p.get("ease").filter(|v| !v.is_null()) {
+        None => None,
+        Some(v) => Some(
+            v.as_str()
+                .and_then(BlendEaseType::from_id)
+                .ok_or_else(|| bad(c, "`ease` must be easeIn, easeOut, easeInOut or easeOutIn"))?,
+        ),
+    };
+    let num = |k: &str, lo: f64, hi: f64| -> Result<Option<f64>> {
+        match p.get(k).filter(|v| !v.is_null()) {
+            None => Ok(None),
+            Some(v) => v
+                .as_f64()
+                .filter(|x| x.is_finite() && (lo..=hi).contains(x))
+                .map(Some)
+                .ok_or_else(|| bad(c, format!("`{k}` must be a number from {lo} to {hi}"))),
+        }
+    };
+    Ok((kind, num("ramp", 0.0, 100.0)?.map(|r| r / 100.0), num("colorShift", -100.0, 100.0)?))
 }
 
 /// Spacing and orientation as `object.blend.options` takes them; the step count and distance
@@ -731,6 +764,9 @@ fn blend_info(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(match selected_spec(s) {
         Some((id, spec, keys)) => {
             let mut v = blend_options_json(spec.spacing, spec.orientation);
+            v["ease"] = json!(spec.ease.kind.id());
+            v["ramp"] = json!(spec.ease.ramp * 100.0);
+            v["colorShift"] = json!(spec.color_shift);
             v["target"] = json!("blend");
             v["id"] = json!(id.0);
             v["starts"] = json!((0..keys.len()).map(|i| spec.start(i)).collect::<Vec<_>>());

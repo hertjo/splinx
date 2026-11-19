@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bbox;
+pub mod blendwidget;
 pub mod builder;
 pub mod catalog;
 pub mod connect;

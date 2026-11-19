@@ -153,3 +153,70 @@ fn start_points_round_trip_and_old_blends_load() {
     assert!(old.starts.is_empty() && old.start(0).is_none());
     assert!(serde_json::to_value(&old).unwrap().get("starts").is_none());
 }
+
+/// The centres of a blend's expanded steps, left to right.
+fn step_centres(s: &Session, g: NodeId) -> Vec<f64> {
+    let n = node(s, g);
+    let mut xs: Vec<f64> = splinx_render::expand_live(&n).iter().filter_map(|c| c.geometric_bounds()).map(|b| b.center().x).collect();
+    xs.sort_by(f64::total_cmp);
+    xs
+}
+
+/// The fill's red of each expanded step, left to right.
+fn step_reds(s: &Session, g: NodeId) -> Vec<f32> {
+    let n = node(s, g);
+    let mut v: Vec<(f64, f32)> = splinx_render::expand_live(&n)
+        .iter()
+        .filter_map(|c| {
+            let x = c.geometric_bounds()?.center().x;
+            match c.appearance.fill_paint() {
+                splinx_color::Paint::Solid { color, .. } => Some((x, color.to_rgb()[0])),
+                _ => None,
+            }
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v.into_iter().map(|(_, r)| r).collect()
+}
+
+#[test]
+fn easing_moves_the_steps_and_colour_shift_moves_the_colours_apart() {
+    let mut s = session();
+    let (a, b) = (rect(&mut s, 0.0, 0.0, 10.0), rect(&mut s, 100.0, 0.0, 10.0));
+    sel(&mut s, &[a]);
+    s.execute("paint.setFill", &json!({"color": "#000000"})).unwrap();
+    sel(&mut s, &[b]);
+    s.execute("paint.setFill", &json!({"color": "#ff0000"})).unwrap();
+    sel(&mut s, &[a, b]);
+    let g = id_of(&s.execute("object.blend.make", &json!({"steps": 3})).unwrap());
+    assert_eq!(step_centres(&s, g), [5.0, 30.0, 55.0, 80.0, 105.0]);
+    let even = step_reds(&s, g);
+    // Ease In at full ramp: the steps at u² of the way, the colours unchanged.
+    s.execute("object.blend.options", &json!({"ease": "easeIn", "ramp": 100})).unwrap();
+    let xs = step_centres(&s, g);
+    assert!((xs[1] - 11.25).abs() < 1e-6 && (xs[2] - 30.0).abs() < 1e-6 && (xs[3] - 61.25).abs() < 1e-6, "{xs:?}");
+    assert_eq!(step_reds(&s, g), even);
+    // A colour shift leaves the positions and holds the first colour longer.
+    s.execute("object.blend.options", &json!({"ramp": 0, "colorShift": 50})).unwrap();
+    assert_eq!(step_centres(&s, g), [5.0, 30.0, 55.0, 80.0, 105.0]);
+    let shifted = step_reds(&s, g);
+    assert!(shifted[1] < even[1] && shifted[2] < even[2], "{shifted:?} vs {even:?}");
+    let info = s.execute("object.blend.info", &json!({})).unwrap();
+    assert_eq!((info["ease"].as_str(), info["ramp"].as_f64(), info["colorShift"].as_f64()), (Some("easeIn"), Some(0.0), Some(50.0)));
+    assert!(s.execute("object.blend.options", &json!({"colorShift": 300})).is_err());
+    assert!(s.execute("object.blend.options", &json!({"ease": "bounce"})).is_err());
+}
+
+#[test]
+fn smooth_color_counts_one_step_per_level_of_colour_change() {
+    let mut s = session();
+    let (a, b) = (rect(&mut s, 0.0, 0.0, 10.0), rect(&mut s, 300.0, 0.0, 10.0));
+    sel(&mut s, &[a]);
+    s.execute("paint.setFill", &json!({"color": "#000000"})).unwrap();
+    sel(&mut s, &[b]);
+    s.execute("paint.setFill", &json!({"color": "#0a0000"})).unwrap();
+    sel(&mut s, &[a, b]);
+    let g = id_of(&s.execute("object.blend.make", &json!({"smooth": true})).unwrap());
+    // Ten levels of red: nine steps, each one level from its neighbours.
+    assert_eq!(step_centres(&s, g).len(), 2 + 9);
+}
