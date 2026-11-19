@@ -1778,7 +1778,7 @@ _PACK_NAMES = {
     ".anim.lift": ('lift', 'dissolve',),
     ".anim.insets": ('Inset', 'clip_polygon',),
     ".anim.labels": ('LabelPlan', 'callout', 'keep_clear', 'label_plan', 'plan_labels',),
-    ".anim.motion": ('check_motion',),
+    ".anim.motion": ('check_motion', 'label_tracks', 'object_issues',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".bib": ('bibliography', 'cite', 'references', 'citations',),
