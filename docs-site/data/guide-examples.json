@@ -209,6 +209,9 @@
  "bg-callout-places": {
   "media": "shot"
  },
+ "bg-callout-tracks": {
+  "media": "shot"
+ },
  "bg-callout-trellis": {
   "media": "shot"
  },

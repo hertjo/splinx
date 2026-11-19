@@ -201,6 +201,18 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.motion.check_motion": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.motion.label_tracks": {
+  "media": null,
+  "ok": true
+ },
+ "splinx.anim.motion.object_issues": {
+  "media": null,
+  "ok": true
+ },
  "splinx.anim.operators.draw_on": {
   "media": "clip",
   "ok": true,

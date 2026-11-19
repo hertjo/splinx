@@ -12,6 +12,7 @@
     "anim-lift",
     "anim-markers",
     "anim-morphs",
+    "anim-motion",
     "anim-operators",
     "anim-profiler",
     "anim-repeaters",
