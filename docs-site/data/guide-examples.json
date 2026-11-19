@@ -161,6 +161,9 @@
  "bg-blend-curves": {
   "media": "shot"
  },
+ "bg-blend-easing": {
+  "media": "shot"
+ },
  "bg-blend-hsl": {
   "media": "shot"
  },

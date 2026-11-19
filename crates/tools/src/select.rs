@@ -13,6 +13,7 @@ use splinx_doc::{NodeId, OrientedBox};
 use splinx_geom::{Affine, Point, Rect};
 
 use crate::bbox::{Handle, hit_handle, in_rotate_zone, move_delta, rotate_for_drag, scale_for_drag};
+use crate::blendwidget::BlendWidgetDrag;
 use crate::corners::{CornerDrag, over_widget};
 use crate::onpath::OnPathDrag;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, json_ids};
@@ -48,6 +49,8 @@ enum State {
     Corner(CornerDrag),
     /// Dragging an Objects on Path widget.
     OnPath(OnPathDrag),
+    /// Dragging a blend's colour shift or easing widget.
+    BlendWidget(BlendWidgetDrag),
 }
 
 #[derive(Default)]
@@ -168,6 +171,10 @@ impl Tool for SelectionTool {
                 }
                 if let Some(o) = OnPathDrag::hit(cx, p) {
                     self.state = State::OnPath(o);
+                    return vec![];
+                }
+                if let Some(b) = BlendWidgetDrag::hit(cx, p) {
+                    self.state = State::BlendWidget(b);
                     return vec![];
                 }
                 if cx.show_bbox
@@ -305,6 +312,15 @@ impl Tool for SelectionTool {
                 self.state = State::Idle;
                 c.finish()
             }
+            (PointerKind::Drag, State::BlendWidget(mut b)) => {
+                let out = b.drag(cx, p);
+                self.state = State::BlendWidget(b);
+                out
+            }
+            (PointerKind::Up, State::BlendWidget(b)) => {
+                self.state = State::Idle;
+                b.finish()
+            }
             (PointerKind::Up, State::Moving { began, deselect, .. }) => {
                 self.state = State::Idle;
                 self.measure = None;
@@ -346,6 +362,7 @@ impl Tool for SelectionTool {
             State::Marquee { start, cur, .. } => o.push(Overlay::Marquee(Rect::from_points(*start, *cur))),
             State::Corner(c) => o.extend(c.overlays(cx)),
             State::OnPath(c) => o.extend(c.overlays(cx)),
+            State::BlendWidget(b) => o.extend(b.overlays(cx)),
             _ => {}
         }
         o.extend(self.guides.iter().cloned());
@@ -362,12 +379,13 @@ impl Tool for SelectionTool {
             State::Moving { began: true, .. } => return Cursor::Arrow,
             State::Corner(_) => return Cursor::CornerRadius,
             State::OnPath(_) => return Cursor::Move,
+            State::BlendWidget(_) => return Cursor::Move,
             _ => {}
         }
         if over_widget(cx, p) {
             return Cursor::CornerRadius;
         }
-        if crate::onpath::over_widget(cx, p) {
+        if crate::onpath::over_widget(cx, p) || crate::blendwidget::over_widget(cx, p) {
             return Cursor::Move;
         }
         if cx.show_bbox

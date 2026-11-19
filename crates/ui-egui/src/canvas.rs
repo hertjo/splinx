@@ -1678,6 +1678,19 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         let diamond = vec![c + vec2(0.0, -r), c + vec2(r, 0.0), c + vec2(0.0, r), c + vec2(-r, 0.0)];
         p.add(Shape::convex_polygon(diamond, color, Stroke::new(1.0, Color32::WHITE)));
     }
+    // Blend widgets (Selection tool on one blend): colour shift above the spine's middle, easing
+    // below, each joined to the spine by a short line; a filled dot once the value is not 0.
+    if tool == "selection" {
+        let up = xf.delta_to_doc(egui::vec2(0.0, -1.0));
+        for w in splinx_tools::blendwidget::BlendWidget::of(&st.doc, &st.selection, xf.zoom, up) {
+            let color = c32(st.doc.layer_color(w.id));
+            let (on, at) = (xf.to_screen(w.on), xf.to_screen(w.at));
+            p.line_segment([on, at], Stroke::new(1.0, color));
+            let r = splinx_tools::blendwidget::RADIUS_PX;
+            p.circle_filled(at, r, if w.value != 0.0 { color } else { Color32::WHITE });
+            p.circle_stroke(at, r, Stroke::new(1.0, color));
+        }
+    }
     // Bounding box with handles (Selection tool).
     if let Some(b) = bbox {
         let color = c32(st.doc.layer_color(st.selection.objects[0]));

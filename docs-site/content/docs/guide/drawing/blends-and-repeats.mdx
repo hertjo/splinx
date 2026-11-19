@@ -31,8 +31,8 @@ appear along a straight spine from one key's centre to the next.
 
 Shapes are matched anchor by anchor, so a circle blends into a star smoothly; fills, strokes, stroke weights,
 gradients, dashes and opacity change gradually. What cannot be interpolated (caps, joins, fonts, brushes) switches
-halfway. With nothing changed in the options, the blend uses **Smooth Color**: as many steps as the colour difference
-needs to look continuous. **Blend Options…** in the same submenu sets a fixed number of steps or a fixed distance
+halfway. With nothing changed in the options, the blend uses **Smooth Color**: one step for every level of colour
+change, so that neighbouring steps never differ by more than one level and no bands show. **Blend Options…** in the same submenu sets a fixed number of steps or a fixed distance
 between them, and whether the steps turn with the spine.
 
 To add a key, select the blend and another object and choose **Make** again: the object joins the blend as a further
@@ -44,14 +44,27 @@ Tool and moved, recoloured or reshaped; the steps update.
 <Click><Ui kind="menu">Object</Ui><Ui>Blend</Ui><Ui>Blend Options…</Ui></Click> opens on the selected blend's options
 and previews each change on it; with no blend selected, it sets the options that new blends start with.
 
-- <Ui kind="option">Spacing:</Ui> **Smooth Color** (the number of steps follows from the colour difference),
+- <Ui kind="option">Spacing:</Ui> **Smooth Color** (one step per level of colour change),
   **Specified Steps** (a number of intermediate objects, 1 to 1000) or **Specified Distance** (one step every so many
   points along the spine).
 - <Ui kind="option">Orientation:</Ui> <Ui>Align to Page</Ui> keeps every step upright, as
   drawn; <Ui>Align to Path</Ui> turns each step to follow the spine's direction, which matters
   once the spine is curved.
+- <Ui kind="option">Easing:</Ui> how the steps are distributed between two keys: **Ease In** crowds them near the
+  first key, **Ease Out** near the second, **Ease In Out** near both and **Ease Out In** in the middle. The number
+  beside it, from 0 to 100 %, is how strongly the curve applies; 0 % spaces the steps evenly.
+- <Ui kind="option">Color Shift:</Ui> from −100 to 100, moves the colour change independently of where the steps
+  are: a positive value holds the first key's colour longer, a negative one reaches the second key's colour sooner.
 
 OK keeps the change as one undo step.
+
+### Easing and colour shift on the canvas
+
+With one blend selected, the <Ui kind="tool" icon="dt-select">Selection Tool</Ui> shows two small round handles
+beside the middle of the spine: the upper one sets the **colour shift**, the lower one the **easing** strength.
+Drag a handle along the spine: each screen pixel changes the value by one, the value shows next to the pointer and
+the blend updates as you drag. A handle is filled once its value is not 0. Each drag is one undo step; the Easing
+menu in Blend Options chooses which curve the lower handle strengthens.
 
 ### With the Blend Tool
 
@@ -149,14 +162,14 @@ Between two neighbouring keys $A$ and $B$ a blend puts $n$ intermediate steps, d
 - **Specified Distance** $d$: with $L$ the length of the spine between the two keys,
   $n = \operatorname{round}(L / d) - 1$, so that consecutive objects are about $d$ apart.
 - **Smooth Color**: with $\Delta$ the largest difference of any red, green or blue component between the keys'
-  fills and strokes, on a scale from $0$ to $1$,
+  fills and strokes, on a scale from $0$ to $1$, the change spans $255\,\Delta$ levels and
 
 $$
-n = \left\lceil \frac{255\,\Delta}{2} \right\rceil ,
+n = \min\bigl(\max\bigl(\operatorname{round}(255\,\Delta) - 1,\ 1\bigr),\ 254\bigr) ,
 $$
 
-so that neighbouring steps differ by at most two levels out of 255, too little to see as a band, and at most
-$256$ steps. A blend from black to white therefore gets $128$ steps. When the colours differ by no more than one
+so that the $n + 1$ gaps between the two keys and the steps each change the colour by one level out of 255, too
+little to see as a band. A blend from black to white therefore gets $254$ steps. When the colours differ by no more than one
 level, the count follows the distance between the keys instead: $n = \lceil \delta / 2 \rceil$, with $\delta$ the
 largest shift in points of any edge of their bounding boxes, so about one step per two points.
 
@@ -174,6 +187,34 @@ $q(t) = (1 - t)\, q_A + t\, q_B$. Rotations take the shorter way round, and grad
 stops are first resampled to a common set of stops.
 
 <Figure file="bg-blend-spine" caption="A blend of two discs with five steps on a bent spine, as the engine expands it. Step k sits at the share k/6 of the spine's length, so the steps are evenly spaced along the curve, and its colour is the same share of the way from blue to orange." />
+
+### Easing and colour shift
+
+Easing and colour shift change where the even positions $u_k = k/(n + 1)$ above lead. The shape, the place on the
+spine and the size of step $k$ use $t_k = e(u_k)$, with the easing curve
+
+$$
+e(u) = u + r\,\bigl(f(u) - u\bigr), \qquad
+f(u) = \begin{cases}
+u^2 & \text{Ease In,} \\
+u\,(2 - u) & \text{Ease Out,} \\
+u^2\,(3 - 2u) & \text{Ease In Out,} \\
+2u(1 - u) \ \text{for } u < \tfrac12, \quad \tfrac12 + 2\bigl(u - \tfrac12\bigr)^2 \ \text{otherwise} & \text{Ease Out In,}
+\end{cases}
+$$
+
+where $r \in [0, 1]$ is the strength set by the lower handle. Each $f$ runs from $f(0) = 0$ to $f(1) = 1$ and never
+decreases, so the steps keep their order and the keys stay where they are; where $f'(u) < 1$ the steps crowd, where
+$f'(u) > 1$ they spread. The colours, opacity and paint use a separate position
+
+$$
+c(u) = u^{\,2^{\sigma/50}}, \qquad \sigma \in [-100, 100] ,
+$$
+
+with $\sigma$ the colour shift: $\sigma = 50$ gives $c(u) = u^2$, which keeps the first key's colour longer, and
+$\sigma = -50$ gives $c(u) = \sqrt u$. With $r = 0$ and $\sigma = 0$ both positions are $u_k$ again.
+
+<Figure file="bg-blend-easing" caption="(a) The four easing curves at full strength, r = 1, against even spacing (dashed); the dots mark t = e(u) of Ease In Out for nine steps, u = k/10. (b) The same blend of two discs with nine steps as the engine expands it: even (top), Ease In Out at r = 1 (middle), and even spacing with a colour shift of 50 (bottom), where the steps stay put and the colour change moves towards the second key." />
 
 ### Matching two shapes
 
