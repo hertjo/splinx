@@ -94,3 +94,42 @@ fn strokes_take_freeform_paint() {
     assert_eq!(r.pixel(20, 20), [255, 0, 0, 255], "the stroke's corner sits on the red point");
     assert_eq!(r.pixel(50, 50), [255, 255, 255, 255], "unfilled inside");
 }
+
+/// A smooth solid's two faces side by side, each a linear gradient carrying its exact shading (triangles of
+/// corner colours), painted one after the other with an edge through the middle of a pixel column.
+fn two_shaded_faces(bg: [u8; 4]) -> Rendered {
+    let corner = |x: f64, y: f64, c: Color| FreeformPoint::new(Point::new(x, y), c);
+    let (a, b) = (Color::rgb(0.3, 0.5, 0.8), Color::rgb(0.6, 0.7, 0.9));
+    let face = |x0: f64, x1: f64, c0: Color, c1: Color| {
+        let f = Freeform {
+            points: vec![corner(x0, 10.0, c0), corner(x1, 10.0, c1), corner(x1, 90.0, c1), corner(x0, 90.0, c0)],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+            ..Default::default()
+        };
+        let mut g = GradientPaint::new(Gradient { kind: GradientKind::Linear, ..Default::default() });
+        g.freeform = Some(f);
+        (shapes::rectangle(Rect::new(x0, 10.0, x1, 90.0)), Paint::Gradient(Box::new(g)))
+    };
+    let mut d = Document::new(100.0, 100.0);
+    let l = d.layers[0].id;
+    for (path, fill) in [face(10.0, 50.5, a, b), face(50.5, 90.0, b, a)] {
+        let id = d.alloc_id();
+        d.insert(Some(l), 0, Node::path(id, path, Appearance::basic(fill, Paint::None, 0.0))).unwrap();
+    }
+    Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &RenderOptions { background: Some(bg), ..Default::default() })
+}
+
+#[test]
+fn shaded_faces_meet_without_a_seam() {
+    // on black, any background showing through the shared edge would darken it
+    for bg in [[0, 0, 0, 255], [255, 255, 255, 255]] {
+        let r = two_shaded_faces(bg);
+        for y in [20, 50, 80] {
+            let (l, m, rt) = (r.pixel(49, y), r.pixel(50, y), r.pixel(51, y));
+            for k in 0..3 {
+                let between = (l[k].min(rt[k]) as i32 - 2)..=(l[k].max(rt[k]) as i32 + 2);
+                assert!(between.contains(&(m[k] as i32)), "the edge pixel {m:?} lies between its neighbours {l:?} and {rt:?} on {bg:?}");
+            }
+        }
+    }
+}

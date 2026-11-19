@@ -80,6 +80,12 @@ pub struct Freeform {
     /// Draw: how the Gradient tool adds points.
     #[serde(default, skip_serializing_if = "FreeformMode::is_points")]
     pub mode: FreeformMode,
+    /// Triangles of `points` (indices). When there are any, the colour is not blended from the points by
+    /// distance: it is interpolated linearly across each triangle from its three corners (Gouraud shading), and
+    /// outside them taken from the nearest triangle's edge. Two triangles that share an edge then agree all along
+    /// it, so shapes painted from the same corners (a smooth solid's faces) meet without a seam.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub triangles: Vec<[u32; 3]>,
 }
 
 /// The length spreads are fractions of: half the larger side of the painted box.
@@ -262,7 +268,15 @@ impl Freeform {
             let n = v.len().saturating_sub(1).max(1) as f64;
             pieces.extend(v.windows(2).map(|w| Piece { a: w[0], b: w[1], share: if len > 0.0 { w[0].at.distance(w[1].at) / len } else { 1.0 / n } }));
         }
-        Field { points, pieces, eps: 1e-9 * (scale.abs() + 1.0) }
+        let tris = self
+            .triangles
+            .iter()
+            .filter_map(|t| {
+                let [a, b, c] = t.map(|i| points.get(i as usize).copied());
+                Tri::new(a?, b?, c?)
+            })
+            .collect();
+        Field { points, pieces, eps: 1e-9 * (scale.abs() + 1.0), tris }
     }
 
     /// Add a point; returns its index.
@@ -372,6 +386,67 @@ pub struct Field {
     /// The lines tessellated into short pieces.
     pieces: Vec<Piece>,
     eps: f64,
+    /// Triangles to interpolate across (see [`Freeform::triangles`]); when there are any, they decide.
+    tris: Vec<Tri>,
+}
+
+/// A triangle of sources, ready for barycentric interpolation.
+#[derive(Clone, Copy, Debug)]
+struct Tri {
+    s: [Source; 3],
+    /// The inverse of the 2×2 matrix of the edges from the first corner (for barycentric weights).
+    inv: [f64; 4],
+}
+
+impl Tri {
+    fn new(a: Source, b: Source, c: Source) -> Option<Self> {
+        let (e1, e2) = (b.at - a.at, c.at - a.at);
+        let det = e1.x * e2.y - e1.y * e2.x;
+        (det.abs() > 1e-12).then(|| Tri { s: [a, b, c], inv: [e2.y / det, -e2.x / det, -e1.y / det, e1.x / det] })
+    }
+
+    /// The barycentric weights of `p` (they sum to 1; all ≥ 0 inside).
+    fn weights(&self, p: Point) -> [f64; 3] {
+        let d = p - self.s[0].at;
+        let u = self.inv[0] * d.x + self.inv[1] * d.y;
+        let v = self.inv[2] * d.x + self.inv[3] * d.y;
+        [1.0 - u - v, u, v]
+    }
+
+    /// The colour and opacity at weights `w`.
+    fn at(&self, w: [f64; 3]) -> ([f32; 3], f32) {
+        let mut out = [0.0f64; 4];
+        for (k, s) in self.s.iter().enumerate() {
+            for (ch, v) in s.rgb.iter().chain(std::iter::once(&s.opacity)).enumerate() {
+                out[ch] += w[k] * *v as f64;
+            }
+        }
+        ([out[0] as f32, out[1] as f32, out[2] as f32], out[3] as f32)
+    }
+}
+
+/// Weights clamped into the triangle: the nearest point of it, as weights (for a sample just outside).
+fn clamp_weights(t: &Tri, p: Point) -> [f64; 3] {
+    let w = t.weights(p);
+    if w.iter().all(|x| *x >= 0.0) {
+        return w;
+    }
+    // the nearest point on the edges
+    let mut best = (f64::INFINITY, [1.0, 0.0, 0.0]);
+    for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+        let (a, b) = (t.s[i].at, t.s[j].at);
+        let v = b - a;
+        let l2 = v.hypot2();
+        let s = if l2 > 0.0 { ((p - a).dot(v) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        let d = (a + v * s).distance(p);
+        if d < best.0 {
+            let mut w = [0.0; 3];
+            w[i] = 1.0 - s;
+            w[j] = s;
+            best = (d, w);
+        }
+    }
+    best.1
 }
 
 /// A piece of a tessellated line: a source at its spot nearest the sample, weighted by `share`
@@ -408,6 +483,22 @@ impl Field {
 
     /// Display RGB and opacity at `p`.
     pub fn sample(&self, p: Point) -> ([f32; 3], f32) {
+        if !self.tris.is_empty() {
+            // inside a triangle: linear across it; outside all: the nearest triangle's nearest point
+            let mut best = (f64::NEG_INFINITY, 0usize);
+            for (k, t) in self.tris.iter().enumerate() {
+                let w = t.weights(p);
+                let worst = w[0].min(w[1]).min(w[2]);
+                if worst >= -1e-9 {
+                    return t.at(w);
+                }
+                if worst > best.0 {
+                    best = (worst, k);
+                }
+            }
+            let t = &self.tris[best.1];
+            return t.at(clamp_weights(t, p));
+        }
         // (weight sum, weighted rgba) inside discs, and blending by distance outside them.
         let mut disc = (0.0f64, [0.0f64; 4]);
         let mut far = (0.0f64, [0.0f64; 4]);
@@ -459,6 +550,34 @@ mod tests {
             ],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn triangles_interpolate_their_corners_exactly_and_two_meeting_ones_agree_along_their_edge() {
+        let c = |r: f32, g: f32, b: f32| Color::rgb(r, g, b);
+        // two triangles sharing the edge (10, 0)–(10, 10), each with its own third corner and colours
+        let f = |third: Point, col: Color| Freeform {
+            points: vec![
+                FreeformPoint::new(Point::new(10.0, 0.0), c(0.9, 0.2, 0.1)),
+                FreeformPoint::new(Point::new(10.0, 10.0), c(0.1, 0.3, 0.8)),
+                FreeformPoint::new(third, col),
+            ],
+            triangles: vec![[0, 1, 2]],
+            ..Default::default()
+        };
+        let left = f(Point::new(0.0, 5.0), c(0.0, 1.0, 0.0)).field(1.0);
+        let right = f(Point::new(20.0, 5.0), c(1.0, 1.0, 1.0)).field(1.0);
+        // the corners exactly, and any RGB (not one hue's shades only)
+        assert!(close(left.sample(Point::new(0.0, 5.0)).0, [0.0, 1.0, 0.0]));
+        assert!(close(left.sample(Point::new(10.0, 0.0)).0, [0.9, 0.2, 0.1]));
+        // along the shared edge, and just outside each triangle (as an antialiased edge samples it), the two agree
+        for k in 0..=10 {
+            let y = k as f64;
+            assert!(close(left.sample(Point::new(10.0, y)).0, right.sample(Point::new(10.0, y)).0));
+            assert!(close(left.sample(Point::new(10.3, y)).0, right.sample(Point::new(9.7, y)).0));
+        }
+        // half way along it: the mean of its two ends
+        assert!(close(left.sample(Point::new(10.0, 5.0)).0, [0.5, 0.25, 0.45]));
     }
 
     fn close(a: [f32; 3], b: [f32; 3]) -> bool {

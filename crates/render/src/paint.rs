@@ -7,6 +7,12 @@ use vello_cpu::peniko::{self, ColorStop};
 
 use crate::Frame;
 
+/// Whether `p` carries exact shading: a gradient with triangles of corner colours (a smooth solid's face),
+/// drawn as their interpolated field.
+pub(crate) fn shaded(p: &Paint) -> bool {
+    matches!(p, Paint::Gradient(g) if g.gradient.kind != GradientKind::Freeform && g.freeform.as_ref().is_some_and(|ff| !ff.triangles.is_empty()))
+}
+
 /// Set the context paint (colours as frame `f` paints them). Returns false if nothing should be
 /// drawn.
 pub(crate) fn set_paint(ctx: &mut RenderContext, p: &Paint, bounds: Rect, f: &Frame) -> bool {
@@ -17,6 +23,11 @@ pub(crate) fn set_paint(ctx: &mut RenderContext, p: &Paint, bounds: Rect, f: &Fr
             true
         }
         Paint::Gradient(g) if g.gradient.kind == GradientKind::Freeform => crate::freeform::set_freeform_paint(ctx, g, bounds, f.ink),
+        // a gradient carrying exact shading (a smooth solid's face): the triangles' field on screen; exports write
+        // the linear gradient that approximates it
+        Paint::Gradient(g) if g.freeform.as_ref().is_some_and(|ff| !ff.triangles.is_empty()) => {
+            crate::freeform::set_freeform_paint(ctx, g, bounds, f.ink)
+        }
         Paint::Gradient(g) if g.gradient.kind == GradientKind::Diamond && !g.gradient.stops.is_empty() => {
             crate::diamond::set_diamond_paint(ctx, g, bounds, f.ink)
         }
