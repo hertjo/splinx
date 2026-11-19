@@ -87,6 +87,26 @@
   "ok": true,
   "prints": "93.3"
  },
+ "splinx.anim.labels.LabelPlan": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.labels.callout": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.labels.keep_clear": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.labels.label_plan": {
+  "media": null,
+  "ok": true
+ },
+ "splinx.anim.labels.plan_labels": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.lexicon.is_maths": {
   "media": "shot",
   "ok": true

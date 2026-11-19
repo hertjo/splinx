@@ -1777,6 +1777,7 @@ _PACK_NAMES = {
     ".diagram.lang": ('penrose', 'PenroseError',),
     ".anim.lift": ('lift', 'dissolve',),
     ".anim.insets": ('Inset', 'clip_polygon',),
+    ".anim.labels": ('LabelPlan', 'callout', 'keep_clear', 'label_plan', 'plan_labels',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".bib": ('bibliography', 'cite', 'references', 'citations',),

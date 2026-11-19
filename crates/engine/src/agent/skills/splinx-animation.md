@@ -66,5 +66,8 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
   below the old one, as a derivation, or replaces it. `check_animation` reports morphs between unrelated
   equations: fix them.
 - No overlaps at any moment: old parts leave or move before new ones take their place.
+- Labels on moving things: `sx.callout(text, x, y)` (never a label re-placed by hand in each frame): its place is
+  planned for the whole animation, so it holds still and keeps clear; `sx.keep_clear(points)` for regions drawn as
+  one path or image (3D solids, pictures).
 - A final picture the user gives: land the last beat on it and compare the last frame.
 - 30 fps; most beats 0.6–2 s.

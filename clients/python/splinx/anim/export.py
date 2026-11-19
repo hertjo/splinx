@@ -643,6 +643,8 @@ class Anim:
         self._chapters: list[dict] | None = None  # the app's chapters (see narrate); none: the slides'
         self._language = "eng"  # the captions' language (ISO 639-2, as MP4 and WebM tag it)
         self._previewed = False
+        self._label_plan = None      # where its labels sit over the whole timeline (see splinx.anim.labels)
+        self._labels_planned = False
         if not (0.0 <= float(motion_blur) <= 1.0):
             raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
         self.motion_blur, self.blur_samples = float(motion_blur), max(2, min(int(blur_samples), 64))
@@ -848,6 +850,9 @@ class Anim:
         This draws its scene, and the caption spoken then when ``captions`` burns them in (or the one spoken at
         ``caption_t``: a motion-blurred frame keeps its frame's caption in every moment it averages, so a caption
         never smears into the next)."""
+        from . import labels as _labels
+        _labels._TIME[0] = t * self.duration
+        _labels._PLAN[0] = self._label_plan
         self.scene(t)
         if self._styled is not None:
             sec = (t if caption_t is None else caption_t) * self.duration
@@ -929,6 +934,22 @@ class Anim:
         prep = getattr(self.scene, "prepare", None)
         if prep is not None:
             prep(self.W, self.H)
+        self.plan_labels()
+
+    def plan_labels(self, force: bool = False):
+        """Plan where the animation's labels (:func:`splinx.anim.labels.callout`) sit over its whole timeline, once,
+        before frames are drawn (exports and the preview call this): every frame then reads its labels' places from
+        the plan, so a label never hops between frames and every render worker draws the same. Returns the plan
+        (None without labels)."""
+        if self._labels_planned and not force:
+            return self._label_plan
+        from . import labels as _labels
+        self._labels_planned = True
+        if os.environ.get("SPLINX_LABEL_PLAN", "1") == "0":
+            self._label_plan = None
+            return None
+        self._label_plan = _labels.plan_labels(self)
+        return self._label_plan
 
     def slides_at(self, n: int | None = None) -> list[dict]:
         """Return the slides (see :attr:`slides`) with frames counted for ``n`` frames.

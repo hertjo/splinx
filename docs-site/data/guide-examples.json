@@ -50,6 +50,9 @@
  "agent-setup-house-style": {
   "media": "shot"
  },
+ "animation-callouts": {
+  "media": "clip"
+ },
  "animation-easing": {
   "media": "shot"
  },
@@ -201,6 +204,18 @@
   "media": "shot"
  },
  "bg-brush-nib": {
+  "media": "shot"
+ },
+ "bg-callout-places": {
+  "media": "shot"
+ },
+ "bg-callout-trellis": {
+  "media": "shot"
+ },
+ "bg-callout-viterbi": {
+  "media": "shot"
+ },
+ "bg-callout-window": {
   "media": "shot"
  },
  "bg-caption-breaks": {
