@@ -644,6 +644,12 @@
  "bg-shade-highlight": {
   "media": "shot"
  },
+ "bg-shade-seams": {
+  "media": "shot"
+ },
+ "bg-shade-spin": {
+  "media": "shot"
+ },
  "bg-shadow-cast": {
   "media": "shot"
  },

@@ -1043,11 +1043,20 @@ impl Renderer {
                         self.fold_alpha(ctx, f.ink, &fl.paint);
                         ctx.set_fill_rule(fill_rule(rule));
                         ctx.fill_path(bp);
+                        // a face of a smooth solid (exact shading): its neighbours have the same colours along
+                        // every shared edge, so it reaches a pixel past its edges, covering the thin gap two
+                        // antialiased fills leave between them (which would crawl as the solid turns)
+                        if !layered && self.alpha >= 1.0 && paint::shaded(&fl.paint) {
+                            ctx.set_stroke(kurbo::Stroke::new(f.px));
+                            ctx.stroke_path(bp);
+                        }
                     }
                     if layered {
                         ctx.pop_layer();
                     }
                 }
+                // (a smooth solid's face drew its own seam cover with its fill: its hairline would only blur it)
+                AppearanceItem::Stroke(st) if shaded_fill(&n.appearance.items) && st.width <= 0.31 => {}
                 AppearanceItem::Stroke(st) => {
                     if !st.visible || st.paint.is_none() || st.width <= 0.0 {
                         continue;
@@ -1614,6 +1623,11 @@ pub fn region_pixels(region: Rect, scale: f64) -> (u32, u32) {
 
 fn rects_overlap(a: Rect, b: Rect) -> bool {
     a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
+}
+
+/// Whether an appearance fills with exact shading (a smooth solid's face; see [`paint::shaded`]).
+fn shaded_fill(items: &[AppearanceItem]) -> bool {
+    items.iter().any(|i| matches!(i, AppearanceItem::Fill(fl) if fl.visible && fl.opacity >= 1.0 && paint::shaded(&fl.paint)))
 }
 
 fn fill_rule(r: FillRule) -> peniko::Fill {

@@ -262,7 +262,8 @@ Stanford Computer Graphics Laboratory, loaded with `sm.stanford_bunny()`.
 <Background>
 
 The first subsection gives the formula by which vector mode shades a face from its material and the light, the
-second how a solid's shadow is cast and softened. The rest is about unwrapping, the old problem of the map maker: a curved surface cannot be laid flat without
+second how neighbouring faces are blended so that a turning solid does not shimmer, the third how a solid's shadow
+is cast and softened. The rest is about unwrapping, the old problem of the map maker: a curved surface cannot be laid flat without
 stretching or cutting it, so every method chooses which property to keep and where to put the damage. This part
 sets up a way to measure that damage, compares the five methods in a table, and then derives each one.
 
@@ -311,6 +312,62 @@ $F = F_0 + (1 - F_0)(1 - \cos\theta)^5$ with $F_0 = 0.04$ for glass and $0.02$ f
 where they reflect more. A set **Roughness** $r$ widens the highlight to the exponent $2/\alpha^2 - 2$ of the
 microfacet lobe with $\alpha = r^2$, dims it in proportion, and blurs the reflected surroundings towards their
 average.
+
+### Blending across faces without a seam
+
+Smooth shading gives every corner of a face its own colour. A face is a polygon, though, and the old way to paint it
+was a single linear gradient, the one whose colours come closest to the corner colours in the least-squares sense. A
+linear gradient is a plane over the face: it can hit three corners exactly but not, in general, a fourth, and its
+neighbour fits a different plane. Along the edge the two faces share, the colours then disagree by a small step.
+On a still picture the step is faint. On a turning solid every face is fitted again in every frame, the steps move
+with it, and the eye picks out a grid that crawls over the surface.
+
+Splinx now gives such a face its exact field. The polygon with corners $\mathbf{p}_0, \dots, \mathbf{p}_{n-1}$ is cut
+into the fan of triangles $(\mathbf{p}_0, \mathbf{p}_i, \mathbf{p}_{i+1})$, and inside a triangle a point
+$\mathbf{p}$ is written with barycentric weights,
+
+$$
+\mathbf{p} = \lambda_0 \mathbf{a} + \lambda_1 \mathbf{b} + \lambda_2 \mathbf{c}, \qquad \lambda_0 + \lambda_1 + \lambda_2 = 1,
+$$
+
+which a $2\times2$ inverse, computed once per triangle, turns into two dot products per pixel. The colour there is
+$\lambda_0 \mathbf{c}_a + \lambda_1 \mathbf{c}_b + \lambda_2 \mathbf{c}_c$, channel by channel, opacity included.
+On an edge the weight of the opposite corner is zero and the other two depend only on how far along the edge the
+point lies. Two triangles that share an edge therefore give the same colour all along it, whichever face they
+belong to and however the fan was cut. The field is continuous across the whole solid, as the averaged normals
+intended.
+
+<Figure file="bg-shade-seams" caption="Four faces of a smooth-shaded ball, large. Left: one fitted gradient per face; the brightness down the dashed line jumps where it crosses from one face into the next. Right: the corner colours interpolated over triangles; the profile bends at the edge but does not jump." />
+
+A second, smaller seam comes from anti-aliasing. A pixel that an edge cuts in two is painted twice, a share
+$\alpha$ by one face and $1-\alpha$ by the other, and painting one over the other covers only
+$1 - \alpha(1-\alpha)$ of it: up to a quarter of the background shows through along every edge. The old renderer
+hid this with a 0.3 pt outline in the face's colour, which was again the wrong colour for the neighbour and, being
+measured in points, covered a different share of a pixel at every zoom. Now each shaded face is also outlined by
+one device pixel painted with the same field. The field agrees with the neighbour along the edge, so the outline
+fills the gap with the colour that belongs there, and at one pixel it is never wider than the gap. Faces that are
+partly transparent skip the outline, since painting them twice would darken the edge.
+
+The field is drawn on screen and in raster exports. SVG and PDF have no triangle-by-triangle blend that every
+reader supports, so vector files keep the fitted gradient.
+
+A smooth solid spinning about its own axis should look the same in every frame, so whatever changes from frame
+to frame is the renderer's fault. That gives a clean measure: render a ball spinning a quarter turn and, inside
+its outline, take the mean change of a pixel from one frame to the next and each pixel's spread over time, in grey
+levels of 255.
+
+| Ball | Mean change a frame | Spread over time |
+| --- | --- | --- |
+| 24 segments, fitted gradients | 0.75 | 1.13 |
+| 48 segments, fitted gradients | 0.99 | 1.17 |
+| 24 segments, exact field | 0.51 | 0.70 |
+| 48 segments, exact field | 0.50 | 0.55 |
+
+With fitted gradients more segments made it worse: more faces mean more seams to crawl. With the exact field the
+shimmer roughly halves, and more segments now help, as they should, since what is left is mostly the faces' own
+outline against the background.
+
+<Figure file="bg-shade-spin" caption="A 48-segment ball spun a quarter turn in 30 frames. Right: each pixel's spread over the 30 frames, amplified forty times. What is left are faint latitude rings and the silhouette, where the outline of the ball really does move." />
 
 ### How shadows are computed
 

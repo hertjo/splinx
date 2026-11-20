@@ -1344,6 +1344,10 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
                         aspect: 1.0,
                         focal: None,
                     });
+                    // and the exact shading behind it: the corners' colours interpolated across triangles, which
+                    // the renderer draws (two faces then agree along the edge they share: no grid of faces, nothing
+                    // to crawl as the solid turns); exports keep the linear gradient
+                    gp.freeform = shading_triangles(&f);
                     Paint::Gradient(Box::new(gp))
                 }
                 None => Paint::solid(rgb(f.rgb)),
@@ -1381,6 +1385,28 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
             Arc::new(face)
         })
         .collect()
+}
+
+/// A smooth face's exact shading: its corners with their colours and opacities, and the fan of triangles across
+/// it (a face of one convex contour), as a freeform field the renderer interpolates linearly (Gouraud).
+fn shading_triangles(f: &splinx_three::DrawnFace) -> Option<splinx_doc::color::Freeform> {
+    use splinx_doc::color::freeform::{Freeform, FreeformPoint};
+    let (cols, contour) = (f.vertex_rgb.as_ref()?.first()?, f.contours.first()?);
+    if f.contours.len() != 1 || contour.len() < 3 || cols.len() != contour.len() || f.clip.is_some() {
+        return None;
+    }
+    let alphas = f.vertex_alpha.as_ref().and_then(|a| a.first());
+    let points = contour
+        .iter()
+        .zip(cols)
+        .enumerate()
+        .map(|(i, (p, c))| FreeformPoint {
+            opacity: alphas.and_then(|a| a.get(i)).copied().unwrap_or(f.alpha) as f32,
+            ..FreeformPoint::new(Point::new(p[0], p[1]), Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32))
+        })
+        .collect();
+    let n = contour.len() as u32;
+    Some(Freeform { points, triangles: (1..n - 1).map(|i| [0, i, i + 1]).collect(), ..Default::default() })
 }
 
 /// A group of `children` that takes over `n`'s identity, name and transparency.
