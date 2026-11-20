@@ -229,6 +229,8 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         let opts =
             splinx_render::RenderOptions { background: white.then_some([255, 255, 255, 255]), skip_templates: true, gpu, ..Default::default() };
         let t0 = Instant::now();
+        let mut poses = splinx_doc::posecache::PoseCache::new();
+        let mut last_png: Option<Vec<u8>> = None;
         for k in 0..n {
             if stop.load(Ordering::Relaxed) {
                 let _ = tx.send(Msg::Failed("stopped".into()));
@@ -241,18 +243,26 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                     e.params = at_time(base, t, (turn, drift), degrees, seconds, samples);
                 }
             }
-            let shown = match &keys {
-                Some(a) => std::borrow::Cow::Owned(a.frame(&doc, t * seconds)),
-                None => std::borrow::Cow::Borrowed(&doc),
-            };
-            let img = renderer.render_region_with(&shown, page_rect, scale, &opts);
-            let png = match img.to_png() {
-                Ok(b) => b,
-                Err(e) => {
-                    let _ = tx.send(Msg::Failed(e));
-                    return;
+            // keyframes posed sharing what held still: a frame in which nothing changed (and no 3D motion) is the
+            // last picture again, written without drawing it
+            let (shown, again) = match &keys {
+                Some(a) => {
+                    let p = poses.pose(a, &doc, t * seconds);
+                    (std::borrow::Cow::Owned(p.doc), p.unchanged && bases.is_empty())
                 }
+                None => (std::borrow::Cow::Borrowed(&doc), false),
             };
+            let png = match (&last_png, again) {
+                (Some(prev), true) => prev.clone(),
+                _ => match renderer.render_region_with(&shown, page_rect, scale, &opts).to_png() {
+                    Ok(b) => b,
+                    Err(e) => {
+                        let _ = tx.send(Msg::Failed(e));
+                        return;
+                    }
+                },
+            };
+            last_png = Some(png.clone());
             if let Err(e) = std::fs::write(frames_dir.join(format!("f-{:05}.png", k + 1)), png) {
                 let _ = tx.send(Msg::Failed(e.to_string()));
                 return;

@@ -1,6 +1,6 @@
 ---
 title: "The motion engine"
-description: "How animated documents work inside: tracks on a rest pose, the expression compiler and its dependency graph, evaluation of a frame, and what is shared between frames."
+description: "How animated documents work inside: tracks on a rest pose, the expression compiler and its dependency graph, evaluation of a frame, and how frames share what did not change."
 ---
 
 Splinx's motion engine turns a document plus its animation into the document at any moment. This page describes
@@ -45,6 +45,23 @@ ancestors (`Arc::make_mut`). Every other node keeps its pointer.
 The renderer keys its caches (geometry, expanded strokes, text layout, clips, effect art) by node pointer. An
 unanimated node therefore hits every cache on every frame, and a frame's cost grows with the number of moving
 objects rather than the size of the document.
+
+## Sharing between frames
+
+`splinx_doc::posecache::PoseCache` sits between `Animation::frame` and whatever draws the frame. After posing, it
+walks the new frame and the one it posed before together, children first: a leaf object equal to its previous
+pose is replaced by the previous `Arc`; a group or layer whose children are now all the previous `Arc`s, and whose
+own fields are equal (compared without its children), is replaced too. When every layer comes back, the frame is
+the previous one, `Posed::unchanged`.
+
+- Video export (`anim.renderFrames`, `anim.export`, and the app's Render Video) first poses the frames in order to
+  find the repeats, then draws only the others on its threads; each thread keeps a cache of its own, so objects that
+  hold still between its frames stay in its renderer's caches.
+- The app's Timeline poses through one cache, and the canvas keys its cached picture by the posed frame's layer
+  pointers instead of the playhead's time, so a still stretch of an animation is drawn once while it plays.
+
+Equality is by content, so no edit has to say which frames it invalidates: frames whose objects compare equal are
+reused, and any frame an edit touches compares unequal where it changed.
 
 ## Expressions
 
