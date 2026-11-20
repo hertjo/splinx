@@ -70,7 +70,8 @@ mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn
 
 ## Skills
 
-Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations),
+Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations drawn frame by frame),
+`splinx-motion` (editable motion: keyframes, expressions, narration markers, native export),
 `splinx-chemistry` (molecules and reactions), `splinx-math` (linear algebra, matrices, complex analysis, calculus; math scenes),
 `splinx-math-prob` (probability, optimal transport, simplices, diffusion),
 `splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`),

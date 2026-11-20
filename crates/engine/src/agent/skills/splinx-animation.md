@@ -6,7 +6,8 @@ description: Animations in Splinx (explainers, equations being rewritten, geomet
 # Animations in Splinx
 
 An animation is a Python script run with `script_run`, recorded into the Script panel's timeline; export with
-`timeline_export`.
+`timeline_export`. For motion the user retimes on the Timeline afterwards (keyframes, expressions), read
+`splinx-motion`.
 
 ## Workflow: storyboard → build → review → refine
 
@@ -56,14 +57,14 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 
 ## Craft
 
-- Easing: `smooth` for most moves, `linear` for constant spins and flows; no bounce unless asked.
-- Holds: `sx.wait(0.6–1.5)` after every beat; longer before the end.
+- Easing: `smooth` for most moves, `linear` for spins and flows; no bounce unless asked.
+- Holds: `sx.wait(0.6–1.5)` after every beat.
 - `glow=True` marks the subject; never glow everything. `sx.finish("film")` grades the frame.
 - Text: reveal at reading speed (a short equation ~1–1.5 s with `sx.Write`), never several labels at once.
-- Morph only when one thing changes form (an equation rewritten, a shape deforming, a graph laid out anew). A
-  new statement is written below the old one, or replaces it.
+- Morph only when one thing changes form (an equation rewritten, a shape deforming). A new statement is written
+  below the old one, or replaces it.
 - No overlaps at any moment: old parts leave or move before new ones take their place.
 - Labels on moving things: `sx.callout(text, x, y)`, planned for the whole animation so it holds still (never
   re-placed by hand per frame); `sx.keep_clear(points)` for regions drawn as one path or image.
-- A final picture the user gives: land the last beat on it and compare the last frame.
+- A final picture given: land the last beat on it and compare.
 - 30 fps; most beats 0.6–2 s.

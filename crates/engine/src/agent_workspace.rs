@@ -17,6 +17,7 @@ pub const DEFAULT_STYLE: &str = include_str!("agent/style.json");
 pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-figures", include_str!("agent/skills/splinx-figures.md")),
     ("splinx-animation", include_str!("agent/skills/splinx-animation.md")),
+    ("splinx-motion", include_str!("agent/skills/splinx-motion.md")),
     ("splinx-chemistry", include_str!("agent/skills/splinx-chemistry.md")),
     ("splinx-math", include_str!("agent/skills/splinx-math.md")),
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
@@ -304,6 +305,18 @@ mod tests {
         let quick = text.find("`quick: true`").expect("the quick preview");
         assert!(quick < text.find("3. **Review**").unwrap(), "before the review");
         assert!(text[quick..].contains("then one full run"));
+    }
+
+    #[test]
+    fn the_motion_skill_covers_editable_motion_and_the_animation_skill_points_to_it() {
+        let (_, motion) = SKILLS.iter().find(|(n, _)| *n == "splinx-motion").expect("splinx-motion is bundled");
+        for needle in ["persist as p", "`anim.setKey", "`anim.setExpression", "`anim.renderFrames", "`anim.export", "since('agent')", "sc.at_word"] {
+            assert!(motion.contains(needle), "{needle}");
+        }
+        let review = motion.find("**Review**").expect("a review step");
+        assert!(review < motion.find("**Export**").expect("an export step"), "review before export");
+        let (_, animation) = SKILLS.iter().find(|(n, _)| *n == "splinx-animation").unwrap();
+        assert!(animation.contains("`splinx-motion`"), "the per-frame skill sends editable motion to the motion skill");
     }
 
     #[test]

@@ -304,8 +304,8 @@ runtime is compiled out of the web build, where the commands say so.
   `Agent Workspace/` in the support folder (`~/Library/Application Support/Splinx` on macOS;
   `$SPLINX_SUPPORT_DIR` puts the support folder elsewhere, for test runs). When a session starts the folder is
   created and its generated files are rewritten when they changed: `CLAUDE.md` and `AGENTS.md` (what Splinx is,
-  the workflow, the packs with their entry points, the quality checklist and the house style) and six Agent
-  Skills, `.claude/skills/{splinx-figures,splinx-animation,splinx-chemistry,splinx-math,splinx-math-prob,splinx-slides,splinx-3d}/SKILL.md`
+  the workflow, the packs with their entry points, the quality checklist and the house style) and the Agent
+  Skills, `.claude/skills/{splinx-figures,splinx-animation,splinx-motion,splinx-chemistry,splinx-math,splinx-math-prob,splinx-slides,splinx-3d,splinx-narration}/SKILL.md`
   (`crates/engine/src/agent/`), which the Claude Code adapter loads from its working folder. Other agents, or
   another folder, get the files' paths in the first message. The house style is `style.json` in the support folder
   (named palette colours and backgrounds, fonts, what to avoid, rules; written with the default on first use),
