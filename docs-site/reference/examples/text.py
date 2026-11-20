@@ -100,9 +100,11 @@ EXAMPLES = {
         *THREADED,
         ("select.set", {"ids": ["$right"]}),
         ("text.thread.releaseSelection", {})]},
-    "text.thread.remove": {"title": "Break a thread, keeping the text in place", "fixture": "text-frames", "calls": [
+    "text.thread.remove": {"title": "Break a thread, then enlarge the left frame's text: none of it flows on",
+                           "fixture": "text-frames", "calls": [
         *THREADED,
-        ("text.thread.remove", {})]},
+        ("text.thread.remove", {}),
+        ("text.setRangeStyle", {"id": "$left", "size": 16})]},
     "text.thread.info": {"title": "List the threads", "fixture": "text-frames", "picture": False, "calls": [
         *THREADED,
         ("text.thread.info", {})]},

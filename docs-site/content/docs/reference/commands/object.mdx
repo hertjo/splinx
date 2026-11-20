@@ -64,41 +64,57 @@ s.ex("object.align", vertical="top")
 {}
 ```
 
-<Example title="Bring the back square forward one step">
+<Example title="Bring the red bar forward one step: over the yellow bar only">
 
 ```python
 from splinx import Session
 
 s = Session()
-# three overlapping squares: red at the back, yellow, blue in front
+# back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them
 s.ex("file.new", width=320, height=200)
-a = s.ex(
+red = s.ex(
     "shape.rectangle",
-    x=70,
-    y=40,
-    width=90,
-    height=90,
+    x=40,
+    y=55,
+    width=240,
+    height=30,
     appearance=dict(fill="#E03131", stroke=None),
 )["id"]
 b = s.ex(
     "shape.rectangle",
-    x=115,
-    y=60,
-    width=90,
-    height=90,
+    x=70,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#FAB005", stroke=None),
 )["id"]
 c = s.ex(
     "shape.rectangle",
-    x=160,
-    y=80,
-    width=90,
-    height=90,
+    x=140,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=210,
+    y=25,
+    width=40,
+    height=150,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)["id"]
+navy = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=115,
+    width=240,
+    height=30,
+    appearance=dict(fill="#1B2A6B", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[a])
+s.ex("select.set", ids=[red])
 s.ex("object.arrange.bringForward")
 ```
 
@@ -114,41 +130,57 @@ s.ex("object.arrange.bringForward")
 {}
 ```
 
-<Example title="Bring the back square to the front">
+<Example title="Bring the red bar, at the back, to the front: over all three upright bars">
 
 ```python
 from splinx import Session
 
 s = Session()
-# three overlapping squares: red at the back, yellow, blue in front
+# back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them
 s.ex("file.new", width=320, height=200)
-a = s.ex(
+red = s.ex(
     "shape.rectangle",
-    x=70,
-    y=40,
-    width=90,
-    height=90,
+    x=40,
+    y=55,
+    width=240,
+    height=30,
     appearance=dict(fill="#E03131", stroke=None),
 )["id"]
 b = s.ex(
     "shape.rectangle",
-    x=115,
-    y=60,
-    width=90,
-    height=90,
+    x=70,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#FAB005", stroke=None),
 )["id"]
 c = s.ex(
     "shape.rectangle",
-    x=160,
-    y=80,
-    width=90,
-    height=90,
+    x=140,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=210,
+    y=25,
+    width=40,
+    height=150,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)["id"]
+navy = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=115,
+    width=240,
+    height=30,
+    appearance=dict(fill="#1B2A6B", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[a])
+s.ex("select.set", ids=[red])
 s.ex("object.arrange.bringToFront")
 ```
 
@@ -164,41 +196,57 @@ s.ex("object.arrange.bringToFront")
 {}
 ```
 
-<Example title="Send the front square back one step">
+<Example title="Send the navy bar, in front, back one step: under the green bar only">
 
 ```python
 from splinx import Session
 
 s = Session()
-# three overlapping squares: red at the back, yellow, blue in front
+# back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them
 s.ex("file.new", width=320, height=200)
-a = s.ex(
+red = s.ex(
     "shape.rectangle",
-    x=70,
-    y=40,
-    width=90,
-    height=90,
+    x=40,
+    y=55,
+    width=240,
+    height=30,
     appearance=dict(fill="#E03131", stroke=None),
 )["id"]
 b = s.ex(
     "shape.rectangle",
-    x=115,
-    y=60,
-    width=90,
-    height=90,
+    x=70,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#FAB005", stroke=None),
 )["id"]
 c = s.ex(
     "shape.rectangle",
-    x=160,
-    y=80,
-    width=90,
-    height=90,
+    x=140,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=210,
+    y=25,
+    width=40,
+    height=150,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)["id"]
+navy = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=115,
+    width=240,
+    height=30,
+    appearance=dict(fill="#1B2A6B", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[c])
+s.ex("select.set", ids=[navy])
 s.ex("object.arrange.sendBackward")
 ```
 
@@ -214,41 +262,57 @@ s.ex("object.arrange.sendBackward")
 {}
 ```
 
-<Example title="Send the front square to the back">
+<Example title="Send the navy bar, in front, to the back: under all three upright bars">
 
 ```python
 from splinx import Session
 
 s = Session()
-# three overlapping squares: red at the back, yellow, blue in front
+# back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them
 s.ex("file.new", width=320, height=200)
-a = s.ex(
+red = s.ex(
     "shape.rectangle",
-    x=70,
-    y=40,
-    width=90,
-    height=90,
+    x=40,
+    y=55,
+    width=240,
+    height=30,
     appearance=dict(fill="#E03131", stroke=None),
 )["id"]
 b = s.ex(
     "shape.rectangle",
-    x=115,
-    y=60,
-    width=90,
-    height=90,
+    x=70,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#FAB005", stroke=None),
 )["id"]
 c = s.ex(
     "shape.rectangle",
-    x=160,
-    y=80,
-    width=90,
-    height=90,
+    x=140,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=210,
+    y=25,
+    width=40,
+    height=150,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)["id"]
+navy = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=115,
+    width=240,
+    height=30,
+    appearance=dict(fill="#1B2A6B", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[c])
+s.ex("select.set", ids=[navy])
 s.ex("object.arrange.sendToBack")
 ```
 
@@ -264,41 +328,57 @@ s.ex("object.arrange.sendToBack")
 {}
 ```
 
-<Example title="Move the back square to a new top layer">
+<Example title="Move the blue bar to a new top layer, over the navy bar">
 
 ```python
 from splinx import Session
 
 s = Session()
-# three overlapping squares: red at the back, yellow, blue in front
+# back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them
 s.ex("file.new", width=320, height=200)
-a = s.ex(
+red = s.ex(
     "shape.rectangle",
-    x=70,
-    y=40,
-    width=90,
-    height=90,
+    x=40,
+    y=55,
+    width=240,
+    height=30,
     appearance=dict(fill="#E03131", stroke=None),
 )["id"]
 b = s.ex(
     "shape.rectangle",
-    x=115,
-    y=60,
-    width=90,
-    height=90,
+    x=70,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#FAB005", stroke=None),
 )["id"]
 c = s.ex(
     "shape.rectangle",
-    x=160,
-    y=80,
-    width=90,
-    height=90,
+    x=140,
+    y=25,
+    width=40,
+    height=150,
     appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+d = s.ex(
+    "shape.rectangle",
+    x=210,
+    y=25,
+    width=40,
+    height=150,
+    appearance=dict(fill="#2F9E44", stroke=None),
+)["id"]
+navy = s.ex(
+    "shape.rectangle",
+    x=40,
+    y=115,
+    width=240,
+    height=30,
+    appearance=dict(fill="#1B2A6B", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[a])
+s.ex("select.set", ids=[c])
 top = s.ex("layer.new", name="Top")["id"]
 s.ex("layer.setCurrent", id=top)
 s.ex("object.arrange.sendToCurrentLayer")
@@ -2845,7 +2925,7 @@ s.ex("object.mesh.movePoint", id=rect, index=4, x=110, y=70)
 
 colour of one mesh point
 
-<Example title="Colour the centre point of a mesh">
+<Example title="Colour two corner points of a mesh">
 
 ```python
 from splinx import Session
@@ -2861,7 +2941,8 @@ s.ex("select.set", ids=[])
 
 s.ex("select.set", ids=[rect])
 s.ex("object.mesh.create", rows=2, cols=2)
-s.ex("object.mesh.setPointColor", id=rect, index=4, color="#FAB005")
+s.ex("object.mesh.setPointColor", id=rect, index=0, color="#E03131")
+s.ex("object.mesh.setPointColor", id=rect, index=8, color="#FAB005")
 ```
 
 <Shot name="ref/object-mesh-setPointColor" small alt="The result of object.mesh.setPointColor" />
@@ -3317,7 +3398,7 @@ Returns:
 
 make them plain groups of the path and the objects where they are → \{ids\}
 
-<Example title="Leave a plain group">
+<Example title="Release the arrowheads, then move the arc: they stay where they were">
 
 ```python
 from splinx import Session
@@ -3354,6 +3435,8 @@ group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
 s.ex("select.set", ids=[group])
 
 s.ex("object.onPath.release")
+s.ex("select.set", ids=[arc])
+s.ex("object.move", dx=0, dy=30)
 ```
 
 <Shot name="ref/object-onPath-release" small alt="The result of object.onPath.release" />
@@ -4672,7 +4755,7 @@ Returns:
 
 replace the selected repeats by groups of their instances → \{ids\}
 
-<Example title="Expand a radial repeat into a group">
+<Example title="Expand a radial repeat, then shrink each petal on its own">
 
 ```python
 from splinx import Session
@@ -4692,6 +4775,8 @@ s.ex("select.set", ids=[petal])
 
 s.ex("object.repeat.radial", instances=10, radius=55)
 s.ex("object.repeat.expand")
+s.ex("object.ungroup")
+s.ex("object.transformEach", scaleH=55, scaleV=55)
 ```
 
 <Shot name="ref/object-repeat-expand" small alt="The result of object.repeat.expand" />
@@ -5003,7 +5088,7 @@ Returns:
 
 → \{ids\}
 
-<Example title="Rotate an arrow by 30\u00b0">
+<Example title="Rotate an arrow by 90\u00b0">
 
 ```python
 from splinx import Session
@@ -5025,7 +5110,7 @@ arrow = s.ex(
 )["id"]
 s.ex("select.set", ids=[arrow])
 
-s.ex("object.rotate", angle=30)
+s.ex("object.rotate", angle=90)
 ```
 
 <Shot name="ref/object-rotate" small alt="The result of object.rotate" />
@@ -6154,7 +6239,7 @@ Returns:
 {}
 ```
 
-<Example title="Ungroup a group">
+<Example title="Ungroup, then move the circle on its own">
 
 ```python
 from splinx import Session
@@ -6171,6 +6256,8 @@ s.ex("select.set", ids=[])
 s.ex("select.set", ids=[rect, circle])
 s.ex("object.group")
 s.ex("object.ungroup")
+s.ex("select.set", ids=[circle])
+s.ex("object.move", dx=-30, dy=50)
 ```
 
 <Shot name="ref/object-ungroup" small alt="The result of object.ungroup" />
