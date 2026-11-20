@@ -401,6 +401,20 @@ fn label(p: &Prop) -> String {
     }
 }
 
+/// What the Timeline says when it has no rows: how to start, or, when all the motion is inside clips, where it is.
+fn empty_hint(doc: &Document) -> String {
+    if doc.clips.is_empty() {
+        return tl!("No keyframes yet: select an object, move the playhead, and press + Key").to_string();
+    }
+    let names: Vec<&str> = doc.clips.iter().map(|c| c.symbol.as_str()).collect();
+    format!(
+        "{} {}. {}",
+        tl!("The motion is inside clips:"),
+        names.join(", "),
+        tl!("Each instance plays its clip on its own clock (Object › Clip Clock…); + Key adds motion outside them")
+    )
+}
+
 /// Can every selected object take a shape key (a path, compound path or clip group), and a mask-shape key (an
 /// opacity mask with a path)?
 fn shape_props(doc: &Document, ids: &[NodeId]) -> (bool, bool) {
@@ -1064,7 +1078,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         painter.text(
             pos2(area.left() + 8.0, y + ROW / 2.0),
             Align2::LEFT_CENTER,
-            tl!("No keyframes yet: select an object, move the playhead, and press + Key"),
+            empty_hint(doc),
             FontId::proportional(11.5),
             t.text_dim,
         );
@@ -1560,6 +1574,22 @@ mod tests {
                 assert!((b.at(x) - e.at(x)).abs() < 1e-5, "{e:?} at {x}: {} vs {}", b.at(x), e.at(x));
             }
         }
+    }
+
+    #[test]
+    fn the_empty_timeline_says_when_the_motion_is_inside_clips() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let doc = app.session.active().unwrap().doc.clone();
+        assert!(super::empty_hint(&doc).starts_with("No keyframes yet"));
+        let id = app.run("shape.ellipse", json!({"x": 40, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.setKey", json!({"ids": [id], "prop": "x", "t": 0, "value": 0})).unwrap();
+        app.run("anim.setKey", json!({"ids": [id], "prop": "x", "t": 1, "value": 50})).unwrap();
+        app.run("anim.clip.make", json!({"ids": [id], "name": "Pulse"})).unwrap();
+        let doc = app.session.active().unwrap().doc.clone();
+        assert!(doc.animation.as_ref().is_none_or(|a| a.tracks.is_empty()), "the keys moved into the clip");
+        let hint = super::empty_hint(&doc);
+        assert!(hint.contains("inside clips") && hint.contains("Pulse"), "{hint}");
     }
 
     #[test]
