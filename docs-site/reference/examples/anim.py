@@ -65,6 +65,15 @@ EXAMPLES = {
         ("anim.boundsAt", {"id": "$ball", "t": 1})]},
     "object.place3d": {"title": "Pin the ball 40 pt above the page, facing the camera", "fixture": "anim-ball", "picture": False, "calls": [
         ("object.place3d", {"ids": ["$ball"], "z": 40, "face": True})]},
+    "anim.clip.make": {"title": "Make the moving ball a clip", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.clip.make", {"ids": ["$ball"], "name": "Roll"})]},
+    "anim.clip.clock": {"title": "A second ball, half a second behind", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
+        ("late", "symbol.place", {"name": "Roll", "x": 60, "y": 160}),
+        ("anim.clip.clock", {"ids": ["$late"], "offset": 0.5})]},
+    "anim.clip.timeAt": {"title": "Where a clip is after one second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("inst", "anim.clip.make", {"ids": ["$ball"], "name": "Roll"}),
+        ("anim.clip.timeAt", {"id": "$inst", "t": 1})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

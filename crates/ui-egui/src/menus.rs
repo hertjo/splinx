@@ -3936,6 +3936,13 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Place in 3D", "params": fields}));
         return;
     }
+    // Clip Clock…: a dialog with the selected instance's start, rate and loop.
+    if id == "anim.clip.clock" && p.as_object().is_none_or(|o| o.is_empty()) {
+        let c = crate::panels::first_selected(app).and_then(|n| n.clip).unwrap_or_default();
+        let fields = json!({"offset": c.offset, "rate": c.rate, "loop": c.looping.unwrap_or(false)});
+        let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Clip Clock", "params": fields}));
+        return;
+    }
     // Area Type Options: a dialog with the selected area type's current values.
     if id == "text.areaOptions" && p.as_object().is_none_or(|o| o.is_empty()) {
         match app.session.execute(id, &json!({})) {

@@ -17,7 +17,7 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 {id, t: s}
 ```
 
-→ \{x, y, width, height, center: [x, y]\}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied)
+→ \{x, y, width, height, center: [x, y]\}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time)
 
 <Example title="Where the ball is drawn after one second">
 
@@ -111,6 +111,111 @@ Returns:
 
 </Example>
 
+### Clip Clock… [#anim-clip-clock]
+
+`anim.clip.clock`
+
+```text
+{ids?: [id] (the selected instances), offset?: s (when the clip starts, 0), rate?: clip seconds per second (1; 2 twice as fast, negative backwards), loop?: bool (none: as the clip loops), remap?: [[t, clip t], …] (piecewise linear, held outside; replaces offset and rate) | null}
+```
+
+set when an instance's clip plays (one undo step) → \{set\}
+
+<Example title="A second ball, half a second behind">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.clip.make", ids=[ball], name="Roll")
+late = s.ex("symbol.place", name="Roll", x=60, y=160)["id"]
+s.ex("anim.clip.clock", ids=[late], offset=0.5)
+```
+
+Returns:
+
+```json
+{"set": 1}
+```
+
+</Example>
+
+### Make Clip [#anim-clip-make]
+
+`anim.clip.make`
+
+```text
+{ids?: [id] (the selection), name?: ("Clip 1", "Clip 2", …)}
+```
+
+turn the objects and their keyframes and expressions into a clip (lasting until its last key): a symbol with an animation of its own, placed as one instance where they were; more instances (symbol.place) each play it on their own clock (anim.clip.clock) (one undo step) → \{symbol, id: the instance\}
+
+<Example title="Make the moving ball a clip">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.clip.make", ids=[ball], name="Roll")
+```
+
+Returns:
+
+```json
+{"symbol": "Roll", "id": 4}
+```
+
+</Example>
+
+### Clip Time [#anim-clip-timeAt]
+
+`anim.clip.timeAt`
+
+```text
+{id: an instance of an animated symbol, t: s}
+```
+
+→ \{symbol, time\}: where its clip is at document time t
+
+<Example title="Where a clip is after one second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+inst = s.ex("anim.clip.make", ids=[ball], name="Roll")["id"]
+s.ex("anim.clip.timeAt", id=inst, t=1)
+```
+
+Returns:
+
+```json
+{"symbol": "Roll", "time": "…"}
+```
+
+</Example>
+
 ### Export Animation [#anim-export]
 
 `anim.export`
@@ -140,7 +245,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.099, "fps": 516.3, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.069, "fps": 742.5, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -530,7 +635,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2646.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.011, "fps": 1897.0, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

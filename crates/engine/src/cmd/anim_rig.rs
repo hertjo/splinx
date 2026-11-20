@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animated Bounds",
             [],
             None,
-            "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied)",
+            "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time)",
             has_doc,
             bounds_at
         ),
@@ -215,10 +215,9 @@ fn bounds_at(s: &mut Session, p: &Value) -> Result<Value> {
     if doc.node(id).is_none() {
         return Err(bad(C, format!("no object {}", id.0)));
     }
-    let posed = match doc.animation.as_deref() {
-        Some(a) => std::borrow::Cow::Owned(a.frame(doc, t)),
-        None => std::borrow::Cow::Borrowed(&**doc),
-    };
+    // posed as frames are drawn: keys, expressions, parents, and clips playing in their instances
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let posed = splinx_doc::posecache::PoseCache::new().pose(&anim, doc, t).doc;
     let b = posed.node(id).and_then(|n| n.geometric_bounds()).ok_or_else(|| bad(C, format!("object {} has no bounds", id.0)))?;
     let c = b.center();
     Ok(json!({"x": b.x0, "y": b.y0, "width": b.width(), "height": b.height(), "center": [c.x, c.y]}))

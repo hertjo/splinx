@@ -47,7 +47,9 @@ every spoken word, so `since('agent')` starts a motion as the narrator says it a
 `effect.apply {effect: "path.trim", params: {end: 0}}` and key `effect:path.trim:end` from 0 to 100. `anim.parent {ids, parent}` makes objects follow another's animation;
 `anim.null {x, y}` adds an invisible pivot to turn them about (`anim.boundsAt {id, t}` says where an object is drawn). In a
 3D scene (a group with `threeD.scene`), `object.place3d {ids, z, face: true}` pins labels upright at a depth; the scene
-keeps them in the right order against its solids as its camera (`effect:threeD.scene:rotateZ`) moves.
+keeps them in the right order against its solids as its camera (`effect:threeD.scene:rotateZ`) moves. Reused
+motion: `anim.clip.make {ids}` turns animated objects into a clip; `symbol.place` adds instances and
+`anim.clip.clock {ids, offset, rate, loop, remap}` gives each its own time (a ripple from three offsets).
 
 **Animations, sliders, data-driven, repetitive or iterative figures**: run a Python script using the `splinx`
 package with `script_run`. It appears in the Script panel (the user can edit it) and draws into a document named

@@ -2,6 +2,7 @@
   "title": "Animation",
   "icon": "dt-keyframe",
   "pages": [
+    "anim-clips",
     "anim-export",
     "anim-frames",
     "anim-insets",

@@ -1,4 +1,24 @@
 {
+ "splinx.anim.clips.clock": {
+  "media": null,
+  "ok": true,
+  "prints": "[0.25, 0.5, 0.75, 1.0]"
+ },
+ "splinx.anim.clips.make": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 60, 'width': 480, 'height': 240, 'seconds': 0.06, 'fps': 997.8, 'drawn': 60, 'path': 'ripple.mp4'}"
+ },
+ "splinx.anim.clips.place": {
+  "media": null,
+  "ok": true,
+  "prints": "[5, 6]"
+ },
+ "splinx.anim.clips.time_at": {
+  "media": null,
+  "ok": true,
+  "prints": "0.0"
+ },
  "splinx.anim.export.Anim": {
   "media": "clip",
   "ok": true
