@@ -50,7 +50,7 @@ smooth as the display), or stepped (stored per frame). Fills, strokes, widths, d
 An animation of a scene, which draws one moment for each time, ready to preview and export.
 
 ```python
-class sx.Anim(name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30, out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None, captions=False, motion_blur: float = 0.0, blur_samples: int = 8)
+class sx.Anim(*args, persistent: bool = False, **kw)
 ```
 
 `scene` is a function `scene(t)`, or a `Sequence` (default: the

@@ -94,4 +94,7 @@ EXAMPLES = {
         ("anim.morphOptions", {"ids": ["$ball"], "linear": True})]},
     "anim.morph": {"title": "Match a square with a triangle", "picture": False, "calls": [
         ("anim.morph", {"from": "M0 0 H40 V40 H0 Z", "to": "M100 40 L120 0 L140 40 Z", "spacing": 0, "at": [0.5]})]},
+    "anim.bake": {"title": "Turn a bobbing expression into keys", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setExpression", {"ids": ["$ball"], "prop": "y", "expr": "20 * sin(tau * t)"}),
+        ("anim.bake", {"ids": ["$ball"], "prop": "y"})]},
 }

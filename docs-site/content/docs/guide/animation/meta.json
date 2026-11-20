@@ -12,6 +12,7 @@
     "shape-keys",
     "labels-in-motion",
     "scripted-animation",
+    "persistent-scenes",
     "export-video"
   ],
   "icon": "dt-keyframe"

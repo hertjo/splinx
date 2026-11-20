@@ -20,7 +20,8 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove"]
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
+           "bake"]
 
 
 def _session():
@@ -149,3 +150,24 @@ def rove(obj, prop: str | None = None) -> dict:
     s = _session()
     _flush(s)
     return s.ex("anim.rove", **p)
+
+
+def bake(obj=None, prop: str | None = None, start: float | None = None, end: float | None = None,
+         fps: float | None = None, tolerance: float | None = None, samples=None) -> list:
+    """Sample a property over time and write it back as linear keys, as few as keep every sample within
+    ``tolerance`` (``anim.bake``): an expression, a dense run of keys, or ``samples`` (``[(t, value), …]``, e.g. a
+    script's own timeline, for one object and ``prop``) becomes keys to edit. ``obj`` is an object, an id or a list
+    (default the selection); ``prop`` one property (default every keyed or expression number property). The
+    tolerance is in the property's units: 0.25 pt for x, y, z and stroke width, 0.25° for rotation, 0.5 % for scale
+    and opacity by default. Returns ``[{id, prop, samples, keys, maxError}]``."""
+    s = _session()
+    _flush(s)
+    p = {}
+    if obj is not None:
+        p["ids"] = _ids(obj)
+    for k, v in (("prop", prop), ("from", start), ("to", end), ("fps", fps), ("tolerance", tolerance)):
+        if v is not None:
+            p[k] = v
+    if samples is not None:
+        p["samples"] = [[float(t), float(v)] for t, v in samples]
+    return s.ex("anim.bake", **p)["tracks"]

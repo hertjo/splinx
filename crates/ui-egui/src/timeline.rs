@@ -999,6 +999,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 painter.with_clip_rect(clip).galley(pos2(clip.left(), row.center().y - galley.size().y / 2.0), galley, t.text_dim);
             }
             let lr = ui.interact(Rect::from_min_size(row.min, vec2(LABELS, ROW)), ui.id().with(("expr-label", node.0, p.name())), Sense::click());
+            lr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("track {}", label(p))));
             let (n, p2) = (*node, p.clone());
             if lr.double_clicked() {
                 let p3 = p2.clone();
@@ -1014,6 +1015,16 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 }
                 if expr.is_some() && ui.button(tl!("Remove Expression")).clicked() {
                     crate::menus::invoke(app, "anim.setExpression", json!({"ids": [n.0], "prop": p2.name(), "expr": null}));
+                    ui.close();
+                }
+                if !p2.is_color()
+                    && !p2.is_shape()
+                    && ui
+                        .button(tl!("Bake to Keys"))
+                        .on_hover_text(tl!("Sample this property over the timeline and write it as linear keys, as few as stay within 0.25 pt, 0.25° or 0.5 %"))
+                        .clicked()
+                {
+                    crate::menus::invoke(app, "anim.bake", json!({"ids": [n.0], "prop": p2.name()}));
                     ui.close();
                 }
             });

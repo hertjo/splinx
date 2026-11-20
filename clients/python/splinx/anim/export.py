@@ -621,6 +621,14 @@ class Anim:
     Exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on
     film. The app's timeline shows the frames sharp (it keeps one moment per frame)."""
 
+    def __new__(cls, *args, persistent: bool = False, **kw):
+        """``persistent=True`` gives a :class:`splinx.anim.persist.Scene` instead: the scene built once as a
+        document of keyframes, its plays written as keys (see :mod:`splinx.anim.persist`)."""
+        if persistent:
+            from .persist import Scene
+            return Scene(*args, **{k: v for k, v in kw.items() if k in ("fps", "out")})
+        return super().__new__(cls)
+
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
                  out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None,
                  captions=False, motion_blur: float = 0.0, blur_samples: int = 8):

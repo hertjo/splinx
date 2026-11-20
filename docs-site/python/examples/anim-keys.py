@@ -220,3 +220,32 @@ with sx.doc("keys-rove", 320, 110):
     for f in range(37):
         x, y = keys.value_at(dot, "x", f / 12) - 20, keys.value_at(dot, "y", f / 12) - 20
         sx.circle(x, y, 2, fill="#3B5BDB", stroke=None)
+
+# %% bake
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+INK, DIM, BLUE, ORANGE, GREY = "#16143C", "#6B6F86", "#4757D6", "#C4701F", "#A9ABBC"
+with sx.doc("keys-bake", 440, 210):
+    dot = sx.circle(320, 16, 5, fill=BLUE, stroke=None)
+    keys.settings(duration=3, fps=30)
+    keys.expression(dot, "x", "60 * sin(tau * t / 3) + wiggle(2, 8)")
+    ts = np.linspace(0, 3, 91)
+    before = [keys.value_at(dot, "x", t) for t in ts]
+    print(keys.bake(dot, "x", tolerance=1))              # [{'id': …, 'prop': 'x', 'samples': 91, 'keys': …, 'maxError': …}]
+
+    # what it does: the expression's samples (grey) and the linear keys the bake kept (orange), within 1 pt
+    P = sx.Plot(60, 30, 330, 130, (-0.08, 3), (-80, 80))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (-60, 0, 60)],
+            xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    for t, v in zip(ts, before):
+        sx.circle(float(P.X(t)), float(P.Y(v)), 1.4, fill=GREY, stroke=None)
+    kept = keys.listing(dot)["tracks"][0]["keys"]
+    sx.session().ex("edit.clear", ids=[dot.id])
+    P.line([k["t"] for k in kept], [k["value"] for k in kept], BLUE, 1.2)
+    for k in kept:
+        X, Y = float(P.X(k["t"])), float(P.Y(k["value"]))
+        sx.poly(np.array([[X, Y - 4], [X + 4, Y], [X, Y + 4], [X - 4, Y]]), True, fill=ORANGE, stroke=None)
+    sx.text(f"91 samples → {len(kept)} keys within 1 pt", 390, 19, 9, DIM, anchor="right")

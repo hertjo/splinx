@@ -5436,6 +5436,13 @@
   "params": "{from: id | SVG path data, to: id | SVG path data, at?: number | [numbers] (shares of the way, 0–1), linear?, bend?, firstVertex?, quality?, spacing?, polyline? (as anim.morphOptions)} put two outlines in correspondence as shape keys do, without changing the document → {from, to: the outlines with matching anchors (SVG path data), anchors, crossings (pairs of anchor paths that cross: 0 is a clean match), shapes?: [the in-betweens at each share, SVG path data]}"
  },
  {
+  "id": "anim.bake",
+  "label": "Bake to Keys",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop?: a number property (every keyed or expression number property of each object), from?: s (0), to?: s (the duration), fps?: samples a second (the document's), tolerance?: in the property's units as anim.setKey takes them (0.25 pt for x, y, z and stroke width, 0.25° for rotation, 0.5 % for scale and opacity, 0.5 % of the path for along, 0.25 for other numbers), samples?: [[t, value], …] (one object and prop: these values, e.g. a script's timeline, instead of the property's own)} sample a property over time and write it back as linear keys, as few as keep every sample within the tolerance (expressions are removed; one undo step) → {tracks: [{id, prop, samples, keys, maxError}]}"
+ },
+ {
   "id": "anim.list",
   "label": "List Animation",
   "menu": [],

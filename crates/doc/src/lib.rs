@@ -9,6 +9,7 @@ pub mod animation;
 pub mod appearance;
 pub mod assets;
 pub mod autolayout;
+pub mod bake;
 pub mod bib;
 pub mod blend;
 pub mod captions;
