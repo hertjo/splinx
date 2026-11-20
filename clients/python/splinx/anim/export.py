@@ -849,9 +849,10 @@ class Anim:
 
         This draws its scene, and the caption spoken then when ``captions`` burns them in (or the one spoken at
         ``caption_t``: a motion-blurred frame keeps its frame's caption in every moment it averages, so a caption
-        never smears into the next)."""
+        never smears into the next). Planned callouts read their place at ``caption_t`` too: within one blurred
+        frame a label moves with its anchor but keeps one side, so it never shows two places at once."""
         from . import labels as _labels
-        _labels._TIME[0] = t * self.duration
+        _labels._TIME[0] = (t if caption_t is None else caption_t) * self.duration
         _labels._PLAN[0] = self._label_plan
         self.scene(t)
         if self._styled is not None:
