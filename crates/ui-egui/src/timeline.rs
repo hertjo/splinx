@@ -96,7 +96,7 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     if !tl.open || tl.posed.is_some() {
         return None;
     }
-    let a = doc.animation.as_deref().filter(|a| !a.tracks.is_empty())?;
+    let a = doc.animation.as_deref().filter(|a| !a.tracks.is_empty() || !doc.clips.is_empty())?;
     let t = a.time(tl.t);
     // a key being dragged shows where it goes
     let preview;

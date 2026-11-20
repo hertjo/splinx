@@ -12,6 +12,7 @@ pub mod autolayout;
 pub mod bib;
 pub mod blend;
 pub mod captions;
+pub mod clips;
 pub mod clipnest;
 pub mod connector;
 pub mod equation;
@@ -723,6 +724,9 @@ pub struct Document {
     /// Keyframe animation of the document's objects ([`animation`]); the document as drawn is its rest pose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<Box<animation::Animation>>,
+    /// The animations of animated symbols ([`clips`]): each instance plays its symbol's clip on its own clock.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clips: Vec<clips::Clip>,
     /// The size of a label in this document (pt), set by a paper preset; [`Document::label_size`] says what applies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_size: Option<f64>,
@@ -824,6 +828,7 @@ impl Document {
             tex: TexSettings::default(),
             puppet: None,
             animation: None,
+            clips: vec![],
             label_size: None,
             bibliography: Bibliography::default(),
             narration: None,

@@ -402,6 +402,9 @@ pub struct Node {
     /// upright facing the camera (a label) instead of lying in its plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place3d: Option<Place3d>,
+    /// A symbol instance's clock: where its animated symbol's clip is at each moment ([`crate::clips`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<crate::clips::ClipClock>,
     /// TikZ figure: the group was compiled from this source and can be compiled again in place
     /// ([`crate::tikz`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -517,6 +520,7 @@ impl Node {
             connector: None,
             on_path: None,
             place3d: None,
+            clip: None,
             tikz: None,
             gap_detection: None,
             kind,

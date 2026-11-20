@@ -5495,7 +5495,32 @@
   "label": "Animated Bounds",
   "menu": [],
   "shortcut": null,
-  "params": "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied)"
+  "params": "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied, and a clip instance's clip at its time)"
+ },
+ {
+  "id": "anim.clip.make",
+  "label": "Make Clip",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), name?: (\"Clip 1\", \"Clip 2\", …)} turn the objects and their keyframes and expressions into a clip (lasting until its last key): a symbol with an animation of its own, placed as one instance where they were; more instances (symbol.place) each play it on their own clock (anim.clip.clock) (one undo step) → {symbol, id: the instance}"
+ },
+ {
+  "id": "anim.clip.clock",
+  "label": "Clip Clock…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selected instances), offset?: s (when the clip starts, 0), rate?: clip seconds per second (1; 2 twice as fast, negative backwards), loop?: bool (none: as the clip loops), remap?: [[t, clip t], …] (piecewise linear, held outside; replaces offset and rate) | null} set when an instance's clip plays (one undo step) → {set}"
+ },
+ {
+  "id": "anim.clip.timeAt",
+  "label": "Clip Time",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id: an instance of an animated symbol, t: s} → {symbol, time}: where its clip is at document time t"
  },
  {
   "id": "connector.create",

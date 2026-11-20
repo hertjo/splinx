@@ -42,6 +42,8 @@ impl PoseCache {
     /// `anim` at `t` on the rest pose `doc`, sharing every unchanged node with the frame posed before.
     pub fn pose(&mut self, anim: &Animation, doc: &Document, t: f64) -> Posed {
         let mut out = anim.frame(doc, t);
+        // instances of animated symbols play their clips
+        crate::clips::expand(&mut out, doc, t);
         let unchanged = match &self.prev {
             Some(prev) => share_list(&mut out.layers, prev),
             None => false,
