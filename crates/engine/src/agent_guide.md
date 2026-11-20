@@ -40,7 +40,8 @@ place); `tikz.inspect {id}` gives its code, `tikz.examples` lists examples.
 live effect's number; `anim.setExpression {ids, prop, expr}` gives a number property a formula evaluated every frame
 (`wiggle(3, 5)` jitters, `value + 8 * sin(tau * t)` bobs around the keys, `loop('cycle')` repeats them,
 `prop(12, 'x') / 2` follows object 12, `linear(t, 1, 2, 0, 100)` ramps from 1 s to 2 s); `anim.checkExpression`
-checks one and lists the names and functions.
+checks one and lists the names and functions. `anim.export {path: "x.mp4"|.webm|.gif|.mov}` renders such a
+document natively to video (`anim.renderFrames {dir}` to frame files), with no script.
 
 **Animations, sliders, data-driven, repetitive or iterative figures**: run a Python script using the `splinx`
 package with `script_run`. It appears in the Script panel (the user can edit it) and draws into a document named

@@ -11,6 +11,14 @@
   "media": null,
   "ok": true
  },
+ "splinx.anim.frames.export": {
+  "media": "clip",
+  "ok": true
+ },
+ "splinx.anim.frames.render_frames": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.insets.Inset": {
   "media": "clip",
   "ok": true

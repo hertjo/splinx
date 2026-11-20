@@ -3,6 +3,7 @@
   "icon": "dt-keyframe",
   "pages": [
     "anim-export",
+    "anim-frames",
     "anim-insets",
     "anim-keys",
     "anim-lexicon",
