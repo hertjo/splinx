@@ -18,6 +18,9 @@ use splinx_doc::{Document, NodeId};
 use crate::SplinxApp;
 use crate::theme::Tokens;
 
+/// Something to do once the graph is drawn.
+type Action = Box<dyn FnOnce(&mut SplinxApp)>;
+
 /// The graph editor's state.
 #[derive(Default)]
 pub struct GraphState {
@@ -185,7 +188,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
     let pts: Vec<Pos2> = samples.iter().map(|(tt, v)| pos2(ax.x(*tt), ax.y(*v))).collect();
     painter.add(egui::Shape::line(pts, Stroke::new(2.0, t.accent)));
     // handles of each stretch, dragged to reshape its ease
-    let mut action: Option<Box<dyn FnOnce(&mut SplinxApp)>> = None;
+    let mut action: Option<Action> = None;
     let pid = prop.name();
     for (k, w) in keys.windows(2).enumerate() {
         let Some(h0) = ease_handles(track.keys[k].ease) else { continue };

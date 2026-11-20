@@ -132,6 +132,8 @@ pub enum Prop {
     Path,
     /// The outline of its opacity mask's path.
     MaskPath,
+    /// A text object's text: hold keys, each showing its text until the next (counters, changing labels).
+    Text,
     /// A number in a live effect's parameters: the last visible effect with this id, at this JSON pointer.
     Effect {
         effect: String,
@@ -185,6 +187,7 @@ impl Prop {
             "z" => Prop::Z,
             "path" | "shape" => Prop::Path,
             "maskPath" => Prop::MaskPath,
+            "text" => Prop::Text,
             "along" => Prop::Along,
             _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
             _ => {
@@ -213,6 +216,7 @@ impl Prop {
             Prop::Along => "along".into(),
             Prop::Path => "path".into(),
             Prop::MaskPath => "maskPath".into(),
+            Prop::Text => "text".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
             Prop::Repeat { param } => format!("repeat:{param}"),
         }
@@ -227,6 +231,8 @@ pub enum AnimValue {
     Number(f64),
     Color(Color),
     Path(PathData),
+    /// A text object's text.
+    Text(String),
 }
 
 impl AnimValue {
@@ -634,7 +640,7 @@ impl Animation {
     /// `node`'s `prop` at `t` after its keys and its expression, in the document's units (opacity 0–1); what it is as
     /// drawn in `doc` when it has neither.
     pub fn value(&self, doc: &Document, node: NodeId, prop: &Prop, t: f64) -> Option<AnimValue> {
-        if prop.is_color() || prop.is_shape() {
+        if prop.is_color() || prop.is_shape() || *prop == Prop::Text {
             return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
         }
         doc.node(node)?;
@@ -691,7 +697,15 @@ impl Animation {
             let a = self.world_with(&ev, doc, node, t);
             let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
             let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
+            let text = self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None });
             let Some(n) = out.node_mut(node) else { continue };
+            // the text a text key shows, in the style of the text's first character
+            if let (Some(text), crate::NodeKind::Text(tx)) = (text, &mut n.kind)
+                && tx.plain_text() != text
+            {
+                let style = tx.first_style();
+                tx.runs = vec![crate::text::TextRun::new(text, style)];
+            }
             // a repeat's numbers are in its rest units: set before the frame's transform scales them
             if let crate::NodeKind::Repeat(spec) = &mut n.kind {
                 for tr in self.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
@@ -805,6 +819,15 @@ impl Animation {
                 set(self, Prop::StrokeWidth, AnimValue::Number(wa));
             }
         }
+        // retyped text becomes a text key (it holds until the next)
+        if let (crate::NodeKind::Text(ta), crate::NodeKind::Text(tb)) = (&a.kind, &b.kind)
+            && ta.plain_text() != tb.plain_text()
+        {
+            set(self, Prop::Text, AnimValue::Text(ta.plain_text()));
+            for k in self.track_mut(node, &Prop::Text).keys.iter_mut() {
+                k.ease = Ease::Hold;
+            }
+        }
         if let (crate::NodeKind::Repeat(ra), crate::NodeKind::Repeat(rb)) = (&a.kind, &b.kind)
             && std::mem::discriminant(&ra.kind) == std::mem::discriminant(&rb.kind)
         {
@@ -856,6 +879,10 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
         Prop::Z => AnimValue::Number(n.place3d.map_or(0.0, |p| p.z)),
         Prop::Path => AnimValue::Path(shapekeys::shape_of(n)?),
         Prop::MaskPath => AnimValue::Path(shapekeys::mask_shape_of(n)?),
+        Prop::Text => match &n.kind {
+            crate::NodeKind::Text(t) => AnimValue::Text(t.plain_text()),
+            _ => return None,
+        },
         Prop::Effect { effect, param } => {
             let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
             AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))
@@ -1335,7 +1362,17 @@ mod tests {
         // an opacity mask whose art is a group holding a path
         let mid_ = d.alloc_id();
         let gm = d.alloc_id();
-        let mask_art = Node::new(gm, crate::NodeKind::Group { children: vec![std::sync::Arc::new(Node::path(mid_, shapes::rectangle(kurbo::Rect::new(40.0, 40.0, 60.0, 60.0)), Appearance::default()))], clip: false });
+        let mask_art = Node::new(
+            gm,
+            crate::NodeKind::Group {
+                children: vec![std::sync::Arc::new(Node::path(
+                    mid_,
+                    shapes::rectangle(kurbo::Rect::new(40.0, 40.0, 60.0, 60.0)),
+                    Appearance::default(),
+                ))],
+                clip: false,
+            },
+        );
         d.node_mut(id).unwrap().mask = Some(Box::new(crate::OpacityMask::new(mask_art, true)));
         let wide = shapes::rectangle(kurbo::Rect::new(0.0, 0.0, 200.0, 10.0));
         let mut a = Animation::default();

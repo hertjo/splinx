@@ -399,6 +399,7 @@ fn label(p: &Prop) -> String {
         Prop::Along => "Along path (%)".into(),
         Prop::Path => tl!("Shape").to_string(),
         Prop::MaskPath => tl!("Mask shape").to_string(),
+        Prop::Text => tl!("Text").to_string(),
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
 }
@@ -435,6 +436,10 @@ fn shape_props(doc: &Document, ids: &[NodeId]) -> (bool, bool) {
 /// The numbers of the selected objects' live effects and repeats a key can animate: (property name, label).
 fn effect_props(doc: &Document, ids: &[NodeId]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
+    // a text object's text, as hold keys
+    if ids.iter().any(|id| doc.node(*id).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Text(_)))) {
+        out.push(("text".into(), "Text".into()));
+    }
     // how far along its path an object that follows one is
     if ids.iter().any(|id| doc.animation.as_deref().is_some_and(|a| a.follow(*id).is_some())) {
         out.push(("along".into(), "Along path (%)".into()));
@@ -752,7 +757,8 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     ui.close();
                 }
             }
-            let fx = effect_props(doc, selected);
+            // text takes keys only
+            let fx: Vec<(String, String)> = effect_props(doc, selected).into_iter().filter(|(n, _)| n != "text").collect();
             if !fx.is_empty() {
                 ui.separator();
                 for (name, lab) in fx {

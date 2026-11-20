@@ -1,6 +1,6 @@
 ---
 title: "Text animators"
-description: "Animate text letter by letter, word by word or line by line: type a title on, send a wave through a word, let letters jitter, with a selector that chooses how much of each and keys on its range."
+description: "Animate text letter by letter, word by word or line by line: type a title on, send a wave through a word, let letters jitter, with a selector that chooses how much of each and keys on its range; and change the text itself over time with text keys."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -79,6 +79,28 @@ At full selection a unit is moved by **X** and **Y** (pt), turned by **Rotation*
 Text effects stack on one text: their moves compose in order and their fades multiply, so one animator can type the
 text on while another makes the typed letters wiggle. Every number can be keyed or given an
 [expression](/docs/guide/animation/expressions) as `effect:type.animate:/<name>`.
+
+## Change the text itself
+
+<Clip name="guide-animation-text-keys" caption="A counter given text keys on the Timeline, 0, 10, 20 and 30 a second apart, then played: each text holds until the next key." />
+
+A **text key** sets what a text object says from its time until the next key: a counter that steps, a label that
+changes from "before" to "after", a step number in a derivation. Text keys always hold; to fade one text into
+another, use two text objects.
+
+<Steps>
+<Step>
+Select the text object, open the Timeline (<Kbd>⌥⌘T</Kbd>) and key its text at the playhead:
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Text</Ui></Click>.
+</Step>
+<Step>
+Move the playhead, turn on <Click><Ui kind="button">○ Record</Ui></Click> and retype the text: the new text
+becomes a key there.
+</Step>
+</Steps>
+
+From Python: `keys.key(label, "text", 1.5, "42 steps")`; from a script or the agent: `anim.setKey {prop: "text",
+t, value}`. Text keys take the style of the text's first character.
 
 ## Background
 
