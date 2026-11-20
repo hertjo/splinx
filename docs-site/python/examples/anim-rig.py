@@ -1,0 +1,47 @@
+# Examples for splinx.anim.rig. Each cell starts with "# %% <name>" and runs on its own; the figure it writes is
+# shown.
+
+# %% parent
+from splinx import draw as sx
+from splinx.anim import keys, rig
+
+# a moon that follows a planet that follows a turning pivot: the moon's path over one year, traced by the engine
+with sx.doc("rig-parent", 300, 240):
+    sx.circle(150, 120, 14, fill="#E8590C", stroke=None)
+    planet = sx.circle(230, 120, 8, fill="#3B5BDB", stroke=None)
+    moon = sx.circle(252, 120, 3.5, fill="#16143C", stroke=None)
+    year = rig.null(150, 120, children=[planet])
+    month = rig.null(230, 120, children=[moon])
+    rig.parent(month, year)                                   # the moon's pivot travels with the planet
+    keys.expression(year, "rotation", "90 * t")               # a year is 4 s
+    keys.expression(month, "rotation", "1080 * t")            # twelve months in it
+    path = [tuple(rig.bounds_at(moon, k / 100)["center"]) for k in range(401)]
+    sx.poly(path, stroke="#16143C", width=0.8, opacity=45)
+
+# %% null
+from splinx import draw as sx
+from splinx.anim import keys, rig
+
+# a lid on a hinge: a null at the hinge turns 30° a second and the lid's tip follows it; the engine traces the tip
+with sx.doc("rig-null", 260, 200):
+    sx.rect(40, 170, 180, 14, fill="#E7E9F4", stroke=None)                 # the box
+    tip = sx.circle(200, 170, 3, fill="#3B5BDB", stroke=None)
+    hinge = rig.null(60, 170, name="Hinge", children=[tip])
+    keys.expression(hinge, "rotation", "30 * t")
+    arc = [tuple(rig.bounds_at(tip, k / 50)["center"]) for k in range(101)]   # 0 to 2 s
+    sx.poly(arc, stroke="#3B5BDB", width=1, dash=[3, 2])
+    for t, o in ((0, 100), (1, 55), (2, 30)):
+        x, y = rig.bounds_at(tip, t)["center"]
+        sx.line(60, 170, x, y, stroke="#3B5BDB", width=5, opacity=o)          # the lid at 0, 1 and 2 s
+        sx.text(f"{t} s", x + 8, y - 4, 9, "#6C6A8E")
+    sx.circle(60, 170, 4, fill="#16143C", stroke=None)                      # the hinge
+
+# %% bounds_at
+from splinx import draw as sx
+from splinx.anim import keys, rig
+
+sx.session().ex("file.new", width=200, height=200)
+dot = sx.circle(150, 100, 5, fill="#3B5BDB")
+pivot = rig.null(100, 100, children=[dot])
+keys.expression(pivot, "rotation", "90 * t")
+print(rig.bounds_at(dot, 1))                                  # a quarter turn later: centre (100, 50)

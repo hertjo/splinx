@@ -167,6 +167,19 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.rig.bounds_at": {
+  "media": null,
+  "ok": true,
+  "prints": "{'x': 95.00000000000001, 'y': 45.0, 'width': 10.0, 'height': 10.0, 'center': [100.00000000000001, 50.0]}"
+ },
+ "splinx.anim.rig.null": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.rig.parent": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.speech.align": {
   "media": "shot",
   "ok": true

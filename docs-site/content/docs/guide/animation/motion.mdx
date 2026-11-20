@@ -1,6 +1,6 @@
 ---
 title: "Motion and morphing"
-description: "Send objects along a path on the Timeline, draw strokes on, move along paths and morph one shape into another from Python, and reuse animated templates."
+description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, draw strokes on, move along paths and morph one shape into another from Python, and reuse animated templates."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -54,6 +54,57 @@ moves an object so that its centre follows a track at even speed (`rotate=True` 
 `ease="linear"` keeps the speed constant for a uniform motion; the default, `smooth`, starts and stops gently.
 Other ways to bring things in are `sx.Write` (outlines traced, then filled, for text and equations), `sx.Grow`,
 `sx.GrowArrow` and `sx.FadeIn`.
+
+## Parenting and null objects
+
+A **child** follows its **parent**: whatever the parent's animation does (move, turn, scale), the child does too,
+on top of its own animation. Parents can have parents, so a moon can follow a planet that follows a pivot, and a
+whole diagram can swing about a hinge. A **null object** is an invisible point to be a parent: it is never
+rendered or exported, and turning it swings its children round it.
+
+<Clip name="guide-animation-parenting" caption="A planet parented to the null Orbit at the sun's centre, which turns at 90 * t degrees: Parent ▾ › Orbit, then played. The planet circles the sun without a key of its own." />
+
+<Steps>
+<Step>
+Select the objects that should follow, and in the Timeline (<Kbd>⌥⌘T</Kbd>) choose
+<Click><Ui kind="button">Parent ▾</Ui><Ui kind="option">New Null Object</Ui></Click>: a null appears at their centre
+and they follow it. Or pick an existing object from the same menu to follow it instead.
+</Step>
+<Step>
+Animate the parent: key its rotation, or select it and choose
+<Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Rotation</Ui></Click> with `90 * t` for a steady turn.
+</Step>
+<Step>
+Play. The object's row shows what it follows (↳ Null 1);
+<Click><Ui kind="button">Parent ▾</Ui><Ui kind="option">No Parent</Ui></Click> lets it go.
+</Step>
+</Steps>
+
+<Example title="A sun, a planet and a moon from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys, rig
+
+with sx.doc("orbits", 320, 240):
+    sx.circle(160, 120, 16, fill="#E8590C")                       # the sun
+    planet = sx.circle(240, 120, 9, fill="#3B5BDB")
+    moon = sx.circle(262, 120, 4, fill="#16143C")
+    year = rig.null(160, 120, name="Year", children=[planet])     # the planet swings round the sun…
+    month = rig.null(240, 120, name="Month", children=[moon])     # …the moon round the planet…
+    rig.parent(month, year)                                       # …and the moon's pivot travels with the planet
+    keys.expression(year, "rotation", "90 * t")
+    keys.expression(month, "rotation", "360 * t")
+    print(rig.bounds_at(moon, 1)["center"])                       # where the moon is after a second
+```
+
+</Example>
+
+A parent's animation is applied from its rest pose, so a child follows how the parent **moves**, not where it is
+drawn: parenting an object to a still one changes nothing until the parent is animated. A child inside a group
+already moves with the group, so it can't also be parented to it. The commands are `anim.parent {ids, parent}`,
+`anim.null {x, y, name?, parentSelection?}` and `anim.boundsAt {id, t}`, which gives where an object is drawn at a
+time, parents included.
 
 ## Morph one shape into another
 
@@ -175,6 +226,30 @@ for a box of $w$ by $h$, over the first 60 % of its window; its fill fades in ov
 fades out. A stroked shape keeps its own stroke and simply traces. Pictures have no outline and fade in.
 
 <Figure file="bg-write-stagger" caption="Write on an equation of eight glyphs, drawn by the library at four moments (left), and each glyph's window (right). Blue bars are the outline being traced, orange bars the fill fading in; they overlap so the glyph never looks empty. Each glyph starts a fixed step after the previous one, and all are finished at the end." />
+
+### Chains of parents
+
+Each object's animation is an affine map $D(t)$ from its rest pose: its moves, then its turn and scale about the
+centre of its rest bounds. A child with parents $p_1$ (its own) up to $p_m$ (the last ancestor) is drawn with
+
+$$
+W_{\text{child}}(t) = D_{p_m}(t) \circ \dots \circ D_{p_1}(t) \circ D_{\text{child}}(t),
+$$
+
+its own map first, then each parent's in turn. Rotations about different points compose into a rotation about a
+moving point, which is exactly an arm swinging on an arm. If null $k$ sits at the end of arm $k - 1$ and turns at
+$\omega_k$ while its parents turn at $\omega_1 \dots \omega_{k-1}$, the $k$-th arm points at the summed angle
+$\theta_k(t) = \sum_{j \le k} \omega_j t$, and the tip of the last arm, of lengths $r_k$, traces
+
+$$
+z(t) = c + \sum_k r_k\, e^{i \theta_k(t)} .
+$$
+
+That is a sum of rotating vectors, the form of a Fourier series: to have arm $k$ turn at frequency $f_k$, give its
+null the difference $\omega_k = f_k - f_{k-1}$. A setter refuses a parent that would close a circle, so every chain
+ends; a file made elsewhere is cut off after 64 parents.
+
+<Figure file="bg-parent-epicycles" caption="Four null objects, each parented to the one before, turning so that their arms point at frequencies 1, −3, 5 and −7 turns per period, with lengths in proportion 1, 1/3, 1/5, 1/7. (a) The rig at one moment: the arms from null to null, their circles, and the tip (orange). (b) The tip's path over one period, evaluated by the engine through the parent chain." />
 
 ### Morphing one shape into another
 

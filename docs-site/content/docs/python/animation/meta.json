@@ -12,6 +12,7 @@
     "anim-morphs",
     "anim-operators",
     "anim-profiler",
+    "anim-rig",
     "anim-speech",
     "anim-timeline",
     "anim-updaters"

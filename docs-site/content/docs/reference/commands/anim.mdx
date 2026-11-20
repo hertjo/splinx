@@ -9,6 +9,40 @@ These are the commands behind the timeline.
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Animated Bounds [#anim-boundsAt]
+
+`anim.boundsAt`
+
+```text
+{id, t: s}
+```
+
+→ \{x, y, width, height, center: [x, y]\}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied)
+
+<Example title="Where the ball is drawn after one second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.boundsAt", id=ball, t=1)
+```
+
+Returns:
+
+```json
+{"x": 140.0, "y": 80.0, "width": 40.0, "height": 40.0, "center": [160.0, 100.0]}
+```
+
+</Example>
+
 ### Check Expression [#anim-checkExpression]
 
 `anim.checkExpression`
@@ -106,7 +140,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.088, "fps": 576.8, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.107, "fps": 474.6, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -161,7 +195,7 @@ Returns:
 {ids?: [id] (every animated object)}
 ```
 
-→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}]\}
+→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}], parents?: [\{id, parent\}]\}
 
 <Example title="List the keyframes">
 
@@ -362,6 +396,77 @@ Returns:
 
 </Example>
 
+### Add Null Object [#anim-null]
+
+`anim.null`
+
+```text
+{x?, y?: pt (the selection's centre, else the artboard's), name?: ("Null 1", "Null 2", …), parentSelection?: false (the selected objects follow it)}
+```
+
+a null object: an invisible crosshair to be a parent (it is never rendered or exported; turning it swings its children about its centre) (one undo step) → \{id\}
+
+<Example title="A null at the page's centre for the ball to follow">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+pivot = s.ex("anim.null", x=160, y=100, name="Pivot")["id"]
+s.ex("anim.parent", ids=[ball], parent=pivot)
+```
+
+Returns:
+
+```json
+{"id": 3}
+```
+
+</Example>
+
+### Set Parent [#anim-parent]
+
+`anim.parent`
+
+```text
+{ids?: [id] (the selection), parent: id | null (follow nothing)}
+```
+
+each object follows the parent's animation: it moves, turns and scales with it (and with its parent's parent), its own animation first; a parent that would close a circle, or that already contains the object, is refused (one undo step) → \{set\} | \{cleared\}
+
+<Example title="Let a dot follow the ball">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+dot = s.ex("shape.ellipse", x=52, y=60, width=16, height=16)["id"]
+s.ex("anim.parent", ids=[dot], parent=ball)
+s.ex("anim.boundsAt", id=dot, t=2)
+```
+
+Returns:
+
+```json
+{"set": 1}
+```
+
+</Example>
+
 ### Remove Keyframe [#anim-removeKey]
 
 `anim.removeKey`
@@ -425,7 +530,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3516.0, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.005, "fps": 3920.5, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

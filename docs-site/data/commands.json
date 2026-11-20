@@ -5416,7 +5416,7 @@
   "label": "List Animation",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}]}"
+  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}]}"
  },
  {
   "id": "anim.valueAt",
@@ -5466,6 +5466,27 @@
   "menu": [],
   "shortcut": null,
   "params": "{lengths?: {line id: s} (the app fills in the measured ones)} a marker per spoken word of the narration, at the time it is said (each line's words timed by their share of its characters, as captions are), replacing the word markers there were; expressions then read marker(\"agent\") or since(\"agent\", 2) (the second time it is said), and follow the narration when it is re-voiced and this runs again (one undo step) → {words, lines}"
+ },
+ {
+  "id": "anim.parent",
+  "label": "Set Parent",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), parent: id | null (follow nothing)} each object follows the parent's animation: it moves, turns and scales with it (and with its parent's parent), its own animation first; a parent that would close a circle, or that already contains the object, is refused (one undo step) → {set} | {cleared}"
+ },
+ {
+  "id": "anim.null",
+  "label": "Add Null Object",
+  "menu": [],
+  "shortcut": null,
+  "params": "{x?, y?: pt (the selection's centre, else the artboard's), name?: (\"Null 1\", \"Null 2\", …), parentSelection?: false (the selected objects follow it)} a null object: an invisible crosshair to be a parent (it is never rendered or exported; turning it swings its children about its centre) (one undo step) → {id}"
+ },
+ {
+  "id": "anim.boundsAt",
+  "label": "Animated Bounds",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, t: s} → {x, y, width, height, center: [x, y]}: the object's bounds as the frame at t draws it (its keys, expressions and parents applied)"
  },
  {
   "id": "connector.create",

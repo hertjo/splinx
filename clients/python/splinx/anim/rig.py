@@ -1,0 +1,58 @@
+"""Parenting: objects that follow other objects' animation, and null objects to swing them about any point.
+
+A child moves, turns and scales with its parent's animation (and its parent's parent's), after its own. A null
+object is an invisible point that exists to be a parent: turn it and its children swing round it.
+
+    from splinx import draw as sx
+    from splinx.anim import keys, rig
+
+    with sx.doc("orbit", 300, 200):
+        sun = sx.circle(150, 100, 14, fill="#E8590C")
+        planet = sx.circle(230, 100, 8, fill="#3B5BDB")
+        pivot = rig.null(150, 100)                     # at the sun's centre
+        rig.parent(planet, pivot)
+        keys.expression(pivot, "rotation", "90 * t")   # once round every 4 s
+
+The engine commands are ``anim.parent``, ``anim.null`` and ``anim.boundsAt``.
+"""
+from __future__ import annotations
+
+__all__ = ["parent", "null", "bounds_at"]
+
+
+def _session():
+    from ..draw import session
+    s = session()
+    if hasattr(s, "flush"):
+        s.flush()
+    return s
+
+
+def _ids(obj) -> list[int]:
+    objs = obj if isinstance(obj, (list, tuple)) else [obj]
+    return [o.id if hasattr(o, "id") else int(o) for o in objs]
+
+
+def parent(child, to) -> dict:
+    """Make ``child`` (an object, id or list) follow ``to`` (``anim.parent``); ``to=None`` makes it follow nothing.
+    A parent that would close a circle, or that already contains the child, is refused. Returns ``{set}`` or
+    ``{cleared}``."""
+    target = None if to is None else _ids(to)[0]
+    return _session().ex("anim.parent", ids=_ids(child), parent=target)
+
+
+def null(x: float | None = None, y: float | None = None, name: str | None = None, children=None) -> int:
+    """A null object at ``(x, y)`` (``anim.null``): an invisible point, never rendered or exported, to be a parent.
+    ``children`` (objects or ids) follow it at once. Returns its id."""
+    s = _session()
+    p = {k: v for k, v in (("x", x), ("y", y), ("name", name)) if v is not None}
+    nid = s.ex("anim.null", **p)["id"]
+    if children is not None:
+        s.ex("anim.parent", ids=_ids(children), parent=nid)
+    return nid
+
+
+def bounds_at(obj, t: float) -> dict:
+    """``obj``'s bounds as the frame at ``t`` draws it, with its keys, expressions and parents applied
+    (``anim.boundsAt``): ``{x, y, width, height, center: [x, y]}``."""
+    return _session().ex("anim.boundsAt", id=_ids(obj)[0], t=t)
