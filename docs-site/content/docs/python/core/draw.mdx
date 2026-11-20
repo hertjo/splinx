@@ -83,6 +83,22 @@ with sx.doc("arrows", 320, 200):
 
 </Example>
 
+### attach_to_path [#attach_to_path]
+
+Attach `objects` (handles or ids) to `path` as an Objects on Path group: each object's reference point
+sits on the path, turned to its tangent, and editing the path carries them along.
+
+```python
+sx.attach_to_path(path, objects, spacing=None, start=None, offset=None, align=None, rotate=None, pivot=None, positions=None, fractions=False) -> Pending
+```
+
+`spacing`: pt between neighbours along the path, or None to spread them evenly (the last at the end of an
+open path). `start`: pt from the first anchor to the first object. `offset`: pt along the normal, + to the
+left of the direction of travel. `align`: rotate with the path (True). `rotate`: extra degrees
+counter-clockwise. `pivot`: 0–8 reference point, row by row from the top left (4, the centre).
+`positions`: an arc length per object (pt, or 0–1 of the length with `fractions=True`), which overrides
+the spacing. Returns the group's handle; its result also gives the path's `length`.
+
 ### check [#check]
 
 Layout messages for the document being drawn (see `splinx.check`); call it inside `draw`.
@@ -711,6 +727,20 @@ with sx.doc("live", 320, 110):
 
 </Example>
 
+### markers_along [#markers_along]
+
+Place markers along `path` (a handle or id) as one Objects on Path group, spaced by arc length.
+
+```python
+sx.markers_along(path, n=None, positions=None, fractions=False, shape='arrow', size=6.0, color='#1F1F1F', width=1.0, offset=None, rotate=None, spacing=None, start=None) -> Pending
+```
+
+Give `n` to spread that many evenly (the first on the first anchor, the last at the end of an open path;
+`spacing` and `start` in pt set the gap and where they begin), or `positions`: an arc length per marker
+in pt, or 0–1 of the path's length with `fractions=True`. `shape`: "arrow" (filled, pointing along the
+path), "chevron", "tick" (across the path) or "dot"; `size` in pt. Arrowheads on field lines, ticks along
+an arc, dots at equal distances: the markers stay on the path when it is edited.
+
 ### multi [#multi]
 
 Draw several paths as one compound path with a single look.
@@ -789,6 +819,15 @@ with sx.doc("paint", 320, 160):
 <Shot name="py/draw-paint" small alt="The figure the example draws with paint" />
 
 </Example>
+
+### path_info [#path_info]
+
+The settings of an Objects on Path group and where each object sits: `{length, closed, spacing, start,
+offset, align, rotate, pivot, members: [{id, at, own}]}` (`at`: arc length in pt).
+
+```python
+sx.path_info(group) -> dict
+```
 
 ### poly [#poly]
 

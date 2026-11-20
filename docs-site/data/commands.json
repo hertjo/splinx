@@ -300,7 +300,7 @@
   "label": "Open Document",
   "menu": [],
   "shortcut": null,
-  "params": "{path} or {name, dataBase64}, PDF/.ai: pages?: \"2-3, 5\" (1-based, default all; one artboard each) | page?: n, cropTo?: bounding|art|crop (default)|trim|bleed|media (the box each artboard gets; bounding: the art's bounds), password? (encrypted PDFs; see document.pdfInfo), textAs?: text (default: point type per line, in the file's fonts by name; missing ones are listed in warnings) | outlines (glyph paths), layers?: true (default: optional content groups become layers with their visibility, print state and lock — art that is off comes in as a hidden layer; other art goes to a layer per page) | false (one layer per page, without the art that is off; Save then asks for a name), colorMode?: rgb|cmyk (the mode the document opens in, its colours converted as file.documentColorMode does; default: the file's — a PDF keeps CMYK, Gray and spot inks (spot swatches at a tint) and opens in CMYK when painted mostly in CMYK), DXF: dxf?: {layout?: \"Model\" (default) | a paper layout's name (document.dxfInfo lists them), unit?, scale? (the ratio: 1 unit of the art = scale drawing units; default: the drawing at 1:1 in its own unit), fit?: false (scale to fit an artboard of fitTo?: [612, 792], turned to the art's orientation), scaleLineweights?: false (lineweights scale with the art), center?: true (false: the drawing's origin on the artboard's bottom-left corner; fitted art's bottom-left corner), mergeLayers?: false (all art on one layer)} → {index, doc (its id, for a control request's `doc`), title, format, warnings, restored, missingLinks, modifiedLinks, updatedLinks: [{name, path, ids}]}; any readable format (see document.formats): .splinx, .svg/.svgz, .pdf/.ai, .ait, ASCII .dxf (each DXF layer with art a layer; blocks symbols; what can't come in is listed in warnings), PNG/JPEG/GIF/WebP/TIFF/BMP (an image opens as a document of its pixel size), .emf/.wmf (one artboard, the picture's frame; records Splinx doesn't read are skipped with one warning), .eps and PostScript .ai (one artboard, the bounding box: an EPS file Splinx wrote restores the document it carries, restored: true; other files are read by a PostScript interpreter — paths, colours and spot inks, clips, gradients, images, type in the fonts named — and come in as their TIFF preview, with a warning, when their PostScript can't be read). A PDF/.ai/.ait or SVG saved with Preserve Editing restores the native document it carries (restored: true; a PDF only when no pages are picked), unless the file was changed elsewhere since or the data can't be read: then its artwork is imported and the first warning says why. Templates (native templates, .ait) open as a new untitled document; a restored .ai keeps its path (Save writes .ai again). Linked images are read from their files (looked for at their path, then relative to the document): missing ones show their saved preview (links.relink), modified ones are read again only with Preferences › Update Links: Automatically (else links.update). An SVG's <image> files (relative links from the SVG's folder) stay linked, SVG files become art, missing ones a placeholder in their box (a warning and missingLinks)"
+  "params": "{path} or {name, dataBase64}, PDF/.ai: pages?: \"2-3, 5\" (1-based, default all; one artboard each) | page?: n, cropTo?: bounding|art|crop (default)|trim|bleed|media (the box each artboard gets; bounding: the art's bounds), password? (encrypted PDFs; see document.pdfInfo), textAs?: text (default: point type per line, in the file's fonts by name; missing ones are listed in warnings) | outlines (glyph paths), layers?: true (default: optional content groups become layers with their visibility, print state and lock — art that is off comes in as a hidden layer; other art goes to a layer per page) | false (one layer per page, without the art that is off; Save then asks for a name), colorMode?: rgb|cmyk (the mode the document opens in, its colours converted as file.documentColorMode does; default: the file's — a PDF keeps CMYK, Gray and spot inks (spot swatches at a tint) and opens in CMYK when painted mostly in CMYK), DXF: dxf?: {layout?: \"Model\" (default) | a paper layout's name (document.dxfInfo lists them), unit?, scale? (the ratio: 1 unit of the art = scale drawing units; default: the drawing at 1:1 in its own unit), fit?: false (scale to fit an artboard of fitTo?: [612, 792], turned to the art's orientation), scaleLineweights?: false (lineweights scale with the art), center?: true (false: the drawing's origin on the artboard's bottom-left corner; fitted art's bottom-left corner), mergeLayers?: false (all art on one layer)} → {index, doc (its id, for a control request's `doc`), title, format, warnings, restored, missingLinks, modifiedLinks, updatedLinks: [{name, path, ids}]}; any readable format (see document.formats): .splinx, .svg/.svgz, .pdf/.ai, .ait, ASCII .dxf (each DXF layer with art a layer; blocks symbols; what can't come in is listed in warnings), PNG/JPEG/GIF/WebP/TIFF/BMP (an image opens as a document of its pixel size), .emf/.wmf (one artboard, the picture's frame; records Splinx doesn't read are skipped with one warning), .eps and PostScript .ai (one artboard, the bounding box: an EPS file Splinx wrote restores the document it carries, restored: true; other files are read by a PostScript interpreter — paths, colours and spot inks, clips, gradients, images, type in the fonts named — and come in as their TIFF preview, with a warning, when their PostScript can't be read). A PDF/.ai/.ait or SVG saved with Preserve Editing restores the native document it carries (restored: true; a PDF only when no pages are picked), unless the file was changed elsewhere since or the data can't be read: then its artwork is imported and the first warning says why. Templates (native templates, .ait) open as a new untitled document; a restored .ai keeps its path (Save writes .ai again). Linked images are read from their files (looked for at their path, then relative to the document): missing ones show their saved preview (links.relink), modified ones are read again only with Preferences › Update Links: Automatically (else links.update). An SVG's <image> files (relative links from the SVG's folder) stay linked, SVG files become art, missing ones a placeholder in their box (a warning and missingLinks). A file no built-in format reads opens with the importer plug-in that lists its extension (format: plugin.<id>), or with the one `importer?: plugin id` names"
  },
  {
   "id": "document.serialize",
@@ -2911,7 +2911,7 @@
    "Blend"
   ],
   "shortcut": null,
-  "params": "{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path} set the options of the selected blends; with no blend selected, the options new blends start with (a tool setting, not an undo step) → {defaults?: true}"
+  "params": "{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path, ease?: easeIn|easeOut|easeInOut|easeOutIn (how the steps crowd between two keys), ramp?: 0–100 (how strongly the easing applies; 0: even), colorShift?: -100–100 (+ holds the first key's colour longer, − reaches the second's sooner; 0: even)} set the options of the selected blends (Smooth Color: one step per level of colour change); with no blend selected, the spacing and orientation new blends start with (a tool setting, not an undo step) → {defaults?: true}"
  },
  {
   "id": "object.blend.expand",
@@ -5398,18 +5398,32 @@
   "params": "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)} the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → {keys}"
  },
  {
+  "id": "anim.setExpression",
+  "label": "Set Expression",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}"
+ },
+ {
+  "id": "anim.checkExpression",
+  "label": "Check Expression",
+  "menu": [],
+  "shortcut": null,
+  "params": "{expr?: text, id?, prop?, t?: s} compile an expression without setting it → {ok: true, constant, reads: [{id?, prop}], value? (with id and prop: what it gives at t, default 0)} or {ok: false, error, line, column}; without expr → the language: {names: [{name, about}], functions: [{name, args, about}]}"
+ },
+ {
   "id": "anim.list",
   "label": "List Animation",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}]}]}"
+  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}]}"
  },
  {
   "id": "anim.valueAt",
   "label": "Animated Value",
   "menu": [],
   "shortcut": null,
-  "params": "{id, prop, t: s} → the property's value at that time (its rest value when it has no keys)"
+  "params": "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither)"
  },
  {
   "id": "connector.create",
@@ -5438,6 +5452,71 @@
   "menu": [],
   "shortcut": null,
   "params": "{} → [{id, from, to, route, fromSide, toSide, label, labelAt}] every connector in the document"
+ },
+ {
+  "id": "object.onPath.attach",
+  "label": "Attach",
+  "menu": [
+   "Object",
+   "Objects on Path"
+  ],
+  "shortcut": null,
+  "params": "{path?: id of the path (default: the backmost selected path with length), ids?: the objects to attach (default: the other selected objects), spacing?: pt between neighbours along the path or \"auto\" (auto: spread evenly, the last at the end of an open path), start?: pt along the path to the first object (0), offset?: pt along the normal, + to the left of the direction of travel (0), align?: bool rotate with the path (true), rotate?: extra degrees counter-clockwise (0), pivot?: 0–8 reference point of each object that sits on the path, row by row from the top left (4: centre), positions?: [pt] arc length of each object (overrides the spacing)} put the objects and the path in an Objects on Path group: each object's reference point sits on the path, turned to its tangent; editing the path carries them along → {id, length, closed}"
+ },
+ {
+  "id": "object.onPath.options",
+  "label": "Objects on Path Options",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: Objects on Path groups or objects in them (default: the selection), spacing?: pt or \"auto\", start?: pt, offset?: pt, align?: bool, rotate?: degrees, pivot?: 0–8} set how the objects sit along the path (one undo step); with none of them, report the settings → {ids, spacing, start, offset, align, rotate, pivot}"
+ },
+ {
+  "id": "object.onPath.place",
+  "label": "Place Objects on Path",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: an Objects on Path group (default: the selected one), positions: [number|null] one per object in path order (null: back to the spacing), fractions?: bool (positions are 0–1 of the path's length, not pt)} stand the objects at those arc lengths → {id, positions: [pt]}"
+ },
+ {
+  "id": "object.onPath.moveMember",
+  "label": "Move Object on Path",
+  "menu": [],
+  "shortcut": null,
+  "params": "{member: id of an object of an Objects on Path group, at?: pt along the path, by?: pt to move it (when at is not given), auto?: true to put it back where the spacing puts it} slide one object along its path (its on-canvas widget) → {group, member, at}"
+ },
+ {
+  "id": "object.onPath.slide",
+  "label": "Move All on Path",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: Objects on Path groups (default: the selection), by: pt} slide every object of the groups along the path, keeping the distances between them; on an open path they stop at its ends, on a closed path they go round (the Move All widget) → {ids, start}"
+ },
+ {
+  "id": "object.onPath.detach",
+  "label": "Detach",
+  "menu": [
+   "Object",
+   "Objects on Path"
+  ],
+  "shortcut": null,
+  "params": "{member?: id of an object of an Objects on Path group (default: the selected objects inside one)} take the object off the path: it leaves the group, just above it, as drawn, and is selected → {group, member}"
+ },
+ {
+  "id": "object.onPath.release",
+  "label": "Release",
+  "menu": [
+   "Object",
+   "Objects on Path"
+  ],
+  "shortcut": null,
+  "params": "{ids?: Objects on Path groups or objects in them (default: the selection)} make them plain groups of the path and the objects where they are → {ids}"
+ },
+ {
+  "id": "object.onPath.info",
+  "label": "Objects on Path Info",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: an Objects on Path group or an object in one (default: the selection)} → {id, path, length, closed, spacing, start, offset, align, rotate, pivot, members: [{id, at, own}]} (at: arc length in pt; own: true when the object has its own position)"
  },
  {
   "id": "insert.list",
@@ -6120,7 +6199,7 @@
   "label": "List Plug-ins",
   "menu": [],
   "shortcut": null,
-  "params": "{} → {plugins: [{id, name, version, kind: \"filter\"|\"effect\", author, description, params (doc), paramsSchema, effect? (the effect id of a live effect: plugin.<id>), size, source}], folder: the Additional Plug-ins Folder load report {folder, loaded, failed: [{file, error}]} | null}"
+  "params": "{} → {plugins: [{id, name, version, kind: \"filter\"|\"effect\"|\"importer\", author, description, params (doc), paramsSchema, effect? (the effect id of a live effect: plugin.<id>), size, source, api: 1|2, permissions: [asked for], granted: [granted], hostCalls: [the permissions its host calls need], commands?: [{id, name}] (a filter's menu commands), extensions?: [an importer's]}], folder: the Additional Plug-ins Folder load report {folder, loaded, failed: [{file, error}]} | null, safeMode: bool}"
  },
  {
   "id": "plugin.info",
@@ -6134,14 +6213,70 @@
   "label": "Run Plug-in",
   "menu": [],
   "shortcut": null,
-  "params": "{id, params?: {…} (the plug-in's parameters; or give them as top-level keys; missing ones take their defaults, see plugin.info), ids?: [..] (default: the selection)} run an object filter on the selected paths and compound paths (inside selected groups and layers too; hidden, locked, guide and clipping paths are left out): it may change, delete or add objects, as one undo step; the result is selected. With nothing selected it gets no objects (generators add theirs to the current layer) → {plugin, ids}"
+  "params": "{id, command?: one of its menu commands (plugin.list), params?: {…} (the plug-in's parameters; or give them as top-level keys; missing ones take their defaults, see plugin.info), ids?: [..] (default: the selection)} run an object filter on the selected paths and compound paths (inside selected groups and layers too; hidden, locked, guide and clipping paths are left out): it may change, delete or add objects, as one undo step; the result is selected. With nothing selected it gets no objects (generators add theirs to the current layer). Without the doc.read permission it is handed no objects; without doc.write its output may not change the document. plugin.cancel stops it → {plugin, ids, log: [lines it wrote]}"
  },
  {
   "id": "plugin.install",
   "label": "Install Plug-in",
   "menu": [],
   "shortcut": null,
-  "params": "{path: a .wasm file (desktop) | dataBase64: the module (+ name?: shown as its source), replace?: bool (true: a plug-in with the same id is replaced)} validate and install a WebAssembly plug-in for this session → its plugin.list entry"
+  "params": "{path: a .wasm file (desktop) | dataBase64: the module (+ name?: shown as its source), replace?: bool (true: a plug-in with the same id is replaced), grant?: [permission names it asks for (plugin.inspect): doc.read, doc.write, import.read, progress, settings, cache] (default: the document permissions it asks for and no host calls)} validate and install a WebAssembly plug-in for this session, granted exactly that (refused in Safe Mode) → its plugin.list entry"
+ },
+ {
+  "id": "plugin.inspect",
+  "label": "Inspect Plug-in",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path | dataBase64} load a plug-in without installing it → its plugin.list entry plus {asks: [{permission, description, required}] (what the install prompt lists), installed: bool}"
+ },
+ {
+  "id": "plugin.grant",
+  "label": "Plug-in Permissions",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, grant: [permission names]} grant an installed plug-in exactly these permissions (each one it asks for; [] takes all back but what its kind needs); kept for the next launch → its plugin.list entry"
+ },
+ {
+  "id": "plugin.cancel",
+  "label": "Cancel Plug-in",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} stop the plug-in run in progress → {cancelled: bool}"
+ },
+ {
+  "id": "plugin.log",
+  "label": "Plug-in Log",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id} the log lines its last run wrote (the progress permission) → {id, log}"
+ },
+ {
+  "id": "plugin.data",
+  "label": "Plug-in Data",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id} the settings it keeps and its cache keys (the settings and cache permissions) → {id, settings: {key: value}, cache: [key]}"
+ },
+ {
+  "id": "plugin.clearData",
+  "label": "Clear Plug-in Data",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id, what?: \"cache\"|\"settings\"|\"all\" (cache)} clear a plug-in's cache or settings → {id, cleared: keys}"
+ },
+ {
+  "id": "plugin.safeMode",
+  "label": "Safe Mode",
+  "menu": [],
+  "shortcut": null,
+  "params": "{on?: bool} Safe Mode: no plug-in loads or runs. A launch after one that stopped while a plug-in was loading starts in it (crashed: that plug-in), as does `splinx --safe-mode`; on: false loads the plug-ins folder again → {on, crashed}"
+ },
+ {
+  "id": "plugin.import",
+  "label": "Import with Plug-in",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path | name + dataBase64, id?: the importer (default: the one for the file's extension)} open a file with an importer plug-in as a new document (document.open does this for the extensions importers list) → {index, doc, title, format: plugin.<id>, objects}"
  },
  {
   "id": "plugin.remove",

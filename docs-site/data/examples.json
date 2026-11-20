@@ -1,4 +1,14 @@
 {
+ "anim.checkExpression": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "constant": false,
+   "ok": true,
+   "reads": [],
+   "value": 104.8163
+  }
+ },
  "anim.clear": {
   "ok": true,
   "picture": false,
@@ -59,6 +69,13 @@
   "picture": false,
   "result": {
    "changed": 1
+  }
+ },
+ "anim.setExpression": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "set": 1
   }
  },
  "anim.setKey": {
@@ -306,11 +323,6 @@
   "picture": false,
   "result": null
  },
- "artboard.setProps": {
-  "ok": true,
-  "picture": true,
-  "result": null
- },
  "artboard.safeAreas": {
   "ok": true,
   "picture": false,
@@ -340,6 +352,11 @@
     "y": 108.0
    }
   }
+ },
+ "artboard.setProps": {
+  "ok": true,
+  "picture": true,
+  "result": null
  },
  "assets.add": {
   "ok": true,
@@ -1479,7 +1496,7 @@
   "ok": true,
   "picture": false,
   "result": {
-   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMTgxNTM0MjRaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTExODE1MzQyNFopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMThUMTU6MzQ6MjQrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTE4VDE1OjM0OjI0KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+SnNFMERWTnAwemJlcVIwS1RIMDJrdz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPkpzRTBEVk5wMHpiZXFSMEtUSDAya3c9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoSnNFMERWTnAwemJlcVIwS1RIMDJrdz09KShKc0UwRFZOcDB6YmVxUjBLVEgwMmt3PT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
+   "dataBase64": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCAxMDEgNzFdL0JsZWVkQm94WzAgMCAxMDEgNzFdL1RyaW1Cb3hbMCAwIDEwMSA3MV0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEwMi9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJyVzT0OQFAQBOB+TzEXIPtjeU6gxhEkKCi4f2E9jUYhk2y+ZJOZAwKOFILC2tIhynGnHVyqiTXqHjSvU63NzeQpqXmFc0HFcMYOebBlREPojftFK83U0/G9lzN0P0tH6i/0cCbTCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UaXRsZShVbnRpdGxlZC0xKS9DcmVhdG9yKFNwbGlueCkvUHJvZHVjZXIoU3BsaW54KS9Nb2REYXRlKEQ6MjAyNjExMjAwNDMxMTZaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTEyMDA0MzExNlopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDEwNDgvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlVudGl0bGVkLTE8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlNwbGlueDwveG1wOkNyZWF0b3JUb29sPjxwZGY6UHJvZHVjZXI+U3BsaW54PC9wZGY6UHJvZHVjZXI+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTEtMjBUMDQ6MzE6MTYrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTExLTIwVDA0OjMxOjE2KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+ek9KMVVoaUxGeEJVeUl4dUFrOHY4dz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPnpPSjFVaGlMRnhCVXlJeHVBazh2OHc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+cHJvb2Y8L3htcE1NOlJlbmRpdGlvbkNsYXNzPjxwZGY6UERGVmVyc2lvbj4xLjc8L3BkZjpQREZWZXJzaW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT48P3hwYWNrZXQgZW5kPSJyIj8+CmVuZHN0cmVhbQplbmRvYmoKNyAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFI+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU2IDAwMDAwIG4NCjAwMDAwMDA0MjYgMDAwMDAgbg0KMDAwMDAwMDU1NiAwMDAwMCBuDQowMDAwMDAxNjgwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoek9KMVVoaUxGeEJVeUl4dUFrOHY4dz09KSh6T0oxVWhpTEZ4QlV5SXh1QWs4djh3PT0pXT4+CnN0YXJ0eHJlZgoxNzQwCiUlRU9G"
   }
  },
  "clipboard.exportPng": {
@@ -1847,6 +1864,44 @@
   "ok": true,
   "picture": true,
   "result": null
+ },
+ "document.checkLayout": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "checked": 4,
+   "issues": [
+    {
+     "bounds": [
+      200.336,
+      154.752,
+      242.728,
+      167.464
+     ],
+     "ids": [
+      5,
+      4
+     ],
+     "kind": "crossed",
+     "message": "text 'time (s)' is crossed by a line"
+    },
+    {
+     "bounds": [
+      121.26,
+      89.864,
+      207.92,
+      100.168
+     ],
+     "ids": [
+      3,
+      2
+     ],
+     "kind": "covered",
+     "message": "text 'Half on the box' lies partly over a shape (45 % of it)"
+    }
+   ],
+   "truncated": 0
+  }
  },
  "document.dxfInfo": {
   "ok": true,
@@ -10029,13 +10084,16 @@
   "ok": true,
   "picture": false,
   "result": {
+   "colorShift": 0.0,
    "distance": 10.0,
+   "ease": "easeIn",
    "id": 4,
    "keys": [
     2,
     3
    ],
    "orientation": "page",
+   "ramp": 0.0,
    "spacing": "steps",
    "spine": {
     "anchors": [
@@ -10507,6 +10565,117 @@
    "ids": [
     3
    ]
+  }
+ },
+ "object.onPath.attach": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "closed": false,
+   "id": 7,
+   "length": 321.1383
+  }
+ },
+ "object.onPath.detach": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "group": 7,
+   "member": 4
+  }
+ },
+ "object.onPath.info": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "align": true,
+   "closed": false,
+   "id": 7,
+   "length": 321.1383,
+   "members": [
+    {
+     "at": 0.0,
+     "id": 3,
+     "own": false
+    },
+    {
+     "at": 107.0461,
+     "id": 4,
+     "own": false
+    },
+    {
+     "at": 214.0922,
+     "id": 5,
+     "own": false
+    },
+    {
+     "at": 321.1383,
+     "id": 6,
+     "own": false
+    }
+   ],
+   "offset": 0.0,
+   "path": 2,
+   "pivot": 4,
+   "rotate": 0.0,
+   "spacing": "auto",
+   "start": 0.0
+  }
+ },
+ "object.onPath.moveMember": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "at": 261.1383,
+   "group": 7,
+   "member": 6
+  }
+ },
+ "object.onPath.options": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "align": true,
+   "ids": [
+    7
+   ],
+   "offset": 8.0,
+   "pivot": 4,
+   "rotate": 0.0,
+   "spacing": 40.0,
+   "start": 60.0
+  }
+ },
+ "object.onPath.place": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 7,
+   "positions": [
+    32.1138,
+    96.3415,
+    224.7968,
+    289.0245
+   ]
+  }
+ },
+ "object.onPath.release": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    7
+   ]
+  }
+ },
+ "object.onPath.slide": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    7
+   ],
+   "start": 30.0
   }
  },
  "object.path.addAnchorPoints": {
@@ -13110,19 +13279,82 @@
    "show": true
   }
  },
+ "plugin.cancel": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cancelled": false
+  }
+ },
+ "plugin.clearData": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cleared": 0,
+   "id": "org.splinx.example.desaturate"
+  }
+ },
+ "plugin.data": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "cache": [],
+   "id": "org.splinx.example.desaturate",
+   "settings": {}
+  }
+ },
+ "plugin.grant": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "api": 1,
+   "author": "Splinx contributors",
+   "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
+   "granted": [
+    "doc.read"
+   ],
+   "hostCalls": [],
+   "id": "org.splinx.example.desaturate",
+   "kind": "filter",
+   "name": "Desaturate",
+   "params": "{amount: 0..100 (100)}",
+   "paramsSchema": {
+    "amount": {
+     "default": 100.0,
+     "max": 100.0,
+     "min": 0.0,
+     "type": "number"
+    }
+   },
+   "permissions": [
+    "doc.read",
+    "doc.write"
+   ],
+   "size": 63053,
+   "source": "../crates/plugins/tests/fixtures/desaturate.wasm",
+   "version": "1.0.0"
+  }
+ },
  "plugin.info": {
   "ok": true,
   "picture": false,
   "result": {
+   "api": 1,
    "author": "Splinx contributors",
    "defaults": {
     "amount": 100.0
    },
    "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
+   "granted": [
+    "doc.read",
+    "doc.write"
+   ],
+   "hostCalls": [],
    "id": "org.splinx.example.desaturate",
    "kind": "filter",
    "lastError": null,
    "manifest": {
+    "api": 1,
     "author": "Splinx contributors",
     "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
     "id": "org.splinx.example.desaturate",
@@ -13148,6 +13380,56 @@
      "type": "number"
     }
    },
+   "permissions": [
+    "doc.read",
+    "doc.write"
+   ],
+   "size": 63053,
+   "source": "../crates/plugins/tests/fixtures/desaturate.wasm",
+   "version": "1.0.0"
+  }
+ },
+ "plugin.inspect": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "api": 1,
+   "asks": [
+    {
+     "description": "Read the objects it is given",
+     "permission": "doc.read",
+     "required": false
+    },
+    {
+     "description": "Change, add and delete objects in the document",
+     "permission": "doc.write",
+     "required": false
+    }
+   ],
+   "author": "Splinx contributors",
+   "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
+   "granted": [
+    "doc.read",
+    "doc.write"
+   ],
+   "hostCalls": [],
+   "id": "org.splinx.example.desaturate",
+   "installed": false,
+   "kind": "filter",
+   "name": "Desaturate",
+   "params": "{amount: 0..100 (100)}",
+   "paramsSchema": {
+    "amount": {
+     "default": 100.0,
+     "max": 100.0,
+     "min": 0.0,
+     "type": "number"
+    }
+   },
+   "permissions": [
+    "doc.read",
+    "doc.write"
+   ],
    "size": 63053,
    "source": "../crates/plugins/tests/fixtures/desaturate.wasm",
    "version": "1.0.0"
@@ -13157,8 +13439,14 @@
   "ok": true,
   "picture": false,
   "result": {
+   "api": 1,
    "author": "Splinx contributors",
    "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
+   "granted": [
+    "doc.read",
+    "doc.write"
+   ],
+   "hostCalls": [],
    "id": "org.splinx.example.desaturate",
    "kind": "filter",
    "name": "Desaturate",
@@ -13171,6 +13459,10 @@
      "type": "number"
     }
    },
+   "permissions": [
+    "doc.read",
+    "doc.write"
+   ],
    "size": 63053,
    "source": "../crates/plugins/tests/fixtures/desaturate.wasm",
    "version": "1.0.0"
@@ -13183,8 +13475,14 @@
    "folder": null,
    "plugins": [
     {
+     "api": 1,
      "author": "Splinx contributors",
      "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
+     "granted": [
+      "doc.read",
+      "doc.write"
+     ],
+     "hostCalls": [],
      "id": "org.splinx.example.desaturate",
      "kind": "filter",
      "name": "Desaturate",
@@ -13197,11 +13495,24 @@
        "type": "number"
       }
      },
+     "permissions": [
+      "doc.read",
+      "doc.write"
+     ],
      "size": 63053,
      "source": "../crates/plugins/tests/fixtures/desaturate.wasm",
      "version": "1.0.0"
     }
-   ]
+   ],
+   "safeMode": false
+  }
+ },
+ "plugin.log": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": "org.splinx.example.desaturate",
+   "log": []
   }
  },
  "plugin.reload": {
@@ -13229,7 +13540,16 @@
    "ids": [
     2
    ],
+   "log": [],
    "plugin": "org.splinx.example.desaturate"
+  }
+ },
+ "plugin.safeMode": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "crashed": null,
+   "on": false
   }
  },
  "prefs.get": {
@@ -16118,6 +16438,57 @@
   "picture": true,
   "result": null
  },
+ "svg.interactivity": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "eventNames": [
+    "onclick",
+    "onmousedown",
+    "onmouseup",
+    "onmouseover",
+    "onmousemove",
+    "onmouseout",
+    "onfocusin",
+    "onfocusout",
+    "onactivate",
+    "onkeydown",
+    "onkeypress",
+    "onkeyup",
+    "onload",
+    "onunload",
+    "onabort",
+    "onerror",
+    "onresize",
+    "onscroll",
+    "onzoom"
+   ],
+   "events": {
+    "onmouseover": "evt.target.style.opacity = 0.7"
+   },
+   "id": 2,
+   "scripts": [],
+   "title": ""
+  }
+ },
+ "svg.setInteractivity": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ]
+  }
+ },
+ "svg.setScripts": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "scripts": [
+    "bars.js"
+   ]
+  }
+ },
  "svgFilter.apply": {
   "ok": true,
   "picture": true,
@@ -16174,7 +16545,7 @@
      "default": true,
      "inDocument": false,
      "name": "Neon",
-     "xml": "<filter id=\"Neon\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"4\" result=\"far\"/><feColorMatrix in=\"far\" type=\"matrix\" values=\"1.3 0 0 0 0.12  0 1.3 0 0 0.12  0 0 1.3 0 0.12  0 0 0 1.8 0\" result=\"halo\"/><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"1\" result=\"near\"/><feMerge><feMergeNode in=\"halo\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>"
+     "xml": "<filter id=\"Neon\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" color-interpolation-filters=\"sRGB\"><feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"1.856 -0.787 -0.079 0 0.11  -0.309 1.052 -0.105 0 0.462  -0.444 -1.495 1.939 0 1.1  0 0 0 1 0\" result=\"hue\"/><feMorphology in=\"hue\" operator=\"dilate\" radius=\"0.35\" result=\"wide\"/><feMorphology in=\"SourceAlpha\" operator=\"erode\" radius=\"2.4\" result=\"inner\"/><feComposite in=\"wide\" in2=\"inner\" operator=\"out\" result=\"ring\"/><feColorMatrix in=\"ring\" type=\"matrix\" values=\"0.3 0 0 0 0.7  0 0.3 0 0 0.7  0 0 0.3 0 0.7  0 0 0 1 0\" result=\"tube\"/><feGaussianBlur in=\"ring\" stdDeviation=\"2.6\" result=\"soft\"/><feComposite in=\"soft\" in2=\"SourceAlpha\" operator=\"in\" result=\"innerglow\"/><feGaussianBlur in=\"wide\" stdDeviation=\"1.8\" result=\"near0\"/><feColorMatrix in=\"near0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.7 0\" result=\"near\"/><feGaussianBlur in=\"wide\" stdDeviation=\"6\" result=\"far0\"/><feColorMatrix in=\"far0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.4 0\" result=\"far\"/><feMerge><feMergeNode in=\"far\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"tube\"/></feMerge></filter>"
     },
     {
      "default": true,
@@ -16297,7 +16668,7 @@
      "default": true,
      "inDocument": false,
      "name": "Neon",
-     "xml": "<filter id=\"Neon\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"4\" result=\"far\"/><feColorMatrix in=\"far\" type=\"matrix\" values=\"1.3 0 0 0 0.12  0 1.3 0 0 0.12  0 0 1.3 0 0.12  0 0 0 1.8 0\" result=\"halo\"/><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"1\" result=\"near\"/><feMerge><feMergeNode in=\"halo\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>"
+     "xml": "<filter id=\"Neon\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" color-interpolation-filters=\"sRGB\"><feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"1.856 -0.787 -0.079 0 0.11  -0.309 1.052 -0.105 0 0.462  -0.444 -1.495 1.939 0 1.1  0 0 0 1 0\" result=\"hue\"/><feMorphology in=\"hue\" operator=\"dilate\" radius=\"0.35\" result=\"wide\"/><feMorphology in=\"SourceAlpha\" operator=\"erode\" radius=\"2.4\" result=\"inner\"/><feComposite in=\"wide\" in2=\"inner\" operator=\"out\" result=\"ring\"/><feColorMatrix in=\"ring\" type=\"matrix\" values=\"0.3 0 0 0 0.7  0 0.3 0 0 0.7  0 0 0.3 0 0.7  0 0 0 1 0\" result=\"tube\"/><feGaussianBlur in=\"ring\" stdDeviation=\"2.6\" result=\"soft\"/><feComposite in=\"soft\" in2=\"SourceAlpha\" operator=\"in\" result=\"innerglow\"/><feGaussianBlur in=\"wide\" stdDeviation=\"1.8\" result=\"near0\"/><feColorMatrix in=\"near0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.7 0\" result=\"near\"/><feGaussianBlur in=\"wide\" stdDeviation=\"6\" result=\"far0\"/><feColorMatrix in=\"far0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.4 0\" result=\"far\"/><feMerge><feMergeNode in=\"far\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"tube\"/></feMerge></filter>"
     },
     {
      "default": true,
@@ -16416,7 +16787,7 @@
      "default": true,
      "inDocument": false,
      "name": "Neon",
-     "xml": "<filter id=\"Neon\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"4\" result=\"far\"/><feColorMatrix in=\"far\" type=\"matrix\" values=\"1.3 0 0 0 0.12  0 1.3 0 0 0.12  0 0 1.3 0 0.12  0 0 0 1.8 0\" result=\"halo\"/><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"1\" result=\"near\"/><feMerge><feMergeNode in=\"halo\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>"
+     "xml": "<filter id=\"Neon\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" color-interpolation-filters=\"sRGB\"><feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"1.856 -0.787 -0.079 0 0.11  -0.309 1.052 -0.105 0 0.462  -0.444 -1.495 1.939 0 1.1  0 0 0 1 0\" result=\"hue\"/><feMorphology in=\"hue\" operator=\"dilate\" radius=\"0.35\" result=\"wide\"/><feMorphology in=\"SourceAlpha\" operator=\"erode\" radius=\"2.4\" result=\"inner\"/><feComposite in=\"wide\" in2=\"inner\" operator=\"out\" result=\"ring\"/><feColorMatrix in=\"ring\" type=\"matrix\" values=\"0.3 0 0 0 0.7  0 0.3 0 0 0.7  0 0 0.3 0 0.7  0 0 0 1 0\" result=\"tube\"/><feGaussianBlur in=\"ring\" stdDeviation=\"2.6\" result=\"soft\"/><feComposite in=\"soft\" in2=\"SourceAlpha\" operator=\"in\" result=\"innerglow\"/><feGaussianBlur in=\"wide\" stdDeviation=\"1.8\" result=\"near0\"/><feColorMatrix in=\"near0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.7 0\" result=\"near\"/><feGaussianBlur in=\"wide\" stdDeviation=\"6\" result=\"far0\"/><feColorMatrix in=\"far0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.4 0\" result=\"far\"/><feMerge><feMergeNode in=\"far\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"tube\"/></feMerge></filter>"
     },
     {
      "default": true,
@@ -16539,7 +16910,7 @@
      "default": true,
      "inDocument": false,
      "name": "Neon",
-     "xml": "<filter id=\"Neon\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\" color-interpolation-filters=\"sRGB\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"4\" result=\"far\"/><feColorMatrix in=\"far\" type=\"matrix\" values=\"1.3 0 0 0 0.12  0 1.3 0 0 0.12  0 0 1.3 0 0.12  0 0 0 1.8 0\" result=\"halo\"/><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"1\" result=\"near\"/><feMerge><feMergeNode in=\"halo\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>"
+     "xml": "<filter id=\"Neon\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" color-interpolation-filters=\"sRGB\"><feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"1.856 -0.787 -0.079 0 0.11  -0.309 1.052 -0.105 0 0.462  -0.444 -1.495 1.939 0 1.1  0 0 0 1 0\" result=\"hue\"/><feMorphology in=\"hue\" operator=\"dilate\" radius=\"0.35\" result=\"wide\"/><feMorphology in=\"SourceAlpha\" operator=\"erode\" radius=\"2.4\" result=\"inner\"/><feComposite in=\"wide\" in2=\"inner\" operator=\"out\" result=\"ring\"/><feColorMatrix in=\"ring\" type=\"matrix\" values=\"0.3 0 0 0 0.7  0 0.3 0 0 0.7  0 0 0.3 0 0.7  0 0 0 1 0\" result=\"tube\"/><feGaussianBlur in=\"ring\" stdDeviation=\"2.6\" result=\"soft\"/><feComposite in=\"soft\" in2=\"SourceAlpha\" operator=\"in\" result=\"innerglow\"/><feGaussianBlur in=\"wide\" stdDeviation=\"1.8\" result=\"near0\"/><feColorMatrix in=\"near0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.7 0\" result=\"near\"/><feGaussianBlur in=\"wide\" stdDeviation=\"6\" result=\"far0\"/><feColorMatrix in=\"far0\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1.4 0\" result=\"far\"/><feMerge><feMergeNode in=\"far\"/><feMergeNode in=\"near\"/><feMergeNode in=\"SourceGraphic\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"innerglow\"/><feMergeNode in=\"tube\"/></feMerge></filter>"
     },
     {
      "default": true,
@@ -17931,6 +18302,81 @@
    "text": "Res"
   }
  },
+ "text.glyphGuides": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "glyphs": [
+    {
+     "char": "R",
+     "height": 7.872,
+     "line": 0,
+     "width": 5.448,
+     "x": 41.08,
+     "y": 92.128
+    },
+    {
+     "char": "e",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.956,
+     "x": 47.248,
+     "y": 94.024
+    },
+    {
+     "char": "s",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.308,
+     "x": 52.996,
+     "y": 94.024
+    },
+    {
+     "char": "u",
+     "height": 5.976,
+     "line": 0,
+     "width": 4.644,
+     "x": 58.588,
+     "y": 94.168
+    },
+    {
+     "char": "l",
+     "height": 8.652,
+     "line": 0,
+     "width": 1.608,
+     "x": 65.2,
+     "y": 91.456
+    },
+    {
+     "char": "t",
+     "height": 7.812,
+     "line": 0,
+     "width": 3.624,
+     "x": 67.564,
+     "y": 92.296
+    },
+    {
+     "char": "s",
+     "height": 6.12,
+     "line": 0,
+     "width": 4.308,
+     "x": 71.548,
+     "y": 94.024
+    }
+   ],
+   "lines": [
+    {
+     "ascender": 88.0,
+     "baseline": 100.0,
+     "capHeight": 92.08,
+     "descender": 103.912,
+     "x0": 40.0,
+     "x1": 76.24,
+     "xHeight": 94.168
+    }
+   ]
+  }
+ },
  "text.insertCitation": {
   "ok": true,
   "picture": true,
@@ -18194,81 +18640,6 @@
   "ok": true,
   "picture": true,
   "result": null
- },
- "text.glyphGuides": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "glyphs": [
-    {
-     "char": "R",
-     "height": 7.872,
-     "line": 0,
-     "width": 5.448,
-     "x": 41.08,
-     "y": 92.128
-    },
-    {
-     "char": "e",
-     "height": 6.12,
-     "line": 0,
-     "width": 4.956,
-     "x": 47.248,
-     "y": 94.024
-    },
-    {
-     "char": "s",
-     "height": 6.12,
-     "line": 0,
-     "width": 4.308,
-     "x": 52.996,
-     "y": 94.024
-    },
-    {
-     "char": "u",
-     "height": 5.976,
-     "line": 0,
-     "width": 4.644,
-     "x": 58.588,
-     "y": 94.168
-    },
-    {
-     "char": "l",
-     "height": 8.652,
-     "line": 0,
-     "width": 1.608,
-     "x": 65.2,
-     "y": 91.456
-    },
-    {
-     "char": "t",
-     "height": 7.812,
-     "line": 0,
-     "width": 3.624,
-     "x": 67.564,
-     "y": 92.296
-    },
-    {
-     "char": "s",
-     "height": 6.12,
-     "line": 0,
-     "width": 4.308,
-     "x": 71.548,
-     "y": 94.024
-    }
-   ],
-   "lines": [
-    {
-     "ascender": 88.0,
-     "baseline": 100.0,
-     "capHeight": 92.08,
-     "descender": 103.912,
-     "x0": 40.0,
-     "x1": 76.24,
-     "xHeight": 94.168
-    }
-   ]
-  }
  },
  "threeD.applyMaterial": {
   "ok": true,
@@ -18892,6 +19263,16 @@
    ]
   }
  },
+ "type.opticalMargin": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "ids": [
+    2
+   ],
+   "on": true
+  }
+ },
  "type.orientation.horizontal": {
   "ok": true,
   "picture": true,
@@ -18976,14 +19357,134 @@
    ]
   }
  },
- "type.opticalMargin": {
+ "variables.add": {
   "ok": true,
   "picture": true,
   "result": {
-   "ids": [
-    2
+   "kind": "text",
+   "name": "sample",
+   "object": 2
+  }
+ },
+ "variables.apply": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "applied": [
+    "title",
+    "highlight"
    ],
-   "on": true
+   "index": 1,
+   "name": "drug-a",
+   "skipped": []
+  }
+ },
+ "variables.batch": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "files": [
+    "/tmp/sx-docs/variables/control.svg",
+    "/tmp/sx-docs/variables/drug-a.svg"
+   ]
+  }
+ },
+ "variables.bind": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "name": "title",
+   "object": 4
+  }
+ },
+ "variables.capture": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "index": 2,
+   "name": "drug-b",
+   "values": {
+    "highlight": true,
+    "title": "Drug B"
+   }
+  }
+ },
+ "variables.export": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "text": "dataset,title,#highlight\ncontrol,Control,false\ndrug-a,Drug A,true\n"
+  }
+ },
+ "variables.import": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "dataSets": 4,
+   "variables": []
+  }
+ },
+ "variables.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "current": null,
+   "dataSets": [
+    {
+     "name": "control",
+     "values": {
+      "highlight": false,
+      "title": "Control"
+     }
+    },
+    {
+     "name": "drug-a",
+     "values": {
+      "highlight": true,
+      "title": "Drug A"
+     }
+    }
+   ],
+   "variables": [
+    {
+     "kind": "text",
+     "name": "title",
+     "object": 2,
+     "objectName": "<Type>"
+    },
+    {
+     "kind": "visibility",
+     "name": "highlight",
+     "object": 3,
+     "objectName": "<Ellipse>"
+    }
+   ]
+  }
+ },
+ "variables.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "highlight"
+  }
+ },
+ "variables.removeDataSet": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "name": "control"
+  }
+ },
+ "variables.setDataSet": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "index": 2,
+   "name": "drug-c",
+   "values": {
+    "highlight": true,
+    "title": "Drug C"
+   }
   }
  },
  "view.drawMode": {
@@ -19554,225 +20055,6 @@
     "webSnap": 0,
     "width": null
    }
-  }
- },
- "document.checkLayout": {
-  "ok": true,
-  "picture": true,
-  "result": {
-   "checked": 4,
-   "issues": [
-    {
-     "bounds": [
-      200.336,
-      154.752,
-      242.728,
-      167.464
-     ],
-     "ids": [
-      5,
-      4
-     ],
-     "kind": "crossed",
-     "message": "text 'time (s)' is crossed by a line"
-    },
-    {
-     "bounds": [
-      121.26,
-      89.864,
-      207.92,
-      100.168
-     ],
-     "ids": [
-      3,
-      2
-     ],
-     "kind": "covered",
-     "message": "text 'Half on the box' lies partly over a shape (45 % of it)"
-    }
-   ],
-   "truncated": 0
-  }
- },
- "svg.setInteractivity": {
-  "ok": true,
-  "picture": true,
-  "result": {
-   "ids": [
-    2
-   ]
-  }
- },
- "svg.interactivity": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "eventNames": [
-    "onclick",
-    "onmousedown",
-    "onmouseup",
-    "onmouseover",
-    "onmousemove",
-    "onmouseout",
-    "onfocusin",
-    "onfocusout",
-    "onactivate",
-    "onkeydown",
-    "onkeypress",
-    "onkeyup",
-    "onload",
-    "onunload",
-    "onabort",
-    "onerror",
-    "onresize",
-    "onscroll",
-    "onzoom"
-   ],
-   "events": {
-    "onmouseover": "evt.target.style.opacity = 0.7"
-   },
-   "id": 2,
-   "scripts": [],
-   "title": ""
-  }
- },
- "svg.setScripts": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "scripts": [
-    "bars.js"
-   ]
-  }
- },
- "variables.list": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "current": null,
-   "dataSets": [
-    {
-     "name": "control",
-     "values": {
-      "highlight": false,
-      "title": "Control"
-     }
-    },
-    {
-     "name": "drug-a",
-     "values": {
-      "highlight": true,
-      "title": "Drug A"
-     }
-    }
-   ],
-   "variables": [
-    {
-     "kind": "text",
-     "name": "title",
-     "object": 2,
-     "objectName": "<Type>"
-    },
-    {
-     "kind": "visibility",
-     "name": "highlight",
-     "object": 3,
-     "objectName": "<Ellipse>"
-    }
-   ]
-  }
- },
- "variables.add": {
-  "ok": true,
-  "picture": true,
-  "result": {
-   "kind": "text",
-   "name": "sample",
-   "object": 2
-  }
- },
- "variables.bind": {
-  "ok": true,
-  "picture": true,
-  "result": {
-   "name": "title",
-   "object": 4
-  }
- },
- "variables.remove": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "name": "highlight"
-  }
- },
- "variables.capture": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "index": 2,
-   "name": "drug-b",
-   "values": {
-    "highlight": true,
-    "title": "Drug B"
-   }
-  }
- },
- "variables.setDataSet": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "index": 2,
-   "name": "drug-c",
-   "values": {
-    "highlight": true,
-    "title": "Drug C"
-   }
-  }
- },
- "variables.removeDataSet": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "name": "control"
-  }
- },
- "variables.apply": {
-  "ok": true,
-  "picture": true,
-  "result": {
-   "applied": [
-    "title",
-    "highlight"
-   ],
-   "index": 1,
-   "name": "drug-a",
-   "skipped": []
-  }
- },
- "variables.import": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "dataSets": 4,
-   "variables": []
-  }
- },
- "variables.export": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "text": "dataset,title,#highlight\ncontrol,Control,false\ndrug-a,Drug A,true\n"
-  }
- },
- "variables.batch": {
-  "ok": true,
-  "picture": false,
-  "result": {
-   "files": [
-    "/tmp/sx-docs/variables/control.svg",
-    "/tmp/sx-docs/variables/drug-a.svg"
-   ]
   }
  }
 }

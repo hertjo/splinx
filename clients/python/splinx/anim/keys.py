@@ -1,0 +1,124 @@
+"""Keyframes and expressions on a document's objects: motion that stays editable in the app.
+
+A scene drawn frame by frame (``sx.Anim``) is redrawn for every frame; keyframes and expressions instead belong to
+the document. Each object keeps its properties as it is drawn (its rest pose), and a *track* per property says how
+that changes over time: *keys* (a time and a value each, eased from one to the next) and, for numbers, an
+*expression*, a formula evaluated at every frame from the time, the keyed value and other properties:
+
+    from splinx import draw as sx
+    from splinx.anim import keys
+
+    with sx.doc("bob", 300, 120):
+        ball = sx.circle(40, 60, 12, fill="#3B5BDB")
+        keys.key(ball, "x", 0, 0, ease="linear")
+        keys.key(ball, "x", 2, 220)                                  # 220 pt right over 2 s
+        keys.expression(ball, "y", "-20 * abs(sin(pi * t))")       # and a bounce on the way
+
+The same document plays on the app's Timeline (Window › Timeline), where every key can be dragged and every
+expression edited. The engine commands are ``anim.*``; the expression language is described by
+:func:`language` and in the guide's Expressions page.
+"""
+from __future__ import annotations
+
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear"]
+
+
+def _session():
+    from ..draw import session
+    return session()
+
+
+def _ids(obj) -> list[int]:
+    objs = obj if isinstance(obj, (list, tuple)) else [obj]
+    return [o.id if hasattr(o, "id") else int(o) for o in objs]
+
+
+def _flush(s):
+    if hasattr(s, "flush"):
+        s.flush()
+
+
+def key(obj, prop: str, t: float, value=None, ease: str | None = None) -> dict:
+    """Set a keyframe on ``obj`` (an object, its id, or a list of them) at time ``t`` seconds (``anim.setKey``).
+
+    ``prop`` is ``"x"``, ``"y"`` (points from the rest pose), ``"rotation"`` (degrees), ``"scale"``, ``"scaleX"``,
+    ``"scaleY"``, ``"opacity"`` (0–100), ``"fill"``, ``"stroke"`` (``"#rrggbb"``), ``"strokeWidth"`` or
+    ``"effect:<effect id>:<param>"``. Left out, ``value`` is what the object has there now. ``ease`` shapes the way
+    to the next key: ``"linear"``, ``"smooth"`` (the default), ``"in"``, ``"out"``, ``"hold"`` or
+    ``"cubic-bezier(x1,y1,x2,y2)"``. Returns ``{keys}``."""
+    s = _session()
+    p = {"ids": _ids(obj), "prop": prop, "t": t}
+    if value is not None:
+        p["value"] = value
+    if ease is not None:
+        p["ease"] = ease
+    _flush(s)
+    return s.ex("anim.setKey", **p)
+
+
+def expression(obj, prop: str, expr: str | None) -> dict:
+    """Give a number property of ``obj`` an expression (``anim.setExpression``); ``None`` or ``""`` removes it.
+
+    The expression is evaluated at every frame: ``t`` is the time in seconds and ``value`` the keyed value (the value
+    as drawn when there are no keys), so ``"value + 8 * sin(tau * t)"`` bobs around the keys, ``"wiggle(3, 5)"``
+    jitters by up to 5 about three times a second, ``"loop('cycle')"`` repeats the keys after the last one and
+    ``"prop(12, 'x') / 2"`` follows object 12 at half the distance. Errors name the line and column; expressions
+    that would read each other in a circle are refused. Returns ``{set}`` or ``{removed}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.setExpression", ids=_ids(obj), prop=prop, expr=expr)
+
+
+def check(expr: str, obj=None, prop: str | None = None, t: float = 0.0) -> dict:
+    """Compile ``expr`` without setting it (``anim.checkExpression``).
+
+    Returns ``{ok: True, constant, reads}`` (``reads``: the properties it reads) or ``{ok: False, error, line,
+    column}``; with ``obj`` and ``prop`` also ``value``, what it would give at time ``t``."""
+    s = _session()
+    p = {"expr": expr}
+    if obj is not None:
+        p["id"] = _ids(obj)[0]
+    if prop is not None:
+        p["prop"] = prop
+        p["t"] = t
+    _flush(s)
+    return s.ex("anim.checkExpression", **p)
+
+
+def language() -> dict:
+    """The names (``t``, ``value``, ``frame``…) and functions (``sin``, ``linear``, ``wiggle``, ``loop``, ``prop``…) an
+    expression can use, each with a line about it: ``{names: [{name, about}], functions: [{name, args, about}]}``."""
+    return _session().ex("anim.checkExpression")
+
+
+def value_at(obj, prop: str, t: float):
+    """``obj``'s ``prop`` at time ``t``, after its keys and expression, as frames draw it (``anim.valueAt``)."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.valueAt", id=_ids(obj)[0], prop=prop, t=t)
+
+
+def settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None) -> dict:
+    """The document animation's length (s), frame rate and looping (``anim.settings``); with no arguments, read them."""
+    p = {k: v for k, v in (("duration", duration), ("fps", fps), ("loop", loop)) if v is not None}
+    return _session().ex("anim.settings", **p)
+
+
+def listing(obj=None) -> dict:
+    """The tracks (``anim.list``): ``{duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}]}``,
+    of every animated object or of ``obj``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.list", **({"ids": _ids(obj)} if obj is not None else {}))
+
+
+def clear(obj=None, prop: str | None = None) -> dict:
+    """Remove tracks (``anim.clear``): all of them, ``obj``'s, or ``obj``'s ``prop``. Returns ``{removed}``."""
+    p = {}
+    if obj is not None:
+        p["ids"] = _ids(obj)
+    if prop is not None:
+        p["prop"] = prop
+    s = _session()
+    _flush(s)
+    return s.ex("anim.clear", **p)

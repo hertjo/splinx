@@ -403,7 +403,7 @@ s.ex("object.blend.info")
 Returns:
 
 ```json
-{"spacing": "steps", "steps": 6, "distance": 10.0, "orientation": "page", "target": "blend", "id": 4, "starts": [null, null], "keys": [2, 3], "spine": {"anchors": [{"x": 50.0, "y": 100.0, "in": [50.0, 100.0], "out": [50.0, 100.0]}, {"x": 270.0, "y": 100.0, "in": [270.0, 100.0], "out": [270.0, 100.0]}], "closed": false, "keyAnchors": [0, 1], "explicit": false}}
+{"spacing": "steps", "steps": 6, "distance": 10.0, "orientation": "page", "ease": "easeIn", "ramp": 0.0, "colorShift": 0.0, "target": "blend", "id": 4, "starts": [null, null], "keys": [2, 3], "spine": {"anchors": [{"x": 50.0, "y": 100.0, "in": [50.0, 100.0], "out": [50.0, 100.0]}, {"x": 270.0, "y": 100.0, "in": [270.0, 100.0], "out": [270.0, 100.0]}], "closed": false, "keyAnchors": [0, 1], "explicit": false}}
 ```
 
 </Example>
@@ -462,10 +462,10 @@ Returns:
 `object.blend.options` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Blend</Ui><Ui>Blend Options…</Ui></Click>
 
 ```text
-{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path}
+{spacing?: smooth|steps|distance, value?: n, steps?: n, distance?: pt, orientation?: page|path, ease?: easeIn|easeOut|easeInOut|easeOutIn (how the steps crowd between two keys), ramp?: 0–100 (how strongly the easing applies; 0: even), colorShift?: -100–100 (+ holds the first key's colour longer, − reaches the second's sooner; 0: even)}
 ```
 
-set the options of the selected blends; with no blend selected, the options new blends start with (a tool setting, not an undo step) → \{defaults?: true\}
+set the options of the selected blends (Smooth Color: one step per level of colour change); with no blend selected, the spacing and orientation new blends start with (a tool setting, not an undo step) → \{defaults?: true\}
 
 <Example title="Set a blend to 3 steps">
 
@@ -2952,6 +2952,476 @@ Returns:
 
 ```json
 {"ids": [3]}
+```
+
+</Example>
+
+### Attach [#object-onPath-attach]
+
+`object.onPath.attach`
+
+```text
+{path?: id of the path (default: the backmost selected path with length), ids?: the objects to attach (default: the other selected objects), spacing?: pt between neighbours along the path or "auto" (auto: spread evenly, the last at the end of an open path), start?: pt along the path to the first object (0), offset?: pt along the normal, + to the left of the direction of travel (0), align?: bool rotate with the path (true), rotate?: extra degrees counter-clockwise (0), pivot?: 0–8 reference point of each object that sits on the path, row by row from the top left (4: centre), positions?: [pt] arc length of each object (overrides the spacing)}
+```
+
+put the objects and the path in an Objects on Path group: each object's reference point sits on the path, turned to its tangent; editing the path carries them along → \{id, length, closed\}
+
+<Example title="Attach four arrowheads to an arc">
+
+```python
+from splinx import Session
+
+s = Session()
+# an arc and four small arrowheads, all selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+s.ex("select.set", ids=[arc, m1, m2, m3, m4])
+
+s.ex("object.onPath.attach")
+```
+
+<Shot name="ref/object-onPath-attach" small alt="The result of object.onPath.attach" />
+
+Returns:
+
+```json
+{"id": 7, "length": 321.1383, "closed": false}
+```
+
+</Example>
+
+### Detach [#object-onPath-detach]
+
+`object.onPath.detach`
+
+```text
+{member?: id of an object of an Objects on Path group (default: the selected objects inside one)}
+```
+
+take the object off the path: it leaves the group, just above it, as drawn, and is selected → \{group, member\}
+
+<Example title="Take one arrowhead off the arc">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.detach", member=m2)
+```
+
+<Shot name="ref/object-onPath-detach" small alt="The result of object.onPath.detach" />
+
+Returns:
+
+```json
+{"group": 7, "member": 4}
+```
+
+</Example>
+
+### Objects on Path Info [#object-onPath-info]
+
+`object.onPath.info`
+
+```text
+{id?: an Objects on Path group or an object in one (default: the selection)}
+```
+
+→ \{id, path, length, closed, spacing, start, offset, align, rotate, pivot, members: [\{id, at, own\}]\} (at: arc length in pt; own: true when the object has its own position)
+
+<Example title="Where each arrowhead sits">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.info")
+```
+
+Returns:
+
+```json
+{"spacing": "auto", "start": 0.0, "offset": 0.0, "align": true, "rotate": 0.0, "pivot": 4, "id": 7, "path": 2, "length": 321.1383, "closed": false, "members": [{"id": 3, "at": 0.0, "own": false}, {"id": 4, "at": 107.0461, "own": false}, {"id": 5, "at": 214.0922, "own": false}, {"id": 6, "at": 321.1383, "own": false}]}
+```
+
+</Example>
+
+### Move Object on Path [#object-onPath-moveMember]
+
+`object.onPath.moveMember`
+
+```text
+{member: id of an object of an Objects on Path group, at?: pt along the path, by?: pt to move it (when at is not given), auto?: true to put it back where the spacing puts it}
+```
+
+slide one object along its path (its on-canvas widget) → \{group, member, at\}
+
+<Example title="Slide the last arrowhead back along the arc">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.moveMember", member=m4, by=-60)
+```
+
+<Shot name="ref/object-onPath-moveMember" small alt="The result of object.onPath.moveMember" />
+
+Returns:
+
+```json
+{"group": 7, "member": 6, "at": 261.1383}
+```
+
+</Example>
+
+### Objects on Path Options [#object-onPath-options]
+
+`object.onPath.options`
+
+```text
+{ids?: Objects on Path groups or objects in them (default: the selection), spacing?: pt or "auto", start?: pt, offset?: pt, align?: bool, rotate?: degrees, pivot?: 0–8}
+```
+
+set how the objects sit along the path (one undo step); with none of them, report the settings → \{ids, spacing, start, offset, align, rotate, pivot\}
+
+<Example title="Space the arrowheads 40 pt apart, 8 pt above the arc">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.options", spacing=40, start=60, offset=8)
+```
+
+<Shot name="ref/object-onPath-options" small alt="The result of object.onPath.options" />
+
+Returns:
+
+```json
+{"spacing": 40.0, "start": 60.0, "offset": 8.0, "align": true, "rotate": 0.0, "pivot": 4, "ids": [7]}
+```
+
+</Example>
+
+### Place Objects on Path [#object-onPath-place]
+
+`object.onPath.place`
+
+```text
+{id?: an Objects on Path group (default: the selected one), positions: [number|null] one per object in path order (null: back to the spacing), fractions?: bool (positions are 0–1 of the path's length, not pt)}
+```
+
+stand the objects at those arc lengths → \{id, positions: [pt]\}
+
+<Example title="Stand the arrowheads at fixed shares of the arc's length">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.place", positions=[0.1, 0.3, 0.7, 0.9], fractions=True)
+```
+
+<Shot name="ref/object-onPath-place" small alt="The result of object.onPath.place" />
+
+Returns:
+
+```json
+{"id": 7, "positions": [32.1138, 96.3415, 224.7968, 289.0245]}
+```
+
+</Example>
+
+### Release [#object-onPath-release]
+
+`object.onPath.release`
+
+```text
+{ids?: Objects on Path groups or objects in them (default: the selection)}
+```
+
+make them plain groups of the path and the objects where they are → \{ids\}
+
+<Example title="Leave a plain group">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.release")
+```
+
+<Shot name="ref/object-onPath-release" small alt="The result of object.onPath.release" />
+
+Returns:
+
+```json
+{"ids": [7]}
+```
+
+</Example>
+
+### Move All on Path [#object-onPath-slide]
+
+`object.onPath.slide`
+
+```text
+{ids?: Objects on Path groups (default: the selection), by: pt}
+```
+
+slide every object of the groups along the path, keeping the distances between them; on an open path they stop at its ends, on a closed path they go round (the Move All widget) → \{ids, start\}
+
+<Example title="Slide every arrowhead 30 pt along the arc">
+
+```python
+from splinx import Session
+
+s = Session()
+# four arrowheads attached to an arc (Objects on Path), selected
+s.ex("file.new", width=320, height=200)
+arc = s.ex(
+    "path.create",
+    d="M40 160 C80 40 240 40 280 160",
+    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
+)["id"]
+m1 = s.ex(
+    "path.create",
+    d="M20 20 L36 27 L20 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m2 = s.ex(
+    "path.create",
+    d="M60 20 L76 27 L60 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m3 = s.ex(
+    "path.create",
+    d="M100 20 L116 27 L100 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+m4 = s.ex(
+    "path.create",
+    d="M140 20 L156 27 L140 34 Z",
+    appearance=dict(fill="#E03131", stroke=None),
+)["id"]
+group = s.ex("object.onPath.attach", path=arc, ids=[m1, m2, m3, m4])["id"]
+s.ex("select.set", ids=[group])
+
+s.ex("object.onPath.options", spacing=40)
+s.ex("object.onPath.slide", by=30)
+```
+
+<Shot name="ref/object-onPath-slide" small alt="The result of object.onPath.slide" />
+
+Returns:
+
+```json
+{"ids": [7], "start": 30.0}
 ```
 
 </Example>

@@ -730,7 +730,7 @@ fn filter_commands(all: Value, a: &Args) -> Value {
     Value::Array(list.into_iter().filter(hit).collect())
 }
 
-/// Words for animation: Splinx animates with Python scripts, not commands named after it.
+/// Words for animation: Splinx animates with Python scripts, and with keyframes and expressions on a document.
 const ANIMATION_WORDS: &[&str] = &[
     "anim",
     "animate",
@@ -752,7 +752,7 @@ const ANIMATION_WORDS: &[&str] = &[
 /// Words for figures a script draws best.
 const SCRIPT_WORDS: &[&str] = &["script", "python", "code", "slider", "parameter", "procedural", "generative", "iterate", "loop"];
 
-const ANIMATION_HINT: &str = "Animations are Python scripts in the Script panel, not commands: write one with `from splinx import draw as sx` (sx.play / sx.wait with sx.Animate, sx.Transform, sx.Write, sx.FadeIn…, or sx.Anim(name, W, H, scene)) ending in `.preview()`, and run it with the script_run tool. It records into the Script panel's timeline, which plays in the app (script.timeline.* commands, the timeline_control tool). python_help {topic: \"anim\"} lists the API. Exports (MP4, GIF, WebP, a web player) come from the script too (a.mp4(), a.gif()…); never render frames with other tools.";
+const ANIMATION_HINT: &str = "To animate objects of the open document so the user can edit the motion on Window › Timeline: anim.setKey (keyframes), anim.setExpression (a formula per property: `wiggle(3, 5)`, `value + 8 * sin(tau * t)`, `loop('cycle')`, `prop(12, 'x') / 2`; anim.checkExpression lists the functions), anim.followPath and anim.settings. Animations drawn from code are Python scripts in the Script panel: write one with `from splinx import draw as sx` (sx.play / sx.wait with sx.Animate, sx.Transform, sx.Write, sx.FadeIn…, or sx.Anim(name, W, H, scene)) ending in `.preview()`, and run it with the script_run tool. It records into the Script panel's timeline, which plays in the app (script.timeline.* commands, the timeline_control tool). python_help {topic: \"anim\"} lists the API. Exports (MP4, GIF, WebP, a web player) come from the script too (a.mp4(), a.gif()…); never render frames with other tools.";
 const SCRIPT_HINT: &str = "Figures with sliders, data, repetition or iteration are Python scripts in the Script panel: write one with `from splinx import draw as sx` and run it with the script_run tool (script.* commands; python_help lists the API).";
 
 /// The commands and the advice for a search about animation or scripting: (id prefix, hint).

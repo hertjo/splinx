@@ -15,12 +15,24 @@
 //! Before its first key a track holds the first value, after its last the last. Between two keys the value moves from
 //! one to the next along the first key's ease; colours move in OKLab, so they pass through no muddy greys. Only the
 //! animated objects are copied (the rest of the document is shared), so a frame costs about what its objects do.
+//!
+//! A number track may also carry an **expression** ([`Track::expr`], the language of [`crate::expr`]): a formula
+//! that computes the value from the time, the keyed value (`value`) and other properties. A track can have an
+//! expression and no keys; its `value` is then the property as drawn. [`Animation::value`] gives a property's value
+//! after keys and expression, as frames draw it.
 
 use kurbo::{Affine, Vec2};
 use serde::{Deserialize, Serialize};
 use splinx_color::{Color, Paint};
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use crate::expr::{self, Program};
 use crate::{Document, NodeId};
+
+/// How many expressions may read each other in a chain before the innermost falls back to its keyed value.
+const MAX_EXPR_DEPTH: u32 = 16;
 
 /// A document's keyframe animation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -259,6 +271,9 @@ pub struct Track {
     pub prop: Prop,
     /// In time order.
     pub keys: Vec<Key>,
+    /// An expression computing the value from the keys, the time and other properties (number tracks only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expr: Option<String>,
 }
 
 impl Track {
@@ -335,7 +350,7 @@ impl Animation {
         let i = match self.tracks.iter().position(|t| t.node == node && t.prop == *prop) {
             Some(i) => i,
             None => {
-                self.tracks.push(Track { node, prop: prop.clone(), keys: vec![] });
+                self.tracks.push(Track { node, prop: prop.clone(), keys: vec![], expr: None });
                 self.tracks.len() - 1
             }
         };
@@ -364,9 +379,9 @@ impl Animation {
         out
     }
 
-    /// Drop tracks of objects the document no longer has, and empty tracks.
+    /// Drop tracks of objects the document no longer has, and tracks with neither keys nor an expression.
     pub fn prune(&mut self, doc: &Document) {
-        self.tracks.retain(|t| !t.keys.is_empty() && doc.node(t.node).is_some());
+        self.tracks.retain(|t| (!t.keys.is_empty() || t.expr.is_some()) && doc.node(t.node).is_some());
     }
 
     /// A number property of `node` at `t` (its rest value without keys).
@@ -377,24 +392,82 @@ impl Animation {
     /// The transform `node` (as it is in `rest`) has at `t`: moved, then turned and scaled about the centre of its
     /// rest bounds; the identity when its transform isn't animated.
     pub fn transform_at(&self, rest: &Document, node: NodeId, t: f64) -> Affine {
-        let num = |p: Prop| self.number_at(node, &p, t);
+        self.transform_with(&Evaluator::new(self, rest), rest, node, t)
+    }
+
+    fn transform_with(&self, ev: &Evaluator, rest: &Document, node: NodeId, t: f64) -> Affine {
+        let num = |p: Prop| ev.number(node, &p, t);
         let (dx, dy, rot, s, sx, sy) = (num(Prop::X), num(Prop::Y), num(Prop::Rotation), num(Prop::Scale), num(Prop::ScaleX), num(Prop::ScaleY));
         if dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
             return Affine::IDENTITY;
         }
         let Some(c) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
         // y points down: a positive angle turns counter-clockwise on the page
-        Affine::translate(Vec2::new(dx, dy)) * Affine::translate(c) * Affine::rotate(-rot.to_radians()) * Affine::scale_non_uniform(s * sx, s * sy) * Affine::translate(-c)
+        Affine::translate(Vec2::new(dx, dy))
+            * Affine::translate(c)
+            * Affine::rotate(-rot.to_radians())
+            * Affine::scale_non_uniform(s * sx, s * sy)
+            * Affine::translate(-c)
+    }
+
+    /// `node`'s `prop` at `t` after its keys and its expression, in the document's units (opacity 0–1); what it is as
+    /// drawn in `doc` when it has neither.
+    pub fn value(&self, doc: &Document, node: NodeId, prop: &Prop, t: f64) -> Option<AnimValue> {
+        if prop.is_color() {
+            return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
+        }
+        doc.node(node)?;
+        Some(AnimValue::Number(Evaluator::new(self, doc).number(node, prop, t)))
+    }
+
+    /// Would setting `src` as `node`'s `prop` expression make expressions read each other in a circle? → the circle,
+    /// as "x of 3 → y of 5 → x of 3".
+    pub fn expression_cycle(&self, node: NodeId, prop: &Prop, program: &Program) -> Option<String> {
+        let name = |n: NodeId, p: &Prop| format!("{} of {}", p.name(), n.0);
+        let target = (node, prop.clone());
+        let mut path = vec![target.clone()];
+        let mut seen: Vec<(NodeId, Prop)> = vec![];
+        fn refs_of(p: &Program, owner: NodeId) -> Vec<(NodeId, Prop)> {
+            p.refs.iter().filter_map(|r| Some((r.node.map_or(owner, NodeId), Prop::parse(&r.prop)?))).collect()
+        }
+        fn walk(
+            me: &Animation,
+            at: Vec<(NodeId, Prop)>,
+            target: &(NodeId, Prop),
+            path: &mut Vec<(NodeId, Prop)>,
+            seen: &mut Vec<(NodeId, Prop)>,
+        ) -> bool {
+            for r in at {
+                path.push(r.clone());
+                if r == *target {
+                    return true;
+                }
+                if !seen.contains(&r) {
+                    seen.push(r.clone());
+                    let next = me.track(r.0, &r.1).and_then(|tr| tr.expr.as_deref()).and_then(|s| Program::compile(s).ok());
+                    if let Some(p) = next
+                        && walk(me, refs_of(&p, r.0), target, path, seen)
+                    {
+                        return true;
+                    }
+                }
+                path.pop();
+            }
+            false
+        }
+        walk(self, refs_of(program, node), &target, &mut path, &mut seen)
+            .then(|| path.iter().map(|(n, p)| name(*n, p)).collect::<Vec<_>>().join(" → "))
     }
 
     /// `doc` (the rest pose) at time `t` (seconds).
     pub fn frame(&self, doc: &Document, t: f64) -> Document {
         let mut out = doc.clone();
         out.animation = None;
+        let ev = Evaluator::new(self, doc);
         for node in self.nodes() {
-            let num = |p: Prop| self.number_at(node, &p, t);
-            let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty());
-            let a = self.transform_at(doc, node, t);
+            let num = |p: Prop| ev.number(node, &p, t);
+            let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
+            let a = self.transform_with(&ev, doc, node, t);
             let Some(n) = out.node_mut(node) else { continue };
             if a != Affine::IDENTITY {
                 n.transform(a, true);
@@ -420,7 +493,10 @@ impl Animation {
             }
             for tr in self.tracks.iter().filter(|tr| tr.node == node) {
                 let Prop::Effect { effect, param } = &tr.prop else { continue };
-                let Some(v) = tr.at(t).and_then(|v| v.number()) else { continue };
+                if tr.keys.is_empty() && tr.expr.is_none() {
+                    continue;
+                }
+                let v = ev.number(node, &tr.prop, t);
                 if let Some(e) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect) {
                     set_pointer(&mut e.params, param, v);
                 }
@@ -499,6 +575,109 @@ impl Animation {
     }
 }
 
+/// What `node`'s `prop` is as drawn in `doc`, without keys or expressions: the transform offsets at rest, its opacity
+/// (0–1), fill, stroke, stroke width or live-effect parameter.
+pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue> {
+    let n = doc.node(node)?;
+    Some(match prop {
+        p if p.is_transform() => AnimValue::Number(p.rest()),
+        Prop::Opacity => AnimValue::Number(f64::from(n.opacity)),
+        Prop::Fill => AnimValue::Color(n.appearance.fill().and_then(|f| f.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
+        Prop::Stroke => AnimValue::Color(n.appearance.stroke().and_then(|s| s.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
+        Prop::StrokeWidth => AnimValue::Number(n.appearance.stroke().map_or(0.0, |s| s.width)),
+        Prop::Effect { effect, param } => {
+            let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
+            AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))
+        }
+        _ => return None,
+    })
+}
+
+/// A number property in the units expressions use: opacity in percent (0–100), as every command speaks it.
+fn to_expr_units(prop: &Prop, v: f64) -> f64 {
+    if *prop == Prop::Opacity { v * 100.0 } else { v }
+}
+
+fn from_expr_units(prop: &Prop, v: f64) -> f64 {
+    if *prop == Prop::Opacity { v / 100.0 } else { v }
+}
+
+/// Evaluates number properties (keys, then expression) for one document, compiling each expression once.
+struct Evaluator<'a> {
+    anim: &'a Animation,
+    doc: &'a Document,
+    /// Per track: not yet compiled, or the program (none when it doesn't compile).
+    programs: RefCell<Vec<Option<Option<Rc<Program>>>>>,
+    depth: Cell<u32>,
+}
+
+impl<'a> Evaluator<'a> {
+    fn new(anim: &'a Animation, doc: &'a Document) -> Self {
+        Self { anim, doc, programs: RefCell::new(vec![None; anim.tracks.len()]), depth: Cell::new(0) }
+    }
+
+    /// The keyed value (or the value as drawn) at `t`, document units.
+    fn keyed(&self, track: Option<&Track>, node: NodeId, prop: &Prop, t: f64) -> f64 {
+        track.and_then(|tr| tr.at(t)).or_else(|| rest_value(self.doc, node, prop)).and_then(|v| v.number()).unwrap_or(prop.rest())
+    }
+
+    fn program(&self, i: usize) -> Option<Rc<Program>> {
+        let src = self.anim.tracks[i].expr.as_deref()?;
+        let mut cache = self.programs.borrow_mut();
+        cache[i].get_or_insert_with(|| Program::compile(src).ok().map(Rc::new)).clone()
+    }
+
+    /// `node`'s `prop` at `t`, document units.
+    fn number(&self, node: NodeId, prop: &Prop, t: f64) -> f64 {
+        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == *prop);
+        let track = i.map(|i| &self.anim.tracks[i]);
+        let keyed = self.keyed(track, node, prop, t);
+        let Some(program) = i.and_then(|i| self.program(i)) else { return keyed };
+        if self.depth.get() >= MAX_EXPR_DEPTH {
+            return keyed;
+        }
+        self.depth.set(self.depth.get() + 1);
+        let host = Reader { ev: self, node, prop, track };
+        let m = expr::Moment { t, value: to_expr_units(prop, keyed), fps: self.anim.fps, duration: self.anim.duration };
+        let out = program.eval(&m, &host);
+        self.depth.set(self.depth.get() - 1);
+        out.map_or(keyed, |v| from_expr_units(prop, v))
+    }
+}
+
+/// What one property's expression reads.
+struct Reader<'e, 'a> {
+    ev: &'e Evaluator<'a>,
+    node: NodeId,
+    prop: &'e Prop,
+    track: Option<&'a Track>,
+}
+
+impl expr::Host for Reader<'_, '_> {
+    fn read(&self, r: &expr::Ref, t: f64) -> f64 {
+        let node = r.node.map_or(self.node, NodeId);
+        let Some(prop) = Prop::parse(&r.prop) else { return f64::NAN };
+        if self.ev.doc.node(node).is_none() {
+            return f64::NAN;
+        }
+        to_expr_units(&prop, self.ev.number(node, &prop, t))
+    }
+
+    fn keyed(&self, t: f64) -> f64 {
+        to_expr_units(self.prop, self.ev.keyed(self.track, self.node, self.prop, t))
+    }
+
+    fn key_span(&self) -> Option<(f64, f64)> {
+        let keys = &self.track?.keys;
+        Some((keys.first()?.t, keys.last()?.t))
+    }
+
+    fn seed(&self) -> u64 {
+        let name = self.prop.name();
+        expr::mix(&[self.node.0, name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))])
+    }
+}
+
 /// The numbers in `v` (top level and one level down) by JSON pointer.
 fn numbers(v: &serde_json::Value) -> Vec<(String, f64)> {
     let mut out = vec![];
@@ -566,7 +745,7 @@ mod tests {
 
     #[test]
     fn a_track_holds_before_and_after_and_moves_between() {
-        let mut tr = Track { node: NodeId(1), prop: Prop::X, keys: vec![] };
+        let mut tr = Track { node: NodeId(1), prop: Prop::X, keys: vec![], expr: None };
         tr.set(2.0, AnimValue::Number(100.0), Some(Ease::Linear));
         tr.set(0.0, AnimValue::Number(0.0), Some(Ease::Linear));
         assert_eq!(tr.keys[0].t, 0.0, "kept in time order");
@@ -633,7 +812,11 @@ mod tests {
         let before = a.frame(&doc, 1.0);
         let mut after = before.clone();
         let c = after.node(id).unwrap().geometric_bounds().unwrap().center().to_vec2();
-        let edit = Affine::translate(Vec2::new(30.0, -10.0)) * Affine::translate(c) * Affine::rotate(-45f64.to_radians()) * Affine::scale(2.0) * Affine::translate(-c);
+        let edit = Affine::translate(Vec2::new(30.0, -10.0))
+            * Affine::translate(c)
+            * Affine::rotate(-45f64.to_radians())
+            * Affine::scale(2.0)
+            * Affine::translate(-c);
         after.node_mut(id).unwrap().transform(edit, true);
         after.node_mut(id).unwrap().opacity = 0.5;
         let n = a.record(&before, &after, id, 1.0);
@@ -647,6 +830,76 @@ mod tests {
         let f = a.frame(&doc, 1.0);
         let (got, want) = (f.node(id).unwrap().geometric_bounds().unwrap(), after.node(id).unwrap().geometric_bounds().unwrap());
         assert!((got.center() - want.center()).hypot() < 1e-6 && (got.width() - want.width()).abs() < 1e-6, "{got:?} vs {want:?}");
+    }
+
+    #[test]
+    fn expressions_compute_values_from_time_keys_and_other_objects() {
+        let (mut doc, id) = doc_with_square();
+        let other = doc.alloc_id();
+        let layer = doc.layers[0].id;
+        let look = Appearance::basic(Paint::solid(Color::rgb(0.0, 0.0, 1.0)), Paint::None, 0.0);
+        doc.insert(Some(layer), usize::MAX, Node::path(other, shapes::rectangle(kurbo::Rect::new(0.0, 0.0, 10.0, 10.0)), look)).unwrap();
+        let mut a = Animation { duration: 4.0, ..Default::default() };
+        a.track_mut(id, &Prop::X).set(0.0, AnimValue::Number(0.0), Some(Ease::Linear));
+        a.track_mut(id, &Prop::X).set(2.0, AnimValue::Number(100.0), None);
+        // y follows the other object's x at half the distance; x bobs around its keys; opacity reads in percent
+        a.track_mut(other, &Prop::X).expr = Some("t * 10".into());
+        a.track_mut(id, &Prop::Y).expr = Some(format!("prop({}, 'x') / 2", other.0));
+        a.track_mut(id, &Prop::Opacity).expr = Some("linear(t, 0, 4, 100, 20)".into());
+        a.track_mut(id, &Prop::Rotation).expr = Some("loop('cycle')".into());
+        a.track_mut(id, &Prop::Rotation).set(0.0, AnimValue::Number(0.0), Some(Ease::Linear));
+        a.track_mut(id, &Prop::Rotation).set(1.0, AnimValue::Number(90.0), None);
+        assert_eq!(a.value(&doc, id, &Prop::X, 1.0), Some(AnimValue::Number(50.0)), "no expression: the keys");
+        assert_eq!(a.value(&doc, id, &Prop::Y, 3.0), Some(AnimValue::Number(15.0)));
+        assert_eq!(a.value(&doc, id, &Prop::Opacity, 2.0), Some(AnimValue::Number(0.6)));
+        assert_eq!(a.value(&doc, id, &Prop::Rotation, 1.5), Some(AnimValue::Number(45.0)));
+        let f = a.frame(&doc, 3.0);
+        let b = f.node(id).unwrap().geometric_bounds().unwrap();
+        assert!((b.center().y - 75.0).abs() < 1e-6, "moved down 15: {b:?}");
+        assert!((f.node(other).unwrap().geometric_bounds().unwrap().center().x - 35.0).abs() < 1e-6);
+        assert!((f.node(id).unwrap().opacity - 0.4).abs() < 1e-6);
+        // a bad expression or a missing object keeps the keyed value
+        a.track_mut(id, &Prop::X).expr = Some("prop(999, 'x') + 1".into());
+        assert_eq!(a.value(&doc, id, &Prop::X, 1.0), Some(AnimValue::Number(50.0)));
+        // a track with only an expression survives pruning; one with neither goes
+        a.track_mut(other, &Prop::Scale);
+        a.prune(&doc);
+        assert!(a.track(other, &Prop::X).is_some() && a.track(other, &Prop::Scale).is_none());
+        let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
+    }
+
+    #[test]
+    fn expressions_reading_each_other_in_a_circle_are_found_and_cut_off() {
+        let (doc, id) = doc_with_square();
+        let mut a = Animation::default();
+        let p = Program::compile("prop('y') + 1").unwrap();
+        assert_eq!(a.expression_cycle(id, &Prop::X, &p), None);
+        a.track_mut(id, &Prop::X).expr = Some("prop('y') + 1".into());
+        let q = Program::compile("prop('x') * 2").unwrap();
+        let c = a.expression_cycle(id, &Prop::Y, &q).expect("y → x → y");
+        assert_eq!(c, format!("y of {0} → x of {0} → y of {0}", id.0));
+        assert!(a.expression_cycle(id, &Prop::X, &Program::compile("prop('x')").unwrap()).is_some(), "reads itself");
+        // set anyway (an old file): evaluation stops at the depth limit and stays finite
+        a.track_mut(id, &Prop::Y).expr = Some("prop('x') * 2".into());
+        let v = a.value(&doc, id, &Prop::X, 0.0).unwrap().number().unwrap();
+        assert!(v.is_finite());
+    }
+
+    #[test]
+    fn wiggle_is_the_same_on_every_evaluation_and_differs_per_object() {
+        let (mut doc, id) = doc_with_square();
+        let other = doc.alloc_id();
+        let layer = doc.layers[0].id;
+        doc.insert(Some(layer), usize::MAX, Node::path(other, shapes::rectangle(kurbo::Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::default()))
+            .unwrap();
+        let mut a = Animation::default();
+        a.track_mut(id, &Prop::X).expr = Some("wiggle(2, 10)".into());
+        a.track_mut(other, &Prop::X).expr = Some("wiggle(2, 10)".into());
+        let x = |n: NodeId| a.value(&doc, n, &Prop::X, 1.37).unwrap().number().unwrap();
+        assert_eq!(x(id), x(id));
+        assert_ne!(x(id), x(other));
+        assert!(x(id).abs() <= 10.0);
     }
 
     #[test]
