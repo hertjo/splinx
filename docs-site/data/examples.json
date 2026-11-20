@@ -1,4 +1,19 @@
 {
+ "anim.bake": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "tracks": [
+    {
+     "id": 2,
+     "keys": 122,
+     "maxError": 0.1778,
+     "prop": "y",
+     "samples": 151
+    }
+   ]
+  }
+ },
  "anim.boundsAt": {
   "ok": true,
   "picture": false,
@@ -65,11 +80,11 @@
   "picture": false,
   "result": {
    "drawn": 21,
-   "fps": 532.8,
+   "fps": 415.3,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.096,
+   "seconds": 0.123,
    "width": 320
   }
  },
@@ -224,10 +239,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 2497.6,
+   "fps": 3076.3,
    "frames": 21,
    "height": 200,
-   "seconds": 0.008,
+   "seconds": 0.007,
    "width": 320
   }
  },

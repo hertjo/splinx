@@ -6,7 +6,7 @@
 //! -- --ignored` (`SX_SCENE=name` films one).
 //!
 //! A scene: `{"size": [w, h], "fps": 30, "setup": [[command, params], …], "steps": [step, …]}` where a step is
-//! `{"move": target}` (glide there), `{"click": target}`, `{"doubleClick": target}`, `{"drag": [target, target, …]}` (button held through every
+//! `{"move": target}` (glide there), `{"click": target}`, `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
 //! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
 //! of the document, where the canvas shows it),
 //! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
@@ -236,6 +236,14 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             f.hold(&mut h, 0.06);
             f.press(&mut h, false);
             f.hold(&mut h, 0.25);
+        } else if let Some(t) = step.get("rightClick") {
+            let to = locate(&h, t);
+            f.glide(&mut h, to);
+            for pressed in [true, false] {
+                h.event(Event::PointerButton { pos: f.pointer, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
+                f.frame(&mut h);
+            }
+            f.hold(&mut h, 0.3);
         } else if let Some(t) = step.get("doubleClick") {
             let to = locate(&h, t);
             f.glide(&mut h, to);

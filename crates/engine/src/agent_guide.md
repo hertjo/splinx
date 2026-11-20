@@ -54,7 +54,8 @@ motion: `anim.clip.make {ids}` turns animated objects into a clip; `symbol.place
 `anim.clip.clock {ids, offset, rate, loop, remap}` gives each its own time (a ripple from three offsets). A shape key
 (`anim.setKey {ids, prop: "path", t, value: "M… Z"}` or `from: otherId`) keys a path's whole outline; between keys it
 morphs (`anim.morphOptions` for linear or turning in-betweens). On a clip group it keys the clipping path; `prop:
-"maskPath"` keys an opacity mask's path.
+"maskPath"` keys an opacity mask's path. `anim.bake {ids, prop}` turns an expression or dense keys into few linear keys (within
+0.25 pt / 0.25° / 0.5 %).
 
 **Animations, sliders, data-driven, repetitive or iterative figures**: run a Python script using the `splinx`
 package with `script_run`. It appears in the Script panel (the user can edit it) and draws into a document named

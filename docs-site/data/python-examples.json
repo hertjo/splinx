@@ -54,6 +54,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.keys.bake": {
+  "media": "shot",
+  "ok": true,
+  "prints": "[{'id': 2, 'prop': 'x', 'samples': 91, 'keys': 22, 'maxError': 0.950751}]"
+ },
  "splinx.anim.keys.check": {
   "media": "shot",
   "ok": true,
@@ -234,6 +239,45 @@
  "splinx.anim.operators.trim": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.anim.persist.Scene": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'keys': 8, 'expressions': 0, 'baked': 0}"
+ },
+ "splinx.anim.persist.change": {
+  "media": null,
+  "ok": true,
+  "prints": "6.0"
+ },
+ "splinx.anim.persist.fade_in": {
+  "media": null,
+  "ok": true,
+  "prints": "[0.0, 0.0, 50.0, 100.0]"
+ },
+ "splinx.anim.persist.fade_out": {
+  "media": null,
+  "ok": true,
+  "prints": "[100.0, 50.0, 0.0]"
+ },
+ "splinx.anim.persist.move": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.persist.move_to": {
+  "media": null,
+  "ok": true,
+  "prints": "120.0"
+ },
+ "splinx.anim.persist.rotate": {
+  "media": null,
+  "ok": true,
+  "prints": "180.0"
+ },
+ "splinx.anim.persist.scale": {
+  "media": null,
+  "ok": true,
+  "prints": "2.5"
  },
  "splinx.anim.profiler.Profile": {
   "media": "shot",

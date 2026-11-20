@@ -114,6 +114,15 @@ pub fn specs() -> Vec<CommandSpec> {
             morph_query
         ),
         cmd!(
+            "anim.bake",
+            "Bake to Keys",
+            [],
+            None,
+            "{ids?: [id] (the selection), prop?: a number property (every keyed or expression number property of each object), from?: s (0), to?: s (the duration), fps?: samples a second (the document's), tolerance?: in the property's units as anim.setKey takes them (0.25 pt for x, y, z and stroke width, 0.25° for rotation, 0.5 % for scale and opacity, 0.5 % of the path for along, 0.25 for other numbers), samples?: [[t, value], …] (one object and prop: these values, e.g. a script's timeline, instead of the property's own)} sample a property over time and write it back as linear keys, as few as keep every sample within the tolerance (expressions are removed; one undo step) → {tracks: [{id, prop, samples, keys, maxError}]}",
+            has_doc,
+            bake
+        ),
+        cmd!(
             query "anim.list",
             "List Animation",
             [],
@@ -831,6 +840,119 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// A tolerance as `anim.setKey` takes the property (opacity and scale in %), in its stored units.
+fn stored_tolerance(prop: &Prop, v: f64) -> f64 {
+    match prop {
+        Prop::Opacity | Prop::Scale | Prop::ScaleX | Prop::ScaleY => v / 100.0,
+        _ => v,
+    }
+}
+
+fn bake(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.bake";
+    let ids = targets(s, C, p)?;
+    let prop = prop_of(C, p)?;
+    if prop.as_ref().is_some_and(|pr| pr.is_color() || pr.is_shape()) {
+        return Err(bad(C, "only number properties bake to keys"));
+    }
+    let given: Option<Vec<(f64, f64)>> = match p.get("samples") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(v)) => Some(
+            v.iter()
+                .map(|e| match e.as_array().map(Vec::as_slice) {
+                    Some([t, x]) => t.as_f64().zip(x.as_f64()).filter(|(t, x)| t.is_finite() && x.is_finite()),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| bad(C, "samples: [[t, value], …] with finite numbers"))?,
+        ),
+        Some(_) => return Err(bad(C, "samples: [[t, value], …]")),
+    };
+    let doc = s.doc()?.doc.clone();
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let from = p.get("from").and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
+    let to = p.get("to").and_then(Value::as_f64).unwrap_or(anim.duration);
+    let fps = p.get("fps").and_then(Value::as_f64).unwrap_or(anim.fps);
+    if !(fps > 0.0 && fps <= 1000.0) {
+        return Err(bad(C, "fps: 0–1000"));
+    }
+    let tolerance = p.get("tolerance").map(|v| v.as_f64().filter(|x| *x >= 0.0).ok_or_else(|| bad(C, "tolerance: a number ≥ 0"))).transpose()?;
+    // (object, property, samples in stored units)
+    type Job = (NodeId, Prop, Vec<(f64, f64)>);
+    let mut jobs: Vec<Job> = vec![];
+    if let Some(mut samples) = given {
+        let (Some(prop), [id]) = (prop.clone(), ids.as_slice()) else {
+            return Err(bad(C, "samples need one object (ids: [id]) and a prop"));
+        };
+        doc.node(*id).ok_or_else(|| bad(C, format!("no object {}", id.0)))?;
+        samples.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if prop == Prop::Opacity {
+            samples.iter_mut().for_each(|s| s.1 /= 100.0);
+        }
+        jobs.push((*id, prop, samples));
+    } else {
+        if to <= from {
+            return Err(bad(C, "to must be after from"));
+        }
+        let n = ((to - from) * fps).ceil().max(1.0) as usize;
+        for id in &ids {
+            let props: Vec<Prop> = match &prop {
+                Some(pr) => vec![pr.clone()],
+                None => anim
+                    .tracks
+                    .iter()
+                    .filter(|tr| tr.node == *id && !tr.prop.is_color() && !tr.prop.is_shape() && (!tr.keys.is_empty() || tr.expr.is_some()))
+                    .map(|tr| tr.prop.clone())
+                    .collect(),
+            };
+            for pr in props {
+                if splinx_doc::animation::rest_value(&doc, *id, &pr).is_none() {
+                    return Err(bad(C, format!("object {} has no {}", id.0, pr.name())));
+                }
+                let samples: Vec<(f64, f64)> = (0..=n)
+                    .filter_map(|k| {
+                        let t = (from + k as f64 / fps).min(to);
+                        anim.value(&doc, *id, &pr, t).and_then(|v| v.number()).map(|v| (t, v))
+                    })
+                    .collect();
+                jobs.push((*id, pr, samples));
+            }
+        }
+    }
+    let mut report = vec![];
+    let mut writes = vec![];
+    for (id, pr, samples) in jobs {
+        if samples.is_empty() {
+            continue;
+        }
+        let tol = tolerance.map_or_else(|| splinx_doc::bake::default_tolerance(&pr), |v| stored_tolerance(&pr, v));
+        let kept = splinx_doc::bake::reduce(&samples, tol);
+        let err = splinx_doc::bake::max_error(&samples, &kept);
+        let shown = if pr == Prop::Opacity || matches!(pr, Prop::Scale | Prop::ScaleX | Prop::ScaleY) { err * 100.0 } else { err };
+        report.push(json!({"id": id.0, "prop": pr.name(), "samples": samples.len(), "keys": kept.len(), "maxError": (shown * 1e6).round() / 1e6}));
+        let keys: Vec<(f64, f64)> = kept.iter().map(|&i| samples[i]).collect();
+        writes.push((id, pr, keys));
+    }
+    if writes.is_empty() {
+        return Err(bad(C, "nothing to bake: no keyed or expression number property on these objects"));
+    }
+    s.edit("Bake to Keys", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, pr, keys) in writes {
+            let (t0, t1) = (keys[0].0, keys[keys.len() - 1].0);
+            let tr = a.track_mut(id, &pr);
+            tr.expr = None;
+            tr.keys.retain(|k| k.t < t0 - NEAR || k.t > t1 + NEAR);
+            for (t, v) in keys {
+                tr.set(t, AnimValue::Number(v), Some(Ease::Linear));
+            }
+            a.duration = a.duration.max(t1);
+        }
+        Ok(())
+    })?;
+    Ok(json!({"tracks": report}))
+}
+
 fn value_at(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.valueAt";
     let id = p.get("id").and_then(Value::as_u64).map(NodeId).ok_or_else(|| bad(C, "id is required"))?;
@@ -853,6 +975,41 @@ mod tests {
     fn square(s: &mut Session) -> u64 {
         s.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap()
+    }
+
+    #[test]
+    fn bake_turns_an_expression_into_few_keys_within_the_tolerance() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        s.execute("anim.settings", &json!({"duration": 4, "fps": 30})).unwrap();
+        s.execute("anim.setExpression", &json!({"prop": "x", "expr": "40 * sin(tau * t / 4)"})).unwrap();
+        let r = s.execute("anim.bake", &json!({})).unwrap();
+        let tr = &r["tracks"][0];
+        assert_eq!(tr["prop"], "x");
+        assert_eq!(tr["samples"], 121);
+        let keys = tr["keys"].as_u64().unwrap();
+        assert!(keys > 8 && keys < 40, "{keys}");
+        assert!(tr["maxError"].as_f64().unwrap() <= 0.25);
+        let l = s.execute("anim.list", &json!({})).unwrap();
+        assert!(l["tracks"][0].get("expr").is_none(), "the expression is baked away");
+        let v = s.execute("anim.valueAt", &json!({"id": id, "prop": "x", "t": 1})).unwrap().as_f64().unwrap();
+        assert!((v - 40.0).abs() <= 0.25, "{v}");
+        // one undo step brings the expression back
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert!(s.execute("anim.list", &json!({})).unwrap()["tracks"][0].get("expr").is_some());
+    }
+
+    #[test]
+    fn bake_writes_given_samples_and_reads_opacity_in_percent() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        let samples: Vec<[f64; 2]> = (0..=30).map(|k| [k as f64 / 30.0, 100.0 * k as f64 / 30.0]).collect();
+        let r = s.execute("anim.bake", &json!({"ids": [id], "prop": "opacity", "samples": samples})).unwrap();
+        assert_eq!(r["tracks"][0]["keys"], 2, "a straight fade is two keys");
+        assert_eq!(s.execute("anim.valueAt", &json!({"id": id, "prop": "opacity", "t": 0.5})).unwrap(), json!(50.0));
+        assert!(s.execute("anim.bake", &json!({"ids": [id], "samples": samples})).is_err(), "samples need a prop");
+        assert!(s.execute("anim.bake", &json!({"ids": [id], "prop": "fill"})).is_err());
+        assert!(s.execute("anim.bake", &json!({"ids": [id], "prop": "x", "samples": [[0, "a"]]})).is_err());
     }
 
     #[test]

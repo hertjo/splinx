@@ -1,0 +1,123 @@
+---
+title: "Persistent scenes and baking"
+description: "Build an animation in Python once as an editable document of keyframes, tie beats to narration words, and bake expressions or a script's values into a few linear keys."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A script animation ([Animation from scripts](/docs/guide/animation/scripted-animation)) draws every frame anew,
+so what it makes can only be changed in the script. A **persistent scene** runs the script once: it draws its
+objects into a real document and writes every `play` as keyframes on them. The result opens on the Timeline like
+any keyed animation, where a key can be dragged, a beat retimed or a label moved by hand, and it renders natively,
+without Python in the loop. **Baking** goes the other way: it turns an expression, a dense run of keys or a value a
+script computes into a few linear keys to edit.
+
+<Clip name="guide-animation-bake" caption="A dot with wiggle(1.2, 30) on its Position X, played. Then Bake to Keys on the row's menu turns the expression into linear keys within 0.25 pt, and it plays the same." />
+
+## Bake a property to keys
+
+<Steps>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>) and select the object, so its property rows show.
+</Step>
+<Step>
+Right-click the property's name and choose <Click><Ui kind="option">Bake to Keys</Ui></Click>.
+</Step>
+</Steps>
+
+The property is sampled at the document's frame rate over the whole timeline and written back as linear keys,
+as few as keep every sample within 0.25 pt (position, depth, stroke width), 0.25° (rotation) or 0.5 % (scale,
+opacity). An expression on it is removed, since the keys now say the same thing; one undo brings it back. The
+engine command is `anim.bake {ids, prop, from, to, fps, tolerance}`, and `keys.bake(obj, "x")` in Python.
+
+## Build a scene once from Python
+
+<Example title="A dot that fades in, moves and turns, written as keyframes">
+
+```python
+from splinx import draw as sx
+from splinx.anim import persist as p
+
+with p.Scene("intro", 640, 360, fps=30) as sc:
+    dot = sx.circle(120, 180, 16, fill="#3B5BDB", stroke=None)
+    bar = sx.rect(100, 260, 60, 8, fill="#E8590C", stroke=None)
+    sc.play(p.fade_in(dot), duration=0.6)
+    sc.play(p.move(dot, dx=400), p.rotate(bar, 90), duration=1.2, lag=0.3)
+    sc.wait(0.5)
+    width = sx.Value(1.0)
+    sc.bind(width, bar, "scaleX")            # a Value bound to a property…
+    sc.play(width.to(3), duration=1.0)       # …is baked into keys
+    sc.save("intro.splinx")                    # open it in the app to edit the motion
+    sc.export("intro.mp4")                   # rendered natively
+```
+
+</Example>
+
+| Python | Becomes |
+|---|---|
+| `p.move(obj, dx, dy)`, `p.move_to(obj, x, y)` | x and y keys |
+| `p.fade_in(obj)`, `p.fade_out(obj)` | opacity keys (hidden before a fade in) |
+| `p.rotate(obj, deg)`, `p.scale(obj, k)`, `p.change(obj, prop, v)` | rotation, scale or any number property's keys |
+| `sc.bind(value, obj, prop, fn)` then `sc.play(value.to(…))` | keys baked from the value's eased course |
+| `sc.at_word("agent")` | the beats after it as `since("agent")` expressions |
+| `sx.Anim(name, W, H, persistent=True)` | the same scene |
+
+Each `play` starts at the scene's clock and moves it on by its duration; `lag` starts each next move later, and
+`wait` holds. `sc.mark(name)` puts a Timeline marker at the clock. After `sc.at_word(word)` the beats are tied to
+that marker or narration word: their properties are written as expressions that read `since(word)`, so when the
+narration is re-voiced and its word markers move ([Markers](/docs/guide/animation/timeline#markers)), the beats
+move with them.
+
+## Background
+
+<Background>
+
+### Few keys within a tolerance
+
+A bake samples the property at the frame times $t_0 < t_1 < \dots < t_{n-1}$, values $v_i$, and keeps a subset
+of the samples joined by straight lines. A run of samples from $a$ to $b$ is replaced by its two ends when every
+sample in between lies close enough to the chord,
+
+$$
+e_i = \left| v_i - \left(v_a + (v_b - v_a)\,\frac{t_i - t_a}{t_b - t_a}\right) \right| \le \varepsilon
+\quad\text{for } a < i < b,
+$$
+
+and split at the sample of largest $e_i$ otherwise (the Ramer–Douglas–Peucker scheme, with the error measured
+along the value axis, in the property's own units, because that is the error a linear key makes at that time).
+The kept samples are samples, so the keys pass exactly through them, and every sample is within $\varepsilon$ of
+the keys. Splitting costs $O(n)$ per level, $O(n \log n)$ for a balanced curve and $O(n^2)$ at worst.
+
+<Figure file="bg-bake-rdp" caption="(a) wiggle(1.2, 30) on a dot's x over 4 s, sampled by the engine at 30 frames a second (grey), baked with a tolerance of 2 pt (drawn wide enough to see): the kept samples (orange) joined by straight lines (blue), every sample inside the ±2 pt band. (b) Keys kept against the tolerance for the same wiggle (orange) and a sine of the same size (blue), from anim.bake; the default is 0.25 pt. Each halving of the tolerance adds about 40 % more keys, close to the 1/√ε that straight pieces need on a smooth curve." />
+
+### How many keys a curve needs
+
+On a stretch where the value bends with curvature $|v''|$, a chord of length $h$ in time strays from the curve by
+at most $|v''|\,h^2/8$. Keeping that below $\varepsilon$ allows $h \approx \sqrt{8\varepsilon/|v''|}$, so the
+number of keys grows as
+
+$$
+N(\varepsilon) \approx \int_0^T \sqrt{\frac{|v''(t)|}{8\,\varepsilon}}\;dt \;\propto\; \varepsilon^{-1/2}:
+$$
+
+a quarter of the tolerance, twice the keys. Straight stretches cost nothing, so a bake spends its keys where the
+motion bends.
+
+### Trade-offs
+
+- **Lossy within the tolerance.** A bake keeps the motion within ε at the sample times; between samples the keys
+  are straight, so a feature shorter than a frame can be lost. Bake at a higher `fps` for fast motion.
+- **Linear keys.** The keys are linear, so their speed changes at each key. That is invisible at the default
+  tolerances, but a bake meant for further hand editing can take a larger tolerance and fewer keys, then be eased by
+  hand.
+- **A persistent scene keys what it can describe.** Moves, fades, turns, scales and bound values become keys; a
+  drawing whose shape is computed anew each frame (a plotted curve growing, a simulation) stays a script, or is
+  drawn per frame alongside the keyed objects.
+
+</Background>
+
+## See also
+
+- [Animation from scripts](/docs/guide/animation/scripted-animation), [Expressions](/docs/guide/animation/expressions)
+- [Exporting video](/docs/guide/animation/export-video) for native rendering
+- The Python modules [`splinx.anim.persist`](/docs/python/animation/anim-persist) and [`splinx.anim.keys`](/docs/python/animation/anim-keys)

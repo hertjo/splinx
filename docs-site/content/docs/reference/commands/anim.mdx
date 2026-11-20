@@ -9,6 +9,41 @@ These are the commands behind the timeline.
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Bake to Keys [#anim-bake]
+
+`anim.bake`
+
+```text
+{ids?: [id] (the selection), prop?: a number property (every keyed or expression number property of each object), from?: s (0), to?: s (the duration), fps?: samples a second (the document's), tolerance?: in the property's units as anim.setKey takes them (0.25 pt for x, y, z and stroke width, 0.25° for rotation, 0.5 % for scale and opacity, 0.5 % of the path for along, 0.25 for other numbers), samples?: [[t, value], …] (one object and prop: these values, e.g. a script's timeline, instead of the property's own)}
+```
+
+sample a property over time and write it back as linear keys, as few as keep every sample within the tolerance (expressions are removed; one undo step) → \{tracks: [\{id, prop, samples, keys, maxError\}]\}
+
+<Example title="Turn a bobbing expression into keys">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setExpression", ids=[ball], prop="y", expr="20 * sin(tau * t)")
+s.ex("anim.bake", ids=[ball], prop="y")
+```
+
+Returns:
+
+```json
+{"tracks": [{"id": 2, "prop": "y", "samples": 151, "keys": 122, "maxError": 0.1778}]}
+```
+
+</Example>
+
 ### Animated Bounds [#anim-boundsAt]
 
 `anim.boundsAt`
@@ -280,7 +315,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.096, "fps": 532.8, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.123, "fps": 415.3, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -775,7 +810,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2497.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.007, "fps": 3076.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
