@@ -9,7 +9,7 @@ with sx.doc("variables-bind", 300, 90):
     var.bind(title, "title")                               # a text variable, bound to the title
     print(var.listing()["variables"])
 
-# %% data_sets
+# %% data_sets  [no picture]
 from splinx import draw as sx
 from splinx import variables as var
 
@@ -41,7 +41,7 @@ with sx.doc("variables-batch", 300, 90):
     files = var.batch(tempfile.mkdtemp(), format="svg")    # sample-A.svg, sample-B.svg, sample-C.svg
     print([f.rsplit("/", 1)[-1] for f in files])
 
-# %% listing
+# %% listing  [no picture]
 from splinx import draw as sx
 from splinx import variables as var
 

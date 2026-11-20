@@ -455,16 +455,53 @@ with sx.doc("svg-filters", 360, 46 + 16 * rows):
     for k, n in enumerate(names):
         sx.text(n, 20 + 130 * (k // rows), 48 + 16 * (k % rows), 10, "#3B5BDB", maxw=120)
 
-# %% interactive
+# %% interactive  [no picture]
 from splinx import draw as sx
 
-with sx.doc("interactive", 240, 120):
+with sx.doc("interactive", 240, 120, svg=True):
     bar = sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)
     sx.interactive(bar, title="Thursday: 22 samples", onclick="show('Thu', 22)")   # written by SVG export
 
-# %% svg_scripts
+svg = open(f"{sx.OUT}/interactive.svg").read().splitlines()
+start = next(i for i, l in enumerate(svg) if "onclick" in l)
+print("\n".join(svg[start:start + 4]))            # the bar, wrapped in a group with its handler and tooltip
+
+# %% svg_scripts  [no picture]
 from splinx import draw as sx
 
-with sx.doc("svg-scripts", 240, 120):
-    sx.svg_scripts("bars.js")                      # <script xlink:href="bars.js"/> in the SVG
+with sx.doc("svg-scripts", 240, 120, svg=True):
+    sx.svg_scripts("bars.js")
     sx.rect(90, 30, 60, 70, fill="#3B5BDB", stroke=None)
+
+print(next(l.strip() for l in open(f"{sx.OUT}/svg-scripts.svg") if "<script" in l))
+
+# %% attach_to_path
+import numpy as np
+
+from splinx import draw as sx
+
+with sx.doc("attach-to-path", 300, 130):
+    xs = np.linspace(20, 280, 80)
+    wave = sx.poly(np.c_[xs, 70 - 35 * np.sin((xs - 20) / 260 * 2 * np.pi)], stroke="#C9CCDA", width=1.2)
+    cars = [sx.rect(0, 0, 18, 9, radius=2, fill=c, stroke=None) for c in ("#4757D6", "#C4701F", "#4757D6", "#C4701F")]
+    sx.attach_to_path(wave, cars, positions=[0.08, 0.36, 0.64, 0.92], fractions=True, offset=6)  # turned to the tangent, 6 pt above
+
+# %% markers_along
+import numpy as np
+
+from splinx import draw as sx
+
+with sx.doc("markers-along", 300, 130):
+    th = np.linspace(0, np.pi, 120)
+    arc = sx.poly(np.c_[150 - 120 * np.cos(th), 115 - 95 * np.sin(th)], stroke="#4757D6", width=1.2)
+    sx.markers_along(arc, positions=[0.25, 0.75], fractions=True, size=8, color="#4757D6")  # arrowheads along it
+    sx.markers_along(arc, n=11, shape="tick", size=5, color="#6B6F86")    # ticks across it, at equal arc length
+
+# %% path_info  [no picture]
+from splinx import draw as sx
+
+with sx.doc("path-info", 300, 100):
+    track = sx.line(20, 50, 280, 50, stroke="#C9CCDA")
+    group = sx.markers_along(track, n=3, shape="dot", size=5)
+    info = sx.path_info(group)
+    print(round(info["length"], 1), [round(m["at"], 1) for m in info["members"]])   # 260.0 [0.0, 130.0, 260.0]

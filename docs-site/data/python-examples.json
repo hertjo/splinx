@@ -21,35 +21,43 @@
  },
  "splinx.anim.keys.check": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "{'ok': False, 'error': 'the expression ends too early', 'line': 1, 'column': 16}\n{'ok': True, 'constant': False, 'reads': [], 'value': -4.8941742091118545}"
  },
  "splinx.anim.keys.clear": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "{'removed': 1}"
  },
  "splinx.anim.keys.expression": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "[0.0, 50.0, 60.0, 70.0]"
  },
  "splinx.anim.keys.key": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "120.0"
  },
  "splinx.anim.keys.language": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "['t', 'time', 'value', 'frame', 'fps', 'duration', 'pi', 'tau', 'e']\nsin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, propAt"
  },
  "splinx.anim.keys.listing": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}"
  },
  "splinx.anim.keys.settings": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "{'duration': 4.0, 'fps': 30.0, 'loop': True}"
  },
  "splinx.anim.keys.value_at": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "93.3"
  },
  "splinx.anim.lexicon.is_maths": {
   "media": "shot",
@@ -1423,6 +1431,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.attach_to_path": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.check": {
   "media": "shot",
   "ok": true
@@ -1484,8 +1496,9 @@
   "ok": true
  },
  "splinx.draw.interactive": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "<g onclick=\"show(&apos;Thu&apos;, 22)\">\n      <title>Thursday: 22 samples</title>\n      <path d=\"M90 30 L150 30 L150 100 L90 100 Z\" fill=\"#3b5bdb\"/>\n    </g>"
  },
  "splinx.draw.label_size": {
   "media": "shot",
@@ -1507,6 +1520,10 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.draw.markers_along": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.draw.multi": {
   "media": "shot",
   "ok": true
@@ -1518,6 +1535,11 @@
  "splinx.draw.paint": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.draw.path_info": {
+  "media": null,
+  "ok": true,
+  "prints": "260.0 [0.0, 130.0, 260.0]"
  },
  "splinx.draw.poly": {
   "media": "shot",
@@ -1572,8 +1594,9 @@
   "ok": true
  },
  "splinx.draw.svg_scripts": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "<script type=\"text/ecmascript\" xlink:href=\"bars.js\"/>"
  },
  "splinx.draw.tex": {
   "media": "shot",
@@ -3401,18 +3424,22 @@
  },
  "splinx.variables.batch": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "['sample-A.svg', 'sample-B.svg', 'sample-C.svg']"
  },
  "splinx.variables.bind": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "[{'name': 'title', 'kind': 'text', 'object': 2, 'objectName': '<Type>'}]"
  },
  "splinx.variables.data_sets": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "{'variables': [], 'dataSets': 2}"
  },
  "splinx.variables.listing": {
-  "media": "shot",
-  "ok": true
+  "media": null,
+  "ok": true,
+  "prints": "{'variables': [{'name': 'highlight', 'kind': 'visibility', 'object': 2, 'objectName': '<Ellipse>'}], 'dataSets': [{'name': 'on', 'values': {'highlight': True}}, {'name': 'off', 'values': {'highlight': False}}], 'current': None}"
  }
 }
