@@ -32,7 +32,7 @@ def _resolve(root, dotted: str):
 
 def test_the_docs_are_found():
     names = {p.name for p in DOCS}
-    assert {"project.md", "splinx-figures.md", "splinx-animation.md", "splinx-chemistry.md", "splinx-math.md",
+    assert {"project.md", "splinx-figures.md", "splinx-animation.md", "splinx-motion.md", "splinx-chemistry.md", "splinx-math.md",
             "splinx-math-prob.md", "splinx-slides.md", "splinx-3d.md",
             "agent_guide.md"} <= names, names
 
