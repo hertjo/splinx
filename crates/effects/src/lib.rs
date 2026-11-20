@@ -44,6 +44,8 @@ mod stylize;
 pub mod svg_filter;
 mod three;
 mod trim;
+pub mod selectors;
+pub mod type_animate;
 mod util;
 mod warp;
 
@@ -167,6 +169,7 @@ const PATHFINDER: &[&str] = &["Effect", "Pathfinder"];
 const PLUGINS: &[&str] = &["Effect", "Plug-ins"];
 const ADJUST: &[&str] = &["Effect", "Color Adjustments"];
 const SVG_FILTERS: &[&str] = &["Effect", "SVG Filters"];
+const TYPE: &[&str] = &["Effect", "Type"];
 
 /// The warp styles in Illustrator's Style menu order: (id suffix, label).
 pub const WARP_STYLES: [(&str, &str); 15] = [
@@ -263,6 +266,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             PATH,
             "{start: % (0), end: % (100), offset: deg (0; 360 is once round), mode: \"each\" (every subpath trimmed alike)|\"sequence\" (the subpaths one after another as one route)} the part of the path between two fractions of its length; key end from 0 to 100 to draw the path on, or offset for a stretch that runs round a loop",
             json!({"start": 0.0, "end": 100.0, "offset": 0.0, "mode": "each"}),
+        ),
+        g(
+            "type.animate",
+            "Animate Text…",
+            TYPE,
+            "{based: \"characters\"|\"charactersExcludingSpaces\"|\"words\"|\"lines\" (what is counted), selector: \"range\"|\"wiggly\"; range: start: % (0), end: % (100), offset: % (0; key it from -100 to 100 to send a wave through), shape: \"square\"|\"rampUp\"|\"rampDown\"|\"triangle\"|\"round\"|\"smooth\", smoothness: % (100, square edges), easeHigh, easeLow: % (-100..100), amount: % (100; negative turns the change round), order: \"forward\"|\"random\", seed; wiggly: minAmount, maxAmount: % (-100, 100), perSecond (2), correlation: % (50), temporalPhase, spatialPhase: deg, time: s (give it the expression t); the change at full selection: x, y: pt, rotation: deg, scale: % (100), opacity: % (100)} one text animator on type: each letter, word or line moved, turned, scaled and faded as much as the selector chooses it, about its own centre on the baseline; several stack. The type is drawn as glyph outlines",
+            json!({"based": "characters", "selector": "range", "start": 0.0, "end": 100.0, "offset": 0.0, "shape": "square", "smoothness": 100.0, "easeHigh": 0.0, "easeLow": 0.0, "amount": 100.0, "order": "forward", "seed": 0, "x": 0.0, "y": 0.0, "rotation": 0.0, "scale": 100.0, "opacity": 100.0}),
         ),
         g(
             "path.outlineStroke",
@@ -623,6 +633,8 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
             splinx_pathops::offset_path(path, off, join(p, "joins"), num(p, "miterLimit", 4.0).clamp(1.0, 500.0))
         }
         "path.trim" => trim::trim(path, p),
+        // a text animator moves the glyphs of type (see `type_animate`); on other art it changes nothing
+        type_animate::ID => path.clone(),
         "path.outlineStroke" => {
             let fallback;
             let base = match ctx.stroke {

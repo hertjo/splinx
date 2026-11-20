@@ -1,0 +1,144 @@
+---
+title: "Text animators"
+description: "Animate text letter by letter, word by word or line by line: type a title on, send a wave through a word, let letters jitter, with a selector that chooses how much of each and keys on its range."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A **text animator** moves, turns, scales and fades the letters of a text one by one. It has two parts: a
+**selector**, which chooses how much of each letter, word or line it affects, and a **change**, which is applied to
+each in that proportion. Keying the selector's range is what makes the text move: its start swept from 0 to 100 %
+types a title on, its offset swept across sends a wave through a word. The text stays editable type, and it is drawn
+as glyph outlines, so it stays sharp in every export.
+
+<Clip name="guide-animation-text-animators" caption="A title given Effect › Type › Animate Text… (letters after the start transparent and 12 pt low), its start keyed from 0 % to 100 % on the Timeline, then played: the letters rise into place one after another." />
+
+## Type a title on
+
+<Steps>
+<Step>
+Select a text object and choose <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Type</Ui><Ui>Animate Text…</Ui></Click>.
+Set **Opacity** to 0, **Y** to 12 and **Start** to 0, and click <Click><Ui kind="button">OK</Ui></Click>: every letter
+is chosen, so all are transparent and lowered.
+</Step>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>) and key the start at the playhead:
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">animate › start</Ui></Click>.
+</Step>
+<Step>
+Move the playhead to 2 s, turn on <Click><Ui kind="button">○ Record</Ui></Click>, and in
+<Click><Ui kind="menu">Window</Ui><Ui>Appearance</Ui></Click> set the animator's **Start** to 100.
+</Step>
+<Step>
+Play: as the start passes each letter, the letter leaves the range and rises into place. **Smoothness** (100 % by
+default) makes each letter fade over one letter's width of the sweep instead of switching.
+</Step>
+</Steps>
+
+<Example title="A typed title, a wave and a nervous word from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import textanim
+
+with sx.doc("text-animators", 360, 200):
+    s = sx.session()
+    title = s.ex("text.create", x=20, y=50, text="Gradient descent", size=30)["id"]
+    textanim.animate(title, start=0, opacity=0, y=12)            # letters after the start: hidden and low
+    textanim.key(title, "start", 0, 0, ease="linear")
+    textanim.key(title, "start", 2, 100)                          # typed on in two seconds
+    wave = s.ex("text.create", x=20, y=110, text="propagation", size=30)["id"]
+    textanim.animate(wave, end=20, shape="smooth", y=-14, scale=130)
+    textanim.expression(wave, "offset", "linear(t, 0, 2, -20, 100)")   # a bump runs through the word
+    jitter = s.ex("text.create", x=20, y=170, text="noise", size=30)["id"]
+    textanim.animate(jitter, wiggly=True, rotation=12, y=4)        # each letter wobbles on its own
+```
+
+</Example>
+
+## The selector
+
+| Number | Does |
+|---|---|
+| **Based on** | what is counted: characters, characters without spaces, words or lines |
+| **Start**, **End**, **Offset** | the range, in percent of the count; offset slides it (−100 to 100 sweeps it right across) |
+| **Shape** | the profile across the range: **square** (all of it), **ramp up**, **ramp down** (both hold their end values outside the range), **triangle**, **round**, **smooth** |
+| **Smoothness** | square only: how soft its edges are, in units (100 %: one letter) |
+| **Ease High**, **Ease Low** | the slopes of the other shapes, slowed (positive) or sharpened (negative) near full and near no selection |
+| **Amount** | how strongly the chosen units change; negative turns the change round |
+| **Order** | forward, or random (with a seed): the units are shuffled before the range is applied |
+
+The **wiggly** selector chooses by smooth random noise instead: each unit's selection drifts between **Min** and
+**Max Amount**, **Per Second** times a second, more or less in step with the others (**Correlation**). Its
+**Time** follows the timeline (the expression `t`, which `textanim.animate(…, wiggly=True)` sets).
+
+## The change
+
+At full selection a unit is moved by **X** and **Y** (pt), turned by **Rotation** (degrees) and scaled to **Scale**
+(%) about its own centre on the baseline, and faded to **Opacity** (%); in between, in proportion. Several Animate
+Text effects stack on one text: their moves compose in order and their fades multiply, so one animator can type the
+text on while another makes the typed letters wiggle. Every number can be keyed or given an
+[expression](/docs/guide/animation/expressions) as `effect:type.animate:/<name>`.
+
+## Background
+
+<Background>
+
+### Choosing by range
+
+Number the $n$ units $0 \dots n-1$ and give unit $i$ the position of its centre, $c_i = (i + \tfrac12)/n$. With
+start $s$, end $e$ (swapped if needed) and offset $o$, the range is $[s + o,\ e + o]$, and a shape's profile $P$ is
+read at the unit's place in it, $f_i = (c_i - s - o)/(e - s)$:
+
+$$
+P_{\text{triangle}}(f) = 1 - \lvert 2f - 1 \rvert, \qquad P_{\text{round}}(f) = \sqrt{1 - (2f - 1)^2}, \qquad
+P_{\text{smooth}}(f) = 3u^2 - 2u^3 \ \text{with}\ u = P_{\text{triangle}}(f),
+$$
+
+zero outside $[0, 1]$; the ramps are $f$ and $1 - f$ clamped to $[0, 1]$, so they hold their end values beyond the
+range and a ramp swept across the text leaves every letter changed behind it. The square shape chooses the units
+whose centres lie in the range, its edges blended over a width $w$ (the smoothness, in units):
+$\min\big(\operatorname{clamp}((c_i - s - o)/w + \tfrac12),\ \operatorname{clamp}((e + o - c_i)/w + \tfrac12)\big)$.
+Measuring at centres means a range of exactly $k/n$ chooses exactly $k$ units, and with smoothness one unit each
+letter fades over the sweep's passage across one letter.
+
+<Figure file="bg-text-selectors" caption="(a) The six shapes over the whole text, drawn by the engine: each letter raised 22 pt times the selection the shape gives it, so the line of letters traces the profile (square with start 25 % and end 75 %, its soft edges one letter wide). (b) A type-on: letters after the start transparent and 12 pt low, with the start at 0, 28, 66, 84 and 100 % of the 16 letters; at the three middle values the edge crosses a letter, which is half faded and half risen." />
+
+### Easing the slopes
+
+Ease High $h$ and Ease Low $l$ (fractions) remap a selection $v$ through the cubic Bézier from 0 to 1 whose inner
+control values are $(1 - l)/3$ and $1 - (1 - h)/3$:
+
+$$
+E(v) = 3(1-v)^2 v\,\frac{1 - l}{3} + 3(1 - v) v^2 \Big(1 - \frac{1 - h}{3}\Big) + v^3 .
+$$
+
+With $h = l = 0$ the controls are $\tfrac13$ and $\tfrac23$ and $E(v) = v$. Positive values flatten the curve near
+that end, so the change settles gently; negative values steepen it. For $h, l \in [-1, 1]$ the control values stay
+within $[0, 1]$ and $E$ stays monotonic, so an eased range never chooses a unit less as it moves past it.
+
+### Wiggly selection
+
+The wiggly selector is value noise: seeded random values at the integers, blended by the quintic
+$6t^5 - 15t^4 + 10t^3$, whose first and second derivatives vanish at the integers, so the noise is smooth in time.
+Each unit mixes a shared track (the same for every unit) with tracks of its own, weighted by the correlation; the
+result in $[-1, 1]$ is mapped to $[\text{min}, \text{max}]$. The seeds come from SplitMix64, so the same document
+wiggles the same way on every render, and each property (x, y, rotation, scale, opacity) has its own track.
+
+### Trade-offs
+
+- **Glyph outlines.** An animated text is drawn as one path per glyph. That keeps every letter sharp and exports as
+  vectors, but the text in an exported PDF or SVG is outlines, not selectable characters.
+- **The last animator takes keys.** Keys and expressions reach the last Animate Text effect on an object; give
+  earlier animators fixed numbers, or stack the moving one last.
+- **Cost.** Each frame lays the text out again and transforms each glyph. Measured with `anim.renderFrames`, a
+  300-letter paragraph with a moving animator renders at about 1,100 frames a second, against 2,600 for the same
+  paragraph merely moved: far above any playback rate.
+
+</Background>
+
+## See also
+
+- [Timeline and keyframes](/docs/guide/animation/timeline), [Expressions](/docs/guide/animation/expressions)
+- [Shape operators](/docs/guide/animation/shape-operators) for drawing paths on
+- The Python module [`splinx.anim.textanim`](/docs/python/animation/anim-textanim)
