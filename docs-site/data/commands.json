@@ -5405,7 +5405,7 @@
   "label": "Follow Path",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn as the path turns), bake?: false, keys?: number of keys (baking only; one per 4 frames, 4–240), stop?: true (the objects stop following their paths)} the objects travel along the path between the two times, evenly fast along it. Live by default: the objects stay bound to the path (editing or animating the path moves them) and their property `along` (percent of the path's length, 0 at from, 100 at to, linear) can be eased, re-keyed past 100 (a loop goes round again) or given an expression; bake (or keys) writes x and y keys, and rotation keys with orient, instead → {live, keys}"
+  "params": "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way the path goes: the object's right, as drawn, forward; draw arrows facing right), bake?: false, keys?: number of keys (baking only; one per 4 frames, 4–240), stop?: true (the objects stop following their paths)} the objects travel along the path between the two times, evenly fast along it. Live by default: the objects stay bound to the path (editing or animating the path moves them) and their property `along` (percent of the path's length, 0 at from, 100 at to, linear) can be eased, re-keyed past 100 (a loop goes round again) or given an expression; bake (or keys) writes x and y keys, and rotation keys with orient, instead → {live, keys}"
  },
  {
   "id": "anim.setExpression",
@@ -5447,7 +5447,7 @@
   "label": "Export Animation",
   "menu": [],
   "shortcut": null,
-  "params": "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}"
+  "params": "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}"
  },
  {
   "id": "anim.marker.set",
@@ -5531,6 +5531,13 @@
   "menu": [],
   "shortcut": null,
   "params": "{id: an instance of an animated symbol, t: s} → {symbol, time}: where its clip is at document time t"
+ },
+ {
+  "id": "anim.exportLottie",
+  "label": "Export Lottie",
+  "menu": [],
+  "shortcut": null,
+  "params": "{path: file .json, from?: s (0), to?: s (the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, frames}"
  },
  {
   "id": "connector.create",
