@@ -135,7 +135,7 @@ fn prop_of(c: &str, p: &Value) -> Result<Option<Prop>> {
     match p.get("prop") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Prop::parse(s).map(Some).ok_or_else(|| {
-            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth or effect:<id>:<param>"))
+            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene) or effect:<id>:<param>"))
         }),
         Some(_) => Err(bad(c, "prop must be a name")),
     }

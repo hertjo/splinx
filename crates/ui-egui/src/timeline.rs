@@ -369,6 +369,7 @@ const PROPS: &[(&str, &str)] = &[
     ("fill", "Fill colour"),
     ("stroke", "Stroke colour"),
     ("strokeWidth", "Stroke width"),
+    ("z", "Depth (z)"),
 ];
 
 /// A property's label in the rows.
@@ -1361,6 +1362,22 @@ mod tests {
         h.run_steps(2);
         let l = h.state_mut().run("anim.list", json!({})).unwrap();
         assert!(l.get("parents").is_none(), "{l}");
+    }
+
+    #[test]
+    fn place_in_3d_opens_with_the_objects_depth_and_applies_it() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("object.place3d", json!({"ids": [id], "z": 12})).unwrap();
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        crate::menus::invoke(&mut app, "object.place3d", json!({}));
+        let d = app.ui.dialog.as_ref().expect("the dialog");
+        assert_eq!((d.str("__command"), d.fields["z"].as_f64(), d.fields["face"].as_bool()), ("object.place3d".to_string(), Some(12.0), Some(false)));
+        // what the dialog's OK runs
+        app.run("object.place3d", json!({"z": 30, "face": true})).unwrap();
+        let n = app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().place3d.unwrap();
+        assert_eq!((n.z, n.face), (30.0, true));
     }
 
     #[test]

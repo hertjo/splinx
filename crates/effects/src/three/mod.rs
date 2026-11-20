@@ -180,7 +180,13 @@ const MAX_SHADOW_BLUR: f64 = 1000.0;
 /// the light's softness the blur grows with the solid's size and its distance from the plane; without it,
 /// with the casters' mean height above the plane. With `clip`, the shadow is clipped to those outlines (the
 /// faces that receive it).
-fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: &splinx_three::ShadowPlane, v: &ShadowView, clip: Option<Vec<Vec<P2>>>) -> Vec<Arc<Node>> {
+fn shadow_nodes(
+    id: splinx_doc::NodeId,
+    casters: &[&Mesh],
+    plane: &splinx_three::ShadowPlane,
+    v: &ShadowView,
+    clip: Option<Vec<Vec<P2>>>,
+) -> Vec<Arc<Node>> {
     let ShadowView { camera, lighting, pr, darkness, softness } = *v;
     let Some(key) = lighting.lights.first() else { return vec![] };
     let mut passes = vec![];
@@ -1183,7 +1189,11 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             .iter()
             .filter_map(|m| match m {
                 Member::Flat(c) => Some(splinx_three::flat(
-                    &outline(c).iter().flat_map(|(path, _)| crate::stylize::flatten(path)).map(|r| r.iter().map(|q| [q.x, q.y]).collect()).collect::<Vec<_>>(),
+                    &outline(c)
+                        .iter()
+                        .flat_map(|(path, _)| crate::stylize::flatten(path))
+                        .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
+                        .collect::<Vec<_>>(),
                 )),
                 Member::Solid(..) => None,
             })
@@ -1201,6 +1211,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     // each member's art and its depth (the mean depth of its points: larger is nearer)
     // (depth, art, the member it draws)
     let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
+    // the members drawn upright (labels), with the point in space they are pinned to
+    let mut billboards: Vec<(usize, [f64; 3])> = vec![];
     for (mi, m) in members.iter().enumerate() {
         match m {
             // melting solids are poured into one body of water below
@@ -1212,8 +1224,18 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 layers.push((depth, draw_built(c, b, &camera, &lighting, pivot), Some(mi)));
             }
             Member::Flat(c) => {
-                let depth = c.geometric_bounds().map_or(0.0, |r| pr.project([(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, 0.0]).1);
-                if let Some(art) = rotated_art(c, p, pivot) {
+                let place = c.place3d.unwrap_or_default();
+                let Some(r) = c.geometric_bounds() else { continue };
+                let anchor = [(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, place.z];
+                let (at, depth) = pr.project(anchor);
+                if place.face {
+                    // upright at its projected centre: moved, never turned, so text stays crisp
+                    let mut art = (**c).clone();
+                    art.appearance.effects.retain(|e| !is_three_d(&e.id));
+                    art.transform(kurbo::Affine::translate((at[0] - anchor[0], at[1] - anchor[1])), false);
+                    billboards.push((mi, anchor));
+                    layers.push((depth, vec![Arc::new(art)], Some(mi)));
+                } else if let Some(art) = rotated_art_at(c, p, pivot, place.z) {
                     layers.push((depth, vec![Arc::new(art)], Some(mi)));
                 }
             }
@@ -1240,6 +1262,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         layers.push((f64::INFINITY, art, Some(mi)));
     }
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
+    order_billboards(&mut layers, &billboards, &members, &pr);
     // cast shadows: solids standing in front of the scene's main front face (the largest, e.g. a logo's
     // plate) shadow it, clipped to the faces at that depth. The order is then: what lies behind, the
     // receiving faces, their shadows, and the solids standing on them, each part back to front.
@@ -1632,12 +1655,122 @@ fn path_bytes(n: &Node) -> usize {
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
+/// One layer of a scene's painter's order: its depth, its art, and the member it draws.
+type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
+/// A solid's box: its member, its corners in space, and its extent on the page (x0, y0, x1, y1).
+type SolidBox = (usize, [f64; 3], [f64; 3], [f64; 4]);
+
+/// Put each upright member (a label pinned to a point in space) exactly among the solids, instead of by mean depth:
+/// after every solid it is in front of and overlaps on the page, before every solid that hides it. A solid hides
+/// the point when the ray from the point towards the viewer enters the solid's box, so a label behind a block is
+/// drawn under it and one in front of a tall block's foot is drawn over it, at any camera.
+fn order_billboards(
+    layers: &mut Vec<SceneLayer>,
+    billboards: &[(usize, [f64; 3])],
+    members: &[Member],
+    pr: &splinx_three::Projector,
+) {
+    if billboards.is_empty() {
+        return;
+    }
+    // each solid's box in space and on the page
+    let boxes: Vec<SolidBox> = members
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| match m {
+            Member::Solid(_, b) if !b.water => {
+                let pts: Vec<[f64; 3]> = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten().copied()).collect();
+                if pts.is_empty() {
+                    return None;
+                }
+                let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+                let mut page = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+                for q in &pts {
+                    for k in 0..3 {
+                        lo[k] = lo[k].min(q[k]);
+                        hi[k] = hi[k].max(q[k]);
+                    }
+                    let (r, _) = pr.project(*q);
+                    page = [page[0].min(r[0]), page[1].min(r[1]), page[2].max(r[0]), page[3].max(r[1])];
+                }
+                Some((i, lo, hi, page))
+            }
+            _ => None,
+        })
+        .collect();
+    if boxes.is_empty() {
+        return;
+    }
+    for (mi, p) in billboards {
+        // towards the viewer: the direction in which depth grows (larger is nearer), by differences
+        let d0 = pr.project(*p).1;
+        let mut dir = [0.0; 3];
+        for (k, d) in dir.iter_mut().enumerate() {
+            let mut q = *p;
+            q[k] += 1.0;
+            *d = pr.project(q).1 - d0;
+        }
+        let at = pr.project(*p).0;
+        let Some(from) = layers.iter().position(|l| l.2 == Some(*mi)) else { continue };
+        let item = layers.remove(from);
+        let pos = |si: usize| layers.iter().position(|l| l.2 == Some(si));
+        // the solids over the point on the page: the first that hides it, and the last it is in front of
+        let (mut behind, mut front): (Option<usize>, Option<usize>) = (None, None);
+        for (si, lo, hi, page) in &boxes {
+            if !(page[0] <= at[0] && at[0] <= page[2] && page[1] <= at[1] && at[1] <= page[3]) {
+                continue;
+            }
+            let Some(k) = pos(*si) else { continue };
+            if ray_enters_box(*p, dir, *lo, *hi) {
+                behind = Some(behind.map_or(k, |b: usize| b.min(k)));
+            } else {
+                front = Some(front.map_or(k, |f: usize| f.max(k)));
+            }
+        }
+        // hiding wins (it can't disagree for boxes standing on one floor)
+        let to = match (behind, front) {
+            (Some(b), _) => b.min(from),
+            (None, Some(f)) => (f + 1).max(from),
+            (None, None) => from,
+        };
+        layers.insert(to.min(layers.len()), item);
+    }
+}
+
+/// Does the ray `p + s·dir` (s > 0) enter the box `lo`–`hi`?
+fn ray_enters_box(p: [f64; 3], dir: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
+    let (mut t0, mut t1) = (1e-9_f64, f64::INFINITY);
+    for k in 0..3 {
+        if dir[k].abs() < 1e-12 {
+            if p[k] < lo[k] || p[k] > hi[k] {
+                return false;
+            }
+            continue;
+        }
+        let (mut a, mut b) = ((lo[k] - p[k]) / dir[k], (hi[k] - p[k]) / dir[k]);
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        t0 = t0.max(a);
+        t1 = t1.min(b);
+        if t0 > t1 {
+            return false;
+        }
+    }
+    true
+}
+
 fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<Node> {
+    rotated_art_at(n, p, pivot, 0.0)
+}
+
+/// [`rotated_art`] with the art lying in the plane `z` points off the page.
+fn rotated_art_at(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>, z: f64) -> Option<Node> {
     let b = n.geometric_bounds()?;
     let (center, size) = pivot.unwrap_or(([(b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, 0.0], (b.width().powi(2) + b.height().powi(2)).sqrt()));
     let (camera, _) = view(p);
     let pr = camera.projector(center, size);
-    fn map(n: &Node, pr: &splinx_three::Projector) -> Option<Node> {
+    fn map(n: &Node, pr: &splinx_three::Projector, z: f64) -> Option<Node> {
         let mut out = n.clone();
         out.appearance.effects.retain(|e| !is_three_d(&e.id));
         match &mut out.kind {
@@ -1652,7 +1785,7 @@ fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<No
                         let pts: Vec<Point> = ring
                             .iter()
                             .map(|q| {
-                                let (r, _) = pr.project([q.x, q.y, 0.0]);
+                                let (r, _) = pr.project([q.x, q.y, z]);
                                 Point::new(r[0], r[1])
                             })
                             .collect();
@@ -1663,14 +1796,14 @@ fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<No
                 Some(out)
             }
             NodeKind::Compound { children, .. } | NodeKind::Group { children, .. } => {
-                *children = children.iter().filter_map(|c| map(c, pr).map(Arc::new)).collect();
+                *children = children.iter().filter_map(|c| map(c, pr, z).map(Arc::new)).collect();
                 Some(out)
             }
-            NodeKind::Text(_) => crate::reshape::outline_text(&out).and_then(|o| map(&o, pr)),
+            NodeKind::Text(_) => crate::reshape::outline_text(&out).and_then(|o| map(&o, pr, z)),
             _ => None,
         }
     }
-    map(n, &pr)
+    map(n, &pr, z)
 }
 
 /// The solids `n` is made of, ready to write as a 3D file ([`splinx_three::to_gltf`], [`splinx_three::to_obj`]): a
@@ -2027,7 +2160,8 @@ mod tests {
             let mut n = Node::path(NodeId(7), path.clone(), Appearance::basic(Paint::solid(Color::rgb(0.2, 0.4, 0.3)), Paint::None, 0.0));
             // red on the label's left half, blue on its right, unshaded so their colours stay exact
             let art = json!([{"d": "M -40 -10 L 0 -10 L 0 10 L -40 10 Z", "fill": "#ff0000"}, {"d": "M 0 -10 L 40 -10 L 40 10 L 0 10 Z", "fill": "#0000ff"}]);
-            let params = json!({"rotateX": -12, "rotateY": 0, "rotateZ": 0, "maps": [{"island": "sides", "art": art, "x": x, "y": 36, "shade": false}]});
+            let params =
+                json!({"rotateX": -12, "rotateY": 0, "rotateZ": 0, "maps": [{"island": "sides", "art": art, "x": x, "y": 36, "shade": false}]});
             n.appearance.effects.push(Effect { id: REVOLVE.into(), params, visible: true });
             let art = three_d_art(&n).unwrap();
             // the mean x on the page of the pieces in one colour (none: nothing of it in view)

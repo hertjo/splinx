@@ -1,0 +1,110 @@
+---
+title: "3D and camera"
+description: "Place flat objects in a 3D scene at a depth, pin labels to points in space so they stay upright and crisp, animate the scene's camera, and let Splinx keep every frame in the right order."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A **3D scene** is a group with the 3D Scene effect: its solids (Extrude & Bevel, Revolve, Inflate) and its flat art
+share one camera and light, and nearer things cover farther ones. **Place in 3D** gives a flat member a depth off
+the page and, for labels, makes it **face the camera**: drawn upright at the point in space it is pinned to, crisp
+and unturned, however the camera turns. The scene puts every member in order on every frame, including labels
+against solids, so a moving camera never draws a label over the block in front of it.
+
+<Clip name="guide-animation-three-d" caption="Three blocks in a 3D scene with a label pinned above each, Place in 3D with Face camera on; the scene's camera turns a quarter round as the Timeline plays. The labels stay upright, and the one behind a block passes under it." />
+
+## Place an object in 3D
+
+<Steps>
+<Step>
+Make the scene: select the objects and choose <Click><Ui kind="menu">Object</Ui><Ui>Group</Ui></Click>, then
+<Click><Ui kind="menu">Effect</Ui><Ui kind="menu">3D and Materials</Ui><Ui>Scene…</Ui></Click>. Give the members
+that should be solid their own Extrude & Bevel.
+</Step>
+<Step>
+Select a flat member (a label, a card) and choose <Click><Ui kind="menu">Object</Ui><Ui>Place in 3D…</Ui></Click>.
+Set **z**, its depth in points off the page (towards the viewer of an untilted camera), and turn on **face** for a
+label that should stay upright. Extruded solids run into the page from their front face, so the page is the plane
+of their tops: a label at a small positive z sits just above a block. Click <Click><Ui kind="button">OK</Ui></Click>.
+</Step>
+<Step>
+Animate the camera: key the scene's turn on the Timeline with
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">scene › rotateZ</Ui></Click> at two times, or give it an
+expression such as `30 * t`. Depth animates too: <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Depth (z)</Ui></Click>
+lifts a card off the page or drops a label onto a block.
+</Step>
+</Steps>
+
+<Example title="A labelled 3D scene from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys, space
+
+with sx.doc("stage", 400, 300):
+    s = sx.session()
+    blocks = [sx.rect(80 + 90 * k, 140, 60, 60, fill="#3B5BDB") for k in range(3)]
+    for b in blocks:
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": 60})
+    labels = [s.ex("text.create", x=96 + 90 * k, y=174, text=name, size=12)["id"]
+              for k, name in enumerate(["cache", "model", "tools"])]
+    space.place(labels, z=18, face=True)                   # pinned just above the blocks' tops, upright
+    stage = space.scene(blocks + labels, tilt=55, turn=20)  # the group with its camera
+    keys.expression(stage, "effect:threeD.scene:rotateZ", "20 + 15 * t")
+```
+
+</Example>
+
+| Command | Does |
+|---|---|
+| `object.place3d {ids, z?, face?, remove?}` | a flat object's depth in its scene, and whether it faces the camera |
+| `anim.setKey {prop: "z", …}` | animates the depth like any number |
+| `effect:threeD.scene:rotateX` / `rotateZ` | the scene's camera tilt and turn, keyable and open to expressions |
+
+## Background
+
+<Background>
+
+### Where a flat object lands
+
+The scene's camera is a rotation $R$ (tilt, turn, roll from the Scene effect) and, with perspective, a division by
+depth. A member's anchor, the centre $\mathbf{c} = (c_x, c_y)$ of its bounds lifted to $(c_x, c_y, z)$, is projected
+to a point on the page $\pi(\mathbf{c})$ and a depth $\delta(\mathbf{c})$ (larger is nearer). A member lying in its
+plane is drawn with every point of its outline projected the same way, so it tilts and foreshortens with the camera.
+A member that **faces the camera** is only moved: its art is translated by $\pi(\mathbf{c}) - \mathbf{c}$ and keeps
+its own shape, which is why its text stays sharp and level while the scene turns under it.
+
+### The painter's order, and labels among solids
+
+Members are drawn far to near by depth: a solid by the mean depth of its points, a flat member by its anchor's;
+equal depths keep the order of the layers. Mean depth is right for solids side by side, but not for a small label
+next to a large solid: the label's point can be nearer than the solid's middle and still be hidden by its front
+face. So each upright member is placed exactly. Let $\mathbf{d}$ be the direction towards the viewer (in which
+depth grows). The label is **hidden** by a solid when the ray
+
+$$
+\mathbf{r}(s) = \mathbf{p} + s\,\mathbf{d}, \qquad s > 0,
+$$
+
+enters the solid's box, $\mathbf{lo} \le \mathbf{r}(s) \le \mathbf{hi}$ for some $s$: per axis $k$ the ray is inside
+for $s$ between $(lo_k - p_k)/d_k$ and $(hi_k - p_k)/d_k$, and it enters the box when those three intervals meet at
+some positive $s$. Among the solids that cover the label's point on the page, the label is drawn just before the
+first that hides it, or else just after the last it lies in front of. For an orthographic camera this is exact for
+boxes; for solids standing on one floor, "hidden" and "in front" can't disagree.
+
+<Figure file="bg-place-layering" caption="(a) A scene drawn by the engine: three extruded blocks under a camera tilted 55° and turned 20°, each with a label just above its top (Face camera, upright). Two labels sit halfway down the middle block: A behind it, hidden and drawn under it; B in front of it, drawn after it. (b) The rule in side view: the ray from A towards the viewer enters the block's box (orange: where it is inside), so the block is drawn after A; the ray from B never enters it, so B is drawn last." />
+
+### Trade-offs
+
+- **Boxes, not shapes.** A solid hides a label when the ray enters its bounding box. For rounded or hollow solids a
+  label just past an edge can be drawn under a corner that isn't there; move the label a little, or lower its z.
+- **Flat art turns as one plane.** A member lying in its plane is projected point by point; it doesn't intersect
+  solids it passes through, it is drawn whole before or after them.
+
+</Background>
+
+## See also
+
+- [Shape operators](/docs/guide/animation/shape-operators), [Expressions](/docs/guide/animation/expressions)
+- 3D solids and materials: [Solids](/docs/guide/3d/solids), [Perspective](/docs/guide/3d/perspective)
+- The Python module [`splinx.anim.space`](/docs/python/animation/anim-space)

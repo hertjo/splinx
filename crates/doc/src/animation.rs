@@ -111,6 +111,8 @@ pub enum Prop {
     Stroke,
     /// Its stroke's width in points.
     StrokeWidth,
+    /// Its depth in a 3D scene, points off the page ([`crate::Place3d`]).
+    Z,
     /// A number in a live effect's parameters: the last visible effect with this id, at this JSON pointer.
     Effect {
         effect: String,
@@ -151,6 +153,7 @@ impl Prop {
             "fill" => Prop::Fill,
             "stroke" => Prop::Stroke,
             "strokeWidth" => Prop::StrokeWidth,
+            "z" => Prop::Z,
             _ => {
                 let rest = s.strip_prefix("effect:")?;
                 let (effect, param) = rest.split_once(':')?;
@@ -173,6 +176,7 @@ impl Prop {
             Prop::Fill => "fill".into(),
             Prop::Stroke => "stroke".into(),
             Prop::StrokeWidth => "strokeWidth".into(),
+            Prop::Z => "z".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
         }
     }
@@ -589,6 +593,10 @@ impl Animation {
             {
                 st.width = num(Prop::StrokeWidth).max(0.0);
             }
+            if has(Prop::Z) {
+                let face = n.place3d.is_some_and(|p| p.face);
+                n.place3d = Some(crate::Place3d { z: num(Prop::Z), face });
+            }
             for tr in self.tracks.iter().filter(|tr| tr.node == node) {
                 let Prop::Effect { effect, param } = &tr.prop else { continue };
                 if tr.keys.is_empty() && tr.expr.is_none() {
@@ -683,6 +691,7 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
         Prop::Fill => AnimValue::Color(n.appearance.fill().and_then(|f| f.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
         Prop::Stroke => AnimValue::Color(n.appearance.stroke().and_then(|s| s.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
         Prop::StrokeWidth => AnimValue::Number(n.appearance.stroke().map_or(0.0, |s| s.width)),
+        Prop::Z => AnimValue::Number(n.place3d.map_or(0.0, |p| p.z)),
         Prop::Effect { effect, param } => {
             let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
             AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))

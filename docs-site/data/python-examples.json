@@ -180,6 +180,14 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.space.place": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.space.scene": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.speech.align": {
   "media": "shot",
   "ok": true

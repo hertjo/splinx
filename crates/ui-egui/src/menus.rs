@@ -238,7 +238,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("shortcuts.list", "List Keyboard Shortcuts", "", "{query?} → [{id, label, group, shortcut, default, overridden}]"),
     ("shortcuts.conflicts", "Keyboard Shortcut Conflicts", "", "{} → [{shortcut, ids}]"),
     ("shortcuts.reset", "Reset Keyboard Shortcuts", "", "{}"),
-    ("shortcuts.preset", "Keyboard Shortcut Set", "", "{name: \"Splinx Defaults\"} (names of earlier versions, such as \"Classic Defaults\", are accepted)"),
+    (
+        "shortcuts.preset",
+        "Keyboard Shortcut Set",
+        "",
+        "{name: \"Splinx Defaults\"} (names of earlier versions, such as \"Classic Defaults\", are accepted)",
+    ),
     ("shortcuts.export", "Export Keyboard Shortcuts…", "", "{path?}"),
     ("shortcuts.import", "Import Keyboard Shortcuts…", "", "{path? | data?}"),
     ("view.outline", "Outline", "Cmd+Y", "{pane?} toggle Outline/Preview (in a split view, of the active pane, or of `pane`)"),
@@ -667,8 +672,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left",
     ),
     ("threeD.cancelVideo", "Stop Video Render", "", "{} stop the video rendering after the frame it is on"),
-    ("ui.variablesImport", "Import Data Sets…", "", "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog"),
-    ("ui.variablesExport", "Export Data Sets…", "", "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog"),
+    (
+        "ui.variablesImport",
+        "Import Data Sets…",
+        "",
+        "{path?} Window › Variables › Import…: read data sets from a CSV, TSV or XML file (variables.import); no path: the open dialog",
+    ),
+    (
+        "ui.variablesExport",
+        "Export Data Sets…",
+        "",
+        "{path?} Window › Variables › Export…: write the variables and data sets as XML or CSV (variables.export); no path: the save dialog",
+    ),
     (
         "ui.variablesBatch",
         "Batch Export Data Sets…",
@@ -1150,16 +1165,36 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{library: id or name | null} open a brush library in the library panel (null closes it); a click on a brush adds it to the Brushes panel and applies it to the selected paths",
     ),
-    ("window.brushLibrary.other", "Other Library…", "", "{path?} (default: pick a file) load a .sxbrushes library, or another document's brushes, and open it in the library panel"),
-    ("ui.saveBrushLibrary", "Save Brush Library…", "", "{names?} open Save Brush Library (dialog `saveBrushLibrary`: name, user, selectedOnly); OK runs brush.saveLibrary"),
+    (
+        "window.brushLibrary.other",
+        "Other Library…",
+        "",
+        "{path?} (default: pick a file) load a .sxbrushes library, or another document's brushes, and open it in the library panel",
+    ),
+    (
+        "ui.saveBrushLibrary",
+        "Save Brush Library…",
+        "",
+        "{names?} open Save Brush Library (dialog `saveBrushLibrary`: name, user, selectedOnly); OK runs brush.saveLibrary",
+    ),
     (
         "window.symbolLibrary",
         "Symbol Library",
         "",
         "{library: id or name | null} open a symbol library in the library panel (null closes it); a click on a symbol adds it to the Symbols panel and places an instance",
     ),
-    ("window.symbolLibrary.other", "Other Library…", "", "{path?} (default: pick a file) load a .sxsymbols library, or another document's symbols, and open it in the library panel"),
-    ("ui.saveSymbolLibrary", "Save Symbol Library…", "", "{names?} open Save Symbol Library (dialog `saveSymbolLibrary`); OK runs symbol.saveLibrary"),
+    (
+        "window.symbolLibrary.other",
+        "Other Library…",
+        "",
+        "{path?} (default: pick a file) load a .sxsymbols library, or another document's symbols, and open it in the library panel",
+    ),
+    (
+        "ui.saveSymbolLibrary",
+        "Save Symbol Library…",
+        "",
+        "{names?} open Save Symbol Library (dialog `saveSymbolLibrary`); OK runs symbol.saveLibrary",
+    ),
     (
         "window.graphicStyleLibrary",
         "Graphic Style Library",
@@ -1958,8 +1993,9 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
                 && p.get("effect").and_then(Value::as_str).is_some_and(|e| splinx_effects::is_three_d(e) && e != splinx_effects::THREE_D_SPLATS) =>
         {
             let fx = p.get("effect").and_then(Value::as_str).unwrap_or_default();
-            let kind = [splinx_effects::THREE_D_ROTATE, splinx_effects::THREE_D_EXTRUDE, splinx_effects::THREE_D_REVOLVE, splinx_effects::THREE_D_INFLATE]
-                .contains(&fx);
+            let kind =
+                [splinx_effects::THREE_D_ROTATE, splinx_effects::THREE_D_EXTRUDE, splinx_effects::THREE_D_REVOLVE, splinx_effects::THREE_D_INFLATE]
+                    .contains(&fx);
             match kind {
                 true => app.run("threeD.setKind", json!({"kind": fx})),
                 false => app.run("effect.apply", json!({"effect": fx})),
@@ -2284,7 +2320,11 @@ pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
         "view.snapToPoint" => v.snap_to_point,
         "view.snapToGlyph" => v.snap_to_glyph,
         "type.opticalMargin" => app.session.active().is_some_and(|d| {
-            d.selection.objects.first().and_then(|id| d.doc.node(*id)).is_some_and(|n| matches!(&n.kind, splinx_doc::NodeKind::Text(t) if t.para.optical_margin))
+            d.selection
+                .objects
+                .first()
+                .and_then(|id| d.doc.node(*id))
+                .is_some_and(|n| matches!(&n.kind, splinx_doc::NodeKind::Text(t) if t.para.optical_margin))
         }),
         "view.rulers" => v.rulers,
         "window.control" => app.ui.control_bar,
@@ -2716,8 +2756,13 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "ui.graphDesign" => app.session.active().is_some(),
         "ui.graphColumn" | "ui.graphMarker" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
-        "object.onPath.release" | "object.onPath.detach" | "ui.onPathOptions" => app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| splinx_engine::cmd::onpath_group(&d.doc, *id).is_some())),
-        "ui.gapOptions" => app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| d.doc.node(*id).is_some_and(splinx_tools::builder::is_live_paint))),
+        "object.onPath.release" | "object.onPath.detach" | "ui.onPathOptions" => {
+            app.session.active().is_some_and(|d| d.selection.objects.iter().any(|id| splinx_engine::cmd::onpath_group(&d.doc, *id).is_some()))
+        }
+        "ui.gapOptions" => app
+            .session
+            .active()
+            .is_some_and(|d| d.selection.objects.iter().any(|id| d.doc.node(*id).is_some_and(splinx_tools::builder::is_live_paint))),
         "ui.checkSpelling" => app.session.active().is_some(),
         "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
         "threeD.cancelVideo" => app.video.busy(),
@@ -2861,7 +2906,14 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 cp("Find and Replace…", "edit.findReplace", json!({"find": "", "replace": "", "matchCase": false, "wholeWord": false})),
                 c("Find Next", "edit.findNext"),
-                sub("Spelling", vec![c("Auto Spell Check", "spell.auto"), c("Check Spelling…", "ui.checkSpelling"), c("Edit Custom Dictionary…", "ui.customDictionary")]),
+                sub(
+                    "Spelling",
+                    vec![
+                        c("Auto Spell Check", "spell.auto"),
+                        c("Check Spelling…", "ui.checkSpelling"),
+                        c("Edit Custom Dictionary…", "ui.customDictionary"),
+                    ],
+                ),
                 Sep,
                 sub(
                     "Edit Colors",
@@ -3110,7 +3162,16 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Fit to Selected Art", "artboard.fitToSelection"),
                     ],
                 ),
-                sub("Graph", vec![c("Type…", "graph.setType"), c("Data…", "graph.setData"), c("Design…", "ui.graphDesign"), c("Column…", "ui.graphColumn"), c("Marker…", "ui.graphMarker")]),
+                sub(
+                    "Graph",
+                    vec![
+                        c("Type…", "graph.setType"),
+                        c("Data…", "graph.setData"),
+                        c("Design…", "ui.graphDesign"),
+                        c("Column…", "ui.graphColumn"),
+                        c("Marker…", "ui.graphMarker"),
+                    ],
+                ),
                 sub(
                     "Collect for Export",
                     vec![
@@ -3866,6 +3927,13 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         && let Some(fields) = crate::panels::pattern_options::repeat_fields(app)
     {
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Repeat Options", "params": fields}));
+        return;
+    }
+    // Place in 3D…: a dialog with the selected object's depth and whether it faces the camera.
+    if id == "object.place3d" && p.as_object().is_none_or(|o| o.is_empty()) {
+        let place = crate::panels::first_selected(app).and_then(|n| n.place3d).unwrap_or_default();
+        let fields = json!({"z": place.z, "face": place.face});
+        let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Place in 3D", "params": fields}));
         return;
     }
     // Area Type Options: a dialog with the selected area type's current values.
