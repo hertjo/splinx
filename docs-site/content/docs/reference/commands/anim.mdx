@@ -216,6 +216,41 @@ Returns:
 
 </Example>
 
+### Easy Ease [#anim-easyEase]
+
+`anim.easyEase`
+
+```text
+{ids?: [id] (the selection), prop?: name (every number property), t?: s (every key), in?: true, out?: true, influence?: % of each stretch's time (33.3)}
+```
+
+the motion leaves and arrives at the keys at zero speed: the cubic Bézier handles next to each key lie flat → \{changed\}
+
+<Example title="Ease the ball into and out of its keys">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.easyEase", ids=[ball], prop="x")
+s.ex("anim.list", ids=[ball])
+```
+
+Returns:
+
+```json
+{"changed": 2}
+```
+
+</Example>
+
 ### Export Animation [#anim-export]
 
 `anim.export`
@@ -245,7 +280,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.088, "fps": 577.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.096, "fps": 532.8, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -740,7 +775,43 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.005, "fps": 4474.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2497.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+```
+
+</Example>
+
+### Rove Across Time [#anim-rove]
+
+`anim.rove`
+
+```text
+{ids?: [id] (the selection), prop?: "position" (x and y together, the default) | a number property}
+```
+
+re-time the keys between the first and the last so the object moves through them at one constant speed (times by distance travelled), every stretch linear → \{retimed\}
+
+<Example title="One constant speed through three keys">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setKey", ids=[ball], prop="x", t=0.5, value=20, ease="linear")
+s.ex("anim.rove", ids=[ball], prop="x")
+s.ex("anim.list", ids=[ball])
+```
+
+Returns:
+
+```json
+{"retimed": 1}
 ```
 
 </Example>

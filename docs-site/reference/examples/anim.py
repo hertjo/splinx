@@ -44,6 +44,13 @@ EXAMPLES = {
         ("anim.export", {"path": "/tmp/splinx-ref-ball.gif", "scale": 1, "fps": 10})]},
     "anim.exportLottie": {"title": "Write the animation as Lottie for a web page", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.exportLottie", {"path": "/tmp/splinx-ref-ball.json"})]},
+    "anim.easyEase": {"title": "Ease the ball into and out of its keys", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.easyEase", {"ids": ["$ball"], "prop": "x"}),
+        ("anim.list", {"ids": ["$ball"]})]},
+    "anim.rove": {"title": "One constant speed through three keys", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 0.5, "value": 20, "ease": "linear"}),
+        ("anim.rove", {"ids": ["$ball"], "prop": "x"}),
+        ("anim.list", {"ids": ["$ball"]})]},
     "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "drop", "t": 1.5})]},
     "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [

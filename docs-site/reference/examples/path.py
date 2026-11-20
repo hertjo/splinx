@@ -32,11 +32,9 @@ EXAMPLES = {
             {"anchors": [{"x": 160, "y": 30}, {"x": 250, "y": 170}, {"x": 70, "y": 170}], "closed": True}]})]},
     "path.reverse": {"title": "Reverse the direction of a path", "fixture": "shapes", "picture": False, "calls": [
         ("path.reverse", {"ids": ["$rect"]})]},
-    "path.join": {"title": "Join a blue and an orange arch: one path, in the blue look", "calls": [
-        ("a", "path.create", {"anchors": [{"x": 40, "y": 150}, {"x": 95, "y": 50}, {"x": 140, "y": 150}],
-                              "appearance": LINE}),
-        ("b", "path.create", {"anchors": [{"x": 180, "y": 150}, {"x": 225, "y": 50}, {"x": 280, "y": 150}],
-                              "appearance": {"fill": None, "stroke": "#F08C00", "width": 3}}),
+    "path.join": {"title": "Join two open paths", "calls": [
+        ("a", "path.create", {"anchors": OPEN[:2], "appearance": LINE}),
+        ("b", "path.create", {"anchors": OPEN[2:], "appearance": LINE}),
         ("select.set", {"ids": ["$a", "$b"]}),
         ("path.join", {})]},
     "path.average": {"title": "Average four anchors onto one line", "calls": [

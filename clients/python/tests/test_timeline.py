@@ -181,12 +181,8 @@ def test_outside_the_panel_preview_does_nothing(monkeypatch):
     monkeypatch.setattr(sx, "_S", None)
 
 
-def test_a_sequence_previews_with_its_segments(live, monkeypatch):
-    import sys
+def test_a_sequence_previews_with_its_segments(live):
     from splinx.transitions import Sequence, Transform
-    # segments record lines of the main script (the panel runs the user's script as __main__); this test file plays
-    # it, whichever runner's __main__ is in charge (pytest's own, or a pytest-xdist worker's)
-    monkeypatch.setattr(sys.modules["__main__"], "__file__", __file__, raising=False)
     app = TimelineApp(live)
     sq = lambda: sx.rect(10, 10, 20, 20, fill="#0500b5", stroke=None)
     eq = lambda: sx.tex(r"$x^2$", 60, 30, 12)

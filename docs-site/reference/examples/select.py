@@ -5,8 +5,6 @@ import math
 
 HL = "#F08C00"
 NAVY, RED, BLUE, GREY = "#1B2A6B", "#C92A2A", "#3B5BDB", "#CED4DA"
-GREY2 = "#BCC3CB"
-GREYD = "#868E96"  # a grey close to GREY: the Magic Wand's tolerance takes it, Same Fill Color does not
 
 
 def look(fill, stroke, width):
@@ -16,37 +14,30 @@ def look(fill, stroke, width):
 FIXTURES = {
     "select-mix": [
         (None, "file.new", {"width": 320, "height": 200}),
-        ("a", "shape.rectangle", {"x": 20, "y": 25, "width": 55, "height": 55, "appearance": look(BLUE, NAVY, 2)}),
-        ("b", "shape.ellipse", {"x": 95, "y": 25, "width": 55, "height": 55, "appearance": look(BLUE, NAVY, 5)}),
+        ("a", "shape.rectangle", {"x": 25, "y": 20, "width": 70, "height": 60, "appearance": look(BLUE, NAVY, 2)}),
+        ("b", "shape.ellipse", {"x": 125, "y": 20, "width": 70, "height": 60, "appearance": look(BLUE, NAVY, 4)}),
         (None, "transparency.set", {"opacity": 50, "blend": "multiply"}),
-        ("c", "shape.rectangle", {"x": 170, "y": 25, "width": 55, "height": 55, "appearance": look(BLUE, RED, 2)}),
-        ("h", "shape.star", {"cx": 272.5, "cy": 54, "radius1": 31, "radius2": 14, "points": 5,
-                             "appearance": look(BLUE, NAVY, 2)}),
-        ("d", "shape.polygon", {"cx": 47.5, "cy": 147.5, "radius": 31, "sides": 6, "appearance": look(GREY, RED, 5)}),
+        ("c", "shape.rectangle", {"x": 225, "y": 20, "width": 70, "height": 60, "appearance": look(BLUE, NAVY, 2)}),
+        ("d", "shape.polygon", {"cx": 60, "cy": 145, "radius": 38, "sides": 6, "appearance": look(GREY, RED, 4)}),
         (None, "transparency.set", {"blend": "multiply"}),
-        ("e", "shape.star", {"cx": 122.5, "cy": 149, "radius1": 31, "radius2": 14, "points": 5,
+        ("e", "shape.star", {"cx": 160, "cy": 148, "radius1": 40, "radius2": 18, "points": 5,
                              "appearance": look(GREY, RED, 2)}),
+        ("f", "shape.ellipse", {"x": 225, "y": 110, "width": 70, "height": 70, "appearance": look(GREY, NAVY, 2)}),
         (None, "transparency.set", {"opacity": 50}),
-        ("f", "shape.ellipse", {"x": 170, "y": 120, "width": 55, "height": 55, "appearance": look(GREY, NAVY, 2)}),
-        ("g", "shape.rectangle", {"x": 245, "y": 120, "width": 55, "height": 55, "appearance": look(GREY2, NAVY, 5)}),
         (None, "select.set", {"ids": []}),
     ],
     "select-type": [
         (None, "file.new", {"width": 320, "height": 200}),
-        ("t1", "text.create", {"x": 20, "y": 50, "text": "Heading", "size": 34, "font": "Source Serif 4",
-                               "appearance": {"fill": NAVY, "stroke": RED, "width": 0.8}}),
-        ("t2", "text.create", {"x": 20, "y": 88, "text": "Body text", "size": 20, "font": "Source Sans 3",
+        ("t1", "text.create", {"x": 20, "y": 50, "text": "Heading", "size": 30, "font": "Source Serif 4",
+                               "appearance": {"fill": NAVY, "stroke": RED, "width": 0.5}}),
+        ("t2", "text.create", {"x": 20, "y": 100, "text": "Body text", "size": 14, "font": "Source Sans 3",
                                "appearance": {"fill": NAVY}}),
-        ("t3", "text.create", {"x": 20, "y": 120, "text": "Bold lead", "size": 20, "font": "Source Sans 3",
-                               "style": "Bold", "appearance": {"fill": GREYD, "stroke": RED, "width": 0.8}}),
-        ("t4", "text.create", {"x": 20, "y": 152, "text": "Side note", "size": 20, "font": "Source Sans 3",
-                               "appearance": {"fill": GREYD}}),
-        ("t5", "text.create", {"x": 20, "y": 184, "text": "Quotation", "size": 20, "font": "Source Serif 4",
-                               "appearance": {"fill": GREYD}}),
-        ("t6", "text.create", {"x": 170, "y": 30, "text": "Area text flows inside its frame and wraps at the edge.",
-                               "size": 14, "font": "Source Sans 3", "area": {"width": 135, "height": 100},
-                               "appearance": {"fill": NAVY}}),
-        ("box", "shape.rectangle", {"x": 170, "y": 150, "width": 130, "height": 22,
+        ("t3", "text.create", {"x": 20, "y": 140, "text": "Caption", "size": 12, "font": "Source Sans 3",
+                               "appearance": {"fill": "#868E96", "stroke": RED, "width": 0.5}}),
+        ("t4", "text.create", {"x": 170, "y": 30, "text": "Area text flows inside its frame and wraps at the edge.",
+                               "size": 12, "font": "Source Sans 3", "style": "Bold", "area": {"width": 130, "height": 120},
+                               "appearance": {"fill": "#868E96"}}),
+        ("box", "shape.rectangle", {"x": 170, "y": 160, "width": 130, "height": 22,
                                     "appearance": look("#DDEFFA", BLUE, 1)}),
         (None, "select.set", {"ids": []}),
     ],
@@ -72,18 +63,15 @@ FIXTURES["select-darts"] = [
 
 FIXTURE_NOTES = {
     "select-darts": "four copies of one arrowhead, moved, turned and scaled, and a grey square",
-    "select-mix": "eight shapes: blue and grey fills, navy and red strokes of 2 and 5 pt, some at 50 % opacity or Multiply",
-    "select-type": "six text objects in two fonts, two styles, three sizes and two colours, one of them area type, and a rectangle",
+    "select-mix": "six shapes: blue and grey fills, navy and red strokes of 2 and 4 pt, some at 50 % opacity or Multiply",
+    "select-type": "four text objects in two fonts, sizes and colours, one of them area type, and a rectangle",
 }
 
 ORANGE = ("paint.setFill", {"color": HL})
-# text is thin: selected text also gets an orange outline, so it reads as picked out at a glance
-TEXT_HL = [ORANGE, ("paint.setStroke", {"color": HL}), ("stroke.set", {"weight": 0.8})]
 
 
 def same(cid, title, start, fixture="select-mix"):
-    hl = TEXT_HL if fixture == "select-type" else [ORANGE]
-    return {"title": title, "fixture": fixture, "calls": [("select.set", {"ids": [start]}), (cid, {}), *hl]}
+    return {"title": title, "fixture": fixture, "calls": [("select.set", {"ids": [start]}), (cid, {}), ORANGE]}
 
 
 EXAMPLES = {
@@ -97,17 +85,17 @@ EXAMPLES = {
         ("select.allOnArtboard", {"artboard": 0}), ORANGE]},
     "select.none": {"title": "Deselect everything", "fixture": "shapes", "picture": False, "calls": [
         ("select.all", {}), ("select.none", {})]},
-    "select.reselect": {"title": "Repeat Same Fill Color from a grey shape", "fixture": "select-mix", "calls": [
+    "select.reselect": {"title": "Repeat the last selection command", "fixture": "select-mix", "calls": [
         ("select.set", {"ids": ["$a"]}), ("select.same.fillColor", {}), ("select.none", {}),
-        ("select.set", {"ids": ["$f"]}), ("select.reselect", {}), ORANGE]},
+        ("select.set", {"ids": ["$a"]}), ("select.reselect", {}), ORANGE]},
     "select.inverse": {"title": "Select everything except the rectangle", "fixture": "select-mix", "calls": [
         ("select.set", {"ids": ["$a"]}), ("select.inverse", {}), ORANGE]},
     "select.nextAbove": {"title": "Step to the object above", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$rect"]}), ("select.nextAbove", {}), ORANGE]},
     "select.nextBelow": {"title": "Step to the object below", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$circle"]}), ("select.nextBelow", {}), ORANGE]},
-    "select.set": {"title": "Select two objects by id", "fixture": "select-mix", "calls": [
-        ("select.set", {"ids": ["$b", "$g"]}), ORANGE]},
+    "select.set": {"title": "Select one object by id", "fixture": "shapes", "calls": [
+        ("select.set", {"ids": ["$circle"]}), ORANGE]},
     "select.add": {"title": "Add an object to the selection", "fixture": "select-mix", "calls": [
         ("select.set", {"ids": ["$a"]}), ("select.add", {"ids": ["$e"]}), ORANGE]},
     "select.toggle": {"title": "Drop one object from the selection", "fixture": "select-mix", "calls": [
@@ -126,17 +114,14 @@ EXAMPLES = {
         ("path.moveAnchors", {"dx": 0, "dy": -30})]},
     "select.same.fillColor": same("select.same.fillColor", "Select every object with the same fill", "$a"),
     "select.same.strokeColor": same("select.same.strokeColor", "Select every object with the same stroke colour", "$e"),
-    "select.same.strokeWeight": same("select.same.strokeWeight", "Select every object with the same stroke weight", "$b"),
+    "select.same.strokeWeight": same("select.same.strokeWeight", "Select every object with the same stroke weight", "$a"),
     "select.same.fillAndStroke": same("select.same.fillAndStroke", "Select every object with the same fill and stroke", "$a"),
     "select.same.opacity": same("select.same.opacity", "Select every object with the same opacity", "$b"),
     "select.same.blendingMode": same("select.same.blendingMode", "Select every object with the same blending mode", "$b"),
     "select.same.appearance": same("select.same.appearance", "Select every object with the same appearance", "$a"),
     "select.same.shapeType": same("select.same.shapeType", "Select every object of the same shape", "$b"),
-    "select.same.appearanceAttribute": {"title": "Select every object sharing the first object's shadow",
-                                        "fixture": "select-mix", "calls": [
-        ("select.set", {"ids": ["$c", "$f"]}),
-        ("effect.apply", {"effect": "stylize.dropShadow", "params": {"x": 5, "y": 5, "blur": 4, "opacity": 55}}),
-        ("select.set", {"ids": ["$c"]}), ("select.same.appearanceAttribute", {}), ORANGE]},
+    "select.same.appearanceAttribute": same("select.same.appearanceAttribute",
+                                            "Select every object sharing the first object's fill", "$a"),
     "select.same.graphicStyle": {"title": "Select every object with the same graphic style", "fixture": "select-mix",
                                  "calls": [
         ("select.set", {"ids": ["$d"]}), ("graphicStyle.new", {"name": "Tile"}),
@@ -155,13 +140,13 @@ EXAMPLES = {
                                         "$t2", "select-type"),
     "select.same.fontFamilyStyleSize": same("select.same.fontFamilyStyleSize",
                                             "Select all text in the same font, style and size", "$t2", "select-type"),
-    "select.same.fontSize": same("select.same.fontSize", "Select all text of the same size", "$t2", "select-type"),
+    "select.same.fontSize": same("select.same.fontSize", "Select all text of the same size", "$t3", "select-type"),
     "select.same.textFillColor": same("select.same.textFillColor", "Select all text with the same fill",
-                                      "$t2", "select-type"),
+                                      "$t3", "select-type"),
     "select.same.textStrokeColor": same("select.same.textStrokeColor", "Select all text with the same stroke",
                                         "$t1", "select-type"),
     "select.font": {"title": "Select the text set in one font", "fixture": "select-type", "calls": [
-        ("select.font", {"family": "Source Serif 4"}), *TEXT_HL]},
+        ("select.font", {"family": "Source Sans 3"}), ORANGE]},
     "select.object.allOnSameLayers": {"title": "Select everything on the same layer", "calls": [
         ("a", "shape.rectangle", {"x": 30, "y": 40, "width": 70, "height": 50, "appearance": look(BLUE, None, 0)}),
         ("shape.ellipse", {"x": 130, "y": 40, "width": 60, "height": 60, "appearance": look(BLUE, None, 0)}),
@@ -176,11 +161,11 @@ EXAMPLES = {
         ("select.object.clippingMasks", {}),
         ("paint.setStroke", {"color": HL}), ("stroke.set", {"weight": 4})]},
     "select.object.textObjects": {"title": "Select every text object", "fixture": "select-type", "calls": [
-        ("select.object.textObjects", {}), *TEXT_HL]},
+        ("select.object.textObjects", {}), ORANGE]},
     "select.object.pointText": {"title": "Select the point text", "fixture": "select-type", "calls": [
-        ("select.object.pointText", {}), *TEXT_HL]},
+        ("select.object.pointText", {}), ORANGE]},
     "select.object.areaText": {"title": "Select the area text", "fixture": "select-type", "calls": [
-        ("select.object.areaText", {}), *TEXT_HL]},
+        ("select.object.areaText", {}), ORANGE]},
     "select.object.strayPoints": {"title": "Find stray points and delete them", "fixture": "shapes", "calls": [
         ("path.create", {"anchors": [{"x": 290, "y": 30}]}),
         ("path.create", {"anchors": [{"x": 30, "y": 180}]}),
@@ -216,8 +201,8 @@ EXAMPLES = {
     "select.save": {"title": "Save the selection under a name", "fixture": "shapes", "picture": False, "calls": [
         ("select.set", {"ids": ["$rect", "$circle"]}), ("select.save", {"name": "Both shapes"})]},
     "select.recall": {"title": "Select a saved selection again", "fixture": "select-mix", "calls": [
-        ("select.set", {"ids": ["$a", "$h", "$d", "$g"]}), ("select.save", {"name": "Corners"}), ("select.none", {}),
-        ("select.recall", {"name": "Corners"}), ORANGE]},
+        ("select.set", {"ids": ["$a", "$e", "$f"]}), ("select.save", {"name": "Diagonal"}), ("select.none", {}),
+        ("select.recall", {"name": "Diagonal"}), ORANGE]},
     "select.editSaved": {"title": "Rename a saved selection", "fixture": "shapes", "picture": False, "calls": [
         ("select.set", {"ids": ["$rect"]}), ("select.save", {"name": "Box"}),
         ("select.editSaved", {"name": "Box", "newName": "Header box"}), ("select.savedList", {})]},

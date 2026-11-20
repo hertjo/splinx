@@ -18,9 +18,7 @@ EXAMPLES = {
     "paraStyle.list": {"title": "The paragraph styles", "fixture": "paraStyle-story", "picture": False, "calls": [
         *APPLIED,
         ("paraStyle.list", {})]},
-    "paraStyle.new": {"title": "A style with a first-line indent and space before", "fixture": "paraStyle-story", "calls": [
-        ("paraStyle.new", {"name": "Indented", "attrs": {"first_line_indent": 24, "space_before": 10}}),
-        ("paraStyle.apply", {"name": "Indented", "ids": ["$story"]})]},
+    "paraStyle.new": {"title": "A centred style with space after", "fixture": "paraStyle-story", "calls": APPLIED},
     "paraStyle.apply": {"title": "Centre the paragraphs of a frame", "fixture": "paraStyle-story", "calls": APPLIED},
     "paraStyle.redefine": {"title": "Update a style from a paragraph", "fixture": "paraStyle-story", "calls": [
         *APPLIED,

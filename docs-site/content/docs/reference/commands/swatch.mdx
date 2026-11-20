@@ -397,7 +397,7 @@ Returns:
 
 keep the first (its name and colour) and delete the others; paints linked to them take its colour and link to it (or unlink when it isn't global), as one undo step → \{name, merged: [deleted names], relinked\}
 
-<Example title="Merge \u201cBrand\u201d into \u201cAccent\u201d: every shape takes the violet">
+<Example title="Merge two swatches">
 
 ```python
 from splinx import Session
@@ -412,7 +412,7 @@ circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", swatch="Brand")
 s.ex("select.set", ids=[])
 
-s.ex("swatch.new", name="Accent", color="#5F3DC4", global=True)
+s.ex("swatch.new", name="Accent", color="#E64980", global=True)
 s.ex("select.set", ids=[circle])
 s.ex("paint.setFill", swatch="Accent")
 s.ex("swatch.merge", names=["Accent", "Brand"])

@@ -29,12 +29,10 @@ FIXTURE_NOTES = {"livePaint-circles": "a document with two overlapping unfilled 
                  "livePaint-sketch": "three lines that almost make a triangle, each stopping 4–5 pt short of the next"}
 
 EXAMPLES = {
-    "livePaint.make": {"title": "Make a Live Paint group and fill its two outer faces", "fixture": "livePaint-circles",
-                       "calls": [
+    "livePaint.make": {"title": "Make a Live Paint group and fill the overlap", "fixture": "livePaint-circles", "calls": [
         ("select.set", {"ids": ["$a", "$b"]}),
         ("group", "livePaint.make", {}),
-        ("livePaint.fill", {"group": "$group", "point": [90, 95], "color": "#1EAAF3"}),
-        ("livePaint.fill", {"group": "$group", "point": [230, 95], "color": "#F08C00"})]},
+        ("livePaint.fill", {"group": "$group", "point": [160, 95], "color": "#1EAAF3"})]},
     "livePaint.merge": {"title": "Add a line to a Live Paint group", "fixture": "livePaint-circles", "calls": [
         ("group", "livePaint.make", {"ids": ["$a", "$b"]}),
         ("line", "shape.line", {"x1": 40, "y1": 95, "x2": 280, "y2": 95, "appearance": RING}),
@@ -47,7 +45,7 @@ EXAMPLES = {
         ("livePaint.release", {"id": "$group"})]},
     "livePaint.expand": {"title": "Expand a Live Paint group into plain shapes", "fixture": "livePaint-circles", "calls": [
         ("group", "livePaint.make", {"ids": ["$a", "$b"]}),
-        ("livePaint.fill", {"group": "$group", "point": [90, 95], "color": "#1B2A6B"}),
+        ("livePaint.fill", {"group": "$group", "point": [90, 95], "color": "#DDEFFA"}),
         ("livePaint.fill", {"group": "$group", "point": [160, 95], "color": "#1EAAF3"}),
         ("livePaint.expand", {"id": "$group"})]},
     "livePaint.fill": {"title": "Fill the face where two circles overlap", "fixture": "livePaint-circles", "calls": [

@@ -11,19 +11,6 @@ FIXTURES = {
                                      "appearance": {"fill": "#1EAAF3", "stroke": None}}),
         (None, "select.set", {"ids": []}),
     ],
-    "layer-three": [
-        (None, "file.new", {"width": 320, "height": 200}),
-        ("back", "layer.new", {"name": "Back"}),
-        ("rect", "shape.rectangle", {"x": 40, "y": 40, "width": 110, "height": 100,
-                                     "appearance": {"fill": "#3B5BDB", "stroke": None}}),
-        ("middle", "layer.new", {"name": "Middle"}),
-        ("circle", "shape.ellipse", {"x": 110, "y": 55, "width": 100, "height": 100,
-                                     "appearance": {"fill": "#1EAAF3", "stroke": None}}),
-        ("front", "layer.new", {"name": "Front"}),
-        ("star", "shape.star", {"cx": 218, "cy": 104, "radius1": 58, "radius2": 26, "points": 5,
-                                "appearance": {"fill": "#F08C00", "stroke": None}}),
-        (None, "select.set", {"ids": []}),
-    ],
     "layer-art": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("art", "layer.new", {"name": "Art"}),
@@ -37,7 +24,6 @@ FIXTURES = {
 FIXTURE_NOTES = {
     "layer-two": "a blue rectangle on the layer “Back”, a sky circle on the layer “Front” above it",
     "layer-art": "a layer “Art” with a blue rectangle and a sky circle on it",
-    "layer-three": "three layers, bottom to top: “Back” with a blue rectangle, “Middle” with a sky circle, “Front” with an orange star",
 }
 
 EXAMPLES = {
@@ -53,13 +39,13 @@ EXAMPLES = {
                          "calls": [("layer.setCurrent", {"id": "$back"})]},
     "layer.highlight": {"title": "Highlight two rows in the Layers panel", "fixture": "layer-two", "picture": False,
                         "calls": [("layer.highlight", {"ids": ["$back", "$front"]})]},
-    "layer.setProps": {"title": "Hide the middle layer", "fixture": "layer-three", "calls": [
-        ("layer.setProps", {"id": "$middle", "visible": False})]},
+    "layer.setProps": {"title": "Hide the front layer", "fixture": "layer-two", "calls": [
+        ("layer.setProps", {"id": "$front", "visible": False})]},
     "layer.collectInNew": {"title": "Collect two objects in a new layer", "fixture": "layer-two", "picture": False,
                            "calls": [("layer.collectInNew", {"ids": ["$rect", "$circle"]})]},
     "layer.selectAll": {"title": "Select the art of a layer", "fixture": "layer-two", "picture": False, "calls": [
         ("layer.selectAll", {"id": "$back"})]},
-    "layer.move": {"title": "Move the back layer to the top", "fixture": "layer-three", "calls": [
+    "layer.move": {"title": "Move the back layer above the front one", "fixture": "layer-two", "calls": [
         ("layer.move", {"ids": ["$back"], "target": "$front", "place": "above"})]},
     "layer.clippingMask.toggle": {"title": "The circle clips the rest of its layer", "fixture": "layer-art", "calls": [
         ("layer.clippingMask.toggle", {"id": "$art"})]},
@@ -75,8 +61,8 @@ EXAMPLES = {
                               "calls": [("layer.releaseToLayers", {"id": "$art"})]},
     "layer.releaseToLayersBuild": {"title": "Release to sublayers that build up", "fixture": "layer-art",
                                    "picture": False, "calls": [("layer.releaseToLayersBuild", {"id": "$art"})]},
-    "layer.reverse": {"title": "Reverse the order of three layers", "fixture": "layer-three", "calls": [
-        ("layer.reverse", {"ids": ["$back", "$middle", "$front"]})]},
+    "layer.reverse": {"title": "Reverse the order of two layers", "fixture": "layer-two", "calls": [
+        ("layer.reverse", {"ids": ["$back", "$front"]})]},
     "layer.template": {"title": "Make a layer a template", "fixture": "layer-two", "picture": False, "calls": [
         ("layer.template", {"ids": ["$back"], "on": True})]},
     "layer.hideOthers": {"title": "Hide every layer but the front one", "fixture": "layer-two", "calls": [

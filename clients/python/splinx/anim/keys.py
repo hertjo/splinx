@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear"]
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove"]
 
 
 def _session():
@@ -123,3 +123,29 @@ def clear(obj=None, prop: str | None = None) -> dict:
     s = _session()
     _flush(s)
     return s.ex("anim.clear", **p)
+
+
+def easy_ease(obj, prop: str | None = None, t: float | None = None, ease_in: bool = True, ease_out: bool = True,
+              influence: float | None = None) -> dict:
+    """Easy Ease (``anim.easyEase``): the motion leaves and arrives at the keys at zero speed, the Bézier handles
+    beside each key laid flat, ``influence`` percent of each stretch's time long (33.3). ``prop`` (every number
+    property) and ``t`` (every key) narrow it. Returns ``{changed}``."""
+    p = {"ids": _ids(obj), "in": ease_in, "out": ease_out}
+    for k, v in (("prop", prop), ("t", t), ("influence", influence)):
+        if v is not None:
+            p[k] = v
+    s = _session()
+    _flush(s)
+    return s.ex("anim.easyEase", **p)
+
+
+def rove(obj, prop: str | None = None) -> dict:
+    """Rove across time (``anim.rove``): re-time the keys between the first and the last so ``obj`` moves through
+    them at one constant speed (position by default: x and y together; or one number property). Returns
+    ``{retimed}``."""
+    p = {"ids": _ids(obj)}
+    if prop is not None:
+        p["prop"] = prop
+    s = _session()
+    _flush(s)
+    return s.ex("anim.rove", **p)

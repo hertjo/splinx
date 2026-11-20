@@ -96,27 +96,22 @@ Returns:
 
 delete a brush; strokes using it become plain strokes
 
-<Example title="Delete a brush in use: every path it strokes turns plain">
+<Example title="Delete a brush in use">
 
 ```python
 from splinx import Session
 
 s = Session()
-# two wavy paths, both stroked with the Charcoal brush
+# a document with a blue wavy path
 s.ex("file.new", width=320, height=200)
-upper = s.ex(
+wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=80), dict(x=120, y=20, in=[90, 20], out=[150, 20]), dict(x=200, y=100, in=[170, 100], out=[230, 100]), dict(x=280, y=40)],
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
-lower = s.ex(
-    "path.create",
-    anchors=[dict(x=40, y=160), dict(x=120, y=100, in=[90, 100], out=[150, 100]), dict(x=200, y=180, in=[170, 180], out=[230, 180]), dict(x=280, y=120)],
-    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
-)["id"]
-s.ex("brush.apply", name="Charcoal", ids=[upper, lower])
 s.ex("select.set", ids=[])
 
+s.ex("brush.apply", name="Charcoal", ids=[wave])
 s.ex("brush.delete", name="Charcoal")
 ```
 
@@ -435,28 +430,23 @@ Returns:
 
 remove brushes from the selected strokes → \{ids\}
 
-<Example title="Back to a plain stroke on the selected path only">
+<Example title="Back to a plain stroke">
 
 ```python
 from splinx import Session
 
 s = Session()
-# two wavy paths, both stroked with the Charcoal brush
+# a document with a blue wavy path
 s.ex("file.new", width=320, height=200)
-upper = s.ex(
+wave = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=80), dict(x=120, y=20, in=[90, 20], out=[150, 20]), dict(x=200, y=100, in=[170, 100], out=[230, 100]), dict(x=280, y=40)],
+    anchors=[dict(x=40, y=120), dict(x=120, y=60, in=[90, 60], out=[150, 60]), dict(x=200, y=140, in=[170, 140], out=[230, 140]), dict(x=280, y=80)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=2),
 )["id"]
-lower = s.ex(
-    "path.create",
-    anchors=[dict(x=40, y=160), dict(x=120, y=100, in=[90, 100], out=[150, 100]), dict(x=200, y=180, in=[170, 180], out=[230, 180]), dict(x=280, y=120)],
-    appearance=dict(fill=None, stroke="#3B5BDB", width=2),
-)["id"]
-s.ex("brush.apply", name="Charcoal", ids=[upper, lower])
 s.ex("select.set", ids=[])
 
-s.ex("select.set", ids=[lower])
+s.ex("brush.apply", name="Charcoal", ids=[wave])
+s.ex("select.set", ids=[wave])
 s.ex("brush.remove")
 ```
 
@@ -465,7 +455,7 @@ s.ex("brush.remove")
 Returns:
 
 ```json
-{"ids": [3]}
+{"ids": [2]}
 ```
 
 </Example>

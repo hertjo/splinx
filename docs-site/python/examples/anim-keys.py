@@ -184,3 +184,39 @@ with sx.doc("keys-clear", 470, 210):
         sx.text(title, x0, 44, 9.5, DIM)
         sx.text("x", float(P.X(2)) + 5, float(P.Y(vals["x"][-1])) + 3, 9.5, BLUE)
         sx.text("y", float(P.X(2)) + 5, float(P.Y(vals["y"][-1])) + 10, 9.5, ORANGE)
+
+# %% easy_ease
+from splinx import draw as sx
+from splinx.anim import keys
+
+# x over two seconds through three keys, linear (grey) and after Easy Ease (blue): flat at every key
+with sx.doc("keys-easy-ease", 320, 150):
+    ball = sx.circle(-20, -20, 2, fill=None, stroke=None)
+    for t, x in ((0, 0), (1, 60), (2, 100)):
+        keys.key(ball, "x", t, x, ease="linear")
+    before = [keys.value_at(ball, "x", k / 50) for k in range(101)]
+    print(keys.easy_ease(ball, "x"))
+    after = [keys.value_at(ball, "x", k / 50) for k in range(101)]
+    X, Y = (lambda k: 30 + 2.6 * k), (lambda v: 130 - 1.1 * v)
+    sx.poly([(X(k), Y(v)) for k, v in enumerate(before)], stroke="#C9CCDA", width=2)
+    sx.poly([(X(k), Y(v)) for k, v in enumerate(after)], stroke="#3B5BDB", width=2)
+    for k, v in ((0, 0), (50, 60), (100, 100)):
+        sx.circle(X(k), Y(v), 3.5, fill="#E8590C", stroke=None)
+    sx.text("x over 2 s: linear (grey), Easy Ease (blue)", 30, 146, 9, "#6B6F86")
+
+# %% rove
+from splinx import draw as sx
+from splinx.anim import keys
+
+# keys one second apart on pieces of 120, 30 and 90 pt; after rove, the frames (dots, 12 a second) fall evenly
+with sx.doc("keys-rove", 320, 110):
+    dot = sx.circle(-20, -20, 2, fill=None, stroke=None)
+    path = [(20, 80), (140, 80), (140, 50), (230, 50)]
+    for k, (x, y) in enumerate(path):
+        keys.key(dot, "x", k, x + 20, ease="linear")
+        keys.key(dot, "y", k, y + 20, ease="linear")
+    print(keys.rove(dot))
+    sx.poly(path, stroke="#C9CCDA", width=2)
+    for f in range(37):
+        x, y = keys.value_at(dot, "x", f / 12) - 20, keys.value_at(dot, "y", f / 12) - 20
+        sx.circle(x, y, 2, fill="#3B5BDB", stroke=None)

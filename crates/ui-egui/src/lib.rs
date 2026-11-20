@@ -65,6 +65,7 @@ pub mod theme;
 mod three_export;
 pub mod tikz;
 pub mod timeline;
+pub mod graph_editor;
 pub mod titlebar;
 pub mod toolbar;
 mod ui_fonts;

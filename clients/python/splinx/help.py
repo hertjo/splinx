@@ -596,19 +596,7 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
     → per frame: python / engine / raster (pixels + PNG), worst frames   slow setup: @sx.cached def setup(args): … (on disk)
   web: canvas player (name.html + .json) interpolating key frames; ?t=0.25 one moment   slides: sx.help("slides")   narration, sound: sx.help("sound")
 
-DOCUMENT MOTION  (keys in the document itself: the Timeline edits them, every export plays them; from splinx.anim import …)
-  keys.key(obj, "x"|"y"|"rotation"|"scale"|"opacity"|"fill"…, t, value, ease="smooth")   keys.value_at(obj, prop, t)
-  keys.expression(obj, prop, "wiggle(2, 8) + time*30")  keys.check(expr)  keys.language()  keys.listing  keys.clear
-  keys.settings(duration, fps, loop)   markers.set(name, t)  markers.from_narration()  markers.listing(words=True)
-  rig.parent(child, to)  rig.null(x, y, children=)  rig.follow(obj, path, orient=True)  rig.bounds_at(obj, t)
-  clips.make(objs, name) → symbol; clips.place(name, x, y); clips.clock(inst, offset, rate, loop, remap)
-  space.place(obj, z, face=True) / space.scene(objs, tilt, turn): depth-sorted 3D   operators.trim / draw_on(obj, t0, t1)
-  repeaters.radial / grid / step(objs, copies, dx, dy, rotate, scale)   textanim.animate(text, based="characters")
-  shapekeys.key(obj, t, d=svg | from_=id)  mask_key  morph_to(obj, target, t0, t1)  match(a, b)
-  frames.render_frames(dir)  frames.export("v.mp4")  frames.lottie("a.json")   sx.safe_areas(index, action=90, title=80)
-  transitions (scripted scenes, sx.play, sx.Transform…): sx.help("transitions")
-""",
-    "transitions": r"""TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
+TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
   sx.add(draw_fn, z=0)  sx.remove(draw_fn)  on screen from now on / not any more (by z, then in the order added)
   sx.background("#0b1020")  a backdrop under everything   z = sx.inset((x0, y0, x1, y1) | fn, (x, y, w, h), shown=True)
     a live zoomed view; animations z.show() z.hide() z.move((x, y)) z.zoom(k) z.region_to(box) z.window_to(box)
@@ -700,8 +688,6 @@ DOCUMENT MOTION  (keys in the document itself: the Timeline edits them, every ex
     figs/<base>-1.pdf … -n.pdf, <base>.slides.json and <base>-slides.tex: \janim[w]{figs/base}{n}{30 stops=…}{1,…,n}
     (keys = slide boundaries; overlays="slides": overlay k = slide k; height: \janimh; stops: the web build pauses)
   no app: python -m splinx slides talk.py --html [f] --pdf [f] --beamer deck/figs [--base --overlays --height --out]
-  SVG output: sx.interactive(obj, title=None, onclick="…", onmouseover="…") event handlers and a <title>;
-    sx.svg_scripts(*urls) links JavaScript files (none: unlink)
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
@@ -736,8 +722,6 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   sx.trim_at_crossings(*drawings, at=(x, y) | rect=(x, y, w, h) | points=[…]) → [path data…]  curves with the
     stretch between neighbouring crossings removed; sx.path_data(d, stroke=…) draws one
   Warps of drawings are animations: sx.Warp, sx.ApplyMatrix, sx.ApplyComplex, sx.Homotopy (anim)
-  sx.attach_to_path(path, objects, spacing=None, align=None, rotate=None) → Objects on Path group: edit the path,
-    the objects follow   sx.markers_along(path, n=None, shape="arrow", size=6) by arc length   sx.path_info(group)
 """,
     "three": r"""LIVE SOLIDS  (the app's 3D effects: editable objects in the 3D and UV Map panels, vector faces in every export)
   s = sx.extrude(shape, depth=50, bevel=None|"classic"|"round"|"cove"|"steps", x=0, y=0, fill=None, turn=(x, y, z))

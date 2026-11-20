@@ -135,7 +135,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 /// The objects a command acts on: `ids`, else the selection.
-fn targets(s: &Session, c: &str, p: &Value) -> Result<Vec<NodeId>> {
+pub(super) fn targets(s: &Session, c: &str, p: &Value) -> Result<Vec<NodeId>> {
     let st = s.doc()?;
     let ids: Vec<NodeId> = match p.get("ids") {
         Some(Value::Array(a)) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),

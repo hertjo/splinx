@@ -1,6 +1,6 @@
 ---
 title: "Easing"
-description: "How a change speeds up and slows down: the Timeline's ease presets and custom curves, the named eases of animation scripts, and how an ease turns elapsed time into progress."
+description: "How a change speeds up and slows down: the Timeline's ease presets and custom curves, the graph editor with Easy Ease and roving keys, the named eases of animation scripts, and how an ease turns elapsed time into progress."
 ---
 
 An **ease** decides how a change is spread over its time: whether a dot leaves slowly and arrives slowly, starts at
@@ -29,6 +29,34 @@ An ease shapes the stretch that **follows** its key. Hold keeps the value until 
 suits labels and slide-like changes. Custom curves are stored as `cubic-bezier(x1, y1, x2, y2)`.
 
 <PyExample file="animation-timeline-eases" title="The same move with five eases" />
+
+## The graph editor
+
+<Clip name="guide-animation-graph-editor" caption="A dot keyed across the page at three keys, shown in the Timeline's graph editor as its x over time, then given Easy Ease: the curve flattens at every key, and the dot leaves and arrives gently." />
+
+The Timeline's **Graph** button replaces the key rows with a graph of one property: its value over time as the
+frames draw it (keys, then any expression), its keys as points and each stretch's ease as two handles.
+
+<Steps>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>), select an animated object and click
+<Click><Ui kind="button">Graph</Ui></Click>. Its number properties are listed on the left; click one to show it.
+</Step>
+<Step>
+Drag a key up or down to change its value and sideways to move it in time; drag a handle to reshape the ease of
+its stretch (a handle's time stays within the stretch, its value may overshoot).
+</Step>
+<Step>
+Click a key and <Click><Ui kind="button">Easy Ease</Ui></Click> to make the motion leave and arrive there at zero
+speed (with no key selected, every key). For position, <Click><Ui kind="button">Rove</Ui></Click> re-times the
+keys between the first and the last so the object travels through them at one constant speed.
+</Step>
+<Step>
+<Click><Ui kind="button">Keys</Ui></Click> goes back to the key rows.
+</Step>
+</Steps>
+
+From a script or the agent: `anim.easyEase {ids, prop?, t?, in?, out?, influence?}` and `anim.rove {ids, prop?}`.
 
 ## Eases in scripts
 
@@ -109,6 +137,30 @@ has exactly one parameter and Newton's method has one root to find; a handle fur
 backwards in time. $y_1$ and $y_2$ are left free, which is how **Overshoot**, `cubic-bezier(0.34, 1.56, 0.64, 1)`,
 goes past the target before settling and **Anticipate**, `cubic-bezier(0.36, 0, 0.66, -0.56)`, backs up before it
 starts.
+
+### Easy Ease and roving keys
+
+A stretch's ease $B$ maps the share of its time to the share of its change, so the **speed** at its ends is the
+slope of $B$ there times $\Delta v / \Delta t$. A cubic Bézier leaves along its first handle and arrives along its
+second, so its slope at the start is $y_1 / x_1$ and at the end $(1 - y_2)/(1 - x_2)$. Easy Ease lays the handles
+beside a key flat: $y_1 = 0$ on the stretch leaving it and $y_2 = 1$ on the stretch arriving at it, both a third of
+the stretch's time long ($x_1 = \tfrac13$, $x_2 = \tfrac23$; `influence` sets the share). The speed at the key is
+then exactly zero on both sides, so the motion settles into the key and starts out of it without a jolt; a stretch
+eased at both ends is the **Smooth** preset, $3u^2 - 2u^3$.
+
+Roving keys solve a different problem: keys placed by hand at even times along a path of uneven pieces make the
+object hurry through the long pieces and dawdle in the short ones. With the keys' positions $\mathbf p_0, \dots,
+\mathbf p_n$ and the distance travelled up to key $i$, $s_i = \sum_{j < i} \lVert \mathbf p_{j+1} - \mathbf
+p_j \rVert$, **Rove** keeps the first and last times and moves key $i$ to
+
+$$
+t_i = t_0 + (t_n - t_0)\, \frac{s_i}{s_n},
+$$
+
+with every stretch linear: each piece then takes time in proportion to its length, which is one constant speed
+$s_n / (t_n - t_0)$ along the whole path.
+
+<Figure file="bg-graph-rove" caption="A dot keyed at four points at one-second intervals, drawn from the engine at 24 frames a second: as keyed (left), the dots crowd on the short middle piece and spread on the long ones; after Rove (right), the keys are re-timed by distance and the frames fall evenly along the path." />
 
 ### Trade-offs
 

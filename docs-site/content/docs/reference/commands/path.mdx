@@ -565,7 +565,7 @@ Returns:
 
 join two open paths' nearest endpoints, or close a single open path
 
-<Example title="Join a blue and an orange arch: one path, in the blue look">
+<Example title="Join two open paths">
 
 ```python
 from splinx import Session
@@ -576,13 +576,13 @@ s.ex("file.new", width=320, height=200)
 
 a = s.ex(
     "path.create",
-    anchors=[dict(x=40, y=150), dict(x=95, y=50), dict(x=140, y=150)],
+    anchors=[dict(x=40, y=150), dict(x=120, y=50)],
     appearance=dict(fill=None, stroke="#3B5BDB", width=3),
 )["id"]
 b = s.ex(
     "path.create",
-    anchors=[dict(x=180, y=150), dict(x=225, y=50), dict(x=280, y=150)],
-    appearance=dict(fill=None, stroke="#F08C00", width=3),
+    anchors=[dict(x=200, y=150), dict(x=280, y=50)],
+    appearance=dict(fill=None, stroke="#3B5BDB", width=3),
 )["id"]
 s.ex("select.set", ids=[a, b])
 s.ex("path.join")

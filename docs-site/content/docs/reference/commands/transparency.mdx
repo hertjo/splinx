@@ -23,7 +23,7 @@ keep the mask but stop applying it
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -35,16 +35,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -71,7 +67,7 @@ edit the mask art of `id` (default: the first selected object with a mask) in pl
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -83,16 +79,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -121,7 +113,7 @@ Returns:
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -133,16 +125,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -216,7 +204,7 @@ Returns:
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -228,16 +216,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -257,7 +241,7 @@ s.ex("transparency.linkOpacityMask", id=masked)
 
 the topmost of the selected objects (or of `ids`) becomes the mask of the others (grouped if several). One object gets an empty mask and enters mask editing: draw the mask, then transparency.stopEditingOpacityMask → \{id, editing\}
 
-<Example title="A white star masks the rectangle">
+<Example title="A white circle masks the rectangle">
 
 ```python
 from splinx import Session
@@ -275,12 +259,11 @@ rect = s.ex(
     appearance=dict(fill="#3B5BDB", stroke=None),
 )["id"]
 mask = s.ex(
-    "shape.star",
-    cx=160,
-    cy=102,
-    radius1=62,
-    radius2=26,
-    points=5,
+    "shape.ellipse",
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
 s.ex("transparency.makeOpacityMask", ids=[rect, mask])
@@ -312,7 +295,7 @@ Returns:
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -324,16 +307,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -364,7 +343,7 @@ put the mask art back above each masked object (default: the selection, or the o
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -376,16 +355,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -455,7 +430,7 @@ change the opacity masks of `ids`, the selection, or the object whose mask is be
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -467,16 +442,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -503,7 +474,7 @@ leave mask editing (the object thumbnail) → \{id\}
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -515,16 +486,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -676,7 +643,7 @@ the object moves without its mask
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -688,16 +655,12 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
@@ -722,7 +685,7 @@ show only the opacity mask of `id` (default: the object whose mask is edited, el
 from splinx import Session
 
 s = Session()
-# a blue rectangle with a circle, white in the middle fading to black, as its opacity mask
+# a blue rectangle with a white circle as its opacity mask
 s.ex("file.new", width=320, height=200)
 rect = s.ex(
     "shape.rectangle",
@@ -734,21 +697,19 @@ rect = s.ex(
 )["id"]
 mask = s.ex(
     "shape.ellipse",
-    x=100,
-    y=40,
-    width=120,
-    height=120,
+    x=110,
+    y=50,
+    width=100,
+    height=100,
     appearance=dict(fill="#FFFFFF", stroke=None),
 )["id"]
-s.ex(
-    "paint.setFill",
-    gradient=dict(kind="radial", stops=[dict(offset=0, color="#FFFFFF"), dict(offset=1, color="#000000")]),
-)
 masked = s.ex("transparency.makeOpacityMask", ids=[rect, mask])["id"]
 s.ex("select.set", ids=[])
 
 s.ex("transparency.viewOpacityMask", on=True, id=masked)
 ```
+
+<Shot name="ref/transparency-viewOpacityMask" small alt="The result of transparency.viewOpacityMask" />
 
 Returns:
 
