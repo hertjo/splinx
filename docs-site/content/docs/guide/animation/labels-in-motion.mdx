@@ -1,0 +1,202 @@
+---
+title: "Labels in motion"
+description: "Callouts that keep clear of a moving picture without hopping: each label's place is planned for the whole animation at once, and every frame reads it from the plan."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A label beside a moving object has to keep out of the way of everything else that moves. Choosing its clearest
+place anew in every frame does that, but the label hops: whenever two places are about as clear as each other, the
+tiniest change from one frame to the next tips the choice back and forth, and the viewer sees a label that
+flickers. In Splinx, a **callout** is placed differently. Before the first frame is drawn, every callout's place is
+planned for the whole animation at once: a label stays where it is while that place stays clear, and moves (fading
+out and back in) only when staying would be worse than moving.
+
+<PyExample file="animation-callouts" title="The same motion with each label chosen in every frame (left) and planned for the whole animation (right)" />
+
+## Put a callout on a moving object
+
+<Steps>
+<Step>
+In the drawing function, draw the objects first, then one `sx.callout(text, x, y)` per label, with `(x, y)` the
+point it names (a box's top edge, a dot, the tip of a curve). The callout is a small plate joined to that point by
+a thin leader line.
+</Step>
+<Step>
+Export or preview the animation as usual (`sx.Anim(...).mp4()`, or run the script in the Script panel). The plan is
+made before the first frame; nothing else changes in the script.
+</Step>
+<Step>
+Where something drawn as one big path or image covers a region the layout record can't see (a 3D solid, a
+picture), call `sx.keep_clear(points)` with its outline in the same frame, and callouts keep out of it too.
+</Step>
+</Steps>
+
+A callout keeps clear of every label, shape, line and image drawn in the frame, its own object included: it sits
+beside what it names, and only its leader reaches in. A shape that holds the whole label (the card it is written
+on, a panel) is a surface, not an obstacle; only its edges count.
+
+| Option | Does |
+| --- | --- |
+| `key` | names the label from frame to frame (default: its text); give two labels with the same text different keys |
+| `prefer` | `"above"` (default), `"right"`, `"below"` or `"left"`: the side it tries first |
+| `dist` | how far from the point its nearest places are, in pt (22) |
+| `gap` | the clearance it keeps from everything else, in pt (6) |
+| `priority` | callouts with a higher priority are placed first and keep their places; the others work round them |
+| `own` | boxes `(x0, y0, x1, y1)` it may cover, such as a card it belongs to |
+| `planned=False` | chooses afresh in every frame instead, to compare (it hops) |
+
+`sx.plan_labels(anim)` makes the plan by hand and returns it (a `LabelPlan`): `plan.at(key, seconds)` gives a
+label's place and opacity at any moment, `plan.changes[key]` how often it moves. Exports call it for you. Setting
+`SPLINX_LABEL_PLAN=0` turns planning off for a run, to compare.
+
+## Background
+
+<Background>
+
+This section explains why a label chosen frame by frame flickers, how the plan is made instead, and what it costs.
+
+### Why choosing in every frame flickers
+
+A label can sit in a handful of places round its anchor point. Each place has a cost in a given frame: zero when
+the label's box keeps its gap from everything else, rising as something comes closer, and very large when it would
+overlap something, run off the frame, or when its leader would cross another label's text. The obvious rule is to
+take, in each frame $t$, the cheapest place,
+
+$$
+s_t = \arg\min_s \; U_t(s) .
+$$
+
+The trouble is the $\arg\min$. It is a discontinuous function of the picture: when two places cost nearly the same,
+an arbitrarily small change between frames (a box moving half a point) flips the winner, and flips it back a frame
+later. The label then jumps between two places at the frame rate, the visual equivalent of a value rattling across a
+threshold. The same thing happens whenever a drawing makes a discrete decision per frame on its own: which of two
+equally deep faces of a solid is painted first, whether a face nearly edge-on to the camera is drawn at all, how
+many tick marks fit on an axis.
+
+A second, quieter problem is that such a choice depends on what was drawn before it in the same frame and, when a
+label remembers its last place to avoid hopping, on which frame came before. An export that draws its frames in
+several worker processes, each taking every second frame, then gives each worker a different history, and the
+labels disagree between neighbouring frames.
+
+### Places round an anchor
+
+The places are fixed offsets from the anchor $(x, y)$, so a label that keeps its place moves rigidly with the point
+it names. They are rings of ten directions, the preferred side first (above, by default), then the diagonals, the
+sides and the far side; each ring a little further out than the last. The offset for direction $\phi$ on a ring of
+radius $r$ keeps the box's near edge at distance $r$ from the anchor:
+
+$$
+\Delta(\phi, r) = \Big( \big(r + \tfrac{w}{2}\lvert\cos\phi\rvert\big)\cos\phi,\;\; \big(r + \tfrac{h}{2}\lvert\sin\phi\rvert\big)\sin\phi \Big),
+$$
+
+for a label $w$ by $h$ pt. Five rings give fifty places.
+
+<Figure file="bg-callout-places" caption="One moment of a drifting-boxes scene at twice the size: a callout's twenty nearest places round its anchor (the black dot), each dot a place's centre coloured by what the place costs now. The dashed outlines are the label's box at one place within the gap of something (amber) and one overlapping a box (red); the solid label is the cheapest place." />
+
+### The cost of a place in a frame
+
+Each frame is first drawn once without the engine, a *dry run* that only records geometry: the boxes of labels,
+shapes and images and the paths of lines, exactly as the layout check records them. For a label of box $B$ at place
+$s$ in frame $t$, with $d_i$ the distance from $B$ to obstacle $i$ and $g$ the gap,
+
+$$
+U_t(s) = 0.02\,s \;+\; \sum_i c(d_i), \qquad
+c(d) = \begin{cases} H & d = 0 \\ (g - d)/g & 0 < d < g \\ 0 & d \ge g \end{cases}
+$$
+
+with $H = 1000$, plus $H$ for leaving the frame or crossing another label's text with the leader, and a little for
+a leader that runs through a shape. The first term breaks ties in favour of the preferred, nearer places. A frame
+where the label isn't drawn costs nothing for any place.
+
+### Planning over time: the cheapest path through a trellis
+
+Over the whole animation, a label's places form a trellis: one column of places per frame, and an edge from every
+place in one frame to every place in the next. A *path* through it, one place per frame, is a complete plan for the
+label. Its cost adds up the places' costs and a price $S$ for every change of place:
+
+$$
+C(s_1, \dots, s_T) = \sum_{t=1}^{T} U_t(s_t) \;+\; S \sum_{t=2}^{T} [\,s_t \ne s_{t-1}\,] .
+$$
+
+The plan is the path that minimises $C$. There are $K^T$ paths for $K$ places and $T$ frames, but the cheapest is
+found exactly by dynamic programming, the Viterbi algorithm. Let $D_t(s)$ be the cost of the cheapest path that
+ends at place $s$ in frame $t$. Then
+
+$$
+D_1(s) = U_1(s), \qquad
+D_t(s) = U_t(s) + \min\Big( D_{t-1}(s),\; \min_{r} D_{t-1}(r) + S \Big),
+$$
+
+because the best way into place $s$ either stays there or arrives from the cheapest place of the previous frame,
+paying $S$ once. Remembering which of the two was taken at each step and following those choices back from the
+cheapest end gives the whole path. Because the change cost is the same between any two places, the inner minimum
+is shared by all places, and a frame costs $O(K)$; the whole plan costs $O(TK)$.
+
+<Figure file="bg-callout-viterbi" caption="Three places over eight moments, each node's cost inside it and its best total so far D under it. The cheapest place in each moment on its own (blue rings) hops from A to B and back for a one-moment dip at moment 3. With a cost S = 3 per change, the best path (orange) stays at A through the dip, which costs only 2, and moves to C once, at moment 6, when staying at A would cost more than moving." />
+
+The change cost $S$ is what makes the difference. A brief dip in a place's cost, shorter than $S$ is large, is not
+worth two changes, so the label sits it out; a lasting improvement elsewhere is worth one. With $S = 8$, a label
+moves only when staying would cost about as much as eight frames of being a full gap too close, or when staying
+would overlap something. A label may also be *hidden* (an extra state, at a small cost a frame), when every place
+is crowded for a while; showing it again costs half a change.
+
+<Figure file="bg-callout-trellis" caption="The real cost of every place of the HR callout in the drifting-boxes clip, frame by frame (dark: too close or overlapping). The dots are the cheapest place in each frame on its own: fifteen changes in eight seconds, several of them back and forth within a fraction of a second. The orange line is the planned path: three changes, each to a place that then stays clear for a long time." />
+
+### Fading without overlapping
+
+A label doesn't jump at a change of place: it fades out of the old place over a few frames before the change and
+into the new place over a few after it. A fade takes time, so the old place must still be clear while the label
+fades out of it, and the new place while it fades in. The plan therefore scores each frame with the worst cost
+over a short window round it,
+
+$$
+\tilde U_t(s) = \max_{\lvert \tau \rvert \le w} U_{t+\tau}(s),
+$$
+
+with $w$ about 0.15 s. A place that is about to be crowded already costs more a little before it is, so the path
+leaves it early enough to finish the fade before anything arrives. This is a dilation in time, the same operation
+that grows a shape by a margin in space.
+
+<Figure file="bg-callout-window" caption="The cost of the HR callout's first place around the moment it has to leave it. Thin line: the cost in each frame; filled: the worst over ±0.15 s, which the plan uses and which rises earlier. Green bars: the label's opacity at that place. It has faded out before the box arrives, not after." />
+
+### Many labels
+
+Labels are planned one after another, in order of `priority` and then of first appearance. Once a label is
+planned, its box in every frame is an obstacle for the labels after it, so two labels never choose the same space.
+Planning them jointly would find better arrangements in crowded scenes, but the state space grows as $K^n$ for $n$
+labels; one at a time keeps the cost linear in the number of labels and makes the order a choice the author
+controls.
+
+### A function of time
+
+The dry run, the costs and the paths are computed once, before any frame is drawn, and stored as a plan: for each
+label, a place and an opacity for each planned moment. Drawing a frame then reads the plan at that frame's time and
+nothing else. A frame is the same whether it is drawn first or last, alone or by one of several workers, in an
+export or in the app's preview, and scrubbing back and forth shows exactly what plays.
+
+The plan is made at up to 15 moments a second (a label holds still between them anyway), so a dry run of a
+two-minute animation draws about 1,800 frames without the engine, which takes seconds to tens of seconds depending
+on how much each frame draws.
+
+### Trade-offs
+
+- **Places are a fixed menu.** A label sits at one of fifty offsets round its anchor. A free position found by
+  continuous optimisation could fit tighter spaces, but it slides when the scene changes, which reads as motion
+  the scene doesn't have.
+- **A label is planned against the others before it.** One at a time is linear and predictable, but a label
+  planned early can take a place a later one needed more; `priority` decides who goes first.
+- **The dry run only sees what is recorded.** Labels, shapes, lines and images drawn through `splinx.draw` are; a
+  3D solid's rendered outline or a raster's content is not. `sx.keep_clear` adds such regions.
+- **Moves are fades, not slides.** A label that changes place disappears and reappears. Sliding it along a path
+  between the two places would show where it went, but would cross whatever it moved round.
+- **The plan is only as long as the animation.** Interactive drawings that are not an animation choose per drawing,
+  counting only what was drawn before the label; draw labels last.
+
+</Background>
+
+## See also
+
+- Python: [Labels](/docs/python/animation/anim-labels) (`callout`, `keep_clear`, `plan_labels`)
+- [Scripted animation](/docs/guide/animation/scripted-animation), [Exporting video](/docs/guide/animation/export-video)
+- [Checking a figure](/docs/guide/science-figures/checking-a-figure): the layout check reads the same recorded geometry

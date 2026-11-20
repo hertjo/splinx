@@ -10,6 +10,7 @@ Everything here is also ``sx.<name>`` (``from splinx import draw as sx``); ``sx.
 from . import export as _export
 from .export import *  # noqa: F401,F403  (Anim, MAX_PREVIEW_FRAMES)
 from .insets import Inset  # noqa: F401
+from .labels import callout, keep_clear, label_plan, plan_labels, LabelPlan  # noqa: F401
 from .morphs import *  # noqa: F401,F403
 from .profiler import *  # noqa: F401,F403  (profile, Profile)
 from .timeline import *  # noqa: F401,F403
