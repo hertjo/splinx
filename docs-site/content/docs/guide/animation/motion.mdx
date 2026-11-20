@@ -122,6 +122,9 @@ the other side of an equals sign.
 
 <PyExample file="animation-motion-morph" title="A square into a circle into a star" />
 
+A morph drawn by a script is redrawn on every frame. To morph an object of the document itself, editable on the
+Timeline, give it [shape keys](/docs/guide/animation/shape-keys) instead.
+
 Morph only when one thing changes form; for two different statements, fade one out and the other in
 (`sx.CrossFade`) or write the second below the first. `sx.TransformMatchingTex` rewrites an equation and lets the
 symbols it shares with the next one glide into place.

@@ -288,6 +288,31 @@
   "ok": true,
   "prints": "[100.0, 50.0] {'stopped': 1} [20.0, 50.0]"
  },
+ "splinx.anim.shapekeys.key": {
+  "media": "shot",
+  "ok": true,
+  "prints": "2"
+ },
+ "splinx.anim.shapekeys.mask_key": {
+  "media": "shot",
+  "ok": true,
+  "prints": "M14.00205832603057,18.029471486346743 L26.499753914562234,18.029471486346743 L39.000093560274124,18.029471486346743 L51.500433205986006,18.029471486346743 L63.99812879451767,18.029471486346743 L63.998128794517655,26.58855369367376 L63.99812879451767,35.152328562515734 L63.998128794517655,43.718248322026525 L63.99812879451767,52.281751677973475 L63.99812879451767,60.84767143748425 L63.99812879451766,69.41144630632623 L63.99812879451767,77.97052851365325 L51.50043320598601,77.97052851365326 L39.000093560274124,77.97052851365325 L26.499753914562234,77.97052851365325 L14.00205832603057,77.97052851 \u2026"
+ },
+ "splinx.anim.shapekeys.match": {
+  "media": "shot",
+  "ok": true,
+  "prints": "4 0\n4 1"
+ },
+ "splinx.anim.shapekeys.morph_to": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'keys': 2}"
+ },
+ "splinx.anim.shapekeys.options": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'linear': True, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}\n{'linear': False, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}"
+ },
  "splinx.anim.space.place": {
   "media": "shot",
   "ok": true

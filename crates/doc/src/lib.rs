@@ -45,6 +45,7 @@ mod reach;
 pub mod recolor;
 pub mod selection;
 pub mod setup;
+pub mod shapekeys;
 pub mod slices;
 pub mod style_libs;
 pub mod symbol_libs;

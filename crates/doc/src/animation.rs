@@ -11,7 +11,11 @@
 //! - **value** tracks set what they name: [`Prop::Opacity`] (0–1), [`Prop::Fill`] and [`Prop::Stroke`] (a solid
 //!   colour), [`Prop::StrokeWidth`] (pt), or [`Prop::Effect`] (a number in a live effect's parameters, by JSON
 //!   pointer: a 3D object's `/rotateY`, its fog's `/fog/smokeTime`), or [`Prop::Repeat`] (a number of a Repeat
-//!   object: its copies, offset, spacing, step or fade, [`crate::RepeatSpec::param`]).
+//!   object: its copies, offset, spacing, step or fade, [`crate::RepeatSpec::param`]);
+//! - **shape** tracks ([`Prop::Path`], [`Prop::MaskPath`]) key whole outlines, in document coordinates: a path's or
+//!   compound path's own (a clip group's clipping path is a path like any other), or the path of an object's
+//!   opacity mask. Between two keys the outline morphs ([`crate::shapekeys`], [`Track::morph`]); the transform
+//!   tracks then move, turn and scale the morphed outline.
 //!
 //! Before its first key a track holds the first value, after its last the last. Between two keys the value moves from
 //! one to the next along the first key's ease; colours move in OKLab, so they pass through no muddy greys. Only the
@@ -30,7 +34,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::expr::{self, Program};
+use crate::shapekeys;
 use crate::{Document, NodeId};
+use splinx_geom::{MorphOptions, PathData};
 
 /// How many expressions may read each other in a chain before the innermost falls back to its keyed value.
 const MAX_EXPR_DEPTH: u32 = 16;
@@ -122,6 +128,10 @@ pub enum Prop {
     Z,
     /// How far along the path it follows it is, in percent of the path's length ([`crate::follow`]).
     Along,
+    /// Its outline (a path's or compound path's), keyed as whole shapes that morph into each other.
+    Path,
+    /// The outline of its opacity mask's path.
+    MaskPath,
     /// A number in a live effect's parameters: the last visible effect with this id, at this JSON pointer.
     Effect {
         effect: String,
@@ -153,8 +163,13 @@ impl Prop {
         matches!(self, Prop::Fill | Prop::Stroke)
     }
 
+    /// Does it take outlines (shape keys)?
+    pub fn is_shape(&self) -> bool {
+        matches!(self, Prop::Path | Prop::MaskPath)
+    }
+
     /// The property a name gives (`x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `opacity`, `fill`, `stroke`,
-    /// `strokeWidth`, `z`, `repeat:<name>`, or `effect:<effect id>:<JSON pointer>`).
+    /// `strokeWidth`, `z`, `along`, `path`, `maskPath`, `repeat:<name>`, or `effect:<effect id>:<JSON pointer>`).
     pub fn parse(s: &str) -> Option<Prop> {
         Some(match s {
             "x" => Prop::X,
@@ -168,6 +183,8 @@ impl Prop {
             "stroke" => Prop::Stroke,
             "strokeWidth" => Prop::StrokeWidth,
             "z" => Prop::Z,
+            "path" | "shape" => Prop::Path,
+            "maskPath" => Prop::MaskPath,
             "along" => Prop::Along,
             _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
             _ => {
@@ -194,32 +211,43 @@ impl Prop {
             Prop::StrokeWidth => "strokeWidth".into(),
             Prop::Z => "z".into(),
             Prop::Along => "along".into(),
+            Prop::Path => "path".into(),
+            Prop::MaskPath => "maskPath".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
             Prop::Repeat { param } => format!("repeat:{param}"),
         }
     }
 }
 
-/// A key's value.
+/// A key's value. Written untagged: a number, a colour (an object with a `model`) or an outline (an object with
+/// `subpaths`), each read back as itself.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AnimValue {
     Number(f64),
     Color(Color),
+    Path(PathData),
 }
 
 impl AnimValue {
     pub fn number(&self) -> Option<f64> {
         match self {
             AnimValue::Number(n) => Some(*n),
-            AnimValue::Color(_) => None,
+            _ => None,
         }
     }
 
     pub fn color(&self) -> Option<Color> {
         match self {
             AnimValue::Color(c) => Some(*c),
-            AnimValue::Number(_) => None,
+            _ => None,
+        }
+    }
+
+    pub fn path(&self) -> Option<&PathData> {
+        match self {
+            AnimValue::Path(p) => Some(p),
+            _ => None,
         }
     }
 }
@@ -332,6 +360,9 @@ pub struct Track {
     /// An expression computing the value from the keys, the time and other properties (number tracks only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expr: Option<String>,
+    /// How a shape track's outlines are matched and blended (the defaults when none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morph: Option<MorphOptions>,
 }
 
 impl Track {
@@ -366,6 +397,7 @@ impl Track {
         Some(match (&a.value, &b.value) {
             (AnimValue::Number(x), AnimValue::Number(y)) => AnimValue::Number(x + (y - x) * f),
             (AnimValue::Color(x), AnimValue::Color(y)) => AnimValue::Color(mix(x, y, f)),
+            (AnimValue::Path(x), AnimValue::Path(y)) => AnimValue::Path(shapekeys::between(x, y, &self.morph.unwrap_or_default(), f)),
             // a key of the wrong kind holds
             _ => a.value.clone(),
         })
@@ -408,7 +440,7 @@ impl Animation {
         let i = match self.tracks.iter().position(|t| t.node == node && t.prop == *prop) {
             Some(i) => i,
             None => {
-                self.tracks.push(Track { node, prop: prop.clone(), keys: vec![], expr: None });
+                self.tracks.push(Track { node, prop: prop.clone(), keys: vec![], expr: None, morph: None });
                 self.tracks.len() - 1
             }
         };
@@ -602,7 +634,7 @@ impl Animation {
     /// `node`'s `prop` at `t` after its keys and its expression, in the document's units (opacity 0–1); what it is as
     /// drawn in `doc` when it has neither.
     pub fn value(&self, doc: &Document, node: NodeId, prop: &Prop, t: f64) -> Option<AnimValue> {
-        if prop.is_color() {
+        if prop.is_color() || prop.is_shape() {
             return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
         }
         doc.node(node)?;
@@ -657,6 +689,8 @@ impl Animation {
             let num = |p: Prop| ev.number(node, &p, t);
             let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
             let a = self.world_with(&ev, doc, node, t);
+            let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
+            let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
             let Some(n) = out.node_mut(node) else { continue };
             // a repeat's numbers are in its rest units: set before the frame's transform scales them
             if let crate::NodeKind::Repeat(spec) = &mut n.kind {
@@ -665,6 +699,13 @@ impl Animation {
                         spec.set_param(param, ev.number(node, &tr.prop, t));
                     }
                 }
+            }
+            // the outline first: the transform then moves, turns and scales it
+            if let Some(p) = outline {
+                shapekeys::set_shape(n, p);
+            }
+            if let Some(p) = mask {
+                shapekeys::set_mask_shape(n, p);
             }
             if a != Affine::IDENTITY {
                 n.transform(a, true);
@@ -787,6 +828,21 @@ impl Animation {
     }
 }
 
+impl Animation {
+    /// Auto-key a reshape: `node`, shape-keyed, was edited at `t` in the document posed there (`after`, posed; `rest`
+    /// the rest pose): key its new outline, taken back through its transform at `t` (the transform tracks keep
+    /// applying on top of the outline). → how many keys (0 when it has no outline).
+    pub fn record_shape(&mut self, rest: &Document, after: &Document, node: NodeId, t: f64) -> usize {
+        let Some(mut p) = after.node(node).and_then(shapekeys::shape_of) else { return 0 };
+        let a = self.world_transform_at(rest, node, t);
+        if a != Affine::IDENTITY {
+            p.transform(a.inverse());
+        }
+        self.track_mut(node, &Prop::Path).set(t, AnimValue::Path(p), None);
+        1
+    }
+}
+
 /// What `node`'s `prop` is as drawn in `doc`, without keys or expressions: the transform offsets at rest, its opacity
 /// (0–1), fill, stroke, stroke width or live-effect parameter.
 pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue> {
@@ -798,6 +854,8 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
         Prop::Stroke => AnimValue::Color(n.appearance.stroke().and_then(|s| s.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
         Prop::StrokeWidth => AnimValue::Number(n.appearance.stroke().map_or(0.0, |s| s.width)),
         Prop::Z => AnimValue::Number(n.place3d.map_or(0.0, |p| p.z)),
+        Prop::Path => AnimValue::Path(shapekeys::shape_of(n)?),
+        Prop::MaskPath => AnimValue::Path(shapekeys::mask_shape_of(n)?),
         Prop::Effect { effect, param } => {
             let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
             AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))
@@ -990,7 +1048,7 @@ mod tests {
 
     #[test]
     fn a_track_holds_before_and_after_and_moves_between() {
-        let mut tr = Track { node: NodeId(1), prop: Prop::X, keys: vec![], expr: None };
+        let mut tr = Track { node: NodeId(1), prop: Prop::X, keys: vec![], expr: None, morph: None };
         tr.set(2.0, AnimValue::Number(100.0), Some(Ease::Linear));
         tr.set(0.0, AnimValue::Number(0.0), Some(Ease::Linear));
         assert_eq!(tr.keys[0].t, 0.0, "kept in time order");
@@ -1217,5 +1275,77 @@ mod tests {
         }
         assert!((a.time(7.5) - 2.5).abs() < 1e-9, "loops");
         assert_eq!(Animation::default().time(9.0), 5.0, "holds at the end");
+    }
+
+    #[test]
+    fn shape_keys_round_trip_apart_from_numbers_and_colours() {
+        let (_, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.track_mut(id, &Prop::Path).set(0.0, AnimValue::Path(shapes::ellipse(kurbo::Rect::new(0.0, 0.0, 10.0, 10.0))), None);
+        a.track_mut(id, &Prop::Path).morph = Some(splinx_geom::MorphOptions { linear: true, ..Default::default() });
+        a.track_mut(id, &Prop::Opacity).set(0.0, AnimValue::Number(0.5), None);
+        a.track_mut(id, &Prop::Fill).set(0.0, AnimValue::Color(Color::rgb(0.0, 0.5, 1.0)), None);
+        let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
+        assert!(matches!(back.tracks[0].keys[0].value, AnimValue::Path(_)));
+        assert!(matches!(back.tracks[2].keys[0].value, AnimValue::Color(_)));
+        for p in ["path", "maskPath"] {
+            assert_eq!(Prop::parse(p).unwrap().name(), p);
+        }
+    }
+
+    #[test]
+    fn a_shape_track_morphs_the_outline_and_the_transform_moves_it() {
+        let (mut d, id) = doc_with_square();
+        let circle = shapes::ellipse(kurbo::Rect::new(100.0, 40.0, 140.0, 80.0));
+        let mut a = Animation::default();
+        let tr = a.track_mut(id, &Prop::Path);
+        tr.set(0.0, rest_value(&d, id, &Prop::Path).unwrap(), Some(Ease::Linear));
+        tr.set(2.0, AnimValue::Path(circle.clone()), None);
+        a.track_mut(id, &Prop::Y).set(0.0, AnimValue::Number(10.0), None);
+        d.animation = Some(Box::new(a.clone()));
+        let path = |doc: &Document| match &doc.node(id).unwrap().kind {
+            crate::NodeKind::Path { path, .. } => path.clone(),
+            _ => PathData::default(),
+        };
+        // half way: centred half way between the square (60, 60) and the circle (120, 60), moved down by y
+        let mid = a.frame(&d, 1.0);
+        let b = path(&mid).bounds().unwrap();
+        assert!((b.center().x - 90.0).abs() < 0.5 && (b.center().y - 70.0).abs() < 0.5, "{b:?}");
+        // at the end: the circle itself, moved by y
+        let end = path(&a.frame(&d, 2.0));
+        assert_eq!(end, circle.transformed(kurbo::Affine::translate((0.0, 10.0))));
+        // the rest pose is untouched, and valueAt reports the in-between
+        assert_eq!(path(&d), shapes::rectangle(kurbo::Rect::new(40.0, 40.0, 80.0, 80.0)));
+        assert!(a.value(&d, id, &Prop::Path, 1.0).and_then(|v| v.path().map(|p| p.anchor_count())).unwrap() > 4);
+    }
+
+    #[test]
+    fn clipping_paths_and_opacity_masks_animate_their_shapes() {
+        let (mut d, id) = doc_with_square();
+        let layer = d.layers[0].id;
+        // a clip group: its clipping path is a path with keys like any other
+        let clip_id = d.alloc_id();
+        let mut clip = Node::path(clip_id, shapes::rectangle(kurbo::Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::default());
+        if let crate::NodeKind::Path { clipping, .. } = &mut clip.kind {
+            *clipping = true;
+        }
+        let gid = d.alloc_id();
+        d.insert(Some(layer), usize::MAX, Node::new(gid, crate::NodeKind::Group { children: vec![std::sync::Arc::new(clip)], clip: true })).unwrap();
+        // an opacity mask whose art is a group holding a path
+        let mid_ = d.alloc_id();
+        let gm = d.alloc_id();
+        let mask_art = Node::new(gm, crate::NodeKind::Group { children: vec![std::sync::Arc::new(Node::path(mid_, shapes::rectangle(kurbo::Rect::new(40.0, 40.0, 60.0, 60.0)), Appearance::default()))], clip: false });
+        d.node_mut(id).unwrap().mask = Some(Box::new(crate::OpacityMask::new(mask_art, true)));
+        let wide = shapes::rectangle(kurbo::Rect::new(0.0, 0.0, 200.0, 10.0));
+        let mut a = Animation::default();
+        a.track_mut(clip_id, &Prop::Path).set(1.0, AnimValue::Path(wide.clone()), None);
+        a.track_mut(id, &Prop::MaskPath).set(0.0, rest_value(&d, id, &Prop::MaskPath).unwrap(), Some(Ease::Linear));
+        a.track_mut(id, &Prop::MaskPath).set(1.0, AnimValue::Path(shapes::rectangle(kurbo::Rect::new(40.0, 40.0, 80.0, 80.0))), None);
+        let f = a.frame(&d, 1.0);
+        assert_eq!(f.node(gid).unwrap().geometric_bounds().unwrap().width(), 200.0, "the clip group is bounded by its moved clipping path");
+        let art = &f.node(id).unwrap().mask.as_ref().unwrap().art;
+        assert_eq!(art.geometric_bounds().unwrap(), kurbo::Rect::new(40.0, 40.0, 80.0, 80.0));
+        assert!(rest_value(&d, gid, &Prop::MaskPath).is_none(), "no mask");
     }
 }

@@ -1,0 +1,190 @@
+---
+title: "Shape keys and masks"
+description: "Key a path's outline at times so it morphs from one shape into the next, animate a clipping path or an opacity mask's path the same way, and choose how the in-betweens move."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A **shape key** holds a path's whole outline at a time. Between two shape keys the outline morphs: Splinx gives both
+outlines the same anchors, works out which anchor becomes which, and moves every anchor from its place in one key
+to its partner in the next. A blob becomes a star, a bar bends into an arc, a word's underline grows into a box.
+Because a clip group's clipping path and an opacity mask's path are paths too, the same keys **animate masks**: an
+iris opens, a wipe sweeps across what it reveals.
+
+<Clip name="guide-animation-shape-keys" caption="A blob with a shape key at 0 s and a star's outline at 1.5 s, keyed back to the blob at 3 s; the Timeline plays it in a loop. Each tip of the star grows out of the part of the blob nearest to it." />
+
+## Key a shape on the Timeline
+
+<Steps>
+<Step>
+Select a path (or a compound path) and open the Timeline (<Kbd>⌥⌘T</Kbd>). With the playhead at the start, choose
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Shape</Ui></Click>: the outline as it is drawn becomes the
+first key.
+</Step>
+<Step>
+Move the playhead to where the shape should be different and turn on
+<Click><Ui kind="button">○ Record</Ui></Click>.
+</Step>
+<Step>
+Reshape the path: drag anchors and handles with the
+<Click><Ui kind="tool" icon="dt-direct">Direct Selection Tool</Ui></Click>, add anchors with the Pen, or scale it
+with <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Scale…</Ui></Click>. With Record on, an
+object that has shape keys gets a new shape key at the playhead rather than move or scale keys.
+</Step>
+<Step>
+Turn Record off and play: the outline morphs between the keys, along each key's ease.
+</Step>
+</Steps>
+
+Without Record, an edit at the playhead doesn't reach a keyed outline (as with every keyed property): its rest
+shape stays as it was. Shape keys are outlines in document coordinates, so to move a morphing object around, key its
+**x** and **y** as well; they move the morphing outline as they move any object.
+
+<Example title="A blob that becomes a star and back, from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys, shapekeys
+
+STAR = ("M150 30 L168 76 L216 78 L178 108 L191 156 L150 129 L109 156 L122 108 L84 78 L132 76 Z")
+
+with sx.doc("blob-to-star", 300, 200):
+    blob = sx.circle(150, 100, 60, fill="#3B5BDB", stroke=None)
+    shapekeys.key(blob, 0)                  # its own outline
+    shapekeys.key(blob, 1.5, STAR)          # SVG path data, document coordinates
+    shapekeys.key(blob, 3)                  # the circle again (its outline as drawn)
+    keys.settings(duration=3, loop=True)
+```
+
+</Example>
+
+A shape can also come from another object: `shapekeys.key(blob, 1.5, from_=star)` (or `anim.setKey` with
+`from`) keys the outline of `star` where it is drawn, and `shapekeys.morph_to(blob, star, 0, 1.5)` keys both ends
+and deletes the helper.
+
+## Animate a mask
+
+- **A clipping path.** Select the clip group and choose
+  <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Shape</Ui></Click>: the key goes to the group's clipping
+  path, so the area that shows changes from key to key. Key a small circle first and a large one later for an iris
+  that opens.
+- **An opacity mask.** On an object with an opacity mask (<Click><Ui kind="menu">Window</Ui><Ui>Transparency</Ui></Click>,
+  Make Mask), choose <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Mask shape</Ui></Click>: the key holds
+  the outline of the path in the mask. A mask that grows from a thin strip to the whole object wipes it on.
+
+```python
+from splinx.anim import shapekeys
+
+shapekeys.key(clip_group, 0, "M140 90 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z")   # an iris, closed…
+shapekeys.key(clip_group, 1.2, "M40 90 a110 110 0 1 0 220 0 a110 110 0 1 0 -220 0 Z")  # …and open
+shapekeys.mask_key(card, 0, "M20 20 H24 V180 H20 Z")       # a thin strip of the mask…
+shapekeys.mask_key(card, 1, "M20 20 H280 V180 H20 Z")      # …growing over the card: a wipe
+```
+
+## How the in-betweens move
+
+| Option | Does |
+|---|---|
+| **linear** | every anchor and handle moves on a straight line; off (the default), a shape that turns as it changes turns instead of shrinking through its centre |
+| **bend** (0–100, 50) | how much the turning counts against the straight lines: 100 keeps a turning shape at full size, 0 is the same as linear |
+| **firstVertex** | the first anchor of one key becomes the first of the next, as drawn; off (the default), the best match is searched |
+| **quality** (0–100, 0) | adds a comparison of the shapes' local structure to the matching: slower, for outlines whose best match the positions alone miss |
+| **spacing** (pt, 15) | how far apart the anchors added to both outlines are; 0 adds only as many as the larger outline lacks |
+| **polyline** | resamples both outlines as polygons at even spacing (curves become many short lines) |
+
+Set them per object and track with `anim.morphOptions {ids, linear, bend, …}` or `shapekeys.options(obj, …)`;
+`anim.morph {from, to, at}` (`shapekeys.match`) shows the matching of two outlines without changing anything:
+both outlines with their matching anchors, how many pairs of anchor paths cross, and in-betweens.
+
+## Background
+
+<Background>
+
+### Same anchors, same outline
+
+Two key outlines rarely have the same anchors. Splinx gives each the same number $n$, the largest of the two anchor
+counts and $\lceil L / s \rceil$, where $L$ is the longer outline's length and $s$ the spacing. Anchors are added
+without changing either outline: a segment of length $\ell_i$ out of $L$ is cut into
+$k_i = 1 + \lfloor e\,\ell_i / L \rfloor$ pieces (the $e$ extra anchors shared out by largest remainder), at
+parameters that split it into equal arc lengths, by de Casteljau subdivision. A straight segment stays straight,
+and the anchors of both outlines end up at comparable fractions of their length.
+When both outlines already have as many anchors, those anchors are matched first (corners with corners), and
+each pair of matched segments is cut into the same number of pieces, by the two segments' average share of their
+outlines: a thin strip that widens into a card stays a rectangle all the way.
+
+Then the two must run the same way round. The signed area of the anchors as a polygon,
+
+$$
+A = \tfrac12 \sum_i \left(x_i\,y_{i+1} - x_{i+1}\,y_i\right),
+$$
+
+has the sign of the winding; when the signs differ the second outline is reversed.
+
+### Which anchor becomes which
+
+What remains is where the second outline starts: anchor $i$ of the first becomes anchor $i + k$ of the second, for
+one cyclic offset $k$. Both sets of anchors are centred on their centroids and scaled to unit RMS radius,
+$\hat{\mathbf a}_i = (\mathbf a_i - \mathbf c_a)/r_a$, and the offset of least squared distance wins:
+
+$$
+k^\ast = \arg\min_k \sum_{i=0}^{n-1} \lVert \hat{\mathbf a}_i - \hat{\mathbf b}_{(i+k) \bmod n} \rVert^2 .
+$$
+
+Every offset is tried up to 600 anchors ($O(n^2)$); above, every $\lceil\sqrt n\,\rceil$-th, then the neighbours of
+the best. With quality above 0, each pair also pays the $\chi^2$ distance between the anchors' shape contexts
+(log-polar histograms of where the other anchors lie, Belongie, Malik and Puzicha, 2002), which tells a sharp tip
+from a flat side. Open paths have no offset; the second is reversed when that brings the ends closer.
+
+<Figure file="bg-shapekey-match" caption="A six-anchor blob and a five-pointed star matched by the engine; grey lines join the anchors that become each other, dots mark each outline's first anchor. (a) The searched offset: the lines run side by side and none cross, and the in-betweens (below) grow each tip out of the nearest part of the blob. (b) First anchor to first anchor, as drawn: the blob starts at its bottom and the star at its top, the lines cross many times and the in-betweens twist through a tangle." />
+
+### Turning instead of collapsing
+
+Moving every anchor on a straight line, $\mathbf p_i(u) = (1-u)\,\mathbf a_i + u\,\mathbf b_i$, is exact at both
+keys but shrinks a shape that turns: each anchor cuts across the turn, nearer the centre than either end. Splinx
+instead fits the rotation $\theta$ and scale $s$ that carry one outline best onto the other (an orthogonal
+Procrustes fit about the centroids),
+
+$$
+\theta = \operatorname{atan2}\!\Big(\sum_i \mathbf p_i \times \mathbf q_i,\ \sum_i \mathbf p_i \cdot \mathbf q_i\Big), \qquad
+s = \frac{\big\lVert \big(\sum_i \mathbf p_i \cdot \mathbf q_i,\ \sum_i \mathbf p_i \times \mathbf q_i\big) \big\rVert}{\sum_i \lVert \mathbf p_i \rVert^2},
+$$
+
+with $\mathbf p_i = \mathbf a_i - \mathbf c_a$ and $\mathbf q_i = \mathbf b_i - \mathbf c_b$, and interpolates
+that motion: the rigid path of anchor $i$ is
+
+$$
+\mathbf r_i(u) = s^u R(u\theta)\,\mathbf p_i + (1-u)\,\mathbf c_a + u\,\mathbf c_b + u\,\mathbf e_i, \qquad
+\mathbf e_i = \mathbf q_i - s R(\theta)\,\mathbf p_i,
+$$
+
+where $\mathbf e_i$ is what the fit leaves over (the change of shape itself), blended in linearly. Bend $w$ (from 0
+to 1) mixes the two: $\mathbf p_i(u) = (1-w)\big((1-u)\mathbf a_i + u\mathbf b_i\big) + w\,\mathbf r_i(u)$. Handles
+take the same rotation and scale. Both paths are exact at $u = 0$ and $u = 1$.
+
+<Figure file="bg-shapekey-rigid" caption="An arrow keyed again turned 150°, its in-betweens a third and two thirds of the way from the engine, the path of its tip dashed. (a) Linear: every anchor moves straight, the tip cuts across, and half way the arrow is about a quarter of its length. (b) Rigid, bend 100: the arrow turns about its centre at full length, its tip on a circular arc. (c) Its length from tail to tip over the morph for bend 0, 50 and 100." />
+
+### Compound paths
+
+A compound outline (letters with counters, a ring) is matched subpath by subpath. Each subpath is an open path,
+an outer outline or a hole (closed, wound against the largest one); subpaths pair within their kind, greedily by
+the distance of their centres over the size of the two outlines plus half the difference of their log sizes. A
+subpath left without a partner grows out of, or shrinks into, its own centre, in a straight line.
+
+### Trade-offs
+
+- **Cost.** Matching two outlines is the costly step (about 5 µs for a circle and a star at 27 anchors, 33 µs with quality 50); it is done once per pair of neighbouring keys and
+  kept in a cache of the 64 pairs used last, so a frame only blends the anchors (about 0.1 µs for those 27 anchors, plus finding the pair in the cache).
+- **Big turns.** The matching compares positions after centring and scaling, not after turning, so for a shape
+  keyed again turned far round, turn on firstVertex and key both shapes with their anchors in the same order.
+- **Keys are where they were drawn.** A shape key is an outline in document coordinates: moving the object at rest
+  doesn't move its keys. Move it with x and y keys instead.
+- **Holes and counters.** A hole only pairs with a hole: a letter with a counter morphing into one without has its
+  counter shrink to a point.
+
+</Background>
+
+## See also
+
+- [Timeline and keyframes](/docs/guide/animation/timeline), [Easing](/docs/guide/animation/easing)
+- [Motion and morphing](/docs/guide/animation/motion) for morphing whole drawings from a Python script
+- The Python module [`splinx.anim.shapekeys`](/docs/python/animation/anim-shapekeys)

@@ -5363,7 +5363,7 @@
   "label": "Set Keyframe",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
+  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
  },
  {
   "id": "anim.removeKey",
@@ -5422,18 +5422,32 @@
   "params": "{expr?: text, id?, prop?, t?: s} compile an expression without setting it → {ok: true, constant, reads: [{id?, prop}], value? (with id and prop: what it gives at t, default 0)} or {ok: false, error, line, column}; without expr → the language: {names: [{name, about}], functions: [{name, args, about}]}"
  },
  {
+  "id": "anim.morphOptions",
+  "label": "Shape Key Options",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop?: \"path\"|\"maskPath\" (path), linear?: bool (anchors on straight lines; default false: shapes that turn as they change turn instead of collapsing), bend?: 0–100 (bending resistance: how much the turning counts, 50), firstVertex?: bool (the first anchors match, as drawn; default false: the best match is searched), quality?: 0–100 (weight of the shape-context term in the matching, 0: positions only, fastest), spacing?: pt between anchors after anchors are added (15; 0: none added), polyline?: bool (resample both outlines at even spacing as polygons), reset?: true (the defaults)} how the shape keys morph from one to the next (one undo step); without options → the current ones"
+ },
+ {
+  "id": "anim.morph",
+  "label": "Morph Shapes",
+  "menu": [],
+  "shortcut": null,
+  "params": "{from: id | SVG path data, to: id | SVG path data, at?: number | [numbers] (shares of the way, 0–1), linear?, bend?, firstVertex?, quality?, spacing?, polyline? (as anim.morphOptions)} put two outlines in correspondence as shape keys do, without changing the document → {from, to: the outlines with matching anchors (SVG path data), anchors, crossings (pairs of anchor paths that cross: 0 is a clean match), shapes?: [the in-betweens at each share, SVG path data]}"
+ },
+ {
   "id": "anim.list",
   "label": "List Animation",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}], follows?: [{id, path, orient}]}"
+  "params": "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value (shape keys: SVG path data), ease}], expr?, morph? (shape-key options)}], parents?: [{id, parent}], follows?: [{id, path, orient}]}"
  },
  {
   "id": "anim.valueAt",
   "label": "Animated Value",
   "menu": [],
   "shortcut": null,
-  "params": "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither)"
+  "params": "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither); path and maskPath as SVG path data"
  },
  {
   "id": "anim.renderFrames",

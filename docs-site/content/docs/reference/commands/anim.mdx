@@ -333,7 +333,7 @@ Returns:
 {ids?: [id] (every animated object)}
 ```
 
-→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}], parents?: [\{id, parent\}], follows?: [\{id, path, orient\}]\}
+→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value (shape keys: SVG path data), ease\}], expr?, morph? (shape-key options)\}], parents?: [\{id, parent\}], follows?: [\{id, path, orient\}]\}
 
 <Example title="List the keyframes">
 
@@ -496,6 +496,78 @@ Returns:
 
 ```json
 {"markers": [{"t": 1.5, "name": "drop"}]}
+```
+
+</Example>
+
+### Morph Shapes [#anim-morph]
+
+`anim.morph`
+
+```text
+{from: id | SVG path data, to: id | SVG path data, at?: number | [numbers] (shares of the way, 0–1), linear?, bend?, firstVertex?, quality?, spacing?, polyline? (as anim.morphOptions)}
+```
+
+put two outlines in correspondence as shape keys do, without changing the document → \{from, to: the outlines with matching anchors (SVG path data), anchors, crossings (pairs of anchor paths that cross: 0 is a clean match), shapes?: [the in-betweens at each share, SVG path data]\}
+
+<Example title="Match a square with a triangle">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex(
+    "anim.morph",
+    from="M0 0 H40 V40 H0 Z",
+    to="M100 40 L120 0 L140 40 Z",
+    spacing=0,
+    at=[0.5],
+)
+```
+
+Returns:
+
+```json
+{"from": "M0,0 L40,0 L40,40 L0,40 L0,0 Z", "to": "M109.99999999999999,20 L120,0 L140,40 L100,40 L109.99999999999999,20 Z", "anchors": 4, "crossings": 0, "shapes": ["M54.88758917993448,10.253555073782998 L79.74644492621701,-0.11241082006551295 L90.11241082006552,39.746444926217 L50.253555073783,40.11241082006551 L54.88758917993448,10.253555073782998 Z"]}
+```
+
+</Example>
+
+### Shape Key Options [#anim-morphOptions]
+
+`anim.morphOptions`
+
+```text
+{ids?: [id] (the selection), prop?: "path"|"maskPath" (path), linear?: bool (anchors on straight lines; default false: shapes that turn as they change turn instead of collapsing), bend?: 0–100 (bending resistance: how much the turning counts, 50), firstVertex?: bool (the first anchors match, as drawn; default false: the best match is searched), quality?: 0–100 (weight of the shape-context term in the matching, 0: positions only, fastest), spacing?: pt between anchors after anchors are added (15; 0: none added), polyline?: bool (resample both outlines at even spacing as polygons), reset?: true (the defaults)}
+```
+
+how the shape keys morph from one to the next (one undo step); without options → the current ones
+
+<Example title="Let the ball morph into a square on straight lines">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setKey", ids=[ball], prop="path", t=0)
+s.ex("anim.setKey", ids=[ball], prop="path", t=2, value="M40 80 H80 V120 H40 Z")
+s.ex("anim.morphOptions", ids=[ball], linear=True)
+```
+
+Returns:
+
+```json
+{"linear": true, "bend": 50.0, "firstVertex": false, "quality": 0.0, "spacing": 15.0, "polyline": false}
 ```
 
 </Example>
@@ -747,7 +819,7 @@ Returns:
 `anim.setKey`
 
 ```text
-{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"z"|"along" (% of the followed path, after anim.followPath)|"repeat:<name>" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke); without: the value the object has there now, ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
+{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"z"|"along" (% of the followed path, after anim.followPath)|"path" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|"maskPath" (the path of its opacity mask)|"repeat:<name>" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke) | SVG path data "M… C… Z" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
 ```
 
 set a keyframe on each object (one undo step) → \{keys\}
@@ -816,7 +888,7 @@ Returns:
 {id, prop, t: s}
 ```
 
-→ the property's value at that time, after its keys and expression (its value as drawn when it has neither)
+→ the property's value at that time, after its keys and expression (its value as drawn when it has neither); path and maskPath as SVG path data
 
 <Example title="Where the ball is after one second">
 

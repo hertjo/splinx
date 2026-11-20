@@ -9,6 +9,7 @@
     "shape-operators",
     "text-animators",
     "clips",
+    "shape-keys",
     "labels-in-motion",
     "scripted-animation",
     "export-video"
