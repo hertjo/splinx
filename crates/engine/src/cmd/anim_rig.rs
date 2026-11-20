@@ -233,6 +233,50 @@ mod tests {
         s.execute("shape.rectangle", &json!({"x": x - 5.0, "y": 95, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap()
     }
 
+    /// An object following a path live: it stays on the path when the path is edited or moved, its distance
+    /// along can be eased and driven past one lap, and a path that moves with the object is refused.
+    #[test]
+    fn live_follow_path_stays_bound_to_the_path() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
+        let dot = s.execute("shape.rectangle", &json!({"x": 30, "y": 97, "width": 20, "height": 6})).unwrap()["id"].as_u64().unwrap();
+        let path = s.execute("path.create", &json!({"d": "M20 150 L220 150 L220 50"})).unwrap()["id"].as_u64().unwrap();
+        let r = s.execute("anim.followPath", &json!({"ids": [dot], "path": path, "from": 0, "to": 3, "orient": true})).unwrap();
+        assert_eq!(r, json!({"live": true, "keys": 2}));
+        let centre = |s: &mut Session, t: f64| {
+            let c = s.execute("anim.boundsAt", &json!({"id": dot, "t": t})).unwrap()["center"].clone();
+            (c[0].as_f64().unwrap(), c[1].as_f64().unwrap())
+        };
+        // 300 pt in 3 s, evenly: 100 pt along at 1 s, 200 pt (the corner) at 2 s
+        let (x, y) = centre(&mut s, 1.0);
+        assert!((x - 120.0).abs() < 1e-6 && (y - 150.0).abs() < 1e-6, "{x} {y}");
+        let (x, y) = centre(&mut s, 3.0);
+        assert!((x - 220.0).abs() < 1e-6 && (y - 50.0).abs() < 1e-6, "{x} {y}");
+        let l = s.execute("anim.list", &json!({"ids": [dot]})).unwrap();
+        assert_eq!(l["follows"], json!([{"id": dot, "path": path, "orient": true}]));
+        assert!(l["tracks"].as_array().unwrap().iter().all(|t| t["prop"] == "along"), "no x or y keys: {l}");
+        // the path moved 30 pt down: the object comes along
+        s.execute("select.set", &json!({"ids": [path]})).unwrap();
+        s.execute("object.move", &json!({"dx": 0, "dy": 30})).unwrap();
+        let (_, y) = centre(&mut s, 1.0);
+        assert!((y - 180.0).abs() < 1e-6, "{y}");
+        // turning with the path: a bar 20 × 6, turned a quarter going up, is 6 wide
+        let b = s.execute("anim.boundsAt", &json!({"id": dot, "t": 2.9})).unwrap();
+        assert!((b["width"].as_f64().unwrap() - 6.0).abs() < 1e-6, "{b}");
+        // the distance along takes expressions like any number
+        s.execute("anim.setExpression", &json!({"ids": [dot], "prop": "along", "expr": "50"})).unwrap();
+        let (x, _) = centre(&mut s, 2.5);
+        assert!((x - 170.0).abs() < 1e-6, "{x}");
+        // a path that moves with the object would be a circle
+        s.execute("anim.parent", &json!({"ids": [path], "parent": dot})).unwrap();
+        let other = rect(&mut s, 100.0);
+        assert!(s.execute("anim.followPath", &json!({"ids": [dot], "path": path})).is_err());
+        assert!(s.execute("anim.followPath", &json!({"ids": [other], "path": path})).is_ok());
+        assert_eq!(s.execute("anim.followPath", &json!({"ids": [dot, other], "stop": true})).unwrap(), json!({"stopped": 2}));
+        let l = s.execute("anim.list", &json!({})).unwrap();
+        assert!(l.get("follows").is_none(), "{l}");
+    }
+
     #[test]
     fn a_null_swings_its_children_and_circles_are_refused() {
         let mut s = Session::new();

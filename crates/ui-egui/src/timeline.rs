@@ -385,6 +385,7 @@ fn label(p: &Prop) -> String {
             format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/').replace('/', "."))
         }
         Prop::Repeat { param } => format!("Repeat {param}"),
+        Prop::Along => "Along path (%)".into(),
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
 }
@@ -392,6 +393,10 @@ fn label(p: &Prop) -> String {
 /// The numbers of the selected objects' live effects and repeats a key can animate: (property name, label).
 fn effect_props(doc: &Document, ids: &[NodeId]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
+    // how far along its path an object that follows one is
+    if ids.iter().any(|id| doc.animation.as_deref().is_some_and(|a| a.follow(*id).is_some())) {
+        out.push(("along".into(), "Along path (%)".into()));
+    }
     for id in ids {
         let Some(n) = doc.node(*id) else { continue };
         if let splinx_doc::NodeKind::Repeat(spec) = &n.kind {
@@ -644,7 +649,9 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 for (lab, orient) in [("Follow the selected path", false), ("Follow it, turning with it", true)] {
                     if ui
                         .button(tl!(lab))
-                        .on_hover_text(tl!("The other selected objects travel along the path from the playhead to the end"))
+                        .on_hover_text(tl!(
+                            "The other selected objects travel along the path from the playhead to the end, and stay on it when it changes"
+                        ))
                         .clicked()
                     {
                         let others: Vec<u64> = selected.iter().filter(|i| **i != path).map(|i| i.0).collect();
@@ -1496,7 +1503,7 @@ mod tests {
         app.run("select.set", json!({"ids": [poly, curve]})).unwrap();
         app.run("anim.followPath", json!({"from": 0, "to": 2})).unwrap();
         let l = app.run("anim.list", json!({"ids": [curve]})).unwrap();
-        assert!(l["tracks"].as_array().unwrap().iter().any(|t| t["keys"].as_array().unwrap().len() > 2), "the curve travels along the polygon");
+        assert_eq!(l["follows"][0]["path"], poly, "the curve travels along the polygon: {l}");
     }
 
     #[test]

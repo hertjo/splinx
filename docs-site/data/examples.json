@@ -58,19 +58,20 @@
   "picture": false,
   "result": {
    "drawn": 21,
-   "fps": 742.5,
+   "fps": 728.2,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.069,
+   "seconds": 0.07,
    "width": 320
   }
  },
  "anim.followPath": {
   "ok": true,
-  "picture": true,
+  "picture": false,
   "result": {
-   "keys": 32
+   "keys": 2,
+   "live": true
   }
  },
  "anim.list": {
@@ -178,10 +179,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 1897.0,
+   "fps": 3070.8,
    "frames": 21,
    "height": 200,
-   "seconds": 0.011,
+   "seconds": 0.007,
    "width": 320
   }
  },

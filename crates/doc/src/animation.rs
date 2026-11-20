@@ -52,6 +52,9 @@ pub struct Animation {
     /// Which objects follow which ([`Parent`]): a child moves, turns and scales with its parent's animation.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parents: Vec<Parent>,
+    /// Objects travelling along paths, live ([`crate::follow::Follow`]); how far is their [`Prop::Along`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub follows: Vec<crate::follow::Follow>,
 }
 
 /// A child that follows its parent: each frame, the parent's animated transform (from its rest pose, and its own
@@ -65,6 +68,9 @@ pub struct Parent {
 /// How many parents a chain may have before the rest is ignored (a guard for files made elsewhere: circles are
 /// refused when a parent is set).
 const MAX_PARENT_DEPTH: usize = 64;
+
+/// How many followed paths may move with other followed paths before the innermost is taken as drawn.
+const MAX_FOLLOW_DEPTH: u32 = 8;
 
 /// A named moment on the timeline: a beat ("intro", "drop") or, from the narration, a spoken word.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -86,7 +92,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![] }
     }
 }
 
@@ -114,6 +120,8 @@ pub enum Prop {
     StrokeWidth,
     /// Its depth in a 3D scene, points off the page ([`crate::Place3d`]).
     Z,
+    /// How far along the path it follows it is, in percent of the path's length ([`crate::follow`]).
+    Along,
     /// A number in a live effect's parameters: the last visible effect with this id, at this JSON pointer.
     Effect {
         effect: String,
@@ -160,6 +168,7 @@ impl Prop {
             "stroke" => Prop::Stroke,
             "strokeWidth" => Prop::StrokeWidth,
             "z" => Prop::Z,
+            "along" => Prop::Along,
             _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
             _ => {
                 let rest = s.strip_prefix("effect:")?;
@@ -184,6 +193,7 @@ impl Prop {
             Prop::Stroke => "stroke".into(),
             Prop::StrokeWidth => "strokeWidth".into(),
             Prop::Z => "z".into(),
+            Prop::Along => "along".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
             Prop::Repeat { param } => format!("repeat:{param}"),
         }
@@ -433,10 +443,10 @@ impl Animation {
     }
 
     /// The objects it animates, each once: those with tracks in the order their tracks first appear, then the
-    /// children that follow a parent.
+    /// children that follow a parent, then the objects that follow a path.
     pub fn nodes(&self) -> Vec<NodeId> {
         let mut out: Vec<NodeId> = vec![];
-        for n in self.tracks.iter().map(|t| t.node).chain(self.parents.iter().map(|p| p.child)) {
+        for n in self.tracks.iter().map(|t| t.node).chain(self.parents.iter().map(|p| p.child)).chain(self.follows.iter().map(|f| f.node)) {
             if !out.contains(&n) {
                 out.push(n);
             }
@@ -475,6 +485,39 @@ impl Animation {
     pub fn prune(&mut self, doc: &Document) {
         self.tracks.retain(|t| (!t.keys.is_empty() || t.expr.is_some()) && doc.node(t.node).is_some());
         self.parents.retain(|p| doc.node(p.child).is_some() && doc.node(p.parent).is_some());
+        self.follows.retain(|f| doc.node(f.node).is_some() && doc.node(f.path).is_some());
+    }
+
+    /// The path `node` travels along, if it follows one.
+    pub fn follow(&self, node: NodeId) -> Option<&crate::follow::Follow> {
+        self.follows.iter().find(|f| f.node == node)
+    }
+
+    /// Make `node` travel along `path` (turning with it when `orient`), or along nothing.
+    pub fn set_follow(&mut self, node: NodeId, path: Option<NodeId>, orient: bool) {
+        self.follows.retain(|f| f.node != node);
+        if let Some(path) = path {
+            self.follows.push(crate::follow::Follow { node, path, orient });
+        }
+    }
+
+    /// Does where `of` is drawn depend on `on` (through parents and followed paths, or by being it)? Following a
+    /// path, or a parent, that depends on the object itself would close a circle.
+    pub fn depends_on(&self, of: NodeId, on: NodeId) -> bool {
+        let mut todo = vec![of];
+        let mut seen: Vec<NodeId> = vec![];
+        while let Some(n) = todo.pop() {
+            if n == on {
+                return true;
+            }
+            if seen.contains(&n) || seen.len() > 4 * MAX_PARENT_DEPTH {
+                continue;
+            }
+            seen.push(n);
+            todo.extend(self.parent(n));
+            todo.extend(self.follow(n).map(|f| f.path));
+        }
+        false
     }
 
     /// The whole transform `node` has at `t`: its own ([`Animation::transform_at`]) followed by its parent's, up
@@ -508,16 +551,52 @@ impl Animation {
     fn transform_with(&self, ev: &Evaluator, rest: &Document, node: NodeId, t: f64) -> Affine {
         let num = |p: Prop| ev.number(node, &p, t);
         let (dx, dy, rot, s, sx, sy) = (num(Prop::X), num(Prop::Y), num(Prop::Rotation), num(Prop::Scale), num(Prop::ScaleX), num(Prop::ScaleY));
-        if dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
+        let follow = self.follow(node);
+        if follow.is_none() && dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
             return Affine::IDENTITY;
         }
         let Some(c) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
         // y points down: a positive angle turns counter-clockwise on the page
-        Affine::translate(Vec2::new(dx, dy))
+        let own = Affine::translate(Vec2::new(dx, dy))
             * Affine::translate(c)
             * Affine::rotate(-rot.to_radians())
             * Affine::scale_non_uniform(s * sx, s * sy)
-            * Affine::translate(-c)
+            * Affine::translate(-c);
+        match follow {
+            Some(f) => self.along_path(ev, rest, f, c, t) * own,
+            None => own,
+        }
+    }
+
+    /// Where following `f` takes an object whose rest centre is `c`: to the point its [`Prop::Along`] share of the
+    /// path's length, as the path is drawn at `t` (moved by its own animation); when it orients, turned so that its
+    /// right (its x axis as drawn) faces the way the path goes there.
+    fn along_path(&self, ev: &Evaluator, rest: &Document, f: &crate::follow::Follow, c: Vec2, t: f64) -> Affine {
+        let Some(route) = ev.route(f.path) else { return Affine::IDENTITY };
+        // the path's own motion moves the route; a guard against circles in files made elsewhere
+        let depth = ev.follow_depth.get();
+        let moved = if depth < MAX_FOLLOW_DEPTH {
+            ev.follow_depth.set(depth + 1);
+            let a = self.world_with(ev, rest, f.path, t);
+            ev.follow_depth.set(depth);
+            a
+        } else {
+            Affine::IDENTITY
+        };
+        let share = ev.number(f.node, &Prop::Along, t) / 100.0;
+        let (p, dir) = route.at(share);
+        let p = moved * p;
+        if !f.orient {
+            return Affine::translate(p.to_vec2() - c);
+        }
+        // the direction there and at the start, both as the moved path has them
+        let heading = |a: f64| {
+            let v = moved * kurbo::Point::new(a.cos(), -a.sin()) - moved * kurbo::Point::ZERO;
+            (-v.y).atan2(v.x)
+        };
+        // its own right (its x axis as drawn) faces the way the path goes; whole turns kept from the unwrapped route
+        let turn = dir + splinx_geom::normalize_deg((heading(dir) - dir).to_degrees()).to_radians();
+        Affine::translate(p.to_vec2()) * Affine::rotate(-turn) * Affine::translate(-c)
     }
 
     /// `node`'s `prop` at `t` after its keys and its expression, in the document's units (opacity 0–1); what it is as
@@ -747,11 +826,35 @@ struct Evaluator<'a> {
     /// Per track: not yet compiled, or the program (none when it doesn't compile).
     programs: RefCell<Vec<Option<Option<Rc<Program>>>>>,
     depth: Cell<u32>,
+    /// How many followed paths deep the transform being worked out is.
+    follow_depth: Cell<u32>,
+    /// The followed paths measured so far.
+    routes: RefCell<Vec<(NodeId, Option<Rc<crate::follow::Route>>)>>,
 }
 
 impl<'a> Evaluator<'a> {
     fn new(anim: &'a Animation, doc: &'a Document) -> Self {
-        Self { anim, doc, programs: RefCell::new(vec![None; anim.tracks.len()]), depth: Cell::new(0) }
+        Self {
+            anim,
+            doc,
+            programs: RefCell::new(vec![None; anim.tracks.len()]),
+            depth: Cell::new(0),
+            follow_depth: Cell::new(0),
+            routes: RefCell::new(vec![]),
+        }
+    }
+
+    /// The path `path` measured for travel, once per evaluator however many objects follow it.
+    fn route(&self, path: NodeId) -> Option<Rc<crate::follow::Route>> {
+        if let Some((_, r)) = self.routes.borrow().iter().find(|(p, _)| *p == path) {
+            return r.clone();
+        }
+        let r = match self.doc.node(path).map(|n| &n.kind) {
+            Some(crate::NodeKind::Path { path: data, .. }) => crate::follow::Route::new(data).map(Rc::new),
+            _ => None,
+        };
+        self.routes.borrow_mut().push((path, r.clone()));
+        r
     }
 
     /// The keyed value (or the value as drawn) at `t`, document units.

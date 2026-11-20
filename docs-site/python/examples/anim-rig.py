@@ -45,3 +45,30 @@ dot = sx.circle(150, 100, 5, fill="#3B5BDB")
 pivot = rig.null(100, 100, children=[dot])
 keys.expression(pivot, "rotation", "90 * t")
 print(rig.bounds_at(dot, 1))                                  # a quarter turn later: centre (100, 50)
+
+# %% follow
+from splinx import draw as sx
+from splinx.anim import frames, keys, rig
+
+# an arrow sent round a closed loop, turning with it, twice in four seconds; the loop is then squashed and the
+# arrow keeps to the new shape, because the follow is live
+with sx.doc("rig-follow", 280, 180):
+    loop = sx.circle(140, 90, 60, fill=None, stroke="#C9CDE4", width=2)
+    arrow = sx.session().ex("path.create", d="M 210 90 L 193 83 L 193 97 Z",      # drawn facing right
+                            appearance={"fill": "#E8590C", "stroke": None})["id"]
+    rig.follow(arrow, loop, 0, 4, orient=True)
+    keys.key(arrow, "along", 4, 200)                     # twice round
+    sx.session().ex("select.set", ids=[loop.id])
+    sx.session().ex("object.scale", sx=160, sy=70)        # the loop squashed into an ellipse
+    keys.settings(duration=4, loop=True)
+    print(frames.export("follow.mp4", scale=2))
+
+# %% unfollow
+from splinx import draw as sx
+from splinx.anim import rig
+
+sx.session().ex("file.new", width=200, height=100)
+dot = sx.circle(20, 50, 5, fill="#3B5BDB")
+line = sx.poly([(20, 50), (180, 50)], stroke="#C9CDE4")
+rig.follow(dot, line, 0, 2)
+print(rig.bounds_at(dot, 1)["center"], rig.unfollow(dot), rig.bounds_at(dot, 1)["center"])   # on the line, then back

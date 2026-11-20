@@ -26,12 +26,13 @@ EXAMPLES = {
         ("anim.settings", {"duration": 4, "fps": 30, "loop": True})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
-    "anim.followPath": {"title": "Move a dot along a curve", "calls": [
+    "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [
         ("route", "shape.arc", {"x1": 40, "y1": 160, "x2": 280, "y2": 40,
                                 "appearance": {"stroke": "#ADB5BD", "width": 1.5, "fill": None}}),
         ("dot", "shape.ellipse", {"x": 30, "y": 150, "width": 20, "height": 20}),
         ("paint.setFill", {"color": "#E8590C"}),
-        ("anim.followPath", {"ids": ["$dot"], "path": "$route", "from": 0, "to": 2})]},
+        ("anim.followPath", {"ids": ["$dot"], "path": "$route", "from": 0, "to": 2}),
+        ("anim.boundsAt", {"id": "$dot", "t": 1})]},
     "anim.setExpression": {"title": "Let the ball bob as it moves", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.setExpression", {"ids": ["$ball"], "prop": "y", "expr": "-12 * abs(sin(tau * t))"}),
         ("anim.valueAt", {"id": "$ball", "prop": "y", "t": 0.25})]},

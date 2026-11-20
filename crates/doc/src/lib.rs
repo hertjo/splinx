@@ -18,6 +18,7 @@ pub mod connector;
 pub mod equation;
 pub mod expr;
 pub mod posecache;
+pub mod follow;
 pub mod graph;
 pub mod hit;
 pub mod inks;

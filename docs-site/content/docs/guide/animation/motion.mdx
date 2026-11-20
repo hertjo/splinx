@@ -10,7 +10,7 @@ square turning into a circle as a parameter changes. On the Timeline any object 
 scripts, transitions **draw strokes on**, **move along paths** at even speed and **morph** one drawing into
 another, outline by outline.
 
-<Clip name="guide-animation-motion" caption="A triangle sent along a curve with Follow it, turning with it, then played." />
+<Clip name="guide-animation-motion" caption="An arrow sent along a curve with Follow it, turning with it, then played; while it plays the curve is reshaped, and the arrow keeps to the new route." />
 
 ## Follow a path on the Timeline
 
@@ -30,19 +30,27 @@ open the Timeline with <Kbd>⌥⌘T</Kbd>.
 </Step>
 <Step>
 Put the playhead where the journey starts, then <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Follow it, turning with it</Ui></Click>
-(or **Follow the selected path** to keep the object upright).
+(or **Follow the selected path** to keep the object upright). Turning, the object's right side as drawn faces
+the way the path goes: draw arrows and vehicles facing right.
 </Step>
 <Step>
 Play it: <Click><Ui kind="button">⏮</Ui><Ui kind="button">▶</Ui></Click>.
 </Step>
 </Steps>
 
-The object travels from the playhead to the end of the timeline at an even speed along the path. Follow Path
-writes ordinary keys (position, and rotation when it turns), one every four frames, so you can still ease, move or
-delete them; the route itself is left as it is, and you can hide it.
+The object travels from the playhead to the end of the timeline at an even speed along the path, and it stays
+bound to the path: reshape the route with the Direct Selection tool, move it, or animate it, and the object
+follows the new route on the next frame. Hide the route if it shouldn't be seen.
+
+How far along it is shows as the row **Along path (%)**, keyed from 0 at the playhead to 100 at the end. Ease those
+keys to start and stop gently, move them to change the timing, key past 100 to go round a closed path again, or
+give it an expression: <Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Along path (%)</Ui></Click>,
+for example `100 * t / 3` (once round every three seconds, with the loop at the end) or `50 + 50 * sin(tau * t / 4)`
+(back and forth).
 
 From a script or the agent: `anim.followPath {ids, path, from, to, orient}`; without `path` it takes the route from
-the selection by the same rule.
+the selection by the same rule. `{stop: true}` ends the journey, and `bake: true` writes position (and rotation)
+keys along the route instead, for motion that should no longer depend on the path.
 
 ## Draw on and move along a path in Python
 
@@ -162,8 +170,31 @@ inside one piece.
 
 #### Follow Path on the Timeline
 
-**Follow Path** turns this into ordinary keys. The route is flattened into straight pieces that stay within
-$0.05$ pt of the curve. For a journey from $t_0$ to $t_1$ it writes $n + 1$ keys, with
+**Follow Path** measures the route afresh for every frame. The path's first subpath is flattened into straight
+pieces that stay within $0.05$ pt of the curve, with the running sums of their lengths; at a time $t$ the object's
+**along** value $a(t)$ (percent) gives the distance $d = L\,a/100$, a binary search finds the piece that holds it, and
+the centre of the object's box goes to the point at $d$ on that piece. Flattening a route costs far less than
+drawing the frame, so the route is not stored: it is measured once per frame, whatever the number of objects on it, and
+an edited or animated path is simply measured again. On a closed path $a$ is taken modulo 100 (each 100 more is
+one more lap); on an open one it holds at 0 and 100.
+
+When the object turns with the path, it is turned by the path's direction at $d$,
+$\theta = \operatorname{atan2}(-\Delta y, \Delta x)$ counter-clockwise on the page, whose $y$ axis points down: its
+right side as drawn (its $x$ axis) faces the way the path goes, so an arrow or a vehicle drawn facing right always
+points ahead, however the route is later reshaped. A
+polyline's direction is constant on each piece and jumps at each vertex, which would make the object turn in small
+steps. So each vertex is given the mean of its two pieces' directions, and within 2 pt of a vertex (half the piece,
+for the short pieces of a curve) the direction is blended linearly from the piece's into the vertex's. On a curve the
+object therefore turns continuously; on a long straight side it keeps the side's direction until 2 pt before the
+corner. The directions are unwrapped along the route, and each lap of a loop adds a whole turn, so an orbit turns
+smoothly all the way round, lap after lap.
+
+<Figure file="bg-follow-live" caption="(a) How far an object following a rounded square has turned, against the distance travelled, read from the engine (blue) over the exact tangent (dashed): no turn along each side, a steady quarter turn round each corner, with no steps from the flattening. (b) A dot following an S-curve with Smooth keys on along, drawn at 24 equal steps of time (blue): the dots crowd where the journey starts and stops. The curve is then reshaped, and the same 24 times put the dot on the new route (orange)." />
+
+#### Baking
+
+With `bake: true` (or `keys`), Follow Path turns this into ordinary keys instead. For a journey from $t_0$ to $t_1$
+it writes $n + 1$ keys, with
 
 $$
 n = \operatorname{clamp}\!\Big(\operatorname{round}\big((t_1 - t_0)\,\mathrm{fps} / 4\big),\ 4,\ 240\Big),
@@ -172,14 +203,13 @@ $$
 so about one key every four frames. Key $k$ sits at time $t_0 + (t_1 - t_0)\,k/n$ and holds the offset that takes
 the centre of the object's box to the point at distance $L\,k/n$; all keys are Linear. When the object turns with
 the path, a rotation key holds the tangent's direction there, $\theta = \operatorname{atan2}(-\Delta y, \Delta x)$
-(counter-clockwise on the page, whose $y$ axis points down), minus the direction at the start, so the object keeps
-the attitude it was drawn in at the start.
+(counter-clockwise on the page, whose $y$ axis points down), as for a live follow.
 
 Between two keys the object moves on a straight line, the chord of that stretch of the route, and turns at a
 steady rate. With a key every four frames the chords hug the route; with the fewest keys, the object visibly cuts
 corners.
 
-<Figure file="bg-follow-keys" caption="Follow Path's keys on one route (thick grey). With only five keys (left) the object travels the straight chords between them and cuts the bends; with the default of a key about every four frames (right) the chords follow the route closely. The triangles are the object turned by its rotation keys." />
+<Figure file="bg-follow-keys" caption="Baked Follow Path keys on one route (thick grey). With only five keys (left) the object travels the straight chords between them and cuts the bends; with the default of a key about every four frames (right) the chords follow the route closely. The triangles are the object turned by its rotation keys." />
 
 #### Moving along a path in a script
 
@@ -192,10 +222,14 @@ at eased progress $u$ the object's centre goes to the point at distance $u\,L$, 
 
 - **Flattening.** Both methods measure a polyline, not the curve. At $0.05$ pt (Timeline) or 400 points (scripts)
   the difference in length is far below a pixel, and the cost is paid once.
-- **Linear keys.** Follow Path's keys can be edited, eased and moved like any others, but between them the motion
-  is straight. Give the journey more time, or pass `keys` to `anim.followPath`, for a tighter fit on a tight curve.
-- **Turns past half a turn.** The tangent's direction $\theta$ is only known up to whole turns, so each rotation key
-  is unwrapped against the one before: it takes the value within $180^\circ$ of the last key's that has the same
+- **Live or baked.** A live follow is exact at every frame and keeps up with the path, and its timing is one
+  number to ease. Baked keys are independent of the path, which is what you want once the route is to be deleted,
+  but between them the motion is straight: give the journey more time, or pass more `keys`, for a tighter fit on a
+  tight curve.
+- **One subpath.** A live follow travels the first subpath of a compound path; join the pieces into one path to
+  travel all of them.
+- **Turns past half a turn (baked).** The tangent's direction $\theta$ is only known up to whole turns, so each
+  rotation key is unwrapped against the one before: it takes the value within $180^\circ$ of the last key's that has the same
   direction, $r_k = r_{k-1} + \operatorname{wrap}(\theta_k - \theta_0 - r_{k-1})$ with $\operatorname{wrap}$ into
   $(-180^\circ, 180^\circ]$. A full orbit therefore ends at $\pm 360^\circ$ and turns smoothly all the way round.
   The one assumption is that the route turns by less than half a turn between two keys, which a key every four
