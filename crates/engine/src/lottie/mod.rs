@@ -299,7 +299,7 @@ impl Comp<'_> {
                 NodeKind::Repeat(spec) => !native_repeat(&spec.kind) || matches!(param.as_str(), "radius" | "startAngle"),
                 _ => true,
             },
-            Prop::Z => true,
+            Prop::Z | Prop::Text | Prop::Path | Prop::MaskPath => true,
             _ => false,
         })
     }

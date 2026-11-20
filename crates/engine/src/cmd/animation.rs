@@ -5,10 +5,10 @@
 use serde_json::{Value, json};
 use splinx_color::Color;
 use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
-use splinx_doc::shapekeys;
-use splinx_geom::MorphOptions;
 use splinx_doc::expr::{self, Program};
+use splinx_doc::shapekeys;
 use splinx_doc::{Document, NodeId};
+use splinx_geom::MorphOptions;
 
 use super::*;
 
@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -164,7 +164,7 @@ fn prop_of(c: &str, p: &Value) -> Result<Option<Prop>> {
     match p.get("prop") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Prop::parse(s).map(Some).ok_or_else(|| {
-            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), along (% of a followed path), path, maskPath (outlines), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
+            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), along (% of a followed path), path, maskPath (outlines), text (a text object's text), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
         }),
         Some(_) => Err(bad(c, "prop must be a name")),
     }
@@ -189,6 +189,7 @@ fn value_json(prop: &Prop, v: &AnimValue) -> Value {
         AnimValue::Number(n) => json!(n),
         AnimValue::Color(c) => json!(c.to_hex()),
         AnimValue::Path(p) => json!(p.to_bezpath().to_svg()),
+        AnimValue::Text(t) => json!(t),
     }
 }
 
@@ -274,6 +275,38 @@ pub fn current(doc: &Document, id: NodeId, prop: &Prop, t: f64) -> Option<AnimVa
     splinx_doc::animation::rest_value(doc, id, prop)
 }
 
+/// A text key: the text object shows `value` (or its text now) from `t` until the next key; text keys always hold.
+fn set_text_key(s: &mut Session, p: &Value, ids: &[NodeId], t: f64) -> Result<Value> {
+    const C: &str = "anim.setKey";
+    let given = match p.get("value") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(v)) => Some(v.clone()),
+        Some(Value::Number(n)) => Some(n.to_string()),
+        Some(_) => return Err(bad(C, "a text key's value is the text")),
+    };
+    let values: Vec<(NodeId, String)> = {
+        let st = s.doc()?;
+        let mut out = vec![];
+        for id in ids {
+            match st.doc.node(*id).map(|n| &n.kind) {
+                Some(splinx_doc::NodeKind::Text(tx)) => out.push((*id, given.clone().unwrap_or_else(|| tx.plain_text()))),
+                _ => return Err(bad(C, format!("object {} isn't text: only text objects take text keys", id.0))),
+            }
+        }
+        out
+    };
+    let n = values.len();
+    s.edit("Set Keyframe", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, v) in values {
+            a.track_mut(id, &Prop::Text).set(t, AnimValue::Text(v), Some(Ease::Hold));
+        }
+        a.duration = a.duration.max(t);
+        Ok(())
+    })?;
+    Ok(json!({"keys": n}))
+}
+
 fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setKey";
     let mut ids = targets(s, C, p)?;
@@ -282,6 +315,9 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
         return set_shape_key(s, p, &mut ids, &prop);
     }
     let t = time(C, p, "t")?;
+    if prop == Prop::Text {
+        return set_text_key(s, p, &ids, t);
+    }
     let ease = ease_of(C, p)?;
     let mut fraction = false;
     let given = match p.get("value") {
@@ -461,8 +497,8 @@ fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setExpression";
     let ids = targets(s, C, p)?;
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
-    if prop.is_color() || prop.is_shape() {
-        return Err(bad(C, "expressions compute numbers: colours and shapes take keys only"));
+    if prop.is_color() || prop.is_shape() || prop == Prop::Text {
+        return Err(bad(C, "expressions compute numbers: colours, shapes and text take keys only"));
     }
     let src = match p.get("expr") {
         None => return Err(bad(C, "expr is required (null or \"\" removes the expression)")),
@@ -975,6 +1011,28 @@ mod tests {
     fn square(s: &mut Session) -> u64 {
         s.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap()
+    }
+
+    /// Text keys hold: a counter ticks from one text to the next, frames show it, and only text objects take them.
+    #[test]
+    fn text_keys_change_the_text_and_hold() {
+        let mut s = Session::new();
+        let other = square(&mut s);
+        let id = s.execute("text.create", &json!({"x": 20, "y": 120, "text": "0 steps", "size": 18})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "text", "t": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "text", "t": 1, "value": "1 step"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "text", "t": 2, "value": 2})).unwrap();
+        let v = |t: f64, s: &mut Session| s.execute("anim.valueAt", &json!({"id": id, "prop": "text", "t": t})).unwrap();
+        assert_eq!((v(0.5, &mut s), v(1.0, &mut s), v(9.0, &mut s)), (json!("0 steps"), json!("1 step"), json!("2")));
+        let l = s.execute("anim.list", &json!({"ids": [id]})).unwrap();
+        assert!(l["tracks"][0]["keys"].as_array().unwrap().iter().all(|k| k["ease"] == "hold"), "{l}");
+        // the frame shows it
+        let st = s.doc().unwrap();
+        let f = st.doc.animation.as_deref().unwrap().frame(&st.doc, 1.5);
+        let splinx_doc::NodeKind::Text(t) = &f.node(splinx_doc::NodeId(id)).unwrap().kind else { panic!() };
+        assert_eq!(t.plain_text(), "1 step");
+        assert!(s.execute("anim.setKey", &json!({"ids": [other], "prop": "text", "t": 0, "value": "x"})).is_err(), "not text");
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "t"})).is_err(), "keys only");
     }
 
     #[test]

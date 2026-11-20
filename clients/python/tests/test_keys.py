@@ -42,3 +42,11 @@ def test_easy_ease_and_rove(tmp_path):
         assert abs(times[1] - 3 * 50 / 140) < 1e-9
         assert keys.easy_ease(dot, "x")["changed"] == 6
         assert keys.listing(dot)["tracks"][0]["keys"][1]["ease"] == "smooth"
+
+
+def test_text_keys(tmp_path):
+    with sx.doc("counter", 200, 80, out=str(tmp_path)):
+        label = sx.session().ex("text.create", x=20, y=40, text="0", size=24)["id"]
+        for k in range(4):
+            keys.key(label, "text", k * 0.5, str(k * 10))
+        assert keys.value_at(label, "text", 1.2) == "20"
