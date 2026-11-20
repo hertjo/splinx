@@ -37,6 +37,10 @@ EXAMPLES = {
         ("anim.valueAt", {"id": "$ball", "prop": "y", "t": 0.25})]},
     "anim.checkExpression": {"title": "Check a formula before setting it", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.checkExpression", {"expr": "wiggle(2, 6)", "id": "$ball", "prop": "x", "t": 1})]},
+    "anim.renderFrames": {"title": "Render the frames to a folder", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.renderFrames", {"dir": "/tmp/splinx-ref-frames", "format": "ppm", "fps": 4})]},
+    "anim.export": {"title": "Export the animation as a GIF", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.export", {"path": "/tmp/splinx-ref-ball.gif", "scale": 1, "fps": 10})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

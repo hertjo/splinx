@@ -77,6 +77,40 @@ Returns:
 
 </Example>
 
+### Export Animation [#anim-export]
+
+`anim.export`
+
+```text
+{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)}
+```
+
+render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder → \{path, frames, width, height, seconds, fps: frames rendered per second\}
+
+<Example title="Export the animation as a GIF">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
+```
+
+Returns:
+
+```json
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.076, "fps": 667.3, "path": "/tmp/splinx-ref-ball.gif"}
+```
+
+</Example>
+
 ### Follow Path [#anim-followPath]
 
 `anim.followPath`
@@ -217,6 +251,40 @@ Returns:
 
 ```json
 {"removed": 1}
+```
+
+</Example>
+
+### Render Animation Frames [#anim-renderFrames]
+
+`anim.renderFrames`
+
+```text
+{dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)}
+```
+
+render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads → \{frames, dir, width, height, seconds, fps: frames rendered per second\}
+
+<Example title="Render the frames to a folder">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
+```
+
+Returns:
+
+```json
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.004, "fps": 4984.5, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

@@ -1,0 +1,62 @@
+"""A document's keyframe animation rendered natively: frames to a folder, or straight to a video.
+
+The keys and expressions of an animated document (:mod:`splinx.anim.keys`) need no script to play back: the engine
+evaluates each frame, renders it on several threads and writes it out. Nothing is redrawn from Python, so a long
+animation renders as fast as its frames do:
+
+    from splinx import draw as sx
+    from splinx.anim import frames, keys
+
+    with sx.doc("orbit", 320, 180):
+        dot = sx.circle(160, 90, 8, fill="#3B5BDB")
+        keys.expression(dot, "x", "100 * cos(tau * t / 4)")
+        keys.expression(dot, "y", "50 * sin(tau * t / 4)")
+        keys.settings(duration=4, loop=True)
+        frames.export("orbit.mp4")                  # 120 frames at 2×, piped to ffmpeg
+
+The engine commands are ``anim.renderFrames`` and ``anim.export``. A scene drawn by ``sx.Anim`` (a script of time)
+exports with :meth:`Anim.mp4` instead.
+"""
+from __future__ import annotations
+
+__all__ = ["render_frames", "export"]
+
+
+def _session():
+    from ..draw import session
+    s = session()
+    if hasattr(s, "flush"):
+        s.flush()
+    return s
+
+
+def _opts(**kw) -> dict:
+    return {k: v for k, v in kw.items() if v is not None}
+
+
+def render_frames(dir: str, format: str = "png", start: float | None = None, end: float | None = None,
+                  fps: float | None = None, scale: float | None = None, artboard: int | None = None,
+                  transparent: bool | None = None, threads: int | None = None) -> dict:
+    """Render the document's animation, one file per frame ``f-00001.png`` … in ``dir`` (``anim.renderFrames``).
+
+    ``format`` is ``"png"`` or ``"ppm"`` (raw pixels, the fastest to write); ``start`` and ``end`` limit it to a
+    stretch in seconds; ``fps`` and ``scale`` (pixels per point, 1) default to the animation's and the page's;
+    ``transparent`` leaves out the white page (png only); ``threads`` sets how many frames render at once. A looping
+    animation stops one frame before its end, which is the first frame again. Returns ``{frames, dir, width, height,
+    seconds, fps}``, where ``fps`` is how many frames were rendered per second."""
+    return _session().ex("anim.renderFrames", **_opts(dir=dir, format=format, **{"from": start}, to=end, fps=fps,
+                                                       scale=scale, artboard=artboard, transparent=transparent,
+                                                       threads=threads))
+
+
+def export(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,
+           scale: float | None = None, crf: float | None = None, artboard: int | None = None,
+           transparent: bool | None = None) -> dict:
+    """Render the document's animation into a video at ``path`` (``.mp4``, ``.webm``, ``.gif`` or ``.mov``) with
+    ffmpeg (``anim.export``); the frames go to the encoder through a pipe, never through image files.
+
+    ``scale`` is pixels per point (2: sharp on high-density screens); ``crf`` the encoder's quality, lower is better
+    (18 for mp4, 30 for webm); ``transparent`` keeps the background clear (webm and mov). Returns ``{path, frames,
+    width, height, seconds, fps}``."""
+    return _session().ex("anim.export", **_opts(path=path, **{"from": start}, to=end, fps=fps, scale=scale, crf=crf,
+                                                 artboard=artboard, transparent=transparent))

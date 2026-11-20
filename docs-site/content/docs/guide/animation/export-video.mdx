@@ -1,6 +1,6 @@
 ---
 title: "Exporting video"
-description: "Export animations as MP4, GIF, animated WebP or PNG frames, with transparency as ProRes 4444 or WebM, at the resolution and frame rate you need."
+description: "Export animations as MP4, GIF, animated WebP or PNG frames, render animated documents natively without the app, with transparency as ProRes 4444 or WebM, at the resolution and frame rate you need."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -42,6 +42,39 @@ the GPU** on. Click <Click><Ui kind="button">OK</Ui></Click>.
 The render runs in the background; the status bar counts the frames and the time left, and the 3D panel's
 **Stop Video** ends it after the current frame. The frames arrive in a new document as its Timeline, and, where
 `ffmpeg` is installed, as a video file (by default on the Desktop). One video holds at most 1,000 frames.
+
+## Render an animated document without the app
+
+A document animated with keys and [expressions](/docs/guide/animation/expressions) carries its motion with it, so
+the engine can render it anywhere: from Python, from the command line or from an agent, with no window and no script
+redrawing each frame. `anim.export` renders every frame and pipes the pixels straight into ffmpeg; `anim.renderFrames`
+writes one file per frame instead.
+
+<Example title="An animated document to MP4 and to frames">
+
+```python
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("orbit", 320, 180):
+    dot = sx.circle(160, 90, 8, fill="#3B5BDB")
+    keys.expression(dot, "x", "100 * cos(tau * t / 4)")
+    keys.expression(dot, "y", "50 * sin(tau * t / 4)")
+    keys.settings(duration=4, loop=True)
+    print(frames.export("orbit.mp4"))                       # 120 frames at 2×: {path, frames, …, fps}
+    print(frames.render_frames("orbit-frames", format="ppm"))  # f-00001.ppm … f-00120.ppm
+```
+
+</Example>
+
+| Command | Writes | Options |
+|---|---|---|
+| `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard` |
+| `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` and `threads` |
+
+Both answer with the number of frames, their size, the seconds taken and the frames rendered per second. The frames
+are the first artboard (or `artboard`), exactly as an export draws it. PPM frames are raw pixels with a short header,
+the fastest to write and read back; PNG keeps transparency.
 
 ## Export a script's animation
 
@@ -183,6 +216,23 @@ follows the scene, and scenes get busy in stretches: a block of the busiest seco
 export would wait for it while the others sit idle.
 
 <Figure file="bg-worker-frames" caption="48 frames of a scene that gets busier half way (top, cost per frame), shared among four workers. Dealt out in turn (middle), every worker gets a similar mix and they finish together. In blocks (bottom), the last worker gets all the busy frames and the export takes far longer." />
+
+### Native rendering
+
+A native render evaluates each frame from the document, $D(t) = \text{frame}(D_0, t)$: the rest pose $D_0$ with
+every track's keys and expression applied. Frames do not depend on each other, so a pool of threads takes them from
+a shared counter, each thread with a renderer and caches of its own, while one thread hands the finished frames on
+in order. At most two frames per thread wait for their turn, so memory stays bounded however long the animation
+is. The renderer can also split a single frame across the cores; with one frame per thread it rasterises on that
+thread alone, so the two kinds of parallelism don't compete for the same cores.
+
+For a video the frames never become image files: the premultiplied pixels go through a pipe into ffmpeg's raw-video
+input, which saves compressing and decompressing each frame as PNG. For a light scene the encoder, not the
+renderer, then sets the pace.
+
+<Figure file="bg-native-threads" caption="(a) Four frames of a wave of 240 dots, each with its own phase in an expression, rendered natively. (b) PNG frames rendered and written per second at 2× against threads, measured when this page was built; dashed, perfect scaling from one thread." />
+
+<Figure file="bg-native-vs-script" caption="One scene, a comet on a Lissajous figure with a ten-dot tail and a gear train, rendered two ways and timed when this page was built. Blue: the animated document, rendered natively (frames, or piped to MP4). Orange: the same shapes redrawn from Python for every frame by sx.Anim, which also has to send every shape to the engine before it can render." />
 
 ### Motion blur
 

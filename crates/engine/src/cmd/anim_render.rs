@@ -1,0 +1,408 @@
+//! Rendering a document's animation natively: `anim.renderFrames` writes its frames to a folder and `anim.export`
+//! encodes them as a video through ffmpeg, both without a script and without a window.
+//!
+//! Each frame is [`Animation::frame`] (the rest pose with every track applied: keys, then expressions) rendered by
+//! [`splinx_render::Renderer`]. Frames are independent, so they render on several threads, each with a renderer and
+//! caches of its own and rasterising on its own thread; finished frames are handed on in order. With one thread the
+//! renderer instead splits each frame across the cores. A video gets the raw pixels through a pipe, so no
+//! frame is ever encoded as an image on the way.
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::sync_channel;
+use std::time::Instant;
+
+use serde_json::{Value, json};
+use splinx_doc::Document;
+use splinx_doc::animation::Animation;
+use splinx_geom::Rect;
+use splinx_render::{RenderOptions, Rendered, Renderer};
+
+use super::*;
+
+pub fn specs() -> Vec<CommandSpec> {
+    vec![
+        cmd!(
+            query "anim.renderFrames",
+            "Render Animation Frames",
+            [],
+            None,
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads → {frames, dir, width, height, seconds, fps: frames rendered per second}",
+            has_doc,
+            render_frames
+        ),
+        cmd!(
+            query "anim.export",
+            "Export Animation",
+            [],
+            None,
+            "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder → {path, frames, width, height, seconds, fps: frames rendered per second}",
+            has_doc,
+            export
+        ),
+    ]
+}
+
+/// The times of the frames from `from` to `to` at `fps`: a looping animation stops one frame short of its end (that
+/// frame is the first again), any other includes it.
+pub fn frame_times(a: &Animation, from: f64, to: f64, fps: f64) -> Vec<f64> {
+    let span = (to - from).max(0.0);
+    let steps = (span * fps + 1e-6).floor() as usize;
+    let n = if a.looping && (to - a.duration).abs() < 1e-9 { steps.max(1) } else { steps + 1 };
+    (0..n).map(|k| from + k as f64 / fps).collect()
+}
+
+/// What to render: the frames' times, the region and scale, and how.
+struct Job {
+    times: Vec<f64>,
+    rect: Rect,
+    scale: f64,
+    white: bool,
+    threads: usize,
+}
+
+fn threads_of(p: &Value) -> usize {
+    let auto = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
+    p.get("threads").and_then(Value::as_u64).map_or(auto, |n| n as usize).clamp(1, 16)
+}
+
+fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync::Arc<Document>, Job, f64)> {
+    let st = s.doc()?;
+    let doc = st.doc.clone();
+    let a = doc.animation.as_deref().cloned().unwrap_or_default();
+    let num = |k: &str| p.get(k).and_then(Value::as_f64);
+    let fps = num("fps").unwrap_or(a.fps);
+    if !(1.0..=120.0).contains(&fps) {
+        return Err(bad(c, "fps: 1–120"));
+    }
+    let from = num("from").unwrap_or(0.0);
+    let to = num("to").unwrap_or(a.duration);
+    if !(from.is_finite() && to.is_finite() && from >= 0.0 && to >= from) {
+        return Err(bad(c, "from and to are times in seconds, from ≤ to"));
+    }
+    let scale = num("scale").unwrap_or(scale_default);
+    let idx = p.get("artboard").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let rect = doc.artboards.get(idx).map(|ab| ab.rect).ok_or_else(|| bad(c, format!("no artboard {idx}")))?;
+    splinx_render::raster_size(rect, scale).map_err(|e| bad(c, e))?;
+    let times = frame_times(&a, from, to, fps);
+    if times.len() > 36_000 {
+        return Err(bad(c, format!("{} frames: at most 36000 (20 minutes at 30 fps) in one go", times.len())));
+    }
+    let white = p.get("transparent").and_then(Value::as_bool) != Some(true);
+    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p) }, fps))
+}
+
+/// Render every frame of `job` on its threads. `each` runs on the rendering thread (writing a frame's own file needs
+/// no order); what it gives back goes to `sink` in frame order (a video's pipe). Either may stop the work with an error.
+fn render_all<T: Send>(
+    doc: &Document,
+    job: &Job,
+    each: impl Fn(usize, Rendered) -> std::result::Result<T, String> + Sync,
+    mut sink: impl FnMut(usize, T) -> std::result::Result<(), String>,
+) -> std::result::Result<(), String> {
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let opts = RenderOptions { background: job.white.then_some([255, 255, 255, 255]), skip_templates: true, ..Default::default() };
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let threads = job.threads.min(job.times.len()).max(1);
+    // at most two frames per thread wait for their turn: memory stays bounded however long the animation is
+    let (tx, rx) = sync_channel::<(usize, std::result::Result<T, String>)>(threads * 2);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let tx = tx.clone();
+            let (next, stop, anim, opts, each) = (&next, &stop, &anim, &opts, &each);
+            scope.spawn(move || {
+                let mut renderer = Renderer::new();
+                // one frame per thread: each rasterises on its own thread (the renderer otherwise splits one
+                // frame across the cores, and the two kinds of parallelism would compete)
+                if threads > 1 {
+                    renderer.threads = 0;
+                }
+                loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= job.times.len() || stop.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let posed = anim.frame(doc, job.times[k]);
+                    let img = renderer.render_region_with(&posed, job.rect, job.scale, opts);
+                    if tx.send((k, each(k, img))).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+        drop(tx);
+        let mut waiting: BTreeMap<usize, T> = BTreeMap::new();
+        let mut due = 0;
+        let mut result = Ok(());
+        for (k, out) in rx.iter() {
+            if result.is_err() {
+                continue;
+            }
+            match out {
+                Ok(v) => {
+                    waiting.insert(k, v);
+                }
+                Err(e) => {
+                    stop.store(true, Ordering::Relaxed);
+                    result = Err(e);
+                    continue;
+                }
+            }
+            while let Some(v) = waiting.remove(&due) {
+                if let Err(e) = sink(due, v) {
+                    stop.store(true, Ordering::Relaxed);
+                    result = Err(e);
+                    break;
+                }
+                due += 1;
+            }
+        }
+        result
+    })
+}
+
+/// Raw RGB on white (premultiplied RGBA composited over white).
+fn rgb_on_white(img: &Rendered) -> Vec<u8> {
+    let mut out = Vec::with_capacity(img.pixels.len() / 4 * 3);
+    for px in img.pixels.as_chunks::<4>().0 {
+        let back = 255 - u32::from(px[3]);
+        for c in &px[..3] {
+            out.push((u32::from(*c) + back).min(255) as u8);
+        }
+    }
+    out
+}
+
+fn summary(frames: usize, w: u32, h: u32, t0: Instant) -> Value {
+    let secs = t0.elapsed().as_secs_f64();
+    json!({"frames": frames, "width": w, "height": h, "seconds": (secs * 1000.0).round() / 1000.0, "fps": ((frames as f64 / secs.max(1e-9)) * 10.0).round() / 10.0})
+}
+
+fn render_frames(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.renderFrames";
+    let dir = PathBuf::from(p.get("dir").and_then(Value::as_str).ok_or_else(|| bad(C, "dir (a folder) is required"))?);
+    let ppm = match p.get("format").and_then(Value::as_str).unwrap_or("png") {
+        "png" => false,
+        "ppm" => true,
+        f => return Err(bad(C, format!("format `{f}`: png or ppm"))),
+    };
+    let (doc, job, _) = job(s, C, p, 1.0)?;
+    if ppm && !job.white {
+        return Err(bad(C, "ppm frames have no alpha: use png for transparent frames"));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| bad(C, format!("{}: {e}", dir.display())))?;
+    let t0 = Instant::now();
+    let mut size = (0, 0);
+    // each thread encodes and writes its own frames; only their sizes come back
+    let write = |k: usize, img: Rendered| {
+        let path = dir.join(format!("f-{:05}.{}", k + 1, if ppm { "ppm" } else { "png" }));
+        let bytes = if ppm {
+            let mut b = format!("P6\n{} {}\n255\n", img.width, img.height).into_bytes();
+            b.extend(rgb_on_white(&img));
+            b
+        } else {
+            img.to_png()?
+        };
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok((img.width, img.height))
+    };
+    render_all(&doc, &job, write, |_, wh| {
+        size = wh;
+        Ok(())
+    })
+    .map_err(|e| bad(C, e))?;
+    let mut out = summary(job.times.len(), size.0, size.1, t0);
+    out["dir"] = json!(dir.display().to_string());
+    Ok(out)
+}
+
+/// ffmpeg's arguments after the input for a container, and whether it keeps alpha.
+fn codec(c: &str, ext: &str, crf: Option<f64>, transparent: bool) -> Result<Vec<String>> {
+    let even = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+    let v: Vec<String> = match ext {
+        "mp4" => {
+            if transparent {
+                return Err(bad(c, "MP4 has no transparency: export .webm or .mov for that"));
+            }
+            let crf = crf.unwrap_or(18.0);
+            vec![
+                "-vf".into(),
+                even.into(),
+                "-c:v".into(),
+                "libx264".into(),
+                "-preset".into(),
+                "medium".into(),
+                "-crf".into(),
+                format!("{crf}"),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+                "-movflags".into(),
+                "+faststart".into(),
+            ]
+        }
+        "webm" => {
+            let crf = crf.unwrap_or(30.0);
+            let pix = if transparent { "yuva420p" } else { "yuv420p" };
+            vec![
+                "-vf".into(),
+                even.into(),
+                "-c:v".into(),
+                "libvpx-vp9".into(),
+                "-b:v".into(),
+                "0".into(),
+                "-crf".into(),
+                format!("{crf}"),
+                "-row-mt".into(),
+                "1".into(),
+                "-pix_fmt".into(),
+                pix.into(),
+            ]
+        }
+        "mov" => {
+            let pix = if transparent { "yuva444p10le" } else { "yuv422p10le" };
+            vec![
+                "-c:v".into(),
+                "prores_ks".into(),
+                "-profile:v".into(),
+                if transparent { "4444".into() } else { "3".into() },
+                "-pix_fmt".into(),
+                pix.into(),
+            ]
+        }
+        "gif" => {
+            if transparent {
+                return Err(bad(c, "GIF transparency is one colour only: export .webm or .mov for that"));
+            }
+            vec![
+                "-filter_complex".into(),
+                "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a".into(),
+                "-loop".into(),
+                "0".into(),
+            ]
+        }
+        e => return Err(bad(c, format!("`.{e}`: the path ends in .mp4, .webm, .gif or .mov"))),
+    };
+    Ok(v)
+}
+
+fn export(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.export";
+    let path = PathBuf::from(p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "path (the video file) is required"))?);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let (doc, job, fps) = job(s, C, p, 2.0)?;
+    let args = codec(C, &ext, p.get("crf").and_then(Value::as_f64), !job.white)?;
+    let (w, h) = splinx_render::raster_size(job.rect, job.scale).map_err(|e| bad(C, e))?;
+    let mut child = std::process::Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s"])
+        .arg(format!("{w}x{h}"))
+        .arg("-r")
+        .arg(format!("{fps}"))
+        .args(["-i", "-"])
+        .args(&args)
+        .arg(&path)
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| bad(C, format!("ffmpeg could not start ({e}): install ffmpeg, or render frames with anim.renderFrames")))?;
+    let t0 = Instant::now();
+    let mut stdin = child.stdin.take().ok_or_else(|| bad(C, "ffmpeg has no input"))?;
+    // ffmpeg reads straight (not premultiplied) RGBA; un-premultiplying runs on the rendering threads
+    let white = job.white;
+    let rendered = render_all(
+        &doc,
+        &job,
+        |_, img| Ok(if white { img.pixels } else { img.to_straight() }),
+        |_, px: Vec<u8>| stdin.write_all(&px).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
+    );
+    drop(stdin);
+    let done = child.wait_with_output().map_err(|e| bad(C, format!("ffmpeg: {e}")))?;
+    if !done.status.success() {
+        let err = String::from_utf8_lossy(&done.stderr);
+        return Err(bad(C, format!("ffmpeg failed: {}", err.lines().last().unwrap_or("no message"))));
+    }
+    rendered.map_err(|e| bad(C, e))?;
+    let mut out = summary(job.times.len(), w, h, t0);
+    out["path"] = json!(path.display().to_string());
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    fn ball(s: &mut Session) -> u64 {
+        s.execute("file.new", &json!({"width": 64, "height": 32})).unwrap();
+        let id = s
+            .execute("shape.ellipse", &json!({"x": 0, "y": 8, "width": 16, "height": 16, "appearance": {"fill": "#000000", "stroke": null}}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 1, "value": 48})).unwrap();
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "y", "expr": "-4 * sin(tau * t)"})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 8, "loop": false})).unwrap();
+        id
+    }
+
+    /// Where the ball's darkest column is in a PPM frame.
+    fn ball_x(ppm: &[u8]) -> usize {
+        let body = &ppm[ppm.len() - 64 * 32 * 3..];
+        (0..64).min_by_key(|x| (0..32).map(|y| u32::from(body[(y * 64 + x) * 3])).sum::<u32>()).unwrap()
+    }
+
+    #[test]
+    fn frames_render_in_order_on_any_number_of_threads() {
+        let mut s = Session::new();
+        ball(&mut s);
+        let base = std::env::temp_dir().join(format!("splinx-anim-frames-{}", std::process::id()));
+        let mut runs = vec![];
+        for threads in [1, 3] {
+            let dir = base.join(format!("t{threads}"));
+            let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": threads})).unwrap();
+            assert_eq!((r["frames"].as_u64(), r["width"].as_u64(), r["height"].as_u64()), (Some(9), Some(64), Some(32)), "0, 1/8 … 1 s");
+            let frames: Vec<Vec<u8>> = (1..=9).map(|k| std::fs::read(dir.join(format!("f-{k:05}.ppm"))).unwrap()).collect();
+            runs.push(frames);
+        }
+        assert_eq!(runs[0], runs[1], "the same pixels on one thread and on three");
+        let xs: Vec<usize> = runs[0].iter().map(|f| ball_x(f)).collect();
+        assert!(xs.windows(2).all(|w| w[1] > w[0]), "the ball moves right frame by frame: {xs:?}");
+        // png keeps transparency; ppm refuses it
+        let dir = base.join("png");
+        s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "from": 0.5, "to": 0.5, "transparent": true})).unwrap();
+        assert!(dir.join("f-00001.png").exists());
+        assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "transparent": true})).is_err());
+        assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "from": 2, "to": 1})).is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_loop_stops_one_frame_short_and_a_clip_includes_its_end() {
+        use splinx_doc::animation::Animation;
+        let a = Animation { duration: 2.0, fps: 10.0, looping: true, ..Default::default() };
+        assert_eq!(super::frame_times(&a, 0.0, 2.0, 10.0).len(), 20);
+        let b = Animation { looping: false, ..a.clone() };
+        assert_eq!(super::frame_times(&b, 0.0, 2.0, 10.0).len(), 21);
+        assert_eq!(super::frame_times(&a, 0.5, 1.0, 10.0).len(), 6, "a part of a loop includes its end");
+    }
+
+    #[test]
+    fn export_pipes_frames_to_ffmpeg() {
+        if std::process::Command::new("ffmpeg").arg("-version").output().is_err() {
+            return; // no ffmpeg on this machine: nothing to check
+        }
+        let mut s = Session::new();
+        ball(&mut s);
+        let path = std::env::temp_dir().join(format!("splinx-anim-export-{}.mp4", std::process::id()));
+        let r = s.execute("anim.export", &json!({"path": path.to_str().unwrap(), "scale": 2})).unwrap();
+        assert_eq!((r["frames"].as_u64(), r["width"].as_u64()), (Some(9), Some(128)));
+        assert!(std::fs::metadata(&path).unwrap().len() > 500);
+        assert!(s.execute("anim.export", &json!({"path": path.to_str().unwrap(), "transparent": true})).is_err(), "mp4 has no alpha");
+        assert!(s.execute("anim.export", &json!({"path": "/tmp/x.avi"})).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+}
