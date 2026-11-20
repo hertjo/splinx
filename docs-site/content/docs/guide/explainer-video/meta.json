@@ -9,7 +9,8 @@
     "loudness-and-mixing",
     "captions",
     "pronunciation",
-    "long-timeline"
+    "long-timeline",
+    "worked-example"
   ],
   "icon": "dt-mic"
 }

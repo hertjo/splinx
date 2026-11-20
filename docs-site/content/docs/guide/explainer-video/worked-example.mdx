@@ -1,0 +1,93 @@
+---
+title: "Worked example: one explainer beat, two ways"
+description: "The first beat of a narrated explainer built twice, once as a script that draws every frame and once as an animated document on the motion engine, compared on render time, script size, editability and the layout checks."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A narrated explainer can be made in two ways. A **per-frame script** (`sx.Anim`) is a function of time: every
+frame, Python works out where everything is and draws it anew. An **animated document** is drawn once: its objects
+carry keys and expressions, its beats are tied to the narration's words, and the engine plays and renders it
+itself. This page builds the same beat both ways, the opening of a 3:24 explainer on how a company AI grows from an
+API wrapper into an agent, and measures the difference.
+
+<Clip name="guide-explainer-worked-original" caption="The per-frame original, 0–15.4 s: the floor and the chat panel come in, the model and its wrapper drop onto the stage, the cable is drawn, the label appears, and the question and the answer travel as packets. Every frame is drawn by the script." />
+
+<Clip name="guide-explainer-worked-rebuilt" caption="The same beat as an animated document: drawn once, 18 keys and 8 since() expressions tied to the narration's words, two packets on live Follow Path, rendered natively." />
+
+## The comparison
+
+| | Per-frame script | Animated document |
+|---|---|---|
+| **Render** (462 frames, 1080 × 1920) | 101 s, 4.6 frames/s; Python is 91 % of the time | 2.1 s to MP4, 220 frames/s; 84 frames/s as PNG frames on one thread, 170 on four |
+| **Script** | 3,515 lines for the whole video; the beat's own timeline is 22 of them, on about 2,500 lines of camera, solids, cables, packets, chat and label code | 162 lines, standalone, camera projection included |
+| **Drag a label** | not possible: its place is computed in every frame | moves in every frame (dragged 24 pt at rest: 24 pt at 10 s) |
+| **Retime a beat** | edit the script, run it again | drag the word's marker: the question moves with it (moved 1.1 s later, its opacity at 11.4 s goes from 81 % to 0) |
+| **Layout check** | 0 issues at 31 moments | 0 overlaps, 0 off-frame labels in 463 frames |
+| **Layering check** | 0 wrong of 821 packet and cable pairs | static paint order: the cable runs under the translucent box |
+| **Label jumps and blinks** | the label on screen, ChatGPT · API wrapper, holds still; the check also counts 58 jumps and 9 reappearances of labels that are faded out at that moment (components of later beats, laid out but not shown) | 0 jumps, 0 blinks |
+
+Measured on one laptop while other work was running; both render at 2×.
+
+## How the document version is built
+
+The script draws each object once inside a persistent scene ([Persistent scenes and
+baking](/docs/guide/animation/persistent-scenes)), puts a marker at each narration word it needs, and writes the
+beats against them:
+
+```python
+from splinx.anim import persist as p
+from splinx.anim import rig
+
+BACK = "cubic-bezier(0.34, 1.56, 0.64, 1)"
+WORDS = {"wrap": 4.46, "API": 5.36, "assistant": 8.43, "who": 11.11, "proudly": 12.94, "I'm": 13.87}
+
+with p.Scene("beat1", 540, 960) as sc:
+    ...                                    # floor, chat panel, sphere, box, cable, label, bubbles: drawn once
+    for word, t in WORDS.items():
+        sc.at(t).mark(word)                # a narrated document gets these from anim.marker.fromNarration
+    sc.play(p.fade_in(floor), p.fade_in(tag), duration=1.2)
+    sc.play(p.fade_in(panel), duration=0.7)
+    sc.at(3.33)
+    sc.play(p.fade_in(sphere), duration=0.7, ease=BACK)
+    sc.at_word("wrap")                     # from here on, beats read since("wrap")
+    sc.play(p.move(box, dy=-90), duration=0.01)
+    sc.play(p.Move(box, "opacity", 40, start=0), p.move(box, dy=90), duration=0.9, ease=BACK)
+    sc.at_word("API")
+    sc.play(p.change(wire, "effect:path.trim:/end", 100), duration=0.6)
+    sc.at_word("assistant")
+    sc.play(p.fade_in(label), duration=0.5)
+    sc.at_word("who")
+    sc.play(p.fade_in(q1), duration=0.4, ease=BACK)
+    sc.at_word("I'm")
+    sc.play(p.fade_in(a1), duration=0.35, ease=BACK)
+    sc.commit()
+    rig.follow(packet_in, wire, start=11.51, end=12.31)   # the request travels the cable
+```
+
+What the per-frame original computes by hand in every frame, the document leaves to the engine:
+
+- **Camera and 3D.** The original projects its stage with its own camera maths and redraws each solid as a new live
+  effect every frame. The document draws the box and the sphere once as Extrude & Bevel and Revolve solids, and only
+  their keys change.
+- **Labels.** The original re-solves each label's place every frame, with hysteresis so it does not hop. In the
+  document a label is an object: it holds still because nothing moves it, and the user can drag it.
+- **Narration.** The original cues each play on a spoken word with `sx.at_word`, at the time of the current take. The
+  document's beats read `since(word)`, so a re-voiced line moves them without touching the script.
+- **Draw-on and packets.** A Trim Path key draws the cable on; the packets follow it with live Follow Path, so
+  reshaping the cable moves them too.
+
+## What the rebuild leaves out
+
+The rebuilt beat keeps the camera fixed where the original fits it to the agent (the original also lets the camera
+drift a little between beats), and it leaves out the floor shadows, the rounded cable corners with their chevron,
+the dashed link from the chat panel and the sound effects. None of these needs per-frame code: a moving camera is a 3D scene's camera keys ([3D and
+camera](/docs/guide/animation/three-d-and-camera)), the shadows are blurred shapes, and sounds go on the narration
+timeline. They were left out to
+keep the comparison to what both versions draw.
+
+## See also
+
+- [Persistent scenes and baking](/docs/guide/animation/persistent-scenes), [Labels in motion](/docs/guide/animation/labels-in-motion)
+- [Timeline markers](/docs/guide/animation/timeline#markers) and [Narration](/docs/guide/explainer-video/narration)
+- [Exporting video](/docs/guide/animation/export-video) for native rendering
