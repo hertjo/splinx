@@ -1,7 +1,9 @@
-"""Parenting: objects that follow other objects' animation, and null objects to swing them about any point.
+"""Parenting, null objects and live paths: objects that follow other objects' animation, or a path.
 
 A child moves, turns and scales with its parent's animation (and its parent's parent's), after its own. A null
-object is an invisible point that exists to be a parent: turn it and its children swing round it.
+object is an invisible point that exists to be a parent: turn it and its children swing round it. :func:`follow`
+sends an object along a path and keeps it bound there: editing or animating the path moves it, and its distance
+along (the property ``along``, in percent) can be eased or driven by an expression.
 
     from splinx import draw as sx
     from splinx.anim import keys, rig
@@ -13,11 +15,11 @@ object is an invisible point that exists to be a parent: turn it and its childre
         rig.parent(planet, pivot)
         keys.expression(pivot, "rotation", "90 * t")   # once round every 4 s
 
-The engine commands are ``anim.parent``, ``anim.null`` and ``anim.boundsAt``.
+The engine commands are ``anim.parent``, ``anim.null``, ``anim.followPath`` and ``anim.boundsAt``.
 """
 from __future__ import annotations
 
-__all__ = ["parent", "null", "bounds_at"]
+__all__ = ["parent", "null", "follow", "unfollow", "bounds_at"]
 
 
 def _session():
@@ -50,6 +52,23 @@ def null(x: float | None = None, y: float | None = None, name: str | None = None
     if children is not None:
         s.ex("anim.parent", ids=_ids(children), parent=nid)
     return nid
+
+
+def follow(obj, path, start: float = 0, end: float | None = None, orient: bool = False, bake: bool = False) -> dict:
+    """Send ``obj`` (an object, id or list) along ``path`` from ``start`` to ``end`` seconds (the timeline's end by
+    default) at an even speed (``anim.followPath``). Live: the objects stay on the path as it changes, and their
+    ``along`` (0 to 100 % of the path's length) takes keys and expressions; ``orient`` turns them to face the way the path goes (their right side, as drawn, forward).
+    ``bake=True`` writes position (and rotation) keys instead. Returns ``{live, keys}``."""
+    p = {"ids": _ids(obj), "path": _ids(path)[0], "from": start, "orient": orient, "bake": bake}
+    if end is not None:
+        p["to"] = end
+    return _session().ex("anim.followPath", **p)
+
+
+def unfollow(obj) -> dict:
+    """``obj`` stops following its path (``anim.followPath {stop: true}``); it goes back to where it is drawn.
+    Returns ``{stopped}``."""
+    return _session().ex("anim.followPath", ids=_ids(obj), stop=True)
 
 
 def bounds_at(obj, t: float) -> dict:

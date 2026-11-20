@@ -224,6 +224,11 @@
   "ok": true,
   "prints": "{'x': 95.00000000000001, 'y': 45.0, 'width': 10.0, 'height': 10.0, 'center': [100.00000000000001, 50.0]}"
  },
+ "splinx.anim.rig.follow": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 120, 'width': 560, 'height': 360, 'seconds': 0.111, 'fps': 1078.7, 'drawn': 120, 'path': 'follow.mp4'}"
+ },
  "splinx.anim.rig.null": {
   "media": "shot",
   "ok": true
@@ -231,6 +236,11 @@
  "splinx.anim.rig.parent": {
   "media": "shot",
   "ok": true
+ },
+ "splinx.anim.rig.unfollow": {
+  "media": null,
+  "ok": true,
+  "prints": "[100.0, 50.0] {'stopped': 1} [20.0, 50.0]"
  },
  "splinx.anim.space.place": {
   "media": "shot",

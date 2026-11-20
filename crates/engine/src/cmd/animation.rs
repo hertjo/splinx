@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -71,7 +71,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Follow Path",
             [],
             None,
-            "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)} the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → {keys}",
+            "{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way the path goes: the object's right, as drawn, forward; draw arrows facing right), bake?: false, keys?: number of keys (baking only; one per 4 frames, 4–240), stop?: true (the objects stop following their paths)} the objects travel along the path between the two times, evenly fast along it. Live by default: the objects stay bound to the path (editing or animating the path moves them) and their property `along` (percent of the path's length, 0 at from, 100 at to, linear) can be eased, re-keyed past 100 (a loop goes round again) or given an expression; bake (or keys) writes x and y keys, and rotation keys with orient, instead → {live, keys}",
             has_doc,
             follow_path
         ),
@@ -80,7 +80,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Expression",
             [],
             None,
-            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, repeat:<name>, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
+            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
             has_doc,
             set_expression
         ),
@@ -98,7 +98,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List Animation",
             [],
             None,
-            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}]}",
+            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}], follows?: [{id, path, orient}]}",
             has_doc,
             list
         ),
@@ -135,7 +135,7 @@ fn prop_of(c: &str, p: &Value) -> Result<Option<Prop>> {
     match p.get("prop") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Prop::parse(s).map(Some).ok_or_else(|| {
-            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
+            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), along (% of a followed path), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
         }),
         Some(_) => Err(bad(c, "prop must be a name")),
     }
@@ -461,6 +461,10 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
         if ids.is_none() && prop.is_none() {
             a.parents.clear();
         }
+        // without its distance along, a follow has nothing to say
+        if prop.as_ref().is_none_or(|p| *p == Prop::Along) {
+            a.follows.retain(|f| ids.as_ref().is_some_and(|ids| !ids.contains(&f.node)));
+        }
         if a.tracks.is_empty() && a.markers.is_empty() && ids.is_none() && prop.is_none() {
             d.animation = None;
         }
@@ -521,6 +525,19 @@ pub fn follow_route(doc: &Document, selected: &[NodeId], key: Option<NodeId>) ->
 
 fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.followPath";
+    if p.get("stop").and_then(Value::as_bool) == Some(true) {
+        let ids = targets(s, C, p)?;
+        let n = s.edit("Stop Following", |d, _| {
+            let Some(a) = d.animation.as_deref_mut() else { return Ok(0) };
+            let before = a.follows.len();
+            for id in &ids {
+                a.set_follow(*id, None, false);
+            }
+            a.tracks.retain(|tr| !(tr.prop == Prop::Along && ids.contains(&tr.node)));
+            Ok(before - a.follows.len())
+        })?;
+        return Ok(json!({"stopped": n}));
+    }
     let path_id = match p.get("path").and_then(Value::as_u64) {
         Some(id) => NodeId(id),
         None => {
@@ -547,8 +564,27 @@ fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
     let from = p.get("from").and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
     let to = p.get("to").and_then(Value::as_f64).unwrap_or(a.duration).max(from + 1e-3);
     let orient = p.get("orient").and_then(Value::as_bool).unwrap_or(false);
+    let bake = p.get("bake").and_then(Value::as_bool).unwrap_or(false) || p.get("keys").is_some();
+    if !bake {
+        if let Some(id) = ids.iter().find(|id| a.depends_on(path_id, **id)) {
+            return Err(bad(C, format!("object {} can't follow a path that moves with it", id.0)));
+        }
+        s.edit("Follow Path", |d, _| {
+            let anim = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+            for id in &ids {
+                anim.set_follow(*id, Some(path_id), orient);
+                let tr = anim.track_mut(*id, &Prop::Along);
+                tr.keys.retain(|k| k.t < from - 1e-9 || k.t > to + 1e-9);
+                tr.set(from, AnimValue::Number(0.0), Some(Ease::Linear));
+                tr.set(to, AnimValue::Number(100.0), None);
+            }
+            anim.duration = anim.duration.max(to);
+            Ok(())
+        })?;
+        return Ok(json!({"live": true, "keys": 2 * ids.len()}));
+    }
     let n = p.get("keys").and_then(Value::as_u64).map(|k| k as usize).unwrap_or_else(|| ((to - from) * a.fps / 4.0).round() as usize).clamp(4, 240);
-    let (start, heading0) = along(&route, 0.0);
+    let (start, _) = along(&route, 0.0);
     let mut keys = 0;
     let centers: Vec<(NodeId, splinx_geom::Point)> =
         ids.iter().filter_map(|id| doc.node(*id).and_then(|nd| nd.geometric_bounds()).map(|b| (*id, b.center()))).collect();
@@ -567,7 +603,7 @@ fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
                 anim.track_mut(*id, &Prop::Y).set(t, AnimValue::Number(off.y), Some(Ease::Linear));
                 keys += 2;
                 if orient {
-                    turn += splinx_geom::normalize_deg(heading - heading0 - turn);
+                    turn += splinx_geom::normalize_deg(heading - turn);
                     anim.track_mut(*id, &Prop::Rotation).set(t, AnimValue::Number(turn), Some(Ease::Linear));
                     keys += 1;
                 }
@@ -604,6 +640,9 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
     let mut out = settings_json(a);
     out["tracks"] = json!(tracks);
+    if !a.follows.is_empty() {
+        out["follows"] = json!(a.follows.iter().map(|f| json!({"id": f.node.0, "path": f.path.0, "orient": f.orient})).collect::<Vec<_>>());
+    }
     if !a.parents.is_empty() {
         out["parents"] = json!(a.parents.iter().map(|p| json!({"id": p.child.0, "parent": p.parent.0})).collect::<Vec<_>>());
     }

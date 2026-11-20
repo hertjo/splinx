@@ -245,7 +245,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.069, "fps": 742.5, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.07, "fps": 728.2, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -255,12 +255,12 @@ Returns:
 `anim.followPath`
 
 ```text
-{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)}
+{ids?: [id] (the selection, but not the path), path?: id (a path object: the route; default: one of the selected paths: the key object if it is one, else one without x/y keys, a drawn path before a live shape, the most recently selected), from?: s (0), to?: s (the timeline's end), orient?: false (turn as the path turns), bake?: false, keys?: number of keys (baking only; one per 4 frames, 4–240), stop?: true (the objects stop following their paths)}
 ```
 
-the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → \{keys\}
+the objects travel along the path between the two times, evenly fast along it. Live by default: the objects stay bound to the path (editing or animating the path moves them) and their property `along` (percent of the path's length, 0 at from, 100 at to, linear) can be eased, re-keyed past 100 (a loop goes round again) or given an expression; bake (or keys) writes x and y keys, and rotation keys with orient, instead → \{live, keys\}
 
-<Example title="Move a dot along a curve">
+<Example title="Move a dot along a curve, and see where it is after one second">
 
 ```python
 from splinx import Session
@@ -280,14 +280,13 @@ route = s.ex(
 dot = s.ex("shape.ellipse", x=30, y=150, width=20, height=20)["id"]
 s.ex("paint.setFill", color="#E8590C")
 s.ex("anim.followPath", ids=[dot], path=route, from=0, to=2)
+s.ex("anim.boundsAt", id=dot, t=1)
 ```
-
-<Shot name="ref/anim-followPath" small alt="The result of anim.followPath" />
 
 Returns:
 
 ```json
-{"keys": 32}
+{"live": true, "keys": 2}
 ```
 
 </Example>
@@ -300,7 +299,7 @@ Returns:
 {ids?: [id] (every animated object)}
 ```
 
-→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}], parents?: [\{id, parent\}]\}
+→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}], parents?: [\{id, parent\}], follows?: [\{id, path, orient\}]\}
 
 <Example title="List the keyframes">
 
@@ -635,7 +634,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.011, "fps": 1897.0, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.007, "fps": 3070.8, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -679,7 +678,7 @@ Returns:
 `anim.setExpression`
 
 ```text
-{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, repeat:<name>, effect:<effect id>:<param path>), expr: text | null or "" (remove it)}
+{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>), expr: text | null or "" (remove it)}
 ```
 
 give the property an expression: a formula for its value at each moment, e.g. "value + 8 * sin(tau * t)" (bob around the keys), "wiggle(3, 5)", "loop('cycle')" (repeat the keys), "prop(12, 'x') / 2" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → \{set\} or \{removed\}
@@ -714,7 +713,7 @@ Returns:
 `anim.setKey`
 
 ```text
-{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"z"|"repeat:<name>" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke); without: the value the object has there now, ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
+{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"z"|"along" (% of the followed path, after anim.followPath)|"repeat:<name>" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke); without: the value the object has there now, ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
 ```
 
 set a keyframe on each object (one undo step) → \{keys\}
