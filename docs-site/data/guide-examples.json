@@ -683,6 +683,12 @@
  "bg-shape-shaper-fill": {
   "media": "shot"
  },
+ "bg-shapekey-match": {
+  "media": "shot"
+ },
+ "bg-shapekey-rigid": {
+  "media": "shot"
+ },
  "bg-simplify-tolerance": {
   "media": "shot"
  },
