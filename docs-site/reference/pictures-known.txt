@@ -6,46 +6,4 @@ appearance.showAllHidden           # shows the hidden stroke again (as appearanc
 charStyle.delete                   # deletes the style, keeping its look (as charStyle.apply)
 imageTrace.makeAndExpand           # the same trace, as paths (as imageTrace.make)
 object.showAll                     # shows the hidden circle again (as object.group)
-object.ungroup                     # grouping does not change the look (as object.group)
 paraStyle.delete                   # deletes the style, keeping its look (as paraStyle.apply)
-select.same.fillColor              # select.reselect repeats this command (as select.reselect)
-
-# Still to redraw: the fixture or the calls don't show how the command differs from its twin.
-brush.remove                       # looks like brush.delete
-charStyle.new                      # looks like charStyle.apply
-document.open                      # looks like document.activate
-edit.colors.blendHorizontally      # looks like edit.colors.blendFrontToBack
-edit.colors.blendVertically        # looks like edit.colors.blendFrontToBack
-file.newFromTemplate               # looks like file.documentColorMode
-file.open                          # looks like file.documentColorMode
-layer.reverse                      # looks like layer.move
-layer.setProps                     # looks like layer.delete
-links.update                       # looks like links.relink
-livePaint.fill                     # looks like livePaint.expand
-livePaint.make                     # looks like livePaint.expand
-object.arrange.bringToFront        # looks like object.arrange.bringForward
-object.arrange.sendToBack          # looks like object.arrange.sendBackward
-object.arrange.sendToCurrentLayer  # looks like object.arrange.bringForward
-object.mesh.setPointColor          # looks like object.mesh.addLine
-object.onPath.release              # looks like object.onPath.attach
-object.repeat.radial               # looks like object.repeat.expand
-object.rotate                      # looks like object.resetBoundingBox
-object.setProps                    # looks like object.arrange.bringForward
-paint.invert                       # looks like paint.complement
-paraStyle.new                      # looks like paraStyle.apply
-path.join                          # looks like path.appendAnchor
-select.recall                      # looks like select.add
-select.same.appearanceAttribute    # looks like select.reselect
-select.same.fillAndStroke          # looks like select.reselect
-select.same.fontFamily             # looks like select.font
-select.same.fontFamilyStyleSize    # looks like select.same.fontFamilyStyle
-select.same.fontSize               # looks like select.object.areaText
-select.same.shapeType              # looks like select.same.opacity
-select.same.strokeColor            # looks like select.magicWand
-select.same.textFillColor          # looks like select.object.areaText
-select.set                         # looks like select.nextAbove
-swatch.merge                       # looks like swatch.edit
-text.thread.remove                 # looks like text.thread.create
-transparency.makeOpacityMask       # looks like transparency.enableOpacityMask
-transparency.setOpacityMask        # looks like transparency.releaseOpacityMask
-transparency.viewOpacityMask       # looks like transparency.enableOpacityMask

@@ -19,7 +19,20 @@ FIXTURES = {
             {"offset": 0, "color": "#3B5BDB"}, {"offset": 1, "color": "#DDEFFA"}]}}),
     ],
 }
+# a dark, a mid and a light colour: inverting flips light and dark, complementing keeps each colour's lightness
+SWATCHES = ["#1B2A6B", "#F08C00", "#FFC9C9"]
+FIXTURES["paint-swatches"] = [
+    (None, "file.new", {"width": 320, "height": 200}),
+    (None, "text.create", {"x": 20, "y": 62, "text": "before", "size": 13, "color": "#868E96"}),
+    (None, "text.create", {"x": 20, "y": 152, "text": "after", "size": 13, "color": "#868E96"}),
+    *[(None, "shape.rectangle", {"x": 90 + 75 * i, "y": 25, "width": 60, "height": 60,
+                                 "appearance": {"fill": c, "stroke": None}}) for i, c in enumerate(SWATCHES)],
+    *[(f"s{i}", "shape.rectangle", {"x": 90 + 75 * i, "y": 115, "width": 60, "height": 60,
+                                    "appearance": {"fill": c, "stroke": None}}) for i, c in enumerate(SWATCHES)],
+    (None, "select.set", {"ids": []}),
+]
 FIXTURE_NOTES = {
+    "paint-swatches": "navy, orange and pale pink squares in two rows; the lower row is the one to change",
     "paint-gradient": "a wide rectangle with a blue, pink and amber linear gradient",
     "paint-freeform": "a wide rectangle with a blue freeform gradient",
 }
@@ -58,11 +71,12 @@ EXAMPLES = {
     "paint.sampleColor": {"title": "Sample a colour into the circle", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$circle"]}),
         ("paint.sampleColor", {"color": "#E8590C"})]},
-    "paint.invert": {"title": "Invert the fills", "fixture": "shapes", "calls": [
-        ("select.set", {"ids": ["$rect", "$circle"]}),
+    "paint.invert": {"title": "Invert the fills: dark turns light", "fixture": "paint-swatches", "calls": [
+        ("select.set", {"ids": ["$s0", "$s1", "$s2"]}),
         ("paint.invert", {"stroke": False})]},
-    "paint.complement": {"title": "Complement the fills", "fixture": "shapes", "calls": [
-        ("select.set", {"ids": ["$rect", "$circle"]}),
+    "paint.complement": {"title": "Complement the fills: the hue turns, the lightness stays", "fixture": "paint-swatches",
+                         "calls": [
+        ("select.set", {"ids": ["$s0", "$s1", "$s2"]}),
         ("paint.complement", {"stroke": False})]},
     "paint.lastColor": {"title": "Reuse the last colour", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$rect"]}),

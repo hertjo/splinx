@@ -358,22 +358,35 @@ Returns:
 
 or \{name, dataBase64\}: open a template (or any readable file) as a new untitled document → \{index, title, format, warnings\}
 
-<Example title="Start a new document from a template">
+<Example title="Start a new document from a page-layout template">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a document with a blue rectangle and a sky circle
+# a page layout: a navy header with a title and a dashed frame for the figure
 s.ex("file.new", width=320, height=200)
-rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
-s.ex("paint.setFill", color="#3B5BDB")
-circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
-s.ex("paint.setFill", color="#1EAAF3")
+s.ex(
+    "shape.rectangle",
+    x=0,
+    y=0,
+    width=320,
+    height=44,
+    appearance=dict(fill="#1B2A6B", stroke=None),
+)
+s.ex("text.create", x=20, y=29, text="Title", size=18, appearance=dict(fill="#FFFFFF"))
+s.ex(
+    "shape.rectangle",
+    x=20,
+    y=62,
+    width=280,
+    height=118,
+    appearance=dict(fill="#F1F3F5", stroke="#ADB5BD", width=1, dash=[4, 3]),
+)
 s.ex("select.set", ids=[])
 
-s.ex("file.saveAsTemplate", path="/tmp/sx-docs-shapes.sxtemplate")
-s.ex("file.newFromTemplate", path="/tmp/sx-docs-shapes.sxtemplate")
+s.ex("file.saveAsTemplate", path="/tmp/sx-docs-layout.sxtemplate")
+s.ex("file.newFromTemplate", path="/tmp/sx-docs-layout.sxtemplate")
 ```
 
 <Shot name="ref/file-newFromTemplate" small alt="The result of file.newFromTemplate" />
@@ -487,22 +500,58 @@ Returns:
 
 open any readable file (see document.formats) as a new document; templates open untitled
 
-<Example title="Open an SVG file">
+<Example title="Save a chart as SVG and open the file">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a document with a blue rectangle and a sky circle
+# a small bar chart with a title
 s.ex("file.new", width=320, height=200)
-rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
-s.ex("paint.setFill", color="#3B5BDB")
-circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
-s.ex("paint.setFill", color="#1EAAF3")
+s.ex(
+    "shape.rectangle",
+    x=60,
+    y=110,
+    width=40,
+    height=60,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=130,
+    y=60,
+    width=40,
+    height=110,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)
+s.ex(
+    "shape.rectangle",
+    x=200,
+    y=85,
+    width=40,
+    height=85,
+    appearance=dict(fill="#F08C00", stroke=None),
+)
+s.ex(
+    "shape.line",
+    x1=40,
+    y1=170,
+    x2=270,
+    y2=170,
+    appearance=dict(stroke="#1B2A6B", width=2),
+)
+s.ex(
+    "text.create",
+    x=60,
+    y=40,
+    text="Yield per run",
+    size=16,
+    appearance=dict(fill="#1B2A6B"),
+)
 s.ex("select.set", ids=[])
 
-s.ex("file.export", path="/tmp/sx-docs-shapes.svg")
-s.ex("file.open", path="/tmp/sx-docs-shapes.svg")
+s.ex("file.export", path="/tmp/sx-docs-chart.svg")
+s.ex("file.open", path="/tmp/sx-docs-chart.svg")
 ```
 
 <Shot name="ref/file-open" small alt="The result of file.open" />
@@ -510,7 +559,7 @@ s.ex("file.open", path="/tmp/sx-docs-shapes.svg")
 Returns:
 
 ```json
-{"index": 1, "doc": 2, "title": "sx-docs-shapes.svg", "format": "svg", "warnings": [], "restored": false, "missingLinks": [], "modifiedLinks": [], "updatedLinks": []}
+{"index": 1, "doc": 2, "title": "sx-docs-chart.svg", "format": "svg", "warnings": [], "restored": false, "missingLinks": [], "modifiedLinks": [], "updatedLinks": []}
 ```
 
 </Example>

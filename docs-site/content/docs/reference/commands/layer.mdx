@@ -514,31 +514,41 @@ Returns:
 
 drag rows in the Layers panel: above or below the target row (beside it, in its layer or group), or inside a layer or group (on top of its contents). Layers go only in layers or at the top level, objects in layers and groups; an object placed beside a top-level layer goes inside it. A row never goes into itself; a locked layer or group takes nothing. `copy` (Alt-drag) moves copies. One undo step → \{ids\}
 
-<Example title="Move the back layer above the front one">
+<Example title="Move the back layer to the top">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a blue rectangle on the layer “Back”, a sky circle on the layer “Front” above it
+# three layers, bottom to top: “Back” with a blue rectangle, “Middle” with a sky circle, “Front” with an orange star
 s.ex("file.new", width=320, height=200)
 back = s.ex("layer.new", name="Back")["id"]
 rect = s.ex(
     "shape.rectangle",
-    x=70,
+    x=40,
     y=40,
-    width=120,
+    width=110,
     height=100,
     appearance=dict(fill="#3B5BDB", stroke=None),
 )["id"]
-front = s.ex("layer.new", name="Front")["id"]
+middle = s.ex("layer.new", name="Middle")["id"]
 circle = s.ex(
     "shape.ellipse",
-    x=140,
-    y=60,
-    width=110,
-    height=110,
+    x=110,
+    y=55,
+    width=100,
+    height=100,
     appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+front = s.ex("layer.new", name="Front")["id"]
+star = s.ex(
+    "shape.star",
+    cx=218,
+    cy=104,
+    radius1=58,
+    radius2=26,
+    points=5,
+    appearance=dict(fill="#F08C00", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
@@ -869,35 +879,45 @@ Returns:
 
 (default: the highlighted rows) reverse the stacking order of two or more rows that share a layer or group; each keeps the places the others held. One undo step
 
-<Example title="Reverse the order of two layers">
+<Example title="Reverse the order of three layers">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a blue rectangle on the layer “Back”, a sky circle on the layer “Front” above it
+# three layers, bottom to top: “Back” with a blue rectangle, “Middle” with a sky circle, “Front” with an orange star
 s.ex("file.new", width=320, height=200)
 back = s.ex("layer.new", name="Back")["id"]
 rect = s.ex(
     "shape.rectangle",
-    x=70,
+    x=40,
     y=40,
-    width=120,
+    width=110,
     height=100,
     appearance=dict(fill="#3B5BDB", stroke=None),
 )["id"]
-front = s.ex("layer.new", name="Front")["id"]
+middle = s.ex("layer.new", name="Middle")["id"]
 circle = s.ex(
     "shape.ellipse",
-    x=140,
-    y=60,
-    width=110,
-    height=110,
+    x=110,
+    y=55,
+    width=100,
+    height=100,
     appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+front = s.ex("layer.new", name="Front")["id"]
+star = s.ex(
+    "shape.star",
+    cx=218,
+    cy=104,
+    radius1=58,
+    radius2=26,
+    points=5,
+    appearance=dict(fill="#F08C00", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("layer.reverse", ids=[back, front])
+s.ex("layer.reverse", ids=[back, middle, front])
 ```
 
 <Shot name="ref/layer-reverse" small alt="The result of layer.reverse" />
@@ -1012,35 +1032,45 @@ Returns:
 
 Layer Options; rows that are not layers take name, visible and locked. Template on also locks the layer and dims its images to 50% (unless given); off unlocks it and stops dimming. One undo step
 
-<Example title="Hide the front layer">
+<Example title="Hide the middle layer">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a blue rectangle on the layer “Back”, a sky circle on the layer “Front” above it
+# three layers, bottom to top: “Back” with a blue rectangle, “Middle” with a sky circle, “Front” with an orange star
 s.ex("file.new", width=320, height=200)
 back = s.ex("layer.new", name="Back")["id"]
 rect = s.ex(
     "shape.rectangle",
-    x=70,
+    x=40,
     y=40,
-    width=120,
+    width=110,
     height=100,
     appearance=dict(fill="#3B5BDB", stroke=None),
 )["id"]
-front = s.ex("layer.new", name="Front")["id"]
+middle = s.ex("layer.new", name="Middle")["id"]
 circle = s.ex(
     "shape.ellipse",
-    x=140,
-    y=60,
-    width=110,
-    height=110,
+    x=110,
+    y=55,
+    width=100,
+    height=100,
     appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+front = s.ex("layer.new", name="Front")["id"]
+star = s.ex(
+    "shape.star",
+    cx=218,
+    cy=104,
+    radius1=58,
+    radius2=26,
+    points=5,
+    appearance=dict(fill="#F08C00", stroke=None),
 )["id"]
 s.ex("select.set", ids=[])
 
-s.ex("layer.setProps", id=front, visible=False)
+s.ex("layer.setProps", id=middle, visible=False)
 ```
 
 <Shot name="ref/layer-setProps" small alt="The result of layer.setProps" />
