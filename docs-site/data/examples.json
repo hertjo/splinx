@@ -53,16 +53,23 @@
    "time": "…"
   }
  },
+ "anim.easyEase": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "changed": 2
+  }
+ },
  "anim.export": {
   "ok": true,
   "picture": false,
   "result": {
    "drawn": 21,
-   "fps": 577.0,
+   "fps": 532.8,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.088,
+   "seconds": 0.096,
    "width": 320
   }
  },
@@ -217,11 +224,18 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 4474.6,
+   "fps": 2497.6,
    "frames": 21,
    "height": 200,
-   "seconds": 0.005,
+   "seconds": 0.008,
    "width": 320
+  }
+ },
+ "anim.rove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "retimed": 1
   }
  },
  "anim.setEase": {
@@ -1566,7 +1580,7 @@
   "picture": true,
   "result": {
    "ids": [
-    3
+    2
    ]
   }
  },
@@ -1627,7 +1641,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "name": "Key word"
+   "name": "Emphasis"
   }
  },
  "charStyle.redefine": {
@@ -7783,7 +7797,7 @@
    "missingLinks": [],
    "modifiedLinks": [],
    "restored": false,
-   "title": "sx-docs-chart.svg",
+   "title": "sx-docs-shapes.svg",
    "updatedLinks": [],
    "warnings": []
   }
@@ -11497,7 +11511,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "changed": 3
+   "changed": 2
   }
  },
  "paint.default": {
@@ -11675,7 +11689,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "changed": 3
+   "changed": 2
   }
  },
  "paint.lastColor": {
@@ -11865,7 +11879,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "name": "Indented"
+   "name": "Centered"
   }
  },
  "paraStyle.redefine": {
@@ -15516,7 +15530,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 3
   }
  },
  "select.globalEdit": {
@@ -15554,7 +15568,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 3
   }
  },
  "select.nextAbove": {
@@ -15623,7 +15637,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 5
+   "count": 3
   }
  },
  "select.object.slices": {
@@ -15644,14 +15658,14 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 6
+   "count": 4
   }
  },
  "select.recall": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 3
   }
  },
  "select.reselect": {
@@ -15672,7 +15686,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 3
   }
  },
  "select.same.blendingMode": {
@@ -15693,35 +15707,35 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 3
   }
  },
  "select.same.fontFamily": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 3
   }
  },
  "select.same.fontFamilyStyle": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 2
   }
  },
  "select.same.fontFamilyStyleSize": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 1
   }
  },
  "select.same.fontSize": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 2
   }
  },
  "select.same.graphicStyle": {
@@ -15749,14 +15763,14 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 2
   }
  },
  "select.same.strokeWeight": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 4
   }
  },
  "select.same.symbolInstance": {
@@ -15770,7 +15784,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 2
   }
  },
  "select.same.textStrokeColor": {
@@ -19385,7 +19399,7 @@
  },
  "transparency.viewOpacityMask": {
   "ok": true,
-  "picture": false,
+  "picture": true,
   "result": {
    "id": 2,
    "on": true

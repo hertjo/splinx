@@ -30,7 +30,6 @@ s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
 s.ex("file.new", name="Notes", width=320, height=200)
-s.ex("text.create", x=40, y=100, text="Notes", size=28)
 s.ex("document.activate", index=0)
 ```
 
@@ -763,18 +762,20 @@ Returns:
 
 or \{name, dataBase64\}, PDF/.ai: pages?: "2-3, 5" (1-based, default all; one artboard each) | page?: n, cropTo?: bounding|art|crop (default)|trim|bleed|media (the box each artboard gets; bounding: the art's bounds), password? (encrypted PDFs; see document.pdfInfo), textAs?: text (default: point type per line, in the file's fonts by name; missing ones are listed in warnings) | outlines (glyph paths), layers?: true (default: optional content groups become layers with their visibility, print state and lock — art that is off comes in as a hidden layer; other art goes to a layer per page) | false (one layer per page, without the art that is off; Save then asks for a name), colorMode?: rgb|cmyk (the mode the document opens in, its colours converted as file.documentColorMode does; default: the file's — a PDF keeps CMYK, Gray and spot inks (spot swatches at a tint) and opens in CMYK when painted mostly in CMYK), DXF: dxf?: \{layout?: "Model" (default) | a paper layout's name (document.dxfInfo lists them), unit?, scale? (the ratio: 1 unit of the art = scale drawing units; default: the drawing at 1:1 in its own unit), fit?: false (scale to fit an artboard of fitTo?: [612, 792], turned to the art's orientation), scaleLineweights?: false (lineweights scale with the art), center?: true (false: the drawing's origin on the artboard's bottom-left corner; fitted art's bottom-left corner), mergeLayers?: false (all art on one layer)\} → \{index, doc (its id, for a control request's `doc`), title, format, warnings, restored, missingLinks, modifiedLinks, updatedLinks: [\{name, path, ids\}]\}; any readable format (see document.formats): .splinx, .svg/.svgz, .pdf/.ai, .ait, ASCII .dxf (each DXF layer with art a layer; blocks symbols; what can't come in is listed in warnings), PNG/JPEG/GIF/WebP/TIFF/BMP (an image opens as a document of its pixel size), .emf/.wmf (one artboard, the picture's frame; records Splinx doesn't read are skipped with one warning), .eps and PostScript .ai (one artboard, the bounding box: an EPS file Splinx wrote restores the document it carries, restored: true; other files are read by a PostScript interpreter — paths, colours and spot inks, clips, gradients, images, type in the fonts named — and come in as their TIFF preview, with a warning, when their PostScript can't be read). A PDF/.ai/.ait or SVG saved with Preserve Editing restores the native document it carries (restored: true; a PDF only when no pages are picked), unless the file was changed elsewhere since or the data can't be read: then its artwork is imported and the first warning says why. Templates (native templates, .ait) open as a new untitled document; a restored .ai keeps its path (Save writes .ai again). Linked images are read from their files (looked for at their path, then relative to the document): missing ones show their saved preview (links.relink), modified ones are read again only with Preferences › Update Links: Automatically (else links.update). An SVG's &lt;image&gt; files (relative links from the SVG's folder) stay linked, SVG files become art, missing ones a placeholder in their box (a warning and missingLinks). A file no built-in format reads opens with the importer plug-in that lists its extension (format: plugin.&lt;id&gt;), or with the one `importer?: plugin id` names
 
-<Example title="Open a PDF from its bytes, its text as outlines">
+<Example title="Open a PDF from its bytes, as outlines">
 
 ```python
 from splinx import Session
 
 s = Session()
-# a document with the label “Results”
+# a document with a blue rectangle and a sky circle
 s.ex("file.new", width=320, height=200)
-label = s.ex("text.create", x=40, y=100, text="Results")["id"]
+rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
+s.ex("paint.setFill", color="#3B5BDB")
+circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
-s.ex("text.setRangeStyle", id=label, size=40, fill="#1B2A6B")
 pdf = s.ex("document.serialize", format="pdf", preserveEditing=False)["dataBase64"]
 s.ex("document.open", name="figure.pdf", dataBase64=pdf, textAs="outlines")
 ```

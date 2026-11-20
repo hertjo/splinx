@@ -5547,6 +5547,20 @@
   "params": "{id: an instance of an animated symbol, t: s} → {symbol, time}: where its clip is at document time t"
  },
  {
+  "id": "anim.easyEase",
+  "label": "Easy Ease",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop?: name (every number property), t?: s (every key), in?: true, out?: true, influence?: % of each stretch's time (33.3)} the motion leaves and arrives at the keys at zero speed: the cubic Bézier handles next to each key lie flat → {changed}"
+ },
+ {
+  "id": "anim.rove",
+  "label": "Rove Across Time",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop?: \"position\" (x and y together, the default) | a number property} re-time the keys between the first and the last so the object moves through them at one constant speed (times by distance travelled), every stretch linear → {retimed}"
+ },
+ {
   "id": "anim.exportLottie",
   "label": "Export Lottie",
   "menu": [],

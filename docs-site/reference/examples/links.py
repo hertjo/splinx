@@ -8,14 +8,6 @@ NEW_PICTURE = [
                     "appearance": {"fill": "#E8590C", "stroke": None}}),
 ]
 
-# the linked picture, edited: the same ground and circle, with a navy square drawn over it
-EDITED_PICTURE = [
-    ("file.new", {"width": 320, "height": 200}),
-    ("shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200, "appearance": {"fill": "#DDEFFA", "stroke": None}}),
-    ("shape.ellipse", {"x": 110, "y": 50, "width": 100, "height": 100, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
-    ("shape.rectangle", {"x": 175, "y": 95, "width": 80, "height": 80, "appearance": {"fill": "#1B2A6B", "stroke": None}}),
-]
-
 FIXTURES = {
     "links-photo": [
         (None, "file.new", {"width": 320, "height": 200}),
@@ -35,7 +27,7 @@ EXAMPLES = {
     "links.check": {"title": "Where each linked file is", "fixture": "links-photo", "picture": False, "calls": [
         ("links.check", {})]},
     "links.update": {"title": "Read a changed picture again", "fixture": "links-photo", "calls": [
-        *EDITED_PICTURE,
+        *NEW_PICTURE,
         ("document.export", {"path": "/tmp/sx-docs-photo.png", "scale": 1}),
         ("document.activate", {"index": 0}),
         ("links.update", {})]},

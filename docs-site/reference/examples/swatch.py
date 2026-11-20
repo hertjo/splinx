@@ -29,9 +29,8 @@ EXAMPLES = {
         ("paint.setFill", {"swatch": "Deep teal"})]},
     "swatch.edit": {"title": "Edit a global swatch: both shapes follow", "fixture": "swatch-global", "calls": [
         ("swatch.edit", {"name": "Brand", "color": "#E8590C"})]},
-    "swatch.merge": {"title": "Merge “Brand” into “Accent”: every shape takes the violet", "fixture": "swatch-global",
-                     "calls": [
-        ("swatch.new", {"name": "Accent", "color": "#5F3DC4", "global": True}),
+    "swatch.merge": {"title": "Merge two swatches", "fixture": "swatch-global", "calls": [
+        ("swatch.new", {"name": "Accent", "color": "#E64980", "global": True}),
         ("select.set", {"ids": ["$circle"]}),
         ("paint.setFill", {"swatch": "Accent"}),
         ("swatch.merge", {"names": ["Accent", "Brand"]})]},

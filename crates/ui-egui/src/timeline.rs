@@ -55,6 +55,8 @@ pub struct Timeline {
     marker_drag: Option<(String, f64)>,
     /// A marker being renamed: (its name, the new name).
     marker_rename: Option<(String, String)>,
+    /// The graph editor, shown instead of the key rows ([`crate::graph_editor`]).
+    pub graph: crate::graph_editor::GraphState,
 }
 
 /// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
@@ -490,10 +492,18 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let extra = rows.len().saturating_sub(MAX_ROWS);
     rows.truncate(MAX_ROWS);
     let t = Tokens::get(ui.ctx());
-    let height = 34.0 + RULER + ROW * rows.len().max(1) as f32 + 8.0;
+    let mut height = 34.0 + RULER + ROW * rows.len().max(1) as f32 + 8.0;
+    if app.timeline.graph.on {
+        height = height.max(230.0);
+    }
     egui::Panel::bottom("timeline").exact_size(height).frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border))).show(ui, |ui| {
         header(app, ui, &anim, &doc, &selected);
-        body(app, ui, &anim, &doc, &rows, extra);
+        if app.timeline.graph.on {
+            let rest = rest_doc(app).unwrap_or_else(|| doc.clone());
+            crate::graph_editor::show(app, ui, &anim, &rest, &rows, LABELS);
+        } else {
+            body(app, ui, &anim, &doc, &rows, extra);
+        }
     });
     expression_window(app, ui.ctx(), height);
     rename_window(app, ui.ctx());
@@ -823,6 +833,16 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
             let close = ui.small_button("✕").on_hover_text(tl!("Close the Timeline"));
+            if !anim.tracks.is_empty() {
+                let label = if app.timeline.graph.on { tl!("Keys") } else { tl!("Graph") };
+                if ui
+                    .button(label)
+                    .on_hover_text(tl!("Show the selected property's value over time as a curve, its keys and ease handles to drag"))
+                    .clicked()
+                {
+                    app.timeline.graph.on = !app.timeline.graph.on;
+                }
+            }
             if !anim.tracks.is_empty()
                 && ui
                     .button(tl!("Export…"))
@@ -1266,6 +1286,11 @@ fn ease_editor(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, prop: &Prop, kt: 
 }
 
 /// `t` on the nearest frame.
+/// A time snapped to the nearest frame.
+pub fn snap_time(t: f64, fps: f64) -> f64 {
+    snap(t, fps)
+}
+
 fn snap(t: f64, fps: f64) -> f64 {
     let fps = fps.max(1.0);
     (t * fps).round() / fps

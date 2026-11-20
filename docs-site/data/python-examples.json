@@ -64,6 +64,11 @@
   "ok": true,
   "prints": "{'removed': 1}"
  },
+ "splinx.anim.keys.easy_ease": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'changed': 4}"
+ },
  "splinx.anim.keys.expression": {
   "media": "shot",
   "ok": true,
@@ -77,12 +82,17 @@
  "splinx.anim.keys.language": {
   "media": null,
   "ok": true,
-  "prints": "['t', 'time', 'value', 'frame', 'fps', 'duration', 'pi', 'tau', 'e']\nsin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, propAt"
+  "prints": "['t', 'time', 'value', 'frame', 'fps', 'duration', 'pi', 'tau', 'e']\nsin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, marker, since, propAt"
  },
  "splinx.anim.keys.listing": {
   "media": "shot",
   "ok": true,
   "prints": "{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}"
+ },
+ "splinx.anim.keys.rove": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'retimed': 2}"
  },
  "splinx.anim.keys.settings": {
   "media": null,

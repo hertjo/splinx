@@ -16,9 +16,9 @@ EXAMPLES = {
     "charStyle.list": {"title": "The character styles", "fixture": "charStyle-line", "picture": False, "calls": [
         *APPLIED,
         ("charStyle.list", {})]},
-    "charStyle.new": {"title": "An underlined bold style, given by its attributes", "fixture": "charStyle-line", "calls": [
-        ("charStyle.new", {"name": "Key word", "attrs": {"font_style": "Bold", "underline": True}}),
-        ("charStyle.apply", {"name": "Key word", "id": "$line", "start": 0, "end": 4})]},
+    "charStyle.new": {"title": "A style made from its attributes", "fixture": "charStyle-line", "calls": [
+        EMPHASIS,
+        ("charStyle.apply", {"name": "Emphasis", "id": "$line", "start": 8, "end": 13})]},
     "charStyle.apply": {"title": "Style one word", "fixture": "charStyle-line", "calls": APPLIED},
     "charStyle.redefine": {"title": "Update a style from styled text", "fixture": "charStyle-line", "calls": [
         *APPLIED,

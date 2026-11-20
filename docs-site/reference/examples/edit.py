@@ -2,7 +2,6 @@
 
 HL = "#F08C00"
 BLUE, SKY, NAVY = "#3B5BDB", "#1EAAF3", "#1B2A6B"
-YELLOW = "#FFD43B"
 
 
 def fill(color):
@@ -16,15 +15,13 @@ FIXTURES = {
         ("front", "shape.ellipse", {"x": 150, "y": 60, "width": 100, "height": 100, "appearance": fill(SKY)}),
         (None, "select.set", {"ids": []}),
     ],
-    # back to front: yellow, then three greys, then navy; each order (left to right, top to bottom, front to back)
-    # meets the greys in a different sequence, so each blend shades them differently
     "edit-steps": [
         (None, "file.new", {"width": 320, "height": 200}),
-        (None, "shape.rectangle", {"x": 235, "y": 10, "width": 70, "height": 70, "appearance": fill(YELLOW)}),
-        (None, "shape.rectangle", {"x": 125, "y": 100, "width": 70, "height": 70, "appearance": fill("#CED4DA")}),
-        (None, "shape.rectangle", {"x": 180, "y": 35, "width": 70, "height": 70, "appearance": fill("#CED4DA")}),
-        (None, "shape.rectangle", {"x": 70, "y": 65, "width": 70, "height": 70, "appearance": fill("#CED4DA")}),
-        (None, "shape.rectangle", {"x": 15, "y": 120, "width": 70, "height": 70, "appearance": fill(NAVY)}),
+        (None, "shape.rectangle", {"x": 20, "y": 15, "width": 50, "height": 50, "appearance": fill(BLUE)}),
+        (None, "shape.rectangle", {"x": 80, "y": 50, "width": 50, "height": 50, "appearance": fill("#CED4DA")}),
+        (None, "shape.rectangle", {"x": 140, "y": 85, "width": 50, "height": 50, "appearance": fill("#CED4DA")}),
+        (None, "shape.rectangle", {"x": 200, "y": 120, "width": 50, "height": 50, "appearance": fill("#CED4DA")}),
+        (None, "shape.rectangle", {"x": 260, "y": 135, "width": 50, "height": 50, "appearance": fill(HL)}),
         (None, "select.set", {"ids": []}),
     ],
     "edit-colours": [
@@ -38,7 +35,7 @@ FIXTURES = {
 }
 FIXTURE_NOTES = {
     "edit-overlap": "a blue rectangle with a sky circle overlapping it in front",
-    "edit-steps": "five overlapping squares: navy at the bottom left and in front, yellow at the top right and at the back, three greys between",
+    "edit-steps": "five squares running down a diagonal: blue first, orange last, grey between",
     "edit-colours": "a blue rectangle, an orange ellipse and a green star with a navy stroke",
 }
 

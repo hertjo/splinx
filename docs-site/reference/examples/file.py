@@ -8,29 +8,8 @@ FIXTURES = {
         (None, "paint.setFill", {"color": "#3B5BDB"}),
         (None, "document.save", {"path": "/tmp/sx-docs-saved.splinx"}),
     ],
-    # a small bar chart, to save as SVG and open again
-    "file-chart": [
-        (None, "file.new", {"width": 320, "height": 200}),
-        (None, "shape.rectangle", {"x": 60, "y": 110, "width": 40, "height": 60, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
-        (None, "shape.rectangle", {"x": 130, "y": 60, "width": 40, "height": 110, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
-        (None, "shape.rectangle", {"x": 200, "y": 85, "width": 40, "height": 85, "appearance": {"fill": "#F08C00", "stroke": None}}),
-        (None, "shape.line", {"x1": 40, "y1": 170, "x2": 270, "y2": 170, "appearance": {"stroke": "#1B2A6B", "width": 2}}),
-        (None, "text.create", {"x": 60, "y": 40, "text": "Yield per run", "size": 16, "appearance": {"fill": "#1B2A6B"}}),
-        (None, "select.set", {"ids": []}),
-    ],
-    # a page layout to keep as a template: a header band, a title and a frame for the figure
-    "file-layout": [
-        (None, "file.new", {"width": 320, "height": 200}),
-        (None, "shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 44, "appearance": {"fill": "#1B2A6B", "stroke": None}}),
-        (None, "text.create", {"x": 20, "y": 29, "text": "Title", "size": 18, "appearance": {"fill": "#FFFFFF"}}),
-        (None, "shape.rectangle", {"x": 20, "y": 62, "width": 280, "height": 118,
-                                   "appearance": {"fill": "#F1F3F5", "stroke": "#ADB5BD", "width": 1, "dash": [4, 3]}}),
-        (None, "select.set", {"ids": []}),
-    ],
 }
-FIXTURE_NOTES = {"file-saved": "a document with a blue rectangle, saved as /tmp/sx-docs-saved.splinx",
-                 "file-chart": "a small bar chart with a title",
-                 "file-layout": "a page layout: a navy header with a title and a dashed frame for the figure"}
+FIXTURE_NOTES = {"file-saved": "a document with a blue rectangle, saved as /tmp/sx-docs-saved.splinx"}
 
 EXAMPLES = {
     "file.new": {"title": "A new A5 landscape document", "fixture": "none", "calls": [
@@ -67,9 +46,9 @@ EXAMPLES = {
                          "calls": [
         ("file.export", {"path": "/tmp/sx-docs-picture.png", "scale": 1}),
         ("file.place.queue", {"paths": ["/tmp/sx-docs-picture.png"]})]},
-    "file.open": {"title": "Save a chart as SVG and open the file", "fixture": "file-chart", "calls": [
-        ("file.export", {"path": "/tmp/sx-docs-chart.svg"}),
-        ("file.open", {"path": "/tmp/sx-docs-chart.svg"})]},
+    "file.open": {"title": "Open an SVG file", "fixture": "shapes", "calls": [
+        ("file.export", {"path": "/tmp/sx-docs-shapes.svg"}),
+        ("file.open", {"path": "/tmp/sx-docs-shapes.svg"})]},
     "file.save": {"title": "Save as a Splinx document", "fixture": "shapes", "picture": False, "calls": [
         ("file.save", {"path": "/tmp/sx-docs-shapes.splinx"})]},
     "file.saveAs": {"title": "Save as SVG under a new name", "fixture": "shapes", "picture": False, "calls": [
@@ -78,10 +57,9 @@ EXAMPLES = {
         ("file.saveCopy", {"path": "/tmp/sx-docs-shapes copy.pdf"})]},
     "file.saveAsTemplate": {"title": "Save as a template file", "fixture": "shapes", "picture": False, "calls": [
         ("file.saveAsTemplate", {"path": "/tmp/sx-docs-shapes.sxtemplate"})]},
-    "file.newFromTemplate": {"title": "Start a new document from a page-layout template", "fixture": "file-layout",
-                             "calls": [
-        ("file.saveAsTemplate", {"path": "/tmp/sx-docs-layout.sxtemplate"}),
-        ("file.newFromTemplate", {"path": "/tmp/sx-docs-layout.sxtemplate"})]},
+    "file.newFromTemplate": {"title": "Start a new document from a template", "fixture": "shapes", "calls": [
+        ("file.saveAsTemplate", {"path": "/tmp/sx-docs-shapes.sxtemplate"}),
+        ("file.newFromTemplate", {"path": "/tmp/sx-docs-shapes.sxtemplate"})]},
     "file.revert": {"title": "Go back to the saved file", "fixture": "file-saved", "calls": [
         ("shape.ellipse", {"x": 180, "y": 50, "width": 80, "height": 80}),
         ("file.revert", {"confirmed": True})]},

@@ -47,7 +47,7 @@ INTROS = {
     "prefs": "The application's preferences: reading and changing them, and resetting them to their defaults.",
     "print": "Printing documents: print setup and preview, print presets, and tiling large artwork across several sheets.",
     "recolor": "Recolor Artwork changes the colours of a selection together: map each colour to a new one, reduce the number of colours, or shuffle them.",
-    "select": "Selecting objects: all, none and the inverse, by stacking order, by shared attributes (same fill, stroke, opacity or appearance), and by kind, such as clipping masks, stray points or text objects. A selection is not drawn in a picture, so the examples paint the selected objects orange afterwards: orange shows what the command selected.",
+    "select": "Selecting objects: all, none and the inverse, by stacking order, by shared attributes (same fill, stroke, opacity or appearance), and by kind, such as clipping masks, stray points or text objects.",
     "shape": "The basic shapes (rectangles, ellipses, polygons, stars, lines, arcs, spirals, grids and lens flares), drawn at exact positions and sizes. In the app, each has a tool in the tool dock.",
     "shapeBuilder": "The Shape Builder merges and splits overlapping shapes by the regions they form: drag across regions to combine them, or remove regions you do not need.",
     "slice": "Slices divide artwork into rectangular pieces exported as separate images, typically for the web.",

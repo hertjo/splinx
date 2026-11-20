@@ -127,6 +127,48 @@ Prints:
 
 </Example>
 
+### easy_ease [#easy_ease]
+
+Easy Ease (`anim.easyEase`): the motion leaves and arrives at the keys at zero speed, the Bézier handles
+beside each key laid flat, `influence` percent of each stretch's time long (33.3). `prop` (every number
+property) and `t` (every key) narrow it. Returns `{changed}`.
+
+```python
+splinx.anim.keys.easy_ease(obj, prop: str | None = None, t: float | None = None, ease_in: bool = True, ease_out: bool = True, influence: float | None = None) -> dict
+```
+
+<Example title="easy_ease">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+# x over two seconds through three keys, linear (grey) and after Easy Ease (blue): flat at every key
+with sx.doc("keys-easy-ease", 320, 150):
+    ball = sx.circle(-20, -20, 2, fill=None, stroke=None)
+    for t, x in ((0, 0), (1, 60), (2, 100)):
+        keys.key(ball, "x", t, x, ease="linear")
+    before = [keys.value_at(ball, "x", k / 50) for k in range(101)]
+    print(keys.easy_ease(ball, "x"))
+    after = [keys.value_at(ball, "x", k / 50) for k in range(101)]
+    X, Y = (lambda k: 30 + 2.6 * k), (lambda v: 130 - 1.1 * v)
+    sx.poly([(X(k), Y(v)) for k, v in enumerate(before)], stroke="#C9CCDA", width=2)
+    sx.poly([(X(k), Y(v)) for k, v in enumerate(after)], stroke="#3B5BDB", width=2)
+    for k, v in ((0, 0), (50, 60), (100, 100)):
+        sx.circle(X(k), Y(v), 3.5, fill="#E8590C", stroke=None)
+    sx.text("x over 2 s: linear (grey), Easy Ease (blue)", 30, 146, 9, "#6B6F86")
+```
+
+<Shot name="py/anim-keys-easy_ease" small alt="The figure the example draws with easy_ease" />
+
+Prints:
+
+```text
+{'changed': 4}
+```
+
+</Example>
+
 ### expression [#expression]
 
 Give a number property of `obj` an expression (`anim.setExpression`); `None` or `""` removes it.
@@ -273,7 +315,7 @@ Prints:
 
 ```text
 ['t', 'time', 'value', 'frame', 'fps', 'duration', 'pi', 'tau', 'e']
-sin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, propAt
+sin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, marker, since, propAt
 ```
 
 </Example>
@@ -320,6 +362,46 @@ Prints:
 
 ```text
 {'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}
+```
+
+</Example>
+
+### rove [#rove]
+
+Rove across time (`anim.rove`): re-time the keys between the first and the last so `obj` moves through
+them at one constant speed (position by default: x and y together; or one number property). Returns
+`{retimed}`.
+
+```python
+splinx.anim.keys.rove(obj, prop: str | None = None) -> dict
+```
+
+<Example title="rove">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+# keys one second apart on pieces of 120, 30 and 90 pt; after rove, the frames (dots, 12 a second) fall evenly
+with sx.doc("keys-rove", 320, 110):
+    dot = sx.circle(-20, -20, 2, fill=None, stroke=None)
+    path = [(20, 80), (140, 80), (140, 50), (230, 50)]
+    for k, (x, y) in enumerate(path):
+        keys.key(dot, "x", k, x + 20, ease="linear")
+        keys.key(dot, "y", k, y + 20, ease="linear")
+    print(keys.rove(dot))
+    sx.poly(path, stroke="#C9CCDA", width=2)
+    for f in range(37):
+        x, y = keys.value_at(dot, "x", f / 12) - 20, keys.value_at(dot, "y", f / 12) - 20
+        sx.circle(x, y, 2, fill="#3B5BDB", stroke=None)
+```
+
+<Shot name="py/anim-keys-rove" small alt="The figure the example draws with rove" />
+
+Prints:
+
+```text
+{'retimed': 2}
 ```
 
 </Example>

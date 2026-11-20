@@ -26,6 +26,7 @@ pub mod anim_render;
 pub mod anim_markers;
 pub mod anim_rig;
 pub mod anim_clips;
+pub mod anim_graph;
 pub mod anim_lottie;
 pub(crate) mod connectors;
 pub(crate) mod onpath;
@@ -319,6 +320,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(anim_markers::specs());
         v.extend(anim_rig::specs());
         v.extend(anim_clips::specs());
+        v.extend(anim_graph::specs());
         v.extend(anim_lottie::specs());
         v.extend(connectors::specs());
         v.extend(onpath::specs());

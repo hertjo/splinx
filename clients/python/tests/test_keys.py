@@ -29,3 +29,16 @@ def test_keys_and_expressions_animate_the_document(tmp_path):
         assert keys.expression(ball, "y", None) == {"removed": 1}
         assert keys.settings(duration=3)["duration"] == 3
         assert keys.clear(other)["removed"] == 1
+
+
+def test_easy_ease_and_rove(tmp_path):
+    with sx.doc("graph", 300, 200, out=str(tmp_path)):
+        dot = sx.circle(10, 10, 4, fill="#3B5BDB")
+        for t, x, y in [(0, 0, 0), (1, 30, 40), (2, 60, 40), (3, 60, 100)]:
+            keys.key(dot, "x", t, x, ease="linear")
+            keys.key(dot, "y", t, y, ease="linear")
+        assert keys.rove(dot)["retimed"] == 2
+        times = [k["t"] for k in keys.listing(dot)["tracks"][0]["keys"]]
+        assert abs(times[1] - 3 * 50 / 140) < 1e-9
+        assert keys.easy_ease(dot, "x")["changed"] == 6
+        assert keys.listing(dot)["tracks"][0]["keys"][1]["ease"] == "smooth"
