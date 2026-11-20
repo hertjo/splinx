@@ -72,7 +72,10 @@ with sx.doc("orbit", 320, 180):
 | `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard` |
 | `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` and `threads` |
 
-Both answer with the number of frames, their size, the seconds taken and the frames rendered per second. The frames
+Both answer with the number of frames, how many of them were actually drawn, their size, the seconds taken and the
+frames written per second. A frame in which nothing changed (a hold, the end of a build) is the frame before
+again: it is written, but never drawn. The Timeline's playback in the app works the same way, so a still stretch
+of an animation is drawn once. The frames
 are the first artboard (or `artboard`), exactly as an export draws it. PPM frames are raw pixels with a short header,
 the fastest to write and read back; PNG keeps transparency.
 
@@ -233,6 +236,22 @@ renderer, then sets the pace.
 <Figure file="bg-native-threads" caption="(a) Four frames of a wave of 240 dots, each with its own phase in an expression, rendered natively. (b) PNG frames rendered and written per second at 2× against threads, measured when this page was built; dashed, perfect scaling from one thread." />
 
 <Figure file="bg-native-vs-script" caption="One scene, a comet on a Lissajous figure with a ten-dot tail and a gear train, rendered two ways and timed when this page was built. Blue: the animated document, rendered natively (frames, or piped to MP4). Orange: the same shapes redrawn from Python for every frame by sx.Anim, which also has to send every shape to the engine before it can render." />
+
+### Frames that share their objects
+
+Posing a frame copies every animated object and the groups above it, even when most of them are where they were a
+frame ago. A **pose cache** compares each newly posed object with the one posed the frame before, children first,
+and hands back the old node when they are equal; a group or layer whose children all came back, and which is
+otherwise unchanged, comes back too. Two consequences follow:
+
+- objects that hold still keep their identity, and the renderer keys its caches (outlines, stroke shapes, text
+  layout, effect art) by node, so they cost nothing to draw again;
+- a frame in which **nothing** changed is the previous frame node for node, so it is written without drawing it.
+
+The comparison is by content, so there is nothing to invalidate: an edit to a key, an expression or the drawing
+changes exactly the objects it changes, and only frames in which those objects look different are drawn again.
+
+<Figure file="bg-pose-sharing" caption="24 cards, each fading and sliding in during its own half second, then holding; 8 s at 15 fps, rendered natively and measured. (a) Four of the frames. (b) Blue: how many cards changed since the frame before: at most three of the 24, where one card settles as the next two move. Below: the frames that were drawn (orange); after the last card settles every frame is the one before, written without being drawn." />
 
 ### Motion blur
 

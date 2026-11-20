@@ -120,8 +120,8 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     {
         return Some(f.clone());
     }
-    let f = Arc::new(anim.frame(doc, t));
-    tl.cache = Some((key, f.clone()));
+    let f = Arc::new(app.poses.pose(anim, doc, t).doc);
+    app.timeline.cache = Some((key, f.clone()));
     Some(f)
 }
 

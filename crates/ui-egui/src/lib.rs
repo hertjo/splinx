@@ -376,6 +376,9 @@ pub struct SplinxApp {
     pub video: video::Render,
     /// The Timeline: keyframe animation at a playhead ([`timeline`]).
     pub timeline: timeline::Timeline,
+    /// The Timeline's last posed frame, whose unchanged objects the next frame shares (so held objects stay cached
+    /// in the renderer and a still frame is the same picture).
+    pub poses: splinx_doc::posecache::PoseCache,
     /// Narration: the panel, the audio tracks and playback ([`narration`]).
     pub narration: narration::Runtime,
     /// How deep [`SplinxApp::run`] is (commands run commands): Record poses around the outermost.
@@ -507,6 +510,7 @@ impl SplinxApp {
             script: Default::default(),
             video: Default::default(),
             timeline: Default::default(),
+            poses: Default::default(),
             narration: Default::default(),
             run_depth: 0,
             pending_screenshots: vec![],

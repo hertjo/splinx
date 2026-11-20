@@ -119,7 +119,7 @@ Returns:
 {path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)}
 ```
 
-render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder → \{path, frames, width, height, seconds, fps: frames rendered per second\}
+render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → \{path, frames, drawn, width, height, seconds, fps: frames written per second\}
 
 <Example title="Export the animation as a GIF">
 
@@ -140,7 +140,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.094, "fps": 541.9, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.099, "fps": 516.3, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -509,7 +509,7 @@ Returns:
 {dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)}
 ```
 
-render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads → \{frames, dir, width, height, seconds, fps: frames rendered per second\}
+render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → \{frames, drawn, dir, width, height, seconds, fps: frames written per second\}
 
 <Example title="Render the frames to a folder">
 
@@ -530,7 +530,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.004, "fps": 4759.7, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.008, "fps": 2646.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

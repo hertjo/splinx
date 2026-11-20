@@ -230,7 +230,11 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
     let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);
     let comparing = compare.is_some();
-    let anim_key = if animated.is_some() { app.timeline.t.to_bits().max(1) } else { 0 };
+    // the posed frame's layers: frames in which nothing changed share them (PoseCache), so a still stretch of the
+    // animation draws once and plays from the cached picture
+    let anim_key = animated.as_ref().map_or(0, |d| {
+        d.layers.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, l| (h ^ std::sync::Arc::as_ptr(l) as usize as u64).wrapping_mul(0x100_0000_01b3)).max(1)
+    });
     let doc = compare.or(animated).unwrap_or_else(|| st.doc.clone());
     let mask_view = st.shown_mask();
 
@@ -2256,6 +2260,28 @@ pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_still_stretch_of_the_timeline_is_the_same_frame_and_the_same_picture() {
+        use serde_json::json;
+        let mut app = crate::SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("shape.ellipse", json!({"x": 120, "y": 120, "width": 30, "height": 30})).unwrap();
+        app.run("anim.setKey", json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.run("anim.setKey", json!({"ids": [id], "prop": "x", "t": 1, "value": 100})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let at = |app: &mut crate::SplinxApp, t: f64| {
+            app.run("timeline.seek", json!({"t": t})).unwrap();
+            let (d, u, r) = app.session.active().map(|s| (s.doc.clone(), s.uid, s.revision)).unwrap();
+            crate::timeline::frame(app, &d, u, r).unwrap()
+        };
+        let (a, b) = (at(&mut app, 2.0), at(&mut app, 3.5));
+        assert!(std::sync::Arc::ptr_eq(&a.layers[0], &b.layers[0]), "past the last key the frame is the one before, so the canvas keeps its picture");
+        let c = at(&mut app, 0.5);
+        assert!(!std::sync::Arc::ptr_eq(&b.layers[0], &c.layers[0]));
+        assert_eq!(c.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().x0, 70.0, "and still right");
+    }
 
     #[test]
     fn the_task_bar_offers_what_the_selection_needs_next() {

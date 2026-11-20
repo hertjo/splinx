@@ -17,6 +17,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 use splinx_doc::Document;
 use splinx_doc::animation::Animation;
+use splinx_doc::posecache::PoseCache;
 use splinx_geom::Rect;
 use splinx_render::{RenderOptions, Rendered, Renderer};
 
@@ -29,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Animation Frames",
             [],
             None,
-            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads → {frames, dir, width, height, seconds, fps: frames rendered per second}",
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second}",
             has_doc,
             render_frames
         ),
@@ -38,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder → {path, frames, width, height, seconds, fps: frames rendered per second}",
+            "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
             has_doc,
             export
         ),
@@ -94,38 +95,55 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
     Ok((doc, Job { times, rect, scale, white, threads: threads_of(p) }, fps))
 }
 
-/// Render every frame of `job` on its threads. `each` runs on the rendering thread (writing a frame's own file needs
-/// no order); what it gives back goes to `sink` in frame order (a video's pipe). Either may stop the work with an error.
-fn render_all<T: Send>(
+/// Which frames are the frame before again (nothing in the picture changed): posed in order with a
+/// [`PoseCache`], which hands back the previous frame's nodes for everything that holds still.
+fn repeats(doc: &Document, times: &[f64]) -> Vec<bool> {
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let mut cache = PoseCache::new();
+    times.iter().map(|t| cache.pose(&anim, doc, *t).unchanged).collect()
+}
+
+/// Render every frame of `job` on its threads, each distinct picture once. `each` runs on the rendering thread
+/// (writing a frame's own file needs no order); what it gives back goes to `sink` in frame order (a video's pipe),
+/// with `true` for a frame that repeats the one before (`sink` gets the previous result again). Either may stop the
+/// work with an error. → how many frames were drawn.
+fn render_all<T: Send + Clone>(
     doc: &Document,
     job: &Job,
     each: impl Fn(usize, Rendered) -> std::result::Result<T, String> + Sync,
-    mut sink: impl FnMut(usize, T) -> std::result::Result<(), String>,
-) -> std::result::Result<(), String> {
+    mut sink: impl FnMut(usize, T, bool) -> std::result::Result<(), String>,
+) -> std::result::Result<usize, String> {
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let repeat = repeats(doc, &job.times);
+    // the frames to draw; a repeat is written from the frame before it
+    let todo: Vec<usize> = (0..job.times.len()).filter(|k| !repeat[*k]).collect();
     let opts = RenderOptions { background: job.white.then_some([255, 255, 255, 255]), skip_templates: true, ..Default::default() };
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
-    let threads = job.threads.min(job.times.len()).max(1);
+    let threads = job.threads.min(todo.len()).max(1);
     // at most two frames per thread wait for their turn: memory stays bounded however long the animation is
     let (tx, rx) = sync_channel::<(usize, std::result::Result<T, String>)>(threads * 2);
     std::thread::scope(|scope| {
         for _ in 0..threads {
             let tx = tx.clone();
-            let (next, stop, anim, opts, each) = (&next, &stop, &anim, &opts, &each);
+            let (next, stop, anim, opts, each, todo) = (&next, &stop, &anim, &opts, &each, &todo);
             scope.spawn(move || {
                 let mut renderer = Renderer::new();
+                // posed sharing whatever held still since this thread's last frame: those objects hit the
+                // renderer's caches (it keys them by node)
+                let mut poses = PoseCache::new();
                 // one frame per thread: each rasterises on its own thread (the renderer otherwise splits one
                 // frame across the cores, and the two kinds of parallelism would compete)
                 if threads > 1 {
                     renderer.threads = 0;
                 }
                 loop {
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    if k >= job.times.len() || stop.load(Ordering::Relaxed) {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&k) = todo.get(i) else { return };
+                    if stop.load(Ordering::Relaxed) {
                         return;
                     }
-                    let posed = anim.frame(doc, job.times[k]);
+                    let posed = poses.pose(anim, doc, job.times[k]).doc;
                     let img = renderer.render_region_with(&posed, job.rect, job.scale, opts);
                     if tx.send((k, each(k, img))).is_err() {
                         return;
@@ -136,7 +154,8 @@ fn render_all<T: Send>(
         drop(tx);
         let mut waiting: BTreeMap<usize, T> = BTreeMap::new();
         let mut due = 0;
-        let mut result = Ok(());
+        let mut last: Option<T> = None;
+        let mut result = Ok(todo.len());
         for (k, out) in rx.iter() {
             if result.is_err() {
                 continue;
@@ -151,8 +170,21 @@ fn render_all<T: Send>(
                     continue;
                 }
             }
-            while let Some(v) = waiting.remove(&due) {
-                if let Err(e) = sink(due, v) {
+            // hand on every frame now due: drawn ones as they arrive, repeats from the frame before
+            loop {
+                let (v, again) = if due < repeat.len() && repeat[due] {
+                    match last.clone() {
+                        Some(v) => (v, true),
+                        None => break,
+                    }
+                } else {
+                    match waiting.remove(&due) {
+                        Some(v) => (v, false),
+                        None => break,
+                    }
+                };
+                last = Some(v.clone());
+                if let Err(e) = sink(due, v, again) {
                     stop.store(true, Ordering::Relaxed);
                     result = Err(e);
                     break;
@@ -209,12 +241,19 @@ fn render_frames(s: &mut Session, p: &Value) -> Result<Value> {
         std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok((img.width, img.height))
     };
-    render_all(&doc, &job, write, |_, wh| {
+    let ext = if ppm { "ppm" } else { "png" };
+    let drawn = render_all(&doc, &job, write, |k, wh, again| {
         size = wh;
+        if again {
+            // the frame before, again: a copy of its file
+            let (from, to) = (dir.join(format!("f-{k:05}.{ext}")), dir.join(format!("f-{:05}.{ext}", k + 1)));
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
         Ok(())
     })
     .map_err(|e| bad(C, e))?;
     let mut out = summary(job.times.len(), size.0, size.1, t0);
+    out["drawn"] = json!(drawn);
     out["dir"] = json!(dir.display().to_string());
     Ok(out)
 }
@@ -315,7 +354,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         &doc,
         &job,
         |_, img| Ok(if white { img.pixels } else { img.to_straight() }),
-        |_, px: Vec<u8>| stdin.write_all(&px).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
+        |_, px: Vec<u8>, _| stdin.write_all(&px).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
     );
     drop(stdin);
     let done = child.wait_with_output().map_err(|e| bad(C, format!("ffmpeg: {e}")))?;
@@ -323,8 +362,9 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         let err = String::from_utf8_lossy(&done.stderr);
         return Err(bad(C, format!("ffmpeg failed: {}", err.lines().last().unwrap_or("no message"))));
     }
-    rendered.map_err(|e| bad(C, e))?;
+    let drawn = rendered.map_err(|e| bad(C, e))?;
     let mut out = summary(job.times.len(), w, h, t0);
+    out["drawn"] = json!(drawn);
     out["path"] = json!(path.display().to_string());
     Ok(out)
 }
@@ -378,6 +418,24 @@ mod tests {
         assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "transparent": true})).is_err());
         assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "from": 2, "to": 1})).is_err());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn frames_in_which_nothing_moves_are_written_without_being_drawn() {
+        let mut s = Session::new();
+        let id = ball(&mut s);
+        // the ball moves in the first half second, then holds (the expression ends at 0.5 s too)
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "y", "expr": null})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0.5, "value": 48})).unwrap();
+        s.execute("anim.removeKey", &json!({"ids": [id], "prop": "x", "t": 1})).unwrap();
+        let dir = std::env::temp_dir().join(format!("splinx-anim-holds-{}", std::process::id()));
+        let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": 2})).unwrap();
+        // 9 frames at 0, 1/8 … 1 s: 0 … 0.5 s differ (5), the 4 after are the last again
+        assert_eq!((r["frames"].as_u64(), r["drawn"].as_u64()), (Some(9), Some(5)), "{r}");
+        let f = |k: usize| std::fs::read(dir.join(format!("f-{k:05}.ppm"))).unwrap();
+        assert_eq!(f(5), f(9), "the held frames are the last drawn one");
+        assert_ne!(f(1), f(5));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
