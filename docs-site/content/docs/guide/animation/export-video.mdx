@@ -340,7 +340,9 @@ meaningful colour there, and an unweighted average would mix that colour in as a
 <Figure file="bg-motion-blur" caption="A disc that moves fast from one frame to the next, exported with the shutter closed, half open and fully open. The orange box is the open shutter on the time between two frames, the dots the moments averaged. With the default eight moments a move this fast still shows separate copies; 32 moments (right) blend them into a smooth streak." />
 
 An animated document gets the same shutter natively: `anim.export {path, motionBlur: 0.5}` and
-`anim.renderFrames {dir, motionBlur: 0.5}` (`frames.export(…, motion_blur=0.5)` from Python). There, each frame takes
+`anim.renderFrames {dir, motionBlur: 0.5}` (`frames.export(…, motion_blur=0.5)` from Python); in the app, choose
+<Click><Ui kind="menu">File</Ui><Ui>Render 3D Video…</Ui><Ui kind="option">Motion blur</Ui></Click> (offered for
+keyframes: Off, the default, or a 90°, 180° or 360° shutter). There, each frame takes
 only as many moments as its motion needs. Before a frame is drawn, the corners of every animated object's box are
 followed over the open shutter, $[t_k - \beta\,\Delta t,\ t_k]$, through their own and their parents' animation,
 and the farthest any of them travels, $d$ (in pixels at the export's scale), sets the count:

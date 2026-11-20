@@ -1,7 +1,8 @@
 //! Render Video: the page with its 3D solids and scenes moving, every frame ray traced to the end, as an MP4 and in
 //! the Script panel's Timeline (play, scrub, loop at full quality).
 //!
-//! `threeD.renderVideo {seconds?, fps?, motion?, degrees?, resolution?, ppi?, samples?, gpu?, path?}` animates the
+//! `threeD.renderVideo {seconds?, fps?, motion?, degrees?, resolution?, ppi?, samples?, gpu?, motionBlur?, blurSamples?, path?}`
+//! (motion blur of the keyframes as `anim.export` gives it) animates the
 //! selection's 3D objects (all of the page's when none is selected): `motion` "turn" spins each about its own
 //! vertical axis (`spin`, so the camera's tilt stays put) by `degrees`, "drift" lets their smoke drift (`smokeTime`
 //! runs on with the video's time), "both" does both (default: drift when one has smoke, else turn). Each frame is the
@@ -191,6 +192,12 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let n = ((seconds * fps).round() as usize).clamp(1, MAX_FRAMES);
     let samples = p.get("samples").and_then(Value::as_u64).map(|s| s.clamp(1, 4096));
     let gpu = p.get("gpu").and_then(Value::as_bool).unwrap_or(true);
+    // motion blur of the keyframes, as anim.export: the open shutter as a share of the frame time (0: none)
+    let shutter = num(p, "motionBlur", 0.0);
+    if !(0.0..=1.0).contains(&shutter) {
+        return Err("motionBlur: the open shutter as a share of the time between frames, 0–1 (0.5: a 180° shutter)".into());
+    }
+    let max_samples = p.get("blurSamples").and_then(Value::as_u64).unwrap_or(16).clamp(2, 64) as usize;
     // a turn that comes back round loops; drifting smoke doesn't; keyframes loop as the Timeline does
     let looping = match &keys {
         Some(a) => a.looping && !turn && !drift,
@@ -251,15 +258,35 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             }
             // keyframes posed sharing what held still: a frame in which nothing changed (and no 3D motion) is the
             // last picture again, written without drawing it
+            let moments = match &keys {
+                Some(a) => splinx_engine::cmd::anim_render::blur_moments(&doc, a, t * seconds, shutter, 1.0 / fps, scale, max_samples),
+                None => 1,
+            };
+            let picture = match &keys {
+                // motion blur: the moments over the open shutter averaged, as anim.export does
+                Some(a) if moments > 1 => {
+                    let times = splinx_engine::cmd::anim_render::shutter_times(t * seconds, shutter, 1.0 / fps, moments);
+                    Some(splinx_engine::cmd::anim_render::render_moments(&mut renderer, &mut poses, a, &doc, &times, (page_rect, scale, &opts)))
+                }
+                _ => None,
+            };
             let (shown, again) = match &keys {
+                Some(_) if picture.is_some() => (std::borrow::Cow::Borrowed(&doc), false),
                 Some(a) => {
                     let p = poses.pose(a, &doc, t * seconds);
                     (std::borrow::Cow::Owned(p.doc), p.unchanged && bases.is_empty())
                 }
                 None => (std::borrow::Cow::Borrowed(&doc), false),
             };
-            let png = match (&last_png, again) {
-                (Some(prev), true) => prev.clone(),
+            let png = match (&last_png, again, picture) {
+                (Some(prev), true, _) => prev.clone(),
+                (_, _, Some(img)) => match img.to_png() {
+                    Ok(b) => b,
+                    Err(e) => {
+                        let _ = tx.send(Msg::Failed(e));
+                        return;
+                    }
+                },
                 _ => match renderer.render_region_with(&shown, page_rect, scale, &opts).to_png() {
                     Ok(b) => b,
                     Err(e) => {
@@ -288,7 +315,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let h = (page[3] * scale).round();
     app.status(format!("Rendering {name}: {n} frames at {w} × {h} px…"));
     Ok(
-        json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else if turn { "turn" } else { "keys" }, "path": path.to_string_lossy()}),
+        json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motionBlur": shutter, "motion": if turn && drift { "both" } else if drift { "drift" } else if turn { "turn" } else { "keys" }, "path": path.to_string_lossy()}),
     )
 }
 
@@ -468,6 +495,33 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert_eq!(crate::script_timeline::status(&app)["recorded"], 2);
+        let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn keyframes_render_with_motion_blur_as_the_export_does() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        app.session.execute("shape.rectangle", &json!({"x": 10, "y": 30, "width": 40, "height": 40})).unwrap();
+        app.session.execute("anim.setKey", &json!({"prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.session.execute("anim.setKey", &json!({"prop": "x", "t": 0.5, "value": 140})).unwrap();
+        app.session.execute("anim.settings", &json!({"duration": 0.5})).unwrap();
+        assert!(app.run("threeD.renderVideo", json!({"motionBlur": 2})).is_err(), "the shutter is 0–1");
+        // half way, the square travels about 9 pt over a half-open shutter at 8 frames a second: several moments
+        let doc = app.session.active().unwrap().doc.clone();
+        let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+        let n = splinx_engine::cmd::anim_render::blur_moments(&doc, &anim, 0.25, 0.5, 1.0 / 8.0, 1.0, 16);
+        assert!(n > 2, "{n} moments");
+        let out = std::env::temp_dir().join(format!("splinx-keys-blur-{}.gif", std::process::id()));
+        let r = app.run("threeD.renderVideo", json!({"fps": 8, "ppi": 72, "gpu": false, "motionBlur": 0.5, "path": out})).unwrap();
+        assert_eq!(r["motionBlur"], 0.5);
+        let ctx = egui::Context::default();
+        let t0 = std::time::Instant::now();
+        while app.video.rx.is_some() && t0.elapsed().as_secs() < 120 {
+            super::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(crate::script_timeline::status(&app)["recorded"], 4);
         let _ = std::fs::remove_file(&out);
     }
 
