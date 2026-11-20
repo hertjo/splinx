@@ -3,6 +3,7 @@
 EXAMPLES = {
     "document.activate": {"title": "Switch back to the first document", "fixture": "shapes", "calls": [
         ("file.new", {"name": "Notes", "width": 320, "height": 200}),
+        ("text.create", {"x": 40, "y": 100, "text": "Notes", "size": 28}),
         ("document.activate", {"index": 0})]},
     "document.list": {"title": "The open documents", "fixture": "shapes", "picture": False, "calls": [
         ("file.new", {"name": "Notes", "width": 595, "height": 842}),
@@ -24,7 +25,8 @@ EXAMPLES = {
         ("document.objectsOf", {"line": 4})]},
     "document.sourceLines": {"title": "How many objects each script line drew", "fixture": "shapes", "picture": False,
                              "calls": [("document.sourceLines", {})]},
-    "document.open": {"title": "Open a PDF from its bytes, as outlines", "fixture": "shapes", "calls": [
+    "document.open": {"title": "Open a PDF from its bytes, its text as outlines", "fixture": "text", "calls": [
+        ("text.setRangeStyle", {"id": "$label", "size": 40, "fill": "#1B2A6B"}),
         ("pdf:dataBase64", "document.serialize", {"format": "pdf", "preserveEditing": False}),
         ("document.open", {"name": "figure.pdf", "dataBase64": "$pdf", "textAs": "outlines"})]},
     "document.serialize": {"title": "The document as SVG text", "fixture": "shapes", "picture": False, "calls": [

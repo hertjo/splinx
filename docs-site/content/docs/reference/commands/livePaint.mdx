@@ -44,7 +44,7 @@ b = s.ex(
 s.ex("select.set", ids=[])
 
 group = s.ex("livePaint.make", ids=[a, b])["id"]
-s.ex("livePaint.fill", group=group, point=[90, 95], color="#DDEFFA")
+s.ex("livePaint.fill", group=group, point=[90, 95], color="#1B2A6B")
 s.ex("livePaint.fill", group=group, point=[160, 95], color="#1EAAF3")
 s.ex("livePaint.expand", id=group)
 ```
@@ -216,7 +216,7 @@ Returns:
 
 build a Live Paint group from the selected paths → \{id, faces, edges\}
 
-<Example title="Make a Live Paint group and fill the overlap">
+<Example title="Make a Live Paint group and fill its two outer faces">
 
 ```python
 from splinx import Session
@@ -244,7 +244,8 @@ s.ex("select.set", ids=[])
 
 s.ex("select.set", ids=[a, b])
 group = s.ex("livePaint.make")["id"]
-s.ex("livePaint.fill", group=group, point=[160, 95], color="#1EAAF3")
+s.ex("livePaint.fill", group=group, point=[90, 95], color="#1EAAF3")
+s.ex("livePaint.fill", group=group, point=[230, 95], color="#F08C00")
 ```
 
 <Shot name="ref/livePaint-make" small alt="The result of livePaint.make" />

@@ -1566,7 +1566,7 @@
   "picture": true,
   "result": {
    "ids": [
-    2
+    3
    ]
   }
  },
@@ -1627,7 +1627,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "name": "Emphasis"
+   "name": "Key word"
   }
  },
  "charStyle.redefine": {
@@ -7783,7 +7783,7 @@
    "missingLinks": [],
    "modifiedLinks": [],
    "restored": false,
-   "title": "sx-docs-shapes.svg",
+   "title": "sx-docs-chart.svg",
    "updatedLinks": [],
    "warnings": []
   }
@@ -11497,7 +11497,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "changed": 2
+   "changed": 3
   }
  },
  "paint.default": {
@@ -11675,7 +11675,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "changed": 2
+   "changed": 3
   }
  },
  "paint.lastColor": {
@@ -11865,7 +11865,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "name": "Centered"
+   "name": "Indented"
   }
  },
  "paraStyle.redefine": {
@@ -15516,7 +15516,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 2
   }
  },
  "select.globalEdit": {
@@ -15554,7 +15554,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 4
   }
  },
  "select.nextAbove": {
@@ -15623,7 +15623,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 5
   }
  },
  "select.object.slices": {
@@ -15644,14 +15644,14 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 6
   }
  },
  "select.recall": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 4
   }
  },
  "select.reselect": {
@@ -15672,7 +15672,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 2
   }
  },
  "select.same.blendingMode": {
@@ -15693,35 +15693,35 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 4
   }
  },
  "select.same.fontFamily": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 3
+   "count": 4
   }
  },
  "select.same.fontFamilyStyle": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 3
   }
  },
  "select.same.fontFamilyStyleSize": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 1
+   "count": 2
   }
  },
  "select.same.fontSize": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 4
   }
  },
  "select.same.graphicStyle": {
@@ -15749,14 +15749,14 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 3
   }
  },
  "select.same.strokeWeight": {
   "ok": true,
   "picture": true,
   "result": {
-   "count": 4
+   "count": 3
   }
  },
  "select.same.symbolInstance": {
@@ -15770,7 +15770,7 @@
   "ok": true,
   "picture": true,
   "result": {
-   "count": 2
+   "count": 3
   }
  },
  "select.same.textStrokeColor": {
@@ -19385,7 +19385,7 @@
  },
  "transparency.viewOpacityMask": {
   "ok": true,
-  "picture": true,
+  "picture": false,
   "result": {
    "id": 2,
    "on": true
