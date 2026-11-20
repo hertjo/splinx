@@ -674,6 +674,49 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 }
             }
         });
+        // Parent: the selected objects follow another object's animation, or a new null object at their centre
+        let resp = ui
+            .add_enabled(enabled, egui::Button::new(tl!("Parent ▾")))
+            .on_hover_text(tl!("The selected objects follow another object: they move, turn and scale with its animation"));
+        egui::Popup::menu(&resp).show(|ui| {
+            if ui
+                .button(tl!("New Null Object"))
+                .on_hover_text(tl!("An invisible point at their centre for them to follow: turn it to swing them about it"))
+                .clicked()
+            {
+                crate::menus::invoke(app, "anim.null", json!({"parentSelection": true}));
+                ui.close();
+            }
+            // named objects not selected, nulls first
+            let mut named: Vec<(NodeId, String, bool)> = vec![];
+            doc.walk(|n| {
+                if let Some(name) = n.name.as_deref()
+                    && !selected.contains(&n.id)
+                    && !matches!(n.kind, splinx_doc::NodeKind::Layer { .. })
+                {
+                    let null = matches!(n.kind, splinx_doc::NodeKind::Path { guide: true, .. });
+                    named.push((n.id, name.to_string(), null));
+                }
+            });
+            named.sort_by_key(|x| !x.2);
+            named.truncate(16);
+            if !named.is_empty() {
+                ui.separator();
+            }
+            for (id, name, _) in named {
+                if ui.button(&name).clicked() {
+                    crate::menus::invoke(app, "anim.parent", json!({"parent": id.0}));
+                    ui.close();
+                }
+            }
+            if selected.iter().any(|n| anim.parent(*n).is_some()) {
+                ui.separator();
+                if ui.button(tl!("No Parent")).clicked() {
+                    crate::menus::invoke(app, "anim.parent", json!({"parent": null}));
+                    ui.close();
+                }
+            }
+        });
         // Markers: named moments for expressions to read (marker, since), by hand or from the narration's words
         let resp = ui.button(tl!("Markers ▾")).on_hover_text(tl!("Named moments that expressions read with marker(\"name\") and since(\"name\")"));
         let narrated = doc.narration.as_ref().is_some_and(|n| !n.lines.is_empty());
@@ -827,7 +870,21 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             Some(p) => format!("   {}", label(p)),
         };
         let color = if prop.is_none() { t.text_strong } else { t.text_dim };
-        painter.text(pos2(full.left() + 10.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        let r = painter.text(pos2(full.left() + 10.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        // the object it follows, after its name
+        if prop.is_none()
+            && let Some(par) = anim.parent(*node)
+        {
+            let pname = doc.node(par).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", par.0));
+            let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - 4.0, row.bottom()));
+            painter.with_clip_rect(clip).text(
+                pos2(clip.left(), row.center().y),
+                Align2::LEFT_CENTER,
+                format!("↳ {pname}"),
+                FontId::proportional(10.5),
+                t.text_dim,
+            );
+        }
         // a number property's label: double-click or right-click for its expression, shown dimmed along its row
         if let Some(p) = prop.as_ref().filter(|p| !p.is_color()) {
             let expr = anim.track(*node, p).and_then(|tr| tr.expr.clone());
@@ -1266,6 +1323,44 @@ mod tests {
         assert!(list["markers"].as_array().unwrap().iter().all(|m| m["t"] == 1.5), "renamed in place");
         h.state_mut().run("edit.undo", json!({})).unwrap();
         assert_eq!(names(&mut h), ["Marker 1", "Marker 2"], "one undo step");
+    }
+
+    #[test]
+    fn parent_menu_makes_a_null_for_the_selection_and_lets_go_again() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let a = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let b = app.run("shape.rectangle", json!({"x": 140, "y": 140, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("select.set", json!({"ids": [a, b]})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        h.get_by_label("Parent ▾").click();
+        h.run_steps(2);
+        h.get_by_label("New Null Object").click();
+        h.run_steps(2);
+        let l = h.state_mut().run("anim.list", json!({})).unwrap();
+        let parents = l["parents"].as_array().unwrap().clone();
+        assert_eq!(parents.len(), 2, "both follow the new null: {l}");
+        let pivot = parents[0]["parent"].as_u64().unwrap();
+        let c = h.state_mut().run("anim.boundsAt", json!({"id": pivot, "t": 0})).unwrap()["center"].clone();
+        assert_eq!(c, json!([90.0, 90.0]), "at the selection's centre");
+        // No Parent lets them go
+        h.state_mut().run("select.set", json!({"ids": [a, b]})).unwrap();
+        h.run_steps(2);
+        h.get_by_label("Parent ▾").click();
+        h.run_steps(2);
+        h.get_by_label("No Parent").click();
+        h.run_steps(2);
+        let l = h.state_mut().run("anim.list", json!({})).unwrap();
+        assert!(l.get("parents").is_none(), "{l}");
     }
 
     #[test]

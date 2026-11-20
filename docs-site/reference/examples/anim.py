@@ -54,6 +54,15 @@ EXAMPLES = {
         ("narration.add", {"text": "The ball drops, then it rolls."}),
         ("anim.marker.fromNarration", {}),
         ("anim.marker.list", {"words": True})]},
+    "anim.parent": {"title": "Let a dot follow the ball", "fixture": "anim-ball", "picture": False, "calls": [
+        ("dot", "shape.ellipse", {"x": 52, "y": 60, "width": 16, "height": 16}),
+        ("anim.parent", {"ids": ["$dot"], "parent": "$ball"}),
+        ("anim.boundsAt", {"id": "$dot", "t": 2})]},
+    "anim.null": {"title": "A null at the page's centre for the ball to follow", "fixture": "anim-ball", "picture": False, "calls": [
+        ("pivot", "anim.null", {"x": 160, "y": 100, "name": "Pivot"}),
+        ("anim.parent", {"ids": ["$ball"], "parent": "$pivot"})]},
+    "anim.boundsAt": {"title": "Where the ball is drawn after one second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.boundsAt", {"id": "$ball", "t": 1})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

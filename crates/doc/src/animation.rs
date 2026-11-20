@@ -48,7 +48,22 @@ pub struct Animation {
     /// Named moments on the timeline, in time order ([`Marker`]); expressions read them with `marker` and `since`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
+    /// Which objects follow which ([`Parent`]): a child moves, turns and scales with its parent's animation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parents: Vec<Parent>,
 }
+
+/// A child that follows its parent: each frame, the parent's animated transform (from its rest pose, and its own
+/// parent's, up the chain) is applied to the child after the child's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Parent {
+    pub child: NodeId,
+    pub parent: NodeId,
+}
+
+/// How many parents a chain may have before the rest is ignored (a guard for files made elsewhere: circles are
+/// refused when a parent is set).
+const MAX_PARENT_DEPTH: usize = 64;
 
 /// A named moment on the timeline: a beat ("intro", "drop") or, from the narration, a spoken word.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -70,7 +85,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![] }
     }
 }
 
@@ -405,20 +420,66 @@ impl Animation {
         self.markers.sort_by(|a, b| a.t.total_cmp(&b.t));
     }
 
-    /// The objects it animates, each once, in the order their tracks first appear.
+    /// The objects it animates, each once: those with tracks in the order their tracks first appear, then the
+    /// children that follow a parent.
     pub fn nodes(&self) -> Vec<NodeId> {
         let mut out: Vec<NodeId> = vec![];
-        for t in &self.tracks {
-            if !out.contains(&t.node) {
-                out.push(t.node);
+        for n in self.tracks.iter().map(|t| t.node).chain(self.parents.iter().map(|p| p.child)) {
+            if !out.contains(&n) {
+                out.push(n);
             }
         }
         out
     }
 
-    /// Drop tracks of objects the document no longer has, and tracks with neither keys nor an expression.
+    /// The parent `child` follows, if any.
+    pub fn parent(&self, child: NodeId) -> Option<NodeId> {
+        self.parents.iter().find(|p| p.child == child).map(|p| p.parent)
+    }
+
+    /// Make `child` follow `parent` (none: follow nothing).
+    pub fn set_parent(&mut self, child: NodeId, parent: Option<NodeId>) {
+        self.parents.retain(|p| p.child != child);
+        if let Some(parent) = parent {
+            self.parents.push(Parent { child, parent });
+        }
+    }
+
+    /// Would `child` following `parent` close a circle (the parent already follows the child, or is it)?
+    pub fn parent_cycle(&self, child: NodeId, parent: NodeId) -> bool {
+        let mut at = Some(parent);
+        for _ in 0..=MAX_PARENT_DEPTH {
+            match at {
+                Some(n) if n == child => return true,
+                Some(n) => at = self.parent(n),
+                None => return false,
+            }
+        }
+        true
+    }
+
+    /// Drop tracks of objects the document no longer has, tracks with neither keys nor an expression, and parents
+    /// of objects that are gone.
     pub fn prune(&mut self, doc: &Document) {
         self.tracks.retain(|t| (!t.keys.is_empty() || t.expr.is_some()) && doc.node(t.node).is_some());
+        self.parents.retain(|p| doc.node(p.child).is_some() && doc.node(p.parent).is_some());
+    }
+
+    /// The whole transform `node` has at `t`: its own ([`Animation::transform_at`]) followed by its parent's, up
+    /// the chain.
+    pub fn world_transform_at(&self, rest: &Document, node: NodeId, t: f64) -> Affine {
+        self.world_with(&Evaluator::new(self, rest), rest, node, t)
+    }
+
+    fn world_with(&self, ev: &Evaluator, rest: &Document, node: NodeId, t: f64) -> Affine {
+        let mut a = self.transform_with(ev, rest, node, t);
+        let mut at = self.parent(node);
+        for _ in 0..MAX_PARENT_DEPTH {
+            let Some(p) = at else { break };
+            a = self.transform_with(ev, rest, p, t) * a;
+            at = self.parent(p);
+        }
+        a
     }
 
     /// A number property of `node` at `t` (its rest value without keys).
@@ -504,7 +565,7 @@ impl Animation {
         for node in self.nodes() {
             let num = |p: Prop| ev.number(node, &p, t);
             let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
-            let a = self.transform_with(&ev, doc, node, t);
+            let a = self.world_with(&ev, doc, node, t);
             let Some(n) = out.node_mut(node) else { continue };
             if a != Affine::IDENTITY {
                 n.transform(a, true);
@@ -944,6 +1005,42 @@ mod tests {
         assert_eq!(a.markers.len(), 3);
         assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(0.0)));
         assert_eq!(a.value(&doc, id, &Prop::Y, 3.5), Some(AnimValue::Number(50.0)));
+        let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
+    }
+
+    #[test]
+    fn children_follow_their_parents_up_the_chain() {
+        let (mut doc, sun) = doc_with_square();
+        let layer = doc.layers[0].id;
+        let add = |doc: &mut Document, x: f64| {
+            let id = doc.alloc_id();
+            let look = Appearance::basic(Paint::solid(Color::rgb(0.0, 0.0, 1.0)), Paint::None, 0.0);
+            doc.insert(Some(layer), usize::MAX, Node::path(id, shapes::rectangle(kurbo::Rect::new(x - 5.0, 55.0, x + 5.0, 65.0)), look)).unwrap();
+            id
+        };
+        // the sun (square, centre 60, 60) turns; the planet, 60 pt to its right, follows it; the moon follows the planet
+        let planet = add(&mut doc, 120.0);
+        let moon = add(&mut doc, 150.0);
+        let mut a = Animation::default();
+        a.track_mut(sun, &Prop::Rotation).expr = Some("90 * t".into());
+        a.set_parent(planet, Some(sun));
+        a.set_parent(moon, Some(planet));
+        assert!(a.parent_cycle(sun, moon), "the sun can't follow the moon");
+        assert!(a.parent_cycle(moon, moon), "nor itself");
+        assert!(!a.parent_cycle(moon, sun));
+        let centre = |f: &Document, id| f.node(id).unwrap().geometric_bounds().unwrap().center();
+        let f = a.frame(&doc, 1.0);
+        // a quarter turn counter-clockwise on the page about (60, 60): (120, 60) → (60, 0), (150, 60) → (60, -30)
+        assert!((centre(&f, planet) - kurbo::Point::new(60.0, 0.0)).hypot() < 1e-6, "{:?}", centre(&f, planet));
+        assert!((centre(&f, moon) - kurbo::Point::new(60.0, -30.0)).hypot() < 1e-6);
+        // the moon turning on its own as well: its own transform first, then the planet's and the sun's
+        a.track_mut(moon, &Prop::X).expr = Some("10".into());
+        let f = a.frame(&doc, 1.0);
+        assert!((centre(&f, moon) - kurbo::Point::new(60.0, -40.0)).hypot() < 1e-6);
+        a.set_parent(planet, None);
+        assert_eq!(a.parent(planet), None);
+        assert_eq!(a.nodes(), vec![sun, moon], "the moon still follows (a planet that no longer moves)");
         let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

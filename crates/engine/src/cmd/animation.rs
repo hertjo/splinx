@@ -98,7 +98,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List Animation",
             [],
             None,
-            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}]}",
+            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}]}",
             has_doc,
             list
         ),
@@ -444,6 +444,9 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
         a.tracks.retain(|tr| !(ids.as_ref().is_none_or(|ids| ids.contains(&tr.node)) && prop.as_ref().is_none_or(|p| tr.prop == *p)));
         let n = before - a.tracks.len();
         // markers stay: they are the timeline's, not an object's
+        if ids.is_none() && prop.is_none() {
+            a.parents.clear();
+        }
         if a.tracks.is_empty() && a.markers.is_empty() && ids.is_none() && prop.is_none() {
             d.animation = None;
         }
@@ -587,6 +590,9 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
     let mut out = settings_json(a);
     out["tracks"] = json!(tracks);
+    if !a.parents.is_empty() {
+        out["parents"] = json!(a.parents.iter().map(|p| json!({"id": p.child.0, "parent": p.parent.0})).collect::<Vec<_>>());
+    }
     Ok(out)
 }
 
