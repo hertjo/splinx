@@ -5,6 +5,8 @@
 use serde_json::{Value, json};
 use splinx_color::Color;
 use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
+use splinx_doc::shapekeys;
+use splinx_geom::MorphOptions;
 use splinx_doc::expr::{self, Program};
 use splinx_doc::{Document, NodeId};
 
@@ -17,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -94,11 +96,29 @@ pub fn specs() -> Vec<CommandSpec> {
             check_expression
         ),
         cmd!(
+            "anim.morphOptions",
+            "Shape Key Options",
+            [],
+            None,
+            "{ids?: [id] (the selection), prop?: \"path\"|\"maskPath\" (path), linear?: bool (anchors on straight lines; default false: shapes that turn as they change turn instead of collapsing), bend?: 0–100 (bending resistance: how much the turning counts, 50), firstVertex?: bool (the first anchors match, as drawn; default false: the best match is searched), quality?: 0–100 (weight of the shape-context term in the matching, 0: positions only, fastest), spacing?: pt between anchors after anchors are added (15; 0: none added), polyline?: bool (resample both outlines at even spacing as polygons), reset?: true (the defaults)} how the shape keys morph from one to the next (one undo step); without options → the current ones",
+            has_doc,
+            morph_options
+        ),
+        cmd!(
+            query "anim.morph",
+            "Morph Shapes",
+            [],
+            None,
+            "{from: id | SVG path data, to: id | SVG path data, at?: number | [numbers] (shares of the way, 0–1), linear?, bend?, firstVertex?, quality?, spacing?, polyline? (as anim.morphOptions)} put two outlines in correspondence as shape keys do, without changing the document → {from, to: the outlines with matching anchors (SVG path data), anchors, crossings (pairs of anchor paths that cross: 0 is a clean match), shapes?: [the in-betweens at each share, SVG path data]}",
+            has_doc,
+            morph_query
+        ),
+        cmd!(
             query "anim.list",
             "List Animation",
             [],
             None,
-            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}], parents?: [{id, parent}], follows?: [{id, path, orient}]}",
+            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value (shape keys: SVG path data), ease}], expr?, morph? (shape-key options)}], parents?: [{id, parent}], follows?: [{id, path, orient}]}",
             has_doc,
             list
         ),
@@ -107,7 +127,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animated Value",
             [],
             None,
-            "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither)",
+            "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither); path and maskPath as SVG path data",
             has_doc,
             value_at
         ),
@@ -135,7 +155,7 @@ fn prop_of(c: &str, p: &Value) -> Result<Option<Prop>> {
     match p.get("prop") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Prop::parse(s).map(Some).ok_or_else(|| {
-            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), along (% of a followed path), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
+            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), along (% of a followed path), path, maskPath (outlines), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
         }),
         Some(_) => Err(bad(c, "prop must be a name")),
     }
@@ -159,7 +179,60 @@ fn value_json(prop: &Prop, v: &AnimValue) -> Value {
         AnimValue::Number(n) if *prop == Prop::Opacity => json!(n * 100.0),
         AnimValue::Number(n) => json!(n),
         AnimValue::Color(c) => json!(c.to_hex()),
+        AnimValue::Path(p) => json!(p.to_bezpath().to_svg()),
     }
+}
+
+/// An outline given as SVG path data.
+fn parse_d(c: &str, d: &str) -> Result<splinx_geom::PathData> {
+    let bp = splinx_geom::BezPath::from_svg(d).map_err(|e| bad(c, format!("bad path data: {e}")))?;
+    let p = splinx_geom::PathData::from_bezpath(&bp);
+    if p.is_empty() {
+        return Err(bad(c, "the path data draws nothing"));
+    }
+    Ok(p)
+}
+
+/// The outline of object `id` (a path or compound path), or an error saying it has none.
+fn outline_of(c: &str, doc: &Document, id: NodeId) -> Result<splinx_geom::PathData> {
+    let n = doc.node(id).ok_or_else(|| bad(c, format!("no object {}", id.0)))?;
+    shapekeys::shape_of(n).ok_or_else(|| bad(c, format!("object {} isn't a path or compound path", id.0)))
+}
+
+/// A shape-key target: a clip group stands for its clipping path.
+fn shape_target(doc: &Document, id: NodeId) -> NodeId {
+    match doc.node(id).map(|n| &n.kind) {
+        Some(splinx_doc::NodeKind::Group { children, clip: true }) => children.first().map_or(id, |c| c.id),
+        _ => id,
+    }
+}
+
+/// Shape-key options from the params, on top of `base`.
+fn morph_params(c: &str, p: &Value, base: MorphOptions) -> Result<MorphOptions> {
+    let mut o = if p.get("reset").and_then(Value::as_bool) == Some(true) { MorphOptions::default() } else { base };
+    let flag = |k: &str, v: &mut bool| -> Result<()> {
+        if let Some(x) = p.get(k) {
+            *v = x.as_bool().ok_or_else(|| bad(c, format!("{k} must be true or false")))?;
+        }
+        Ok(())
+    };
+    flag("linear", &mut o.linear)?;
+    flag("firstVertex", &mut o.first_vertex)?;
+    flag("polyline", &mut o.polyline)?;
+    let num = |k: &str, lo: f64, hi: f64, v: &mut f64| -> Result<()> {
+        if let Some(x) = p.get(k) {
+            *v = x.as_f64().filter(|x| (lo..=hi).contains(x)).ok_or_else(|| bad(c, format!("{k}: {lo}–{hi}")))?;
+        }
+        Ok(())
+    };
+    num("bend", 0.0, 100.0, &mut o.bend)?;
+    num("quality", 0.0, 100.0, &mut o.quality)?;
+    num("spacing", 0.0, 1000.0, &mut o.spacing)?;
+    Ok(o)
+}
+
+fn morph_json(o: &MorphOptions) -> Value {
+    json!({"linear": o.linear, "bend": o.bend, "firstVertex": o.first_vertex, "quality": o.quality, "spacing": o.spacing, "polyline": o.polyline})
 }
 
 /// What `anim.setKey` says when it reads opacity as 0–1.
@@ -194,8 +267,11 @@ pub fn current(doc: &Document, id: NodeId, prop: &Prop, t: f64) -> Option<AnimVa
 
 fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setKey";
-    let ids = targets(s, C, p)?;
+    let mut ids = targets(s, C, p)?;
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
+    if prop.is_shape() {
+        return set_shape_key(s, p, &mut ids, &prop);
+    }
     let t = time(C, p, "t")?;
     let ease = ease_of(C, p)?;
     let mut fraction = false;
@@ -238,6 +314,109 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// `anim.setKey` of an outline: SVG path data, another object's outline (`from`) or the object's own at `t`.
+fn set_shape_key(s: &mut Session, p: &Value, ids: &mut [NodeId], prop: &Prop) -> Result<Value> {
+    const C: &str = "anim.setKey";
+    let t = time(C, p, "t")?;
+    let ease = ease_of(C, p)?;
+    let values: Vec<(NodeId, AnimValue)> = {
+        let doc = &s.doc()?.doc;
+        if *prop == Prop::Path {
+            for id in ids.iter_mut() {
+                *id = shape_target(doc, *id);
+            }
+        }
+        let has = |n: &splinx_doc::Node| if *prop == Prop::Path { shapekeys::shape_of(n).is_some() } else { shapekeys::mask_shape_of(n).is_some() };
+        if let Some(id) = ids.iter().find(|id| !doc.node(**id).is_some_and(has)) {
+            return Err(bad(
+                C,
+                if *prop == Prop::Path {
+                    format!("object {} isn't a path, compound path or clip group: only outlines take shape keys", id.0)
+                } else {
+                    format!("object {} has no opacity mask with a path in it", id.0)
+                },
+            ));
+        }
+        let given = match (p.get("value"), p.get("from").and_then(Value::as_u64)) {
+            (Some(Value::String(d)), _) => Some(parse_d(C, d)?),
+            (Some(Value::Null) | None, Some(from)) => Some(outline_of(C, doc, NodeId(from))?),
+            (Some(Value::Null) | None, None) => None,
+            (Some(_), _) => return Err(bad(C, "a shape key's value is SVG path data (or pass from: an object id)")),
+        };
+        ids.iter().filter_map(|id| given.clone().map(AnimValue::Path).or_else(|| current(doc, *id, prop, t)).map(|v| (*id, v))).collect()
+    };
+    let n = values.len();
+    s.edit("Set Shape Key", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, v) in values {
+            a.track_mut(id, prop).set(t, v, ease);
+        }
+        a.duration = a.duration.max(t);
+        Ok(())
+    })?;
+    Ok(json!({"keys": n, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+}
+
+fn morph_options(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.morphOptions";
+    let ids = targets(s, C, p)?;
+    let prop = prop_of(C, p)?.unwrap_or(Prop::Path);
+    if !prop.is_shape() {
+        return Err(bad(C, "prop: path or maskPath"));
+    }
+    let ids: Vec<NodeId> = {
+        let doc = &s.doc()?.doc;
+        ids.iter().map(|id| if prop == Prop::Path { shape_target(doc, *id) } else { *id }).collect()
+    };
+    let anim = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
+    let base = ids.iter().find_map(|id| anim.track(*id, &prop).and_then(|tr| tr.morph)).unwrap_or_default();
+    let given = ["linear", "bend", "firstVertex", "quality", "spacing", "polyline", "reset"].iter().any(|k| p.get(*k).is_some());
+    if !given {
+        return Ok(morph_json(&base));
+    }
+    let o = morph_params(C, p, base)?;
+    if let Some(id) = ids.iter().find(|id| anim.track(**id, &prop).is_none_or(|tr| tr.keys.is_empty())) {
+        return Err(bad(C, format!("object {} has no {} keys yet: set them with anim.setKey first", id.0, prop.name())));
+    }
+    s.edit("Shape Key Options", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for id in &ids {
+            a.track_mut(*id, &prop).morph = (o != MorphOptions::default()).then_some(o);
+        }
+        Ok(())
+    })?;
+    Ok(morph_json(&o))
+}
+
+fn morph_query(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.morph";
+    let doc = &s.doc()?.doc;
+    let shape = |k: &str| -> Result<splinx_geom::PathData> {
+        match p.get(k) {
+            Some(Value::String(d)) => parse_d(C, d),
+            Some(v) => match v.as_u64() {
+                Some(id) => outline_of(C, doc, NodeId(id)),
+                None => Err(bad(C, format!("{k}: an object id or SVG path data"))),
+            },
+            None => Err(bad(C, format!("{k} is required: an object id or SVG path data"))),
+        }
+    };
+    let (a, b) = (shape("from")?, shape("to")?);
+    let o = morph_params(C, p, MorphOptions::default())?;
+    let m = shapekeys::morph(&a, &b, &o);
+    let (ea, eb) = m.ends();
+    let mut out = json!({"from": ea.to_bezpath().to_svg(), "to": eb.to_bezpath().to_svg(), "anchors": m.anchor_count(), "crossings": m.crossings()});
+    let at: Vec<f64> = match p.get("at") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(v)) => v.iter().filter_map(Value::as_f64).collect(),
+        Some(v) => v.as_f64().into_iter().collect(),
+    };
+    if !at.is_empty() {
+        out["shapes"] = json!(at.iter().map(|u| m.at(*u).to_bezpath().to_svg()).collect::<Vec<_>>());
+    }
+    Ok(out)
+}
+
 /// For an effect property: does every object have that effect? For a repeat's: is every object a Repeat with
 /// that number?
 fn has_effect(s: &Session, c: &str, ids: &[NodeId], prop: &Prop) -> Result<()> {
@@ -273,8 +452,8 @@ fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setExpression";
     let ids = targets(s, C, p)?;
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
-    if prop.is_color() {
-        return Err(bad(C, "expressions compute numbers: fill and stroke colours take keys only"));
+    if prop.is_color() || prop.is_shape() {
+        return Err(bad(C, "expressions compute numbers: colours and shapes take keys only"));
     }
     let src = match p.get("expr") {
         None => return Err(bad(C, "expr is required (null or \"\" removes the expression)")),
@@ -335,8 +514,8 @@ fn check_expression(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = json!({"ok": true, "constant": program.is_constant(), "reads": reads});
     let id = p.get("id").and_then(Value::as_u64).map(NodeId);
     if let (Some(id), Some(prop)) = (id, prop_of(C, p)?) {
-        if prop.is_color() {
-            return Err(bad(C, "expressions compute numbers: fill and stroke colours take keys only"));
+        if prop.is_color() || prop.is_shape() {
+            return Err(bad(C, "expressions compute numbers: colours and shapes take keys only"));
         }
         let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.0);
         let st = s.doc()?;
@@ -635,6 +814,9 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(e) = &tr.expr {
                 v["expr"] = json!(e);
             }
+            if let Some(o) = &tr.morph {
+                v["morph"] = morph_json(o);
+            }
             v
         })
         .collect();
@@ -855,5 +1037,93 @@ mod tests {
         let l = s.execute("anim.settings", &json!({"duration": 12, "fps": 60, "loop": true})).unwrap();
         assert_eq!(l, json!({"duration": 12.0, "fps": 60.0, "loop": true}));
         assert!(s.execute("anim.settings", &json!({"fps": 500})).is_err());
+    }
+
+    const STAR: &str = "M160 40 L171.8 63.8 L198 67.6 L179 86.2 L183.5 112.4 L160 100 L136.5 112.4 L141 86.2 L122 67.6 L148.2 63.8 Z";
+
+    fn centre(d: &str) -> (f64, f64) {
+        let b = kurbo::BezPath::from_svg(d).unwrap();
+        let r = kurbo::Shape::bounding_box(&b);
+        (r.center().x, r.center().y)
+    }
+
+    #[test]
+    fn shape_keys_morph_a_path_and_report_outlines_as_path_data() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        let r = s.execute("anim.setKey", &json!({"prop": "path", "t": 0, "ease": "linear"})).unwrap();
+        assert_eq!(r["keys"], 1, "the square's own outline");
+        s.execute("anim.setKey", &json!({"prop": "path", "t": 2, "value": STAR})).unwrap();
+        let mid = s.execute("anim.valueAt", &json!({"id": id, "prop": "path", "t": 1})).unwrap();
+        let d = mid.as_str().unwrap();
+        let (x, _) = centre(d);
+        assert!(x > 60.0 && x < 160.0, "half way between the square and the star: {d}");
+        let l = s.execute("anim.list", &json!({})).unwrap();
+        assert!(l["tracks"][0]["keys"][1]["value"].as_str().unwrap().starts_with('M'));
+        // options: on the track, listed, and the in-between changes with them
+        assert!(s.execute("anim.morphOptions", &json!({"bend": 150})).is_err());
+        let o = s.execute("anim.morphOptions", &json!({"linear": true})).unwrap();
+        assert_eq!(o["linear"], true);
+        assert_eq!(s.execute("anim.list", &json!({})).unwrap()["tracks"][0]["morph"]["linear"], true);
+        assert_eq!(s.execute("anim.morphOptions", &json!({})).unwrap()["linear"], true);
+        let lin = s.execute("anim.valueAt", &json!({"id": id, "prop": "path", "t": 1})).unwrap();
+        assert_ne!(lin, mid);
+        s.execute("anim.morphOptions", &json!({"reset": true})).unwrap();
+        assert!(s.execute("anim.list", &json!({})).unwrap()["tracks"][0].get("morph").is_none());
+        // a key from another object's outline
+        let other = s.execute("shape.ellipse", &json!({"x": 20, "y": 120, "width": 60, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "path", "t": 3, "from": other})).unwrap();
+        let end = s.execute("anim.valueAt", &json!({"id": id, "prop": "path", "t": 3})).unwrap();
+        let (cx, cy) = centre(end.as_str().unwrap());
+        assert!((cx - 50.0).abs() < 1e-6 && (cy - 150.0).abs() < 1e-6, "{end}");
+        // what can't take shape keys says so
+        assert!(s.execute("anim.setKey", &json!({"ids": [id], "prop": "path", "t": 1, "value": 3})).is_err());
+        assert!(s.execute("anim.setKey", &json!({"ids": [id], "prop": "path", "t": 1, "value": "nonsense"})).is_err());
+        assert!(s.execute("anim.setKey", &json!({"ids": [id], "prop": "maskPath", "t": 1})).is_err(), "no opacity mask");
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "path", "expr": "t"})).is_err());
+        // undo takes the last key back
+        s.execute("edit.undo", &json!({})).unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.execute("anim.list", &json!({})).unwrap()["tracks"][0]["keys"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn clip_groups_and_opacity_masks_take_shape_keys() {
+        let mut s = Session::new();
+        let art = square(&mut s);
+        let clip = s.execute("shape.ellipse", &json!({"x": 50, "y": 50, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [art, clip]})).unwrap();
+        let g = s.execute("object.clippingMask.make", &json!({})).unwrap();
+        let group = g["id"].as_u64().unwrap_or_else(|| s.doc().unwrap().selection.objects[0].0);
+        // keyed on the clip group: the keys go to its clipping path
+        let r = s.execute("anim.setKey", &json!({"ids": [group], "prop": "path", "t": 0})).unwrap();
+        assert_eq!(r["ids"], json!([clip]));
+        s.execute("anim.setKey", &json!({"ids": [group], "prop": "path", "t": 1, "value": "M0 0 H200 V200 H0 Z"})).unwrap();
+        let f = s.doc().unwrap().doc.animation.as_ref().unwrap().frame(&s.doc().unwrap().doc, 1.0);
+        assert_eq!(f.node(splinx_doc::NodeId(group)).unwrap().geometric_bounds().unwrap().width(), 200.0, "bounded by its grown clipping path");
+        // an opacity mask's path
+        let mut s = Session::new();
+        let a = square(&mut s);
+        let m = s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 10, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [a, m]})).unwrap();
+        s.execute("transparency.makeOpacityMask", &json!({})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [a], "prop": "maskPath", "t": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [a], "prop": "maskPath", "t": 2, "value": "M40 40 H80 V80 H40 Z"})).unwrap();
+        let w = s.execute("anim.valueAt", &json!({"id": a, "prop": "maskPath", "t": 1})).unwrap();
+        let b = kurbo::Shape::bounding_box(&kurbo::BezPath::from_svg(w.as_str().unwrap()).unwrap());
+        assert!((b.width() - 25.0).abs() < 1.0, "the mask half way to the whole square: {b:?}");
+    }
+
+    #[test]
+    fn the_morph_query_matches_shapes_without_changing_the_document() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        let r = s.execute("anim.morph", &json!({"from": id, "to": STAR, "at": [0.0, 0.5, 1.0], "spacing": 0})).unwrap();
+        assert_eq!(r["anchors"], 10);
+        assert_eq!(r["shapes"].as_array().unwrap().len(), 3);
+        let first = s.execute("anim.morph", &json!({"from": id, "to": STAR, "firstVertex": true, "spacing": 0})).unwrap();
+        assert!(r["crossings"].as_u64().unwrap() <= first["crossings"].as_u64().unwrap());
+        assert!(s.doc().unwrap().doc.animation.is_none());
+        assert!(s.execute("anim.morph", &json!({"from": id})).is_err());
     }
 }

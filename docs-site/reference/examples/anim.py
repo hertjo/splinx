@@ -81,4 +81,10 @@ EXAMPLES = {
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.valueAt", {"id": "$ball", "prop": "x", "t": 1})]},
+    "anim.morphOptions": {"title": "Let the ball morph into a square on straight lines", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setKey", {"ids": ["$ball"], "prop": "path", "t": 0}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "path", "t": 2, "value": "M40 80 H80 V120 H40 Z"}),
+        ("anim.morphOptions", {"ids": ["$ball"], "linear": True})]},
+    "anim.morph": {"title": "Match a square with a triangle", "picture": False, "calls": [
+        ("anim.morph", {"from": "M0 0 H40 V40 H0 Z", "to": "M100 40 L120 0 L140 40 Z", "spacing": 0, "at": [0.5]})]},
 }

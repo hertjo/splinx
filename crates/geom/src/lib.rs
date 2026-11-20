@@ -9,6 +9,7 @@
 
 pub mod bez;
 pub mod hit;
+pub mod morph;
 pub mod path;
 pub mod projective;
 pub mod recognize;
@@ -17,6 +18,7 @@ pub mod snap;
 
 pub use kurbo;
 pub use kurbo::{Affine, BezPath, CubicBez, Line, ParamCurve, PathEl, PathSeg, Point, Rect, Shape, Size, Vec2};
+pub use morph::{Morph, MorphOptions};
 pub use path::{Anchor, AnchorKind, FillRule, PathData, SubPath};
 pub use projective::Homography;
 

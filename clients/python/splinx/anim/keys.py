@@ -42,8 +42,9 @@ def key(obj, prop: str, t: float, value=None, ease: str | None = None) -> dict:
     """Set a keyframe on ``obj`` (an object, its id, or a list of them) at time ``t`` seconds (``anim.setKey``).
 
     ``prop`` is ``"x"``, ``"y"`` (points from the rest pose), ``"rotation"`` (degrees), ``"scale"``, ``"scaleX"``,
-    ``"scaleY"``, ``"opacity"`` (0–100), ``"fill"``, ``"stroke"`` (``"#rrggbb"``), ``"strokeWidth"`` or
-    ``"effect:<effect id>:<param>"``. Left out, ``value`` is what the object has there now. ``ease`` shapes the way
+    ``"scaleY"``, ``"opacity"`` (0–100), ``"fill"``, ``"stroke"`` (``"#rrggbb"``), ``"strokeWidth"``,
+    ``"effect:<effect id>:<param>"``, or ``"path"`` / ``"maskPath"`` (an outline as SVG path data: shape keys, see
+    :mod:`splinx.anim.shapekeys`). Left out, ``value`` is what the object has there now. ``ease`` shapes the way
     to the next key: ``"linear"``, ``"smooth"`` (the default), ``"in"``, ``"out"``, ``"hold"`` or
     ``"cubic-bezier(x1,y1,x2,y2)"``. Returns ``{keys}``."""
     s = _session()

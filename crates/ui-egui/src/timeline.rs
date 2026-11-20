@@ -201,6 +201,10 @@ pub fn unpose(app: &mut SplinxApp) {
         let changed = now != was;
         let restored = if !changed {
             rest.clone()
+        } else if record && anim.track(id, &Prop::Path).is_some() {
+            // a shape-keyed object: whatever the edit did to its outline becomes a shape key
+            keys += anim.record_shape(&p.base, &after, id, p.t);
+            rest.clone()
         } else if record {
             keys += anim.record(&p.posed, &after, id, p.t);
             rest.clone()
@@ -217,6 +221,11 @@ pub fn unpose(app: &mut SplinxApp) {
                 r
             });
             let has = |prop: Prop| anim.track(id, &prop).is_some();
+            if has(Prop::Path) || has(Prop::MaskPath) {
+                // a keyed outline keeps its rest shape (as keyed values do): reshape with Record on to key it
+                r.kind = rest.kind.clone();
+                r.mask = rest.mask.clone();
+            }
             if has(Prop::Opacity) {
                 r.opacity = rest.opacity;
             }
@@ -386,8 +395,25 @@ fn label(p: &Prop) -> String {
         }
         Prop::Repeat { param } => format!("Repeat {param}"),
         Prop::Along => "Along path (%)".into(),
+        Prop::Path => tl!("Shape").to_string(),
+        Prop::MaskPath => tl!("Mask shape").to_string(),
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
+}
+
+/// Can every selected object take a shape key (a path, compound path or clip group), and a mask-shape key (an
+/// opacity mask with a path)?
+fn shape_props(doc: &Document, ids: &[NodeId]) -> (bool, bool) {
+    use splinx_doc::shapekeys::{mask_shape_of, shape_of};
+    let nodes: Vec<&splinx_doc::Node> = ids.iter().filter_map(|id| doc.node(*id)).collect();
+    if nodes.is_empty() {
+        return (false, false);
+    }
+    let outline = nodes.iter().all(|n| match &n.kind {
+        splinx_doc::NodeKind::Group { children, clip: true } => children.first().is_some_and(|c| shape_of(c).is_some()),
+        _ => shape_of(n).is_some(),
+    });
+    (outline, nodes.iter().all(|n| mask_shape_of(n).is_some()))
 }
 
 /// The numbers of the selected objects' live effects and repeats a key can animate: (property name, label).
@@ -669,6 +695,24 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                         ui.close();
                     }
                 }
+            }
+            // shape keys: the outline of a path, compound path or clip group, or of an opacity mask's path
+            let (outline, mask) = shape_props(doc, selected);
+            if outline || mask {
+                ui.separator();
+            }
+            if outline
+                && ui
+                    .button(tl!("Shape"))
+                    .on_hover_text(tl!("Key the outline as it is now: between two shape keys it morphs from one to the other"))
+                    .clicked()
+            {
+                crate::menus::invoke(app, "anim.setKey", json!({"prop": "path", "t": now}));
+                ui.close();
+            }
+            if mask && ui.button(tl!("Mask shape")).on_hover_text(tl!("Key the outline of the opacity mask's path")).clicked() {
+                crate::menus::invoke(app, "anim.setKey", json!({"prop": "maskPath", "t": now}));
+                ui.close();
             }
         });
         // Expression: a formula for a property of the selected objects
@@ -1516,6 +1560,33 @@ mod tests {
                 assert!((b.at(x) - e.at(x)).abs() < 1e-5, "{e:?} at {x}: {} vs {}", b.at(x), e.at(x));
             }
         }
+    }
+
+    #[test]
+    fn a_shape_is_offered_as_a_key_and_record_keys_a_reshape_as_a_shape() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        let text = app.run("text.create", json!({"x": 10, "y": 10, "text": "a"})).unwrap()["id"].as_u64().unwrap();
+        let doc = app.session.active().unwrap().doc.clone();
+        assert_eq!(super::shape_props(&doc, &[splinx_doc::NodeId(id)]), (true, false));
+        assert_eq!(super::shape_props(&doc, &[splinx_doc::NodeId(id), splinx_doc::NodeId(text)]), (false, false), "text has no outline to key");
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        app.run("anim.setKey", json!({"prop": "path", "t": 0})).unwrap();
+        app.run("timeline.record", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        // stretched at 1 s with Record on: a shape key, not scale keys
+        app.run("object.scale", json!({"sx": 200, "sy": 100})).unwrap();
+        let l = app.run("anim.list", json!({})).unwrap();
+        let props: Vec<&str> = l["tracks"].as_array().unwrap().iter().filter_map(|t| t["prop"].as_str()).collect();
+        assert_eq!(props, ["path"]);
+        assert_eq!(l["tracks"][0]["keys"].as_array().unwrap().len(), 2);
+        let w = |t: f64, app: &mut SplinxApp| {
+            let d = app.run("anim.valueAt", json!({"id": id, "prop": "path", "t": t})).unwrap();
+            splinx_geom::Shape::bounding_box(&splinx_geom::BezPath::from_svg(d.as_str().unwrap()).unwrap()).width()
+        };
+        assert!((w(1.0, &mut app) - 80.0).abs() < 1e-6);
+        assert!((w(0.0, &mut app) - 40.0).abs() < 1e-6);
     }
 
     #[test]

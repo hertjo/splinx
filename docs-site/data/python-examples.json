@@ -288,6 +288,31 @@
   "ok": true,
   "prints": "[100.0, 50.0] {'stopped': 1} [20.0, 50.0]"
  },
+ "splinx.anim.shapekeys.key": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 72, 'width': 640, 'height': 360, 'seconds': 0.226, 'fps': 318.6, 'path': 'shapekeys-key.mp4'}"
+ },
+ "splinx.anim.shapekeys.mask_key": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 61, 'width': 640, 'height': 360, 'seconds': 0.211, 'fps': 288.5, 'path': 'shapekeys-mask.mp4'}"
+ },
+ "splinx.anim.shapekeys.match": {
+  "media": null,
+  "ok": true,
+  "prints": "4 0 2"
+ },
+ "splinx.anim.shapekeys.morph_to": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 61, 'width': 640, 'height': 360, 'seconds': 0.21, 'fps': 290.9, 'path': 'shapekeys-morph-to.mp4'}"
+ },
+ "splinx.anim.shapekeys.options": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 61, 'width': 720, 'height': 360, 'seconds': 0.08, 'fps': 758.1, 'path': 'shapekeys-options.mp4'}"
+ },
  "splinx.anim.space.place": {
   "media": "shot",
   "ok": true
