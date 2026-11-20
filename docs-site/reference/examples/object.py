@@ -37,6 +37,16 @@ FIXTURES = {
         ("c", "shape.rectangle", {"x": 160, "y": 80, "width": 90, "height": 90, "appearance": solid("#3B5BDB")}),
         (None, "select.set", {"ids": []}),
     ],
+    # a red bar at the back and a navy bar in front, three upright bars between: each crossing shows which is on top
+    "object-bars": [
+        NEW,
+        ("red", "shape.rectangle", {"x": 40, "y": 55, "width": 240, "height": 30, "appearance": solid("#E03131")}),
+        ("b", "shape.rectangle", {"x": 70, "y": 25, "width": 40, "height": 150, "appearance": solid("#FAB005")}),
+        ("c", "shape.rectangle", {"x": 140, "y": 25, "width": 40, "height": 150, "appearance": solid("#3B5BDB")}),
+        ("d", "shape.rectangle", {"x": 210, "y": 25, "width": 40, "height": 150, "appearance": solid("#2F9E44")}),
+        ("navy", "shape.rectangle", {"x": 40, "y": 115, "width": 240, "height": 30, "appearance": solid("#1B2A6B")}),
+        (None, "select.set", {"ids": []}),
+    ],
     "object-overlap": [
         NEW,
         ("rect", "shape.rectangle", {"x": 60, "y": 50, "width": 120, "height": 100, "appearance": solid("#3B5BDB")}),
@@ -124,6 +134,7 @@ FIXTURE_NOTES = {
     "object-arrow": "an arrow, selected, over a dashed outline of where it starts",
     "object-row": "a rectangle, a circle and a hexagon in a row, selected",
     "object-stack": "three overlapping squares: red at the back, yellow, blue in front",
+    "object-bars": "back to front: a red bar, upright yellow, blue and green bars across it, a navy bar across them",
     "object-overlap": "an overlapping rectangle and circle, selected",
     "object-pair": "a small red circle and a larger blue square, selected",
     "object-grid": "a 4 × 6 rectangular grid, selected",
@@ -164,7 +175,7 @@ EXAMPLES = {
     "object.transform": arrow("Shear an arrow with a matrix",
                               ("object.transform", {"matrix": [1, 0, -0.4, 1, 40, 0]})),
     "object.move": arrow("Move an arrow 50 pt right and 30 pt down", ("object.move", {"dx": 50, "dy": 30})),
-    "object.rotate": arrow("Rotate an arrow by 30°", ("object.rotate", {"angle": 30})),
+    "object.rotate": arrow("Rotate an arrow by 90°", ("object.rotate", {"angle": 90})),
     "object.scale": arrow("Scale an arrow to 70%", ("object.scale", {"sx": 70})),
     "object.reflect": arrow("Reflect an arrow across a vertical axis", ("object.reflect", {"axis": "vertical"})),
     "object.shear": arrow("Shear an arrow by 25°", ("object.shear", {"angle": 25, "axis": "horizontal"})),
@@ -183,24 +194,25 @@ EXAMPLES = {
                                      ("object.rotate", {"angle": 30}),
                                      ("object.resetBoundingBox", {})),
     # ---------------------------------------------------------------- arrange
-    "object.arrange.bringToFront": ex("Bring the back square to the front", [
-        ("select.set", {"ids": ["$a"]}), ("object.arrange.bringToFront", {})], "object-stack"),
-    "object.arrange.bringForward": ex("Bring the back square forward one step", [
-        ("select.set", {"ids": ["$a"]}), ("object.arrange.bringForward", {})], "object-stack"),
-    "object.arrange.sendBackward": ex("Send the front square back one step", [
-        ("select.set", {"ids": ["$c"]}), ("object.arrange.sendBackward", {})], "object-stack"),
-    "object.arrange.sendToBack": ex("Send the front square to the back", [
-        ("select.set", {"ids": ["$c"]}), ("object.arrange.sendToBack", {})], "object-stack"),
-    "object.arrange.sendToCurrentLayer": ex("Move the back square to a new top layer", [
-        ("select.set", {"ids": ["$a"]}),
+    "object.arrange.bringToFront": ex("Bring the red bar, at the back, to the front: over all three upright bars", [
+        ("select.set", {"ids": ["$red"]}), ("object.arrange.bringToFront", {})], "object-bars"),
+    "object.arrange.bringForward": ex("Bring the red bar forward one step: over the yellow bar only", [
+        ("select.set", {"ids": ["$red"]}), ("object.arrange.bringForward", {})], "object-bars"),
+    "object.arrange.sendBackward": ex("Send the navy bar, in front, back one step: under the green bar only", [
+        ("select.set", {"ids": ["$navy"]}), ("object.arrange.sendBackward", {})], "object-bars"),
+    "object.arrange.sendToBack": ex("Send the navy bar, in front, to the back: under all three upright bars", [
+        ("select.set", {"ids": ["$navy"]}), ("object.arrange.sendToBack", {})], "object-bars"),
+    "object.arrange.sendToCurrentLayer": ex("Move the blue bar to a new top layer, over the navy bar", [
+        ("select.set", {"ids": ["$c"]}),
         ("top", "layer.new", {"name": "Top"}),
         ("layer.setCurrent", {"id": "$top"}),
-        ("object.arrange.sendToCurrentLayer", {})], "object-stack"),
+        ("object.arrange.sendToCurrentLayer", {})], "object-bars"),
     # ---------------------------------------------------------------- group, lock, hide
     "object.group": ex("Group a rectangle and a circle", [
         ("select.set", {"ids": ["$rect", "$circle"]}), ("object.group", {})], "shapes"),
-    "object.ungroup": ex("Ungroup a group", [
-        ("select.set", {"ids": ["$rect", "$circle"]}), ("object.group", {}), ("object.ungroup", {})], "shapes"),
+    "object.ungroup": ex("Ungroup, then move the circle on its own", [
+        ("select.set", {"ids": ["$rect", "$circle"]}), ("object.group", {}), ("object.ungroup", {}),
+        ("select.set", {"ids": ["$circle"]}), ("object.move", {"dx": -30, "dy": 50})], "shapes"),
     "object.lock": ex("Lock the rectangle, then move everything", [
         SEL_RECT, ("object.lock", {}), SEL_ALL, ("object.move", {"dx": 0, "dy": 50})], "shapes"),
     "object.unlockAll": ex("Unlock every locked object", [
@@ -354,7 +366,9 @@ EXAMPLES = {
         ("object.onPath.slide", {"by": 30})], "object-onpath"),
     "object.onPath.detach": ex("Take one arrowhead off the arc", [
         ("object.onPath.detach", {"member": "$m2"})], "object-onpath"),
-    "object.onPath.release": ex("Leave a plain group", [("object.onPath.release", {})], "object-onpath"),
+    "object.onPath.release": ex("Release the arrowheads, then move the arc: they stay where they were", [
+        ("object.onPath.release", {}),
+        ("select.set", {"ids": ["$arc"]}), ("object.move", {"dx": 0, "dy": 30})], "object-onpath"),
     "object.onPath.info": ex("Where each arrowhead sits", [("object.onPath.info", {})], "object-onpath", picture=False),
     # ---------------------------------------------------------------- blends
     "object.blend.make": ex("Blend a circle into a square in 6 steps", [
@@ -427,10 +441,11 @@ EXAMPLES = {
     "object.mesh.create": ex("Turn a rectangle into a gradient mesh with a highlight", [
         SEL_RECT, ("object.mesh.create", {"rows": 3, "cols": 3, "appearance": "center", "highlight": 80})],
         "shapes"),
-    "object.mesh.setPointColor": ex("Colour the centre point of a mesh", [
+    "object.mesh.setPointColor": ex("Colour two corner points of a mesh", [
         SEL_RECT,
         ("object.mesh.create", {"rows": 2, "cols": 2}),
-        ("object.mesh.setPointColor", {"id": "$rect", "index": 4, "color": "#FAB005"})], "shapes"),
+        ("object.mesh.setPointColor", {"id": "$rect", "index": 0, "color": "#E03131"}),
+        ("object.mesh.setPointColor", {"id": "$rect", "index": 8, "color": "#FAB005"})], "shapes"),
     "object.mesh.movePoint": ex("Move the centre point of a mesh", [
         SEL_RECT,
         ("object.mesh.create", {"rows": 2, "cols": 2}),
@@ -505,8 +520,9 @@ EXAMPLES = {
     "object.repeat.options": ex("Change a radial repeat to 16 instances", [
         ("object.repeat.radial", {"instances": 10, "radius": 55}),
         ("object.repeat.options", {"instances": 16})], "object-petal"),
-    "object.repeat.expand": ex("Expand a radial repeat into a group", [
-        ("object.repeat.radial", {"instances": 10, "radius": 55}), ("object.repeat.expand", {})], "object-petal"),
+    "object.repeat.expand": ex("Expand a radial repeat, then shrink each petal on its own", [
+        ("object.repeat.radial", {"instances": 10, "radius": 55}), ("object.repeat.expand", {}),
+        ("object.ungroup", {}), ("object.transformEach", {"scaleH": 55, "scaleV": 55})], "object-petal"),
     # ---------------------------------------------------------------- warps
     "object.liquify": ex("Twirl a grid", [
         ("object.liquify", {"tool": "twirl", "points": [[160, 100]] * 4, "diameter": 160, "intensity": 1, "rate": 90})],

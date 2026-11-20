@@ -1366,7 +1366,7 @@ s.ex("text.thread.releaseSelection")
 
 break the selected frames' threads; each frame keeps the text it shows
 
-<Example title="Break a thread, keeping the text in place">
+<Example title="Break a thread, then enlarge the left frame's text: none of it flows on">
 
 ```python
 from splinx import Session
@@ -1395,6 +1395,7 @@ s.ex("select.set", ids=[])
 s.ex("select.set", ids=[left, right])
 s.ex("text.thread.create")
 s.ex("text.thread.remove")
+s.ex("text.setRangeStyle", id=left, size=16)
 ```
 
 <Shot name="ref/text-thread-remove" small alt="The result of text.thread.remove" />
