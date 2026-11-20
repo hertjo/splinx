@@ -1608,7 +1608,7 @@ fn dashed_rect(p: &egui::Painter, r: Rect, stroke: Stroke) {
 /// The waveform of `c` in `wave`, one physical pixel column at a time: the peak envelope mirrored about the middle
 /// (lighter) and the RMS inside it (stronger), heights by [`wave_height`] against the clip's peak.
 #[allow(clippy::too_many_arguments)]
-fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Clip, l: &super::audio::Loaded, tint: Color32, zoom: f64, t: &Tokens) {
+pub(crate) fn waveform(ui: &Ui, p: &egui::Painter, clip: &Rect, wave: Rect, r: Rect, c: &Clip, l: &super::audio::Loaded, tint: Color32, zoom: f64, t: &Tokens) {
     let ppp = ui.ctx().pixels_per_point();
     let col = 1.0 / ppp;
     let visible = wave.intersect(*clip);

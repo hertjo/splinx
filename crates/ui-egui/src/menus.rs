@@ -395,7 +395,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{on?: bool} Record: moving, turning, scaling, fading or recolouring objects on the canvas (or by command) at the playhead sets keys instead of changing the drawing → on; toggles when omitted",
     ),
-    ("timeline.status", "Timeline Status", "", "{} → {open, t, playing, record}"),
+    ("timeline.status", "Timeline Status", "", "{} → {open, t, playing, record, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),

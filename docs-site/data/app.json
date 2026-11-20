@@ -12288,7 +12288,7 @@
       "id": "timeline.status",
       "label": "Timeline Status",
       "shortcut": "",
-      "params": "{} → {open, t, playing, record}"
+      "params": "{} → {open, t, playing, record, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}"
     },
     {
       "id": "agent.panel",
