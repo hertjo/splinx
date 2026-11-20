@@ -5482,6 +5482,15 @@
   "params": "{x?, y?: pt (the selection's centre, else the artboard's), name?: (\"Null 1\", \"Null 2\", …), parentSelection?: false (the selected objects follow it)} a null object: an invisible crosshair to be a parent (it is never rendered or exported; turning it swings its children about its centre) (one undo step) → {id}"
  },
  {
+  "id": "object.place3d",
+  "label": "Place in 3D…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true} where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → {placed}"
+ },
+ {
   "id": "anim.boundsAt",
   "label": "Animated Bounds",
   "menu": [],

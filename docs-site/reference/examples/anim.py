@@ -63,6 +63,8 @@ EXAMPLES = {
         ("anim.parent", {"ids": ["$ball"], "parent": "$pivot"})]},
     "anim.boundsAt": {"title": "Where the ball is drawn after one second", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.boundsAt", {"id": "$ball", "t": 1})]},
+    "object.place3d": {"title": "Pin the ball 40 pt above the page, facing the camera", "fixture": "anim-ball", "picture": False, "calls": [
+        ("object.place3d", {"ids": ["$ball"], "z": 40, "face": True})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

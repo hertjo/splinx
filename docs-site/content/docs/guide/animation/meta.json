@@ -5,6 +5,7 @@
     "easing",
     "expressions",
     "motion",
+    "three-d-and-camera",
     "shape-operators",
     "scripted-animation",
     "export-video"

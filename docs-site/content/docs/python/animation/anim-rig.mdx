@@ -71,16 +71,19 @@ splinx.anim.rig.null(x: float | None = None, y: float | None = None, name: str |
 from splinx import draw as sx
 from splinx.anim import keys, rig
 
-# a null at a hinge: the lid turns about it; drawn at the rest pose and at 1 s and 2 s
-with sx.doc("rig-null", 300, 160):
-    sx.rect(60, 100, 180, 40, fill="#E7E9F4", stroke=None)
-    for k, (t, o) in enumerate(((0, 100), (1, 45), (2, 25))):
-        lid = sx.rect(60, 92, 180, 8, fill="#3B5BDB", stroke=None, opacity=o)
-        hinge = rig.null(60, 96, children=[lid])
-        keys.expression(hinge, "rotation", "45 * t")          # opens 45° a second
-        b = rig.bounds_at(lid, t)
-        sx.text(f"{t} s", b["x"] + b["width"] + 6, b["y"] + 4, 9, "#6C6A8E")
-    sx.circle(60, 96, 3, fill="#16143C", stroke=None)
+# a lid on a hinge: a null at the hinge turns 30° a second and the lid's tip follows it; the engine traces the tip
+with sx.doc("rig-null", 260, 200):
+    sx.rect(40, 170, 180, 14, fill="#E7E9F4", stroke=None)                 # the box
+    tip = sx.circle(200, 170, 3, fill="#3B5BDB", stroke=None)
+    hinge = rig.null(60, 170, name="Hinge", children=[tip])
+    keys.expression(hinge, "rotation", "30 * t")
+    arc = [tuple(rig.bounds_at(tip, k / 50)["center"]) for k in range(101)]   # 0 to 2 s
+    sx.poly(arc, stroke="#3B5BDB", width=1, dash=[3, 2])
+    for t, o in ((0, 100), (1, 55), (2, 30)):
+        x, y = rig.bounds_at(tip, t)["center"]
+        sx.line(60, 170, x, y, stroke="#3B5BDB", width=5, opacity=o)          # the lid at 0, 1 and 2 s
+        sx.text(f"{t} s", x + 8, y - 4, 9, "#6C6A8E")
+    sx.circle(60, 170, 4, fill="#16143C", stroke=None)                      # the hinge
 ```
 
 <Shot name="py/anim-rig-null" small alt="The figure the example draws with null" />

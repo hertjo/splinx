@@ -81,6 +81,7 @@ pub use links::{LinkInfo, PlacementOptions};
 pub use live::{BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, GradientMesh, MeshPoint};
 pub use metadata::{CopyrightStatus, DocMetadata};
 pub use node::Knockout;
+pub use node::Place3d;
 pub use node::Scaling;
 pub use node::{ImageMap, ObjectAttributes, OutlinedLabel, SVG_EVENTS};
 pub use node::{ImageObject, LAYER_COLORS, LayerColor, LiveShape, Node, NodeId, NodeKind, OpacityMask, Source, SourceTag};

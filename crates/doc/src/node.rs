@@ -341,6 +341,16 @@ fn one() -> f32 {
     1.0
 }
 
+/// Where a flat object sits in a 3D scene: `z` points off the page (towards the viewer of an untilted camera), and
+/// `face`: drawn upright at its projected centre, crisp and unturned, like a label pinned to a point in space.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Place3d {
+    #[serde(default)]
+    pub z: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub face: bool,
+}
+
 /// One object in the tree. Children are `Arc`s so documents share structure between undo states.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Node {
@@ -388,6 +398,10 @@ pub struct Node {
     /// ([`crate::onpath`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_path: Option<Box<crate::onpath::ObjectsOnPath>>,
+    /// Its place in a 3D scene (a group with the 3D Scene effect): a depth off the page, and whether it stays
+    /// upright facing the camera (a label) instead of lying in its plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place3d: Option<Place3d>,
     /// TikZ figure: the group was compiled from this source and can be compiled again in place
     /// ([`crate::tikz`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -502,6 +516,7 @@ impl Node {
             equation: None,
             connector: None,
             on_path: None,
+            place3d: None,
             tikz: None,
             gap_detection: None,
             kind,

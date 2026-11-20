@@ -13,6 +13,7 @@
     "anim-operators",
     "anim-profiler",
     "anim-rig",
+    "anim-space",
     "anim-speech",
     "anim-timeline",
     "anim-updaters"

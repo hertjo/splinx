@@ -4455,6 +4455,40 @@ Returns:
 
 </Example>
 
+### Place in 3D… [#object-place3d]
+
+`object.place3d`
+
+```text
+{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true}
+```
+
+where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → \{placed\}
+
+<Example title="Pin the ball 40 pt above the page, facing the camera">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("object.place3d", ids=[ball], z=40, face=True)
+```
+
+Returns:
+
+```json
+{"placed": 1}
+```
+
+</Example>
+
 ### Puppet Warp [#object-puppetWarp]
 
 `object.puppetWarp`

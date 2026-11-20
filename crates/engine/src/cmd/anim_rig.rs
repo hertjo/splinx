@@ -35,6 +35,15 @@ pub fn specs() -> Vec<CommandSpec> {
             null
         ),
         cmd!(
+            "object.place3d",
+            "Place in 3D…",
+            ["Object"],
+            None,
+            "{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true} where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → {placed}",
+            has_doc,
+            place3d
+        ),
+        cmd!(
             query "anim.boundsAt",
             "Animated Bounds",
             [],
@@ -159,6 +168,44 @@ fn null(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": id.0}))
 }
 
+fn place3d(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "object.place3d";
+    let ids = ids_of(s, C, p)?;
+    let remove = p.get("remove").and_then(Value::as_bool) == Some(true);
+    let z = match p.get("z") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().filter(|z| z.is_finite() && z.abs() <= 1e6).ok_or_else(|| bad(C, "z must be a number of points"))?),
+    };
+    let face = match p.get("face") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_bool().ok_or_else(|| bad(C, "face must be true or false"))?),
+    };
+    if !remove && z.is_none() && face.is_none() {
+        return Err(bad(C, "give z, face, or remove: true"));
+    }
+    let n = ids.len();
+    s.edit("Place in 3D", |d, _| {
+        for id in &ids {
+            if let Some(node) = d.node_mut(*id) {
+                node.place3d = if remove {
+                    None
+                } else {
+                    let mut pl = node.place3d.unwrap_or_default();
+                    if let Some(z) = z {
+                        pl.z = z;
+                    }
+                    if let Some(f) = face {
+                        pl.face = f;
+                    }
+                    Some(pl)
+                };
+            }
+        }
+        Ok(())
+    })?;
+    Ok(json!({"placed": n}))
+}
+
 fn bounds_at(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.boundsAt";
     let id = p.get("id").and_then(Value::as_u64).map(NodeId).ok_or_else(|| bad(C, "id is required"))?;
@@ -219,6 +266,47 @@ mod tests {
         assert!((x - 100.0).abs() < 1e-6, "one undo step brings the parent back");
         let l = s.execute("anim.list", &json!({})).unwrap();
         assert_eq!(l["parents"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn objects_placed_in_a_3d_scene_take_their_depth_and_labels_stand_upright() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 300})).unwrap();
+        let card = s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
+        let label = s.execute("shape.rectangle", &json!({"x": 140, "y": 140, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        assert_eq!(s.execute("object.place3d", &json!({"ids": [label], "z": 60, "face": true})).unwrap()["placed"], 1);
+        s.execute("select.set", &json!({"ids": [card, label]})).unwrap();
+        let g = s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap();
+        s.execute(
+            "effect.apply",
+            &json!({"effect": "threeD.scene", "ids": [g], "params": {"rotateX": -50, "rotateY": 0, "rotateZ": 0, "perspective": 0}}),
+        )
+        .unwrap();
+        // the scene's art: the label is drawn after the card (it is nearer) and stays a square (upright)
+        let doc = s.doc().unwrap().doc.clone();
+        let node = doc.node(splinx_doc::NodeId(g)).unwrap();
+        let art = splinx_render::effects::three_d_art(node).expect("the scene art");
+        let leaves: Vec<splinx_geom::Rect> = {
+            let mut v = vec![];
+            art.walk(&mut |n: &splinx_doc::Node| {
+                if n.children().is_none()
+                    && let Some(b) = n.geometric_bounds()
+                {
+                    v.push(b);
+                }
+            });
+            v
+        };
+        let last = *leaves.last().unwrap();
+        assert!((last.width() - 20.0).abs() < 0.5 && (last.height() - 20.0).abs() < 0.5, "upright and unturned: {last:?}");
+        // its depth projected: 60 pt off the page under a 50° tilt moves it 60·sin 50° ≈ 46 pt on the page
+        assert!(((last.center().y - 150.0).abs() - 60.0 * 50f64.to_radians().sin()).abs() < 0.5, "placed at its depth: {last:?}");
+        // z animates like any number
+        s.execute("anim.setKey", &json!({"ids": [label], "prop": "z", "t": 1, "value": 0})).unwrap();
+        assert_eq!(s.execute("anim.valueAt", &json!({"id": label, "prop": "z", "t": 0})).unwrap(), json!(0.0));
+        assert!(s.execute("object.place3d", &json!({"ids": [label]})).is_err());
+        s.execute("object.place3d", &json!({"ids": [label], "remove": true})).unwrap();
+        assert!(s.doc().unwrap().doc.node(splinx_doc::NodeId(label)).unwrap().place3d.is_none());
     }
 
     #[test]
