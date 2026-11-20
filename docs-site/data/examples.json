@@ -158,6 +158,31 @@
    ]
   }
  },
+ "anim.morph": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "anchors": 4,
+   "crossings": 0,
+   "from": "M0,0 L40,0 L40,40 L0,40 L0,0 Z",
+   "shapes": [
+    "M54.88758917993448,10.253555073782998 L79.74644492621701,-0.11241082006551295 L90.11241082006552,39.746444926217 L50.253555073783,40.11241082006551 L54.88758917993448,10.253555073782998 Z"
+   ],
+   "to": "M109.99999999999999,20 L120,0 L140,40 L100,40 L109.99999999999999,20 Z"
+  }
+ },
+ "anim.morphOptions": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "bend": 50.0,
+   "firstVertex": false,
+   "linear": true,
+   "polyline": false,
+   "quality": 0.0,
+   "spacing": 15.0
+  }
+ },
  "anim.moveKey": {
   "ok": true,
   "picture": false,

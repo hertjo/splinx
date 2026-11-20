@@ -34,10 +34,9 @@ sx.wait(1.5)
 sx.Anim("pythagoras", W, H, fps=30).preview()
 ```
 
-3. **Review** (required): `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (overlaps,
-   off-canvas or tiny labels, flicker, morphs that don't read; `compare_to` a reference). Keep frame counts
-   modest: images cost context. Never lower `fps` for a long animation: the timeline previews fewer frames,
-   exports keep all.
+3. **Review** (required): `timeline_contact_sheet` (8–12 frames) and `check_animation` (overlaps, off-canvas or
+   tiny labels, flicker, hopping labels, morphs that don't read; `compare_to` a reference). Never lower `fps` for
+   a long animation: the timeline previews fewer frames, exports keep all.
 4. **Refine** and review again until clean (one moment: `timeline_control` `seek_frame`, `screenshot`).
 
 ## Building blocks
@@ -61,14 +60,10 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Holds: `sx.wait(0.6–1.5)` after every beat; longer before the end.
 - `glow=True` marks the subject; never glow everything. `sx.finish("film")` grades the frame.
 - Text: reveal at reading speed (a short equation ~1–1.5 s with `sx.Write`), never several labels at once.
-- Morph only when one thing changes form: an equation rewritten (a term moves, cancels or is substituted), a
-  shape deforming, a graph laid out anew. A new statement (an estimator, a closed form, an answer) is written
-  below the old one, as a derivation, or replaces it. `check_animation` reports morphs between unrelated
-  equations: fix them.
+- Morph only when one thing changes form (an equation rewritten, a shape deforming, a graph laid out anew). A
+  new statement is written below the old one, or replaces it.
 - No overlaps at any moment: old parts leave or move before new ones take their place.
-- Labels on moving things: `sx.callout(text, x, y)` (never a label re-placed by hand in each frame): its place is
-  planned for the whole animation, so it holds still and keeps clear; `sx.keep_clear(points)` for regions drawn as
-  one path or image (3D solids, pictures).
-- `check_animation` also lists labels that hop (jump away and straight back) or blink: fix them with callouts.
+- Labels on moving things: `sx.callout(text, x, y)`, planned for the whole animation so it holds still (never
+  re-placed by hand per frame); `sx.keep_clear(points)` for regions drawn as one path or image.
 - A final picture the user gives: land the last beat on it and compare the last frame.
 - 30 fps; most beats 0.6–2 s.
