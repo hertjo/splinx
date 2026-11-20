@@ -121,10 +121,16 @@ pub fn guides(doc: &Document) -> Vec<splinx_doc::NodeId> {
 /// one per pixel the fastest point travels (the corners of every animated object's box, as it moves with its own
 /// and its parents' animation), at least 2 and at most `job.max_samples`.
 fn blur_samples(doc: &Document, anim: &Animation, job: &Job, t: f64) -> usize {
-    if job.shutter <= 0.0 {
+    blur_moments(doc, anim, t, job.shutter, job.dt, job.scale, job.max_samples)
+}
+
+/// How many moments frame time `t` averages with an open shutter of `shutter` (a share of the frame time `dt`),
+/// at `scale` px per pt and at most `max_samples` (see `blur_samples`); also the in-app Render Video's.
+pub fn blur_moments(doc: &Document, anim: &Animation, t: f64, shutter: f64, dt: f64, scale: f64, max_samples: usize) -> usize {
+    if shutter <= 0.0 {
         return 1;
     }
-    let t0 = t - job.shutter * job.dt;
+    let t0 = t - shutter * dt;
     let mut travel = 0.0f64;
     for id in anim.nodes() {
         let Some(b) = doc.node(id).and_then(|n| n.geometric_bounds()) else { continue };
@@ -133,8 +139,40 @@ fn blur_samples(doc: &Document, anim: &Animation, job: &Job, t: f64) -> usize {
             travel = travel.max((a * c - z * c).hypot());
         }
     }
-    let px = travel * job.scale;
-    if px < 0.5 { 1 } else { (px.ceil() as usize).clamp(2, job.max_samples) }
+    let px = travel * scale;
+    if px < 0.5 { 1 } else { (px.ceil() as usize).clamp(2, max_samples.max(2)) }
+}
+
+/// The picture of `times` (one frame's moments) averaged in premultiplied colour: each colour weighted by its
+/// opacity, so the edges of a moving shape get no dark fringe; one moment is simply that moment's picture. `view`:
+/// the region, px per pt and render options.
+pub fn render_moments(
+    renderer: &mut Renderer,
+    poses: &mut PoseCache,
+    anim: &Animation,
+    doc: &Document,
+    times: &[f64],
+    (rect, scale, opts): (Rect, f64, &RenderOptions),
+) -> Rendered {
+    if let [t] = times {
+        let posed = poses.pose(anim, doc, *t).doc;
+        return renderer.render_region_with(&posed, rect, scale, opts);
+    }
+    let mut sum: Vec<u32> = vec![];
+    let (mut w, mut h) = (0, 0);
+    for t in times {
+        let posed = poses.pose(anim, doc, *t).doc;
+        let img = renderer.render_region_with(&posed, rect, scale, opts);
+        if sum.is_empty() {
+            sum = vec![0; img.pixels.len()];
+            (w, h) = (img.width, img.height);
+        }
+        for (a, b) in sum.iter_mut().zip(&img.pixels) {
+            *a += u32::from(*b);
+        }
+    }
+    let m = times.len().max(1) as u32;
+    Rendered { width: w, height: h, pixels: sum.iter().map(|v| ((v + m / 2) / m) as u8).collect() }
 }
 
 /// The moments frame time `t` averages: `m` of them evenly over the open shutter, which closes at `t`.
@@ -198,28 +236,7 @@ fn render_all<T: Send + Clone>(
                         return;
                     }
                     let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
-                    let img = if let [t] = times.as_slice() {
-                        let posed = poses.pose(anim, doc, *t).doc;
-                        renderer.render_region_with(&posed, job.rect, job.scale, opts)
-                    } else {
-                        // motion blur: the moments averaged in premultiplied colour (each colour weighted by its
-                        // opacity, so the edges of a moving shape get no dark fringe)
-                        let mut sum: Vec<u32> = vec![];
-                        let (mut w, mut h) = (0, 0);
-                        for t in &times {
-                            let posed = poses.pose(anim, doc, *t).doc;
-                            let img = renderer.render_region_with(&posed, job.rect, job.scale, opts);
-                            if sum.is_empty() {
-                                sum = vec![0; img.pixels.len()];
-                                (w, h) = (img.width, img.height);
-                            }
-                            for (a, b) in sum.iter_mut().zip(&img.pixels) {
-                                *a += u32::from(*b);
-                            }
-                        }
-                        let m = times.len() as u32;
-                        Rendered { width: w, height: h, pixels: sum.iter().map(|v| ((v + m / 2) / m) as u8).collect() }
-                    };
+                    let img = render_moments(&mut renderer, &mut poses, anim, doc, &times, (job.rect, job.scale, opts));
                     if tx.send((k, each(k, img))).is_err() {
                         return;
                     }
