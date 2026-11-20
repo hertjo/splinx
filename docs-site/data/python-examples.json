@@ -89,11 +89,13 @@
  },
  "splinx.anim.labels.LabelPlan": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "19 1.0"
  },
  "splinx.anim.labels.callout": {
   "media": "clip",
-  "ok": true
+  "ok": true,
+  "prints": "wrote ./callout.mp4 (48 frames, 12 fps)"
  },
  "splinx.anim.labels.keep_clear": {
   "media": "shot",
@@ -101,11 +103,13 @@
  },
  "splinx.anim.labels.label_plan": {
   "media": null,
-  "ok": true
+  "ok": true,
+  "prints": "None"
  },
  "splinx.anim.labels.plan_labels": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "{'left': 0, 'right': 0}"
  },
  "splinx.anim.lexicon.is_maths": {
   "media": "shot",

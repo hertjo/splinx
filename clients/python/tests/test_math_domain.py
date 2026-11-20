@@ -10,6 +10,7 @@ from PIL import Image
 
 from splinx import Session
 from splinx import draw as sx
+from splinx.anim import labels
 from splinx.anim.morphs import _to_oklab
 import splinx.math as sm
 
@@ -64,7 +65,8 @@ def test_fast_png_while_frames_are_made_and_only_then(engine):
     seen = []
 
     def scene(t):
-        seen.append(sx._FAST_PNG)
+        if not labels._MEASURE[0]:  # the callout planner's dry run draws nothing
+            seen.append(sx._FAST_PNG)
         sx.rect(10, 10, 20, 20, fill="#1EAAF3", stroke=None)
     a = sx.Anim("fast", 60, 40, scene, duration=1, fps=2)
     a.profile(count=1)
