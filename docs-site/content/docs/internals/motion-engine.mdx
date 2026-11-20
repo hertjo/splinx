@@ -1,12 +1,32 @@
 ---
 title: "The motion engine"
-description: "How animated documents work inside: tracks on a rest pose, the expression compiler and its dependency graph, evaluation of a frame, and how frames share what did not change."
+description: "How animated documents work inside, end to end: the data model, eases and their inversion, the expression compiler and its dependency graph, transforms and parents, followed paths, clips, repeaters, trim windows, text selectors, depth in 3D, sharing between frames, motion blur and Lottie, with the maths derived."
 ---
 
-Splinx's motion engine turns a document plus its animation into the document at any moment. This page describes
-the data model, how expressions are compiled and evaluated, how dependencies between properties are tracked, and
-why a frame costs about what its moving objects do. The user-facing side is the
-[Animation](/docs/guide/animation) guide; the commands are [`anim.*`](/docs/reference/commands/anim).
+Splinx's motion engine turns a document plus its animation into the document at any moment $t$, then hands that
+document to the same renderer that draws a still figure. Everything on this page follows from one design decision:
+**an animated document is a still document plus a description of how it changes**, evaluated per frame into an
+ordinary document. There is no separate "animation scene", no second renderer and no per-frame redraw script. The
+user-facing side is the [Animation](/docs/guide/animation) guide; the commands are
+[`anim.*`](/docs/reference/commands/anim).
+
+The page goes through the engine in the order data flows, and for each part gives the idea, the trick that makes it
+fast or exact, and the maths behind it.
+
+<Figure file="bg-motion-architecture" caption="The motion engine end to end. (1) Four writers: the Timeline and canvas, the Python package, the agent through MCP, and the narration's word times. (2) Everything they write lands as anim.* and effect commands, one undo step each, on a document that holds a rest pose plus an Animation and the keyable numbers of live effects. (3) An expression is compiled once, when it is set, into stack code whose property reads are resolved into a dependency graph. (4) A frame at time t evaluates keys and expressions, composes transforms up the parent chain and along followed paths, writes only the animated nodes, expands clips on their own clocks and shares every node that did not change. (5) Live effects run on the posed nodes and the renderer's caches, keyed by node pointer, skip whatever stayed the same. (6) Frames go to the canvas, native rendering, ffmpeg, Lottie and the checks." />
+
+## Design: a still document plus change
+
+Three properties of the design carry the rest of the engine:
+
+- **One evaluator, one renderer.** A frame is a `Document`. Export, the canvas, PDF, SVG, the layout check and the
+  agent's screenshots all take a document; none of them needs to know it came from an animation.
+- **Pure frames.** A frame depends on the document and $t$ only. Nothing reads a clock, a file or a random
+  generator during evaluation, so a frame is the same in the app and in an export, on any thread, in any order, on
+  any platform. This is what makes parallel rendering, frame skipping and Lottie verification possible.
+- **Copy on write.** The document's layers hold `Arc<Node>`. Posing writes only the nodes that change; every other
+  pointer is shared with the rest pose and with the previous frame. Caches keyed by pointer then make an unchanged
+  object free.
 
 ## The data model
 
@@ -15,13 +35,244 @@ why a frame costs about what its moving objects do. The user-facing side is the
 - `duration`, `fps` and `looping`, the Timeline's settings;
 - `tracks`: one `Track { node, prop, keys, expr }` per object and property. `prop` is a `Prop`: the transform
   offsets `X`, `Y`, `Rotation`, `Scale`, `ScaleX`, `ScaleY`, the values `Opacity`, `Fill`, `Stroke`,
-  `StrokeWidth`, or `Effect { effect, param }`, a number inside a live effect's parameters by JSON pointer;
+  `StrokeWidth`, `Along` (a followed path's share), or `Effect { effect, param }`, a number inside a live effect's
+  parameters by JSON pointer;
 - per track, `keys` sorted by time (`Key { t, value, ease }`, the ease shaping the stretch after the key) and an
-  optional `expr`, the expression's source text.
+  optional `expr`, the expression's source text;
+- `markers` (named times, and one per spoken word of the narration), `parents`, `follows` (an object bound to a
+  path) and clip clocks.
 
-The document's objects are its **rest pose**: transform tracks are offsets from it, applied about the centre of the
-object's rest bounds. Undo works on whole-document snapshots with shared `Arc` nodes, so an animation edit is an
-ordinary undo step.
+The document's objects are its **rest pose**. Transform tracks are *offsets* from it, applied about the centre of the
+object's rest bounds, so an object that has never been animated needs no tracks and an animation can be removed
+without losing the drawing. Undo works on whole-document snapshots with shared `Arc`s, so an animation edit is an
+ordinary undo step and costs a few pointer copies.
+
+**Why offsets and not absolute values.** An offset of zero is the identity, so the evaluator can skip every object
+whose offsets are all at rest (`transform_with` returns `Affine::IDENTITY` early), and editing the drawing at rest
+moves the whole animation with it, which is what a user means by "move this object".
+
+## Keys and eases
+
+Between two keys $(t_a, v_a)$ and $(t_b, v_b)$ the value is
+
+$$
+v(t) = v_a + (v_b - v_a)\, e\!\left(\frac{t - t_a}{t_b - t_a}\right),
+$$
+
+where $e : [0, 1] \to \mathbb{R}$ is the first key's ease, with $e(0) = 0$ and $e(1) = 1$. Before the first key the
+value holds the first key's value; after the last, the last key's. Splinx's eases are
+
+$$
+e_{\text{linear}}(x) = x, \qquad e_{\text{smooth}}(x) = 3x^2 - 2x^3, \qquad
+e_{\text{in}}(x) = x^3, \qquad e_{\text{out}}(x) = 1 - (1 - x)^3,
+$$
+
+a hold (0 until the next key, then 1), and any CSS-style `cubic-bezier(x1, y1, x2, y2)`. Smooth is the cubic
+Hermite with zero slope at both ends: $e'(x) = 6x(1 - x)$ vanishes at $0$ and $1$, which is why a motion eased with
+it starts and stops without a jolt.
+
+### Inverting a Bézier ease
+
+A `cubic-bezier` ease is a curve, not a function of time: its points are
+
+$$
+x(u) = 3x_1 u(1-u)^2 + 3x_2 u^2 (1-u) + u^3, \qquad y(u) = 3y_1 u(1-u)^2 + 3y_2 u^2(1-u) + u^3,
+$$
+
+for a parameter $u \in [0, 1]$, and the ease at time share $x$ is $y(u)$ where $x(u) = x$. Finding $u$ is a root
+search. Splinx starts at $u_0 = x$ and takes up to eight Newton steps,
+
+$$
+u_{n+1} = u_n - \frac{x(u_n) - x}{x'(u_n)}, \qquad
+x'(u) = 3x_1(1-u)^2 + 6(x_2 - x_1)\,u(1-u) + 3(1 - x_2)\,u^2,
+$$
+
+stopping at an error below $10^{-7}$. Newton converges quadratically near the root but can stall where $x'$ is
+small, so when the slope drops below $10^{-6}$ it falls back to bisection, forty halvings, which is exact to
+$2^{-40}$.
+
+**Why bisection is always safe.** Bisection needs $x(u)$ to be monotone. Rearranging the derivative,
+
+$$
+\tfrac{1}{3}x'(u) = x_1(1-u)(1-3u) + x_2\,u(2-3u) + u^2 ,
+$$
+
+which for fixed $u$ is *linear* in $(x_1, x_2)$. A linear function on the square $[0,1]^2$ takes its minimum at a
+corner, and at the four corners it is
+
+$$
+u^2, \qquad (1-2u)^2, \qquad 2u(1-u), \qquad (1-u)^2,
+$$
+
+all non-negative for $u \in [0, 1]$. So $x'(u) \ge 0$ whenever $x_1, x_2 \in [0, 1]$: the curve never turns back in
+time. That is exactly why `Ease::parse` clamps $x_1$ and $x_2$ to $[0, 1]$ but leaves $y_1$ and $y_2$ free: the
+value may overshoot (an anticipation or a bounce), time may not.
+
+### Colours
+
+Colour keys mix in OKLab rather than in sRGB. OKLab is built so that Euclidean distance approximates perceived
+difference, so a straight line between two colours there passes through no muddy greys and changes at an even
+perceived pace. With $L, a, b$ the OKLab coordinates,
+$c(t) = c_a + (c_b - c_a)\,e(\cdot)$ is computed per coordinate and converted back for drawing.
+
+## Transforms and parents
+
+An object with rest-bounds centre $c$ and offsets $(d_x, d_y)$, rotation $\theta$ and scales $s, s_x, s_y$ is
+posed by
+
+$$
+T = M(d)\; M(c)\; R(-\theta)\; S(s\,s_x,\ s\,s_y)\; M(-c),
+$$
+
+where $M$ is a move, $R$ a rotation and $S$ a scale. Reading right to left: move the object so its centre is at the
+origin, scale and turn it there, move it back, then apply the offset. The rotation is $-\theta$ because the page's
+$y$ axis points down, so a positive angle in the user's sense, counter-clockwise on screen, is clockwise in page
+coordinates.
+
+**Parents.** A child follows its parent's animation on top of its own. With the transforms $T_0$ of the object and
+$T_1, T_2, \dots$ of its parent, grandparent and so on,
+
+$$
+W = T_k \cdots T_2\, T_1\, T_0 ,
+$$
+
+composed up the chain to a depth of 64. Since every $T_i$ is an offset from the rest pose, a parent at rest
+contributes the identity and the child behaves as if it had no parent. `Animation::parent_cycle` refuses an
+edge that would make the chain a loop.
+
+**Nested rotating arms.** A chain of parents each turning at a constant rate $\omega_k$ about the previous one's
+tip is a sum of rotating vectors,
+
+$$
+z(t) = \sum_{k} r_k\, e^{i(\omega_k t + \varphi_k)},
+$$
+
+a Fourier series of the tip's path. This is why parenting is the natural tool for epicycles, gears and orbits; the
+[Parenting](/docs/guide/animation/motion) page draws a four-pointed star traced by four nulls this way.
+
+## Following a path
+
+An object following a path sits at the point a share $s$ of the path's length along it, $s$ being the `Along`
+property (in percent). Let $\gamma$ be the path and $\ell(\tau) = \int_0^\tau \lVert \gamma'(\sigma) \rVert\, d\sigma$
+its arc length, total $L$. The point is $\gamma(\ell^{-1}(sL))$: **arc length, not parameter**, so equal steps in
+$s$ are equal distances on the page however the path's Bézier parameter is spread. The route is flattened once and
+cached per path (`Evaluator::route`), so each frame's lookup is a binary search over cumulative lengths.
+
+When the object turns with the path, its own $x$ axis is aligned with the tangent there. The tangent's angle jumps
+by $2\pi$ when it wraps past $\pm\pi$; the route stores *unwrapped* angles, adding the difference reduced to
+$(-\pi, \pi]$ at every step, so an object following a spiral turns smoothly through any number of whole turns. The
+path itself may be animated or parented: the route is moved by the path's own world transform at $t$, and the
+heading is measured in the moved frame.
+
+## Expressions
+
+`splinx_doc::expr` is a small language of its own: arithmetic, comparisons and choices on numbers, written as in
+Python, with named intermediate lines and a fixed library of functions. It runs inside the doc crate, so it works
+wherever a frame is made: the app, the headless engine, video export and the web build.
+
+### Compiling once
+
+**Parsing.** The source is tokenised, then parsed by *precedence climbing*: parse an operand, then, while the next
+operator binds at least as tightly as the current level, parse its right side at one level tighter. This turns
+`a + b * c ** d` into the right tree in one pass with no grammar tables, and it emits code directly instead of
+building a tree.
+
+**Stack code.** The output is a flat `Vec<Op>`: push a number or a name, store or load a local, apply an operator,
+call a function, read a property. The stack depth and the number of locals are known after parsing, so evaluation
+allocates both once.
+
+**Constant folding.** A pass replaces every operator or pure function whose inputs are all constants by its value:
+`2 * pi / 3` becomes one number, and `sin(tau * 0.25)` becomes `1.0`. Only `t`, `value`, property reads and the
+seeded noise functions survive.
+
+**Limits.** 4096 bytes of source, 64 levels of nesting and 64 names, so a pasted expression can never make a frame
+slow or the parser recurse deeply.
+
+### Evaluating every frame
+
+`Program::eval` walks the ops once with its preallocated stack. It allocates nothing, touches no file, clock or
+network, and takes 35–40 ns for a typical expression. A result that is not a finite number falls back to the
+keyed value, so a division by zero shows the keyed animation instead of a broken frame.
+
+### Properties as a dependency graph
+
+`prop(12, 'x')` and `propAt(12, 'x', t)` take a literal id and name, so the compiler resolves them to slots in
+`Program::refs` *when the expression is set*. Every expression's inputs are therefore known in advance, and
+together they form a directed graph with an edge from each property to the properties its expression reads.
+
+**The cycle check.** Setting an expression on property $p$ that reads $q_1, \dots, q_n$ closes a cycle exactly when
+$p$ is reachable from some $q_i$. `Animation::expression_cycle` searches depth first from the $q_i$; if it reaches
+$p$, `anim.setExpression` refuses and names the circle. Expressions set on several objects at once are added one
+at a time to a copy, so a circle formed only among them is also caught. The search is $O(V + E)$ over the
+document's expressions and runs once per edit, never per frame.
+
+<Figure file="bg-motion-deps" caption="The dependency graph of a small rig, read from a real document with anim.list: each box is a property with an expression or keys, each arrow points from a property to one its expression reads. Keyed sources (dark) have no inputs; the graph has no cycles, so it can be evaluated in any order that follows the arrows. An expression on the pendulum's rotation that read the label's y would close the dashed edge into a circle (the label's y already reads the pendulum), so it is refused." />
+
+At evaluation time a property's value is computed on demand, recursively through `prop` reads, with a depth limit
+of 16. The limit only matters for a file written elsewhere that already contains a circle: there the innermost
+read falls back to its keyed value instead of recursing forever. `valueAt` and `loop` read the property's *keys*,
+not its expression, so they add no edges.
+
+### Deterministic noise
+
+`wiggle`, `noise` and `random` must look random but give the same value for the same object, property and time,
+on every machine. Each object and property gets a 64-bit seed; integers are mixed with SplitMix64's finaliser,
+
+$$
+h(x) = \big((x \oplus (x \gg 30)) \cdot C_1 \big) \oplus \dots,
+$$
+
+three rounds of xor-shift and multiply by odd constants that scatter every input bit over every output bit. A hash
+becomes a number in $[0, 1)$ from its top 53 bits.
+
+**Value noise.** `noise1` places a random value $g_k \in [-1, 1]$ at every integer $k$ and blends neighbours:
+
+$$
+n(x) = g_{\lfloor x \rfloor} + \big(g_{\lfloor x \rfloor + 1} - g_{\lfloor x \rfloor}\big)\, f(x - \lfloor x \rfloor),
+\qquad f(u) = 6u^5 - 15u^4 + 10u^3 .
+$$
+
+The fade $f$ is chosen so the noise has no kinks. Its derivatives
+
+$$
+f'(u) = 30u^2 (u - 1)^2, \qquad f''(u) = 60\,u\,(2u - 1)(u - 1)
+$$
+
+vanish at $u = 0$ and $u = 1$, so $n$ is twice continuously differentiable across every integer: the motion it
+drives has continuous velocity *and* acceleration, which is what makes a wiggle look organic rather than jittery.
+
+**Octaves.** `wiggle(freq, amp, octaves, mult)` sums octaves at doubling frequency and shrinking amplitude:
+
+$$
+w(t) = \sum_{k=0}^{K-1} \text{amp}\cdot \text{mult}^{k}\; n_k\!\left(\text{freq}\cdot 2^k\, t + \phi_k\right).
+$$
+
+Each octave has its own seed and a random phase $\phi_k$, so octaves do not share lattice points and their bumps do
+not line up. Since $\lvert n_k \rvert \le 1$, the geometric series bounds the result:
+
+$$
+\lvert w(t) \rvert \le \text{amp} \sum_{k=0}^{K-1} \text{mult}^{k} = \text{amp}\,\frac{1 - \text{mult}^K}{1 - \text{mult}},
+$$
+
+so with one octave a wiggle never leaves $\pm\,\text{amp}$, and with the default $\text{mult} = \tfrac12$ it never
+leaves $\pm\, 2\,\text{amp}$ however many octaves are added.
+
+### Loops
+
+`loop(mode)` repeats a property's keys after its last key. With the keys spanning $[t_0, t_1]$, $D = t_1 - t_0$,
+the number of passes $p = \lfloor (t - t_0)/D \rfloor$ and the phase $\varphi = (t - t_0) - pD$:
+
+$$
+\begin{aligned}
+\text{cycle:}\quad & v(t_0 + \varphi) \\
+\text{pingpong:}\quad & v(t_0 + \varphi) \text{ on even } p,\quad v(t_1 - \varphi) \text{ on odd } p \\
+\text{offset:}\quad & v(t_0 + \varphi) + p\,\big(v(t_1) - v(t_0)\big) \\
+\text{continue:}\quad & v(t_1) + v'(t_1)\,(t - t_1),\qquad v'(t_1) \approx \frac{v(t_1) - v(t_1 - h)}{h},\ h = 10^{-3}.
+\end{aligned}
+$$
+
+Offset is what makes a walk cycle travel: each pass starts where the last one ended. Continue extrapolates the last
+key's velocity, measured by a backward difference so it works for any ease.
 
 ## A frame
 
@@ -40,63 +291,197 @@ evaluator by track.
 Only the animated objects are written, through `node_mut`, which makes a private copy of the node and its
 ancestors (`Arc::make_mut`). Every other node keeps its pointer.
 </Step>
+<Step>
+Clips are expanded on their instances' clocks, and the result goes through the pose cache.
+</Step>
 </Steps>
 
-The renderer keys its caches (geometry, expanded strokes, text layout, clips, effect art) by node pointer. An
-unanimated node therefore hits every cache on every frame, and a frame's cost grows with the number of moving
-objects rather than the size of the document.
+**What a frame costs.** Let $N$ be the number of nodes, $A$ the number of animated ones and $d$ the tree's depth.
+Cloning the layer vectors is $O(\text{layers})$, posing is $O(A \cdot d)$ (each write copies its ancestors), and
+the renderer redoes geometry only for the $O(A \cdot d)$ copied nodes, because its caches (geometry, expanded
+strokes, text layout, clips, effect art) are keyed by node pointer. The cost of a frame therefore grows with what
+moves, not with the size of the document: a 2,000-object figure with three moving labels costs about what three
+labels cost.
 
 ## Sharing between frames
 
 `splinx_doc::posecache::PoseCache` sits between `Animation::frame` and whatever draws the frame. After posing, it
-walks the new frame and the one it posed before together, children first: a leaf object equal to its previous
-pose is replaced by the previous `Arc`; a group or layer whose children are now all the previous `Arc`s, and whose
-own fields are equal (compared without its children), is replaced too. When every layer comes back, the frame is
-the previous one, `Posed::unchanged`.
+walks the new frame and the one it posed before together, children first:
 
-- Video export (`anim.renderFrames`, `anim.export`, and the app's Render Video) first poses the frames in order to
-  find the repeats, then draws only the others on its threads; each thread keeps a cache of its own, so objects that
-  hold still between its frames stay in its renderer's caches.
-- The app's Timeline poses through one cache, and the canvas keys its cached picture by the posed frame's layer
-  pointers instead of the playhead's time, so a still stretch of an animation is drawn once while it plays.
+- a leaf equal to its previous pose is replaced by the previous `Arc`;
+- a group or layer whose children are now all the previous `Arc`s, and whose own fields compare equal, is replaced
+  too;
+- when every layer comes back, the frame is the previous one: `Posed::unchanged`.
 
-Equality is by content, so no edit has to say which frames it invalidates: frames whose objects compare equal are
-reused, and any frame an edit touches compares unequal where it changed.
+**Why this needs no invalidation.** Equality is by content, so no edit has to declare which frames it affects.
+Changing a key, an expression or a drawing simply makes the affected nodes compare unequal at the frames where they
+differ, and everything else is shared as before. The comparison is cheap because it stops at the first shared
+pointer: two `Arc`s that are the same pointer are equal without looking inside.
 
-## Expressions
+Video export poses the frames in order first to find the repeats, then draws only the others on its threads, each
+with caches of its own. The app's Timeline poses through one cache and keys the canvas picture by the posed frame's
+layer pointers, so a still stretch of an animation is drawn once while it plays. On an explainer-shaped document
+(120 cards building in, 601 frames) this made export 21–28 % faster and cut peak memory by 65–81 %.
 
-`splinx_doc::expr` is a small language of its own: arithmetic, comparisons and choices on numbers, written as in
-Python, with named intermediate lines and a fixed library of functions. It runs inside the doc crate, so it works
-wherever a frame is made: the app, the headless engine, video export and the web build.
+## Clips
 
-**Compiling.** The source is tokenised and parsed by precedence climbing straight into stack code, a flat
-`Vec<Op>`: push a number or a name, store or load a local, apply an operator, call a function, read a property.
-A folding pass then replaces every operator or pure function whose inputs are constants by its value
-(`2 * pi / 3` becomes one number). The parser enforces limits: 4096 bytes of source, 64 levels of nesting and 64
-names.
+A clip is a symbol with its own animation, lasting until its last key; each instance plays it on its own clock.
+With offset $t_0$ and rate $r$ the clip's local time is
 
-**Evaluating.** `Program::eval` walks the ops once with a stack sized at compile time and a fixed array of locals.
-It never allocates beyond that stack and never touches a file, a clock or the network. `wiggle`, `noise` and
-`random` hash their inputs with a seed made from the object id and the property name. A frame is therefore a pure
-function of the document and $t$: the same in the app and in an export, on any platform, and when frames render in
-parallel. A result that is not a finite number falls back to the keyed value.
+$$
+\tau(t) = (t - t_0)\,r, \qquad
+\tau_{\text{shown}} = \begin{cases} \tau \bmod D & \text{looping} \\ \min(\max(\tau, 0), D) & \text{holding} \end{cases}
+$$
 
-**Properties as dependencies.** `prop(12, 'x')` and `propAt(12, 'x', t)` take a literal id and name, and the
-compiler resolves them to slots in `Program::refs`. Every expression's inputs are therefore known when it is set.
-Together they form a directed graph with an edge from each property to the properties its expression reads.
-`Animation::expression_cycle` searches that graph from the new expression's inputs, depth first, and
-`anim.setExpression` refuses an expression that would reach its own property, naming the circle. Expressions set
-on several objects at once are checked one after the other on a copy, so a circle among them is caught as well.
+with $D$ the clip's duration and $\bmod$ the Euclidean remainder, so a negative rate plays backwards and still
+loops correctly. A time-remap curve replaces offset and rate by a piecewise-linear map from document time to clip
+time, which is how a clip is slowed, frozen or reversed for a stretch. Instances are expanded recursively, so clips
+may contain clips, to a depth of 8.
 
-<Figure file="bg-motion-deps" caption="The dependency graph of a small rig, read from a real document with anim.list: each box is a property with an expression or keys, each arrow points from a property to one its expression reads. Keyed sources (dark) have no inputs; the graph has no cycles, so it can be evaluated in any order that follows the arrows. An expression on the pendulum's rotation that read the label's y would close the dashed edge into a circle (the label's y already reads the pendulum), so it is refused." />
+## Repeaters
 
-At evaluation time a property's value is computed on demand, recursively through `prop` reads, with a depth limit
-of 16. The limit matters only for a file written elsewhere that already contains a circle: there the innermost
-read falls back to its keyed value instead of recursing forever. `valueAt` and `loop` read the property's *keys*,
-not its expression, so they add no edges.
+A step repeat makes each copy the previous one moved by $d$, turned by $\theta$ and scaled by $\lambda$ about a
+centre $c$. Writing points of the page as complex numbers $z$, one step is
+
+$$
+z \mapsto c + a(z - c) + d, \qquad a = \lambda e^{i\theta}.
+$$
+
+**The fixed point.** A similarity with $a \ne 1$ has exactly one point it leaves in place. Solving
+$f = c + a(f - c) + d$ gives
+
+$$
+f = c + \frac{d}{1 - a}.
+$$
+
+Conjugating by a move to $f$, the step becomes a pure turn and scale about $f$: $z \mapsto f + a(z - f)$. Its
+$k$-th power is then simply
+
+$$
+z \mapsto f + a^k (z - f), \qquad a^k = \lambda^k e^{ik\theta},
+$$
+
+so copy $k$ is one multiplication, not $k$ composed steps, and the copies lie on the logarithmic spiral
+$f + \lambda^s e^{is\theta}(z_0 - f)$ through the original. The same formula holds for any real $s$, which is why an
+animated offset glides the copies smoothly *along* the spiral and a fractional copy count fades the last copy in.
+When $a = 1$ (no turn, no scale) there is no fixed point, and the step is the plain move $s\,d$.
+
+## Trim Path
+
+Trim Path keeps the part of a path between two fractions of its length, $[s, e]$, turned by an offset $o$ (in
+turns). The window $[s + o, e + o]$ is reduced modulo 1; when it runs past the end of a closed path it continues
+from the start, as two pieces joined into one stroke. Each end is found by arc length: the segment containing
+length $sL$ is located by cumulative lengths, then its Bézier parameter is found by inverting the segment's arc
+length, $\tau = \ell^{-1}(sL - \ell_{\text{before}})$, to an accuracy of $10^{-3}$ pt. In `sequence` mode the
+subpaths of a compound path are one route, so they draw on one after another.
+
+Because the window is in length, keying `end` from 0 to 100 % draws the path on at an even speed on the page,
+however unevenly its curve parameter is spread.
+
+## Text animators
+
+An animator changes each unit (character, word or line) by an amount in $[0, 1]$ chosen by a selector. With $n$
+units, unit $i$ is measured at its centre $c_i = (i + \tfrac12)/n$, and a range selector from $s$ to $e$ (plus an
+offset) gives it the amount $\text{ease}(\text{shape}(f))$, with $f = (c_i - s)/(e - s)$ and the shapes
+
+$$
+\text{ramp up}: f, \qquad \text{triangle}: 1 - \lvert 2f - 1 \rvert, \qquad
+\text{round}: \sqrt{1 - (2f - 1)^2}, \qquad \text{smooth}: 3g^2 - 2g^3,\ g = 1 - \lvert 2f - 1 \rvert,
+$$
+
+zero outside the range (ramps hold their ends, so sliding the offset passes a wave along the text). The ease
+`high`/`low` reshapes the amount with the cubic
+
+$$
+\text{ease}(v) = 3(1 - v)^2 v\, p_1 + 3(1 - v) v^2 p_2 + v^3,
+\qquad p_1 = \tfrac{1 - \text{low}}{3},\ p_2 = 1 - \tfrac{1 - \text{high}}{3},
+$$
+
+which is the identity for $\text{low} = \text{high} = 0$ and monotone for both in $[-1, 1]$. Each unit then moves,
+turns, scales and fades about its own centre on the baseline by its amount, and is drawn as one outline per glyph,
+so animated type stays vector in every export.
+
+## Depth in 3D
+
+Inside a 3D scene, a flat object placed in 3D gets a depth; one that faces the camera is drawn upright at its
+projected point. The question is where in the solids' drawing order it belongs. Ordering by mean depth fails: a
+label in front of a tall block's foot has a *larger* mean depth than the block's top and would be drawn under it.
+
+**The ray rule.** A solid hides the label exactly when the ray from the label's point towards the viewer enters
+the solid's box. So the label goes before the first solid whose box the ray enters, otherwise after the last solid
+it overlaps on the page.
+
+**The slab test.** The ray $p + \sigma\,\mathbf{d}$, $\sigma > 0$, meets the axis-aligned box
+$[\text{lo}, \text{hi}]$ if it is inside all three slabs at once. Per axis $k$ with $d_k \ne 0$ the ray is inside
+the slab for
+
+$$
+\sigma \in \Big[\min(a_k, b_k),\ \max(a_k, b_k)\Big], \qquad a_k = \frac{\text{lo}_k - p_k}{d_k},\ b_k = \frac{\text{hi}_k - p_k}{d_k},
+$$
+
+and with $d_k = 0$ it is inside for all $\sigma$ or none, depending on whether $p_k$ lies between the bounds. The
+ray enters the box when the intersection of the three intervals with $(0, \infty)$ is not empty:
+$\max_k \min(a_k, b_k) \le \min_k \max(a_k, b_k)$. That is six divisions and a few comparisons per label and
+solid. The direction towards the viewer is measured from the projector itself, by differences of projected depth
+along each axis, so the rule holds for any camera.
+
+## Motion blur
+
+A real camera's shutter stays open for a share $\sigma$ of the time between frames, and a moving object smears
+across the distance it travels in that time. Native rendering averages $m$ moments spread evenly over the open
+shutter, which closes at the frame's time $t$:
+
+$$
+t_j = t - \sigma\,\Delta t \left(1 - \frac{j + \tfrac12}{m}\right), \qquad j = 0, \dots, m - 1 .
+$$
+
+**How many moments.** Too few and a fast object shows as separate copies; too many waste renders on frames where
+nothing moves. Splinx measures how far, in pixels, the fastest corner of any animated object's box travels while
+the shutter is open (corners moved with the object's own and its parents' animation), and takes
+
+$$
+m = \operatorname{clamp}\big(\lceil \text{travel}_{\text{px}} \rceil,\ 2,\ m_{\max}\big),
+$$
+
+or $m = 1$ when nothing moves more than half a pixel. One moment per pixel of travel means neighbouring copies are
+at most a pixel apart, so the smear has no visible steps; a still frame costs a single render.
+
+**Premultiplied averaging.** The moments are averaged in premultiplied colour, each colour weighted by its alpha.
+Averaging straight colour would mix an object's colour with the transparent background's (black) colour at its
+moving edge and draw a dark fringe; in premultiplied form a transparent pixel contributes nothing, and the edge
+fades correctly to the background.
+
+## Lottie export: sample, then key
+
+Lottie keys are cubic eases between values, but Splinx animations include expressions, parents, followed paths and
+clip clocks that Lottie cannot express. So the exporter does not translate; it **samples**: every animated property
+is evaluated by Splinx itself at every frame, and then written as the fewest Lottie keyframes that redraw the same
+frames.
+
+From each frame, the longest span that one candidate ease draws is taken, greedily. The candidates are the eases
+the document's own keys use, since a smooth Splinx key is exactly a cubic Lottie ease. A span is accepted only if
+**every frame of it**, evaluated as a Lottie player evaluates it with the values rounded as written, is within
+tolerance of the sampled value. Where values stay, one hold key is written. Where nothing fits, as with a wiggle,
+each frame gets a hold key, exact at every frame. The output was checked against an independent player (rlottie):
+98.6–100 % of covered pixels agree, the rest being anti-aliased edges.
+
+## Words on the timeline
+
+`anim.marker.fromNarration` puts a marker on every spoken word. Each line of narration runs from its start
+$T_s$ to its end $T_e$, and its words are timed by their share of the line's characters, as captions are: a word
+whose text starts after $c$ of the line's $C$ characters is said at
+
+$$
+T_s + (T_e - T_s)\,\frac{c}{C} .
+$$
+
+An expression written against a word, `since('answers')`, then follows the narration when a line is re-voiced:
+running the command again moves every marker, and every motion keyed to a word moves with it, where fixed keys
+would end up early or late.
 
 ## See also
 
 - [Rendering and the GPU](/docs/internals/rendering): what happens to a frame's document next
 - [Performance](/docs/internals/performance)
-- [Expressions](/docs/guide/animation/expressions) for the language and the maths of `wiggle` and `loop`
+- [Expressions](/docs/guide/animation/expressions) for the language itself, with figures of `wiggle` and `loop`
+- [Exporting video](/docs/guide/animation/export-video) for native rendering, the frame cache, motion blur and Lottie
