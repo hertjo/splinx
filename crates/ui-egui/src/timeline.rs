@@ -49,6 +49,18 @@ pub struct Timeline {
     ease_drag: Option<[f64; 4]>,
     /// A motion path's key dot being dragged: (object, its time, where it is dragged to on the page).
     path_drag: Option<(NodeId, f64, splinx_geom::Point)>,
+    /// The expression being edited, in its window.
+    expr_edit: Option<ExprEdit>,
+}
+
+/// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
+struct ExprEdit {
+    ids: Vec<NodeId>,
+    prop: Prop,
+    text: String,
+    error: Option<String>,
+    /// The field takes the keyboard on the first frame, with the text selected.
+    focus: bool,
 }
 
 /// A document posed at the playhead: the rest pose, the posed copy, the time, and the undo depth then.
@@ -414,12 +426,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let doc = st.doc.clone();
     let anim: Animation = doc.animation.as_deref().cloned().unwrap_or_default();
     let selected: Vec<NodeId> = st.selection.objects.to_vec();
-    // the rows: the selected animated objects, else every animated one
+    // the rows: the selected objects (animated or about to be), else every animated one
     let animated = anim.nodes();
-    let shown: Vec<NodeId> = {
-        let sel: Vec<NodeId> = animated.iter().copied().filter(|n| selected.contains(n)).collect();
-        if sel.is_empty() { animated.clone() } else { sel }
-    };
+    let shown: Vec<NodeId> = if selected.is_empty() { animated } else { selected.clone() };
     let mut rows: Vec<(NodeId, Option<Prop>)> = vec![];
     for n in &shown {
         rows.push((*n, None));
@@ -435,6 +444,91 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         header(app, ui, &anim, &doc, &selected);
         body(app, ui, &anim, &doc, &rows, extra);
     });
+    expression_window(app, ui.ctx(), height);
+}
+
+/// Open the expression editor for `ids`' `prop`, with the expression the first of them has (else `value`).
+fn open_expression(app: &mut SplinxApp, anim: &Animation, ids: Vec<NodeId>, prop: Prop) {
+    let text = ids.first().and_then(|n| anim.track(*n, &prop)).and_then(|tr| tr.expr.clone()).unwrap_or_else(|| "value".into());
+    app.timeline.expr_edit = Some(ExprEdit { ids, prop, text, error: None, focus: true });
+}
+
+/// The expression editor: the formula, checked as it is typed, and Apply, Remove and Cancel.
+fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
+    let Some(mut ed) = app.timeline.expr_edit.take() else { return };
+    let t = Tokens::get(ctx);
+    let (mut open, mut done) = (true, false);
+    let has = app
+        .session
+        .active()
+        .and_then(|st| st.doc.animation.as_deref().and_then(|a| ed.ids.first().and_then(|n| a.track(*n, &ed.prop))).map(|tr| tr.expr.is_some()))
+        .unwrap_or(false);
+    egui::Window::new(tl!("Expression"))
+        .id(egui::Id::new("timeline-expression"))
+        .collapsible(false)
+        .default_width(440.0)
+        // just above the strip, at the left of the canvas: the art and the property's row stay in view
+        .pivot(Align2::LEFT_BOTTOM)
+        .default_pos(pos2(ctx.content_rect().left() + 64.0, ctx.content_rect().bottom() - strip - 40.0))
+        .open(&mut open)
+        .show(ctx, |ui| {
+            let whom = match ed.ids.as_slice() {
+                [one] => format!("{} · {}", label(&ed.prop), app.session.active().and_then(|st| st.doc.node(*one)).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", one.0))),
+                many => format!("{} · {} objects", label(&ed.prop), many.len()),
+            };
+            ui.label(egui::RichText::new(whom).color(t.text_strong));
+            let mut out = egui::TextEdit::multiline(&mut ed.text)
+                .id_salt("timeline-expression-text")
+                .code_editor()
+                .desired_rows(4)
+                .desired_width(f32::INFINITY)
+                .show(ui);
+            if std::mem::take(&mut ed.focus) {
+                out.response.request_focus();
+                let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(ed.text.chars().count()));
+                out.state.cursor.set_char_range(Some(all));
+                out.state.store(ui.ctx(), out.response.id);
+            }
+            match splinx_doc::expr::Program::compile(&ed.text) {
+                Ok(p) => {
+                    let reads: Vec<String> = p.refs.iter().map(|r| r.node.map_or(r.prop.clone(), |n| format!("{} of {n}", r.prop))).collect();
+                    let note = if reads.is_empty() { tl!("✓ valid").to_string() } else { format!("✓ {} {}", tl!("valid; reads"), reads.join(", ")) };
+                    ui.label(egui::RichText::new(note).size(11.0).color(t.text_dim));
+                }
+                Err(e) => {
+                    ui.label(egui::RichText::new(e.describe(&ed.text)).size(11.0).color(t.error));
+                }
+            }
+            if let Some(e) = &ed.error {
+                ui.label(egui::RichText::new(e).size(11.0).color(t.error));
+            }
+            ui.label(
+                egui::RichText::new(tl!(
+                    "t, value (the keyed value), frame, fps, duration · sin, cos, linear(t, t0, t1, a, b), ease(…), wiggle(freq, amp), noise(x), random(seed), loop('cycle'), valueAt(t), prop(id, 'x')"
+                ))
+                .size(10.5)
+                .color(t.text_dim),
+            );
+            ui.horizontal(|ui| {
+                let ids: Vec<u64> = ed.ids.iter().map(|n| n.0).collect();
+                if ui.button(tl!("Apply")).clicked() {
+                    match app.run("anim.setExpression", json!({"ids": ids, "prop": ed.prop.name(), "expr": ed.text})) {
+                        Ok(_) => done = true,
+                        Err(e) => ed.error = Some(e),
+                    }
+                }
+                if has && ui.button(tl!("Remove Expression")).clicked() {
+                    let _ = app.run("anim.setExpression", json!({"ids": ids, "prop": ed.prop.name(), "expr": null}));
+                    done = true;
+                }
+                if ui.button(tl!("Cancel")).clicked() {
+                    done = true;
+                }
+            });
+        });
+    if open && !done {
+        app.timeline.expr_edit = Some(ed);
+    }
 }
 
 fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, selected: &[NodeId]) {
@@ -511,6 +605,32 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 for (name, lab) in fx {
                     if ui.button(&lab).clicked() {
                         crate::menus::invoke(app, "anim.setKey", json!({"prop": name, "t": now}));
+                        ui.close();
+                    }
+                }
+            }
+        });
+        // Expression: a formula for a property of the selected objects
+        let resp = ui
+            .add_enabled(enabled, egui::Button::new(tl!("Expression ▾")))
+            .on_hover_text(tl!("Give a property of the selected objects an expression: a formula for its value at each moment"));
+        egui::Popup::menu(&resp).show(|ui| {
+            for (name, lab) in PROPS.iter().filter(|(n, _)| !matches!(*n, "fill" | "stroke")) {
+                if ui.button(tl!(lab)).clicked()
+                    && let Some(p) = Prop::parse(name)
+                {
+                    open_expression(app, anim, selected.to_vec(), p);
+                    ui.close();
+                }
+            }
+            let fx = effect_props(doc, selected);
+            if !fx.is_empty() {
+                ui.separator();
+                for (name, lab) in fx {
+                    if ui.button(&lab).clicked()
+                        && let Some(p) = Prop::parse(&name)
+                    {
+                        open_expression(app, anim, selected.to_vec(), p);
                         ui.close();
                     }
                 }
@@ -597,6 +717,38 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         };
         let color = if prop.is_none() { t.text_strong } else { t.text_dim };
         painter.text(pos2(full.left() + 10.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        // a number property's label: double-click or right-click for its expression, shown dimmed along its row
+        if let Some(p) = prop.as_ref().filter(|p| !p.is_color()) {
+            let expr = anim.track(*node, p).and_then(|tr| tr.expr.clone());
+            if let Some(e) = &expr {
+                let one_line = e.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("; ");
+                let text = format!("= {one_line}");
+                let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), t.text_dim);
+                // after the row's last key, so the text never runs under a diamond
+                let after = anim.track(*node, p).and_then(|tr| tr.keys.last()).map_or(area.left() + 6.0, |k| x_of(k.t) + 12.0);
+                let clip = Rect::from_min_max(pos2(after, row.top()), pos2(area.right(), row.bottom()));
+                painter.with_clip_rect(clip).galley(pos2(clip.left(), row.center().y - galley.size().y / 2.0), galley, t.text_dim);
+            }
+            let lr = ui.interact(Rect::from_min_size(row.min, vec2(LABELS, ROW)), ui.id().with(("expr-label", node.0, p.name())), Sense::click());
+            let (n, p2) = (*node, p.clone());
+            if lr.double_clicked() {
+                let p3 = p2.clone();
+                action = Some(Box::new(move |app: &mut SplinxApp| {
+                    let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
+                    open_expression(app, &anim, vec![n], p3);
+                }));
+            }
+            lr.on_hover_text(tl!("Double-click for this property's expression")).context_menu(|ui| {
+                if ui.button(tl!("Expression…")).clicked() {
+                    open_expression(app, anim, vec![n], p2.clone());
+                    ui.close();
+                }
+                if expr.is_some() && ui.button(tl!("Remove Expression")).clicked() {
+                    crate::menus::invoke(app, "anim.setExpression", json!({"ids": [n.0], "prop": p2.name(), "expr": null}));
+                    ui.close();
+                }
+            });
+        }
         // the keys: the object's row shows all its keys' times, a property's row its own
         let keys: Vec<(Prop, f64)> = match prop {
             Some(p) => anim.track(*node, p).map(|tr| tr.keys.iter().map(|k| (p.clone(), k.t)).collect()).unwrap_or_default(),
@@ -743,7 +895,9 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
             continue;
         }
         let Some(c) = rest.node(id).and_then(|n| n.geometric_bounds()).map(|b| b.center()) else { continue };
-        let at = |time: f64| splinx_geom::Point::new(c.x + anim.number_at(id, &Prop::X, time), c.y + anim.number_at(id, &Prop::Y, time));
+        // after keys and expressions: an expression's path shows too
+        let num = |p: Prop, time: f64| anim.value(&rest, id, &p, time).and_then(|v| v.number()).unwrap_or(0.0);
+        let at = |time: f64| splinx_geom::Point::new(c.x + num(Prop::X, time), c.y + num(Prop::Y, time));
         let n = 160;
         let pts: Vec<Pos2> = (0..=n).map(|k| xf.to_screen(at(anim.duration * f64::from(k) / f64::from(n)))).collect();
         painter.add(egui::Shape::dashed_line(&pts, Stroke::new(1.5, t.accent.gamma_multiply(0.85)), 6.0, 4.0));
@@ -922,6 +1076,41 @@ mod tests {
     }
 
     #[test]
+    fn the_expression_window_checks_the_formula_as_typed_and_applies_it() {
+        use egui_kittest::kittest::Queryable;
+        use splinx_doc::NodeId;
+        use splinx_doc::animation::{Animation, Prop};
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        super::open_expression(&mut app, &Animation::default(), vec![NodeId(id)], Prop::Y);
+        assert_eq!(app.timeline.expr_edit.as_ref().unwrap().text, "value", "a new expression starts from the keyed value");
+        app.timeline.expr_edit.as_mut().unwrap().text = "value +".into();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        assert!(h.query_by_label_contains("ends too early").is_some(), "the error shows while typing");
+        h.state_mut().timeline.expr_edit.as_mut().unwrap().text = "10 * t".into();
+        h.run_steps(2);
+        assert!(h.query_by_label_contains("valid").is_some());
+        h.get_by_label("Apply").click();
+        h.run_steps(3);
+        assert!(h.state().timeline.expr_edit.is_none(), "applied and closed");
+        let v = h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "y", "t": 2})).unwrap();
+        assert_eq!(v, json!(20.0));
+        // opened again, it shows the expression the property has
+        let anim = h.state().session.active().unwrap().doc.animation.as_deref().cloned().unwrap();
+        super::open_expression(h.state_mut(), &anim, vec![NodeId(id)], Prop::Y);
+        assert_eq!(h.state().timeline.expr_edit.as_ref().unwrap().text, "10 * t");
+    }
+
+    #[test]
     fn record_turns_an_edit_at_the_playhead_into_keys_and_keeps_the_rest_pose() {
         let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -954,7 +1143,8 @@ mod tests {
 
     /// One headless frame of the canvas on an 800 × 600 window.
     fn canvas_frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) {
-        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), events, ..Default::default() };
+        let raw =
+            egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
         out.textures_delta.clear();
     }

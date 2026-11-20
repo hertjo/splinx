@@ -1,0 +1,229 @@
+---
+title: "Expressions"
+description: "Give a property a formula instead of (or on top of) keys: bob, jitter, repeat, follow another object, or ramp between two times, evaluated at every frame and editable on the Timeline."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+An **expression** is a short formula that computes a property's value at every frame. Keys say *where* a property
+is at a few moments; an expression says *how* it behaves at all of them: a dot that bobs while it travels, a label
+that jitters slightly, a dial that turns at a constant rate forever, a caption that follows another object at half
+the distance. The formula reads the time `t`, the property's keyed value `value` and other properties, so it can
+add to keys as well as replace them.
+
+<Clip name="guide-animation-expressions" caption="Two expressions on one dot: Position X gets 110 * sin(3 * tau * t / 6) and Position Y 70 * sin(2 * tau * t / 6), so the dot traces a 3 : 2 Lissajous figure every 6 s. Each dot of its tail reads where the dot was a moment earlier with propAt(13, 'x', t - 0.045 k)." />
+
+## Add an expression
+
+<Steps>
+<Step>
+Open the Timeline: <Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click> or <Kbd>⌥⌘T</Kbd>, and select an object.
+</Step>
+<Step>
+Choose the property: <Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Position Y</Ui></Click>. The menu
+lists Position X and Y, Rotation, Scale, Opacity, Stroke width and the numbers of the object's live effects.
+</Step>
+<Step>
+Type the formula, for example `value - 30 * abs(sin(pi * t))`. Below the field the editor says at once whether
+the formula is valid and which other properties it reads, or what is wrong and where (line and column).
+</Step>
+<Step>
+Press <Click><Ui kind="button">Apply</Ui></Click> and play the Timeline.
+</Step>
+</Steps>
+
+A property with an expression shows the formula along its row, after an equals sign. To change it,
+<Click><Ui kind="canvas">double-click the property's name</Ui></Click> in the Timeline, or right-click it and choose
+<Click><Ui kind="option">Expression…</Ui></Click>; <Click><Ui kind="option">Remove Expression</Ui></Click> takes it off
+and leaves the keys. While the Timeline is paused, a selected object's motion path on the canvas follows its
+expressions as well as its keys. Applying with several objects selected gives each the same expression, and each object's
+`value` and `wiggle` are its own.
+
+<PyExample file="animation-expressions" title="A keyed move with a bounce on top" />
+
+<Example title="Expressions from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("bob", 320, 140):
+    ball = sx.circle(40, 90, 12, fill="#3B5BDB")
+    keys.key(ball, "x", 0, 0, ease="linear")
+    keys.key(ball, "x", 2, 240)                              # 240 pt right over two seconds
+    keys.expression(ball, "y", "-30 * abs(sin(pi * t))")    # two bounces on the way
+    print(keys.value_at(ball, "y", 0.5))                    # -30.0: the top of the first bounce
+    print(keys.check("value + wiggle(", ball, "x"))         # an error, with its line and column
+```
+
+</Example>
+
+The engine commands are `anim.setExpression {ids, prop, expr}` (an empty or null `expr` removes it) and
+`anim.checkExpression {expr, id?, prop?, t?}`, which checks a formula without setting it and, given an object and
+a property, says what it would give at time `t`.
+
+## The language
+
+An expression is arithmetic on numbers, written as in Python.
+
+| Write | Means |
+|---|---|
+| `+ - * / % **` | arithmetic; `%` is the remainder with the sign of the divisor, `**` a power |
+| `< <= > >= == !=`, `and`, `or`, `not` | comparisons and logic; true is 1, false is 0 |
+| `a if t > 2 else b` | a choice |
+| `u = linear(t, 1, 2, 0, 1)` | a name for a value, used on the lines after it; the last line is the result |
+| `# …` | a comment |
+
+**Names.** `t` (or `time`) is the time in seconds; `value` the property's value from its keys at that time (or the
+value as drawn, when it has no keys); `frame` is $t \times \text{fps}$; `fps` and `duration` are the Timeline's;
+`pi`, `tau` ($2\pi$) and `e` are the constants.
+
+**Units.** A property speaks the units its keys do: points from the rest pose for Position X and Y, degrees for
+Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for Stroke width.
+
+| Function | Gives |
+|---|---|
+| `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)` | trigonometry in radians; `radians(d)` and `degrees(r)` convert |
+| `sqrt`, `abs`, `sign`, `floor`, `ceil`, `round`, `exp`, `ln`, `log(x[, b])`, `pow`, `hypot`, `min`, `max`, `clamp(x, lo, hi)` | the usual |
+| `lerp(a, b, f)`, `step(edge, x)`, `smoothstep(a, b, x)` | blends and thresholds |
+| `linear(x, x0, x1, y0, y1)`, `ease(…)`, `easeIn(…)`, `easeOut(…)` | $x$ from $x_0..x_1$ mapped to $y_0..y_1$ and held outside; `linear(t, 1, 2, 0, 100)` ramps from 0 to 100 between 1 s and 2 s |
+| `wiggle(freq, amp[, octaves, mult])` | `value` plus smooth random motion of about `freq` jitters a second, at most `amp` away |
+| `noise(x[, y[, z]])`, `random(seed[, lo, hi])` | smooth noise in −1..1; a fixed random number for a seed |
+| `loop('cycle' \| 'pingpong' \| 'offset' \| 'continue')` | the keys again after the last one |
+| `valueAt(t2)`, `velocity()` | this property's keyed value at another time; its rate of change now |
+| `prop(id, 'x')`, `propAt(id, 'x', t2)`, `prop('y')` | another object's property now or at a time; this object's own other property |
+
+`anim.checkExpression` with no `expr` (in Python `keys.language()`) lists every name and function with a line
+about each.
+
+<Clip name="guide-animation-expressions-prop" caption="A gear train from two expressions. The big gear (object 5, 16 teeth) turns at 45 * t degrees; the small gear, half its size, gets -2 * prop(5, 'rotation'): twice as fast and the other way, so the teeth stay in mesh." />
+
+## Examples
+
+<Clip name="guide-animation-expressions-loop" caption="A ball keyed for one hop, 0.6 s up with Ease out; loop('pingpong') on its Position Y plays the hop up and down for the rest of the Timeline. The shadow's scale and opacity read the ball's height." />
+
+| Effect | Expression |
+|---|---|
+| bob around the keyed path | `value + 8 * sin(tau * t)` |
+| a gentle hand-held jitter | `wiggle(2, 4)` |
+| turn at 90 degrees a second, forever | `90 * t` (on Rotation) |
+| repeat a keyed pulse after its last key | `loop('cycle')` |
+| a ball that rolls: turn by the distance travelled | `-degrees(prop('x') / 20)` (on Rotation, radius 20 pt) |
+| a label that trails object 12 by 0.2 s | `propAt(12, 'x', t - 0.2)` |
+| fade in between 1 s and 1.5 s | `linear(t, 1, 1.5, 0, 100)` (on Opacity) |
+| blink every half second | `100 if t % 0.5 < 0.25 else 0` (on Opacity) |
+
+## Background
+
+<Background>
+
+### When an expression runs
+
+A track can have keys, an expression, or both. At a time $t$ the property is found in two steps. First the keys
+give the keyed value $v_k(t)$ by the rules of [Timeline and keyframes](/docs/guide/animation/timeline#background)
+(or, without keys, the value as drawn). Then the expression $E$ maps it to the final value,
+
+$$
+v(t) = E\big(t,\; v_k(t),\; \text{other properties at } t\big).
+$$
+
+So `value` inside an expression is $v_k(t)$, and an expression that is just `value` changes nothing. When the
+result is not a finite number (a division by zero, the square root of a negative number) or the expression reads
+an object that no longer exists, the property keeps $v_k(t)$, so a broken formula never makes an object vanish.
+
+An expression is compiled once into a short list of stack operations, with constant parts already worked out:
+`2 * pi * 3` is stored as $18.849\ldots$, not recomputed every frame. Running it allocates nothing beyond a small
+stack and touches no file, clock or network, so the value at a time depends on nothing but the document and $t$: a
+frame renders the same in the app, in a video export, on any computer, and when frames are drawn in parallel.
+
+### Reading other properties, and circles
+
+`prop(12, 'x')` names its object and property literally, so every expression's dependencies are known when it is
+set, before any frame is drawn. They form a directed graph: an edge from each property to the ones its expression
+reads. Setting an expression that would close a circle in this graph ($x$ reads $y$, which reads $x$) is refused,
+and the error spells out the circle. A file made elsewhere might still contain one; then evaluation stops at a
+depth of 16 nested reads and the innermost property falls back to its keyed value. `valueAt` and `loop` read the
+property's own *keys*, not its expression, so they can never make a circle.
+
+### Wiggle
+
+`wiggle` adds **value noise**: at each whole number $i$ a fixed pseudo-random value $g_i \in [-1, 1]$, hashed from
+$i$ and a seed that is different for every object and property, and between neighbours a blend through the
+quintic
+
+$$
+f(u) = 6u^5 - 15u^4 + 10u^3, \qquad n(x) = g_i + (g_{i+1} - g_i)\, f(x - i), \quad i = \lfloor x \rfloor .
+$$
+
+$f$ has zero first and second derivatives at $u = 0$ and $u = 1$, so the motion has no kinks at the lattice points
+and its speed changes smoothly. `wiggle(freq, amp, octaves, mult)` sums octaves at doubling frequencies and
+shrinking amplitudes, each octave shifted to its own phase $\varphi_k$ so the octaves never share a lattice point:
+
+$$
+w(t) = \sum_{k=0}^{K-1} \text{amp}\cdot \text{mult}^{k}\; n\!\big(2^{k}\,\text{freq}\cdot t + \varphi_k\big).
+$$
+
+Each term is at most $\text{amp}\cdot\text{mult}^k$ away from zero, so $|w(t)| \le \text{amp}\,(1 - \text{mult}^K)/(1 - \text{mult})$:
+with one octave the property stays within `amp` of its keyed value; with the default `mult` of 0.5 any number of
+octaves stays within twice `amp`.
+
+<Figure file="bg-expr-wiggle" caption="(a) wiggle(1, 10) on a constant value: one octave, a smooth curve that never leaves ±10 (dashed). (b) The same with four octaves (mult 0.5): finer detail on top of the same slow swing, bounded by 10·(1 + ½ + ¼ + ⅛) = 18.75. Both are evaluated by the engine, 200 samples a second." />
+
+Where does the motion's energy sit? The lattice values are independent, so the noise is white noise held at
+$\text{freq}$ samples a second and smoothed by the fade between neighbours. Its power spectrum is flat at low
+frequencies, falls steeply above $\text{freq}$, and has nulls at every whole multiple of it, where the smoothing
+kernel's spectrum is zero. Each further octave adds the same shape at twice the frequency and a quarter of the power
+($\text{mult}^2$ with `mult` = 0.5), which fills the gaps and makes the motion rougher without making it larger.
+
+<Figure file="bg-expr-spectrum" caption="The power spectrum of wiggle(1, 10) with one octave (blue) and with four (orange), log–log, from the engine's own values: eight objects (eight seeds) sampled at 64 Hz for 64 s, Hann-windowed periodograms averaged. One octave falls steeply above 1 Hz with nulls at 1, 2, 3, 4 Hz; four octaves carry power up to 8 Hz, with the top octave's null at 8 Hz. Dashed: the octave frequencies 1, 2, 4 and 8 Hz." />
+
+### Remapping time
+
+`linear`, `ease`, `easeIn` and `easeOut` map an input range to an output range through a progress curve
+$f : [0, 1] \to [0, 1]$ with $u = (x - x_0)/(x_1 - x_0)$ clamped to $[0, 1]$:
+
+$$
+y = y_0 + (y_1 - y_0)\, f(u), \qquad
+f_{\text{ease}}(u) = 3u^2 - 2u^3, \quad
+f_{\text{easeIn}}(u) = 2u^2 - u^3, \quad
+f_{\text{easeOut}}(u) = 1 - (1 - u)^2 (1 + u).
+$$
+
+The derivative $f'(u)$ is the speed relative to a linear move. `ease` starts and stops at rest, $f'(0) = f'(1) = 0$,
+and so must peak at 1.5 times the linear speed halfway; `easeIn` leaves at rest and arrives at the linear speed,
+`easeOut` the reverse, both peaking at $4/3$. An `easeIn` stretch followed by an `easeOut` stretch of the same
+length and size therefore passes the join at the linear speed on both sides: one smooth move with a single start
+and a single stop.
+
+<Figure file="bg-expr-remap" caption="(a) The four progress curves, evaluated by the engine. (b) Their speed, the finite difference of the same samples: linear is constant, ease rises from rest to 1.5 and back, easeIn and easeOut are mirror images peaking at 4/3." />
+
+### Loops
+
+`loop` repeats the keys between the first key $t_0$ and the last $t_1$ (one pass lasts $d = t_1 - t_0$) after the last
+key; before $t_1$ it gives `value` unchanged. With $k = \lfloor (t - t_0)/d \rfloor$ passes done and the phase
+$\phi = t - t_0 - k d$:
+
+- **cycle**: $v_k(t_0 + \phi)$, the keys again from the start;
+- **pingpong**: $v_k(t_0 + \phi)$ on even passes and $v_k(t_1 - \phi)$ on odd ones, back and forth;
+- **offset**: $v_k(t_0 + \phi) + k\,\big(v_k(t_1) - v_k(t_0)\big)$, each pass starting where the last ended, a staircase;
+- **continue**: $v_k(t_1) + v_k'(t_1)\,(t - t_1)$, on at the speed of the last key, the derivative taken over the
+  last millisecond.
+
+<Figure file="bg-expr-loop" caption="One property keyed from 0 s to 1.5 s (dark, diamonds are keys) and continued by each loop mode up to 6 s. (a) cycle jumps back to the first value. (b) pingpong runs the keys backwards and forwards. (c) offset adds the change of one pass each time. (d) continue goes on at the speed it had arriving at the last key." />
+
+### Trade-offs
+
+- **Numbers only.** Expressions compute numbers; fill and stroke colours take keys. A colour can still follow a
+  number through a live effect's parameter.
+- **Literal references.** `prop` takes a written-out object id, not a computed one, so that the dependencies are
+  known in advance. An expression cannot pick its source at run time.
+- **Keys stay keys.** An expression does not change the keys under it; dragging a key on the Timeline still moves
+  `value`, and the expression is applied on top.
+
+</Background>
+
+## See also
+
+- [Animation commands](/docs/reference/commands/anim): `anim.setExpression`, `anim.checkExpression`, `anim.setKey`, `anim.valueAt`
+- [Timeline and keyframes](/docs/guide/animation/timeline), [Easing](/docs/guide/animation/easing)
+- The Python module [`splinx.anim.keys`](/docs/python/animation/anim-keys)

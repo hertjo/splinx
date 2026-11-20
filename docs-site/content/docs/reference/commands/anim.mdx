@@ -9,6 +9,40 @@ These are the commands behind the timeline.
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Check Expression [#anim-checkExpression]
+
+`anim.checkExpression`
+
+```text
+{expr?: text, id?, prop?, t?: s}
+```
+
+compile an expression without setting it → \{ok: true, constant, reads: [\{id?, prop\}], value? (with id and prop: what it gives at t, default 0)\} or \{ok: false, error, line, column\}; without expr → the language: \{names: [\{name, about\}], functions: [\{name, args, about\}]\}
+
+<Example title="Check a formula before setting it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.checkExpression", expr="wiggle(2, 6)", id=ball, prop="x", t=1)
+```
+
+Returns:
+
+```json
+{"ok": true, "constant": false, "reads": [], "value": 104.8163}
+```
+
+</Example>
+
 ### Clear Animation [#anim-clear]
 
 `anim.clear`
@@ -93,7 +127,7 @@ Returns:
 {ids?: [id] (every animated object)}
 ```
 
-→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}]\}]\}
+→ \{duration, fps, loop, tracks: [\{id, prop, keys: [\{t, value, ease\}], expr?\}]\}
 
 <Example title="List the keyframes">
 
@@ -221,6 +255,41 @@ Returns:
 
 </Example>
 
+### Set Expression [#anim-setExpression]
+
+`anim.setExpression`
+
+```text
+{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or "" (remove it)}
+```
+
+give the property an expression: a formula for its value at each moment, e.g. "value + 8 * sin(tau * t)" (bob around the keys), "wiggle(3, 5)", "loop('cycle')" (repeat the keys), "prop(12, 'x') / 2" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → \{set\} or \{removed\}
+
+<Example title="Let the ball bob as it moves">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setExpression", ids=[ball], prop="y", expr="-12 * abs(sin(tau * t))")
+s.ex("anim.valueAt", id=ball, prop="y", t=0.25)
+```
+
+Returns:
+
+```json
+{"set": 1}
+```
+
+</Example>
+
 ### Set Keyframe [#anim-setKey]
 
 `anim.setKey`
@@ -295,7 +364,7 @@ Returns:
 {id, prop, t: s}
 ```
 
-→ the property's value at that time (its rest value when it has no keys)
+→ the property's value at that time, after its keys and expression (its value as drawn when it has neither)
 
 <Example title="Where the ball is after one second">
 

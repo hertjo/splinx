@@ -32,6 +32,11 @@ EXAMPLES = {
         ("dot", "shape.ellipse", {"x": 30, "y": 150, "width": 20, "height": 20}),
         ("paint.setFill", {"color": "#E8590C"}),
         ("anim.followPath", {"ids": ["$dot"], "path": "$route", "from": 0, "to": 2})]},
+    "anim.setExpression": {"title": "Let the ball bob as it moves", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setExpression", {"ids": ["$ball"], "prop": "y", "expr": "-12 * abs(sin(tau * t))"}),
+        ("anim.valueAt", {"id": "$ball", "prop": "y", "t": 0.25})]},
+    "anim.checkExpression": {"title": "Check a formula before setting it", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.checkExpression", {"expr": "wiggle(2, 6)", "id": "$ball", "prop": "x", "t": 1})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

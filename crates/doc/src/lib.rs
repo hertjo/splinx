@@ -15,6 +15,7 @@ pub mod captions;
 pub mod clipnest;
 pub mod connector;
 pub mod equation;
+pub mod expr;
 pub mod graph;
 pub mod hit;
 pub mod inks;

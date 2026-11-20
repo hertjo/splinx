@@ -1,15 +1,32 @@
 ---
 title: "Animation"
-description: "Keyframe any object on the Timeline, move it along paths, morph shapes, animate from Python scripts and export MP4, GIF, WebP, transparent video or frames."
+description: "Keyframe any object on the Timeline, drive properties with expressions, move it along paths, morph shapes, animate from Python scripts and export MP4, GIF, WebP, transparent video or frames."
 icon: dt-keyframe
 ---
 
-Splinx animates in two ways. The **Timeline** keys the objects of a document directly: position, rotation, scale,
-opacity, colours and any number in a live effect, eased between keyframes. **Scripts** describe an animation in
-Python, as a function of time or as a sequence of transitions, which suits motion that follows equations, data or
-a derivation. Both play in the app and export to video for talks, lectures and supplementary material.
+Splinx animates in two ways. The **Timeline** animates the objects of a document directly: position, rotation,
+scale, opacity, colours and any number in a live effect, eased between keyframes or computed by an
+[expression](/docs/guide/animation/expressions), a formula evaluated at every frame. **Scripts** describe an
+animation in Python, as a function of time or as a sequence of transitions, which suits motion that follows
+equations, data or a derivation. Both play in the app and export to video for talks, lectures and supplementary
+material.
 
 <Clip name="guide/animation-motion-morph" caption="A square morphing into a circle and then a star, from a Python script." />
+
+## The motion model
+
+A document stays as it is drawn: its **rest pose**. Motion is stored next to it as **tracks**, one per object and
+property, and each frame is the rest pose with every track applied at that time. A track's value at a time $t$
+comes from two layers:
+
+1. its **keys** (a time and a value each, eased from one to the next) give the keyed value; without keys, the
+   value as drawn;
+2. its **expression**, if it has one, turns that into the final value: `value + 8 * sin(tau * t)` adds a bob,
+   `loop('cycle')` repeats the keys, `prop(12, 'x') / 2` follows another object.
+
+Because the motion is data rather than drawing code, every key can be dragged, every expression edited and the
+document saved, reopened and exported without running a script. A frame only copies the objects that move, so the
+cost of a frame grows with what moves, not with the size of the drawing.
 
 ## Keyframes or a script
 
@@ -20,7 +37,7 @@ on where its motion comes from:
 |---|---|---|
 | made by | setting keys on objects in a document | Python in the Script panel |
 | suits | a few objects moved, faded or recoloured by hand | motion that follows equations, data or a derivation |
-| changes | drag a key, change an ease | edit a number and run again |
+| changes | drag a key, change an ease, edit an expression | edit a number and run again |
 | motion along paths | Follow Path | moving along paths, drawing strokes on, morphing shapes |
 | stops for a talk | none | `sx.slide` marks, one stop per press |
 | lives in | the `.splinx` document | the script, redrawn on every run |
@@ -33,6 +50,7 @@ or an explainer video. [Easing](/docs/guide/animation/easing) applies to both.
 <Cards>
   <Card title="Timeline and keyframes" href="/docs/guide/animation/timeline">Keying position, rotation, scale, opacity, colours and effect values</Card>
   <Card title="Easing" href="/docs/guide/animation/easing">Ease presets and custom curves on the Timeline, named eases in scripts</Card>
+  <Card title="Expressions" href="/docs/guide/animation/expressions">A formula per property: bob, jitter, repeat keys, follow another object</Card>
   <Card title="Motion and morphing" href="/docs/guide/animation/motion">Moving along paths, drawing strokes on, morphing shapes, animated templates</Card>
   <Card title="Animation from scripts" href="/docs/guide/animation/scripted-animation">Scenes of time and sequences of transitions in Python, live sliders</Card>
   <Card title="Exporting video" href="/docs/guide/animation/export-video">MP4, GIF, WebP, transparent video and image frames</Card>

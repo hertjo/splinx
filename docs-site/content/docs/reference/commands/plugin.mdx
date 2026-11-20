@@ -9,6 +9,139 @@ These commands list, install, remove, reload and run them.
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Cancel Plug-in [#plugin-cancel]
+
+`plugin.cancel`
+
+```text
+{}
+```
+
+stop the plug-in run in progress → \{cancelled: bool\}
+
+<Example title="Stop the plug-in run in progress">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.cancel")
+```
+
+Returns:
+
+```json
+{"cancelled": false}
+```
+
+</Example>
+
+### Clear Plug-in Data [#plugin-clearData]
+
+`plugin.clearData`
+
+```text
+{id, what?: "cache"|"settings"|"all" (cache)}
+```
+
+clear a plug-in's cache or settings → \{id, cleared: keys\}
+
+<Example title="Clear a plug-in's cache">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.clearData", id="org.splinx.example.desaturate", what="cache")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "cleared": 0}
+```
+
+</Example>
+
+### Plug-in Data [#plugin-data]
+
+`plugin.data`
+
+```text
+{id}
+```
+
+the settings it keeps and its cache keys (the settings and cache permissions) → \{id, settings: \{key: value\}, cache: [key]\}
+
+<Example title="A plug-in's settings and cache keys">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.data", id="org.splinx.example.desaturate")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "settings": {}, "cache": []}
+```
+
+</Example>
+
+### Plug-in Permissions [#plugin-grant]
+
+`plugin.grant`
+
+```text
+{id, grant: [permission names]}
+```
+
+grant an installed plug-in exactly these permissions (each one it asks for; [] takes all back but what its kind needs); kept for the next launch → its plugin.list entry
+
+<Example title="Let a plug-in read objects but not change them">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.grant", id="org.splinx.example.desaturate", grant=["doc.read"])
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "api": 1, "permissions": ["doc.read", "doc.write"], "granted": ["doc.read"], "hostCalls": []}
+```
+
+</Example>
+
+### Import with Plug-in [#plugin-import]
+
+`plugin.import`
+
+```text
+{path | name + dataBase64, id?: the importer (default: the one for the file's extension)}
+```
+
+open a file with an importer plug-in as a new document (document.open does this for the extensions importers list) → \{index, doc, title, format: plugin.&lt;id&gt;, objects\}
+
 ### Plug-in Info [#plugin-info]
 
 `plugin.info`
@@ -35,7 +168,37 @@ s.ex("plugin.info", id="org.splinx.example.desaturate")
 Returns:
 
 ```json
-{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "manifest": {"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "description": "Moves the colours of the select …
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "api": 1, "permissions": ["doc.read", "doc.write"], "granted": ["doc.read", "doc.write"], "hostCalls": [], "manifest": {"id": "org.splinx.example.desaturate",  …
+```
+
+</Example>
+
+### Inspect Plug-in [#plugin-inspect]
+
+`plugin.inspect`
+
+```text
+{path | dataBase64}
+```
+
+load a plug-in without installing it → its plugin.list entry plus \{asks: [\{permission, description, required\}] (what the install prompt lists), installed: bool\}
+
+<Example title="What a plug-in asks for, before installing it">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.inspect", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "api": 1, "permissions": ["doc.read", "doc.write"], "granted": ["doc.read", "doc.write"], "hostCalls": [], "asks": [{"permission": "doc.read", "description": " …
 ```
 
 </Example>
@@ -45,10 +208,10 @@ Returns:
 `plugin.install`
 
 ```text
-{path: a .wasm file (desktop) | dataBase64: the module (+ name?: shown as its source), replace?: bool (true: a plug-in with the same id is replaced)}
+{path: a .wasm file (desktop) | dataBase64: the module (+ name?: shown as its source), replace?: bool (true: a plug-in with the same id is replaced), grant?: [permission names it asks for (plugin.inspect): doc.read, doc.write, import.read, progress, settings, cache] (default: the document permissions it asks for and no host calls)}
 ```
 
-validate and install a WebAssembly plug-in for this session → its plugin.list entry
+validate and install a WebAssembly plug-in for this session, granted exactly that (refused in Safe Mode) → its plugin.list entry
 
 <Example title="Install a WebAssembly plug-in">
 
@@ -65,7 +228,7 @@ s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
 Returns:
 
 ```json
-{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm"}
+{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "api": 1, "permissions": ["doc.read", "doc.write"], "granted": ["doc.read", "doc.write"], "hostCalls": []}
 ```
 
 </Example>
@@ -78,7 +241,7 @@ Returns:
 {}
 ```
 
-→ \{plugins: [\{id, name, version, kind: "filter"|"effect", author, description, params (doc), paramsSchema, effect? (the effect id of a live effect: plugin.&lt;id&gt;), size, source\}], folder: the Additional Plug-ins Folder load report \{folder, loaded, failed: [\{file, error\}]\} | null\}
+→ \{plugins: [\{id, name, version, kind: "filter"|"effect"|"importer", author, description, params (doc), paramsSchema, effect? (the effect id of a live effect: plugin.&lt;id&gt;), size, source, api: 1|2, permissions: [asked for], granted: [granted], hostCalls: [the permissions its host calls need], commands?: [\{id, name\}] (a filter's menu commands), extensions?: [an importer's]\}], folder: the Additional Plug-ins Folder load report \{folder, loaded, failed: [\{file, error\}]\} | null, safeMode: bool\}
 
 <Example title="The installed plug-ins">
 
@@ -96,7 +259,38 @@ s.ex("plugin.list")
 Returns:
 
 ```json
-{"plugins": [{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm"}], "folder": null}
+{"plugins": [{"id": "org.splinx.example.desaturate", "name": "Desaturate", "version": "1.0.0", "kind": "filter", "author": "Splinx contributors", "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.", "params": "{amount: 0..100 (100)}", "paramsSchema": {"amount": {"type": "number", "min": 0.0, "max": 100.0, "default": 100.0}}, "size": 63053, "source": "../crates/plugins/tests/fixtures/desaturate.wasm", "api": 1, "permissions": ["doc.read", "doc.write"], "granted": ["doc.read", "doc.write"], "hostCalls": []}], "folder": null, "safeMode": false}
+```
+
+</Example>
+
+### Plug-in Log [#plugin-log]
+
+`plugin.log`
+
+```text
+{id}
+```
+
+the log lines its last run wrote (the progress permission) → \{id, log\}
+
+<Example title="The lines a plug-in's last run wrote">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.install", path="../crates/plugins/tests/fixtures/desaturate.wasm")
+s.ex("plugin.log", id="org.splinx.example.desaturate")
+```
+
+Returns:
+
+```json
+{"id": "org.splinx.example.desaturate", "log": []}
 ```
 
 </Example>
@@ -167,10 +361,10 @@ Returns:
 `plugin.run`
 
 ```text
-{id, params?: {…} (the plug-in's parameters; or give them as top-level keys; missing ones take their defaults, see plugin.info), ids?: [..] (default: the selection)}
+{id, command?: one of its menu commands (plugin.list), params?: {…} (the plug-in's parameters; or give them as top-level keys; missing ones take their defaults, see plugin.info), ids?: [..] (default: the selection)}
 ```
 
-run an object filter on the selected paths and compound paths (inside selected groups and layers too; hidden, locked, guide and clipping paths are left out): it may change, delete or add objects, as one undo step; the result is selected. With nothing selected it gets no objects (generators add theirs to the current layer) → \{plugin, ids\}
+run an object filter on the selected paths and compound paths (inside selected groups and layers too; hidden, locked, guide and clipping paths are left out): it may change, delete or add objects, as one undo step; the result is selected. With nothing selected it gets no objects (generators add theirs to the current layer). Without the doc.read permission it is handed no objects; without doc.write its output may not change the document. plugin.cancel stops it → \{plugin, ids, log: [lines it wrote]\}
 
 <Example title="Desaturate the rectangle">
 
@@ -195,7 +389,37 @@ s.ex("plugin.run", id="org.splinx.example.desaturate", params=dict(amount=100), 
 Returns:
 
 ```json
-{"plugin": "org.splinx.example.desaturate", "ids": [2]}
+{"plugin": "org.splinx.example.desaturate", "ids": [2], "log": []}
+```
+
+</Example>
+
+### Safe Mode [#plugin-safeMode]
+
+`plugin.safeMode`
+
+```text
+{on?: bool}
+```
+
+Safe Mode: no plug-in loads or runs. A launch after one that stopped while a plug-in was loading starts in it (crashed: that plug-in), as does `splinx --safe-mode`; on: false loads the plug-ins folder again → \{on, crashed\}
+
+<Example title="Whether plug-ins are off">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("plugin.safeMode")
+```
+
+Returns:
+
+```json
+{"on": false, "crashed": null}
 ```
 
 </Example>

@@ -3,6 +3,7 @@
   "pages": [
     "timeline",
     "easing",
+    "expressions",
     "motion",
     "scripted-animation",
     "export-video"

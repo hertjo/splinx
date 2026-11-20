@@ -1,9 +1,11 @@
-//! Keyframe animation commands (`anim.*`): keys on objects' properties, the timeline's length, frame rate and loop,
-//! and the values at a time. The animation itself is [`splinx_doc::animation`]; each change is one undo step.
+//! Keyframe animation commands (`anim.*`): keys on objects' properties, expressions, the timeline's length, frame
+//! rate and loop, and the values at a time. The animation itself is [`splinx_doc::animation`] (expressions:
+//! [`splinx_doc::expr`]); each change is one undo step.
 
 use serde_json::{Value, json};
 use splinx_color::Color;
 use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
+use splinx_doc::expr::{self, Program};
 use splinx_doc::{Document, NodeId};
 
 use super::*;
@@ -74,11 +76,29 @@ pub fn specs() -> Vec<CommandSpec> {
             follow_path
         ),
         cmd!(
+            "anim.setExpression",
+            "Set Expression",
+            [],
+            None,
+            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
+            has_doc,
+            set_expression
+        ),
+        cmd!(
+            query "anim.checkExpression",
+            "Check Expression",
+            [],
+            None,
+            "{expr?: text, id?, prop?, t?: s} compile an expression without setting it → {ok: true, constant, reads: [{id?, prop}], value? (with id and prop: what it gives at t, default 0)} or {ok: false, error, line, column}; without expr → the language: {names: [{name, about}], functions: [{name, args, about}]}",
+            has_doc,
+            check_expression
+        ),
+        cmd!(
             query "anim.list",
             "List Animation",
             [],
             None,
-            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}]}]}",
+            "{ids?: [id] (every animated object)} → {duration, fps, loop, tracks: [{id, prop, keys: [{t, value, ease}], expr?}]}",
             has_doc,
             list
         ),
@@ -87,7 +107,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animated Value",
             [],
             None,
-            "{id, prop, t: s} → the property's value at that time (its rest value when it has no keys)",
+            "{id, prop, t: s} → the property's value at that time, after its keys and expression (its value as drawn when it has neither)",
             has_doc,
             value_at
         ),
@@ -143,7 +163,8 @@ fn value_json(prop: &Prop, v: &AnimValue) -> Value {
 }
 
 /// What `anim.setKey` says when it reads opacity as 0–1.
-const OPACITY_FRACTION: &str = "opacity is 0–100 (%), as in every other command; a value of 0–1 is read as a fraction for now, but that form is deprecated";
+const OPACITY_FRACTION: &str =
+    "opacity is 0–100 (%), as in every other command; a value of 0–1 is read as a fraction for now, but that form is deprecated";
 
 /// An opacity `value` given to `anim.setKey` → the document's 0–1, and whether it came in the deprecated 0–1 form.
 /// Percent (0–100) is the unit; a value in (0, 1] is still read as the old fraction.
@@ -168,19 +189,7 @@ pub fn current(doc: &Document, id: NodeId, prop: &Prop, t: f64) -> Option<AnimVa
     if let Some(v) = doc.animation.as_ref().and_then(|a| a.track(id, prop)).and_then(|tr| tr.at(t)) {
         return Some(v);
     }
-    let n = doc.node(id)?;
-    Some(match prop {
-        p if p.is_transform() => AnimValue::Number(p.rest()),
-        Prop::Opacity => AnimValue::Number(f64::from(n.opacity)),
-        Prop::Fill => AnimValue::Color(n.appearance.fill().and_then(|f| f.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
-        Prop::Stroke => AnimValue::Color(n.appearance.stroke().and_then(|s| s.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
-        Prop::StrokeWidth => AnimValue::Number(n.appearance.stroke().map_or(0.0, |s| s.width)),
-        Prop::Effect { effect, param } => {
-            let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
-            AnimValue::Number(e.params.pointer(param).and_then(Value::as_f64).unwrap_or(0.0))
-        }
-        _ => return None,
-    })
+    splinx_doc::animation::rest_value(doc, id, prop)
 }
 
 fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
@@ -206,13 +215,7 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) if prop.is_color() => return Err(bad(C, "a fill or stroke key's value is a colour, #rrggbb")),
         Some(_) => return Err(bad(C, "value must be a number")),
     };
-    if let Prop::Effect { effect, .. } = &prop {
-        let st = s.doc()?;
-        if let Some(id) = ids.iter().find(|id| st.doc.node(**id).is_some_and(|n| !n.appearance.effects.iter().any(|e| e.visible && e.id == *effect)))
-        {
-            return Err(bad(C, format!("object {} has no `{effect}` effect", id.0)));
-        }
-    }
+    has_effect(s, C, &ids, &prop)?;
     // each object's value: the one given, else its own now
     let values: Vec<(NodeId, AnimValue)> = {
         let st = s.doc()?;
@@ -235,6 +238,109 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// For an effect property: does every object have that effect?
+fn has_effect(s: &Session, c: &str, ids: &[NodeId], prop: &Prop) -> Result<()> {
+    if let Prop::Effect { effect, .. } = prop {
+        let st = s.doc()?;
+        if let Some(id) = ids.iter().find(|id| st.doc.node(**id).is_some_and(|n| !n.appearance.effects.iter().any(|e| e.visible && e.id == *effect)))
+        {
+            return Err(bad(c, format!("object {} has no `{effect}` effect", id.0)));
+        }
+    }
+    Ok(())
+}
+
+/// `src` compiled, or the error with its line and column.
+fn compile(c: &str, src: &str) -> Result<Program> {
+    Program::compile(src).map_err(|e| bad(c, format!("expression, {}", e.describe(src))))
+}
+
+fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.setExpression";
+    let ids = targets(s, C, p)?;
+    let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
+    if prop.is_color() {
+        return Err(bad(C, "expressions compute numbers: fill and stroke colours take keys only"));
+    }
+    let src = match p.get("expr") {
+        None => return Err(bad(C, "expr is required (null or \"\" removes the expression)")),
+        Some(Value::Null) => None,
+        Some(Value::String(e)) if e.trim().is_empty() => None,
+        Some(Value::String(e)) => Some(e.clone()),
+        Some(_) => return Err(bad(C, "expr must be text")),
+    };
+    let Some(src) = src else {
+        let n = s.edit("Remove Expression", |d, _| Ok(on_tracks(d, &ids, Some(&prop), |tr| usize::from(tr.expr.take().is_some()))))?;
+        return Ok(json!({"removed": n}));
+    };
+    let program = compile(C, &src)?;
+    has_effect(s, C, &ids, &prop)?;
+    {
+        let st = s.doc()?;
+        for r in &program.refs {
+            if let Some(n) = r.node.filter(|n| st.doc.node(NodeId(*n)).is_none()) {
+                return Err(bad(C, format!("the expression reads object {n}, which doesn't exist")));
+            }
+        }
+        // set one object after the other on a copy, so expressions among the objects themselves are checked too
+        let mut probe = st.doc.animation.as_deref().cloned().unwrap_or_default();
+        for id in &ids {
+            if let Some(cycle) = probe.expression_cycle(*id, &prop, &program) {
+                return Err(bad(C, format!("expressions would read each other in a circle: {cycle}")));
+            }
+            probe.track_mut(*id, &prop).expr = Some(src.clone());
+        }
+    }
+    let n = ids.len();
+    s.edit("Set Expression", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for id in &ids {
+            a.track_mut(*id, &prop).expr = Some(src.clone());
+        }
+        Ok(())
+    })?;
+    Ok(json!({"set": n}))
+}
+
+fn check_expression(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.checkExpression";
+    let Some(src) = p.get("expr").and_then(Value::as_str) else {
+        return Ok(json!({
+            "names": expr::NAMES.iter().map(|(n, a)| json!({"name": n, "about": a})).collect::<Vec<_>>(),
+            "functions": expr::FUNCTIONS.iter().map(|(n, lo, hi, a)| json!({"name": n, "args": if lo == hi { format!("{lo}") } else { format!("{lo}–{hi}") }, "about": a})).collect::<Vec<_>>(),
+        }));
+    };
+    let program = match Program::compile(src) {
+        Ok(p) => p,
+        Err(e) => {
+            let (line, column) = e.line_col(src);
+            return Ok(json!({"ok": false, "error": e.message, "line": line, "column": column}));
+        }
+    };
+    let reads: Vec<Value> = program.refs.iter().map(|r| json!({"id": r.node, "prop": r.prop})).collect();
+    let mut out = json!({"ok": true, "constant": program.is_constant(), "reads": reads});
+    let id = p.get("id").and_then(Value::as_u64).map(NodeId);
+    if let (Some(id), Some(prop)) = (id, prop_of(C, p)?) {
+        if prop.is_color() {
+            return Err(bad(C, "expressions compute numbers: fill and stroke colours take keys only"));
+        }
+        let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.0);
+        let st = s.doc()?;
+        if st.doc.node(id).is_none() {
+            return Err(bad(C, format!("no object {}", id.0)));
+        }
+        let mut probe = st.doc.animation.as_deref().cloned().unwrap_or_default();
+        if let Some(cycle) = probe.expression_cycle(id, &prop, &program) {
+            return Ok(json!({"ok": false, "error": format!("expressions would read each other in a circle: {cycle}"), "line": 1, "column": 1}));
+        }
+        probe.track_mut(id, &prop).expr = Some(src.to_string());
+        if let Some(v) = probe.value(&st.doc, id, &prop, t) {
+            out["value"] = value_json(&prop, &v);
+        }
+    }
+    Ok(out)
+}
+
 /// Run `f` on each matching track; drop tracks left empty, and the animation when it has none.
 fn on_tracks(d: &mut Document, ids: &[NodeId], prop: Option<&Prop>, mut f: impl FnMut(&mut splinx_doc::animation::Track) -> usize) -> usize {
     let Some(a) = d.animation.as_mut() else { return 0 };
@@ -242,7 +348,7 @@ fn on_tracks(d: &mut Document, ids: &[NodeId], prop: Option<&Prop>, mut f: impl 
     for tr in a.tracks.iter_mut().filter(|tr| ids.contains(&tr.node) && prop.is_none_or(|p| tr.prop == *p)) {
         n += f(tr);
     }
-    a.tracks.retain(|tr| !tr.keys.is_empty());
+    a.tracks.retain(|tr| !tr.keys.is_empty() || tr.expr.is_some());
     if a.tracks.is_empty() && *a.as_ref() == (Animation { tracks: vec![], ..Animation::default() }) {
         d.animation = None;
     }
@@ -467,11 +573,15 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter(|tr| only.as_ref().is_none_or(|o| o.contains(&tr.node.0)))
         .map(|tr| {
-            json!({
+            let mut v = json!({
                 "id": tr.node.0,
                 "prop": tr.prop.name(),
                 "keys": tr.keys.iter().map(|k| json!({"t": k.t, "value": value_json(&tr.prop, &k.value), "ease": ease_name(k.ease)})).collect::<Vec<_>>(),
-            })
+            });
+            if let Some(e) = &tr.expr {
+                v["expr"] = json!(e);
+            }
+            v
         })
         .collect();
     let mut out = settings_json(a);
@@ -485,7 +595,11 @@ fn value_at(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
     let t = time(C, p, "t")?;
     let st = s.doc()?;
-    current(&st.doc, id, &prop, t).map(|v| value_json(&prop, &v)).ok_or_else(|| bad(C, format!("object {} has no {}", id.0, prop.name())))
+    let v = match st.doc.animation.as_deref() {
+        Some(a) if st.doc.node(id).is_some() && splinx_doc::animation::rest_value(&st.doc, id, &prop).is_some() => a.value(&st.doc, id, &prop, t),
+        _ => current(&st.doc, id, &prop, t),
+    };
+    v.map(|v| value_json(&prop, &v)).ok_or_else(|| bad(C, format!("object {} has no {}", id.0, prop.name())))
 }
 
 #[cfg(test)]
@@ -545,7 +659,11 @@ mod tests {
         let l = s.execute("anim.list", &json!({})).unwrap();
         assert_eq!(l["tracks"][0]["keys"][1]["value"], json!(20.0));
         // drawn at 20 % at 2 s: the document keeps 0–1
-        assert!((s.doc().unwrap().doc.animation.as_ref().unwrap().number_at(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Opacity, 2.0) - 0.2).abs() < 1e-9);
+        assert!(
+            (s.doc().unwrap().doc.animation.as_ref().unwrap().number_at(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Opacity, 2.0) - 0.2)
+                .abs()
+                < 1e-9
+        );
         // the old form: 0–1, read as a fraction, flagged
         let r = s.execute("anim.setKey", &json!({"prop": "opacity", "t": 3, "value": 0.5})).unwrap();
         assert!(r["deprecated"].as_str().unwrap().contains("0–100"), "{r}");
@@ -590,6 +708,54 @@ mod tests {
         }
         let span = v.last().unwrap() - v.first().unwrap();
         assert!((span.abs() - 360.0).abs() < 30.0, "a full turn in total: {span}");
+    }
+
+    #[test]
+    fn expressions_set_check_list_and_go() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        let other = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 2, "value": 100})).unwrap();
+        let r = s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x", "expr": "value + 10"})).unwrap();
+        assert_eq!(r["set"], 1);
+        let x = |s: &mut Session, id: u64, prop: &str, t: f64| s.execute("anim.valueAt", &json!({"id": id, "prop": prop, "t": t})).unwrap();
+        assert_eq!(x(&mut s, id, "x", 1.0), json!(60.0));
+        // an expression without keys starts from the value as drawn; opacity speaks percent
+        s.execute("anim.setExpression", &json!({"ids": [other], "prop": "opacity", "expr": "value / 2"})).unwrap();
+        assert_eq!(x(&mut s, other, "opacity", 0.0), json!(50.0));
+        s.execute("anim.setExpression", &json!({"ids": [other], "prop": "y", "expr": format!("prop({id}, 'x') / 2")})).unwrap();
+        assert_eq!(x(&mut s, other, "y", 2.0), json!(55.0));
+        let l = s.execute("anim.list", &json!({"ids": [other]})).unwrap();
+        assert_eq!(l["tracks"][0]["expr"], "value / 2");
+        assert_eq!(l["tracks"][0]["keys"], json!([]));
+        // errors say where; circles and missing objects are refused
+        let e = s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x", "expr": "(value +\n foo)"})).unwrap_err().to_string();
+        assert!(e.contains("line 2, column 2") && e.contains("unknown name `foo`"), "{e}");
+        let e = s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x", "expr": format!("prop({other}, 'y')")})).unwrap_err().to_string();
+        assert!(e.contains("circle"), "{e}");
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x", "expr": "prop(999, 'x')"})).is_err());
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "fill", "expr": "1"})).is_err());
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x"})).is_err(), "expr is required");
+        // check without setting
+        let c = s.execute("anim.checkExpression", &json!({"expr": "wiggle(2, 5) + prop(3, 'y')"})).unwrap();
+        assert_eq!(c["ok"], true);
+        assert_eq!(c["reads"], json!([{"id": 3, "prop": "y"}]));
+        let c = s.execute("anim.checkExpression", &json!({"expr": "1 +"})).unwrap();
+        assert_eq!((c["ok"].clone(), c["line"].clone()), (json!(false), json!(1)));
+        let c = s.execute("anim.checkExpression", &json!({"expr": "t * 100", "id": id, "prop": "rotation", "t": 0.5})).unwrap();
+        assert_eq!(c["value"], json!(50.0));
+        let c = s.execute("anim.checkExpression", &json!({})).unwrap();
+        assert!(c["functions"].as_array().unwrap().iter().any(|f| f["name"] == "wiggle"));
+        // removing the expression leaves the keys; one undo brings it back
+        assert_eq!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "x", "expr": null})).unwrap()["removed"], 1);
+        assert_eq!(x(&mut s, id, "x", 1.0), json!(50.0));
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(x(&mut s, id, "x", 1.0), json!(60.0));
+        // an expression-only track goes with its expression
+        s.execute("anim.setExpression", &json!({"ids": [other], "prop": "opacity", "expr": ""})).unwrap();
+        let l = s.execute("anim.list", &json!({"ids": [other]})).unwrap();
+        assert_eq!(l["tracks"].as_array().unwrap().len(), 1, "only y is left");
     }
 
     #[test]

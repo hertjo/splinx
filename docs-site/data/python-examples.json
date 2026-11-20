@@ -19,6 +19,38 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.keys.check": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.clear": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.expression": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.key": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.language": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.listing": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.settings": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.keys.value_at": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.lexicon.is_maths": {
   "media": "shot",
   "ok": true

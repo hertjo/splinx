@@ -4,6 +4,7 @@
     "index",
     "architecture",
     "rendering",
+    "motion-engine",
     "performance",
     "development",
     "releasing"

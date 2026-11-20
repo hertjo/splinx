@@ -1,0 +1,85 @@
+---
+title: "The motion engine"
+description: "How animated documents work inside: tracks on a rest pose, the expression compiler and its dependency graph, evaluation of a frame, and what is shared between frames."
+---
+
+Splinx's motion engine turns a document plus its animation into the document at any moment. This page describes
+the data model, how expressions are compiled and evaluated, how dependencies between properties are tracked, and
+why a frame costs about what its moving objects do. The user-facing side is the
+[Animation](/docs/guide/animation) guide; the commands are [`anim.*`](/docs/reference/commands/anim).
+
+## The data model
+
+`splinx_doc::animation::Animation` hangs off a `Document` (`doc.animation`) and holds:
+
+- `duration`, `fps` and `looping`, the Timeline's settings;
+- `tracks`: one `Track { node, prop, keys, expr }` per object and property. `prop` is a `Prop`: the transform
+  offsets `X`, `Y`, `Rotation`, `Scale`, `ScaleX`, `ScaleY`, the values `Opacity`, `Fill`, `Stroke`,
+  `StrokeWidth`, or `Effect { effect, param }`, a number inside a live effect's parameters by JSON pointer;
+- per track, `keys` sorted by time (`Key { t, value, ease }`, the ease shaping the stretch after the key) and an
+  optional `expr`, the expression's source text.
+
+The document's objects are its **rest pose**: transform tracks are offsets from it, applied about the centre of the
+object's rest bounds. Undo works on whole-document snapshots with shared `Arc` nodes, so an animation edit is an
+ordinary undo step.
+
+## A frame
+
+`Animation::frame(doc, t)` returns the document at time $t$:
+
+<Steps>
+<Step>
+The document is cloned. Layers are vectors of `Arc<Node>`, so this copies pointers, not drawings.
+</Step>
+<Step>
+An `Evaluator` is made for the frame. For each animated object it computes each property: the keyed value from
+`Track::at`, then the expression if there is one. Expressions are compiled at most once per frame and cached in the
+evaluator by track.
+</Step>
+<Step>
+Only the animated objects are written, through `node_mut`, which makes a private copy of the node and its
+ancestors (`Arc::make_mut`). Every other node keeps its pointer.
+</Step>
+</Steps>
+
+The renderer keys its caches (geometry, expanded strokes, text layout, clips, effect art) by node pointer. An
+unanimated node therefore hits every cache on every frame, and a frame's cost grows with the number of moving
+objects rather than the size of the document.
+
+## Expressions
+
+`splinx_doc::expr` is a small language of its own: arithmetic, comparisons and choices on numbers, written as in
+Python, with named intermediate lines and a fixed library of functions. It runs inside the doc crate, so it works
+wherever a frame is made: the app, the headless engine, video export and the web build.
+
+**Compiling.** The source is tokenised and parsed by precedence climbing straight into stack code, a flat
+`Vec<Op>`: push a number or a name, store or load a local, apply an operator, call a function, read a property.
+A folding pass then replaces every operator or pure function whose inputs are constants by its value
+(`2 * pi / 3` becomes one number). The parser enforces limits: 4096 bytes of source, 64 levels of nesting and 64
+names.
+
+**Evaluating.** `Program::eval` walks the ops once with a stack sized at compile time and a fixed array of locals.
+It never allocates beyond that stack and never touches a file, a clock or the network. `wiggle`, `noise` and
+`random` hash their inputs with a seed made from the object id and the property name. A frame is therefore a pure
+function of the document and $t$: the same in the app and in an export, on any platform, and when frames render in
+parallel. A result that is not a finite number falls back to the keyed value.
+
+**Properties as dependencies.** `prop(12, 'x')` and `propAt(12, 'x', t)` take a literal id and name, and the
+compiler resolves them to slots in `Program::refs`. Every expression's inputs are therefore known when it is set.
+Together they form a directed graph with an edge from each property to the properties its expression reads.
+`Animation::expression_cycle` searches that graph from the new expression's inputs, depth first, and
+`anim.setExpression` refuses an expression that would reach its own property, naming the circle. Expressions set
+on several objects at once are checked one after the other on a copy, so a circle among them is caught as well.
+
+<Figure file="bg-motion-deps" caption="The dependency graph of a small rig, read from a real document with anim.list: each box is a property with an expression or keys, each arrow points from a property to one its expression reads. Keyed sources (dark) have no inputs; the graph has no cycles, so it can be evaluated in any order that follows the arrows. An expression on the pendulum's rotation that read the label's y would close the dashed edge into a circle (the label's y already reads the pendulum), so it is refused." />
+
+At evaluation time a property's value is computed on demand, recursively through `prop` reads, with a depth limit
+of 16. The limit matters only for a file written elsewhere that already contains a circle: there the innermost
+read falls back to its keyed value instead of recursing forever. `valueAt` and `loop` read the property's *keys*,
+not its expression, so they add no edges.
+
+## See also
+
+- [Rendering and the GPU](/docs/internals/rendering): what happens to a frame's document next
+- [Performance](/docs/internals/performance)
+- [Expressions](/docs/guide/animation/expressions) for the language and the maths of `wiggle` and `loop`
