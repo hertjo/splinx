@@ -42,6 +42,8 @@ EXAMPLES = {
         ("anim.renderFrames", {"dir": "/tmp/splinx-ref-frames", "format": "ppm", "fps": 4})]},
     "anim.export": {"title": "Export the animation as a GIF", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.export", {"path": "/tmp/splinx-ref-ball.gif", "scale": 1, "fps": 10})]},
+    "anim.exportLottie": {"title": "Write the animation as Lottie for a web page", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.exportLottie", {"path": "/tmp/splinx-ref-ball.json"})]},
     "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "drop", "t": 1.5})]},
     "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [

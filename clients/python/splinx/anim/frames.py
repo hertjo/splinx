@@ -14,12 +14,13 @@ animation renders as fast as its frames do:
         keys.settings(duration=4, loop=True)
         frames.export("orbit.mp4")                  # 120 frames at 2×, piped to ffmpeg
 
-The engine commands are ``anim.renderFrames`` and ``anim.export``. A scene drawn by ``sx.Anim`` (a script of time)
+:func:`lottie` writes the same animation as Lottie JSON for web pages and apps. The engine commands are
+``anim.renderFrames``, ``anim.export`` and ``anim.exportLottie``. A scene drawn by ``sx.Anim`` (a script of time)
 exports with :meth:`Anim.mp4` instead.
 """
 from __future__ import annotations
 
-__all__ = ["render_frames", "export"]
+__all__ = ["render_frames", "export", "lottie"]
 
 
 def _session():
@@ -61,3 +62,13 @@ def export(path: str, start: float | None = None, end: float | None = None, fps:
     changed are sent again without being drawn. Returns ``{path, frames, drawn, width, height, seconds, fps}``."""
     return _session().ex("anim.export", **_opts(path=path, **{"from": start}, to=end, fps=fps, scale=scale, crf=crf,
                                                  artboard=artboard, transparent=transparent))
+
+
+def lottie(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,
+           artboard: int | None = None) -> dict:
+    """Write the document's animation as Lottie JSON at ``path`` (``anim.exportLottie``), for lottie-web, the
+    LottieFiles players and the iOS and Android Lottie libraries: motion, opacity, colours, stroke widths, Trim Path
+    and step and radial repeats as Lottie keys (expressions, parents and followed paths baked, checked frame by
+    frame), clips as precompositions, type as outlines; whatever else changes shape is written frame by frame.
+    Returns ``{path, bytes, layers, keyed, frameByFrame, precomps, frames}``."""
+    return _session().ex("anim.exportLottie", **_opts(path=path, **{"from": start}, to=end, fps=fps, artboard=artboard))

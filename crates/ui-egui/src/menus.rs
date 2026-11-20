@@ -213,6 +213,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("file.export.png", "Export As PNG…", "", "{path?, …document.export options}; no path: pick the file, then PNG Options"),
     (
+        "file.export.lottie",
+        "Export As Lottie…",
+        "",
+        "{path?, …anim.exportLottie options} the keyframe animation as Lottie JSON for web and app players; no path: pick the file",
+    ),
+    (
         "file.export.tikz",
         "Export As TikZ…",
         "",
@@ -1737,6 +1743,11 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             Ok(Value::Null)
         }),
         "file.export.png" => io::export(app, Some("png"), s("path"), p),
+        "file.export.lottie" => io::target_path(app, s("path"), "json").and_then(|path| {
+            let mut params = if p.is_object() { p.clone() } else { json!({}) };
+            params["path"] = json!(path);
+            app.run("anim.exportLottie", params)
+        }),
         "file.export.tikz" => io::export(app, Some("tikz"), s("path"), p),
         "file.documentSetup" => crate::dialogs::open_document_setup(app),
         "edit.preferences" => match s("focus") {
@@ -2746,6 +2757,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "effect.dialog" | "ui.recolorDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "effect.applyLast" | "effect.last" => app.last_effect.is_some() && app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "file.export.pdf" | "ui.savePdfDialog" | "ui.fileInfoDialog" | "ui.rasterEffectsSettingsDialog" => app.session.active().is_some(),
+        "file.export.lottie" => app.session.active().is_some_and(|d| d.doc.animation.is_some()),
         "ui.equationSettingsDialog" | "ui.equationInsert" => app.session.active().is_some(),
         "ui.insertCitation" | "ui.insertFootnote" | "ui.editField" => crate::dialogs::citation::place(app).is_some(),
         "ui.equationEdit" => crate::equations::selected(app).is_some(),
@@ -2862,6 +2874,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Export As…", "file.exportAs"),
                         c("Export As SVG…", "file.export.svg"),
                         c("Export As PNG…", "file.export.png"),
+                        c("Export As Lottie…", "file.export.lottie"),
                         c("Export As TikZ…", "file.export.tikz"),
                         cp("Export Selection As TikZ…", "file.export.tikz", json!({"selectedOnly": true})),
                         c("Save for Web (Legacy)…", "file.saveForWeb"),

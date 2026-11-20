@@ -15,6 +15,7 @@ pub mod agent_workspace;
 pub mod cmd;
 pub mod guard;
 pub mod inspect;
+pub mod lottie;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod search_path;
 #[cfg(not(target_arch = "wasm32"))]

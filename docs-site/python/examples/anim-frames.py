@@ -49,3 +49,15 @@ with sx.doc("lissajous", 320, 180):
         keys.expression(d, "y", f"propAt({dot.id}, 'y', t - {0.06 * k:.2f})")
     keys.settings(duration=6, loop=True)
     print(frames.export("lissajous.mp4", scale=2))                       # the video below
+
+# %% lottie
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+# a dot on an orbit, written as Lottie: the expressions become keys checked against every frame
+sx.session().ex("file.new", width=320, height=180)
+dot = sx.circle(160, 90, 8, fill="#3B5BDB", stroke=None)
+keys.expression(dot, "x", "100 * cos(tau * t / 4)")
+keys.expression(dot, "y", "50 * sin(tau * t / 4)")
+keys.settings(duration=4, loop=True)
+print(frames.lottie("orbit.json"))       # {path, bytes, layers, keyed, frameByFrame, precomps, frames}

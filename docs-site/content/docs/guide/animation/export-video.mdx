@@ -1,13 +1,14 @@
 ---
 title: "Exporting video"
-description: "Export animations as MP4, GIF, animated WebP or PNG frames, render animated documents natively without the app, with transparency as ProRes 4444 or WebM, at the resolution and frame rate you need."
+description: "Export animations as MP4, GIF, animated WebP, PNG frames or Lottie for the web, render animated documents natively without the app, with transparency as ProRes 4444 or WebM, at the resolution and frame rate you need."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
 
 An animation leaves Splinx as a file for a talk, a lecture recording, a web page or a journal's supplementary
 material. **MP4** (H.264) plays everywhere; **GIF** and **animated WebP** loop silently in slides, chats and web
-pages; **PNG frames** go to other tools frame by frame; and **ProRes 4444** and **WebM** keep transparency, so an
+pages; **PNG frames** go to other tools frame by frame; **Lottie** stays vector on a web page or in an app; and
+**ProRes 4444** and **WebM** keep transparency, so an
 animated diagram can lie over camera footage in a video editor or over a web page's background.
 
 <Clip name="guide-animation-export-video" caption="The Timeline's Export… opens Render 3D Video; here set to GIF at 720p." />
@@ -78,6 +79,67 @@ again: it is written, but never drawn. The Timeline's playback in the app works 
 of an animation is drawn once. The frames
 are the first artboard (or `artboard`), exactly as an export draws it. PPM frames are raw pixels with a short header,
 the fastest to write and read back; PNG keeps transparency.
+
+## Lottie for web pages and apps
+
+**Lottie** is a JSON description of a vector animation that small players draw live: lottie-web in a browser, the
+iOS and Android Lottie libraries, the LottieFiles players. The file is a few kilobytes, stays sharp at any size and
+never needs a video codec. Splinx writes a document's keyframe animation as Lottie:
+
+<Steps>
+<Step>
+Animate the document on the Timeline (or with keys and expressions from Python or the agent).
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui kind="menu">Export</Ui><Ui>Export As Lottie…</Ui></Click> and pick where
+to save the `.json` file.
+</Step>
+</Steps>
+
+<Example title="A Lottie file from Python, and the page that plays it">
+
+```python
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+with sx.doc("orbit", 320, 180):
+    dot = sx.circle(160, 90, 8, fill="#3B5BDB")
+    keys.expression(dot, "x", "100 * cos(tau * t / 4)")
+    keys.expression(dot, "y", "50 * sin(tau * t / 4)")
+    keys.settings(duration=4, loop=True)
+    print(frames.lottie("orbit.json"))     # {path, bytes, layers, keyed, frameByFrame, precomps, frames}
+```
+
+```html
+<div id="orbit" style="width: 320px; height: 180px"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+<script>
+  lottie.loadAnimation({
+    container: document.getElementById("orbit"),
+    renderer: "svg",
+    loop: true,
+    autoplay: true,
+    path: "orbit.json",
+  });
+</script>
+```
+
+</Example>
+
+`anim.export {path: "orbit.json"}` and `anim.exportLottie` write the same file. What the file holds:
+
+| In Splinx | In the Lottie file |
+|---|---|
+| Position, rotation, scale keys, with their eases | a null layer per animated object, keyed with the same cubic eases |
+| Expressions, followed paths, parents' motion | baked: keys checked against every frame (see Background) |
+| Animation › Parent | the child's null parented to the parent's null |
+| Opacity, fill and stroke colour, stroke width | keyed layer opacity, fill and stroke properties |
+| Trim Path | a trim paths modifier, its start, end and offset keyed |
+| Step and radial repeats | a repeater, its copies, offset, step and fade keyed |
+| Clips | precompositions, their time remapped by each instance's clock |
+| Type | glyph outlines |
+| Clip groups | masked layers |
+| Other live effects, text animators, grid repeats | drawn frame by frame: one layer per run of identical frames |
 
 ## Export a script's animation
 
@@ -297,6 +359,34 @@ sounds and captions are added afterwards in a second pass that copies the pictur
 the chapters in a third, written as an `ffmetadata` file with millisecond times and copied in with everything else
 unchanged.
 
+### Lottie: sample, then key
+
+A Lottie key holds or travels to the next key's value along one cubic Bézier ease, $y = B(x)$ from $(0, 0)$ to
+$(1, 1)$, with $x$ the share of the time between the keys and $y$ the share of the change. Splinx's eases (linear,
+smooth, in, out and custom Béziers) are all such cubics, but its expressions, followed paths and parents are not
+keys at all. So the exporter doesn't translate the document's keys: it evaluates every animated property at every
+frame with Splinx's own evaluator, and then writes each list of values $v_0, v_1, \dots, v_n$ as the fewest
+keys that draw the same frames. From frame $a$ it tries the longest span $[a, b]$ first, with each ease the
+document uses: the keys $(a, v_a)$ and $(b, v_b)$, rounded to three decimals as written, must give every frame in
+between within a tolerance far below a pixel,
+
+$$
+\big| v_a + (v_b - v_a)\, B\big(\tfrac{f - a}{b - a}\big) - v_f \big| \le \varepsilon \qquad (a < f \le b),
+$$
+
+with $\varepsilon$ = 0.01 pt for positions, 0.01° for rotation, 0.02 % for scale and opacity. Where the value stays,
+one hold key covers the stretch; where no ease fits (a wiggle), every frame gets a key. A smooth move of a second is
+therefore two keys, and the file is exact at every frame whatever drove the motion.
+
+<Figure file="bg-lottie-keys" caption="Two properties of one exported object, read back from the Lottie file. Dots: Splinx's value at each of the 31 frames; line: the value the file's keys give, evaluated as a Lottie player does. (a) A move keyed with a smooth ease: two keys draw all 31 frames. (b) A rotation driven by wiggle(4, 20): no ease spans two frames, so each frame is a key." />
+
+The structure follows the document: a null layer per animated object carries its motion about the centre of its rest
+bounds, its art is drawn by shape layers parented to that null, and art that never moves is gathered into as few
+layers as the stacking order allows. The output is tested against an independent player, rlottie: on test scenes with
+moves, eases, wiggles, parents, a followed path, trim paths, repeaters, clips, type and a gradient, the pixels its
+frames cover agree with Splinx's own frames to between 98.6 and 100 % (intersection over union), the rest being
+anti-aliased edges.
+
 ### Trade-offs
 
 - **Workers multiply memory.** Each worker runs an engine of its own and holds its own copy of the scene, so more
@@ -306,6 +396,9 @@ unchanged.
 - **A shared palette is a compromise.** Colours that appear only between the sampled frames get the nearest entry,
   which can band a gradient that appears briefly; WebP keeps full colour (lossy at `quality` 80 by default, or
   `lossless=True`) and is the better loop wherever it plays.
+- **Lottie draws less than Splinx.** Lottie has no glows, shadows, blurs or 3D, and its players differ in what they
+  support. Objects whose shape changes in ways Lottie can't key are written frame by frame, which keeps them exact but
+  makes the file larger; images are left out.
 - **Lossy video.** H.264 at `crf` 18 is visually clean for diagrams, but thin coloured lines lose some colour to the
   $2 \times 2$ colour blocks. PNG frames keep every pixel exactly.
 

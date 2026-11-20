@@ -58,12 +58,25 @@
   "picture": false,
   "result": {
    "drawn": 21,
-   "fps": 728.2,
+   "fps": 624.5,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.07,
+   "seconds": 0.082,
    "width": 320
+  }
+ },
+ "anim.exportLottie": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "bytes": "…",
+   "frameByFrame": 0,
+   "frames": 151,
+   "keyed": 1,
+   "layers": 2,
+   "path": "/tmp/splinx-ref-ball.json",
+   "precomps": 0
   }
  },
  "anim.followPath": {
@@ -179,10 +192,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 3070.8,
+   "fps": 2467.6,
    "frames": 21,
    "height": 200,
-   "seconds": 0.007,
+   "seconds": 0.009,
    "width": 320
   }
  },

@@ -1,0 +1,109 @@
+"""Lottie export: the file's structure, and, where an independent player is installed (rlottie-python), its frames
+against Splinx's own."""
+import json
+import os
+
+import pytest
+
+from splinx import draw as sx
+from splinx.anim import clips, frames, keys, operators, repeaters, rig
+
+
+def scene(out, then):
+    with sx.doc("lottie", 240, 160, out=out):
+        s = sx.session()
+        sq = s.ex("shape.rectangle", x=20, y=60, width=40, height=40, appearance={"fill": "#3B5BDB", "stroke": None})["id"]
+        keys.key(sq, "x", 0, 0, ease="smooth")
+        keys.key(sq, "x", 1, 140)
+        keys.key(sq, "rotation", 0, 0, ease="linear")
+        keys.key(sq, "rotation", 1, 90)
+        keys.key(sq, "opacity", 0, 100)
+        keys.key(sq, "opacity", 1, 40)
+        ring = sx.circle(190, 40, 20, fill=None, stroke="#E8590C", width=4)
+        operators.draw_on(ring, 0, 1)
+        dot = sx.circle(30, 140, 5, fill="#16143C", stroke=None)
+        trail = repeaters.step(dot, copies=6, dx=16)
+        repeaters.key(trail, "offset", 0, 0, ease="linear")
+        repeaters.key(trail, "offset", 1, 1)
+        keys.expression(sq, "y", "10 * sin(tau * t)")
+        keys.settings(duration=1, fps=24)
+        return then()
+
+
+def test_lottie_structure(tmp_path):
+    path = str(tmp_path / "a.json")
+    r = scene(str(tmp_path), lambda: frames.lottie(path))
+    assert r["frames"] == 25 and r["layers"] >= 3
+    lot = json.load(open(path))
+    assert lot["w"] == 240 and lot["h"] == 160 and lot["fr"] == 24 and lot["op"] == 24
+    square = next(l for l in lot["layers"] if l["ty"] == 3 and l["nm"].startswith("Rectangle"))
+    assert square["ks"]["p"]["a"] == 1 and square["ks"]["r"]["a"] == 1, "the square's motion is keyed"
+    # the turn is linear: one eased key and the end
+    assert len(square["ks"]["r"]["k"]) == 2, square["ks"]["r"]
+    # the x move is one smooth key, but the expression on y is baked frame by frame
+    shapes = json.dumps(lot)
+    assert '"ty": "tm"' in shapes or '"ty":"tm"' in shapes, "the ring's draw-on is a trim path"
+    assert '"rp"' in shapes, "the trail is a repeater"
+
+
+def _alpha(png):
+    from PIL import Image
+    return Image.open(png).convert("RGBA")
+
+
+@pytest.mark.skipif(not os.environ.get("SPLINX_LOTTIE_PLAYER"), reason="set SPLINX_LOTTIE_PLAYER=1 with rlottie-python installed")
+def test_lottie_frames_match_an_independent_player(tmp_path):
+    import numpy as np
+    from rlottie_python import LottieAnimation
+    path = str(tmp_path / "a.json")
+    scene(str(tmp_path), lambda: (frames.lottie(path), frames.render_frames(str(tmp_path / "own"), format="png", transparent=True)))
+    anim = LottieAnimation.from_file(path)
+    for f in (0, 6, 12, 18, 24):
+        theirs = np.asarray(anim.render_pillow_frame(frame_num=f, width=240, height=160).convert("RGBA"), dtype=float)
+        ours = np.asarray(_alpha(str(tmp_path / "own" / f"f-{f + 1:05d}.png")), dtype=float)
+        a, b = theirs[..., 3] > 127, ours[..., 3] > 127
+        iou = (a & b).sum() / max((a | b).sum(), 1)
+        assert iou > 0.97, f"frame {f}: coverage overlap {iou:.3f}"
+
+def scene_more(out, then):
+    """Parents, a followed path, a clip, type, a gradient, a radial repeat with a fade and a clip group."""
+    with sx.doc("lottie-more", 240, 160, out=out):
+        s = sx.session()
+        pivot = rig.null(60, 80)
+        moon = s.ex("shape.ellipse", x=96, y=74, width=12, height=12, appearance={"fill": "#E8590C", "stroke": None})["id"]
+        rig.parent(moon, pivot)
+        keys.key(pivot, "rotation", 0, 0, ease="linear")
+        keys.key(pivot, "rotation", 1, 180)
+        route = s.ex("path.create", d="M 140 20 C 180 20 220 60 220 100", appearance={"fill": None, "stroke": "#C9CDE4", "width": 2})["id"]
+        arrow = s.ex("path.create", d="M 150 20 L 136 14 L 136 26 Z", appearance={"fill": "#16143C", "stroke": None})["id"]
+        rig.follow(arrow, route, 0, 1, orient=True)
+        s.ex("text.create", x=10, y=150, text="Lottie", size=22, color="#3B5BDB")
+        sx.rect(110, 110, 50, 30, fill=sx.gradient(["#3B5BDB", "#E8590C"]), stroke=None)
+        petal = s.ex("shape.ellipse", x=196, y=112, width=6, height=14, appearance={"fill": "#3B5BDB", "stroke": None})["id"]
+        ring = repeaters.radial(petal, 8, radius=14)
+        repeaters.options(ring, end_opacity=20)
+        repeaters.key(ring, "offset", 0, 0, ease="linear")
+        repeaters.key(ring, "offset", 1, 8)
+        pulse = s.ex("shape.ellipse", x=20, y=20, width=16, height=16, appearance={"fill": "#16143C", "stroke": None})["id"]
+        keys.key(pulse, "scale", 0, 1, ease="out")
+        keys.key(pulse, "scale", 0.5, 1.6)
+        first = clips.make(pulse, "Pulse")
+        clips.clock(first, loop=True)
+        clips.clock(clips.place("Pulse", 70, 28), offset=0.25, loop=True)
+        keys.settings(duration=1, fps=24)
+        return then()
+
+
+@pytest.mark.skipif(not os.environ.get("SPLINX_LOTTIE_PLAYER"), reason="set SPLINX_LOTTIE_PLAYER=1 with rlottie-python installed")
+def test_more_features_match_an_independent_player(tmp_path):
+    import numpy as np
+    from rlottie_python import LottieAnimation
+    path = str(tmp_path / "b.json")
+    scene_more(str(tmp_path), lambda: (frames.lottie(path), frames.render_frames(str(tmp_path / "own"), format="png", transparent=True)))
+    anim = LottieAnimation.from_file(path)
+    for f in (0, 6, 12, 18):
+        theirs = np.asarray(anim.render_pillow_frame(frame_num=f, width=240, height=160).convert("RGBA"), dtype=float)
+        ours = np.asarray(_alpha(str(tmp_path / "own" / f"f-{f + 1:05d}.png")), dtype=float)
+        a, b = theirs[..., 3] > 127, ours[..., 3] > 127
+        iou = (a & b).sum() / max((a | b).sum(), 1)
+        assert iou > 0.97, f"frame {f}: coverage overlap {iou:.3f}"

@@ -41,7 +41,7 @@ live effect's number; `anim.setExpression {ids, prop, expr}` gives a number prop
 (`wiggle(3, 5)` jitters, `value + 8 * sin(tau * t)` bobs around the keys, `loop('cycle')` repeats them,
 `prop(12, 'x') / 2` follows object 12, `linear(t, 1, 2, 0, 100)` ramps from 1 s to 2 s); `anim.checkExpression`
 checks one and lists the names and functions. `anim.export {path: "x.mp4"|.webm|.gif|.mov}` renders such a
-document natively to video (`anim.renderFrames {dir}` to frame files), with no script. `anim.marker.set {name, t}` names a
+document natively to video (`anim.renderFrames {dir}` to frame files; `anim.exportLottie {path: "x.json"}` to Lottie for web pages and apps), with no script. `anim.marker.set {name, t}` names a
 beat that expressions read (`linear(since('drop'), 0, 0.6, 0, 120)`); `anim.marker.fromNarration` puts a marker on
 every spoken word, so `since('agent')` starts a motion as the narrator says it and follows re-voiced narration. To draw a path on, apply
 `effect.apply {effect: "path.trim", params: {end: 0}}` and key `effect:path.trim:end` from 0 to 100. Repeats (`object.repeat.radial`,

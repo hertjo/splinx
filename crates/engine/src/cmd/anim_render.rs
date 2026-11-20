@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
             has_doc,
             export
         ),
@@ -95,6 +95,17 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
     Ok((doc, Job { times, rect, scale, white, threads: threads_of(p) }, fps))
 }
 
+/// The guide paths of `doc` (null objects among them): drawn on the canvas, never in a rendered frame.
+pub fn guides(doc: &Document) -> Vec<splinx_doc::NodeId> {
+    let mut out = vec![];
+    doc.walk(|n| {
+        if matches!(n.kind, splinx_doc::NodeKind::Path { guide: true, .. }) {
+            out.push(n.id);
+        }
+    });
+    out
+}
+
 /// Which frames are the frame before again (nothing in the picture changed): posed in order with a
 /// [`PoseCache`], which hands back the previous frame's nodes for everything that holds still.
 fn repeats(doc: &Document, times: &[f64]) -> Vec<bool> {
@@ -117,7 +128,8 @@ fn render_all<T: Send + Clone>(
     let repeat = repeats(doc, &job.times);
     // the frames to draw; a repeat is written from the frame before it
     let todo: Vec<usize> = (0..job.times.len()).filter(|k| !repeat[*k]).collect();
-    let opts = RenderOptions { background: job.white.then_some([255, 255, 255, 255]), skip_templates: true, ..Default::default() };
+    let opts =
+        RenderOptions { background: job.white.then_some([255, 255, 255, 255]), skip_templates: true, hidden: guides(doc), ..Default::default() };
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     let threads = job.threads.min(todo.len()).max(1);
@@ -331,6 +343,9 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.export";
     let path = PathBuf::from(p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "path (the video file) is required"))?);
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext == "json" {
+        return super::anim_lottie::export_lottie(s, p);
+    }
     let (doc, job, fps) = job(s, C, p, 2.0)?;
     let args = codec(C, &ext, p.get("crf").and_then(Value::as_f64), !job.white)?;
     let (w, h) = splinx_render::raster_size(job.rect, job.scale).map_err(|e| bad(C, e))?;
@@ -418,6 +433,22 @@ mod tests {
         assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "transparent": true})).is_err());
         assert!(s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "from": 2, "to": 1})).is_err());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A null object is a guide: the canvas shows its crosshair, a rendered frame never does.
+    #[test]
+    fn null_objects_are_not_drawn_in_frames() {
+        let mut s = Session::new();
+        let id = ball(&mut s);
+        s.execute("select.none", &json!({})).unwrap();
+        let pivot = s.execute("anim.null", &json!({"x": 32, "y": 16})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.parent", &json!({"ids": [id], "parent": pivot})).unwrap();
+        let dir = std::env::temp_dir().join(format!("splinx-anim-nulls-{}", std::process::id()));
+        s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": 1, "to": 0})).unwrap();
+        let px = std::fs::read(dir.join("f-00001.ppm")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        // the guide colour, anywhere in the pixels
+        assert!(!px.windows(3).any(|w| w == [0x4a, 0xd8, 0xff]), "no guide crosshair in the frame");
     }
 
     #[test]

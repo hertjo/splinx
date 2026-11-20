@@ -33,11 +33,18 @@
  },
  "splinx.anim.frames.export": {
   "media": "clip",
-  "ok": true
+  "ok": true,
+  "prints": "{'frames': 180, 'width': 640, 'height': 360, 'seconds': 0.184, 'fps': 976.1, 'drawn': 180, 'path': 'lissajous.mp4'}"
+ },
+ "splinx.anim.frames.lottie": {
+  "media": null,
+  "ok": true,
+  "prints": "{'path': 'orbit.json', 'bytes': 17882, 'layers': 2, 'keyed': 1, 'frameByFrame': 0, 'precomps': 0, 'frames': 121}"
  },
  "splinx.anim.frames.render_frames": {
   "media": "shot",
-  "ok": true
+  "ok": true,
+  "prints": "6 frames rendered at 3955.7 frames/s"
  },
  "splinx.anim.insets.Inset": {
   "media": "clip",

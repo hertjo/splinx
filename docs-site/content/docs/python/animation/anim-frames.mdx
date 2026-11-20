@@ -25,7 +25,8 @@ with sx.doc("orbit", 320, 180):
     frames.export("orbit.mp4")                  # 120 frames at 2×, piped to ffmpeg
 ```
 
-The engine commands are `anim.renderFrames` and `anim.export`. A scene drawn by `sx.Anim` (a script of time)
+`lottie` writes the same animation as Lottie JSON for web pages and apps. The engine commands are
+`anim.renderFrames`, `anim.export` and `anim.exportLottie`. A scene drawn by `sx.Anim` (a script of time)
 exports with `mp4` instead.
 
 ### export [#export]
@@ -64,6 +65,47 @@ with sx.doc("lissajous", 320, 180):
 ```
 
 <Clip name="py/anim-frames-export" />
+
+Prints:
+
+```text
+{'frames': 180, 'width': 640, 'height': 360, 'seconds': 0.184, 'fps': 976.1, 'drawn': 180, 'path': 'lissajous.mp4'}
+```
+
+</Example>
+
+### lottie [#lottie]
+
+Write the document's animation as Lottie JSON at `path` (`anim.exportLottie`), for lottie-web, the
+LottieFiles players and the iOS and Android Lottie libraries: motion, opacity, colours, stroke widths, Trim Path
+and step and radial repeats as Lottie keys (expressions, parents and followed paths baked, checked frame by
+frame), clips as precompositions, type as outlines; whatever else changes shape is written frame by frame.
+Returns `{path, bytes, layers, keyed, frameByFrame, precomps, frames}`.
+
+```python
+splinx.anim.frames.lottie(path: str, start: float | None = None, end: float | None = None, fps: float | None = None, artboard: int | None = None) -> dict
+```
+
+<Example title="lottie">
+
+```python
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+# a dot on an orbit, written as Lottie: the expressions become keys checked against every frame
+sx.session().ex("file.new", width=320, height=180)
+dot = sx.circle(160, 90, 8, fill="#3B5BDB", stroke=None)
+keys.expression(dot, "x", "100 * cos(tau * t / 4)")
+keys.expression(dot, "y", "50 * sin(tau * t / 4)")
+keys.settings(duration=4, loop=True)
+print(frames.lottie("orbit.json"))       # {path, bytes, layers, keyed, frameByFrame, precomps, frames}
+```
+
+Prints:
+
+```text
+{'path': 'orbit.json', 'bytes': 17882, 'layers': 2, 'keyed': 1, 'frameByFrame': 0, 'precomps': 0, 'frames': 121}
+```
 
 </Example>
 
@@ -116,5 +158,11 @@ with sx.doc("render-frames", 640, 120):                     # the frames side by
 ```
 
 <Shot name="py/anim-frames-render_frames" small alt="The figure the example draws with render_frames" />
+
+Prints:
+
+```text
+6 frames rendered at 3955.7 frames/s
+```
 
 </Example>
