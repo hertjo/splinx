@@ -43,7 +43,8 @@ live effect's number; `anim.setExpression {ids, prop, expr}` gives a number prop
 checks one and lists the names and functions. `anim.export {path: "x.mp4"|.webm|.gif|.mov}` renders such a
 document natively to video (`anim.renderFrames {dir}` to frame files), with no script. `anim.marker.set {name, t}` names a
 beat that expressions read (`linear(since('drop'), 0, 0.6, 0, 120)`); `anim.marker.fromNarration` puts a marker on
-every spoken word, so `since('agent')` starts a motion as the narrator says it and follows re-voiced narration.
+every spoken word, so `since('agent')` starts a motion as the narrator says it and follows re-voiced narration. To draw a path on, apply
+`effect.apply {effect: "path.trim", params: {end: 0}}` and key `effect:path.trim:end` from 0 to 100.
 
 **Animations, sliders, data-driven, repetitive or iterative figures**: run a Python script using the `splinx`
 package with `script_run`. It appears in the Script panel (the user can edit it) and draws into a document named

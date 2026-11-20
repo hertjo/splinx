@@ -1,0 +1,125 @@
+---
+title: "Shape operators"
+description: "Draw a path on with Trim Path, send a stretch of line round a loop, and animate the path effects (Pucker & Bloat, Twist, Zig Zag, Roughen, Offset Path, Round Corners) with keys and expressions."
+---
+
+{/* hand-written: the docs generator leaves this page alone */}
+
+A **shape operator** changes a path's geometry live, without touching the path itself: Trim Path keeps part of it,
+Twist turns it, Zig Zag ripples it. Each is a live effect with numbers, and every number can be keyed on the
+[Timeline](/docs/guide/animation/timeline) or driven by an [expression](/docs/guide/animation/expressions), so a
+curve can be drawn on stroke by stroke, a loop can carry a travelling pulse, and an outline can breathe, all
+while the path stays editable.
+
+<Clip name="guide-animation-trim-paths" caption="A rose curve given Effect › Path › Trim Path…, its End keyed from 0 % to 100 % over two seconds on the Timeline, then played: the curve is drawn on at an even pace along its length." />
+
+## Draw a path on
+
+<Steps>
+<Step>
+Select a path and choose <Click><Ui kind="menu">Effect</Ui><Ui kind="menu">Path</Ui><Ui>Trim Path…</Ui></Click>.
+Set **End** to 0 and click <Click><Ui kind="button">OK</Ui></Click>: the path disappears, because no part of it is
+kept yet.
+</Step>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>) and key the end at the start:
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">trim › end</Ui></Click>.
+</Step>
+<Step>
+Move the playhead to 2 s and turn on <Click><Ui kind="button">○ Record</Ui></Click>. In
+<Click><Ui kind="menu">Window</Ui><Ui>Appearance</Ui></Click> click **Trim Path** and set **End** to 100: with
+Record on, the change becomes a key at the playhead.
+</Step>
+<Step>
+Play: the path is drawn on between the two keys, along its length.
+</Step>
+</Steps>
+
+<Example title="Draw-on and a running pulse from Python">
+
+```python
+import math
+from splinx import draw as sx
+from splinx.anim import keys, operators
+
+with sx.doc("trim", 320, 200):
+    wave = sx.poly([(20 + 2.8 * k, 70 - 36 * math.sin(k / 15)) for k in range(101)], stroke="#3B5BDB", width=3)
+    operators.draw_on(wave, 0, 2)                                   # drawn on over two seconds
+    ring = sx.circle(160, 150, 36, fill=None, stroke="#E8590C", width=4)
+    operators.trim(ring, end=20)                                     # a fifth of the circle…
+    keys.expression(ring, "effect:path.trim:offset", "180 * t")      # …running round it every two seconds
+```
+
+</Example>
+
+| Parameter | Does |
+|---|---|
+| **Start**, **End** | the window kept, in percent of the path's length; either may be larger |
+| **Offset** | turns the window round the path, in degrees: 360 is once round |
+| **Mode** | **each**: every subpath of a compound path trimmed alike, all drawn on at once; **sequence**: the subpaths as one route in their order, drawn one after the other |
+
+Trim Path works on a stroke's path before the stroke is drawn, so caps, dashes and arrowheads follow the trimmed
+end. It sits in the object's appearance like any live effect, so it can come before or after other effects; Twist
+after Trim twists only the part that is drawn.
+
+## Animate the other path effects
+
+Every path effect animates through its numbers. Key them with
+<Click><Ui kind="button">+ Key ▾</Ui></Click> (they are listed under the effect's name) or give them an expression.
+
+| Effect | Number | For example |
+|---|---|---|
+| Pucker & Bloat | `amount` (%) | `40 * sin(tau * t)`: an outline that breathes |
+| Twist | `angle` (°) | `linear(t, 0, 2, 0, 180)`: a shape that winds up |
+| Zig Zag | `size` (pt), `ridges` | `wiggle(2, 3)` on size: a nervous line |
+| Roughen | `size`, `seed` | `floor(t * 8)` on seed: a hand-drawn boil, eight times a second |
+| Offset Path | `offset` (pt) | `6 * sin(tau * t)`: an outline pulsing out and in |
+| Round Corners | `radius` (pt) | `linear(t, 0, 1, 0, 30)`: corners softening |
+
+## Background
+
+<Background>
+
+### Length, not parameter
+
+A path is a chain of Bézier segments, each traced by a parameter $u \in [0, 1]$; equal steps of $u$ are not equal
+steps along the curve, because a segment moves faster where its handles are long. Trim Path measures by **arc
+length** instead. For a segment $\mathbf{B}(u)$ the length up to $u$ is
+
+$$
+s(u) = \int_0^u \lVert \mathbf{B}'(v) \rVert \, dv,
+$$
+
+found to within $10^{-3}$ pt by adaptive quadrature, and the point at a given length is found by inverting $s$
+numerically. A path of segments with lengths $\ell_1 \dots \ell_n$ has length $L = \sum_i \ell_i$; the window from
+$a$ to $b$ (fractions) keeps the length $[aL, bL]$, cutting the first and last segment it touches exactly
+(de Casteljau subdivision at the inverted parameters). Keying End linearly therefore draws a path on at a constant
+speed along it, wherever the curve bunches or stretches its parameter.
+
+<Figure file="bg-trim-drawon" caption="A rose r = cos 3θ given the engine's Trim Path with its end at 0, 20, … 100 %. Each step adds the same length of curve: where the petals turn tightly the drawn part advances slowly across the page, along their straight flanks quickly." />
+
+### The window
+
+Start $s$ and end $e$ (as fractions, swapped if $e < s$) and offset $o$ (in turns, degrees over 360) give the
+window $[s + o,\; e + o]$, taken modulo 1. When it runs past the end it becomes two pieces, $[a, 1]$ and
+$[0, b - 1]$ with $a = (s + o) \bmod 1$ and $b = a + (e - s)$. On a closed loop the end and the start are the same
+point, so the two pieces are joined into one stroke through it; on an open path they stay two. With **each**, every
+subpath has its own $L$ and its own window; with **sequence**, the subpaths are laid end to end into one length
+$L = \sum L_j$ and one window crosses them in order.
+
+<Figure file="bg-trim-modes" caption="(a) Three strokes of 60, 100 and 140 pt trimmed to 50 %: each halves every stroke; sequence draws the first stroke whole and part of the second, half of the 300 pt route. (b) A quarter of a circle's length with its offset turned by 0°, 90°, 180° and 315°; the dot is where the circle's path starts. At 315° (orange) the window runs from 87.5 % round to 12.5 % and is drawn as one piece through the start." />
+
+### Trade-offs
+
+- **Fill follows the trimmed path.** A filled shape that is trimmed fills only the part kept, closed by a straight
+  line, as any open path fills. For a clean draw-on of an outline, give the shape a stroke and no fill.
+- **Cost.** Lengths are measured each time the effect runs; a path of thousands of segments trimmed on every frame
+  costs about as much as stroking it.
+
+</Background>
+
+## See also
+
+- [Timeline and keyframes](/docs/guide/animation/timeline), [Expressions](/docs/guide/animation/expressions)
+- [Motion and morphing](/docs/guide/animation/motion) for moving along a path and morphing one shape into another
+- The Python module [`splinx.anim.operators`](/docs/python/animation/anim-operators)

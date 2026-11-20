@@ -760,6 +760,27 @@ mod tests {
     }
 
     #[test]
+    fn a_path_draws_on_with_a_keyed_trim() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 100})).unwrap();
+        let id = s.execute("shape.line", &json!({"x1": 0, "y1": 50, "x2": 300, "y2": 50, "appearance": {"stroke": "#000000", "width": 4}})).unwrap()
+            ["id"]
+            .as_u64()
+            .unwrap();
+        s.execute("effect.apply", &json!({"effect": "path.trim", "ids": [id], "params": {"end": 0}})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "effect:path.trim:end", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "effect:path.trim:end", "t": 2, "value": 100})).unwrap();
+        // half way through, the line is drawn half way: ink up to x = 150 and none beyond
+        let doc = s.doc().unwrap().doc.clone();
+        let posed = doc.animation.as_ref().unwrap().frame(&doc, 1.0);
+        let img = splinx_render::Renderer::new().render_region(&posed, splinx_geom::Rect::new(0.0, 0.0, 300.0, 100.0), 1.0, true);
+        let ink = |x: u32| img.pixels[((50 * img.width + x) * 4) as usize] < 128;
+        assert!(ink(20) && ink(140), "drawn");
+        assert!(!ink(160) && !ink(280), "not yet");
+        assert_eq!(s.execute("anim.valueAt", &json!({"id": id, "prop": "effect:path.trim:end", "t": 1.5})).unwrap(), json!(75.0));
+    }
+
+    #[test]
     fn keys_move_ease_and_go() {
         let mut s = Session::new();
         let id = square(&mut s);
