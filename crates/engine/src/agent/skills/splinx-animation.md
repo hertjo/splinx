@@ -69,5 +69,6 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Labels on moving things: `sx.callout(text, x, y)` (never a label re-placed by hand in each frame): its place is
   planned for the whole animation, so it holds still and keeps clear; `sx.keep_clear(points)` for regions drawn as
   one path or image (3D solids, pictures).
+- `check_animation` also lists labels that hop (jump away and straight back) or blink: fix them with callouts.
 - A final picture the user gives: land the last beat on it and compare the last frame.
 - 30 fps; most beats 0.6–2 s.

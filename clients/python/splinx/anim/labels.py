@@ -291,29 +291,65 @@ class LabelPlan:
         return tr[min(max(k, 0), len(tr) - 1)]
 
 
-def _viterbi(U: np.ndarray, switch: float, hide: float, show_cost: float) -> list:
-    """The cheapest path through the trellis of places over frames.
+def _viterbi(U: np.ndarray, switch: float, hide: float, show_cost: float, dwell: int = 1, early: float = 0.0):
+    """The cheapest path through the trellis of places over frames, and its cost.
 
-    U[t, s]: the cost of place s in frame t (np.inf where the label isn't shown). The last state, index S, is
-    "hidden", at cost `hide` a frame. Moving between two places costs `switch`; hiding or showing `show_cost`."""
+    U[t, s]: the cost of place s in frame t. The extra last state, index S, is "hidden", at cost `hide` a frame.
+    Moving between two places costs `switch`; hiding or showing `show_cost`. Leaving a place held for fewer than
+    `dwell` frames costs `early` more, so a label never moves away and straight back. Each state carries how long
+    it has been held (up to `dwell`), so the search stays exact: O(frames × places × dwell)."""
     T, S = U.shape
-    cost = np.full(S + 1, 0.0)
-    back = np.zeros((T, S + 1), dtype=np.int32)
-    trans = np.full((S + 1, S + 1), switch)
-    np.fill_diagonal(trans, 0.0)
-    trans[S, :S] = trans[:S, S] = show_cost
-    trans[S, S] = 0.0
+    A = max(1, int(dwell))                        # ages 0 … A-1, and A-1 also means "held long enough"
+    P = np.full(A, float(early))                  # the price of leaving at each age
+    P[A - 1] = 0.0
+    D = np.full((S + 1, A), np.inf)
+    D[:, A - 1] = 0.0                             # before the first frame, any place, held long enough
+    back = np.zeros((T, S + 1, A, 2), dtype=np.int32)
+    idx = np.arange(S + 1)
     for t in range(T):
         u = np.r_[U[t], hide]
-        total = cost[:, None] + trans            # from (row) → to (column)
-        back[t] = np.argmin(total, axis=0)
-        cost = total[back[t], np.arange(S + 1)] + u
-    s = int(np.argmin(cost))
-    path = [s]
+        # leave: the cheapest way out of each state (its best age, paying for leaving early)
+        out = D + P[None, :]
+        a_out = np.argmin(out, axis=1)
+        m_out = out[idx, a_out]
+        s_pl = int(np.argmin(m_out[:S])) if S else 0
+        m_pl, m_hid = m_out[s_pl], m_out[S]
+        new = np.full((S + 1, A), np.inf)
+        nb = np.zeros((S + 1, A, 2), dtype=np.int32)
+        # stay: one frame older
+        for a in range(A):
+            na = min(a + 1, A - 1)
+            better = D[:, a] < new[:, na]
+            new[better, na] = D[better, a]
+            nb[better, na, 0] = idx[better]
+            nb[better, na, 1] = a
+        # arrive at a place (age 0): from the cheapest other place, or from hidden
+        via_pl, via_hid = m_pl + switch, m_hid + show_cost
+        for r in range(S):
+            if r == s_pl:      # coming from itself is staying; the second cheapest place instead
+                alt = m_out[:S].copy()
+                alt[r] = np.inf
+                s2 = int(np.argmin(alt))
+                c_pl, src = alt[s2] + switch, s2
+            else:
+                c_pl, src = via_pl, s_pl
+            c, src = (c_pl, src) if c_pl <= via_hid else (via_hid, S)
+            if c < new[r, 0]:
+                new[r, 0] = c
+                nb[r, 0] = (src, a_out[src])
+        # hide (age 0) from the cheapest place
+        if m_pl + show_cost < new[S, 0]:
+            new[S, 0] = m_pl + show_cost
+            nb[S, 0] = (s_pl, a_out[s_pl])
+        D = new + u[:, None]
+        back[t] = nb
+    s, a = np.unravel_index(int(np.argmin(D)), D.shape)
+    total = float(D[s, a])
+    path = [int(s)]
     for t in range(T - 1, 0, -1):
-        s = int(back[t, s])
-        path.append(s)
-    return path[::-1], float(cost.min())
+        s, a = back[t, s, a]
+        path.append(int(s))
+    return path[::-1], total
 
 
 def plan_labels(anim, fps: float | None = None, fade: float = 0.25, switch: float = 8.0, hide: float = 2.0,
@@ -391,7 +427,7 @@ def _plan(anim, fps, fade, switch, hide, window):
             Uw[k] = np.where(np.isfinite(win).all(0), win.max(0), U[k])
         shown = np.array([r is not None for r in reqs])
         Uw[~shown] = 0.0                          # not shown: any place is free (the path just carries on)
-        path, total = _viterbi(Uw, switch, hide, switch / 2)
+        path, total = _viterbi(Uw, switch, hide, switch / 2, dwell=max(1, int(round(0.6 * fps))), early=3 * switch)
         track = []
         for k in range(n):
             s = path[k]

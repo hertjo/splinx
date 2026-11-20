@@ -936,6 +936,12 @@ class Anim:
             prep(self.W, self.H)
         self.plan_labels()
 
+    def check_motion(self, fps: float | None = None) -> list[str]:
+        """Labels that hop or blink between frames (see :mod:`splinx.anim.motion`), as the layout check's messages
+        with their frames: every frame is drawn once without the engine."""
+        from .motion import check_motion
+        return check_motion(self, fps)
+
     def plan_labels(self, force: bool = False):
         """Plan where the animation's labels (:func:`splinx.anim.labels.callout`) sit over its whole timeline, once,
         before frames are drawn (exports and the preview call this): every frame then reads its labels' places from
@@ -1087,6 +1093,7 @@ class Anim:
         draw._RASTER_SCALE = quick["scale"] if quick else 1.0
         k = 0
         issues: dict = {}
+        texts: list = []
         report = None
         try:
             for k in range(1, n + 1):
@@ -1095,11 +1102,14 @@ class Anim:
                     s.queue("script.timeline.clear")
                 self.draw_frame(self.t(k, n))
                 issues[k] = _frame_check()
+                texts.append(_frame_texts())
                 if clears:
                     s.queue("script.timeline.frame", frame=k)
                 else:
                     s.queue("script.timeline.frame", frame=k, clear=k < n)
                 s.flush()
+            for j, ms in _motion_issues(texts, n / max(self.duration, 1e-9)).items():   # hops and blinks
+                issues.setdefault(j + 1, []).extend(ms)
             report = _check_report(issues)
         except SplinxError as e:
             if doc is not None and not draw._document_open(s, doc):
@@ -1902,6 +1912,24 @@ def _frame_check() -> list:
         return draw._check.report()
     except Exception:  # the check is advice: it never stops a recording
         return []
+
+
+def _frame_texts() -> list:
+    """The labels of the frame just drawn, for the motion check (none when the check can't run)."""
+    try:
+        from .motion import texts_of
+        return texts_of(draw._check.items())
+    except Exception:
+        return []
+
+
+def _motion_issues(texts: list, fps: float) -> dict:
+    """Labels that hop or blink over the recorded frames (see splinx.anim.motion); advice, never an error."""
+    try:
+        from .motion import object_issues
+        return object_issues(texts, fps)
+    except Exception:
+        return {}
 
 
 def _check_report(issues: dict) -> dict:

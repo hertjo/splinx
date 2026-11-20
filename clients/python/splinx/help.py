@@ -602,6 +602,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     a live zoomed view; animations z.show() z.hide() z.move((x, y)) z.zoom(k) z.region_to(box) z.window_to(box)
   sx.callout(text, x, y, prefer="above", gap=6, priority=0)  a label with a leader, placed for the whole animation
     at once (it holds still, moves only when it must, fading); sx.keep_clear(points) a region it avoids; sx.plan_labels(a)
+  a.check_motion() / sx.check_motion(a): labels that hop (jump and back) or blink, frame by frame, without a render
   sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
   sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back(_with_pause) rush_into

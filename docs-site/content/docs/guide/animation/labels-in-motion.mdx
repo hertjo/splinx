@@ -50,6 +50,27 @@ on, a panel) is a surface, not an obstacle; only its edges count.
 label's place and opacity at any moment, `plan.changes[key]` how often it moves. Exports call it for you. Setting
 `SPLINX_LABEL_PLAN=0` turns planning off for a run, to compare.
 
+## Check an animation for hops
+
+The **motion check** looks for what no single frame shows: a label that jumps away and comes straight back (a
+**hop**), or one that vanishes for a few frames (a **blink**). It needs no render: every frame is drawn once without
+the engine, and each label is followed by its text.
+
+<Steps>
+<Step>
+In a script: `print(sx.Anim(...).check_motion())`, or `sx.check_motion(anim)`. Each message names the label and
+the frames, for example `hop: label 'Cache' jumps 32 pt and back within 0.20 s [frames 12,140]`.
+</Step>
+<Step>
+In the app, run the script in the Script panel: the timeline's review (the agent's `check_animation`) lists hops
+and blinks with the layout issues.
+</Step>
+<Step>
+Fix a hop by making the label a callout (`sx.callout`), or by giving whatever drives its position a steadier
+rule; fix a blink by keeping the label drawn while its object is.
+</Step>
+</Steps>
+
 ## Background
 
 <Background>
@@ -135,13 +156,30 @@ is shared by all places, and a frame costs $O(K)$; the whole plan costs $O(TK)$.
 
 <Figure file="bg-callout-viterbi" caption="Three places over eight moments, each node's cost inside it and its best total so far D under it. The cheapest place in each moment on its own (blue rings) hops from A to B and back for a one-moment dip at moment 3. With a cost S = 3 per change, the best path (orange) stays at A through the dip, which costs only 2, and moves to C once, at moment 6, when staying at A would cost more than moving." />
 
+#### Holding a place long enough
+
+A label that has just moved shouldn't move back a moment later, even when its old place frees up again at once:
+seen in motion, that is a hop. The cost of a path therefore adds a price for leaving a place held for less than
+$m$ frames (about 0.6 s). This depends on how long the label has been in its place, which a plain trellis doesn't
+know, so each state also carries its *age*, counted up to $m$:
+
+$$
+D_t(s, a) = U_t(s) + \begin{cases}
+D_{t-1}(s, a - 1) & 0 < a < m \\
+\min\big(D_{t-1}(s, m - 1),\, D_{t-1}(s, m)\big) & a = m \\
+\min_{r \ne s,\, b} \big( D_{t-1}(r, b) + S + E\,[\,b < m\,] \big) & a = 0
+\end{cases}
+$$
+
+with $E$ the price of leaving early (three changes' worth). The search stays exact and costs $O(TKm)$.
+
 The change cost $S$ is what makes the difference. A brief dip in a place's cost, shorter than $S$ is large, is not
 worth two changes, so the label sits it out; a lasting improvement elsewhere is worth one. With $S = 8$, a label
 moves only when staying would cost about as much as eight frames of being a full gap too close, or when staying
 would overlap something. A label may also be *hidden* (an extra state, at a small cost a frame), when every place
 is crowded for a while; showing it again costs half a change.
 
-<Figure file="bg-callout-trellis" caption="The real cost of every place of the HR callout in the drifting-boxes clip, frame by frame (dark: too close or overlapping). The dots are the cheapest place in each frame on its own: fifteen changes in eight seconds, several of them back and forth within a fraction of a second. The orange line is the planned path: three changes, each to a place that then stays clear for a long time." />
+<Figure file="bg-callout-trellis" caption="The real cost of every place of the HR callout in the drifting-boxes clip, frame by frame (dark: too close or overlapping). The dots are the cheapest place in each frame on its own: fifteen changes in eight seconds, several of them back and forth within a fraction of a second. The orange line is the planned path: two changes, each to a place that then stays clear for a long time." />
 
 ### Fading without overlapping
 
@@ -167,6 +205,20 @@ planned, its box in every frame is an obstacle for the labels after it, so two l
 Planning them jointly would find better arrangements in crowded scenes, but the state space grows as $K^n$ for $n$
 labels; one at a time keeps the cost linear in the number of labels and makes the order a choice the author
 controls.
+
+### Measuring hops
+
+The motion check follows each label through the frames by its text (two labels with the same text by their
+nearest positions) and looks at its steps. A label moving with its object takes steady steps; a **jump** is a step
+far from the label's own last steady step, by more than 8 pt and four times its typical step. A **hop** is a jump
+undone by a jump of similar size in the opposite direction within half a second; a single change of place, which a
+planned callout makes when it must, is not one. A **blink** is a label that is missing for up to a quarter of a
+second and reappears where it was heading.
+
+<Figure file="bg-callout-tracks" caption="The callout of the drifting-boxes clip that hops most, followed frame by frame as the motion check sees it: the direction of the label from the point it names. Chosen in every frame (top), it swings round its box and back again and again; the triangles are the hops the check reports. Planned (bottom), it changes place three times and none of them is a hop." />
+
+Measured over the drifting-boxes clip (240 frames, five labels): chosen in every frame, 139 changes of place and 40
+hops; planned, 13 changes and none.
 
 ### A function of time
 
