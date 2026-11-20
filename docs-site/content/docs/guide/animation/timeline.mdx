@@ -107,6 +107,35 @@ clears them.
 The commands are `anim.marker.set {name, t, duration?}`, `anim.marker.remove {name | words: true}`,
 `anim.marker.list` and `anim.marker.fromNarration`; in Python, [`splinx.anim.markers`](/docs/python/animation/anim-markers).
 
+## Sound
+
+When the document has narration, sound effects or music (Window › Narration), the Timeline shows them in lanes
+under the rows, on the same time axis: **Narration**, **Sound** and **Music**, one lane each for the tracks that
+have clips, every clip drawn with its waveform. Motion can then be timed by eye against a spoken word or the hit of
+an effect.
+
+<Clip name="guide-animation-timeline-sound" caption="A whoosh and a chime on the Sound lane under a card's keys: the card slides in with the whoosh and pops as the chime starts. Played with its sound; then a click on the Sound lane puts the playhead at 1.5 s, where the chime begins." />
+
+<Steps>
+<Step>
+Add the sound in <Click><Ui kind="menu">Window</Ui><Ui kind="option">Narration</Ui></Click>: spoken lines, or a
+chip of the panel's **Sound effects** section (whoosh, impact, chime, …), placed at the playhead; see
+[Loudness and mixing](/docs/guide/explainer-video/loudness-and-mixing#add-sound-effects). The lanes appear under
+the Timeline's rows.
+</Step>
+<Step>
+Press <Click><Ui kind="button">▶</Ui></Click>: the sound plays with the animation, at the same mix as the
+export (levels, ducking under the voice, loudness target).
+</Step>
+<Step>
+Drag the playhead along the ruler: while paused, a short snippet of the sound under it plays, so a beat can be
+found by ear. <Click><Ui kind="canvas">click a lane</Ui></Click> to move the playhead there.
+</Step>
+</Steps>
+
+`timeline.status` lists the lanes shown (`sound`) and whether playback follows the sound (`audioClock`). A
+document played from the Script panel's timeline plays its sound there instead.
+
 ## Shape the easing
 
 Each key has an **ease**, which shapes the stretch that follows it: <Click><Ui kind="canvas">click its diamond</Ui></Click>,
@@ -181,6 +210,16 @@ measured length, so they follow its take. Motions written against the words inst
 place when the narration changes; keys stay where they were put.
 
 <Figure file="bg-marker-follow" caption="A line said in 3 s, then re-voiced more slowly in 4.5 s; its words are the markers at the top of each panel. Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys set at the first take's times now come early. (b) The same rise written as -smoothstep(0, 0.5, since(word)) follows the new take." />
+
+### Sound as the clock
+
+While the Timeline plays with sound, the picture follows the sound, not the other way round. Each frame of the app
+reads the position being heard, $p = p_0 + (t_{now} - t_0)\,s - \ell$ (the start of the block the audio thread
+last wrote, the time since then at speed $s$, less the output latency $\ell$), and shows the animation at $p$. A
+slow frame of the app therefore skips a frame of the picture; it never delays or repeats a sample, which the ear
+would notice at once. Past the end of the sound, or without an output device, the playhead runs on the wall clock
+from the last position heard. The same clock drives the Script panel's timeline; [Narration panel](/docs/guide/explainer-video/narration-panel#keeping-picture-and-sound-in-sync)
+shows how the position is read from the blocks.
 
 ### Trade-offs
 

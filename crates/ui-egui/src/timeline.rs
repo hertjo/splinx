@@ -13,6 +13,10 @@
 //! move, turn or scale, opacity, colours, stroke width, effect numbers) and the rest pose stays; with Record off it
 //! reaches the rest pose through the inverse of the object's transform there. Its undo step restores the rest pose.
 //!
+//! **Sound.** The document's narration, sound effects and music show in lanes under the rows and play with the
+//! Timeline, the audio's position driving the playhead; dragging the playhead plays a snippet
+//! ([`crate::timeline_sound`]).
+//!
 //! `timeline.show`, `timeline.seek`, `timeline.play`, `timeline.record` and `timeline.status` drive it from scripts and
 //! agents; the keys themselves are `anim.*` commands (one undo step each).
 
@@ -131,12 +135,28 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
 pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some((since, from)) = app.timeline.playing else { return };
     let (duration, looping) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.duration, a.looping))).unwrap_or((5.0, false));
-    let t = from + (crate::now_ms() - since) / 1000.0;
+    let now = crate::now_ms();
+    // with sound the audio is the clock (the sample heard); after it, the wall clock from the last place heard
+    let t = match crate::timeline_sound::position(app, now) {
+        Some(heard) => {
+            app.timeline.playing = Some((now, heard));
+            heard
+        }
+        None => from + (now - since) / 1000.0,
+    };
     if t >= duration && !looping {
         app.timeline.t = duration;
         app.timeline.playing = None;
+        crate::timeline_sound::stop(app);
     } else {
-        app.timeline.t = if looping { t.rem_euclid(duration.max(1e-3)) } else { t };
+        let wrapped = if looping { t.rem_euclid(duration.max(1e-3)) } else { t };
+        if wrapped + 1e-6 < t {
+            // looped round: the sound starts over with the picture
+            app.timeline.playing = Some((now, wrapped));
+            crate::timeline_sound::stop(app);
+            crate::timeline_sound::start(app, wrapped);
+        }
+        app.timeline.t = wrapped;
         ctx.request_repaint();
     }
 }
@@ -324,8 +344,10 @@ fn play(app: &mut SplinxApp, on: bool) {
         }
         app.timeline.open = true;
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
+        crate::timeline_sound::start(app, app.timeline.t);
     } else {
         app.timeline.playing = None;
+        crate::timeline_sound::stop(app);
     }
 }
 
@@ -334,6 +356,15 @@ fn seek(app: &mut SplinxApp, t: f64) {
     app.timeline.t = t.max(0.0);
     if app.timeline.playing.is_some() {
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
+    }
+    crate::timeline_sound::seek(app, app.timeline.t, false);
+}
+
+/// The playhead dragged along the ruler: the frame there, and a snippet of the sound there while paused.
+fn scrub(app: &mut SplinxApp, t: f64) {
+    seek(app, t);
+    if app.timeline.playing.is_none() {
+        crate::timeline_sound::seek(app, app.timeline.t, true);
     }
 }
 
@@ -346,6 +377,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             if !app.timeline.open {
                 unpose(app);
                 app.timeline.playing = None;
+                crate::timeline_sound::stop(app);
             }
             Ok(json!(app.timeline.open))
         }
@@ -370,7 +402,15 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Ok(json!(app.timeline.record))
         }
         "timeline.status" => {
-            Ok(json!({"open": app.timeline.open, "t": app.timeline.t, "playing": app.timeline.playing.is_some(), "record": app.timeline.record}))
+            let sound: Vec<&str> = crate::timeline_sound::lanes(app).iter().map(|tr| tr.id()).collect();
+            Ok(json!({
+                "open": app.timeline.open,
+                "t": app.timeline.t,
+                "playing": app.timeline.playing.is_some(),
+                "record": app.timeline.record,
+                "sound": sound,
+                "audioClock": app.narration.audio.keyframes && app.narration.audio.driving,
+            }))
         }
         _ => return None,
     })
@@ -511,7 +551,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let extra = rows.len().saturating_sub(MAX_ROWS);
     rows.truncate(MAX_ROWS);
     let t = Tokens::get(ui.ctx());
-    let mut height = 34.0 + RULER + ROW * rows.len().max(1) as f32 + 8.0;
+    let sound = crate::timeline_sound::lanes(app).len() as f32 * crate::timeline_sound::LANE;
+    let more = if extra > 0 { 16.0 } else { 0.0 };
+    let mut height = 34.0 + RULER + ROW * rows.len().max(1) as f32 + more + sound + 8.0;
     if app.timeline.graph.on {
         height = height.max(230.0);
     }
@@ -894,7 +936,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
     if (rr.clicked() || rr.dragged())
         && let Some(p) = rr.interact_pointer_pos()
     {
-        seek(app, t_of(p.x));
+        if rr.dragged() { scrub(app, t_of(p.x)) } else { seek(app, t_of(p.x)) }
     }
     painter.rect_filled(ruler, CornerRadius::ZERO, t.panel_darker);
     let step = if duration <= 3.0 {
@@ -1127,6 +1169,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             FontId::proportional(10.5),
             t.text_dim,
         );
+    }
+    // the sound: narration, effects and music on the same time axis
+    let lanes_top = if rows.is_empty() { y + ROW } else { y } + if extra > 0 { 16.0 } else { 0.0 };
+    if let Some(at) = crate::timeline_sound::draw(app, ui, full, area, lanes_top, &x_of, &t_of) {
+        action = Some(Box::new(move |app: &mut SplinxApp| seek(app, at)));
     }
     // the playhead, over everything
     let px = x_of(anim.time(app.timeline.t));

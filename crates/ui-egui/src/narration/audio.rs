@@ -111,6 +111,8 @@ pub struct AudioState {
     program_key: u64,
     /// The script timeline's playback is the transport's.
     pub driving: bool,
+    /// The keyframe Timeline started the transport (and follows it while it plays).
+    pub keyframes: bool,
     /// Stop when the position reaches this (a line played on its own).
     pub stop_at: Option<f64>,
     ended_seen: u64,
@@ -146,6 +148,7 @@ impl Default for AudioState {
             generation: 0,
             program_key: 0,
             driving: false,
+            keyframes: false,
             stop_at: None,
             ended_seen: 0,
             hold: [0.0; 2],
