@@ -78,6 +78,12 @@ with sx.doc("variables-batch", 300, 90):
 
 <Shot name="py/variables-batch" small alt="The figure the example draws with batch" />
 
+Prints:
+
+```text
+['sample-A.svg', 'sample-B.svg', 'sample-C.svg']
+```
+
 </Example>
 
 ### bind [#bind]
@@ -104,6 +110,12 @@ with sx.doc("variables-bind", 300, 90):
 ```
 
 <Shot name="py/variables-bind" small alt="The figure the example draws with bind" />
+
+Prints:
+
+```text
+[{'name': 'title', 'kind': 'text', 'object': 2, 'objectName': '<Type>'}]
+```
 
 </Example>
 
@@ -132,7 +144,11 @@ with sx.doc("variables-data-sets", 300, 90):
     print(var.data_sets([{"dataset": "a", "title": "Sample A"}, {"dataset": "b", "title": "Sample B"}]))
 ```
 
-<Shot name="py/variables-data_sets" small alt="The figure the example draws with data_sets" />
+Prints:
+
+```text
+{'variables': [], 'dataSets': 2}
+```
 
 </Example>
 
@@ -157,6 +173,10 @@ with sx.doc("variables-listing", 300, 90):
     print(var.listing())
 ```
 
-<Shot name="py/variables-listing" small alt="The figure the example draws with listing" />
+Prints:
+
+```text
+{'variables': [{'name': 'highlight', 'kind': 'visibility', 'object': 2, 'objectName': '<Ellipse>'}], 'dataSets': [{'name': 'on', 'values': {'highlight': True}}, {'name': 'off', 'values': {'highlight': False}}], 'current': None}
+```
 
 </Example>

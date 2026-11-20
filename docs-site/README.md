@@ -42,7 +42,10 @@ Examples live in `reference/examples/<area>.py` as data: a fixture to start from
 and the calls to make. `$name` refers to an id a fixture or an earlier call kept (`("saved:path", cmd, params)` keeps
 the result's `path`). The page shows the same calls as Python, the picture they draw and the result.
 `--check` fails on a failing example, an example for an unknown command, or a command with no example that is not
-in `reference/pending.txt`. That list only shrinks.
+in `reference/pending.txt`. That list only shrinks. It also fails on a picture that is almost all one colour or
+looks the same as another on its page (`scripts/picture_check.py`): a picture has to show what its command does. A
+command that changes nothing visible gets `"picture": False` and shows its result; the pictures still waiting for a
+fixture that tells them apart are in `reference/pictures-known.txt`, which only shrinks.
 
 ## Shortcuts, preferences and MCP tools
 
@@ -70,8 +73,12 @@ SPLINX_CLI=target/release/splinx-cli python docs-site/scripts/python_reference.p
 
 Examples are cells in `python/examples/<module>.py` (`draw.py` for `splinx.draw`, `math-calculus.py` for
 `splinx.math.calculus`), each starting with `# %% <name>`. A cell runs on its own with a headless engine; the PDF,
-image or MP4 it writes is shown under it. `--try <modules>` runs only those and writes nothing.
-`python/pending.txt` lists the names still without an example and only shrinks.
+image or MP4 it writes is shown under it, with what it prints. A function that only returns data has nothing to
+draw: its cell starts `# %% <name>  [no picture]` and the page shows what it prints. `--try <modules>` runs only
+those (`--cells a,b`: only those examples of them) and stores their results, so `--pages` writes them;
+`SX_TRY_PICTURES=<folder>` puts the pictures there instead and stores nothing. `python/pending.txt` lists the names
+still without an example and only shrinks. `--check` also fails on a picture that is almost all one colour or looks
+the same as another on its page.
 
 ## Clips
 

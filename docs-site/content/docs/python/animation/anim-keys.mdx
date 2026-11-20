@@ -46,13 +46,34 @@ column}`; with `obj` and `prop` also `value`, what it would give at time `t`.
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-check", 300, 90):
-    ball = sx.circle(150, 45, 12, fill="#3B5BDB", stroke=None)
-    print(keys.check("value + wiggle(", ball, "x"))      # the error, with its line and column
-    print(keys.check("wiggle(2, 6)", ball, "x", t=1.5))  # ok, and the value it gives then
+INK, DIM, BLUE, RED, GREEN = "#16143C", "#6B6F86", "#4757D6", "#C8323F", "#2F8F5B"
+with sx.doc("keys-check", 400, 130):
+    ball = sx.circle(44, 55, 4, fill=BLUE, stroke=None)
+    bad = keys.check("value + wiggle(", ball, "x")       # the error, with its line and column
+    good = keys.check("wiggle(2, 6)", ball, "x", t=1.5)  # ok, and the value it gives then
+    print(bad)
+    print(good)
+
+    # what it does: each formula as checked, the error's column marked under it
+    mono, size = "JetBrains Mono", 12
+    cw = sx.textw("0", size, font=mono)
+    sx.text("✓", 20, 40, 14, GREEN)
+    sx.text("wiggle(2, 6)", 40, 40, size, INK, font=mono)
+    sx.text(f"x of the ball at t = 1.5 s: {good['value']:.2f}".replace("-", "−"), 54, 58, 9.5, DIM)
+    sx.text("✗", 20, 92, 14, RED)
+    sx.text("value + wiggle(", 40, 92, size, INK, font=mono)
+    sx.text("^", 40 + (bad["column"] - 1) * cw, 106, size, RED, font=mono)
+    sx.text(f"line {bad['line']}, column {bad['column']}: {bad['error']}", 40, 122, 9.5, RED)
 ```
 
 <Shot name="py/anim-keys-check" small alt="The figure the example draws with check" />
+
+Prints:
+
+```text
+{'ok': False, 'error': 'the expression ends too early', 'line': 1, 'column': 16}
+{'ok': True, 'constant': False, 'reads': [], 'value': -4.8941742091118545}
+```
 
 </Example>
 
@@ -67,17 +88,42 @@ splinx.anim.keys.clear(obj=None, prop: str | None = None) -> dict
 <Example title="clear">
 
 ```python
+import numpy as np
+
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-clear", 300, 90):
-    ball = sx.circle(30, 45, 12, fill="#3B5BDB", stroke=None)
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-clear", 470, 210):
+    ball = sx.circle(55, 14, 5, fill=BLUE, stroke=None)
     keys.key(ball, "x", 0, 0)
-    keys.expression(ball, "y", "wiggle(1, 4)")
-    print(keys.clear(ball, "y"))                         # {'removed': 1}
+    keys.key(ball, "x", 2, 120)
+    keys.expression(ball, "y", "30 * sin(tau * t)")
+    ts = np.linspace(0, 2, 101)
+    before = {p: [keys.value_at(ball, p, t) for t in ts] for p in ("x", "y")}
+    print(keys.clear(ball, "y"))                         # {'removed': 1}: the y track goes, x stays
+    after = {p: [keys.value_at(ball, p, t) for t in ts] for p in ("x", "y")}
+
+    # what it does: x and y against t, before and after the call
+    sx.text("the ball: x and y against t", 65, 17, 9.5, INK)
+    for x0, title, vals in ((50, "before", before), (270, "after clear(ball, \"y\")", after)):
+        P = sx.Plot(x0, 60, 170, 110, (0, 2), (-40, 130))
+        P.frame(xt=[(k, f"${k}$") for k in range(3)], yt=[(v, f"${v}$") for v in (-30, 0, 60, 120)],
+                xl="$t$", size=9)
+        P.line(ts, vals["x"], BLUE, 1.5)
+        P.line(ts, vals["y"], ORANGE, 1.5)
+        sx.text(title, x0, 44, 9.5, DIM)
+        sx.text("x", float(P.X(2)) + 5, float(P.Y(vals["x"][-1])) + 3, 9.5, BLUE)
+        sx.text("y", float(P.X(2)) + 5, float(P.Y(vals["y"][-1])) + 10, 9.5, ORANGE)
 ```
 
 <Shot name="py/anim-keys-clear" small alt="The figure the example draws with clear" />
+
+Prints:
+
+```text
+{'removed': 1}
+```
 
 </Example>
 
@@ -98,18 +144,44 @@ that would read each other in a circle are refused. Returns `{set}` or `{removed
 <Example title="expression">
 
 ```python
+import numpy as np
+
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-expression", 300, 90):
-    ball = sx.circle(30, 60, 12, fill="#3B5BDB", stroke=None)
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-expression", 440, 200):
+    ball = sx.circle(320, 16, 5, fill=BLUE, stroke=None)
     keys.key(ball, "x", 0, 0, ease="linear")
-    keys.key(ball, "x", 2, 240)
-    keys.expression(ball, "y", "-30 * abs(sin(pi * t))")  # a bounce on top of the keyed move
-    print([round(keys.value_at(ball, "y", t), 1) for t in (0, 0.25, 0.5, 1)])
+    keys.key(ball, "x", 2, 240)                          # keyed: 240 pt right over two seconds
+    keys.expression(ball, "x", "value + 20 * sin(tau * t)")   # a wobble of 20 pt about the keyed move
+    print([round(keys.value_at(ball, "x", t), 1) for t in (0, 0.25, 0.5, 0.75)])
+
+    # what it does: the keyed value (blue) and what the expression makes of it (orange), against t
+    ts = np.linspace(0, 2.5, 201)
+    moved = [keys.value_at(ball, "x", t) for t in ts]
+    keys.expression(ball, "x", None)                     # without it: the keys alone
+    keyed = [keys.value_at(ball, "x", t) for t in ts]
+    P = sx.Plot(60, 30, 330, 130, (-0.1, 2.5), (-35, 270))
+    P.frame(xt=[(k / 2, f"${k / 2:g}$") for k in range(6)], yt=[(v, f"${v}$") for v in (0, 120, 240)],
+            xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    P.line(ts, keyed, BLUE, 1.2, dash=[4, 3])
+    P.line(ts, moved, ORANGE, 1.6)
+    for k in keys.listing(ball)["tracks"][0]["keys"]:
+        X, Y = float(P.X(k["t"])), float(P.Y(k["value"]))
+        sx.poly(np.array([[X, Y - 5], [X + 5, Y], [X, Y + 5], [X - 5, Y]]), True, fill=BLUE, stroke="#FFFFFF", width=1)
+    sx.text("the ball's x", 330, 19, 9, DIM)
+    sx.text("value (the keys)", float(P.X(1.38)), float(P.Y(118)), 9, BLUE, bg="#FFFFFF")
+    sx.text("value + 20 sin(τt)", float(P.X(0.9)), float(P.Y(170)), 9, ORANGE, anchor="right", bg="#FFFFFF")
 ```
 
 <Shot name="py/anim-keys-expression" small alt="The figure the example draws with expression" />
+
+Prints:
+
+```text
+[0.0, 50.0, 60.0, 70.0]
+```
 
 </Example>
 
@@ -130,17 +202,48 @@ to the next key: `"linear"`, `"smooth"` (the default), `"in"`, `"out"`, `"hold"`
 <Example title="key">
 
 ```python
+import numpy as np
+
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-key", 300, 90):
-    ball = sx.circle(30, 45, 12, fill="#3B5BDB", stroke=None)
-    keys.key(ball, "x", 0, 0, ease="linear")
-    keys.key(ball, "x", 2, 240)                          # 240 pt right over two seconds
-    print(keys.value_at(ball, "x", 0.5))                 # 60.0
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-key", 440, 250):
+    ball = sx.circle(30, 34, 7, fill=BLUE, stroke=None)
+    keys.key(ball, "x", 0, 0)                            # smooth (the default) on the way to the next key
+    keys.key(ball, "x", 1.5, 240, ease="out")            # 240 pt right at 1.5 s, then easing out
+    keys.key(ball, "x", 2.5, 160)                        # and back to 160 pt
+    print(keys.value_at(ball, "x", 0.75))                # halfway in time, halfway in x: 120.0
+
+    # what it does: the ball at five times, and x against t as the engine plays it
+    times = [0, 0.75, 1.5, 2, 2.5]
+    for i, t in enumerate(times):
+        x0 = 20 + 82 * i
+        sx.rect(x0, 18, 74, 32, radius=3, fill=None, stroke="#C9CCDA", width=0.6)
+        sx.line(x0 + 6, 43, x0 + 68, 43, stroke="#C9CCDA", width=0.6)
+        if i:
+            sx.circle(x0 + 10 + 0.2 * keys.value_at(ball, "x", t), 34, 7, fill=BLUE, stroke=None)
+        sx.text(f"t = {t:g} s", x0 + 37, 64, 9, DIM, anchor="center")
+    P = sx.Plot(60, 92, 330, 118, (-0.12, 3), (-25, 260))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 80, 160, 240)],
+            xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    ts = np.linspace(0, 3, 151)
+    P.line(ts, [keys.value_at(ball, "x", t) for t in ts], BLUE, 1.6)
+    for k in keys.listing(ball)["tracks"][0]["keys"]:
+        X, Y = float(P.X(k["t"])), float(P.Y(k["value"]))
+        sx.poly(np.array([[X, Y - 5], [X + 5, Y], [X, Y + 5], [X - 5, Y]]), True, fill=ORANGE, stroke="#FFFFFF", width=1)
+    sx.text("smooth", float(P.X(0.62)), float(P.Y(150)), 9, DIM, anchor="right", bg="#FFFFFF")
+    sx.text("out", float(P.X(2.05)), float(P.Y(232)), 9, DIM, bg="#FFFFFF")
+    sx.text("keys", float(P.X(2.5)), float(P.Y(160)) - 9, 9, ORANGE, anchor="center", bg="#FFFFFF")
 ```
 
 <Shot name="py/anim-keys-key" small alt="The figure the example draws with key" />
+
+Prints:
+
+```text
+120.0
+```
 
 </Example>
 
@@ -165,7 +268,12 @@ with sx.doc("keys-language", 300, 90):
     print(", ".join(f["name"] for f in lang["functions"]))
 ```
 
-<Shot name="py/anim-keys-language" small alt="The figure the example draws with language" />
+Prints:
+
+```text
+['t', 'time', 'value', 'frame', 'fps', 'duration', 'pi', 'tau', 'e']
+sin, cos, tan, asin, acos, atan, atan2, sqrt, abs, sign, floor, ceil, round, exp, ln, log, pow, hypot, min, max, clamp, radians, degrees, lerp, step, smoothstep, linear, ease, easeIn, easeOut, noise, random, wiggle, loop, valueAt, velocity, prop, propAt
+```
 
 </Example>
 
@@ -184,15 +292,34 @@ splinx.anim.keys.listing(obj=None) -> dict
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-listing", 300, 90):
-    ball = sx.circle(30, 45, 12, fill="#3B5BDB", stroke=None)
+INK, DIM, HAIR = "#16143C", "#6B6F86", "#C9CCDA"
+with sx.doc("keys-listing", 420, 112):
+    ball = sx.circle(25, 14, 5, fill="#4757D6", stroke=None)
     keys.key(ball, "opacity", 0, 0)
     keys.key(ball, "opacity", 1, 100, ease="out")
     keys.expression(ball, "x", "40 * t")
-    print(keys.listing(ball))
+    got = keys.listing(ball)
+    print(got)
+
+    # what it returns: the timeline's settings, then one row per track with its keys and its expression
+    sx.text(f"the ball, object {got['tracks'][0]['id']}: {got['duration']:g} s at {got['fps']:g} fps", 36, 17, 9.5, INK)
+    cols = [20, 90, 310]
+    for x, head in zip(cols, ("property", "keys (time → value, ease)", "expression")):
+        sx.text(head, x, 44, 9, DIM)
+    sx.line(20, 51, 400, 51, stroke=HAIR, width=0.6)
+    for i, tr in enumerate(got["tracks"]):
+        ks = "    ".join(f"{k['t']:g} s → {k['value']:g}, {k['ease']}" for k in tr["keys"]) or "–"
+        for x, cell in zip(cols, (tr["prop"], ks, tr.get("expr") or "–")):
+            sx.text(cell, x, 70 + 20 * i, 10, INK)
 ```
 
 <Shot name="py/anim-keys-listing" small alt="The figure the example draws with listing" />
+
+Prints:
+
+```text
+{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}
+```
 
 </Example>
 
@@ -214,7 +341,11 @@ with sx.doc("keys-settings", 300, 90):
     print(keys.settings(duration=4, fps=30, loop=True))
 ```
 
-<Shot name="py/anim-keys-settings" small alt="The figure the example draws with settings" />
+Prints:
+
+```text
+{'duration': 4.0, 'fps': 30.0, 'loop': True}
+```
 
 </Example>
 
@@ -229,15 +360,39 @@ splinx.anim.keys.value_at(obj, prop: str, t: float)
 <Example title="value_at">
 
 ```python
+import numpy as np
+
 from splinx import draw as sx
 from splinx.anim import keys
 
-with sx.doc("keys-value-at", 300, 90):
-    dot = sx.circle(150, 45, 8, fill="#E8590C", stroke=None)
-    keys.expression(dot, "rotation", "90 * t")
-    print(keys.value_at(dot, "rotation", 2))             # 180.0
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-value-at", 400, 200):
+    bar = sx.rect(280, 14, 24, 5, fill=BLUE, stroke=None)
+    keys.key(bar, "rotation", 0, 0)
+    keys.key(bar, "rotation", 3, 360)                    # one turn in three seconds, smooth at both ends
+    v = keys.value_at(bar, "rotation", 1)
+    print(round(v, 1))                                   # 93.3: a third of the time, a little over a quarter turn
+
+    # what it does: rotation against t, and the value at t = 1 s read off it
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 380))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(r, f"${r}$") for r in (0, 90, 180, 270, 360)],
+            xl="$t$ (s)", yl="rotation ($^\\circ$)", size=9)
+    sx.text("the bar's rotation", 310, 19, 9, DIM)
+    ts = np.linspace(0, 3, 151)
+    P.line(ts, [keys.value_at(bar, "rotation", t) for t in ts], BLUE, 1.6)
+    X, Y = float(P.X(1)), float(P.Y(v))
+    sx.line(X, float(P.Y(0)), X, Y, stroke=ORANGE, width=0.8, dash=[3, 2])
+    sx.line(float(P.X(0)), Y, X, Y, stroke=ORANGE, width=0.8, dash=[3, 2])
+    sx.circle(X, Y, 3.5, fill=ORANGE, stroke=None)
+    sx.text(f"value_at(bar, \"rotation\", 1) = {v:.1f}", X + 10, Y + 16, 9.5, ORANGE, bg="#FFFFFF")
 ```
 
 <Shot name="py/anim-keys-value_at" small alt="The figure the example draws with value_at" />
+
+Prints:
+
+```text
+93.3
+```
 
 </Example>

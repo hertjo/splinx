@@ -2,7 +2,9 @@
 
     python scripts/reference.py            # export, run every example, write the pages
     python scripts/reference.py --check    # the same, then fail on a command without an example (beyond
-                                           # reference/pending.txt), a failing example or stale pages
+                                           # reference/pending.txt), a failing example or stale pages, or a
+                                           # picture that is blank or the same as another on its page (beyond
+                                           # reference/pictures-known.txt; see scripts/picture_check.py)
 
 Inputs: the engine's commands (`engine.commands` of a headless `splinx-cli`), the app's menus, tools and own
 commands (`data/app.json`, from the ignored test `export_for_docs` in crates/ui-egui), and the examples in
@@ -33,6 +35,7 @@ MEDIA = SITE / "public" / "media" / "ref"
 PAGES = SITE / "content" / "docs" / "reference" / "commands"
 EXAMPLES = SITE / "reference" / "examples"
 PENDING = SITE / "reference" / "pending.txt"
+KNOWN_PICTURES = SITE / "reference" / "pictures-known.txt"
 
 # ---------------------------------------------------------------- areas: how the reference is grouped
 GROUPS = [
@@ -542,7 +545,16 @@ def main():
     for k in unknown:
         print(f"  UNKNOWN example for {k}")
     if a.check:
-        bad = failures or missing or unknown
+        # a picture almost all one colour, or the same as another on its page, tells the reader nothing
+        from picture_check import known, problems
+        pics: dict[str, list] = {}
+        for cid, r in sorted(results.items()):
+            if r.get("ok") and r.get("picture"):
+                pics.setdefault(cid.split(".")[0], []).append((cid, MEDIA / f"{anchor(cid)}.webp"))
+        poor = [p for p in problems(pics) if p.split(" ", 2)[1] not in known(KNOWN_PICTURES)]
+        for p in poor:
+            print(f"  PICTURE {p}")
+        bad = failures or missing or unknown or poor
         if missing:
             print("  missing an example: " + ", ".join(missing[:40]) + (" …" if len(missing) > 40 else ""))
         if bad:

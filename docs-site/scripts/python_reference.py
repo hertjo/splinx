@@ -3,11 +3,15 @@
     python scripts/python_reference.py            # read the package, run the examples, write the pages
     python scripts/python_reference.py --check    # the same, then fail on a missing or failing example
     python scripts/python_reference.py --try MOD  # run the examples of these modules (comma separated) only
+    python scripts/python_reference.py --try MOD --cells a,b  # only these examples of it; the results are stored
 
 The blocks follow the package's packs (the README's block grid). Each module gets a page: its purpose (the module
 docstring), then every public name with how it is called (`sx.circle(…)`), its signature and its documentation, and
 an example. Examples are script cells in `python/examples/<module>.py`, each starting with `# %% <name>`; a cell
-runs on its own with a headless engine, and the figure it writes (PDF, PNG or video) is shown under its code.
+runs on its own with a headless engine, and the figure it writes (PDF, PNG or video) is shown under its code, with
+what it prints. A function that only returns data has nothing to draw: its cell starts `# %% <name>  [no picture]`
+and the page shows what it prints only. `--check` also fails on a picture that is almost all one colour or looks the
+same as another on its page (scripts/picture_check.py), apart from those listed in python/pictures-known.txt.
 """
 from __future__ import annotations
 
@@ -36,6 +40,8 @@ EXAMPLES = SITE / "python" / "examples"
 MEDIA = SITE / "public" / "media" / "py"
 DATA = SITE / "data"
 PENDING = SITE / "python" / "pending.txt"
+KNOWN_PICTURES = SITE / "python" / "pictures-known.txt"
+NO_PICTURE: set[str] = set()  # "module.name" of the cells marked [no picture]
 
 # block: (title, description, module prefixes, sidebar icon)
 BLOCKS = [
@@ -290,11 +296,13 @@ def load_cells() -> dict[str, dict[str, str]]:
         mod = "splinx." + f.stem.replace("-", ".")
         cells, cur, buf = {}, None, []
         for line in f.read_text().splitlines():
-            m = re.match(r"# %% (\S+)\s*$", line)
+            m = re.match(r"# %% (\S+)\s*(\[no picture\])?\s*$", line)
             if m:
                 if cur:
                     cells[cur] = "\n".join(buf).strip() + "\n"
                 cur, buf = m.group(1), []
+                if m.group(2):
+                    NO_PICTURE.add(f"{mod}.{cur}")
             elif cur:
                 buf.append(line)
         if cur:
@@ -337,7 +345,24 @@ def run_cell(code: str, timeout: int = 600, files: tuple = ()) -> dict:
     # a cell whose flagged layout was looked at and is right says why: "# lint-ok: <reason>"
     issues = [] if "# lint-ok:" in code else [l[8:] for l in p.stdout.splitlines() if l.startswith("SXCHECK ")]
     return {"ok": True, "issues": issues, "video": pick({".mp4"}), "pdf": pick({".pdf"}), "image": pick({".png", ".webp", ".jpg"}),
-            "stdout": p.stdout.strip()[-400:], "dir": out}
+            "stdout": printed(p.stdout, out), "dir": out}
+
+
+def printed(stdout: str, folder: Path) -> str:
+    """What a cell prints, as the page shows it: without the layout check's lines, its scratch folder as `.`."""
+    lines = [l.rstrip() for l in stdout.splitlines() if not l.startswith("SXCHECK ")]
+    text = "\n".join(lines).strip().replace(str(folder), ".").replace(str(folder.resolve()), ".")
+    return text if len(text) <= 600 else text[:600] + " …"
+
+
+def picture_pages(results: dict) -> dict[str, list]:
+    """{module: [(name, picture file)]} of the stored results that show a picture."""
+    pages: dict[str, list] = {}
+    for k, v in sorted(results.items()):
+        if v.get("ok") and v.get("media") == "shot":
+            m, n = k.rsplit(".", 1)
+            pages.setdefault(m, []).append((k, MEDIA / f"{slug(m)}-{safe(n)}.webp"))
+    return pages
 
 
 def to_webp(src: Path, dest: Path):
@@ -392,6 +417,8 @@ def page(mod, items, cells, results) -> str:
                 lines.append(f'<Shot name="py/{md}-{safe(name)}" small alt={json.dumps("The figure the example draws with " + name)} />\n')
             elif res.get("media") == "clip":
                 lines.append(f'<Clip name="py/{md}-{safe(name)}" />\n')
+            if res.get("prints"):
+                lines.append("Prints:\n\n```text\n" + res["prints"] + "\n```\n")
             lines.append("</Example>\n")
     return "\n".join(lines)
 
@@ -408,6 +435,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--try", dest="try_", help="run the examples of these modules (slugs or names, comma separated)")
+    ap.add_argument("--cells", help="with --try: only these examples of the modules (names, comma separated)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--pages", action="store_true", help="write the pages from the stored example results, running nothing")
     ap.add_argument("--lint", action="store_true", help="with --try or alone: run the cells and list layout clashes only")
@@ -433,6 +461,8 @@ def main():
     if a.try_:
         want = {("splinx." + x.replace("-", ".")) if not x.startswith("splinx.") else x for x in a.try_.split(",")}
         jobs = [j for j in jobs if j[0] in want]
+        if a.cells:
+            jobs = [j for j in jobs if j[1] in a.cells.split(",")]
     old = json.loads((DATA / "python-examples.json").read_text()) if (DATA / "python-examples.json").exists() else {}
     results = {} if a.try_ else dict(old)
     if a.lint:
@@ -466,11 +496,15 @@ def main():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(r["video"], dest.with_suffix(".mp4"))
                 media = "clip"
+            elif key in NO_PICTURE:
+                dest.with_suffix(".webp").unlink(missing_ok=True)  # data only: what it prints is the result
             elif r["pdf"] or r["image"]:
                 to_webp(r["pdf"] or r["image"], dest.with_suffix(".webp"))
                 media = "shot"
             shutil.rmtree(r["dir"], ignore_errors=True)
             results[key] = {"ok": True, "media": media}
+            if r["stdout"]:
+                results[key]["prints"] = r["stdout"]
             if r["issues"]:
                 results[key]["issues"] = r["issues"]
             if a.try_:
@@ -480,6 +514,10 @@ def main():
         names = {f"{m}.{n}" for m in {j[0] for j in jobs} for n, _ in api.get(m, [])}
         missing = sorted(k for k in names if k not in {f"{m}.{n}" for m, cs in cells.items() for n in cs})
         print(f"{len(results) - len(bad)} ok, {len(bad)} failing; without an example: {', '.join(missing) or 'none'}")
+        if not bad and not os.environ.get("SX_TRY_PICTURES"):
+            # the tried modules' results replace their stored ones, so `--pages` writes them
+            kept = {k: v for k, v in old.items() if k not in results}
+            (DATA / "python-examples.json").write_text(json.dumps({**kept, **results}, indent=1, sort_keys=True) + "\n")
         sys.exit(1 if bad else 0)
     results = {k: v for k, v in results.items() if k.rsplit(".", 1)[0] in cells and k.rsplit(".", 1)[1] in cells[k.rsplit(".", 1)[0]]}
     DATA.mkdir(exist_ok=True)
@@ -515,7 +553,14 @@ def main():
     clashing = sorted(k for k, v in results.items() if v.get("issues"))
     print(f"{covered}/{total} public names have a working example; {len(failing)} failing; {len(missing)} missing beyond pending.txt")
     print(f"{len(clashing)} examples with layout clashes")
-    if a.check and (failing or missing or clashing):
+    poor = []
+    if a.check:
+        from picture_check import known, problems
+        poor = [p for p in problems(picture_pages(results)) if p.split(" ", 2)[1] not in known(KNOWN_PICTURES)]
+        print(f"{len(poor)} pictures blank or the same as another on their page")
+        for p in poor:
+            print("  PICTURE", p)
+    if a.check and (failing or missing or clashing or poor):
         for k in failing:
             print("  FAIL", k, results[k]["error"])
         for k in clashing:
