@@ -71,6 +71,8 @@ a hold (0 until the next key, then 1), and any CSS-style `cubic-bezier(x1, y1, x
 Hermite with zero slope at both ends: $e'(x) = 6x(1 - x)$ vanishes at $0$ and $1$, which is why a motion eased with
 it starts and stops without a jolt.
 
+<Figure file="bg-me-eases" caption="The eases. (a) Each ease maps the share of time x between two keys to the share of the way e(x). (b) Its derivative is the speed: smooth (blue) starts and ends at zero speed, so the motion has no jolt; in and out are zero at one end only. (c) A dot drawn at eleven equal steps of time: the spacing of the dots is the ease, bunched where the motion is slow." />
+
 ### Inverting a Bézier ease
 
 A `cubic-bezier` ease is a curve, not a function of time: its points are
@@ -108,12 +110,16 @@ all non-negative for $u \in [0, 1]$. So $x'(u) \ge 0$ whenever $x_1, x_2 \in [0,
 time. That is exactly why `Ease::parse` clamps $x_1$ and $x_2$ to $[0, 1]$ but leaves $y_1$ and $y_2$ free: the
 value may overshoot (an anticipation or a bounce), time may not.
 
+<Figure file="bg-me-bezier" caption="Inverting a cubic-bezier ease. (a) The overshooting ease (.34, 1.56, .64, 1) and its control points, read at x = 0.3: y rises above 1, x never turns back. (b) Newton's method on x(u) = 0.75 for a strongly curved x(u): each tangent line gives the next guess, and the error roughly squares at every step, from 0.2 to 10⁻¹⁴ in five. (c) The smallest slope of x(u) over u for every (x₁, x₂), computed: inside the unit square (outlined) it is never negative, the proof's corners made visible; outside, red, some slope is negative. (d) The red point of (c): with x₁ = 1.5 the curve falls back in time, which is why x₁ and x₂ are clamped to [0, 1]." />
+
 ### Colours
 
 Colour keys mix in OKLab rather than in sRGB. OKLab is built so that Euclidean distance approximates perceived
 difference, so a straight line between two colours there passes through no muddy greys and changes at an even
 perceived pace. With $L, a, b$ the OKLab coordinates,
 $c(t) = c_a + (c_b - c_a)\,e(\cdot)$ is computed per coordinate and converted back for drawing.
+
+<Figure file="bg-me-oklab" caption="Mixing colour keys. (a) Three pairs of keys mixed in sRGB (top strip of each pair) and in OKLab (bottom): sRGB runs through dull, darker middles, OKLab keeps an even change. (b) Perceived lightness L along blue to yellow, computed: in OKLab it is a straight line by construction; the sRGB mix sags by up to 0.09 below it, the dark band seen in (a)." />
 
 ## Transforms and parents
 
@@ -128,6 +134,8 @@ where $M$ is a move, $R$ a rotation and $S$ a scale. Reading right to left: move
 origin, scale and turn it there, move it back, then apply the offset. The rotation is $-\theta$ because the page's
 $y$ axis points down, so a positive angle in the user's sense, counter-clockwise on screen, is clockwise in page
 coordinates.
+
+<Figure file="bg-me-transform" caption="The pose transform, one factor at a time, read right to left. A house at rest (its centre c ringed) is moved so its centre sits on the origin, scaled there, turned there, moved back, and finally offset by d. Scaling and turning about the origin after the first move is what makes them happen about the object's own centre; the dashed outline is the previous stage." />
 
 **Parents.** A child follows its parent's animation on top of its own. With the transforms $T_0$ of the object and
 $T_1, T_2, \dots$ of its parent, grandparent and so on,
@@ -150,6 +158,8 @@ $$
 a Fourier series of the tip's path. This is why parenting is the natural tool for epicycles, gears and orbits; the
 [Parenting](/docs/guide/animation/motion) page draws a four-pointed star traced by four nulls this way.
 
+<Figure file="bg-me-parents" caption="Parent chains. (a) Three nulls, each the parent of the next and each turning at its own rate about its parent's tip; the tip (purple) draws the Fourier sum z(t), here a four-fold star from rates 1, −3 and 5. (b) A moon that only circles its planet, which only circles the sun: composed up the chain, W = T_planet T_moon, the moon loops round the sun nine times a year." />
+
 ## Following a path
 
 An object following a path sits at the point a share $s$ of the path's length along it, $s$ being the `Along`
@@ -163,6 +173,8 @@ by $2\pi$ when it wraps past $\pm\pi$; the route stores *unwrapped* angles, addi
 $(-\pi, \pi]$ at every step, so an object following a spiral turns smoothly through any number of whole turns. The
 path itself may be animated or parented: the route is moved by the path's own world transform at $t$, and the
 heading is measured in the moved frame.
+
+<Figure file="bg-me-arclength" caption="Following a path. (a) Seventeen points at equal steps of a cubic Bézier's parameter bunch where the parameter moves slowly; at equal steps of arc length they are even, which is what Along uses. (b) The arc length ℓ(τ) is increasing, so its inverse is found by a lookup: from sL across to the curve and down to τ. (c) The tangent's angle along a spiral: atan2 jumps by 2π every turn (red), the unwrapped angle (green) rises steadily through three turns, so the object turns smoothly." />
 
 ## Expressions
 
@@ -257,6 +269,8 @@ $$
 so with one octave a wiggle never leaves $\pm\,\text{amp}$, and with the default $\text{mult} = \tfrac12$ it never
 leaves $\pm\, 2\,\text{amp}$ however many octaves are added.
 
+<Figure file="bg-me-noise" caption="Deterministic noise. (a) Random heights at the integers (orange) blended linearly have a kink at every point; blended with the fade they pass through the same points smoothly. (b) The fade f and its derivatives: f′ and f″ are zero at u = 0 and u = 1, so velocity and acceleration continue across every integer. (c) Four octaves at doubling frequency and halving amplitude, and their sum, which stays inside the geometric bound 1.875 · amp (shaded)." />
+
 ### Loops
 
 `loop(mode)` repeats a property's keys after its last key. With the keys spanning $[t_0, t_1]$, $D = t_1 - t_0$,
@@ -273,6 +287,8 @@ $$
 
 Offset is what makes a walk cycle travel: each pass starts where the last one ended. Continue extrapolates the last
 key's velocity, measured by a backward difference so it works for any ease.
+
+<Figure file="bg-me-loops" caption="The four loop modes on the same keys (rings), smooth then linear. Shaded: the keys' span. (a) cycle restarts at the first key, jumping back; (b) pingpong plays alternate passes backwards, so it never jumps; (c) offset adds the span's change each pass, so the value climbs like a walk cycle travelling; (d) continue extends the last key's velocity in a straight line." />
 
 ## A frame
 
@@ -323,6 +339,8 @@ with caches of its own. The app's Timeline poses through one cache and keys the 
 layer pointers, so a still stretch of an animation is drawn once while it plays. On an explainer-shaped document
 (120 cards building in, 601 frames) this made export 21–28 % faster and cut peak memory by 65–81 %.
 
+<Figure file="bg-me-posecache" caption="Copy on write and the pose cache. Top: the rest pose's tree; at frame t the moving dot is copied with its ancestors (blue) while every other node keeps its pointer (grey); at the next frame the dot has stopped, so the cache returns last frame's pointers for it and its ancestors (green), and only the fading label's branch is copied. Bottom: a 4 s animation at 6 fps as export sees it: frames where nothing changed come back as the previous frame (=) and are written without being drawn." />
+
 ## Clips
 
 A clip is a symbol with its own animation, lasting until its last key; each instance plays it on its own clock.
@@ -337,6 +355,8 @@ with $D$ the clip's duration and $\bmod$ the Euclidean remainder, so a negative 
 loops correctly. A time-remap curve replaces offset and rate by a piecewise-linear map from document time to clip
 time, which is how a clip is slowed, frozen or reversed for a stretch. Instances are expanded recursively, so clips
 may contain clips, to a depth of 8.
+
+<Figure file="bg-me-clips" caption="Clip clocks. Each panel plots an instance's clip time τ against document time t, and below it what the instance shows at six moments (a clip that grows a bar over D = 1 s). (a) An offset of 0.5 s, then holding the last frame; (b) double rate, looping; (c) rate −1: the Euclidean remainder keeps a backwards clip looping; (d) a remap curve that plays, freezes, reverses and holds." />
 
 ## Repeaters
 
@@ -366,6 +386,8 @@ $f + \lambda^s e^{is\theta}(z_0 - f)$ through the original. The same formula hol
 animated offset glides the copies smoothly *along* the spiral and a fractional copy count fades the last copy in.
 When $a = 1$ (no turn, no scale) there is no fixed point, and the step is the plain move $s\,d$.
 
+<Figure file="bg-me-repeater" caption="A step repeat. (a) Each copy is the previous one moved, turned by 26° and scaled by 0.9 (one step in green); all of them lie on one logarithmic spiral about the fixed point f = c + d/(1 − a). (b) Conjugating by f turns the step into a pure turn and scale, so copy k is one multiplication by a^k; the size |a^s| = λ^s is defined for any real s, which is how an animated offset glides the copies between their places." />
+
 ## Trim Path
 
 Trim Path keeps the part of a path between two fractions of its length, $[s, e]$, turned by an offset $o$ (in
@@ -377,6 +399,8 @@ subpaths of a compound path are one route, so they draw on one after another.
 
 Because the window is in length, keying `end` from 0 to 100 % draws the path on at an even speed on the page,
 however unevenly its curve parameter is spread.
+
+<Figure file="bg-me-trim" caption="Trim Path. (a) The window from 20 % to 65 % of a closed path's length, measured from its start (orange). (b) The same window turned by an offset of 0.5: it runs past the end, so it is drawn as two pieces joined in one stroke. (c) Keying end from 0 to 100 %: each row adds the same length on the page, so the path draws on at an even speed." />
 
 ## Text animators
 
@@ -401,6 +425,8 @@ which is the identity for $\text{low} = \text{high} = 0$ and monotone for both i
 turns, scales and fades about its own centre on the baseline by its amount, and is drawn as one outline per glyph,
 so animated type stays vector in every export.
 
+<Figure file="bg-me-selectors" caption="Text selectors. (a) The amount each shape gives at the share f of the range; square is 1 throughout. (b) A triangle range over the word, at three offsets: each letter, measured at its centre (i + ½)/n, rises by its amount, so sliding the offset passes a wave along the text. (c) The high/low ease reshaping the amount: 0, 0 is the identity; the others bend it while staying monotone." />
+
 ## Depth in 3D
 
 Inside a 3D scene, a flat object placed in 3D gets a depth; one that faces the camera is drawn upright at its
@@ -424,6 +450,8 @@ ray enters the box when the intersection of the three intervals with $(0, \infty
 $\max_k \min(a_k, b_k) \le \min_k \max(a_k, b_k)$. That is six divisions and a few comparisons per label and
 solid. The direction towards the viewer is measured from the projector itself, by differences of projected depth
 along each axis, so the rule holds for any camera.
+
+<Figure file="bg-me-slab" caption="Depth in 3D, seen from the side (depth to the right, height up). (a) A label in front of a tall block's foot is nearer than the block's middle, so sorting by mean depth draws the block over it. (b) The ray rule: from each label towards the viewer; the green ray stays clear (the label is drawn after the block), the red one enters the block (drawn before it). (c) The slab test on the red ray: one interval of σ per axis; they overlap, so the ray is inside the box." />
 
 ## Motion blur
 
@@ -451,6 +479,8 @@ Averaging straight colour would mix an object's colour with the transparent back
 moving edge and draw a dark fringe; in premultiplied form a transparent pixel contributes nothing, and the edge
 fades correctly to the background.
 
+<Figure file="bg-me-blur" caption="Motion blur. (a) The shutter is open for σΔt before the frame's time t, and m moments t_j are spread evenly over it. (b) A dot travelling 40 px while the shutter is open: two moments show two copies; one moment per pixel of travel gives a smooth smear. (c) Brightness across the edge of a light square moving over white: averaging straight colour counts the transparent moments as black and draws a dark fringe (red); premultiplied averaging gives a clean ramp (blue)." />
+
 ## Lottie export: sample, then key
 
 Lottie keys are cubic eases between values, but Splinx animations include expressions, parents, followed paths and
@@ -465,6 +495,8 @@ tolerance of the sampled value. Where values stay, one hold key is written. Wher
 each frame gets a hold key, exact at every frame. The output was checked against an independent player (rlottie):
 98.6–100 % of covered pixels agree, the rest being anti-aliased edges.
 
+<Figure file="bg-me-lottie" caption="Lottie export, sample then key. The dots are the 91 frames Splinx evaluates for one property. A smooth move is covered by one cubic key because every frame of it is within tolerance; the still stretch is one hold; the wiggle fits no ease, so each of its frames gets a hold key. Diamonds mark the keys written." />
+
 ## Words on the timeline
 
 `anim.marker.fromNarration` puts a marker on every spoken word. Each line of narration runs from its start
@@ -478,6 +510,8 @@ $$
 An expression written against a word, `since('answers')`, then follows the narration when a line is re-voiced:
 running the command again moves every marker, and every motion keyed to a word moves with it, where fixed keys
 would end up early or late.
+
+<Figure file="bg-me-markers" caption="Words on the timeline. Each word's marker sits at its share of the line's characters between the line's start and end. When the line is re-voiced slower (take 2), running fromNarration again moves every marker, and the card keyed with since('answers') slides in at the new time without being touched." />
 
 ## See also
 
