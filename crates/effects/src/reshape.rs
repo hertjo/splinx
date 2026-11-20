@@ -76,7 +76,8 @@ pub fn outline_text(n: &Node) -> Option<Node> {
 pub fn outline_art(n: &Node, symbol_art: Option<&Node>) -> Option<Node> {
     let hook: &dyn Fn(&Node) -> Option<Node> = &outline_text;
     let mut art = match &n.kind {
-        NodeKind::Text(_) => outline_text(n)?,
+        // type with text animators: its glyphs moved, turned, scaled and faded one by one
+        NodeKind::Text(_) => crate::type_animate::animate(n).or_else(|| outline_text(n))?,
         NodeKind::SymbolInstance { xf, .. } => {
             let mut a = symbol_art?.clone();
             a.transform(*xf, false);

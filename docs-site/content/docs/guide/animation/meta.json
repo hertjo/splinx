@@ -7,6 +7,7 @@
     "motion",
     "three-d-and-camera",
     "shape-operators",
+    "text-animators",
     "clips",
     "scripted-animation",
     "export-video"

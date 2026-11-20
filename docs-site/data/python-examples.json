@@ -282,6 +282,30 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.textanim.SHAPES": {
+  "media": null,
+  "ok": true,
+  "prints": "('square', 'rampUp', 'rampDown', 'triangle', 'round', 'smooth')"
+ },
+ "splinx.anim.textanim.UNITS": {
+  "media": null,
+  "ok": true,
+  "prints": "('characters', 'charactersExcludingSpaces', 'words', 'lines')"
+ },
+ "splinx.anim.textanim.animate": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.textanim.expression": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 60, 'width': 680, 'height': 220, 'seconds': 0.153, 'fps': 392.1, 'drawn': 60, 'path': 'wave.mp4'}"
+ },
+ "splinx.anim.textanim.key": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 90, 'width': 720, 'height': 200, 'seconds': 0.154, 'fps': 585.0, 'drawn': 61, 'path': 'type-on.mp4'}"
+ },
  "splinx.anim.timeline.Animate": {
   "media": "clip",
   "ok": true
