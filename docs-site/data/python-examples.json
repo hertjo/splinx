@@ -150,6 +150,15 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.operators.draw_on": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 76, 'width': 640, 'height': 320, 'seconds': 0.089, 'fps': 850.6, 'path': 'draw-on.mp4'}"
+ },
+ "splinx.anim.operators.trim": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.profiler.Profile": {
   "media": "shot",
   "ok": true

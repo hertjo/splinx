@@ -43,6 +43,7 @@ pub mod stroke;
 mod stylize;
 pub mod svg_filter;
 mod three;
+mod trim;
 mod util;
 mod warp;
 
@@ -255,6 +256,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
             PATH,
             "{offset: pt (10; negative insets), joins: \"miter\"|\"round\"|\"bevel\", miterLimit: (4)}",
             json!({"offset": 10.0, "joins": "miter", "miterLimit": 4.0}),
+        ),
+        g(
+            "path.trim",
+            "Trim Path…",
+            PATH,
+            "{start: % (0), end: % (100), offset: deg (0; 360 is once round), mode: \"each\" (every subpath trimmed alike)|\"sequence\" (the subpaths one after another as one route)} the part of the path between two fractions of its length; key end from 0 to 100 to draw the path on, or offset for a stretch that runs round a loop",
+            json!({"start": 0.0, "end": 100.0, "offset": 0.0, "mode": "each"}),
         ),
         g(
             "path.outlineStroke",
@@ -614,6 +622,7 @@ pub(crate) fn apply_one(id: &str, p: &Value, path: &PathData, b: Rect, ctx: &Geo
             }
             splinx_pathops::offset_path(path, off, join(p, "joins"), num(p, "miterLimit", 4.0).clamp(1.0, 500.0))
         }
+        "path.trim" => trim::trim(path, p),
         "path.outlineStroke" => {
             let fallback;
             let base = match ctx.stroke {
