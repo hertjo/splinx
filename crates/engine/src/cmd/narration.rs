@@ -571,7 +571,7 @@ fn lengths(p: &Value) -> Map<String, Value> {
     p.get("lengths").and_then(Value::as_object).cloned().unwrap_or_default()
 }
 
-fn placed(n: &Narration, p: &Value) -> (Vec<Span>, Vec<Span>, narration::TimeMap, Vec<narration::Placed>) {
+pub(super) fn placed(n: &Narration, p: &Value) -> (Vec<Span>, Vec<Span>, narration::TimeMap, Vec<narration::Placed>) {
     let (segs, scenes) = (spans(p, "segments"), spans(p, "scenes"));
     let lens = lengths(p);
     let length = |l: &Line| lens.get(&l.id.to_string()).and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0);

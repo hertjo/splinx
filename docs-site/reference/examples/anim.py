@@ -41,6 +41,19 @@ EXAMPLES = {
         ("anim.renderFrames", {"dir": "/tmp/splinx-ref-frames", "format": "ppm", "fps": 4})]},
     "anim.export": {"title": "Export the animation as a GIF", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.export", {"path": "/tmp/splinx-ref-ball.gif", "scale": 1, "fps": 10})]},
+    "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.marker.set", {"name": "drop", "t": 1.5})]},
+    "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.marker.set", {"name": "drop", "t": 1.5}),
+        ("anim.marker.remove", {"name": "drop"})]},
+    "anim.marker.list": {"title": "List the markers", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.marker.set", {"name": "intro", "t": 0}),
+        ("anim.marker.set", {"name": "drop", "t": 1.5, "duration": 0.5}),
+        ("anim.marker.list", {})]},
+    "anim.marker.fromNarration": {"title": "A marker on every spoken word", "fixture": "anim-ball", "picture": False, "calls": [
+        ("narration.add", {"text": "The ball drops, then it rolls."}),
+        ("anim.marker.fromNarration", {}),
+        ("anim.marker.list", {"words": True})]},
     "anim.list": {"title": "List the keyframes", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.list", {})]},
     "anim.valueAt": {"title": "Where the ball is after one second", "fixture": "anim-ball", "picture": False, "calls": [

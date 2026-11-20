@@ -106,7 +106,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.076, "fps": 667.3, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.088, "fps": 576.8, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -183,6 +183,147 @@ Returns:
 
 ```json
 {"duration": 5.0, "fps": 30.0, "loop": false, "tracks": [{"id": 2, "prop": "x", "keys": [{"t": 0.0, "value": 0.0, "ease": "smooth"}, {"t": 2.0, "value": 200.0, "ease": "smooth"}]}]}
+```
+
+</Example>
+
+### Markers from Narration [#anim-marker-fromNarration]
+
+`anim.marker.fromNarration`
+
+```text
+{lengths?: {line id: s} (the app fills in the measured ones)}
+```
+
+a marker per spoken word of the narration, at the time it is said (each line's words timed by their share of its characters, as captions are), replacing the word markers there were; expressions then read marker("agent") or since("agent", 2) (the second time it is said), and follow the narration when it is re-voiced and this runs again (one undo step) → \{words, lines\}
+
+<Example title="A marker on every spoken word">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("narration.add", text="The ball drops, then it rolls.")
+s.ex("anim.marker.fromNarration")
+s.ex("anim.marker.list", words=True)
+```
+
+Returns:
+
+```json
+{"words": 6, "lines": 1}
+```
+
+</Example>
+
+### List Markers [#anim-marker-list]
+
+`anim.marker.list`
+
+```text
+{words?: false (also the narration's word markers)}
+```
+
+→ \{markers: [\{t, name, duration?, word?\}]\}
+
+<Example title="List the markers">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.marker.set", name="intro", t=0)
+s.ex("anim.marker.set", name="drop", t=1.5, duration=0.5)
+s.ex("anim.marker.list")
+```
+
+Returns:
+
+```json
+{"markers": [{"t": 0.0, "name": "intro"}, {"t": 1.5, "name": "drop", "duration": 0.5}]}
+```
+
+</Example>
+
+### Remove Marker [#anim-marker-remove]
+
+`anim.marker.remove`
+
+```text
+{name?: a marker's name, words?: true (every marker made from the narration)}
+```
+
+remove markers (one undo step) → \{removed\}
+
+<Example title="Remove a marker">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.marker.set", name="drop", t=1.5)
+s.ex("anim.marker.remove", name="drop")
+```
+
+Returns:
+
+```json
+{"removed": 1}
+```
+
+</Example>
+
+### Set Marker [#anim-marker-set]
+
+`anim.marker.set`
+
+```text
+{name, t: s, duration?: s (0)}
+```
+
+add a named marker at t, or move the one of that name there (one undo step); expressions read it with marker("name") and since("name") → \{markers\}
+
+<Example title="Mark the moment the ball should drop">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.marker.set", name="drop", t=1.5)
+```
+
+Returns:
+
+```json
+{"markers": [{"t": 1.5, "name": "drop"}]}
 ```
 
 </Example>
@@ -284,7 +425,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.004, "fps": 4984.5, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3516.0, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

@@ -443,7 +443,8 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
         let before = a.tracks.len();
         a.tracks.retain(|tr| !(ids.as_ref().is_none_or(|ids| ids.contains(&tr.node)) && prop.as_ref().is_none_or(|p| tr.prop == *p)));
         let n = before - a.tracks.len();
-        if a.tracks.is_empty() && ids.is_none() && prop.is_none() {
+        // markers stay: they are the timeline's, not an object's
+        if a.tracks.is_empty() && a.markers.is_empty() && ids.is_none() && prop.is_none() {
             d.animation = None;
         }
         Ok(n)
