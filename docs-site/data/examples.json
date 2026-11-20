@@ -11156,6 +11156,13 @@
    ]
   }
  },
+ "object.repeat.step": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "id": 3
+  }
+ },
  "object.resetBoundingBox": {
   "ok": true,
   "picture": true,

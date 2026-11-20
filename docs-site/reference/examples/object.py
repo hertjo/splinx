@@ -497,6 +497,9 @@ EXAMPLES = {
         ("object.repeat.grid", {"rows": 3, "cols": 4, "hSpacing": 20, "vSpacing": 10})], "object-petal"),
     "object.repeat.mirror": ex("Mirror a petal", [("object.repeat.mirror", {"angle": 60, "offset": 10})],
                                "object-petal"),
+    "object.repeat.step": ex("A petal stepped round into a spiral", [
+        ("object.repeat.step", {"copies": 16, "dx": 30, "rotate": -32, "scale": 0.9}),
+        ("object.repeat.options", {"endOpacity": 30})], "object-petal"),
     "object.repeat.release": ex("Release a radial repeat", [
         ("object.repeat.radial", {"instances": 10, "radius": 55}), ("object.repeat.release", {})], "object-petal"),
     "object.repeat.options": ex("Change a radial repeat to 16 instances", [

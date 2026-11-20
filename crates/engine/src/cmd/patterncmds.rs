@@ -117,6 +117,15 @@ pub fn specs() -> Vec<CommandSpec> {
             repeat_mirror
         ),
         cmd!(
+            "object.repeat.step",
+            "Step",
+            ["Object", "Repeat"],
+            None,
+            "{ids?, copies?: n (5; a fraction fades the last copy in), dx?: pt (1¼ × the art's width), dy?: pt (0), rotate?: ° per copy (0, counter-clockwise), scale?: × per copy (1)} step repeat of the selection (or switch the selected repeat to step): each copy is the one before moved by (dx, dy) and turned and scaled about its centre, so a turn and a scale make a spiral → {id}",
+            has_selection,
+            repeat_step
+        ),
+        cmd!(
             "object.repeat.release",
             "Release",
             ["Object", "Repeat"],
@@ -130,7 +139,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Options…",
             ["Object", "Repeat"],
             None,
-            "{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle?} set the options of the selected repeats",
+            "{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, offset?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle? | copies?, offset?, dx?, dy?, rotate?, scale?, reverseOverlap?; startOpacity?, endOpacity?: % (the copies fade evenly from the first to the last)} set the options of the selected repeats; offset slides radial and step copies along by fractions of a copy. Every number can be keyed and given expressions as the property repeat:<name> (anim.setKey, anim.setExpression)",
             has_repeat,
             repeat_options
         ),
@@ -678,6 +687,22 @@ fn repeat_mirror(s: &mut Session, p: &Value) -> Result<Value> {
     make_repeat(s, p, "Mirror Repeat", |src| RepeatSpec::mirror(src, angle, offset))
 }
 
+fn repeat_step(s: &mut Session, p: &Value) -> Result<Value> {
+    let copies = f64_or(p, "copies", 5.0);
+    if !(0.0..=1000.0).contains(&copies) {
+        return Err(bad("object.repeat.step", "copies must be 0..1000"));
+    }
+    let d = match (p.get("dx").and_then(Value::as_f64), p.get("dy").and_then(Value::as_f64)) {
+        (None, None) => None,
+        (dx, dy) => Some(splinx_geom::Vec2::new(dx.unwrap_or(0.0), dy.unwrap_or(0.0))),
+    };
+    let (rotate, scale) = (f64_or(p, "rotate", 0.0), f64_or(p, "scale", 1.0));
+    if !(0.01..=100.0).contains(&scale) {
+        return Err(bad("object.repeat.step", "scale must be 0.01..100 (× per copy)"));
+    }
+    make_repeat(s, p, "Step Repeat", |src| RepeatSpec::step(src, copies, d, rotate, scale))
+}
+
 fn repeat_release(s: &mut Session, _: &Value) -> Result<Value> {
     let reps = selected_repeats(s);
     let ids = s.edit("Release Repeat", |d, sel| {
@@ -741,6 +766,9 @@ fn repeat_options(s: &mut Session, p: &Value) -> Result<Value> {
     if num("instances").is_some_and(|n| !(1.0..=1000.0).contains(&n)) {
         return Err(bad(C, "instances must be 1..1000"));
     }
+    if num("scale").is_some_and(|n| !(0.01..=100.0).contains(&n)) {
+        return Err(bad(C, "scale must be 0.01..100 (× per copy)"));
+    }
     let grid_type = match str_param(p, "gridType") {
         Some(t) => Some(TileType::parse(t, num("brickOffset")).ok_or_else(|| bad(C, format!("unknown gridType `{t}`")))?),
         None => None,
@@ -749,40 +777,23 @@ fn repeat_options(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit("Repeat Options", |d, _| {
         for r in &reps {
             let Some(NodeKind::Repeat(spec)) = d.node_mut(*r).map(|n| &mut n.kind) else { continue };
+            // the numbers, by name, as keys and expressions set them
+            let names: Vec<&str> = spec.kind.params().iter().copied().chain(["startOpacity", "endOpacity"]).collect();
+            for name in names {
+                if let Some(v) = num(name) {
+                    spec.set_param(name, v);
+                }
+            }
             match &mut spec.kind {
-                RepeatKind::Radial { instances, radius, center: c, reverse_overlap, start_angle, end_angle } => {
-                    if let Some(v) = num("instances") {
-                        *instances = v as u32;
-                    }
-                    if let Some(v) = num("radius") {
-                        *radius = v.max(0.0);
-                    }
+                RepeatKind::Radial { center: c, reverse_overlap, .. } => {
                     if let Some(v) = flag("reverseOverlap") {
                         *reverse_overlap = v;
-                    }
-                    if let Some(v) = num("startAngle") {
-                        *start_angle = v;
-                    }
-                    if let Some(v) = num("endAngle") {
-                        *end_angle = v;
                     }
                     if let Some(v) = center {
                         *c = v;
                     }
                 }
-                RepeatKind::Grid { h_spacing, v_spacing, rows, cols, grid_type: gt, flip_rows, flip_cols } => {
-                    if let Some(v) = num("hSpacing") {
-                        *h_spacing = v;
-                    }
-                    if let Some(v) = num("vSpacing") {
-                        *v_spacing = v;
-                    }
-                    if let Some(v) = num("rows") {
-                        *rows = (v as u32).clamp(1, 500);
-                    }
-                    if let Some(v) = num("cols") {
-                        *cols = (v as u32).clamp(1, 500);
-                    }
+                RepeatKind::Grid { grid_type: gt, flip_rows, flip_cols, .. } => {
                     if let Some(t) = grid_type {
                         *gt = t;
                     }
@@ -793,12 +804,14 @@ fn repeat_options(s: &mut Session, p: &Value) -> Result<Value> {
                         *flip_cols = v;
                     }
                 }
-                RepeatKind::Mirror { angle, center: c } => {
-                    if let Some(v) = num("angle") {
-                        *angle = v;
-                    }
+                RepeatKind::Mirror { center: c, .. } => {
                     if let Some(v) = center {
                         *c = v;
+                    }
+                }
+                RepeatKind::Step { reverse_overlap, .. } => {
+                    if let Some(v) = flag("reverseOverlap") {
+                        *reverse_overlap = v;
                     }
                 }
             }

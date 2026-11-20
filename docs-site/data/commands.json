@@ -4795,6 +4795,16 @@
   "params": "{ids?, angle?: deg (90 = vertical axis), offset?: pt (10)} mirror repeat of the selection → {id}"
  },
  {
+  "id": "object.repeat.step",
+  "label": "Step",
+  "menu": [
+   "Object",
+   "Repeat"
+  ],
+  "shortcut": null,
+  "params": "{ids?, copies?: n (5; a fraction fades the last copy in), dx?: pt (1¼ × the art's width), dy?: pt (0), rotate?: ° per copy (0, counter-clockwise), scale?: × per copy (1)} step repeat of the selection (or switch the selected repeat to step): each copy is the one before moved by (dx, dy) and turned and scaled about its centre, so a turn and a scale make a spiral → {id}"
+ },
+ {
   "id": "object.repeat.release",
   "label": "Release",
   "menu": [
@@ -4812,7 +4822,7 @@
    "Repeat"
   ],
   "shortcut": null,
-  "params": "{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle?} set the options of the selected repeats"
+  "params": "{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, offset?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle? | copies?, offset?, dx?, dy?, rotate?, scale?, reverseOverlap?; startOpacity?, endOpacity?: % (the copies fade evenly from the first to the last)} set the options of the selected repeats; offset slides radial and step copies along by fractions of a copy. Every number can be keyed and given expressions as the property repeat:<name> (anim.setKey, anim.setExpression)"
  },
  {
   "id": "object.repeat.expand",
@@ -5353,7 +5363,7 @@
   "label": "Set Keyframe",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
+  "params": "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}"
  },
  {
   "id": "anim.removeKey",
@@ -5402,7 +5412,7 @@
   "label": "Set Expression",
   "menu": [],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}"
+  "params": "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, repeat:<name>, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}"
  },
  {
   "id": "anim.checkExpression",

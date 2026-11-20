@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke); without: the value the object has there now, ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -80,7 +80,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Expression",
             [],
             None,
-            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
+            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, repeat:<name>, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
             has_doc,
             set_expression
         ),
@@ -135,7 +135,7 @@ fn prop_of(c: &str, p: &Value) -> Result<Option<Prop>> {
     match p.get("prop") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Prop::parse(s).map(Some).ok_or_else(|| {
-            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene) or effect:<id>:<param>"))
+            bad(c, format!("prop `{s}`: x, y, rotation, scale, scaleX, scaleY, opacity, fill, stroke, strokeWidth, z (depth in a 3D scene), repeat:<name> (a Repeat object's offset, copies, radius…) or effect:<id>:<param>"))
         }),
         Some(_) => Err(bad(c, "prop must be a name")),
     }
@@ -238,8 +238,22 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
-/// For an effect property: does every object have that effect?
+/// For an effect property: does every object have that effect? For a repeat's: is every object a Repeat with
+/// that number?
 fn has_effect(s: &Session, c: &str, ids: &[NodeId], prop: &Prop) -> Result<()> {
+    if let Prop::Repeat { param } = prop {
+        let st = s.doc()?;
+        for id in ids {
+            match st.doc.node(*id).map(|n| &n.kind) {
+                Some(splinx_doc::NodeKind::Repeat(spec)) if spec.param(param).is_none() => {
+                    let names: Vec<&str> = spec.kind.params().iter().copied().chain(["startOpacity", "endOpacity"]).collect();
+                    return Err(bad(c, format!("object {}'s {} has no `{param}`: {}", id.0, spec.kind.label(), names.join(", "))));
+                }
+                Some(splinx_doc::NodeKind::Repeat(_)) | None => {}
+                Some(_) => return Err(bad(c, format!("object {} isn't a repeat (Object › Repeat)", id.0))),
+            }
+        }
+    }
     if let Prop::Effect { effect, .. } = prop {
         let st = s.doc()?;
         if let Some(id) = ids.iter().find(|id| st.doc.node(**id).is_some_and(|n| !n.appearance.effects.iter().any(|e| e.visible && e.id == *effect)))

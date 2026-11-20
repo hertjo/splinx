@@ -466,3 +466,73 @@ fn repeat_commands_validate() {
     s.execute("select.none", &json!({})).ok();
     assert!(s.execute("object.pattern.make", &json!({})).is_err());
 }
+
+// ---------- animated repeats ----------
+
+/// The instances of repeat `id` in the frame at `t`, as the renderer draws them.
+fn instances_at(s: &Session, id: NodeId, t: f64) -> Vec<Node> {
+    let st = s.doc().unwrap();
+    let posed = st.doc.animation.as_deref().unwrap().frame(&st.doc, t);
+    let NodeKind::Repeat(spec) = &posed.node(id).unwrap().kind else { panic!() };
+    spec.expand()
+}
+
+#[test]
+fn step_repeat_makes_copies_each_a_step_from_the_last() {
+    let mut s = session();
+    let r = rect(&mut s, 20.0, 20.0, 10.0, 10.0);
+    sel(&mut s, &[r]);
+    let v = s.execute("object.repeat.step", &json!({"copies": 4, "dx": 30, "rotate": 90})).unwrap();
+    let n = node(&s, id_of(&v));
+    assert_eq!(n.kind_label(), "Step Repeat");
+    let NodeKind::Repeat(spec) = &n.kind else { panic!() };
+    let t = spec.transforms();
+    // a quarter turn and a move each step: four copies on a square of side 30 around the fixed point
+    let c = Point::new(25.0, 25.0);
+    assert!(close(t[1] * c, Point::new(55.0, 25.0)));
+    assert!(close(t[2] * c, Point::new(55.0, -5.0)), "{:?}", t[2] * c);
+    assert!(close(t[4 - 1] * c, Point::new(25.0, -5.0)));
+    s.execute("object.repeat.options", &json!({"scale": 0.8, "endOpacity": 20})).unwrap();
+    let NodeKind::Repeat(spec) = node(&s, id_of(&v)).kind else { panic!() };
+    assert_eq!(spec.param("scale"), Some(0.8));
+    assert!((spec.expand()[3].opacity - 0.2).abs() < 1e-6);
+    assert!(s.execute("object.repeat.step", &json!({"scale": 0.0})).is_err());
+}
+
+#[test]
+fn a_repeats_numbers_take_keys_and_expressions() {
+    let mut s = session();
+    let r = rect(&mut s, 195.0, 95.0, 10.0, 10.0);
+    sel(&mut s, &[r]);
+    let rep = id_of(&s.execute("object.repeat.radial", &json!({"instances": 8, "radius": 50})).unwrap());
+    // a loader: the offset hops one copy every eighth of a second
+    s.execute("anim.setExpression", &json!({"ids": [rep.0], "prop": "repeat:offset", "expr": "floor(t * 8)"})).unwrap();
+    s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "repeat:endOpacity", "t": 0, "value": 100})).unwrap();
+    s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "repeat:endOpacity", "t": 1, "value": 10})).unwrap();
+    let c = |n: &Node| n.geometric_bounds().unwrap().center();
+    let (a, b, h) = (instances_at(&s, rep, 0.0), instances_at(&s, rep, 0.125), instances_at(&s, rep, 0.12));
+    assert!(close(c(&b[0]), c(&a[1])), "an eighth of a second later copy 0 is where copy 1 was");
+    assert!(close(c(&h[0]), c(&a[0])), "and holds in between");
+    assert!((instances_at(&s, rep, 1.0)[7].opacity - 0.1).abs() < 1e-6, "the fade keyed down");
+    assert_eq!(s.execute("anim.valueAt", &json!({"id": rep.0, "prop": "repeat:offset", "t": 0.3})).unwrap(), json!(2.0));
+    // a number the arrangement doesn't have, or an object that isn't a repeat, is refused with the names it does have
+    let e = s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "repeat:rows", "t": 0, "value": 3})).unwrap_err().to_string();
+    assert!(e.contains("offset") && e.contains("radius"), "{e}");
+    let plain = rect(&mut s, 0.0, 0.0, 5.0, 5.0);
+    assert!(s.execute("anim.setKey", &json!({"ids": [plain.0], "prop": "repeat:offset", "t": 0, "value": 1})).is_err());
+}
+
+#[test]
+fn moving_a_keyed_repeat_scales_its_animated_numbers_with_it() {
+    let mut s = session();
+    let r = rect(&mut s, 20.0, 20.0, 10.0, 10.0);
+    sel(&mut s, &[r]);
+    let rep = id_of(&s.execute("object.repeat.step", &json!({"copies": 3, "dx": 20})).unwrap());
+    s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "repeat:dx", "t": 0, "value": 20})).unwrap();
+    s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "repeat:dx", "t": 1, "value": 40})).unwrap();
+    s.execute("anim.setKey", &json!({"ids": [rep.0], "prop": "scale", "t": 0, "value": 2})).unwrap();
+    // the keyed step is in rest units and the frame's scale doubles it: 40 × 2 between copies at the end
+    let g = instances_at(&s, rep, 1.0);
+    let c = |n: &Node| n.geometric_bounds().unwrap().center();
+    assert!(((c(&g[1]) - c(&g[0])).hypot() - 80.0).abs() < 1e-6, "{}", (c(&g[1]) - c(&g[0])).hypot());
+}

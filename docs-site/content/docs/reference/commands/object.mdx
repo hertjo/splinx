@@ -4791,10 +4791,10 @@ Returns:
 `object.repeat.options` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Options…</Ui></Click>
 
 ```text
-{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle?}
+{instances?, radius?, reverseOverlap?, startAngle?, endAngle?, offset?, center?: [x,y] | hSpacing?, vSpacing?, rows?, cols?, gridType?, flipRows?, flipCols? | angle? | copies?, offset?, dx?, dy?, rotate?, scale?, reverseOverlap?; startOpacity?, endOpacity?: % (the copies fade evenly from the first to the last)}
 ```
 
-set the options of the selected repeats
+set the options of the selected repeats; offset slides radial and step copies along by fractions of a copy. Every number can be keyed and given expressions as the property repeat:&lt;name&gt; (anim.setKey, anim.setExpression)
 
 <Example title="Change a radial repeat to 16 instances">
 
@@ -4901,6 +4901,48 @@ Returns:
 
 ```json
 {"ids": [2]}
+```
+
+</Example>
+
+### Step [#object-repeat-step]
+
+`object.repeat.step`
+
+```text
+{ids?, copies?: n (5; a fraction fades the last copy in), dx?: pt (1¼ × the art's width), dy?: pt (0), rotate?: ° per copy (0, counter-clockwise), scale?: × per copy (1)}
+```
+
+step repeat of the selection (or switch the selected repeat to step): each copy is the one before moved by (dx, dy) and turned and scaled about its centre, so a turn and a scale make a spiral → \{id\}
+
+<Example title="A petal stepped round into a spiral">
+
+```python
+from splinx import Session
+
+s = Session()
+# a narrow ellipse, selected
+s.ex("file.new", width=320, height=200)
+petal = s.ex(
+    "shape.ellipse",
+    x=150,
+    y=20,
+    width=20,
+    height=50,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+s.ex("select.set", ids=[petal])
+
+s.ex("object.repeat.step", copies=16, dx=30, rotate=-32, scale=0.9)
+s.ex("object.repeat.options", endOpacity=30)
+```
+
+<Shot name="ref/object-repeat-step" small alt="The result of object.repeat.step" />
+
+Returns:
+
+```json
+{"id": 3}
 ```
 
 </Example>
