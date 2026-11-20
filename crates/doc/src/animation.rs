@@ -10,7 +10,8 @@
 //!   centre of its rest bounds, its geometry transformed as Object → Transform would (strokes scale with it);
 //! - **value** tracks set what they name: [`Prop::Opacity`] (0–1), [`Prop::Fill`] and [`Prop::Stroke`] (a solid
 //!   colour), [`Prop::StrokeWidth`] (pt), or [`Prop::Effect`] (a number in a live effect's parameters, by JSON
-//!   pointer: a 3D object's `/rotateY`, its fog's `/fog/smokeTime`).
+//!   pointer: a 3D object's `/rotateY`, its fog's `/fog/smokeTime`), or [`Prop::Repeat`] (a number of a Repeat
+//!   object: its copies, offset, spacing, step or fade, [`crate::RepeatSpec::param`]).
 //!
 //! Before its first key a track holds the first value, after its last the last. Between two keys the value moves from
 //! one to the next along the first key's ease; colours move in OKLab, so they pass through no muddy greys. Only the
@@ -118,6 +119,11 @@ pub enum Prop {
         effect: String,
         param: String,
     },
+    /// A number of a Repeat object by name ([`crate::RepeatSpec::param`]): `offset`, `copies`, `instances`,
+    /// `radius`, `dx`, `rotate`, `startOpacity`…
+    Repeat {
+        param: String,
+    },
 }
 
 impl Prop {
@@ -140,7 +146,7 @@ impl Prop {
     }
 
     /// The property a name gives (`x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `opacity`, `fill`, `stroke`,
-    /// `strokeWidth`, or `effect:<effect id>:<JSON pointer>`).
+    /// `strokeWidth`, `z`, `repeat:<name>`, or `effect:<effect id>:<JSON pointer>`).
     pub fn parse(s: &str) -> Option<Prop> {
         Some(match s {
             "x" => Prop::X,
@@ -154,6 +160,7 @@ impl Prop {
             "stroke" => Prop::Stroke,
             "strokeWidth" => Prop::StrokeWidth,
             "z" => Prop::Z,
+            _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
             _ => {
                 let rest = s.strip_prefix("effect:")?;
                 let (effect, param) = rest.split_once(':')?;
@@ -178,6 +185,7 @@ impl Prop {
             Prop::StrokeWidth => "strokeWidth".into(),
             Prop::Z => "z".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
+            Prop::Repeat { param } => format!("repeat:{param}"),
         }
     }
 }
@@ -571,6 +579,14 @@ impl Animation {
             let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some());
             let a = self.world_with(&ev, doc, node, t);
             let Some(n) = out.node_mut(node) else { continue };
+            // a repeat's numbers are in its rest units: set before the frame's transform scales them
+            if let crate::NodeKind::Repeat(spec) = &mut n.kind {
+                for tr in self.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
+                    if let Prop::Repeat { param } = &tr.prop {
+                        spec.set_param(param, ev.number(node, &tr.prop, t));
+                    }
+                }
+            }
             if a != Affine::IDENTITY {
                 n.transform(a, true);
             }
@@ -669,6 +685,17 @@ impl Animation {
                 set(self, Prop::StrokeWidth, AnimValue::Number(wa));
             }
         }
+        if let (crate::NodeKind::Repeat(ra), crate::NodeKind::Repeat(rb)) = (&a.kind, &b.kind)
+            && std::mem::discriminant(&ra.kind) == std::mem::discriminant(&rb.kind)
+        {
+            for name in ra.kind.params().iter().chain(&["startOpacity", "endOpacity"]) {
+                if let (Some(va), Some(vb)) = (ra.param(name), rb.param(name))
+                    && (va - vb).abs() > 1e-9
+                {
+                    set(self, Prop::Repeat { param: (*name).to_string() }, AnimValue::Number(va));
+                }
+            }
+        }
         for ea in a.appearance.effects.iter().filter(|e| e.visible) {
             let Some(eb) = b.appearance.effects.iter().find(|e| e.visible && e.id == ea.id) else { continue };
             for (path, v) in numbers(&ea.params) {
@@ -696,6 +723,10 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
             let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
             AnimValue::Number(e.params.pointer(param).and_then(serde_json::Value::as_f64).unwrap_or(0.0))
         }
+        Prop::Repeat { param } => match &n.kind {
+            crate::NodeKind::Repeat(spec) => AnimValue::Number(spec.param(param)?),
+            _ => return None,
+        },
         _ => return None,
     })
 }

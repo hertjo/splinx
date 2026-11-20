@@ -187,6 +187,38 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.repeaters.NAMES": {
+  "media": null,
+  "ok": true,
+  "prints": "('copies', 'offset', 'dx', 'dy', 'rotate', 'scale')"
+ },
+ "splinx.anim.repeaters.expression": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 60, 'width': 320, 'height': 320, 'seconds': 0.092, 'fps': 653.2, 'drawn': 16, 'path': 'loader.mp4'}"
+ },
+ "splinx.anim.repeaters.grid": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.repeaters.key": {
+  "media": "clip",
+  "ok": true,
+  "prints": "{'frames': 90, 'width': 480, 'height': 400, 'seconds': 0.132, 'fps': 683.0, 'drawn': 61, 'path': 'grow.mp4'}"
+ },
+ "splinx.anim.repeaters.options": {
+  "media": "shot",
+  "ok": true
+ },
+ "splinx.anim.repeaters.radial": {
+  "media": "shot",
+  "ok": true,
+  "prints": "3"
+ },
+ "splinx.anim.repeaters.step": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.rig.bounds_at": {
   "media": null,
   "ok": true,

@@ -44,7 +44,9 @@ checks one and lists the names and functions. `anim.export {path: "x.mp4"|.webm|
 document natively to video (`anim.renderFrames {dir}` to frame files), with no script. `anim.marker.set {name, t}` names a
 beat that expressions read (`linear(since('drop'), 0, 0.6, 0, 120)`); `anim.marker.fromNarration` puts a marker on
 every spoken word, so `since('agent')` starts a motion as the narrator says it and follows re-voiced narration. To draw a path on, apply
-`effect.apply {effect: "path.trim", params: {end: 0}}` and key `effect:path.trim:end` from 0 to 100. `anim.parent {ids, parent}` makes objects follow another's animation;
+`effect.apply {effect: "path.trim", params: {end: 0}}` and key `effect:path.trim:end` from 0 to 100. Repeats (`object.repeat.radial`,
+`object.repeat.step {copies, dx, dy, rotate, scale}`: each copy the last moved, turned and scaled, a spiral) animate through
+`repeat:<name>` (`repeat:offset` with `floor(t * 8)`: a loader; `repeat:copies` keyed up: a growing trail). `anim.parent {ids, parent}` makes objects follow another's animation;
 `anim.null {x, y}` adds an invisible pivot to turn them about (`anim.boundsAt {id, t}` says where an object is drawn). In a
 3D scene (a group with `threeD.scene`), `object.place3d {ids, z, face: true}` pins labels upright at a depth; the scene
 keeps them in the right order against its solids as its camera (`effect:threeD.scene:rotateZ`) moves. Reused

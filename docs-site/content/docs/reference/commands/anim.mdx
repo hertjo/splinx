@@ -679,7 +679,7 @@ Returns:
 `anim.setExpression`
 
 ```text
-{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, effect:<effect id>:<param path>), expr: text | null or "" (remove it)}
+{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, repeat:<name>, effect:<effect id>:<param path>), expr: text | null or "" (remove it)}
 ```
 
 give the property an expression: a formula for its value at each moment, e.g. "value + 8 * sin(tau * t)" (bob around the keys), "wiggle(3, 5)", "loop('cycle')" (repeat the keys), "prop(12, 'x') / 2" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → \{set\} or \{removed\}
@@ -714,7 +714,7 @@ Returns:
 `anim.setKey`
 
 ```text
-{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke); without: the value the object has there now, ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
+{ids?: [id] (the selection), prop: "x"|"y"|"rotation"|"scale"|"scaleX"|"scaleY"|"opacity"|"fill"|"stroke"|"strokeWidth"|"z"|"repeat:<name>" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|"effect:<effect id>:<param path>" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | "#rrggbb" (fill, stroke); without: the value the object has there now, ease?: "linear"|"smooth"|"in"|"out"|"hold"|"cubic-bezier(x1,y1,x2,y2)" (how it moves on to the next key; smooth)}
 ```
 
 set a keyframe on each object (one undo step) → \{keys\}

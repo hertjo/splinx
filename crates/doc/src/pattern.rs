@@ -8,8 +8,11 @@
 //! on a rectangular *super-tile* ([`PatternDef::period`]), which is what renderers rasterize and
 //! what SVG `<pattern>` elements repeat.
 //!
-//! **Repeats.** A [`RepeatSpec`] holds source art and a radial / grid / mirror arrangement; the
-//! instances are the source under [`repeat_transforms`] (evaluated on demand like blends).
+//! **Repeats.** A [`RepeatSpec`] holds source art and a radial / grid / mirror / step arrangement;
+//! the instances are the source under [`repeat_transforms`] (evaluated on demand like blends),
+//! faded from [`RepeatSpec::start_opacity`] to [`RepeatSpec::end_opacity`] along the copies. Every
+//! number of the arrangement is a [`RepeatSpec::param`] that animation keys and expressions can
+//! set; an `offset` slides radial and step copies along their arrangement by fractions of a copy.
 
 use std::sync::Arc;
 
@@ -37,6 +40,21 @@ fn three() -> u32 {
 }
 fn full_turn() -> f64 {
     360.0
+}
+fn hundred() -> f64 {
+    100.0
+}
+fn is_hundred(v: &f64) -> bool {
+    *v == 100.0
+}
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+fn one() -> f64 {
+    1.0
+}
+fn copies_default() -> f64 {
+    5.0
 }
 
 // =====================================================================================
@@ -374,6 +392,10 @@ pub enum RepeatKind {
         start_angle: f64,
         #[serde(default = "full_turn")]
         end_angle: f64,
+        /// Slides every copy round by this many steps (fractions too): the arrangement turns, each copy keeping its
+        /// place in the fade.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        offset: f64,
     },
     /// Copies on a grid (tile = source bounds + spacing), optionally brick/hex offset and with
     /// alternate rows/columns flipped.
@@ -397,6 +419,28 @@ pub enum RepeatKind {
     /// The source plus its reflection across the axis through `center` at `angle` degrees
     /// (90 = vertical axis).
     Mirror { angle: f64, center: Point },
+    /// Each copy is the one before it moved by (`dx`, `dy`), turned by `rotate` degrees (counter-clockwise on the
+    /// page) and scaled by `scale`, both about its own centre: the same step again and again. Copy `k` is the source
+    /// under the step `k + offset` times (a fractional power for a fractional count, see [`step_power`]), so an
+    /// animated offset slides the copies smoothly along the trail. A fractional `copies` fades the last copy in.
+    #[serde(rename_all = "camelCase")]
+    Step {
+        #[serde(default = "copies_default")]
+        copies: f64,
+        #[serde(default)]
+        offset: f64,
+        #[serde(default)]
+        dx: f64,
+        #[serde(default)]
+        dy: f64,
+        #[serde(default)]
+        rotate: f64,
+        #[serde(default = "one")]
+        scale: f64,
+        /// Paint the last copy at the back instead of the front.
+        #[serde(default)]
+        reverse_overlap: bool,
+    },
 }
 
 impl RepeatKind {
@@ -405,7 +449,68 @@ impl RepeatKind {
             RepeatKind::Radial { .. } => "Radial Repeat",
             RepeatKind::Grid { .. } => "Grid Repeat",
             RepeatKind::Mirror { .. } => "Mirror Repeat",
+            RepeatKind::Step { .. } => "Step Repeat",
         }
+    }
+
+    /// The names of the numbers [`RepeatKind::param`] reads.
+    pub fn params(&self) -> &'static [&'static str] {
+        match self {
+            RepeatKind::Radial { .. } => &["instances", "radius", "startAngle", "endAngle", "offset"],
+            RepeatKind::Grid { .. } => &["hSpacing", "vSpacing", "rows", "cols"],
+            RepeatKind::Mirror { .. } => &["angle"],
+            RepeatKind::Step { .. } => &["copies", "offset", "dx", "dy", "rotate", "scale"],
+        }
+    }
+
+    /// A number of the arrangement by name (see [`RepeatKind::params`]).
+    pub fn param(&self, name: &str) -> Option<f64> {
+        Some(match (self, name) {
+            (RepeatKind::Radial { instances, .. }, "instances") => f64::from(*instances),
+            (RepeatKind::Radial { radius, .. }, "radius") => *radius,
+            (RepeatKind::Radial { start_angle, .. }, "startAngle") => *start_angle,
+            (RepeatKind::Radial { end_angle, .. }, "endAngle") => *end_angle,
+            (RepeatKind::Radial { offset, .. } | RepeatKind::Step { offset, .. }, "offset") => *offset,
+            (RepeatKind::Grid { h_spacing, .. }, "hSpacing") => *h_spacing,
+            (RepeatKind::Grid { v_spacing, .. }, "vSpacing") => *v_spacing,
+            (RepeatKind::Grid { rows, .. }, "rows") => f64::from(*rows),
+            (RepeatKind::Grid { cols, .. }, "cols") => f64::from(*cols),
+            (RepeatKind::Mirror { angle, .. }, "angle") => *angle,
+            (RepeatKind::Step { copies, .. }, "copies") => *copies,
+            (RepeatKind::Step { dx, .. }, "dx") => *dx,
+            (RepeatKind::Step { dy, .. }, "dy") => *dy,
+            (RepeatKind::Step { rotate, .. }, "rotate") => *rotate,
+            (RepeatKind::Step { scale, .. }, "scale") => *scale,
+            _ => return None,
+        })
+    }
+
+    /// Set a number of the arrangement by name, kept in its range (counts rounded, at least one); `false` when the
+    /// arrangement has no such number.
+    pub fn set_param(&mut self, name: &str, v: f64) -> bool {
+        if !v.is_finite() {
+            return false;
+        }
+        let count = |v: f64, max: f64| v.round().clamp(1.0, max) as u32;
+        match (self, name) {
+            (RepeatKind::Radial { instances, .. }, "instances") => *instances = count(v, 1000.0),
+            (RepeatKind::Radial { radius, .. }, "radius") => *radius = v.max(0.0),
+            (RepeatKind::Radial { start_angle, .. }, "startAngle") => *start_angle = v,
+            (RepeatKind::Radial { end_angle, .. }, "endAngle") => *end_angle = v,
+            (RepeatKind::Radial { offset, .. } | RepeatKind::Step { offset, .. }, "offset") => *offset = v,
+            (RepeatKind::Grid { h_spacing, .. }, "hSpacing") => *h_spacing = v,
+            (RepeatKind::Grid { v_spacing, .. }, "vSpacing") => *v_spacing = v,
+            (RepeatKind::Grid { rows, .. }, "rows") => *rows = count(v, 500.0),
+            (RepeatKind::Grid { cols, .. }, "cols") => *cols = count(v, 500.0),
+            (RepeatKind::Mirror { angle, .. }, "angle") => *angle = v,
+            (RepeatKind::Step { copies, .. }, "copies") => *copies = v.clamp(0.0, 1000.0),
+            (RepeatKind::Step { dx, .. }, "dx") => *dx = v,
+            (RepeatKind::Step { dy, .. }, "dy") => *dy = v,
+            (RepeatKind::Step { rotate, .. }, "rotate") => *rotate = v,
+            (RepeatKind::Step { scale, .. }, "scale") => *scale = v.clamp(0.01, 100.0),
+            _ => return false,
+        }
+        true
     }
 }
 
@@ -413,6 +518,30 @@ impl RepeatKind {
 pub struct RepeatSpec {
     pub kind: RepeatKind,
     pub source: Vec<Arc<Node>>,
+    /// The first copy's opacity in percent; the copies fade evenly from it to [`RepeatSpec::end_opacity`].
+    #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
+    pub start_opacity: f64,
+    /// The last copy's opacity in percent.
+    #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
+    pub end_opacity: f64,
+}
+
+/// The step of a Step repeat taken `s` times, `s` any real number: with `a = scale·e^(iθ)` and the step
+/// `z ↦ c + a(z − c) + d` (centre `c`, move `d`), it has the fixed point `f = c + d / (1 − a)` and its `s`-th power
+/// is `z ↦ f + aˢ(z − f)`, `aˢ = scaleˢ·e^(isθ)`: a turn and a scale about `f`. Whole powers are the step repeated;
+/// in between, copies glide along the log spiral through them. Without a turn or a scale it is the move `s·d`.
+pub fn step_power(center: Point, d: Vec2, rotate_deg: f64, scale: f64, s: f64) -> Affine {
+    let th = -rotate_deg.to_radians(); // y points down: counter-clockwise on the page is a negative angle
+    let scale = scale.max(1e-6);
+    let (ar, ai) = (scale * th.cos(), scale * th.sin());
+    let (br, bi) = (1.0 - ar, -ai);
+    let den = br * br + bi * bi;
+    if den < 1e-18 {
+        return Affine::translate(d * s);
+    }
+    // f − c = d / (1 − a), complex division
+    let f = center + Vec2::new((d.x * br + d.y * bi) / den, (d.y * br - d.x * bi) / den);
+    Affine::translate(f.to_vec2()) * Affine::rotate(th * s) * Affine::scale(scale.powf(s)) * Affine::translate(-f.to_vec2())
 }
 
 /// Reflection across the line through `c` with direction angle `deg`.
@@ -426,7 +555,7 @@ pub fn reflect_about(c: Point, deg: f64) -> Affine {
 pub fn repeat_transforms(kind: &RepeatKind, source_bounds: Option<Rect>) -> Vec<Affine> {
     let b = source_bounds.unwrap_or(Rect::new(0.0, 0.0, 1.0, 1.0));
     match kind {
-        RepeatKind::Radial { instances, radius, center, reverse_overlap, start_angle, end_angle } => {
+        RepeatKind::Radial { instances, radius, center, reverse_overlap, start_angle, end_angle, offset } => {
             let n = (*instances).clamp(1, 1000);
             let c0 = b.center();
             let mut d = c0 - *center;
@@ -439,7 +568,7 @@ pub fn repeat_transforms(kind: &RepeatKind, source_bounds: Option<Rect>) -> Vec<
             let step = if full || n == 1 { sweep / n as f64 } else { sweep / (n - 1) as f64 };
             let mut v: Vec<Affine> = (0..n)
                 .map(|k| {
-                    let a = (start_angle + step * k as f64).to_radians();
+                    let a = (start_angle + step * (k as f64 + offset)).to_radians();
                     Affine::translate(center.to_vec2()) * Affine::rotate(a) * Affine::translate(-center.to_vec2()) * pre
                 })
                 .collect();
@@ -468,7 +597,44 @@ pub fn repeat_transforms(kind: &RepeatKind, source_bounds: Option<Rect>) -> Vec<
             v
         }
         RepeatKind::Mirror { angle, center } => vec![Affine::IDENTITY, reflect_about(*center, *angle)],
+        RepeatKind::Step { copies, offset, dx, dy, rotate, scale, reverse_overlap } => {
+            let n = step_count(*copies);
+            let mut v: Vec<Affine> = (0..n).map(|k| step_power(b.center(), Vec2::new(*dx, *dy), *rotate, *scale, k as f64 + offset)).collect();
+            if *reverse_overlap {
+                v.reverse();
+            }
+            v
+        }
     }
+}
+
+/// How many copies a Step repeat draws for `copies` (a fractional count draws one more, faded).
+fn step_count(copies: f64) -> usize {
+    copies.clamp(0.0, 1000.0).ceil().max(1.0) as usize
+}
+
+/// The opacity (0–1) of each instance [`repeat_transforms`] gives, in the same order: an even fade from `start` to
+/// `end` (percent) by copy number, and a Step repeat's fractional last copy faded by its fraction.
+pub fn repeat_opacities(kind: &RepeatKind, n: usize, start: f64, end: f64) -> Vec<f32> {
+    let (start, end) = (start.clamp(0.0, 100.0) / 100.0, end.clamp(0.0, 100.0) / 100.0);
+    let mut v: Vec<f32> = (0..n).map(|k| if n > 1 { start + (end - start) * k as f64 / (n - 1) as f64 } else { start } as f32).collect();
+    let reverse = match kind {
+        RepeatKind::Step { copies, .. } => {
+            let part = copies.clamp(0.0, 1000.0) - copies.clamp(0.0, 1000.0).floor();
+            if part > 0.0
+                && let Some(last) = v.last_mut()
+            {
+                *last *= part as f32;
+            }
+            matches!(kind, RepeatKind::Step { reverse_overlap: true, .. })
+        }
+        RepeatKind::Radial { reverse_overlap, .. } => *reverse_overlap,
+        _ => false,
+    };
+    if reverse {
+        v.reverse();
+    }
+    v
 }
 
 impl RepeatSpec {
@@ -478,11 +644,37 @@ impl RepeatSpec {
     pub fn transforms(&self) -> Vec<Affine> {
         repeat_transforms(&self.kind, self.source_bounds())
     }
-    /// Evaluated instances: one group of the (transformed) source per instance (ids 0).
+    /// Each instance's opacity (0–1), in the order of [`RepeatSpec::transforms`].
+    pub fn opacities(&self, n: usize) -> Vec<f32> {
+        repeat_opacities(&self.kind, n, self.start_opacity, self.end_opacity)
+    }
+    /// A number by name: one of the arrangement's ([`RepeatKind::params`]), or `startOpacity` / `endOpacity`
+    /// (percent).
+    pub fn param(&self, name: &str) -> Option<f64> {
+        match name {
+            "startOpacity" => Some(self.start_opacity),
+            "endOpacity" => Some(self.end_opacity),
+            _ => self.kind.param(name),
+        }
+    }
+    /// Set a number by name ([`RepeatSpec::param`]); `false` when there is no such number.
+    pub fn set_param(&mut self, name: &str, v: f64) -> bool {
+        match name {
+            "startOpacity" | "endOpacity" if v.is_finite() => {
+                let o = if name == "startOpacity" { &mut self.start_opacity } else { &mut self.end_opacity };
+                *o = v.clamp(0.0, 100.0);
+                true
+            }
+            _ => self.kind.set_param(name, v),
+        }
+    }
+    /// Evaluated instances: one group of the (transformed) source per instance (ids 0), each with its opacity.
     pub fn expand(&self) -> Vec<Node> {
-        self.transforms()
-            .into_iter()
-            .map(|m| {
+        let xfs = self.transforms();
+        let ops = self.opacities(xfs.len());
+        xfs.into_iter()
+            .zip(ops)
+            .map(|(m, op)| {
                 let children = self
                     .source
                     .iter()
@@ -493,7 +685,11 @@ impl RepeatSpec {
                         Arc::new(n)
                     })
                     .collect();
-                Node::group(NodeId(0), children)
+                let mut g = Node::group(NodeId(0), children);
+                if op < 1.0 {
+                    g.opacity *= op;
+                }
+                g
             })
             .collect()
     }
@@ -523,6 +719,10 @@ impl RepeatSpec {
                 let d = a * Point::new(angle.to_radians().cos(), angle.to_radians().sin()) - a * Point::ZERO;
                 *angle = d.y.atan2(d.x).to_degrees();
             }
+            RepeatKind::Step { dx, dy, .. } => {
+                let d = a * Point::new(*dx, *dy) - a * Point::ZERO;
+                (*dx, *dy) = (d.x, d.y);
+            }
         }
     }
     /// Default radial repeat around the source (centre below it, radius = its height × 1.2).
@@ -530,20 +730,28 @@ impl RepeatSpec {
         let b = crate::live::nodes_bounds(&source).unwrap_or(Rect::new(0.0, 0.0, 10.0, 10.0));
         let r = radius.unwrap_or((b.height().max(b.width()) * 1.2).max(10.0));
         let center = b.center() + Vec2::new(0.0, r);
-        Self { kind: RepeatKind::Radial { instances, radius: r, center, reverse_overlap: false, start_angle: 0.0, end_angle: 360.0 }, source }
+        Self::of(RepeatKind::Radial { instances, radius: r, center, reverse_overlap: false, start_angle: 0.0, end_angle: 360.0, offset: 0.0 }, source)
     }
     pub fn grid(source: Vec<Arc<Node>>, h_spacing: f64, v_spacing: f64) -> Self {
-        Self {
-            kind: RepeatKind::Grid { h_spacing, v_spacing, rows: 3, cols: 3, grid_type: TileType::Grid, flip_rows: false, flip_cols: false },
-            source,
-        }
+        Self::of(RepeatKind::Grid { h_spacing, v_spacing, rows: 3, cols: 3, grid_type: TileType::Grid, flip_rows: false, flip_cols: false }, source)
     }
     /// Mirror across an axis at `angle` through a point `offset` beyond the source's right edge
     /// (vertical axis) or below it (other angles pass through the right-edge midpoint).
     pub fn mirror(source: Vec<Arc<Node>>, angle: f64, offset: f64) -> Self {
         let b = crate::live::nodes_bounds(&source).unwrap_or(Rect::new(0.0, 0.0, 10.0, 10.0));
         let center = Point::new(b.x1 + offset, b.center().y);
-        Self { kind: RepeatKind::Mirror { angle, center }, source }
+        Self::of(RepeatKind::Mirror { angle, center }, source)
+    }
+    /// A step repeat: `copies` copies, each the one before moved by `(dx, dy)` and turned and scaled about its own
+    /// centre (default: five copies, each its own width and a quarter to the right).
+    pub fn step(source: Vec<Arc<Node>>, copies: f64, d: Option<Vec2>, rotate: f64, scale: f64) -> Self {
+        let b = crate::live::nodes_bounds(&source).unwrap_or(Rect::new(0.0, 0.0, 10.0, 10.0));
+        let d = d.unwrap_or(Vec2::new(b.width() * 1.25, 0.0));
+        Self::of(RepeatKind::Step { copies, offset: 0.0, dx: d.x, dy: d.y, rotate, scale, reverse_overlap: false }, source)
+    }
+    /// A repeat of `source` arranged by `kind`, every copy fully opaque.
+    pub fn of(kind: RepeatKind, source: Vec<Arc<Node>>) -> Self {
+        Self { kind, source, start_opacity: 100.0, end_opacity: 100.0 }
     }
 }
 
@@ -733,6 +941,65 @@ mod tests {
         m.transform(Affine::rotate(std::f64::consts::FRAC_PI_2), false);
         let RepeatKind::Mirror { angle, .. } = m.kind else { panic!() };
         assert!((angle.rem_euclid(180.0) - 0.0).abs() < 1e-9 || (angle.rem_euclid(180.0) - 180.0).abs() < 1e-9, "{angle}");
+    }
+
+    /// A step repeat's copy `k` is the step taken `k` times: the power formula agrees with composing the step,
+    /// whole and fractional offsets alike, and the copies of a turning, shrinking step close in on its fixed point.
+    #[test]
+    fn step_powers_compose() {
+        let c = Point::new(10.0, 20.0);
+        let d = Vec2::new(30.0, -5.0);
+        let one = step_power(c, d, 25.0, 0.9, 1.0);
+        // the step as drawn: turned and scaled about the centre, then moved
+        let direct = Affine::translate(d)
+            * Affine::translate(c.to_vec2())
+            * Affine::rotate(-25f64.to_radians())
+            * Affine::scale(0.9)
+            * Affine::translate(-c.to_vec2());
+        let p = Point::new(3.0, 4.0);
+        assert!((one * p - direct * p).hypot() < 1e-9);
+        let three = step_power(c, d, 25.0, 0.9, 3.0);
+        assert!((three * p - direct * (direct * (direct * p))).hypot() < 1e-9);
+        let half = step_power(c, d, 25.0, 0.9, 0.5);
+        assert!((half * (half * p) - one * p).hypot() < 1e-9, "two half steps make a step");
+        // a pure move
+        assert!((step_power(c, d, 0.0, 1.0, 2.5) * p - (p + d * 2.5)).hypot() < 1e-9);
+        // fixed point: f = c + d / (1 - a) stays put
+        let far = step_power(c, d, 25.0, 0.9, 200.0) * p;
+        assert!((step_power(c, d, 25.0, 0.9, 1.0) * far - far).hypot() < 1e-6);
+    }
+
+    #[test]
+    fn step_repeat_fades_and_counts_fractional_copies() {
+        let mut r = RepeatSpec::step(vec![sq(0.0, 0.0, 10.0)], 3.5, Some(Vec2::new(20.0, 0.0)), 0.0, 1.0);
+        r.start_opacity = 100.0;
+        r.end_opacity = 40.0;
+        let g = r.expand();
+        assert_eq!(g.len(), 4, "three whole copies and one fading in");
+        let ops: Vec<f32> = g.iter().map(|n| n.opacity).collect();
+        assert!((ops[0] - 1.0).abs() < 1e-6 && (ops[1] - 0.8).abs() < 1e-6 && (ops[3] - 0.2).abs() < 1e-6, "{ops:?}");
+        let b = |n: &Node| n.geometric_bounds().unwrap();
+        assert!((b(&g[2]).x0 - 40.0).abs() < 1e-9);
+        // the offset slides every copy along by a fraction of the step
+        assert!(r.set_param("offset", 0.25));
+        assert!((b(&r.expand()[0]).x0 - 5.0).abs() < 1e-9);
+        assert_eq!(r.param("copies"), Some(3.5));
+        assert!(!r.set_param("rows", 3.0), "not a step repeat's");
+        assert!(r.set_param("endOpacity", 250.0) && r.end_opacity == 100.0, "kept in range");
+    }
+
+    #[test]
+    fn radial_offset_turns_the_copies_and_keeps_the_fade_by_number() {
+        let mut r = RepeatSpec::radial(vec![sq(0.0, 0.0, 10.0)], 4, Some(50.0));
+        r.end_opacity = 25.0;
+        let before = r.transforms();
+        r.set_param("offset", 1.0);
+        let after = r.transforms();
+        // a whole step: copy k sits where copy k + 1 was, so the picture turns while the fade stays with the numbers
+        let p = Point::new(5.0, 5.0);
+        assert!((after[0] * p - before[1] * p).hypot() < 1e-9);
+        assert_eq!(r.opacities(4), vec![1.0, 0.75, 0.5, 0.25]);
+        assert!(r.set_param("instances", 6.4) && r.param("instances") == Some(6.0), "counts are rounded");
     }
 
     #[test]

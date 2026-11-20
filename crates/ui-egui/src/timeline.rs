@@ -185,7 +185,9 @@ pub fn unpose(app: &mut SplinxApp) {
     }
     let after = st.doc.clone();
     let mut out: Document = (*after).clone();
-    let mut anim = p.base.animation.as_deref().cloned().unwrap_or_default();
+    // a command that edited the animation itself while posed (a key set by a script or the agent): its animation
+    let animated = after.animation != p.posed.animation;
+    let mut anim = if animated { &after } else { &p.base }.animation.as_deref().cloned().unwrap_or_default();
     let mut ids: Vec<NodeId> = anim.nodes();
     // the objects the edit changed (or made): compare with the posed copy
     after.walk(|n| {
@@ -242,7 +244,11 @@ pub fn unpose(app: &mut SplinxApp) {
     if record && keys > 0 {
         anim.duration = anim.duration.max(p.t);
     }
-    out.animation = (!anim.tracks.is_empty() || record).then(|| Box::new(anim)).filter(|a| !a.tracks.is_empty()).or(p.base.animation.clone());
+    out.animation = if animated && keys == 0 {
+        after.animation.clone()
+    } else {
+        (!anim.tracks.is_empty() || record).then(|| Box::new(anim)).filter(|a| !a.tracks.is_empty()).or(p.base.animation.clone())
+    };
     if let Some(last) = st.history.undo.last_mut() {
         // undoing it goes back to the rest pose, not the posed copy
         last.doc = p.base.clone();
@@ -378,15 +384,24 @@ fn label(p: &Prop) -> String {
         Prop::Effect { effect, param } => {
             format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/').replace('/', "."))
         }
+        Prop::Repeat { param } => format!("Repeat {param}"),
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
 }
 
-/// The numbers of the selected objects' live effects a key can animate: (property name, label).
+/// The numbers of the selected objects' live effects and repeats a key can animate: (property name, label).
 fn effect_props(doc: &Document, ids: &[NodeId]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
     for id in ids {
         let Some(n) = doc.node(*id) else { continue };
+        if let splinx_doc::NodeKind::Repeat(spec) = &n.kind {
+            for name in spec.kind.params().iter().copied().chain(["startOpacity", "endOpacity"]) {
+                let prop = format!("repeat:{name}");
+                if !out.iter().any(|(n, _)| *n == prop) {
+                    out.push((prop, format!("Repeat › {name}")));
+                }
+            }
+        }
         for e in n.appearance.effects.iter().filter(|e| e.visible) {
             let mut push = |path: &str| {
                 let name = format!("effect:{}:{path}", e.id);
@@ -1511,5 +1526,32 @@ mod tests {
                 && names.contains(&"effect:threeD.extrude:/fog/smokeTime"),
             "{names:?}"
         );
+    }
+
+    /// A repeat's numbers are offered as keys, and keyed ones move its copies when the Timeline plays.
+    #[test]
+    fn repeat_numbers_are_offered_and_play() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 480, "height": 270})).unwrap();
+        app.run("shape.rectangle", json!({"x": 141, "y": 126, "width": 18, "height": 18})).unwrap();
+        let id = app.run("object.repeat.step", json!({"copies": 10, "dx": 30, "scale": 0.92})).unwrap()["id"].as_u64().unwrap();
+        let st = app.session.active().unwrap();
+        let names: Vec<String> = super::effect_props(&st.doc, &[splinx_doc::NodeId(id)]).into_iter().map(|(n, _)| n).collect();
+        assert!(names.iter().any(|n| n == "repeat:rotate") && names.iter().any(|n| n == "repeat:endOpacity"), "{names:?}");
+        app.run("anim.setKey", json!({"prop": "repeat:rotate", "t": 0})).unwrap();
+        // the Timeline open and paused shows the document posed at the playhead; a key set by a command then (a
+        // script's, the agent's) is kept when the rest pose comes back
+        app.timeline.open = true;
+        super::pose(&mut app);
+        assert!(app.timeline.posed.is_some());
+        app.run("anim.setKey", json!({"prop": "repeat:rotate", "t": 2, "value": 30})).unwrap();
+        super::unpose(&mut app);
+        let l = app.run("anim.list", json!({})).unwrap();
+        assert_eq!(l["tracks"][0]["keys"].as_array().unwrap().len(), 2, "{l}");
+        app.timeline.t = 2.0;
+        let doc = std::sync::Arc::new(app.session.active().unwrap().doc.clone());
+        let posed = super::frame(&mut app, &doc, 1, 1).expect("posed");
+        let h = |d: &splinx_doc::Document| d.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().height();
+        assert!(h(&posed) > 60.0, "the row curls up: {} → {}", h(&doc), h(&posed));
     }
 }

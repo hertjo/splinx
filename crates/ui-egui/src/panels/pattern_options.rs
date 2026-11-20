@@ -202,15 +202,23 @@ pub fn repeat_fields(app: &SplinxApp) -> Option<Value> {
             _ => None,
         })
     })?;
-    Some(match spec.kind {
-        RepeatKind::Radial { instances, radius, reverse_overlap, start_angle, end_angle, .. } => {
-            json!({"instances": instances, "radius": radius, "startAngle": start_angle, "endAngle": end_angle, "reverseOverlap": reverse_overlap})
+    let mut fields = match &spec.kind {
+        RepeatKind::Radial { instances, radius, reverse_overlap, start_angle, end_angle, offset, .. } => {
+            json!({"instances": instances, "radius": radius, "startAngle": start_angle, "endAngle": end_angle, "offset": offset, "reverseOverlap": reverse_overlap})
         }
         RepeatKind::Grid { h_spacing, v_spacing, rows, cols, grid_type, flip_rows, flip_cols } => {
             json!({"hSpacing": h_spacing, "vSpacing": v_spacing, "rows": rows, "cols": cols, "gridType": grid_type.id(), "flipRows": flip_rows, "flipCols": flip_cols})
         }
         RepeatKind::Mirror { angle, .. } => json!({"angle": angle}),
-    })
+        RepeatKind::Step { copies, offset, dx, dy, rotate, scale, reverse_overlap } => {
+            json!({"copies": copies, "dx": dx, "dy": dy, "rotate": rotate, "scale": scale, "offset": offset, "reverseOverlap": reverse_overlap})
+        }
+    };
+    if !matches!(spec.kind, RepeatKind::Mirror { .. }) {
+        fields["startOpacity"] = json!(spec.start_opacity);
+        fields["endOpacity"] = json!(spec.end_opacity);
+    }
+    Some(fields)
 }
 
 #[cfg(test)]

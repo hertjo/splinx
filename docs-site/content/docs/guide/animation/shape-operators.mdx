@@ -1,6 +1,6 @@
 ---
 title: "Shape operators"
-description: "Draw a path on with Trim Path, send a stretch of line round a loop, and animate the path effects (Pucker & Bloat, Twist, Zig Zag, Roughen, Offset Path, Round Corners) with keys and expressions."
+description: "Draw a path on with Trim Path, send a stretch of line round a loop, animate the path effects (Pucker & Bloat, Twist, Zig Zag, Roughen, Offset Path, Round Corners), and repeat a drawing in rings, grids and spiralling trails whose every number can move."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -9,7 +9,8 @@ A **shape operator** changes a path's geometry live, without touching the path i
 Twist turns it, Zig Zag ripples it. Each is a live effect with numbers, and every number can be keyed on the
 [Timeline](/docs/guide/animation/timeline) or driven by an [expression](/docs/guide/animation/expressions), so a
 curve can be drawn on stroke by stroke, a loop can carry a travelling pulse, and an outline can breathe, all
-while the path stays editable.
+while the path stays editable. A **repeater** does the same for copies: one drawing repeated in a ring, a grid or
+a trail of steps, its count, spacing, turn and fade all keyable.
 
 <Clip name="guide-animation-trim-paths" caption="A rose curve given Effect › Path › Trim Path…, its End keyed from 0 % to 100 % over two seconds on the Timeline, then played: the curve is drawn on at an even pace along its length." />
 
@@ -76,6 +77,68 @@ Every path effect animates through its numbers. Key them with
 | Offset Path | `offset` (pt) | `6 * sin(tau * t)`: an outline pulsing out and in |
 | Round Corners | `radius` (pt) | `linear(t, 0, 1, 0, 30)`: corners softening |
 
+## Repeaters
+
+<Clip name="guide-animation-repeaters" caption="A row of ten squares made with Object › Repeat › Step, its turn per copy keyed on the Timeline from 0° to 30° and back: the row curls into a spiral and straightens again." />
+
+A repeat (<Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui></Click>) keeps one source drawing and
+an arrangement of copies. **Radial** sets them round a centre, **Grid** in rows and columns, **Mirror** across an
+axis, and **Step** makes each copy the one before it moved, turned and scaled, the same step again and again:
+
+<Steps>
+<Step>
+Draw the source, select it and choose <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Step</Ui></Click>:
+five copies in a row, each 1¼ of its width to the right of the last.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Repeat</Ui><Ui>Options…</Ui></Click> and set the step:
+**Rotate** 20 and **Scale** 0.9 turn the row into a spiral; **End Opacity** 30 fades the copies along it.
+</Step>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>) and key a number at the playhead:
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Repeat › rotate</Ui></Click>. Move the playhead, turn on
+<Click><Ui kind="button">○ Record</Ui></Click> and change it in Repeat Options: the change becomes a key.
+</Step>
+<Step>
+Or give it an expression: <Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Repeat › offset</Ui></Click>,
+for example `floor(t * 8)`.
+</Step>
+</Steps>
+
+<Example title="A loader and a growing spiral from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import repeaters
+
+with sx.doc("repeaters", 320, 200):
+    dot = sx.circle(90, 40, 8, fill="#3B5BDB")
+    ring = repeaters.radial(dot, 8, radius=50)
+    repeaters.options(ring, end_opacity=15)                  # the copies fade round the ring
+    repeaters.expression(ring, "offset", "floor(t * 8)")      # the bright one hops a place every eighth of a second
+    sq = sx.rect(200, 150, 14, 14, fill="#E8590C")
+    trail = repeaters.step(sq, copies=12, dx=22, rotate=25, scale=0.9)
+    repeaters.key(trail, "copies", 0, 0, ease="linear")       # the spiral grows copy by copy,
+    repeaters.key(trail, "copies", 2, 12)                     # each one fading in
+```
+
+</Example>
+
+Every number below is a property `repeat:<name>` for keys and expressions:
+
+| Arrangement | Numbers | For example |
+|---|---|---|
+| all but Mirror | `startOpacity`, `endOpacity` (%) | the copies fade evenly from the first to the last |
+| Radial | `instances`, `radius`, `startAngle`, `endAngle`, `offset` | `floor(t * 8)` on offset: a loader |
+| Step | `copies`, `offset`, `dx`, `dy`, `rotate` (° per copy), `scale` (× per copy) | copies keyed 0 → 12: a trail that grows smoothly |
+| Grid | `hSpacing`, `vSpacing`, `rows`, `cols` | spacing keyed apart: a grid that opens up |
+| Mirror | `angle` | `30 * sin(tau * t)`: a reflection that swings |
+
+**Offset** slides the copies along their arrangement by whole or fractional copies: on a ring it turns them, on a
+step trail it glides them along the spiral. The fade belongs to the copy's number, not to its place, so on a ring
+the bright copy moves round as the offset grows. Counts (instances, rows, columns) are rounded to whole copies; a
+Step repeat's `copies` may be fractional, and its last copy then fades in by the fraction.
+
 ## Background
 
 <Background>
@@ -109,12 +172,41 @@ $L = \sum L_j$ and one window crosses them in order.
 
 <Figure file="bg-trim-modes" caption="(a) Three strokes of 60, 100 and 140 pt trimmed to 50 %: each halves every stroke; sequence draws the first stroke whole and part of the second, half of the 300 pt route. (b) A quarter of a circle's length with its offset turned by 0°, 90°, 180° and 315°; the dot is where the circle's path starts. At 315° (orange) the window runs from 87.5 % round to 12.5 % and is drawn as one piece through the start." />
 
+### Copies as powers of one step
+
+A Step repeat applies one similarity transform again and again. Written with complex numbers $z = x + iy$, a step
+that turns by $\theta$, scales by $\rho$ about the source's centre $c$, and then moves by $d$ is
+
+$$
+T(z) = c + a\,(z - c) + d, \qquad a = \rho\, e^{-i\theta}
+$$
+
+(the sign because the page's $y$ axis points down). Unless $a = 1$, $T$ has exactly one point it leaves where it
+is, $f = c + d/(1 - a)$, and around it $T$ is just a turn and a scale: $T(z) = f + a\,(z - f)$. Copy $k$ is $T$
+applied $k$ times,
+
+$$
+T^{k}(z) = f + a^{k}\,(z - f),
+$$
+
+so the copies lie on the logarithmic spiral $s \mapsto f + \rho^{s} e^{-is\theta}(z - f)$, each $\rho$ times
+closer to $f$ than the last. The engine evaluates this closed form for every copy rather than composing $k$ steps,
+so a copy far down the trail carries no accumulated rounding, and the same formula with a fractional power
+$s = k + \text{offset}$ is what moves the copies when the offset is animated: between two whole steps a copy glides
+along the spiral, turning and shrinking continuously. Without a turn or a scale, $a = 1$, there is no fixed point and
+$T^{s}$ is the move $s\,d$.
+
+<Figure file="bg-repeat-steps" caption="(a) Fourteen copies from the engine's Step repeat, each the one before turned 28° and scaled 0.88. They sit on the logarithmic spiral (dashed) through the fixed point f = c + d / (1 − a), drawn from the formula for fractional powers. (b) A trail keyed from copies 0.5 to 3.5: the whole copies are fully drawn, and the last copy appears at the opacity of its fraction." />
+
 ### Trade-offs
 
 - **Fill follows the trimmed path.** A filled shape that is trimmed fills only the part kept, closed by a straight
   line, as any open path fills. For a clean draw-on of an outline, give the shape a stroke and no fill.
 - **Cost.** Lengths are measured each time the effect runs; a path of thousands of segments trimmed on every frame
   costs about as much as stroking it.
+- **Repeats draw every copy.** A repeat is drawn as its copies, so a thousand copies of a detailed drawing cost a
+  thousand drawings each frame; keep the source simple when the count is high. Frames in which no number moves
+  are shared with the frame before ([Rendering and export](/docs/guide/animation/export-video)).
 
 </Background>
 
@@ -122,4 +214,5 @@ $L = \sum L_j$ and one window crosses them in order.
 
 - [Timeline and keyframes](/docs/guide/animation/timeline), [Expressions](/docs/guide/animation/expressions)
 - [Motion and morphing](/docs/guide/animation/motion) for moving along a path and morphing one shape into another
-- The Python module [`splinx.anim.operators`](/docs/python/animation/anim-operators)
+- The Python modules [`splinx.anim.operators`](/docs/python/animation/anim-operators) and
+  [`splinx.anim.repeaters`](/docs/python/animation/anim-repeaters)
