@@ -87,6 +87,25 @@
   "media": "clip",
   "ok": true
  },
+ "splinx.anim.markers.from_narration": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'words': 9, 'lines': 1}"
+ },
+ "splinx.anim.markers.listing": {
+  "media": null,
+  "ok": true,
+  "prints": "[{'t': 0.4, 'name': 'hold', 'duration': 1.0}, {'t': 1.5, 'name': 'drop'}]"
+ },
+ "splinx.anim.markers.remove": {
+  "media": null,
+  "ok": true,
+  "prints": "1 [{'t': 1.5, 'name': 'drop'}]"
+ },
+ "splinx.anim.markers.set": {
+  "media": "shot",
+  "ok": true
+ },
  "splinx.anim.morphs.Drawing": {
   "media": "shot",
   "ok": true

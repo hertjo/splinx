@@ -92,6 +92,7 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 | `loop('cycle' \| 'pingpong' \| 'offset' \| 'continue')` | the keys again after the last one |
 | `valueAt(t2)`, `velocity()` | this property's keyed value at another time; its rate of change now |
 | `prop(id, 'x')`, `propAt(id, 'x', t2)`, `prop('y')` | another object's property now or at a time; this object's own other property |
+| `marker('drop')`, `since('drop')`, `since('agent', 2)` | a Timeline [marker](/docs/guide/animation/timeline#markers)'s time; the seconds since it (negative before); the second marker of that name, such as a word said twice |
 
 `anim.checkExpression` with no `expr` (in Python `keys.language()`) lists every name and function with a line
 about each.
@@ -112,6 +113,8 @@ about each.
 | a label that trails object 12 by 0.2 s | `propAt(12, 'x', t - 0.2)` |
 | fade in between 1 s and 1.5 s | `linear(t, 1, 1.5, 0, 100)` (on Opacity) |
 | blink every half second | `100 if t % 0.5 < 0.25 else 0` (on Opacity) |
+| fall when the marker drop is reached | `linear(since('drop'), 0, 0.6, 0, 120)` (on Position Y) |
+| pop in as the narrator says "agent" | `100 * smoothstep(0, 0.3, since('agent'))` (on Opacity) |
 
 ## Background
 

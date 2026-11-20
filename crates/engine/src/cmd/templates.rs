@@ -1608,7 +1608,7 @@ fn new_template(s: &mut Session, p: &Value) -> Result<Value> {
     let keys = built?;
     if let Some(dur) = tp.duration {
         s.edit("Animate", |d, _| {
-            let mut a = Animation { duration: dur, fps: 30.0, looping: true, tracks: vec![] };
+            let mut a = Animation { duration: dur, fps: 30.0, looping: true, ..Default::default() };
             for (node, prop, t, v, e) in keys {
                 a.track_mut(node, &prop).set(t, AnimValue::Number(v), Some(e));
             }

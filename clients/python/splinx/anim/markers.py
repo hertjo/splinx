@@ -1,0 +1,64 @@
+"""Timeline markers: named moments of a document's animation that expressions read, set by hand or made from the
+words of the narration.
+
+A motion written against a marker follows it when the marker moves, so a beat is retimed by moving one marker
+instead of every key:
+
+    from splinx import draw as sx
+    from splinx.anim import keys, markers
+
+    with sx.doc("drop", 300, 160):
+        ball = sx.circle(150, 30, 10, fill="#3B5BDB")
+        markers.set("drop", 1.5)
+        keys.expression(ball, "y", "linear(since('drop'), 0, 0.6, 0, 100)")   # falls at 1.5 s
+        markers.set("drop", 2.0)                                               # …now at 2 s
+
+:func:`from_narration` makes a marker per spoken word, so ``since('agent')`` starts a motion when the narrator says
+"agent", and follows the narration when it is re-voiced. The engine commands are ``anim.marker.*``.
+"""
+from __future__ import annotations
+
+__all__ = ["set", "remove", "listing", "from_narration"]
+
+
+
+def _session():
+    from ..draw import session
+    s = session()
+    if hasattr(s, "flush"):
+        s.flush()
+    return s
+
+
+def set(name: str, t: float, duration: float | None = None) -> list:  # noqa: A001  (the module's verb)
+    """Add a marker called ``name`` at ``t`` seconds, or move the one of that name there (``anim.marker.set``);
+    ``duration`` gives it a length. Expressions read it with ``marker("name")`` (its time) and ``since("name")``
+    (seconds since it). Returns the markers, in time order."""
+    p = {"name": name, "t": t}
+    if duration is not None:
+        p["duration"] = duration
+    return _session().ex("anim.marker.set", **p)["markers"]
+
+
+def remove(name: str | None = None, words: bool = False) -> int:
+    """Remove the marker called ``name``, or with ``words=True`` every marker made from the narration
+    (``anim.marker.remove``). Returns how many went."""
+    p = {"words": True} if words else {}
+    if name is not None:
+        p["name"] = name
+    return _session().ex("anim.marker.remove", **p)["removed"]
+
+
+def listing(words: bool = False) -> list:
+    """The markers, ``[{t, name, duration?, word?}]`` in time order (``anim.marker.list``); with ``words=True`` also
+    the narration's word markers."""
+    return _session().ex("anim.marker.list", words=words)["markers"]
+
+
+def from_narration(lengths: dict | None = None) -> dict:
+    """A marker per spoken word of the document's narration, at the time it is said (``anim.marker.fromNarration``):
+    each line's words are timed by their share of its characters, as captions are. The word markers made before are
+    replaced, so running it again after re-voicing moves every motion that reads a word. ``lengths`` gives lines'
+    spoken lengths in seconds by line id (the app fills in the measured ones). Returns ``{words, lines}``."""
+    p = {"lengths": {str(k): v for k, v in lengths.items()}} if lengths else {}
+    return _session().ex("anim.marker.fromNarration", **p)

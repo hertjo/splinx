@@ -141,6 +141,8 @@ pub const FUNCTIONS: &[(&str, usize, usize, &str)] = &[
     ("valueAt", 1, 1, "valueAt(time): this property's keyed value at another time"),
     ("velocity", 0, 0, "the keyed value's rate of change now, per second"),
     ("prop", 1, 2, "prop(id, \"name\"): another property's value now (prop(\"name\"): this object's)"),
+    ("marker", 1, 2, "marker(\"name\"[, n]): the time of the Timeline marker of that name (the n-th, for a word said more than once)"),
+    ("since", 1, 2, "since(\"name\"[, n]): seconds since that marker (negative before it)"),
     ("propAt", 2, 3, "propAt(id, \"name\", time): another property's value at a time"),
 ];
 
@@ -326,6 +328,10 @@ enum Op {
     Ref(u16),
     /// Another property at a time popped from the stack.
     RefAt(u16),
+    /// A marker's time (a slot of `markers`).
+    Marker(u16),
+    /// The time since a marker.
+    Since(u16),
     Loop(LoopMode),
 }
 
@@ -335,6 +341,8 @@ pub struct Program {
     ops: Vec<Op>,
     /// The properties it reads, in slot order.
     pub refs: Vec<Ref>,
+    /// The markers it reads (name, occurrence from 1), in slot order.
+    pub markers: Vec<(String, u32)>,
     stack: usize,
 }
 
@@ -348,6 +356,11 @@ pub trait Host {
     fn key_span(&self) -> Option<(f64, f64)>;
     /// A number of its own for every object and property: seeds `wiggle` and `random`.
     fn seed(&self) -> u64;
+    /// The time of the `n`-th marker (from 1) called `name`, if there is one.
+    fn marker(&self, name: &str, n: u32) -> Option<f64> {
+        let _ = (name, n);
+        None
+    }
 }
 
 /// The moment an expression is evaluated at.
@@ -367,11 +380,11 @@ impl Program {
             return Err(ExprError::new(format!("the expression is longer than {MAX_SOURCE} characters"), MAX_SOURCE));
         }
         let toks = lex(src)?;
-        let mut p = Parser { toks, i: 0, ops: vec![], refs: vec![], locals: vec![], depth: 0 };
+        let mut p = Parser { toks, i: 0, ops: vec![], refs: vec![], markers: vec![], locals: vec![], depth: 0 };
         p.program()?;
         let ops = fold(p.ops);
         let stack = max_stack(&ops);
-        Ok(Program { ops, refs: p.refs, stack })
+        Ok(Program { ops, refs: p.refs, markers: p.markers, stack })
     }
 
     /// Its value at moment `m`. A result that isn't a finite number (a division by zero, the square root of a
@@ -422,6 +435,11 @@ impl Program {
                     st.push(host.read(&self.refs[*r as usize], t));
                 }
                 Op::Loop(mode) => st.push(looped(*mode, m, host)),
+                Op::Marker(k) | Op::Since(k) => {
+                    let (name, n) = &self.markers[*k as usize];
+                    let at = host.marker(name, *n).unwrap_or(f64::NAN);
+                    st.push(if matches!(op, Op::Since(_)) { m.t - at } else { at });
+                }
             }
         }
         st.pop().filter(|v| v.is_finite())
@@ -718,6 +736,7 @@ struct Parser {
     i: usize,
     ops: Vec<Op>,
     refs: Vec<Ref>,
+    markers: Vec<(String, u32)>,
     locals: Vec<String>,
     depth: usize,
 }
@@ -1036,6 +1055,31 @@ impl Parser {
                 self.ops.push(Op::Loop(mode));
             }
             "prop" | "propAt" => self.reference(name, &args, at)?,
+            "marker" | "since" => {
+                let Some(Arg::Text(label, _)) = args.first() else {
+                    return Err(ExprError::new(format!("`{name}` takes a marker's name as text, e.g. {name}(\"intro\")"), at));
+                };
+                let n = match args.get(1) {
+                    None => 1,
+                    Some(Arg::Code(mark, a)) => match self.ops[*mark..] {
+                        [Op::Num(v)] if v >= 1.0 && v.fract() == 0.0 && v <= f64::from(u32::MAX) => v as u32,
+                        _ => return Err(ExprError::new("which occurrence is a whole number written out (1, 2, …)", *a)),
+                    },
+                    Some(Arg::Text(_, a)) => return Err(ExprError::new("which occurrence is a number", *a)),
+                };
+                if let Some(Arg::Code(mark, _)) = args.get(1) {
+                    self.ops.truncate(*mark);
+                }
+                let key = (label.clone(), n);
+                let slot = match self.markers.iter().position(|x| *x == key) {
+                    Some(k) => k,
+                    None => {
+                        self.markers.push(key);
+                        self.markers.len() - 1
+                    }
+                };
+                self.ops.push(if name == "marker" { Op::Marker(slot as u16) } else { Op::Since(slot as u16) });
+            }
             _ => {
                 if let Some(a) = args.iter().find(|a| matches!(a, Arg::Text(..))) {
                     return Err(ExprError::new(format!("`{name}` takes numbers, not text"), a.at()));
@@ -1114,7 +1158,7 @@ fn max_stack(ops: &[Op]) -> usize {
     let (mut d, mut top) = (0isize, 0isize);
     for op in ops {
         d += match op {
-            Op::Num(_) | Op::Var(_) | Op::Load(_) | Op::Ref(_) | Op::Loop(_) => 1,
+            Op::Num(_) | Op::Var(_) | Op::Load(_) | Op::Ref(_) | Op::Loop(_) | Op::Marker(_) | Op::Since(_) => 1,
             Op::Store(_) | Op::Bin(_) => -1,
             Op::Neg | Op::Not | Op::RefAt(_) => 0,
             Op::Select => -2,
@@ -1199,6 +1243,13 @@ mod tests {
         fn seed(&self) -> u64 {
             42
         }
+        fn marker(&self, name: &str, n: u32) -> Option<f64> {
+            match (name, n) {
+                ("drop", 1) => Some(2.0),
+                ("drop", 2) => Some(5.0),
+                _ => None,
+            }
+        }
     }
 
     fn at(src: &str, t: f64) -> Option<f64> {
@@ -1265,6 +1316,23 @@ mod tests {
         assert_eq!(at(src, 1.0), Some(10.0 + 20.0 - 1.0));
         assert_eq!(at("propAt('y', 3)", 1.0), Some(-1.0));
         assert!((at("valueAt(0.5) + velocity()", 0.2).unwrap() - 15.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn markers_give_times_and_time_since() {
+        assert_eq!(at("marker('drop')", 0.0), Some(2.0));
+        assert_eq!(at("since('drop')", 3.5), Some(1.5));
+        assert_eq!(at("since('drop', 2)", 3.5), Some(-1.5));
+        assert_eq!(at("linear(since('drop'), 0, 1, 0, 100)", 2.5), Some(50.0));
+        assert_eq!(at("marker('nowhere')", 1.0), None, "a missing marker: the keyed value stays");
+        let p = Program::compile("since('drop') + marker('drop') + marker('drop', 2)").unwrap();
+        assert_eq!(p.markers, vec![("drop".to_string(), 1), ("drop".to_string(), 2)]);
+        for (src, msg) in
+            [("marker(3)", "name as text"), ("since('a', 0)", "whole number"), ("marker('a', 'b')", "is a number"), ("marker()", "takes 1 to 2")]
+        {
+            let e = Program::compile(src).expect_err(src);
+            assert!(e.message.contains(msg), "{src}: {}", e.message);
+        }
     }
 
     #[test]

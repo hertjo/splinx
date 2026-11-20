@@ -619,7 +619,7 @@ pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
         }
         return;
     }
-    if !matches!(id, "narration.retime" | "narration.fit" | "narration.layout") {
+    if !matches!(id, "narration.retime" | "narration.fit" | "narration.layout" | "anim.marker.fromNarration") {
         return;
     }
     let Some(p) = params.as_object_mut() else { return };

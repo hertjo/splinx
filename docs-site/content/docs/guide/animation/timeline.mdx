@@ -1,6 +1,6 @@
 ---
 title: "Timeline and keyframes"
-description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, shape the easing, and set length, frame rate and looping."
+description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -70,6 +70,43 @@ Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest p
 fraction, but that form is deprecated and the result says so); `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
 effect.
 
+## Markers
+
+A **marker** names a moment of the animation: a beat ("intro", "drop") or a word of the narration. Motions written
+against a marker with an [expression](/docs/guide/animation/expressions) follow it, so a whole beat is retimed by
+dragging one marker instead of every key.
+
+<Clip name="guide-animation-markers" caption="A ball's fall written against a marker, 140 * smoothstep(0, 0.6, since('drop')) ** 2, played; then the marker drop is dragged from 1 s to 2 s on the ruler, and the fall moves with it." />
+
+<Steps>
+<Step>
+Move the playhead to the moment and choose <Click><Ui kind="button">Markers ▾</Ui><Ui kind="option">Add Marker at Playhead</Ui></Click>.
+A flag appears on the ruler, named Marker 1 (then Marker 2, …).
+</Step>
+<Step>
+Name it: <Click><Ui kind="canvas">right-click the flag</Ui><Ui kind="option">Rename Marker…</Ui></Click>, type `drop`
+and press <Kbd>↵</Kbd>.
+</Step>
+<Step>
+Write motion against it, for example on a ball's Position Y: `linear(since('drop'), 0, 0.6, 0, 120)`, a fall of
+120 pt over the 0.6 s after the marker.
+</Step>
+<Step>
+Drag the flag along the ruler: everything that reads the marker moves with it. Click a flag to put the playhead
+there; <Click><Ui kind="canvas">right-click it</Ui><Ui kind="option">Delete Marker</Ui></Click> removes it.
+</Step>
+</Steps>
+
+**Words as markers.** With narration in the document,
+<Click><Ui kind="button">Markers ▾</Ui><Ui kind="option">Markers from Narration</Ui></Click> puts a marker on every
+spoken word (faint ticks along the ruler's foot). `since('agent')` then starts a motion when the narrator says
+"agent", and `since('agent', 2)` the second time. After a line is re-voiced or edited, run it again: the word
+markers move, and every motion that reads them with them. <Click><Ui kind="option">Remove Word Markers</Ui></Click>
+clears them.
+
+The commands are `anim.marker.set {name, t, duration?}`, `anim.marker.remove {name | words: true}`,
+`anim.marker.list` and `anim.marker.fromNarration`; in Python, [`splinx.anim.markers`](/docs/python/animation/anim-markers).
+
 ## Shape the easing
 
 Each key has an **ease**, which shapes the stretch that follows it: <Click><Ui kind="canvas">click its diamond</Ui></Click>,
@@ -128,6 +165,22 @@ between them crosses the neutral axis.
 <Figure file="bg-oklab-mix" caption="Two pairs of colours mixed channel by channel in sRGB (top) and on a straight line in OKLab (bottom). The sRGB in-betweens are darker and duller; in OKLab the lightness changes evenly from one end to the other." />
 
 <Figure file="bg-oklab-lightness" caption="The lightness of the same in-betweens, each dot drawn in its own colour. Mixed in OKLab (solid) the lightness is a straight line from one key to the other; mixed in sRGB (dashed) it sags, most for red to blue, where the middle is clearly darker than either end." />
+
+### Words on the timeline
+
+Markers from Narration times the words of each line the way captions are timed. A line said from $t_s$ to $t_e$
+with words $w_1 \dots w_n$ of $c_1 \dots c_n$ characters has $C = \sum_i c_i + (n - 1)$ characters with its spaces,
+and word $k$ is placed where its first character falls,
+
+$$
+t_k = t_s + (t_e - t_s)\, \frac{\sum_{i<k} (c_i + 1)}{C}.
+$$
+
+Speech is not that even, but over a line the error is a fraction of a word, and the times come from the line's
+measured length, so they follow its take. Motions written against the words instead of absolute times keep their
+place when the narration changes; keys stay where they were put.
+
+<Figure file="bg-marker-follow" caption="A line said in 3 s, then re-voiced more slowly in 4.5 s; its words are the markers at the top of each panel. Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys set at the first take's times now come early. (b) The same rise written as -smoothstep(0, 0.5, since(word)) follows the new take." />
 
 ### Trade-offs
 

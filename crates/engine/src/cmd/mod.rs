@@ -23,6 +23,7 @@ pub use typemenu::special_char;
 pub use onpath::group_of as onpath_group;
 pub mod animation;
 pub mod anim_render;
+pub mod anim_markers;
 pub(crate) mod connectors;
 pub(crate) mod onpath;
 mod construct;
@@ -312,6 +313,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(docsetup::specs());
         v.extend(animation::specs());
         v.extend(anim_render::specs());
+        v.extend(anim_markers::specs());
         v.extend(connectors::specs());
         v.extend(onpath::specs());
         v.extend(insert::specs());

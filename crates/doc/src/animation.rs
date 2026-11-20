@@ -45,11 +45,32 @@ pub struct Animation {
     /// It plays again from the start when it ends.
     pub looping: bool,
     pub tracks: Vec<Track>,
+    /// Named moments on the timeline, in time order ([`Marker`]); expressions read them with `marker` and `since`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<Marker>,
+}
+
+/// A named moment on the timeline: a beat ("intro", "drop") or, from the narration, a spoken word.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Marker {
+    pub t: f64,
+    pub name: String,
+    /// How long it lasts (seconds; 0: a moment).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub duration: f64,
+    /// Made from a word of the narration ([`Animation::markers`] keeps them apart from hand-made ones).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub word: bool,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![] }
     }
 }
 
@@ -368,6 +389,22 @@ impl Animation {
         if self.looping { t.rem_euclid(d) } else { t.clamp(0.0, d) }
     }
 
+    /// The `n`-th marker (from 1) called `name` in time order; word markers match whatever their case.
+    pub fn marker(&self, name: &str, n: u32) -> Option<&Marker> {
+        let n = n.max(1) as usize;
+        self.markers.iter().filter(|m| m.name == name || (m.word && m.name.eq_ignore_ascii_case(name))).nth(n - 1)
+    }
+
+    /// Add `m`, or move the marker of that name (the first, among hand-made ones) to it; keeps the markers in time
+    /// order.
+    pub fn set_marker(&mut self, m: Marker) {
+        match self.markers.iter_mut().find(|x| !x.word && x.name == m.name) {
+            Some(x) => *x = m,
+            None => self.markers.push(m),
+        }
+        self.markers.sort_by(|a, b| a.t.total_cmp(&b.t));
+    }
+
     /// The objects it animates, each once, in the order their tracks first appear.
     pub fn nodes(&self) -> Vec<NodeId> {
         let mut out: Vec<NodeId> = vec![];
@@ -672,6 +709,10 @@ impl expr::Host for Reader<'_, '_> {
         Some((keys.first()?.t, keys.last()?.t))
     }
 
+    fn marker(&self, name: &str, n: u32) -> Option<f64> {
+        self.ev.anim.marker(name, n).map(|m| m.t)
+    }
+
     fn seed(&self) -> u64 {
         let name = self.prop.name();
         expr::mix(&[self.node.0, name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))])
@@ -884,6 +925,27 @@ mod tests {
         a.track_mut(id, &Prop::Y).expr = Some("prop('x') * 2".into());
         let v = a.value(&doc, id, &Prop::X, 0.0).unwrap().number().unwrap();
         assert!(v.is_finite());
+    }
+
+    #[test]
+    fn expressions_read_markers_and_follow_them_when_they_move() {
+        let (doc, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.set_marker(Marker { t: 2.0, name: "drop".into(), duration: 0.0, word: false });
+        a.set_marker(Marker { t: 1.0, name: "Agent".into(), duration: 0.0, word: true });
+        a.set_marker(Marker { t: 3.0, name: "agent".into(), duration: 0.0, word: true });
+        assert_eq!(a.markers.iter().map(|m| m.t).collect::<Vec<_>>(), vec![1.0, 2.0, 3.0], "in time order");
+        a.track_mut(id, &Prop::Y).expr = Some("linear(since('drop'), 0, 1, 0, 100)".into());
+        a.track_mut(id, &Prop::X).expr = Some("marker('agent', 2)".into());
+        assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(50.0)));
+        assert_eq!(a.value(&doc, id, &Prop::X, 0.0), Some(AnimValue::Number(3.0)), "words match whatever their case");
+        // moving the marker retimes the motion
+        a.set_marker(Marker { t: 3.0, name: "drop".into(), duration: 0.0, word: false });
+        assert_eq!(a.markers.len(), 3);
+        assert_eq!(a.value(&doc, id, &Prop::Y, 2.5), Some(AnimValue::Number(0.0)));
+        assert_eq!(a.value(&doc, id, &Prop::Y, 3.5), Some(AnimValue::Number(50.0)));
+        let back: Animation = serde_json::from_value(serde_json::to_value(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
     }
 
     #[test]

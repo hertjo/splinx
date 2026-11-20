@@ -51,6 +51,10 @@ pub struct Timeline {
     path_drag: Option<(NodeId, f64, splinx_geom::Point)>,
     /// The expression being edited, in its window.
     expr_edit: Option<ExprEdit>,
+    /// A marker being dragged along the ruler: (its name, the time it is dragged to).
+    marker_drag: Option<(String, f64)>,
+    /// A marker being renamed: (its name, the new name).
+    marker_rename: Option<(String, String)>,
 }
 
 /// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
@@ -445,6 +449,42 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         body(app, ui, &anim, &doc, &rows, extra);
     });
     expression_window(app, ui.ctx(), height);
+    rename_window(app, ui.ctx());
+}
+
+/// Rename Marker…: the marker's new name, applied as one step (expressions that named it keep the old name).
+fn rename_window(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some((old, mut new)) = app.timeline.marker_rename.take() else { return };
+    let (mut open, mut done) = (true, false);
+    egui::Window::new(tl!("Rename Marker")).id(egui::Id::new("timeline-marker-rename")).collapsible(false).resizable(false).open(&mut open).show(
+        ctx,
+        |ui| {
+            let r = ui.add(egui::TextEdit::singleline(&mut new).id_salt("timeline-marker-name").desired_width(220.0));
+            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.horizontal(|ui| {
+                if (ui.button(tl!("OK")).clicked() || enter) && !new.trim().is_empty() {
+                    // the rest pose has the animation (the document on show may be posed at the playhead)
+                    let at = rest_doc(app).and_then(|d| d.animation.as_deref().and_then(|a| a.marker(&old, 1).map(|m| (m.t, m.duration))));
+                    if let Some((t, d)) = at
+                        && new.trim() != old
+                    {
+                        let cmds = json!([
+                            {"command": "anim.marker.remove", "params": {"name": old}},
+                            {"command": "anim.marker.set", "params": {"name": new.trim(), "t": t, "duration": d}},
+                        ]);
+                        crate::menus::invoke(app, "command.batch", json!({"commands": cmds}));
+                    }
+                    done = true;
+                }
+                if ui.button(tl!("Cancel")).clicked() {
+                    done = true;
+                }
+            });
+        },
+    );
+    if open && !done {
+        app.timeline.marker_rename = Some((old, new));
+    }
 }
 
 /// Open the expression editor for `ids`' `prop`, with the expression the first of them has (else `value`).
@@ -458,10 +498,8 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
     let Some(mut ed) = app.timeline.expr_edit.take() else { return };
     let t = Tokens::get(ctx);
     let (mut open, mut done) = (true, false);
-    let has = app
-        .session
-        .active()
-        .and_then(|st| st.doc.animation.as_deref().and_then(|a| ed.ids.first().and_then(|n| a.track(*n, &ed.prop))).map(|tr| tr.expr.is_some()))
+    let has = rest_doc(app)
+        .and_then(|d| d.animation.as_deref().and_then(|a| ed.ids.first().and_then(|n| a.track(*n, &ed.prop))).map(|tr| tr.expr.is_some()))
         .unwrap_or(false);
     egui::Window::new(tl!("Expression"))
         .id(egui::Id::new("timeline-expression"))
@@ -469,7 +507,7 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
         .default_width(440.0)
         // just above the strip, at the left of the canvas: the art and the property's row stay in view
         .pivot(Align2::LEFT_BOTTOM)
-        .default_pos(pos2(ctx.content_rect().left() + 64.0, ctx.content_rect().bottom() - strip - 40.0))
+        .default_pos(pos2(ctx.content_rect().left() + 64.0, ctx.content_rect().bottom() - strip - 12.0))
         .open(&mut open)
         .show(ctx, |ui| {
             let whom = match ed.ids.as_slice() {
@@ -636,6 +674,29 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 }
             }
         });
+        // Markers: named moments for expressions to read (marker, since), by hand or from the narration's words
+        let resp = ui.button(tl!("Markers ▾")).on_hover_text(tl!("Named moments that expressions read with marker(\"name\") and since(\"name\")"));
+        let narrated = doc.narration.as_ref().is_some_and(|n| !n.lines.is_empty());
+        let words = anim.markers.iter().any(|m| m.word);
+        egui::Popup::menu(&resp).show(|ui| {
+            if ui.button(tl!("Add Marker at Playhead")).clicked() {
+                let n = (1..).find(|k| anim.marker(&format!("Marker {k}"), 1).is_none()).unwrap_or(1);
+                crate::menus::invoke(app, "anim.marker.set", json!({"name": format!("Marker {n}"), "t": now}));
+                ui.close();
+            }
+            if ui
+                .add_enabled(narrated, egui::Button::new(tl!("Markers from Narration")))
+                .on_hover_text(tl!("A marker on every spoken word: since('agent') starts a motion as the word is said"))
+                .clicked()
+            {
+                crate::menus::invoke(app, "anim.marker.fromNarration", json!({}));
+                ui.close();
+            }
+            if ui.add_enabled(words, egui::Button::new(tl!("Remove Word Markers"))).clicked() {
+                crate::menus::invoke(app, "anim.marker.remove", json!({"words": true}));
+                ui.close();
+            }
+        });
         if !enabled {
             ui.label(egui::RichText::new(tl!("Select an object to key it")).size(11.0).color(t.text_dim));
         }
@@ -701,6 +762,56 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         painter.line_segment([pos2(x, ruler.bottom() - 6.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim));
         painter.text(pos2(x + 3.0, ruler.top() + 2.0), Align2::LEFT_TOP, format!("{s}s"), FontId::proportional(10.0), t.text_dim);
         s += step;
+    }
+    // the narration's words: faint ticks along the ruler's foot
+    for m in anim.markers.iter().filter(|m| m.word) {
+        let x = x_of(m.t);
+        painter.line_segment([pos2(x, ruler.bottom() - 3.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim.gamma_multiply(0.5)));
+    }
+    // markers: a flag each, clicked to go there, dragged to move, right-clicked to rename or delete
+    let mut marker_action: Option<Action> = None;
+    for m in anim.markers.iter().filter(|m| !m.word) {
+        let dragged = app.timeline.marker_drag.as_ref().filter(|(n, _)| *n == m.name).map(|d| d.1);
+        let x = x_of(dragged.unwrap_or(m.t));
+        let galley = painter.layout_no_wrap(m.name.clone(), FontId::proportional(10.0), t.text_strong);
+        let flag = Rect::from_min_size(pos2(x, ruler.top() + 1.0), vec2(galley.size().x + 8.0, RULER - 6.0));
+        let resp = ui.interact(flag.expand(2.0), ui.id().with(("marker", m.name.as_str())), Sense::click_and_drag());
+        let label = m.name.clone();
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("marker {label}")));
+        let fill = if resp.hovered() || dragged.is_some() { t.warning } else { t.warning.gamma_multiply(0.8) };
+        // opaque, so the ruler's second labels never show through the name
+        painter.rect_filled(flag, CornerRadius::same(2), t.panel_darker);
+        painter.rect_filled(flag, CornerRadius::same(2), fill.gamma_multiply(0.25));
+        painter.line_segment([pos2(x, ruler.top()), pos2(x, ruler.bottom())], Stroke::new(1.5, fill));
+        painter.galley(pos2(x + 4.0, flag.center().y - galley.size().y / 2.0), galley, t.text_strong);
+        let name = m.name.clone();
+        if resp.clicked() {
+            let mt = m.t;
+            marker_action = Some(Box::new(move |app: &mut SplinxApp| seek(app, mt)));
+        }
+        if resp.dragged()
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            app.timeline.marker_drag = Some((name.clone(), snap(t_of(p.x), anim.fps)));
+        }
+        if resp.drag_stopped()
+            && let Some((n, to)) = app.timeline.marker_drag.take()
+        {
+            let d = m.duration;
+            marker_action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.marker.set", json!({"name": n, "t": to, "duration": d}));
+            }));
+        }
+        resp.on_hover_text(format!("{} · {:.2} s", m.name, m.t)).context_menu(|ui| {
+            if ui.button(tl!("Rename Marker…")).clicked() {
+                app.timeline.marker_rename = Some((name.clone(), name.clone()));
+                ui.close();
+            }
+            if ui.button(tl!("Delete Marker")).clicked() {
+                crate::menus::invoke(app, "anim.marker.remove", json!({"name": name}));
+                ui.close();
+            }
+        });
     }
     // the rows
     let mut y = ruler.bottom();
@@ -861,7 +972,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         }));
     }
     ui.allocate_rect(full, Sense::hover());
-    if let Some(f) = action {
+    if let Some(f) = action.or(marker_action) {
         f(app);
     }
 }
@@ -1108,6 +1219,53 @@ mod tests {
         let anim = h.state().session.active().unwrap().doc.animation.as_deref().cloned().unwrap();
         super::open_expression(h.state_mut(), &anim, vec![NodeId(id)], Prop::Y);
         assert_eq!(h.state().timeline.expr_edit.as_ref().unwrap().text, "10 * t");
+    }
+
+    #[test]
+    fn markers_are_added_at_the_playhead_and_rename_keeps_their_time() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 1.5})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        let add = |h: &mut egui_kittest::Harness<'_, SplinxApp>| {
+            h.get_by_label("Markers ▾").click();
+            h.run_steps(2);
+            h.get_by_label("Add Marker at Playhead").click();
+            h.run_steps(2);
+        };
+        add(&mut h);
+        let list = h.state_mut().run("anim.marker.list", json!({})).unwrap();
+        assert_eq!(list["markers"], json!([{"t": 1.5, "name": "Marker 1"}]));
+        assert!(h.query_by_label("marker Marker 1").is_some(), "its flag is on the ruler");
+        add(&mut h);
+        let list = h.state_mut().run("anim.marker.list", json!({})).unwrap();
+        assert_eq!(list["markers"][1]["name"], "Marker 2", "a free name");
+        // Rename Marker… applies the new name at the same time, as one step
+        h.state_mut().timeline.marker_rename = Some(("Marker 1".into(), "drop".into()));
+        h.run_steps(2);
+        h.get_by_label("OK").click();
+        h.run_steps(2);
+        let names = |h: &mut egui_kittest::Harness<'_, SplinxApp>| {
+            let list = h.state_mut().run("anim.marker.list", json!({})).unwrap();
+            let mut v: Vec<String> = list["markers"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap().to_string()).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&mut h), ["Marker 2", "drop"]);
+        let list = h.state_mut().run("anim.marker.list", json!({})).unwrap();
+        assert!(list["markers"].as_array().unwrap().iter().all(|m| m["t"] == 1.5), "renamed in place");
+        h.state_mut().run("edit.undo", json!({})).unwrap();
+        assert_eq!(names(&mut h), ["Marker 1", "Marker 2"], "one undo step");
     }
 
     #[test]

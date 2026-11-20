@@ -44,16 +44,23 @@ width, height, seconds, fps}`.
 <Example title="export">
 
 ```python
+import math
+
 from splinx import draw as sx
 from splinx.anim import frames, keys
 
 with sx.doc("lissajous", 320, 180):
-    sx.circle(160, 90, 2, fill="#D9D7E2", stroke=None)
-    dot = sx.circle(160, 90, 8, fill="#16143C", stroke=None)
-    keys.expression(dot, "x", "110 * sin(3 * tau * t / 6)")  # a 3 : 2 Lissajous figure every 6 s
+    path = [(160 + 110 * math.sin(3 * math.tau * k / 300), 90 + 60 * math.sin(2 * math.tau * k / 300)) for k in range(300)]
+    sx.poly(path, closed=True, stroke="#E7E9F4", width=1.2)            # the curve it will trace
+    tail = [sx.circle(160, 90, 6 - 0.8 * k, fill="#3B5BDB", stroke=None, opacity=80 - 10 * k) for k in range(1, 7)]
+    dot = sx.circle(160, 90, 7, fill="#16143C", stroke=None)
+    keys.expression(dot, "x", "110 * sin(3 * tau * t / 6)")             # a 3 : 2 Lissajous figure every 6 s
     keys.expression(dot, "y", "60 * sin(2 * tau * t / 6)")
+    for k, d in enumerate(tail, 1):                                      # each tail dot: where the dot was
+        keys.expression(d, "x", f"propAt({dot.id}, 'x', t - {0.06 * k:.2f})")
+        keys.expression(d, "y", f"propAt({dot.id}, 'y', t - {0.06 * k:.2f})")
     keys.settings(duration=6, loop=True)
-    print(frames.export("lissajous.mp4", scale=1))           # the video below
+    print(frames.export("lissajous.mp4", scale=2))                       # the video below
 ```
 
 <Clip name="py/anim-frames-export" />

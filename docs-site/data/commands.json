@@ -5440,6 +5440,34 @@
   "params": "{path: file .mp4|.webm|.gif|.mov, from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder → {path, frames, width, height, seconds, fps: frames rendered per second}"
  },
  {
+  "id": "anim.marker.set",
+  "label": "Set Marker",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name, t: s, duration?: s (0)} add a named marker at t, or move the one of that name there (one undo step); expressions read it with marker(\"name\") and since(\"name\") → {markers}"
+ },
+ {
+  "id": "anim.marker.remove",
+  "label": "Remove Marker",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name?: a marker's name, words?: true (every marker made from the narration)} remove markers (one undo step) → {removed}"
+ },
+ {
+  "id": "anim.marker.list",
+  "label": "List Markers",
+  "menu": [],
+  "shortcut": null,
+  "params": "{words?: false (also the narration's word markers)} → {markers: [{t, name, duration?, word?}]}"
+ },
+ {
+  "id": "anim.marker.fromNarration",
+  "label": "Markers from Narration",
+  "menu": [],
+  "shortcut": null,
+  "params": "{lengths?: {line id: s} (the app fills in the measured ones)} a marker per spoken word of the narration, at the time it is said (each line's words timed by their share of its characters, as captions are), replacing the word markers there were; expressions then read marker(\"agent\") or since(\"agent\", 2) (the second time it is said), and follow the narration when it is re-voiced and this runs again (one undo step) → {words, lines}"
+ },
+ {
   "id": "connector.create",
   "label": "Connect",
   "menu": [],
