@@ -37,7 +37,8 @@ def _opts(**kw) -> dict:
 
 def render_frames(dir: str, format: str = "png", start: float | None = None, end: float | None = None,
                   fps: float | None = None, scale: float | None = None, artboard: int | None = None,
-                  transparent: bool | None = None, threads: int | None = None) -> dict:
+                  transparent: bool | None = None, threads: int | None = None, motion_blur: float | None = None,
+                  blur_samples: int | None = None) -> dict:
     """Render the document's animation, one file per frame ``f-00001.png`` … in ``dir`` (``anim.renderFrames``).
 
     ``format`` is ``"png"`` or ``"ppm"`` (raw pixels, the fastest to write); ``start`` and ``end`` limit it to a
@@ -45,23 +46,31 @@ def render_frames(dir: str, format: str = "png", start: float | None = None, end
     ``transparent`` leaves out the white page (png only); ``threads`` sets how many frames render at once. A looping
     animation stops one frame before its end, which is the first frame again. A frame in which nothing changed is a
     copy of the one before, not drawn again. Returns ``{frames, drawn, dir, width, height, seconds, fps}``, where
-    ``drawn`` counts the frames actually drawn and ``fps`` how many frames were written per second."""
+    ``drawn`` counts the frames actually drawn and ``fps`` how many frames were written per second.
+
+    ``motion_blur`` opens a shutter for that share of the time between frames (0.5 is a film camera's 180°): each
+    frame averages one moment per pixel its fastest object travels while the shutter is open, at most
+    ``blur_samples`` (16), and a frame in which nothing moves is drawn once. The result then also has ``renders``
+    and ``blurSamples`` (the moments of each frame)."""
     return _session().ex("anim.renderFrames", **_opts(dir=dir, format=format, **{"from": start}, to=end, fps=fps,
                                                        scale=scale, artboard=artboard, transparent=transparent,
-                                                       threads=threads))
+                                                       threads=threads, motionBlur=motion_blur,
+                                                       blurSamples=blur_samples))
 
 
 def export(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,
            scale: float | None = None, crf: float | None = None, artboard: int | None = None,
-           transparent: bool | None = None) -> dict:
+           transparent: bool | None = None, motion_blur: float | None = None, blur_samples: int | None = None) -> dict:
     """Render the document's animation into a video at ``path`` (``.mp4``, ``.webm``, ``.gif`` or ``.mov``) with
     ffmpeg (``anim.export``); the frames go to the encoder through a pipe, never through image files.
 
     ``scale`` is pixels per point (2: sharp on high-density screens); ``crf`` the encoder's quality, lower is better
     (18 for mp4, 30 for webm); ``transparent`` keeps the background clear (webm and mov). Frames in which nothing
-    changed are sent again without being drawn. Returns ``{path, frames, drawn, width, height, seconds, fps}``."""
+    changed are sent again without being drawn. ``motion_blur`` and ``blur_samples`` as for :func:`render_frames`.
+    Returns ``{path, frames, drawn, width, height, seconds, fps}``."""
     return _session().ex("anim.export", **_opts(path=path, **{"from": start}, to=end, fps=fps, scale=scale, crf=crf,
-                                                 artboard=artboard, transparent=transparent))
+                                                 artboard=artboard, transparent=transparent, motionBlur=motion_blur,
+                                                 blurSamples=blur_samples))
 
 
 def lottie(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,

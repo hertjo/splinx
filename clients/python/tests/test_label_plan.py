@@ -88,3 +88,32 @@ def test_viterbi_finds_the_cheapest_path():
     U = np.array([[0, 1]] * 4 + [[2, 0]] + [[0, 1]] * 4, float)
     path, _ = L._viterbi(U, switch=3.0, hide=50.0, show_cost=50.0)
     assert path == [0] * 9
+
+
+def test_a_blurred_frame_keeps_each_label_on_one_side():
+    """Motion blur averages moments before the frame's time; drawn with the frame's own time (as a blurred export
+    passes it), every moment reads the frame's place, even where the plan changes place in between."""
+    a = _scene()
+    saved = sx._S
+    sx._S = L._DrySession()
+    seen, orig = [], L._draw
+    L._draw = lambda req, slot, o, *rest: seen.append((req.key, slot)) or orig(req, slot, o, *rest)
+    try:
+        a._label_plan = L.plan_labels(a)
+        plan = a._label_plan
+        # a frame whose label changes place since the frame before
+        key = next(iter(plan.tracks))
+        tr = plan.tracks[key]
+        k = next(i for i in range(1, len(tr)) if tr[i][0] is not None and tr[i - 1][0] is not None and tr[i][0] != tr[i - 1][0])
+        t = k / plan.fps / a.duration                     # the frame where it changes place
+        dt = 1.0 / plan.fps / a.duration
+        sides = set()
+        for j in range(8):                                  # a fully open shutter: the frame before, up to this one
+            seen.clear()
+            _check.begin(a.W, a.H)
+            a.draw_frame(t - dt * (1 - (j + 0.5) / 8), caption_t=t)
+            sides |= {slot for kk, slot in seen if kk == key}
+        assert len(sides) == 1, sides
+    finally:
+        L._draw = orig
+        sx._S = saved

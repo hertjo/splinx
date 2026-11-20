@@ -221,7 +221,7 @@ Returns:
 `anim.export`
 
 ```text
-{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)}
+{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16)}
 ```
 
 render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → \{path, frames, drawn, width, height, seconds, fps: frames written per second\}
@@ -245,7 +245,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.082, "fps": 624.5, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.088, "fps": 577.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
 ```
 
 </Example>
@@ -644,10 +644,10 @@ Returns:
 `anim.renderFrames`
 
 ```text
-{dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)}
+{dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)}
 ```
 
-render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → \{frames, drawn, dir, width, height, seconds, fps: frames written per second\}
+render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → \{frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame\}
 
 <Example title="Render the frames to a folder">
 
@@ -668,7 +668,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.009, "fps": 2467.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.005, "fps": 4474.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

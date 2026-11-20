@@ -58,11 +58,11 @@
   "picture": false,
   "result": {
    "drawn": 21,
-   "fps": 624.5,
+   "fps": 577.0,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.082,
+   "seconds": 0.088,
    "width": 320
   }
  },
@@ -192,10 +192,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 2467.6,
+   "fps": 4474.6,
    "frames": 21,
    "height": 200,
-   "seconds": 0.009,
+   "seconds": 0.005,
    "width": 320
   }
  },

@@ -339,6 +339,27 @@ meaningful colour there, and an unweighted average would mix that colour in as a
 
 <Figure file="bg-motion-blur" caption="A disc that moves fast from one frame to the next, exported with the shutter closed, half open and fully open. The orange box is the open shutter on the time between two frames, the dots the moments averaged. With the default eight moments a move this fast still shows separate copies; 32 moments (right) blend them into a smooth streak." />
 
+An animated document gets the same shutter natively: `anim.export {path, motionBlur: 0.5}` and
+`anim.renderFrames {dir, motionBlur: 0.5}` (`frames.export(…, motion_blur=0.5)` from Python). There, each frame takes
+only as many moments as its motion needs. Before a frame is drawn, the corners of every animated object's box are
+followed over the open shutter, $[t_k - \beta\,\Delta t,\ t_k]$, through their own and their parents' animation,
+and the farthest any of them travels, $d$ (in pixels at the export's scale), sets the count:
+
+$$
+m_k = \begin{cases} 1 & d < \tfrac12 \\ \operatorname{clamp}\big(\lceil d \rceil,\ 2,\ m_{\max}\big) & \text{otherwise,} \end{cases}
+$$
+
+with $m_{\max}$ = `blurSamples` (16 by default, up to 64). One moment per pixel of travel keeps the copies a pixel
+apart, so they merge into a streak; a frame in which nothing moves costs one render, and a hold after a move is
+written without being drawn again, as without blur. The export reports each frame's count (`blurSamples`) and the
+renders it took (`renders`).
+
+<Figure file="bg-native-blur" caption="A disc eased across the page in one second, rendered natively at 24 fps with a half-open shutter. (a) Three frames: speeding up, at full speed (the longest streak) and slowing down, with the moments each averaged. (b) The moments each frame averaged, as the engine reported them (blue bars), against the disc's speed (orange): the count follows the speed, and the frames at rest before and after the move take one." />
+
+In a script's animation, planned [callouts](/docs/guide/animation/labels-in-motion) read their place at the frame's
+own time in every moment of a blurred frame, as captions do: a label moves with its anchor, smeared like it, but
+never shows two places at once where its plan changes side between frames.
+
 ### One palette for a GIF
 
 A GIF stores at most 256 colours. If each frame chose its own, colours would shift from frame to frame and flat areas

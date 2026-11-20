@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Animation Frames",
             [],
             None,
-            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second}",
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
             has_doc,
             render_frames
         ),
@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
             has_doc,
             export
         ),
@@ -62,6 +62,12 @@ struct Job {
     scale: f64,
     white: bool,
     threads: usize,
+    /// Motion blur: the open shutter as a share of the time between frames (0: none), and the most moments one
+    /// frame may average.
+    shutter: f64,
+    max_samples: usize,
+    /// The time between frames.
+    dt: f64,
 }
 
 fn threads_of(p: &Value) -> usize {
@@ -92,7 +98,12 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
         return Err(bad(c, format!("{} frames: at most 36000 (20 minutes at 30 fps) in one go", times.len())));
     }
     let white = p.get("transparent").and_then(Value::as_bool) != Some(true);
-    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p) }, fps))
+    let shutter = num("motionBlur").unwrap_or(0.0);
+    if !(0.0..=1.0).contains(&shutter) {
+        return Err(bad(c, "motionBlur: the open shutter as a share of the time between frames, 0–1 (0.5: a 180° shutter)"));
+    }
+    let max_samples = p.get("blurSamples").and_then(Value::as_u64).unwrap_or(16).clamp(2, 64) as usize;
+    Ok((doc, Job { times, rect, scale, white, threads: threads_of(p), shutter, max_samples, dt: 1.0 / fps }, fps))
 }
 
 /// The guide paths of `doc` (null objects among them): drawn on the canvas, never in a rendered frame.
@@ -104,6 +115,34 @@ pub fn guides(doc: &Document) -> Vec<splinx_doc::NodeId> {
         }
     });
     out
+}
+
+/// How many moments frame time `t` averages with motion blur: one when nothing moves over its open shutter, else
+/// one per pixel the fastest point travels (the corners of every animated object's box, as it moves with its own
+/// and its parents' animation), at least 2 and at most `job.max_samples`.
+fn blur_samples(doc: &Document, anim: &Animation, job: &Job, t: f64) -> usize {
+    if job.shutter <= 0.0 {
+        return 1;
+    }
+    let t0 = t - job.shutter * job.dt;
+    let mut travel = 0.0f64;
+    for id in anim.nodes() {
+        let Some(b) = doc.node(id).and_then(|n| n.geometric_bounds()) else { continue };
+        let (a, z) = (anim.world_transform_at(doc, id, t0), anim.world_transform_at(doc, id, t));
+        for c in [b.origin(), splinx_geom::Point::new(b.x1, b.y0), splinx_geom::Point::new(b.x0, b.y1), splinx_geom::Point::new(b.x1, b.y1)] {
+            travel = travel.max((a * c - z * c).hypot());
+        }
+    }
+    let px = travel * job.scale;
+    if px < 0.5 { 1 } else { (px.ceil() as usize).clamp(2, job.max_samples) }
+}
+
+/// The moments frame time `t` averages: `m` of them evenly over the open shutter, which closes at `t`.
+pub fn shutter_times(t: f64, shutter: f64, dt: f64, m: usize) -> Vec<f64> {
+    if m <= 1 {
+        return vec![t];
+    }
+    (0..m).map(|j| t - shutter * dt * (1.0 - (j as f64 + 0.5) / m as f64)).collect()
 }
 
 /// Which frames are the frame before again (nothing in the picture changed): posed in order with a
@@ -125,7 +164,10 @@ fn render_all<T: Send + Clone>(
     mut sink: impl FnMut(usize, T, bool) -> std::result::Result<(), String>,
 ) -> std::result::Result<usize, String> {
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
-    let repeat = repeats(doc, &job.times);
+    let samples: Vec<usize> = job.times.iter().map(|t| blur_samples(doc, &anim, job, *t)).collect();
+    // a frame is the one before again only when neither is blurred
+    let repeat: Vec<bool> =
+        repeats(doc, &job.times).iter().enumerate().map(|(k, r)| *r && samples[k] == 1 && (k == 0 || samples[k - 1] == 1)).collect();
     // the frames to draw; a repeat is written from the frame before it
     let todo: Vec<usize> = (0..job.times.len()).filter(|k| !repeat[*k]).collect();
     let opts =
@@ -138,7 +180,7 @@ fn render_all<T: Send + Clone>(
     std::thread::scope(|scope| {
         for _ in 0..threads {
             let tx = tx.clone();
-            let (next, stop, anim, opts, each, todo) = (&next, &stop, &anim, &opts, &each, &todo);
+            let (next, stop, anim, opts, each, todo, samples) = (&next, &stop, &anim, &opts, &each, &todo, &samples);
             scope.spawn(move || {
                 let mut renderer = Renderer::new();
                 // posed sharing whatever held still since this thread's last frame: those objects hit the
@@ -155,8 +197,29 @@ fn render_all<T: Send + Clone>(
                     if stop.load(Ordering::Relaxed) {
                         return;
                     }
-                    let posed = poses.pose(anim, doc, job.times[k]).doc;
-                    let img = renderer.render_region_with(&posed, job.rect, job.scale, opts);
+                    let times = shutter_times(job.times[k], job.shutter, job.dt, samples[k]);
+                    let img = if let [t] = times.as_slice() {
+                        let posed = poses.pose(anim, doc, *t).doc;
+                        renderer.render_region_with(&posed, job.rect, job.scale, opts)
+                    } else {
+                        // motion blur: the moments averaged in premultiplied colour (each colour weighted by its
+                        // opacity, so the edges of a moving shape get no dark fringe)
+                        let mut sum: Vec<u32> = vec![];
+                        let (mut w, mut h) = (0, 0);
+                        for t in &times {
+                            let posed = poses.pose(anim, doc, *t).doc;
+                            let img = renderer.render_region_with(&posed, job.rect, job.scale, opts);
+                            if sum.is_empty() {
+                                sum = vec![0; img.pixels.len()];
+                                (w, h) = (img.width, img.height);
+                            }
+                            for (a, b) in sum.iter_mut().zip(&img.pixels) {
+                                *a += u32::from(*b);
+                            }
+                        }
+                        let m = times.len() as u32;
+                        Rendered { width: w, height: h, pixels: sum.iter().map(|v| ((v + m / 2) / m) as u8).collect() }
+                    };
                     if tx.send((k, each(k, img))).is_err() {
                         return;
                     }
@@ -220,6 +283,17 @@ fn rgb_on_white(img: &Rendered) -> Vec<u8> {
     out
 }
 
+/// With motion blur: the moments each frame averaged, and how many renders that took.
+fn blur_summary(out: &mut Value, doc: &Document, job: &Job) {
+    if job.shutter <= 0.0 {
+        return;
+    }
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let m: Vec<usize> = job.times.iter().map(|t| blur_samples(doc, &anim, job, *t)).collect();
+    out["renders"] = json!(m.iter().sum::<usize>());
+    out["blurSamples"] = json!(m);
+}
+
 fn summary(frames: usize, w: u32, h: u32, t0: Instant) -> Value {
     let secs = t0.elapsed().as_secs_f64();
     json!({"frames": frames, "width": w, "height": h, "seconds": (secs * 1000.0).round() / 1000.0, "fps": ((frames as f64 / secs.max(1e-9)) * 10.0).round() / 10.0})
@@ -266,6 +340,7 @@ fn render_frames(s: &mut Session, p: &Value) -> Result<Value> {
     .map_err(|e| bad(C, e))?;
     let mut out = summary(job.times.len(), size.0, size.1, t0);
     out["drawn"] = json!(drawn);
+    blur_summary(&mut out, &doc, &job);
     out["dir"] = json!(dir.display().to_string());
     Ok(out)
 }
@@ -380,6 +455,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let drawn = rendered.map_err(|e| bad(C, e))?;
     let mut out = summary(job.times.len(), w, h, t0);
     out["drawn"] = json!(drawn);
+    blur_summary(&mut out, &doc, &job);
     out["path"] = json!(path.display().to_string());
     Ok(out)
 }
@@ -408,6 +484,40 @@ mod tests {
     fn ball_x(ppm: &[u8]) -> usize {
         let body = &ppm[ppm.len() - 64 * 32 * 3..];
         (0..64).min_by_key(|x| (0..32).map(|y| u32::from(body[(y * 64 + x) * 3])).sum::<u32>()).unwrap()
+    }
+
+    /// Motion blur averages moments over the open shutter: as many as pixels the ball travels in it (here 48 pt a
+    /// second at 8 fps and scale 1: 6 px over a full shutter, 3 over half), none for the first frame (the shutter
+    /// before the start sees it at rest) and none once it holds; a blurred frame smears the ball into grey.
+    #[test]
+    fn motion_blur_takes_moments_by_how_far_things_move() {
+        let mut s = Session::new();
+        let id = ball(&mut s);
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "y", "expr": null})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 1.5})).unwrap();
+        let dir = std::env::temp_dir().join(format!("splinx-anim-blur-{}", std::process::id()));
+        let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "motionBlur": 0.5})).unwrap();
+        let m: Vec<u64> = r["blurSamples"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+        assert_eq!(m[0], 1, "at rest before the start");
+        assert!(m[1..=8].iter().all(|k| *k == 3), "{m:?}");
+        assert!(m[10..].iter().all(|k| *k == 1), "holding: {m:?}");
+        assert_eq!(r["renders"].as_u64().unwrap(), m.iter().sum::<u64>());
+        // a blurred frame has grey (part-covered) pixels where a sharp one has black and white only
+        let grey = |ppm: &[u8]| ppm[ppm.len() - 64 * 32 * 3..].iter().filter(|v| (40..215).contains(*v)).count();
+        let sharp_dir = dir.join("sharp");
+        s.execute("anim.renderFrames", &json!({"dir": sharp_dir.to_str().unwrap(), "format": "ppm"})).unwrap();
+        let (blurred, sharp) = (std::fs::read(dir.join("f-00005.ppm")).unwrap(), std::fs::read(sharp_dir.join("f-00005.ppm")).unwrap());
+        assert!(grey(&blurred) > 2 * grey(&sharp), "{} vs {}", grey(&blurred), grey(&sharp));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(s.execute("anim.renderFrames", &json!({"dir": "/tmp/x", "motionBlur": 2})).is_err());
+    }
+
+    #[test]
+    fn shutter_moments_are_spread_evenly_and_close_at_the_frame() {
+        let t = super::shutter_times(1.0, 0.5, 0.1, 4);
+        let want = [0.95625, 0.96875, 0.98125, 0.99375];
+        assert!(t.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{t:?}");
+        assert_eq!(super::shutter_times(2.0, 0.5, 0.1, 1), vec![2.0]);
     }
 
     #[test]

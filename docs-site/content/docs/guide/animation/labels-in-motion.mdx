@@ -225,7 +225,10 @@ hops; planned, 13 changes and none.
 The dry run, the costs and the paths are computed once, before any frame is drawn, and stored as a plan: for each
 label, a place and an opacity for each planned moment. Drawing a frame then reads the plan at that frame's time and
 nothing else. A frame is the same whether it is drawn first or last, alone or by one of several workers, in an
-export or in the app's preview, and scrubbing back and forth shows exactly what plays.
+export or in the app's preview, and scrubbing back and forth shows exactly what plays. A motion-blurred frame
+averages moments over the time before it ([motion blur](/docs/guide/animation/export-video)); every one of them
+reads the plan at the frame's own time, so the label is smeared with its anchor but sits on one side only, even in
+the frame where the plan changes place.
 
 The plan is made at up to 15 moments a second (a label holds still between them anyway), so a dry run of a
 two-minute animation draws about 1,800 frames without the engine, which takes seconds to tens of seconds depending
