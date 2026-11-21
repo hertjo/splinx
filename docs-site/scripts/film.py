@@ -71,6 +71,13 @@ def finish(src: Path, name: str, dark: bool, width: int):
     downs = [i for i in range(1, len(frames)) if frames[i]["down"] and not frames[i - 1]["down"]]
     # the window without the transparent margin round it (it would turn black)
     box = Image.open(src / "frame-00000.png").convert("RGBA").getchannel("A").point(lambda v: 255 if v > 250 else 0).getbbox()
+    # a scene's "region": [x0, y0, x1, y1] in points of the window, the part shown (the Timeline and the canvas
+    # above it, say), so small controls read at the docs' size
+    scene_file = SITE / "scenes" / f"{name}.json"
+    region = json.loads(scene_file.read_text()).get("region") if scene_file.exists() else None
+    if region:
+        x0, y0, x1, y1 = (round(v * scale) for v in region)
+        box = (box[0] + x0, box[1] + y0, min(box[0] + x1, box[2]), min(box[1] + y1, box[3]))
     for i, f in enumerate(frames):
         im = Image.open(src / f"frame-{i:05d}.png").convert("RGBA").crop(box)
         x, y = f["x"] * scale - box[0], f["y"] * scale - box[1]
