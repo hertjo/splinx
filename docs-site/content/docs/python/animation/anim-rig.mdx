@@ -33,10 +33,12 @@ The engine commands are `anim.parent`, `anim.null`, `anim.followPath` and `anim.
 Set the point `obj` (an object, id or list) turns and scales about when animated (`object.anchor`): `at`
 a point of its bounds (`"bottom"` for a bar that grows from its baseline, `"left"`, `"topRight"`…), or the
 page point `x`, `y`, or `dx`, `dy` points from its centre; `remove=True` goes back to the centre. The
-anchor animates as `"anchorX"` and `"anchorY"` (points from the centre). Returns `{anchored, anchor}`.
+anchor animates as `"anchorX"` and `"anchorY"` (points from the centre). Moved while the object is turned or
+scaled at `t` (0), it stays where it is drawn then: its position takes up the difference (`keep=False` moves
+it instead). Returns `{anchored, anchor}`.
 
 ```python
-splinx.anim.rig.anchor(obj, at: str | None = None, x: float | None = None, y: float | None = None, dx: float | None = None, dy: float | None = None, remove: bool = False) -> dict
+splinx.anim.rig.anchor(obj, at: str | None = None, x: float | None = None, y: float | None = None, dx: float | None = None, dy: float | None = None, remove: bool = False, t: float | None = None, keep: bool = True) -> dict
 ```
 
 <Example title="anchor">

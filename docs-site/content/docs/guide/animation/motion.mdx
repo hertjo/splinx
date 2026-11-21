@@ -118,7 +118,9 @@ time, parents included.
 
 An object turns and scales about its **anchor**, the centre of its bounds unless it is moved. Put the anchor at the
 bottom of a bar and the bar grows up from its baseline; at the hub of a gauge's needle and the needle turns about
-the hub; at a door's hinge and the door swings. Moving the anchor never moves the object at rest.
+the hub; at a door's hinge and the door swings. Moving the anchor never moves the object at rest, and moving it
+while the object is turned or scaled at the playhead leaves the object where it is drawn there: its position takes
+up the difference.
 
 <Clip name="guide-animation-anchor" caption="Four bars keyed to grow, anchored at their bottoms, so they rise from the baseline; a gauge needle anchored at its hub turns. Then the third bar's anchor ring is dragged from its bottom to its top, and played again that bar grows downward." />
 
@@ -137,7 +139,7 @@ Key **Scale**, **Scale Y** or **Rotation** as usual; they act about the anchor. 
 </Step>
 </Steps>
 
-`object.anchor {ids, at | x, y | dx, dy | remove}` sets it; in Python `rig.anchor(bar, at="bottom")`.
+`object.anchor {ids, at | x, y | dx, dy | remove, t, keep}` sets it; in Python `rig.anchor(bar, at="bottom")`.
 
 ## Morph one shape into another
 
@@ -364,6 +366,13 @@ For a bar of height $h$ anchored at its bottom, $a = (0, h/2)$, so scaling it by
 moves to $p_y - s_y h$; anchored at its centre the same scale shrinks it towards the middle from both ends. A keyed
 anchor changes $p$ over time; the object at rest stays where it is, but a turned or scaled object is drawn about the
 new point. Exported to Lottie, the anchor becomes the layer's anchor, so its keys stay as few as on the Timeline.
+
+Setting the anchor from $p$ to $p'$ while the object is turned and scaled at $t$ would move it, by
+$(I - L)(p - p')$ where $L = R(-\theta)\,S(s_x, s_y)$ is the linear part of $M(t)$: the same shift for every point.
+`object.anchor` adds exactly that to the object's position at the same time (to every $x$ and $y$ key, or to its
+drawing when its position isn't keyed), so at $t$ it is drawn where it was and the anchor ring sits where it was
+dropped. At other times, where the turn or scale differs, it is drawn about the new point; `keep: false` skips the
+correction.
 
 <Figure file="bg-anchor" caption="The same bar keyed from a quarter to full height, its outline at five times as the engine poses it. (a) Anchored at its centre (the default): it grows from the middle both ways. (b) Anchored at its bottom: its base stays on the line and it grows up. The orange cross is the anchor p." />
 

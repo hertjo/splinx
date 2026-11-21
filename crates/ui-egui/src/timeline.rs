@@ -2361,7 +2361,9 @@ fn anchor_handles(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf:
 /// edits are otherwise turned back into the rest pose's geometry.
 fn set_anchor(app: &mut SplinxApp, id: NodeId, at: splinx_geom::Point) {
     unpose(app);
-    crate::menus::invoke(app, "object.anchor", json!({"ids": [id.0], "x": at.x, "y": at.y}));
+    // at the playhead: the object stays where it is drawn there
+    let t = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| a.time(app.timeline.t))).unwrap_or(app.timeline.t);
+    crate::menus::invoke(app, "object.anchor", json!({"ids": [id.0], "x": at.x, "y": at.y, "t": t}));
 }
 
 /// Whether a motion path's key dot at `dot` (screen) gives way to the object whose centre is at `now`: under the

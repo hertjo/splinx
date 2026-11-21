@@ -61,10 +61,10 @@ s.ex("object.align", vertical="top")
 `object.anchor`
 
 ```text
-{ids?: [id] (the selection), at?: "center"|"top"|"bottom"|"left"|"right"|"topLeft"|"topRight"|"bottomLeft"|"bottomRight" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true}
+{ids?: [id] (the selection), at?: "center"|"top"|"bottom"|"left"|"right"|"topLeft"|"topRight"|"bottomLeft"|"bottomRight" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true, t?: s (0; the Timeline passes its playhead), keep?: true}
 ```
 
-the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; the object at rest stays where it is (turned or scaled, it is drawn about the new point); animate it as anchorX and anchorY (points from the centre) (one undo step) → \{anchored, anchor: [dx, dy] of the first\}
+the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; moved while the object is turned or scaled at t, the object stays where it is drawn then, as in other editors: its position (its x and y keys, else its drawing) takes up the difference (keep: false moves it instead); animate the anchor as anchorX and anchorY (points from the centre) (one undo step) → \{anchored, anchor: [dx, dy] of the first\}
 
 <Example title="Turn and scale the ball about its bottom">
 
@@ -87,7 +87,7 @@ s.ex("anim.boundsAt", id=ball, t=0)
 Returns:
 
 ```json
-{"anchor": [0.0, 20.0], "anchored": 1}
+{"anchored": 1, "anchor": [0.0, 20.0]}
 ```
 
 </Example>
@@ -519,7 +519,7 @@ s.ex("object.blend.info")
 Returns:
 
 ```json
-{"colorShift": 0.0, "distance": 10.0, "ease": "easeIn", "id": 4, "keys": [2, 3], "orientation": "page", "ramp": 0.0, "spacing": "steps", "spine": {"anchors": [{"in": [50.0, 100.0], "out": [50.0, 100.0], "x": 50.0, "y": 100.0}, {"in": [270.0, 100.0], "out": [270.0, 100.0], "x": 270.0, "y": 100.0}], "closed": false, "explicit": false, "keyAnchors": [0, 1]}, "starts": [null, null], "steps": 6, "target": "blend"}
+{"spacing": "steps", "steps": 6, "distance": 10.0, "orientation": "page", "ease": "easeIn", "ramp": 0.0, "colorShift": 0.0, "target": "blend", "id": 4, "starts": [null, null], "keys": [2, 3], "spine": {"anchors": [{"x": 50.0, "y": 100.0, "in": [50.0, 100.0], "out": [50.0, 100.0]}, {"x": 270.0, "y": 100.0, "in": [270.0, 100.0], "out": [270.0, 100.0]}], "closed": false, "keyAnchors": [0, 1], "explicit": false}}
 ```
 
 </Example>
@@ -664,7 +664,7 @@ s.ex("object.blend.release")
 Returns:
 
 ```json
-{"groups": [], "ids": [2, 3], "spines": [5]}
+{"ids": [2, 3], "spines": [5], "groups": []}
 ```
 
 </Example>
@@ -1517,7 +1517,7 @@ s.ex("object.cropImage", rect=[160, 30, 100, 140])
 Returns:
 
 ```json
-{"height": 140, "id": 6, "width": 100}
+{"id": 6, "width": 100, "height": 140}
 ```
 
 </Example>
@@ -1788,7 +1788,7 @@ s.ex("object.envelope.info")
 Returns:
 
 ```json
-{"antiAlias": true, "bend": 30.0, "distortAppearance": true, "distortLinearGradients": false, "distortPatternFills": false, "editing": false, "fidelity": 50.0, "h": 0.0, "horizontal": true, "id": 14, "preserveShape": "clippingMask", "style": "wave", "type": "warp", "v": 0.0}
+{"type": "warp", "style": "wave", "bend": 30.0, "h": 0.0, "v": 0.0, "horizontal": true, "fidelity": 50.0, "antiAlias": true, "preserveShape": "clippingMask", "distortAppearance": true, "distortLinearGradients": false, "distortPatternFills": false, "id": 14, "editing": false}
 ```
 
 </Example>
@@ -2226,7 +2226,7 @@ s.ex("object.expand.info")
 Returns:
 
 ```json
-{"fill": false, "object": true, "stroke": true}
+{"object": true, "fill": false, "stroke": true}
 ```
 
 </Example>
@@ -2353,7 +2353,7 @@ s.ex("object.flattenTransparency", preset="high")
 Returns:
 
 ```json
-{"ids": [11], "options": {"antiAlias": false, "balance": 100.0, "clipComplexRegions": true, "gradientPpi": 300.0, "lineArtPpi": 1200.0, "preserveAlpha": false, "preserveOverprints": true, "strokesToOutlines": false, "textToOutlines": false}, "rasterized": 0, "vector": 6}
+{"ids": [11], "rasterized": 0, "vector": 6, "options": {"balance": 100.0, "lineArtPpi": 1200.0, "gradientPpi": 300.0, "textToOutlines": false, "strokesToOutlines": false, "clipComplexRegions": true, "antiAlias": false, "preserveAlpha": false, "preserveOverprints": true}}
 ```
 
 </Example>
@@ -3075,7 +3075,7 @@ Returns:
 
 ### Attach [#object-onPath-attach]
 
-`object.onPath.attach`
+`object.onPath.attach` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Objects on Path</Ui><Ui>Attach</Ui></Click>
 
 ```text
 {path?: id of the path (default: the backmost selected path with length), ids?: the objects to attach (default: the other selected objects), spacing?: pt between neighbours along the path or "auto" (auto: spread evenly, the last at the end of an open path), start?: pt along the path to the first object (0), offset?: pt along the normal, + to the left of the direction of travel (0), align?: bool rotate with the path (true), rotate?: extra degrees counter-clockwise (0), pivot?: 0–8 reference point of each object that sits on the path, row by row from the top left (4: centre), positions?: [pt] arc length of each object (overrides the spacing)}
@@ -3126,14 +3126,14 @@ s.ex("object.onPath.attach")
 Returns:
 
 ```json
-{"closed": false, "id": 7, "length": 321.1383}
+{"id": 7, "length": 321.1383, "closed": false}
 ```
 
 </Example>
 
 ### Detach [#object-onPath-detach]
 
-`object.onPath.detach`
+`object.onPath.detach` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Objects on Path</Ui><Ui>Detach</Ui></Click>
 
 ```text
 {member?: id of an object of an Objects on Path group (default: the selected objects inside one)}
@@ -3242,7 +3242,7 @@ s.ex("object.onPath.info")
 Returns:
 
 ```json
-{"align": true, "closed": false, "id": 7, "length": 321.1383, "members": [{"at": 0.0, "id": 3, "own": false}, {"at": 107.0461, "id": 4, "own": false}, {"at": 214.0922, "id": 5, "own": false}, {"at": 321.1383, "id": 6, "own": false}], "offset": 0.0, "path": 2, "pivot": 4, "rotate": 0.0, "spacing": "auto", "start": 0.0}
+{"spacing": "auto", "start": 0.0, "offset": 0.0, "align": true, "rotate": 0.0, "pivot": 4, "id": 7, "path": 2, "length": 321.1383, "closed": false, "members": [{"id": 3, "at": 0.0, "own": false}, {"id": 4, "at": 107.0461, "own": false}, {"id": 5, "at": 214.0922, "own": false}, {"id": 6, "at": 321.1383, "own": false}]}
 ```
 
 </Example>
@@ -3301,7 +3301,7 @@ s.ex("object.onPath.moveMember", member=m4, by=-60)
 Returns:
 
 ```json
-{"at": 261.1383, "group": 7, "member": 6}
+{"group": 7, "member": 6, "at": 261.1383}
 ```
 
 </Example>
@@ -3360,7 +3360,7 @@ s.ex("object.onPath.options", spacing=40, start=60, offset=8)
 Returns:
 
 ```json
-{"align": true, "ids": [7], "offset": 8.0, "pivot": 4, "rotate": 0.0, "spacing": 40.0, "start": 60.0}
+{"spacing": 40.0, "start": 60.0, "offset": 8.0, "align": true, "rotate": 0.0, "pivot": 4, "ids": [7]}
 ```
 
 </Example>
@@ -3426,7 +3426,7 @@ Returns:
 
 ### Release [#object-onPath-release]
 
-`object.onPath.release`
+`object.onPath.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Objects on Path</Ui><Ui>Release</Ui></Click>
 
 ```text
 {ids?: Objects on Path groups or objects in them (default: the selection)}
@@ -3576,7 +3576,7 @@ s.ex("object.path.addAnchorPoints")
 Returns:
 
 ```json
-{"after": 8, "before": 4, "ids": [2]}
+{"ids": [2], "before": 4, "after": 8}
 ```
 
 </Example>
@@ -3791,7 +3791,7 @@ s.ex("object.path.simplify", tolerance=8, cornerAngle=180)
 Returns:
 
 ```json
-{"after": 3, "before": 27, "ids": [3]}
+{"ids": [3], "before": 27, "after": 3}
 ```
 
 </Example>
@@ -4695,7 +4695,7 @@ s.ex("object.puppetWarp.pins")
 Returns:
 
 ```json
-{"angles": [null, null, null, null, null], "auto": true, "expand": 3.0, "ids": [3], "moved": [[158.3107, 99.542], [110.3008, 99.7126], [195.9849, 102.1658], [185.317, 119.117], [184.7531, 80.8531]], "pins": [[158.3107, 99.542], [110.3008, 99.7126], [195.9849, 102.1658], [185.317, 119.117], [184.7531, 80.8531]], "rest": true}
+{"rest": true, "ids": [3], "pins": [[158.3107, 99.542], [110.3008, 99.7126], [195.9849, 102.1658], [185.317, 119.117], [184.7531, 80.8531]], "moved": [[158.3107, 99.542], [110.3008, 99.7126], [195.9849, 102.1658], [185.317, 119.117], [184.7531, 80.8531]], "angles": [null, null, null, null, null], "expand": 3.0, "auto": true}
 ```
 
 </Example>
@@ -4733,7 +4733,7 @@ s.ex("object.rasterize", ppi=36)
 Returns:
 
 ```json
-{"height": 41, "id": 4, "width": 111}
+{"id": 4, "width": 111, "height": 41}
 ```
 
 </Example>
@@ -5862,7 +5862,7 @@ s.ex("object.slice.options", name="header", url="https://example.com", alt="Head
 Returns:
 
 ```json
-{"alt": "Header", "background": "", "hAlign": "default", "htmlText": false, "kind": "image", "message": "", "name": "header", "target": "", "text": "", "url": "https://example.com", "vAlign": "default"}
+{"kind": "image", "name": "header", "url": "https://example.com", "target": "", "message": "", "alt": "Header", "text": "", "background": "", "hAlign": "default", "vAlign": "default", "htmlText": false}
 ```
 
 </Example>
@@ -6064,7 +6064,7 @@ s.ex("object.textWrap.options", offset=18)
 Returns:
 
 ```json
-{"invert": false, "offset": 18.0}
+{"offset": 18.0, "invert": false}
 ```
 
 </Example>
@@ -6391,7 +6391,7 @@ s.ex("object.vectorHalftone", shape="circle", frequency=18, color="#1B2A4A")
 Returns:
 
 ```json
-{"dots": 1835, "id": 8}
+{"id": 8, "dots": 1835}
 ```
 
 </Example>
