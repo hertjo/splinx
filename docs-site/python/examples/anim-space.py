@@ -29,3 +29,33 @@ with sx.doc("space-scene", 560, 170):
             s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": 30})
         space.scene(blocks, tilt=55, turn=turn)
         sx.text(f"turn {turn}°", 95 + 185 * k, 160, 10, "#6C6A8E", anchor="center")
+
+# %% frame
+import os
+import tempfile
+
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.anim import frames, keys, space
+
+tmp = tempfile.mkdtemp()
+with sx.doc("tour", 480, 270, out=tmp):
+    s = sx.session()
+    blocks = [sx.rect(90 + 110 * k, 110, 70, 70, fill=c, stroke=None) for k, c in enumerate(["#3B5BDB", "#E8590C", "#2F9E44"])]
+    for b in blocks:
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": 50})
+    stage = space.scene(blocks, tilt=50, turn=20)
+    print(space.frame(stage, t=0))                  # the whole scene fills the artboard
+    print(space.frame(blocks[2], t=2, margin=0.15))  # then the camera pans and zooms to the right block
+    keys.settings(duration=2)
+    shots = []
+    for t in (0, 1, 2):
+        frames.render_frames(os.path.join(tmp, str(t)), start=t, end=t, scale=1)
+        shots.append(np.asarray(Image.open(os.path.join(tmp, str(t), "f-00001.png")).convert("RGB")))
+
+with sx.doc("frame", 640, 140):                      # the move at 0, 1 and 2 s, as rendered
+    for k, img in enumerate(shots):
+        sx.image(img, 10 + 210 * k, 10, 200, 112, smooth=True)
+        sx.rect(10 + 210 * k, 10, 200, 112, fill=None, stroke="#D9D7E2", width=0.7)
+        sx.text(f"{k} s", 110 + 210 * k, 136, 9, "#6C6A8E", anchor="center")

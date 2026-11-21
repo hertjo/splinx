@@ -60,6 +60,56 @@ with sx.doc("stage", 400, 300):
 | `object.place3d {ids, z?, face?, remove?}` | a flat object's depth in its scene, and whether it faces the camera |
 | `anim.setKey {prop: "z", …}` | animates the depth like any number |
 | `effect:threeD.scene:rotateX` / `rotateZ` | the scene's camera tilt and turn, keyable and open to expressions |
+| `camera.frame {ids?, t?, margin?, ease?, scene?}` | aims and zooms the camera so members (the selection) fill the artboard, keyed at `t` or set |
+| `effect:threeD.scene:targetX` … `targetZ`, `zoom`, `viewX`, `viewY` | the camera's target, zoom (%) and view point, keyable |
+
+## Move the camera: target, pan, zoom, fit
+
+Besides its turn and tilt, a scene's camera has a **target**, the point it looks at and turns about, and a **zoom**.
+Panning moves the target, so the camera glides across the scene; zooming in shows less of it, larger; and the turn
+orbits about the target, wherever it is. **Frame with Camera** sets all three at once so that the chosen members fill
+the artboard, centred on it, and keyed at a few times it gives a camera move from one view to the next.
+
+<Clip name="guide-animation-camera-frame" caption="Three blocks in a 3D scene, framed with the camera at three times: the whole scene, then the middle block, then the right one. Played on the Timeline, the camera pans and zooms from one framing to the next, eased." />
+
+<Steps>
+<Step>
+Open the Timeline (<Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click>) and move the playhead to where the
+first view should be.
+</Step>
+<Step>
+Select the members to show, or the whole scene, and choose <Click><Ui kind="menu">Object</Ui><Ui>Frame with Camera</Ui></Click>.
+The camera's target, zoom and view point are keyed at the playhead.
+</Step>
+<Step>
+Move the playhead on, select the next member and choose **Frame with Camera** again. Between the keys the camera
+moves smoothly; each number takes an ease like any other key (`effect:threeD.scene:zoom` and `targetX/Y/Z` in the
+Timeline's rows).
+</Step>
+</Steps>
+
+<Example title="A camera move from Python">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys, space
+
+with sx.doc("tour", 480, 270):
+    s = sx.session()
+    blocks = [sx.rect(90 + 110 * k, 110, 70, 70, fill=c) for k, c in enumerate(["#3B5BDB", "#E8590C", "#2F9E44"])]
+    for b in blocks:
+        s.ex("effect.apply", effect="threeD.extrude", ids=[b.id], params={"depth": 50})
+    stage = space.scene(blocks, tilt=50, turn=20)
+    space.frame(stage, t=0)                    # the whole scene
+    space.frame(blocks[1], t=1.5)              # pan and zoom to the middle block
+    space.frame(blocks[2], t=3, margin=0.15)   # then the right one, with more room round it
+    keys.settings(duration=3.5)
+```
+
+</Example>
+
+Without `t` the camera is set rather than keyed. Framing puts the view point (`viewX`, `viewY`), where the target
+is shown, at the centre of the artboard the scene stands on, so every framing is centred in the picture.
 
 ## Background
 
@@ -93,6 +143,32 @@ first that hides it, or else just after the last it lies in front of. For an ort
 boxes; for solids standing on one floor, "hidden" and "in front" can't disagree.
 
 <Figure file="bg-place-layering" caption="(a) A scene drawn by the engine: three extruded blocks under a camera tilted 55° and turned 20°, each with a label just above its top (Face camera, upright). Two labels sit halfway down the middle block: A behind it, hidden and drawn under it; B in front of it, drawn after it. (b) The rule in side view: the ray from A towards the viewer enters the block's box (orange: where it is inside), so the block is drawn after A; the ray from B never enters it, so B is drawn last." />
+
+### Target, zoom and framing
+
+The scene projects each point $p$ about the target $t$ with the camera's turn $R$ (and perspective, when set), then
+places the drawing on the page by the view point $v$ and the zoom $z$:
+
+$$
+q(p) = v + z\,\bigl(\Pi(R\,(p - t))\bigr),
+$$
+
+where $\Pi$ keeps the first two coordinates (scaled by the perspective factor). Panning changes $t$, zooming $z$, and
+the turn $R$ orbits about $t$. With nothing set, $t$ and $v$ are the centre of the members and $z = 1$, so the scene
+draws as it did before the camera had these numbers.
+
+Framing members $S$ takes $t$ as the centre of their 3D bounds, projects their corners about it at $z = 1$ to get
+their drawn width $w$ and height $h$, and compares them with the width $W$ and height $H$ of the artboard the scene
+stands on, whose centre becomes $v$. With a margin $m$ on each side,
+
+$$
+z = \min\!\Bigl(\frac{(1 - 2m)\,W}{w},\; \frac{(1 - 2m)\,H}{h}\Bigr),
+$$
+
+the largest zoom at which the members still fit. Keys of $t$ and $z$ are eased like any number, so the camera's path
+between two framings is a straight pan with a zoom along it.
+
+<Figure file="bg-camera-frame" caption="A camera move keyed with three framings, rendered by the engine. (a) Frames at 0 s (the whole scene), 1.5 s (the middle block) and 3 s (the right block). (b) The camera's zoom and target x over time as the engine evaluates them; dots are the keys, and between them each number follows the Smooth ease." />
 
 ### Trade-offs
 

@@ -1635,6 +1635,24 @@
   "picture": false,
   "result": null
  },
+ "camera.frame": {
+  "ok": true,
+  "picture": true,
+  "result": {
+   "scene": 5,
+   "t": null,
+   "target": [
+    235.0,
+    145.0,
+    -25.0
+   ],
+   "view": [
+    240.0,
+    135.0
+   ],
+   "zoom": 211.3186
+  }
+ },
  "charStyle.apply": {
   "ok": true,
   "picture": true,

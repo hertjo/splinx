@@ -1180,9 +1180,12 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
         return None;
     }
     let (center, size) = scene_frame(&members)?;
-    let pivot = Some((center, size));
+    // the camera: turned about its target, which is shown at the view point, enlarged by the zoom
+    let lens = Lens::of(p, center);
+    let target = lens.target;
+    let pivot = Some((target, size));
     let (camera, lighting) = view(p);
-    let pr = camera.projector(center, size);
+    let pr = camera.projector(target, size);
     if renders_wireframe(p) {
         // every solid's edges at once, so nearer solids hide the edges of farther ones (flat art as flat faces)
         let flats: Vec<Mesh> = members
@@ -1206,7 +1209,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             })
             .chain(flats.iter())
             .collect();
-        return Some(group_like(n, wire_nodes(n, &meshes, &pr, &wire_look(n, p))));
+        return Some(lens.frame(group_like(n, wire_nodes(n, &meshes, &pr, &wire_look(n, p)))));
     }
     // each member's art and its depth (the mean depth of its points: larger is nearer)
     // (depth, art, the member it draws)
@@ -1258,7 +1261,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             _ => None,
         });
         let sources: Vec<WaterSource> = waters.into_iter().map(|(_, s)| s).collect();
-        let art = water_nodes(n, &sources, &camera, (center, size), &lighting, time.unwrap_or(0.0));
+        let art = water_nodes(n, &sources, &camera, (target, size), &lighting, time.unwrap_or(0.0));
         layers.push((f64::INFINITY, art, Some(mi)));
     }
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1319,7 +1322,132 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             }
         }
     }
-    Some(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect()))
+    Some(lens.frame(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect())))
+}
+
+/// A scene's camera beyond its turn: the point it looks at and turns about (`targetX/Y/Z`), where that point is
+/// shown on the page (`viewX/Y`) and how much it enlarges (`zoom`, %). The scene is projected about the target,
+/// then moved and scaled on the page, $q \mapsto v + z\,(q - t_{xy})$; with every number unset this is the
+/// identity and the scene draws as it always has.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lens {
+    pub target: [f64; 3],
+    pub view: [f64; 2],
+    pub zoom: f64,
+}
+
+impl Lens {
+    /// The lens of scene parameters `p` for a scene whose members are centred at `center`.
+    pub fn of(p: &Value, center: [f64; 3]) -> Lens {
+        let target = [num(p, "targetX", center[0]), num(p, "targetY", center[1]), num(p, "targetZ", center[2])];
+        let view = [num(p, "viewX", center[0]), num(p, "viewY", center[1])];
+        Lens { target, view, zoom: (num(p, "zoom", 100.0) / 100.0).clamp(0.01, 100.0) }
+    }
+
+    /// The page transform after projecting about the target.
+    pub fn affine(&self) -> kurbo::Affine {
+        kurbo::Affine::translate((self.view[0], self.view[1]))
+            * kurbo::Affine::scale(self.zoom)
+            * kurbo::Affine::translate((-self.target[0], -self.target[1]))
+    }
+
+    /// `art` (drawn about the target) placed by the lens; untouched when the lens changes nothing.
+    fn frame(&self, mut art: Node) -> Node {
+        let a = self.affine();
+        if a.as_coeffs().iter().zip(kurbo::Affine::IDENTITY.as_coeffs()).all(|(x, y)| (x - y).abs() < 1e-12) {
+            return art;
+        }
+        if let Some(children) = art.children_mut() {
+            for c in children.iter_mut() {
+                Arc::make_mut(c).transform(a, true);
+            }
+        }
+        art
+    }
+}
+
+/// The lens scene `n` draws through with parameters `p` (its unset numbers filled in from its members' centre).
+pub fn scene_lens(n: &Node, p: &Value) -> Option<Lens> {
+    let members = scene_members(n, false);
+    let (center, _) = scene_frame(&members)?;
+    Some(Lens::of(p, center))
+}
+
+/// What `camera.frame` writes: the target, zoom and view point that show `ids` (members of scene `n`, or groups
+/// holding them) as large as fits in `area` (x0, y0, x1, y1: the artboard), shown at its centre, less `margin` (a
+/// share of its width and height on each side), at the scene's camera turn `p`. Without an area, the area the whole
+/// scene takes on the page at rest, about the scene's view point.
+pub fn scene_fit(n: &Node, p: &Value, ids: &[splinx_doc::NodeId], margin: f64, area: Option<[f64; 4]>) -> Option<Lens> {
+    let members = scene_members(n, false);
+    let (center, size) = scene_frame(&members)?;
+    let (camera, _) = view(p);
+    // the ids and everything inside them
+    let mut chosen = std::collections::HashSet::new();
+    n.walk(&mut |c: &Node| {
+        if ids.contains(&c.id) {
+            c.walk(&mut |d: &Node| {
+                chosen.insert(d.id);
+            });
+        }
+    });
+    let corners = |m: &Member| -> Vec<[f64; 3]> {
+        match m {
+            Member::Solid(_, b) => {
+                let (lo, hi) = b.rest;
+                (0..8).map(|k| [if k & 1 == 0 { lo[0] } else { hi[0] }, if k & 2 == 0 { lo[1] } else { hi[1] }, if k & 4 == 0 { lo[2] } else { hi[2] }]).collect()
+            }
+            Member::Flat(c) => {
+                let z = c.place3d.unwrap_or_default().z;
+                c.geometric_bounds().map(|r| vec![[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]]).unwrap_or_default()
+            }
+        }
+    };
+    let id_of = |m: &Member| match m {
+        Member::Solid(c, _) | Member::Flat(c) => c.id,
+    };
+    let all: Vec<[f64; 3]> = members.iter().flat_map(corners).collect();
+    let picked: Vec<[f64; 3]> = members.iter().filter(|m| chosen.contains(&id_of(m))).flat_map(corners).collect();
+    if picked.is_empty() {
+        return None;
+    }
+    let bbox3 = |pts: &[[f64; 3]]| {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for q in pts {
+            for k in 0..3 {
+                lo[k] = lo[k].min(q[k]);
+                hi[k] = hi[k].max(q[k]);
+            }
+        }
+        [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0]
+    };
+    let extent = |pr: &splinx_three::Projector, pts: &[[f64; 3]]| {
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for q in pts {
+            let (a, _) = pr.project(*q);
+            (x0, y0, x1, y1) = (x0.min(a[0]), y0.min(a[1]), x1.max(a[0]), y1.max(a[1]));
+        }
+        ([(x0 + x1) / 2.0, (y0 + y1) / 2.0], (x1 - x0).max(1e-6), (y1 - y0).max(1e-6))
+    };
+    // the area the whole scene takes as drawn at rest, and the chosen ones' extent about their own centre
+    let (w_all, h_all) = match area {
+        Some([x0, y0, x1, y1]) => (x1 - x0, y1 - y0),
+        None => {
+            let (_, w, h) = extent(&camera.projector(center, size), &all);
+            (w, h)
+        }
+    };
+    let target = bbox3(&picked);
+    let pr = camera.projector(target, size);
+    let (_, w, h) = extent(&pr, &picked);
+    let m = margin.clamp(0.0, 0.45);
+    let zoom = ((1.0 - 2.0 * m) * w_all / w).min((1.0 - 2.0 * m) * h_all / h).clamp(0.01, 100.0);
+    // shown at the area's centre, else where the scene's view point is (the members' centre unless set)
+    let view = match area {
+        Some([x0, y0, x1, y1]) => [(x0 + x1) / 2.0, (y0 + y1) / 2.0],
+        None => Lens::of(p, center).view,
+    };
+    Some(Lens { target, view, zoom })
 }
 
 /// The faces as filled paths (see [`three_d_art`]).

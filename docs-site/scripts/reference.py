@@ -49,7 +49,7 @@ GROUPS = [
                                "appearance", "effect", "svgFilter", "graphicStyle"]),
     ("Text and equations", ["text", "type", "charStyle", "paraStyle", "equation", "bib", "spell"]),
     ("Figures", ["insert", "graph", "diagram", "variables"]),
-    ("3D and animation", ["threeD", "perspective", "splats", "anim"]),
+    ("3D and animation", ["threeD", "perspective", "splats", "anim", "camera"]),
     ("Narration and sound", ["narration"]),
 ]
 AREA_TITLES = {
@@ -65,7 +65,7 @@ AREA_TITLES = {
     "stroke": "Stroke", "appearance": "Appearance", "effect": "Effects", "svgFilter": "SVG filters", "graphicStyle": "Graphic styles",
     "text": "Text", "type": "Type", "charStyle": "Character styles", "paraStyle": "Paragraph styles",
     "equation": "Equations", "bib": "Bibliography", "spell": "Spelling", "insert": "Insert", "graph": "Graphs", "diagram": "Diagrams", "variables": "Variables", "threeD": "3D",
-    "perspective": "Perspective", "splats": "Splats", "anim": "Animation", "narration": "Narration",
+    "perspective": "Perspective", "splats": "Splats", "anim": "Animation", "camera": "Camera", "narration": "Narration",
 }
 
 # ---------------------------------------------------------------- fixtures: where an example starts
