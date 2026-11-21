@@ -86,114 +86,171 @@ class Plot:
 
 def ease_smooth(x):
     return 3 * x * x - 2 * x ** 3
-# A sound tied to a word, end to end: (a) the chain from the voice take to the sample the sound starts on, with the
-# numbers of a real line; (b) the line said twice, its word markers and the whoosh tied to "answers" moving with
-# them; (c) where it lands: 30 frames a second and 48 000 samples a second meet every 1 600 samples.
-W, H = 1180, 780
+
+
+# ---------------------------------------------------------------- v2: rows on one time axis (frames · sound · numbers)
+class TimeRows:
+    """A figure made of rows that share one time axis: x(t) maps seconds to the page."""
+
+    def __init__(self, x0, x1, t0, t1, gutter=None):
+        self.x0, self.x1, self.t0, self.t1 = x0, x1, t0, t1
+        self.gutter = gutter if gutter is not None else x0 - 14
+
+    def x(self, t):
+        return self.x0 + (np.asarray(t, float) - self.t0) / (self.t1 - self.t0) * (self.x1 - self.x0)
+
+    def label(self, y, text, col=DIM):
+        sx.text(text.upper(), self.gutter, y + 4, 9.5, col, anchor="right", weight="bold", tracking=1.1)
+
+    def axis(self, y, ticks, fmt="{:g} s"):
+        sx.line(self.x0, y, self.x1, y, stroke=FAINT, width=1)
+        for t in ticks:
+            sx.line(self.x(t), y, self.x(t), y + 4, stroke=FAINT, width=1)
+            sx.text(fmt.format(t), float(self.x(t)), y + 17, 10, DIM, anchor="center")
+
+    def marker(self, t, y0, y1, col=ORANGE, text=None, dash=None, w=1.4):
+        x = float(self.x(t))
+        sx.line(x, y0, x, y1, stroke=col, width=w, dash=dash)
+        if text:
+            sx.text(text, x + 4, y0 + 2, 10, col, weight="bold")
+
+    def wave(self, y, t, s, h=16, col="#8E99BA"):
+        """A waveform as a filled envelope, centred on y, ±h."""
+        X = self.x(t)
+        top = [(float(a), y - h * float(v)) for a, v in zip(X, s)]
+        bot = [(float(a), y + h * float(v)) for a, v in zip(X[::-1], s[::-1])]
+        sx.poly(top + bot, closed=True, fill=col, stroke=None)
+
+    def curve(self, y, h, t, v, lo, hi, col=BLUE, w=2.4, dash=None):
+        Y = y + h - (np.asarray(v, float) - lo) / (hi - lo) * h
+        curve(list(zip(self.x(t), Y)), col, w, dash)
+        return lambda vv: y + h - (vv - lo) / (hi - lo) * h
+
+    def film(self, y, times, fw, fh, draw, label_times=True, fill=WHITE):
+        """A strip of small frames centred on their times; draw(t, x, y, w, h) fills each."""
+        for t in times:
+            cx = float(self.x(t))
+            sx.rect(cx - fw / 2, y, fw, fh, radius=5, fill=fill, stroke=FAINT, width=0.9)
+            draw(t, cx - fw / 2, y, fw, fh)
+            if label_times:
+                sx.text(f"{t:g}", cx, y + fh + 13, 9.5, DIM, anchor="center")
+
+
+def envelope(t, events, rng_seed=1):
+    """A sound's amplitude envelope (0..1) from events [(start, kind)]: whoosh, impact, chime, tick."""
+    env = np.zeros_like(t)
+    for st, kind in events:
+        u = t - st
+        if kind == "whoosh":
+            m = (u >= 0) & (u <= 0.6)
+            env[m] = np.maximum(env[m], np.sin(np.pi * u[m] / 0.6) ** 1.5 * 0.85)
+        elif kind == "impact":
+            m = u >= 0
+            env[m] = np.maximum(env[m], np.exp(-u[m] / 0.12))
+        elif kind == "chime":
+            m = u >= 0
+            env[m] = np.maximum(env[m], 0.7 * np.exp(-u[m] / 0.6))
+        elif kind == "tick":
+            m = (u >= 0) & (u < 0.05)
+            env[m] = np.maximum(env[m], 0.9 * np.exp(-u[m] / 0.012))
+    rng = np.random.default_rng(rng_seed)
+    return env * (0.75 + 0.25 * rng.random(len(t)))
+
+
+def speech(t, words, rng_seed=3):
+    """A speech envelope: one bump per (start, end) word."""
+    env = np.zeros_like(t)
+    rng = np.random.default_rng(rng_seed)
+    for a, b in words:
+        m = (t >= a) & (t <= b)
+        u = (t[m] - a) / max(b - a, 1e-6)
+        env[m] = np.sin(np.pi * u) ** 0.6 * (0.55 + 0.4 * rng.random())
+    return env * (0.7 + 0.3 * rng.random(len(t)))
+# A whoosh and a card tied to the word "answers": the same line in two takes, each with what you hear (the voice,
+# the whoosh) and what you see (frames of the card sliding in), on one time axis; then where the whoosh lands on
+# the sample grid.
+W, H = 1180, 740
 FS, FPS = 48000, 30
 LINE = "Then the model answers every question you ask"
 WORDS = LINE.split(" ")
 C = len(LINE)
-starts = []
+STARTS = []
 c = 0
 for w in WORDS:
-    starts.append(c)
+    STARTS.append(c)
     c += len(w) + 1
 K = WORDS.index("answers")
 DELTA = 0.12
-TAKES = [(0.6, 3.2, "take 1"), (0.6, 4.4, "take 2, said slower")]
+TAKES = [(0.6, 3.2), (0.6, 4.4)]
 
 
-def word_time(ts, te, k):
-    return ts + (te - ts) * starts[k] / C
+def wt(ts, te, k):
+    return ts + (te - ts) * STARTS[k] / C
 
 
-def speechy(ts, te, n=4000, seed=3):
-    """A speech-like envelope over the line: one bump per word, sized by its length."""
-    t = np.linspace(0, 5, n)
-    env = np.zeros_like(t)
-    rng = np.random.default_rng(seed)
-    for k, w in enumerate(WORDS):
-        a = word_time(ts, te, k)
-        b = ts + (te - ts) * (starts[k] + len(w)) / C
-        m = (t >= a) & (t <= b)
-        u = (t[m] - a) / max(b - a, 1e-6)
-        env[m] = np.sin(np.pi * u) ** 0.7 * (0.55 + 0.45 * rng.random())
-    wob = 0.75 + 0.25 * np.sin(2 * np.pi * 37 * t) * np.sin(2 * np.pi * 5.3 * t)
-    return t, env * wob
+def we(ts, te, k):
+    return ts + (te - ts) * (STARTS[k] + len(WORDS[k])) / C
 
+
+T = TimeRows(150, 1150, 0, 5)
+t = np.linspace(0, 5, 3000)
 
 with sx.doc("bg-sound-follow", W, H):
-    # ---------------------------------------------------------------------------------------------- (a) the chain
-    top = panel(0, 0, W, 196, "a", "From a voice take to the sample a sound starts on", TEAL)
-    ts, te, _ = TAKES[1]
-    tk = word_time(ts, te, K)
-    tc = max(0.0, tk + DELTA)
-    samp = round(tc * FS)
-    steps = [("voice take", r"$T_s, T_e$", f"{ts:g} s to {te:g} s", INK),
-             ("word marker", r"$t_k = T_s + (T_e-T_s)\,\frac{c_k}{C}$", f"answers: {starts[K]}/{C} → {tk:.3f} s", TEAL),
-             ("the cue", r"$t = \max(0,\ t_m^{(n)} + \delta)$", f"δ = {DELTA:g} s → {tc:.3f} s", ORANGE),
-             ("the sample", r"$s = \mathrm{round}(t\, f_s)$", f"f_s = 48 kHz → {samp:,}", BLUE)]
-    bw, gap = 262, 22
-    for i, (name, f, ex, col) in enumerate(steps):
-        x = 22 + i * (bw + gap)
-        sx.rect(x, top + 6, bw, 120, radius=10, fill=WHITE, stroke=FAINT, width=1, shadow={"x": 0, "y": 2, "blur": 6,
-                                                                                            "opacity": 14})
-        sx.rect(x, top + 16, 3.5, 100, radius=1.7, fill=col, stroke=None)
-        note(name, x + 16, top + 30, 12.5, INK, weight="bold")
-        tex(f, x + bw / 2 + 4, top + 70, 14, col, anchor="center")
-        note(ex, x + bw / 2 + 4, top + 108, 11, DIM, anchor="center")
-        if i < 3:
-            sx.arrow((x + bw + 3, top + 66), (x + bw + gap - 3, top + 66), col=DIM, w=1.4, head=6)
-    note("Every step is recomputed whenever the sound is placed (Sound lane, playback, export), so nothing downstream "
-         "stores a time that could go stale.", W / 2, 186, 11, DIM, anchor="center")
-
-    # ------------------------------------------------------------------------------------- (b) the line said twice
-    top = panel(0, 210, W, 342, "b", "Re-voiced: the word moves, the marker moves, the sound moves", TEAL)
-    p = Plot(140, top, 1010, 10, (0, 5), (0, 1))
-    for r, (ts_, te_, name) in enumerate(TAKES):
-        y = top + 26 + r * 150
-        t, env = speechy(ts_, te_)
-        X = p.X(t)
-        curve(list(zip(X, y + 26 - 24 * env)), "#9AA7C7", 1.0)
-        curve(list(zip(X, y + 26 + 24 * env)), "#9AA7C7", 1.0)
-        sx.line(p.X(0), y + 26, p.X(5), y + 26, stroke=GRID, width=0.8)
-        note(name, 126, y + 30, 11.5, TEAL, anchor="right", weight="bold")
-        note(f"{te_ - ts_:.1f} s", 126, y + 46, 10.5, DIM, anchor="right")
+    for r, (ts, te) in enumerate(TAKES):
+        y0 = 18 + r * 268
+        sx.text("ab"[r], 18, y0 + 14, 16, INK, weight="bold")
+        sx.text(f"{te - ts:.1f} s take", 40, y0 + 14, 12, DIM)
+        a = wt(ts, te, K)
+        # voice
+        vy = y0 + 58
+        T.label(vy, "voice")
+        T.wave(vy, t, speech(t, [(wt(ts, te, k), we(ts, te, k)) for k in range(len(WORDS))]), h=15)
         for k, w in enumerate(WORDS):
-            x = float(p.X(word_time(ts_, te_, k)))
             hot = k == K
-            sx.line(x, y - 6, x, y + 58, stroke=ORANGE if hot else FAINT, width=1.6 if hot else 1)
-            note(w, x + 2, y - 10, 10, ORANGE if hot else DIM, weight="bold" if hot else "regular")
-        a = word_time(ts_, te_, K)
-        x0 = float(p.X(a + DELTA))
-        sx.rect(x0, y + 66, float(p.X(a + DELTA + 0.6)) - x0, 22, radius=5, fill=TINT[ORANGE], stroke=ORANGE, width=1)
-        tt = np.linspace(0, 0.6, 200)
-        wv = np.sin(np.pi * tt / 0.6) * np.sin(2 * np.pi * 40 * tt)
-        curve(list(zip(p.X(a + DELTA + tt), y + 77 - 9 * wv)), ORANGE, 1.0)
-        sx.line(x0, y + 58, x0, y + 66, stroke=ORANGE, width=1.2, dash=[2, 2])
-        note(f"whoosh at {a + DELTA:.3f} s", float(p.X(a + DELTA + 0.66)), y + 82, 11, ORANGE, weight="bold")
-        if r == 1:
-            a1 = word_time(*TAKES[0][:2], K)
-            sx.arrow((float(p.X(a1 + DELTA)), y - 52), (x0, y - 24), col=ORANGE, w=1.4, head=6, dash=[4, 3])
-    for tv in range(6):
-        note(f"{tv} s", float(p.X(tv)), top + 290, 10, DIM, anchor="center")
+            sx.text(w, float(T.x(wt(ts, te, k))), vy - 22, 10.5, ORANGE if hot else DIM, weight="bold" if hot else
+                    "regular")
+        # whoosh
+        sy = y0 + 112
+        T.label(sy, "sound")
+        T.wave(sy, t, envelope(t, [(a + DELTA, "whoosh")]), h=14, col=ORANGE)
+        # frames: a card sliding in over 0.6 s from since('answers')
+        fy = y0 + 148
+        T.label(fy + 30, "frames")
+        times = [round(a - 0.4, 2), round(a + 0.3, 2), round(a + 1.0, 2)]
 
-    # -------------------------------------------------------------------------------------- (c) frames and samples
-    top = panel(0, 566, W, H - 566, "c", "Where it lands: frames and samples share a grid", BLUE)
-    f0 = math.floor(tc * FPS) - 1
-    q = Plot(60, top + 30, 1060, 70, (f0 / FPS, (f0 + 2.6) / FPS), (0, 1))
-    for j in range(f0, f0 + 3):
-        x = float(q.X(j / FPS))
-        sx.line(x, q.y - 6, x, q.y + 60, stroke=INK, width=1.6)
-        note(f"frame {j}  =  sample {j * FS // FPS:,}", x + 6, q.y - 10, 10.5, INK, weight="bold")
-    for s_ in range(f0 * 1600, int((f0 + 2.6) * 1600) + 1, 100):
-        x = float(q.X(s_ / FS))
-        sx.line(x, q.y + 30, x, q.y + 40, stroke=FAINT, width=0.8)
-    xc = float(q.X(samp / FS))
-    sx.line(xc, q.y + 10, xc, q.y + 62, stroke=ORANGE, width=2)
-    point(xc, q.y + 35, ORANGE, 5)
-    note(f"the whoosh's first sample: {samp:,}", xc - 8, q.y + 58, 11, ORANGE, anchor="right", weight="bold")
-    tex(r"$f_s/\mathrm{fps} = 48\,000/30 = 1\,600$: every frame begins exactly on a sample", 60, q.y + 98, 13, INK)
-    tex(r"a cue rounded to the nearest sample is off by at most $\frac{1}{2 f_s} \approx 10.4\,\mu\mathrm{s}$; "
-        r"ticks every 100 samples", 60, q.y + 124, 13, DIM)
+        def card(tt, x, y, w, h, a=a):
+            u = min(max((tt - a) / 0.6, 0), 1)
+            e = 3 * u * u - 2 * u ** 3
+            cw, ch = w * 0.56, h * 0.42
+            cx = x + w + 4 - (w + 4 - (w - cw) / 2) * e
+            if e > 0:
+                sx.rect(max(cx, x + 2), y + h * 0.29, min(cw, x + w - 2 - max(cx, x + 2)), ch, radius=4, fill=BLUE,
+                        stroke=None, opacity=100 * min(1, e * 1.6))
+
+        T.film(fy, times, 70, 56, card)
+        T.marker(a, vy - 18, fy + 56, ORANGE, dash=[3, 3], w=1.2)
+    # the shift between takes
+    a1, a2 = wt(*TAKES[0], K), wt(*TAKES[1], K)
+    sx.arrow((float(T.x(a1)), 250), (float(T.x(a2)) - 2, 294), col=ORANGE, w=1.4, head=6)
+    T.axis(560, range(6))
+
+    # ------------------------------------------------------------------ c: the sample grid
+    tc = a2 + DELTA
+    samp = round(tc * FS)
+    sx.text("c", 18, 612, 16, INK, weight="bold")
+    f0 = math.floor(tc * FPS)
+    G = TimeRows(150, 1150, (f0 - 1) / FPS, (f0 + 1.6) / FPS)
+    gy = 640
+    for j in range(f0 - 1, f0 + 2):
+        x = float(G.x(j / FPS))
+        sx.line(x, gy, x, gy + 54, stroke=INK, width=1.6)
+        sx.text(f"frame {j}", x + 5, gy + 10, 10.5, INK, weight="bold")
+        sx.text(f"{j * FS // FPS:,}", x + 5, gy + 24, 10, DIM)
+    for s_ in range((f0 - 1) * 1600, int((f0 + 1.6) * 1600) + 1, 100):
+        x = float(G.x(s_ / FS))
+        sx.line(x, gy + 40, x, gy + 48, stroke=FAINT, width=0.8)
+    xc = float(G.x(samp / FS))
+    sx.line(xc, gy + 2, xc, gy + 54, stroke=ORANGE, width=2.2)
+    point(xc, gy + 44, ORANGE, 5)
+    sx.text(f"{samp:,}", xc + 6, gy + 70, 11, ORANGE, weight="bold")
+    G.label(gy + 44, "samples")

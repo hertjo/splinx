@@ -86,11 +86,91 @@ class Plot:
 
 def ease_smooth(x):
     return 3 * x * x - 2 * x ** 3
+
+
+# ---------------------------------------------------------------- v2: rows on one time axis (frames · sound · numbers)
+class TimeRows:
+    """A figure made of rows that share one time axis: x(t) maps seconds to the page."""
+
+    def __init__(self, x0, x1, t0, t1, gutter=None):
+        self.x0, self.x1, self.t0, self.t1 = x0, x1, t0, t1
+        self.gutter = gutter if gutter is not None else x0 - 14
+
+    def x(self, t):
+        return self.x0 + (np.asarray(t, float) - self.t0) / (self.t1 - self.t0) * (self.x1 - self.x0)
+
+    def label(self, y, text, col=DIM):
+        sx.text(text.upper(), self.gutter, y + 4, 9.5, col, anchor="right", weight="bold", tracking=1.1)
+
+    def axis(self, y, ticks, fmt="{:g} s"):
+        sx.line(self.x0, y, self.x1, y, stroke=FAINT, width=1)
+        for t in ticks:
+            sx.line(self.x(t), y, self.x(t), y + 4, stroke=FAINT, width=1)
+            sx.text(fmt.format(t), float(self.x(t)), y + 17, 10, DIM, anchor="center")
+
+    def marker(self, t, y0, y1, col=ORANGE, text=None, dash=None, w=1.4):
+        x = float(self.x(t))
+        sx.line(x, y0, x, y1, stroke=col, width=w, dash=dash)
+        if text:
+            sx.text(text, x + 4, y0 + 2, 10, col, weight="bold")
+
+    def wave(self, y, t, s, h=16, col="#8E99BA"):
+        """A waveform as a filled envelope, centred on y, ±h."""
+        X = self.x(t)
+        top = [(float(a), y - h * float(v)) for a, v in zip(X, s)]
+        bot = [(float(a), y + h * float(v)) for a, v in zip(X[::-1], s[::-1])]
+        sx.poly(top + bot, closed=True, fill=col, stroke=None)
+
+    def curve(self, y, h, t, v, lo, hi, col=BLUE, w=2.4, dash=None):
+        Y = y + h - (np.asarray(v, float) - lo) / (hi - lo) * h
+        curve(list(zip(self.x(t), Y)), col, w, dash)
+        return lambda vv: y + h - (vv - lo) / (hi - lo) * h
+
+    def film(self, y, times, fw, fh, draw, label_times=True, fill=WHITE):
+        """A strip of small frames centred on their times; draw(t, x, y, w, h) fills each."""
+        for t in times:
+            cx = float(self.x(t))
+            sx.rect(cx - fw / 2, y, fw, fh, radius=5, fill=fill, stroke=FAINT, width=0.9)
+            draw(t, cx - fw / 2, y, fw, fh)
+            if label_times:
+                sx.text(f"{t:g}", cx, y + fh + 13, 9.5, DIM, anchor="center")
+
+
+def envelope(t, events, rng_seed=1):
+    """A sound's amplitude envelope (0..1) from events [(start, kind)]: whoosh, impact, chime, tick."""
+    env = np.zeros_like(t)
+    for st, kind in events:
+        u = t - st
+        if kind == "whoosh":
+            m = (u >= 0) & (u <= 0.6)
+            env[m] = np.maximum(env[m], np.sin(np.pi * u[m] / 0.6) ** 1.5 * 0.85)
+        elif kind == "impact":
+            m = u >= 0
+            env[m] = np.maximum(env[m], np.exp(-u[m] / 0.12))
+        elif kind == "chime":
+            m = u >= 0
+            env[m] = np.maximum(env[m], 0.7 * np.exp(-u[m] / 0.6))
+        elif kind == "tick":
+            m = (u >= 0) & (u < 0.05)
+            env[m] = np.maximum(env[m], 0.9 * np.exp(-u[m] / 0.012))
+    rng = np.random.default_rng(rng_seed)
+    return env * (0.75 + 0.25 * rng.random(len(t)))
+
+
+def speech(t, words, rng_seed=3):
+    """A speech envelope: one bump per (start, end) word."""
+    env = np.zeros_like(t)
+    rng = np.random.default_rng(rng_seed)
+    for a, b in words:
+        m = (t >= a) & (t <= b)
+        u = (t[m] - a) / max(b - a, 1e-6)
+        env[m] = np.sin(np.pi * u) ** 0.6 * (0.55 + 0.4 * rng.random())
+    return env * (0.7 + 0.3 * rng.random(len(t)))
 _axes0 = Plot.axes
 Plot.axes = lambda self, *a, **k: _axes0(self, *a, **{**k, "grid": False})
 # The mix and its loudness: (a) equal-power vs linear crossfades; (b) the music ducking under the voice; (c) the
 # K-weighting filter; (d) gated integrated loudness; (e) true peak between the samples; (f) the look-ahead limiter.
-W, H = 1180, 980
+W, H = 1180, 800
 FS = 48000
 
 # BS.1770 K-weighting at 48 kHz: a high shelf, then a high-pass (two biquads)
@@ -105,8 +185,8 @@ def response(b, a, f):
 
 with sx.doc("bg-sound-loudness", W, H):
     cw = (W - 2 * 14) / 3
-    row1, row2 = 0, 480
-    rh = 466
+    row1, row2 = 0, 404
+    rh = 390
 
     # ------------------------------------------------------------------------------------ (a) crossfades
     top = panel(0, row1, cw, rh, "a", "Crossfading a music bed", ORANGE)
@@ -117,15 +197,10 @@ with sx.doc("bg-sound-loudness", W, H):
     p.curve(u, np.cos(np.pi / 2 * u), ORANGE, 2.4)
     p.curve(u, u, FAINT, 1.4, dash=[4, 3])
     p.curve(u, 1 - u, FAINT, 1.4, dash=[4, 3])
-    q = Plot(56, top + 250, cw - 96, 100, (0, 1), (-4, 0.5))
+    q = Plot(56, top + 236, cw - 96, 90, (0, 1), (-4, 0.5))
     q.axes((0, 0.5, 1), (-3, 0), r"$u$", r"$\mathrm{dB}$")
     q.curve(u, 10 * np.log10(np.sin(np.pi / 2 * u) ** 2 + np.cos(np.pi / 2 * u) ** 2), ORANGE, 2.4)
     q.curve(u, 10 * np.log10(np.maximum(u ** 2 + (1 - u) ** 2, 1e-9)), RED, 2.2)
-    note("equal power: 0 dB through the seam", float(q.X(0.5)), float(q.Y(0)) - 12, 10.5, ORANGE, anchor="center",
-         weight="bold")
-    note("linear: −3 dB dip", float(q.X(0.5)), float(q.Y(-1.6)), 10.5, RED, anchor="center", weight="bold")
-    tex(r"$\sin^2\tfrac{\pi u}{2} + \cos^2\tfrac{\pi u}{2} = 1$", cw / 2, top + 396, 14, INK, anchor="center")
-    note("uncorrelated beds add in power, not amplitude", cw / 2, top + 418, 10.5, anchor="center")
 
     # ------------------------------------------------------------------------------------ (b) ducking
     top = panel(cw + 14, row1, cw, rh, "b", "Ducking the music under the voice", ORANGE)
@@ -154,18 +229,13 @@ with sx.doc("bg-sound-loudness", W, H):
         sx.rect(pv.X(a), pv.y, pv.X(b) - pv.X(a), pv.h, fill=TINT[TEAL], stroke=None)
     pv.curve(t, voice, TEAL, 1.2)
     sx.line(pv.x, pv.Y(-45), pv.x + pv.w, pv.Y(-45), stroke=TEAL, width=1, dash=[3, 3])
-    note("voice level (dBFS); speaking above −45", pv.x, pv.y - 6, 10.5, TEAL, weight="bold")
+    note("voice", pv.x, pv.y - 6, 10.5, TEAL, weight="bold")
     pg = Plot(x0 + 44, top + 150, cw - 80, 150, (0, 6), (-10, 1.5))
     pg.axes((0, 2, 4, 6), (-8, 0), r"$t\,(\mathrm{s})$", None)
     pg.curve(t, target, FAINT, 1.6, dash=[4, 3])
     pg.curve(t, g, ORANGE, 2.6)
-    note("target (pauses < 0.35 s held), dashed", pg.x + pg.w, pg.y - 6, 10, DIM, anchor="right")
-    note("music gain (dB)", pg.x + pg.w, float(pg.Y(-9.2)), 10.5, ORANGE, anchor="right", weight="bold")
-    tex(r"$g_{n+1} = g_n + (g^\ast_{n} - g_n)\,\big(1-e^{-\Delta/\tau}\big)$", x0 + cw / 2, top + 356, 13.5, INK,
-        anchor="center")
-    note("in dB, τ = 0.08 s down, 0.45 s up; the target moves 0.15 s", x0 + cw / 2, top + 384, 10.5,
-         anchor="center")
-    note("early, so the bed dips just before the first syllable", x0 + cw / 2, top + 400, 10.5, anchor="center")
+    note("target", pg.x + pg.w, pg.y - 6, 10, DIM, anchor="right")
+    note("music gain", pg.x + pg.w, float(pg.Y(-9.2)), 10.5, ORANGE, anchor="right", weight="bold")
 
     # ------------------------------------------------------------------------------------ (c) K-weighting
     top = panel(2 * (cw + 14), row1, cw, rh, "c", "K-weighting: loudness as heard", BLUE)
@@ -180,13 +250,7 @@ with sx.doc("bg-sound-loudness", W, H):
         note(f"{v:+d}" if v else "0", pk.x - 6, float(pk.Y(v)) + 4, 10.5, DIM, anchor="right")
     pk.curve(np.log10(f), np.clip(db, -12, 6), BLUE, 2.6)
     note("Hz", pk.x + pk.w + 4, pk.y + pk.h + 4, 10.5, DIM)
-    note("+4 dB above ~1.5 kHz: the head", float(pk.X(2.2)), float(pk.Y(2.0)), 10, BLUE, anchor="center",
-         weight="bold")
-    note("high-pass at 38 Hz: lows count less", float(pk.X(2.0)), float(pk.Y(-10.0)), 10, BLUE, weight="bold")
-    tex(r"$L = -0.691 + 10\log_{10}\sum_c \overline{z_c^2}\ \ \mathrm{LUFS}$", x0 + cw / 2, top + 330, 14, INK,
-        anchor="center")
-    note("z: each channel after the two filters (ITU-R BS.1770)", x0 + cw / 2, top + 358, 10.5, anchor="center")
-    note("a 1 kHz tone at −23 dBFS reads −23 LUFS", x0 + cw / 2, top + 376, 10.5, anchor="center")
+    note("high-pass 38 Hz", float(pk.X(2.0)), float(pk.Y(-10.0)), 10, BLUE, weight="bold")
 
     # ------------------------------------------------------------------------------------ (d) gating
     top = panel(0, row2, cw, H - row2, "d", "Integrated loudness, gated twice", BLUE)
@@ -204,16 +268,12 @@ with sx.doc("bg-sound-loudness", W, H):
         col = BLUE if keep[i] else (FAINT if v > -70 else GRID)
         vv = max(v, -50)
         sx.rect(pb.X(i + 0.12), pb.Y(vv), pb.X(0.76) - pb.X(0), pb.Y(-50) - pb.Y(vv), fill=col, stroke=None)
-    for v, lab, col in ((rel, f"relative gate {rel:.1f} (mean − 10 LU)", RED), (integ, f"integrated {integ:.1f} LUFS",
+    for v, lab, col in ((rel, f"gate {rel:.1f}", RED), (integ, f"integrated {integ:.1f}",
                                                                              GREEN)):
         sx.line(pb.x, pb.Y(v), pb.x + pb.w, pb.Y(v), stroke=col, width=1.6, dash=[5, 3] if col == RED else None)
         ly = top + 318 if col == RED else top + 300
         sx.line(40, ly - 4, 60, ly - 4, stroke=col, width=1.6, dash=[5, 3] if col == RED else None)
         note(lab, 66, ly, 10.5, col, weight="bold")
-    note("silence (< −70) dropped first, then pauses (grey)", cw / 2, top + 350, 10.5, anchor="center")
-    note("400 ms blocks overlapping 75 %: speech with long pauses", cw / 2, top + 368, 10.5, anchor="center")
-    note("reads as loud as its speech", cw / 2, top + 384, 10.5, anchor="center")
-    note("export: brought to −16 LUFS", cw / 2, top + 414, 11, GREEN, anchor="center", weight="bold")
 
     # ------------------------------------------------------------------------------------ (e) true peak
     top = panel(cw + 14, row2, cw, H - row2, "e", "True peak: the crest between samples", PLUM)
@@ -233,13 +293,8 @@ with sx.doc("bg-sound-loudness", W, H):
         pt.point(a, b, INK, 3.6)
     sx.line(x0 + 40, top + 246, x0 + 60, top + 246, stroke=PLUM, width=1.1, dash=[4, 3])
     note("true peak 0 dBTP", x0 + 66, top + 250, 10.5, PLUM, weight="bold")
+    note(f"samples {20 * np.log10(np.max(np.abs(ss))):.1f} dBFS", x0 + 216, top + 250, 10.5, RED, weight="bold")
     sx.line(x0 + 190, top + 246, x0 + 210, top + 246, stroke=RED, width=1.1, dash=[4, 3])
-    note(f"sample peak {20 * np.log10(np.max(np.abs(ss))):.1f} dBFS", x0 + 216, top + 250, 10.5, RED, weight="bold")
-    note("a tone at f_s/4 sampled 45° off its crests:", x0 + cw / 2, top + 280, 10.5, anchor="center")
-    note("every sample is 3 dB under the wave", x0 + cw / 2, top + 296, 10.5, anchor="center")
-    note("4× oversampling (windowed sinc) finds the crest;", x0 + cw / 2, top + 326, 10.5, anchor="center")
-    note("an encoder or converter would clip it", x0 + cw / 2, top + 342, 10.5, anchor="center")
-    tex(r"$\mathrm{dBTP} = 20\log_{10}\max_n |x_{4\times}[n]|$", x0 + cw / 2, top + 384, 13.5, INK, anchor="center")
 
     # ------------------------------------------------------------------------------------ (f) the limiter
     top = panel(2 * (cw + 14), row2, cw, H - row2, "f", "Look-ahead limiter at −1 dBTP", PLUM)
@@ -264,7 +319,3 @@ with sx.doc("bg-sound-loudness", W, H):
     pg2 = Plot(x0 + 46, top + 200, cw - 80, 80, (0, 0.4), (-6, 0.5))
     pg2.axes((0, 0.1, 0.2, 0.3, 0.4), (-6, -3, 0), r"$t\,(\mathrm{s})$", r"$\mathrm{dB}$", grid=False)
     pg2.curve(t, 20 * np.log10(gg), PLUM, 2.4)
-    note("gain: down 5 ms before the peak,", x0 + cw / 2, top + 330, 10.5, anchor="center")
-    note("back up over 80 ms; no peak passes", x0 + cw / 2, top + 346, 10.5, anchor="center")
-    note("sample peaks kept 0.5 dB lower still,", x0 + cw / 2, top + 370, 10.5, anchor="center")
-    note("for the crests between samples", x0 + cw / 2, top + 386, 10.5, anchor="center")

@@ -1,66 +1,206 @@
-import os
-import tempfile
+import math
 
 import numpy as np
+
 from splinx import draw as sx
-from splinx.anim import frames, keys, markers
-from splinx.draw import session
 
-# A ball that falls 0.6 s after the marker "drop", an impact tied to the marker 0.6 s after it (anim.sound) and a
-# chime placed at a fixed 2.6 s. The marker is then moved from 1.0 s to 1.6 s. Both panels are the engine's own
-# numbers: the ball's height from anim.valueAt, the sound from anim.soundtrack.
-INK, DIM, FAINT, BLUE, ORANGE = "#16143C", "#6B6F86", "#C9CCDA", "#4757D6", "#C4701F"
-RATE, T = 48_000, 3.6
-
-
-def left(path):
-    raw = open(path, "rb").read()
-    return np.frombuffer(raw[raw.index(b"data") + 8:], "<f4")[::2].astype(float)
+# The motion engine's figures share one look: soft panels, thin axes, thick curves, white-ringed points.
+INK, DIM, FAINT, GRID = "#16143C", "#62667E", "#C9CCDA", "#E6E8EF"
+BLUE, ORANGE, GREEN, PLUM, TEAL, RED, GOLD = "#3B5BDB", "#E8590C", "#2B8A3E", "#7048E8", "#0C8599", "#E03131", "#F59F00"
+TINT = {BLUE: "#E7ECFD", ORANGE: "#FDEDE3", GREEN: "#E6F4E9", PLUM: "#EFEAFD", TEAL: "#E1F3F5", RED: "#FCE7E7",
+        GOLD: "#FEF3DC", INK: "#EEEEF4"}
+PANEL, WHITE = "#F6F6F9", "#FFFFFF"
+MONO = "JetBrains Mono"
 
 
-with sx.doc("bg-sound-cue", 760, 430):
-    ball = sx.circle(-50, -50, 2, fill=None, stroke=None)
-    keys.expression(ball, "y", "140 * smoothstep(0, 0.6, since('drop')) ** 2")
-    keys.settings(duration=T, fps=30)
-    markers.set("drop", 1.0)
-    markers.sound("impact", at="drop", offset=0.6)
-    markers.sound("chime", t=2.6, db=-8)
-    tmp = tempfile.mkdtemp()
-    runs = []
-    for drop in (1.0, 1.6):
-        markers.set("drop", drop)
-        frames.soundtrack(os.path.join(tmp, f"{drop}.wav"))
-        ys = [session().ex("anim.valueAt", id=ball.id, prop="y", t=t) for t in np.linspace(0, T, 181)]
-        runs.append((drop, left(os.path.join(tmp, f"{drop}.wav")), ys))
-    top = max(np.abs(x).max() for _, x, _ in runs)
+def panel(x, y, w, h, tag, title, col=INK):
+    """A soft card with a lettered title; returns the inner top (where drawing starts)."""
+    sx.rect(x, y, w, h, radius=12, fill=PANEL, stroke=None)
+    sx.circle(x + 22, y + 22, 10, fill=col, stroke=None)
+    sx.text(tag, x + 22, y + 26, 10.5, WHITE, anchor="center", weight="bold")
+    sx.text(title, x + 40, y + 27, 13, INK, weight="bold")
+    return y + 46
 
-    X0, X1 = 80, 730
-    X = lambda s: X0 + (X1 - X0) * s / T
-    for i, (drop, x, ys) in enumerate(runs):
-        y0 = 40 + 180 * i
-        sx.text("ab"[i], 20, y0 + 4, 14, INK, weight="bold")
-        # the ball's height (falling is down), above the sound
-        HY, HH = y0 + 14, 46
-        pts = [(X(t), HY + HH * y / 140) for t, y in zip(np.linspace(0, T, 181), ys)]
-        sx.polyline(pts, stroke=INK, width=1.3)
-        sx.text("ball", X0 - 10, HY + 4, 10, DIM, anchor="right")
-        # the sound, its peak every 10 ms
-        MID, HALF = y0 + 112, 32
-        peaks = np.abs(x[: len(x) // 480 * 480]).reshape(-1, 480).max(1)
-        for k, p in enumerate(peaks):
-            h = max(HALF * (p / top) ** 0.6, 0.4)
-            sx.line(X((k + 0.5) / 100), MID - h, X((k + 0.5) / 100), MID + h, stroke=BLUE, width=(X1 - X0) / len(peaks) * 1.02)
-        sx.text("sound", X0 - 10, MID + 4, 10, DIM, anchor="right")
-        # the marker, and the two sounds' places
-        sx.line(X(drop), y0 - 6, X(drop), MID + HALF + 4, stroke=ORANGE, width=1.2)
-        sx.text(f"drop {drop:.1f} s", X(drop) + 5, y0 - 6, 10, ORANGE, valign="middle")
-        land = drop + 0.6
-        sx.line(X(land), HY + HH + 2, X(land), MID - HALF - 2, stroke=ORANGE, width=0.9, dash=[3, 2])
-        sx.text(f"impact = drop + 0.6 s", X(land) + 5, MID - HALF - 6, 9, ORANGE)
-        sx.text("chime at 2.6 s (fixed)", X(2.6) + 5, MID + HALF + 14, 9, DIM)
-    # time axis
-    AY = 395
-    sx.line(X0, AY, X1, AY, stroke=FAINT, width=0.8)
-    for s in np.arange(0, T + 1e-9, 0.5):
-        sx.line(X(s), AY, X(s), AY + 5, stroke=DIM, width=0.7)
-        sx.text(f"{s:.1f} s", X(s), AY + 18, 9, DIM, anchor="center")
+
+def note(s, x, y, size=11, col=DIM, anchor="left", weight="regular"):
+    sx.text(s, x, y, size, col, anchor=anchor, weight=weight)
+
+
+def tex(s, x, y, size=13, col=INK, anchor="left", valign="baseline"):
+    return sx.tex(s, x, y, size, color=col, anchor=anchor, valign=valign)
+
+
+def point(x, y, col=BLUE, r=4.2):
+    sx.circle(x, y, r, fill=col, stroke=WHITE, width=1.6)
+
+
+def ring(x, y, col=ORANGE, r=5.5):
+    sx.circle(x, y, r, fill=WHITE, stroke=col, width=1.8)
+
+
+def curve(P, col=BLUE, w=2.4, dash=None, closed=False, fill=None):
+    P = [(float(a), float(b)) for a, b in P]
+    sx.poly(P, closed=closed, stroke=col, width=w, dash=dash, fill=fill)
+
+
+class Plot:
+    """Maps data (u, v) into the page box (x, y, w, h), v up."""
+
+    def __init__(self, x, y, w, h, xr, yr):
+        self.x, self.y, self.w, self.h, self.xr, self.yr = x, y, w, h, xr, yr
+
+    def X(self, u):
+        return self.x + (np.asarray(u, float) - self.xr[0]) / (self.xr[1] - self.xr[0]) * self.w
+
+    def Y(self, v):
+        return self.y + self.h - (np.asarray(v, float) - self.yr[0]) / (self.yr[1] - self.yr[0]) * self.h
+
+    def P(self, u, v):
+        return list(zip(self.X(u), self.Y(v)))
+
+    def axes(self, xt=(), yt=(), xl=None, yl=None, grid=True, xfmt="{:g}", yfmt="{:g}", size=10.5, zero=True):
+        for u in xt:
+            if grid:
+                sx.line(self.X(u), self.y, self.X(u), self.y + self.h, stroke=GRID, width=0.8)
+            note(xfmt.format(u) if isinstance(xfmt, str) else xfmt(u), self.X(u), self.y + self.h + 16, size,
+                 anchor="center")
+        for v in yt:
+            if grid:
+                sx.line(self.x, self.Y(v), self.x + self.w, self.Y(v), stroke=GRID, width=0.8)
+            note(yfmt.format(v) if isinstance(yfmt, str) else yfmt(v), self.x - 8, self.Y(v) + 4, size,
+                 anchor="right")
+        y0 = self.Y(0) if zero and self.yr[0] < 0 < self.yr[1] else self.y + self.h
+        sx.line(self.x, y0, self.x + self.w, y0, stroke=DIM, width=1.0)
+        sx.line(self.x, self.y, self.x, self.y + self.h, stroke=DIM, width=1.0)
+        if xl:
+            tex(xl, self.x + self.w + 6, y0 + 4, 12, DIM)
+        if yl:
+            tex(yl, self.x, self.y - 18, 12, DIM, anchor="center")
+
+    def curve(self, u, v, col=BLUE, w=2.4, dash=None):
+        curve(self.P(u, v), col, w, dash)
+
+    def point(self, u, v, col=BLUE, r=4.2):
+        point(float(self.X(u)), float(self.Y(v)), col, r)
+
+
+def ease_smooth(x):
+    return 3 * x * x - 2 * x ** 3
+
+
+# ---------------------------------------------------------------- v2: rows on one time axis (frames · sound · numbers)
+class TimeRows:
+    """A figure made of rows that share one time axis: x(t) maps seconds to the page."""
+
+    def __init__(self, x0, x1, t0, t1, gutter=None):
+        self.x0, self.x1, self.t0, self.t1 = x0, x1, t0, t1
+        self.gutter = gutter if gutter is not None else x0 - 14
+
+    def x(self, t):
+        return self.x0 + (np.asarray(t, float) - self.t0) / (self.t1 - self.t0) * (self.x1 - self.x0)
+
+    def label(self, y, text, col=DIM):
+        sx.text(text.upper(), self.gutter, y + 4, 9.5, col, anchor="right", weight="bold", tracking=1.1)
+
+    def axis(self, y, ticks, fmt="{:g} s"):
+        sx.line(self.x0, y, self.x1, y, stroke=FAINT, width=1)
+        for t in ticks:
+            sx.line(self.x(t), y, self.x(t), y + 4, stroke=FAINT, width=1)
+            sx.text(fmt.format(t), float(self.x(t)), y + 17, 10, DIM, anchor="center")
+
+    def marker(self, t, y0, y1, col=ORANGE, text=None, dash=None, w=1.4):
+        x = float(self.x(t))
+        sx.line(x, y0, x, y1, stroke=col, width=w, dash=dash)
+        if text:
+            sx.text(text, x + 4, y0 + 2, 10, col, weight="bold")
+
+    def wave(self, y, t, s, h=16, col="#8E99BA"):
+        """A waveform as a filled envelope, centred on y, ±h."""
+        X = self.x(t)
+        top = [(float(a), y - h * float(v)) for a, v in zip(X, s)]
+        bot = [(float(a), y + h * float(v)) for a, v in zip(X[::-1], s[::-1])]
+        sx.poly(top + bot, closed=True, fill=col, stroke=None)
+
+    def curve(self, y, h, t, v, lo, hi, col=BLUE, w=2.4, dash=None):
+        Y = y + h - (np.asarray(v, float) - lo) / (hi - lo) * h
+        curve(list(zip(self.x(t), Y)), col, w, dash)
+        return lambda vv: y + h - (vv - lo) / (hi - lo) * h
+
+    def film(self, y, times, fw, fh, draw, label_times=True, fill=WHITE):
+        """A strip of small frames centred on their times; draw(t, x, y, w, h) fills each."""
+        for t in times:
+            cx = float(self.x(t))
+            sx.rect(cx - fw / 2, y, fw, fh, radius=5, fill=fill, stroke=FAINT, width=0.9)
+            draw(t, cx - fw / 2, y, fw, fh)
+            if label_times:
+                sx.text(f"{t:g}", cx, y + fh + 13, 9.5, DIM, anchor="center")
+
+
+def envelope(t, events, rng_seed=1):
+    """A sound's amplitude envelope (0..1) from events [(start, kind)]: whoosh, impact, chime, tick."""
+    env = np.zeros_like(t)
+    for st, kind in events:
+        u = t - st
+        if kind == "whoosh":
+            m = (u >= 0) & (u <= 0.6)
+            env[m] = np.maximum(env[m], np.sin(np.pi * u[m] / 0.6) ** 1.5 * 0.85)
+        elif kind == "impact":
+            m = u >= 0
+            env[m] = np.maximum(env[m], np.exp(-u[m] / 0.12))
+        elif kind == "chime":
+            m = u >= 0
+            env[m] = np.maximum(env[m], 0.7 * np.exp(-u[m] / 0.6))
+        elif kind == "tick":
+            m = (u >= 0) & (u < 0.05)
+            env[m] = np.maximum(env[m], 0.9 * np.exp(-u[m] / 0.012))
+    rng = np.random.default_rng(rng_seed)
+    return env * (0.75 + 0.25 * rng.random(len(t)))
+
+
+def speech(t, words, rng_seed=3):
+    """A speech envelope: one bump per (start, end) word."""
+    env = np.zeros_like(t)
+    rng = np.random.default_rng(rng_seed)
+    for a, b in words:
+        m = (t >= a) & (t <= b)
+        u = (t[m] - a) / max(b - a, 1e-6)
+        env[m] = np.sin(np.pi * u) ** 0.6 * (0.55 + 0.4 * rng.random())
+    return env * (0.7 + 0.3 * rng.random(len(t)))
+# A ball that falls 0.6 s after the marker "drop", and an impact sound tied to drop + 0.6 s: frames, sound and height
+# on one time axis, with the marker at 1.0 s (a) and dragged to 1.6 s (b). A chime placed at a fixed 2.6 s stays.
+W, H = 1180, 640
+T = TimeRows(150, 1150, 0, 3.6)
+t = np.linspace(0, 3.6, 3000)
+
+
+def height(tt, drop):
+    u = np.clip((np.asarray(tt) - drop) / 0.6, 0, 1)
+    return 1 - u * u                     # falls with gravity, lands at drop + 0.6
+
+
+with sx.doc("bg-sound-cue", W, H):
+    for r, drop in enumerate((1.0, 1.6)):
+        y0 = 16 + r * 300
+        sx.text("ab"[r], 18, y0 + 14, 16, INK, weight="bold")
+        sx.text(f"drop at {drop:g} s", 40, y0 + 14, 12, DIM)
+
+        def ball(tt, x, y, w, h, drop=drop):
+            sx.line(x + 6, y + h - 8, x + w - 6, y + h - 8, stroke=FAINT, width=1.2)
+            hy = float(height(tt, drop))
+            point(x + w / 2, y + h - 15 - hy * (h - 30), BLUE, 7)
+
+        fy = y0 + 34
+        T.label(fy + 34, "frames")
+        T.film(fy, [drop - 0.4, drop + 0.3, drop + 0.6, drop + 1.2], 66, 70, ball)
+        sy = y0 + 156
+        T.label(sy, "sound")
+        T.wave(sy, t, envelope(t, [(drop + 0.6, "impact"), (2.6, "chime")]), h=18, col=ORANGE)
+        sx.text("impact", float(T.x(drop + 0.6)) + 4, sy - 22, 10, ORANGE, weight="bold")
+        sx.text("chime, fixed", float(T.x(2.6)) + 4, sy - 22, 10, DIM, weight="bold")
+        hy = y0 + 196
+        T.label(hy + 22, "height")
+        T.curve(hy, 44, t, height(t, drop), 0, 1, BLUE, 2.4)
+        T.marker(drop, y0 + 28, hy + 50, INK, text="drop", w=1.6)
+        T.marker(drop + 0.6, sy - 18, hy + 50, ORANGE, dash=[3, 3], w=1.2)
+    sx.arrow((float(T.x(1.0)) + 2, 292), (float(T.x(1.6)) - 2, 292), col=INK, w=1.4, head=6)
+    T.axis(H - 28, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5])
