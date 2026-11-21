@@ -446,6 +446,13 @@ fn label(p: &Prop) -> String {
         Prop::Path => tl!("Shape").to_string(),
         Prop::MaskPath => tl!("Mask shape").to_string(),
         Prop::Text => tl!("Text").to_string(),
+        Prop::DashOffset => tl!("Dash offset").to_string(),
+        Prop::Dash { index } => format!("{} {}", if index % 2 == 0 { tl!("Dash") } else { tl!("Gap") }, index / 2 + 1),
+        Prop::GradientAngle => tl!("Gradient angle").to_string(),
+        Prop::GradientStop { index } => format!("{} {} {}", tl!("Gradient stop"), index + 1, tl!("position")),
+        Prop::GradientColor { index } => format!("{} {} {}", tl!("Gradient stop"), index + 1, tl!("colour")),
+        Prop::EffectColor { effect, param } => format!("{} {}", effect.rsplit('.').next().unwrap_or(effect), param.trim_start_matches('/')),
+        Prop::PathStart => tl!("Start on path").to_string(),
         other => PROPS.iter().find(|(n, _)| *n == other.name()).map_or(other.name(), |(_, l)| (*l).to_string()),
     }
 }
@@ -492,6 +499,41 @@ fn effect_props(doc: &Document, ids: &[NodeId]) -> Vec<(String, String)> {
     }
     for id in ids {
         let Some(n) = doc.node(*id) else { continue };
+        let mut add = |name: String, lab: String| {
+            if !out.iter().any(|(n2, _)| *n2 == name) {
+                out.push((name, lab));
+            }
+        };
+        // a dashed stroke's offset and lengths
+        if let Some(d) = n.appearance.stroke().and_then(|s| s.dash.as_ref()) {
+            add("dashOffset".into(), tl!("Dash offset").to_string());
+            for i in 0..d.pattern.len() {
+                add(format!("dash:{i}"), format!("{} {}", if i % 2 == 0 { tl!("Dash") } else { tl!("Gap") }, i / 2 + 1));
+            }
+        }
+        // a gradient fill's direction and stops
+        if let Some(splinx_color::Paint::Gradient(g)) = n.appearance.fill().map(|f| &f.paint) {
+            add("gradientAngle".into(), tl!("Gradient angle").to_string());
+            for i in 0..g.gradient.stops.len() {
+                add(format!("gradientStop:{i}"), format!("{} {} {}", tl!("Gradient stop"), i + 1, tl!("position")));
+                add(format!("gradientColor:{i}"), format!("{} {} {}", tl!("Gradient stop"), i + 1, tl!("colour")));
+            }
+        }
+        // where type on a path, or objects on a path, start
+        let on_path = matches!(&n.kind, splinx_doc::NodeKind::Text(t) if matches!(t.kind, splinx_doc::text::TextKind::OnPath { .. }));
+        if on_path || n.on_path.is_some() {
+            add("pathStart".into(), tl!("Start on path").to_string());
+        }
+        // an effect's colours
+        for e in n.appearance.effects.iter().filter(|e| e.visible) {
+            if let Some(o) = e.params.as_object() {
+                for (k, v) in o {
+                    if v.as_str().is_some_and(|c| c.starts_with('#') && c.len() == 7) {
+                        add(format!("effectColor:{}:/{k}", e.id), format!("{} › {k}", e.id.rsplit('.').next().unwrap_or(&e.id)));
+                    }
+                }
+            }
+        }
         if let splinx_doc::NodeKind::Repeat(spec) = &n.kind {
             for name in spec.kind.params().iter().copied().chain(["startOpacity", "endOpacity"]) {
                 let prop = format!("repeat:{name}");

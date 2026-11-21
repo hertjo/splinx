@@ -139,6 +139,21 @@ pub enum Prop {
     MaskPath,
     /// A text object's text: hold keys, each showing its text until the next (counters, changing labels).
     Text,
+    /// How far its stroke's dashes are shifted along the path, points (marching ants, a flowing cable).
+    DashOffset,
+    /// One length of its stroke's dash pattern (dash, gap, dash, gap…), points.
+    Dash { index: usize },
+    /// The direction of its fill's gradient, degrees (counter-clockwise from the right, as the Gradient panel).
+    GradientAngle,
+    /// Where one stop of its fill's gradient sits along it, percent.
+    GradientStop { index: usize },
+    /// The colour of one stop of its fill's gradient.
+    GradientColor { index: usize },
+    /// A colour in a live effect's parameters (`#rrggbb`), mixed in OKLab between keys.
+    EffectColor { effect: String, param: String },
+    /// Where text on a path starts, percent of the path's length; for Objects on Path, the arc length (points) to
+    /// the first object.
+    PathStart,
     /// A number in a live effect's parameters: the last visible effect with this id, at this JSON pointer.
     Effect {
         effect: String,
@@ -167,7 +182,7 @@ impl Prop {
 
     /// Does it take colours?
     pub fn is_color(&self) -> bool {
-        matches!(self, Prop::Fill | Prop::Stroke)
+        matches!(self, Prop::Fill | Prop::Stroke | Prop::GradientColor { .. } | Prop::EffectColor { .. })
     }
 
     /// Does it take outlines (shape keys)?
@@ -196,6 +211,17 @@ impl Prop {
             "maskPath" => Prop::MaskPath,
             "text" => Prop::Text,
             "along" => Prop::Along,
+            "dashOffset" => Prop::DashOffset,
+            "gradientAngle" => Prop::GradientAngle,
+            "pathStart" => Prop::PathStart,
+            _ if s.starts_with("dash:") => Prop::Dash { index: s["dash:".len()..].parse().ok().filter(|i| *i < 16)? },
+            _ if s.starts_with("gradientStop:") => Prop::GradientStop { index: s["gradientStop:".len()..].parse().ok().filter(|i| *i < 64)? },
+            _ if s.starts_with("gradientColor:") => Prop::GradientColor { index: s["gradientColor:".len()..].parse().ok().filter(|i| *i < 64)? },
+            _ if s.starts_with("effectColor:") => {
+                let (effect, param) = s["effectColor:".len()..].split_once(':')?;
+                let param = if param.starts_with('/') { param.to_string() } else { format!("/{}", param.replace('.', "/")) };
+                Prop::EffectColor { effect: effect.to_string(), param }
+            }
             _ if s.starts_with("repeat:") => Prop::Repeat { param: s["repeat:".len()..].to_string() },
             _ => {
                 let rest = s.strip_prefix("effect:")?;
@@ -226,6 +252,13 @@ impl Prop {
             Prop::Path => "path".into(),
             Prop::MaskPath => "maskPath".into(),
             Prop::Text => "text".into(),
+            Prop::DashOffset => "dashOffset".into(),
+            Prop::Dash { index } => format!("dash:{index}"),
+            Prop::GradientAngle => "gradientAngle".into(),
+            Prop::GradientStop { index } => format!("gradientStop:{index}"),
+            Prop::GradientColor { index } => format!("gradientColor:{index}"),
+            Prop::EffectColor { effect, param } => format!("effectColor:{effect}:{param}"),
+            Prop::PathStart => "pathStart".into(),
             Prop::Effect { effect, param } => format!("effect:{effect}:{param}"),
             Prop::Repeat { param } => format!("repeat:{param}"),
         }
@@ -875,6 +908,7 @@ impl Animation {
                     }
                 }
             }
+            apply_paint_props(self, &ev, node, n, t);
             if has(Prop::StrokeWidth)
                 && let Some(st) = n.appearance.stroke_mut()
             {
@@ -1030,8 +1064,105 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
             crate::NodeKind::Repeat(spec) => AnimValue::Number(spec.param(param)?),
             _ => return None,
         },
+        Prop::DashOffset => AnimValue::Number(n.appearance.stroke()?.dash.as_ref()?.offset),
+        Prop::Dash { index } => AnimValue::Number(*n.appearance.stroke()?.dash.as_ref()?.pattern.get(*index)?),
+        Prop::GradientAngle => {
+            let g = fill_gradient(n)?;
+            AnimValue::Number(g.geom.map_or(g.angle, |geom| geom.angle_deg()))
+        }
+        Prop::GradientStop { index } => AnimValue::Number(f64::from(fill_gradient(n)?.gradient.stops.get(*index)?.offset) * 100.0),
+        Prop::GradientColor { index } => AnimValue::Color(fill_gradient(n)?.gradient.stops.get(*index)?.color),
+        Prop::EffectColor { effect, param } => {
+            let e = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == *effect)?;
+            AnimValue::Color(Color::from_hex(e.params.pointer(param)?.as_str()?)?)
+        }
+        Prop::PathStart => match (&n.kind, &n.on_path) {
+            (crate::NodeKind::Text(t), _) => match &t.kind {
+                crate::text::TextKind::OnPath { start, .. } => AnimValue::Number(start * 100.0),
+                _ => return None,
+            },
+            (_, Some(op)) => AnimValue::Number(op.start),
+            _ => return None,
+        },
         _ => return None,
     })
+}
+
+/// The gradient of `n`'s fill, when it is one.
+fn fill_gradient(n: &crate::Node) -> Option<&splinx_color::GradientPaint> {
+    match &n.appearance.fill()?.paint {
+        Paint::Gradient(g) => Some(g),
+        _ => None,
+    }
+}
+
+/// Set the dash, gradient, effect-colour and path-start numbers and colours of `node` (in `n`) at `t`.
+fn apply_paint_props(anim: &Animation, ev: &Evaluator, node: NodeId, n: &mut crate::Node, t: f64) {
+    for tr in anim.tracks.iter().filter(|tr| tr.node == node && (!tr.keys.is_empty() || tr.expr.is_some())) {
+        let num = || ev.number(node, &tr.prop, t);
+        let col = || tr.at(t).and_then(|v| v.color());
+        match &tr.prop {
+            Prop::DashOffset => {
+                if let Some(d) = n.appearance.stroke_mut().and_then(|s| s.dash.as_mut()) {
+                    d.offset = num();
+                }
+            }
+            Prop::Dash { index } => {
+                if let Some(v) = n.appearance.stroke_mut().and_then(|s| s.dash.as_mut()).and_then(|d| d.pattern.get_mut(*index)) {
+                    *v = num().max(0.0);
+                }
+            }
+            Prop::GradientAngle | Prop::GradientStop { .. } | Prop::GradientColor { .. } => {
+                let Some(f) = n.appearance.fill_mut() else { continue };
+                let Paint::Gradient(g) = &mut f.paint else { continue };
+                match &tr.prop {
+                    Prop::GradientAngle => {
+                        let a = num();
+                        match g.geom.as_mut() {
+                            // turned about its middle (a linear gradient's) or its centre
+                            Some(geom) => {
+                                let pivot = if g.gradient.kind == splinx_color::GradientKind::Linear { geom.start.midpoint(geom.end) } else { geom.start };
+                                let turn = Affine::rotate_about(-(a - geom.angle_deg()).to_radians(), pivot);
+                                geom.start = turn * geom.start;
+                                geom.end = turn * geom.end;
+                                geom.focal = geom.focal.map(|p| turn * p);
+                            }
+                            None => g.angle = a,
+                        }
+                    }
+                    Prop::GradientStop { index } => {
+                        if let Some(st) = g.gradient.stops.get_mut(*index) {
+                            st.offset = (num() / 100.0).clamp(0.0, 1.0) as f32;
+                        }
+                    }
+                    Prop::GradientColor { index } => {
+                        if let (Some(st), Some(c)) = (g.gradient.stops.get_mut(*index), col()) {
+                            st.color = c;
+                            st.swatch = None;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Prop::EffectColor { effect, param } => {
+                if let (Some(e), Some(c)) = (n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect), col()) {
+                    set_pointer_value(&mut e.params, param, serde_json::json!(c.to_hex()));
+                }
+            }
+            Prop::PathStart => {
+                let v = num();
+                if let crate::NodeKind::Text(tx) = &mut n.kind
+                    && let crate::text::TextKind::OnPath { start, .. } = &mut tx.kind
+                {
+                    *start = (v / 100.0).clamp(0.0, 1.0);
+                } else if let Some(op) = n.on_path.as_mut() {
+                    op.start = v;
+                    crate::onpath::place(n);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// A number property in the units expressions use: opacity in percent (0–100), as every command speaks it.
@@ -1167,6 +1298,23 @@ fn numbers(v: &serde_json::Value) -> Vec<(String, f64)> {
 }
 
 /// Set the number at JSON pointer `ptr` in `v`, making objects on the way.
+/// Set the value at JSON pointer `ptr` in `v` (made objects on the way).
+fn set_pointer_value(v: &mut serde_json::Value, ptr: &str, x: serde_json::Value) {
+    let mut cur = v;
+    let parts: Vec<&str> = ptr.trim_start_matches('/').split('/').filter(|p| !p.is_empty()).collect();
+    for (i, p) in parts.iter().enumerate() {
+        if !cur.is_object() {
+            *cur = serde_json::json!({});
+        }
+        let Some(o) = cur.as_object_mut() else { return };
+        if i + 1 == parts.len() {
+            o.insert((*p).to_string(), x);
+            return;
+        }
+        cur = o.entry((*p).to_string()).or_insert_with(|| serde_json::json!({}));
+    }
+}
+
 fn set_pointer(v: &mut serde_json::Value, ptr: &str, x: f64) {
     let mut cur = v;
     let parts: Vec<&str> = ptr.trim_start_matches('/').split('/').filter(|p| !p.is_empty()).collect();
