@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\" (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe Ease",
             [],
             None,
-            "{ids?: [id] (the selection), prop?: name (every property), t: s, ease: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"} how the value moves on from the keyframes at t → {changed}",
+            "{ids?: [id] (the selection), prop?: name (every property), t: s, ease: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))} how the value moves on from the keyframes at t → {changed}",
             has_doc,
             set_ease
         ),
@@ -177,7 +177,7 @@ fn time(c: &str, p: &Value, key: &str) -> Result<f64> {
 fn ease_of(c: &str, p: &Value) -> Result<Option<Ease>> {
     match p.get("ease").and_then(Value::as_str) {
         None => Ok(None),
-        Some(e) => Ease::parse(e).map(Some).ok_or_else(|| bad(c, format!("ease `{e}`: linear, smooth, in, out, hold or cubic-bezier(x1,y1,x2,y2)"))),
+        Some(e) => Ease::parse(e).map(Some).ok_or_else(|| bad(c, format!("ease `{e}`: linear, smooth, in, out, hold, cubic-bezier(x1,y1,x2,y2), back, elastic, bounce, spring (or back(overshoot), elastic(amplitude, period), spring(stiffness, damping))"))),
     }
 }
 
@@ -256,14 +256,7 @@ fn opacity_value(v: f64) -> (f64, bool) {
 }
 
 fn ease_name(e: Ease) -> String {
-    match e {
-        Ease::Linear => "linear".into(),
-        Ease::Smooth => "smooth".into(),
-        Ease::In => "in".into(),
-        Ease::Out => "out".into(),
-        Ease::Hold => "hold".into(),
-        Ease::Bezier([a, b, c, d]) => format!("cubic-bezier({a}, {b}, {c}, {d})"),
-    }
+    e.name()
 }
 
 /// What `id`'s `prop` is at `t` in `doc`: its key-framed value, else what the object has as drawn (transform offsets

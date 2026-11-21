@@ -85,6 +85,19 @@ def _bounce_out(u):
     return 7.5625 * (u - 2.625 / 2.75) ** 2 + 0.984375
 
 
+def _spring(u, k=100.0, c=10.0):
+    """A damped spring settling on 1 over the span taken as one second (stiffness k, damping c), its small remainder
+    at the end taken off linearly, as the Timeline's Spring ease."""
+    def off(t):
+        w0 = math.sqrt(k)
+        z = c / (2 * w0)
+        if z < 1:
+            wd = w0 * math.sqrt(1 - z * z)
+            return math.exp(-z * w0 * t) * (math.cos(wd * t) + z * w0 / wd * math.sin(wd * t))
+        return math.exp(-w0 * t) * (1 + w0 * t)
+    return 1 - off(u) - (1 - off(1.0) - 1) * u
+
+
 def _in_out(f_in):
     """The in-and-out easing made of an easing that starts slowly (first half) and its mirror image (second half)."""
     return lambda u: f_in(2 * u) / 2 if u < 0.5 else 1 - f_in(2 - 2 * u) / 2
@@ -116,6 +129,8 @@ EASINGS = {
     "in_out": lambda u: 4 * u ** 3 if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2,
     "back": _back,                           # overshoots a little, then settles
     "elastic": _elastic,                     # springs past the end a few times
+    "bounce": _bounce_out,                   # dropped onto the end: bounces, each lower
+    "spring": _spring,                       # a damped spring: rings past the end and settles
     "there_and_back": _there_and_back,       # 0 → 1 → 0 (a highlight that comes and goes)
     "there_and_back_with_pause": lambda u: _smooth(3 * u) if u < 1 / 3 else 1.0 if u < 2 / 3 else _smooth(3 - 3 * u),
     "rush_into": lambda u: 2 * _smooth(u / 2),             # slow start, arrives at full speed

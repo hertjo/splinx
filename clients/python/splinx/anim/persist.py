@@ -27,7 +27,8 @@ import numpy as np
 
 __all__ = ["Scene", "move", "move_to", "fade_in", "fade_out", "rotate", "scale", "change"]
 
-_EASES = {"smooth": "ease", "linear": "linear", "in": "easeIn", "out": "easeOut"}
+_EASES = {"smooth": "ease", "linear": "linear", "in": "easeIn", "out": "easeOut", "back": "easeBack",
+          "elastic": "easeElastic", "bounce": "easeBounce", "spring": "easeSpring"}
 
 
 class Move:

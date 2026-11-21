@@ -1153,7 +1153,17 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 }
                 let (n, kp2) = (*node, kp.clone());
                 resp.context_menu(|ui| {
-                    for (e, lab) in [("linear", "Linear"), ("smooth", "Smooth"), ("in", "Ease in"), ("out", "Ease out"), ("hold", "Hold")] {
+                    for (e, lab) in [
+                        ("linear", "Linear"),
+                        ("smooth", "Smooth"),
+                        ("in", "Ease in"),
+                        ("out", "Ease out"),
+                        ("hold", "Hold"),
+                        ("back", "Back"),
+                        ("elastic", "Elastic"),
+                        ("bounce", "Bounce"),
+                        ("spring", "Spring"),
+                    ] {
                         if ui.button(tl!(lab)).clicked() {
                             crate::menus::invoke(app, "anim.setEase", json!({"ids": [n.0], "prop": kp2.name(), "t": kt, "ease": e}));
                             ui.close();
@@ -1362,15 +1372,20 @@ const EASES: &[(&str, &str, [f64; 4])] = &[
 
 /// An ease's curve handles: the built-in eases are exactly these cubic Béziers (with x linear in the curve's
 /// parameter), so a preset can be shaped further.
-fn handles(e: Ease) -> [f64; 4] {
-    match e {
+fn handles(e: Ease) -> Option<[f64; 4]> {
+    Some(match e {
         Ease::Bezier(h) => h,
         Ease::Linear => EASES[0].2,
         Ease::Smooth => EASES[1].2,
         Ease::In | Ease::Hold => EASES[2].2,
         Ease::Out => EASES[3].2,
-    }
+        // the physical eases are no single cubic: their curve shows, with their numbers to set
+        Ease::Back(_) | Ease::Elastic { .. } | Ease::Bounce | Ease::Spring { .. } => return None,
+    })
 }
+
+/// The physical eases the editor offers: (name, label).
+const PHYSICAL: &[(&str, &str)] = &[("back", "Back"), ("elastic", "Elastic"), ("bounce", "Bounce"), ("spring", "Spring")];
 
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
@@ -1383,7 +1398,8 @@ fn ease_editor(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, prop: &Prop, kt: 
     let set = |app: &mut SplinxApp, name: &str| {
         crate::menus::invoke(app, "anim.setEase", json!({"ids": [node.0], "prop": prop.name(), "t": kt, "ease": name}));
     };
-    let h = app.timeline.ease_drag.unwrap_or_else(|| handles(ease));
+    let cubic = handles(ease);
+    let h = app.timeline.ease_drag.or(cubic).unwrap_or(EASES[1].2);
     let shown = if app.timeline.ease_drag.is_some() { Ease::Bezier(h) } else { ease };
     // the graph: the unit square (with room above and below for overshoot)
     let (rect, _) = ui.allocate_exact_size(vec2(200.0, 170.0), Sense::hover());
@@ -1398,7 +1414,8 @@ fn ease_editor(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, prop: &Prop, kt: 
     painter.add(egui::Shape::line(pts, Stroke::new(2.0, t.accent)));
     // the handles (draggable): from the ends to (x1, y1) and (x2, y2)
     let mut drag = app.timeline.ease_drag;
-    for (k, (ax, ay, hx, hy)) in [(0.0, 0.0, h[0], h[1]), (1.0, 1.0, h[2], h[3])].into_iter().enumerate() {
+    let shown_handles = if cubic.is_some() || drag.is_some() { vec![(0.0, 0.0, h[0], h[1]), (1.0, 1.0, h[2], h[3])] } else { vec![] };
+    for (k, (ax, ay, hx, hy)) in shown_handles.into_iter().enumerate() {
         let hp = to(hx, hy);
         painter.line_segment([to(ax, ay), hp], Stroke::new(1.0, t.text_dim));
         let resp = ui.interact(Rect::from_center_size(hp, vec2(16.0, 16.0)), ui.id().with(("ease-handle", k)), Sense::drag());
@@ -1434,6 +1451,41 @@ fn ease_editor(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, prop: &Prop, kt: 
             }
         }
     });
+    // physical eases: past the value and back, a plucked string, a dropped ball, a spring
+    ui.horizontal_wrapped(|ui| {
+        ui.set_max_width(200.0);
+        for (name, lab) in PHYSICAL {
+            let current = std::mem::discriminant(&ease) == std::mem::discriminant(&Ease::parse(name).unwrap_or(Ease::Linear));
+            if ui.add(egui::Button::new(tl!(lab)).selected(current)).clicked() {
+                app.timeline.ease_drag = None;
+                set(app, name);
+            }
+        }
+    });
+    // their numbers
+    let num = |ui: &mut Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>, speed: f64| {
+        ui.label(egui::RichText::new(tl!(label)).color(t.text_dim));
+        ui.add(egui::DragValue::new(v).range(range).speed(speed).max_decimals(2)).changed()
+    };
+    let changed = ui
+        .horizontal(|ui| match ease {
+            Ease::Back(mut c) => num(ui, "Overshoot", &mut c, 0.0..=10.0, 0.05).then_some(Ease::Back(c)),
+            Ease::Elastic { mut amplitude, mut period } => {
+                let a = num(ui, "Amplitude", &mut amplitude, 1.0..=10.0, 0.05);
+                let p = num(ui, "Period", &mut period, 0.05..=2.0, 0.01);
+                (a || p).then_some(Ease::Elastic { amplitude, period })
+            }
+            Ease::Spring { mut stiffness, mut damping } => {
+                let k = num(ui, "Stiffness", &mut stiffness, 1.0..=10_000.0, 1.0);
+                let d = num(ui, "Damping", &mut damping, 0.0..=1000.0, 0.2);
+                (k || d).then_some(Ease::Spring { stiffness, damping })
+            }
+            _ => None,
+        })
+        .inner;
+    if let Some(e) = changed {
+        set(app, &e.name());
+    }
 }
 
 /// `t` on the nearest frame.
@@ -1745,7 +1797,7 @@ mod tests {
     fn the_built_in_eases_are_the_bezier_curves_the_editor_starts_from() {
         use splinx_doc::animation::Ease;
         for e in [Ease::Linear, Ease::Smooth, Ease::In, Ease::Out] {
-            let b = Ease::Bezier(super::handles(e));
+            let b = Ease::Bezier(super::handles(e).unwrap());
             for k in 0..=20 {
                 let x = f64::from(k) / 20.0;
                 assert!((b.at(x) - e.at(x)).abs() < 1e-5, "{e:?} at {x}: {} vs {}", b.at(x), e.at(x));

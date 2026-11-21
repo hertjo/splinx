@@ -81,11 +81,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 306.9,
+   "fps": 473.7,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.166,
+   "seconds": 0.108,
    "width": 320
   }
  },
@@ -240,10 +240,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 3427.1,
+   "fps": 4134.3,
    "frames": 21,
    "height": 200,
-   "seconds": 0.006,
+   "seconds": 0.005,
    "width": 320
   }
  },

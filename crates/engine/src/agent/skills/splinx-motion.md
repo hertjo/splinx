@@ -61,5 +61,5 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 
 ## Craft
 
-Ease every move (`linear` only for constant flows and spins); hold 0.6–1.5 s after each beat; one idea at a time;
+Ease every move (`back`, `bounce`, `spring` for arrivals that land; `linear` only for constant flows and spins); hold 0.6–1.5 s after each beat; one idea at a time;
 nothing overlaps at any moment; labels on moving things hold still (`sx.callout`).

@@ -87,6 +87,8 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 | `sqrt`, `abs`, `sign`, `floor`, `ceil`, `round`, `exp`, `ln`, `log(x[, b])`, `pow`, `hypot`, `min`, `max`, `clamp(x, lo, hi)` | the usual |
 | `lerp(a, b, f)`, `step(edge, x)`, `smoothstep(a, b, x)` | blends and thresholds |
 | `linear(x, x0, x1, y0, y1)`, `ease(…)`, `easeIn(…)`, `easeOut(…)` | $x$ from $x_0..x_1$ mapped to $y_0..y_1$ and held outside; `linear(t, 1, 2, 0, 100)` ramps from 0 to 100 between 1 s and 2 s |
+| `easeBack(…)`, `easeElastic(…)`, `easeBounce(…)`, `easeSpring(…)` | the same remap with the [physical eases](/docs/guide/animation/easing#overshoot-bounce-and-springs): past the end and back, swinging, bouncing, settling |
+| `spring(start, from, to[, stiffness, damping])` | a damped spring let go at `start` seconds from `from` towards `to` (stiffness 100, damping 10); `spring(marker('drop'), 0, 120)` springs from 0 to 120 from the marker drop on |
 | `wiggle(freq, amp[, octaves, mult])` | `value` plus smooth random motion of about `freq` jitters a second, at most `amp` away |
 | `noise(x[, y[, z]])`, `random(seed[, lo, hi])` | smooth noise in −1..1; a fixed random number for a seed |
 | `loop('cycle' \| 'pingpong' \| 'offset' \| 'continue')` | the keys again after the last one |
