@@ -100,9 +100,17 @@ def value_at(obj, prop: str, t: float):
     return s.ex("anim.valueAt", id=_ids(obj)[0], prop=prop, t=t)
 
 
-def settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None) -> dict:
-    """The document animation's length (s), frame rate and looping (``anim.settings``); with no arguments, read them."""
+def settings(duration: float | None = None, fps: float | None = None, loop: bool | None = None, work_area=None) -> dict:
+    """The document animation's length (s), frame rate and looping (``anim.settings``); with no arguments, read them.
+
+    ``work_area=(from, to)`` sets the work area, the stretch that plays on the Timeline and that exports render when
+    given no times; ``work_area=False`` clears it."""
     p = {k: v for k, v in (("duration", duration), ("fps", fps), ("loop", loop)) if v is not None}
+    if work_area is False:
+        p["workArea"] = None
+    elif work_area is not None:
+        a, b = work_area
+        p["workArea"] = [float(a), float(b)]
     return _session().ex("anim.settings", **p)
 
 

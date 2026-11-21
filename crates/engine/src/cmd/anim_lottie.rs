@@ -10,7 +10,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export Lottie",
         [],
         None,
-        "{path: file .json, from?: s (0), to?: s (the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, frames}",
+        "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, frames}",
         has_doc,
         export_lottie
     )]
@@ -27,7 +27,7 @@ pub(super) fn export_lottie(s: &mut Session, p: &Value) -> Result<Value> {
     if !(1.0..=120.0).contains(&fps) {
         return Err(bad(C, "fps: 1–120"));
     }
-    let (from, to) = (num("from").unwrap_or(0.0), num("to").unwrap_or(a.duration));
+    let (from, to) = (num("from").unwrap_or(a.range().0), num("to").unwrap_or(a.range().1));
     if !(from.is_finite() && to.is_finite() && from >= 0.0 && to > from) {
         return Err(bad(C, "from and to are times in seconds, from < to"));
     }

@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animation Settings",
             [],
             None,
-            "{duration?: s (0.1–600), fps?: 1–120, loop?: bool} the timeline's length, frame rate and looping (one undo step); no params → the settings",
+            "{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline)} the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings",
             has_doc,
             settings
         ),
@@ -650,7 +650,11 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn settings_json(a: &Animation) -> Value {
-    json!({"duration": a.duration, "fps": a.fps, "loop": a.looping})
+    let mut v = json!({"duration": a.duration, "fps": a.fps, "loop": a.looping});
+    if let Some(w) = a.work_area {
+        v["workArea"] = json!(w);
+    }
+    v
 }
 
 fn settings(s: &mut Session, p: &Value) -> Result<Value> {
@@ -665,6 +669,18 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if let Some(v) = p.get("loop") {
         new.looping = v.as_bool().ok_or_else(|| bad(C, "loop must be true or false"))?;
+    }
+    if let Some(v) = p.get("workArea") {
+        new.work_area = match v {
+            Value::Null => None,
+            v => {
+                let pair: Option<Vec<f64>> = v.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect());
+                match pair.as_deref() {
+                    Some(&[a, b]) if a.is_finite() && b.is_finite() && a >= 0.0 && b - a >= 1e-3 => Some([a, b.min(new.duration.max(a + 1e-3))]),
+                    _ => return Err(bad(C, "workArea: [from, to] in seconds, from < to, or null")),
+                }
+            }
+        };
     }
     if new != cur {
         let keep = new.clone();

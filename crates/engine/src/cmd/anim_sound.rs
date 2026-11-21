@@ -23,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Write Soundtrack",
         [],
         None,
-        "{path: file .wav, from?: s (0), to?: s (the animation's end)} the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → {path, seconds, effects, loudness: integrated LUFS, peak: dBFS}",
+        "{path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)} the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → {path, seconds, effects, loudness: integrated LUFS, peak: dBFS}",
         has_doc,
         soundtrack
     )]
@@ -165,8 +165,8 @@ fn soundtrack(s: &mut Session, p: &Value) -> Result<Value> {
     let path = p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "path (a .wav file) is required"))?;
     let doc = s.doc()?.doc.clone();
     let a = doc.animation.as_deref().cloned().unwrap_or_default();
-    let from = p.get("from").and_then(Value::as_f64).unwrap_or(0.0);
-    let to = p.get("to").and_then(Value::as_f64).unwrap_or(a.duration);
+    let from = p.get("from").and_then(Value::as_f64).unwrap_or(a.range().0);
+    let to = p.get("to").and_then(Value::as_f64).unwrap_or(a.range().1);
     if !(from.is_finite() && to.is_finite() && from >= 0.0 && to >= from) {
         return Err(bad(C, "from and to are times in seconds, from ≤ to"));
     }

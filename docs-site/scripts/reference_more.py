@@ -7,7 +7,7 @@ Inputs, all from Splinx itself:
 
 - shortcuts: the app's menus, tools and UI commands (`data/app.json`, from the ignored test `export_for_docs` in
   crates/ui-egui) and the engine's commands (`data/commands.json`, from scripts/reference.py), plus the keys that are
-  not commands (FIXED_KEYS below, read from crates/ui-egui/src/shortcuts.rs, canvas.rs, present.rs and deck/mod.rs);
+  not commands (FIXED_KEYS below, read from crates/ui-egui/src/shortcuts.rs, canvas.rs, timeline.rs, present.rs and deck/mod.rs);
 - preferences: `prefs.list` of a headless engine (`$SPLINX_CLI`; `$SPLINX_SRC`: the Splinx sources it was built
   from, default the repository), with a sentence per preference (MEANINGS below;
   `--check` fails on a preference without one) and whether the app acts on it yet (a scan of the Rust sources);
@@ -110,6 +110,10 @@ FIXED_KEYS = [
     ("While drawing", ["↑", "↓", "←", "→"], "While dragging out a shape: change it as it is drawn (a polygon's sides, a grid's rows with ↑ ↓ and columns with ← →).", "shortcuts.rs"),
     ("While drawing", ["1", "2", "3", "4"], "While the perspective grid shows: draw on its left, ground or right plane, or on none.", "perspgrid.rs"),
     ("While drawing", ["5"], "While dragging an object with the Perspective Selection tool: move it perpendicular to its plane.", "perspective.rs"),
+    ("Timeline", ["~Scroll"], "Over the rows: ⌘ + scroll or a pinch zooms the time axis about the pointer; scrolling moves the rows (more than twelve) or pans in time, as ⇧ + scroll does.", "timeline.rs"),
+    ("Timeline", ["B", "N"], "Pointer over the Timeline: the work area's start, or its end, at the playhead.", "timeline.rs"),
+    ("Timeline", ["⇧"], "Held while dragging a key, marker or the playhead: snapping the other way round from the Snap button left of the ruler.", "timeline.rs"),
+    ("Timeline", ["⌫"], "Delete the selected keyframe.", "timeline.rs"),
     ("Presenting", ["→", "↓", "Space", "Page Down", "↩", "N"], "Next slide or build step.", "present.rs, deck/mod.rs"),
     ("Presenting", ["←", "↑", "Page Up", "⌫", "P"], "Previous slide or build step.", "present.rs, deck/mod.rs"),
     ("Presenting", ["Home", "End"], "First or last slide.", "present.rs, deck/mod.rs"),
@@ -194,7 +198,7 @@ def shortcuts_page(app: dict, cmds: list[dict]) -> str:
 
     # fixed keys
     out.append("## Keys that are not commands\n")
-    out.append("These keys are built into the canvas, the drawing tools and the presenter, so they cannot be changed "
+    out.append("These keys are built into the canvas, the drawing tools, the Timeline and the presenter, so they cannot be changed "
                "in the editor.\n")
     for area in dict.fromkeys(a for a, *_ in FIXED_KEYS):
         out.append(f"### {area}\n")

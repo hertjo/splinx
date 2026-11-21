@@ -22,8 +22,8 @@ EXAMPLES = {
         ("anim.moveKey", {"ids": ["$ball"], "prop": "x", "from": 2, "to": 3})]},
     "anim.setEase": {"title": "Ease the start of a move", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.setEase", {"ids": ["$ball"], "prop": "x", "t": 0, "ease": "cubic-bezier(0.4,0,0.2,1)"})]},
-    "anim.settings": {"title": "A four-second loop at 30 fps", "fixture": "anim-ball", "picture": False, "calls": [
-        ("anim.settings", {"duration": 4, "fps": 30, "loop": True})]},
+    "anim.settings": {"title": "A four-second loop at 30 fps, its work area the first two seconds", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.settings", {"duration": 4, "fps": 30, "loop": True, "workArea": [0, 2]})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
     "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [

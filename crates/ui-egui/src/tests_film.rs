@@ -9,7 +9,7 @@
 //! `{"move": target}` (glide there), `{"click": target}`, `{"doubleClick": target}`, `{"rightClick": target}` (a context menu), `{"drag": [target, target, …]}` (button held through every
 //! point: a stroke as drawn by hand), where a target is a label, `[x, y]` on screen or `{"doc": [x, y]}` (a point
 //! of the document, where the canvas shows it),
-//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points), `{"run": [command, params]}`,
+//! `{"type": "text"}`, `{"key": "Cmd+Z"}`, `{"scroll": [dx, dy]}` (the wheel, in points; `[dx, dy, "Cmd"]` with modifiers held), `{"run": [command, params]}`,
 //! `{"wait": seconds}`. A label is matched
 //! exactly first, then as the start of a control's label; `"Label#2"` takes the second match.
 
@@ -280,16 +280,21 @@ fn film(scene: &Value, dir: &str, dark: bool) {
             h.state_mut().run(r[0].as_str().unwrap(), r.get(1).cloned().unwrap_or(json!({}))).unwrap_or_else(|e| panic!("run {r}: {e}"));
             f.frame(&mut h);
         } else if let Some(d) = step.get("scroll").and_then(Value::as_array) {
-            // the wheel over where the pointer is (a long menu, a panel), in points, over a few frames
+            // the wheel over where the pointer is (a long menu, a panel), in points, over a few frames; a third
+            // element holds modifiers ("Cmd": zoom), shown as a key chip
             let delta = egui::vec2(d[0].as_f64().unwrap_or(0.0) as f32, d[1].as_f64().unwrap_or(0.0) as f32);
+            let (modifiers, shown) = d.get(2).and_then(Value::as_str).map_or((Modifiers::NONE, None), |m| {
+                let (m, _, shown) = chord(&format!("{m}+A"));
+                (m, Some(shown.trim_end_matches('A').to_string() + " scroll"))
+            });
+            f.key = shown;
             for _ in 0..6 {
-                h.event(Event::MouseWheel {
-                    unit: egui::MouseWheelUnit::Point,
-                    delta: delta / 6.0,
-                    phase: egui::TouchPhase::Move,
-                    modifiers: Modifiers::NONE,
-                });
+                h.event(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: delta / 6.0, phase: egui::TouchPhase::Move, modifiers });
                 f.frame(&mut h);
+            }
+            if f.key.is_some() {
+                f.hold(&mut h, 0.4);
+                f.key = None;
             }
         } else if let Some(w) = step.get("wait").and_then(Value::as_f64) {
             f.hold(&mut h, w);

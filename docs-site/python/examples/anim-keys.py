@@ -130,7 +130,7 @@ from splinx import draw as sx
 from splinx.anim import keys
 
 with sx.doc("keys-settings", 300, 90):
-    print(keys.settings(duration=4, fps=30, loop=True))
+    print(keys.settings(duration=4, fps=30, loop=True, work_area=(1, 3)))
 
 # %% listing
 from splinx import draw as sx
