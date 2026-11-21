@@ -37,3 +37,21 @@ def test_motion_blur(tmp_path):
         assert r["blurSamples"][0] == 1 and r["blurSamples"][1:6] == [6] * 5, r["blurSamples"]
         assert r["blurSamples"][6:] == [1] * 5, r["blurSamples"]
         assert r["renders"] == sum(r["blurSamples"])
+
+
+def test_export_carries_the_documents_sound(tmp_path):
+    from splinx.draw import session
+    with sx.doc("chime", 120, 80, out=str(tmp_path)):
+        dot = sx.circle(60, 40, 6, fill="#3B5BDB", stroke=None)
+        keys.key(dot, "x", 0, 0)
+        keys.key(dot, "x", 1, 30)
+        keys.settings(duration=1.5, fps=12)
+        session().ex("narration.effect.add", sound="builtin:chime", start=0.5)
+        s = frames.soundtrack(str(tmp_path / "s.wav"))
+        assert (s["effects"], s["seconds"]) == (1, 1.5) and s["peak"] <= -0.9
+        if shutil.which("ffprobe"):
+            v = frames.export(str(tmp_path / "chime.mp4"), scale=1)
+            # 19 frames (0 to 1.5 s): the sound lasts as long as they show
+            assert v["audio"]["source"] == "document" and abs(v["audio"]["seconds"] - 19 / 12) < 1e-9
+            quiet = frames.export(str(tmp_path / "quiet.mp4"), scale=1, audio=False)
+            assert quiet["audio"] is None

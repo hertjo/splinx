@@ -20,7 +20,7 @@ exports with :meth:`Anim.mp4` instead.
 """
 from __future__ import annotations
 
-__all__ = ["render_frames", "export", "lottie"]
+__all__ = ["render_frames", "export", "lottie", "soundtrack"]
 
 
 def _session():
@@ -60,17 +60,31 @@ def render_frames(dir: str, format: str = "png", start: float | None = None, end
 
 def export(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,
            scale: float | None = None, crf: float | None = None, artboard: int | None = None,
-           transparent: bool | None = None, motion_blur: float | None = None, blur_samples: int | None = None) -> dict:
+           transparent: bool | None = None, motion_blur: float | None = None, blur_samples: int | None = None,
+           audio: bool | str | None = None) -> dict:
     """Render the document's animation into a video at ``path`` (``.mp4``, ``.webm``, ``.gif`` or ``.mov``) with
     ffmpeg (``anim.export``); the frames go to the encoder through a pipe, never through image files.
 
     ``scale`` is pixels per point (2: sharp on high-density screens); ``crf`` the encoder's quality, lower is better
     (18 for mp4, 30 for webm); ``transparent`` keeps the background clear (webm and mov). Frames in which nothing
     changed are sent again without being drawn. ``motion_blur`` and ``blur_samples`` as for :func:`render_frames`.
-    Returns ``{path, frames, drawn, width, height, seconds, fps}``."""
+
+    The video carries the document's sound effects, mixed as :func:`soundtrack` writes them (in the app: its whole
+    narration mix, voices and music included). ``audio=False`` leaves the sound out; a file's path puts that sound
+    under the video instead, its 0 s at the animation's 0 s. The sound is padded with silence or cut to the video's
+    length; a GIF has none. Returns ``{path, frames, drawn, width, height, seconds, fps, audio}``, ``audio`` being
+    ``{source, seconds}`` or None."""
     return _session().ex("anim.export", **_opts(path=path, **{"from": start}, to=end, fps=fps, scale=scale, crf=crf,
                                                  artboard=artboard, transparent=transparent, motionBlur=motion_blur,
-                                                 blurSamples=blur_samples))
+                                                 blurSamples=blur_samples, audio=audio))
+
+
+def soundtrack(path: str, start: float | None = None, end: float | None = None) -> dict:
+    """Write the document's sound effects as one mix to ``path`` (a 48 kHz 32-bit float stereo WAV,
+    ``anim.soundtrack``): each effect at its place with its level, fades and envelope, the Sound track's level, the
+    narration's loudness target and true-peak ceiling. It is the sound :func:`export` puts under the video. Returns
+    ``{path, seconds, effects, loudness, peak}`` (LUFS, dBFS)."""
+    return _session().ex("anim.soundtrack", **_opts(path=path, **{"from": start}, to=end))
 
 
 def lottie(path: str, start: float | None = None, end: float | None = None, fps: float | None = None,

@@ -210,6 +210,27 @@ mod tests {
         assert!(!tr.playing() && !app.narration.audio.keyframes && !app.narration.audio.driving);
     }
 
+    /// A native export from the app carries the mix the Timeline plays, written for it and removed after.
+    #[test]
+    fn a_native_export_carries_the_apps_mix() {
+        if std::process::Command::new("ffprobe").arg("-version").output().is_err() {
+            return;
+        }
+        let mut app = app();
+        let out = std::env::temp_dir().join(format!("splinx-app-export-{}.mp4", std::process::id()));
+        let r = app.run("anim.export", json!({"path": out.to_str().unwrap(), "scale": 0.5, "fps": 10})).unwrap();
+        assert_eq!(r["audio"]["source"], "narration", "{r}");
+        let probe = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&probe.stdout).split_whitespace().collect::<Vec<_>>(), ["video", "audio"]);
+        let silent = app.run("anim.export", json!({"path": out.to_str().unwrap(), "scale": 0.5, "fps": 10, "audio": false})).unwrap();
+        assert!(silent["audio"].is_null());
+        let _ = std::fs::remove_file(&out);
+    }
+
     #[test]
     fn without_sound_or_with_a_script_timeline_the_timeline_stays_silent() {
         let mut app = SplinxApp::new(Session::new(), Default::default());

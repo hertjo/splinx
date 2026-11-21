@@ -291,10 +291,10 @@ Returns:
 `anim.export`
 
 ```text
-{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16)}
+{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)}
 ```
 
-render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → \{path, frames, drawn, width, height, seconds, fps: frames written per second\}
+render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → \{path, frames, drawn, width, height, seconds, fps: frames written per second, audio: \{source: document|file, seconds\} or null\}
 
 <Example title="Export the animation as a GIF">
 
@@ -315,7 +315,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.123, "fps": 415.3, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif"}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.081, "fps": 629.2, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -810,7 +810,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.007, "fps": 3076.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.009, "fps": 2423.9, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -982,6 +982,41 @@ Returns:
 
 ```json
 {"duration": 4.0, "fps": 30.0, "loop": true}
+```
+
+</Example>
+
+### Write Soundtrack [#anim-soundtrack]
+
+`anim.soundtrack`
+
+```text
+{path: file .wav, from?: s (0), to?: s (the animation's end)}
+```
+
+the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → \{path, seconds, effects, loudness: integrated LUFS, peak: dBFS\}
+
+<Example title="Write the sound under the animation as a WAV">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("narration.effect.add", sound="builtin:chime", start=1.0)
+s.ex("anim.soundtrack", path="/tmp/splinx-ref-ball.wav")
+```
+
+Returns:
+
+```json
+{"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "effects": 1, "loudness": -16.0, "peak": -5.3}
 ```
 
 </Example>

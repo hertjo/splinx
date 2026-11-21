@@ -112,6 +112,16 @@ pub fn write_mixdown(app: &SplinxApp, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Write the soundtrack to `path` now, on this thread (a native `anim.export` waits for it anyway): the mix as it
+/// plays, under the ceiling.
+pub fn write_mixdown_now(app: &SplinxApp, path: &str) -> Result<f64, String> {
+    let p = program(app)?;
+    let (m, _) = mix_of(&stems(&p, track_gains(&app.narration.asm.narration)), p.rate, app.narration.asm.narration.mix.ceiling);
+    let a = stereo(p.rate, &m);
+    std::fs::write(path, splinx_audio::decode::wav_f32(&a)).map_err(|e| format!("can't write the soundtrack: {e}"))?;
+    Ok(a.seconds())
+}
+
 /// `narration.loudness`: the whole mix's loudness (as heard: master gain included), a clip's, and the target.
 pub fn loudness(app: &SplinxApp, p: &Value) -> Result<Value, String> {
     let a = &app.narration.audio;

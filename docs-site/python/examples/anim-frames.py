@@ -61,3 +61,38 @@ keys.expression(dot, "x", "100 * cos(tau * t / 4)")
 keys.expression(dot, "y", "50 * sin(tau * t / 4)")
 keys.settings(duration=4, loop=True)
 print(frames.lottie("orbit.json"))       # {path, bytes, layers, keyed, frameByFrame, precomps, frames}
+
+# %% soundtrack
+import os
+import tempfile
+
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import frames, keys
+from splinx.draw import session
+
+tmp = tempfile.mkdtemp()
+cues = [("whoosh", 0.2), ("chime", 1.2)]
+with sx.doc("cues", 200, 120, out=tmp):                     # a document with two sound effects
+    dot = sx.circle(40, 60, 8, fill="#3B5BDB", stroke=None)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1.2, 120)
+    keys.settings(duration=3)
+    for name, t in cues:
+        session().ex("narration.effect.add", sound=f"builtin:{name}", start=t)
+    r = frames.soundtrack(os.path.join(tmp, "mix.wav"))
+    print(r["effects"], "effects,", r["seconds"], "s,", r["loudness"], "LUFS, peak", r["peak"], "dBFS")
+
+raw = open(os.path.join(tmp, "mix.wav"), "rb").read()
+x = np.frombuffer(raw[raw.index(b"data") + 8:], "<f4")[::2]   # the left channel, 48 kHz
+peaks = np.abs(x[: len(x) // 480 * 480]).reshape(-1, 480).max(1)  # every 10 ms
+
+with sx.doc("soundtrack", 640, 150):                         # the WAV as written: its peaks, the effects' places
+    for k, p in enumerate(peaks):
+        h = 50 * (p / peaks.max()) ** 0.6
+        sx.line(20 + 2 * k, 70 - h, 20 + 2 * k, 70 + h, stroke="#3B5BDB", width=2)
+    for name, t in cues:
+        sx.line(20 + 200 * t, 14, 20 + 200 * t, 124, stroke="#C4701F", width=1, dash=[3, 2])
+        sx.text(f"{name} at {t} s", 24 + 200 * t, 14, 9, "#C4701F", valign="top")
+    for s in range(4):
+        sx.text(f"{s} s", 20 + 200 * s, 140, 8, "#6C6A8E", anchor="center")
