@@ -86,12 +86,92 @@ class Plot:
 
 def ease_smooth(x):
     return 3 * x * x - 2 * x ** 3
+
+
+# ---------------------------------------------------------------- v2: rows on one time axis (frames · sound · numbers)
+class TimeRows:
+    """A figure made of rows that share one time axis: x(t) maps seconds to the page."""
+
+    def __init__(self, x0, x1, t0, t1, gutter=None):
+        self.x0, self.x1, self.t0, self.t1 = x0, x1, t0, t1
+        self.gutter = gutter if gutter is not None else x0 - 14
+
+    def x(self, t):
+        return self.x0 + (np.asarray(t, float) - self.t0) / (self.t1 - self.t0) * (self.x1 - self.x0)
+
+    def label(self, y, text, col=DIM):
+        sx.text(text.upper(), self.gutter, y + 4, 9.5, col, anchor="right", weight="bold", tracking=1.1)
+
+    def axis(self, y, ticks, fmt="{:g} s"):
+        sx.line(self.x0, y, self.x1, y, stroke=FAINT, width=1)
+        for t in ticks:
+            sx.line(self.x(t), y, self.x(t), y + 4, stroke=FAINT, width=1)
+            sx.text(fmt.format(t), float(self.x(t)), y + 17, 10, DIM, anchor="center")
+
+    def marker(self, t, y0, y1, col=ORANGE, text=None, dash=None, w=1.4):
+        x = float(self.x(t))
+        sx.line(x, y0, x, y1, stroke=col, width=w, dash=dash)
+        if text:
+            sx.text(text, x + 4, y0 + 2, 10, col, weight="bold")
+
+    def wave(self, y, t, s, h=16, col="#8E99BA"):
+        """A waveform as a filled envelope, centred on y, ±h."""
+        X = self.x(t)
+        top = [(float(a), y - h * float(v)) for a, v in zip(X, s)]
+        bot = [(float(a), y + h * float(v)) for a, v in zip(X[::-1], s[::-1])]
+        sx.poly(top + bot, closed=True, fill=col, stroke=None)
+
+    def curve(self, y, h, t, v, lo, hi, col=BLUE, w=2.4, dash=None):
+        Y = y + h - (np.asarray(v, float) - lo) / (hi - lo) * h
+        curve(list(zip(self.x(t), Y)), col, w, dash)
+        return lambda vv: y + h - (vv - lo) / (hi - lo) * h
+
+    def film(self, y, times, fw, fh, draw, label_times=True, fill=WHITE):
+        """A strip of small frames centred on their times; draw(t, x, y, w, h) fills each."""
+        for t in times:
+            cx = float(self.x(t))
+            sx.rect(cx - fw / 2, y, fw, fh, radius=5, fill=fill, stroke=FAINT, width=0.9)
+            draw(t, cx - fw / 2, y, fw, fh)
+            if label_times:
+                sx.text(f"{t:g}", cx, y + fh + 13, 9.5, DIM, anchor="center")
+
+
+def envelope(t, events, rng_seed=1):
+    """A sound's amplitude envelope (0..1) from events [(start, kind)]: whoosh, impact, chime, tick."""
+    env = np.zeros_like(t)
+    for st, kind in events:
+        u = t - st
+        if kind == "whoosh":
+            m = (u >= 0) & (u <= 0.6)
+            env[m] = np.maximum(env[m], np.sin(np.pi * u[m] / 0.6) ** 1.5 * 0.85)
+        elif kind == "impact":
+            m = u >= 0
+            env[m] = np.maximum(env[m], np.exp(-u[m] / 0.12))
+        elif kind == "chime":
+            m = u >= 0
+            env[m] = np.maximum(env[m], 0.7 * np.exp(-u[m] / 0.6))
+        elif kind == "tick":
+            m = (u >= 0) & (u < 0.05)
+            env[m] = np.maximum(env[m], 0.9 * np.exp(-u[m] / 0.012))
+    rng = np.random.default_rng(rng_seed)
+    return env * (0.75 + 0.25 * rng.random(len(t)))
+
+
+def speech(t, words, rng_seed=3):
+    """A speech envelope: one bump per (start, end) word."""
+    env = np.zeros_like(t)
+    rng = np.random.default_rng(rng_seed)
+    for a, b in words:
+        m = (t >= a) & (t <= b)
+        u = (t[m] - a) / max(b - a, 1e-6)
+        env[m] = np.sin(np.pi * u) ** 0.6 * (0.55 + 0.4 * rng.random())
+    return env * (0.7 + 0.3 * rng.random(len(t)))
 _axes0 = Plot.axes
 Plot.axes = lambda self, *a, **k: _axes0(self, *a, **{**k, "grid": False})
 # Playing faster or slower with the pitch kept (WSOLA), scrubbing, and the fades and soft clip that keep it clean:
 # (a) windows read from the input every H·v frames, each nudged to line up with the last, laid down every H frames;
 # (b) the result against plain resampling; (c) a scrub snippet and the 4 ms fades; (d) the soft clip.
-W, H = 1180, 950
+W, H = 1180, 864
 FS = 8000                      # a low rate keeps the drawing light; the method is the same
 N = int(0.021 * FS) // 2 * 2   # ~21 ms windows
 HOP = N // 2
@@ -142,7 +222,7 @@ y, reads, shifts = wsola(x, V)
 
 with sx.doc("bg-sound-speed", W, H):
     # ------------------------------------------------------------------------------- (a) how WSOLA builds it
-    top = panel(0, 0, W, 376, "a", f"WSOLA at {V}×: read every H·v, lay down every H, nudge to match", TEAL)
+    top = panel(0, 0, W, 290, "a", f"WSOLA at {V}×: read every H·v, lay down every H, nudge to match", TEAL)
     px = Plot(70, top + 24, 1060, 80, (0, len(x) / FS * 1000), (-1.6, 1.6))
     curve(px.P(np.arange(len(x)) / FS * 1000, x), "#9AA7C7", 1.0)
     note("input", 62, top + 68, 11, DIM, anchor="right", weight="bold")
@@ -162,15 +242,9 @@ with sx.doc("bg-sound-speed", W, H):
         sx.line(xa, top + 120 + (k % 2) * 12, xb, top + 146 + (k % 2) * 12, stroke=FAINT, width=0.8)
     curve(py_.P(np.arange(len(y)) / FS * 1000, y), TEAL, 1.3)
     note("output", 62, top + 214, 11, TEAL, anchor="right", weight="bold")
-    tex(r"window $k$: read at $kHv + \delta_k$, laid down at $kH$, "
-        r"$\delta_k = \arg\max_{|\delta|\le 5\,\mathrm{ms}} \frac{\langle x_{a+\delta},\ r_k\rangle}"
-        r"{\lVert x_{a+\delta}\rVert\,\lVert r_k\rVert}$", W / 2, top + 280, 14, INK, anchor="center")
-    note(f"N ≈ 21 ms Hann windows, H = N/2: the halves add up to exactly 1 (sin² + cos²). r_k: the input just after "
-         f"window k−1, its natural continuation. Here δ ranged {min(shifts)}…{max(shifts)} samples.",
-         W / 2, top + 314, 10.5, DIM, anchor="center")
 
     # ---------------------------------------------------------------------------- (b) pitch kept vs resampled
-    top = panel(0, 390, 580, 320, "b", "Faster: resample vs WSOLA", TEAL)
+    top = panel(0, 304, 580, 320, "b", "Faster: resample vs WSOLA", TEAL)
     seg = 0.03
     n = int(seg * FS)
     rows = [("1×", x[:n], INK), ("1.5×, resampled: pitch up a fifth", x[:int(n * V)][::1][np.round(np.arange(n) * V).astype(int)], RED),
@@ -179,12 +253,9 @@ with sx.doc("bg-sound-speed", W, H):
         pr = Plot(40, top + 22 + r * 74, 510, 40, (0, seg * 1000), (-1.6, 1.6))
         curve(pr.P(np.arange(len(sig)) / FS * 1000, sig), col, 1.6)
         note(name, 40, top + 18 + r * 74, 11, col, weight="bold")
-    note("same 30 ms of output: resampling packs 1.5× the waves in (higher pitch);", 290, top + 254, 10.5,
-         anchor="center")
-    note("WSOLA keeps each wave's length and drops whole waves instead", 290, top + 270, 10.5, anchor="center")
 
     # -------------------------------------------------------------------------- (c) scrub snippet and fades
-    top = panel(594, 390, W - 594, 320, "c", "Scrubbing: an 80 ms snippet, faded", ORANGE)
+    top = panel(594, 304, W - 594, 320, "c", "Scrubbing: an 80 ms snippet, faded", ORANGE)
     sn = np.arange(int(0.08 * FS)) / FS
     fade = np.minimum(1, np.minimum(sn / 0.004, (0.08 - sn) / 0.004))
     sig = tone(len(sn), 330) * fade
@@ -192,24 +263,13 @@ with sx.doc("bg-sound-speed", W, H):
     pc.axes((0, 4, 40, 76, 80), (), r"$\mathrm{ms}$", None, grid=False)
     curve(pc.P(sn * 1000, 1.45 * fade), ORANGE, 1.6, dash=[4, 3])
     curve(pc.P(sn * 1000, sig), BLUE, 1.2)
-    note("4 ms fade in and out: a cut mid-wave is a click (a step has energy at", 868, top + 196, 10.5,
-         anchor="center")
-    note("every frequency); a 4 ms ramp moves it below ~250 Hz, where it's soft", 868, top + 212, 10.5, anchor="center")
-    note("each new playhead place while dragging plays one snippet, as on tape", 868, top + 236, 10.5, DIM,
-         anchor="center")
 
     # -------------------------------------------------------------------------------------- (d) the soft clip
-    top = panel(0, 724, W, H - 724, "d", "The soft clip: full scale is never crossed", PLUM)
-    pd = Plot(70, top + 20, 420, 130, (0, 1.6), (0, 1.05))
+    top = panel(0, 638, W, H - 638, "d", "The soft clip: full scale is never crossed", PLUM)
+    pd = Plot(70, top + 20, 1040, 130, (0, 1.6), (0, 1.05))
     pd.axes((0, 0.891, 1.4), (0, 1), r"$|x|$", r"$|y|$", grid=True, xfmt="{:g}", yfmt="{:g}")
     a = np.linspace(0, 1.6, 400)
     k_ = 0.891
     yy = np.where(a <= k_, a, k_ + (1 - k_) * np.tanh((a - k_) / (1 - k_)))
     pd.curve(a, np.minimum(a, 1.05), FAINT, 1.4, dash=[4, 3])
     pd.curve(a, yy, PLUM, 2.6)
-    tex(r"$y = \begin{cases} x & |x| \le k \\ \mathrm{sign}(x)\left(k + (1-k)\tanh\frac{|x|-k}{1-k}\right) & "
-        r"|x| > k\end{cases},\quad k = 10^{-1/20} = 0.891$", 820, top + 70, 14, INK, anchor="center")
-    note("untouched below −1 dBFS; above, bent smoothly towards 1 with slope 1 at the knee (no corner, so", 820,
-         top + 118, 10.5, anchor="center")
-    note("no new harmonics from a kink) — the playback mix's last stage; exports use a look-ahead limiter instead",
-         820, top + 134, 10.5, anchor="center")

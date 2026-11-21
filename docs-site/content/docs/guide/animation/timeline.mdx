@@ -332,7 +332,7 @@ The last rule is why an ease belongs to the stretch that follows its key, and wh
 Numbers are blended directly and colours through OKLab (below); a pair of keys of different kinds, a number and a
 colour, holds the first value.
 
-<Figure file="bg-keyframe-track" caption="One track with four keys, evaluated with the engine's rules. Each stretch takes the ease of the key at its start: Smooth, then Overshoot, which dips below its target before settling, then Hold, which jumps at the next key. Before the first key and after the last the value stays where it is (dashed)." />
+<Figure file="bg-keyframe-track" caption="One track with four keys (diamonds). Top: frames of the object at six moments. Below: the value the track gives at every time; each stretch takes the ease of the key that starts it (smooth, back, hold), and before the first key and after the last the value is held." />
 
 ### Zooming and snapping
 
@@ -360,7 +360,7 @@ $$
 Because $r$ shrinks with $w$, zooming in is how a key is put close to, but not on, another time: the reach that
 covers several keys at the whole timeline covers only a few milliseconds round each when zoomed in.
 
-<Figure file="bg-timeline-zoom" caption="(a) A 10 s timeline 560 pt wide, then zoomed 3× and 9× with the pointer at 6.2 s, by the rules above; the dashed lines join the same key from one zoom to the next and spread out from the pointer, whose time stays at the same place. (b) The reach (shaded) of two keys, a marker and the playhead, drawn on the same stretch of time: at the whole timeline it is 125 ms and a key dragged to 2.24 s snaps to the marker; zoomed in 8× it is 16 ms and the key lands on the nearest frame, 2.233 s." />
+<Figure file="bg-timeline-zoom" caption="(a) The same keys at 1×, 3× and 9×, zoomed about the pointer (orange): the time under it stays in place while everything else spreads out. (b) Snapping works in screen points (7 pt, shaded around each key, marker and playhead). A key dragged to 2.24 s lands on the marker at 2.30 s zoomed out; at 8× nothing is within reach and it lands on the nearest frame." />
 
 ### Keyframe assistants
 
@@ -387,7 +387,7 @@ the curve by at most $\max_{x \in [0,1]} \big((1 - x + x r)/r^{x}\big) - 1 \appr
 the two keys are. So the keys are spaced evenly in time, as far apart as keeps this within 0.25 %:
 $\ln r \approx 0.14$: 16 keys for a zoom of 8×, 21 for 16×.
 
-<Figure file="bg-exponential-scale" caption="A zoom from 1× to 8× over two seconds, keyed linearly (grey) and after Exponential Scale (blue, the engine's keys as dots). (a) The scale. (b) Its relative rate d ln s / dt from the engine's values: the linear zoom slows from 3.5 to 0.44 per second, the exponential one holds ln 8 / 2 = 1.04 throughout, with a small saw-tooth where each straight piece between two keys runs a little fast at its start and slow at its end." />
+<Figure file="bg-exponential-scale" caption="Scaling from 1× to 8× in 2 s. With two linear keys (top row) each half second multiplies the size by less and less (×2.75, then ×1.28): the zoom rushes and then crawls. Exponential Scale (second row) keys the same change so every half second multiplies it by the same ×1.68, which reads as an even zoom. Below, both as scale over time, with the 16 keys it writes." />
 
 ### Spans and sequencing
 
@@ -406,7 +406,7 @@ and every key of the object is shifted by $a_k$ minus where the object started b
 shape. An object's length is its span if it has one, else the stretch from its first key to its last, else one
 second. The whole sequence lasts $\sum_j \ell_j - (n - 1)\,o$ when no object is shorter than the overlap.
 
-<Figure file="bg-sequence" caption="Four objects of lengths 1.0, 0.6, 1.4 and 0.8 s, sequenced by the engine with an overlap of 0.3 s: each bar is the span anim.sequence gave it, the curve inside the object's x position from its own keys (a slide in over its first 0.4 s), moved with it. The dashed lines mark where each starts, 0.3 s before the one before ends." />
+<Figure file="bg-sequence" caption="Sequence Objects on four cards of different lengths with an overlap o. Top: frames of the result. Below: each object's bar (its span on the Timeline) with its animation inside; each starts o before the previous one ends." />
 
 ### Interpolating colours
 
@@ -426,9 +426,9 @@ channel. Lightness $L$ then changes evenly and the in-between colours stay clear
 two nearly opposite hues, such as blue and yellow, still pass through a light grey, because the straight line
 between them crosses the neutral axis.
 
-<Figure file="bg-oklab-mix" caption="Two pairs of colours mixed channel by channel in sRGB (top) and on a straight line in OKLab (bottom). The sRGB in-betweens are darker and duller; in OKLab the lightness changes evenly from one end to the other." />
+<Figure file="bg-oklab-mix" caption="Two colour keys played as frames, mixed channel by channel in sRGB (orange label) and in OKLab (blue label). In sRGB the middle frames go dull and dark; in OKLab the change is even." />
 
-<Figure file="bg-oklab-lightness" caption="The lightness of the same in-betweens, each dot drawn in its own colour. Mixed in OKLab (solid) the lightness is a straight line from one key to the other; mixed in sRGB (dashed) it sags, most for red to blue, where the middle is clearly darker than either end." />
+<Figure file="bg-oklab-lightness" caption="The perceived lightness L of every in-between frame of the two pairs above, each dot filled with the colour it measures: a straight line in OKLab, a sag in sRGB (up to the ΔL shown)." />
 
 ### Marching dashes
 
@@ -439,7 +439,7 @@ path. The picture repeats when $o$ has grown by $P$, so a loop of length $T$ is 
 of periods, $vT = mP$: with a pattern of 8 and 4 points ($P = 12$), 24 points over a two-second loop. Because the
 offset is measured along the path, the dashes keep their spacing round corners and curves.
 
-<Figure file="bg-dash-march" caption="(a) A dashed cable with the pattern 8 pt dash, 4 pt gap, rendered by the engine at six times as its dash offset is keyed from 0 to −24 pt over two seconds; the orange tick marks the same place on the path in each, and the dashes move past it. (b) The offset over the loop and the same offset modulo the period P = 12 pt: two whole periods, so the last frame leads into the first." />
+<Figure file="bg-dash-march" caption="A dashed cable whose dash offset is keyed from 0 to −24 pt over a two-second loop. (a) Frames rendered by the engine, with a fixed line marking one place on the cable: the dashes march past it. (b) The offset over the loop and the same offset modulo the 12 pt period of dash and gap: two whole periods per loop, so the last frame leads into the first." />
 
 ### Words on the timeline
 
@@ -455,7 +455,7 @@ Speech is not that even, but over a line the error is a fraction of a word, and 
 measured length, so they follow its take. Motions written against the words instead of absolute times keep their
 place when the narration changes; keys stay where they were put.
 
-<Figure file="bg-marker-follow" caption="A line said in 3 s, then re-voiced more slowly in 4.5 s; its words are the markers at the top of each panel. Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys set at the first take's times now come early. (b) The same rise written as -smoothstep(0, 0.5, since(word)) follows the new take." />
+<Figure file="bg-marker-follow" caption="A line re-voiced more slowly (its words above each panel). Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys left at the first take's times: the dots rise before their words. (b) The same rise written as since(word): each dot rises on its word in the new take." />
 
 ### Sounds that follow a marker
 
@@ -470,7 +470,7 @@ so it moves with every change to the marker, including word markers made again a
 sound whose marker is gone stays where it was last placed. Dragging the sound's clip on the narration tracks stores
 the new time and lets go of the marker.
 
-<Figure file="bg-sound-cue" caption="A ball that falls 0.6 s after the marker drop (its height from the engine, top of each panel) and the soundtrack the engine writes (below): a soft impact tied to drop with an offset of 0.6 s, and a chime placed at a fixed 2.6 s. (a) drop at 1.0 s. (b) drop moved to 1.6 s: the fall and the impact move together; the chime stays." />
+<Figure file="bg-sound-cue" caption="A ball that falls 0.6 s after the marker drop, and an impact sound tied to drop + 0.6 s: frames, sound and height on one time axis. (a) drop at 1.0 s. (b) drop dragged to 1.6 s: the fall and the impact move together; a chime placed at a fixed 2.6 s stays." />
 
 **From a word to a sample.** For a cue on a spoken word the whole chain is
 
@@ -501,7 +501,7 @@ an integer, as it is at 24, 25, 50 and 60 fps. So a sound keyed to a frame start
 begins at, and a cue anywhere else is placed within half a sample, $\tfrac{1}{2f_s} \approx 10.4\ \mu\text{s}$,
 four thousand times finer than the 45 ms by which sound may lead or lag before a viewer notices.
 
-<Figure file="bg-sound-follow" caption="A whoosh tied to the word answers, end to end. (a) The chain from the take to the sample, with this line's numbers: answers starts after 15 of the line's 45 characters, so in a take from 0.6 s to 4.4 s it is said at 1.867 s; with δ = 0.12 s the whoosh starts at 1.987 s, sample 95,360. (b) The same line in a 2.6 s take and a slower 3.8 s take: each word marker moves by its share of the line, and the whoosh moves with answers from 1.587 s to 1.987 s without being touched. (c) Where it lands: at 30 fps and 48 kHz every frame begins on a whole sample (1,600 per frame; ticks every 100), so the whoosh's first sample sits on the grid the frames share." />
+<Figure file="bg-sound-follow" caption="A whoosh and a card tied to the word answers. (a) and (b) the same line in a 2.6 s and a 3.8 s take: the voice with its words, the whoosh, and frames of the card sliding in, on one time axis; both move with the word. (c) Where the whoosh starts: at 30 fps and 48 kHz each frame begins on a whole sample (1,600 per frame; ticks every 100 samples), and the whoosh's first sample is 95,360." />
 
 ### Sound as the clock
 
@@ -537,7 +537,7 @@ Past the end of the sound, or without an output device, the playhead runs on the
 heard. The same clock drives the Script panel's timeline; [Narration panel](/docs/guide/explainer-video/narration-panel#keeping-picture-and-sound-in-sync)
 shows how it is read there.
 
-<Figure file="bg-sound-clock" caption="Sound as the clock. (a) The audio thread writes blocks of 512 frames every 10.7 ms (top); what is heard (blue) is what was written, 20 ms of output latency later; each screen refresh (orange) reads its point on the heard line from the last block's frame and stamp. (b) The app stalls for 90 ms (shaded); plotted is the picture's time minus the sound's. With the audio clock (blue) the picture lags only while nothing can be drawn and then jumps to the frame being heard, skipping five; a playhead that counts one frame per refresh (red) is behind for the rest of the take. (c) Two quartz clocks 25 and 50 ppm apart: a playhead on the wall clock leaves the 45 ms lip-sync tolerance (green) within a quarter of an hour; the audio clock has no drift to accumulate." />
+<Figure file="bg-sound-clock" caption="(a) The audio thread writes blocks of 512 frames every 10.7 ms; what is heard is what was written, ℓ = 20 ms later; each screen refresh (orange) reads its point on the heard line. (b) The app stalls for 90 ms while the sound plays on. Frames drawn on the audio clock (blue) skip ahead to where the sound is; frames counted one per refresh (red) stay 73 ms behind for the rest of the take. (c) Two quartz clocks 25 and 50 ppm apart: a wall-clock playhead leaves the lip-sync tolerance (green) within a quarter of an hour." />
 
 ### Faster, slower, scrubbing
 
@@ -573,7 +573,7 @@ $$
 Its slope at the knee is exactly one, so there is no corner (a corner adds harmonics), and $\tanh < 1$ means full
 scale is never reached however loud the mix gets.
 
-<Figure file="bg-sound-speed" caption="Playing at another speed, scrubbing, and the soft clip. (a) WSOLA at 1.5×: windows are read from the input every H·v frames (teal and orange alternate, top), each nudged to line up with the one before, and laid down every H frames (below); the overlap-add (output) is the same sound in two thirds of the time. (b) The same 30 ms of output: resampled, 1.5 times as many waves are packed in (pitch up a fifth); with WSOLA each wave keeps its length. (c) A scrub snippet: 80 ms of the sound under 4 ms fades (dashed), so neither end clicks. (d) The soft clip: unchanged up to −1 dBFS, then bent towards 1 with slope one at the knee." />
+<Figure file="bg-sound-speed" caption="(a) WSOLA at 1.5×: windows are read from the input every H·v frames (teal and orange alternate), each nudged to line up with the one before, and laid down every H frames to make the output. (b) The same 30 ms at 1×, resampled to 1.5× (pitch up a fifth), and with WSOLA (each wave keeps its length). (c) A scrub snippet: 80 ms under 4 ms fades. (d) The soft clip: unchanged up to 0.891 (−1 dBFS), bent towards 1 above." />
 
 ### The mix and its loudness
 
@@ -620,7 +620,7 @@ filter, and the export is kept under −1 dBTP by a look-ahead limiter: the gain
 minimum over the next 5 ms is applied (so the gain is already down when the peak arrives), and it recovers over
 80 ms. Sample peaks are held 0.5 dB lower still, for the crests between them.
 
-<Figure file="bg-sound-loudness" caption="The mix and its loudness. (a) Crossfading two copies of a music bed: linear gains (dashed) lose 3 dB of power at the seam; equal-power gains keep it at 0 dB. (b) Ducking: the voice's level (top) with its words shaded, the target gain with short pauses held and moved 0.15 s early (dashed) and the music's gain following it, quickly down and slowly up. (c) The K-weighting filter's response, computed from its two biquads at 48 kHz. (d) Integrated loudness of a narration in 400 ms blocks: silence is gated out first, then pauses more than 10 LU under the mean (grey); the rest give −15.9 LUFS. (e) A tone sampled off its crests: every sample is 3 dB under the true peak. (f) A look-ahead limiter at −1 dBTP: the gain goes down 5 ms before each peak and comes back over 80 ms, so no peak passes the ceiling." />
+<Figure file="bg-sound-loudness" caption="(a) Crossfading two copies of a music bed: linear gains (dashed) lose 3 dB of power at the seam, equal-power gains keep 0 dB. (b) Ducking: the voice, the target gain with short pauses held and moved 0.15 s early (dashed), and the music's gain following it. (c) The K-weighting filter's response, from its two biquads at 48 kHz. (d) Integrated loudness in 400 ms blocks: silence is dropped, then pauses below the gate (grey); the rest give −15.9 LUFS. (e) A tone sampled off its crests: every sample is 3 dB under the true peak. (f) A look-ahead limiter at −1 dBTP: the gain goes down 5 ms before each peak and recovers over 80 ms." />
 
 ### Trade-offs
 
