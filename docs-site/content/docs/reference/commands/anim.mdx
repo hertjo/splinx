@@ -251,6 +251,40 @@ Returns:
 
 </Example>
 
+### Copy Keyframes [#anim-copyKeys]
+
+`anim.copyKeys`
+
+```text
+{keys: [{id, prop, t}]}
+```
+
+copy these keyframes (values and eases) for anim.pasteKeys, their times kept relative to the earliest, grouped by object in the order first named → \{copied, objects, span: s\}
+
+<Example title="Copy the ball's move">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.copyKeys", keys=[dict(id=ball, prop="x", t=0), dict(id=ball, prop="x", t=2)])
+```
+
+Returns:
+
+```json
+{"copied": 2, "objects": 1, "span": 2.0}
+```
+
+</Example>
+
 ### Easy Ease [#anim-easyEase]
 
 `anim.easyEase`
@@ -286,6 +320,42 @@ Returns:
 
 </Example>
 
+### Exponential Scale [#anim-exponentialScale]
+
+`anim.exponentialScale`
+
+```text
+{ids?: [id] (the selection), prop?: scale|scaleX|scaleY (every one keyed), from?: s, to?: s (the first and last key of the track)}
+```
+
+turn a scale change between two keys into an exponential one, growing by equal ratios in equal times, which looks like a camera zooming at a steady rate (a linear scale seems to slow down as it grows); written as linear keys, as few as stay within 0.25 % of the curve (one undo step) → \{tracks, keys\}
+
+<Example title="Zoom the ball in at a steady rate">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.setKey", ids=[ball], prop="scale", t=0, value=1, ease="linear")
+s.ex("anim.setKey", ids=[ball], prop="scale", t=2, value=4)
+s.ex("anim.exponentialScale", ids=[ball])
+```
+
+Returns:
+
+```json
+{"tracks": 1, "keys": 11}
+```
+
+</Example>
+
 ### Export Animation [#anim-export]
 
 `anim.export`
@@ -315,7 +385,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.095, "fps": 534.6, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.086, "fps": 595.9, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -676,6 +746,44 @@ Returns:
 
 </Example>
 
+### Move Keyframes [#anim-moveKeys]
+
+`anim.moveKeys`
+
+```text
+{keys: [{id, prop, t}], by: s (negative: earlier)}
+```
+
+move these keyframes together by the same time, as dragging or nudging a selection of keys on the Timeline does (keys they land on are replaced; none may go before 0) (one undo step) → \{moved, keys: [\{id, prop, t\}] where they are now\}
+
+<Example title="Start the whole move half a second later">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex(
+    "anim.moveKeys",
+    keys=[dict(id=ball, prop="x", t=0), dict(id=ball, prop="x", t=2)],
+    by=0.5,
+)
+```
+
+Returns:
+
+```json
+{"moved": 2, "keys": [{"id": 2, "prop": "x", "t": 0.5}, {"id": 2, "prop": "x", "t": 2.5}]}
+```
+
+</Example>
+
 ### Add Null Object [#anim-null]
 
 `anim.null`
@@ -747,6 +855,42 @@ Returns:
 
 </Example>
 
+### Paste Keyframes [#anim-pasteKeys]
+
+`anim.pasteKeys`
+
+```text
+{ids?: [id] (the selection, else the objects the keys were copied from), t: s (where the earliest copied key goes: on the Timeline, the playhead)}
+```
+
+paste the copied keyframes: keys copied from one object go onto every target, from several objects onto the targets in the same order (one undo step) → \{pasted, keys: [\{id, prop, t\}]\}
+
+<Example title="Give a second ball the same move, a second later">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.copyKeys", keys=[dict(id=ball, prop="x", t=0), dict(id=ball, prop="x", t=2)])
+ball2 = s.ex("shape.ellipse", x=40, y=140, width=30, height=30)["id"]
+s.ex("anim.pasteKeys", ids=[ball2], t=1)
+```
+
+Returns:
+
+```json
+{"pasted": 2, "keys": [{"id": 3, "prop": "x", "t": 1.0}, {"id": 3, "prop": "x", "t": 3.0}]}
+```
+
+</Example>
+
 ### Remove Keyframe [#anim-removeKey]
 
 `anim.removeKey`
@@ -810,7 +954,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.004, "fps": 5473.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3625.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -1054,6 +1198,41 @@ Returns:
 
 ```json
 {"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "effects": 1, "loudness": -16.0, "peak": -5.3}
+```
+
+</Example>
+
+### Time-Reverse Keyframes [#anim-timeReverse]
+
+`anim.timeReverse`
+
+```text
+{keys: [{id, prop, t}]}
+```
+
+play these keyframes backwards: on each property the selected keys' times are mirrored within the span from their first to their last, so the values come in the opposite order; each stretch keeps its shape played backwards (Ease in becomes Ease out, a custom curve is mirrored; Back, Elastic, Bounce and Spring keep their name) (one undo step) → \{reversed\}
+
+<Example title="Make the ball travel back instead">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.timeReverse", keys=[dict(id=ball, prop="x", t=0), dict(id=ball, prop="x", t=2)])
+s.ex("anim.valueAt", id=ball, prop="x", t=0)
+```
+
+Returns:
+
+```json
+{"reversed": 2}
 ```
 
 </Example>

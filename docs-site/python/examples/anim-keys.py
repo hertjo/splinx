@@ -249,3 +249,109 @@ with sx.doc("keys-bake", 440, 210):
         X, Y = float(P.X(k["t"])), float(P.Y(k["value"]))
         sx.poly(np.array([[X, Y - 4], [X + 4, Y], [X, Y + 4], [X - 4, Y]]), True, fill=ORANGE, stroke=None)
     sx.text(f"91 samples → {len(kept)} keys within 1 pt", 390, 19, 9, DIM, anchor="right")
+
+# %% move_keys
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-move-keys", 400, 200):
+    dot = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)         # off the page: only its values are drawn
+    keys.settings(duration=3)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1.5, 120)
+    ts = np.linspace(0, 3, 151)
+    before = [keys.value_at(dot, "x", t) for t in ts]
+    print(keys.move_keys([(dot, "x", 0), (dot, "x", 1.5)], 1))   # {'moved': 2, 'keys': [… 1.0 …, … 2.5 …]}
+
+    # what it does: the move (grey) one second later (blue), its shape unchanged
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(dot, "x", t) for t in ts], BLUE, 1.6)
+    sx.text("moved by 1 s", 360, 19, 9, DIM, anchor="right")
+
+# %% copy_keys  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-copy-keys", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "x", 0.5, 0)
+    keys.key(dot, "x", 1.5, 200)
+    print(keys.copy_keys([(dot, "x", 0.5), (dot, "x", 1.5)]))      # {'copied': 2, 'objects': 1, 'span': 1.0}
+
+# %% paste_keys
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-paste-keys", 400, 200):
+    a = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)     # off the page: only their values are drawn
+    b = sx.circle(-500, 40, 5, fill=ORANGE, stroke=None)
+    keys.settings(duration=3)
+    keys.key(a, "x", 0, 0, ease="out")
+    keys.key(a, "x", 1, 120)
+    keys.copy_keys([(a, "x", 0), (a, "x", 1)])
+    print(keys.paste_keys(b, 1.5))                       # {'pasted': 2, 'keys': [… 1.5 …, … 2.5 …]}
+
+    # what it does: the same move on the second dot, starting at 1.5 s
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    ts = np.linspace(0, 3, 151)
+    P.line(ts, [keys.value_at(a, "x", t) for t in ts], BLUE, 1.6)
+    P.line(ts, [keys.value_at(b, "x", t) for t in ts], ORANGE, 1.6)
+    sx.text("copied", 290, 19, 9, BLUE, anchor="right")
+    sx.text("pasted at 1.5 s", 360, 34, 9, ORANGE, anchor="right")
+
+# %% time_reverse
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-time-reverse", 400, 200):
+    dot = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)         # off the page: only its values are drawn
+    keys.settings(duration=2)
+    keys.key(dot, "y", 0, 0, ease="in")                  # slow start, fast arrival
+    keys.key(dot, "y", 2, 120)
+    ts = np.linspace(0, 2, 101)
+    before = [keys.value_at(dot, "y", t) for t in ts]
+    print(keys.time_reverse([(dot, "y", 0), (dot, "y", 2)]))   # {'reversed': 2}
+
+    # what it does: the curve read backwards; Ease in became Ease out
+    P = sx.Plot(60, 30, 300, 130, (0, 2), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in (0, 1, 2)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$y$ (pt)", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(dot, "y", t) for t in ts], BLUE, 1.6)
+    sx.text("before (grey), reversed (blue)", 360, 19, 9, DIM, anchor="right")
+
+# %% exponential_scale
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-exponential-scale", 400, 200):
+    box = sx.rect(-500, 10, 10, 10, fill=BLUE, stroke=None)  # off the page: only its values are drawn
+    keys.settings(duration=2)
+    keys.key(box, "scale", 0, 1, ease="linear")
+    keys.key(box, "scale", 2, 6)
+    ts = np.linspace(0, 2, 101)
+    before = [keys.value_at(box, "scale", t) for t in ts]
+    print(keys.exponential_scale(box))                   # {'tracks': 1, 'keys': 14}
+
+    # what it does: equal ratios in equal times, as few linear keys as stay within 0.25 %
+    P = sx.Plot(60, 30, 300, 130, (0, 2), (0, 6.5))
+    P.frame(xt=[(k, f"${k}$") for k in (0, 1, 2)], yt=[(v, f"${v}$") for v in (1, 2, 4, 6)], xl="$t$ (s)", yl="scale", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(box, "scale", t) for t in ts], BLUE, 1.6)
+    for k in keys.listing(box)["tracks"][0]["keys"]:
+        sx.circle(float(P.X(k["t"])), float(P.Y(k["value"])), 2, fill=BLUE, stroke=None)
+    sx.text("linear keys (grey), exponential (blue)", 360, 19, 9, DIM, anchor="right")

@@ -58,6 +58,7 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 - 3D: `object.place3d {ids, z, face: true}` in a `threeD.scene` group; `camera.frame {ids, t}` keys the
   camera's target and zoom on members (several times: a camera move).
 - `anim.bake {ids, prop}`: an expression or dense keys into a few linear keys. `anim.easyEase`, `anim.rove`.
+- Keys as `[{id, prop, t}]`: `anim.moveKeys`, `anim.copyKeys`/`pasteKeys`, `anim.timeReverse`, `anim.exponentialScale`.
 
 ## Craft
 

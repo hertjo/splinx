@@ -24,6 +24,21 @@ EXAMPLES = {
         ("anim.setEase", {"ids": ["$ball"], "prop": "x", "t": 0, "ease": "cubic-bezier(0.4,0,0.2,1)"})]},
     "anim.settings": {"title": "A four-second loop at 30 fps, its work area the first two seconds", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.settings", {"duration": 4, "fps": 30, "loop": True, "workArea": [0, 2]})]},
+    "anim.moveKeys": {"title": "Start the whole move half a second later", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.moveKeys", {"keys": [{"id": "$ball", "prop": "x", "t": 0}, {"id": "$ball", "prop": "x", "t": 2}], "by": 0.5})]},
+    "anim.copyKeys": {"title": "Copy the ball's move", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.copyKeys", {"keys": [{"id": "$ball", "prop": "x", "t": 0}, {"id": "$ball", "prop": "x", "t": 2}]})]},
+    "anim.pasteKeys": {"title": "Give a second ball the same move, a second later", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.copyKeys", {"keys": [{"id": "$ball", "prop": "x", "t": 0}, {"id": "$ball", "prop": "x", "t": 2}]}),
+        ("ball2", "shape.ellipse", {"x": 40, "y": 140, "width": 30, "height": 30}),
+        ("anim.pasteKeys", {"ids": ["$ball2"], "t": 1})]},
+    "anim.timeReverse": {"title": "Make the ball travel back instead", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.timeReverse", {"keys": [{"id": "$ball", "prop": "x", "t": 0}, {"id": "$ball", "prop": "x", "t": 2}]}),
+        ("anim.valueAt", {"id": "$ball", "prop": "x", "t": 0})]},
+    "anim.exponentialScale": {"title": "Zoom the ball in at a steady rate", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setKey", {"ids": ["$ball"], "prop": "scale", "t": 0, "value": 1, "ease": "linear"}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "scale", "t": 2, "value": 4}),
+        ("anim.exponentialScale", {"ids": ["$ball"]})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
     "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [

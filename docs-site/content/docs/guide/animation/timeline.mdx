@@ -1,6 +1,6 @@
 ---
 title: "Timeline and keyframes"
-description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, zoom, scroll and snap, set a work area, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
+description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, select, move, copy and reverse many keys, zoom, scroll and snap, set a work area, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -40,7 +40,7 @@ Play it: <Click><Ui kind="button">⏮</Ui></Click> back to the start, then <Clic
 Each animated object gets a row, with a row per property beneath it and every key a diamond; while objects are
 selected, only their rows show, so the strip stays short in a busy document. Click a key to select
 it (the playhead jumps there), drag it to another time, press <Kbd>⌫</Kbd> to delete it, or right-click it for its
-ease and **Delete Keyframe**. A selected object that moves shows its path on the canvas as a dashed line with a dot
+ease and **Delete Keyframe**; [many keys](#edit-many-keys) are selected with a box. A selected object that moves shows its path on the canvas as a dashed line with a dot
 per key; drag a dot to move the object there at that time. A dot that sits under the object's own centre (the
 object is at that key now, or rests there between keys) is left to the object: dragging from the centre moves the
 object at the playhead, which Record turns into a key at that time. To move such a key instead, put the playhead
@@ -69,6 +69,41 @@ Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest p
 `opacity` is a percentage from 0 to 100, as in every other command (a value from 0 to 1 is still read as a
 fraction, but that form is deprecated and the result says so); `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
 effect.
+
+## Edit many keys
+
+Keys can be selected, moved, copied and reshaped together, so a whole beat can be retimed or reused on another
+object without touching each diamond.
+
+<Clip name="guide-animation-multi-keys" caption="A box dragged over the rows selects the title's and the chart's keys; dragged by one of them, all move half a second later. A second box picks the chart's keys, ⌘C copies them and ⌘V pastes them onto the caption at 3 s, which then slides in as the chart does." />
+
+<Steps>
+<Step>
+Select: drag a box over the rows' empty space; every key inside is selected, on every row it covers (an object's
+row selects all its properties' keys). <Kbd>⇧</Kbd>-click or <Kbd>⌘</Kbd>-click adds or removes one key; clicking
+an object's diamond selects all its keys at that time; clicking empty space clears the selection.
+</Step>
+<Step>
+Move: drag any selected key and the others follow by the same time, snapping as one key does. <Kbd>.</Kbd> and
+<Kbd>,</Kbd> nudge the selection a frame later or earlier, with <Kbd>⇧</Kbd> ten frames.
+</Step>
+<Step>
+Copy and paste: with the pointer over the Timeline, <Kbd>⌘C</Kbd> copies the selected keys and <Kbd>⌘V</Kbd>
+pastes them at the playhead onto the selected objects (onto those they came from when none is selected), keeping
+their spacing. Keys copied from one object go onto every selected object; from several, onto the selected objects
+in the same order.
+</Step>
+<Step>
+Reshape: <Click><Ui kind="canvas">right-click a selected key</Ui></Click> for its ease (set on every selected key),
+**Time-Reverse Keyframes** (the selection played backwards), **Exponential Scale** (two scale keys of one object: a
+steady zoom) and **Delete Keyframes**; <Kbd>⌫</Kbd> deletes the selection too.
+</Step>
+</Steps>
+
+The commands take keys as `[{id, prop, t}]`: `anim.moveKeys {keys, by}`, `anim.copyKeys {keys}`,
+`anim.pasteKeys {ids, t}`, `anim.timeReverse {keys}` and `anim.exponentialScale {ids, prop, from, to}`;
+`timeline.selectKeys {keys | all, add}` selects on the Timeline. In Python: `keys.move_keys`, `keys.copy_keys`,
+`keys.paste_keys`, `keys.time_reverse` and `keys.exponential_scale`.
 
 ## Zoom, scroll and snap
 
@@ -294,6 +329,33 @@ Because $r$ shrinks with $w$, zooming in is how a key is put close to, but not o
 covers several keys at the whole timeline covers only a few milliseconds round each when zoomed in.
 
 <Figure file="bg-timeline-zoom" caption="(a) A 10 s timeline 560 pt wide, then zoomed 3× and 9× with the pointer at 6.2 s, by the rules above; the dashed lines join the same key from one zoom to the next and spread out from the pointer, whose time stays at the same place. (b) The reach (shaded) of two keys, a marker and the playhead, drawn on the same stretch of time: at the whole timeline it is 125 ms and a key dragged to 2.24 s snaps to the marker; zoomed in 8× it is 16 ms and the key lands on the nearest frame, 2.233 s." />
+
+### Keyframe assistants
+
+**Time-reverse.** The selected keys of a property, at $t_0 < \dots < t_{n-1}$ with values $v_0 \dots v_{n-1}$, are
+mirrored within their span: key $i$ goes to $t_0 + t_{n-1} - t_i$, so the values come in the opposite order and
+the new curve is the old one read backwards, $f'(t) = f(t_0 + t_{n-1} - t)$. A stretch's ease belongs to the key
+at its start, so the stretch that followed key $i$ now follows the key that was $i + 1$, and its ease $e$ is played
+backwards: $e'(x) = 1 - e(1 - x)$. Ease in becomes Ease out and the other way round; a custom curve through
+$(x_1, y_1), (x_2, y_2)$ becomes the curve through $(1 - x_2, 1 - y_2), (1 - x_1, 1 - y_1)$, which is exactly
+$e'$; Linear and Smooth are their own mirror. The last key keeps the ease of the stretch after the selection.
+Back, Elastic, Bounce and Spring have no mirror among themselves, so they keep their name.
+
+**Exponential scale.** The eye judges a zoom by how fast the size changes relative to itself, the rate
+$\mathrm{d}\ln s/\mathrm{d}t$. A linear scale from $s_0$ to $s_1$ over $T$ has the rate
+$(s_1 - s_0)/\big(T\,s(t)\big)$, which falls as the object grows: from 1× to 8× it starts at 3.5 per second and
+ends at 0.44, so the zoom seems to brake. Exponential Scale replaces the stretch with
+
+$$
+s(t) = s_0 \left(\frac{s_1}{s_0}\right)^{(t - t_0)/T}, \qquad \frac{\mathrm{d}\ln s}{\mathrm{d}t} = \frac{\ln(s_1/s_0)}{T},
+$$
+
+a constant rate. It is written as linear keys: between two keys a ratio $r$ apart, the straight line lies above
+the curve by at most $\max_{x \in [0,1]} \big((1 - x + x r)/r^{x}\big) - 1 \approx (\ln r)^2/8$, the same wherever
+the two keys are. So the keys are spaced evenly in time, as far apart as keeps this within 0.25 %:
+$\ln r \approx 0.14$: 16 keys for a zoom of 8×, 21 for 16×.
+
+<Figure file="bg-exponential-scale" caption="A zoom from 1× to 8× over two seconds, keyed linearly (grey) and after Exponential Scale (blue, the engine's keys as dots). (a) The scale. (b) Its relative rate d ln s / dt from the engine's values: the linear zoom slows from 3.5 to 0.44 per second, the exponential one holds ln 8 / 2 = 1.04 throughout, with a small saw-tooth where each straight piece between two keys runs a little fast at its start and slow at its end." />
 
 ### Interpolating colours
 

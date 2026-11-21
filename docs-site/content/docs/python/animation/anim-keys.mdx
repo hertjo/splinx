@@ -182,6 +182,36 @@ Prints:
 
 </Example>
 
+### copy_keys [#copy_keys]
+
+Copy keyframes (`anim.copyKeys`) for `paste_keys`; `keys` is a list of `(obj, prop, t)`, their
+times kept relative to the earliest. Returns `{copied, objects, span}`.
+
+```python
+splinx.anim.keys.copy_keys(keys) -> dict
+```
+
+<Example title="copy_keys">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-copy-keys", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "x", 0.5, 0)
+    keys.key(dot, "x", 1.5, 200)
+    print(keys.copy_keys([(dot, "x", 0.5), (dot, "x", 1.5)]))      # {'copied': 2, 'objects': 1, 'span': 1.0}
+```
+
+Prints:
+
+```text
+{'copied': 2, 'objects': 1, 'span': 1.0}
+```
+
+</Example>
+
 ### easy_ease [#easy_ease]
 
 Easy Ease (`anim.easyEase`): the motion leaves and arrives at the keys at zero speed, the Bézier handles
@@ -220,6 +250,55 @@ Prints:
 
 ```text
 {'changed': 4}
+```
+
+</Example>
+
+### exponential_scale [#exponential_scale]
+
+Make a scale change between two keys exponential (`anim.exponentialScale`): equal ratios in equal times, a
+steady zoom, written as few linear keys as stay within 0.25 %. `prop`: `"scale"`, `"scaleX"` or
+`"scaleY"` (each keyed one by default); `start`/`end`: the keys' times (the track's first and last).
+Returns `{tracks, keys}`.
+
+```python
+splinx.anim.keys.exponential_scale(obj, prop: str | None = None, start: float | None = None, end: float | None = None) -> dict
+```
+
+<Example title="exponential_scale">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-exponential-scale", 400, 200):
+    box = sx.rect(-500, 10, 10, 10, fill=BLUE, stroke=None)  # off the page: only its values are drawn
+    keys.settings(duration=2)
+    keys.key(box, "scale", 0, 1, ease="linear")
+    keys.key(box, "scale", 2, 6)
+    ts = np.linspace(0, 2, 101)
+    before = [keys.value_at(box, "scale", t) for t in ts]
+    print(keys.exponential_scale(box))                   # {'tracks': 1, 'keys': 14}
+
+    # what it does: equal ratios in equal times, as few linear keys as stay within 0.25 %
+    P = sx.Plot(60, 30, 300, 130, (0, 2), (0, 6.5))
+    P.frame(xt=[(k, f"${k}$") for k in (0, 1, 2)], yt=[(v, f"${v}$") for v in (1, 2, 4, 6)], xl="$t$ (s)", yl="scale", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(box, "scale", t) for t in ts], BLUE, 1.6)
+    for k in keys.listing(box)["tracks"][0]["keys"]:
+        sx.circle(float(P.X(k["t"])), float(P.Y(k["value"])), 2, fill=BLUE, stroke=None)
+    sx.text("linear keys (grey), exponential (blue)", 360, 19, 9, DIM, anchor="right")
+```
+
+<Shot name="py/anim-keys-exponential_scale" small alt="The figure the example draws with exponential_scale" />
+
+Prints:
+
+```text
+{'tracks': 1, 'keys': 14}
 ```
 
 </Example>
@@ -421,6 +500,100 @@ Prints:
 
 </Example>
 
+### move_keys [#move_keys]
+
+Move keyframes together by `by` seconds (`anim.moveKeys`), as dragging a selection on the Timeline does.
+
+```python
+splinx.anim.keys.move_keys(keys, by: float) -> dict
+```
+
+`keys` is a list of `(obj, prop, t)`. Returns `{moved, keys}` with where they are now.
+
+<Example title="move_keys">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-move-keys", 400, 200):
+    dot = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)         # off the page: only its values are drawn
+    keys.settings(duration=3)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1.5, 120)
+    ts = np.linspace(0, 3, 151)
+    before = [keys.value_at(dot, "x", t) for t in ts]
+    print(keys.move_keys([(dot, "x", 0), (dot, "x", 1.5)], 1))   # {'moved': 2, 'keys': [… 1.0 …, … 2.5 …]}
+
+    # what it does: the move (grey) one second later (blue), its shape unchanged
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(dot, "x", t) for t in ts], BLUE, 1.6)
+    sx.text("moved by 1 s", 360, 19, 9, DIM, anchor="right")
+```
+
+<Shot name="py/anim-keys-move_keys" small alt="The figure the example draws with move_keys" />
+
+Prints:
+
+```text
+{'moved': 2, 'keys': [{'id': 2, 'prop': 'x', 't': 1.0}, {'id': 2, 'prop': 'x', 't': 2.5}]}
+```
+
+</Example>
+
+### paste_keys [#paste_keys]
+
+Paste the copied keyframes onto `obj` (an object or a list of them) with the earliest at `t` seconds
+(`anim.pasteKeys`). Keys copied from one object go onto each; from several, onto the objects in the same order.
+Returns `{pasted, keys}`.
+
+```python
+splinx.anim.keys.paste_keys(obj, t: float) -> dict
+```
+
+<Example title="paste_keys">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-paste-keys", 400, 200):
+    a = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)     # off the page: only their values are drawn
+    b = sx.circle(-500, 40, 5, fill=ORANGE, stroke=None)
+    keys.settings(duration=3)
+    keys.key(a, "x", 0, 0, ease="out")
+    keys.key(a, "x", 1, 120)
+    keys.copy_keys([(a, "x", 0), (a, "x", 1)])
+    print(keys.paste_keys(b, 1.5))                       # {'pasted': 2, 'keys': [… 1.5 …, … 2.5 …]}
+
+    # what it does: the same move on the second dot, starting at 1.5 s
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    ts = np.linspace(0, 3, 151)
+    P.line(ts, [keys.value_at(a, "x", t) for t in ts], BLUE, 1.6)
+    P.line(ts, [keys.value_at(b, "x", t) for t in ts], ORANGE, 1.6)
+    sx.text("copied", 290, 19, 9, BLUE, anchor="right")
+    sx.text("pasted at 1.5 s", 360, 34, 9, ORANGE, anchor="right")
+```
+
+<Shot name="py/anim-keys-paste_keys" small alt="The figure the example draws with paste_keys" />
+
+Prints:
+
+```text
+{'pasted': 2, 'keys': [{'id': 3, 'prop': 'x', 't': 1.5}, {'id': 3, 'prop': 'x', 't': 2.5}]}
+```
+
+</Example>
+
 ### rove [#rove]
 
 Rove across time (`anim.rove`): re-time the keys between the first and the last so `obj` moves through
@@ -486,6 +659,52 @@ Prints:
 
 ```text
 {'duration': 4.0, 'fps': 30.0, 'loop': True, 'workArea': [1.0, 3.0]}
+```
+
+</Example>
+
+### time_reverse [#time_reverse]
+
+Play keyframes backwards (`anim.timeReverse`): per property, the given keys' times mirrored within their
+span, each stretch's ease turned round (Ease in becomes Ease out). `keys`: a list of `(obj, prop, t)`.
+Returns `{reversed}`.
+
+```python
+splinx.anim.keys.time_reverse(keys) -> dict
+```
+
+<Example title="time_reverse">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-time-reverse", 400, 200):
+    dot = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)         # off the page: only its values are drawn
+    keys.settings(duration=2)
+    keys.key(dot, "y", 0, 0, ease="in")                  # slow start, fast arrival
+    keys.key(dot, "y", 2, 120)
+    ts = np.linspace(0, 2, 101)
+    before = [keys.value_at(dot, "y", t) for t in ts]
+    print(keys.time_reverse([(dot, "y", 0), (dot, "y", 2)]))   # {'reversed': 2}
+
+    # what it does: the curve read backwards; Ease in became Ease out
+    P = sx.Plot(60, 30, 300, 130, (0, 2), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in (0, 1, 2)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$y$ (pt)", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(dot, "y", t) for t in ts], BLUE, 1.6)
+    sx.text("before (grey), reversed (blue)", 360, 19, 9, DIM, anchor="right")
+```
+
+<Shot name="py/anim-keys-time_reverse" small alt="The figure the example draws with time_reverse" />
+
+Prints:
+
+```text
+{'reversed': 2}
 ```
 
 </Example>

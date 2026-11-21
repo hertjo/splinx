@@ -12383,6 +12383,24 @@
       "params": "{from?: s, to?: s, fit?: bool (the whole timeline), row?: the first row shown (more than 12 rows scroll)} zoom the Timeline's rows to show from..to (kept inside the timeline, at least four frames), as Cmd + scroll over the rows does; no params → the view → {from, to, fit, row}"
     },
     {
+      "id": "timeline.selectKeys",
+      "label": "Select Keyframes",
+      "shortcut": "",
+      "params": "{keys?: [{id, prop, t}], all?: bool, add?: bool} select keyframes on the Timeline (box select and Shift-click do it by hand); they move, nudge (, and .), copy, delete and take eases together → {selected, keys}"
+    },
+    {
+      "id": "timeline.copyKeys",
+      "label": "Copy Keyframes",
+      "shortcut": "",
+      "params": "{} copy the Timeline's selected keyframes (anim.copyKeys); ⌘C over the Timeline → {copied, objects, span}"
+    },
+    {
+      "id": "timeline.pasteKeys",
+      "label": "Paste Keyframes",
+      "shortcut": "",
+      "params": "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}"
+    },
+    {
       "id": "timeline.snap",
       "label": "Snap in Timeline",
       "shortcut": "",

@@ -39,10 +39,17 @@ pub struct Timeline {
     pub t: f64,
     /// Playing since (wall-clock ms, the playhead then).
     playing: Option<(f64, f64)>,
-    /// The key last clicked: (object, property, time).
+    /// The key last clicked: (object, property, time); its ease shows in Ease ▾.
     selected: Option<(NodeId, Prop, f64)>,
-    /// A key being dragged: (object, property, its time, the time it is dragged to).
+    /// The selected keys (box select, Shift-click), the one last clicked among them.
+    pub keys: Vec<(NodeId, Prop, f64)>,
+    /// A key being dragged: (object, property, its time, the time it is dragged to); the other selected keys move
+    /// with it.
     dragging: Option<(NodeId, Prop, f64, f64)>,
+    /// A box being dragged over the rows to select keys: where it started (time, y from the first row's top).
+    marquee: Option<(f64, f32)>,
+    /// The pointer is over the strip: Copy and Paste act on keys.
+    pub hovered: bool,
     /// The last frame made: (document uid, revision, time) and it.
     cache: Option<((u64, u64, u64), Arc<Document>)>,
     /// Record: edits at the playhead set keys.
@@ -150,13 +157,161 @@ pub fn snap_to(t: f64, targets: &[f64], reach: f64, fps: f64) -> (f64, Option<f6
     }
 }
 
-/// What a dragged time snaps to: every key (but the one dragged, `skip`: object, property and time), every marker
+/// The keys a drag moves: the selection when the grabbed key is in it, else the grabbed key alone.
+fn moving_keys(tl: &Timeline) -> Vec<(NodeId, Prop, f64)> {
+    let Some((n, p, from, _)) = &tl.dragging else { return vec![] };
+    if tl.keys.iter().any(|(n2, p2, t2)| n2 == n && p2 == p && (t2 - from).abs() < 1e-4) { tl.keys.clone() } else { vec![(*n, p.clone(), *from)] }
+}
+
+fn in_keys(keys: &[(NodeId, Prop, f64)], n: NodeId, p: &Prop, t: f64) -> bool {
+    keys.iter().any(|(n2, p2, t2)| *n2 == n && p2 == p && (t2 - t).abs() < 1e-4)
+}
+
+/// Keys as `[{id, prop, t}]` for the anim.* commands.
+fn keys_json(keys: &[(NodeId, Prop, f64)]) -> Value {
+    json!(keys.iter().map(|(n, p, t)| json!({"id": n.0, "prop": p.name(), "t": t})).collect::<Vec<_>>())
+}
+
+/// Move the selected keys by `by` seconds (one undo step); the selection follows them.
+fn move_selected(app: &mut SplinxApp, by: f64) {
+    let keys = app.timeline.keys.clone();
+    if keys.is_empty() || keys.iter().any(|k| k.2 + by < -1e-9) {
+        return;
+    }
+    crate::menus::invoke(app, "anim.moveKeys", json!({"keys": keys_json(&keys), "by": by}));
+    app.timeline.keys = keys.into_iter().map(|(n, p, t)| (n, p, (t + by).max(0.0))).collect();
+    if let Some(sel) = app.timeline.selected.as_mut() {
+        sel.2 = (sel.2 + by).max(0.0);
+    }
+}
+
+/// The keys the Timeline takes while the pointer is over it, before the app's shortcuts (a tool's letter, Delete
+/// for the selected objects): B and N put the work area's start and end at the playhead; with keys selected,
+/// Delete removes them and , and . nudge them a frame (Shift: ten). → whether it took one.
+pub fn keyboard(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
+    if !app.timeline.open || !app.timeline.hovered || ctx.egui_wants_keyboard_input() {
+        return false;
+    }
+    let Some(anim) = rest_doc(app).map(|d| d.animation.as_deref().cloned().unwrap_or_default()) else { return false };
+    let take = |key: egui::Key, m: egui::Modifiers, text: &[&str]| {
+        ctx.input_mut(|i| {
+            let hit = i.consume_key(m, key);
+            if hit {
+                // the key's text too: no single-key tool shortcut sees it
+                i.events.retain(|e| !matches!(e, egui::Event::Text(t) if text.contains(&t.as_str())));
+            }
+            hit
+        })
+    };
+    let none = egui::Modifiers::NONE;
+    let now = anim.time(app.timeline.t);
+    let (a, b) = anim.work_area.map_or((0.0, anim.duration), |[a, b]| (a, b));
+    if take(egui::Key::B, none, &["b", "B"]) {
+        set_work(app, now, if b > now + 1e-3 { b } else { anim.duration });
+        return true;
+    }
+    if take(egui::Key::N, none, &["n", "N"]) {
+        set_work(app, if a < now - 1e-3 { a } else { 0.0 }, now);
+        return true;
+    }
+    if app.timeline.keys.is_empty() {
+        return false;
+    }
+    if take(egui::Key::Delete, none, &[]) || take(egui::Key::Backspace, none, &[]) {
+        delete_selected(app);
+        return true;
+    }
+    let frame = 1.0 / anim.fps.max(1.0);
+    for (key, dir, text) in [(egui::Key::Comma, -1.0, ["," , "<"]), (egui::Key::Period, 1.0, [".", ">"])] {
+        for (m, n) in [(none, 1.0), (egui::Modifiers::SHIFT, 10.0)] {
+            if take(key, m, &text) {
+                move_selected(app, dir * n * frame);
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Remove the selected keys (one undo step).
+fn delete_selected(app: &mut SplinxApp) {
+    let cmds: Vec<Value> = app
+        .timeline
+        .keys
+        .iter()
+        .map(|(n, p, t)| json!({"command": "anim.removeKey", "params": {"ids": [n.0], "prop": p.name(), "t": t}}))
+        .collect();
+    if !cmds.is_empty() {
+        crate::menus::invoke(app, "command.batch", json!({"commands": cmds}));
+    }
+    app.timeline.keys.clear();
+    app.timeline.selected = None;
+}
+
+/// A key's menu below its eases: copy and paste, the keyframe assistants and delete, on the selected keys.
+fn key_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    let sel = app.timeline.keys.clone();
+    let n = sel.len();
+    if ui.add(egui::Button::new(tl!("Copy Keyframes")).shortcut_text("⌘C")).clicked() {
+        crate::menus::invoke(app, "timeline.copyKeys", json!({}));
+        ui.close();
+    }
+    if ui.add_enabled(app.session.key_clip.is_some(), egui::Button::new(tl!("Paste Keyframes at Playhead")).shortcut_text("⌘V")).clicked() {
+        crate::menus::invoke(app, "timeline.pasteKeys", json!({}));
+        ui.close();
+    }
+    ui.separator();
+    // two keys of one property at least
+    let reversible = sel.iter().any(|(a, b, _)| sel.iter().filter(|(c, d, _)| c == a && d == b).count() >= 2);
+    if ui
+        .add_enabled(reversible, egui::Button::new(tl!("Time-Reverse Keyframes")))
+        .on_hover_text(tl!("Play the selected keys backwards: their times mirrored within their span, each stretch's ease turned round"))
+        .clicked()
+    {
+        crate::menus::invoke(app, "anim.timeReverse", json!({"keys": keys_json(&sel)}));
+        ui.close();
+    }
+    let scales: Vec<&(NodeId, Prop, f64)> = sel.iter().filter(|(_, p, _)| matches!(p, Prop::Scale | Prop::ScaleX | Prop::ScaleY)).collect();
+    if let [(id, p, a), (id2, p2, b), ..] = scales.as_slice()
+        && id == id2
+        && p == p2
+        && ui
+            .button(tl!("Exponential Scale"))
+            .on_hover_text(tl!("Scale between the two keys by equal ratios in equal times: a steady zoom instead of one that slows down"))
+            .clicked()
+    {
+        let (from, to) = (a.min(*b), a.max(*b));
+        crate::menus::invoke(app, "anim.exponentialScale", json!({"ids": [id.0], "prop": p.name(), "from": from, "to": to}));
+        ui.close();
+    }
+    ui.separator();
+    let label = if n > 1 { format!("{} ({n})", tl!("Delete Keyframes")) } else { tl!("Delete Keyframe").to_string() };
+    if ui.button(label).clicked() {
+        delete_selected(app);
+        ui.close();
+    }
+}
+
+/// Where Copy and Paste go while the Timeline is under the pointer: its keys.
+pub fn redirect(app: &SplinxApp, id: &str) -> Option<&'static str> {
+    let tl = &app.timeline;
+    if !tl.open || !tl.hovered {
+        return None;
+    }
+    match id {
+        "edit.copy" if !tl.keys.is_empty() => Some("timeline.copyKeys"),
+        "edit.paste" if app.session.key_clip.is_some() => Some("timeline.pasteKeys"),
+        _ => None,
+    }
+}
+
+/// What a dragged time snaps to: every key (but those dragged: `skip` says which), every marker
 /// and spoken word, the playhead (unless it is what is dragged), the work area's ends, the start and the end.
-fn snap_targets(anim: &Animation, playhead: Option<f64>, skip: Option<(NodeId, &Prop, f64)>) -> Vec<f64> {
+fn snap_targets(anim: &Animation, playhead: Option<f64>, skip: &dyn Fn(NodeId, &Prop, f64) -> bool) -> Vec<f64> {
     let mut out: Vec<f64> = vec![0.0, anim.duration];
     for tr in &anim.tracks {
         for k in &tr.keys {
-            if skip.is_some_and(|(n, p, t)| tr.node == n && tr.prop == *p && (k.t - t).abs() < 1e-4) {
+            if skip(tr.node, &tr.prop, k.t) {
                 continue;
             }
             out.push(k.t);
@@ -187,14 +342,11 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     let t = a.time(tl.t);
     // a key being dragged shows where it goes
     let preview;
-    let anim = if let Some((node, prop, from, to)) = &tl.dragging {
+    let anim = if let Some((_, _, from, to)) = &tl.dragging {
         let mut moved = a.clone();
-        if let Some(tr) = moved.tracks.iter_mut().find(|tr| tr.node == *node && tr.prop == *prop)
-            && let Some(i) = tr.keys.iter().position(|k| (k.t - from).abs() < 1e-4)
-        {
-            let k = tr.keys.remove(i);
-            tr.set(*to, k.value, Some(k.ease));
-        }
+        let refs: Vec<splinx_engine::cmd::anim_keys::KeyRef> =
+            moving_keys(tl).into_iter().map(|(id, prop, t)| splinx_engine::cmd::anim_keys::KeyRef { id, prop, t }).collect();
+        splinx_engine::cmd::anim_keys::shift(&mut moved, &refs, to - from);
         preview = moved;
         &preview
     } else {
@@ -504,6 +656,58 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             let (a, sp) = clamp_view(app.timeline.view.unwrap_or((0.0, duration)), duration, fps);
             Ok(json!({"from": a, "to": a + sp, "fit": app.timeline.view.is_none(), "row": (app.timeline.row_scroll / ROW) as u64}))
         }
+        "timeline.selectKeys" => {
+            let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
+            let add = p.get("add").and_then(Value::as_bool).unwrap_or(false);
+            let mut keys = if add { app.timeline.keys.clone() } else { vec![] };
+            if p.get("all").and_then(Value::as_bool) == Some(true) {
+                for tr in &anim.tracks {
+                    keys.extend(tr.keys.iter().map(|k| (tr.node, tr.prop.clone(), k.t)));
+                }
+            }
+            for k in p.get("keys").and_then(Value::as_array).into_iter().flatten() {
+                let (Some(id), Some(prop), Some(t)) = (
+                    k.get("id").and_then(Value::as_u64).map(NodeId),
+                    k.get("prop").and_then(Value::as_str).and_then(Prop::parse),
+                    k.get("t").and_then(Value::as_f64),
+                ) else {
+                    return Some(Err("keys: [{id, prop, t}]".into()));
+                };
+                let Some(kt) = anim.track(id, &prop).and_then(|tr| tr.keys.iter().find(|kk| (kk.t - t).abs() < 1e-4)).map(|kk| kk.t) else {
+                    return Some(Err(format!("object {} has no {} key at {t} s", id.0, prop.name())));
+                };
+                if !in_keys(&keys, id, &prop, kt) {
+                    keys.push((id, prop, kt));
+                }
+            }
+            app.timeline.open = true;
+            app.timeline.selected = keys.last().cloned();
+            app.timeline.keys = keys;
+            Ok(json!({"selected": app.timeline.keys.len(), "keys": keys_json(&app.timeline.keys)}))
+        }
+        "timeline.copyKeys" => {
+            let keys = app.timeline.keys.clone();
+            if keys.is_empty() {
+                return Some(Err("no keys selected on the Timeline".into()));
+            }
+            app.run("anim.copyKeys", json!({"keys": keys_json(&keys)}))
+        }
+        "timeline.pasteKeys" => {
+            let now = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| a.time(app.timeline.t))).unwrap_or(app.timeline.t);
+            unpose(app);
+            let r = app.run("anim.pasteKeys", json!({"t": now}));
+            if let Ok(v) = &r {
+                // the pasted keys become the selection
+                app.timeline.keys = v["keys"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|k| Some((NodeId(k["id"].as_u64()?), Prop::parse(k["prop"].as_str()?)?, k["t"].as_f64()?)))
+                    .collect();
+                app.timeline.selected = app.timeline.keys.last().cloned();
+            }
+            r
+        }
         "timeline.snap" => {
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
             Ok(json!(!app.timeline.no_snap))
@@ -514,6 +718,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             let (a, sp) = clamp_view(app.timeline.view.unwrap_or((0.0, anim.duration)), anim.duration, anim.fps);
             Ok(json!({
                 "view": [a, a + sp],
+                "keys": keys_json(&app.timeline.keys),
                 "snap": !app.timeline.no_snap,
                 "workArea": anim.work_area,
                 "open": app.timeline.open,
@@ -716,7 +921,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if app.timeline.graph.on {
         height = height.max(230.0);
     }
+    app.timeline.hovered = false;
     egui::Panel::bottom("timeline").exact_size(height).frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border))).show(ui, |ui| {
+        app.timeline.hovered = ui.ui_contains_pointer();
         header(app, ui, &anim, &doc, &selected);
         if app.timeline.graph.on {
             let rest = rest_doc(app).unwrap_or_else(|| doc.clone());
@@ -1113,7 +1320,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         && let Some(p) = rr.interact_pointer_pos()
     {
         let raw = t_of(p.x);
-        let pulled = if snapping && rr.dragged() { pull(raw, &snap_targets(anim, None, None), reach) } else { None };
+        let pulled = if snapping && rr.dragged() { pull(raw, &snap_targets(anim, None, &|_, _, _| false), reach) } else { None };
         guide = pulled;
         let to = pulled.unwrap_or(raw);
         if rr.dragged() { scrub(app, to) } else { seek(app, to) }
@@ -1186,7 +1393,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             if resp.dragged()
                 && let Some(p) = resp.interact_pointer_pos()
             {
-                let mut targets = snap_targets(anim, Some(app.timeline.t), None);
+                let mut targets = snap_targets(anim, Some(app.timeline.t), &|_, _, _| false);
                 targets.retain(|g| (g - at).abs() > 1e-6);
                 let (to, hit) = snap_t(t_of(p.x), &targets);
                 guide = hit;
@@ -1234,7 +1441,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         if resp.dragged()
             && let Some(p) = resp.interact_pointer_pos()
         {
-            let mut targets = snap_targets(anim, Some(app.timeline.t), None);
+            let mut targets = snap_targets(anim, Some(app.timeline.t), &|_, _, _| false);
             targets.retain(|g| (g - m.t).abs() > 1e-6);
             let (to, hit) = snap_t(t_of(p.x), &targets);
             guide = hit;
@@ -1273,7 +1480,60 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
     let rows_rect = Rect::from_min_size(pos2(full.left(), ruler.bottom()), vec2(full.width(), ROW * rows.len().clamp(1, MAX_ROWS) as f32));
     let first_row = ((app.timeline.row_scroll / ROW).round() as usize).min(rows.len().saturating_sub(MAX_ROWS));
     let selected_key = app.timeline.selected.clone();
+    // keys gone (undone, deleted elsewhere) leave the selection
+    app.timeline.keys.retain(|(n, p, kt)| anim.track(*n, p).is_some_and(|tr| tr.keys.iter().any(|k| (k.t - kt).abs() < 1e-4)));
+    let selected_keys = app.timeline.keys.clone();
+    let moving = moving_keys(&app.timeline);
+    let delta = app.timeline.dragging.as_ref().map_or(0.0, |d| d.3 - d.2);
     let mut action: Option<Action> = None;
+    let modifiers = ui.input(|i| i.modifiers);
+    let adding = modifiers.shift || modifiers.command;
+    // a box dragged over the rows' empty space selects the keys in it (Shift or Cmd: adds to the selection); a click
+    // there clears it
+    let keys_area = Rect::from_min_max(pos2(area.left(), rows_rect.top()), pos2(area.right(), rows_rect.bottom()));
+    let bg = ui.interact(keys_area, ui.id().with("timeline-marquee"), Sense::click_and_drag());
+    bg.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, "timeline keys area"));
+    let scroll_y = ROW * first_row as f32;
+    if bg.drag_started()
+        && let Some(p) = ui.input(|i| i.pointer.press_origin())
+    {
+        app.timeline.marquee = Some((t_of(p.x), p.y - rows_rect.top() + scroll_y));
+    }
+    let mut boxed: Option<(f64, f64, f32, f32)> = None;
+    if let (Some((t0, y0)), Some(p)) = (app.timeline.marquee, bg.interact_pointer_pos().or_else(|| ui.ctx().pointer_latest_pos())) {
+        let (ta, tb) = (t0.min(t_of(p.x)), t0.max(t_of(p.x)));
+        let y1 = p.y - rows_rect.top() + scroll_y;
+        let (ya, yb) = (y0.min(y1), y0.max(y1));
+        let shown = Rect::from_min_max(pos2(x_of(ta), rows_rect.top() + ya - scroll_y), pos2(x_of(tb), rows_rect.top() + yb - scroll_y));
+        let mp = painter.with_clip_rect(keys_area.expand(6.0));
+        mp.rect_filled(shown, CornerRadius::ZERO, t.accent.gamma_multiply(0.12));
+        mp.rect_stroke(shown, CornerRadius::ZERO, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        boxed = Some((ta, tb, ya, yb));
+    }
+    if bg.drag_stopped()
+        && let (Some(_), Some((ta, tb, ya, yb))) = (app.timeline.marquee.take(), boxed)
+    {
+        // every logical row, not only those on screen
+        let mut picked: Vec<(NodeId, Prop, f64)> = if adding { selected_keys.clone() } else { vec![] };
+        for (i, (node, prop)) in rows.iter().enumerate() {
+            let cy = ROW * i as f32 + ROW / 2.0;
+            if cy < ya || cy > yb {
+                continue;
+            }
+            for tr in anim.tracks.iter().filter(|tr| tr.node == *node && prop.as_ref().is_none_or(|p| *p == tr.prop)) {
+                for k in tr.keys.iter().filter(|k| k.t >= ta - 1e-9 && k.t <= tb + 1e-9) {
+                    if !in_keys(&picked, tr.node, &tr.prop, k.t) {
+                        picked.push((tr.node, tr.prop.clone(), k.t));
+                    }
+                }
+            }
+        }
+        app.timeline.selected = picked.last().cloned();
+        app.timeline.keys = picked;
+    } else if bg.clicked() && !adding {
+        app.timeline.keys.clear();
+        app.timeline.selected = None;
+    }
     for (i, (node, prop)) in rows.iter().enumerate().skip(first_row).take(MAX_ROWS) {
         let y = rows_rect.top() + ROW * (i - first_row) as f32;
         let row = Rect::from_min_size(pos2(full.left(), y), vec2(full.width(), ROW));
@@ -1359,10 +1619,17 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             }
         };
         for (kp, kt) in keys {
-            let shown_t = match &app.timeline.dragging {
-                Some((n, p, from, to)) if *n == *node && *p == kp && (from - kt).abs() < 1e-4 && prop.is_some() => *to,
-                _ => kt,
+            // a moving key shows where it goes; an object's summary diamond moves when all its keys there do
+            let moves = match prop {
+                Some(_) => in_keys(&moving, *node, &kp, kt),
+                None => {
+                    !moving.is_empty()
+                        && anim.tracks.iter().filter(|tr| tr.node == *node).all(|tr| {
+                            tr.keys.iter().all(|k| (k.t - kt).abs() >= 1e-4 || in_keys(&moving, *node, &tr.prop, kt))
+                        })
+                }
             };
+            let shown_t = if moves { (kt + delta).max(0.0) } else { kt };
             let c = pos2(x_of(shown_t), row.center().y);
             if !on_axis(c.x) {
                 continue;
@@ -1371,7 +1638,15 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             let id = ui.id().with(("key", node.0, kp.name(), (kt * 1e4) as i64, prop.is_none()));
             let resp =
                 ui.interact(Rect::from_center_size(c, vec2(12.0, 14.0)), id, if prop.is_some() { Sense::click_and_drag() } else { Sense::click() });
-            let is_sel = prop.is_some() && selected_key.as_ref().is_some_and(|(n, p, st)| n == node && *p == kp && (st - kt).abs() < 1e-4);
+            let is_sel = match prop {
+                Some(_) => in_keys(&selected_keys, *node, &kp, kt),
+                // an object's diamond: all its keys at that time selected
+                None => anim
+                    .tracks
+                    .iter()
+                    .filter(|tr| tr.node == *node && tr.keys.iter().any(|k| (k.t - kt).abs() < 1e-4))
+                    .all(|tr| in_keys(&selected_keys, *node, &tr.prop, kt)),
+            };
             let fill = if is_sel {
                 t.accent
             } else if resp.hovered() {
@@ -1382,30 +1657,67 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 t.text
             };
             diamond(&tp, c, r, fill);
+            // the keys this diamond stands for: its own, or (an object's row) all the object's keys at that time
+            let mine: Vec<(NodeId, Prop, f64)> = match prop {
+                Some(_) => vec![(*node, kp.clone(), kt)],
+                None => anim
+                    .tracks
+                    .iter()
+                    .filter(|tr| tr.node == *node && tr.keys.iter().any(|k| (k.t - kt).abs() < 1e-4))
+                    .map(|tr| (*node, tr.prop.clone(), kt))
+                    .collect(),
+            };
             if resp.clicked() {
                 let (n, kp2) = (*node, kp.clone());
+                let mine = mine.clone();
                 action = Some(Box::new(move |app: &mut SplinxApp| {
-                    app.timeline.selected = Some((n, kp2, kt));
-                    seek(app, kt);
+                    if adding {
+                        // Shift or Cmd: in or out of the selection
+                        let all_in = mine.iter().all(|(a, b, c)| in_keys(&app.timeline.keys, *a, b, *c));
+                        if all_in {
+                            app.timeline.keys.retain(|(a, b, c)| !in_keys(&mine, *a, b, *c));
+                        } else {
+                            for k in mine {
+                                if !in_keys(&app.timeline.keys, k.0, &k.1, k.2) {
+                                    app.timeline.keys.push(k);
+                                }
+                            }
+                        }
+                        app.timeline.selected = app.timeline.keys.last().cloned();
+                    } else {
+                        app.timeline.keys = mine;
+                        app.timeline.selected = Some((n, kp2, kt));
+                        seek(app, kt);
+                    }
                 }));
             }
+            if resp.secondary_clicked() && !mine.iter().all(|(a, b, c)| in_keys(&selected_keys, *a, b, *c)) {
+                app.timeline.keys = mine.clone();
+                app.timeline.selected = mine.first().cloned();
+            }
             if prop.is_some() {
+                if resp.drag_started() && !in_keys(&app.timeline.keys, *node, &kp, kt) {
+                    // a key not in the selection: it alone is selected and dragged
+                    app.timeline.keys = vec![(*node, kp.clone(), kt)];
+                    app.timeline.selected = Some((*node, kp.clone(), kt));
+                }
                 if resp.dragged()
                     && let Some(p) = resp.interact_pointer_pos()
                 {
-                    let targets = snap_targets(anim, Some(app.timeline.t), Some((*node, &kp, kt)));
+                    let sel = app.timeline.keys.clone();
+                    let targets = snap_targets(anim, Some(app.timeline.t), &|n2, p2, t2| in_keys(&sel, n2, p2, t2));
                     let (to, hit) = snap_t(t_of(p.x), &targets);
+                    // none of the moving keys before 0
+                    let earliest = sel.iter().map(|k| k.2).fold(kt, f64::min);
+                    let to = to.max(kt - earliest);
                     guide = hit;
                     app.timeline.dragging = Some((*node, kp.clone(), kt, to));
                 }
                 if resp.drag_stopped()
-                    && let Some((n, p, from, to)) = app.timeline.dragging.take()
+                    && let Some((_, _, from, to)) = app.timeline.dragging.take()
                     && (to - from).abs() > 1e-4
                 {
-                    action = Some(Box::new(move |app: &mut SplinxApp| {
-                        crate::menus::invoke(app, "anim.moveKey", json!({"ids": [n.0], "prop": p.name(), "from": from, "to": to}));
-                        app.timeline.selected = Some((n, p, to));
-                    }));
+                    action = Some(Box::new(move |app: &mut SplinxApp| move_selected(app, to - from)));
                 }
                 let (n, kp2) = (*node, kp.clone());
                 resp.context_menu(|ui| {
@@ -1421,15 +1733,18 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                         ("spring", "Spring"),
                     ] {
                         if ui.button(tl!(lab)).clicked() {
-                            crate::menus::invoke(app, "anim.setEase", json!({"ids": [n.0], "prop": kp2.name(), "t": kt, "ease": e}));
+                            // on every selected key
+                            let sel = if in_keys(&app.timeline.keys, n, &kp2, kt) { app.timeline.keys.clone() } else { vec![(n, kp2.clone(), kt)] };
+                            let cmds: Vec<Value> = sel
+                                .iter()
+                                .map(|(a, b, c)| json!({"command": "anim.setEase", "params": {"ids": [a.0], "prop": b.name(), "t": c, "ease": e}}))
+                                .collect();
+                            crate::menus::invoke(app, "command.batch", json!({"commands": cmds}));
                             ui.close();
                         }
                     }
                     ui.separator();
-                    if ui.button(tl!("Delete Keyframe")).clicked() {
-                        crate::menus::invoke(app, "anim.removeKey", json!({"ids": [n.0], "prop": kp2.name(), "t": kt}));
-                        ui.close();
-                    }
+                    key_menu(app, ui);
                 });
             }
         }
@@ -1491,26 +1806,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         t.accent,
         Stroke::NONE,
     ));
-    // B and N: the work area's start and end at the playhead
-    if ui.rect_contains_pointer(full) && !ui.ctx().egui_wants_keyboard_input() {
-        let now = anim.time(app.timeline.t);
-        let (a, b) = work.unwrap_or((0.0, duration));
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::B)) {
-            action = Some(Box::new(move |app: &mut SplinxApp| set_work(app, now, if b > now + 1e-3 { b } else { duration })));
-        } else if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::N)) {
-            action = Some(Box::new(move |app: &mut SplinxApp| set_work(app, if a < now - 1e-3 { a } else { 0.0 }, now)));
-        }
-    }
-    // Delete removes the selected key
-    if let Some((n, p, kt)) = selected_key.clone()
-        && ui.rect_contains_pointer(full)
-        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace))
-    {
-        action = Some(Box::new(move |app: &mut SplinxApp| {
-            crate::menus::invoke(app, "anim.removeKey", json!({"ids": [n.0], "prop": p.name(), "t": kt}));
-            app.timeline.selected = None;
-        }));
-    }
+    let _ = selected_key;
     ui.allocate_rect(full, Sense::hover());
     if let Some(f) = action.or(marker_action) {
         f(app);
@@ -1930,7 +2226,7 @@ mod tests {
         a.tracks[0].set(0.5, splinx_doc::animation::AnimValue::Number(1.0), None);
         a.tracks[0].set(2.5, splinx_doc::animation::AnimValue::Number(2.0), None);
         a.markers.push(splinx_doc::animation::Marker { t: 1.5, name: "drop".into(), duration: 0.0, word: false });
-        let g = super::snap_targets(&a, Some(4.0), Some((n, &splinx_doc::animation::Prop::X, 0.5)));
+        let g = super::snap_targets(&a, Some(4.0), &|n2, p, t| n2 == n && *p == splinx_doc::animation::Prop::X && (t - 0.5).abs() < 1e-4);
         assert!(!g.contains(&0.5) && g.contains(&2.5) && g.contains(&1.5) && g.contains(&4.0), "{g:?}");
         let (major, minor) = super::ruler_step(600.0, 30.0);
         assert!(major * 600.0 >= 60.0 && (minor - 1.0 / 30.0).abs() < 1e-9, "zoomed in: frame ticks, {major} {minor}");
@@ -2003,6 +2299,66 @@ mod tests {
         app.run("timeline.play", json!({"on": false})).unwrap();
         super::set_work(&mut app, 0.0, 5.0);
         assert!(app.run("timeline.status", json!({})).unwrap()["workArea"].is_null(), "the whole timeline: none");
+    }
+
+    /// Box select over the rows, nudge with "." and ",", ⌘C and ⌘V over the Timeline copy keys to another object,
+    /// Delete removes the selection.
+    #[test]
+    fn keys_are_box_selected_nudged_copied_and_deleted_together() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        let a = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        for (t, v) in [(0.0, 0.0), (1.0, 100.0), (2.0, 50.0)] {
+            app.run("anim.setKey", json!({"prop": "x", "t": t, "value": v, "ease": "linear"})).unwrap();
+        }
+        let b = app.run("shape.rectangle", json!({"x": 20, "y": 120, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("select.none", json!({})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        // a box from 0.5 s to 2.5 s over the rows picks the keys at 1 and 2 s
+        let r = h.get_by_label("timeline keys area").rect();
+        let x = |t: f32| r.left() + r.width() * t / 4.0;
+        let (p0, p1) = (egui::pos2(x(0.5), r.top() + 2.0), egui::pos2(x(2.5), r.bottom() - 2.0));
+        h.event(egui::Event::PointerMoved(p0));
+        h.event(egui::Event::PointerButton { pos: p0, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        for k in 1..=8 {
+            h.event(egui::Event::PointerMoved(p0 + (p1 - p0) * (k as f32 / 8.0)));
+            h.run_steps(1);
+        }
+        h.event(egui::Event::PointerButton { pos: p1, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        let keys = h.state_mut().run("timeline.status", json!({})).unwrap()["keys"].clone();
+        assert_eq!(keys.as_array().map(Vec::len), Some(2), "{keys}");
+        // "." nudges them a frame later
+        h.event(egui::Event::Key { key: egui::Key::Period, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, id: u64, t: f64| h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "x", "t": t})).unwrap().as_f64().unwrap();
+        assert!((v(&mut h, a, 1.0 + 1.0 / 30.0) - 100.0).abs() < 1e-6, "moved one frame");
+        // ⌘C over the Timeline copies the keys; ⌘V pastes them at the playhead onto the selected object
+        crate::menus::invoke(h.state_mut(), "edit.copy", json!({}));
+        h.state_mut().run("select.set", json!({"ids": [b]})).unwrap();
+        h.state_mut().run("timeline.seek", json!({"t": 2.5})).unwrap();
+        h.run_steps(2);
+        h.event(egui::Event::PointerMoved(egui::pos2(x(3.5), r.center().y)));
+        h.run_steps(2);
+        crate::menus::invoke(h.state_mut(), "edit.paste", json!({}));
+        h.run_steps(2);
+        assert_eq!((v(&mut h, b, 2.5), v(&mut h, b, 3.5)), (100.0, 50.0), "pasted relative to the playhead");
+        // the pasted keys are the selection: Delete removes both
+        h.event(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        let list = h.state_mut().run("anim.list", json!({"ids": [b]})).unwrap();
+        assert!(list["tracks"].as_array().is_none_or(Vec::is_empty), "{list}");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

@@ -74,10 +74,20 @@
   "ok": true,
   "prints": "{'removed': 1}"
  },
+ "splinx.anim.keys.copy_keys": {
+  "media": null,
+  "ok": true,
+  "prints": "{'copied': 2, 'objects': 1, 'span': 1.0}"
+ },
  "splinx.anim.keys.easy_ease": {
   "media": "shot",
   "ok": true,
   "prints": "{'changed': 4}"
+ },
+ "splinx.anim.keys.exponential_scale": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'tracks': 1, 'keys': 14}"
  },
  "splinx.anim.keys.expression": {
   "media": "shot",
@@ -99,6 +109,16 @@
   "ok": true,
   "prints": "{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}"
  },
+ "splinx.anim.keys.move_keys": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'moved': 2, 'keys': [{'id': 2, 'prop': 'x', 't': 1.0}, {'id': 2, 'prop': 'x', 't': 2.5}]}"
+ },
+ "splinx.anim.keys.paste_keys": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'pasted': 2, 'keys': [{'id': 3, 'prop': 'x', 't': 1.5}, {'id': 3, 'prop': 'x', 't': 2.5}]}"
+ },
  "splinx.anim.keys.rove": {
   "media": "shot",
   "ok": true,
@@ -108,6 +128,11 @@
   "media": null,
   "ok": true,
   "prints": "{'duration': 4.0, 'fps': 30.0, 'loop': True, 'workArea': [1.0, 3.0]}"
+ },
+ "splinx.anim.keys.time_reverse": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'reversed': 2}"
  },
  "splinx.anim.keys.value_at": {
   "media": "shot",
