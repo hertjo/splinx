@@ -68,11 +68,28 @@
    "time": "…"
   }
  },
+ "anim.copyKeys": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "copied": 2,
+   "objects": 1,
+   "span": 2.0
+  }
+ },
  "anim.easyEase": {
   "ok": true,
   "picture": false,
   "result": {
    "changed": 2
+  }
+ },
+ "anim.exponentialScale": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": 11,
+   "tracks": 1
   }
  },
  "anim.export": {
@@ -81,11 +98,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 534.6,
+   "fps": 595.9,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.095,
+   "seconds": 0.086,
    "width": 320
   }
  },
@@ -213,6 +230,25 @@
    "moved": 1
   }
  },
+ "anim.moveKeys": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    {
+     "id": 2,
+     "prop": "x",
+     "t": 0.5
+    },
+    {
+     "id": 2,
+     "prop": "x",
+     "t": 2.5
+    }
+   ],
+   "moved": 2
+  }
+ },
  "anim.null": {
   "ok": true,
   "picture": false,
@@ -225,6 +261,25 @@
   "picture": false,
   "result": {
    "set": 1
+  }
+ },
+ "anim.pasteKeys": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    {
+     "id": 3,
+     "prop": "x",
+     "t": 1.0
+    },
+    {
+     "id": 3,
+     "prop": "x",
+     "t": 3.0
+    }
+   ],
+   "pasted": 2
   }
  },
  "anim.removeKey": {
@@ -240,10 +295,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 5473.6,
+   "fps": 3625.3,
    "frames": 21,
    "height": 200,
-   "seconds": 0.004,
+   "seconds": 0.006,
    "width": 320
   }
  },
@@ -308,6 +363,13 @@
    "path": "/tmp/splinx-ref-ball.wav",
    "peak": -5.3,
    "seconds": 5.0
+  }
+ },
+ "anim.timeReverse": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "reversed": 2
   }
  },
  "anim.valueAt": {

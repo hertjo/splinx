@@ -396,6 +396,10 @@ pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
         }
         return;
     }
+    // Over the Timeline: its own keys (B and N for the work area, Delete for keys, , and . to nudge them)
+    if crate::timeline::keyboard(app, ctx) {
+        return;
+    }
     // Keys the active tool claims ahead of their shortcuts (the Gradient tool's selected stop:
     // Delete/Backspace remove it, ←/→ nudge it; the loaded place cursor: the arrows cycle files).
     let m = ctx.input(|i| i.modifiers);

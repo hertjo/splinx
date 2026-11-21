@@ -402,6 +402,9 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{from?: s, to?: s, fit?: bool (the whole timeline), row?: the first row shown (more than 12 rows scroll)} zoom the Timeline's rows to show from..to (kept inside the timeline, at least four frames), as Cmd + scroll over the rows does; no params → the view → {from, to, fit, row}",
     ),
+    ("timeline.selectKeys", "Select Keyframes", "", "{keys?: [{id, prop, t}], all?: bool, add?: bool} select keyframes on the Timeline (box select and Shift-click do it by hand); they move, nudge (, and .), copy, delete and take eases together → {selected, keys}"),
+    ("timeline.copyKeys", "Copy Keyframes", "", "{} copy the Timeline's selected keyframes (anim.copyKeys); ⌘C over the Timeline → {copied, objects, span}"),
+    ("timeline.pasteKeys", "Paste Keyframes", "", "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}"),
     ("timeline.snap", "Snap in Timeline", "", "{on?: bool} dragged keys, markers, work area ends and the playhead snap to keys, markers, spoken words, the playhead and the work area within 7 pt (else to frames); toggles when omitted → on"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
@@ -3925,6 +3928,8 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
     let id = if id == "file.save" && app.script.focused { "script.save" } else { id };
     // ⌘Z in the Deck view undoes the deck's own changes (notes, slide order).
     let id = crate::deck::redirect(app, id).unwrap_or(id);
+    // ⌘C and ⌘V over the Timeline copy and paste its keys
+    let id = crate::timeline::redirect(app, id).unwrap_or(id);
     if waits_for_ime(app, id) {
         return;
     }

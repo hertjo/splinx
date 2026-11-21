@@ -21,7 +21,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 from __future__ import annotations
 
 __all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
-           "bake"]
+           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale"]
 
 
 def _session():
@@ -179,3 +179,60 @@ def bake(obj=None, prop: str | None = None, start: float | None = None, end: flo
     if samples is not None:
         p["samples"] = [[float(t), float(v)] for t, v in samples]
     return s.ex("anim.bake", **p)["tracks"]
+
+
+def _refs(keys) -> list[dict]:
+    """``(obj, prop, t)`` triples as the ``keys`` parameter of the ``anim.*`` key commands."""
+    return [{"id": _ids(o)[0], "prop": p, "t": float(t)} for o, p, t in keys]
+
+
+def move_keys(keys, by: float) -> dict:
+    """Move keyframes together by ``by`` seconds (``anim.moveKeys``), as dragging a selection on the Timeline does.
+
+    ``keys`` is a list of ``(obj, prop, t)``. Returns ``{moved, keys}`` with where they are now."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.moveKeys", keys=_refs(keys), by=by)
+
+
+def copy_keys(keys) -> dict:
+    """Copy keyframes (``anim.copyKeys``) for :func:`paste_keys`; ``keys`` is a list of ``(obj, prop, t)``, their
+    times kept relative to the earliest. Returns ``{copied, objects, span}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.copyKeys", keys=_refs(keys))
+
+
+def paste_keys(obj, t: float) -> dict:
+    """Paste the copied keyframes onto ``obj`` (an object or a list of them) with the earliest at ``t`` seconds
+    (``anim.pasteKeys``). Keys copied from one object go onto each; from several, onto the objects in the same order.
+    Returns ``{pasted, keys}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.pasteKeys", ids=_ids(obj), t=t)
+
+
+def time_reverse(keys) -> dict:
+    """Play keyframes backwards (``anim.timeReverse``): per property, the given keys' times mirrored within their
+    span, each stretch's ease turned round (Ease in becomes Ease out). ``keys``: a list of ``(obj, prop, t)``.
+    Returns ``{reversed}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.timeReverse", keys=_refs(keys))
+
+
+def exponential_scale(obj, prop: str | None = None, start: float | None = None, end: float | None = None) -> dict:
+    """Make a scale change between two keys exponential (``anim.exponentialScale``): equal ratios in equal times, a
+    steady zoom, written as few linear keys as stay within 0.25 %. ``prop``: ``"scale"``, ``"scaleX"`` or
+    ``"scaleY"`` (each keyed one by default); ``start``/``end``: the keys' times (the track's first and last).
+    Returns ``{tracks, keys}``."""
+    s = _session()
+    _flush(s)
+    p = {"ids": _ids(obj)}
+    if prop is not None:
+        p["prop"] = prop
+    if start is not None:
+        p["from"] = start
+    if end is not None:
+        p["to"] = end
+    return s.ex("anim.exponentialScale", **p)
