@@ -70,6 +70,36 @@ Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest p
 fraction, but that form is deprecated and the result says so); `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
 effect.
 
+## Dashes, gradients, effect colours and paths
+
+Beyond position, colour and size, the Timeline keys the details that make diagrams move: a dashed line's **dash
+offset** (dashes that march along a cable, data flowing), its **dash lengths**, a gradient fill's **angle** and each
+stop's **position** and **colour** (a highlight that sweeps across a card), a live effect's **colours** (a glow or
+shadow that changes colour), and where type on a path or Objects on Path **start** (a label that slides along a
+curve).
+
+<Clip name="guide-animation-paint-keys" caption="Keyed on the Timeline: dashes marching along a cable (dash offset, linear, looping), a highlight sweeping across a card (a gradient stop's position), a card's shadow turning blue (an effect colour), and a label sliding along an arc (start on path)." />
+
+<Steps>
+<Step>
+Select the object: a dashed stroke (<Click><Ui kind="menu">Window</Ui><Ui>Stroke</Ui></Click> › Dashed Line), a
+gradient fill, an effect with a colour, or type on a path.
+</Step>
+<Step>
+Key it: <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Dash offset</Ui></Click>, or **Dash 1**,
+**Gap 1**…, **Gradient angle**, **Gradient stop 2 position**, **Gradient stop 1 colour**, **dropShadow › color**,
+**Start on path**. Move the playhead, change the value in its panel or type it, and key again.
+</Step>
+<Step>
+For dashes that flow without end, give the offset an expression instead: `value - 40 * t` marches 40 points a
+second backwards along the path.
+</Step>
+</Steps>
+
+The names are `dashOffset`, `dash:<i>`, `gradientAngle`, `gradientStop:<i>` (percent), `gradientColor:<i>`,
+`effectColor:<effect>:<param>` and `pathStart` (percent of the path for type, points to the first object for
+Objects on Path), for `anim.setKey` and Python's `keys.key`.
+
 ## Markers
 
 A **marker** names a moment of the animation: a beat ("intro", "drop") or a word of the narration. Motions written
@@ -204,6 +234,17 @@ between them crosses the neutral axis.
 <Figure file="bg-oklab-mix" caption="Two pairs of colours mixed channel by channel in sRGB (top) and on a straight line in OKLab (bottom). The sRGB in-betweens are darker and duller; in OKLab the lightness changes evenly from one end to the other." />
 
 <Figure file="bg-oklab-lightness" caption="The lightness of the same in-betweens, each dot drawn in its own colour. Mixed in OKLab (solid) the lightness is a straight line from one key to the other; mixed in sRGB (dashed) it sags, most for red to blue, where the middle is clearly darker than either end." />
+
+### Marching dashes
+
+A dash pattern $p_1, p_2, \dots, p_n$ (dash, gap, …) repeats every period $P = \sum_i p_i$ along the path; the offset
+$o$ shifts where the pattern starts, so the stroke at arc length $s$ is in dash $k$ when $(s + o) \bmod P$ falls in
+it. Changing $o$ at a constant rate $v$ moves every dash along the path at $v$ points a second without moving the
+path. The picture repeats when $o$ has grown by $P$, so a loop of length $T$ is seamless when $vT$ is a whole number
+of periods, $vT = mP$: with a pattern of 8 and 4 points ($P = 12$), 24 points over a two-second loop. Because the
+offset is measured along the path, the dashes keep their spacing round corners and curves.
+
+<Figure file="bg-dash-march" caption="(a) A dashed cable with the pattern 8 pt dash, 4 pt gap, rendered by the engine at six times as its dash offset is keyed from 0 to −24 pt over two seconds; the orange tick marks the same place on the path in each, and the dashes move past it. (b) The offset over the loop and the same offset modulo the period P = 12 pt: two whole periods, so the last frame leads into the first." />
 
 ### Words on the timeline
 

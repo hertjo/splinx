@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe",
             [],
             None,
-            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
+            "{ids?: [id] (the selection), prop: \"x\"|\"y\"|\"rotation\"|\"scale\"|\"scaleX\"|\"scaleY\"|\"opacity\"|\"fill\"|\"stroke\"|\"strokeWidth\"|\"z\"|\"anchorX\"|\"anchorY\" (where it turns and scales: pt from its centre, object.anchor)|\"dashOffset\"|\"dash:<i>\" (a dashed stroke's shift along the path and its i-th length, pt)|\"gradientAngle\" (°)|\"gradientStop:<i>\" (%)|\"gradientColor:<i>\" (#rrggbb) (the fill gradient's direction and its i-th stop)|\"effectColor:<effect id>:<param>\" (an effect's #rrggbb colour)|\"pathStart\" (type on a path: % of the path; Objects on Path: pt to the first object)|\"along\" (% of the followed path, after anim.followPath)|\"path\" (a path's or compound path's outline: a shape key; on a clip group, its clipping path)|\"maskPath\" (the path of its opacity mask)|\"text\" (a text object's text: hold keys, value the text)|\"repeat:<name>\" (a Repeat object's number: offset, copies, instances, radius, dx, dy, rotate, scale (per step), startOpacity, endOpacity (%)…)|\"effect:<effect id>:<param path>\" (e.g. effect:threeD.extrude:fog.smokeTime), t: s, value?: number (x/y pt from the rest pose, rotation °, scale ×, opacity % 0–100 as everywhere else (0–1 still read: deprecated), strokeWidth pt, effect param) | \"#rrggbb\" (fill, stroke) | SVG path data \"M… C… Z\" in document coordinates (path, maskPath); without: the value the object has there now, from?: id (path, maskPath: the outline of that path object instead, where it is drawn), ease?: \"linear\"|\"smooth\"|\"in\"|\"out\"|\"hold\"|\"cubic-bezier(x1,y1,x2,y2)\"|\"back\"|\"elastic\"|\"bounce\"|\"spring\" (back(overshoot), elastic(amplitude, period), spring(stiffness, damping): past the value and back, a plucked string, a dropped ball, a damped spring) (how it moves on to the next key; smooth)} set a keyframe on each object (one undo step) → {keys}",
             has_doc,
             set_key
         ),
@@ -469,6 +469,20 @@ fn has_effect(s: &Session, c: &str, ids: &[NodeId], prop: &Prop) -> Result<()> {
                 Some(splinx_doc::NodeKind::Repeat(_)) | None => {}
                 Some(_) => return Err(bad(c, format!("object {} isn't a repeat (Object › Repeat)", id.0))),
             }
+        }
+    }
+    // dashes, gradient stops, effect colours and path starts: only on objects that have them
+    let needs = match prop {
+        Prop::DashOffset | Prop::Dash { .. } => Some("a dashed stroke (Stroke › Dashed Line) with that many lengths"),
+        Prop::GradientAngle | Prop::GradientStop { .. } | Prop::GradientColor { .. } => Some("a gradient fill with that stop"),
+        Prop::EffectColor { .. } => Some("that effect with a #rrggbb colour at that parameter"),
+        Prop::PathStart => Some("type on a path or Objects on Path"),
+        _ => None,
+    };
+    if let Some(what) = needs {
+        let st = s.doc()?;
+        if let Some(id) = ids.iter().find(|id| splinx_doc::animation::rest_value(&st.doc, **id, prop).is_none()) {
+            return Err(bad(c, format!("object {} has no {what}", id.0)));
         }
     }
     if let Prop::Effect { effect, .. } = prop {
@@ -997,6 +1011,72 @@ fn value_at(s: &mut Session, p: &Value) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
+
+    /// Dash offsets and lengths, a gradient's angle, stop and colour, an effect's colour and where type on a path
+    /// starts take keys; each is set in the frame at its time; objects without them refuse the key.
+    #[test]
+    fn strokes_gradients_effect_colours_and_path_starts_take_keys() {
+        use splinx_doc::NodeId;
+        use splinx_doc::animation::Prop;
+        let mut s = Session::new();
+        s.execute("file.new", &serde_json::json!({"width": 300, "height": 200})).unwrap();
+        let id = s.execute("shape.rectangle", &serde_json::json!({"x": 20, "y": 20, "width": 100, "height": 60})).unwrap()["id"].as_u64().unwrap();
+        s.execute("stroke.set", &serde_json::json!({"ids": [id], "weight": 2, "dash": [8, 4]})).unwrap();
+        s.execute("paint.setFill", &serde_json::json!({"ids": [id], "gradient": {"kind": "linear", "stops": [{"offset": 0, "color": "#000000"}, {"offset": 1, "color": "#ffffff"}]}})).unwrap();
+        s.execute("effect.apply", &serde_json::json!({"ids": [id], "effect": "stylize.dropShadow", "params": {"color": "#000000"}})).unwrap();
+        let key = |s: &mut Session, prop: &str, t: f64, v: serde_json::Value| {
+            s.execute("anim.setKey", &serde_json::json!({"ids": [id], "prop": prop, "t": t, "value": v, "ease": "linear"})).unwrap();
+        };
+        key(&mut s, "dashOffset", 0.0, serde_json::json!(0));
+        key(&mut s, "dashOffset", 1.0, serde_json::json!(24));
+        key(&mut s, "dash:0", 1.0, serde_json::json!(16));
+        key(&mut s, "gradientAngle", 0.0, serde_json::json!(0));
+        key(&mut s, "gradientAngle", 1.0, serde_json::json!(90));
+        key(&mut s, "gradientStop:1", 1.0, serde_json::json!(50));
+        key(&mut s, "gradientColor:0", 0.0, serde_json::json!("#000000"));
+        key(&mut s, "gradientColor:0", 1.0, serde_json::json!("#ff0000"));
+        key(&mut s, "effectColor:stylize.dropShadow:color", 0.0, serde_json::json!("#000000"));
+        key(&mut s, "effectColor:stylize.dropShadow:color", 1.0, serde_json::json!("#3b5bdb"));
+        let doc = s.doc().unwrap().doc.clone();
+        let anim = doc.animation.as_deref().unwrap();
+        let f = anim.frame(&doc, 0.5);
+        let n = f.node(NodeId(id)).unwrap();
+        let st = n.appearance.stroke().unwrap();
+        let d = st.dash.as_ref().unwrap();
+        assert_eq!((d.offset, d.pattern[0]), (12.0, 16.0), "the dash marches half way; a single key holds its length throughout");
+        let splinx_color::Paint::Gradient(g) = &n.appearance.fill().unwrap().paint else { panic!("a gradient") };
+        let angle = g.geom.map_or(g.angle, |geom| geom.angle_deg());
+        assert!((angle - 45.0).abs() < 1e-6, "{angle}");
+        let red = g.gradient.stops[0].color.to_rgb();
+        assert!(red[0] > 0.3 && red[1] < 0.2, "half way from black to red: {red:?}");
+        let shadow = n.appearance.effects.iter().find(|e| e.id == "stylize.dropShadow").unwrap();
+        assert_ne!(shadow.params["color"], serde_json::json!("#000000"));
+        let end = anim.frame(&doc, 1.0);
+        let n = end.node(NodeId(id)).unwrap();
+        assert_eq!(n.appearance.stroke().unwrap().dash.as_ref().unwrap().pattern[0], 16.0);
+        let splinx_color::Paint::Gradient(g) = &n.appearance.fill().unwrap().paint else { panic!("a gradient") };
+        assert_eq!(g.gradient.stops[1].offset, 0.5);
+        assert_eq!(n.appearance.effects.iter().find(|e| e.id == "stylize.dropShadow").unwrap().params["color"], serde_json::json!("#3b5bdb"));
+        assert!(anim.track(NodeId(id), &Prop::DashOffset).is_some());
+        // a plain square has none of them
+        let plain = s.execute("shape.rectangle", &serde_json::json!({"x": 200, "y": 20, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        // (paint.setFill above made the gradient the default for new art: this one is solid, without dashes)
+        s.execute("paint.setFill", &serde_json::json!({"ids": [plain], "color": "#808080"})).unwrap();
+        s.execute("stroke.set", &serde_json::json!({"ids": [plain], "dash": null})).unwrap();
+        for prop in ["dashOffset", "gradientAngle", "gradientColor:0", "effectColor:stylize.dropShadow:color", "pathStart"] {
+            assert!(s.execute("anim.setKey", &serde_json::json!({"ids": [plain], "prop": prop, "t": 0, "value": 1})).is_err(), "{prop}");
+        }
+        // type on a path starts further along
+        let curve = s.execute("shape.line", &serde_json::json!({"x1": 20, "y1": 150, "x2": 280, "y2": 150})).unwrap()["id"].as_u64().unwrap();
+        let tx = s.execute("text.createInPath", &serde_json::json!({"path": curve, "mode": "onPath", "text": "along"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.setKey", &serde_json::json!({"ids": [tx], "prop": "pathStart", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &serde_json::json!({"ids": [tx], "prop": "pathStart", "t": 1, "value": 50})).unwrap();
+        let doc = s.doc().unwrap().doc.clone();
+        let f = doc.animation.as_deref().unwrap().frame(&doc, 0.5);
+        let splinx_doc::NodeKind::Text(t) = &f.node(NodeId(tx)).unwrap().kind else { panic!("type") };
+        let splinx_doc::text::TextKind::OnPath { start, .. } = t.kind else { panic!("on a path") };
+        assert!((start - 0.25).abs() < 1e-9, "{start}");
+    }
     use serde_json::json;
 
     use crate::Session;

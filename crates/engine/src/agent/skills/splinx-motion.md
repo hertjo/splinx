@@ -38,7 +38,8 @@ with p.Scene("intro", 640, 360) as sc:
 
 x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `z` (placed in 3D), `path` and
 `maskPath` (shape keys), `text` (hold keys), `effect:<effect>:<param>` (any live effect number, e.g.
-`effect:path.trim:end` draws a path on), `repeat:<name>` (repeats), `along` (follow path, %).
+`effect:path.trim:end` draws a path on), `repeat:<name>`, `along` (follow path, %), `dashOffset`
+(marching dashes), `gradientStop:<i>`, `gradientColor:<i>`, `effectColor:<effect>:<param>`, `pathStart`.
 
 ## Timing to narration
 
@@ -49,8 +50,7 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 
 ## More moves
 
-- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `valueAt(t - 0.2)`; `anim.checkExpression`
-  lists every name and function.
+- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`; `anim.checkExpression` lists them all.
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object's motion; turn groups about a pivot.
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point (bars grow from their baseline).
 - `anim.followPath {ids, path, orient}`: live on a path. `anim.clip.make` and `anim.clip.clock`: reused motion
