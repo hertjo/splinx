@@ -134,9 +134,14 @@ pub const FUNCTIONS: &[(&str, usize, usize, &str)] = &[
     ("ease", 3, 5, "like linear, eased at both ends"),
     ("easeIn", 3, 5, "like linear, eased at the start"),
     ("easeOut", 3, 5, "like linear, eased at the end"),
+    ("easeBack", 3, 5, "like linear, past the end and back (the Back ease)"),
+    ("easeElastic", 3, 5, "like linear, swinging round the end (the Elastic ease)"),
+    ("easeBounce", 3, 5, "like linear, bouncing on the end (the Bounce ease)"),
+    ("easeSpring", 3, 5, "like linear, a spring settling on the end within the span (the Spring ease)"),
     ("noise", 1, 3, "noise(x[, y[, z]]): smooth noise in -1..1"),
     ("random", 1, 3, "random(seed): a fixed random number in 0..1 for that seed; random(seed, lo, hi)"),
     ("wiggle", 2, 4, "wiggle(freq, amp[, octaves, mult]): value plus smooth noise, about freq jitters a second, at most amp"),
+    ("spring", 3, 5, "spring(start, from, to[, stiffness, damping]): a damped spring let go at time start from from towards to (stiffness 100, damping 10: rings a little and settles in about a second)"),
     ("loop", 0, 1, "loop(\"cycle\"|\"pingpong\"|\"offset\"|\"continue\"): repeat the keys after the last one"),
     ("valueAt", 1, 1, "valueAt(time): this property's keyed value at another time"),
     ("velocity", 0, 0, "the keyed value's rate of change now, per second"),
@@ -257,9 +262,14 @@ enum Func {
     Ease,
     EaseIn,
     EaseOut,
+    EaseBack,
+    EaseElastic,
+    EaseBounce,
+    EaseSpring,
     Noise,
     Random,
     Wiggle,
+    Spring,
     ValueAt,
     Velocity,
 }
@@ -297,9 +307,14 @@ impl Func {
             "ease" => Func::Ease,
             "easeIn" => Func::EaseIn,
             "easeOut" => Func::EaseOut,
+            "easeBack" => Func::EaseBack,
+            "easeElastic" => Func::EaseElastic,
+            "easeBounce" => Func::EaseBounce,
+            "easeSpring" => Func::EaseSpring,
             "noise" => Func::Noise,
             "random" => Func::Random,
             "wiggle" => Func::Wiggle,
+            "spring" => Func::Spring,
             "valueAt" => Func::ValueAt,
             "velocity" => Func::Velocity,
             _ => return None,
@@ -308,7 +323,7 @@ impl Func {
 
     /// Does its result depend on its arguments only (so a call on constants can be folded)?
     fn pure(self) -> bool {
-        !matches!(self, Func::Random | Func::Wiggle | Func::ValueAt | Func::Velocity)
+        !matches!(self, Func::Random | Func::Wiggle | Func::Spring | Func::ValueAt | Func::Velocity)
     }
 }
 
@@ -519,6 +534,10 @@ fn call(f: Func, a: &[f64], m: &Moment, host: &dyn Host) -> f64 {
             let w = 1.0 - u;
             1.0 - w * w * (2.0 - w)
         }),
+        Func::EaseBack => remap(a, |u| crate::animation::Ease::Back(crate::animation::BACK).at(u)),
+        Func::EaseElastic => remap(a, |u| crate::animation::Ease::Elastic { amplitude: 1.0, period: 0.3 }.at(u)),
+        Func::EaseBounce => remap(a, |u| crate::animation::Ease::Bounce.at(u)),
+        Func::EaseSpring => remap(a, |u| crate::animation::Ease::Spring { stiffness: 100.0, damping: 10.0 }.at(u)),
         Func::Noise => match a.len() {
             1 => noise1(0, x),
             2 => noise3(x, y, 0.0),
@@ -527,6 +546,10 @@ fn call(f: Func, a: &[f64], m: &Moment, host: &dyn Host) -> f64 {
         Func::Random => {
             let u = unit(mix(&[host.seed(), x.to_bits()]));
             if a.len() == 3 { y + (z - y) * u } else { u }
+        }
+        Func::Spring => {
+            let (k, c) = (a.get(3).copied().unwrap_or(100.0).clamp(1e-6, 1e6), a.get(4).copied().unwrap_or(10.0).clamp(0.0, 1e6));
+            if m.t <= x { y } else { z + (y - z) * crate::animation::spring_offset(m.t - x, k, c) }
         }
         Func::Wiggle => {
             let octaves = a.get(2).copied().unwrap_or(1.0);
@@ -1293,8 +1316,24 @@ mod tests {
         assert!(at("easeOut(t, 0, 1, 0, 1)", 0.25).unwrap() > 0.25);
         assert_eq!(at("clamp(5, 3, 0)", 0.0), Some(3.0));
         assert_eq!(at("smoothstep(0, 2, 1)", 0.0), Some(0.5));
+        assert!(at("easeBack(t, 0, 1, 0, 100)", 0.8).unwrap() > 100.0, "past the end");
+        assert_eq!(at("easeBounce(t, 0, 1, 0, 100)", 1.0), Some(100.0));
+        assert!((at("easeSpring(t, 0, 1, 0, 100)", 1.0).unwrap() - 100.0).abs() < 1e-9);
         assert_eq!(at("step(1, t)", 0.5), Some(0.0));
         assert_eq!(at("step(1, t)", 1.0), Some(1.0));
+    }
+
+    /// spring(start, from, to): at from until start, then rings past to and settles on it.
+    #[test]
+    fn springs_ring_and_settle() {
+        assert_eq!(at("spring(1, 0, 100)", 0.5), Some(0.0));
+        let peak = (0..200).map(|k| at("spring(0, 0, 100)", f64::from(k) / 100.0).unwrap()).fold(f64::MIN, f64::max);
+        // ζ = 0.5: the first overshoot is e^(−πζ/√(1−ζ²)) ≈ 16.3 % past the target
+        assert!((peak - 116.3).abs() < 0.2, "{peak}");
+        assert!((at("spring(0, 0, 100)", 3.0).unwrap() - 100.0).abs() < 0.01);
+        // critically damped (damping 2√k): no overshoot
+        let over = (0..300).map(|k| at("spring(0, 0, 100, 100, 20)", f64::from(k) / 100.0).unwrap()).fold(f64::MIN, f64::max);
+        assert!(over <= 100.0 + 1e-9, "{over}");
     }
 
     #[test]

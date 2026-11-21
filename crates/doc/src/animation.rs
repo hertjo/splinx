@@ -284,7 +284,24 @@ pub enum Ease {
     Hold,
     /// A cubic Bézier from (0, 0) to (1, 1) through (x1, y1) and (x2, y2), as CSS's `cubic-bezier()`.
     Bezier([f64; 4]),
+    /// Past the next value and back, arriving gently: `overshoot` 1.70158 goes about 10 % beyond it.
+    Back(f64),
+    /// A string plucked: swings round the next value, each swing smaller, `amplitude` (≥ 1) times the change at
+    /// first, one swing every `period` of the stretch.
+    Elastic { amplitude: f64, period: f64 },
+    /// Dropped onto the next value: arrives at full speed and bounces three times, each bounce lower.
+    Bounce,
+    /// A damped spring released towards the next value: `stiffness` (ω² over the stretch taken as one second) and
+    /// `damping`; low damping rings, high damping settles without overshooting.
+    Spring { stiffness: f64, damping: f64 },
 }
+
+/// The overshoot of the built-in Back ease (about 10 % past the target).
+pub const BACK: f64 = 1.70158;
+
+/// The built-in Elastic and Spring eases' numbers.
+pub const ELASTIC: (f64, f64) = (1.0, 0.3);
+pub const SPRING: (f64, f64) = (100.0, 10.0);
 
 impl Ease {
     /// How far along (0–1, may overshoot with a Bézier) the value is a share `x` of the way in time.
@@ -303,10 +320,45 @@ impl Ease {
                 }
             }
             Ease::Bezier([x1, y1, x2, y2]) => bezier(x, x1, y1, x2, y2),
+            Ease::Back(c) => back(x, c),
+            Ease::Elastic { amplitude, period } => elastic(x, amplitude, period),
+            Ease::Bounce => bounce(x),
+            Ease::Spring { stiffness, damping } => spring(x, stiffness, damping),
         }
     }
 
-    /// The ease a name gives: `linear`, `smooth`, `in`, `out`, `hold`, or `cubic-bezier(x1, y1, x2, y2)`.
+    /// Does it pass the next value or come back (so the value leaves the range between two keys)?
+    pub fn overshoots(self) -> bool {
+        match self {
+            Ease::Back(_) | Ease::Elastic { .. } => true,
+            Ease::Spring { stiffness, damping } => damping < 2.0 * stiffness.max(0.0).sqrt(),
+            Ease::Bezier([_, y1, _, y2]) => !(0.0..=1.0).contains(&y1) || !(0.0..=1.0).contains(&y2),
+            _ => false,
+        }
+    }
+
+    /// Its name, as [`Ease::parse`] reads it.
+    pub fn name(self) -> String {
+        let n = |v: f64| format!("{}", (v * 1e5).round() / 1e5);
+        match self {
+            Ease::Linear => "linear".into(),
+            Ease::Smooth => "smooth".into(),
+            Ease::In => "in".into(),
+            Ease::Out => "out".into(),
+            Ease::Hold => "hold".into(),
+            Ease::Bezier([a, b, c, d]) => format!("cubic-bezier({a}, {b}, {c}, {d})"),
+            Ease::Back(c) if (c - BACK).abs() < 1e-9 => "back".into(),
+            Ease::Back(c) => format!("back({})", n(c)),
+            Ease::Elastic { amplitude, period } if (amplitude, period) == ELASTIC => "elastic".into(),
+            Ease::Elastic { amplitude, period } => format!("elastic({}, {})", n(amplitude), n(period)),
+            Ease::Bounce => "bounce".into(),
+            Ease::Spring { stiffness, damping } if (stiffness, damping) == SPRING => "spring".into(),
+            Ease::Spring { stiffness, damping } => format!("spring({}, {})", n(stiffness), n(damping)),
+        }
+    }
+
+    /// The ease a name gives: `linear`, `smooth`, `in`, `out`, `hold`, `cubic-bezier(x1, y1, x2, y2)`, `back` or
+    /// `back(overshoot)`, `elastic` or `elastic(amplitude, period)`, `bounce`, `spring` or `spring(stiffness, damping)`.
     pub fn parse(s: &str) -> Option<Ease> {
         Some(match s.trim() {
             "linear" => Ease::Linear,
@@ -314,6 +366,20 @@ impl Ease {
             "in" | "easeIn" => Ease::In,
             "out" | "easeOut" => Ease::Out,
             "hold" | "step" => Ease::Hold,
+            "back" | "easeOutBack" => Ease::Back(BACK),
+            "elastic" | "easeOutElastic" => Ease::Elastic { amplitude: ELASTIC.0, period: ELASTIC.1 },
+            "bounce" | "easeOutBounce" => Ease::Bounce,
+            "spring" => Ease::Spring { stiffness: SPRING.0, damping: SPRING.1 },
+            b if b.starts_with("back(") || b.starts_with("elastic(") || b.starts_with("spring(") => {
+                let (name, inner) = b.split_once('(')?;
+                let v: Vec<f64> = inner.strip_suffix(')')?.split(',').filter_map(|p| p.trim().parse().ok()).filter(|v: &f64| v.is_finite()).collect();
+                match (name, &v[..]) {
+                    ("back", &[c]) => Ease::Back(c.clamp(0.0, 10.0)),
+                    ("elastic", &[a, p]) => Ease::Elastic { amplitude: a.clamp(1.0, 10.0), period: p.clamp(0.05, 2.0) },
+                    ("spring", &[k, d]) => Ease::Spring { stiffness: k.clamp(1.0, 10_000.0), damping: d.clamp(0.0, 1000.0) },
+                    _ => return None,
+                }
+            }
             b => {
                 let inner = b.strip_prefix("cubic-bezier(")?.strip_suffix(')')?;
                 let v: Vec<f64> = inner.split(',').filter_map(|p| p.trim().parse().ok()).collect();
@@ -354,6 +420,66 @@ fn bezier(x: f64, x1: f64, y1: f64, x2: f64, y2: f64) -> f64 {
         t = 0.5 * (lo + hi);
     }
     coord(t, y1, y2)
+}
+
+/// Back: $1 + (c + 1)(x - 1)^3 + c\,(x - 1)^2$, which starts at 0, passes 1 and settles on it with zero speed.
+fn back(x: f64, c: f64) -> f64 {
+    let u = x - 1.0;
+    1.0 + (c + 1.0) * u * u * u + c * u * u
+}
+
+/// Elastic: $1 + a\,2^{-10x} \sin\bigl(2\pi (x - s)/p\bigr)$ with $s = \frac{p}{2\pi}\arcsin(1/a)$, the phase that starts
+/// it at 0; its small remainder at $x = 1$ taken off linearly so it ends exactly on the next value.
+fn elastic(x: f64, a: f64, p: f64) -> f64 {
+    let a = a.max(1.0);
+    let p = p.max(1e-3);
+    let s = p / std::f64::consts::TAU * (1.0 / a).asin();
+    let raw = |x: f64| 1.0 + a * 2f64.powf(-10.0 * x) * (std::f64::consts::TAU * (x - s) / p).sin();
+    raw(x) - (raw(1.0) - 1.0) * x
+}
+
+/// Bounce: a ball dropped onto the value, three bounces each a quarter as high as the one before (the classic
+/// piecewise parabolas, $7.5625\,x^2$ and its shifted copies).
+fn bounce(x: f64) -> f64 {
+    const N: f64 = 7.5625;
+    const D: f64 = 2.75;
+    if x < 1.0 / D {
+        N * x * x
+    } else if x < 2.0 / D {
+        let x = x - 1.5 / D;
+        N * x * x + 0.75
+    } else if x < 2.5 / D {
+        let x = x - 2.25 / D;
+        N * x * x + 0.9375
+    } else {
+        let x = x - 2.625 / D;
+        N * x * x + 0.984375
+    }
+}
+
+/// A damped spring's step response with $\omega_0 = \sqrt{k}$ and $\zeta = c / (2\sqrt{k})$ over the stretch as one
+/// second, its remainder at $x = 1$ taken off linearly so it ends exactly on the next value.
+fn spring(x: f64, k: f64, c: f64) -> f64 {
+    let raw = |x: f64| 1.0 - spring_offset(x, k, c);
+    raw(x) - (raw(1.0) - 1.0) * x
+}
+
+/// How far a spring released at rest one unit from its target still is from it after `t` seconds (1 at 0).
+pub fn spring_offset(t: f64, k: f64, c: f64) -> f64 {
+    let w0 = k.max(1e-9).sqrt();
+    let z = c.max(0.0) / (2.0 * w0);
+    let t = t.max(0.0);
+    if z < 1.0 {
+        let wd = w0 * (1.0 - z * z).sqrt();
+        (-z * w0 * t).exp() * ((wd * t).cos() + z * w0 / wd * (wd * t).sin())
+    } else if (z - 1.0).abs() < 1e-9 {
+        (-w0 * t).exp() * (1.0 + w0 * t)
+    } else {
+        // overdamped: two decaying exponentials
+        let s = (z * z - 1.0).sqrt();
+        let (r1, r2) = (-w0 * (z - s), -w0 * (z + s));
+        (r2 * (r1 * t).exp() - r1 * (r2 * t).exp()) / (r2 - r1)
+    }
 }
 
 /// One key: at time `t` (seconds) the property is `value`; `ease` shapes the way to the next key.
@@ -1059,6 +1185,38 @@ fn set_pointer(v: &mut serde_json::Value, ptr: &str, x: f64) {
 
 #[cfg(test)]
 mod tests {
+    /// The physical eases start at 0 and end exactly at 1; Back and Elastic pass 1, Bounce never does, a spring with
+    /// little damping overshoots and a critically damped one doesn't; their names read back as themselves.
+    #[test]
+    fn physical_eases_end_on_the_value_and_overshoot_as_named() {
+        use super::Ease;
+        let all = [
+            Ease::Back(super::BACK),
+            Ease::Elastic { amplitude: 1.0, period: 0.3 },
+            Ease::Bounce,
+            Ease::Spring { stiffness: 100.0, damping: 10.0 },
+            Ease::Spring { stiffness: 100.0, damping: 20.0 },
+        ];
+        for e in all {
+            assert!(e.at(0.0).abs() < 1e-9 && (e.at(1.0) - 1.0).abs() < 1e-9, "{e:?}");
+            let peak = (0..=1000).map(|k| e.at(f64::from(k) / 1000.0)).fold(f64::MIN, f64::max);
+            assert_eq!(peak > 1.0 + 1e-6, e.overshoots(), "{e:?} peaks at {peak}");
+            assert_eq!(Ease::parse(&e.name()), Some(e), "{}", e.name());
+        }
+        // Back's classic overshoot: about 10 %
+        let back = (0..=1000).map(|k| Ease::Back(super::BACK).at(f64::from(k) / 1000.0)).fold(f64::MIN, f64::max);
+        assert!((back - 1.1).abs() < 0.003, "{back}");
+        // Bounce touches the value at each landing: 1/2.75, 2/2.75, 2.5/2.75
+        for x in [1.0 / 2.75, 2.0 / 2.75, 2.5 / 2.75] {
+            assert!((Ease::Bounce.at(x) - 1.0).abs() < 1e-9, "{x}");
+        }
+        assert_eq!(Ease::parse("spring(200, 5)"), Some(Ease::Spring { stiffness: 200.0, damping: 5.0 }));
+        assert!(Ease::parse("spring(1)").is_none());
+        // saved and read back
+        let j = serde_json::to_string(&Ease::Elastic { amplitude: 1.5, period: 0.4 }).unwrap();
+        assert_eq!(serde_json::from_str::<Ease>(&j).unwrap(), Ease::Elastic { amplitude: 1.5, period: 0.4 });
+    }
+
     use super::*;
     use crate::{Appearance, Node};
     use splinx_geom::shapes;

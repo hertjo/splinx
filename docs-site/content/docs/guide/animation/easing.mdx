@@ -30,6 +30,33 @@ suits labels and slide-like changes. Custom curves are stored as `cubic-bezier(x
 
 <PyExample file="animation-timeline-eases" title="The same move with five eases" />
 
+## Overshoot, bounce and springs
+
+Four eases follow physical motion rather than one curve: **Back** goes past the next value and comes back to it,
+**Elastic** swings round it like a plucked string, **Bounce** lands on it like a dropped ball, and **Spring** settles
+on it like a weight on a damped spring. They make arrivals feel physical: a card that pops into place, a label that
+lands, a dial that settles.
+
+<Clip name="guide-animation-physical-eases" caption="Four dots keyed from left to right over one second, eased Back, Elastic, Bounce and Spring from top to bottom, played in a loop. Each arrives at the same place at the same time, by its own way." />
+
+<Steps>
+<Step>
+<Click><Ui kind="canvas">right-click a key's diamond</Ui><Ui kind="option">Spring</Ui></Click> (or Back,
+Elastic, Bounce), or select the key and pick it in <Click><Ui kind="button">Ease ▾</Ui></Click>.
+</Step>
+<Step>
+Set its numbers under the graph: **Overshoot** for Back (1.70158 goes about 10 % past), **Amplitude** and
+**Period** for Elastic, **Stiffness** and **Damping** for Spring (more damping rings less; at
+$2\sqrt{\text{stiffness}}$ it settles without passing the value at all).
+</Step>
+</Steps>
+
+From commands and Python they are names like the others: `anim.setEase {ease: "spring"}`, `"back(2.5)"`,
+`"elastic(1.2, 0.4)"`, `"spring(200, 12)"`; `keys.key(dot, "x", 0, 0, ease="bounce")`. In expressions,
+`spring(start, from, to)` lets a value go at a time and settle on a target, and `easeBack`, `easeElastic`,
+`easeBounce` and `easeSpring` remap like `ease`. Each ends exactly on the next key, so the timing of the keys is
+kept; Lottie export writes their frames as keys of their own, since no single cubic draws them.
+
 ## The graph editor
 
 <Clip name="guide-animation-graph-editor" caption="A dot keyed across the page at three keys, shown in the Timeline's graph editor as its x over time, then given Easy Ease: the curve flattens at every key, and the dot leaves and arrives gently." />
@@ -162,10 +189,33 @@ $s_n / (t_n - t_0)$ along the whole path.
 
 <Figure file="bg-graph-rove" caption="A dot keyed at four points at one-second intervals, drawn from the engine at 24 frames a second: as keyed (left), the dots crowd on the short middle piece and spread on the long ones; after Rove (right), the keys are re-timed by distance and the frames fall evenly along the path." />
 
+### Physical eases
+
+Each maps the share of the stretch $x \in [0, 1]$ to the share of the change, with $f(0) = 0$ and $f(1) = 1$:
+
+$$
+\begin{aligned}
+\text{Back:}\quad & f(x) = 1 + (c + 1)(x - 1)^3 + c\,(x - 1)^2, \\
+\text{Elastic:}\quad & f(x) = 1 + a\,2^{-10x}\sin\!\Bigl(\tfrac{2\pi}{p}(x - s)\Bigr),\quad s = \tfrac{p}{2\pi}\arcsin\tfrac{1}{a}, \\
+\text{Spring:}\quad & f(x) = 1 - e^{-\zeta\omega_0 x}\Bigl(\cos\omega_d x + \tfrac{\zeta\omega_0}{\omega_d}\sin\omega_d x\Bigr),
+\end{aligned}
+$$
+
+with $\omega_0 = \sqrt{k}$, $\zeta = d / (2\sqrt{k})$ and $\omega_d = \omega_0\sqrt{1 - \zeta^2}$ for stiffness $k$ and damping
+$d$, the stretch taken as one second. Back's largest value is $1 + \frac{4c^3}{27(c+1)^2}$, 10 % for $c = 1.70158$; a
+spring passes its target by $e^{-\pi\zeta/\sqrt{1 - \zeta^2}}$ of the change, 16 % at the default $\zeta = 0.5$, and not at
+all from $\zeta = 1$. Elastic and Spring still differ from 1 by a little at $x = 1$ ($2^{-10}$ and $e^{-5}$ of the
+change); that remainder is taken off linearly over the stretch, so every ease ends exactly on the next key and the
+next stretch starts from it. Bounce is four parabolas, $7.5625\,x^2$ and copies of it shifted and lifted, touching 1 at
+$x = \frac{1}{2.75}, \frac{2}{2.75}, \frac{2.5}{2.75}$ and 1, each arc a quarter as high as the one before.
+
+<Figure file="bg-physical-eases" caption="The four physical eases as the engine evaluates them on a key from 0 to 1 (share of the change against share of the time). The dashed line is the target; Back and Elastic pass it, Bounce touches it at each landing, and Spring is drawn for damping 10 (rings, blue) and 20 (critically damped, orange)." />
+
 ### Trade-offs
 
-- **One ease per stretch.** An ease shapes progress between two values; it cannot make a value wander away and
-  come back within one stretch. A bounce or a wiggle needs extra keys.
+- **One ease per stretch.** An ease shapes progress between two values: Back, Elastic, Bounce and Spring can pass
+  the next value and come back within one stretch, but a value that wanders off elsewhere (a wiggle) needs extra
+  keys or an expression.
 - **Clamped handles.** Keeping $x_1, x_2 \in [0, 1]$ rules out curves that loop back in time, which could not be
   played anyway; overshoot is still possible through $y_1$ and $y_2$.
 - **Names, not curves, in scripts.** Script eases are plain functions, so any Python function of $u$ works, but
