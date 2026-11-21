@@ -53,7 +53,7 @@ pub fn program(doc: &Document, end: f64) -> std::result::Result<Option<Program>,
     let mut clips = Vec::with_capacity(n.effects.len());
     for e in &n.effects {
         let audio = Arc::new(effect_audio(&e.sound, RATE)?);
-        let start = (e.start * r).round() as i64;
+        let start = (e.start_in(doc.animation.as_deref()) * r).round() as i64;
         let len = audio.frames();
         let env: Vec<(i64, f32)> = e.volume.iter().map(|p| ((p.t * r).round() as i64, p.db as f32)).collect();
         let volume = (!env.is_empty()).then(|| Arc::new(Envelope::from_points(&env, 0, len as i64, RATE / 100)));
@@ -230,6 +230,32 @@ mod tests {
         muted.narration.as_mut().unwrap().tracks.sound.mute = true;
         let quiet = super::mixdown(&muted, 0.0, 2.0).unwrap().unwrap();
         assert!(quiet.channels.iter().flatten().all(|x| *x == 0.0));
+    }
+
+    /// A sound tied to a marker starts where the marker is now: dragging the marker moves it in the mix; moved by
+    /// hand it lets go and stays.
+    #[test]
+    fn a_sound_on_a_marker_moves_with_the_marker() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 64, "height": 32})).unwrap();
+        s.execute("anim.settings", &json!({"duration": 3})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "hit", "t": 1.0})).unwrap();
+        let r = s.execute("anim.sound", &json!({"sound": "click", "at": "hit", "offset": 0.1})).unwrap();
+        assert_eq!((r["start"].as_f64(), r["at"].as_str()), (Some(1.1), Some("hit")));
+        let id = r["id"].as_u64().unwrap();
+        let onset_at = |s: &Session| onset(&super::mixdown(&s.doc().unwrap().doc, 0.0, 3.0).unwrap().unwrap());
+        assert!((52_800..53_040).contains(&onset_at(&s)), "1.1 s: {}", onset_at(&s));
+        s.execute("anim.marker.set", &json!({"name": "hit", "t": 1.5})).unwrap();
+        assert!((76_800..77_040).contains(&onset_at(&s)), "the marker moved to 1.5 s, the click to 1.6 s: {}", onset_at(&s));
+        // moved by hand: no longer tied
+        s.execute("narration.effect.edit", &json!({"id": id, "start": 0.5})).unwrap();
+        s.execute("anim.marker.set", &json!({"name": "hit", "t": 2.0})).unwrap();
+        assert!((24_000..24_240).contains(&onset_at(&s)), "{}", onset_at(&s));
+        // a fixed time, a missing marker, a bad sound
+        assert_eq!(s.execute("anim.sound", &json!({"sound": "builtin:tick", "t": 2.5})).unwrap()["start"], json!(2.5));
+        assert!(s.execute("anim.sound", &json!({"sound": "click", "at": "nowhere"})).is_err());
+        assert!(s.execute("anim.sound", &json!({"sound": "kazoo", "at": "hit"})).is_err());
+        assert!(s.execute("anim.sound", &json!({"sound": "click"})).is_err());
     }
 
     #[test]

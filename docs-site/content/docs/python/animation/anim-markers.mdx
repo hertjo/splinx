@@ -25,7 +25,8 @@ with sx.doc("drop", 300, 160):
 ```
 
 `from_narration` makes a marker per spoken word, so `since('agent')` starts a motion when the narrator says
-"agent", and follows the narration when it is re-voiced. The engine commands are `anim.marker.*`.
+"agent", and follows the narration when it is re-voiced. `sound` ties a sound effect to a marker the same
+way. The engine commands are `anim.marker.*` and `anim.sound`.
 
 ### from_narration [#from_narration]
 
@@ -164,5 +165,71 @@ with sx.doc("markers-set", 420, 170):
 ```
 
 <Shot name="py/anim-markers-set" small alt="The figure the example draws with set" />
+
+</Example>
+
+### sound [#sound]
+
+A sound effect tied to the marker `at` (or a narration word made a marker), `offset` seconds after it
+(`anim.sound`): it starts wherever the marker is, so moving the marker or re-voicing the narration moves the
+sound too. `sound` is `"whoosh"`, `"impact"`, `"chime"`, `"riser"`, `"click"`, `"tick"` or a
+sound file; `n` picks the n-th marker of that name (a word said twice); `t` places it at a fixed time
+instead; `db` is its level. The sound plays on the Timeline and goes into `export`.
+Returns `{id, start, at, n, offset}`.
+
+```python
+splinx.anim.markers.sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None, db: float = 0.0, label: str | None = None) -> dict
+```
+
+<Example title="sound">
+
+```python
+import os
+import tempfile
+
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import frames, keys, markers
+
+s = sx.session()
+s.ex("file.new", width=100, height=100)
+keys.settings(duration=5.5)
+s.ex("narration.add", text="The agent calls a tool, then the agent answers.")
+line = s.ex("narration.list")["lines"][0]["id"]
+markers.from_narration(lengths={line: 3.6})
+print(markers.sound("whoosh", at="tool", offset=-0.2))     # starts 0.2 s before "tool" is said
+tmp = tempfile.mkdtemp()
+takes = []
+for secs in (3.6, 5.0):                                     # the line re-voiced, slower: the words move, the whoosh too
+    markers.from_narration(lengths={line: secs})
+    frames.soundtrack(os.path.join(tmp, "s.wav"))
+    raw = open(os.path.join(tmp, "s.wav"), "rb").read()
+    x = np.frombuffer(raw[raw.index(b"data") + 8:], "<f4")[::2]
+    takes.append((secs, markers.listing(words=True), np.argmax(np.abs(x) > 0) / 48_000))
+
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
+with sx.doc("markers-sound", 600, 180):
+    X = lambda t: 70 + 95 * t
+    for r, (secs, words, start) in enumerate(takes):
+        y = 50 + 70 * r
+        sx.text(f"said in {secs:g} s", 60, y, 9, DIM, anchor="right")
+        sx.line(X(0), y, X(5.5), y, stroke="#D9D7E2", width=0.8)
+        for w in words:
+            col = BLUE if w["name"] == "tool" else INK
+            sx.line(X(w["t"]), y - 6, X(w["t"]), y, stroke=col, width=1.2)
+        sx.text("tool", X(next(w["t"] for w in words if w["name"] == "tool")), y - 10, 9, BLUE, anchor="center")
+        sx.rect(X(start), y + 6, 95 * 0.9, 10, fill=ORANGE, stroke=None, opacity=70)
+        sx.text(f"whoosh at {start:.2f} s", X(start) + 95 * 0.9 + 6, y + 14, 9, ORANGE)
+    for s_ in range(6):
+        sx.text(f"{s_} s", X(s_), 170, 9, DIM, anchor="center")
+```
+
+<Shot name="py/anim-markers-sound" small alt="The figure the example draws with sound" />
+
+Prints:
+
+```text
+{'id': 2, 'start': 1.1787234042553192, 'at': 'tool', 'n': 1, 'offset': -0.2}
+```
 
 </Example>

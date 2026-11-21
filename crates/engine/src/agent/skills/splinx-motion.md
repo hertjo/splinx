@@ -45,7 +45,8 @@ x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `
 
 `anim.marker.set {name, t}` names a beat; `anim.marker.fromNarration` puts a marker on every spoken word.
 Expressions read them: `linear(since('agent'), 0, 0.6, 0, 120)`. In a scene, `sc.at_word("agent")` ties the next
-beats to the word, so re-voiced narration moves them without edits.
+beats to the word, so re-voiced narration moves them without edits. Sounds the same way:
+`anim.sound {sound: "whoosh", at: "agent", offset}`, `sc.sound("chime")`.
 
 ## More moves
 

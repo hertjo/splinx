@@ -85,6 +85,30 @@ pub struct Effect {
     pub volume: Vec<Point>,
     pub fade_in: f64,
     pub fade_out: f64,
+    /// Tied to a marker (or a word of the narration made a marker): it starts `offset` seconds after the marker,
+    /// wherever the marker is, so moving the marker or re-voicing the narration moves the sound too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue: Option<Cue>,
+}
+
+/// Where a sound effect is tied: the `n`-th marker called `marker` (1: the first), `offset` seconds after it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Cue {
+    pub marker: String,
+    pub n: u32,
+    pub offset: f64,
+}
+
+impl Effect {
+    /// When it starts with the markers of `anim`: its marker's time plus its offset when it is tied to one that
+    /// exists, else where it was placed (`start`, also where a tied effect stays when its marker is gone).
+    pub fn start_in(&self, anim: Option<&crate::animation::Animation>) -> f64 {
+        match (&self.cue, anim) {
+            (Some(c), Some(a)) => a.marker(&c.marker, c.n.max(1)).map_or(self.start, |m| (m.t + c.offset).max(0.0)),
+            _ => self.start,
+        }
+    }
 }
 
 /// A chapter of the video: its start (output seconds) and title.

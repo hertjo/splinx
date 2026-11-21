@@ -416,6 +416,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
     })
 }
 
+/// The built-in sounds a marker's menu offers: (id, label).
+const SOUNDS: &[(&str, &str)] =
+    &[("whoosh", "Whoosh"), ("impact", "Soft Impact"), ("chime", "Chime"), ("riser", "Riser"), ("click", "Click"), ("tick", "Tick")];
+
 /// The properties + Key offers: (name, label).
 const PROPS: &[(&str, &str)] = &[
     ("x", "Position X"),
@@ -1003,6 +1007,16 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 crate::menus::invoke(app, "anim.marker.remove", json!({"name": name}));
                 ui.close();
             }
+            ui.separator();
+            // a sound tied to the marker: it moves when the marker does
+            ui.menu_button(tl!("Sound on This Marker"), |ui| {
+                for (id, lab) in SOUNDS {
+                    if ui.button(tl!(lab)).clicked() {
+                        crate::menus::invoke(app, "anim.sound", json!({"sound": id, "at": name}));
+                        ui.close();
+                    }
+                }
+            });
         });
     }
     // the rows

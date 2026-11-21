@@ -205,6 +205,17 @@ class Scene:
         self._anchor = (word, n, self.t)
         return self
 
+    def sound(self, sound: str, offset: float = 0.0, db: float = 0.0):
+        """A sound effect at the clock (``"whoosh"``, ``"chime"``, … or a file; ``offset`` seconds later). After
+        :meth:`at_word` (a narration word or a marker) it is tied to that marker, so it moves with it."""
+        from . import markers
+        if self._anchor is not None:
+            word, n, t0 = self._anchor
+            markers.sound(sound, at=word, n=n, offset=self.t - t0 + offset, db=db)
+        else:
+            markers.sound(sound, t=self.t + offset, db=db)
+        return self
+
     # -- writing ------------------------------------------------------------------------------------------------
     def commit(self) -> dict:
         """Write the scene's keys and expressions into the document (done on leaving the block, and before an

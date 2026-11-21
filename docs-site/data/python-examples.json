@@ -177,6 +177,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.markers.sound": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'id': 2, 'start': 1.1787234042553192, 'at': 'tool', 'n': 1, 'offset': -0.2}"
+ },
  "splinx.anim.morphs.Drawing": {
   "media": "shot",
   "ok": true

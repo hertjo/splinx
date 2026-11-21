@@ -14,11 +14,12 @@ instead of every key:
         markers.set("drop", 2.0)                                               # …now at 2 s
 
 :func:`from_narration` makes a marker per spoken word, so ``since('agent')`` starts a motion when the narrator says
-"agent", and follows the narration when it is re-voiced. The engine commands are ``anim.marker.*``.
+"agent", and follows the narration when it is re-voiced. :func:`sound` ties a sound effect to a marker the same
+way. The engine commands are ``anim.marker.*`` and ``anim.sound``.
 """
 from __future__ import annotations
 
-__all__ = ["set", "remove", "listing", "from_narration"]
+__all__ = ["set", "remove", "listing", "from_narration", "sound"]
 
 
 
@@ -62,3 +63,21 @@ def from_narration(lengths: dict | None = None) -> dict:
     spoken lengths in seconds by line id (the app fills in the measured ones). Returns ``{words, lines}``."""
     p = {"lengths": {str(k): v for k, v in lengths.items()}} if lengths else {}
     return _session().ex("anim.marker.fromNarration", **p)
+
+
+def sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None,
+          db: float = 0.0, label: str | None = None) -> dict:
+    """A sound effect tied to the marker ``at`` (or a narration word made a marker), ``offset`` seconds after it
+    (``anim.sound``): it starts wherever the marker is, so moving the marker or re-voicing the narration moves the
+    sound too. ``sound`` is ``"whoosh"``, ``"impact"``, ``"chime"``, ``"riser"``, ``"click"``, ``"tick"`` or a
+    sound file; ``n`` picks the n-th marker of that name (a word said twice); ``t`` places it at a fixed time
+    instead; ``db`` is its level. The sound plays on the Timeline and goes into :func:`splinx.anim.frames.export`.
+    Returns ``{id, start, at, n, offset}``."""
+    p = {"sound": sound, "offset": offset, "db": db}
+    if at is not None:
+        p.update(at=at, n=n)
+    if t is not None:
+        p["t"] = t
+    if label is not None:
+        p["label"] = label
+    return _session().ex("anim.sound", **p)

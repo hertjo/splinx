@@ -245,8 +245,10 @@ pub type LineState = (Status, Option<String>, Option<f64>, Option<Arc<Words>>, f
 /// `status` its sound's state; `path` its sound file.
 pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -> LineState) -> Assembly {
     let uid = doc_uid(app);
-    let narration: Narration =
-        uid.and_then(|u| app.session.documents().iter().find(|d| d.uid == u)).and_then(|d| d.doc.narration.as_deref().cloned()).unwrap_or_default();
+    let doc = uid.and_then(|u| app.session.documents().iter().find(|d| d.uid == u));
+    let narration: Narration = doc.and_then(|d| d.doc.narration.as_deref().cloned()).unwrap_or_default();
+    // effects tied to markers start where their markers are now
+    let markers = doc.and_then(|d| d.doc.animation.clone());
     let tl = &app.script.timeline;
     let has_tl = tl.doc.is_some() && tl.doc == uid && !tl.is_empty();
     let (segments, scenes) = if has_tl { spans(tl) } else { (Vec::new(), Vec::new()) };
@@ -326,6 +328,7 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
     }
     // the panel's sound effects
     for e in &narration.effects {
+        let start = e.start_in(markers.as_deref());
         let len = effect_seconds(&e.sound, &|p| match app.narration.audio.loads.get(&super::audio::Key::new(p, app.narration.audio.rate(), 1.0)) {
             Some(super::audio::Load::Ready(l)) => Some(l.seconds),
             _ => None,
@@ -336,8 +339,8 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
             label: e.label.clone(),
             text: None,
             path: Some(e.sound.clone()),
-            start: e.start,
-            end: e.start + len,
+            start,
+            end: start + len,
             offset: 0.0,
             volume: splinx_audio::amplitude(e.db as f32),
             tempo: 1.0,

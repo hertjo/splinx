@@ -104,8 +104,18 @@ spoken word (faint ticks along the ruler's foot). `since('agent')` then starts a
 markers move, and every motion that reads them with them. <Click><Ui kind="option">Remove Word Markers</Ui></Click>
 clears them.
 
+**Sounds on markers.** A sound effect can be tied to a marker the same way: it starts a set time after the marker,
+wherever the marker is, so dragging the marker or re-voicing the narration moves the sound with the motion.
+<Click><Ui kind="canvas">right-click the flag</Ui><Ui kind="option">Sound on This Marker</Ui><Ui kind="option">Soft Impact</Ui></Click>
+adds one at the marker; it shows on the Sound lane under the rows and is heard when playing and in the export.
+`anim.sound {sound, at, offset}` places one a set time after a marker or a spoken word (`at: "agent"`, `n: 2` for
+its second time); in Python `markers.sound("chime", at="agent", offset=0.2)`, and in a persistent scene
+`sc.sound("whoosh")`. Dragging the sound's clip on the narration tracks lets go of the marker.
+
+<Clip name="guide-animation-sound-cues" caption="A ball falls 0.6 s after the marker drop and lands with a soft impact tied to the same marker. The marker is dragged from 1 s to 2 s: the fall and the impact move together, on the keys and on the Sound lane." />
+
 The commands are `anim.marker.set {name, t, duration?}`, `anim.marker.remove {name | words: true}`,
-`anim.marker.list` and `anim.marker.fromNarration`; in Python, [`splinx.anim.markers`](/docs/python/animation/anim-markers).
+`anim.marker.list`, `anim.marker.fromNarration` and `anim.sound`; in Python, [`splinx.anim.markers`](/docs/python/animation/anim-markers).
 
 ## Sound
 
@@ -210,6 +220,21 @@ measured length, so they follow its take. Motions written against the words inst
 place when the narration changes; keys stay where they were put.
 
 <Figure file="bg-marker-follow" caption="A line said in 3 s, then re-voiced more slowly in 4.5 s; its words are the markers at the top of each panel. Two dots should rise as the narrator says tool (blue) and answers (orange). (a) Keys set at the first take's times now come early. (b) The same rise written as -smoothstep(0, 0.5, since(word)) follows the new take." />
+
+### Sounds that follow a marker
+
+A sound effect tied to the $n$-th marker called $m$ with an offset $\delta$ stores those three, not a time. Whenever the
+sound is placed (on the Sound lane, in the mix that plays, in an export) its start is looked up again,
+
+$$
+t_\text{sound} = \max\bigl(0,\; t_m^{(n)} + \delta\bigr),
+$$
+
+so it moves with every change to the marker, including word markers made again after the narration is re-voiced. A
+sound whose marker is gone stays where it was last placed. Dragging the sound's clip on the narration tracks stores
+the new time and lets go of the marker.
+
+<Figure file="bg-sound-cue" caption="A ball that falls 0.6 s after the marker drop (its height from the engine, top of each panel) and the soundtrack the engine writes (below): a soft impact tied to drop with an offset of 0.6 s, and a chime placed at a fixed 2.6 s. (a) drop at 1.0 s. (b) drop moved to 1.6 s: the fall and the impact move together; the chime stays." />
 
 ### Sound as the clock
 

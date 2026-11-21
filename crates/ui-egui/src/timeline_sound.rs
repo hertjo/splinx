@@ -231,6 +231,20 @@ mod tests {
         let _ = std::fs::remove_file(&out);
     }
 
+    /// A sound on a marker sits on the Sound lane where the marker is, and moves when the marker is dragged.
+    #[test]
+    fn a_sound_on_a_marker_moves_on_the_lane_with_it() {
+        let mut app = app();
+        app.run("anim.marker.set", json!({"name": "pop", "t": 2.0})).unwrap();
+        let id = app.run("anim.sound", json!({"sound": "click", "at": "pop", "offset": 0.1})).unwrap()["id"].as_u64().unwrap();
+        settle(&mut app);
+        let start = |app: &SplinxApp| app.narration.asm.clip(crate::narration::Source::Effect(id)).unwrap().start;
+        assert!((start(&app) - 2.1).abs() < 1e-9);
+        app.run("anim.marker.set", json!({"name": "pop", "t": 3.0})).unwrap();
+        settle(&mut app);
+        assert!((start(&app) - 3.1).abs() < 1e-9, "{}", start(&app));
+    }
+
     #[test]
     fn without_sound_or_with_a_script_timeline_the_timeline_stays_silent() {
         let mut app = SplinxApp::new(Session::new(), Default::default());
