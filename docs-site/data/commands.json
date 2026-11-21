@@ -5544,7 +5544,7 @@
    "Object"
   ],
   "shortcut": null,
-  "params": "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; the object at rest stays where it is (turned or scaled, it is drawn about the new point); animate it as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}"
+  "params": "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true, t?: s (0; the Timeline passes its playhead), keep?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; moved while the object is turned or scaled at t, the object stays where it is drawn then, as in other editors: its position (its x and y keys, else its drawing) takes up the difference (keep: false moves it instead); animate the anchor as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}"
  },
  {
   "id": "anim.boundsAt",

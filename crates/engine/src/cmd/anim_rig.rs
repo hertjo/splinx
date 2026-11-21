@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 use splinx_color::Paint;
-use splinx_doc::animation::Animation;
+use splinx_doc::animation::{Animation, Prop};
 use splinx_doc::{Appearance, NodeId, NodeKind};
 use splinx_geom::{FillRule, PathData, Point, Rect};
 
@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Anchor Point…",
             ["Object"],
             None,
-            "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; the object at rest stays where it is (turned or scaled, it is drawn about the new point); animate it as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}",
+            "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true, t?: s (0; the Timeline passes its playhead), keep?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; moved while the object is turned or scaled at t, the object stays where it is drawn then, as in other editors: its position (its x and y keys, else its drawing) takes up the difference (keep: false moves it instead); animate the anchor as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}",
             has_doc,
             anchor
         ),
@@ -225,10 +225,56 @@ fn anchor(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let first = set.first().and_then(|(_, a)| *a).unwrap_or([0.0, 0.0]);
     let n = set.len();
+    let keep = p.get("keep").and_then(Value::as_bool) != Some(false);
+    let t = p.get("t").and_then(Value::as_f64).filter(|t| t.is_finite() && *t >= 0.0).unwrap_or(0.0);
+    // what keeps each object still at t: the shift between its drawing about the old anchor and about the new one
+    // (the same for every point, the turn and scale being the same)
+    let anim = doc.animation.as_deref().cloned().unwrap_or_default();
+    let mut shifts: Vec<(NodeId, kurbo::Vec2)> = vec![];
+    if keep {
+        let mut moved = (*doc).clone();
+        for (id, a) in &set {
+            if let Some(node) = moved.node_mut(*id) {
+                node.anchor = *a;
+            }
+        }
+        for (id, _) in &set {
+            let c = doc.node(*id).and_then(|n| n.geometric_bounds()).map_or(Point::ZERO, |b| b.center());
+            let d = anim.transform_at(&doc, *id, t) * c - anim.transform_at(&moved, *id, t) * c;
+            if d.hypot() > 1e-9 {
+                shifts.push((*id, d));
+            }
+        }
+    }
     s.edit("Set Anchor Point", |d, _| {
         for (id, a) in &set {
             if let Some(node) = d.node_mut(*id) {
                 node.anchor = *a;
+            }
+        }
+        for (id, by) in &shifts {
+            // a keyed position takes the shift in its keys; else the drawing moves (the anchor with it)
+            let keyed = |prop: &Prop| d.animation.as_deref().and_then(|a| a.track(*id, prop)).is_some();
+            let (kx, ky) = (keyed(&Prop::X), keyed(&Prop::Y));
+            if let Some(a) = d.animation.as_mut() {
+                for tr in a.tracks.iter_mut().filter(|tr| tr.node == *id) {
+                    let add = match tr.prop {
+                        Prop::X => by.x,
+                        Prop::Y => by.y,
+                        _ => continue,
+                    };
+                    for k in &mut tr.keys {
+                        if let splinx_doc::animation::AnimValue::Number(v) = &mut k.value {
+                            *v += add;
+                        }
+                    }
+                }
+            }
+            let rest = kurbo::Vec2::new(if kx { 0.0 } else { by.x }, if ky { 0.0 } else { by.y });
+            if (rest.x != 0.0 || rest.y != 0.0)
+                && let Some(node) = d.node_mut(*id)
+            {
+                node.transform(splinx_geom::Affine::translate(rest), true);
             }
         }
         Ok(())
@@ -440,6 +486,38 @@ mod tests {
 
     /// A bar anchored at its bottom grows up from its baseline; a needle anchored at its left end turns about it;
     /// a keyed anchor moves the pivot over time; removing it turns about the centre again.
+    /// Moving the anchor of an object turned and scaled at t leaves it where it is drawn then: its x and y keys,
+    /// or its drawing, take up the difference.
+    #[test]
+    fn moving_the_anchor_keeps_a_turned_object_still() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 300})).unwrap();
+        let bars: Vec<u64> = (0..2)
+            .map(|k| {
+                let id = s.execute("shape.rectangle", &json!({"x": 50 + 120 * k, "y": 100, "width": 20, "height": 100})).unwrap()["id"].as_u64().unwrap();
+                s.execute("anim.setKey", &json!({"ids": [id], "prop": "rotation", "t": 1, "value": 30})).unwrap();
+                s.execute("anim.setKey", &json!({"ids": [id], "prop": "scale", "t": 1, "value": 1.5})).unwrap();
+                id
+            })
+            .collect();
+        // the second also has position keys
+        s.execute("anim.setKey", &json!({"ids": [bars[1]], "prop": "x", "t": 0, "value": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [bars[1]], "prop": "x", "t": 2, "value": 40})).unwrap();
+        for id in &bars {
+            let before = s.execute("anim.boundsAt", &json!({"id": id, "t": 1})).unwrap();
+            s.execute("object.anchor", &json!({"ids": [id], "at": "bottomLeft", "t": 1})).unwrap();
+            let after = s.execute("anim.boundsAt", &json!({"id": id, "t": 1})).unwrap();
+            for k in ["x", "y", "width", "height"] {
+                assert!((before[k].as_f64().unwrap() - after[k].as_f64().unwrap()).abs() < 1e-6, "{id} {k}: {before} → {after}");
+            }
+        }
+        // keep: false lets it move
+        let before = s.execute("anim.boundsAt", &json!({"id": bars[0], "t": 1})).unwrap();
+        s.execute("object.anchor", &json!({"ids": [bars[0]], "at": "top", "t": 1, "keep": false})).unwrap();
+        let after = s.execute("anim.boundsAt", &json!({"id": bars[0], "t": 1})).unwrap();
+        assert!((before["x"].as_f64().unwrap() - after["x"].as_f64().unwrap()).abs() > 1.0);
+    }
+
     #[test]
     fn anchors_are_where_objects_turn_and_scale() {
         let mut s = Session::new();
@@ -463,7 +541,7 @@ mod tests {
         s.execute("anim.setKey", &json!({"ids": [needle], "prop": "anchorY", "t": 1, "value": 0})).unwrap();
         let c = s.execute("anim.boundsAt", &json!({"id": needle, "t": 1})).unwrap()["center"].clone();
         assert_eq!(c, json!([150.0, 251.0]), "turned about its own centre");
-        s.execute("object.anchor", &json!({"ids": [bar], "remove": true})).unwrap();
+        s.execute("object.anchor", &json!({"ids": [bar], "remove": true, "keep": false})).unwrap();
         let b = s.execute("anim.boundsAt", &json!({"id": bar, "t": 0})).unwrap();
         assert_eq!(b["y"].as_f64(), Some(125.0), "about the centre again");
         assert!(s.execute("object.anchor", &json!({"ids": [bar], "at": "middle"})).is_err());

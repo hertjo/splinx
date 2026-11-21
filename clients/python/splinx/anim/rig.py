@@ -79,14 +79,18 @@ def bounds_at(obj, t: float) -> dict:
 
 
 def anchor(obj, at: str | None = None, x: float | None = None, y: float | None = None, dx: float | None = None,
-           dy: float | None = None, remove: bool = False) -> dict:
+           dy: float | None = None, remove: bool = False, t: float | None = None, keep: bool = True) -> dict:
     """Set the point ``obj`` (an object, id or list) turns and scales about when animated (``object.anchor``): ``at``
     a point of its bounds (``"bottom"`` for a bar that grows from its baseline, ``"left"``, ``"topRight"``…), or the
     page point ``x``, ``y``, or ``dx``, ``dy`` points from its centre; ``remove=True`` goes back to the centre. The
-    anchor animates as ``"anchorX"`` and ``"anchorY"`` (points from the centre). Returns ``{anchored, anchor}``."""
-    p = {k: v for k, v in (("at", at), ("x", x), ("y", y), ("dx", dx), ("dy", dy)) if v is not None}
+    anchor animates as ``"anchorX"`` and ``"anchorY"`` (points from the centre). Moved while the object is turned or
+    scaled at ``t`` (0), it stays where it is drawn then: its position takes up the difference (``keep=False`` moves
+    it instead). Returns ``{anchored, anchor}``."""
+    p = {k: v for k, v in (("at", at), ("x", x), ("y", y), ("dx", dx), ("dy", dy), ("t", t)) if v is not None}
     if remove:
         p["remove"] = True
+    if not keep:
+        p["keep"] = False
     return _session().ex("object.anchor", ids=_ids(obj), **p)
 
 
