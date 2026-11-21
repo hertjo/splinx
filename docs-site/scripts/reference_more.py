@@ -117,6 +117,7 @@ FIXED_KEYS = [
     ("Timeline", [",", "."], "Pointer over the Timeline: move the selected keyframes a frame earlier or later; with ⇧, ten frames.", "timeline.rs"),
     ("Timeline", ["⌘C", "⌘V"], "Pointer over the Timeline: copy the selected keyframes, paste them at the playhead onto the selected objects.", "timeline.rs"),
     ("Timeline", ["⇧", "⌘"], "Held while clicking a key: add it to the selection or take it out.", "timeline.rs"),
+    ("Timeline", ["⌥[", "⌥]"], "Pointer over the Timeline: the selected objects' in point, or out point, at the playhead.", "timeline.rs"),
     ("Presenting", ["→", "↓", "Space", "Page Down", "↩", "N"], "Next slide or build step.", "present.rs, deck/mod.rs"),
     ("Presenting", ["←", "↑", "Page Up", "⌫", "P"], "Previous slide or build step.", "present.rs, deck/mod.rs"),
     ("Presenting", ["Home", "End"], "First or last slide.", "present.rs, deck/mod.rs"),

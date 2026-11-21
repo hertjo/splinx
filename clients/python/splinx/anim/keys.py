@@ -21,7 +21,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 from __future__ import annotations
 
 __all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
-           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale"]
+           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence"]
 
 
 def _session():
@@ -236,3 +236,39 @@ def exponential_scale(obj, prop: str | None = None, start: float | None = None, 
     if end is not None:
         p["to"] = end
     return s.ex("anim.exponentialScale", **p)
+
+
+def span(obj, start: float | None = None, end: float | None = None, remove: bool = False) -> dict:
+    """When ``obj`` (an object or a list of them) exists (``anim.span``): drawn from ``start`` (its in point) up to
+    ``end`` (its out point), seconds, and not at all outside them; left out, each keeps its current one (else 0 and
+    the timeline's end). ``remove=True``: always there again. Returns ``{spans: [{id, in, out}]}``."""
+    s = _session()
+    _flush(s)
+    p = {"ids": _ids(obj)}
+    if start is not None:
+        p["in"] = start
+    if end is not None:
+        p["out"] = end
+    if remove:
+        p["remove"] = True
+    return s.ex("anim.span", **p)
+
+
+def slide(obj, by: float) -> dict:
+    """Move ``obj`` in time by ``by`` seconds (``anim.slide``): its in and out points and all its keys together.
+    Returns ``{moved, spans}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.slide", ids=_ids(obj), by=by)
+
+
+def sequence(objs, overlap: float = 0.0, start: float | None = None) -> dict:
+    """Place ``objs`` one after another (``anim.sequence``): each starts as the one before ends, less ``overlap``
+    seconds, its keys moving with it. An object's length is its span, else its keys' stretch, else 1 s. Returns
+    ``{spans: [{id, in, out}]}``."""
+    s = _session()
+    _flush(s)
+    p = {"ids": _ids(objs), "overlap": overlap}
+    if start is not None:
+        p["start"] = start
+    return s.ex("anim.sequence", **p)
