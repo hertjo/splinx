@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..client import Pending
+
 __all__ = ["callout", "keep_clear", "plan_labels", "label_plan", "LabelPlan"]
 
 # ---------------------------------------------------------------- state
@@ -472,19 +474,18 @@ def label_plan():
 
 
 # ---------------------------------------------------------------- a session that draws nothing (the dry run)
-class _DryPending:
-    __slots__ = ("params", "done", "_result")
+class _DryPending(Pending):
+    """A drawing call the dry run answered at once. A :class:`Pending` like any other, so code that tells a drawn
+    object from points or a path (``isinstance(shape, Pending)``, as solids do) takes the same branch as in a real
+    frame. Its ``id`` is a negative number no real object has, unique in the run, so calls that join objects
+    (connectors, solids made of a drawn shape) are followed too."""
+    __slots__ = ()
+    _next = [0]
 
     def __init__(self, params):
-        self.params, self.done, self._result = params, True, {"id": None}
-
-    @property
-    def result(self):
-        return self._result
-
-    @property
-    def id(self):
-        return None
+        self.session, self.method, self.params, self.origin = None, "engine.execute", params, ""
+        _DryPending._next[0] -= 1
+        self._result, self.done = {"id": _DryPending._next[0]}, True
 
 
 class _DrySession:
