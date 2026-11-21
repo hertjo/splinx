@@ -5652,6 +5652,48 @@
   "params": "{ids?: [id] (the selection), prop: a number property (scale, opacity, y, effect:…), track?: all|voice|sound|music|a measured file's name (all), min?: the value when silent (the property's value as drawn: 0 offset, scale 1, opacity 100), max?: the value at the loudest (min + 1 for scale, + 100 for opacity, + 50 otherwise), smooth?: s averaged before each frame (0.1), from?, to?: s (the timeline), tolerance?} write the sound's level as keys: min + (max − min) × amp at every frame, reduced to as few linear keys as stay within the tolerance (anim.bake); measures the sound first when its levels aren't kept yet → {tracks: [{id, prop, samples, keys, maxError}]}"
  },
  {
+  "id": "anim.camera.add",
+  "label": "Add Document Camera",
+  "menu": [],
+  "shortcut": null,
+  "params": "{artboard?: index (0)} a document camera: a guide frame the size of the artboard (shown while editing, never rendered) that rendered frames and exports look through; key it with anim.camera.key or like any object (x, y, scale 0.5 = zoom 2, rotation); the existing one when there is one (one undo step) → {id, rest: [x0, y0, x1, y1]}"
+ },
+ {
+  "id": "anim.camera.key",
+  "label": "Key Document Camera",
+  "menu": [],
+  "shortcut": null,
+  "params": "{t: s, x?, y?: pt (the page point at the frame's centre; default: where it is at t), zoom?: (1: the artboard as it is; 2: twice as close), rotation?: deg, ease?} key the document camera at t (made first when there is none); several keys make a camera move (one undo step) → {t, center: [x, y], zoom, rotation}"
+ },
+ {
+  "id": "anim.camera.fit",
+  "label": "Frame Objects with Camera",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), t: s, margin?: share of the frame left round them (0.08), ease?} key the document camera at t so the objects (as they are then) fill its frame, centred: zoom = min((1 − 2m)·W/w, (1 − 2m)·H/h) for the artboard W × H and their bounds w × h (one undo step) → {t, center, zoom}"
+ },
+ {
+  "id": "anim.camera.depth",
+  "label": "Camera Depth",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), depth: pt behind the page (positive; negative: in front), or attached: bool} place objects (a group with everything in it) for the document camera: behind the page they move and grow less as the camera moves and zooms (parallax: by 1000 / (1000 + depth) at zoom 1), in front more; attached ones ignore the camera (titles, captions) (one undo step) → {set}"
+ },
+ {
+  "id": "anim.camera.remove",
+  "label": "Remove Document Camera",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} remove the document camera and its frame object: frames show the artboard as drawn again (one undo step) → {removed}"
+ },
+ {
+  "id": "anim.camera.at",
+  "label": "Document Camera At",
+  "menu": [],
+  "shortcut": null,
+  "params": "{t: s} the document camera at t → {center: [x, y], zoom, rotation, frame: [[x, y] ×4] (what it shows, corners clockwise from the top left)} or null without a camera"
+ },
+ {
   "id": "anim.clip.make",
   "label": "Make Clip",
   "menu": [

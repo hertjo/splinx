@@ -405,6 +405,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("timeline.selectKeys", "Select Keyframes", "", "{keys?: [{id, prop, t}], all?: bool, add?: bool} select keyframes on the Timeline (box select and Shift-click do it by hand); they move, nudge (, and .), copy, delete and take eases together → {selected, keys}"),
     ("timeline.copyKeys", "Copy Keyframes", "", "{} copy the Timeline's selected keyframes (anim.copyKeys); ⌘C over the Timeline → {copied, objects, span}"),
     ("timeline.pasteKeys", "Paste Keyframes", "", "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}"),
+    ("timeline.camera", "View Through Camera", "", "{on?: bool} while the Timeline plays, the canvas shows the page through the document camera (anim.camera.*), as rendered frames do; paused, it shows the page and the camera's frame; toggles when omitted → on"),
     ("timeline.snap", "Snap in Timeline", "", "{on?: bool} dragged keys, markers, work area ends and the playhead snap to keys, markers, spoken words, the playhead and the work area within 7 pt (else to frames); toggles when omitted → on"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),

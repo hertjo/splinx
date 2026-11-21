@@ -61,6 +61,89 @@
    "y": 80.0
   }
  },
+ "anim.camera.add": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "id": 3,
+   "rest": [
+    0.0,
+    0.0,
+    320.0,
+    200.0
+   ]
+  }
+ },
+ "anim.camera.at": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "center": [
+    210.0,
+    100.0
+   ],
+   "frame": [
+    [
+     90.0,
+     25.0
+    ],
+    [
+     330.0,
+     25.0
+    ],
+    [
+     330.0,
+     175.0
+    ],
+    [
+     90.0,
+     175.0
+    ]
+   ],
+   "rotation": 0.0,
+   "zoom": 1.3333
+  }
+ },
+ "anim.camera.depth": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "set": 1
+  }
+ },
+ "anim.camera.fit": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "center": [
+    160.0,
+    100.0
+   ],
+   "rotation": 0.0,
+   "t": 1.0,
+   "zoom": 3.0
+  }
+ },
+ "anim.camera.key": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "center": [
+    260.0,
+    100.0
+   ],
+   "rotation": 0.0,
+   "t": 2.0,
+   "zoom": 2.0
+  }
+ },
+ "anim.camera.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "removed": true
+  }
+ },
  "anim.checkExpression": {
   "ok": true,
   "picture": false,
@@ -131,11 +214,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 472.5,
+   "fps": 625.0,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.108,
+   "seconds": 0.082,
    "width": 320
   }
  },
@@ -398,7 +481,7 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 2204.1,
+   "fps": 2068.8,
    "frames": 21,
    "height": 200,
    "seconds": 0.01,

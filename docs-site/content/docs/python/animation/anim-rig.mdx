@@ -105,6 +105,172 @@ Prints:
 
 </Example>
 
+### camera_at [#camera_at]
+
+The document camera at `t` (`anim.camera.at`): `{center, zoom, rotation, frame}`, or None.
+
+```python
+splinx.anim.rig.camera_at(t: float) -> dict | None
+```
+
+<Example title="camera_at">
+
+```python
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-at", 400, 200):
+    rig.camera_key(0)
+    rig.camera_key(2, x=300, y=100, zoom=2)
+    print(rig.camera_at(1)["zoom"])                     # the zoom half way, as the keys ease it
+```
+
+Prints:
+
+```text
+1.3333333333333333
+```
+
+</Example>
+
+### camera_depth [#camera_depth]
+
+Place objects (a group with its contents) for the document camera (`anim.camera.depth`): `depth` points behind the page
+(they move less as the camera moves: parallax) or in front (negative), or `attached=True` to ignore the
+camera (titles, captions). Returns `{set}`.
+
+```python
+splinx.anim.rig.camera_depth(objs, depth: float | None = None, attached: bool | None = None) -> dict
+```
+
+<Example title="camera_depth">
+
+```python
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-depth", 400, 200):
+    back = sx.rect(0, 0, 400, 200, fill="#EEF0FB", stroke=None)
+    print(rig.camera_depth(back, depth=2000))           # {'set': 1}: it moves a third as far when the camera pans
+```
+
+Prints:
+
+```text
+{'set': 1}
+```
+
+</Example>
+
+### camera_fit [#camera_fit]
+
+Key the document camera at `t` so `objs` fill its frame (`anim.camera.fit`), `margin` of it left round
+them. Returns `{t, center, zoom}`.
+
+```python
+splinx.anim.rig.camera_fit(objs, t: float, margin: float = 0.08, ease: str | None = None) -> dict
+```
+
+<Example title="camera_fit">
+
+```python
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-fit", 400, 200):
+    box = sx.rect(300, 100, 50, 50, fill="#4757D6", stroke=None)
+    print(rig.camera_fit(box, 1, margin=0.1))           # {'t': 1, 'center': [325.0, 125.0], 'zoom': 3.2}
+```
+
+Prints:
+
+```text
+{'t': 1.0, 'center': [325.0, 125.0], 'zoom': 3.2, 'rotation': 0.0}
+```
+
+</Example>
+
+### camera_key [#camera_key]
+
+Key the document camera at `t` (`anim.camera.key`; made first when there is none): the page point at the
+frame's centre `(x, y)`, `zoom` (1: the artboard as drawn, 2: twice as close) and `rotation` (degrees);
+left out, each keeps what it is at `t`. Rendered frames and exports look through it. Returns
+`{t, center, zoom, rotation}`.
+
+```python
+splinx.anim.rig.camera_key(t: float, x: float | None = None, y: float | None = None, zoom: float | None = None, rotation: float | None = None, ease: str | None = None) -> dict
+```
+
+<Example title="camera_key">
+
+```python
+import os
+import tempfile
+
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import frames, keys, rig
+
+tmp = tempfile.mkdtemp()
+with sx.doc("camera-key", 200, 120, out=tmp):
+    for k, col in enumerate(("#4757D6", "#C4701F", "#3E8E5A")):
+        sx.rect(20 + 60 * k, 40, 40, 40, fill=col, stroke=None)
+    keys.settings(duration=2)
+    rig.camera_key(0, ease="smooth")
+    print(rig.camera_key(2, x=160, y=60, zoom=2))       # {'t': 2, 'center': [160, 60], 'zoom': 2, 'rotation': 0}
+    frames.render_frames(os.path.join(tmp, "f"), format="ppm", fps=1.5, scale=2)
+
+
+def ppm(path):
+    head = open(path, "rb").read().split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return np.frombuffer(head[3], np.uint8).reshape(h, w, 3)
+
+
+with sx.doc("anim-rig-camera-key", 560, 120):                # the rendered frames: the camera pushes in on the green square
+    for k in range(4):
+        sx.image(ppm(os.path.join(tmp, "f", f"f-{k + 1:05d}.ppm")), 10 + 137 * k, 10, 130, 78, smooth=True)
+        sx.rect(10 + 137 * k, 10, 130, 78, fill=None, stroke="#D9DBE6", width=0.6)
+        sx.text(f"{k / 1.5:.2f} s", 75 + 137 * k, 104, 9, "#6B6F86", anchor="center")
+```
+
+<Shot name="py/anim-rig-camera_key" small alt="The figure the example draws with camera_key" />
+
+Prints:
+
+```text
+{'t': 2.0, 'center': [160.0, 60.0], 'zoom': 2.0, 'rotation': 0.0}
+```
+
+</Example>
+
+### camera_remove [#camera_remove]
+
+Remove the document camera (`anim.camera.remove`).
+
+```python
+splinx.anim.rig.camera_remove() -> dict
+```
+
+<Example title="camera_remove">
+
+```python
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-remove", 400, 200):
+    rig.camera_key(0)
+    print(rig.camera_remove())                          # {'removed': True}
+```
+
+Prints:
+
+```text
+{'removed': True}
+```
+
+</Example>
+
 ### follow [#follow]
 
 Send `obj` (an object, id or list) along `path` from `start` to `end` seconds (the timeline's end by

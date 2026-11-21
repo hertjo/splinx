@@ -94,3 +94,66 @@ with sx.doc("rig-anchor", 520, 200):                           # as the engine p
         for i, b in enumerate(poses):
             sx.rect(x0 + 20 + 70 * i, b["y"], 30, b["height"], fill=BLUE, stroke=None, opacity=45 + 27 * i)
         sx.text(f"anchored at its {'centre' if at == 'center' else at}", x0 + 110, 170, 10, INK, anchor="center")
+
+# %% camera_key
+import os
+import tempfile
+
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import frames, keys, rig
+
+tmp = tempfile.mkdtemp()
+with sx.doc("camera-key", 200, 120, out=tmp):
+    for k, col in enumerate(("#4757D6", "#C4701F", "#3E8E5A")):
+        sx.rect(20 + 60 * k, 40, 40, 40, fill=col, stroke=None)
+    keys.settings(duration=2)
+    rig.camera_key(0, ease="smooth")
+    print(rig.camera_key(2, x=160, y=60, zoom=2))       # {'t': 2, 'center': [160, 60], 'zoom': 2, 'rotation': 0}
+    frames.render_frames(os.path.join(tmp, "f"), format="ppm", fps=1.5, scale=2)
+
+
+def ppm(path):
+    head = open(path, "rb").read().split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return np.frombuffer(head[3], np.uint8).reshape(h, w, 3)
+
+
+with sx.doc("anim-rig-camera-key", 560, 120):                # the rendered frames: the camera pushes in on the green square
+    for k in range(4):
+        sx.image(ppm(os.path.join(tmp, "f", f"f-{k + 1:05d}.ppm")), 10 + 137 * k, 10, 130, 78, smooth=True)
+        sx.rect(10 + 137 * k, 10, 130, 78, fill=None, stroke="#D9DBE6", width=0.6)
+        sx.text(f"{k / 1.5:.2f} s", 75 + 137 * k, 104, 9, "#6B6F86", anchor="center")
+
+# %% camera_fit  [no picture]
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-fit", 400, 200):
+    box = sx.rect(300, 100, 50, 50, fill="#4757D6", stroke=None)
+    print(rig.camera_fit(box, 1, margin=0.1))           # {'t': 1, 'center': [325.0, 125.0], 'zoom': 3.2}
+
+# %% camera_depth  [no picture]
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-depth", 400, 200):
+    back = sx.rect(0, 0, 400, 200, fill="#EEF0FB", stroke=None)
+    print(rig.camera_depth(back, depth=2000))           # {'set': 1}: it moves a third as far when the camera pans
+
+# %% camera_at  [no picture]
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-at", 400, 200):
+    rig.camera_key(0)
+    rig.camera_key(2, x=300, y=100, zoom=2)
+    print(rig.camera_at(1)["zoom"])                     # the zoom half way, as the keys ease it
+
+# %% camera_remove  [no picture]
+from splinx import draw as sx
+from splinx.anim import rig
+
+with sx.doc("camera-remove", 400, 200):
+    rig.camera_key(0)
+    print(rig.camera_remove())                          # {'removed': True}

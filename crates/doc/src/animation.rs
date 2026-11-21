@@ -26,7 +26,7 @@
 //! expression and no keys; its `value` is then the property as drawn. [`Animation::value`] gives a property's value
 //! after keys and expression, as frames draw it.
 
-use kurbo::{Affine, Vec2};
+use kurbo::{Affine, Point, Vec2};
 use serde::{Deserialize, Serialize};
 use splinx_color::{Color, Paint};
 
@@ -71,6 +71,58 @@ pub struct Animation {
     /// How loud the document's sound is over time, per track ([`SoundLevels`]): `amp()` in expressions reads it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub levels: Vec<SoundLevels>,
+    /// The document camera ([`CameraRig`]): frames and exports show the page through it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera: Option<CameraRig>,
+}
+
+/// The distance from the camera to the page at zoom 1, in points: an object this far behind the page moves half as
+/// far as the page when the camera pans.
+pub const FOCAL: f64 = 1000.0;
+
+/// The document camera: a guide frame on the page (an object, keyed like any: `x`, `y` move it, `scale` 0.5
+/// frames half as much, which zooms in twice, `rotation` turns it). Rendered frames show what the frame
+/// covers, filling the artboard; objects with a depth move less (behind the page) or more (in front) as it moves,
+/// and attached objects stay where they are drawn.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CameraRig {
+    /// The camera frame object.
+    pub node: NodeId,
+    /// The frame at rest (the artboard it was made for): x0, y0, x1, y1.
+    pub rest: [f64; 4],
+    /// Objects behind (positive, points) or in front of (negative) the page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub depths: Vec<(NodeId, f64)>,
+    /// Objects that ignore the camera (titles, captions).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attached: Vec<NodeId>,
+}
+
+impl CameraRig {
+    /// `node`'s depth (0: on the page).
+    pub fn depth(&self, node: NodeId) -> f64 {
+        self.depths.iter().find(|(n, _)| *n == node).map_or(0.0, |d| d.1)
+    }
+
+    /// The page → frame map for an object `depth` behind the page, the camera's frame centred at `c` with zoom `z`
+    /// and turn `turn` (degrees): a pinhole `FOCAL / z` from the page, the camera at rest showing every depth as
+    /// drawn. `None` when the camera has reached or passed it.
+    pub fn view(&self, c: Point, z: f64, turn: f64, depth: f64) -> Option<Affine> {
+        let mid = Point::new((self.rest[0] + self.rest[2]) / 2.0, (self.rest[1] + self.rest[3]) / 2.0);
+        let dist = FOCAL / z.max(1e-6) + depth;
+        if dist.is_nan() || dist < FOCAL / 100.0 {
+            return None;
+        }
+        let size = (FOCAL + depth) / dist;
+        let pan = (c - mid) * (FOCAL / dist);
+        Some(
+            Affine::translate(mid.to_vec2())
+                * Affine::rotate(-turn.to_radians())
+                * Affine::translate(-pan)
+                * Affine::scale(size)
+                * Affine::translate(-mid.to_vec2()),
+        )
+    }
 }
 
 /// A sound's level over time, as `amp()` reads it: the RMS of each stretch of `1 / rate` seconds from 0 s, relative
@@ -174,7 +226,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![], camera: None }
     }
 }
 
@@ -1048,6 +1100,64 @@ impl Animation {
             }
         }
         out
+    }
+
+    /// The camera at `t`: its frame's centre, zoom and turn (degrees), from the camera object's keys.
+    pub fn camera_at(&self, rest: &Document, t: f64) -> Option<(Point, f64, f64)> {
+        let rig = self.camera.as_ref()?;
+        let num = |p: Prop| self.value(rest, rig.node, &p, t).and_then(|v| v.number()).unwrap_or(p.rest());
+        let mid = Point::new((rig.rest[0] + rig.rest[2]) / 2.0, (rig.rest[1] + rig.rest[3]) / 2.0);
+        let c = Point::new(mid.x + num(Prop::X), mid.y + num(Prop::Y));
+        let scale = num(Prop::Scale) * num(Prop::ScaleX).max(1e-6).min(num(Prop::ScaleY).max(1e-6));
+        Some((c, 1.0 / scale.abs().max(1e-3), num(Prop::Rotation)))
+    }
+
+    /// `posed` (this animation's frame at `t` of `rest`) as the document camera shows it: every object moved by the
+    /// view for its depth, or its group's (attached ones left as drawn, ones the camera has passed hidden). Nothing
+    /// changes without a camera.
+    pub fn through_camera(&self, rest: &Document, posed: &mut Document, t: f64) {
+        let Some(rig) = self.camera.as_ref() else { return };
+        let Some((c, z, turn)) = self.camera_at(rest, t) else { return };
+        let stage = rig.view(c, z, turn, 0.0);
+        let special: Vec<NodeId> = rig.depths.iter().map(|d| d.0).chain(rig.attached.iter().copied()).chain([rig.node]).collect();
+        // an object with its own depth (or attached) moves by its own view, whole; a group holding one is opened so
+        // that each part moves by its own; everything else by the page's view
+        fn holds(n: &crate::Node, special: &[NodeId]) -> bool {
+            n.children().is_some_and(|c| c.iter().any(|k| special.contains(&k.id) || holds(k, special)))
+        }
+        fn place(n: &mut std::sync::Arc<crate::Node>, rig: &CameraRig, special: &[NodeId], stage: Option<Affine>, view: &dyn Fn(f64) -> Option<Affine>) {
+            if n.id == rig.node {
+                // the frame itself is what the view fills: not shown through it
+                std::sync::Arc::make_mut(n).visible = false;
+                return;
+            }
+            if rig.attached.contains(&n.id) {
+                return;
+            }
+            let own = rig.depths.iter().find(|d| d.0 == n.id).map(|d| view(d.1));
+            if own.is_none() && holds(n, special) {
+                if let Some(children) = std::sync::Arc::make_mut(n).children_mut() {
+                    for k in children.iter_mut() {
+                        place(k, rig, special, stage, view);
+                    }
+                }
+                return;
+            }
+            let node = std::sync::Arc::make_mut(n);
+            match own.unwrap_or(stage) {
+                Some(a) if a != Affine::IDENTITY => node.transform(a, true),
+                Some(_) => {}
+                None => node.visible = false,
+            }
+        }
+        let view = |d: f64| rig.view(c, z, turn, d);
+        for layer in &mut posed.layers {
+            let layer = std::sync::Arc::make_mut(layer);
+            let Some(children) = layer.children_mut() else { continue };
+            for child in children.iter_mut() {
+                place(child, rig, &special, stage, &view);
+            }
+        }
     }
 }
 

@@ -55,6 +55,7 @@ so re-voicing moves them. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}
 - `anim.span {ids, in, out}`: an object exists only then; `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
+- Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.
 - `anim.bake {ids, prop}`: expression or dense keys → few linear keys. `anim.easyEase`, `anim.rove`.
 - Keys as `[{id, prop, t}]`: `anim.moveKeys`, `anim.copyKeys`/`pasteKeys`, `anim.timeReverse`;
   `anim.exponentialScale` for a steady zoom.

@@ -57,6 +57,8 @@ pub struct Timeline {
     bar_grab: (f64, f64),
     /// Save as Preset: the object and the name being typed.
     preset_save: Option<(NodeId, String)>,
+    /// While playing, the canvas shows the page through the document camera, as rendered frames do.
+    pub through_camera: bool,
     /// The last frame made: (document uid, revision, time) and it.
     cache: Option<((u64, u64, u64), Arc<Document>)>,
     /// Record: edits at the playhead set keys.
@@ -282,6 +284,53 @@ fn preset_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[NodeId], now: f64) {
     }
 }
 
+/// The document camera: frame the selection or key the camera at the playhead, place the selection behind or in
+/// front of the page or attach it, view through the camera while playing, remove it.
+fn camera_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[NodeId], now: f64) {
+    let ids: Vec<u64> = ids.iter().map(|n| n.0).collect();
+    let has = rest_doc(app).is_some_and(|d| d.animation.as_deref().is_some_and(|a| a.camera.is_some()));
+    if ui
+        .add_enabled(!ids.is_empty(), egui::Button::new(tl!("Frame Selection with Camera")))
+        .on_hover_text(tl!("Key the camera at the playhead so the selected objects fill its frame"))
+        .clicked()
+    {
+        unpose(app);
+        crate::menus::invoke(app, "anim.camera.fit", json!({"ids": ids, "t": now}));
+        ui.close();
+    }
+    if ui.button(tl!("Key Camera at Playhead")).on_hover_text(tl!("Key where the camera is now: move its frame, then key again for a camera move")).clicked() {
+        unpose(app);
+        crate::menus::invoke(app, "anim.camera.key", json!({"t": now}));
+        ui.close();
+    }
+    ui.separator();
+    for (label, depth) in [("Selection Behind the Page", 500.0), ("Selection Far Behind", 2000.0), ("Selection in Front", -300.0), ("Selection on the Page", 0.0)] {
+        if ui
+            .add_enabled(!ids.is_empty(), egui::Button::new(tl!(label)))
+            .on_hover_text(tl!("Behind the page an object moves less as the camera moves (parallax), in front more"))
+            .clicked()
+        {
+            crate::menus::invoke(app, "anim.camera.depth", json!({"ids": ids, "depth": depth}));
+            ui.close();
+        }
+    }
+    for (label, on) in [("Attach Selection to Camera", true), ("Detach from Camera", false)] {
+        if ui.add_enabled(!ids.is_empty(), egui::Button::new(tl!(label))).clicked() {
+            crate::menus::invoke(app, "anim.camera.depth", json!({"ids": ids, "attached": on}));
+            ui.close();
+        }
+    }
+    ui.separator();
+    let mut through = app.timeline.through_camera;
+    if ui.add_enabled(has, egui::Checkbox::new(&mut through, tl!("View Through Camera While Playing"))).changed() {
+        app.timeline.through_camera = through;
+    }
+    if ui.add_enabled(has, egui::Button::new(tl!("Remove Camera"))).clicked() {
+        crate::menus::invoke(app, "anim.camera.remove", json!({}));
+        ui.close();
+    }
+}
+
 /// A built-in preset's name in menus.
 fn preset_label(name: &str) -> &str {
     match name {
@@ -475,16 +524,43 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     } else {
         a
     };
-    let key = (uid, revision, t.to_bits() ^ u64::from(tl.dragging.is_some()));
+    let key = (uid, revision, t.to_bits() ^ u64::from(tl.dragging.is_some()) ^ (u64::from(tl.through_camera) << 1));
     if let Some((k, f)) = &tl.cache
         && *k == key
         && tl.dragging.is_none()
     {
         return Some(f.clone());
     }
-    let f = Arc::new(app.poses.pose(anim, doc, t).doc);
+    let camera = app.timeline.through_camera && anim.camera.is_some();
+    app.poses.camera = camera;
+    let mut posed = app.poses.pose(anim, doc, t).doc;
+    if camera {
+        clip_to_artboard(&mut posed, anim);
+    }
+    let f = Arc::new(posed);
     app.timeline.cache = Some((key, f.clone()));
     Some(f)
+}
+
+/// Through the camera the canvas shows what a rendered frame does: each layer's art clipped to the camera's
+/// artboard (display only: the frame is never edited).
+fn clip_to_artboard(doc: &mut Document, anim: &Animation) {
+    let Some(rig) = anim.camera.as_ref() else { return };
+    let r = splinx_geom::Rect::new(rig.rest[0], rig.rest[1], rig.rest[2], rig.rest[3]);
+    for (k, layer) in doc.layers.iter_mut().enumerate() {
+        let layer = Arc::make_mut(layer);
+        let Some(children) = layer.children_mut() else { continue };
+        let art = std::mem::take(children);
+        // ids no document uses: these two nodes live only in this frame
+        let base = u64::MAX - 2 * k as u64;
+        let mut mask = splinx_doc::Node::path(NodeId(base), splinx_geom::shapes::rectangle(r), splinx_doc::Appearance::basic(splinx_color::Paint::None, splinx_color::Paint::None, 0.0));
+        if let splinx_doc::NodeKind::Path { clipping, .. } = &mut mask.kind {
+            *clipping = true;
+        }
+        let mut kids = vec![Arc::new(mask)];
+        kids.extend(art);
+        children.push(Arc::new(splinx_doc::Node::new(NodeId(base - 1), splinx_doc::NodeKind::Group { children: kids, clip: true })));
+    }
 }
 
 /// Each frame: move the playhead while playing.
@@ -830,6 +906,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 app.timeline.selected = app.timeline.keys.last().cloned();
             }
             r
+        }
+        "timeline.camera" => {
+            app.timeline.through_camera = flag(app.timeline.through_camera);
+            Ok(json!(app.timeline.through_camera))
         }
         "timeline.snap" => {
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
@@ -1231,6 +1311,7 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
             // a whole motion at once: a preset from the playhead on
             let ids: Vec<NodeId> = selected.to_vec();
             ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &ids, now));
+            ui.menu_button(tl!("Document Camera"), |ui| camera_menu(app, ui, &ids, now));
             ui.separator();
             for (name, lab) in PROPS {
                 if ui.button(tl!(lab)).clicked() {
@@ -2710,6 +2791,43 @@ mod tests {
         for lab in ["The Whole Mix", "Narration", "Sound Effects", "Music"] {
             assert!(h.query_by_label(lab).is_some(), "{lab}");
         }
+    }
+
+    /// + Key ▾ › Document Camera › Frame Selection with Camera keys the camera; playing through it moves the art.
+    #[test]
+    fn the_camera_frames_the_selection_and_playback_can_look_through_it() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 300, "y": 100, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        h.get_by_label("+ Key ▾").click();
+        h.run_steps(2);
+        h.get_by_label("Document Camera ⏵").click();
+        h.run_steps(2);
+        h.get_by_label("Frame Selection with Camera").click();
+        h.run_steps(2);
+        let at = h.state_mut().run("anim.camera.at", json!({"t": 1})).unwrap();
+        assert_eq!(at["center"], json!([325.0, 125.0]), "{at}");
+        // through the camera, the box is at the artboard's middle
+        h.state_mut().run("timeline.camera", json!({"on": true})).unwrap();
+        let app = h.state_mut();
+        super::unpose(app);
+        let (doc, uid, rev) = {
+            let st = app.session.active().unwrap();
+            (st.doc.clone(), st.uid, st.revision)
+        };
+        let f = super::frame(app, &doc, uid, rev).unwrap();
+        let c = f.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
+        assert!((c.x - 200.0).abs() < 1e-6 && (c.y - 100.0).abs() < 1e-6, "{c:?}");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.
