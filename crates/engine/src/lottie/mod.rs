@@ -215,7 +215,9 @@ impl Comp<'_> {
         }
         for id in ids {
             let Some(n) = self.doc.node(id) else { continue };
-            let c = n.geometric_bounds().map_or(Point::ZERO, |b| b.center());
+            // the anchor: where it turns and scales (the centre, moved by its anchor offset)
+            let off = n.anchor.unwrap_or([0.0, 0.0]);
+            let c = n.geometric_bounds().map_or(Point::ZERO, |b| b.center()) + Vec2::new(off[0], off[1]);
             let structural = self.moving_ancestor(id);
             let parent = self.anim.parent(id).filter(|p| self.nulls.contains_key(p));
             let (lottie_parent, own) = match (structural, parent) {

@@ -110,7 +110,8 @@ pub enum Prop {
     X,
     /// Moved down by this many points.
     Y,
-    /// Turned by this many degrees (counter-clockwise on the page) about its rest centre.
+    /// Turned by this many degrees (counter-clockwise on the page) about its anchor (the centre of its rest bounds,
+    /// moved by [`Prop::AnchorX`] and [`Prop::AnchorY`]).
     Rotation,
     /// Scaled by this factor (1: as drawn) about its rest centre.
     Scale,
@@ -126,6 +127,10 @@ pub enum Prop {
     StrokeWidth,
     /// Its depth in a 3D scene, points off the page ([`crate::Place3d`]).
     Z,
+    /// Where its anchor is, the point it turns and scales about: points right of (and below) the centre of its rest
+    /// bounds; the node's own anchor ([`crate::Node::anchor`]) without keys.
+    AnchorX,
+    AnchorY,
     /// How far along the path it follows it is, in percent of the path's length ([`crate::follow`]).
     Along,
     /// Its outline (a path's or compound path's), keyed as whole shapes that morph into each other.
@@ -185,6 +190,8 @@ impl Prop {
             "stroke" => Prop::Stroke,
             "strokeWidth" => Prop::StrokeWidth,
             "z" => Prop::Z,
+            "anchorX" => Prop::AnchorX,
+            "anchorY" => Prop::AnchorY,
             "path" | "shape" => Prop::Path,
             "maskPath" => Prop::MaskPath,
             "text" => Prop::Text,
@@ -213,6 +220,8 @@ impl Prop {
             Prop::Stroke => "stroke".into(),
             Prop::StrokeWidth => "strokeWidth".into(),
             Prop::Z => "z".into(),
+            Prop::AnchorX => "anchorX".into(),
+            Prop::AnchorY => "anchorY".into(),
             Prop::Along => "along".into(),
             Prop::Path => "path".into(),
             Prop::MaskPath => "maskPath".into(),
@@ -580,8 +589,8 @@ impl Animation {
         self.track(node, prop).and_then(|tr| tr.at(t)).and_then(|v| v.number()).unwrap_or(prop.rest())
     }
 
-    /// The transform `node` (as it is in `rest`) has at `t`: moved, then turned and scaled about the centre of its
-    /// rest bounds; the identity when its transform isn't animated.
+    /// The transform `node` (as it is in `rest`) has at `t`: moved, then turned and scaled about its anchor (the
+    /// centre of its rest bounds, moved by its anchor offset); the identity when its transform isn't animated.
     pub fn transform_at(&self, rest: &Document, node: NodeId, t: f64) -> Affine {
         self.transform_with(&Evaluator::new(self, rest), rest, node, t)
     }
@@ -593,7 +602,9 @@ impl Animation {
         if follow.is_none() && dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
             return Affine::IDENTITY;
         }
-        let Some(c) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
+        let Some(centre) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
+        // turned and scaled about its anchor (the centre unless moved)
+        let c = centre + Vec2::new(num(Prop::AnchorX), num(Prop::AnchorY));
         // y points down: a positive angle turns counter-clockwise on the page
         let own = Affine::translate(Vec2::new(dx, dy))
             * Affine::translate(c)
@@ -877,6 +888,8 @@ pub fn rest_value(doc: &Document, node: NodeId, prop: &Prop) -> Option<AnimValue
         Prop::Stroke => AnimValue::Color(n.appearance.stroke().and_then(|s| s.paint.color()).unwrap_or(Color::rgb(0.0, 0.0, 0.0))),
         Prop::StrokeWidth => AnimValue::Number(n.appearance.stroke().map_or(0.0, |s| s.width)),
         Prop::Z => AnimValue::Number(n.place3d.map_or(0.0, |p| p.z)),
+        Prop::AnchorX => AnimValue::Number(n.anchor.map_or(0.0, |a| a[0])),
+        Prop::AnchorY => AnimValue::Number(n.anchor.map_or(0.0, |a| a[1])),
         Prop::Path => AnimValue::Path(shapekeys::shape_of(n)?),
         Prop::MaskPath => AnimValue::Path(shapekeys::mask_shape_of(n)?),
         Prop::Text => match &n.kind {

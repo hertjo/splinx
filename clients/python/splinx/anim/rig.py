@@ -19,7 +19,7 @@ The engine commands are ``anim.parent``, ``anim.null``, ``anim.followPath`` and 
 """
 from __future__ import annotations
 
-__all__ = ["parent", "null", "follow", "unfollow", "bounds_at"]
+__all__ = ["parent", "null", "follow", "unfollow", "bounds_at", "anchor"]
 
 
 def _session():
@@ -75,3 +75,15 @@ def bounds_at(obj, t: float) -> dict:
     """``obj``'s bounds as the frame at ``t`` draws it, with its keys, expressions and parents applied
     (``anim.boundsAt``): ``{x, y, width, height, center: [x, y]}``."""
     return _session().ex("anim.boundsAt", id=_ids(obj)[0], t=t)
+
+
+def anchor(obj, at: str | None = None, x: float | None = None, y: float | None = None, dx: float | None = None,
+           dy: float | None = None, remove: bool = False) -> dict:
+    """Set the point ``obj`` (an object, id or list) turns and scales about when animated (``object.anchor``): ``at``
+    a point of its bounds (``"bottom"`` for a bar that grows from its baseline, ``"left"``, ``"topRight"``…), or the
+    page point ``x``, ``y``, or ``dx``, ``dy`` points from its centre; ``remove=True`` goes back to the centre. The
+    anchor animates as ``"anchorX"`` and ``"anchorY"`` (points from the centre). Returns ``{anchored, anchor}``."""
+    p = {k: v for k, v in (("at", at), ("x", x), ("y", y), ("dx", dx), ("dy", dy)) if v is not None}
+    if remove:
+        p["remove"] = True
+    return _session().ex("object.anchor", ids=_ids(obj), **p)

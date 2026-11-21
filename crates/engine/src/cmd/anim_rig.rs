@@ -44,6 +44,15 @@ pub fn specs() -> Vec<CommandSpec> {
             place3d
         ),
         cmd!(
+            "object.anchor",
+            "Set Anchor Point…",
+            ["Object"],
+            None,
+            "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; the object at rest stays where it is (turned or scaled, it is drawn about the new point); animate it as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}",
+            has_doc,
+            anchor
+        ),
+        cmd!(
             query "anim.boundsAt",
             "Animated Bounds",
             [],
@@ -166,6 +175,65 @@ fn null(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
     }
     Ok(json!({"id": id.0}))
+}
+
+fn anchor(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "object.anchor";
+    let ids = ids_of(s, C, p)?;
+    let remove = p.get("remove").and_then(Value::as_bool) == Some(true);
+    let num = |k: &str| -> Result<Option<f64>> {
+        match p.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => Ok(Some(v.as_f64().filter(|x| x.is_finite() && x.abs() <= 1e7).ok_or_else(|| bad(C, format!("{k} must be a number of points")))?)),
+        }
+    };
+    let (x, y, dx, dy) = (num("x")?, num("y")?, num("dx")?, num("dy")?);
+    let at = p.get("at").and_then(Value::as_str);
+    // the side of the bounds a name picks: (−1, 0, 1) across and down
+    let side = match at {
+        None => None,
+        Some(a) => Some(match a {
+            "center" | "centre" => (0.0, 0.0),
+            "top" => (0.0, -1.0),
+            "bottom" => (0.0, 1.0),
+            "left" => (-1.0, 0.0),
+            "right" => (1.0, 0.0),
+            "topLeft" => (-1.0, -1.0),
+            "topRight" => (1.0, -1.0),
+            "bottomLeft" => (-1.0, 1.0),
+            "bottomRight" => (1.0, 1.0),
+            other => return Err(bad(C, format!("at {other:?}: center, top, bottom, left, right, topLeft, topRight, bottomLeft or bottomRight"))),
+        }),
+    };
+    if !remove && side.is_none() && x.is_none() && y.is_none() && dx.is_none() && dy.is_none() {
+        return Err(bad(C, "give at, x and y, dx and dy, or remove: true"));
+    }
+    let doc = s.doc()?.doc.clone();
+    let mut set: Vec<(NodeId, Option<[f64; 2]>)> = vec![];
+    for id in &ids {
+        let b = doc.node(*id).and_then(|n| n.geometric_bounds()).ok_or_else(|| bad(C, format!("object {} has no bounds", id.0)))?;
+        let c = b.center();
+        let old = doc.node(*id).and_then(|n| n.anchor).unwrap_or([0.0, 0.0]);
+        let a = if remove {
+            None
+        } else if let Some((sx, sy)) = side {
+            Some([sx * b.width() / 2.0, sy * b.height() / 2.0])
+        } else {
+            Some([x.map(|x| x - c.x).or(dx).unwrap_or(old[0]), y.map(|y| y - c.y).or(dy).unwrap_or(old[1])])
+        };
+        set.push((*id, a.filter(|a| a[0] != 0.0 || a[1] != 0.0)));
+    }
+    let first = set.first().and_then(|(_, a)| *a).unwrap_or([0.0, 0.0]);
+    let n = set.len();
+    s.edit("Set Anchor Point", |d, _| {
+        for (id, a) in &set {
+            if let Some(node) = d.node_mut(*id) {
+                node.anchor = *a;
+            }
+        }
+        Ok(())
+    })?;
+    Ok(json!({"anchored": n, "anchor": first}))
 }
 
 fn place3d(s: &mut Session, p: &Value) -> Result<Value> {
@@ -368,5 +436,40 @@ mod tests {
         let g = s.execute("object.group", &json!({})).unwrap()["id"].as_u64().unwrap();
         let e = s.execute("anim.parent", &json!({"ids": [a], "parent": g})).unwrap_err().to_string();
         assert!(e.contains("nested"), "{e}");
+    }
+
+    /// A bar anchored at its bottom grows up from its baseline; a needle anchored at its left end turns about it;
+    /// a keyed anchor moves the pivot over time; removing it turns about the centre again.
+    #[test]
+    fn anchors_are_where_objects_turn_and_scale() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 300})).unwrap();
+        let bar = s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 20, "height": 100})).unwrap()["id"].as_u64().unwrap();
+        let r = s.execute("object.anchor", &json!({"ids": [bar], "at": "bottom"})).unwrap();
+        assert_eq!(r["anchor"], json!([0.0, 50.0]));
+        s.execute("anim.setKey", &json!({"ids": [bar], "prop": "scaleY", "t": 0, "value": 0.5})).unwrap();
+        let b = s.execute("anim.boundsAt", &json!({"id": bar, "t": 0})).unwrap();
+        // half as tall, the bottom still at 200
+        assert_eq!((b["y"].as_f64(), b["height"].as_f64()), (Some(150.0), Some(50.0)), "{b}");
+        let needle = s.execute("shape.rectangle", &json!({"x": 100, "y": 250, "width": 100, "height": 2})).unwrap()["id"].as_u64().unwrap();
+        s.execute("object.anchor", &json!({"ids": [needle], "x": 100, "y": 251})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [needle], "prop": "rotation", "t": 0, "value": 90})).unwrap();
+        let b = s.execute("anim.boundsAt", &json!({"id": needle, "t": 0})).unwrap();
+        // turned a quarter counter-clockwise about its left end: now pointing up from (100, 251)
+        let (x, y, h) = (b["x"].as_f64().unwrap(), b["y"].as_f64().unwrap(), b["height"].as_f64().unwrap());
+        assert!((x - 99.0).abs() < 1e-6 && (y + h - 251.0).abs() < 1e-6 && (h - 100.0).abs() < 1e-6, "{b}");
+        // the anchor keyed: at t = 1 it is back at the centre
+        s.execute("anim.setKey", &json!({"ids": [needle], "prop": "anchorX", "t": 1, "value": 0})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [needle], "prop": "anchorY", "t": 1, "value": 0})).unwrap();
+        let c = s.execute("anim.boundsAt", &json!({"id": needle, "t": 1})).unwrap()["center"].clone();
+        assert_eq!(c, json!([150.0, 251.0]), "turned about its own centre");
+        s.execute("object.anchor", &json!({"ids": [bar], "remove": true})).unwrap();
+        let b = s.execute("anim.boundsAt", &json!({"id": bar, "t": 0})).unwrap();
+        assert_eq!(b["y"].as_f64(), Some(125.0), "about the centre again");
+        assert!(s.execute("object.anchor", &json!({"ids": [bar], "at": "middle"})).is_err());
+        assert!(s.execute("object.anchor", &json!({"ids": [bar]})).is_err());
+        // an undo step
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(s.doc().unwrap().doc.node(splinx_doc::NodeId(bar)).unwrap().anchor, Some([0.0, 50.0]));
     }
 }

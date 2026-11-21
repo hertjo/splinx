@@ -72,3 +72,25 @@ dot = sx.circle(20, 50, 5, fill="#3B5BDB")
 line = sx.poly([(20, 50), (180, 50)], stroke="#C9CDE4")
 rig.follow(dot, line, 0, 2)
 print(rig.bounds_at(dot, 1)["center"], rig.unfollow(dot), rig.bounds_at(dot, 1)["center"])   # on the line, then back
+
+# %% anchor
+from splinx import draw as sx
+from splinx.anim import keys, rig
+
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
+sx.session().ex("file.new", width=100, height=100)
+bars = []
+for k, at in enumerate(("center", "bottom")):                  # the same bar, anchored two ways
+    bar = sx.rect(20, 20, 30, 120, fill=None, stroke=None)
+    print(rig.anchor(bar, at=at))
+    keys.key(bar, "scaleY", 0, 0.3)
+    keys.key(bar, "scaleY", 1, 1.0)
+    bars.append((at, [rig.bounds_at(bar, t) for t in (0, 0.5, 1)]))
+
+with sx.doc("rig-anchor", 520, 200):                           # as the engine poses them at 0, 0.5 and 1 s
+    for k, (at, poses) in enumerate(bars):
+        x0 = 20 + 260 * k
+        sx.line(x0, 140, x0 + 220, 140, stroke="#D9D7E2", width=0.8)          # the bars' base at rest
+        for i, b in enumerate(poses):
+            sx.rect(x0 + 20 + 70 * i, b["y"], 30, b["height"], fill=BLUE, stroke=None, opacity=45 + 27 * i)
+        sx.text(f"anchored at its {'centre' if at == 'center' else at}", x0 + 110, 170, 10, INK, anchor="center")

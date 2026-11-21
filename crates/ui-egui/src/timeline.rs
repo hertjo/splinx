@@ -53,6 +53,8 @@ pub struct Timeline {
     ease_drag: Option<[f64; 4]>,
     /// A motion path's key dot being dragged: (object, its time, where it is dragged to on the page).
     path_drag: Option<(NodeId, f64, splinx_geom::Point)>,
+    /// An anchor being dragged on the canvas: (object, where it is dragged to on the page).
+    anchor_drag: Option<(NodeId, splinx_geom::Point)>,
     /// The expression being edited, in its window.
     expr_edit: Option<ExprEdit>,
     /// A marker being dragged along the ruler: (its name, the time it is dragged to).
@@ -1282,6 +1284,63 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
         let step = |prop: &str, v: f64| json!({"command": "anim.setKey", "params": {"ids": [id.0], "prop": prop, "t": kt, "value": v}});
         crate::menus::invoke(app, "command.batch", json!({"commands": [step("x", off.x), step("y", off.y)]}));
     }
+    anchor_handles(app, ui, painter, xf, &rest);
+}
+
+/// The anchor of each selected object that turns or scales (or has an anchor): a ring with a cross where it turns
+/// about at the playhead, dragged to put the anchor elsewhere (Set Anchor Point, one undo step; the object stays).
+fn anchor_handles(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf: &crate::canvas::Xf, rest: &Document) {
+    let Some(anim) = rest.animation.as_deref() else { return };
+    let Some(st) = app.session.active() else { return };
+    let selected: Vec<NodeId> = st.selection.objects.iter().copied().take(4).collect();
+    let t = Tokens::get(ui.ctx());
+    let time = anim.time(app.timeline.t);
+    let mut commit: Option<(NodeId, splinx_geom::Point)> = None;
+    for id in selected {
+        let Some(n) = rest.node(id) else { continue };
+        let turns = [Prop::Rotation, Prop::Scale, Prop::ScaleX, Prop::ScaleY, Prop::AnchorX, Prop::AnchorY].iter().any(|p| anim.track(id, p).is_some());
+        if !turns && n.anchor.is_none() {
+            continue;
+        }
+        let Some(c) = n.geometric_bounds().map(|b| b.center()) else { continue };
+        let num = |p: Prop| anim.value(rest, id, &p, time).and_then(|v| v.number()).unwrap_or(0.0);
+        let rest_anchor = splinx_geom::Point::new(c.x + num(Prop::AnchorX), c.y + num(Prop::AnchorY));
+        // where it is drawn at the playhead: the anchor stays put under its own turn and scale
+        let world = anim.world_transform_at(rest, id, time);
+        let dragged = app.timeline.anchor_drag.filter(|(d, _)| *d == id).map(|d| d.1);
+        let p = xf.to_screen(dragged.unwrap_or(world * rest_anchor));
+        let resp = ui.interact(Rect::from_center_size(p, vec2(16.0, 16.0)), ui.id().with(("anchor", id.0)), Sense::drag());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("anchor {}", id.0)));
+        let r = if resp.hovered() || resp.dragged() { 7.0 } else { 5.5 };
+        painter.circle(p, r, Color32::TRANSPARENT, Stroke::new(1.6, t.warning));
+        for (a, b) in [(vec2(-r - 3.0, 0.0), vec2(r + 3.0, 0.0)), (vec2(0.0, -r - 3.0), vec2(0.0, r + 3.0))] {
+            painter.line_segment([p + a, p + b], Stroke::new(1.2, t.warning));
+        }
+        if resp.hovered() {
+            painter.text(p + vec2(10.0, -10.0), Align2::LEFT_BOTTOM, tl!("anchor: drag to turn and scale about another point"), FontId::proportional(10.5), t.text_strong);
+        }
+        if resp.dragged()
+            && let Some(pp) = resp.interact_pointer_pos()
+        {
+            app.timeline.anchor_drag = Some((id, xf.to_doc(pp)));
+        }
+        if resp.drag_stopped()
+            && let Some((d, at)) = app.timeline.anchor_drag.take()
+        {
+            // back to the rest pose: the anchor is kept in the object's own (unanimated) place
+            commit = Some((d, world.inverse() * at));
+        }
+    }
+    if let Some((id, at)) = commit {
+        set_anchor(app, id, at);
+    }
+}
+
+/// Put `id`'s anchor at page point `at` (of its rest pose), on the rest pose: the canvas shows the posed copy, whose
+/// edits are otherwise turned back into the rest pose's geometry.
+fn set_anchor(app: &mut SplinxApp, id: NodeId, at: splinx_geom::Point) {
+    unpose(app);
+    crate::menus::invoke(app, "object.anchor", json!({"ids": [id.0], "x": at.x, "y": at.y}));
 }
 
 /// Whether a motion path's key dot at `dot` (screen) gives way to the object whose centre is at `now`: under the
@@ -1402,6 +1461,21 @@ mod tests {
     use splinx_engine::Session;
 
     use crate::SplinxApp;
+
+    /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.
+    #[test]
+    fn an_anchor_dragged_while_posed_reaches_the_rest_pose() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 20, "height": 100})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.setKey", json!({"prop": "scaleY", "t": 0, "value": 0.5})).unwrap();
+        app.run("timeline.seek", json!({"t": 0.5})).unwrap();
+        super::pose(&mut app);
+        super::set_anchor(&mut app, splinx_doc::NodeId(id), splinx_geom::Point::new(50.0, 140.0));
+        super::unpose(&mut app);
+        let anchor = app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().anchor;
+        assert_eq!(anchor, Some([0.0, 50.0]), "at the bar's bottom, kept in the document");
+    }
 
     #[test]
     fn the_canvas_shows_the_frame_at_the_playhead_while_the_timeline_is_open() {
