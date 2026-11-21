@@ -148,6 +148,215 @@ Returns:
 
 </Example>
 
+### Add Document Camera [#anim-camera-add]
+
+`anim.camera.add`
+
+```text
+{artboard?: index (0)}
+```
+
+a document camera: a guide frame the size of the artboard (shown while editing, never rendered) that rendered frames and exports look through; key it with anim.camera.key or like any object (x, y, scale 0.5 = zoom 2, rotation); the existing one when there is one (one undo step) → \{id, rest: [x0, y0, x1, y1]\}
+
+<Example title="A document camera for the page">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.camera.add")
+```
+
+Returns:
+
+```json
+{"id": 3, "rest": [0.0, 0.0, 320.0, 200.0]}
+```
+
+</Example>
+
+### Document Camera At [#anim-camera-at]
+
+`anim.camera.at`
+
+```text
+{t: s}
+```
+
+the document camera at t → \{center: [x, y], zoom, rotation, frame: [[x, y] ×4] (what it shows, corners clockwise from the top left)\} or null without a camera
+
+<Example title="Where the camera is at one second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.camera.key", t=0)
+s.ex("anim.camera.key", t=2, x=260, y=100, zoom=2)
+s.ex("anim.camera.at", t=1)
+```
+
+Returns:
+
+```json
+{"center": [210.0, 100.0], "zoom": 1.3333, "rotation": 0.0, "frame": [[90.0, 25.0], [330.0, 25.0], [330.0, 175.0], [90.0, 175.0]]}
+```
+
+</Example>
+
+### Camera Depth [#anim-camera-depth]
+
+`anim.camera.depth`
+
+```text
+{ids?: [id] (the selection), depth: pt behind the page (positive; negative: in front), or attached: bool}
+```
+
+place objects (a group with everything in it) for the document camera: behind the page they move and grow less as the camera moves and zooms (parallax: by 1000 / (1000 + depth) at zoom 1), in front more; attached ones ignore the camera (titles, captions) (one undo step) → \{set\}
+
+<Example title="A backdrop far behind the page">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+back = s.ex("shape.rectangle", x=0, y=0, width=320, height=200)["id"]
+s.ex("anim.camera.depth", ids=[back], depth=2000)
+```
+
+Returns:
+
+```json
+{"set": 1}
+```
+
+</Example>
+
+### Frame Objects with Camera [#anim-camera-fit]
+
+`anim.camera.fit`
+
+```text
+{ids?: [id] (the selection), t: s, margin?: share of the frame left round them (0.08), ease?}
+```
+
+key the document camera at t so the objects (as they are then) fill its frame, centred: zoom = min((1 − 2m)·W/w, (1 − 2m)·H/h) for the artboard W × H and their bounds w × h (one undo step) → \{t, center, zoom\}
+
+<Example title="Frame the ball at one second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.camera.fit", ids=[ball], t=1, margin=0.2)
+```
+
+Returns:
+
+```json
+{"t": 1.0, "center": [160.0, 100.0], "zoom": 3.0, "rotation": 0.0}
+```
+
+</Example>
+
+### Key Document Camera [#anim-camera-key]
+
+`anim.camera.key`
+
+```text
+{t: s, x?, y?: pt (the page point at the frame's centre; default: where it is at t), zoom?: (1: the artboard as it is; 2: twice as close), rotation?: deg, ease?}
+```
+
+key the document camera at t (made first when there is none); several keys make a camera move (one undo step) → \{t, center: [x, y], zoom, rotation\}
+
+<Example title="Push in on the ball over two seconds">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.camera.key", t=0)
+s.ex("anim.camera.key", t=2, x=260, y=100, zoom=2)
+```
+
+Returns:
+
+```json
+{"t": 2.0, "center": [260.0, 100.0], "zoom": 2.0, "rotation": 0.0}
+```
+
+</Example>
+
+### Remove Document Camera [#anim-camera-remove]
+
+`anim.camera.remove`
+
+```text
+{}
+```
+
+remove the document camera and its frame object: frames show the artboard as drawn again (one undo step) → \{removed\}
+
+<Example title="Take the camera away again">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.camera.add")
+s.ex("anim.camera.remove")
+```
+
+Returns:
+
+```json
+{"removed": true}
+```
+
+</Example>
+
 ### Check Expression [#anim-checkExpression]
 
 `anim.checkExpression`
@@ -455,7 +664,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.108, "fps": 472.5, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.082, "fps": 625.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -1157,7 +1366,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.01, "fps": 2204.1, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.01, "fps": 2068.8, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

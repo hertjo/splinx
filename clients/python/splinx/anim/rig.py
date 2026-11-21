@@ -19,7 +19,8 @@ The engine commands are ``anim.parent``, ``anim.null``, ``anim.followPath`` and 
 """
 from __future__ import annotations
 
-__all__ = ["parent", "null", "follow", "unfollow", "bounds_at", "anchor"]
+__all__ = ["parent", "null", "follow", "unfollow", "bounds_at", "anchor", "camera_key", "camera_fit", "camera_depth", "camera_at",
+           "camera_remove"]
 
 
 def _session():
@@ -87,3 +88,47 @@ def anchor(obj, at: str | None = None, x: float | None = None, y: float | None =
     if remove:
         p["remove"] = True
     return _session().ex("object.anchor", ids=_ids(obj), **p)
+
+
+def camera_key(t: float, x: float | None = None, y: float | None = None, zoom: float | None = None,
+               rotation: float | None = None, ease: str | None = None) -> dict:
+    """Key the document camera at ``t`` (``anim.camera.key``; made first when there is none): the page point at the
+    frame's centre ``(x, y)``, ``zoom`` (1: the artboard as drawn, 2: twice as close) and ``rotation`` (degrees);
+    left out, each keeps what it is at ``t``. Rendered frames and exports look through it. Returns
+    ``{t, center, zoom, rotation}``."""
+    p = {"t": t}
+    for k, v in (("x", x), ("y", y), ("zoom", zoom), ("rotation", rotation), ("ease", ease)):
+        if v is not None:
+            p[k] = v
+    return _session().ex("anim.camera.key", **p)
+
+
+def camera_fit(objs, t: float, margin: float = 0.08, ease: str | None = None) -> dict:
+    """Key the document camera at ``t`` so ``objs`` fill its frame (``anim.camera.fit``), ``margin`` of it left round
+    them. Returns ``{t, center, zoom}``."""
+    p = {"ids": _ids(objs), "t": t, "margin": margin}
+    if ease is not None:
+        p["ease"] = ease
+    return _session().ex("anim.camera.fit", **p)
+
+
+def camera_depth(objs, depth: float | None = None, attached: bool | None = None) -> dict:
+    """Place objects (a group with its contents) for the document camera (``anim.camera.depth``): ``depth`` points behind the page
+    (they move less as the camera moves: parallax) or in front (negative), or ``attached=True`` to ignore the
+    camera (titles, captions). Returns ``{set}``."""
+    p = {"ids": _ids(objs)}
+    if depth is not None:
+        p["depth"] = depth
+    if attached is not None:
+        p["attached"] = attached
+    return _session().ex("anim.camera.depth", **p)
+
+
+def camera_at(t: float) -> dict | None:
+    """The document camera at ``t`` (``anim.camera.at``): ``{center, zoom, rotation, frame}``, or None."""
+    return _session().ex("anim.camera.at", t=t)
+
+
+def camera_remove() -> dict:
+    """Remove the document camera (``anim.camera.remove``)."""
+    return _session().ex("anim.camera.remove")

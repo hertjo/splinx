@@ -409,6 +409,31 @@
   "ok": true,
   "prints": "{'x': 95.00000000000001, 'y': 45.0, 'width': 10.0, 'height': 10.0, 'center': [100.00000000000001, 50.0]}"
  },
+ "splinx.anim.rig.camera_at": {
+  "media": null,
+  "ok": true,
+  "prints": "1.3333333333333333"
+ },
+ "splinx.anim.rig.camera_depth": {
+  "media": null,
+  "ok": true,
+  "prints": "{'set': 1}"
+ },
+ "splinx.anim.rig.camera_fit": {
+  "media": null,
+  "ok": true,
+  "prints": "{'t': 1.0, 'center': [325.0, 125.0], 'zoom': 3.2, 'rotation': 0.0}"
+ },
+ "splinx.anim.rig.camera_key": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'t': 2.0, 'center': [160.0, 60.0], 'zoom': 2.0, 'rotation': 0.0}"
+ },
+ "splinx.anim.rig.camera_remove": {
+  "media": null,
+  "ok": true,
+  "prints": "{'removed': True}"
+ },
  "splinx.anim.rig.follow": {
   "media": "clip",
   "ok": true,

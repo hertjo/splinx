@@ -1,6 +1,6 @@
 ---
 title: "3D and camera"
-description: "Place flat objects in a 3D scene at a depth, pin labels to points in space so they stay upright and crisp, animate the scene's camera, and let Splinx keep every frame in the right order."
+description: "Place flat objects in a 3D scene at a depth, pin labels to points in space so they stay upright and crisp, animate the scene's camera, film the whole page with a document camera with depth and attached titles, and let Splinx keep every frame in the right order."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -111,6 +111,44 @@ with sx.doc("tour", 480, 270):
 Without `t` the camera is set rather than keyed. Framing puts the view point (`viewX`, `viewY`), where the target
 is shown, at the centre of the artboard the scene stands on, so every framing is centred in the picture.
 
+## The document camera
+
+A 3D scene's camera turns about solids inside a group; the **document camera** films the whole page. It is a frame
+on the page, the size of the artboard: move it, shrink it to zoom in, turn it, and key each like any object.
+Rendered frames and exports show what the frame covers, filling the artboard, so a long diagram can be toured,
+a detail pushed in on and the view eased back out, while titles stay put and a background drifts slower than the
+foreground.
+
+<Clip name="guide-animation-document-camera" caption="The camera's frame (the guide rectangle) keyed at 0 s on the whole diagram and at 2 s on its middle step. Played with View Through Camera on: the camera pushes in, the grid behind the page drifts slower, and the attached title stays where it is." />
+
+<Steps>
+<Step>
+Open the Timeline (<Kbd>⌥⌘T</Kbd>), put the playhead at the start and choose
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="menu">Document Camera</Ui><Ui kind="option">Key Camera at Playhead</Ui></Click>.
+A guide frame the size of the artboard appears; it is never rendered.
+</Step>
+<Step>
+Move the playhead, select what the camera should show and choose
+<Click><Ui kind="menu">Document Camera</Ui><Ui kind="option">Frame Selection with Camera</Ui></Click>: the frame
+moves and shrinks round it, keyed there. Or move, scale and turn the frame itself with Record on.
+</Step>
+<Step>
+Give depth: select a background and choose **Selection Far Behind** (2000 pt) or **Selection Behind the Page**
+(500 pt): it moves and grows less as the camera moves. **Attach Selection to Camera** keeps titles and captions
+where they are drawn.
+</Step>
+<Step>
+Turn on <Click><Ui kind="option">View Through Camera While Playing</Ui></Click> and play. Paused, the canvas shows
+the page and the frame, so everything stays editable where it is.
+</Step>
+</Steps>
+
+`anim.camera.key {t, x, y, zoom, rotation}` keys the camera by the page point at its centre and its zoom,
+`anim.camera.fit {ids, t, margin}` frames objects, `anim.camera.depth {ids, depth | attached}` places objects
+(a group with everything in it, unless a part has its own), `anim.camera.at {t}` reports the camera and its frame, and
+`timeline.camera {on}` sets the view while playing. In Python: `rig.camera_key`, `rig.camera_fit`,
+`rig.camera_depth` and `rig.camera_at`. Lottie export does not include the document camera.
+
 ## Background
 
 <Background>
@@ -169,6 +207,25 @@ the largest zoom at which the members still fit. Keys of $t$ and $z$ are eased l
 between two framings is a straight pan with a zoom along it.
 
 <Figure file="bg-camera-frame" caption="A camera move keyed with three framings, rendered by the engine. (a) Frames at 0 s (the whole scene), 1.5 s (the middle block) and 3 s (the right block). (b) The camera's zoom and target x over time as the engine evaluates them; dots are the keys, and between them each number follows the Smooth ease." />
+
+### The document camera
+
+The camera's frame is the artboard $W \times H$ moved by its keys: its centre $\mathbf{c}$, its scale $s$ (the
+zoom is $z = 1/s$) and its turn $\theta$. A frame shows the page through a pinhole a distance $F/z$ in front of it
+($F = 1000$ pt), and an object at depth $d$ behind the page stands $F/z + d$ from the pinhole. Seen from there and
+scaled so that the camera at rest shows every depth as drawn, a page point $\mathbf{p}$ of that object lands at
+
+$$
+\mathbf{p}' = \mathbf{m} + R(-\theta) \left( \frac{F + d}{F/z + d}\,(\mathbf{p} - \mathbf{m}) - \frac{F}{F/z + d}\,(\mathbf{c} - \mathbf{m}) \right),
+$$
+
+with $\mathbf{m}$ the artboard's centre. At depth 0 this is $\mathbf{m} + z\,R(-\theta)(\mathbf{p} - \mathbf{c})$:
+the frame's centre goes to the middle and everything is enlarged $z$ times. Behind the page the pan is scaled by
+$F/(F/z + d)$ instead of $z$: at zoom 1 an object 1000 pt back moves half as far as the page, 2000 pt back a
+third. Its size changes by $(F + d)/(F/z + d)$, so zooming in twice enlarges it only $1.33$ times at $d = 1000$.
+An object the camera has reached, $F/z + d < F/100$, is not drawn. Attached objects skip the map.
+
+<Figure file="bg-document-camera" caption="(a) Four frames rendered by the engine as the camera pans right and zooms in from 1× to 1.6×: the hills (2000 pt behind), the trees (500 pt behind) and the foreground (on the page) move and grow by different amounts, and the attached title stays. (b) How far an object moves for a pan of the page, F/(F/z + d), at zoom 1 and 2, against its depth." />
 
 ### Trade-offs
 

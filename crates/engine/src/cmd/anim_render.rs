@@ -186,7 +186,7 @@ pub fn shutter_times(t: f64, shutter: f64, dt: f64, m: usize) -> Vec<f64> {
 /// [`PoseCache`], which hands back the previous frame's nodes for everything that holds still.
 fn repeats(doc: &Document, times: &[f64]) -> Vec<bool> {
     let anim = doc.animation.as_deref().cloned().unwrap_or_default();
-    let mut cache = PoseCache::new();
+    let mut cache = PoseCache::through_camera();
     times.iter().map(|t| cache.pose(&anim, doc, *t).unchanged).collect()
 }
 
@@ -222,7 +222,7 @@ fn render_all<T: Send + Clone>(
                 let mut renderer = Renderer::new();
                 // posed sharing whatever held still since this thread's last frame: those objects hit the
                 // renderer's caches (it keys them by node)
-                let mut poses = PoseCache::new();
+                let mut poses = PoseCache::through_camera();
                 // one frame per thread: each rasterises on its own thread (the renderer otherwise splits one
                 // frame across the cores, and the two kinds of parallelism would compete)
                 if threads > 1 {

@@ -63,6 +63,23 @@ EXAMPLES = {
     "anim.audioToKeys": {"title": "Let the ball swell with a sound effect", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.sound", {"sound": "chime", "t": 0.5}),
         ("anim.audioToKeys", {"ids": ["$ball"], "prop": "scale", "track": "sound", "max": 1.5})]},
+    "anim.camera.add": {"title": "A document camera for the page", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.camera.add", {})]},
+    "anim.camera.key": {"title": "Push in on the ball over two seconds", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.camera.key", {"t": 0}),
+        ("anim.camera.key", {"t": 2, "x": 260, "y": 100, "zoom": 2})]},
+    "anim.camera.fit": {"title": "Frame the ball at one second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.camera.fit", {"ids": ["$ball"], "t": 1, "margin": 0.2})]},
+    "anim.camera.depth": {"title": "A backdrop far behind the page", "fixture": "anim-ball", "picture": False, "calls": [
+        ("back", "shape.rectangle", {"x": 0, "y": 0, "width": 320, "height": 200}),
+        ("anim.camera.depth", {"ids": ["$back"], "depth": 2000})]},
+    "anim.camera.at": {"title": "Where the camera is at one second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.camera.key", {"t": 0}),
+        ("anim.camera.key", {"t": 2, "x": 260, "y": 100, "zoom": 2}),
+        ("anim.camera.at", {"t": 1})]},
+    "anim.camera.remove": {"title": "Take the camera away again", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.camera.add", {}),
+        ("anim.camera.remove", {})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
     "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [

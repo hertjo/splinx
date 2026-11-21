@@ -245,7 +245,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                 ..Default::default()
             };
         let t0 = Instant::now();
-        let mut poses = splinx_doc::posecache::PoseCache::new();
+        let mut poses = splinx_doc::posecache::PoseCache::through_camera();
         let mut last_png: Option<Vec<u8>> = None;
         for k in 0..n {
             if stop.load(Ordering::Relaxed) {

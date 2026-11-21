@@ -32,6 +32,8 @@ pub struct PoseCache {
     /// Frames posed, and frames that were the previous one again (for measuring).
     pub posed: u64,
     pub repeated: u64,
+    /// Frames as the document camera shows them ([`Animation::through_camera`]): rendered frames and exports.
+    pub camera: bool,
 }
 
 impl PoseCache {
@@ -39,11 +41,19 @@ impl PoseCache {
         Self::default()
     }
 
+    /// A cache whose frames are seen through the document camera, as rendered frames and exports are.
+    pub fn through_camera() -> Self {
+        Self { camera: true, ..Self::default() }
+    }
+
     /// `anim` at `t` on the rest pose `doc`, sharing every unchanged node with the frame posed before.
     pub fn pose(&mut self, anim: &Animation, doc: &Document, t: f64) -> Posed {
         let mut out = anim.frame(doc, t);
         // instances of animated symbols play their clips
         crate::clips::expand(&mut out, doc, t);
+        if self.camera {
+            anim.through_camera(doc, &mut out, t);
+        }
         let unchanged = match &self.prev {
             Some(prev) => share_list(&mut out.layers, prev),
             None => false,

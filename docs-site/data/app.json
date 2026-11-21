@@ -12401,6 +12401,12 @@
       "params": "{} paste the copied keyframes at the playhead onto the selected objects, else onto those they came from (anim.pasteKeys); they become the selection; ⌘V over the Timeline → {pasted, keys}"
     },
     {
+      "id": "timeline.camera",
+      "label": "View Through Camera",
+      "shortcut": "",
+      "params": "{on?: bool} while the Timeline plays, the canvas shows the page through the document camera (anim.camera.*), as rendered frames do; paused, it shows the page and the camera's frame; toggles when omitted → on"
+    },
+    {
       "id": "timeline.snap",
       "label": "Snap in Timeline",
       "shortcut": "",
