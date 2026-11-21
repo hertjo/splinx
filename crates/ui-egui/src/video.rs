@@ -57,6 +57,8 @@ struct Job {
     dir: PathBuf,
     /// mp4, gif or webp.
     format: String,
+    /// The narration's mix to put under an MP4 of keyframes (a temporary WAV, deleted when muxed).
+    sound: Option<PathBuf>,
 }
 
 enum Msg {
@@ -152,6 +154,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let state = app.session.active().ok_or("no document")?;
     // keyframes ([`splinx_doc::animation`]): every frame is the document at its time
     let keys: Option<splinx_doc::animation::Animation> = state.doc.animation.as_deref().filter(|a| !a.tracks.is_empty()).cloned();
+    let keyed = keys.is_some();
     if ids.is_empty() && keys.is_none() {
         return Err("there is nothing that moves: add keyframes (Window › Timeline) or a 3D solid or scene".into());
     }
@@ -306,9 +309,13 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         }
         let _ = tx.send(Msg::Done(n));
     });
+    // keyframes with narration, effects or music on the Timeline: the MP4 carries that mix, as heard
+    let sound = (format == "mp4" && keyed && crate::timeline_sound::audible(app))
+        .then(|| std::env::temp_dir().join(format!("splinx-video-sound-{}.wav", crate::now_ms() as u64)))
+        .filter(|f| crate::narration::render::write_mixdown_now(app, &f.to_string_lossy()).is_ok());
     app.video = Render {
         rx: Some(rx),
-        job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone() }),
+        job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone(), sound }),
         cancel,
     };
     let w = (page[2] * scale).round();
@@ -403,16 +410,33 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
             vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"],
         ),
     };
+    // the sound under it, padded with silence or cut to the video's length
+    let (filter, sound): (String, Vec<String>) = match &job.sound {
+        Some(f) if job.format == "mp4" => (
+            format!("{filter}[v]"),
+            ["-i", &f.to_string_lossy(), "-map", "[v]", "-map", "1:a", "-af", "apad", "-shortest", "-c:a", "aac", "-b:a", "192k"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+        ),
+        _ => (filter, vec![]),
+    };
+    let (inputs, outputs) = sound.split_at(sound.len().min(2));
     let made = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-framerate"])
         .arg(format!("{}", job.fps))
         .arg("-i")
         .arg(job.dir.join("f-%05d.png"))
+        .args(inputs)
         .arg("-filter_complex")
         .arg(&filter)
+        .args(outputs)
         .args(&codec)
         .arg(&job.path)
         .status();
+    if let Some(f) = &job.sound {
+        let _ = std::fs::remove_file(f);
+    }
     let kind = job.format.to_uppercase();
     Ok(match made {
         Ok(s) if s.success() => format!("{}: {n} frames in the Timeline, saved as {}", job.name, job.path.display()),

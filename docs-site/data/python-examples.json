@@ -46,6 +46,11 @@
   "ok": true,
   "prints": "6 frames rendered at 3955.7 frames/s"
  },
+ "splinx.anim.frames.soundtrack": {
+  "media": "shot",
+  "ok": true,
+  "prints": "2 effects, 3.0 s, -16.0 LUFS, peak -5.5 dBFS"
+ },
  "splinx.anim.insets.Inset": {
   "media": "clip",
   "ok": true

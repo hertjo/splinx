@@ -32,7 +32,8 @@ with p.Scene("intro", 640, 360) as sc:
    {ids, prop, expr}`, `anim.settings {duration, fps, loop}`.
 3. **Review** (required): `anim.renderFrames {dir, fps: 4}` (a few frames per second) and look at them;
    `anim.valueAt {id, prop, t}` and `anim.boundsAt {id, t}` say where things are. Fix and review again.
-4. **Export**: `anim.export {path}` (.mp4, .webm, .gif, .mov), `anim.exportLottie {path}` for the web.
+4. **Export**: `anim.export {path}` (.mp4, .webm, .gif, .mov) with the document's sound (`audio: false`,
+   or a file), `anim.exportLottie {path}` for the web.
 
 ## Properties
 

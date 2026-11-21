@@ -601,9 +601,32 @@ pub fn run(app: &mut SplinxApp, id: &str, params: Value) -> Result<Value, String
     r
 }
 
+/// A native export of the document whose narration plays on the Timeline carries the app's whole mix (voices,
+/// effects, music, ducking, loudness), written for it as a temporary file; `audio` given (a file, or false) is
+/// kept. When a sound is still loading, the engine mixes the document's effects on its own.
+fn export_sound(app: &SplinxApp, params: &mut Value) {
+    let Some(p) = params.as_object_mut() else { return };
+    if p.get("audio").is_some_and(|a| a != &Value::Bool(true)) || !crate::timeline_sound::audible(app) {
+        return;
+    }
+    let ext = p.get("path").and_then(Value::as_str).and_then(|s| std::path::Path::new(s).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
+    if matches!(ext.as_deref(), Some("gif" | "json") | None) {
+        return;
+    }
+    let path = std::env::temp_dir().join(format!("splinx-mixdown-{}.wav", crate::now_ms() as u64)).to_string_lossy().into_owned();
+    if render::write_mixdown_now(app, &path).is_ok() {
+        p.insert("audio".into(), json!(path));
+        p.insert("audioTemporary".into(), json!(true));
+    }
+}
+
 /// Fill in what placing commands need from the timeline (`segments`, `scenes`, `lengths`), and what editing a
 /// line's captions needs (its cues now as `current`, its start as `origin`, a script line's text as `scriptText`).
 pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
+    if id == "anim.export" {
+        export_sound(app, params);
+        return;
+    }
     if matches!(id, "narration.caption.edit" | "narration.caption.split" | "narration.caption.merge" | "narration.caption.reflow") {
         let asm = &app.narration.asm;
         let Some(src) = source_of(params) else { return };

@@ -44,6 +44,10 @@ The render runs in the background; the status bar counts the frames and the time
 **Stop Video** ends it after the current frame. The frames arrive in a new document as its Timeline, and, where
 `ffmpeg` is installed, as a video file (by default on the Desktop). One video holds at most 1,000 frames.
 
+An MP4 of keyframes carries the document's sound when the Timeline shows sound lanes (narration, effects, music;
+see [Timeline › Sound](/docs/guide/animation/timeline#sound)): the mix as it plays there, padded with silence or cut
+to the video's length.
+
 ## Render an animated document without the app
 
 A document animated with keys and [expressions](/docs/guide/animation/expressions) carries its motion with it, so
@@ -70,7 +74,7 @@ with sx.doc("orbit", 320, 180):
 
 | Command | Writes | Options |
 |---|---|---|
-| `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard` |
+| `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard`, `audio` |
 | `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` and `threads` |
 
 Both answer with the number of frames, how many of them were actually drawn, their size, the seconds taken and the
@@ -79,6 +83,38 @@ again: it is written, but never drawn. The Timeline's playback in the app works 
 of an animation is drawn once. The frames
 are the first artboard (or `artboard`), exactly as an export draws it. PPM frames are raw pixels with a short header,
 the fastest to write and read back; PNG keeps transparency.
+
+### Sound under the video
+
+`anim.export` puts the document's sound under the picture. Without the app, that is every sound effect of the
+document's narration (whoosh, impact, chime, riser, click, tick, or a sound file), each at its place, level, fades
+and volume envelope, mixed on the Sound track as the Narration panel mixes it. From the app, it is the app's whole
+narration mix: spoken lines, effects and music, ducked and brought to the loudness target. `anim.soundtrack {path}`
+writes the engine's mix as a WAV file, to listen to or to use elsewhere.
+
+<Example title="A chime under an exported animation">
+
+```python
+from splinx import draw as sx
+from splinx.anim import frames, keys
+from splinx.draw import session
+
+with sx.doc("chime", 320, 180):
+    dot = sx.circle(60, 90, 10, fill="#3B5BDB", stroke=None)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1, 200)
+    keys.settings(duration=2)
+    session().ex("narration.effect.add", sound="builtin:chime", start=1.0)   # as the dot arrives
+    print(frames.export("chime.mp4")["audio"])        # {'source': 'document', 'seconds': 2.033…}
+    print(frames.soundtrack("chime.wav"))             # {path, seconds, effects: 1, loudness, peak}
+```
+
+</Example>
+
+`audio: false` leaves the sound out; `audio: "voice.wav"` puts that file under the video instead, its 0 s at the
+animation's 0 s (with `from`, the sound starts there too). The sound is padded with silence or cut to the picture's
+length, so the file is exactly as long as its frames. WebM gets Opus, MOV uncompressed PCM, MP4 AAC; a GIF has no
+sound.
 
 ## Lottie for web pages and apps
 
@@ -381,6 +417,18 @@ format stores colour for blocks of $2 \times 2$ pixels. ProRes 4444 and VP9 (Web
 sounds and captions are added afterwards in a second pass that copies the picture without encoding it again, and
 the chapters in a third, written as an `ffmetadata` file with millisecond times and copied in with everything else
 unchanged.
+
+### The soundtrack
+
+The engine mixes the sound at $f_s = 48\,000$ samples a second, so at $r$ frames a second one frame lasts $f_s / r$
+samples (1,600 at 30 fps). An effect placed at $t_k$ seconds starts on sample $\operatorname{round}(t_k f_s)$ of the
+mix, with $t = 0$ at the animation's start; an export from $t_0$ takes the samples from $\operatorname{round}(t_0 f_s)$
+on, so the first frame and the first sample begin together. The effects are summed at their levels, with their fades
+and envelopes, then the whole mix gets one gain $G = L_\text{target} - L$ (in dB, $L$ its integrated loudness after
+ITU-R BS.1770) and a look-ahead limiter keeps its true peak under the ceiling, as the app's mix does. The video's
+length is its frames', $N / r$; the sound is padded with silence or cut to it.
+
+<Figure file="bg-export-soundtrack" caption="(a) The soundtrack the engine wrote for a 2.4 s animation with three built-in effects, its peak every 10 ms, against the video's frames at 30 fps. (b) 30 ms around the click placed at 1.00 s, written on its own: its first sample is 48,000, where frame 30 begins." />
 
 ### Lottie: sample, then key
 

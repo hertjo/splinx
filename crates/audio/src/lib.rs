@@ -34,7 +34,7 @@ pub mod sfx;
 pub mod stretch;
 pub mod transport;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "device", not(target_arch = "wasm32")))]
 pub mod device;
 
 /// Decoded sound: one channel (mono) or two (left, right) of samples in −1…1 at `rate` per second.

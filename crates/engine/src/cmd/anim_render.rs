@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn → {path, frames, drawn, width, height, seconds, fps: frames written per second}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
             has_doc,
             export
         ),
@@ -441,13 +441,19 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let (doc, job, fps) = job(s, C, p, 2.0)?;
     let args = codec(C, &ext, p.get("crf").and_then(Value::as_f64), !job.white)?;
     let (w, h) = splinx_render::raster_size(job.rect, job.scale).map_err(|e| bad(C, e))?;
+    // the sound: the document's effects mixed, or the file given, from the first frame's time to the last's
+    let (from, to) = (job.times.first().copied().unwrap_or(0.0), job.times.last().copied().unwrap_or(0.0) + job.dt);
+    let sound = super::anim_sound::for_export(C, &doc, p, &ext, from, to)?;
+    let (sound_in, sound_out) = sound.as_ref().map(|st| super::anim_sound::ffmpeg_args(st, &ext)).unwrap_or_default();
     let mut child = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s"])
         .arg(format!("{w}x{h}"))
         .arg("-r")
         .arg(format!("{fps}"))
         .args(["-i", "-"])
+        .args(&sound_in)
         .args(&args)
+        .args(&sound_out)
         .arg(&path)
         .stdin(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -464,7 +470,11 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         |_, px: Vec<u8>, _| stdin.write_all(&px).map_err(|e| format!("ffmpeg stopped reading frames: {e}")),
     );
     drop(stdin);
-    let done = child.wait_with_output().map_err(|e| bad(C, format!("ffmpeg: {e}")))?;
+    let done = child.wait_with_output().map_err(|e| bad(C, format!("ffmpeg: {e}")));
+    if let Some(st) = sound.as_ref().filter(|st| st.temporary) {
+        let _ = std::fs::remove_file(&st.path);
+    }
+    let done = done?;
     if !done.status.success() {
         let err = String::from_utf8_lossy(&done.stderr);
         return Err(bad(C, format!("ffmpeg failed: {}", err.lines().last().unwrap_or("no message"))));
@@ -474,6 +484,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     out["drawn"] = json!(drawn);
     blur_summary(&mut out, &doc, &job);
     out["path"] = json!(path.display().to_string());
+    out["audio"] = sound.map_or(Value::Null, |st| json!({"source": st.source, "seconds": to - from}));
     Ok(out)
 }
 

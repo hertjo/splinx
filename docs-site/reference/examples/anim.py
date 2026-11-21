@@ -42,6 +42,9 @@ EXAMPLES = {
         ("anim.renderFrames", {"dir": "/tmp/splinx-ref-frames", "format": "ppm", "fps": 4})]},
     "anim.export": {"title": "Export the animation as a GIF", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.export", {"path": "/tmp/splinx-ref-ball.gif", "scale": 1, "fps": 10})]},
+    "anim.soundtrack": {"title": "Write the sound under the animation as a WAV", "fixture": "anim-ball", "picture": False, "calls": [
+        ("narration.effect.add", {"sound": "builtin:chime", "start": 1.0}),
+        ("anim.soundtrack", {"path": "/tmp/splinx-ref-ball.wav"})]},
     "anim.exportLottie": {"title": "Write the animation as Lottie for a web page", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.exportLottie", {"path": "/tmp/splinx-ref-ball.json"})]},
     "anim.easyEase": {"title": "Ease the ball into and out of its keys", "fixture": "anim-ball", "picture": False, "calls": [
