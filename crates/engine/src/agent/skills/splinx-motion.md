@@ -28,7 +28,7 @@ with p.Scene("intro", 640, 360) as sc:
 ```
 
    Or the commands on an open document: `anim.setKey {ids, prop, t, value, ease}`, `anim.setExpression
-   {ids, prop, expr}`, `anim.settings {duration, fps, loop}`.
+   {ids, prop, expr}`, `anim.settings {duration, fps, loop, workArea}`.
 3. **Review** (required): `anim.renderFrames {dir, fps: 4}` (a few frames per second) and look at them;
    `anim.valueAt {id, prop, t}` and `anim.boundsAt {id, t}` say where things are. Fix and review again.
 4. **Export**: `anim.export {path}` (.mp4, .webm, .gif, .mov) with the document's sound (`audio: false`,

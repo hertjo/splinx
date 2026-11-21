@@ -81,11 +81,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 489.0,
+   "fps": 534.6,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.104,
+   "seconds": 0.095,
    "width": 320
   }
  },
@@ -240,10 +240,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 4544.6,
+   "fps": 5473.6,
    "frames": 21,
    "height": 200,
-   "seconds": 0.005,
+   "seconds": 0.004,
    "width": 320
   }
  },
@@ -281,7 +281,11 @@
   "result": {
    "duration": 4.0,
    "fps": 30.0,
-   "loop": true
+   "loop": true,
+   "workArea": [
+    0.0,
+    2.0
+   ]
   }
  },
  "anim.sound": {

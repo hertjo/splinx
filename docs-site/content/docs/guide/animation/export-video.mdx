@@ -77,6 +77,9 @@ with sx.doc("orbit", 320, 180):
 | `anim.export {path}` | `.mp4` (H.264), `.webm` (VP9), `.gif`, `.mov` (ProRes) | `from`, `to`, `fps`, `scale` (2), `crf`, `transparent` (WebM, MOV), `artboard`, `audio` |
 | `anim.renderFrames {dir}` | `f-00001.png` … or `.ppm` | the same, plus `format` and `threads` |
 
+Without `from` and `to` they render the Timeline's [work area](/docs/guide/animation/timeline#work-area) when it
+has one, else the whole animation.
+
 Both answer with the number of frames, how many of them were actually drawn, their size, the seconds taken and the
 frames written per second. A frame in which nothing changed (a hold, the end of a build) is the frame before
 again: it is written, but never drawn. The Timeline's playback in the app works the same way, so a still stretch

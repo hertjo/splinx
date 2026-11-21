@@ -107,7 +107,7 @@
  "splinx.anim.keys.settings": {
   "media": null,
   "ok": true,
-  "prints": "{'duration': 4.0, 'fps': 30.0, 'loop': True}"
+  "prints": "{'duration': 4.0, 'fps': 30.0, 'loop': True, 'workArea': [1.0, 3.0]}"
  },
  "splinx.anim.keys.value_at": {
   "media": "shot",

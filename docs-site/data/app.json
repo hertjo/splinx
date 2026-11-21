@@ -322,6 +322,17 @@
         "File",
         "Export"
       ],
+      "label": "Export As Lottie…",
+      "command": "file.export.lottie",
+      "params": null,
+      "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "File",
+        "Export"
+      ],
       "label": "Export As TikZ…",
       "command": "file.export.tikz",
       "params": null,
@@ -1734,6 +1745,50 @@
       "command": "object.repeat.options",
       "params": null,
       "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object",
+        "Objects on Path"
+      ],
+      "label": "Attach",
+      "command": "object.onPath.attach",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object",
+        "Objects on Path"
+      ],
+      "label": "Options…",
+      "command": "ui.onPathOptions",
+      "params": null,
+      "enabled": false,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object",
+        "Objects on Path"
+      ],
+      "label": "Detach",
+      "command": "object.onPath.detach",
+      "params": null,
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Object",
+        "Objects on Path"
+      ],
+      "label": "Release",
+      "command": "object.onPath.release",
+      "params": null,
+      "enabled": true,
       "shortcut": ""
     },
     {
@@ -8074,6 +8129,19 @@
         "Effect",
         "Path"
       ],
+      "label": "Trim Path…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "path.trim"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
+        "Path"
+      ],
       "label": "Outline Stroke",
       "command": "effect.apply",
       "params": {
@@ -8752,6 +8820,18 @@
       "command": "effect.dialog",
       "params": {
         "effect": "blur.gaussian"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect"
+      ],
+      "label": "Animate Text…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "type.animate"
       },
       "enabled": true,
       "shortcut": ""
@@ -11823,6 +11903,12 @@
       "params": "{path?, …document.export options}; no path: pick the file, then PNG Options"
     },
     {
+      "id": "file.export.lottie",
+      "label": "Export As Lottie…",
+      "shortcut": "",
+      "params": "{path?, …anim.exportLottie options} the keyframe animation as Lottie JSON for web and app players; no path: pick the file"
+    },
+    {
       "id": "file.export.tikz",
       "label": "Export As TikZ…",
       "shortcut": "",
@@ -12288,7 +12374,19 @@
       "id": "timeline.status",
       "label": "Timeline Status",
       "shortcut": "",
-      "params": "{} → {open, t, playing, record, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}"
+      "params": "{} → {open, t, playing, record, view: [from, to] the seconds shown across the rows, snap, workArea: [from, to] or null, sound: the sound lanes shown (narration, sound, music), audioClock: playback follows the sound}"
+    },
+    {
+      "id": "timeline.view",
+      "label": "Zoom Timeline",
+      "shortcut": "",
+      "params": "{from?: s, to?: s, fit?: bool (the whole timeline), row?: the first row shown (more than 12 rows scroll)} zoom the Timeline's rows to show from..to (kept inside the timeline, at least four frames), as Cmd + scroll over the rows does; no params → the view → {from, to, fit, row}"
+    },
+    {
+      "id": "timeline.snap",
+      "label": "Snap in Timeline",
+      "shortcut": "",
+      "params": "{on?: bool} dragged keys, markers, work area ends and the playhead snap to keys, markers, spoken words, the playhead and the work area within 7 pt (else to frames); toggles when omitted → on"
     },
     {
       "id": "agent.panel",
@@ -12684,7 +12782,7 @@
       "id": "threeD.renderVideo",
       "label": "Render Video…",
       "shortcut": "",
-      "params": "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left"
+      "params": "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, motionBlur?: 0–1 (keyframes: the open shutter as a share of the frame time, as anim.export; 0, none), blurSamples?: (16), format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left"
     },
     {
       "id": "threeD.cancelVideo",
@@ -13135,6 +13233,12 @@
       "label": "Marker…",
       "shortcut": "",
       "params": "{} open Graph Marker for the selected line or scatter graph (or series) (dialog `graphMarker`: `design`); OK runs graph.marker"
+    },
+    {
+      "id": "ui.onPathOptions",
+      "label": "Options…",
+      "shortcut": "",
+      "params": "{} open Objects on Path Options for the selected Objects on Path group (dialog `onPathOptions`, fields `auto`, `spacing` pt, `start` pt, `offset` pt, `align`, `rotate` degrees, `preview`): previews live, OK runs object.onPath.options as one undo step"
     },
     {
       "id": "ui.gapOptions",

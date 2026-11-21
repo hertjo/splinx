@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Animation Frames",
             [],
             None,
-            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
+            "{dir: folder, format?: \"png\"|\"ppm\" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)} render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → {frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame}",
             has_doc,
             render_frames
         ),
@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
             has_doc,
             export
         ),
@@ -84,8 +84,7 @@ fn job(s: &Session, c: &str, p: &Value, scale_default: f64) -> Result<(std::sync
     if !(1.0..=120.0).contains(&fps) {
         return Err(bad(c, "fps: 1–120"));
     }
-    let from = num("from").unwrap_or(0.0);
-    let to = num("to").unwrap_or(a.duration);
+    let (from, to) = (num("from").unwrap_or(a.range().0), num("to").unwrap_or(a.range().1));
     if !(from.is_finite() && to.is_finite() && from >= 0.0 && to >= from) {
         return Err(bad(c, "from and to are times in seconds, from ≤ to"));
     }
@@ -574,6 +573,27 @@ mod tests {
     }
 
     /// A null object is a guide: the canvas shows its crosshair, a rendered frame never does.
+    /// The work area is what renders when no from/to is given; settings check it and null clears it.
+    #[test]
+    fn the_work_area_is_the_default_stretch_to_render() {
+        let mut s = Session::new();
+        ball(&mut s);
+        let r = s.execute("anim.settings", &json!({"workArea": [0.25, 0.5]})).unwrap();
+        assert_eq!(r["workArea"], json!([0.25, 0.5]));
+        assert!(s.execute("anim.settings", &json!({"workArea": [0.5, 0.25]})).is_err());
+        assert!(s.execute("anim.settings", &json!({"workArea": "all"})).is_err());
+        let dir = std::env::temp_dir().join(format!("splinx-anim-work-{}", std::process::id()));
+        let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": 1})).unwrap();
+        let fps = s.execute("anim.settings", &json!({})).unwrap()["fps"].as_f64().unwrap();
+        let n = |span: f64| (span * fps + 1e-6).floor() as u64 + 1;
+        assert_eq!(r["frames"].as_u64(), Some(n(0.25)), "only the work area");
+        let r = s.execute("anim.renderFrames", &json!({"dir": dir.to_str().unwrap(), "format": "ppm", "threads": 1, "from": 0, "to": 0.1})).unwrap();
+        assert_eq!(r["frames"].as_u64(), Some(n(0.1)), "from and to win");
+        s.execute("anim.settings", &json!({"workArea": null})).unwrap();
+        assert!(s.execute("anim.settings", &json!({})).unwrap()["workArea"].is_null());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn null_objects_are_not_drawn_in_frames() {
         let mut s = Session::new();

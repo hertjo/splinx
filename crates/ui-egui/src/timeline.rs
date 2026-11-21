@@ -63,6 +63,14 @@ pub struct Timeline {
     marker_rename: Option<(String, String)>,
     /// The graph editor, shown instead of the key rows ([`crate::graph_editor`]).
     pub graph: crate::graph_editor::GraphState,
+    /// The stretch of time shown across the rows: (first second, seconds across); `None` fits the whole timeline.
+    view: Option<(f64, f64)>,
+    /// How far the rows are scrolled down, in points (whole rows are shown).
+    row_scroll: f32,
+    /// Snapping is off: a dragged key, marker or playhead goes to the nearest frame only.
+    pub no_snap: bool,
+    /// An end of the work area being dragged on the ruler: (0 its start, 1 its end; the time it is dragged to).
+    work_drag: Option<(usize, f64)>,
 }
 
 /// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
@@ -88,8 +96,79 @@ struct Posed {
 const ROW: f32 = 20.0;
 const LABELS: f32 = 170.0;
 const RULER: f32 = 20.0;
-/// At most this many rows show (the strip's height follows its rows).
+/// At most this many rows show at once (the strip's height follows its rows); more scroll.
 const MAX_ROWS: usize = 12;
+/// A dragged time snaps to a key, marker or the playhead this close, in points on screen.
+const SNAP_REACH: f32 = 7.0;
+
+/// The time axis of the rows: `span` seconds from `start` across `width` points from `left`.
+#[derive(Clone, Copy, Debug)]
+struct Axis {
+    left: f32,
+    width: f32,
+    start: f64,
+    span: f64,
+    duration: f64,
+}
+
+impl Axis {
+    /// The axis over `left..left + width` for `view` (`None`: the whole timeline), kept inside the timeline.
+    fn new(left: f32, width: f32, view: Option<(f64, f64)>, duration: f64, fps: f64) -> Self {
+        let duration = duration.max(1e-3);
+        let (start, span) = clamp_view(view.unwrap_or((0.0, duration)), duration, fps);
+        Self { left, width: width.max(1.0), start, span, duration }
+    }
+    fn x(&self, s: f64) -> f32 {
+        self.left + ((s - self.start) / self.span) as f32 * self.width
+    }
+    fn t(&self, x: f32) -> f64 {
+        (self.start + f64::from((x - self.left) / self.width) * self.span).clamp(0.0, self.duration)
+    }
+    /// Seconds per point on screen.
+    fn per_point(&self) -> f64 {
+        self.span / f64::from(self.width)
+    }
+}
+
+/// The shortest stretch the rows zoom in to: four frames.
+fn min_span(duration: f64, fps: f64) -> f64 {
+    (4.0 / fps.max(1.0)).min(duration)
+}
+
+/// A view (start, span) kept inside a timeline of `duration`: at most the whole of it, at least four frames.
+fn clamp_view((start, span): (f64, f64), duration: f64, fps: f64) -> (f64, f64) {
+    let span = span.clamp(min_span(duration, fps), duration);
+    (start.clamp(0.0, (duration - span).max(0.0)), span)
+}
+
+/// `t` pulled to the nearest of `targets` within `reach` seconds; else to the nearest frame. Returns the time and
+/// the target it snapped to.
+pub fn snap_to(t: f64, targets: &[f64], reach: f64, fps: f64) -> (f64, Option<f64>) {
+    match pull(t, targets, reach) {
+        Some(g) => (g, Some(g)),
+        None => (snap(t, fps), None),
+    }
+}
+
+/// What a dragged time snaps to: every key (but the one dragged, `skip`: object, property and time), every marker
+/// and spoken word, the playhead (unless it is what is dragged), the work area's ends, the start and the end.
+fn snap_targets(anim: &Animation, playhead: Option<f64>, skip: Option<(NodeId, &Prop, f64)>) -> Vec<f64> {
+    let mut out: Vec<f64> = vec![0.0, anim.duration];
+    for tr in &anim.tracks {
+        for k in &tr.keys {
+            if skip.is_some_and(|(n, p, t)| tr.node == n && tr.prop == *p && (k.t - t).abs() < 1e-4) {
+                continue;
+            }
+            out.push(k.t);
+        }
+    }
+    out.extend(anim.markers.iter().map(|m| m.t));
+    out.extend(playhead);
+    if let Some([a, b]) = anim.work_area {
+        out.extend([a, b]);
+    }
+    out
+}
 
 impl Timeline {
     pub fn playing(&self) -> bool {
@@ -136,7 +215,7 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
 /// Each frame: move the playhead while playing.
 pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some((since, from)) = app.timeline.playing else { return };
-    let (duration, looping) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.duration, a.looping))).unwrap_or((5.0, false));
+    let ((wa, wb), looping) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| (a.range(), a.looping))).unwrap_or(((0.0, 5.0), false));
     let now = crate::now_ms();
     // with sound the audio is the clock (the sample heard); after it, the wall clock from the last place heard
     let t = match crate::timeline_sound::position(app, now) {
@@ -146,12 +225,13 @@ pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
         }
         None => from + (now - since) / 1000.0,
     };
-    if t >= duration && !looping {
-        app.timeline.t = duration;
+    // within the work area (the whole timeline without one)
+    if t >= wb && !looping {
+        app.timeline.t = wb;
         app.timeline.playing = None;
         crate::timeline_sound::stop(app);
     } else {
-        let wrapped = if looping { t.rem_euclid(duration.max(1e-3)) } else { t };
+        let wrapped = if looping { wa + (t - wa).rem_euclid((wb - wa).max(1e-3)) } else { t };
         if wrapped + 1e-6 < t {
             // looped round: the sound starts over with the picture
             app.timeline.playing = Some((now, wrapped));
@@ -338,11 +418,11 @@ pub fn records(app: &SplinxApp, id: &str) -> bool {
 
 fn play(app: &mut SplinxApp, on: bool) {
     unpose(app);
-    let duration = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| a.duration)).unwrap_or(5.0);
+    let (from, to) = app.session.active().and_then(|s| s.doc.animation.as_deref().map(Animation::range)).unwrap_or((0.0, 5.0));
     if on {
-        // from the start again when at the end
-        if app.timeline.t >= duration - 1e-6 {
-            app.timeline.t = 0.0;
+        // from the start (of the work area) again when at its end or outside it
+        if app.timeline.t >= to - 1e-6 || app.timeline.t < from - 1e-6 {
+            app.timeline.t = from;
         }
         app.timeline.open = true;
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
@@ -403,9 +483,39 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             Ok(json!(app.timeline.record))
         }
+        "timeline.view" => {
+            let (duration, fps) = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| (a.duration, a.fps))).unwrap_or((5.0, 30.0));
+            let num = |k: &str| p.get(k).and_then(Value::as_f64);
+            if p.get("fit").and_then(Value::as_bool) == Some(true) {
+                app.timeline.view = None;
+                app.timeline.row_scroll = 0.0;
+            } else if num("from").is_some() || num("to").is_some() {
+                let (s0, sp) = app.timeline.view.unwrap_or((0.0, duration));
+                let (a, b) = (num("from").unwrap_or(s0), num("to").unwrap_or(s0 + sp));
+                if !(a.is_finite() && b.is_finite() && b > a) {
+                    return Some(Err("from and to are times in seconds, from < to".into()));
+                }
+                app.timeline.view = Some(clamp_view((a, b - a), duration, fps));
+            }
+            if let Some(r) = num("row") {
+                app.timeline.row_scroll = (r.max(0.0) as f32).floor() * ROW;
+            }
+            app.timeline.open = true;
+            let (a, sp) = clamp_view(app.timeline.view.unwrap_or((0.0, duration)), duration, fps);
+            Ok(json!({"from": a, "to": a + sp, "fit": app.timeline.view.is_none(), "row": (app.timeline.row_scroll / ROW) as u64}))
+        }
+        "timeline.snap" => {
+            app.timeline.no_snap = !flag(!app.timeline.no_snap);
+            Ok(json!(!app.timeline.no_snap))
+        }
         "timeline.status" => {
             let sound: Vec<&str> = crate::timeline_sound::lanes(app).iter().map(|tr| tr.id()).collect();
+            let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
+            let (a, sp) = clamp_view(app.timeline.view.unwrap_or((0.0, anim.duration)), anim.duration, anim.fps);
             Ok(json!({
+                "view": [a, a + sp],
+                "snap": !app.timeline.no_snap,
+                "workArea": anim.work_area,
                 "open": app.timeline.open,
                 "t": app.timeline.t,
                 "playing": app.timeline.playing.is_some(),
@@ -596,12 +706,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             rows.push((*n, Some(tr.prop.clone())));
         }
     }
-    let extra = rows.len().saturating_sub(MAX_ROWS);
-    rows.truncate(MAX_ROWS);
+    // at most MAX_ROWS show; the rest scroll
+    let visible = rows.len().clamp(1, MAX_ROWS);
+    let max_scroll = ROW * rows.len().saturating_sub(MAX_ROWS) as f32;
+    app.timeline.row_scroll = app.timeline.row_scroll.clamp(0.0, max_scroll);
     let t = Tokens::get(ui.ctx());
     let sound = crate::timeline_sound::lanes(app).len() as f32 * crate::timeline_sound::LANE;
-    let more = if extra > 0 { 16.0 } else { 0.0 };
-    let mut height = 34.0 + RULER + ROW * rows.len().max(1) as f32 + more + sound + 8.0;
+    let mut height = 34.0 + RULER + ROW * visible as f32 + sound + 8.0;
     if app.timeline.graph.on {
         height = height.max(230.0);
     }
@@ -611,7 +722,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             let rest = rest_doc(app).unwrap_or_else(|| doc.clone());
             crate::graph_editor::show(app, ui, &anim, &rest, &rows, LABELS);
         } else {
-            body(app, ui, &anim, &doc, &rows, extra);
+            body(app, ui, &anim, &doc, &rows);
         }
     });
     expression_window(app, ui.ctx(), height);
@@ -927,7 +1038,8 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 ui.close();
             }
         });
-        if !enabled {
+        // the hint only where it has room (the right-hand buttons come after)
+        if !enabled && ui.available_width() > 420.0 {
             ui.label(egui::RichText::new(tl!("Select an object to key it")).size(11.0).color(t.text_dim));
         }
         // the selected key's ease: a curve to shape
@@ -953,7 +1065,9 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     app.timeline.graph.on = !app.timeline.graph.on;
                 }
             }
+            // Export… gives way when the strip is too narrow for it (File › Export has it too)
             if !anim.tracks.is_empty()
+                && ui.available_width() > 80.0
                 && ui
                     .button(tl!("Export…"))
                     .on_hover_text(tl!("The animation as an MP4, GIF or WebP (and in the Timeline of Script playback)"))
@@ -970,49 +1084,137 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
     });
 }
 
-fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows: &[(NodeId, Option<Prop>)], extra: usize) {
+fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows: &[(NodeId, Option<Prop>)]) {
     let t = Tokens::get(ui.ctx());
     let full = ui.available_rect_before_wrap();
     let area = Rect::from_min_max(pos2(full.left() + LABELS, full.top()), pos2(full.right() - 14.0, full.bottom() - 4.0));
     let duration = anim.duration.max(1e-3);
-    let x_of = |s: f64| area.left() + (s / duration).clamp(0.0, 1.0) as f32 * area.width();
-    let t_of = |x: f32| ((x - area.left()) / area.width().max(1.0)).clamp(0.0, 1.0) as f64 * duration;
+    // Cmd + scroll zooms the time axis about the pointer, scrolling moves the rows or pans
+    navigate(app, ui, full, area, anim, rows.len());
+    let ax = Axis::new(area.left(), area.width(), app.timeline.view, duration, anim.fps);
+    let x_of = |s: f64| ax.x(s);
+    let t_of = |x: f32| ax.t(x);
+    // snapping (Shift held: the other way round)
+    let snapping = app.timeline.no_snap == ui.input(|i| i.modifiers.shift);
+    let reach = ax.per_point() * f64::from(SNAP_REACH);
+    let fps = anim.fps;
+    let snap_t = |time: f64, targets: &[f64]| if snapping { snap_to(time, targets, reach, fps) } else { (snap(time, fps), None) };
+    // where a drag snapped this frame: a line is drawn there
+    let mut guide: Option<f64> = None;
     let painter = ui.painter_at(full);
-    // the ruler: whole seconds (or tenths, for a short timeline), scrubbed by click and drag
+    // what lies on the time axis is clipped to it (a zoomed view has keys beyond its ends)
+    let span_clip = Rect::from_min_max(pos2(area.left() - 7.0, full.top()), pos2(area.right() + 7.0, full.bottom()));
+    let tp = painter.with_clip_rect(span_clip);
+    let on_axis = |x: f32| x >= span_clip.left() && x <= span_clip.right();
+    // the ruler: seconds, scrubbed by click and drag (pulled to a key or marker within reach)
     let ruler = Rect::from_min_size(pos2(area.left(), area.top()), vec2(area.width(), RULER));
     let rr = ui.interact(ruler, ui.id().with("timeline-ruler"), Sense::click_and_drag());
     if (rr.clicked() || rr.dragged())
         && let Some(p) = rr.interact_pointer_pos()
     {
-        if rr.dragged() { scrub(app, t_of(p.x)) } else { seek(app, t_of(p.x)) }
+        let raw = t_of(p.x);
+        let pulled = if snapping && rr.dragged() { pull(raw, &snap_targets(anim, None, None), reach) } else { None };
+        guide = pulled;
+        let to = pulled.unwrap_or(raw);
+        if rr.dragged() { scrub(app, to) } else { seek(app, to) }
     }
+    let work = anim.work_area.map(|[a, b]| {
+        let (a, b) = (a.min(duration), b.min(duration));
+        match app.timeline.work_drag {
+            Some((0, to)) => (to.min(b - 1e-3), b),
+            Some((_, to)) => (a, to.max(a + 1e-3)),
+            None => (a, b),
+        }
+    });
+    rr.context_menu(|ui| {
+        let now = anim.time(app.timeline.t);
+        let (a, b) = work.unwrap_or((0.0, duration));
+        if ui.add(egui::Button::new(tl!("Work Area Start at Playhead")).shortcut_text("B")).clicked() {
+            set_work(app, now, if b > now + 1e-3 { b } else { duration });
+            ui.close();
+        }
+        if ui.add(egui::Button::new(tl!("Work Area End at Playhead")).shortcut_text("N")).clicked() {
+            set_work(app, if a < now - 1e-3 { a } else { 0.0 }, now);
+            ui.close();
+        }
+        if ui.add_enabled(work.is_some(), egui::Button::new(tl!("Clear Work Area"))).clicked() {
+            crate::menus::invoke(app, "anim.settings", json!({"workArea": null}));
+            ui.close();
+        }
+        ui.separator();
+        if ui.add_enabled(app.timeline.view.is_some(), egui::Button::new(tl!("Show the Whole Timeline"))).clicked() {
+            app.timeline.view = None;
+            ui.close();
+        }
+    });
     painter.rect_filled(ruler, CornerRadius::ZERO, t.panel_darker);
-    let step = if duration <= 3.0 {
-        0.25
-    } else if duration <= 12.0 {
-        1.0
-    } else if duration <= 60.0 {
-        5.0
-    } else {
-        15.0
-    };
-    let mut s = 0.0;
-    while s <= duration + 1e-9 {
+    view_controls(app, ui, Rect::from_min_max(pos2(full.left() + 6.0, ruler.top()), pos2(area.left() - 6.0, ruler.bottom())), &ax);
+    // labels at least ~60 points apart, minor ticks between them (frames, when they are far enough apart)
+    let pps = 1.0 / ax.per_point();
+    let (major, minor) = ruler_step(pps, anim.fps);
+    let first = (ax.start / minor).floor() as i64;
+    let last = ((ax.start + ax.span) / minor).ceil() as i64;
+    let per_major = (major / minor).round().max(1.0) as i64;
+    for k in first..=last {
+        let s = (k as f64 * minor * 1e6).round() / 1e6;
+        if s > duration + 1e-9 || s < 0.0 {
+            continue;
+        }
         let x = x_of(s);
-        painter.line_segment([pos2(x, ruler.bottom() - 6.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim));
-        painter.text(pos2(x + 3.0, ruler.top() + 2.0), Align2::LEFT_TOP, format!("{s}s"), FontId::proportional(10.0), t.text_dim);
-        s += step;
+        if k % per_major == 0 {
+            tp.line_segment([pos2(x, ruler.bottom() - 6.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim));
+            tp.text(pos2(x + 3.0, ruler.top() + 2.0), Align2::LEFT_TOP, seconds_label(s, major), FontId::proportional(10.0), t.text_dim);
+        } else {
+            tp.line_segment([pos2(x, ruler.bottom() - 3.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim.gamma_multiply(0.6)));
+        }
+    }
+    // the work area: a band along the ruler's top, its ends dragged (snapping), the time outside it dimmed below
+    if let Some((a, b)) = work {
+        let band = Rect::from_min_max(pos2(x_of(a), ruler.top()), pos2(x_of(b), ruler.top() + 4.0));
+        tp.rect_filled(band, CornerRadius::same(1), t.accent.gamma_multiply(0.7));
+        for (end, at) in [(0usize, a), (1, b)] {
+            let x = x_of(at);
+            if !on_axis(x) {
+                continue;
+            }
+            let grip = Rect::from_center_size(pos2(x, ruler.top() + 6.0), vec2(9.0, 12.0));
+            let resp = ui.interact(grip, ui.id().with(("work-area", end)), Sense::drag());
+            let name = if end == 0 { "work area start" } else { "work area end" };
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, name));
+            let hot = resp.hovered() || resp.dragged();
+            tp.rect_filled(Rect::from_center_size(pos2(x, ruler.top() + 5.0), vec2(if hot { 5.0 } else { 3.0 }, 10.0)), CornerRadius::same(1), t.accent);
+            if resp.dragged()
+                && let Some(p) = resp.interact_pointer_pos()
+            {
+                let mut targets = snap_targets(anim, Some(app.timeline.t), None);
+                targets.retain(|g| (g - at).abs() > 1e-6);
+                let (to, hit) = snap_t(t_of(p.x), &targets);
+                guide = hit;
+                app.timeline.work_drag = Some((end, to));
+            }
+            if resp.drag_stopped()
+                && let Some((e, to)) = app.timeline.work_drag.take()
+            {
+                let (na, nb) = if e == 0 { (to.min(b - 1e-3), b) } else { (a, to.max(a + 1e-3)) };
+                set_work(app, na, nb);
+            }
+            let tip = if end == 0 { tl!("Work area start: drag it; B puts it at the playhead") } else { tl!("Work area end: drag it; N puts it at the playhead") };
+            resp.on_hover_text(format!("{tip} · {at:.2} s"));
+        }
     }
     // the narration's words: faint ticks along the ruler's foot
     for m in anim.markers.iter().filter(|m| m.word) {
         let x = x_of(m.t);
-        painter.line_segment([pos2(x, ruler.bottom() - 3.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim.gamma_multiply(0.5)));
+        tp.line_segment([pos2(x, ruler.bottom() - 3.0), pos2(x, ruler.bottom())], Stroke::new(1.0, t.text_dim.gamma_multiply(0.5)));
     }
     // markers: a flag each, clicked to go there, dragged to move, right-clicked to rename or delete
     let mut marker_action: Option<Action> = None;
     for m in anim.markers.iter().filter(|m| !m.word) {
         let dragged = app.timeline.marker_drag.as_ref().filter(|(n, _)| *n == m.name).map(|d| d.1);
         let x = x_of(dragged.unwrap_or(m.t));
+        if !on_axis(x) {
+            continue;
+        }
         let galley = painter.layout_no_wrap(m.name.clone(), FontId::proportional(10.0), t.text_strong);
         let flag = Rect::from_min_size(pos2(x, ruler.top() + 1.0), vec2(galley.size().x + 8.0, RULER - 6.0));
         let resp = ui.interact(flag.expand(2.0), ui.id().with(("marker", m.name.as_str())), Sense::click_and_drag());
@@ -1020,10 +1222,10 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("marker {label}")));
         let fill = if resp.hovered() || dragged.is_some() { t.warning } else { t.warning.gamma_multiply(0.8) };
         // opaque, so the ruler's second labels never show through the name
-        painter.rect_filled(flag, CornerRadius::same(2), t.panel_darker);
-        painter.rect_filled(flag, CornerRadius::same(2), fill.gamma_multiply(0.25));
-        painter.line_segment([pos2(x, ruler.top()), pos2(x, ruler.bottom())], Stroke::new(1.5, fill));
-        painter.galley(pos2(x + 4.0, flag.center().y - galley.size().y / 2.0), galley, t.text_strong);
+        tp.rect_filled(flag, CornerRadius::same(2), t.panel_darker);
+        tp.rect_filled(flag, CornerRadius::same(2), fill.gamma_multiply(0.25));
+        tp.line_segment([pos2(x, ruler.top()), pos2(x, ruler.bottom())], Stroke::new(1.5, fill));
+        tp.galley(pos2(x + 4.0, flag.center().y - galley.size().y / 2.0), galley, t.text_strong);
         let name = m.name.clone();
         if resp.clicked() {
             let mt = m.t;
@@ -1032,7 +1234,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         if resp.dragged()
             && let Some(p) = resp.interact_pointer_pos()
         {
-            app.timeline.marker_drag = Some((name.clone(), snap(t_of(p.x), anim.fps)));
+            let mut targets = snap_targets(anim, Some(app.timeline.t), None);
+            targets.retain(|g| (g - m.t).abs() > 1e-6);
+            let (to, hit) = snap_t(t_of(p.x), &targets);
+            guide = hit;
+            app.timeline.marker_drag = Some((name.clone(), to));
         }
         if resp.drag_stopped()
             && let Some((n, to)) = app.timeline.marker_drag.take()
@@ -1063,11 +1269,13 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             });
         });
     }
-    // the rows
-    let mut y = ruler.bottom();
+    // the rows: at most MAX_ROWS, scrolled by whole rows
+    let rows_rect = Rect::from_min_size(pos2(full.left(), ruler.bottom()), vec2(full.width(), ROW * rows.len().clamp(1, MAX_ROWS) as f32));
+    let first_row = ((app.timeline.row_scroll / ROW).round() as usize).min(rows.len().saturating_sub(MAX_ROWS));
     let selected_key = app.timeline.selected.clone();
     let mut action: Option<Action> = None;
-    for (i, (node, prop)) in rows.iter().enumerate() {
+    for (i, (node, prop)) in rows.iter().enumerate().skip(first_row).take(MAX_ROWS) {
+        let y = rows_rect.top() + ROW * (i - first_row) as f32;
         let row = Rect::from_min_size(pos2(full.left(), y), vec2(full.width(), ROW));
         if i % 2 == 1 {
             painter.rect_filled(row, CornerRadius::ZERO, t.panel_darker.gamma_multiply(0.5));
@@ -1100,7 +1308,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 let text = format!("= {one_line}");
                 let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), t.text_dim);
                 // after the row's last key, so the text never runs under a diamond
-                let after = anim.track(*node, p).and_then(|tr| tr.keys.last()).map_or(area.left() + 6.0, |k| x_of(k.t) + 12.0);
+                let after = anim.track(*node, p).and_then(|tr| tr.keys.last()).map_or(area.left() + 6.0, |k| (x_of(k.t) + 12.0).max(area.left() + 6.0));
                 let clip = Rect::from_min_max(pos2(after, row.top()), pos2(area.right(), row.bottom()));
                 painter.with_clip_rect(clip).galley(pos2(clip.left(), row.center().y - galley.size().y / 2.0), galley, t.text_dim);
             }
@@ -1156,6 +1364,9 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 _ => kt,
             };
             let c = pos2(x_of(shown_t), row.center().y);
+            if !on_axis(c.x) {
+                continue;
+            }
             let r = if prop.is_none() { 4.0 } else { 5.0 };
             let id = ui.id().with(("key", node.0, kp.name(), (kt * 1e4) as i64, prop.is_none()));
             let resp =
@@ -1170,7 +1381,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             } else {
                 t.text
             };
-            diamond(&painter, c, r, fill);
+            diamond(&tp, c, r, fill);
             if resp.clicked() {
                 let (n, kp2) = (*node, kp.clone());
                 action = Some(Box::new(move |app: &mut SplinxApp| {
@@ -1182,7 +1393,10 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 if resp.dragged()
                     && let Some(p) = resp.interact_pointer_pos()
                 {
-                    app.timeline.dragging = Some((*node, kp.clone(), kt, snap(t_of(p.x), anim.fps)));
+                    let targets = snap_targets(anim, Some(app.timeline.t), Some((*node, &kp, kt)));
+                    let (to, hit) = snap_t(t_of(p.x), &targets);
+                    guide = hit;
+                    app.timeline.dragging = Some((*node, kp.clone(), kt, to));
                 }
                 if resp.drag_stopped()
                     && let Some((n, p, from, to)) = app.timeline.dragging.take()
@@ -1219,38 +1433,74 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 });
             }
         }
-        y += ROW;
     }
     if rows.is_empty() {
         painter.text(
-            pos2(area.left() + 8.0, y + ROW / 2.0),
+            pos2(area.left() + 8.0, rows_rect.center().y),
             Align2::LEFT_CENTER,
             empty_hint(doc),
             FontId::proportional(11.5),
             t.text_dim,
         );
-    } else if extra > 0 {
-        painter.text(
-            pos2(full.left() + 10.0, y + 6.0),
-            Align2::LEFT_TOP,
-            format!("+{extra} more rows (select fewer objects)"),
-            FontId::proportional(10.5),
-            t.text_dim,
-        );
+    }
+    // more rows than fit: a scroll bar at the right, dragged or scrolled with the wheel
+    if rows.len() > MAX_ROWS {
+        let track = Rect::from_min_max(pos2(full.right() - 10.0, rows_rect.top() + 2.0), pos2(full.right() - 4.0, rows_rect.bottom() - 2.0));
+        let share = MAX_ROWS as f32 / rows.len() as f32;
+        let max_first = (rows.len() - MAX_ROWS) as f32;
+        let h = (track.height() * share).max(14.0);
+        let top = track.top() + (track.height() - h) * (first_row as f32 / max_first);
+        let resp = ui.interact(track, ui.id().with("timeline-rows-scroll"), Sense::click_and_drag());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, "rows scroll bar"));
+        if (resp.dragged() || resp.clicked())
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            let u = ((p.y - track.top() - h / 2.0) / (track.height() - h).max(1.0)).clamp(0.0, 1.0);
+            app.timeline.row_scroll = (u * max_first).round() * ROW;
+        }
+        painter.rect_filled(track, CornerRadius::same(3), t.panel_darker);
+        let fill = if resp.hovered() || resp.dragged() { t.text_dim } else { t.text_dim.gamma_multiply(0.6) };
+        painter.rect_filled(Rect::from_min_size(pos2(track.left(), top), vec2(track.width(), h)), CornerRadius::same(3), fill);
+    }
+    // outside the work area: dimmed
+    if let Some((a, b)) = work {
+        let dim = t.panel_darker.gamma_multiply(0.55);
+        let (xa, xb) = (x_of(a).max(area.left()), x_of(b).min(area.right()));
+        let body_rect = Rect::from_min_max(pos2(area.left(), ruler.bottom()), pos2(area.right(), rows_rect.bottom()));
+        if xa > area.left() {
+            painter.rect_filled(Rect::from_min_max(body_rect.min, pos2(xa, body_rect.bottom())), CornerRadius::ZERO, dim);
+        }
+        if xb < area.right() {
+            painter.rect_filled(Rect::from_min_max(pos2(xb, body_rect.top()), body_rect.max), CornerRadius::ZERO, dim);
+        }
     }
     // the sound: narration, effects and music on the same time axis
-    let lanes_top = if rows.is_empty() { y + ROW } else { y } + if extra > 0 { 16.0 } else { 0.0 };
-    if let Some(at) = crate::timeline_sound::draw(app, ui, full, area, lanes_top, &x_of, &t_of) {
+    if let Some(at) = crate::timeline_sound::draw(app, ui, full, area, rows_rect.bottom(), &x_of, &t_of) {
         action = Some(Box::new(move |app: &mut SplinxApp| seek(app, at)));
+    }
+    // where a drag snapped: a line through the rows
+    if let Some(g) = guide {
+        let x = x_of(g);
+        tp.line_segment([pos2(x, ruler.top()), pos2(x, area.bottom())], Stroke::new(1.0, t.warning));
     }
     // the playhead, over everything
     let px = x_of(anim.time(app.timeline.t));
-    painter.line_segment([pos2(px, ruler.top()), pos2(px, area.bottom())], Stroke::new(1.5, t.accent));
-    painter.add(egui::Shape::convex_polygon(
+    tp.line_segment([pos2(px, ruler.top()), pos2(px, area.bottom())], Stroke::new(1.5, t.accent));
+    tp.add(egui::Shape::convex_polygon(
         vec![pos2(px - 5.0, ruler.top()), pos2(px + 5.0, ruler.top()), pos2(px, ruler.top() + 7.0)],
         t.accent,
         Stroke::NONE,
     ));
+    // B and N: the work area's start and end at the playhead
+    if ui.rect_contains_pointer(full) && !ui.ctx().egui_wants_keyboard_input() {
+        let now = anim.time(app.timeline.t);
+        let (a, b) = work.unwrap_or((0.0, duration));
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::B)) {
+            action = Some(Box::new(move |app: &mut SplinxApp| set_work(app, now, if b > now + 1e-3 { b } else { duration })));
+        } else if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::N)) {
+            action = Some(Box::new(move |app: &mut SplinxApp| set_work(app, if a < now - 1e-3 { a } else { 0.0 }, now)));
+        }
+    }
     // Delete removes the selected key
     if let Some((n, p, kt)) = selected_key.clone()
         && ui.rect_contains_pointer(full)
@@ -1264,6 +1514,113 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
     ui.allocate_rect(full, Sense::hover());
     if let Some(f) = action.or(marker_action) {
         f(app);
+    }
+}
+
+/// Left of the ruler: snapping on or off, and when zoomed in, how far and Fit (the whole timeline again).
+fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis) {
+    let t = Tokens::get(ui.ctx());
+    let snap_on = !app.timeline.no_snap;
+    let sr_rect = Rect::from_min_size(pos2(r.left(), r.center().y - 9.0), vec2(22.0, 18.0));
+    let sr = ui.interact(sr_rect, ui.id().with("timeline-snap"), Sense::click());
+    sr.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, snap_on, tl!("Snap")));
+    if snap_on || sr.hovered() {
+        ui.painter().rect_filled(sr_rect, CornerRadius::same(4), if snap_on { t.accent.gamma_multiply(0.14) } else { t.hover });
+    }
+    crate::icons::paint(ui, "dt-snap", Rect::from_center_size(sr_rect.center(), vec2(13.0, 13.0)), if snap_on { t.accent } else { t.text_dim });
+    let tip = if snap_on {
+        tl!("Snapping on: dragged keys, markers and the playhead go to keys, markers, words and the playhead nearby (Shift: the other way)")
+    } else {
+        tl!("Snapping off (Shift while dragging: on)")
+    };
+    if sr.on_hover_text(tip).clicked() {
+        app.timeline.no_snap = snap_on;
+    }
+    if app.timeline.view.is_some() {
+        let zoom = ax.duration / ax.span;
+        ui.painter().text(pos2(sr_rect.right() + 8.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
+        let fit = Rect::from_min_max(pos2(r.right() - 30.0, r.center().y - 9.0), pos2(r.right(), r.center().y + 9.0));
+        let fr = ui.interact(fit, ui.id().with("timeline-fit"), Sense::click());
+        fr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Fit")));
+        if fr.hovered() {
+            ui.painter().rect_filled(fit, CornerRadius::same(4), t.hover);
+        }
+        ui.painter().text(fit.center(), Align2::CENTER_CENTER, tl!("Fit"), FontId::proportional(10.5), t.text);
+        if fr.on_hover_text(tl!("Show the whole timeline again (Cmd + scroll over the rows zooms)")).clicked() {
+            app.timeline.view = None;
+        }
+    }
+}
+
+/// Set the work area to `a`..`b` (one undo step); the whole timeline makes it none.
+fn set_work(app: &mut SplinxApp, a: f64, b: f64) {
+    let duration = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| a.duration)).unwrap_or(5.0);
+    let (a, b) = (a.min(b).max(0.0), a.max(b).min(duration));
+    let whole = a <= 1e-6 && b >= duration - 1e-6;
+    let v = if whole || b - a < 1e-3 { Value::Null } else { json!([a, b]) };
+    crate::menus::invoke(app, "anim.settings", json!({"workArea": v}));
+}
+
+/// The nearest of `targets` within `reach` seconds of `t`.
+fn pull(t: f64, targets: &[f64], reach: f64) -> Option<f64> {
+    targets.iter().copied().filter(|g| (g - t).abs() <= reach).min_by(|a, b| (a - t).abs().total_cmp(&(b - t).abs()))
+}
+
+/// The ruler's (labelled, minor) steps in seconds for `pps` points a second: labels at least ~60 points apart, minor
+/// ticks at frames when the labels are a frame or less apart.
+fn ruler_step(pps: f64, fps: f64) -> (f64, f64) {
+    const STEPS: [f64; 14] = [0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0];
+    let frame = 1.0 / fps.max(1.0);
+    let major = STEPS.iter().copied().find(|s| s * pps >= 60.0).unwrap_or(600.0).max(frame);
+    let minor = match major {
+        m if m <= 0.1 + 1e-9 => frame.min(m),
+        m if (m - 0.25).abs() < 1e-9 => 0.05,
+        m if (m - 15.0).abs() < 1e-9 => 5.0,
+        m if (m - 30.0).abs() < 1e-9 => 10.0,
+        m => m / 5.0,
+    };
+    (major, minor)
+}
+
+/// A ruler label: as many decimals as the step needs.
+fn seconds_label(s: f64, step: f64) -> String {
+    let d = if step >= 1.0 { 0 } else if step >= 0.1 - 1e-9 && (step * 10.0).fract().abs() < 1e-6 { 1 } else { 2 };
+    format!("{s:.d$}s")
+}
+
+/// Over the rows: Cmd/Ctrl + scroll (or a pinch) zooms the time axis about the pointer; scrolling moves the rows up
+/// and down when there are more than fit, else (and with Shift, or a sideways swipe) pans in time.
+fn navigate(app: &mut SplinxApp, ui: &Ui, full: Rect, area: Rect, anim: &Animation, rows: usize) {
+    let Some(p) = ui.ctx().pointer_hover_pos().filter(|p| full.contains(*p)) else { return };
+    let (scroll, zoom, cmd, shift) = ui.ctx().input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.command, i.modifiers.shift));
+    let duration = anim.duration.max(1e-3);
+    let ax = Axis::new(area.left(), area.width(), app.timeline.view, duration, anim.fps);
+    let factor = if (zoom - 1.0).abs() > 1e-4 {
+        f64::from(zoom)
+    } else if cmd && scroll.y.abs() > 0.0 {
+        (f64::from(scroll.y) * 0.01).exp()
+    } else {
+        1.0
+    };
+    if (factor - 1.0).abs() > 1e-6 {
+        let x = p.x.clamp(area.left(), area.right());
+        let at = ax.t(x);
+        let span = ax.span / factor;
+        let frac = f64::from((x - area.left()) / area.width().max(1.0));
+        let v = clamp_view((at - span * frac, span), duration, anim.fps);
+        app.timeline.view = (v.1 < duration - 1e-9).then_some(v);
+        return;
+    }
+    let max_rows = ROW * rows.saturating_sub(MAX_ROWS) as f32;
+    let vertical = scroll.y.abs() > scroll.x.abs() && !shift;
+    if vertical && max_rows > 0.0 && !cmd {
+        app.timeline.row_scroll = (app.timeline.row_scroll - scroll.y).clamp(0.0, max_rows);
+        return;
+    }
+    let dx = if scroll.x.abs() > scroll.y.abs() { scroll.x } else { -scroll.y };
+    if dx.abs() > 0.0 && !cmd && app.timeline.view.is_some() {
+        let v = clamp_view((ax.start - f64::from(dx) * ax.per_point(), ax.span), duration, anim.fps);
+        app.timeline.view = Some(v);
     }
 }
 
@@ -1555,6 +1912,98 @@ mod tests {
     use splinx_engine::Session;
 
     use crate::SplinxApp;
+
+    /// A dragged time goes to the nearest key, marker or playhead within reach, else to the nearest frame.
+    #[test]
+    fn snapping_pulls_to_the_nearest_target_within_reach() {
+        let targets = [0.0, 1.0, 1.2, 3.0];
+        assert_eq!(super::snap_to(1.07, &targets, 0.1, 30.0), (1.0, Some(1.0)));
+        assert_eq!(super::snap_to(1.13, &targets, 0.1, 30.0), (1.2, Some(1.2)), "the nearer of two");
+        let (t, hit) = super::snap_to(2.0, &targets, 0.1, 30.0);
+        assert_eq!(hit, None);
+        assert!((t - 2.0).abs() < 1e-9, "on a frame already");
+        assert!((super::snap_to(2.01, &targets, 0.001, 30.0).0 - 2.0).abs() < 1e-9, "the nearest frame");
+        // the dragged key is not a target of itself; the playhead and markers are
+        let mut a = splinx_doc::animation::Animation::default();
+        let n = splinx_doc::NodeId(3);
+        a.tracks.push(splinx_doc::animation::Track { node: n, prop: splinx_doc::animation::Prop::X, keys: vec![], expr: None, morph: None });
+        a.tracks[0].set(0.5, splinx_doc::animation::AnimValue::Number(1.0), None);
+        a.tracks[0].set(2.5, splinx_doc::animation::AnimValue::Number(2.0), None);
+        a.markers.push(splinx_doc::animation::Marker { t: 1.5, name: "drop".into(), duration: 0.0, word: false });
+        let g = super::snap_targets(&a, Some(4.0), Some((n, &splinx_doc::animation::Prop::X, 0.5)));
+        assert!(!g.contains(&0.5) && g.contains(&2.5) && g.contains(&1.5) && g.contains(&4.0), "{g:?}");
+        let (major, minor) = super::ruler_step(600.0, 30.0);
+        assert!(major * 600.0 >= 60.0 && (minor - 1.0 / 30.0).abs() < 1e-9, "zoomed in: frame ticks, {major} {minor}");
+    }
+
+    /// Cmd + scroll over the rows zooms about the pointer; the view stays inside the timeline; Fit goes back.
+    #[test]
+    fn cmd_scroll_zooms_the_rows_and_more_than_twelve_rows_scroll() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
+        app.run("anim.settings", json!({"duration": 10})).unwrap();
+        for k in 0..8 {
+            app.run("shape.rectangle", json!({"x": 10 + 40 * k, "y": 40, "width": 20, "height": 20, "name": format!("Box {k}")})).unwrap();
+            app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0})).unwrap();
+            app.run("anim.setKey", json!({"prop": "y", "t": 2, "value": 10})).unwrap();
+        }
+        app.run("select.none", json!({})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        // 24 rows: 12 show, the rest scroll
+        assert!(h.query_by_label("rows scroll bar").is_some());
+        let ruler = h.get_by_label("rows scroll bar").rect();
+        let over = egui::pos2(700.0, ruler.center().y);
+        h.event(egui::Event::PointerMoved(over));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -400.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        let s = h.state_mut().run("timeline.view", json!({})).unwrap();
+        assert_eq!(s["row"], json!(12), "scrolled to the last rows: {s}");
+        assert_eq!(s["fit"], json!(true), "no zoom from a plain scroll");
+        h.event(egui::Event::Zoom(4.0));
+        h.run_steps(3);
+        let s = h.state_mut().run("timeline.status", json!({})).unwrap();
+        let v: Vec<f64> = s["view"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        assert!((v[1] - v[0] - 2.5).abs() < 1e-6 && v[0] > 0.0 && v[1] < 10.0, "a quarter of the timeline about the pointer: {v:?}");
+        let r = h.state_mut().run("timeline.view", json!({"from": -3, "to": 40})).unwrap();
+        assert_eq!((r["from"].as_f64(), r["to"].as_f64(), r["fit"].as_bool()), (Some(0.0), Some(10.0), Some(false)), "kept inside");
+        h.state_mut().run("timeline.view", json!({"fit": true})).unwrap();
+        assert_eq!(h.state_mut().run("timeline.view", json!({})).unwrap()["fit"], json!(true));
+    }
+
+    /// A work area plays from its start and is what export renders; B and N set it at the playhead.
+    #[test]
+    fn the_work_area_bounds_playback() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 20, "height": 20})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0})).unwrap();
+        app.run("timeline.seek", json!({"t": 2.0})).unwrap();
+        super::set_work(&mut app, 2.0, 5.0);
+        app.run("timeline.seek", json!({"t": 3.5})).unwrap();
+        super::set_work(&mut app, 2.0, 3.5);
+        let s = app.run("timeline.status", json!({})).unwrap();
+        assert_eq!(s["workArea"], json!([2.0, 3.5]));
+        app.run("timeline.seek", json!({"t": 0.5})).unwrap();
+        app.run("timeline.play", json!({"on": true})).unwrap();
+        assert_eq!(app.timeline.t, 2.0, "outside the work area: plays from its start");
+        app.run("timeline.play", json!({"on": false})).unwrap();
+        super::set_work(&mut app, 0.0, 5.0);
+        assert!(app.run("timeline.status", json!({})).unwrap()["workArea"].is_null(), "the whole timeline: none");
+    }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.
     #[test]

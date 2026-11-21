@@ -1,6 +1,6 @@
 ---
 title: "Timeline and keyframes"
-description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
+description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, zoom, scroll and snap, set a work area, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -69,6 +69,60 @@ Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest p
 `opacity` is a percentage from 0 to 100, as in every other command (a value from 0 to 1 is still read as a
 fraction, but that form is deprecated and the result says so); `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
 effect.
+
+## Zoom, scroll and snap
+
+A long animation, or many objects, no longer has to fit the strip. The time axis zooms and pans, the rows scroll,
+and keys, markers and the playhead snap to each other while they are dragged.
+
+<Clip name="guide-animation-timeline-zoom" caption="Cmd + scroll over the rows zooms the time axis about the pointer; a key dragged near the marker reveal snaps onto it (the orange line); B and N set a work area from 1 s to 3 s, which then plays on its own." />
+
+<Steps>
+<Step>
+Zoom: hold <Kbd>⌘</Kbd> and scroll over the rows (or pinch on a trackpad). The time under the pointer stays where
+it is; zoomed far in, the ruler shows a tick per frame. Left of the ruler the zoom shows (3.0×), and
+<Click><Ui kind="button">Fit</Ui></Click> shows the whole timeline again.
+</Step>
+<Step>
+Pan: scroll sideways, or hold <Kbd>⇧</Kbd> and scroll. Scrolling up and down moves the rows when there are more than
+twelve (a scroll bar shows at the right); with fewer, it pans in time too.
+</Step>
+<Step>
+Snap: drag a key, a marker or the playhead. Within 7 points on screen of another key, a marker, a spoken word, the
+playhead, the work area's ends or the timeline's start or end, it lands exactly there, and an orange line shows
+where. Elsewhere a key lands on the nearest frame. The magnet left of the ruler,
+<Click><Ui kind="button">Snap</Ui></Click>, turns snapping off and on; hold <Kbd>⇧</Kbd> while dragging for the
+opposite of its setting.
+</Step>
+</Steps>
+
+## Work area
+
+The **work area** is the stretch of the timeline that plays: a band along the top of the ruler, with the time
+outside it dimmed. Playback starts at its start and stops (or, with Loop on, starts over) at its end, so one beat
+of a long animation can be watched again and again while it is tuned. It is also what
+[Exporting video](/docs/guide/animation/export-video) renders when no times are given.
+
+<Steps>
+<Step>
+Put the playhead at the beat's start and press <Kbd>B</Kbd> (pointer over the Timeline), then at its end and press
+<Kbd>N</Kbd>. Or <Click><Ui kind="canvas">right-click the ruler</Ui><Ui kind="option">Work Area Start at Playhead</Ui></Click>
+and **Work Area End at Playhead**.
+</Step>
+<Step>
+Drag either end of the band to adjust it; the ends snap like keys.
+</Step>
+<Step>
+<Click><Ui kind="canvas">right-click the ruler</Ui><Ui kind="option">Clear Work Area</Ui></Click> plays the whole
+timeline again.
+</Step>
+</Steps>
+
+The work area is saved with the document: `anim.settings {workArea: [1, 3]}` sets it and `workArea: null` clears
+it, and `anim.export`, `anim.renderFrames`, `anim.exportLottie` and `anim.soundtrack` take it as their `from` and
+`to` unless they are given. `timeline.view {from, to}` zooms the strip from a script (`{fit: true}` shows all,
+`{row: n}` scrolls to row n), `timeline.snap {on}` turns snapping on or off, and `timeline.status` reports the
+`view`, `snap` and `workArea`. In Python: `keys.settings(work_area=(1, 3))`.
 
 ## Dashes, gradients, effect colours and paths
 
@@ -185,7 +239,7 @@ then <Click><Ui kind="button">Ease ▾</Ui></Click> and pick a preset or drag th
 ## Length, frame rate and looping
 
 The strip's header sets the animation's **Length** (0.1 to 600 s), its frame rate in **fps** (1 to 120) and
-**Loop** (play again from the start at the end). Before a track's first key the property holds the first value;
+**Loop** (play again from the start at the end; with a [work area](#work-area), from its start at its end). Before a track's first key the property holds the first value;
 after its last, the last. The same settings come from `anim.settings {duration, fps, loop}`.
 
 ## Background
@@ -212,6 +266,34 @@ Numbers are blended directly and colours through OKLab (below); a pair of keys o
 colour, holds the first value.
 
 <Figure file="bg-keyframe-track" caption="One track with four keys, evaluated with the engine's rules. Each stretch takes the ease of the key at its start: Smooth, then Overshoot, which dips below its target before settling, then Hold, which jumps at the next key. Before the first key and after the last the value stays where it is (dashed)." />
+
+### Zooming and snapping
+
+The rows show a **view** of the timeline: $w$ seconds from $s$ across the $W$ points of the strip, so time $t$ is
+drawn at $x(t) = x_0 + (t - s)\,W/w$. Zooming by a factor $f$ with the pointer at $x_p$ first finds the time under
+the pointer, $t_p = s + (x_p - x_0)\,w/W$, then picks the new view so that $t_p$ is drawn at $x_p$ again:
+
+$$
+w' = \frac{w}{f}, \qquad s' = t_p - (x_p - x_0)\,\frac{w'}{W}.
+$$
+
+The view is then kept inside the timeline of length $D$: $w'$ between four frames and $D$, $s'$ between $0$ and
+$D - w'$. Away from the ends, every time moves away from (or towards) the pointer in proportion to its distance from
+it, and the pointer's own time does not move. A scroll of $\Delta y$ points zooms by $f = e^{0.01\,\Delta y}$, so
+equal scrolls give equal ratios however far in the view already is.
+
+A time being dragged snaps when another time is within a fixed distance **on screen**, $7$ points, which is
+$r = 7\,w/W$ seconds. Among the targets $G$ (the other keys, the markers and spoken words, the playhead, the work
+area's ends, $0$ and $D$) the nearest within reach wins:
+
+$$
+t^* = \operatorname*{arg\,min}_{g \in G,\; |g - t| \le r} |g - t|, \qquad \text{else } t^* = \frac{\operatorname{round}(t \cdot \mathrm{fps})}{\mathrm{fps}}.
+$$
+
+Because $r$ shrinks with $w$, zooming in is how a key is put close to, but not on, another time: the reach that
+covers several keys at the whole timeline covers only a few milliseconds round each when zoomed in.
+
+<Figure file="bg-timeline-zoom" caption="(a) A 10 s timeline 560 pt wide, then zoomed 3× and 9× with the pointer at 6.2 s, by the rules above; the dashed lines join the same key from one zoom to the next and spread out from the pointer, whose time stays at the same place. (b) The reach (shaded) of two keys, a marker and the playhead, drawn on the same stretch of time: at the whole timeline it is 125 ms and a key dragged to 2.24 s snaps to the marker; zoomed in 8× it is 16 ms and the key lands on the nearest frame, 2.233 s." />
 
 ### Interpolating colours
 

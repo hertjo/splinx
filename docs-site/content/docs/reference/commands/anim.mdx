@@ -291,7 +291,7 @@ Returns:
 `anim.export`
 
 ```text
-{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)}
+{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)}
 ```
 
 render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → \{path, frames, drawn, width, height, seconds, fps: frames written per second, audio: \{source: document|file, seconds\} or null\}
@@ -315,7 +315,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.104, "fps": 489.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.095, "fps": 534.6, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -325,7 +325,7 @@ Returns:
 `anim.exportLottie`
 
 ```text
-{path: file .json, from?: s (0), to?: s (the animation's end), fps?: (the animation's), artboard?: index (0)}
+{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)}
 ```
 
 write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → \{path, bytes, layers, keyed, frameByFrame, precomps, frames\}
@@ -786,7 +786,7 @@ Returns:
 `anim.renderFrames`
 
 ```text
-{dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (0), to?: s (the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)}
+{dir: folder, format?: "png"|"ppm" (png; ppm writes raw pixels, fastest), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (1), artboard?: index (0), transparent?: false (png only), threads?: (about half the cores, 1–16), motionBlur?: open shutter as a share of the time between frames (0; 0.5 is a 180° shutter), blurSamples?: the most moments a frame averages (16, 2–64; each frame takes one per pixel its fastest point travels)}
 ```
 
 render the document's keyframe animation (keys and expressions), one file per frame f-00001.png …, on several threads; a frame in which nothing changed is a copy of the one before, not drawn again → \{frames, drawn, dir, width, height, seconds, fps: frames written per second; with motion blur renders and blurSamples: the moments of each frame\}
@@ -810,7 +810,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.005, "fps": 4544.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.004, "fps": 5473.6, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -957,12 +957,12 @@ Returns:
 `anim.settings`
 
 ```text
-{duration?: s (0.1–600), fps?: 1–120, loop?: bool}
+{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline)}
 ```
 
-the timeline's length, frame rate and looping (one undo step); no params → the settings
+the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings
 
-<Example title="A four-second loop at 30 fps">
+<Example title="A four-second loop at 30 fps, its work area the first two seconds">
 
 ```python
 from splinx import Session
@@ -975,13 +975,13 @@ s.ex("paint.setFill", color="#1EAAF3")
 s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
 s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
 
-s.ex("anim.settings", duration=4, fps=30, loop=True)
+s.ex("anim.settings", duration=4, fps=30, loop=True, workArea=[0, 2])
 ```
 
 Returns:
 
 ```json
-{"duration": 4.0, "fps": 30.0, "loop": true}
+{"duration": 4.0, "fps": 30.0, "loop": true, "workArea": [0.0, 2.0]}
 ```
 
 </Example>
@@ -1028,7 +1028,7 @@ Returns:
 `anim.soundtrack`
 
 ```text
-{path: file .wav, from?: s (0), to?: s (the animation's end)}
+{path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)}
 ```
 
 the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → \{path, seconds, effects, loudness: integrated LUFS, peak: dBFS\}

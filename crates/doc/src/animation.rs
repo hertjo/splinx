@@ -61,6 +61,10 @@ pub struct Animation {
     /// Objects travelling along paths, live ([`crate::follow::Follow`]); how far is their [`Prop::Along`].
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub follows: Vec<crate::follow::Follow>,
+    /// The work area: the stretch (from, to, in seconds) that plays, loops and exports by default; `None` is the
+    /// whole timeline.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_area: Option<[f64; 2]>,
 }
 
 /// A child that follows its parent: each frame, the parent's animated transform (from its rest pose, and its own
@@ -98,7 +102,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None }
     }
 }
 
@@ -627,6 +631,17 @@ impl Animation {
     }
 
     /// The time `t` falls on in the animation (wrapped when it loops, else held at the ends).
+    /// The stretch that plays and exports by default: the work area (kept inside the timeline), else 0 to the end.
+    pub fn range(&self) -> (f64, f64) {
+        match self.work_area {
+            Some([a, b]) => {
+                let a = a.clamp(0.0, self.duration);
+                (a, b.clamp(a, self.duration))
+            }
+            None => (0.0, self.duration),
+        }
+    }
+
     pub fn time(&self, t: f64) -> f64 {
         let d = self.duration.max(1e-6);
         if self.looping { t.rem_euclid(d) } else { t.clamp(0.0, d) }
