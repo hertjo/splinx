@@ -5610,6 +5610,34 @@
   "params": "{ids?: [id] (the selection, in the order selected), overlap?: s (0; negative leaves a gap), start?: s (the first object's in point as it is)} place the objects one after another: each starts as the one before ends, less the overlap, moving its keys with it; an object's length is its span, else the stretch from its first key to its last, else 1 s, and it gets a span of that length (one undo step) → {spans: [{id, in, out}]}"
  },
  {
+  "id": "anim.preset.apply",
+  "label": "Apply Animation Preset",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), name: a built-in (popIn, fadeIn, slideIn, drawOn: a path drawn along its length, wipeOn: revealed left to right, typewriter: text letter by letter, countUp: a text's number counted up to) or a saved preset, t?: s where it starts (0; on the Timeline, the playhead), duration?: s (stretch it to this length; the preset's own by default)} give the objects the preset's motion: its keys from t on (keys of those properties already in that stretch are replaced), the live effects it drives that an object lacks, and its expressions (one undo step) → {applied: objects, keys, length}"
+ },
+ {
+  "id": "anim.preset.save",
+  "label": "Save Animation Preset",
+  "menu": [],
+  "shortcut": null,
+  "params": "{id?: (the one selected object), name, about?: text, from?: s, to?: s (only keys in that stretch)} save the object's motion as a preset: its keys (outlines excepted) relative to the first of them, its expressions and the live effects they drive, as a file in the support folder's animation-presets; a name taken by a built-in is refused, a saved one is replaced → {name, tracks, keys, length, path}"
+ },
+ {
+  "id": "anim.preset.list",
+  "label": "Animation Presets",
+  "menu": [],
+  "shortcut": null,
+  "params": "{} the presets anim.preset.apply takes → {presets: [{name, about, builtin, length?: s (saved ones)}]}"
+ },
+ {
+  "id": "anim.preset.remove",
+  "label": "Remove Animation Preset",
+  "menu": [],
+  "shortcut": null,
+  "params": "{name} delete a saved preset (built-ins cannot be removed) → {removed}"
+ },
+ {
   "id": "anim.clip.make",
   "label": "Make Clip",
   "menu": [

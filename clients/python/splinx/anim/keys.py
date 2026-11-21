@@ -21,7 +21,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 from __future__ import annotations
 
 __all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
-           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence"]
+           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset"]
 
 
 def _session():
@@ -272,3 +272,34 @@ def sequence(objs, overlap: float = 0.0, start: float | None = None) -> dict:
     if start is not None:
         p["start"] = start
     return s.ex("anim.sequence", **p)
+
+
+def apply_preset(obj, name: str, t: float = 0.0, duration: float | None = None) -> dict:
+    """Give ``obj`` (an object or a list of them) a preset's motion from ``t`` seconds on (``anim.preset.apply``),
+    stretched to ``duration`` if given. Built-ins: ``"popIn"``, ``"fadeIn"``, ``"slideIn"``, ``"drawOn"`` (a path),
+    ``"wipeOn"`` (left to right), ``"typewriter"`` and ``"countUp"`` (text); or a name saved with
+    :func:`save_preset`. Returns ``{applied, keys, length}``."""
+    s = _session()
+    _flush(s)
+    p = {"ids": _ids(obj), "name": name, "t": t}
+    if duration is not None:
+        p["duration"] = duration
+    return s.ex("anim.preset.apply", **p)
+
+
+def save_preset(obj, name: str, about: str = "") -> dict:
+    """Save ``obj``'s keys (relative to its first), expressions and the effects they drive as the preset ``name``
+    (``anim.preset.save``), a file in the support folder. Returns ``{name, tracks, keys, length, path}``."""
+    s = _session()
+    _flush(s)
+    return s.ex("anim.preset.save", id=_ids(obj)[0], name=name, about=about)
+
+
+def presets() -> list[dict]:
+    """The presets :func:`apply_preset` takes (``anim.preset.list``): ``[{name, about, builtin, length?}]``."""
+    return _session().ex("anim.preset.list")["presets"]
+
+
+def remove_preset(name: str) -> dict:
+    """Delete the saved preset ``name`` (``anim.preset.remove``)."""
+    return _session().ex("anim.preset.remove", name=name)

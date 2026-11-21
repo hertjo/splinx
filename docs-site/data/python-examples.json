@@ -59,6 +59,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.keys.apply_preset": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'applied': 1, 'keys': 4, 'length': 0.45}"
+ },
  "splinx.anim.keys.bake": {
   "media": "shot",
   "ok": true,
@@ -119,10 +124,25 @@
   "ok": true,
   "prints": "{'pasted': 2, 'keys': [{'id': 3, 'prop': 'x', 't': 1.5}, {'id': 3, 'prop': 'x', 't': 2.5}]}"
  },
+ "splinx.anim.keys.presets": {
+  "media": null,
+  "ok": true,
+  "prints": "['popIn', 'fadeIn', 'slideIn', 'drawOn', 'wipeOn', 'typewriter', 'countUp']"
+ },
+ "splinx.anim.keys.remove_preset": {
+  "media": null,
+  "ok": true,
+  "prints": "{'removed': 'Glide'}"
+ },
  "splinx.anim.keys.rove": {
   "media": "shot",
   "ok": true,
   "prints": "{'retimed': 2}"
+ },
+ "splinx.anim.keys.save_preset": {
+  "media": null,
+  "ok": true,
+  "prints": "1 0.5"
  },
  "splinx.anim.keys.sequence": {
   "media": "shot",

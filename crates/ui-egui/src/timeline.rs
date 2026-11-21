@@ -55,6 +55,8 @@ pub struct Timeline {
     bar_drag: Option<(NodeId, u8, f64)>,
     /// Where a bar's slide started: the in point then, and the time under the pointer.
     bar_grab: (f64, f64),
+    /// Save as Preset: the object and the name being typed.
+    preset_save: Option<(NodeId, String)>,
     /// The last frame made: (document uid, revision, time) and it.
     cache: Option<((u64, u64, u64), Arc<Document>)>,
     /// Record: edits at the playhead set keys.
@@ -248,6 +250,77 @@ pub fn keyboard(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
     false
 }
 
+/// The presets to give `ids` at `now` (built-ins, then saved ones), and Save as Preset for one object with motion.
+fn preset_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[NodeId], now: f64) {
+    let list = app.run("anim.preset.list", json!({})).ok();
+    let presets = list.as_ref().and_then(|l| l["presets"].as_array().cloned()).unwrap_or_default();
+    let mut saved = false;
+    for p in &presets {
+        let builtin = p["builtin"].as_bool().unwrap_or(true);
+        if !builtin && !saved {
+            ui.separator();
+            saved = true;
+        }
+        let name = p["name"].as_str().unwrap_or_default().to_string();
+        let label = if builtin { preset_label(&name).to_string() } else { name.clone() };
+        if ui.add_enabled(!ids.is_empty(), egui::Button::new(label)).on_hover_text(p["about"].as_str().unwrap_or_default()).clicked() {
+            let ids: Vec<u64> = ids.iter().map(|n| n.0).collect();
+            unpose(app);
+            crate::menus::invoke(app, "anim.preset.apply", json!({"ids": ids, "name": name, "t": now}));
+            ui.close();
+        }
+    }
+    ui.separator();
+    let animated = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| ids.len() == 1 && a.tracks.iter().any(|tr| tr.node == ids[0]))).unwrap_or(false);
+    if ui
+        .add_enabled(animated, egui::Button::new(tl!("Save as Preset…")))
+        .on_hover_text(tl!("Keep this object's keys, expressions and the effects they drive as a preset for other objects and documents"))
+        .clicked()
+    {
+        app.timeline.preset_save = Some((ids[0], String::new()));
+        ui.close();
+    }
+}
+
+/// A built-in preset's name in menus.
+fn preset_label(name: &str) -> &str {
+    match name {
+        "popIn" => tl!("Pop In"),
+        "fadeIn" => tl!("Fade In"),
+        "slideIn" => tl!("Slide In"),
+        "drawOn" => tl!("Draw On"),
+        "wipeOn" => tl!("Wipe On"),
+        "typewriter" => tl!("Typewriter"),
+        "countUp" => tl!("Count Up"),
+        other => other,
+    }
+}
+
+/// Save as Preset…: the name, then the preset is written (anim.preset.save).
+fn preset_window(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some((id, mut name)) = app.timeline.preset_save.take() else { return };
+    let (mut open, mut done) = (true, false);
+    egui::Window::new(tl!("Save as Preset")).id(egui::Id::new("timeline-preset-save")).collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
+        ui.label(tl!("Name"));
+        let r = ui.add(egui::TextEdit::singleline(&mut name).id_salt("timeline-preset-name").desired_width(220.0));
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        ui.horizontal(|ui| {
+            if (ui.button(tl!("Save")).clicked() || enter) && !name.trim().is_empty() {
+                match app.run("anim.preset.save", json!({"id": id.0, "name": name.trim()})) {
+                    Ok(_) => done = true,
+                    Err(e) => app.status(e),
+                }
+            }
+            if ui.button(tl!("Cancel")).clicked() {
+                done = true;
+            }
+        });
+    });
+    if open && !done {
+        app.timeline.preset_save = Some((id, name));
+    }
+}
+
 /// An object row's menu: in and out points at the playhead, and the selected objects one after another.
 fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
     let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
@@ -266,6 +339,9 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
         crate::menus::invoke(app, "anim.span", json!({"ids": ids, "remove": true}));
         ui.close();
     }
+    ui.separator();
+    let targets: Vec<NodeId> = ids.iter().map(|i| NodeId(*i)).collect();
+    ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &targets, now));
     ui.separator();
     let many = selected.len() >= 2;
     for (label, overlap) in [("Sequence Selected Objects", 0.0), ("Sequence, Overlapping 0.25 s", 0.25)] {
@@ -981,6 +1057,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     });
     expression_window(app, ui.ctx(), height);
     rename_window(app, ui.ctx());
+    preset_window(app, ui.ctx());
 }
 
 /// Rename Marker…: the marker's new name, applied as one step (expressions that named it keep the old name).
@@ -1146,6 +1223,10 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         let resp =
             ui.add_enabled(enabled, egui::Button::new(tl!("+ Key ▾"))).on_hover_text(tl!("Set a keyframe at the playhead on the selected objects"));
         egui::Popup::menu(&resp).show(|ui| {
+            // a whole motion at once: a preset from the playhead on
+            let ids: Vec<NodeId> = selected.to_vec();
+            ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &ids, now));
+            ui.separator();
             for (name, lab) in PROPS {
                 if ui.button(tl!(lab)).clicked() {
                     crate::menus::invoke(app, "anim.setKey", json!({"prop": name, "t": now}));
@@ -2546,6 +2627,43 @@ mod tests {
         assert!((a2 - 1.0).abs() < 0.04, "slid: {a2}");
         let v = h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "x", "t": a2 + 1.0})).unwrap().as_f64().unwrap();
         assert!((v - 50.0).abs() < 1e-6, "the keys moved with it");
+    }
+
+    /// + Key ▾ › Animation Preset gives the selection a built-in at the playhead; Save as Preset… keeps a motion.
+    #[test]
+    fn presets_are_applied_from_the_key_menu_and_saved() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let dir = std::env::temp_dir().join(format!("splinx-ui-presets-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        app.session.preset_dir = Some(dir.clone());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        h.get_by_label("+ Key ▾").click();
+        h.run_steps(2);
+        h.get_by_label("Animation Preset ⏵").click();
+        h.run_steps(2);
+        h.get_by_label("Pop In").click();
+        h.run_steps(2);
+        let v = |h: &mut egui_kittest::Harness<'_, SplinxApp>, t: f64| h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "scale", "t": t})).unwrap();
+        assert_eq!(v(&mut h, 1.0), json!(0.0), "from the playhead");
+        assert_eq!(v(&mut h, 1.45), json!(1.0));
+        h.state_mut().timeline.preset_save = Some((splinx_doc::NodeId(id), "Pop twice".into()));
+        h.run_steps(2);
+        h.get_by_label("Save").click();
+        h.run_steps(2);
+        let list = h.state_mut().run("anim.preset.list", json!({})).unwrap();
+        assert!(list["presets"].as_array().unwrap().iter().any(|p| p["name"] == "Pop twice"), "{list}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

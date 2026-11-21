@@ -385,7 +385,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.104, "fps": 492.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.115, "fps": 442.1, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -891,6 +891,139 @@ Returns:
 
 </Example>
 
+### Apply Animation Preset [#anim-preset-apply]
+
+`anim.preset.apply`
+
+```text
+{ids?: [id] (the selection), name: a built-in (popIn, fadeIn, slideIn, drawOn: a path drawn along its length, wipeOn: revealed left to right, typewriter: text letter by letter, countUp: a text's number counted up to) or a saved preset, t?: s where it starts (0; on the Timeline, the playhead), duration?: s (stretch it to this length; the preset's own by default)}
+```
+
+give the objects the preset's motion: its keys from t on (keys of those properties already in that stretch are replaced), the live effects it drives that an object lacks, and its expressions (one undo step) → \{applied: objects, keys, length\}
+
+<Example title="Pop the ball in at half a second">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.preset.apply", ids=[ball], name="popIn", t=0.5)
+```
+
+Returns:
+
+```json
+{"applied": 1, "keys": 4, "length": 0.45}
+```
+
+</Example>
+
+### Animation Presets [#anim-preset-list]
+
+`anim.preset.list`
+
+```text
+{}
+```
+
+the presets anim.preset.apply takes → \{presets: [\{name, about, builtin, length?: s (saved ones)\}]\}
+
+<Example title="The presets there are">
+
+```python
+from splinx import Session
+
+s = Session()
+# a new 320 × 200 pt document
+s.ex("file.new", width=320, height=200)
+
+s.ex("anim.preset.list")
+```
+
+Returns:
+
+```json
+{"presets": [{"name": "popIn", "about": "Grows from nothing past its full size and settles, fading in", "builtin": true}, {"name": "fadeIn", "about": "Fades in", "builtin": true}, {"name": "slideIn", "about": "Slides in from the left, fading in", "builtin": true}, {"name": "drawOn", "about": "A path drawn along its length (Trim Path)", "builtin": true}, {"name": "wipeOn", "about": "Revealed from left to right by an opacity mask", "builtin": true}, {"name": "typewriter", "about": "Text typed on letter by letter", "builtin": true}, {"name": "countUp", "about": "A number in a text counted up from …
+```
+
+</Example>
+
+### Remove Animation Preset [#anim-preset-remove]
+
+`anim.preset.remove`
+
+```text
+{name}
+```
+
+delete a saved preset (built-ins cannot be removed) → \{removed\}
+
+<Example title="Delete a saved preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.preset.save", id=ball, name="Glide")
+s.ex("anim.preset.remove", name="Glide")
+```
+
+Returns:
+
+```json
+{"removed": "Glide"}
+```
+
+</Example>
+
+### Save Animation Preset [#anim-preset-save]
+
+`anim.preset.save`
+
+```text
+{id?: (the one selected object), name, about?: text, from?: s, to?: s (only keys in that stretch)}
+```
+
+save the object's motion as a preset: its keys (outlines excepted) relative to the first of them, its expressions and the live effects they drive, as a file in the support folder's animation-presets; a name taken by a built-in is refused, a saved one is replaced → \{name, tracks, keys, length, path\}
+
+<Example title="Keep the ball's move as a preset">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.preset.save", id=ball, name="Glide")
+```
+
+Returns:
+
+```json
+{"name": "Glide", "tracks": 1, "keys": 2, "length": 2.0, "path": "~/Library/Application Support/Splinx/animation-presets/Glide.json"}
+```
+
+</Example>
+
 ### Remove Keyframe [#anim-removeKey]
 
 `anim.removeKey`
@@ -954,7 +1087,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3306.5, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3557.4, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

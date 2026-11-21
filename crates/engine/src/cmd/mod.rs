@@ -29,6 +29,7 @@ pub mod anim_markers;
 pub mod anim_rig;
 pub mod anim_keys;
 pub mod anim_spans;
+pub mod anim_presets;
 pub mod anim_clips;
 pub mod anim_graph;
 pub mod anim_lottie;
@@ -327,6 +328,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(anim_rig::specs());
         v.extend(anim_keys::specs());
         v.extend(anim_spans::specs());
+        v.extend(anim_presets::specs());
         v.extend(anim_clips::specs());
         v.extend(anim_graph::specs());
         v.extend(anim_lottie::specs());

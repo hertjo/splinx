@@ -48,6 +48,15 @@ EXAMPLES = {
         ("anim.setKey", {"ids": ["$ball2"], "prop": "x", "t": 0, "value": 0}),
         ("anim.setKey", {"ids": ["$ball2"], "prop": "x", "t": 1, "value": 200}),
         ("anim.sequence", {"ids": ["$ball", "$ball2"], "overlap": 0.25})]},
+    "anim.preset.apply": {"title": "Pop the ball in at half a second", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.preset.apply", {"ids": ["$ball"], "name": "popIn", "t": 0.5})]},
+    "anim.preset.save": {"title": "Keep the ball's move as a preset", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.preset.save", {"id": "$ball", "name": "Glide"})]},
+    "anim.preset.list": {"title": "The presets there are", "picture": False, "calls": [
+        ("anim.preset.list", {})]},
+    "anim.preset.remove": {"title": "Delete a saved preset", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.preset.save", {"id": "$ball", "name": "Glide"}),
+        ("anim.preset.remove", {"name": "Glide"})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
     "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [
