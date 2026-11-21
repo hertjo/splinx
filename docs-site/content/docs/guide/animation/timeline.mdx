@@ -472,15 +472,155 @@ the new time and lets go of the marker.
 
 <Figure file="bg-sound-cue" caption="A ball that falls 0.6 s after the marker drop (its height from the engine, top of each panel) and the soundtrack the engine writes (below): a soft impact tied to drop with an offset of 0.6 s, and a chime placed at a fixed 2.6 s. (a) drop at 1.0 s. (b) drop moved to 1.6 s: the fall and the impact move together; the chime stays." />
 
+**From a word to a sample.** For a cue on a spoken word the whole chain is
+
+$$
+\underbrace{T_s,\ T_e}_{\text{the take}}
+\;\longrightarrow\;
+t_k = T_s + (T_e - T_s)\,\frac{c_k}{C}
+\;\longrightarrow\;
+t = \max(0,\ t_k + \delta)
+\;\longrightarrow\;
+s = \operatorname{round}(t\,f_s),
+$$
+
+with $c_k$ the characters before the word, $C$ the line's characters and $f_s = 48\,000$ Hz. Nothing in it is
+stored except the take's start and end and the cue's $(m, n, \delta)$: every arrow is evaluated again when the
+sound is placed, so there is no cached time that a re-voice could leave behind. A motion keyed with
+`since('answers')` reads the same $t_k$, which is why the picture and the sound move together and their offset
+stays exactly $\delta$, whatever the take.
+
+**Frames and samples share a grid.** A clip's sample $j$ is added at timeline sample $s + j$, exactly. Video frame
+$k$ begins at $k/\mathrm{fps}$, which is sample
+
+$$
+k\,\frac{f_s}{\mathrm{fps}} = 1600\,k \quad (f_s = 48\ \mathrm{kHz},\ \mathrm{fps} = 30),
+$$
+
+an integer, as it is at 24, 25, 50 and 60 fps. So a sound keyed to a frame starts on the very sample that frame
+begins at, and a cue anywhere else is placed within half a sample, $\tfrac{1}{2f_s} \approx 10.4\ \mu\text{s}$,
+four thousand times finer than the 45 ms by which sound may lead or lag before a viewer notices.
+
+<Figure file="bg-sound-follow" caption="A whoosh tied to the word answers, end to end. (a) The chain from the take to the sample, with this line's numbers: answers starts after 15 of the line's 45 characters, so in a take from 0.6 s to 4.4 s it is said at 1.867 s; with δ = 0.12 s the whoosh starts at 1.987 s, sample 95,360. (b) The same line in a 2.6 s take and a slower 3.8 s take: each word marker moves by its share of the line, and the whoosh moves with answers from 1.587 s to 1.987 s without being touched. (c) Where it lands: at 30 fps and 48 kHz every frame begins on a whole sample (1,600 per frame; ticks every 100), so the whoosh's first sample sits on the grid the frames share." />
+
 ### Sound as the clock
 
-While the Timeline plays with sound, the picture follows the sound, not the other way round. Each frame of the app
-reads the position being heard, $p = p_0 + (t_{now} - t_0)\,s - \ell$ (the start of the block the audio thread
-last wrote, the time since then at speed $s$, less the output latency $\ell$), and shows the animation at $p$. A
-slow frame of the app therefore skips a frame of the picture; it never delays or repeats a sample, which the ear
-would notice at once. Past the end of the sound, or without an output device, the playhead runs on the wall clock
-from the last position heard. The same clock drives the Script panel's timeline; [Narration panel](/docs/guide/explainer-video/narration-panel#keeping-picture-and-sound-in-sync)
-shows how the position is read from the blocks.
+While the Timeline plays with sound, the picture follows the sound, not the other way round.
+
+**Reading the position heard.** The audio thread fills the output in blocks (typically 512 frames, 10.7 ms at
+48 kHz). For each one it stores the timeline frame $p_0$ the block starts at and the moment $\tau$ it was made. The
+app, on each screen refresh at $t_\text{now}$, computes the frame being heard:
+
+$$
+p = \frac{p_0 + \bigl((t_\text{now} - \tau)\,f_s - \ell\bigr)\, s}{f_s},
+\qquad 0 \le t_\text{now} - \tau \le 100\ \text{ms},
+$$
+
+where $s$ is the playback speed and $\ell$ the output latency in frames: the time a block takes from being written
+to leaving the speakers. Between two blocks the position is interpolated with the wall clock; at each new block it
+is corrected by the audio thread's own count, so the error never accumulates. The cap on $t_\text{now} - \tau$ keeps
+an app that was asleep (a closed lid, a debugger) from extrapolating far past what was played.
+
+**Why the sound leads.** The two ways to go wrong are not equally visible. If the picture led and the app missed a
+deadline, the sound would have to wait or repeat a block: a gap or a click that every listener hears. With the
+sound leading, a late screen refresh only shows the frame that is being heard by then, skipping the frames in
+between; at 30 fps a skipped frame is 33 ms of motion, rarely seen. A playhead that counted frames instead would
+stay behind by every stall for the rest of the take.
+
+**Drift.** Even without stalls, two clocks disagree. A sound card's crystal and the computer's clock are each
+accurate to some tens of parts per million, and the difference $\varepsilon$ grows linearly:
+$\Delta t = \varepsilon\, t$, so at 50 ppm a ten-minute take is off by $50 \cdot 10^{-6} \times 600\ \text{s} =
+30\ \text{ms}$, and by a minute an hour. Reading the position from the samples themselves makes the drift zero
+by construction.
+
+Past the end of the sound, or without an output device, the playhead runs on the wall clock from the last position
+heard. The same clock drives the Script panel's timeline; [Narration panel](/docs/guide/explainer-video/narration-panel#keeping-picture-and-sound-in-sync)
+shows how it is read there.
+
+<Figure file="bg-sound-clock" caption="Sound as the clock. (a) The audio thread writes blocks of 512 frames every 10.7 ms (top); what is heard (blue) is what was written, 20 ms of output latency later; each screen refresh (orange) reads its point on the heard line from the last block's frame and stamp. (b) The app stalls for 90 ms (shaded); plotted is the picture's time minus the sound's. With the audio clock (blue) the picture lags only while nothing can be drawn and then jumps to the frame being heard, skipping five; a playhead that counts one frame per refresh (red) is behind for the rest of the take. (c) Two quartz clocks 25 and 50 ppm apart: a playhead on the wall clock leaves the 45 ms lip-sync tolerance (green) within a quarter of an hour; the audio clock has no drift to accumulate." />
+
+### Faster, slower, scrubbing
+
+**Speed with the pitch kept.** Playing a recording faster by reading its samples faster raises every frequency by
+the same factor: at 1.5× a voice goes up a fifth. Between 0.5× and 2× the Timeline plays the mix through
+**WSOLA** (waveform-similarity overlap-add) instead. Windows of $N \approx 21$ ms are read from the input and laid
+down in the output every $H = N/2$ frames under a Hann window, whose overlapping halves add up to exactly one
+($\sin^2 + \cos^2 = 1$), so the level never pulses. The input is read $v$ times faster than the output is written:
+window $k$ starts near input frame $kHv$. Laid end to end blindly, the waves of two windows would meet out of phase
+and cancel in a flutter; so each window is nudged by up to ±5 ms, to the $\delta_k$ that best matches $r_k$, the
+input that naturally follows the previous window:
+
+$$
+\delta_k = \arg\max_{|\delta| \le 5\ \text{ms}}
+\frac{\langle x_{kHv+\delta},\ r_k\rangle}{\lVert x_{kHv+\delta}\rVert\,\lVert r_k\rVert}.
+$$
+
+Each window plays at its own pitch, and the speed comes from skipping (or, slower, repeating) whole waves in
+between. Outside 0.5–2× the sound is muted while the picture runs on at the speed asked.
+
+**Scrubbing and fades.** Dragging the playhead while paused plays 80 ms of sound at each new place, as on tape, so
+you hear where you are. Every start and stop, of a snippet, of play, pause or a seek, is faded over 4 ms. A cut in
+the middle of a wave is a step, and a step contains every frequency at once: a click. Spread over 4 ms its energy
+falls below about 250 Hz, where it is heard as nothing more than the start of the sound.
+
+**The soft clip.** The last stage of the playback mix leaves the signal untouched up to $k = -1$ dBFS ($0.891$) and
+bends it smoothly towards full scale above:
+
+$$
+y = \operatorname{sign}(x)\left(k + (1-k)\tanh\frac{|x|-k}{1-k}\right), \qquad |x| > k .
+$$
+
+Its slope at the knee is exactly one, so there is no corner (a corner adds harmonics), and $\tanh < 1$ means full
+scale is never reached however loud the mix gets.
+
+<Figure file="bg-sound-speed" caption="Playing at another speed, scrubbing, and the soft clip. (a) WSOLA at 1.5×: windows are read from the input every H·v frames (teal and orange alternate, top), each nudged to line up with the one before, and laid down every H frames (below); the overlap-add (output) is the same sound in two thirds of the time. (b) The same 30 ms of output: resampled, 1.5 times as many waves are packed in (pitch up a fifth); with WSOLA each wave keeps its length. (c) A scrub snippet: 80 ms of the sound under 4 ms fades (dashed), so neither end clicks. (d) The soft clip: unchanged up to −1 dBFS, then bent towards 1 with slope one at the knee." />
+
+### The mix and its loudness
+
+**Sample-accurate mixing.** The mix adds every clip at its place, frame by frame: a clip's frame $j$ lands on
+timeline frame $\text{start} + j$, scaled by the product of its gains (its own level and envelope, the track's level,
+the music's ducking and the master gain). Gains that change move linearly across one block, so turning a level
+never clicks.
+
+**Equal-power crossfades.** Two copies of a music bed overlapping in a crossfade, one fading out while the other
+fades in, are different sounds: their powers add, not their amplitudes. A linear crossfade, gains $1-u$ and $u$,
+gives a total power of $(1-u)^2 + u^2$, which dips to one half, −3 dB, in the middle of the seam. Fading on
+$\cos\frac{\pi u}{2}$ and $\sin\frac{\pi u}{2}$ keeps it at $\cos^2 + \sin^2 = 1$ throughout.
+
+**Ducking.** The music is turned down while the voice speaks, from the narration itself. Its level is read every
+10 ms; above −45 dBFS the voice speaks, and pauses shorter than 0.35 s between words count as speech, so the bed
+doesn't bob up between words. The target gain is 8 dB down under speech and 0 dB elsewhere; it moves 0.15 s
+earlier, so the bed starts down just before the first syllable, and is followed in decibels by a one-pole smoother,
+
+$$
+g_{n+1} = g_n + (g^\ast_n - g_n)\left(1 - e^{-\Delta/\tau}\right), \qquad \Delta = 10\ \text{ms},
+$$
+
+with $\tau = 0.08$ s going down and $0.45$ s coming back up: a quick, quiet dip and a slow return, as a mixer's
+hand would make it.
+
+**Loudness as heard.** Exports are brought to a loudness target (−16 LUFS by default) measured as ITU-R BS.1770
+and EBU R128 prescribe. Each channel is first **K-weighted**, through a high shelf of about +4 dB above 1.5 kHz
+(how the head boosts sound reaching the ear) and a high-pass near 38 Hz (how little the lowest notes count). The
+loudness of a window is then
+
+$$
+L = -0.691 + 10\log_{10}\sum_c \overline{z_c^2}\quad \text{LUFS},
+$$
+
+the mean square $\overline{z_c^2}$ of each filtered channel, summed. A programme's **integrated** loudness is taken
+over 400 ms blocks overlapping by 75 %, gated twice: blocks below −70 LUFS (silence) are dropped, then those more
+than 10 LU below the mean of the rest (pauses, breaths, room tone). A narration with long pauses therefore reads as
+loud as its speech, and the gain that brings it to the target is simply $L_\text{target} - L$.
+
+**True peak and the limiter.** The samples are not the sound: the wave a converter rebuilds between them can crest
+higher. A tone at a quarter of the sample rate, sampled 45° off its crests, has every sample at $\sin 45° = 0.707$,
+3 dB under its true peak. The true peak is measured on the signal oversampled four times through a windowed-sinc
+filter, and the export is kept under −1 dBTP by a look-ahead limiter: the gain each frame needs is computed, its
+minimum over the next 5 ms is applied (so the gain is already down when the peak arrives), and it recovers over
+80 ms. Sample peaks are held 0.5 dB lower still, for the crests between them.
+
+<Figure file="bg-sound-loudness" caption="The mix and its loudness. (a) Crossfading two copies of a music bed: linear gains (dashed) lose 3 dB of power at the seam; equal-power gains keep it at 0 dB. (b) Ducking: the voice's level (top) with its words shaded, the target gain with short pauses held and moved 0.15 s early (dashed) and the music's gain following it, quickly down and slowly up. (c) The K-weighting filter's response, computed from its two biquads at 48 kHz. (d) Integrated loudness of a narration in 400 ms blocks: silence is gated out first, then pauses more than 10 LU under the mean (grey); the rest give −15.9 LUFS. (e) A tone sampled off its crests: every sample is 3 dB under the true peak. (f) A look-ahead limiter at −1 dBTP: the gain goes down 5 ms before each peak and comes back over 80 ms, so no peak passes the ceiling." />
 
 ### Trade-offs
 
