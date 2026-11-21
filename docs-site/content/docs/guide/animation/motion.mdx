@@ -1,6 +1,6 @@
 ---
 title: "Motion and morphing"
-description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, draw strokes on, move along paths and morph one shape into another from Python, and reuse animated templates."
+description: "Send objects along a path on the Timeline, make objects follow others with parenting and null objects, draw strokes on, move along paths and morph one shape into another from Python, apply and save animation presets, and reuse animated templates."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -153,6 +153,44 @@ Timeline, give it [shape keys](/docs/guide/animation/shape-keys) instead.
 Morph only when one thing changes form; for two different statements, fade one out and the other in
 (`sx.CrossFade`) or write the second below the first. `sx.TransformMatchingTex` rewrites an equation and lets the
 symbols it shares with the next one glide into place.
+
+## Animation presets
+
+A **preset** is a motion kept to be given again: the keys of an object (their times relative to the first),
+its expressions and the live effects those keys drive. Splinx has seven built in, and any object's motion can be
+saved as one and applied to other objects, at any time, in any document.
+
+<Clip name="guide-animation-presets" caption="Three presets applied at the playhead from + Key ▾ › Animation Preset: Wipe On to the title, Pop In to the chart, Count Up to the number; then played." />
+
+<Steps>
+<Step>
+Select the objects, open the Timeline (<Kbd>⌥⌘T</Kbd>) and put the playhead where the motion should start.
+</Step>
+<Step>
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="menu">Animation Preset</Ui><Ui kind="option">Pop In</Ui></Click>.
+The keys appear from the playhead on, on every selected object; keys of the same properties already in that
+stretch are replaced. Right-clicking an object's name on the Timeline offers the same menu.
+</Step>
+<Step>
+To keep a motion of your own, select the one object that has it and choose
+<Click><Ui kind="menu">Animation Preset</Ui><Ui kind="option">Save as Preset…</Ui></Click>, name it and click
+**Save**. It is listed under the built-ins from then on, in every document.
+</Step>
+</Steps>
+
+| Built-in | What it does | For |
+|---|---|---|
+| Pop In | grows from nothing past full size (Back ease) and settles, fading in, in 0.45 s | anything |
+| Fade In | fades in over 0.5 s | anything |
+| Slide In | slides 60 pt in from the left and fades in, in 0.6 s | anything |
+| Draw On | draws the path along its length with Trim Path in 1 s | paths |
+| Wipe On | reveals it from left to right in 0.8 s, through an opacity mask the size of its bounds | anything without an opacity mask |
+| Typewriter | types the text on letter by letter, 0.06 s a letter | text |
+| Count Up | counts the text's number up from 0, fast then slowing, keeping what is around it ("42.5 %") | text with a number |
+
+`anim.preset.apply {ids, name, t, duration}` applies one (`duration` stretches it), `anim.preset.save {id, name}`
+saves one into the support folder's `animation-presets`, `anim.preset.list` and `anim.preset.remove` manage them.
+In Python: `keys.apply_preset(obj, "popIn", t=1)`, `keys.save_preset`, `keys.presets` and `keys.remove_preset`.
 
 ## Animated templates
 
@@ -328,6 +366,25 @@ anchor changes $p$ over time; the object at rest stays where it is, but a turned
 new point. Exported to Lottie, the anchor becomes the layer's anchor, so its keys stay as few as on the Timeline.
 
 <Figure file="bg-anchor" caption="The same bar keyed from a quarter to full height, its outline at five times as the engine poses it. (a) Anchored at its centre (the default): it grows from the middle both ways. (b) Anchored at its bottom: its base stays on the line and it grows up. The orange cross is the anchor p." />
+
+### Presets in time
+
+A preset stores keys at times $\tau_i$ from its first key, so its length is $L = \max_i \tau_i$. Applied at time
+$t_0$ with a length $D$, key $i$ is written at
+
+$$
+t_i = t_0 + \tau_i \, \frac{D}{L},
+$$
+
+with its value and ease unchanged: stretching changes how long each stretch takes, never its shape, so an
+overshoot stays the same share of the move. Keys of the same property already between $t_0$ and $t_0 + D$ are
+removed first; keys outside that stretch stay. Positions, turns and scales are offsets from the object's rest pose,
+so one preset moves objects anywhere on the page; colours and texts are absolute. The built-ins are made for each
+object as they are applied: Wipe On keys an opacity mask from a sliver at the left edge to the object's bounds,
+and Count Up writes hold keys of the text at every frame, with the value $v\,(1 - (1 - u)^3)$ at the share $u$ of
+its 1.2 s, rounded to the number's own decimals.
+
+<Figure file="bg-presets" caption="Pop In as the engine writes it, applied at 0.5 s and stretched to 0.9 s on a second object: the scale (blue) and opacity (orange) of each from anim.valueAt. The stretched copy has the same overshoot past 1, reached later." />
 
 ### Morphing one shape into another
 

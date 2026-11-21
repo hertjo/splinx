@@ -423,3 +423,53 @@ with sx.doc("keys-sequence", 400, 190):
     for t in (0, 0.5, 1, 1.5, 2, 2.5):
         sx.line(X(t), 140, X(t), 144, stroke=DIM, width=0.7)
         sx.text(f"{t:g} s", X(t), 158, 9, DIM, anchor="center")
+
+# %% apply_preset
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-apply-preset", 400, 200):
+    card = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)     # off the page: only its values are drawn
+    print(keys.apply_preset(card, "popIn", t=0.5))       # {'applied': 1, 'keys': 4, 'length': 0.45}
+
+    # what it does: the scale overshoots 1 and settles while the opacity rises
+    P = sx.Plot(60, 30, 300, 130, (0, 1.5), (0, 1.25))
+    P.frame(xt=[(v, f"${v:g}$") for v in (0, 0.5, 1, 1.5)], yt=[(v, f"${v:g}$") for v in (0, 0.5, 1)], xl="$t$ (s)", size=9)
+    ts = np.linspace(0, 1.5, 301)
+    P.line(ts, [keys.value_at(card, "scale", t) for t in ts], BLUE, 1.6)
+    P.line(ts, [keys.value_at(card, "opacity", t) / 100 for t in ts], ORANGE, 1.4)
+    sx.text("scale", 360, 19, 9, BLUE, anchor="right")
+    sx.text("opacity", 300, 19, 9, ORANGE, anchor="right")
+
+# %% save_preset  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-save-preset", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "y", 0, -20, ease="out")
+    keys.key(dot, "y", 0.5, 0)
+    r = keys.save_preset(dot, "Drop")
+    print(r["tracks"], r["length"])                      # 1 0.5
+    keys.remove_preset("Drop")
+
+# %% presets  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-presets", 300, 90):
+    print([p["name"] for p in keys.presets()])           # ['popIn', 'fadeIn', 'slideIn', 'drawOn', 'wipeOn', 'typewriter', 'countUp', …]
+
+# %% remove_preset  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-remove-preset", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1, 100)
+    keys.save_preset(dot, "Glide")
+    print(keys.remove_preset("Glide"))                   # {'removed': 'Glide'}

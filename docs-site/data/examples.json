@@ -98,11 +98,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 492.0,
+   "fps": 442.1,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.104,
+   "seconds": 0.115,
    "width": 320
   }
  },
@@ -282,6 +282,76 @@
    "pasted": 2
   }
  },
+ "anim.preset.apply": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "applied": 1,
+   "keys": 4,
+   "length": 0.45
+  }
+ },
+ "anim.preset.list": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "presets": [
+    {
+     "about": "Grows from nothing past its full size and settles, fading in",
+     "builtin": true,
+     "name": "popIn"
+    },
+    {
+     "about": "Fades in",
+     "builtin": true,
+     "name": "fadeIn"
+    },
+    {
+     "about": "Slides in from the left, fading in",
+     "builtin": true,
+     "name": "slideIn"
+    },
+    {
+     "about": "A path drawn along its length (Trim Path)",
+     "builtin": true,
+     "name": "drawOn"
+    },
+    {
+     "about": "Revealed from left to right by an opacity mask",
+     "builtin": true,
+     "name": "wipeOn"
+    },
+    {
+     "about": "Text typed on letter by letter",
+     "builtin": true,
+     "name": "typewriter"
+    },
+    {
+     "about": "A number in a text counted up from 0 to its value",
+     "builtin": true,
+     "name": "countUp"
+    }
+   ]
+  }
+ },
+ "anim.preset.remove": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "removed": "Glide"
+  }
+ },
+ "anim.preset.save": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": 2,
+   "length": 2.0,
+   "name": "Glide",
+   "path": "~/Library/Application Support/Splinx/animation-presets/Glide.json",
+   "tracks": 1
+  }
+ },
  "anim.removeKey": {
   "ok": true,
   "picture": false,
@@ -295,7 +365,7 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 3306.5,
+   "fps": 3557.4,
    "frames": 21,
    "height": 200,
    "seconds": 0.006,

@@ -29,6 +29,50 @@ The same document plays on the app's Timeline (Window › Timeline), where every
 expression edited. The engine commands are `anim.*`; the expression language is described by
 `language` and in the guide's Expressions page.
 
+### apply_preset [#apply_preset]
+
+Give `obj` (an object or a list of them) a preset's motion from `t` seconds on (`anim.preset.apply`),
+stretched to `duration` if given. Built-ins: `"popIn"`, `"fadeIn"`, `"slideIn"`, `"drawOn"` (a path),
+`"wipeOn"` (left to right), `"typewriter"` and `"countUp"` (text); or a name saved with
+`save_preset`. Returns `{applied, keys, length}`.
+
+```python
+splinx.anim.keys.apply_preset(obj, name: str, t: float = 0.0, duration: float | None = None) -> dict
+```
+
+<Example title="apply_preset">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-apply-preset", 400, 200):
+    card = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)     # off the page: only its values are drawn
+    print(keys.apply_preset(card, "popIn", t=0.5))       # {'applied': 1, 'keys': 4, 'length': 0.45}
+
+    # what it does: the scale overshoots 1 and settles while the opacity rises
+    P = sx.Plot(60, 30, 300, 130, (0, 1.5), (0, 1.25))
+    P.frame(xt=[(v, f"${v:g}$") for v in (0, 0.5, 1, 1.5)], yt=[(v, f"${v:g}$") for v in (0, 0.5, 1)], xl="$t$ (s)", size=9)
+    ts = np.linspace(0, 1.5, 301)
+    P.line(ts, [keys.value_at(card, "scale", t) for t in ts], BLUE, 1.6)
+    P.line(ts, [keys.value_at(card, "opacity", t) / 100 for t in ts], ORANGE, 1.4)
+    sx.text("scale", 360, 19, 9, BLUE, anchor="right")
+    sx.text("opacity", 300, 19, 9, ORANGE, anchor="right")
+```
+
+<Shot name="py/anim-keys-apply_preset" small alt="The figure the example draws with apply_preset" />
+
+Prints:
+
+```text
+{'applied': 1, 'keys': 4, 'length': 0.45}
+```
+
+</Example>
+
 ### bake [#bake]
 
 Sample a property over time and write it back as linear keys, as few as keep every sample within
@@ -594,6 +638,62 @@ Prints:
 
 </Example>
 
+### presets [#presets]
+
+The presets `apply_preset` takes (`anim.preset.list`): `[{name, about, builtin, length?}]`.
+
+```python
+splinx.anim.keys.presets() -> list[dict]
+```
+
+<Example title="presets">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-presets", 300, 90):
+    print([p["name"] for p in keys.presets()])           # ['popIn', 'fadeIn', 'slideIn', 'drawOn', 'wipeOn', 'typewriter', 'countUp', …]
+```
+
+Prints:
+
+```text
+['popIn', 'fadeIn', 'slideIn', 'drawOn', 'wipeOn', 'typewriter', 'countUp']
+```
+
+</Example>
+
+### remove_preset [#remove_preset]
+
+Delete the saved preset `name` (`anim.preset.remove`).
+
+```python
+splinx.anim.keys.remove_preset(name: str) -> dict
+```
+
+<Example title="remove_preset">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-remove-preset", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "x", 0, 0)
+    keys.key(dot, "x", 1, 100)
+    keys.save_preset(dot, "Glide")
+    print(keys.remove_preset("Glide"))                   # {'removed': 'Glide'}
+```
+
+Prints:
+
+```text
+{'removed': 'Glide'}
+```
+
+</Example>
+
 ### rove [#rove]
 
 Rove across time (`anim.rove`): re-time the keys between the first and the last so `obj` moves through
@@ -630,6 +730,38 @@ Prints:
 
 ```text
 {'retimed': 2}
+```
+
+</Example>
+
+### save_preset [#save_preset]
+
+Save `obj`'s keys (relative to its first), expressions and the effects they drive as the preset `name`
+(`anim.preset.save`), a file in the support folder. Returns `{name, tracks, keys, length, path}`.
+
+```python
+splinx.anim.keys.save_preset(obj, name: str, about: str = '') -> dict
+```
+
+<Example title="save_preset">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-save-preset", 300, 90):
+    dot = sx.circle(40, 45, 8, fill="#4757D6", stroke=None)
+    keys.key(dot, "y", 0, -20, ease="out")
+    keys.key(dot, "y", 0.5, 0)
+    r = keys.save_preset(dot, "Drop")
+    print(r["tracks"], r["length"])                      # 1 0.5
+    keys.remove_preset("Drop")
+```
+
+Prints:
+
+```text
+1 0.5
 ```
 
 </Example>
