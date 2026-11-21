@@ -5,10 +5,9 @@ description: Motion that stays editable in Splinx's app: keyframes, expressions,
 
 # Editable motion in Splinx
 
-A frame-by-frame script (`splinx-animation`) is redrawn by Python for every frame. Here the objects are drawn
-once into a document, and *tracks* say how their properties change: keys (time, value, ease) and, for numbers,
-expressions evaluated every frame. The user can drag any key on Window › Timeline, and the engine renders the
-document to video itself. Prefer this for explainers and anything the user will retime.
+Unlike a frame-by-frame script (`splinx-animation`), objects are drawn once into a document and *tracks* change
+their properties: keys (time, value, ease) and, for numbers, expressions. Every key can be dragged on Window ›
+Timeline, and the engine renders the video itself. Prefer this for explainers and anything the user will retime.
 
 ## Workflow
 
@@ -55,7 +54,8 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object's motion; turn groups about a pivot.
 - `anim.followPath {ids, path, orient}`: live on a path. `anim.clip.make` and `anim.clip.clock`: reused motion
   with its own clock.
-- 3D: `object.place3d {ids, z, face: true}` in a `threeD.scene` group; key the scene's camera numbers.
+- 3D: `object.place3d {ids, z, face: true}` in a `threeD.scene` group; `camera.frame {ids, t}` keys the
+  camera's target and zoom on members (several times: a camera move).
 - `anim.bake {ids, prop}`: an expression or dense keys into a few linear keys. `anim.easyEase`, `anim.rove`.
 
 ## Craft

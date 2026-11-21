@@ -377,6 +377,11 @@
   "ok": true,
   "prints": "{'linear': True, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}\n{'linear': False, 'bend': 100.0, 'firstVertex': True, 'quality': 0.0, 'spacing': 0.0, 'polyline': False}"
  },
+ "splinx.anim.space.frame": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'scene': 5, 'target': [235.0, 145.0, -25.0], 'zoom': 127.80362782222502, 'view': [240.0, 135.0], 't': 0.0}\n{'scene': 5, 'target': [345.0, 145.0, -25.0], 'zoom': 184.90378991359688, 'view': [240.0, 135.0], 't': 2.0}"
+ },
  "splinx.anim.space.place": {
   "media": "shot",
   "ok": true

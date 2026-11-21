@@ -3942,6 +3942,14 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
         let _ = app.run("ui.paramDialog", json!({"command": id, "label": "Repeat Options", "params": fields}));
         return;
     }
+    // Frame with Camera: with the Timeline open, a camera key at the playhead
+    if id == "camera.frame" && p.as_object().is_none_or(|o| o.is_empty()) && app.timeline.open {
+        let t = app.timeline.t;
+        if let Err(e) = app.run(id, json!({"t": t})) {
+            app.status(e);
+        }
+        return;
+    }
     // Place in 3D…: a dialog with the selected object's depth and whether it faces the camera.
     if id == "object.place3d" && p.as_object().is_none_or(|o| o.is_empty()) {
         let place = crate::panels::first_selected(app).and_then(|n| n.place3d).unwrap_or_default();

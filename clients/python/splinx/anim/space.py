@@ -15,11 +15,13 @@ into a scene with a camera. The camera's turn and tilt are the effect's numbers,
         stage = space.scene([card, label], tilt=55, turn=20)
         keys.expression(stage, "effect:threeD.scene:rotateZ", "20 + 20 * t")
 
-The engine commands are ``object.place3d`` and ``effect.apply`` of ``threeD.scene``.
+:func:`frame` aims and zooms the scene's camera at some of its members (``targetX/Y/Z``, ``zoom``), keyed at a time,
+so a camera moves from one framing to the next. The engine commands are ``object.place3d``, ``effect.apply`` of
+``threeD.scene`` and ``camera.frame``.
 """
 from __future__ import annotations
 
-__all__ = ["place", "scene"]
+__all__ = ["place", "scene", "frame"]
 
 
 def _session():
@@ -56,3 +58,15 @@ def scene(objs, tilt: float = 55.0, turn: float = 20.0, roll: float = 0.0, persp
     s.ex("effect.apply", effect="threeD.scene", ids=[g], params=p)
     s.ex("select.none")
     return g
+
+
+def frame(obj, t: float | None = None, margin: float | None = None, scene: int | None = None,
+          ease: str | None = None) -> dict:
+    """Aim and zoom a 3D scene's camera so that ``obj`` (members of the scene, groups of them, or a list) fills the
+    artboard the scene stands on, centred, less ``margin`` (a share on each side, 0.08) (``camera.frame``). With
+    ``t`` the camera is keyed there (``ease``, smooth): frame several times to move it from one view to the next;
+    without, it is set. The scene is the one holding the first object unless ``scene`` is given. The camera's
+    numbers are the effect's ``targetX``, ``targetY``, ``targetZ`` (what it looks at and turns about), ``zoom`` (%)
+    and ``viewX``, ``viewY`` (where the target is shown). Returns ``{scene, target, zoom, view, t}``."""
+    p = {k: v for k, v in (("t", t), ("margin", margin), ("scene", scene), ("ease", ease)) if v is not None}
+    return _session().ex("camera.frame", ids=_ids(obj), **p)
