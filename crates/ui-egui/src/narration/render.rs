@@ -112,6 +112,20 @@ pub fn write_mixdown(app: &SplinxApp, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// How loud each track is over time, as heard (`voice`, `sound`, `music`, and the mix as `all`), for
+/// `anim.audioEnvelope`: the tracks that make a sound.
+pub fn sound_levels(app: &SplinxApp) -> Result<Vec<splinx_doc::animation::SoundLevels>, String> {
+    let p = program(app)?;
+    let s = stems(&p, track_gains(&app.narration.asm.narration));
+    let (m, _) = mix_of(&s, p.rate, app.narration.asm.narration.mix.ceiling);
+    let named = [("voice", &s[Track::Narration.index()]), ("sound", &s[Track::Sound.index()]), ("music", &s[Track::Music.index()]), ("all", &m)];
+    Ok(named
+        .into_iter()
+        .map(|(name, x)| splinx_engine::cmd::anim_audio::measure(name, &stereo(p.rate, x)))
+        .filter(|l| l.levels.iter().any(|v| *v > 0))
+        .collect())
+}
+
 /// Write the soundtrack to `path` now, on this thread (a native `anim.export` waits for it anyway): the mix as it
 /// plays, under the ceiling.
 pub fn write_mixdown_now(app: &SplinxApp, path: &str) -> Result<f64, String> {

@@ -95,11 +95,50 @@ Rotation, a factor for Scale, a percentage (0 to 100) for Opacity, points for St
 | `valueAt(t2)`, `velocity()` | this property's keyed value at another time; its rate of change now |
 | `prop(id, 'x')`, `propAt(id, 'x', t2)`, `prop('y')` | another object's property now or at a time; this object's own other property |
 | `marker('drop')`, `since('drop')`, `since('agent', 2)` | a Timeline [marker](/docs/guide/animation/timeline#markers)'s time; the seconds since it (negative before); the second marker of that name, such as a word said twice |
+| `amp()`, `amp('music', 0.1)` | how loud the sound is now, 0 to 1: the whole mix, or the `voice`, `sound` or `music` track, smoothed over the seconds before ([below](#follow-the-sound)) |
 
 `anim.checkExpression` with no `expr` (in Python `keys.language()`) lists every name and function with a line
 about each.
 
 <Clip name="guide-animation-expressions-prop" caption="A gear train from two expressions. The big gear (object 5, 16 teeth) turns at 45 * t degrees; the small gear, half its size, gets -2 * prop(5, 'rotation'): twice as fast and the other way, so the teeth stay in mesh." />
+
+## Follow the sound
+
+`amp()` is how loud the document's sound is at the moment, from 0 (silent) to 1 (its loudest moment): a circle
+that pulses with the music, bars that bounce on every sound effect, a speaker icon that swells while the narrator
+speaks. `amp("voice")`, `amp("sound")` and `amp("music")` read one track; `amp()` the whole mix as heard. A second
+number smooths it over that many seconds before, so a beat swells and falls instead of flickering.
+
+<Clip name="guide-animation-sound-react" caption="A circle with 1 + 0.6 * amp('sound', 0.08) on its Scale pulses with three sound effects on the Sound lane. Then anim.audioToKeys writes the same sound as keys on its Opacity, from 30 % when silent to 100 % at the loudest, and it plays again." />
+
+<Steps>
+<Step>
+Give the object's property an expression ([above](#add-an-expression)), for example on **Scale**
+`1 + 0.6 * amp("music", 0.1)`. Applying it reads the sound's levels the first time.
+</Step>
+<Step>
+After the sound changes (a line re-voiced, an effect moved), read the levels again:
+`anim.audioEnvelope` (in Python `keys.audio_envelope()`). The levels are kept with the animation, so the motion
+renders and exports without the audio.
+</Step>
+<Step>
+To get keys instead, which can then be edited one by one:
+<Click><Ui kind="canvas">right-click a property's name</Ui><Ui kind="menu">Keys from Sound</Ui><Ui kind="option">Music</Ui></Click>.
+The property goes from its value as drawn when silent to more at the loudest (one more for scale, full for
+opacity, 50 points for a position), as few linear keys as stay within the bake tolerance.
+</Step>
+</Steps>
+
+| Expression | Effect |
+|---|---|
+| `1 + 0.5 * amp("music", 0.1)` (Scale) | swells with the music |
+| `100 * amp("voice", 0.15)` (Opacity) | lights while the narrator speaks |
+| `value - 30 * amp("sound")` (Position Y) | jumps on every sound effect |
+
+The engine on its own measures the document's sound effects (`sound`, which is also `all` there) or a sound file:
+`anim.audioEnvelope {file: "beat.wav", name: "beat"}` is then read by `amp("beat")`. In the app it measures the
+whole mix. `anim.audioToKeys {ids, prop, track, min, max, smooth}` writes keys; in Python
+`keys.audio_to_keys(dot, "scale", "music", lo=1, hi=1.5)`.
 
 ## Examples
 
@@ -215,6 +254,24 @@ $\phi = t - t_0 - k d$:
   last millisecond.
 
 <Figure file="bg-expr-loop" caption="One property keyed from 0 s to 1.5 s (dark, diamonds are keys) and continued by each loop mode up to 6 s. (a) cycle jumps back to the first value. (b) pingpong runs the keys backwards and forwards. (c) offset adds the change of one pass each time. (d) continue goes on at the speed it had arriving at the last key." />
+
+### Sound levels
+
+`amp()` reads levels measured once, not the audio. The track is mixed to mono and cut into stretches of
+$\Delta = 20$ ms; each stretch's level is its root mean square relative to the loudest stretch's,
+
+$$
+a_k = \frac{\sqrt{\tfrac{1}{N}\sum_{n \in k} x_n^2}}{\max_j \sqrt{\tfrac{1}{N}\sum_{n \in j} x_n^2}} \in [0, 1],
+$$
+
+kept in steps of $1/255$, fifty a second, with the animation. At a time $t$ the level is read between the two
+nearest stretch centres, so it changes smoothly from frame to frame at any frame rate. With a smoothing time
+$w$, `amp(track, w)` is the mean of the level over $[t - w, t]$: a moving average that looks only backwards, so a
+beat still starts the motion when it is heard and the motion then decays over $w$; a centred average would move
+before the sound. RMS, not the peak, is used because it follows loudness as heard: a click with a high peak but
+little energy barely moves it, a sustained note does.
+
+<Figure file="bg-sound-levels" caption="Three sound effects mixed by the engine (top: the waveform), the levels anim.audioEnvelope keeps (middle: amp(), grey; amp('sound', 0.1), blue), and a circle's scale with 1 + 0.6 * amp('sound', 0.1) from anim.valueAt (bottom). The smoothed level rises with each sound and falls over the following 0.1 s." />
 
 ### Trade-offs
 

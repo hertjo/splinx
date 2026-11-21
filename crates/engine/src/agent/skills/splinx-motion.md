@@ -48,7 +48,7 @@ so re-voicing moves them. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}
 
 ## More moves
 
-- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`; `anim.checkExpression` lists all.
+- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `amp('music', 0.1)` (sound level 0–1; `anim.audioEnvelope` after sound edits, `anim.audioToKeys`); `anim.checkExpression` lists all.
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object; turn about a pivot.
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.

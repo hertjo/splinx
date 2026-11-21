@@ -148,6 +148,7 @@ pub const FUNCTIONS: &[(&str, usize, usize, &str)] = &[
     ("prop", 1, 2, "prop(id, \"name\"): another property's value now (prop(\"name\"): this object's)"),
     ("marker", 1, 2, "marker(\"name\"[, n]): the time of the Timeline marker of that name (the n-th, for a word said more than once)"),
     ("since", 1, 2, "since(\"name\"[, n]): seconds since that marker (negative before it)"),
+    ("amp", 0, 2, "amp([\"track\"[, smooth]]): how loud the sound is now, 0 (silent) to 1 (its loudest): the whole mix, or \"voice\", \"sound\", \"music\"; smooth averages over that many seconds before (anim.audioEnvelope reads the levels)"),
     ("propAt", 2, 3, "propAt(id, \"name\", time): another property's value at a time"),
 ];
 
@@ -347,6 +348,8 @@ enum Op {
     Marker(u16),
     /// The time since a marker.
     Since(u16),
+    /// A sound track's level (a slot of `amps`), smoothed over seconds popped from the stack.
+    Amp(u16),
     Loop(LoopMode),
 }
 
@@ -358,6 +361,8 @@ pub struct Program {
     pub refs: Vec<Ref>,
     /// The markers it reads (name, occurrence from 1), in slot order.
     pub markers: Vec<(String, u32)>,
+    /// The sound tracks whose level it reads (`amp`), in slot order.
+    pub amps: Vec<String>,
     stack: usize,
 }
 
@@ -374,6 +379,12 @@ pub trait Host {
     /// The time of the `n`-th marker (from 1) called `name`, if there is one.
     fn marker(&self, name: &str, n: u32) -> Option<f64> {
         let _ = (name, n);
+        None
+    }
+    /// The level (0–1) of sound track `track` at `t`, averaged over the `smooth` seconds before, if its levels are
+    /// known.
+    fn amp(&self, track: &str, t: f64, smooth: f64) -> Option<f64> {
+        let _ = (track, t, smooth);
         None
     }
 }
@@ -395,11 +406,11 @@ impl Program {
             return Err(ExprError::new(format!("the expression is longer than {MAX_SOURCE} characters"), MAX_SOURCE));
         }
         let toks = lex(src)?;
-        let mut p = Parser { toks, i: 0, ops: vec![], refs: vec![], markers: vec![], locals: vec![], depth: 0 };
+        let mut p = Parser { toks, i: 0, ops: vec![], refs: vec![], markers: vec![], amps: vec![], locals: vec![], depth: 0 };
         p.program()?;
         let ops = fold(p.ops);
         let stack = max_stack(&ops);
-        Ok(Program { ops, refs: p.refs, markers: p.markers, stack })
+        Ok(Program { ops, refs: p.refs, markers: p.markers, amps: p.amps, stack })
     }
 
     /// Its value at moment `m`. A result that isn't a finite number (a division by zero, the square root of a
@@ -454,6 +465,11 @@ impl Program {
                     let (name, n) = &self.markers[*k as usize];
                     let at = host.marker(name, *n).unwrap_or(f64::NAN);
                     st.push(if matches!(op, Op::Since(_)) { m.t - at } else { at });
+                }
+                Op::Amp(k) => {
+                    let smooth = st.pop()?;
+                    // a sound whose levels aren't known is silent
+                    st.push(host.amp(&self.amps[*k as usize], m.t, smooth.max(0.0)).unwrap_or(0.0));
                 }
             }
         }
@@ -760,6 +776,7 @@ struct Parser {
     ops: Vec<Op>,
     refs: Vec<Ref>,
     markers: Vec<(String, u32)>,
+    amps: Vec<String>,
     locals: Vec<String>,
     depth: usize,
 }
@@ -1078,6 +1095,28 @@ impl Parser {
                 self.ops.push(Op::Loop(mode));
             }
             "prop" | "propAt" => self.reference(name, &args, at)?,
+            "amp" => {
+                let (track, smooth) = match args.as_slice() {
+                    [] => ("all".to_string(), None),
+                    [Arg::Text(t, _)] => (t.clone(), None),
+                    [Arg::Text(t, _), Arg::Code(mark, _)] => (t.clone(), Some(*mark)),
+                    [Arg::Code(_, a), ..] | [_, Arg::Text(_, a)] => {
+                        return Err(ExprError::new("`amp` takes a track's name as text (\"voice\", \"sound\", \"music\"), then seconds to smooth over", *a));
+                    }
+                    _ => return Err(ExprError::new("`amp` takes at most a track and a smoothing time", at)),
+                };
+                if smooth.is_none() {
+                    self.ops.push(Op::Num(0.0));
+                }
+                let slot = match self.amps.iter().position(|x| *x == track) {
+                    Some(k) => k,
+                    None => {
+                        self.amps.push(track);
+                        self.amps.len() - 1
+                    }
+                };
+                self.ops.push(Op::Amp(slot as u16));
+            }
             "marker" | "since" => {
                 let Some(Arg::Text(label, _)) = args.first() else {
                     return Err(ExprError::new(format!("`{name}` takes a marker's name as text, e.g. {name}(\"intro\")"), at));
@@ -1183,7 +1222,7 @@ fn max_stack(ops: &[Op]) -> usize {
         d += match op {
             Op::Num(_) | Op::Var(_) | Op::Load(_) | Op::Ref(_) | Op::Loop(_) | Op::Marker(_) | Op::Since(_) => 1,
             Op::Store(_) | Op::Bin(_) => -1,
-            Op::Neg | Op::Not | Op::RefAt(_) => 0,
+            Op::Neg | Op::Not | Op::RefAt(_) | Op::Amp(_) => 0,
             Op::Select => -2,
             Op::Call(_, n) => 1 - *n as isize,
         };
@@ -1272,6 +1311,27 @@ mod tests {
                 ("drop", 2) => Some(5.0),
                 _ => None,
             }
+        }
+        fn amp(&self, track: &str, t: f64, smooth: f64) -> Option<f64> {
+            match track {
+                "all" => Some((t / 4.0).clamp(0.0, 1.0)),
+                "voice" => Some(if smooth > 0.0 { 0.25 } else { 0.5 }),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn amp_reads_a_tracks_level() {
+        assert_eq!(at("amp()", 2.0), Some(0.5));
+        assert_eq!(at("100 * amp('voice')", 0.0), Some(50.0));
+        assert_eq!(at("amp('voice', 0.2)", 0.0), Some(0.25), "smoothed");
+        assert_eq!(at("amp('music')", 1.0), Some(0.0), "no levels: silent");
+        let p = Program::compile("amp() + amp('voice', 0.1) + amp()").unwrap();
+        assert_eq!(p.amps, vec!["all".to_string(), "voice".to_string()]);
+        for (bad, says) in [("amp(1)", "track's name"), ("amp('a', 'b')", "track's name"), ("amp('a', 1, 2)", "takes 0 to 2")] {
+            let e = Program::compile(bad).unwrap_err();
+            assert!(e.describe(bad).contains(says), "{bad}: {}", e.describe(bad));
         }
     }
 

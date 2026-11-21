@@ -21,7 +21,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 from __future__ import annotations
 
 __all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
-           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset"]
+           "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
 def _session():
@@ -303,3 +303,32 @@ def presets() -> list[dict]:
 def remove_preset(name: str) -> dict:
     """Delete the saved preset ``name`` (``anim.preset.remove``)."""
     return _session().ex("anim.preset.remove", name=name)
+
+
+def audio_envelope(file: str | None = None, name: str | None = None) -> dict:
+    """Measure how loud the sound is over time for ``amp()`` in expressions (``anim.audioEnvelope``): a sound
+    ``file`` (read by ``amp("<name>")``, the file's name without extension by default), else the document's sound
+    effects (``amp("sound")`` and ``amp()``; in the app the whole mix: ``voice``, ``sound``, ``music``, ``all``).
+    Run it again after the sound changes. Returns ``{tracks: [{track, seconds, peakDb}]}``."""
+    p = {}
+    if file is not None:
+        p["file"] = str(file)
+    if name is not None:
+        p["name"] = name
+    s = _session()
+    _flush(s)
+    return s.ex("anim.audioEnvelope", **p)
+
+
+def audio_to_keys(obj, prop: str, track: str = "all", lo: float | None = None, hi: float | None = None,
+                  smooth: float = 0.1, tolerance: float | None = None) -> dict:
+    """Key ``prop`` of ``obj`` by the sound's level (``anim.audioToKeys``): ``lo`` when silent to ``hi`` at the
+    loudest (defaults: the value as drawn, and 1 more for scale, 100 for opacity, 50 otherwise), averaged over
+    ``smooth`` seconds, reduced to few linear keys. Returns ``{tracks: [{id, prop, samples, keys, maxError}]}``."""
+    p = {"ids": _ids(obj), "prop": prop, "track": track, "smooth": smooth}
+    for k, v in (("min", lo), ("max", hi), ("tolerance", tolerance)):
+        if v is not None:
+            p[k] = v
+    s = _session()
+    _flush(s)
+    return s.ex("anim.audioToKeys", **p)

@@ -5638,6 +5638,20 @@
   "params": "{name} delete a saved preset (built-ins cannot be removed) → {removed}"
  },
  {
+  "id": "anim.audioEnvelope",
+  "label": "Read Sound Levels",
+  "menu": [],
+  "shortcut": null,
+  "params": "{file?: a sound file to measure, name?: the track name amp() reads it by (the file's name without extension), levels?: [{track, rate, levels, peakDb}] (already measured: the app passes its whole mix)} measure how loud the document's sound is over time and keep it with the animation for amp(\"track\") in expressions: without a file, the document's sound effects as `sound` and `all` (in the app: `voice`, `sound`, `music` and `all`, as heard); run again after the sound changes (one undo step) → {tracks: [{track, seconds, peakDb}]}"
+ },
+ {
+  "id": "anim.audioToKeys",
+  "label": "Sound to Keyframes",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), prop: a number property (scale, opacity, y, effect:…), track?: all|voice|sound|music|a measured file's name (all), min?: the value when silent (the property's value as drawn: 0 offset, scale 1, opacity 100), max?: the value at the loudest (min + 1 for scale, + 100 for opacity, + 50 otherwise), smooth?: s averaged before each frame (0.1), from?, to?: s (the timeline), tolerance?} write the sound's level as keys: min + (max − min) × amp at every frame, reduced to as few linear keys as stay within the tolerance (anim.bake); measures the sound first when its levels aren't kept yet → {tracks: [{id, prop, samples, keys, maxError}]}"
+ },
+ {
   "id": "anim.clip.make",
   "label": "Make Clip",
   "menu": [

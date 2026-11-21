@@ -1,4 +1,37 @@
 {
+ "anim.audioEnvelope": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "tracks": [
+    {
+     "peakDb": -8.6,
+     "seconds": 5.0,
+     "track": "sound"
+    },
+    {
+     "peakDb": -8.6,
+     "seconds": 5.0,
+     "track": "all"
+    }
+   ]
+  }
+ },
+ "anim.audioToKeys": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "tracks": [
+    {
+     "id": 2,
+     "keys": 15,
+     "maxError": 0.4956,
+     "prop": "scale",
+     "samples": 151
+    }
+   ]
+  }
+ },
  "anim.bake": {
   "ok": true,
   "picture": false,
@@ -98,11 +131,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 442.1,
+   "fps": 472.5,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.115,
+   "seconds": 0.108,
    "width": 320
   }
  },
@@ -365,10 +398,10 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 3557.4,
+   "fps": 2204.1,
    "frames": 21,
    "height": 200,
-   "seconds": 0.006,
+   "seconds": 0.01,
    "width": 320
   }
  },
