@@ -77,14 +77,41 @@ What the per-frame original computes by hand in every frame, the document leaves
 - **Draw-on and packets.** A Trim Path key draws the cable on; the packets follow it with live Follow Path, so
   reshaping the cable moves them too.
 
-## What the rebuild leaves out
+## Camera, shadows, cables and sound
 
-The rebuilt beat keeps the camera fixed where the original fits it to the agent (the original also lets the camera
-drift a little between beats), and it leaves out the floor shadows, the rounded cable corners with their chevron,
-the dashed link from the chat panel and the sound effects. None of these needs per-frame code: a moving camera is a 3D scene's camera keys ([3D and
-camera](/docs/guide/animation/three-d-and-camera)), the shadows are blurred shapes, and sounds go on the narration
-timeline. They were left out to
-keep the comparison to what both versions draw.
+A second rebuild adds what the first left out, still without per-frame code: the stage is one live 3D scene whose
+camera moves, the box casts a soft shadow on the floor, the cable has rounded corners, a dashed link carries the
+answer back, the cards have drop shadows, and sound effects sit on the narration's words.
+
+<Clip name="guide-explainer-worked-camera" caption="The second rebuild: one 3D scene framed on the whole stage, then in on the agent as it is wrapped, on the label, and back out for the question (camera.frame keys); the box drops in with a Bounce ease and shadows the floor; the cable is drawn on with rounded corners; the answer goes back along a marching dashed link; a whoosh, a click, a tick and a chime sit on the words." />
+
+| | First rebuild | Second rebuild |
+|---|---|---|
+| **Render** (463 frames, 1080 × 1920) | 2.1 s to MP4, 220 frames/s; PPM frames 84 frames/s on one thread, 170 on four | 2.9 s to MP4 with its sound, 159 frames/s; PPM frames 64 frames/s on one thread, 160 on four |
+| **Script** | 162 lines, its own camera projection included | 157 lines; the scene's camera does the projection |
+| **Camera** | fixed | four framings (whole stage, agent, label, whole stage), eased |
+| **Drag an object** | the label: 24 pt at rest, 24 pt at 10 s | the question bubble: 24 pt at rest, 24 pt at 12 s |
+| **Retime a beat** | marker *who* 1.1 s later: the question's opacity at 11.4 s goes from 81 % to 0 | marker *who* 1.1 s later: the question is hidden at 11.4 s, and its tick sound moves from 11.11 s to 12.20 s |
+| **Layout check** (the flat labels and cards) | 0 overlaps, 0 off-frame, 0 jumps in 463 frames | 0 overlaps, 0 off-frame, 0 jumps in 463 frames |
+
+The parts of the beat map onto engine features one to one:
+
+- **Camera:** `space.frame(stage, t=0)`, `space.frame([box, ball], t=…)` and so on key the scene's target and zoom
+  ([3D and camera](/docs/guide/animation/three-d-and-camera#move-the-camera-target-pan-zoom-fit)).
+- **Floor:** the floor, its grid, the cables and the packets are one group turned as a plane in the scene, so they
+  always lie on the floor in their own order; the box's ground shadow is a blurred footprint in that plane.
+- **Cable and link:** Round Corners on both paths, Trim Path to draw the cable on, a dashed stroke with
+  `dashOffset` driven by `value + 18 * t` for the link
+  ([Timeline › Dashes](/docs/guide/animation/timeline#dashes-gradients-effect-colours-and-paths)).
+- **Cards:** Drop Shadow on the chat panel and the bubbles.
+- **Sound:** `markers.sound("whoosh", at="wrap")` and three more, mixed into the export
+  ([Exporting video › Sound](/docs/guide/animation/export-video#sound-under-the-video)).
+
+Three things still take care. A scene draws a group's members one by one, so the label is two upright members (its
+card and its text) rather than one group. A large solid floor plate would receive the scene's cast shadows, but
+the painter's order of such a plate against the lines lying on it is not exact, so the floor stays a plane and the
+shadow a shape in it. And `camera.frame` keys absolute times: the camera does not follow a re-voiced word the way
+the beats tied to `since()` do.
 
 ## See also
 
