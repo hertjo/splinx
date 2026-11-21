@@ -257,12 +257,13 @@ impl Comp<'_> {
     }
 
     /// The opacity of the art of `owner` at each frame, in percent: the product of its own and its moving
-    /// ancestors' animated opacities.
+    /// ancestors' animated opacities (0 outside their spans).
     fn opacity_of(&self, owner: Option<NodeId>) -> Option<Value> {
         let mut chain = vec![];
         let mut at = owner;
         while let Some(id) = at {
-            if self.anim.track(id, &Prop::Opacity).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some()) {
+            // an object with in and out points is at 0 % outside them
+            if self.anim.track(id, &Prop::Opacity).is_some_and(|tr| !tr.keys.is_empty() || tr.expr.is_some()) || self.anim.span(id).is_some() {
                 chain.push(id);
             }
             at = self.moving_ancestor(id);
@@ -274,7 +275,10 @@ impl Comp<'_> {
             .times
             .iter()
             .map(|t| {
-                let o: f64 = chain.iter().map(|id| self.number(*id, &Prop::Opacity, *t).clamp(0.0, 1.0)).product();
+                let o: f64 = chain
+                    .iter()
+                    .map(|id| if self.anim.span(*id).is_some_and(|sp| !sp.shows(*t)) { 0.0 } else { self.number(*id, &Prop::Opacity, *t).clamp(0.0, 1.0) })
+                    .product();
                 vec![o * 100.0]
             })
             .collect();

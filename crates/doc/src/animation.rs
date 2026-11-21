@@ -65,6 +65,27 @@ pub struct Animation {
     /// whole timeline.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work_area: Option<[f64; 2]>,
+    /// When objects exist ([`Span`]): outside its span an object is not drawn.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<Span>,
+}
+
+/// The stretch of the timeline an object exists in: drawn from `start` (its in point) until `end` (its out point),
+/// in seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Span {
+    pub node: NodeId,
+    #[serde(rename = "in")]
+    pub start: f64,
+    #[serde(rename = "out")]
+    pub end: f64,
+}
+
+impl Span {
+    /// Is the object there at `t`: from its in point up to, not including, its out point.
+    pub fn shows(&self, t: f64) -> bool {
+        t >= self.start - 1e-9 && t < self.end - 1e-9
+    }
 }
 
 /// A child that follows its parent: each frame, the parent's animated transform (from its rest pose, and its own
@@ -102,7 +123,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![] }
     }
 }
 
@@ -667,12 +688,37 @@ impl Animation {
     /// children that follow a parent, then the objects that follow a path.
     pub fn nodes(&self) -> Vec<NodeId> {
         let mut out: Vec<NodeId> = vec![];
-        for n in self.tracks.iter().map(|t| t.node).chain(self.parents.iter().map(|p| p.child)).chain(self.follows.iter().map(|f| f.node)) {
+        for n in self
+            .tracks
+            .iter()
+            .map(|t| t.node)
+            .chain(self.parents.iter().map(|p| p.child))
+            .chain(self.follows.iter().map(|f| f.node))
+            .chain(self.spans.iter().map(|s| s.node))
+        {
             if !out.contains(&n) {
                 out.push(n);
             }
         }
         out
+    }
+
+    /// Does anything change over time: keys or expressions, or objects that come and go?
+    pub fn moves(&self) -> bool {
+        !self.tracks.is_empty() || !self.spans.is_empty()
+    }
+
+    /// `node`'s span, if it has one (else it exists all the time).
+    pub fn span(&self, node: NodeId) -> Option<&Span> {
+        self.spans.iter().find(|s| s.node == node)
+    }
+
+    /// Give `node` the span `start`..`end` (none: always there).
+    pub fn set_span(&mut self, node: NodeId, span: Option<(f64, f64)>) {
+        self.spans.retain(|s| s.node != node);
+        if let Some((start, end)) = span {
+            self.spans.push(Span { node, start, end });
+        }
     }
 
     /// The parent `child` follows, if any.
@@ -942,6 +988,12 @@ impl Animation {
                 if let Some(e) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect) {
                     set_pointer(&mut e.params, param, v);
                 }
+            }
+        }
+        // outside its span an object is not there
+        for sp in self.spans.iter().filter(|sp| !sp.shows(t)) {
+            if let Some(n) = out.node_mut(sp.node) {
+                n.visible = false;
             }
         }
         out

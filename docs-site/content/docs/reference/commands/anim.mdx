@@ -385,7 +385,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.086, "fps": 595.9, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.104, "fps": 492.0, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -954,7 +954,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3625.3, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3306.5, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>
@@ -991,6 +991,43 @@ Returns:
 
 ```json
 {"retimed": 1}
+```
+
+</Example>
+
+### Sequence Objects [#anim-sequence]
+
+`anim.sequence`
+
+```text
+{ids?: [id] (the selection, in the order selected), overlap?: s (0; negative leaves a gap), start?: s (the first object's in point as it is)}
+```
+
+place the objects one after another: each starts as the one before ends, less the overlap, moving its keys with it; an object's length is its span, else the stretch from its first key to its last, else 1 s, and it gets a span of that length (one undo step) → \{spans: [\{id, in, out\}]\}
+
+<Example title="A second ball moves as the first arrives">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+ball2 = s.ex("shape.ellipse", x=40, y=140, width=30, height=30)["id"]
+s.ex("anim.setKey", ids=[ball2], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball2], prop="x", t=1, value=200)
+s.ex("anim.sequence", ids=[ball, ball2], overlap=0.25)
+```
+
+Returns:
+
+```json
+{"spans": [{"id": 2, "in": 0.0, "out": 2.0}, {"id": 3, "in": 1.75, "out": 2.75}]}
 ```
 
 </Example>
@@ -1130,6 +1167,40 @@ Returns:
 
 </Example>
 
+### Slide in Time [#anim-slide]
+
+`anim.slide`
+
+```text
+{ids?: [id] (the selection), by: s (negative: earlier)}
+```
+
+move the objects in time: their in and out points and every key they have together, as dragging an object's bar on the Timeline does; nothing may go before 0 (one undo step) → \{moved, spans: [\{id, in, out\}]\}
+
+<Example title="Start the ball's move a second later, keys and all">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.slide", ids=[ball], by=1)
+```
+
+Returns:
+
+```json
+{"moved": 1, "spans": []}
+```
+
+</Example>
+
 ### Sound on a Marker [#anim-sound]
 
 `anim.sound`
@@ -1198,6 +1269,40 @@ Returns:
 
 ```json
 {"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "effects": 1, "loudness": -16.0, "peak": -5.3}
+```
+
+</Example>
+
+### Set In and Out Points [#anim-span]
+
+`anim.span`
+
+```text
+{ids?: [id] (the selection), in?: s (the object's in point; default: its current one, else 0), out?: s (its out point; default: its current one, else the timeline's end), remove?: true (always there again)}
+```
+
+when the objects exist: each is drawn from its in point up to its out point and not at all outside them (its keys stay where they are; the timeline grows to the last out point) (one undo step) → \{spans: [\{id, in, out\}]\}
+
+<Example title="Let the ball appear at 0.5 s and go at 1.5 s">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.span", ids=[ball], in=0.5, out=1.5)
+```
+
+Returns:
+
+```json
+{"spans": [{"id": 2, "in": 0.5, "out": 1.5}]}
 ```
 
 </Example>

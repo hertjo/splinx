@@ -31,7 +31,7 @@ fn has_smoke(app: &SplinxApp) -> bool {
 
 pub fn open(app: &mut SplinxApp) {
     // keyframes: their length and frame rate, nothing else moving
-    let keys = app.session.active().and_then(|d| d.doc.animation.as_deref().filter(|a| !a.tracks.is_empty()).map(|a| (a.duration, a.fps)));
+    let keys = app.session.active().and_then(|d| d.doc.animation.as_deref().filter(|a| a.moves()).map(|a| (a.duration, a.fps)));
     let motion = if keys.is_some() {
         "keys"
     } else if has_smoke(app) {

@@ -50,6 +50,11 @@ pub struct Timeline {
     marquee: Option<(f64, f32)>,
     /// The pointer is over the strip: Copy and Paste act on keys.
     pub hovered: bool,
+    /// An object's bar being dragged: (object, what: 0 its in point, 1 its out point, 2 the whole bar; the time the
+    /// end is dragged to, or how far the bar has moved).
+    bar_drag: Option<(NodeId, u8, f64)>,
+    /// Where a bar's slide started: the in point then, and the time under the pointer.
+    bar_grab: (f64, f64),
     /// The last frame made: (document uid, revision, time) and it.
     cache: Option<((u64, u64, u64), Arc<Document>)>,
     /// Record: edits at the playhead set keys.
@@ -214,6 +219,16 @@ pub fn keyboard(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
         set_work(app, if a < now - 1e-3 { a } else { 0.0 }, now);
         return true;
     }
+    // Alt+[ and Alt+]: the selected objects' in and out points at the playhead
+    let selected: Vec<u64> = app.session.active().map(|st| st.selection.objects.iter().map(|n| n.0).collect()).unwrap_or_default();
+    if !selected.is_empty() {
+        for (key, which) in [(egui::Key::OpenBracket, "in"), (egui::Key::CloseBracket, "out")] {
+            if take(key, egui::Modifiers::ALT, &["[", "]", "“", "‘"]) {
+                crate::menus::invoke(app, "anim.span", json!({"ids": selected, which: now}));
+                return true;
+            }
+        }
+    }
     if app.timeline.keys.is_empty() {
         return false;
     }
@@ -231,6 +246,38 @@ pub fn keyboard(app: &mut SplinxApp, ctx: &egui::Context) -> bool {
         }
     }
     false
+}
+
+/// An object row's menu: in and out points at the playhead, and the selected objects one after another.
+fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
+    let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
+    let now = anim.time(app.timeline.t);
+    let selected: Vec<u64> = app.session.active().map(|st| st.selection.objects.iter().map(|n| n.0).collect()).unwrap_or_default();
+    let ids: Vec<u64> = if selected.contains(&node.0) { selected.clone() } else { vec![node.0] };
+    if ui.add(egui::Button::new(tl!("In Point at Playhead")).shortcut_text("⌥[")).clicked() {
+        crate::menus::invoke(app, "anim.span", json!({"ids": ids, "in": now}));
+        ui.close();
+    }
+    if ui.add(egui::Button::new(tl!("Out Point at Playhead")).shortcut_text("⌥]")).clicked() {
+        crate::menus::invoke(app, "anim.span", json!({"ids": ids, "out": now}));
+        ui.close();
+    }
+    if ui.add_enabled(anim.span(node).is_some(), egui::Button::new(tl!("Remove In and Out Points"))).clicked() {
+        crate::menus::invoke(app, "anim.span", json!({"ids": ids, "remove": true}));
+        ui.close();
+    }
+    ui.separator();
+    let many = selected.len() >= 2;
+    for (label, overlap) in [("Sequence Selected Objects", 0.0), ("Sequence, Overlapping 0.25 s", 0.25)] {
+        if ui
+            .add_enabled(many, egui::Button::new(tl!(label)))
+            .on_hover_text(tl!("One after another in the order selected: each starts as the one before ends, its keys moving with it"))
+            .clicked()
+        {
+            crate::menus::invoke(app, "anim.sequence", json!({"ids": selected, "overlap": overlap}));
+            ui.close();
+        }
+    }
 }
 
 /// Remove the selected keys (one undo step).
@@ -338,7 +385,7 @@ pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) 
     if !tl.open || tl.posed.is_some() {
         return None;
     }
-    let a = doc.animation.as_deref().filter(|a| !a.tracks.is_empty() || !doc.clips.is_empty())?;
+    let a = doc.animation.as_deref().filter(|a| a.moves() || !doc.clips.is_empty())?;
     let t = a.time(tl.t);
     // a key being dragged shows where it goes
     let preview;
@@ -409,7 +456,7 @@ pub fn pose(app: &mut SplinxApp) {
     }
     let base = st.doc.clone();
     let anim = base.animation.as_deref().cloned().unwrap_or_default();
-    if anim.tracks.is_empty() && !record {
+    if !anim.moves() && !record {
         return;
     }
     // paused: the playhead's own time (the end of a looping timeline is its end, not its start again)
@@ -1273,7 +1320,7 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                 }
             }
             // Export… gives way when the strip is too narrow for it (File › Export has it too)
-            if !anim.tracks.is_empty()
+            if anim.moves()
                 && ui.available_width() > 80.0
                 && ui
                     .button(tl!("Export…"))
@@ -1546,6 +1593,12 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         };
         let color = if prop.is_none() { t.text_strong } else { t.text_dim };
         let r = painter.text(pos2(full.left() + 10.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        // an object's label: its in and out points, and sequencing the selection
+        if prop.is_none() {
+            let lr = ui.interact(Rect::from_min_size(row.min, vec2(LABELS, ROW)), ui.id().with(("object-label", node.0)), Sense::click());
+            let n = *node;
+            lr.context_menu(|ui| span_menu(app, ui, n));
+        }
         // the object it follows, after its name
         if prop.is_none()
             && let Some(par) = anim.parent(*node)
@@ -1603,6 +1656,83 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 }
             });
         }
+        // an object's bar: from its in point to its out point (the whole timeline, faint, without them); its ends
+        // drag to trim, its middle to slide it with its keys
+        if prop.is_none() {
+            let full_span = anim.span(*node).is_some();
+            let (a0, b0) = anim.span(*node).map_or((0.0, duration), |sp| (sp.start, sp.end));
+            let (a, b) = match app.timeline.bar_drag.filter(|d| d.0 == *node) {
+                Some((_, 0, to)) => (to.min(b0 - 1e-3), b0),
+                Some((_, 1, to)) => (a0, to.max(a0 + 1e-3)),
+                Some((_, _, by)) => (a0 + by, b0 + by),
+                None => (a0, b0),
+            };
+            let bar = Rect::from_min_max(pos2(x_of(a), row.center().y - 6.0), pos2(x_of(b), row.center().y + 6.0));
+            if full_span {
+                tp.rect_filled(bar, CornerRadius::same(3), t.accent.gamma_multiply(0.16));
+                tp.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, t.accent.gamma_multiply(0.55)), egui::StrokeKind::Inside);
+            }
+            let name = doc.node(*node).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", node.0));
+            // the middle: slide (an object with in and out points)
+            if full_span && bar.width() > 16.0 {
+                let body = bar.shrink2(vec2(6.0, 0.0));
+                let br = ui.interact(body, ui.id().with(("bar", node.0)), Sense::drag());
+                let nm = name.clone();
+                br.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("bar {nm}")));
+                if br.drag_started()
+                    && let Some(p) = ui.input(|i| i.pointer.press_origin())
+                {
+                    app.timeline.bar_grab = (a0, t_of(p.x));
+                }
+                if br.dragged()
+                    && let Some(p) = br.interact_pointer_pos()
+                {
+                    let (start, grab) = app.timeline.bar_grab;
+                    let n = *node;
+                    let targets = snap_targets(anim, Some(app.timeline.t), &|n2, _, _| n2 == n);
+                    let (to, hit) = snap_t((start + t_of(p.x) - grab).max(0.0), &targets);
+                    guide = hit;
+                    app.timeline.bar_drag = Some((*node, 2, to - start));
+                }
+                if br.drag_stopped()
+                    && let Some((n, _, by)) = app.timeline.bar_drag.take()
+                    && by.abs() > 1e-4
+                {
+                    action = Some(Box::new(move |app: &mut SplinxApp| crate::menus::invoke(app, "anim.slide", json!({"ids": [n.0], "by": by}))));
+                }
+                br.on_hover_text(tl!("Drag to slide the object in time, with its keys"));
+            }
+            // the ends: trim
+            for (end, at) in [(0u8, a), (1, b)] {
+                let x = x_of(at);
+                if !on_axis(x) {
+                    continue;
+                }
+                let grip = Rect::from_center_size(pos2(x, row.center().y), vec2(8.0, 14.0));
+                let gr = ui.interact(grip, ui.id().with(("bar-end", node.0, end)), Sense::drag());
+                let nm = name.clone();
+                gr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("{} {nm}", if end == 0 { "in point" } else { "out point" })));
+                let hot = gr.hovered() || gr.dragged();
+                if full_span || hot {
+                    tp.rect_filled(Rect::from_center_size(pos2(x, row.center().y), vec2(if hot { 4.0 } else { 3.0 }, 12.0)), CornerRadius::same(1), t.accent);
+                }
+                if gr.dragged()
+                    && let Some(p) = gr.interact_pointer_pos()
+                {
+                    let targets = snap_targets(anim, Some(app.timeline.t), &|_, _, _| false);
+                    let (to, hit) = snap_t(t_of(p.x), &targets);
+                    guide = hit;
+                    app.timeline.bar_drag = Some((*node, end, to));
+                }
+                if gr.drag_stopped()
+                    && let Some((n, e, to)) = app.timeline.bar_drag.take()
+                {
+                    let key = if e == 0 { "in" } else { "out" };
+                    action = Some(Box::new(move |app: &mut SplinxApp| crate::menus::invoke(app, "anim.span", json!({"ids": [n.0], key: to}))));
+                }
+                gr.on_hover_text(if end == 0 { tl!("In point: drag to trim where the object appears (Alt+[ at the playhead)") } else { tl!("Out point: drag to trim where it goes (Alt+] at the playhead)") });
+            }
+        }
         // the keys: the object's row shows all its keys' times, a property's row its own
         let keys: Vec<(Prop, f64)> = match prop {
             Some(p) => anim.track(*node, p).map(|tr| tr.keys.iter().map(|k| (p.clone(), k.t)).collect()).unwrap_or_default(),
@@ -1629,7 +1759,11 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                         })
                 }
             };
-            let shown_t = if moves { (kt + delta).max(0.0) } else { kt };
+            let slid = match app.timeline.bar_drag {
+                Some((n, 2, by)) if n == *node => by,
+                _ => 0.0,
+            };
+            let shown_t = if moves { (kt + delta).max(0.0) } else { kt + slid };
             let c = pos2(x_of(shown_t), row.center().y);
             if !on_axis(c.x) {
                 continue;
@@ -2359,6 +2493,59 @@ mod tests {
         h.run_steps(2);
         let list = h.state_mut().run("anim.list", json!({"ids": [b]})).unwrap();
         assert!(list["tracks"].as_array().is_none_or(Vec::is_empty), "{list}");
+    }
+
+    /// An object's bar: its out point dragged trims it, its middle dragged slides it with its keys.
+    #[test]
+    fn object_bars_trim_and_slide() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        app.run("anim.settings", json!({"duration": 4})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("object.setProps", json!({"name": "Box"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 1, "value": 0})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 1.5, "value": 50})).unwrap();
+        app.run("anim.span", json!({"in": 0.5, "out": 2})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        let area = h.get_by_label("timeline keys area").rect();
+        let x = |t: f32| area.left() + area.width() * t / 4.0;
+        let drag = |h: &mut egui_kittest::Harness<'_, SplinxApp>, from: egui::Pos2, to: egui::Pos2| {
+            h.event(egui::Event::PointerMoved(from));
+            h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+            h.run_steps(2);
+            for k in 1..=6 {
+                h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 6.0)));
+                h.run_steps(1);
+            }
+            h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+            h.run_steps(2);
+        };
+        let out = h.get_by_label("out point Box").rect().center();
+        drag(&mut h, out, egui::pos2(x(3.0), out.y));
+        let spans = |h: &mut egui_kittest::Harness<'_, SplinxApp>| {
+            let d = h.state().session.active().unwrap().doc.clone();
+            let sp = *d.animation.as_deref().unwrap().span(splinx_doc::NodeId(id)).unwrap();
+            (sp.start, sp.end)
+        };
+        let (a, b) = spans(&mut h);
+        assert!((a - 0.5).abs() < 1e-9 && (b - 3.0).abs() < 0.04, "trimmed out to 3 s: {a} {b}");
+        // the middle, between the keys, slides it half a second
+        let p = egui::pos2(x(2.5), out.y);
+        drag(&mut h, p, egui::pos2(x(3.0), out.y));
+        let (a2, _) = spans(&mut h);
+        assert!((a2 - 1.0).abs() < 0.04, "slid: {a2}");
+        let v = h.state_mut().run("anim.valueAt", json!({"id": id, "prop": "x", "t": a2 + 1.0})).unwrap().as_f64().unwrap();
+        assert!((v - 50.0).abs() < 1e-6, "the keys moved with it");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

@@ -153,7 +153,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let ids = targets(app);
     let state = app.session.active().ok_or("no document")?;
     // keyframes ([`splinx_doc::animation`]): every frame is the document at its time
-    let keys: Option<splinx_doc::animation::Animation> = state.doc.animation.as_deref().filter(|a| !a.tracks.is_empty()).cloned();
+    let keys: Option<splinx_doc::animation::Animation> = state.doc.animation.as_deref().filter(|a| a.moves()).cloned();
     let keyed = keys.is_some();
     if ids.is_empty() && keys.is_none() {
         return Err("there is nothing that moves: add keyframes (Window › Timeline) or a 3D solid or scene".into());

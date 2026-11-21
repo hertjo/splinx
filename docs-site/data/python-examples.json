@@ -124,10 +124,25 @@
   "ok": true,
   "prints": "{'retimed': 2}"
  },
+ "splinx.anim.keys.sequence": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'spans': [{'id': 2, 'in': 0.0, 'out': 1.0}, {'id': 3, 'in': 0.75, 'out': 1.35}, {'id': 4, 'in': 1.1, 'out': 2.3}]}"
+ },
  "splinx.anim.keys.settings": {
   "media": null,
   "ok": true,
   "prints": "{'duration': 4.0, 'fps': 30.0, 'loop': True, 'workArea': [1.0, 3.0]}"
+ },
+ "splinx.anim.keys.slide": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'moved': 1, 'spans': [{'id': 2, 'in': 1.2, 'out': 2.6}]}"
+ },
+ "splinx.anim.keys.span": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'spans': [{'id': 2, 'in': 1.0, 'out': 2.5}]}"
  },
  "splinx.anim.keys.time_reverse": {
   "media": "shot",

@@ -355,3 +355,71 @@ with sx.doc("keys-exponential-scale", 400, 200):
     for k in keys.listing(box)["tracks"][0]["keys"]:
         sx.circle(float(P.X(k["t"])), float(P.Y(k["value"])), 2, fill=BLUE, stroke=None)
     sx.text("linear keys (grey), exponential (blue)", 360, 19, 9, DIM, anchor="right")
+
+# %% span
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, FAINT = "#6B6F86", "#4757D6", "#EEF0FB"
+with sx.doc("keys-span", 400, 170):
+    title = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)   # off the page: only when it shows is drawn
+    keys.settings(duration=4)
+    print(keys.span(title, 1, 2.5))                        # {'spans': [{'id': …, 'in': 1.0, 'out': 2.5}]}
+
+    # what it does: the object is drawn only from its in point up to its out point
+    X = lambda t: 50 + 80 * t
+    sx.rect(X(1), 40, X(2.5) - X(1), 40, fill=FAINT, stroke=BLUE, width=0.8)
+    sx.text("drawn", X(1.75), 64, 10, BLUE, anchor="center")
+    sx.line(X(0), 110, X(4), 110, stroke=DIM, width=0.7)
+    for t in range(5):
+        sx.line(X(t), 110, X(t), 114, stroke=DIM, width=0.7)
+        sx.text(f"{t} s", X(t), 128, 9, DIM, anchor="center")
+    sx.text("in 1 s", X(1), 32, 9, DIM, anchor="center")
+    sx.text("out 2.5 s", X(2.5), 32, 9, DIM, anchor="center")
+
+# %% slide
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, GREY = "#6B6F86", "#4757D6", "#A9ABBC"
+with sx.doc("keys-slide", 400, 200):
+    dot = sx.circle(-500, 16, 5, fill=BLUE, stroke=None)    # off the page: only its values are drawn
+    keys.settings(duration=3)
+    keys.key(dot, "x", 0.2, 0)
+    keys.key(dot, "x", 1.2, 120)
+    keys.span(dot, 0.2, 1.6)
+    ts = np.linspace(0, 3, 151)
+    before = [keys.value_at(dot, "x", t) for t in ts]
+    print(keys.slide(dot, 1))                            # {'moved': 1, 'spans': [{… 'in': 1.2, 'out': 2.6}]}
+
+    # what it does: the span and the keys move together
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (0, 130))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 60, 120)], xl="$t$ (s)", yl="$x$ (pt)", size=9)
+    P.line(ts, before, GREY, 1.4)
+    P.line(ts, [keys.value_at(dot, "x", t) for t in ts], BLUE, 1.6)
+    sx.text("slid by 1 s", 360, 19, 9, DIM, anchor="right")
+
+# %% sequence
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, BLUE, FAINT = "#6B6F86", "#4757D6", "#EEF0FB"
+with sx.doc("keys-sequence", 400, 190):
+    cards = [sx.rect(-500, 20 * k, 10, 10, fill=BLUE, stroke=None) for k in range(3)]   # off the page
+    for c, ln in zip(cards, (1.0, 0.6, 1.2)):
+        keys.span(c, 0, ln)
+    r = keys.sequence(cards, overlap=0.25)
+    print(r)                                             # {'spans': [{… 0.0, 1.0}, {… 0.75, 1.35}, {… 1.1, 2.3}]}
+
+    # what it does: each starts 0.25 s before the one before ends
+    X = lambda t: 60 + 120 * t
+    for k, sp in enumerate(r["spans"]):
+        y = 24 + 36 * k
+        sx.rect(X(sp["in"]), y, X(sp["out"]) - X(sp["in"]), 26, fill=FAINT, stroke=BLUE, width=0.8)
+        sx.text(f"card {k + 1}", X(sp["in"]) + 6, y + 13, 9, BLUE, valign="middle")
+    sx.line(X(0), 140, X(2.5), 140, stroke=DIM, width=0.7)
+    for t in (0, 0.5, 1, 1.5, 2, 2.5):
+        sx.line(X(t), 140, X(t), 144, stroke=DIM, width=0.7)
+        sx.text(f"{t:g} s", X(t), 158, 9, DIM, anchor="center")

@@ -1,6 +1,6 @@
 ---
 title: "Timeline and keyframes"
-description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, select, move, copy and reverse many keys, zoom, scroll and snap, set a work area, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
+description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, select, move, copy and reverse many keys, trim, slide and sequence objects, zoom, scroll and snap, set a work area, mark beats and spoken words, shape the easing, and set length, frame rate and looping."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -104,6 +104,38 @@ The commands take keys as `[{id, prop, t}]`: `anim.moveKeys {keys, by}`, `anim.c
 `anim.pasteKeys {ids, t}`, `anim.timeReverse {keys}` and `anim.exponentialScale {ids, prop, from, to}`;
 `timeline.selectKeys {keys | all, add}` selects on the Timeline. In Python: `keys.move_keys`, `keys.copy_keys`,
 `keys.paste_keys`, `keys.time_reverse` and `keys.exponential_scale`.
+
+## In and out points
+
+An object can exist for only part of the animation: from its **in point**, where it appears, to its **out
+point**, where it goes. Each object's row shows its stretch as a bar; a title that should be on screen from one
+beat to the next needs no opacity keys, only a bar of that length.
+
+<Clip name="guide-animation-spans" caption="The caption's bar is trimmed to end at 4 s instead of 5 s, then slid half a second later with its keys; the three cards are then sequenced with a quarter-second overlap from the object row's menu and played: each comes as the one before is about to go." />
+
+<Steps>
+<Step>
+Trim: drag either end of an object's bar on its row. Without in and out points the object exists all the time
+and its row shows only the ends to grab; dragging one gives it a bar. With the object selected,
+<Kbd>⌥[</Kbd> and <Kbd>⌥]</Kbd> put its in or out point at the playhead (pointer over the Timeline), as do
+<Click><Ui kind="canvas">right-click the object's name</Ui><Ui kind="option">In Point at Playhead</Ui></Click>
+and **Out Point at Playhead**.
+</Step>
+<Step>
+Slide: drag the middle of a bar. The object's in and out points and all its keys move together, snapping to other
+keys, markers and the playhead by the in point.
+</Step>
+<Step>
+Sequence: select the objects in the order they should come, then
+<Click><Ui kind="canvas">right-click one of their names</Ui><Ui kind="option">Sequence Selected Objects</Ui></Click>
+(or **Sequence, Overlapping 0.25 s**). Each starts as the one before ends, its keys moving with it.
+</Step>
+</Steps>
+
+**Remove In and Out Points** in the same menu makes the object exist all the time again. Outside its span an
+object is not drawn on the canvas, in rendered frames or in exports, and in Lottie its layer is at 0 % opacity
+there. The commands are `anim.span {ids, in, out | remove}`, `anim.slide {ids, by}` and
+`anim.sequence {ids, overlap, start}`; in Python `keys.span`, `keys.slide` and `keys.sequence`.
 
 ## Zoom, scroll and snap
 
@@ -356,6 +388,25 @@ the two keys are. So the keys are spaced evenly in time, as far apart as keeps t
 $\ln r \approx 0.14$: 16 keys for a zoom of 8×, 21 for 16×.
 
 <Figure file="bg-exponential-scale" caption="A zoom from 1× to 8× over two seconds, keyed linearly (grey) and after Exponential Scale (blue, the engine's keys as dots). (a) The scale. (b) Its relative rate d ln s / dt from the engine's values: the linear zoom slows from 3.5 to 0.44 per second, the exponential one holds ln 8 / 2 = 1.04 throughout, with a small saw-tooth where each straight piece between two keys runs a little fast at its start and slow at its end." />
+
+### Spans and sequencing
+
+An object with the span $[a, b)$ is drawn at time $t$ exactly when $a \le t < b$, so at its out point it is
+already gone and two objects whose spans meet, $b_1 = a_2$, never show together. The span is a pair of times
+next to the object's tracks, not a key: keys outside it keep their values and come back when the span is
+widened.
+
+Sequencing $n$ objects of lengths $\ell_1, \dots, \ell_n$ with an overlap $o$ gives object $k$ the in point
+
+$$
+a_k = a_1 + \sum_{j<k} \bigl(\ell_j - \min(o, \ell_j)\bigr),
+$$
+
+and every key of the object is shifted by $a_k$ minus where the object started before, so its motion keeps its
+shape. An object's length is its span if it has one, else the stretch from its first key to its last, else one
+second. The whole sequence lasts $\sum_j \ell_j - (n - 1)\,o$ when no object is shorter than the overlap.
+
+<Figure file="bg-sequence" caption="Four objects of lengths 1.0, 0.6, 1.4 and 0.8 s, sequenced by the engine with an overlap of 0.3 s: each bar is the span anim.sequence gave it, the curve inside the object's x position from its own keys (a slide in over its first 0.4 s), moved with it. The dashed lines mark where each starts, 0.3 s before the one before ends." />
 
 ### Interpolating colours
 

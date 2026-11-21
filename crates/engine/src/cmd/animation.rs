@@ -708,6 +708,10 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
         if ids.is_none() && prop.is_none() {
             a.parents.clear();
         }
+        // an object's in and out points go with all its animation
+        if prop.is_none() {
+            a.spans.retain(|sp| ids.as_ref().is_some_and(|ids| !ids.contains(&sp.node)));
+        }
         // without its distance along, a follow has nothing to say
         if prop.as_ref().is_none_or(|p| *p == Prop::Along) {
             a.follows.retain(|f| ids.as_ref().is_some_and(|ids| !ids.contains(&f.node)));

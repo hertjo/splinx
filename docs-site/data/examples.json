@@ -98,11 +98,11 @@
   "result": {
    "audio": null,
    "drawn": 21,
-   "fps": 595.9,
+   "fps": 492.0,
    "frames": 51,
    "height": 200,
    "path": "/tmp/splinx-ref-ball.gif",
-   "seconds": 0.086,
+   "seconds": 0.104,
    "width": 320
   }
  },
@@ -295,7 +295,7 @@
   "result": {
    "dir": "/tmp/splinx-ref-frames",
    "drawn": 9,
-   "fps": 3625.3,
+   "fps": 3306.5,
    "frames": 21,
    "height": 200,
    "seconds": 0.006,
@@ -307,6 +307,24 @@
   "picture": false,
   "result": {
    "retimed": 1
+  }
+ },
+ "anim.sequence": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "spans": [
+    {
+     "id": 2,
+     "in": 0.0,
+     "out": 2.0
+    },
+    {
+     "id": 3,
+     "in": 1.75,
+     "out": 2.75
+    }
+   ]
   }
  },
  "anim.setEase": {
@@ -343,6 +361,14 @@
    ]
   }
  },
+ "anim.slide": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "moved": 1,
+   "spans": []
+  }
+ },
  "anim.sound": {
   "ok": true,
   "picture": false,
@@ -363,6 +389,19 @@
    "path": "/tmp/splinx-ref-ball.wav",
    "peak": -5.3,
    "seconds": 5.0
+  }
+ },
+ "anim.span": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "spans": [
+    {
+     "id": 2,
+     "in": 0.5,
+     "out": 1.5
+    }
+   ]
   }
  },
  "anim.timeReverse": {
