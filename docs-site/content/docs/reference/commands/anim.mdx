@@ -39,7 +39,7 @@ s.ex("anim.bake", ids=[ball], prop="y")
 Returns:
 
 ```json
-{"tracks": [{"id": 2, "prop": "y", "samples": 151, "keys": 122, "maxError": 0.1778}]}
+{"tracks": [{"id": 2, "keys": 122, "maxError": 0.1778, "prop": "y", "samples": 151}]}
 ```
 
 </Example>
@@ -73,7 +73,7 @@ s.ex("anim.boundsAt", id=ball, t=1)
 Returns:
 
 ```json
-{"x": 140.0, "y": 80.0, "width": 40.0, "height": 40.0, "center": [160.0, 100.0]}
+{"center": [160.0, 100.0], "height": 40.0, "width": 40.0, "x": 140.0, "y": 80.0}
 ```
 
 </Example>
@@ -107,7 +107,7 @@ s.ex("anim.checkExpression", expr="wiggle(2, 6)", id=ball, prop="x", t=1)
 Returns:
 
 ```json
-{"ok": true, "constant": false, "reads": [], "value": 104.8163}
+{"constant": false, "ok": true, "reads": [], "value": 104.8163}
 ```
 
 </Example>
@@ -211,7 +211,7 @@ s.ex("anim.clip.make", ids=[ball], name="Roll")
 Returns:
 
 ```json
-{"symbol": "Roll", "id": 4}
+{"id": 4, "symbol": "Roll"}
 ```
 
 </Example>
@@ -315,7 +315,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.081, "fps": 629.2, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"audio": null, "drawn": 21, "fps": 306.9, "frames": 51, "height": 200, "path": "/tmp/splinx-ref-ball.gif", "seconds": 0.166, "width": 320}
 ```
 
 </Example>
@@ -349,7 +349,7 @@ s.ex("anim.exportLottie", path="/tmp/splinx-ref-ball.json")
 Returns:
 
 ```json
-{"path": "/tmp/splinx-ref-ball.json", "bytes": "…", "layers": 2, "keyed": 1, "frameByFrame": 0, "precomps": 0, "frames": 151}
+{"bytes": "…", "frameByFrame": 0, "frames": 151, "keyed": 1, "layers": 2, "path": "/tmp/splinx-ref-ball.json", "precomps": 0}
 ```
 
 </Example>
@@ -390,7 +390,7 @@ s.ex("anim.boundsAt", id=dot, t=1)
 Returns:
 
 ```json
-{"live": true, "keys": 2}
+{"keys": 2, "live": true}
 ```
 
 </Example>
@@ -424,7 +424,7 @@ s.ex("anim.list")
 Returns:
 
 ```json
-{"duration": 5.0, "fps": 30.0, "loop": false, "tracks": [{"id": 2, "prop": "x", "keys": [{"t": 0.0, "value": 0.0, "ease": "smooth"}, {"t": 2.0, "value": 200.0, "ease": "smooth"}]}]}
+{"duration": 5.0, "fps": 30.0, "loop": false, "tracks": [{"id": 2, "keys": [{"ease": "smooth", "t": 0.0, "value": 0.0}, {"ease": "smooth", "t": 2.0, "value": 200.0}], "prop": "x"}]}
 ```
 
 </Example>
@@ -460,7 +460,7 @@ s.ex("anim.marker.list", words=True)
 Returns:
 
 ```json
-{"words": 6, "lines": 1}
+{"lines": 1, "words": 6}
 ```
 
 </Example>
@@ -496,7 +496,7 @@ s.ex("anim.marker.list")
 Returns:
 
 ```json
-{"markers": [{"t": 0.0, "name": "intro"}, {"t": 1.5, "name": "drop", "duration": 0.5}]}
+{"markers": [{"name": "intro", "t": 0.0}, {"duration": 0.5, "name": "drop", "t": 1.5}]}
 ```
 
 </Example>
@@ -565,7 +565,7 @@ s.ex("anim.marker.set", name="drop", t=1.5)
 Returns:
 
 ```json
-{"markers": [{"t": 1.5, "name": "drop"}]}
+{"markers": [{"name": "drop", "t": 1.5}]}
 ```
 
 </Example>
@@ -601,7 +601,7 @@ s.ex(
 Returns:
 
 ```json
-{"from": "M0,0 L40,0 L40,40 L0,40 L0,0 Z", "to": "M109.99999999999999,20 L120,0 L140,40 L100,40 L109.99999999999999,20 Z", "anchors": 4, "crossings": 0, "shapes": ["M54.88758917993448,10.253555073782998 L79.74644492621701,-0.11241082006551295 L90.11241082006552,39.746444926217 L50.253555073783,40.11241082006551 L54.88758917993448,10.253555073782998 Z"]}
+{"anchors": 4, "crossings": 0, "from": "M0,0 L40,0 L40,40 L0,40 L0,0 Z", "shapes": ["M54.88758917993448,10.253555073782998 L79.74644492621701,-0.11241082006551295 L90.11241082006552,39.746444926217 L50.253555073783,40.11241082006551 L54.88758917993448,10.253555073782998 Z"], "to": "M109.99999999999999,20 L120,0 L140,40 L100,40 L109.99999999999999,20 Z"}
 ```
 
 </Example>
@@ -637,7 +637,7 @@ s.ex("anim.morphOptions", ids=[ball], linear=True)
 Returns:
 
 ```json
-{"linear": true, "bend": 50.0, "firstVertex": false, "quality": 0.0, "spacing": 15.0, "polyline": false}
+{"bend": 50.0, "firstVertex": false, "linear": true, "polyline": false, "quality": 0.0, "spacing": 15.0}
 ```
 
 </Example>
@@ -810,7 +810,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.009, "fps": 2423.9, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"dir": "/tmp/splinx-ref-frames", "drawn": 9, "fps": 3427.1, "frames": 21, "height": 200, "seconds": 0.006, "width": 320}
 ```
 
 </Example>
@@ -986,6 +986,43 @@ Returns:
 
 </Example>
 
+### Sound on a Marker [#anim-sound]
+
+`anim.sound`
+
+```text
+{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?}
+```
+
+a sound effect on the Sound track tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → \{id, start, at, n, offset\}
+
+<Example title="A soft impact as the ball lands, tied to the marker">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.marker.set", name="land", t=2.0)
+s.ex("anim.sound", sound="impact", at="land")
+s.ex("anim.marker.set", name="land", t=2.5)
+s.ex("anim.soundtrack", path="/tmp/splinx-ref-land.wav")
+```
+
+Returns:
+
+```json
+{"at": "land", "id": 1, "n": 1, "offset": 0.0, "start": 2.0}
+```
+
+</Example>
+
 ### Write Soundtrack [#anim-soundtrack]
 
 `anim.soundtrack`
@@ -1016,7 +1053,7 @@ s.ex("anim.soundtrack", path="/tmp/splinx-ref-ball.wav")
 Returns:
 
 ```json
-{"path": "/tmp/splinx-ref-ball.wav", "seconds": 5.0, "effects": 1, "loudness": -16.0, "peak": -5.3}
+{"effects": 1, "loudness": -16.0, "path": "/tmp/splinx-ref-ball.wav", "peak": -5.3, "seconds": 5.0}
 ```
 
 </Example>

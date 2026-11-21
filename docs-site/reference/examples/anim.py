@@ -45,6 +45,11 @@ EXAMPLES = {
     "anim.soundtrack": {"title": "Write the sound under the animation as a WAV", "fixture": "anim-ball", "picture": False, "calls": [
         ("narration.effect.add", {"sound": "builtin:chime", "start": 1.0}),
         ("anim.soundtrack", {"path": "/tmp/splinx-ref-ball.wav"})]},
+    "anim.sound": {"title": "A soft impact as the ball lands, tied to the marker", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.marker.set", {"name": "land", "t": 2.0}),
+        ("anim.sound", {"sound": "impact", "at": "land"}),
+        ("anim.marker.set", {"name": "land", "t": 2.5}),
+        ("anim.soundtrack", {"path": "/tmp/splinx-ref-land.wav"})]},
     "anim.exportLottie": {"title": "Write the animation as Lottie for a web page", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.exportLottie", {"path": "/tmp/splinx-ref-ball.json"})]},
     "anim.easyEase": {"title": "Ease the ball into and out of its keys", "fixture": "anim-ball", "picture": False, "calls": [

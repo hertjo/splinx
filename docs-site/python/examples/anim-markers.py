@@ -59,3 +59,43 @@ with sx.doc("markers-from-narration", 560, 110):
         sx.line(X(w["t"]), 62, X(w["t"]), 70, stroke=col, width=1.2)
         sx.text(w["name"], X(w["t"]), 52 - 14 * (k % 2), 9, col)      # alternate rows: the labels never touch
     sx.text("marker('agent', 2)", X([w["t"] for w in words if w["name"] == "agent"][1]), 104, 9, BLUE)
+
+# %% sound
+import os
+import tempfile
+
+import numpy as np
+from splinx import draw as sx
+from splinx.anim import frames, keys, markers
+
+s = sx.session()
+s.ex("file.new", width=100, height=100)
+keys.settings(duration=5.5)
+s.ex("narration.add", text="The agent calls a tool, then the agent answers.")
+line = s.ex("narration.list")["lines"][0]["id"]
+markers.from_narration(lengths={line: 3.6})
+print(markers.sound("whoosh", at="tool", offset=-0.2))     # starts 0.2 s before "tool" is said
+tmp = tempfile.mkdtemp()
+takes = []
+for secs in (3.6, 5.0):                                     # the line re-voiced, slower: the words move, the whoosh too
+    markers.from_narration(lengths={line: secs})
+    frames.soundtrack(os.path.join(tmp, "s.wav"))
+    raw = open(os.path.join(tmp, "s.wav"), "rb").read()
+    x = np.frombuffer(raw[raw.index(b"data") + 8:], "<f4")[::2]
+    takes.append((secs, markers.listing(words=True), np.argmax(np.abs(x) > 0) / 48_000))
+
+INK, DIM, BLUE, ORANGE = "#16143C", "#6B6F86", "#3B5BDB", "#E8590C"
+with sx.doc("markers-sound", 600, 180):
+    X = lambda t: 70 + 95 * t
+    for r, (secs, words, start) in enumerate(takes):
+        y = 50 + 70 * r
+        sx.text(f"said in {secs:g} s", 60, y, 9, DIM, anchor="right")
+        sx.line(X(0), y, X(5.5), y, stroke="#D9D7E2", width=0.8)
+        for w in words:
+            col = BLUE if w["name"] == "tool" else INK
+            sx.line(X(w["t"]), y - 6, X(w["t"]), y, stroke=col, width=1.2)
+        sx.text("tool", X(next(w["t"] for w in words if w["name"] == "tool")), y - 10, 9, BLUE, anchor="center")
+        sx.rect(X(start), y + 6, 95 * 0.9, 10, fill=ORANGE, stroke=None, opacity=70)
+        sx.text(f"whoosh at {start:.2f} s", X(start) + 95 * 0.9 + 6, y + 14, 9, ORANGE)
+    for s_ in range(6):
+        sx.text(f"{s_} s", X(s_), 170, 9, DIM, anchor="center")

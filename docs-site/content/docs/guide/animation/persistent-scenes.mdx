@@ -60,6 +60,7 @@ with p.Scene("intro", 640, 360, fps=30) as sc:
 | `p.rotate(obj, deg)`, `p.scale(obj, k)`, `p.change(obj, prop, v)` | rotation, scale or any number property's keys |
 | `sc.bind(value, obj, prop, fn)` then `sc.play(value.to(…))` | keys baked from the value's eased course |
 | `sc.at_word("agent")` | the beats after it as `since("agent")` expressions |
+| `sc.sound("whoosh")` | a sound effect at the clock, tied to the word after `sc.at_word` (`anim.sound`) |
 | `sx.Anim(name, W, H, persistent=True)` | the same scene |
 
 Each `play` starts at the scene's clock and moves it on by its duration; `lag` starts each next move later, and
