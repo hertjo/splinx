@@ -384,7 +384,7 @@ object as they are applied: Wipe On keys an opacity mask from a sliver at the le
 and Count Up writes hold keys of the text at every frame, with the value $v\,(1 - (1 - u)^3)$ at the share $u$ of
 its 1.2 s, rounded to the number's own decimals.
 
-<Figure file="bg-presets" caption="Pop In as the engine writes it, applied at 0.5 s and stretched to 0.9 s on a second object: the scale (blue) and opacity (orange) of each from anim.valueAt. The stretched copy has the same overshoot past 1, reached later." />
+<Figure file="bg-presets" caption="Each built-in applied by the engine at its own length L (blue) and stretched to 2L (orange, dashed): the property it drives, from anim.valueAt, as a share of the way from where it starts to where it ends. Stretching moves every key to twice its time and keeps its value and ease, so each curve keeps its shape, overshoot and steps included, over twice the time." />
 
 ### Morphing one shape into another
 

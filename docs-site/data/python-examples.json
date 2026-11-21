@@ -62,7 +62,17 @@
  "splinx.anim.keys.apply_preset": {
   "media": "shot",
   "ok": true,
-  "prints": "{'applied': 1, 'keys': 4, 'length': 0.45}"
+  "prints": "popIn {'applied': 1, 'keys': 4, 'length': 0.45}\nfadeIn {'applied': 1, 'keys': 2, 'length': 0.5}\nslideIn {'applied': 1, 'keys': 4, 'length': 0.6}\ndrawOn {'applied': 1, 'keys': 2, 'length': 1.0}\nwipeOn {'applied': 1, 'keys': 2, 'length': 0.8}\ntypewriter {'applied': 1, 'keys': 2, 'length': 0.6599999999999999}\ncountUp {'applied': 1, 'keys': 37, 'length': 1.2}"
+ },
+ "splinx.anim.keys.audio_envelope": {
+  "media": null,
+  "ok": true,
+  "prints": "{'tracks': [{'track': 'sound', 'seconds': 3.0, 'peakDb': -8.6}, {'track': 'all', 'seconds': 3.0, 'peakDb': -8.6}]}"
+ },
+ "splinx.anim.keys.audio_to_keys": {
+  "media": "shot",
+  "ok": true,
+  "prints": "26 keys"
  },
  "splinx.anim.keys.bake": {
   "media": "shot",

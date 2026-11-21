@@ -1150,7 +1150,7 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
             }
             ui.label(
                 egui::RichText::new(tl!(
-                    "t, value (the keyed value), frame, fps, duration · sin, cos, linear(t, t0, t1, a, b), ease(…), wiggle(freq, amp), noise(x), random(seed), loop('cycle'), valueAt(t), prop(id, 'x')"
+                    "t, value (the keyed value), frame, fps, duration · sin, cos, linear(t, t0, t1, a, b), ease(…), wiggle(freq, amp), noise(x), random(seed), loop('cycle'), valueAt(t), prop(id, 'x'), amp('music', 0.1)"
                 ))
                 .size(10.5)
                 .color(t.text_dim),
@@ -1158,6 +1158,11 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
             ui.horizontal(|ui| {
                 let ids: Vec<u64> = ed.ids.iter().map(|n| n.0).collect();
                 if ui.button(tl!("Apply")).clicked() {
+                    // amp() reads the sound's levels: measured now when the animation has none yet
+                    let measured = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| !a.levels.is_empty())).unwrap_or(false);
+                    if ed.text.contains("amp(") && !measured {
+                        let _ = app.run("anim.audioEnvelope", json!({}));
+                    }
                     match app.run("anim.setExpression", json!({"ids": ids, "prop": ed.prop.name(), "expr": ed.text})) {
                         Ok(_) => done = true,
                         Err(e) => ed.error = Some(e),
@@ -1734,6 +1739,21 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 {
                     crate::menus::invoke(app, "anim.bake", json!({"ids": [n.0], "prop": p2.name()}));
                     ui.close();
+                }
+                // the sound's level as keys of this property
+                if !p2.is_color() && !p2.is_shape() {
+                    ui.menu_button(tl!("Keys from Sound"), |ui| {
+                        for (track, lab) in [("all", "The Whole Mix"), ("voice", "Narration"), ("sound", "Sound Effects"), ("music", "Music")] {
+                            if ui
+                                .button(tl!(lab))
+                                .on_hover_text(tl!("Key this property by how loud that sound is at each frame: from its value when silent to more at the loudest"))
+                                .clicked()
+                            {
+                                crate::menus::invoke(app, "anim.audioToKeys", json!({"ids": [n.0], "prop": p2.name(), "track": track}));
+                                ui.close();
+                            }
+                        }
+                    });
                 }
             });
         }
@@ -2664,6 +2684,32 @@ mod tests {
         let list = h.state_mut().run("anim.preset.list", json!({})).unwrap();
         assert!(list["presets"].as_array().unwrap().iter().any(|p| p["name"] == "Pop twice"), "{list}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A number property's menu offers Keys from Sound for each track.
+    #[test]
+    fn a_property_menu_offers_keys_from_sound() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        app.run("shape.ellipse", json!({"x": 80, "y": 80, "width": 40, "height": 40})).unwrap();
+        app.run("anim.setKey", json!({"prop": "scale", "t": 0, "value": 1})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        h.get_by_label("track Scale").click_secondary();
+        h.run_steps(2);
+        h.get_by_label("Keys from Sound ⏵").click();
+        h.run_steps(2);
+        for lab in ["The Whole Mix", "Narration", "Sound Effects", "Music"] {
+            assert!(h.query_by_label(lab).is_some(), "{lab}");
+        }
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

@@ -57,6 +57,12 @@ EXAMPLES = {
     "anim.preset.remove": {"title": "Delete a saved preset", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.preset.save", {"id": "$ball", "name": "Glide"}),
         ("anim.preset.remove", {"name": "Glide"})]},
+    "anim.audioEnvelope": {"title": "Measure a sound effect's levels for amp()", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.sound", {"sound": "impact", "t": 1}),
+        ("anim.audioEnvelope", {})]},
+    "anim.audioToKeys": {"title": "Let the ball swell with a sound effect", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.sound", {"sound": "chime", "t": 0.5}),
+        ("anim.audioToKeys", {"ids": ["$ball"], "prop": "scale", "track": "sound", "max": 1.5})]},
     "anim.clear": {"title": "Remove an object's animation", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.clear", {"ids": ["$ball"]})]},
     "anim.followPath": {"title": "Move a dot along a curve, and see where it is after one second", "picture": False, "calls": [

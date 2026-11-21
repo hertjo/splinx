@@ -68,6 +68,57 @@ pub struct Animation {
     /// When objects exist ([`Span`]): outside its span an object is not drawn.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub spans: Vec<Span>,
+    /// How loud the document's sound is over time, per track ([`SoundLevels`]): `amp()` in expressions reads it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<SoundLevels>,
+}
+
+/// A sound's level over time, as `amp()` reads it: the RMS of each stretch of `1 / rate` seconds from 0 s, relative
+/// to the loudest stretch, in steps of 1/255.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundLevels {
+    /// `all` (the whole mix), `voice`, `sound`, `music`, or a name given to a sound file.
+    pub track: String,
+    /// Levels per second.
+    pub rate: f64,
+    pub levels: Vec<u8>,
+    /// The loudest stretch's RMS (the level 255), in dBFS.
+    #[serde(default)]
+    pub peak_db: f64,
+}
+
+impl SoundLevels {
+    /// The level (0–1) at `t`, between the stretches' centres; 0 outside the sound.
+    pub fn at(&self, t: f64) -> f64 {
+        let x = t * self.rate - 0.5;
+        if self.levels.is_empty() || x < -0.5 || x > self.levels.len() as f64 - 0.5 {
+            return 0.0;
+        }
+        let i = x.floor().max(0.0) as usize;
+        let j = (i + 1).min(self.levels.len() - 1);
+        let f = (x - i as f64).clamp(0.0, 1.0);
+        (f64::from(self.levels[i]) * (1.0 - f) + f64::from(self.levels[j]) * f) / 255.0
+    }
+
+    /// The mean level over the `smooth` seconds before `t` (a smoother, slightly later curve); `at` when 0.
+    pub fn smoothed(&self, t: f64, smooth: f64) -> f64 {
+        if smooth <= 0.0 {
+            return self.at(t);
+        }
+        let n = ((smooth * self.rate).ceil() as usize).clamp(1, 200);
+        let step = smooth / n as f64;
+        (0..=n).map(|k| self.at(t - k as f64 * step)).sum::<f64>() / (n + 1) as f64
+    }
+
+    /// The levels of `mono` samples at `sample_rate`, `rate` per second (0 when silent throughout).
+    pub fn measure(track: &str, mono: &[f32], sample_rate: u32, rate: f64) -> SoundLevels {
+        let per = ((f64::from(sample_rate) / rate).round() as usize).max(1);
+        let rms: Vec<f64> = mono.chunks(per).map(|c| (c.iter().map(|v| f64::from(*v) * f64::from(*v)).sum::<f64>() / c.len() as f64).sqrt()).collect();
+        let peak = rms.iter().copied().fold(0.0, f64::max);
+        let levels = rms.iter().map(|r| if peak > 0.0 { (r / peak * 255.0).round() as u8 } else { 0 }).collect();
+        SoundLevels { track: track.into(), rate, levels, peak_db: if peak > 0.0 { 20.0 * peak.log10() } else { -200.0 } }
+    }
 }
 
 /// The stretch of the timeline an object exists in: drawn from `start` (its in point) until `end` (its out point),
@@ -123,7 +174,7 @@ fn is_zero(v: &f64) -> bool {
 
 impl Default for Animation {
     fn default() -> Self {
-        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![] }
+        Self { duration: 5.0, fps: 30.0, looping: false, tracks: vec![], markers: vec![], parents: vec![], follows: vec![], work_area: None, spans: vec![], levels: vec![] }
     }
 }
 
@@ -1339,6 +1390,10 @@ impl expr::Host for Reader<'_, '_> {
         self.ev.anim.marker(name, n).map(|m| m.t)
     }
 
+    fn amp(&self, track: &str, t: f64, smooth: f64) -> Option<f64> {
+        self.ev.anim.levels.iter().find(|l| l.track == track).map(|l| l.smoothed(t, smooth))
+    }
+
     fn seed(&self) -> u64 {
         let name = self.prop.name();
         expr::mix(&[self.node.0, name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))])
@@ -1400,6 +1455,18 @@ fn set_pointer(v: &mut serde_json::Value, ptr: &str, x: f64) {
 
 #[cfg(test)]
 mod tests {
+    /// Levels measured from samples: louder stretches higher, the loudest 1; read between stretch centres.
+    #[test]
+    fn sound_levels_are_relative_to_the_loudest_stretch() {
+        // 0.1 s of silence, 0.1 s at half amplitude, 0.1 s at full, at 1 kHz sampling and 10 levels a second
+        let mono: Vec<f32> = (0..300).map(|i| if i < 100 { 0.0 } else if i < 200 { 0.5 } else { 1.0 }).collect();
+        let l = super::SoundLevels::measure("voice", &mono, 1000, 10.0);
+        assert_eq!(l.levels, vec![0, 128, 255]);
+        assert!((l.at(0.25) - 1.0).abs() < 1e-9 && (l.at(0.2) - (128.0 + 255.0) / 510.0).abs() < 1e-9);
+        assert_eq!(l.at(-1.0), 0.0);
+        assert!(l.smoothed(0.25, 0.1) < l.at(0.25), "averaged with the quieter stretch before");
+    }
+
     /// The physical eases start at 0 and end exactly at 1; Back and Elastic pass 1, Bounce never does, a spring with
     /// little damping overshoots and a critically damped one doesn't; their names read back as themselves.
     #[test]

@@ -425,24 +425,50 @@ with sx.doc("keys-sequence", 400, 190):
         sx.text(f"{t:g} s", X(t), 158, 9, DIM, anchor="center")
 
 # %% apply_preset
+import os
+import tempfile
+
 import numpy as np
-
 from splinx import draw as sx
-from splinx.anim import keys
+from splinx.anim import frames, keys
 
-DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
-with sx.doc("keys-apply-preset", 400, 200):
-    card = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)     # off the page: only its values are drawn
-    print(keys.apply_preset(card, "popIn", t=0.5))       # {'applied': 1, 'keys': 4, 'length': 0.45}
+# the seven built-ins, each on an object of its own row, all from 0 s; the engine renders the frames
+NAMES = ["popIn", "fadeIn", "slideIn", "drawOn", "wipeOn", "typewriter", "countUp"]
+TIMES = [0.0, 0.15, 0.3, 0.6, 1.2]
+BLUE, INK, DIM = "#4757D6", "#16143C", "#6B6F86"
+tmp = tempfile.mkdtemp()
+with sx.doc("presets-rows", 160, 350, out=tmp):
+    for k, name in enumerate(NAMES):
+        y = 50 * k
+        if name == "drawOn":
+            obj = sx.poly([(30, y + 38), (60, y + 12), (95, y + 34), (130, y + 12)], stroke=BLUE, width=4, fill=None)
+        elif name in ("typewriter", "countUp"):                # live text objects (sx.text draws type as art)
+            text, x, size = ("Hello, world", 22, 18) if name == "typewriter" else ("42.5 %", 40, 22)
+            obj = sx.session().ex("text.create", x=x, y=y + 32, text=text, size=size)["id"]
+        else:
+            obj = sx.rect(45, y + 10, 70, 30, fill=BLUE, stroke=None)
+        print(name, keys.apply_preset(obj, name, t=0))     # popIn {'applied': 1, 'keys': 4, 'length': 0.45} …
+    keys.settings(duration=1.2)
+    for i, t in enumerate(TIMES):
+        frames.render_frames(os.path.join(tmp, str(i)), format="ppm", fps=1, start=t, end=t, scale=2)
 
-    # what it does: the scale overshoots 1 and settles while the opacity rises
-    P = sx.Plot(60, 30, 300, 130, (0, 1.5), (0, 1.25))
-    P.frame(xt=[(v, f"${v:g}$") for v in (0, 0.5, 1, 1.5)], yt=[(v, f"${v:g}$") for v in (0, 0.5, 1)], xl="$t$ (s)", size=9)
-    ts = np.linspace(0, 1.5, 301)
-    P.line(ts, [keys.value_at(card, "scale", t) for t in ts], BLUE, 1.6)
-    P.line(ts, [keys.value_at(card, "opacity", t) / 100 for t in ts], ORANGE, 1.4)
-    sx.text("scale", 360, 19, 9, BLUE, anchor="right")
-    sx.text("opacity", 300, 19, 9, ORANGE, anchor="right")
+
+def ppm(path):
+    head = open(path, "rb").read().split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return np.frombuffer(head[3], np.uint8).reshape(h, w, 3)
+
+
+with sx.doc("keys-apply-preset", 760, 380):                # one row per preset, one column per time
+    shots = [ppm(os.path.join(tmp, str(i), "f-00001.ppm")) for i in range(len(TIMES))]
+    for i, t in enumerate(TIMES):
+        sx.text(f"{t:.2f} s", 175 + 120 * i, 20, 9, DIM, anchor="center")
+    for k, name in enumerate(NAMES):
+        y = 30 + 49 * k
+        sx.text(name, 100, y + 22, 10, INK, anchor="right")
+        for i in range(len(TIMES)):
+            sx.image(shots[i][100 * k:100 * (k + 1)], 120 + 120 * i, y, 112, 35, smooth=True)
+            sx.rect(120 + 120 * i, y, 112, 35, fill=None, stroke="#D9DBE6", width=0.6)
 
 # %% save_preset  [no picture]
 from splinx import draw as sx
@@ -473,3 +499,36 @@ with sx.doc("keys-remove-preset", 300, 90):
     keys.key(dot, "x", 1, 100)
     keys.save_preset(dot, "Glide")
     print(keys.remove_preset("Glide"))                   # {'removed': 'Glide'}
+
+# %% audio_envelope  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys, markers
+
+with sx.doc("keys-audio-envelope", 300, 90):
+    keys.settings(duration=3)
+    markers.sound("impact", t=1.0)
+    print(keys.audio_envelope())                         # {'tracks': [{'track': 'sound', …}, {'track': 'all', …}]}
+
+# %% audio_to_keys
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys, markers
+
+DIM, BLUE, ORANGE = "#6B6F86", "#4757D6", "#C4701F"
+with sx.doc("keys-audio-to-keys", 400, 200):
+    dot = sx.circle(-500, 0, 10, fill=BLUE, stroke=None)  # off the page: only its values are drawn
+    keys.settings(duration=3)
+    for sound, t in (("click", 0.4), ("impact", 1.2), ("chime", 2.0)):
+        markers.sound(sound, t=t)
+    r = keys.audio_to_keys(dot, "scale", "sound", lo=1, hi=1.5)
+    print(r["tracks"][0]["keys"], "keys")
+
+    # what it does: the scale follows the sound effects, as linear keys
+    P = sx.Plot(60, 30, 300, 130, (0, 3), (1, 1.55))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v:g}$") for v in (1, 1.25, 1.5)], xl="$t$ (s)", yl="scale", size=9)
+    ts = np.linspace(0, 3, 301)
+    P.line(ts, [keys.value_at(dot, "scale", t) for t in ts], BLUE, 1.5)
+    for k in keys.listing(dot)["tracks"][0]["keys"]:
+        sx.circle(float(P.X(k["t"])), float(P.Y(k["value"])), 1.8, fill=ORANGE, stroke=None)
+    sx.text("click, impact, chime", 360, 19, 9, DIM, anchor="right")

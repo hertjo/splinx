@@ -9,6 +9,76 @@ These are the commands behind the timeline.
 
 Each entry below gives the command's id, where it is in the app, its parameters and result, and an example that runs in a headless engine with the picture it draws.
 
+### Read Sound Levels [#anim-audioEnvelope]
+
+`anim.audioEnvelope`
+
+```text
+{file?: a sound file to measure, name?: the track name amp() reads it by (the file's name without extension), levels?: [{track, rate, levels, peakDb}] (already measured: the app passes its whole mix)}
+```
+
+measure how loud the document's sound is over time and keep it with the animation for amp("track") in expressions: without a file, the document's sound effects as `sound` and `all` (in the app: `voice`, `sound`, `music` and `all`, as heard); run again after the sound changes (one undo step) → \{tracks: [\{track, seconds, peakDb\}]\}
+
+<Example title="Measure a sound effect's levels for amp()">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.sound", sound="impact", t=1)
+s.ex("anim.audioEnvelope")
+```
+
+Returns:
+
+```json
+{"tracks": [{"track": "sound", "seconds": 5.0, "peakDb": -8.6}, {"track": "all", "seconds": 5.0, "peakDb": -8.6}]}
+```
+
+</Example>
+
+### Sound to Keyframes [#anim-audioToKeys]
+
+`anim.audioToKeys`
+
+```text
+{ids?: [id] (the selection), prop: a number property (scale, opacity, y, effect:…), track?: all|voice|sound|music|a measured file's name (all), min?: the value when silent (the property's value as drawn: 0 offset, scale 1, opacity 100), max?: the value at the loudest (min + 1 for scale, + 100 for opacity, + 50 otherwise), smooth?: s averaged before each frame (0.1), from?, to?: s (the timeline), tolerance?}
+```
+
+write the sound's level as keys: min + (max − min) × amp at every frame, reduced to as few linear keys as stay within the tolerance (anim.bake); measures the sound first when its levels aren't kept yet → \{tracks: [\{id, prop, samples, keys, maxError\}]\}
+
+<Example title="Let the ball swell with a sound effect">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.sound", sound="chime", t=0.5)
+s.ex("anim.audioToKeys", ids=[ball], prop="scale", track="sound", max=1.5)
+```
+
+Returns:
+
+```json
+{"tracks": [{"id": 2, "prop": "scale", "samples": 151, "keys": 15, "maxError": 0.4956}]}
+```
+
+</Example>
+
 ### Bake to Keys [#anim-bake]
 
 `anim.bake`
@@ -385,7 +455,7 @@ s.ex("anim.export", path="/tmp/splinx-ref-ball.gif", scale=1, fps=10)
 Returns:
 
 ```json
-{"frames": 51, "width": 320, "height": 200, "seconds": 0.115, "fps": 442.1, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
+{"frames": 51, "width": 320, "height": 200, "seconds": 0.108, "fps": 472.5, "drawn": 21, "path": "/tmp/splinx-ref-ball.gif", "audio": null}
 ```
 
 </Example>
@@ -1087,7 +1157,7 @@ s.ex("anim.renderFrames", dir="/tmp/splinx-ref-frames", format="ppm", fps=4)
 Returns:
 
 ```json
-{"frames": 21, "width": 320, "height": 200, "seconds": 0.006, "fps": 3557.4, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
+{"frames": 21, "width": 320, "height": 200, "seconds": 0.01, "fps": 2204.1, "drawn": 9, "dir": "/tmp/splinx-ref-frames"}
 ```
 
 </Example>

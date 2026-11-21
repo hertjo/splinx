@@ -627,6 +627,18 @@ pub fn inject(app: &SplinxApp, id: &str, params: &mut Value) {
         export_sound(app, params);
         return;
     }
+    // sound levels for amp(): the whole mix as heard, not only the effects the engine can make
+    if matches!(id, "anim.audioEnvelope" | "anim.audioToKeys")
+        && crate::timeline_sound::audible(app)
+        && let Some(p) = params.as_object_mut()
+        && !p.contains_key("file")
+        && !p.contains_key("levels")
+        && let Ok(levels) = render::sound_levels(app)
+        && !levels.is_empty()
+    {
+        p.insert("levels".into(), serde_json::to_value(levels).unwrap_or(Value::Null));
+        return;
+    }
     if matches!(id, "narration.caption.edit" | "narration.caption.split" | "narration.caption.merge" | "narration.caption.reflow") {
         let asm = &app.narration.asm;
         let Some(src) = source_of(params) else { return };
