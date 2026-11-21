@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Frame with Camera",
         ["Object"],
         None,
-        "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on, centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}",
+        "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}",
         has_doc,
         frame
     )]
@@ -83,10 +83,19 @@ fn frame(s: &mut Session, p: &Value) -> Result<Value> {
     // the frame is the artboard the scene stands on (where its drawing's centre is), else the first
     let drawn = splinx_render::effects::three_d_art(node).and_then(|a| a.geometric_bounds());
     let boards = &posed.artboards;
-    let board = drawn
-        .and_then(|b| boards.iter().find(|ab| ab.rect.contains(b.center())))
-        .or_else(|| boards.first())
-        .map(|ab| [ab.rect.x0, ab.rect.y0, ab.rect.x1, ab.rect.y1]);
+    let board = match p.get("area").and_then(Value::as_array) {
+        Some(a) => {
+            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
+            match v[..] {
+                [x, y, w, h] if w > 0.0 && h > 0.0 => Some([x, y, x + w, y + h]),
+                _ => return Err(bad(C, "area: [x, y, width, height] in points")),
+            }
+        }
+        None => drawn
+            .and_then(|b| boards.iter().find(|ab| ab.rect.contains(b.center())))
+            .or_else(|| boards.first())
+            .map(|ab| [ab.rect.x0, ab.rect.y0, ab.rect.x1, ab.rect.y1]),
+    };
     let lens = splinx_render::effects::scene_fit(node, &params, &ids, margin, board).ok_or_else(|| bad(C, "none of ids is a member of the scene"))?;
     // the numbers the scene draws with now, so writing them changes nothing until the new ones take over
     let now = splinx_render::effects::scene_lens(rest_node, &rest_params).ok_or_else(|| bad(C, "the scene is empty"))?;
@@ -194,6 +203,10 @@ mod tests {
         let width = |s: &Session, t: f64| leaves(s, g, t).iter().filter(|b| (b.width() - b.height()).abs() < 1e-6).map(|b| b.width()).fold(0.0f64, f64::max);
         let (w0, w1, w2) = (width(&s, 0.0), width(&s, 1.0), width(&s, 2.0));
         assert!((w0 - 40.0 * 300.0 / 220.0).abs() < 1e-6 && (w2 - 300.0).abs() < 1.0 && w0 < w1 && w1 < w2, "{w0} {w1} {w2}");
+        // a panel instead of the artboard: the square fills 100 × 50 pt at its centre
+        let r = s.execute("camera.frame", &json!({"ids": [square], "margin": 0, "area": [0, 0, 100, 50]})).unwrap();
+        assert_eq!((r["view"].clone(), r["zoom"].as_f64()), (json!([50.0, 25.0]), Some(125.0)));
+        assert!(s.execute("camera.frame", &json!({"ids": [square], "area": [0, 0, 0, 10]})).is_err());
         assert!(s.execute("camera.frame", &json!({"ids": [999]})).is_err());
         assert!(s.execute("camera.frame", &json!({"ids": [square], "margin": 0.6})).is_err());
     }

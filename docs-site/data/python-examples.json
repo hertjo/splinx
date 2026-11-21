@@ -329,6 +329,11 @@
   "media": "shot",
   "ok": true
  },
+ "splinx.anim.rig.anchor": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'anchored': 1, 'anchor': [0.0, 0.0]}\n{'anchored': 1, 'anchor': [0.0, 60.0]}"
+ },
  "splinx.anim.rig.bounds_at": {
   "media": null,
   "ok": true,

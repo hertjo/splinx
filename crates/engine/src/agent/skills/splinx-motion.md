@@ -52,6 +52,7 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 - Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `valueAt(t - 0.2)`; `anim.checkExpression`
   lists every name and function.
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object's motion; turn groups about a pivot.
+- `object.anchor {ids, at: "bottom"}`: turn and scale about that point (bars grow from their baseline).
 - `anim.followPath {ids, path, orient}`: live on a path. `anim.clip.make` and `anim.clip.clock`: reused motion
   with its own clock.
 - 3D: `object.place3d {ids, z, face: true}` in a `threeD.scene` group; `camera.frame {ids, t}` keys the
@@ -60,7 +61,5 @@ beats to the word, so re-voiced narration moves them without edits. Sounds the s
 
 ## Craft
 
-- Ease every move (`ease`, the default); `linear` only for constant flows and spins.
-- Hold 0.6–1.5 s after each beat; one idea at a time; text at reading speed.
-- Nothing overlaps at any moment; labels on moving things hold still (`sx.callout`).
-- 30 fps; most beats 0.6–2 s.
+Ease every move (`linear` only for constant flows and spins); hold 0.6–1.5 s after each beat; one idea at a time;
+nothing overlaps at any moment; labels on moving things hold still (`sx.callout`).

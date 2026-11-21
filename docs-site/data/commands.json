@@ -5477,7 +5477,7 @@
    "Object"
   ],
   "shortcut": null,
-  "params": "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on, centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}"
+  "params": "{ids?: the scene's members (or groups of them) to show (the selection), scene?: the scene's id (default: the scene holding the first of ids), t?: s (key the camera there; without t the camera is set), margin?: share of the view left free on each side (0.08), ease?: the keys' ease (smooth), area?: [x, y, width, height] (the page area to fill instead of the artboard: a panel, an inset)} aim and zoom a 3D scene's camera (threeD.scene targetX/Y/Z, zoom, viewX/Y) so that ids fill the artboard the scene stands on (or area), centred, at the scene's turn at t; keyed at several times the camera moves from one framing to the next → {scene, target: [x, y, z], zoom: %, view: [x, y], t}"
  },
  {
   "id": "anim.soundtrack",
@@ -5536,6 +5536,15 @@
   ],
   "shortcut": null,
   "params": "{ids?: [id] (the selection), z?: pt off the page (towards the viewer of an untilted camera; animate it as prop z), face?: bool (stand upright facing the camera at its projected centre: a label, crisp and unturned), remove?: true} where a flat object sits in a 3D scene (a group with the 3D Scene effect): its depth, and whether it lies in its plane or faces the camera; the scene draws its members back to front, and an upright one exactly among the solids (in front of those it is in front of, behind those that hide it) (one undo step) → {placed}"
+ },
+ {
+  "id": "object.anchor",
+  "label": "Set Anchor Point…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), at?: \"center\"|\"top\"|\"bottom\"|\"left\"|\"right\"|\"topLeft\"|\"topRight\"|\"bottomLeft\"|\"bottomRight\" (a point of the object's bounds), x?, y?: pt (a point on the page; or dx?, dy?: pt from the centre), remove?: true} the point an object turns and scales about when animated (rotation, scale, scaleX, scaleY): a bar grows from its baseline, a needle turns about its hub, a door about its hinge; the object at rest stays where it is (turned or scaled, it is drawn about the new point); animate it as anchorX and anchorY (points from the centre) (one undo step) → {anchored, anchor: [dx, dy] of the first}"
  },
  {
   "id": "anim.boundsAt",

@@ -1639,18 +1639,18 @@
   "ok": true,
   "picture": true,
   "result": {
-   "scene": 5,
+   "scene": 9,
    "t": null,
    "target": [
-    235.0,
-    145.0,
+    710.0,
+    140.0,
     -25.0
    ],
    "view": [
-    240.0,
-    135.0
+    720.0,
+    150.0
    ],
-   "zoom": 211.3186
+   "zoom": 203.492
   }
  },
  "charStyle.apply": {
@@ -10295,6 +10295,17 @@
   "ok": true,
   "picture": true,
   "result": null
+ },
+ "object.anchor": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "anchor": [
+    0.0,
+    20.0
+   ],
+   "anchored": 1
+  }
  },
  "object.arrange.bringForward": {
   "ok": true,

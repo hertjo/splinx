@@ -402,6 +402,10 @@ pub struct Node {
     /// upright facing the camera (a label) instead of lying in its plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place3d: Option<Place3d>,
+    /// The point it turns and scales about when animated (its anchor), as an offset in points from the centre of its
+    /// bounds (none: the centre). Keyed as `anchorX` and `anchorY` ([`crate::animation::Prop::AnchorX`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<[f64; 2]>,
     /// A symbol instance's clock: where its animated symbol's clip is at each moment ([`crate::clips`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<crate::clips::ClipClock>,
@@ -520,6 +524,7 @@ impl Node {
             connector: None,
             on_path: None,
             place3d: None,
+            anchor: None,
             clip: None,
             tikz: None,
             gap_detection: None,

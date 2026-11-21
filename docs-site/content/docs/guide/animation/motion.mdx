@@ -114,6 +114,31 @@ already moves with the group, so it can't also be parented to it. The commands a
 `anim.null {x, y, name?, parentSelection?}` and `anim.boundsAt {id, t}`, which gives where an object is drawn at a
 time, parents included.
 
+## Anchor points
+
+An object turns and scales about its **anchor**, the centre of its bounds unless it is moved. Put the anchor at the
+bottom of a bar and the bar grows up from its baseline; at the hub of a gauge's needle and the needle turns about
+the hub; at a door's hinge and the door swings. Moving the anchor never moves the object at rest.
+
+<Clip name="guide-animation-anchor" caption="Four bars keyed to grow, anchored at their bottoms, so they rise from the baseline; a gauge needle anchored at its hub turns. Then the third bar's anchor ring is dragged from its bottom to its top, and played again that bar grows downward." />
+
+<Steps>
+<Step>
+Select the object and choose <Click><Ui kind="menu">Object</Ui><Ui>Set Anchor Point…</Ui></Click>, then
+**at** a point of its bounds (bottom, top, left, right, a corner, or the centre), or **x** and **y** on the page.
+</Step>
+<Step>
+With the Timeline open, a turning or scaling object shows its anchor as an orange ring with a cross at the
+playhead: <Click><Ui kind="canvas">drag the ring</Ui></Click> to put the anchor elsewhere.
+</Step>
+<Step>
+Key **Scale**, **Scale Y** or **Rotation** as usual; they act about the anchor. The anchor itself can be keyed:
+`anchorX` and `anchorY` are its offset in points from the object's centre.
+</Step>
+</Steps>
+
+`object.anchor {ids, at | x, y | dx, dy | remove}` sets it; in Python `rig.anchor(bar, at="bottom")`.
+
 ## Morph one shape into another
 
 `sx.Transform(a, b)` turns drawing `a` into drawing `b`: outlines, fill and stroke colours and sizes all move
@@ -287,6 +312,22 @@ null the difference $\omega_k = f_k - f_{k-1}$. A setter refuses a parent that w
 ends; a file made elsewhere is cut off after 64 parents.
 
 <Figure file="bg-parent-epicycles" caption="Four null objects, each parented to the one before, turning so that their arms point at frequencies 1, −3, 5 and −7 turns per period, with lengths in proportion 1, 1/3, 1/5, 1/7. (a) The rig at one moment: the arms from null to null, their circles, and the tip (orange). (b) The tip's path over one period, evaluated by the engine through the parent chain." />
+
+### Turning about an anchor
+
+An object at rest centred at $c$ with its anchor offset by $a$ turns about $p = c + a$. Its transform at time $t$ is
+
+$$
+M(t) = T\bigl(d(t)\bigr)\; T(p)\; R\bigl(-\theta(t)\bigr)\; S\bigl(s_x(t), s_y(t)\bigr)\; T(-p),
+$$
+
+a move by $d = (x, y)$ after a turn by $\theta$ and a scale by $(s_x, s_y)$ that both keep $p$ where it is: $M\,p = p + d$.
+For a bar of height $h$ anchored at its bottom, $a = (0, h/2)$, so scaling it by $s_y$ keeps its base and its top
+moves to $p_y - s_y h$; anchored at its centre the same scale shrinks it towards the middle from both ends. A keyed
+anchor changes $p$ over time; the object at rest stays where it is, but a turned or scaled object is drawn about the
+new point. Exported to Lottie, the anchor becomes the layer's anchor, so its keys stay as few as on the Timeline.
+
+<Figure file="bg-anchor" caption="The same bar keyed from a quarter to full height, its outline at five times as the engine poses it. (a) Anchored at its centre (the default): it grows from the middle both ways. (b) Anchored at its bottom: its base stays on the line and it grows up. The orange cross is the anchor p." />
 
 ### Morphing one shape into another
 
