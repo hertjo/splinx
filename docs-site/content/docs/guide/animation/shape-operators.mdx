@@ -72,10 +72,36 @@ Every path effect animates through its numbers. Key them with
 |---|---|---|
 | Pucker & Bloat | `amount` (%) | `40 * sin(tau * t)`: an outline that breathes |
 | Twist | `angle` (°) | `linear(t, 0, 2, 0, 180)`: a shape that winds up |
-| Zig Zag | `size` (pt), `ridges` | `wiggle(2, 3)` on size: a nervous line |
-| Roughen | `size`, `seed` | `floor(t * 8)` on seed: a hand-drawn boil, eight times a second |
+| Zig Zag | `size` (pt), `ridges`, `phase` | `2 * t` on phase: ridges travelling along the line |
+| Roughen | `size`, `seed`, `phase` | `2 * t` on phase: an outline that drifts smoothly; `floor(t * 8)` on seed: a hand-drawn boil |
 | Offset Path | `offset` (pt) | `6 * sin(tau * t)`: an outline pulsing out and in |
 | Round Corners | `radius` (pt) | `linear(t, 0, 1, 0, 30)`: corners softening |
+
+## Wobbling outlines
+
+Roughen and Zig Zag have a **phase**. Each whole phase of Roughen is a fresh random outline, and the phases in
+between blend smoothly from one to the next, so a phase that runs with time makes an outline drift and wobble
+instead of jumping to a new shape on every frame. The phase of Zig Zag slides its ridges along the path: a line that
+ripples, a border that crawls.
+
+<Clip name="guide-animation-wobble" caption="A blob given Wobble with Roughen and a line given Wobble with Zig Zag, played: the blob's outline drifts smoothly, the line's ridges travel to the right." />
+
+<Steps>
+<Step>
+Select the objects and choose <Click><Ui kind="menu">Object</Ui><Ui>Wobble…</Ui></Click>. Choose **roughen** or
+**zigZag** and a **speed** (phases per second; negative runs the other way), and click
+<Click><Ui kind="button">OK</Ui></Click>. The effect is added (or the object's own is used) and its phase gets
+the expression `speed * t`.
+</Step>
+<Step>
+Change the look in <Click><Ui kind="menu">Window</Ui><Ui>Appearance</Ui></Click> by double-clicking the effect,
+or key its phase on the Timeline (<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">roughen phase</Ui></Click>)
+for a wobble that speeds up, stops or reverses.
+</Step>
+</Steps>
+
+From a script or the agent: `anim.wobble {ids, kind: roughen|zigZag, speed, size, detail, ridges, seed}`
+(`remove: true` takes it off); in Python `keys.wobble(blob, speed=2)`.
 
 ## Repeaters
 
@@ -198,12 +224,37 @@ $T^{s}$ is the move $s\,d$.
 
 <Figure file="bg-repeat-steps" caption="(a) Fourteen copies from the engine's Step repeat, each the one before turned 28° and scaled 0.88. They sit on the logarithmic spiral (dashed) through the fixed point f = c + d / (1 − a), drawn from the formula for fractional powers. (b) A trail keyed from copies 0.5 to 3.5: the whole copies are fully drawn, and the last copy appears at the opacity of its fraction." />
 
+### A smooth random outline
+
+Roughen moves the $k$-th point of an outline by $a\,(n_x, n_y)$, two random numbers in $[-1, 1]$ drawn from the
+seed and $k$. With a phase $\varphi$, each whole phase $m$ draws its own pair $n_m$, and in between the point
+follows the Catmull-Rom spline through them:
+
+$$
+n(\varphi) = \tfrac{1}{2}\big(2n_i + (n_{i+1} - n_{i-1})f + (2n_{i-1} - 5n_i + 4n_{i+1} - n_{i+2})f^2
++ (3n_i - 3n_{i+1} + n_{i+2} - n_{i-1})f^3\big),
+$$
+
+with $i = \lfloor\varphi\rfloor$ and $f = \varphi - i$. The spline passes through every $n_m$ with a continuous
+speed, so points neither jump nor stop at whole phases; at phase 0 it is plain Roughen. Zig Zag's points sit at
+steps $u$ along the path (a step is a segment's length over ridges + 1); with a phase they slide to $u + \varphi$
+within each step and are lifted along the normal by
+
+$$
+d(u) = a \cos\big(\pi (u - \varphi)\big),
+$$
+
+which at phase 0 is the plain alternation $\pm a$ and moves along the path by one step per unit of phase.
+
+<Figure file="bg-wobble" caption="Roughen on a circle with its phase running at two per second, frames rendered by the engine every half second; below, one point's displacement over time: the random values at whole phases (points) and the spline through them, which passes each without stopping." />
+
 ### Trade-offs
 
 - **Fill follows the trimmed path.** A filled shape that is trimmed fills only the part kept, closed by a straight
   line, as any open path fills. For a clean draw-on of an outline, give the shape a stroke and no fill.
 - **Cost.** Lengths are measured each time the effect runs; a path of thousands of segments trimmed on every frame
   costs about as much as stroking it.
+- **A wobble moves every frame.** An object whose phase runs is redrawn at every frame, as any expression is.
 - **Repeats draw every copy.** A repeat is drawn as its copies, so a thousand copies of a detailed drawing cost a
   thousand drawings each frame; keep the source simple when the count is high. Frames in which no number moves
   are shared with the frame before ([Rendering and export](/docs/guide/animation/export-video)).

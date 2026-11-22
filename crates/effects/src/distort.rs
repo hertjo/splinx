@@ -66,7 +66,22 @@ pub fn pucker_bloat(path: &PathData, b: Rect, amount: f64) -> PathData {
     }
 }
 
-/// Roughen: resample at `detail` points per inch and jitter each point by up to `size`.
+/// A random value in −1…1 for `(seed, a, b, c)` that changes smoothly with `phase`: one fresh value per whole
+/// phase, joined by a Catmull-Rom spline (no stop at the whole phases), equal to [`noise`] at phase 0.
+fn noise_at(seed: u64, a: u64, b: u64, c: u64, phase: f64) -> f64 {
+    if phase == 0.0 {
+        return noise(seed, a, b, c);
+    }
+    let i = phase.floor();
+    let f = phase - i;
+    let v = |m: f64| noise(seed.wrapping_add((m as i64 as u64).wrapping_mul(0x632B_E59B_D9B4_E019)), a, b, c);
+    let (p0, p1, p2, p3) = (v(i - 1.0), v(i), v(i + 1.0), v(i + 2.0));
+    0.5 * (2.0 * p1 + (p2 - p0) * f + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * f * f + (3.0 * (p1 - p2) + p3 - p0) * f * f * f)
+}
+
+/// Roughen: resample at `detail` points per inch and jitter each point by up to `size`. `phase` moves every point
+/// smoothly to a fresh random place per whole phase (key it, or give it an expression such as `2 * t`, for an
+/// outline that wobbles instead of boiling).
 pub fn roughen(path: &PathData, b: Rect, p: &Value) -> PathData {
     let size = num(p, "size", 5.0).clamp(0.0, 1e4);
     let amp = if flag(p, "relative", true) { size / 100.0 * mean_size(b) } else { size };
@@ -74,6 +89,8 @@ pub fn roughen(path: &PathData, b: Rect, p: &Value) -> PathData {
     let spacing = if detail > 0.0 { 72.0 / detail } else { f64::INFINITY };
     let smooth = smooth_points(p);
     let seed = seed(p);
+    let phase = num(p, "phase", 0.0);
+    let phase = if phase.is_finite() { phase.clamp(-1e6, 1e6) } else { 0.0 };
     let mut subs = vec![];
     for (si, sp) in path.subpaths.iter().enumerate() {
         let mut pts = vec![];
@@ -94,8 +111,8 @@ pub fn roughen(path: &PathData, b: Rect, p: &Value) -> PathData {
             pts.extend(sp.anchors.iter().map(|a| a.p));
         }
         for (k, q) in pts.iter_mut().enumerate() {
-            q.x += amp * noise(seed, si as u64, k as u64, 1);
-            q.y += amp * noise(seed, si as u64, k as u64, 2);
+            q.x += amp * noise_at(seed, si as u64, k as u64, 1, phase);
+            q.y += amp * noise_at(seed, si as u64, k as u64, 2, phase);
         }
         subs.push(if smooth { catmull_rom(&pts, sp.closed, 1.0) } else { SubPath::polyline(&pts, sp.closed) });
     }
@@ -177,51 +194,56 @@ pub fn twist(path: &PathData, b: Rect, angle: f64) -> PathData {
     map_nonlinear(path, pieces, f)
 }
 
-/// Zig Zag: `ridges` extra points per segment, alternately displaced along the normal.
+/// Zig Zag: `ridges` extra points per segment, alternately displaced along the normal. `phase` (in ridges) slides
+/// the points along the path, so the zig zag travels along it: a point `u` steps from the start is displaced by
+/// `size · cos(π (u − phase))`, which at phase 0 is the plain alternation.
 pub fn zig_zag(path: &PathData, b: Rect, p: &Value) -> PathData {
     let size = num(p, "size", 10.0).clamp(-1e4, 1e4);
     let amp = if flag(p, "relative", false) { size / 100.0 * mean_size(b) } else { size };
     let ridges = num(p, "ridges", 4.0).clamp(0.0, 100.0) as usize;
     let smooth = smooth_points(p);
+    let phase = num(p, "phase", 0.0);
+    let phase = if phase.is_finite() { phase.clamp(-1e6, 1e6) } else { 0.0 };
+    // where the points sit within a step, and the displacement at u steps from the start
+    let within = phase - phase.floor();
+    let lift = |u: f64| if phase == 0.0 { if (u.round() as i64).rem_euclid(2) == 0 { amp } else { -amp } } else { amp * (std::f64::consts::PI * (u - phase)).cos() };
+    let steps = (ridges + 1) as f64;
     let mut subs = vec![];
     for sp in &path.subpaths {
         let segs = sp.segment_count();
         let mut pts = vec![];
-        let mut k = 0usize;
+        // the normal at a corner: the two segments' normals averaged
+        let corner = |a: Vec2, b: Vec2| {
+            let s = a + b;
+            if s.hypot() > 1e-9 { s / s.hypot() } else { a }
+        };
+        let prev = |i: usize| if i > 0 { Some(sp.segment(i - 1)) } else if sp.closed && segs > 0 { Some(sp.segment(segs - 1)) } else { None };
+        let next = |i: usize| if i + 1 < segs { Some(sp.segment(i + 1)) } else if sp.closed && segs > 0 { Some(sp.segment(0)) } else { None };
+        if !sp.closed && segs > 0 && within > 0.0 {
+            // an open path keeps its start
+            let c = sp.segment(0);
+            pts.push(c.p0 + normal_at(&c, 0.0) * lift(0.0));
+        }
         for i in 0..segs {
             let c = sp.segment(i);
             for j in 0..=ridges {
-                let t = j as f64 / (ridges + 1) as f64;
-                let nrm = if j == 0 {
-                    // Average the normals of the segments meeting at the anchor.
-                    let prev = if i > 0 {
-                        Some(sp.segment(i - 1))
-                    } else if sp.closed {
-                        Some(sp.segment(segs - 1))
-                    } else {
-                        None
-                    };
-                    let n1 = normal_at(&c, 0.0);
-                    match prev {
-                        Some(pc) => {
-                            let s = n1 + normal_at(&pc, 1.0);
-                            if s.hypot() > 1e-9 { s / s.hypot() } else { n1 }
-                        }
-                        None => n1,
-                    }
-                } else {
-                    normal_at(&c, t)
-                };
-                let sign = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
-                pts.push(c.eval(t) + nrm * (amp * sign));
-                k += 1;
+                let t = (j as f64 + within) / steps;
+                // near a corner the normal turns towards the corner's (the same at both sides of the corner)
+                let mut nrm = normal_at(&c, t);
+                let (w0, w1) = ((1.0 - t * steps).max(0.0), (1.0 - (1.0 - t) * steps).max(0.0));
+                if w0 > 0.0 && let Some(pc) = prev(i) {
+                    nrm = corner(nrm, normal_at(&pc, 1.0) * w0);
+                }
+                if w1 > 0.0 && let Some(nc) = next(i) {
+                    nrm = corner(nrm, normal_at(&nc, 0.0) * w1);
+                }
+                pts.push(c.eval(t) + nrm * lift(i as f64 * steps + j as f64 + within));
             }
         }
         if !sp.closed {
             if segs > 0 {
                 let c = sp.segment(segs - 1);
-                let sign = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
-                pts.push(c.p3 + normal_at(&c, 1.0) * (amp * sign));
+                pts.push(c.p3 + normal_at(&c, 1.0) * lift(segs as f64 * steps));
             } else {
                 pts.extend(sp.anchors.iter().map(|a| a.p));
             }

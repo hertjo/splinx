@@ -5715,6 +5715,15 @@
   "params": "{ids?: [id] (the selection), copies?: 0–32 (4), interval?: s between copies (0.06), opacity?: % of the object's opacity, the nearest copy (50), decay?: % of the copy in front, each further one (70), remove?: true} a trail of copies of each object as it was interval, 2·interval, … seconds before, behind it, fading with distance: shown wherever the object moves (playback, anim.renderFrames, anim.export); an Effect › Motion › Echo… effect on the object, its numbers keyable (prop effect:motion.echo:/copies, /interval, /opacity, /decay) (one undo step) → {echoes: [{id, copies, interval, opacity, decay}]}"
  },
  {
+  "id": "anim.wobble",
+  "label": "Wobble…",
+  "menu": [
+   "Object"
+  ],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), kind?: \"roughen\" (a random outline that drifts) | \"zigZag\" (ridges that travel along the path) (roughen), speed?: phases per second (2; negative: the other way), size?: the effect's size, detail?: roughen points per inch, ridges?: zig zag ridges per segment, seed?: int, remove?: true} make each object's outline move smoothly over time: a Distort › Roughen or Zig Zag live effect with its phase driven by the expression speed * t (key effect:distort.roughen:/phase yourself for other timing) (one undo step) → {wobbles: [{id, effect, speed}]}"
+ },
+ {
   "id": "anim.velocity",
   "label": "Keyframe Velocity",
   "menu": [],

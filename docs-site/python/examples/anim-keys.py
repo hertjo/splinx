@@ -322,6 +322,23 @@ with sx.doc("keys-auto-bezier", 440, 230):
     for t in range(4):
         sx.text(f"{t} s", X(t), 196, 8, DIM, anchor="center")
 
+# %% wobble
+from splinx import draw as sx
+from splinx.anim import keys
+from splinx.draw import session
+
+DIM = "#62667E"
+with sx.doc("keys-wobble", 440, 130):
+    blob = sx.circle(-500, 0, 20, fill="#3B5BDB", stroke=None)   # off the page: the wobbling one
+    print(keys.wobble(blob, speed=2, size=8))                     # [{'id': …, 'effect': 'distort.roughen', 'speed': 2.0}]
+    print(keys.value_at(blob, "effect:distort.roughen:/phase", 0.75))
+    # what it does: the outline at phase 0, 0.5, 1 and 1.5 (0, 0.25, 0.5 and 0.75 s), each the one before drifted on
+    for k, ph in enumerate((0, 0.5, 1, 1.5)):
+        c = sx.circle(70 + 100 * k, 58, 34, fill="#3B5BDB", stroke=None)
+        session().flush()
+        session().ex("effect.apply", ids=[c.id], effect="distort.roughen", params={"size": 8, "detail": 4, "phase": ph})
+        sx.text(f"{ph / 2:g} s", 70 + 100 * k, 120, 9, DIM, anchor="center")
+
 # %% echo
 from splinx import draw as sx
 from splinx.anim import keys

@@ -1025,6 +1025,19 @@
    ]
   }
  },
+ "anim.wobble": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "wobbles": [
+    {
+     "effect": "distort.roughen",
+     "id": 2,
+     "speed": 2.0
+    }
+   ]
+  }
+ },
  "appearance.addEffect": {
   "ok": true,
   "picture": true,
@@ -6704,6 +6717,7 @@
     {
      "defaults": {
       "detail": 10.0,
+      "phase": 0.0,
       "points": "smooth",
       "relative": true,
       "seed": 0,
@@ -6721,7 +6735,7 @@
       "Effect",
       "Distort & Transform"
      ],
-     "params": "{size: 0..100 (5), relative: bool (true: % of size; false: pt), detail: per inch 0..100 (10), points: \"smooth\"|\"corner\", seed: int (0)}",
+     "params": "{size: 0..100 (5), relative: bool (true: % of size; false: pt), detail: per inch 0..100 (10), points: \"smooth\"|\"corner\", seed: int (0), phase: (0; each whole phase a fresh random outline, in between a smooth blend: key it or give it an expression like 2 * t to wobble)}",
      "raster": false
     },
     {
@@ -6796,6 +6810,7 @@
     },
     {
      "defaults": {
+      "phase": 0.0,
       "points": "smooth",
       "relative": false,
       "ridges": 4,
@@ -6813,7 +6828,7 @@
       "Effect",
       "Distort & Transform"
      ],
-     "params": "{size: (10), relative: bool (false: pt; true: % of size), ridges: per segment 0..100 (4), points: \"smooth\"|\"corner\"}",
+     "params": "{size: (10), relative: bool (false: pt; true: % of size), ridges: per segment 0..100 (4), points: \"smooth\"|\"corner\", phase: ridges (0; slides the zig zag along the path: key it or give it an expression like 2 * t to make it travel)}",
      "raster": false
     },
     {
@@ -6858,6 +6873,41 @@
      "raster": false
     },
     {
+     "defaults": {
+      "amount": 100.0,
+      "based": "characters",
+      "easeHigh": 0.0,
+      "easeLow": 0.0,
+      "end": 100.0,
+      "offset": 0.0,
+      "opacity": 100.0,
+      "order": "forward",
+      "rotation": 0.0,
+      "scale": 100.0,
+      "seed": 0,
+      "selector": "range",
+      "shape": "square",
+      "smoothness": 100.0,
+      "start": 0.0,
+      "tracking": 0.0,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+     },
+     "id": "type.animate",
+     "label": "Animate Text…",
+     "lengths": {
+      "absolute": [],
+      "always": []
+     },
+     "menu": [
+      "Effect",
+      "Type"
+     ],
+     "params": "{based: \"characters\"|\"charactersExcludingSpaces\"|\"words\"|\"lines\" (what is counted), selector: \"range\"|\"wiggly\"; range: start: % (0), end: % (100), offset: % (0; key it from -100 to 100 to send a wave through), shape: \"square\"|\"rampUp\"|\"rampDown\"|\"triangle\"|\"round\"|\"smooth\", smoothness: % (100, square edges), easeHigh, easeLow: % (-100..100), amount: % (100; negative turns the change round), order: \"forward\"|\"random\", seed; wiggly: minAmount, maxAmount: % (-100, 100), perSecond (2), correlation: % (50), temporalPhase, spatialPhase: deg, time: s (give it the expression t); the change at full selection: x, y: pt, rotation: deg, scale: % (100), opacity: % (100), fill, stroke: \"#rrggbb\" (none: the letter's own; keyable as effectColor:type.animate:fill), tracking: pt added after each selected letter (0), z: pt towards the viewer (0; drawn E/(E − z) larger about its own middle, E = 1000, the letters after it moved on to make room, nearer letters on top; 300 ≈ 1.43×)} one text animator on type: each letter, word or line moved, turned, scaled, faded, recoloured, spaced and set in depth as much as the selector chooses it, about its own centre on the baseline; several stack. The type is drawn as glyph outlines",
+     "raster": false
+    },
+    {
      "defaults": {},
      "id": "path.outlineStroke",
      "label": "Outline Stroke",
@@ -6872,6 +6922,26 @@
       "Path"
      ],
      "params": "{width?: pt (defaults to the stroke's weight)} the outline of the stroke the effect is on (on a fill or the object: the top stroke), with its caps, joins, dashes, alignment, width profile and arrowheads",
+     "raster": false
+    },
+    {
+     "defaults": {
+      "copies": 4,
+      "decay": 70.0,
+      "interval": 0.06,
+      "opacity": 50.0
+     },
+     "id": "motion.echo",
+     "label": "Echo…",
+     "lengths": {
+      "absolute": [],
+      "always": []
+     },
+     "menu": [
+      "Effect",
+      "Motion"
+     ],
+     "params": "{copies: 0–32 (4), interval: s between copies (0.06), opacity: % of the object's, the nearest copy (50), decay: % of the copy in front, each further one (70)} copies of the object as it was moments before, trailing behind it while it moves on the Timeline (playback, rendered frames and video); the effect draws nothing on a still object. Every number is keyable",
      "raster": false
     },
     {
@@ -7801,7 +7871,8 @@
       "perspective": 0.0,
       "rotateX": -18.0,
       "rotateY": -26.0,
-      "rotateZ": 8.0
+      "rotateZ": 8.0,
+      "zoom": 100.0
      },
      "id": "threeD.scene",
      "label": "Scene…",
@@ -7813,7 +7884,7 @@
       "Effect",
       "3D and Materials"
      ],
-     "params": "{rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"wireframe\"|\"raytraced\" (wireframe: every solid's edges as lines, nearer solids hiding farther ones', wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
+     "params": "{rotateX, rotateY, rotateZ, spin: ° (the solid turned about its own vertical axis before the camera's turn: a turntable), spinAxis: \"vertical\"|\"page\" (vertical; page: about the page's normal, for solids resting on the page), perspective, ambient, lightAngle, lightHeight, lights: \"standard\"|\"studio\"|\"soft\"|\"dramatic\" (standard: the key light alone; studio adds a cool fill and a rim light), lightColor: #rrggbb (white), shadow: bool (false: a soft shadow on the wall behind; scenes: shadows), shadowDistance: pt (30), shadowDarkness: % (45), shadowPosition: \"behind\"|\"below\" (behind: on the wall behind; below: on the floor under the solid, square to its own vertical axis), shadowBounds: % (100, 10..400: the plane ends at a square about the foot of the solid's centre, four times its largest size across at 100), lightSoftness: % (unset: the blur follows the solid's height above the plane; 0: hard-edged; up to 100: blurred more, in proportion to the solid's size and shadowDistance), lightIntensity, highlight, highlightSize, lights, lightColor, shadows: bool (true: solids in front of the largest front face shadow it), shadowDarkness: % (45), render: \"vector\"|\"wireframe\"|\"raytraced\" (wireframe: every solid's edges as lines, nearer solids hiding farther ones', wireEdges: \"all\"|\"outline\" (all; outline: the outline where the surface turns away, creases sharper than wireCrease: ° (30) and open borders), wireHidden: \"show\"|\"hide\"|\"dash\" (show: hidden edges drawn like the others; hide: left out; dash: dashed), wireColor: #rrggbb (the object's stroke colour, else black), wireWidth: pt (0.5); raytraced: the whole scene ray traced together, solids shadowing and reflecting one another, flat art as matte sheets; shadow: the page behind catches their shadows), quality: \"draft\"|\"good\"|\"best\", samples, denoise, caustics, environment: {preset: \"studio\"|\"sunset\"|\"day\"|\"overcast\"|\"night\" or file: a Radiance .hdr path, rotate: °, strength: % (100), keepLights: bool (false: the surrounding replaces the lights, and the light settings then change nothing)} (ray traced: lit and reflected by a whole surrounding), aperture: pt (0: depth of field, how much the lens blurs: what lies one scene size off the focus spreads over this many points), focus: pt (0: the depth that stays sharp, from the centre, + towards the viewer), blades: 0..16 (0: a round aperture; 5–9: out-of-focus highlights take the iris's polygon, as through a real lens), fog: {density: % (30: of the light lost across the scene's size), color: #rrggbb (the tint of the light it scatters), forward: % (30: how strongly light scatters onward, beams bright towards the light), smoke: \"none\"|\"wisps\"|\"plume\"|\"layers\" (none: an even haze; wisps: drifting tendrils; plume: a column rising from the floor; layers: mist lying low; the density varies, densest at `density`), smokeCover: % (50: how much of the air it fills), smokeScale: % of the scene (30: the size of its swirls), smokeDetail: 1–6 (4: octaves of noise), smokeTime: s (0: how far it has drifted; animate it to make it move), inside: bool (false; true: held inside the solids standing on the floor, smoke or fog in a glass tank)} (ray traced: haze in the air, glows round lights and light rays through gaps; it fills the scene's bounds, so give the scene a floor and a backdrop), pour: {at: [x, y, z], dir: [x, y, z] (down), radius: pt (8), speed: pt/s (120), start, stop: s (0, 1.5), spacing: pt (3.5), color: #rrggbb}, or a list of them (ray traced: water poured in 3D into the scene, simulated with position-based fluids against its solids; the pours and the scene's melting solids are one water that meets and mixes), time: s (where the water is: the pours' and melting solids' time), spacing: pt (3.5: the water's particles when nothing is poured), gravity: pt/s² (700), boolean: \"none\"|\"union\"|\"subtract\"|\"intersect\" (none; the scene's closed solids combined into one solid: union merges them, subtract cuts the others out of the backmost, intersect keeps what they all fill; the result takes the backmost solid's material and colour, faces keep their UVs), targetX, targetY, targetZ: pt (the point the camera looks at and turns about; unset: the centre of the members), zoom: % (100: as the scene is drawn; 200 shows half as much, twice as large), viewX, viewY: pt (where on the page the target is shown; unset: the centre of the members) (all keyable: a camera that pans, zooms and orbits; camera.frame fits members into view)} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
      "raster": false
     },
     {

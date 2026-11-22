@@ -203,6 +203,38 @@ fn zigzag_ridge_count_and_amplitude() {
     assert!(b.width() > 100.0 && b.width() <= 120.0 + 1e-6, "{b:?}");
 }
 
+/// Phase makes roughen and zig zag change smoothly: phase 0 is the plain effect, a small step of phase moves every
+/// point a little (no jump), whole phases give fresh roughen outlines, and a zig zag slid by a whole ridge pair is
+/// itself again.
+#[test]
+fn phase_moves_roughen_and_zig_zag_smoothly() {
+    let pts = |p: &PathData| p.subpaths.iter().flat_map(|s| s.anchors.iter().map(|a| a.p)).collect::<Vec<_>>();
+    // how far the outline moved: each point to the nearest point of the other outline, both ways (a zig zag's
+    // points slide along and are renumbered at each whole phase)
+    let near = |a: &[Point], b: &[Point]| a.iter().map(|p| b.iter().map(|q| p.distance(*q)).fold(f64::MAX, f64::min)).fold(0.0, f64::max);
+    let far = |a: &PathData, b: &PathData| near(&pts(a), &pts(b)).max(near(&pts(b), &pts(a)));
+    for (id, base) in [("distort.roughen", json!({"seed": 3, "points": "corner"})), ("distort.zigZag", json!({"ridges": 4, "points": "corner"}))] {
+        let at = |ph: f64| {
+            let mut p = base.clone();
+            p["phase"] = json!(ph);
+            run(id, p, &square())
+        };
+        assert_eq!(at(0.0), run(id, base.clone(), &square()), "{id}: phase 0 is the plain effect");
+        // a hundredth of a phase moves points by a little, everywhere along the way
+        let mut worst: f64 = 0.0;
+        for k in 0..300 {
+            let ph = k as f64 / 100.0;
+            let (a, b) = (at(ph), at(ph + 0.01));
+            assert_eq!(pts(&a).len(), pts(&b).len(), "{id}: as many points at {ph}");
+            worst = worst.max(far(&a, &b));
+        }
+        assert!(worst < 1.5, "{id}: steps of 0.01 move points at most {worst} pt");
+        assert!(far(&at(0.0), &at(0.5)) > 2.0, "{id}: half a phase changes the outline");
+    }
+    let zz = |ph: f64| run("distort.zigZag", json!({"ridges": 4, "points": "corner", "phase": ph}), &square());
+    assert!(pts(&zz(0.0)).iter().zip(pts(&zz(2.0))).all(|(p, q)| p.distance(q) < 1e-6), "two ridges on: the same zig zag");
+}
+
 #[test]
 fn offset_path_grows_and_shrinks() {
     let grow = run("path.offsetPath", json!({"offset": 10, "joins": "miter"}), &square()).bounds().unwrap();

@@ -1572,3 +1572,45 @@ Prints:
 ```
 
 </Example>
+
+### wobble [#wobble]
+
+Make `obj`'s outline move smoothly over time (`anim.wobble`): `kind="roughen"` drifts a rough outline
+from one random shape to the next, `"zigZag"` sends ridges travelling along the path, `speed` phases a second
+(2). `size`, `detail`, `ridges` and `seed` set the effect's own numbers. The phase is keyable as
+`effect:distort.roughen:/phase`. `remove=True` takes it off. Returns `[{id, effect, speed}]`.
+
+```python
+splinx.anim.keys.wobble(obj, kind: str = 'roughen', speed: float | None = None, size: float | None = None, detail: float | None = None, ridges: float | None = None, seed: int | None = None, remove: bool = False) -> list
+```
+
+<Example title="wobble">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+from splinx.draw import session
+
+DIM = "#62667E"
+with sx.doc("keys-wobble", 440, 130):
+    blob = sx.circle(-500, 0, 20, fill="#3B5BDB", stroke=None)   # off the page: the wobbling one
+    print(keys.wobble(blob, speed=2, size=8))                     # [{'id': …, 'effect': 'distort.roughen', 'speed': 2.0}]
+    print(keys.value_at(blob, "effect:distort.roughen:/phase", 0.75))
+    # what it does: the outline at phase 0, 0.5, 1 and 1.5 (0, 0.25, 0.5 and 0.75 s), each the one before drifted on
+    for k, ph in enumerate((0, 0.5, 1, 1.5)):
+        c = sx.circle(70 + 100 * k, 58, 34, fill="#3B5BDB", stroke=None)
+        session().flush()
+        session().ex("effect.apply", ids=[c.id], effect="distort.roughen", params={"size": 8, "detail": 4, "phase": ph})
+        sx.text(f"{ph / 2:g} s", 70 + 100 * k, 120, 9, DIM, anchor="center")
+```
+
+<Shot name="py/anim-keys-wobble" small alt="The figure the example draws with wobble" />
+
+Prints:
+
+```text
+[{'id': 2, 'effect': 'distort.roughen', 'speed': 2.0}]
+1.5
+```
+
+</Example>
