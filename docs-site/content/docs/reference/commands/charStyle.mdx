@@ -60,14 +60,19 @@ Returns:
 from splinx import Session
 
 s = Session()
-# a document with the line “Ship it today” in 32 pt
-s.ex("file.new", width=320, height=200)
-line = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+# the line “Ship it today” twice, before (left) and after (right)
+s.ex("file.new", width=600, height=200)
+before = s.ex("text.create", x=30, y=110, text="Ship it today", size=32)["id"]
+after = s.ex("text.create", x=330, y=110, text="Ship it today", size=32)["id"]
 s.ex("select.set", ids=[])
 
 s.ex("charStyle.new", name="Emphasis", attrs=dict(size=40, all_caps=True))
-s.ex("charStyle.apply", name="Emphasis", id=line, start=8, end=13)
+s.ex("charStyle.apply", name="Emphasis", id=before, start=8, end=13)
+s.ex("charStyle.apply", name="Emphasis", id=after, start=8, end=13)
 s.ex("charStyle.delete", name="Emphasis")
+s.ex("text.create", x=30, y=160, text="styled: Emphasis", size=12, color="#62667E")
+s.ex("text.create", x=330, y=160, text="style deleted, look kept", size=12, color="#62667E")
+s.ex("select.none")
 ```
 
 <Shot name="ref/charStyle-delete" small alt="The result of charStyle.delete" />

@@ -16,6 +16,7 @@ def solid(color):
 
 
 FIXTURES = {
+    "wide": [(None, "file.new", {"width": 540, "height": 200})],
     # a dashed outline marks where the arrow started, so a transform reads at a glance
     "object-arrow": [
         NEW,
@@ -131,6 +132,7 @@ FIXTURES = {
     ],
 }
 FIXTURE_NOTES = {
+    "wide": "a new 540 × 200 pt document",
     "object-arrow": "an arrow, selected, over a dashed outline of where it starts",
     "object-row": "a rectangle, a circle and a hexagon in a row, selected",
     "object-stack": "three overlapping squares: red at the back, yellow, blue in front",
@@ -219,7 +221,16 @@ EXAMPLES = {
         SEL_RECT, ("object.lock", {}), ("object.unlockAll", {})], "shapes", picture=False),
     "object.hide": ex("Hide the circle", [("select.set", {"ids": ["$circle"]}), ("object.hide", {})], "shapes"),
     "object.showAll": ex("Show every hidden object", [
-        ("select.set", {"ids": ["$circle"]}), ("object.hide", {}), ("object.showAll", {})], "shapes"),
+        # before: the circle hidden (its place dashed, left); after Show All (right)
+        ("shape.rectangle", {"x": 20, "y": 50, "width": 100, "height": 70, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        ("shape.ellipse", {"x": 150, "y": 45, "width": 80, "height": 80, "appearance": {"fill": None, "stroke": "#ADB5BD", "width": 1, "dash": [4, 3]}}),
+        ("shape.rectangle", {"x": 300, "y": 50, "width": 100, "height": 70, "appearance": {"fill": "#3B5BDB", "stroke": None}}),
+        ("shape.ellipse", {"x": 430, "y": 45, "width": 80, "height": 80, "appearance": {"fill": "#1EAAF3", "stroke": None}}),
+        ("object.hide", {}),
+        ("object.showAll", {}),
+        ("text.create", {"x": 80, "y": 172, "text": "circle hidden", "size": 12, "color": "#62667E"}),
+        ("text.create", {"x": 365, "y": 172, "text": "after Show All", "size": 12, "color": "#62667E"}),
+        ("select.none", {})], "wide"),
     "object.lock.above": ex("Lock the squares above the back one", [
         ("select.set", {"ids": ["$a"]}), ("object.lock.above", {})], "object-stack", picture=False),
     "object.lock.otherLayers": ex("Lock every other layer", [

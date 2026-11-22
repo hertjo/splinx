@@ -536,22 +536,37 @@ make every hidden fill, stroke and effect (the object's and each item's) of each
 from splinx import Session
 
 s = Session()
-# a card with a pale fill and two strokes, a thick blue one under a thin white one
-s.ex("file.new", width=320, height=200)
-card = s.ex(
+# a new 540 × 210 pt document
+s.ex("file.new", width=540, height=210)
+
+before = s.ex(
     "shape.rectangle",
-    x=70,
-    y=45,
-    width=180,
+    x=30,
+    y=40,
+    width=200,
     height=110,
     radius=14,
     appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
 )["id"]
 s.ex("appearance.addStroke")
 s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
-
+s.ex("appearance.setItem", index=2, visible=False)
+after = s.ex(
+    "shape.rectangle",
+    x=310,
+    y=40,
+    width=200,
+    height=110,
+    radius=14,
+    appearance=dict(fill="#DDEFFA", stroke="#3B5BDB", width=12),
+)["id"]
+s.ex("appearance.addStroke")
+s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
 s.ex("appearance.setItem", index=2, visible=False)
 s.ex("appearance.showAllHidden")
+s.ex("text.create", x=70, y=192, text="white stroke hidden", size=12, color="#62667E")
+s.ex("text.create", x=355, y=192, text="after Show All Hidden", size=12, color="#62667E")
+s.ex("select.none")
 ```
 
 <Shot name="ref/appearance-showAllHidden" small alt="The result of appearance.showAllHidden" />
@@ -559,7 +574,7 @@ s.ex("appearance.showAllHidden")
 Returns:
 
 ```json
-{"ids": [2]}
+{"ids": [3]}
 ```
 
 </Example>

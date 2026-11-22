@@ -1,9 +1,3 @@
 # Examples whose picture looks the same as another on their page (scripts/picture_check.py). The list only shrinks:
 # remove a name when its example draws something of its own. `reference.py --check` fails on any other.
 
-# The same picture is the point: the command keeps or restores what the other one drew.
-appearance.showAllHidden           # shows the hidden stroke again (as appearance.addStroke)
-charStyle.delete                   # deletes the style, keeping its look (as charStyle.apply)
-imageTrace.makeAndExpand           # the same trace, as paths (as imageTrace.make)
-object.showAll                     # shows the hidden circle again (as object.group)
-paraStyle.delete                   # deletes the style, keeping its look (as paraStyle.apply)
