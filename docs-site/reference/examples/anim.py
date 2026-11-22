@@ -115,6 +115,12 @@ EXAMPLES = {
         ("anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 0.5, "value": 20, "ease": "linear"}),
         ("anim.rove", {"ids": ["$ball"], "prop": "x"}),
         ("anim.list", {"ids": ["$ball"]})]},
+    "anim.motionPath": {"title": "Make the middle key a corner and read the path", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.setKey", {"ids": ["$ball"], "prop": "x", "t": 0.5, "value": 100, "ease": "linear"}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "y", "t": 0, "value": 0}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "y", "t": 0.5, "value": -60, "ease": "linear"}),
+        ("anim.setKey", {"ids": ["$ball"], "prop": "y", "t": 2, "value": 0}),
+        ("anim.motionPath", {"ids": ["$ball"], "t": 0.5, "mode": "corner"})]},
     "anim.marker.set": {"title": "Mark the moment the ball should drop", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.marker.set", {"name": "drop", "t": 1.5})]},
     "anim.marker.remove": {"title": "Remove a marker", "fixture": "anim-ball", "picture": False, "calls": [

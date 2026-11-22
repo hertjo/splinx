@@ -124,6 +124,11 @@
   "ok": true,
   "prints": "{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}"
  },
+ "splinx.anim.keys.motion_path": {
+  "media": "shot",
+  "ok": true,
+  "prints": "[[16.6667, -15.0], [33.3333, 0.0], [33.3333, 0.0], [16.6667, -15.0]]"
+ },
  "splinx.anim.keys.move_keys": {
   "media": "shot",
   "ok": true,

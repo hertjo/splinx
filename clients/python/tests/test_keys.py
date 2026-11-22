@@ -37,6 +37,7 @@ def test_easy_ease_and_rove(tmp_path):
         for t, x, y in [(0, 0, 0), (1, 30, 40), (2, 60, 40), (3, 60, 100)]:
             keys.key(dot, "x", t, x, ease="linear")
             keys.key(dot, "y", t, y, ease="linear")
+        keys.motion_path(dot, mode="corner")              # straight pieces of 50, 30 and 60 pt
         assert keys.rove(dot)["retimed"] == 2
         times = [k["t"] for k in keys.listing(dot)["tracks"][0]["keys"]]
         assert abs(times[1] - 3 * 50 / 140) < 1e-9

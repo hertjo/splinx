@@ -52,6 +52,39 @@ From a script or the agent: `anim.followPath {ids, path, from, to, orient}`; wit
 the selection by the same rule. `{stop: true}` ends the journey, and `bake: true` writes position (and rotation)
 keys along the route instead, for motion that should no longer depend on the path.
 
+## Curved motion paths
+
+An object keyed to several positions moves along a curve through them, not a chain of straight lines. While the
+Timeline is paused, the selected object's motion path is drawn on the canvas as a dashed line, with a dot at each
+position key and a small square handle on each side of it.
+
+<Clip name="guide-animation-motion-paths" caption="A ball keyed at four positions moves along a smooth curve through them. The out handle of the second key is dragged further out, which widens the arc after it; the third key is right-clicked and made a Corner, so straight lines meet there. Then it is played." />
+
+<Steps>
+<Step>
+Key the positions: select the object, put the playhead at each time and drag the object there with Record on (or
+key both <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Position X</Ui></Click> and **Position Y**). Keys are **auto**:
+the path passes smoothly through each one, its direction set by the keys before and after it.
+</Step>
+<Step>
+Bend a stretch: drag a key's square handle on the canvas. The handle on the other side turns with it, so the
+path stays smooth through the key; hold <Kbd>⌥</Kbd> while releasing to move one side only.
+</Step>
+<Step>
+Make a corner, or go back to auto: right-click a key's dot on the path, then
+<Click><Ui kind="canvas">right-click a key dot</Ui><Ui kind="option">Corner</Ui></Click> (straight lines meet
+there) or <Click><Ui kind="option">Auto Curve</Ui></Click>.
+</Step>
+</Steps>
+
+The ease of each key still sets the timing. The object is placed along the curve by distance, so a linear ease is a
+constant speed along it however much it bends, and <Click><Ui kind="button">Rove</Ui></Click> in the graph editor
+re-times the keys by the length of the curve. A path needs the x and y keys at the same times with the same eases;
+where they differ, x and y move independently, each along its own keys.
+
+From a script or the agent: `anim.motionPath {ids, t?, mode: auto | corner}` or `{ids, t, out: [dx, dy]}`; without
+`mode`, `in` or `out` it lists each key's point and handles. In Python: `keys.motion_path(obj, …)`.
+
 ## Draw on and move along a path in Python
 
 `sx.Create` draws a shape along its outlines, as if a pen traced it, and fills it as it goes; `sx.MoveAlongPath`
@@ -235,6 +268,27 @@ the point at distance $f \, L$, with $L$ the total length, found by a search in 
 inside one piece.
 
 <Figure file="bg-arc-length" caption="One path sampled at equal steps of its parameter (left) and at equal steps of arc length (right). The parameter crowds its points where a handle is short, here at the start; arc length spaces them evenly, so the object moves at a steady speed." />
+
+#### Curved paths between position keys
+
+The keys $P_0, \dots, P_n$ of an object whose x and y keys move together are the ends of cubic Bézier stretches.
+The stretch from $P_i$ to $P_{i+1}$ has the inner control points $P_i + \mathbf{o}_i$ and $P_{i+1} + \mathbf{n}_{i+1}$,
+where $\mathbf{o}$ and $\mathbf{n}$ are a key's out and in handles. An auto key takes
+
+$$
+\mathbf{o}_i = \tfrac{1}{6}\,(P_{i+1} - P_{i-1}), \qquad \mathbf{n}_i = -\mathbf{o}_i ,
+$$
+
+with the key itself standing in for a missing neighbour at either end. This is the Catmull-Rom spline written as
+Bézier handles: the direction through each key is the direction from the key before to the key after, so the path
+has no kink, and two keys give a straight line. A corner has $\mathbf{o}_i = \mathbf{n}_i = 0$, which gives the
+straight polyline that separate x and y keys draw.
+
+Time and place are kept apart. The key's ease turns the time into a share $f$ of the stretch, and the object goes
+to the point at distance $f\,L$ along it, measured as above with 32 samples per stretch. An ease that overshoots
+($f > 1$) carries the object on along the tangent at the end of the stretch, as it would on a straight line.
+
+<Figure file="bg-motion-path" caption="Four position keys in a zigzag, each a second apart with linear eases, played by the engine. Top two rows: frames with the path in grey and a dot every 0.1 s. With corner keys the object travels straight lines; with auto keys it travels a smooth curve through the same points, the dots still evenly spaced. Bottom: the direction of travel over time. Corners turn it 90° at once at every key; auto keys turn it gradually." />
 
 #### Follow Path on the Timeline
 

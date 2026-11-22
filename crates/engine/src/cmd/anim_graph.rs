@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Rove Across Time",
             [],
             None,
-            "{ids?: [id] (the selection), prop?: \"position\" (x and y together, the default) | a number property} re-time the keys between the first and the last so the object moves through them at one constant speed (times by distance travelled), every stretch linear → {retimed}",
+            "{ids?: [id] (the selection), prop?: \"position\" (x and y together, the default) | a number property} re-time the keys between the first and the last so the object moves through them at one constant speed (times by distance travelled, along the curve of its motion path), every stretch linear → {retimed}",
             has_doc,
             rove
         ),
@@ -125,6 +125,13 @@ fn rove(s: &mut Session, p: &Value) -> Result<Value> {
         let Some(a) = d.animation.as_deref_mut() else { return Ok(0) };
         let mut retimed = 0;
         for id in &ids {
+            // along a motion path: by the length of its curves, the handles kept
+            if props.len() == 2
+                && let Some(n) = super::anim_paths::rove_along_path(a, *id)
+            {
+                retimed += n;
+                continue;
+            }
             // the journey's key times: every key of the properties, in order
             let mut times: Vec<f64> = props.iter().filter_map(|pr| a.track(*id, pr)).flat_map(|tr| tr.keys.iter().map(|k| k.t)).collect();
             times.sort_by(f64::total_cmp);
@@ -207,7 +214,8 @@ mod tests {
     fn roving_keys_move_at_one_speed() {
         let mut s = Session::new();
         let id = moving(&mut s);
-        // stretches of 50, 30 and 60 pt in a second each; roving, 140 pt in 3 s at one speed
+        // straight pieces (corner keys): stretches of 50, 30 and 60 pt in a second each; roving, 140 pt in 3 s at one speed
+        s.execute("anim.motionPath", &json!({"ids": [id], "mode": "corner"})).unwrap();
         assert_eq!(s.execute("anim.rove", &json!({"ids": [id]})).unwrap(), json!({"retimed": 2}));
         let l = s.execute("anim.list", &json!({"ids": [id]})).unwrap();
         let x = l["tracks"].as_array().unwrap().iter().find(|t| t["prop"] == "x").unwrap();

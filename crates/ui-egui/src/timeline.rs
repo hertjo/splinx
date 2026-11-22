@@ -69,6 +69,9 @@ pub struct Timeline {
     ease_drag: Option<[f64; 4]>,
     /// A motion path's key dot being dragged: (object, its time, where it is dragged to on the page).
     path_drag: Option<(NodeId, f64, splinx_geom::Point)>,
+    /// A motion path handle being dragged: (object, its key's time, the out handle (else the in one), where it is
+    /// dragged to on the page).
+    handle_drag: Option<(NodeId, f64, bool, splinx_geom::Point)>,
     /// An anchor being dragged on the canvas: (object, where it is dragged to on the page).
     anchor_drag: Option<(NodeId, splinx_geom::Point)>,
     /// The expression being edited, in its window.
@@ -2259,6 +2262,7 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
     let selected: Vec<NodeId> = st.selection.objects.iter().copied().take(4).collect();
     let t = Tokens::get(ui.ctx());
     let mut commit: Option<(NodeId, f64, splinx_geom::Point)> = None;
+    let mut handle_commit: Option<serde_json::Value> = None;
     for id in selected {
         let (tx, ty) = (anim.track(id, &Prop::X), anim.track(id, &Prop::Y));
         if tx.is_none() && ty.is_none() {
@@ -2278,11 +2282,66 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
         // where it is at the playhead: a key dot there is left to the object, so a drag from its centre moves the object
         // (recorded as a key with Record on) instead of picking up the key under it
         let now = xf.to_screen(at(anim.time(app.timeline.t)));
+        // the handles of a path through x and y keys that move together: dragged to bend it
+        let path = splinx_doc::motionpath::keys(anim, id);
+        for (i, k) in path.iter().flatten().enumerate() {
+            if app.timeline.path_drag.is_some_and(|(n2, t2, _)| n2 == id && (t2 - k.t).abs() < 1e-4) {
+                continue;
+            }
+            let key = at(k.t);
+            let n_keys = path.as_ref().map_or(0, Vec::len);
+            for (out, tan) in [(false, k.tin), (true, k.tout)] {
+                // a first key's in handle and a last key's out handle shape nothing; corners have none
+                if (!out && i == 0) || (out && i + 1 == n_keys) || tan.hypot() < 1e-9 {
+                    continue;
+                }
+                let dragged = app.timeline.handle_drag.filter(|(n2, t2, o, _)| *n2 == id && (*t2 - k.t).abs() < 1e-4 && *o == out).map(|d| d.3);
+                let hp = xf.to_screen(dragged.unwrap_or(key + tan));
+                let kp = xf.to_screen(key);
+                painter.line_segment([kp, hp], Stroke::new(1.0, t.accent.gamma_multiply(0.7)));
+                let resp = ui.interact(Rect::from_center_size(hp, vec2(12.0, 12.0)), ui.id().with(("motion-handle", id.0, (k.t * 1e4) as i64, out)), Sense::drag());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("path handle {} {} {}", id.0, k.t, if out { "out" } else { "in" })));
+                let r = if resp.hovered() || resp.dragged() { 4.5 } else { 3.5 };
+                painter.rect(Rect::from_center_size(hp, vec2(2.0 * r, 2.0 * r)), 1.0, t.accent, Stroke::new(1.2, t.panel), egui::StrokeKind::Middle);
+                if resp.hovered() && !resp.dragged() {
+                    painter.text(hp + vec2(8.0, -8.0), Align2::LEFT_BOTTOM, tl!("drag to bend the path (Alt: this side only)"), FontId::proportional(10.5), t.text_strong);
+                }
+                if resp.dragged()
+                    && let Some(pp) = resp.interact_pointer_pos()
+                {
+                    app.timeline.handle_drag = Some((id, k.t, out, xf.to_doc(pp)));
+                }
+                if resp.drag_stopped()
+                    && let Some((n2, kt, o, to)) = app.timeline.handle_drag.take()
+                {
+                    let v = to - key;
+                    let mut p = json!({"ids": [n2.0], "t": kt});
+                    p[if o { "out" } else { "in" }] = json!([v.x, v.y]);
+                    // Alt breaks the handles: the other side stays as it is
+                    if ui.input(|i| i.modifiers.alt) {
+                        let other = if o { k.tin } else { k.tout };
+                        p[if o { "in" } else { "out" }] = json!([other.x, other.y]);
+                    }
+                    handle_commit = Some(p);
+                }
+            }
+        }
         for kt in times {
             let dragged = app.timeline.path_drag.filter(|(n2, t2, _)| *n2 == id && (*t2 - kt).abs() < 1e-4).map(|d| d.2);
             let p = xf.to_screen(dragged.unwrap_or_else(|| at(kt)));
-            let sense = if dragged.is_none() && key_dot_yields(p, now) { Sense::hover() } else { Sense::drag() };
+            let sense = if dragged.is_none() && key_dot_yields(p, now) { Sense::hover() } else { Sense::click_and_drag() };
             let resp = ui.interact(Rect::from_center_size(p, vec2(14.0, 14.0)), ui.id().with(("motion-key", id.0, (kt * 1e4) as i64)), sense);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, format!("path key {} {kt}", id.0)));
+            if path.is_some() {
+                resp.context_menu(|ui| {
+                    for (mode, label) in [("auto", tl!("Auto Curve")), ("corner", tl!("Corner"))] {
+                        if ui.button(label).clicked() {
+                            handle_commit = Some(json!({"ids": [id.0], "t": kt, "mode": mode}));
+                            ui.close();
+                        }
+                    }
+                });
+            }
             painter.circle(p, if resp.hovered() || resp.dragged() { 6.0 } else { 4.5 }, t.panel, Stroke::new(2.0, t.accent));
             if resp.hovered() {
                 painter.text(p + vec2(9.0, -9.0), Align2::LEFT_BOTTOM, format!("{kt:.2} s"), FontId::proportional(10.5), t.text_strong);
@@ -2304,6 +2363,9 @@ pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter,
     if let Some((id, kt, off)) = commit {
         let step = |prop: &str, v: f64| json!({"command": "anim.setKey", "params": {"ids": [id.0], "prop": prop, "t": kt, "value": v}});
         crate::menus::invoke(app, "command.batch", json!({"commands": [step("x", off.x), step("y", off.y)]}));
+    }
+    if let Some(p) = handle_commit {
+        crate::menus::invoke(app, "anim.motionPath", p);
     }
     anchor_handles(app, ui, painter, xf, &rest);
 }
@@ -2830,6 +2892,45 @@ mod tests {
         let f = super::frame(app, &doc, uid, rev).unwrap();
         let c = f.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
         assert!((c.x - 200.0).abs() < 1e-6 && (c.y - 100.0).abs() < 1e-6, "{c:?}");
+    }
+
+    /// A motion path's handle dragged on the canvas bends the path: the key's handles stop being auto.
+    #[test]
+    fn a_path_handle_dragged_on_the_canvas_bends_the_motion_path() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        for (t, x, y) in [(0.0, 0.0, 0.0), (1.0, 200.0, 0.0), (2.0, 200.0, 150.0)] {
+            app.run("anim.setKey", json!({"prop": "x", "t": t, "value": x, "ease": "linear"})).unwrap();
+            app.run("anim.setKey", json!({"prop": "y", "t": t, "value": y, "ease": "linear"})).unwrap();
+        }
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 0})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        let from = h.get_by_label(&format!("path handle {id} 1 out")).rect().center();
+        let to = from + egui::vec2(0.0, 60.0);
+        h.event(egui::Event::PointerMoved(from));
+        h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        for k in 1..=6 {
+            h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 6.0)));
+            h.run_steps(1);
+        }
+        h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        let r = h.state_mut().run("anim.motionPath", json!({"ids": [id]})).unwrap();
+        let k = &r["paths"][0]["keys"][1];
+        assert_eq!(k["auto"], false, "{r}");
+        let out = k["out"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+        assert!(out[1] > 30.0, "dragged down: {out:?}");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.
