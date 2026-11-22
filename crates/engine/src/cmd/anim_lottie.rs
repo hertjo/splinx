@@ -10,7 +10,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export Lottie",
         [],
         None,
-        "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines; whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, frames}",
+        "{path: file .json, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), artboard?: index (0)} write the keyframe animation as Lottie JSON (Bodymovin 5) for web and app players: motion, opacity, colours, stroke widths, Trim Path and step and radial repeats as Lottie keys with the document's eases (expressions, parents and followed paths baked to keys, checked frame by frame), parenting as parented layers, clips as precompositions with remapped time, type as outlines, the document camera as null layers per depth, echo trails as delayed copies of a precomposition, particles sampled frame by frame (left out past 60000 particle drawings, with a warning); whatever else changes shape is written frame by frame → {path, bytes, layers, keyed, frameByFrame, precomps, echoes, particles, warnings, frames}",
         has_doc,
         export_lottie
     )]
@@ -42,7 +42,8 @@ pub(super) fn export_lottie(s: &mut Session, p: &Value) -> Result<Value> {
     std::fs::write(&path, &text).map_err(|e| bad(C, format!("{path}: {e}")))?;
     Ok(json!({
         "path": path, "bytes": text.len(), "layers": sum.layers, "keyed": sum.keyed,
-        "frameByFrame": sum.frame_by_frame, "precomps": sum.precomps,
+        "frameByFrame": sum.frame_by_frame, "precomps": sum.precomps, "echoes": sum.echoes, "particles": sum.particles,
+        "warnings": sum.warnings,
         "frames": json["op"].as_f64().unwrap_or(0.0) as u64 + 1,
     }))
 }
@@ -106,5 +107,109 @@ mod tests {
         let text = lottie(&mut s, "native").to_string();
         assert!(text.contains(r#""ty":"tm""#) && text.contains(r#""ty":"rp""#), "{text}");
         assert!(!text.contains(r#""ty":"st","nm":"Stroke","c":{"a":0,"k":[0.0,0.0,0.0,1]},"o":{"a":0,"k":100.0},"w":{"a":0,"k":0"#));
+    }
+
+    fn export(s: &mut Session, name: &str) -> (Value, Value) {
+        let dir = std::env::temp_dir().join(format!("splinx-lottie-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.json");
+        let r = s.execute("anim.exportLottie", &json!({"path": path.to_str().unwrap()})).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        (v, r)
+    }
+
+    /// A property's value at its last key (or its fixed value).
+    fn last(p: &Value) -> Vec<f64> {
+        let k = if p["a"] == 1 { p["k"].as_array().unwrap().last().unwrap()["s"].clone() } else { p["k"].clone() };
+        match k {
+            Value::Array(a) => a.iter().map(|x| x.as_f64().unwrap()).collect(),
+            x => vec![x.as_f64().unwrap()],
+        }
+    }
+
+    /// The document camera: a null per depth, keyed with its view (zoom 2 at the page, the parallax size
+    /// 1500 / (500 + 500) at depth 500), every top layer hanging from its depth's null, the attached title from none.
+    #[test]
+    fn the_document_camera_is_a_null_per_depth() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 90, "y": 40, "width": 20, "height": 20})).unwrap();
+        let far = s.execute("shape.ellipse", &json!({"x": 20, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let title = s.execute("shape.rectangle", &json!({"x": 10, "y": 5, "width": 60, "height": 10})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
+        s.execute("anim.camera.key", &json!({"t": 0})).unwrap();
+        s.execute("anim.camera.key", &json!({"t": 1, "x": 150, "y": 50, "zoom": 2})).unwrap();
+        s.execute("anim.camera.depth", &json!({"ids": [far], "depth": 500})).unwrap();
+        s.execute("anim.camera.depth", &json!({"ids": [title], "attached": true})).unwrap();
+        let (v, _) = export(&mut s, "camera");
+        let layers = v["layers"].as_array().unwrap();
+        let null = |nm: &str| layers.iter().find(|l| l["ty"] == 3 && l["nm"] == nm).unwrap_or_else(|| panic!("{nm}: {v}"));
+        let (page, deep) = (null("Camera"), null("Camera at depth 500"));
+        let s0 = last(&page["ks"]["s"]);
+        assert!((s0[0] - 200.0).abs() < 0.05, "zoom 2: {s0:?}");
+        let s1 = last(&deep["ks"]["s"]);
+        assert!((s1[0] - 150.0).abs() < 0.05, "parallax: {s1:?}");
+        // the page's view takes the camera's centre (150, 50) to the artboard's (100, 50)
+        let p = last(&page["ks"]["p"]);
+        assert!((p[0] - (100.0 - 2.0 * 150.0)).abs() < 0.05 && (p[1] - (50.0 - 2.0 * 50.0)).abs() < 0.05, "{p:?}");
+        let art: Vec<&Value> = layers.iter().filter(|l| l["ty"] == 4).collect();
+        assert!(art.iter().any(|l| l["parent"] == page["ind"]), "art on the page");
+        assert!(art.iter().any(|l| l["parent"] == deep["ind"]), "art at depth");
+        assert!(art.iter().any(|l| l.get("parent").is_none()), "the attached title");
+        assert!(!v.to_string().contains("Camera Frame") || art.iter().all(|l| !l["nm"].as_str().unwrap().contains("Camera")), "the frame isn't drawn");
+    }
+
+    /// An echo trail: the object in a precomposition, one layer per copy under it, each its delay behind at its
+    /// copy's opacity (50, 35, 24.5 %).
+    #[test]
+    fn echo_trails_are_delayed_copies() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        let id = s.execute("shape.ellipse", &json!({"x": 10, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "x", "t": 1, "value": 150})).unwrap();
+        s.execute("anim.echo", &json!({"ids": [id], "copies": 3, "interval": 0.1})).unwrap();
+        let (v, r) = export(&mut s, "echo");
+        assert_eq!(r["echoes"], 1, "{r}");
+        let asset = v["assets"].as_array().unwrap().iter().find(|a| a["id"].as_str().unwrap().starts_with("echo_")).expect("the echo's precomposition");
+        assert!(!asset["layers"].as_array().unwrap().is_empty());
+        let layers = v["layers"].as_array().unwrap();
+        let copies: Vec<(usize, &Value)> = layers.iter().enumerate().filter(|(_, l)| l["ty"] == 0 && l["refId"] == asset["id"]).collect();
+        assert_eq!(copies.len(), 3);
+        // in when the copy's delay has passed (0.1, 0.2, 0.3 s at 30 fps), its time that far behind
+        let st: Vec<f64> = copies.iter().map(|(_, l)| l["ip"].as_f64().unwrap()).collect();
+        let tm = &copies[0].1["tm"];
+        assert_eq!(tm["a"], 1, "{tm}");
+        assert!((tm["k"].as_array().unwrap().last().unwrap()["s"][0].as_f64().unwrap() - 0.9).abs() < 1e-6, "{tm}");
+        let o: Vec<f64> = copies.iter().map(|(_, l)| l["ks"]["o"]["k"].as_f64().unwrap()).collect();
+        // Lottie lists the top first: the nearest copy, then the farther ones
+        assert!(st.iter().zip([3.0, 6.0, 9.0]).all(|(a, b)| (a - b).abs() < 1e-9), "{st:?}");
+        assert!(o.iter().zip([50.0, 35.0, 24.5]).all(|(a, b)| (a - b).abs() < 1e-6), "{o:?}");
+        let art = layers.iter().position(|l| l["ty"] == 4).unwrap();
+        assert!(art < copies[0].0, "the object over its echoes");
+    }
+
+    /// Particles: sampled at every frame (layers shown only on their frames), the hidden emitter not drawn; too many
+    /// particle drawings are left out with a warning.
+    #[test]
+    fn particles_are_sampled_per_frame_or_left_out_with_a_warning() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        let id = s.execute("shape.ellipse", &json!({"x": 95, "y": 80, "width": 10, "height": 10, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.settings", &json!({"duration": 1, "fps": 30})).unwrap();
+        s.execute("anim.particles", &json!({"ids": [id], "rate": 10, "life": 0.5, "lifeVar": 0})).unwrap();
+        let (v, r) = export(&mut s, "particles");
+        assert_eq!((r["particles"].clone(), r["warnings"].clone()), (json!(1), json!([])), "{r}");
+        let layers = v["layers"].as_array().unwrap();
+        let parts: Vec<&Value> = layers.iter().filter(|l| l["nm"].as_str().unwrap().contains("particles")).collect();
+        assert_eq!(parts.len(), 31, "a layer per frame");
+        assert!(parts.iter().all(|l| l["op"].as_f64().unwrap() - l["ip"].as_f64().unwrap() == 1.0), "one frame each");
+        assert_eq!(layers.len(), 31, "the emitter itself is hidden in frames");
+        s.execute("anim.particles", &json!({"ids": [id], "rate": 5000, "life": 10})).unwrap();
+        let (_, r) = export(&mut s, "particles-heavy");
+        assert_eq!(r["particles"], 0, "{r}");
+        assert!(r["warnings"][0].as_str().unwrap().contains("left out"), "{r}");
     }
 }

@@ -294,12 +294,15 @@
   "picture": false,
   "result": {
    "bytes": "…",
+   "echoes": 0,
    "frameByFrame": 0,
    "frames": 151,
    "keyed": 1,
    "layers": 2,
+   "particles": 0,
    "path": "/tmp/splinx-ref-ball.json",
-   "precomps": 0
+   "precomps": 0,
+   "warnings": []
   }
  },
  "anim.followPath": {
@@ -852,12 +855,15 @@
      "preset": "lottie",
      "result": {
       "bytes": "…",
+      "echoes": 0,
       "frameByFrame": 0,
       "frames": 151,
       "keyed": 1,
       "layers": 2,
+      "particles": 0,
       "path": "/tmp/splinx-ref-queue/ball.json",
-      "precomps": 0
+      "precomps": 0,
+      "warnings": []
      },
      "status": "done"
     },

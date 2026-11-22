@@ -344,7 +344,7 @@ pattern. **prewarm** (seconds) starts the animation as if the emitter had alread
 first frame shows a full stream instead of a single particle; the particles born before 0 s leave from where the
 emitter is at 0 s, with the numbers it has then.
 
-<Clip name="guide-animation-particles-prewarm" caption="With the Timeline closed, an emitter at 0 s shows a single particle; giving it a prewarm of 2 s fills the canvas with the stream it would have sent out by then." /> From a script or the agent: `anim.particles {ids, shape: dot|copy|symbol, symbol, rate, speed, direction,
+<Clip name="guide-animation-particles-prewarm" caption="With the Timeline closed, a fountain emitter at 0 s shows a single particle. Its Particles dialog is opened and Prewarm set to 2 s: the preview fills the canvas with the stream it would have sent out by then, and OK keeps it." /> From a script or the agent: `anim.particles {ids, shape: dot|copy|symbol, symbol, rate, speed, direction,
 spread, gravity, life, size, sizeEnd, opacity, opacityEnd, …}` (`remove: true` takes it off; `t` counts the
 particles alive then); in Python `keys.particles(dot, rate=30, speed=180, spread=40, gravity=300)`.
 

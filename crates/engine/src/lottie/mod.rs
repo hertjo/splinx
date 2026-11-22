@@ -14,6 +14,12 @@
 //! time is remapped by the instance's clock. Type is written as glyph outlines; a clip group becomes a masked
 //! layer. What changes shape in ways Lottie can't key (other live effects, text animators, grid repeats) is written
 //! frame by frame: one layer per run of identical frames, shown only for those frames.
+//!
+//! **Camera, echoes, particles.** The document camera is a null layer per depth (its view keyed frame by frame) that
+//! every top layer hangs from, so objects at a depth move with its parallax; attached objects stay as drawn. An
+//! echo trail is the object again in a precomposition, one layer per copy, its time remapped to run the copy's delay
+//! behind and its opacity the copy's. Particles are sampled at every frame like other motion Lottie can't key, a layer per
+//! frame; past [`MAX_PARTICLES`] drawings in all they are left out and the export says so.
 
 pub mod keys;
 mod shapes;
@@ -22,7 +28,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use splinx_doc::animation::{AnimValue, Animation, Prop};
+use splinx_doc::animation::{AnimValue, Animation, CameraRig, ECHO, PARTICLES, Prop, echo_params};
 use splinx_doc::posecache::PoseCache;
 use splinx_doc::{Document, Node, NodeId, NodeKind, RepeatKind};
 use splinx_geom::{Affine, Point, Rect, Vec2};
@@ -35,6 +41,10 @@ const TOL_DEG: f64 = 0.01;
 const TOL_PCT: f64 = 0.02;
 const TOL_RGB: f64 = 0.002;
 
+/// The most particle drawings (particles × frames) written for all emitters together; past it their particles are
+/// left out with a warning (each one is a shape group in the file).
+pub const MAX_PARTICLES: usize = 60_000;
+
 /// What an export wrote, for the caller.
 #[derive(Debug, Default)]
 pub struct Summary {
@@ -42,6 +52,14 @@ pub struct Summary {
     pub keyed: usize,
     pub frame_by_frame: usize,
     pub precomps: usize,
+    /// Objects written with echo trails.
+    pub echoes: usize,
+    /// Emitters whose particles were written.
+    pub particles: usize,
+    /// Particle drawings written so far (against [`MAX_PARTICLES`]).
+    pub particle_drawings: usize,
+    /// What was left out or approximated, in words.
+    pub warnings: Vec<String>,
 }
 
 /// One composition being written: the document, its animation and frames, and where stage coordinates start.
@@ -63,6 +81,14 @@ struct Comp<'a> {
     summary: Summary,
     /// The frame-by-frame poses, made once and shared.
     poses: Option<Vec<Document>>,
+    /// The document camera (the top composition only).
+    camera: Option<CameraRig>,
+    /// Its null layers: (depth's bits, index).
+    cam_nulls: Vec<(u64, i64)>,
+    /// The object each layer was written for, beside [`Comp::layers`].
+    layer_nodes: Vec<Option<NodeId>>,
+    /// The composition's size (precompositions of echoes are three times as large about it).
+    size: Vec2,
 }
 
 /// The Lottie JSON of `doc`'s animation over its artboard `rect`, `fps` frames a second from `from` to `to`.
@@ -72,7 +98,7 @@ pub fn export(doc: &Document, rect: Rect, fps: f64, from: f64, to: f64, name: &s
     let times: Vec<f64> = (0..n).map(|k| from + k as f64 / fps).collect();
     let mut assets = vec![];
     let mut summary = Summary::default();
-    let layers = comp_layers(doc, &anim, &times, rect.origin().to_vec2(), &mut assets, &mut summary, 0);
+    let layers = comp_layers(doc, &anim, &times, (rect.origin().to_vec2(), rect.size().to_vec2()), &mut assets, &mut summary, 0);
     let op = (n.max(2) - 1) as f64;
     let out = json!({
         "v": "5.7.4",
@@ -95,7 +121,7 @@ fn comp_layers(
     doc: &Document,
     anim: &Animation,
     times: &[f64],
-    origin: Vec2,
+    (origin, size): (Vec2, Vec2),
     assets: &mut Vec<Value>,
     summary: &mut Summary,
     depth: usize,
@@ -131,6 +157,10 @@ fn comp_layers(
         assets: std::mem::take(assets),
         summary: std::mem::take(summary),
         poses: None,
+        camera: if depth == 0 { anim.camera.clone() } else { None },
+        cam_nulls: vec![],
+        layer_nodes: vec![],
+        size,
     };
     c.make_nulls();
     let mut run = Run::default();
@@ -140,6 +170,7 @@ fn comp_layers(
         }
     }
     c.flush(&mut run);
+    c.attach_camera();
     // Lottie draws its first layer on top; nulls draw nothing
     let mut layers = std::mem::take(&mut c.layers);
     layers.reverse();
@@ -163,11 +194,16 @@ fn ease_cubic(e: splinx_doc::animation::Ease) -> Option<Ease> {
     })
 }
 
-/// Static art gathered for one shape layer: the shape items (bottom first) under one moving ancestor.
+/// Static art gathered for one shape layer: the shape items (bottom first) under one moving ancestor, at one camera
+/// depth.
 #[derive(Default)]
 struct Run {
     owner: Option<NodeId>,
     items: Vec<Value>,
+    /// The camera depth's bits (`u64::MAX`: no camera or attached).
+    depth: u64,
+    /// The first object in it.
+    node: Option<NodeId>,
 }
 
 /// An affine as Lottie's anchor, position, rotation (degrees, clockwise on screen) and scale (percent) about `c`.
@@ -194,6 +230,87 @@ impl Comp<'_> {
         let i = self.next;
         self.next += 1;
         i
+    }
+
+    /// Add a layer written for object `node`.
+    fn push(&mut self, layer: Value, node: Option<NodeId>) {
+        self.layers.push(layer);
+        self.layer_nodes.push(node);
+    }
+
+    /// The camera depth `id` is seen at: its own or its nearest ancestor's (0: the page). None without a camera or
+    /// for objects attached to it.
+    fn cam_depth(&self, id: NodeId) -> Option<f64> {
+        let rig = self.camera.as_ref()?;
+        let chain = self.doc.ancestry(id).unwrap_or_else(|| vec![id]);
+        if chain.iter().any(|a| rig.attached.contains(a)) {
+            return None;
+        }
+        Some(chain.iter().rev().find_map(|a| rig.depths.iter().find(|d| d.0 == *a).map(|d| d.1)).unwrap_or(0.0))
+    }
+
+    /// The null layer of the camera's view at `depth`, keyed at every frame (made once).
+    fn cam_null(&mut self, depth: f64) -> Option<i64> {
+        let rig = self.camera.clone()?;
+        if let Some((_, i)) = self.cam_nulls.iter().find(|(d, _)| *d == depth.to_bits()) {
+            return Some(*i);
+        }
+        let to_stage = Affine::translate(-self.origin);
+        let from_stage = Affine::translate(self.origin);
+        let (mut pos, mut rot, mut scl) = (vec![], vec![], vec![]);
+        for t in &self.times {
+            let view = self.anim.camera_at(self.doc, *t).and_then(|(c, z, turn)| rig.view(c, z, turn, depth));
+            match view {
+                Some(a) => {
+                    let (p, r, s) = decompose(to_stage * a * from_stage, Point::ZERO);
+                    pos.push(p.to_vec());
+                    rot.push(r);
+                    scl.push(s.to_vec());
+                }
+                // the camera has reached or passed it: not shown
+                None => {
+                    pos.push(vec![0.0, 0.0]);
+                    rot.push(rot.last().copied().unwrap_or(0.0));
+                    scl.push(vec![0.0, 0.0]);
+                }
+            }
+        }
+        unwrap(&mut rot);
+        let rot: Vec<Vec<f64>> = rot.into_iter().map(|r| vec![r]).collect();
+        let ind = self.ind();
+        let name = if depth == 0.0 { "Camera".to_string() } else { format!("Camera at depth {depth}") };
+        let layer = json!({
+            "ddd": 0, "ind": ind, "ty": 3, "nm": name, "sr": 1,
+            "ks": {
+                "o": {"a": 0, "k": 100},
+                "a": {"a": 0, "k": [0, 0]},
+                "p": property(&pos, TOL_PT, &self.eases, false),
+                "r": property(&rot, TOL_DEG, &self.eases, true),
+                "s": property(&scl, TOL_PCT, &self.eases, false),
+            },
+            "ao": 0, "ip": 0, "op": self.last_frame() + 1.0, "st": 0, "bm": 0,
+        });
+        self.push(layer, None);
+        self.cam_nulls.push((depth.to_bits(), ind));
+        Some(ind)
+    }
+
+    /// Hang every top layer (one without a parent) from the camera's null for its object's depth.
+    fn attach_camera(&mut self) {
+        if self.camera.is_none() {
+            return;
+        }
+        let tops: Vec<(usize, NodeId)> = (0..self.layers.len())
+            .filter(|i| self.layers[*i].get("parent").is_none())
+            .filter_map(|i| self.layer_nodes[i].map(|n| (i, n)))
+            .collect();
+        for (i, node) in tops {
+            if let Some(d) = self.cam_depth(node)
+                && let Some(p) = self.cam_null(d)
+            {
+                self.layers[i]["parent"] = json!(p);
+            }
+        }
     }
 
     fn last_frame(&self) -> f64 {
@@ -252,7 +369,7 @@ impl Comp<'_> {
             if layer["ks"]["p"]["a"] == 1 || layer["ks"]["r"]["a"] == 1 || layer["ks"]["s"]["a"] == 1 {
                 self.summary.keyed += 1;
             }
-            self.layers.push(layer);
+            self.push(layer, Some(id));
         }
     }
 
@@ -324,23 +441,51 @@ impl Comp<'_> {
         if let Some(o) = run.owner {
             layer["parent"] = json!(self.nulls[&o]);
         }
-        self.layers.push(layer);
+        self.push(layer, run.node.take());
     }
 
-    fn start(&mut self, run: &mut Run, owner: Option<NodeId>) {
-        if run.owner != owner {
+    /// Art of `node` (owned by `owner`) joins the current run, or starts another.
+    fn start(&mut self, run: &mut Run, owner: Option<NodeId>, node: NodeId) {
+        let depth = self.cam_depth(node).map_or(u64::MAX, f64::to_bits);
+        if run.owner != owner || run.depth != depth {
             self.flush(run);
             run.owner = owner;
+            run.depth = depth;
+        }
+        if run.items.is_empty() {
+            run.node = Some(node);
         }
     }
 
     /// Walk `n` in paint order, `owner` the nearest moving object it belongs to.
     fn walk(&mut self, n: &Arc<Node>, owner: Option<NodeId>, run: &mut Run, depth: usize) {
-        if !n.visible {
+        if !n.visible || self.camera.as_ref().is_some_and(|r| r.node == n.id) {
+            // (the camera's frame is what the view fills: not drawn)
             return;
         }
         let owner = if self.animated.contains(&n.id) { Some(n.id) } else { owner };
         let ctx = shapes::Ctx { origin: self.origin, doc: self.doc };
+        // an echo trail: copies under the object
+        if let Some(e) = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == ECHO)
+            && self.animated.contains(&n.id)
+            && depth < 8
+        {
+            self.flush(run);
+            self.echoes(n, &e.params, depth);
+        }
+        // an emitter: its particles above it, the emitter itself hidden unless shown
+        if n.appearance.effects.iter().any(|e| e.visible && e.id == PARTICLES) {
+            self.flush(run);
+            let shown = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == PARTICLES).and_then(|e| e.params.get("emitter")).and_then(Value::as_bool) == Some(true);
+            if shown {
+                let mut bare = (**n).clone();
+                bare.appearance.effects.retain(|e| e.id != PARTICLES);
+                self.walk(&Arc::new(bare), owner, run, depth);
+                self.flush(run);
+            }
+            self.particles(n);
+            return;
+        }
         // frame by frame
         if self.animated.contains(&n.id) && self.reshapes(n) {
             self.flush(run);
@@ -360,7 +505,7 @@ impl Comp<'_> {
                     NodeKind::Path { path, clipping: true, .. } => Some(path.clone()),
                     _ => None,
                 });
-                let mut inner = Run { owner, items: vec![] };
+                let mut inner = Run { owner, ..Run::default() };
                 for c in children.iter().filter(|c| !matches!(c.kind, NodeKind::Path { clipping: true, .. })) {
                     inner.items.extend(shapes::art(&ctx, c, None));
                 }
@@ -381,7 +526,7 @@ impl Comp<'_> {
                     if let Some(o) = owner {
                         layer["parent"] = json!(self.nulls[&o]);
                     }
-                    self.layers.push(layer);
+                    self.push(layer, Some(n.id));
                 }
             }
             NodeKind::SymbolInstance { symbol, xf } if self.doc.clip(symbol).is_some() && depth < 8 => {
@@ -389,13 +534,13 @@ impl Comp<'_> {
                 self.precomp(n, symbol, *xf, owner, depth);
             }
             NodeKind::Repeat(spec) if native_repeat(&spec.kind) => {
-                self.start(run, owner);
+                self.start(run, owner, n.id);
                 let keyed: Option<&dyn Keyed> = if self.animated.contains(&n.id) { Some(&*self) } else { None };
                 let items = shapes::repeat(&ctx, n, spec, keyed);
                 run.items.extend(items);
             }
             _ => {
-                self.start(run, owner);
+                self.start(run, owner, n.id);
                 let keyed: Option<&dyn Keyed> = if self.animated.contains(&n.id) { Some(&*self) } else { None };
                 let items = shapes::art(&ctx, n, keyed);
                 run.items.extend(items);
@@ -405,10 +550,7 @@ impl Comp<'_> {
 
     /// `n` written frame by frame: its posed art at each frame, one layer per run of identical frames.
     fn frame_by_frame(&mut self, n: &Node) {
-        if self.poses.is_none() {
-            let mut cache = PoseCache::new();
-            self.poses = Some(self.times.iter().map(|t| cache.pose(&self.anim, self.doc, *t).doc).collect());
-        }
+        self.ensure_poses();
         let ctx = shapes::Ctx { origin: self.origin, doc: self.doc };
         let mut runs: Vec<(usize, usize, Vec<Value>)> = vec![];
         let poses = self.poses.take().unwrap_or_default();
@@ -429,11 +571,111 @@ impl Comp<'_> {
             items.reverse();
             let ind = self.ind();
             let mut layer = shape_layer(ind, &format!("{} {a}", name_of(n)), items, json!({"a": 0, "k": 100}), self.last_frame());
-            layer["ip"] = json!(a);
-            layer["op"] = json!(b + 1);
-            self.layers.push(layer);
+            only_frames(&mut layer, a, b);
+            self.push(layer, Some(n.id));
         }
         self.summary.frame_by_frame += 1;
+    }
+
+    /// The frame-by-frame poses (made once).
+    fn ensure_poses(&mut self) {
+        if self.poses.is_none() {
+            let mut cache = PoseCache::new();
+            self.poses = Some(self.times.iter().map(|t| cache.pose(&self.anim, self.doc, *t).doc).collect());
+        }
+    }
+
+    /// The particles of emitter `n`, sampled at every frame: one layer per run of identical frames, shown only for
+    /// those. Left out, with a warning, when all emitters together would pass [`MAX_PARTICLES`] drawings.
+    fn particles(&mut self, n: &Node) {
+        self.ensure_poses();
+        let poses = self.poses.take().unwrap_or_default();
+        let group = |pose: &Document| -> Option<Arc<Node>> {
+            let (parent, at, _) = pose.position(n.id)?;
+            pose.children(parent)?.get(at + 1).filter(|g| g.name.as_deref() == Some("Particles")).cloned()
+        };
+        let drawings: usize = poses.iter().filter_map(group).map(|g| g.children().map_or(0, |c| c.len())).sum();
+        if self.summary.particle_drawings + drawings > MAX_PARTICLES {
+            self.summary.warnings.push(format!(
+                "the particles of {} were left out: {drawings} particle drawings over {} frames (at most {MAX_PARTICLES} in all); lower the rate, life or frame rate, or render video instead",
+                name_of(n),
+                self.times.len()
+            ));
+            self.poses = Some(poses);
+            return;
+        }
+        self.summary.particle_drawings += drawings;
+        let ctx = shapes::Ctx { origin: self.origin, doc: self.doc };
+        let mut runs: Vec<(usize, usize, Vec<Value>)> = vec![];
+        for (f, pose) in poses.iter().enumerate() {
+            let items = group(pose).map(|g| shapes::art(&ctx, &g, None)).unwrap_or_default();
+            match runs.last_mut() {
+                Some((_, end, last)) if *last == items && *end + 1 == f => *end = f,
+                _ => runs.push((f, f, items)),
+            }
+        }
+        self.poses = Some(poses);
+        for (a, b, items) in runs {
+            if items.is_empty() {
+                continue;
+            }
+            let mut items = items;
+            items.reverse();
+            let ind = self.ind();
+            let mut layer = shape_layer(ind, &format!("{} particles {a}", name_of(n)), items, json!({"a": 0, "k": 100}), self.last_frame());
+            only_frames(&mut layer, a, b);
+            self.push(layer, Some(n.id));
+        }
+        self.summary.particles += 1;
+    }
+
+    /// The echo trail of `n` (effect numbers `params`): the object alone in a precomposition, once per copy below
+    /// it, its time remapped to run its copy's delay behind (so it shows the object as it was then), at its copy's
+    /// opacity. Copies are left out before 0 s, as in frames.
+    fn echoes(&mut self, n: &Node, params: &Value, depth: usize) {
+        let (copies, interval, first, decay) = echo_params(params);
+        if copies == 0 || first <= 0.0 {
+            return;
+        }
+        let mut own = self.doc.clone();
+        for l in &mut own.layers {
+            keep_only(l, n.id);
+        }
+        let (w, h) = (self.size.x.max(1.0), self.size.y.max(1.0));
+        let id = format!("echo_{}", self.assets.len() + 1);
+        let mut assets = std::mem::take(&mut self.assets);
+        let mut summary = std::mem::take(&mut self.summary);
+        let layers = comp_layers(&own, &self.anim, &self.times, (self.origin - Vec2::new(w, h), Vec2::new(3.0 * w, 3.0 * h)), &mut assets, &mut summary, depth + 1);
+        self.assets = assets;
+        self.summary = summary;
+        let fps = self.fps();
+        self.assets.push(json!({"id": id, "nm": format!("{} echo", name_of(n)), "fr": fps, "layers": layers}));
+        // the farthest first: Lottie's list is reversed at the end, the nearest copy drawn just under the object
+        for k in (1..=copies).rev() {
+            // its time runs the delay behind (a time remap: players round a layer's start offset to whole frames)
+            let delay = f64::from(k) * interval;
+            let ip = (delay * fps - 1e-6).ceil().max(0.0);
+            if ip > self.last_frame() {
+                continue;
+            }
+            let tm: Vec<Vec<f64>> = self.times.iter().map(|t| vec![(t - self.times[0] - delay).max(0.0)]).collect();
+            let opacity = first * decay.powi(k as i32 - 1) * 100.0;
+            let ind = self.ind();
+            let layer = json!({
+                "ddd": 0, "ind": ind, "ty": 0, "nm": format!("{} echo {k}", name_of(n)), "refId": id, "sr": 1,
+                "ks": {
+                    "o": {"a": 0, "k": opacity},
+                    "a": {"a": 0, "k": [0, 0]},
+                    "p": {"a": 0, "k": [-w, -h]},
+                    "r": {"a": 0, "k": 0},
+                    "s": {"a": 0, "k": [100, 100]},
+                },
+                "ao": 0, "w": (3.0 * w).ceil() as i64, "h": (3.0 * h).ceil() as i64, "ip": ip, "op": self.last_frame() + 1.0, "st": 0, "bm": 0,
+                "tm": property(&tm, 1e-4, &self.eases, true),
+            });
+            self.push(layer, Some(n.id));
+        }
+        self.summary.echoes += 1;
     }
 
     /// A clip instance: its symbol's animated art as a precomposition, its time remapped by the instance's clock.
@@ -455,7 +697,7 @@ impl Comp<'_> {
         let id = format!("clip_{}", self.assets.len() + 1);
         let mut assets = std::mem::take(&mut self.assets);
         let mut summary = std::mem::take(&mut self.summary);
-        let layers = comp_layers(&own, a, &local_times, Vec2::new(-half, -half), &mut assets, &mut summary, depth + 1);
+        let layers = comp_layers(&own, a, &local_times, (Vec2::new(-half, -half), Vec2::new(2.0 * half, 2.0 * half)), &mut assets, &mut summary, depth + 1);
         self.assets = assets;
         self.summary = summary;
         self.assets.push(json!({"id": id, "nm": symbol, "fr": fps, "layers": layers}));
@@ -480,7 +722,7 @@ impl Comp<'_> {
         if let Some(o) = owner {
             layer["parent"] = json!(self.nulls[&o]);
         }
-        self.layers.push(layer);
+        self.push(layer, Some(n.id));
     }
 
     fn fps(&self) -> f64 {
@@ -494,6 +736,38 @@ impl Comp<'_> {
 /// Can Lottie's repeater draw this arrangement (each copy one fixed transform of the one before)?
 fn native_repeat(k: &RepeatKind) -> bool {
     matches!(k, RepeatKind::Step { .. } | RepeatKind::Radial { reverse_overlap: false, .. })
+}
+
+/// `n` (a layer of a copy of the document) with only object `id` and what holds it shown, and `id`'s echo effect
+/// taken off (the art of one echo copy).
+fn keep_only(n: &mut Arc<Node>, id: NodeId) -> bool {
+    if n.id == id {
+        Arc::make_mut(n).appearance.effects.retain(|e| e.id != ECHO);
+        return true;
+    }
+    let mut holds = false;
+    n.walk(&mut |d| holds |= d.id == id);
+    if !holds {
+        if n.visible {
+            Arc::make_mut(n).visible = false;
+        }
+        return false;
+    }
+    if let Some(children) = Arc::make_mut(n).children_mut() {
+        for c in children.iter_mut() {
+            keep_only(c, id);
+        }
+    }
+    true
+}
+
+/// Show `layer` (written for frames `a` to `b` alone) only on those frames: in at `a`, out at `b + 1`, and its
+/// opacity held at 0 from `b + 1`. Players differ on whether a layer still shows at its out point (lottie-web: no;
+/// rlottie: yes), and the hold key keeps a layer per frame from being drawn with the next one there.
+fn only_frames(layer: &mut Value, a: usize, b: usize) {
+    layer["ip"] = json!(a);
+    layer["op"] = json!(b + 1);
+    layer["ks"]["o"] = json!({"a": 1, "k": [{"t": a, "s": [100], "h": 1}, {"t": b + 1, "s": [0], "h": 1}]});
 }
 
 fn name_of(n: &Node) -> String {

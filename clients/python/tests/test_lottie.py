@@ -107,3 +107,48 @@ def test_more_features_match_an_independent_player(tmp_path):
         a, b = theirs[..., 3] > 127, ours[..., 3] > 127
         iou = (a & b).sum() / max((a | b).sum(), 1)
         assert iou > 0.97, f"frame {f}: coverage overlap {iou:.3f}"
+
+
+def scene_motion(out, then):
+    """The document camera (with a far object and an attached title), an echo trail and particles."""
+    with sx.doc("lottie-motion", 240, 160, out=out):
+        s = sx.session()
+        s.ex("shape.rectangle", x=100, y=60, width=40, height=40, appearance={"fill": "#3B5BDB", "stroke": None})
+        far = s.ex("shape.ellipse", x=20, y=20, width=30, height=30, appearance={"fill": "#C9CCDA", "stroke": None})["id"]
+        title = s.ex("shape.rectangle", x=10, y=140, width=80, height=10, appearance={"fill": "#16143C", "stroke": None})["id"]
+        ball = s.ex("shape.ellipse", x=20, y=110, width=16, height=16, appearance={"fill": "#E8590C", "stroke": None})["id"]
+        keys.key(ball, "x", 0, 0, ease="linear")
+        keys.key(ball, "x", 1, 160)
+        keys.echo(ball, copies=3, interval=0.08, opacity=60)  # (50 % sits on the coverage threshold)
+        dot = s.ex("shape.ellipse", x=196, y=120, width=8, height=8, appearance={"fill": "#2B8A3E", "stroke": None})["id"]
+        keys.particles(dot, rate=12, speed=80, speedVar=0, spread=30, life=0.6, lifeVar=0, size=6, sizeEnd=6, opacityEnd=100)
+        rig.camera_key(0)
+        rig.camera_key(1, x=140, y=80, zoom=1.4)
+        rig.camera_depth(far, depth=400)
+        rig.camera_depth(title, attached=True)
+        keys.settings(duration=1, fps=24)
+        return then()
+
+
+def test_lottie_camera_echo_particles(tmp_path):
+    path = str(tmp_path / "c.json")
+    r = scene_motion(str(tmp_path), lambda: frames.lottie(path))
+    assert r["echoes"] == 1 and r["particles"] == 1 and r["warnings"] == [], r
+    lot = json.load(open(path))
+    names = [l["nm"] for l in lot["layers"]]
+    assert "Camera" in names and "Camera at depth 400" in names, names
+
+
+@pytest.mark.skipif(not os.environ.get("SPLINX_LOTTIE_PLAYER"), reason="set SPLINX_LOTTIE_PLAYER=1 with rlottie-python installed")
+def test_camera_echo_particles_match_an_independent_player(tmp_path):
+    import numpy as np
+    from rlottie_python import LottieAnimation
+    path = str(tmp_path / "c.json")
+    scene_motion(str(tmp_path), lambda: (frames.lottie(path), frames.render_frames(str(tmp_path / "own"), format="png", transparent=True)))
+    anim = LottieAnimation.from_file(path)
+    for f in (0, 6, 12, 18, 24):
+        theirs = np.asarray(anim.render_pillow_frame(frame_num=f, width=240, height=160).convert("RGBA"), dtype=float)
+        ours = np.asarray(_alpha(str(tmp_path / "own" / f"f-{f + 1:05d}.png")), dtype=float)
+        a, b = theirs[..., 3] > 127, ours[..., 3] > 127
+        iou = (a & b).sum() / max((a | b).sum(), 1)
+        assert iou > 0.97, f"frame {f}: coverage overlap {iou:.3f}"
