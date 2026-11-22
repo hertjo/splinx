@@ -104,6 +104,11 @@
   "ok": true,
   "prints": "{'changed': 4}"
  },
+ "splinx.anim.keys.echo": {
+  "media": "shot",
+  "ok": true,
+  "prints": "[{'id': 2, 'copies': 5, 'interval': 0.08, 'opacity': 50.0, 'decay': 70.0}]"
+ },
  "splinx.anim.keys.exponential_scale": {
   "media": "shot",
   "ok": true,

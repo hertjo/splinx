@@ -635,6 +635,40 @@ Returns:
 
 </Example>
 
+### Echo [#anim-echo]
+
+`anim.echo`
+
+```text
+{ids?: [id] (the selection), copies?: 0–32 (4), interval?: s between copies (0.06), opacity?: % of the object's opacity, the nearest copy (50), decay?: % of the copy in front, each further one (70), remove?: true}
+```
+
+a trail of copies of each object as it was interval, 2·interval, … seconds before, behind it, fading with distance: shown wherever the object moves (playback, anim.renderFrames, anim.export); an Effect › Motion › Echo… effect on the object, its numbers keyable (prop effect:motion.echo:/copies, /interval, /opacity, /decay) (one undo step) → \{echoes: [\{id, copies, interval, opacity, decay\}]\}
+
+<Example title="Give the moving ball a trail of five copies">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.echo", ids=[ball], copies=5, interval=0.08)
+```
+
+Returns:
+
+```json
+{"echoes": [{"id": 2, "copies": 5, "interval": 0.08, "opacity": 50.0, "decay": 70.0}]}
+```
+
+</Example>
+
 ### Exponential Scale [#anim-exponentialScale]
 
 `anim.exponentialScale`

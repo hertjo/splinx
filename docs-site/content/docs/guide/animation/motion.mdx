@@ -89,6 +89,33 @@ added since are auto. To curve an older move, right-click its key dots and choos
 From a script or the agent: `anim.motionPath {ids, t?, mode: auto | corner}` or `{ids, t, out: [dx, dy]}`; without
 `mode`, `in` or `out` it lists each key's point and handles. In Python: `keys.motion_path(obj, …)`.
 
+## Echo trails
+
+An echo leaves a trail of copies behind a moving object: where it was a moment ago, and a moment before that, each
+fainter than the one in front. It reads as speed and direction in a still frame and stays crisp, unlike motion
+blur.
+
+<Clip name="guide-animation-echo" caption="A ball swinging along an arc is given Effect › Motion › Echo… with its defaults, four copies 0.06 s apart; played, the copies trail behind it, fading with distance, spread apart where it is fast and bunched where it slows." />
+
+<Steps>
+<Step>
+Select the moving object and choose <Click><Ui kind="menu">Effect</Ui><Ui>Motion</Ui><Ui>Echo…</Ui></Click>.
+</Step>
+<Step>
+Set **Copies** (how many), **Interval** (seconds between them), **Opacity** (the nearest copy, as a percentage of
+the object's) and **Decay** (each further copy, as a percentage of the one in front), then click OK.
+</Step>
+<Step>
+Play the Timeline. The copies show while it plays and in rendered frames and video; while paused, the object is
+shown alone so it can be edited.
+</Step>
+</Steps>
+
+Every number of the echo can be keyed from <Click><Ui kind="button">+ Key ▾</Ui></Click>, for example the copies
+from 0 to 5 for a trail that grows as the object speeds up. A copy is left out before 0 s and while the object is
+outside its in and out points. From a script or the agent: `anim.echo {ids, copies, interval, opacity, decay}` (`remove:
+true` takes it off); in Python `keys.echo(obj, …)`.
+
 ## Draw on and move along a path in Python
 
 `sx.Create` draws a shape along its outlines, as if a pen traced it, and fills it as it goes; `sx.MoveAlongPath`
@@ -293,6 +320,23 @@ to the point at distance $f\,L$ along it, measured as above with 32 samples per 
 ($f > 1$) carries the object on along the tangent at the end of the stretch, as it would on a straight line.
 
 <Figure file="bg-motion-path" caption="Four position keys in a zigzag, each a second apart with linear eases, played by the engine. Top two rows: frames with the path in grey and a dot every 0.1 s. With corner keys the object travels straight lines; with auto keys it travels a smooth curve through the same points, the dots still evenly spaced. Bottom: the direction of travel over time. Corners turn it 90° at once at every key; auto keys turn it gradually." />
+
+#### Echo trails
+
+An echo samples the object's own past. At time $t$ it draws copy $k = 1, \dots, n$ as the object was at
+
+$$
+t_k = t - k\,\Delta, \qquad \alpha_k = \alpha(t_k)\, a\, d^{\,k-1},
+$$
+
+with $\Delta$ the interval, $a$ the nearest copy's share of the opacity and $d$ the decay. Each copy is posed exactly
+as a frame at $t_k$ poses the object: keys, expressions, motion path, parents. Because the copies are spaced in
+time, not in distance, their spacing shows the speed: they spread apart where the object is fast and bunch
+together where it slows, and they fold into the object when it stops. Copies are placed behind the object, the
+farthest first, so nearer copies cover farther ones. They get fresh ids that are the same in every frame, so a
+frame that repeats the one before still shares its nodes and is not drawn again.
+
+<Figure file="bg-echo" caption="A ball swung along an arc with Smooth eases and an echo of five copies 0.1 s apart (nearest 50 %, decay 70 %), rendered by the engine. Top: frames at five times. Below: the ball's height over time; at 0.9 s (orange) the copies are the ball as it was at the five earlier times marked, their dots shaded by opacity." />
 
 #### Follow Path on the Timeline
 

@@ -52,6 +52,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}`: an object exists only then; `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
+- `anim.echo {ids, copies, interval}`: a trail of fading copies.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.

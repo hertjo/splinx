@@ -5617,6 +5617,13 @@
   "params": "{ids?: [id] (the selection), t?: s (the position key at this time; default: every one), mode?: auto (a smooth curve through the neighbouring keys, the default) | corner (no handles: straight lines meet at the key), in?: [dx, dy], out?: [dx, dy] (the key's handles, offsets in pt from its point; give one and the other turns to stay opposite it, keeping its length)} the path an object travels between its position keys (x and y keys at the same times with the same eases; the object is placed along it by length, so a linear ease is a constant speed along the curve); without mode, in or out it only reads (one undo step) → {paths: [{id, keys: [{t, x, y, in: [dx, dy], out: [dx, dy], auto}], length}]}"
  },
  {
+  "id": "anim.echo",
+  "label": "Echo",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), copies?: 0–32 (4), interval?: s between copies (0.06), opacity?: % of the object's opacity, the nearest copy (50), decay?: % of the copy in front, each further one (70), remove?: true} a trail of copies of each object as it was interval, 2·interval, … seconds before, behind it, fading with distance: shown wherever the object moves (playback, anim.renderFrames, anim.export); an Effect › Motion › Echo… effect on the object, its numbers keyable (prop effect:motion.echo:/copies, /interval, /opacity, /decay) (one undo step) → {echoes: [{id, copies, interval, opacity, decay}]}"
+ },
+ {
   "id": "anim.velocity",
   "label": "Keyframe Velocity",
   "menu": [],
