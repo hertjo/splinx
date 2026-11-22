@@ -66,13 +66,14 @@ def from_narration(lengths: dict | None = None) -> dict:
 
 
 def sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None,
-          db: float = 0.0, label: str | None = None) -> dict:
+          db: float = 0.0, label: str | None = None, track: str | None = None) -> dict:
     """A sound effect tied to the marker ``at`` (or a narration word made a marker), ``offset`` seconds after it
     (``anim.sound``): it starts wherever the marker is, so moving the marker or re-voicing the narration moves the
     sound too. ``sound`` is ``"whoosh"``, ``"impact"``, ``"chime"``, ``"riser"``, ``"click"``, ``"tick"`` or a
     sound file; ``n`` picks the n-th marker of that name (a word said twice); ``t`` places it at a fixed time
-    instead; ``db`` is its level. The sound plays on the Timeline and goes into :func:`splinx.anim.frames.export`.
-    Returns ``{id, start, at, n, offset}``."""
+    instead; ``db`` is its level. ``track="music"`` puts it on the Music track: ducked under the narration and
+    looped as the bed when the video is longer. The sound plays on the Timeline and goes into
+    :func:`splinx.anim.frames.export`. Returns ``{id, start, at, n, offset}``."""
     p = {"sound": sound, "offset": offset, "db": db}
     if at is not None:
         p.update(at=at, n=n)
@@ -80,4 +81,6 @@ def sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t:
         p["t"] = t
     if label is not None:
         p["label"] = label
+    if track is not None:
+        p["track"] = track
     return _session().ex("anim.sound", **p)

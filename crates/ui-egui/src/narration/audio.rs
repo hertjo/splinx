@@ -64,18 +64,7 @@ impl Key {
 }
 
 /// The audio crate's clean-up settings from the document's.
-pub fn clean_of(c: &splinx_doc::mix::Clean) -> splinx_audio::clean::Clean {
-    splinx_audio::clean::Clean {
-        highpass: c.highpass,
-        highpass_hz: c.highpass_hz,
-        plosives: c.plosives,
-        declick: c.declick,
-        denoise: c.denoise,
-        strength: c.strength,
-        trim: c.trim,
-        margin: c.margin,
-    }
-}
+pub use splinx_engine::cmd::anim_sound::clean_of;
 
 pub enum Load {
     Loading,
@@ -530,31 +519,14 @@ pub fn measure_program(p: &Program, gains: [f32; 3]) -> splinx_audio::loudness::
 /// Decode, resample, speed up and summarise a sound (the loader thread).
 #[cfg(not(target_arch = "wasm32"))]
 fn decode(key: &Key, ffmpeg: Option<&std::path::Path>) -> Result<Loaded, String> {
-    let mut a = match key.path.strip_prefix("builtin:") {
+    let a = match key.path.strip_prefix("builtin:") {
         Some(id) => splinx_audio::sfx::make(id, key.rate).ok_or_else(|| format!("no built-in effect {id:?}"))?,
         None => splinx_audio::decode::decode_file(std::path::Path::new(&key.path), ffmpeg)?,
     };
-    let mut trimmed = 0.0;
-    if !key.clean.is_empty() {
-        // a take: mono, cleaned at its own rate
-        let c: splinx_doc::mix::Clean = serde_json::from_str(&key.clean).map_err(|e| e.to_string())?;
-        let mono: Vec<f32> = (0..a.frames())
-            .map(|i| {
-                let (l, r) = a.frame(i);
-                if a.channels.len() > 1 { 0.5 * (l + r) } else { l }
-            })
-            .collect();
-        let out = splinx_audio::clean::clean(&mono, a.rate, &clean_of(&c));
-        trimmed = out.kept.0;
-        a = Audio::mono(a.rate, out.samples);
-    }
-    let seconds = a.seconds();
-    let mut a = a.resampled(key.rate);
-    // stereo or mono only
-    a.channels.truncate(2);
-    if key.tempo != 1000 {
-        a = stretched(&a, f64::from(key.tempo) / 1000.0);
-    }
+    // a take: cleaned up (mono, at its own rate) as the engine's mix does it
+    let clean: Option<splinx_doc::mix::Clean> =
+        if key.clean.is_empty() { None } else { Some(serde_json::from_str(&key.clean).map_err(|e| e.to_string())?) };
+    let (a, seconds, trimmed) = splinx_engine::cmd::anim_sound::prepared(a, clean.as_ref(), key.rate, f64::from(key.tempo) / 1000.0);
     let peaks = Peaks::new(&a);
     let mut l = splinx_audio::loudness::measure(&a);
     if a.channels.len() == 1 {
@@ -566,23 +538,7 @@ fn decode(key: &Key, ffmpeg: Option<&std::path::Path>) -> Result<Loaded, String>
 }
 
 /// `a` played `tempo` times as fast, its pitch kept.
-pub fn stretched(a: &Audio, tempo: f64) -> Audio {
-    let mut w = splinx_audio::stretch::Wsola::new(a.rate);
-    w.reset(0.0);
-    let frames = (a.frames() as f64 / tempo).ceil() as usize;
-    let mut out = vec![0.0f32; 2 * frames];
-    let mut src = |at: i64, buf: &mut [f32]| {
-        for (k, s) in buf.chunks_mut(2).enumerate() {
-            let i = at + k as i64;
-            let (l, r) = if i < 0 { (0.0, 0.0) } else { a.frame(i as usize) };
-            s[0] = l;
-            s[1] = r;
-        }
-    };
-    w.process(&mut out, tempo, &mut src);
-    let (l, r): (Vec<f32>, Vec<f32>) = out.chunks(2).map(|s| (s[0], s[1])).unzip();
-    Audio::stereo(a.rate, l, r)
-}
+pub use splinx_engine::cmd::anim_sound::stretched;
 
 /// The track a script sound's kind goes on.
 pub fn track_name(t: Track) -> &'static str {

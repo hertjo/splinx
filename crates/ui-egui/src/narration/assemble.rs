@@ -335,7 +335,7 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
         });
         clips.push(Clip {
             source: Source::Effect(e.id),
-            track: Track::Sound,
+            track: if e.track == splinx_doc::mix::SoundTrack::Music { Track::Music } else { Track::Sound },
             label: e.label.clone(),
             text: None,
             path: Some(e.sound.clone()),
@@ -368,10 +368,18 @@ pub fn assemble(app: &SplinxApp, status: &dyn Fn(&Narration, &narration::Line) -
     };
     let segments_out = segments.iter().map(out_span).collect();
     let scenes_out: Vec<SpanOut> = scenes.iter().map(out_span).collect();
-    let anim_length = if has_tl { tl.duration } else { 0.0 };
+    // a keyframe animation with sounds on the Music track: the bed runs through the animation
+    let keyed_music = !has_tl && clips.iter().any(|c| c.track == Track::Music);
+    let anim_length = if has_tl {
+        tl.duration
+    } else if keyed_music {
+        markers.as_deref().map_or(0.0, |a| a.range().1)
+    } else {
+        0.0
+    };
     let clip_end = clips.iter().map(|c| c.end).fold(0.0, f64::max);
-    let length = if has_tl { anim_length + map.total() } else { clip_end };
-    if has_tl {
+    let length = if has_tl { anim_length + map.total() } else { clip_end.max(anim_length) };
+    if has_tl || keyed_music {
         bed(&mut clips, &narration.music, anim_length, length);
     }
     let chapters = if narration.chapters.is_empty() {

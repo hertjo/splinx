@@ -34,6 +34,11 @@ the holds:
 - A shorter bed, or one that ended earlier, plays once and ends as it would have.
 - A bed still playing when the video ends **fades out** over its last 3 s instead of stopping mid-note.
 
+In an animated document without a script, put the bed on the Music track with
+`markers.sound("bed.m4a", t=0, track="music")` (`anim.sound {…, track: "music"}`): it is ducked under the narration
+like a script's bed, and when the narration's holds make the video longer it loops the same way. Exports made
+without the app (`anim.export`, `anim.soundtrack`) mix it with the recorded narration as the app does.
+
 The tracks show each repeat as a clip marked **looped**. To change this, use the `narration.music` command,
 `{"loop": true, "crossfade": 2, "fadeOut": 3}` (seconds); `loop: false` lets the bed end without repeats. The app
 plays it this way and exports mix it the same way.

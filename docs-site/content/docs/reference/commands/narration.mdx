@@ -474,10 +474,10 @@ Returns:
 `narration.effect.add`
 
 ```text
-{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?}
+{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?, track?: sound|music (sound; music: ducked under the voice and looped as the bed when the video is longer)}
 ```
 
-a sound effect on the Sound track → \{id\}
+a sound effect on the Sound track, or a sound on the Music track → \{id\}
 
 <Example title="A whoosh as the circle appears">
 
@@ -504,7 +504,7 @@ Returns:
 `narration.effect.edit`
 
 ```text
-{id, start?, db?, label?, sound?}
+{id, start?, db?, label?, sound?, track?: sound|music}
 ```
 
 move an effect (one tied to a marker by anim.sound is let go of it), change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → \{effect\}
