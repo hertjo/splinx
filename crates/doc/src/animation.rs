@@ -650,6 +650,11 @@ pub struct Key {
     pub value: AnimValue,
     #[serde(default)]
     pub ease: Ease,
+    /// A position key's handles on its motion path, offsets from the key's point: in x, in y, out x, out y; `None`:
+    /// auto, a smooth curve through the neighbouring keys ([`crate::motionpath`]). Kept on the x key (on the y key
+    /// of an object with no x keys).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<[f64; 4]>,
 }
 
 /// One object's one property over time.
@@ -679,7 +684,7 @@ impl Track {
                 }
             }
             None => {
-                self.keys.push(Key { t, value, ease: ease.unwrap_or_default() });
+                self.keys.push(Key { t, value, ease: ease.unwrap_or_default(), path: None });
                 self.keys.sort_by(|a, b| a.t.total_cmp(&b.t));
             }
         }
@@ -909,7 +914,19 @@ impl Animation {
 
     /// A number property of `node` at `t` (its rest value without keys).
     pub fn number_at(&self, node: NodeId, prop: &Prop, t: f64) -> f64 {
+        if let Some(p) = self.along_motion_path(node, prop, t) {
+            return p;
+        }
         self.track(node, prop).and_then(|tr| tr.at(t)).and_then(|v| v.number()).unwrap_or(prop.rest())
+    }
+
+    /// `node`'s x or y at `t` from its motion path, when its path bends ([`crate::motionpath`]).
+    fn along_motion_path(&self, node: NodeId, prop: &Prop, t: f64) -> Option<f64> {
+        if !matches!(prop, Prop::X | Prop::Y) {
+            return None;
+        }
+        let p = self.path_position(node, t)?;
+        Some(if *prop == Prop::X { p.x } else { p.y })
     }
 
     /// The transform `node` (as it is in `rest`) has at `t`: moved, then turned and scaled about its anchor (the
@@ -1413,6 +1430,8 @@ struct Evaluator<'a> {
     follow_depth: Cell<u32>,
     /// The followed paths measured so far.
     routes: RefCell<Vec<(NodeId, Option<Rc<crate::follow::Route>>)>>,
+    /// The last motion-path point worked out: (object, time, its point when its path bends).
+    spatial: Cell<Option<(NodeId, f64, Option<Point>)>>,
 }
 
 impl<'a> Evaluator<'a> {
@@ -1424,6 +1443,7 @@ impl<'a> Evaluator<'a> {
             depth: Cell::new(0),
             follow_depth: Cell::new(0),
             routes: RefCell::new(vec![]),
+            spatial: Cell::new(None),
         }
     }
 
@@ -1442,6 +1462,18 @@ impl<'a> Evaluator<'a> {
 
     /// The keyed value (or the value as drawn) at `t`, document units.
     fn keyed(&self, track: Option<&Track>, node: NodeId, prop: &Prop, t: f64) -> f64 {
+        if matches!(prop, Prop::X | Prop::Y) {
+            // x and y of one moment come from one point on the path: worked out once for both
+            let hit = self.spatial.get().filter(|(n, at, _)| *n == node && *at == t).map(|c| c.2);
+            let p = hit.unwrap_or_else(|| {
+                let p = self.anim.path_position(node, t);
+                self.spatial.set(Some((node, t, p)));
+                p
+            });
+            if let Some(p) = p {
+                return if *prop == Prop::X { p.x } else { p.y };
+            }
+        }
         track.and_then(|tr| tr.at(t)).or_else(|| rest_value(self.doc, node, prop)).and_then(|v| v.number()).unwrap_or(prop.rest())
     }
 

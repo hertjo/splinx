@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -158,6 +158,29 @@ def rove(obj, prop: str | None = None) -> dict:
     s = _session()
     _flush(s)
     return s.ex("anim.rove", **p)
+
+
+def motion_path(obj, t: float | None = None, mode: str | None = None, tangent_in=None, tangent_out=None) -> list:
+    """The path ``obj`` travels between its position keys (``anim.motionPath``), when its x and y keys sit at the
+    same times with the same eases: a curve through every key point, the object placed along it by length.
+
+    ``mode="auto"`` (the default for every key) works each key's handles out from its neighbours, a smooth curve;
+    ``mode="corner"`` removes them, so straight lines meet at the key. ``tangent_in`` / ``tangent_out`` set a
+    key's handles by hand, ``(dx, dy)`` in pt from its point (give one and the other turns to stay opposite).
+    ``t`` names one key (default: every key). With none of these it only reads. Returns the paths:
+    ``[{id, keys: [{t, x, y, in, out, auto}], length}]``."""
+    p = {"ids": _ids(obj)}
+    if t is not None:
+        p["t"] = t
+    if mode is not None:
+        p["mode"] = mode
+    if tangent_in is not None:
+        p["in"] = list(tangent_in)
+    if tangent_out is not None:
+        p["out"] = list(tangent_out)
+    s = _session()
+    _flush(s)
+    return s.ex("anim.motionPath", **p)["paths"]
 
 
 def bake(obj=None, prop: str | None = None, start: float | None = None, end: float | None = None,

@@ -28,6 +28,7 @@ pub mod live;
 pub mod marks;
 pub mod metadata;
 pub mod mix;
+pub mod motionpath;
 pub mod narration;
 pub mod onpath;
 pub mod pysource;

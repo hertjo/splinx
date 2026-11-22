@@ -215,11 +215,41 @@ with sx.doc("keys-rove", 320, 110):
     for k, (x, y) in enumerate(path):
         keys.key(dot, "x", k, x + 20, ease="linear")
         keys.key(dot, "y", k, y + 20, ease="linear")
+    keys.motion_path(dot, mode="corner")                   # straight pieces, as drawn below
     print(keys.rove(dot))
     sx.poly(path, stroke="#C9CCDA", width=2)
     for f in range(37):
         x, y = keys.value_at(dot, "x", f / 12) - 20, keys.value_at(dot, "y", f / 12) - 20
         sx.circle(x, y, 2, fill="#3B5BDB", stroke=None)
+
+# %% motion_path
+from splinx import draw as sx
+from splinx.anim import keys
+
+INK, DIM, FAINT, BLUE, ORANGE = "#16143C", "#62667E", "#C9CCDA", "#3B5BDB", "#E8590C"
+PTS = [(0, 30, 120), (1, 130, 30), (2, 230, 120), (3, 330, 30)]
+with sx.doc("keys-motion-path", 400, 170):
+    dot = sx.circle(-500, 0, 2, fill=None, stroke=None)    # off the page: only its positions are drawn
+    for t, x, y in PTS:
+        keys.key(dot, "x", t, x, ease="linear")
+        keys.key(dot, "y", t, y, ease="linear")
+    path = keys.motion_path(dot)[0]                         # auto keys: a smooth curve through every point
+    print([k["out"] for k in path["keys"]])                 # [[16.6667, -15.0], [33.3333, 0.0], [33.3333, 0.0], [16.6667, -15.0]]
+    keys.motion_path(dot, t=1, tangent_out=(50, 40))        # bend the stretch after the second key by hand
+
+    # what it does: the positions the engine gives, 20 a second, through the keys; the straight lines are corners
+    sx.poly([(x + 20, y + 10) for _, x, y in PTS], stroke=FAINT, width=1.4, dash=(4, 3))
+    for f in range(61):
+        x, y = keys.value_at(dot, "x", f / 20), keys.value_at(dot, "y", f / 20)
+        sx.circle(x + 20, y + 10, 1.8, fill=BLUE, stroke=None)
+    ks = keys.motion_path(dot)[0]["keys"]
+    for i, k in enumerate(ks):
+        px, py = k["x"] + 20, k["y"] + 10
+        sides = ([k["in"]] if i else []) + ([k["out"]] if i + 1 < len(ks) else [])   # the ends have one side
+        for hx, hy in sides:
+            sx.line(px, py, px + hx, py + hy, stroke=ORANGE, width=1)
+            sx.rect(px + hx - 2.5, py + hy - 2.5, 5, 5, fill=ORANGE, stroke=None)
+        sx.circle(px, py, 4, fill="#FFFFFF", stroke=INK, width=1.4)
 
 # %% bake
 import numpy as np

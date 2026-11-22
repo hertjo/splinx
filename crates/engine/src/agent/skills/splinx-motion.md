@@ -6,8 +6,8 @@ description: Motion that stays editable in Splinx's app: keyframes, expressions,
 # Editable motion in Splinx
 
 Unlike a per-frame script (`splinx-animation`), objects are drawn once into a document and *tracks* change their
-properties: keys (time, value, ease) and, for numbers, expressions. Keys stay draggable on Window › Timeline and
-the engine renders the video. Prefer this for explainers and anything the user will retime.
+properties: keys (time, value, ease) and, for numbers, expressions. Keys stay draggable on Window › Timeline.
+Prefer this for explainers and anything retimed.
 
 ## Workflow
 
@@ -29,8 +29,8 @@ with p.Scene("intro", 640, 360) as sc:
 
    Or commands on an open document: `anim.setKey {ids, prop, t, value, ease}`, `anim.setExpression {ids, prop,
    expr}`, `anim.settings {duration, fps, loop, workArea}`.
-3. **Review** (required): `anim.renderFrames {dir, fps: 4}` and look at the frames; `anim.valueAt {id, prop, t}`
-   and `anim.boundsAt {id, t}` say where things are. Fix, review again.
+3. **Review** (required): `anim.renderFrames {dir, fps: 4}`, look at the frames; `anim.valueAt`/`anim.boundsAt
+   {id, t}` say where things are. Fix, review again.
 4. **Export**: `anim.export {path}` (.mp4, .webm, .gif, .mov; the document's sound unless `audio: false`),
    `anim.exportLottie {path}`.
 
@@ -57,6 +57,7 @@ so re-voicing moves them. Sounds too: `anim.sound {sound: "whoosh", at: "agent"}
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.
 - `anim.bake {ids, prop}`: expression or dense keys → few linear keys. `anim.easyEase`, `anim.rove`.
+- x/y keys at equal times curve through their points; `anim.motionPath {ids, t, mode: corner}` straightens.
 - Keys as `[{id, prop, t}]`: `anim.moveKeys`, `anim.copyKeys`/`pasteKeys`, `anim.timeReverse`;
   `anim.exponentialScale` for a steady zoom.
 
