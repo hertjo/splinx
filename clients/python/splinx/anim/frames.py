@@ -20,7 +20,7 @@ exports with :meth:`Anim.mp4` instead.
 """
 from __future__ import annotations
 
-__all__ = ["render_frames", "export", "lottie", "soundtrack"]
+__all__ = ["render_frames", "export", "lottie", "soundtrack", "onion"]
 
 
 def _session():
@@ -95,3 +95,15 @@ def lottie(path: str, start: float | None = None, end: float | None = None, fps:
     frame), clips as precompositions, type as outlines; whatever else changes shape is written frame by frame.
     Returns ``{path, bytes, layers, keyed, frameByFrame, precomps, frames}``."""
     return _session().ex("anim.exportLottie", **_opts(path=path, **{"from": start}, to=end, fps=fps, artboard=artboard))
+
+
+def onion(path: str, t: float = 0.0, before: int | None = None, after: int | None = None, step: int | None = None,
+          tint: bool | None = None, fade: bool | None = None, scale: float | None = None,
+          artboard: int | None = None) -> dict:
+    """Onion skin as a picture (``anim.onion``): the frame at ``t`` written to ``path`` (.png) with ghosts of every
+    moving object ``step`` frames apart (3), ``before`` of them before ``t`` and ``after`` after it (2 each), under
+    it; tinted blue before and green after (``tint``), fainter with distance (``fade``). One still shows how far
+    things move from frame to frame, so spacing and arcs can be checked without playing. Returns
+    ``{path, width, height, ghosts}``."""
+    return _session().ex("anim.onion", **_opts(path=path, t=t, before=before, after=after, step=step, tint=tint,
+                                               fade=fade, scale=scale, artboard=artboard))

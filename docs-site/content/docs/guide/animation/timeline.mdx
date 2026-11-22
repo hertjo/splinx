@@ -137,6 +137,31 @@ object is not drawn on the canvas, in rendered frames or in exports, and in Lott
 there. The commands are `anim.span {ids, in, out | remove}`, `anim.slide {ids, by}` and
 `anim.sequence {ids, overlap, start}`; in Python `keys.span`, `keys.slide` and `keys.sequence`.
 
+## Onion skin
+
+Onion skin shows where the moving objects were a few frames ago and where they will be a few frames on, as faint
+ghosts under them: blue before the playhead, green after it. Even spacing reads as a steady speed, ghosts that
+bunch up as easing, and a ragged arc as a key out of place, without playing.
+
+<Clip name="guide-animation-onion" caption="A ball thrown along an arc, paused with onion skin on: blue ghosts behind it and green ones ahead, close together where it slows at the top. The playhead is moved to the top of the arc, then the ghosts are set to four on each side and the playhead moves on." />
+
+<Steps>
+<Step>
+Click the onion switch left of the ruler, beside the snapping magnet: <Click><Ui kind="button">Onion Skin</Ui></Click>.
+</Step>
+<Step>
+Pause anywhere: the ghosts show for every moving object, two before and two after, three frames apart.
+</Step>
+<Step>
+Right-click the switch to set how many ghosts there are before and after, how many frames apart, and whether they
+are tinted and fade with distance.
+</Step>
+</Steps>
+
+Onion skin is a view: the ghosts cannot be selected, and frames and exported video never contain them. From a
+script or the agent: `timeline.onion {on, before, after, step, tint, fade}` in the app, and `anim.onion {path, t,
+before, after, step}` renders the same picture to a PNG file (Python `frames.onion(…)`).
+
 ## Zoom, scroll and snap
 
 A long animation, or many objects, no longer has to fit the strip. The time axis zooms and pans, the rows scroll,
@@ -407,6 +432,24 @@ shape. An object's length is its span if it has one, else the stretch from its f
 second. The whole sequence lasts $\sum_j \ell_j - (n - 1)\,o$ when no object is shorter than the overlap.
 
 <Figure file="bg-sequence" caption="Sequence Objects on four cards of different lengths with an overlap o. Top: frames of the result. Below: each object's bar (its span on the Timeline) with its animation inside; each starts o before the previous one ends." />
+
+### Onion skin
+
+With the playhead at $t$, the frame rate $f$ and the ghosts $s$ frames apart, ghost $k$ shows every moving object as
+a frame at
+
+$$
+t_k = t + k\,\frac{s}{f}, \qquad k = -b, \dots, -1, 1, \dots, a ,
+$$
+
+posed exactly as that frame is, then painted in one colour (blue for $k < 0$, green for $k > 0$) at an opacity
+falling linearly from 50 % for the nearest to 15 % for the farthest. The ghosts are equally spaced in time, so
+the gaps between them are the distances travelled in equal times: the speed, read off the page. A move with
+Smooth eases leaves ghosts that bunch towards each key; a linear one, evenly spaced ghosts. Ghosts outside the
+timeline or the object's in and out points are left out. They are added to a copy of the frame that only the
+canvas draws, so nothing can select or record them.
+
+<Figure file="bg-onion" caption="A ball thrown along an arc (keys at 0, 0.8 and 1.6 s, Smooth eases), with onion skin of three ghosts each side, three frames apart at 30 fps. Top: what the canvas shows paused at three times. Below: the ball's height over time; for the playhead at 0.8 s (orange) the times the six ghosts show, blue before and green after, closer together near the top where the ball is slow." />
 
 ### Interpolating colours
 

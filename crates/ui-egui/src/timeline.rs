@@ -90,7 +90,16 @@ pub struct Timeline {
     pub no_snap: bool,
     /// An end of the work area being dragged on the ruler: (0 its start, 1 its end; the time it is dragged to).
     work_drag: Option<(usize, f64)>,
+    /// Onion skin is on: paused, the canvas shows ghosts of the animated objects before and after the playhead.
+    pub onion_on: bool,
+    /// Its settings (kept while it is off).
+    pub onion: splinx_doc::animation::Onion,
+    /// The last picture with ghosts: (document uid, revision, time, settings) and it.
+    onion_cache: Option<(OnionKey, Arc<Document>)>,
 }
+
+/// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
+type OnionKey = (u64, u64, u64, u64);
 
 /// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
 struct ExprEdit {
@@ -832,6 +841,54 @@ fn scrub(app: &mut SplinxApp, t: f64) {
     }
 }
 
+/// Onion skin's settings (right-click its switch): ghosts before and after, frames apart, tint, fade.
+fn onion_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    let mut o = app.timeline.onion;
+    let mut changed = false;
+    for (label, v, hi) in [(tl!("Before"), &mut o.before, 10), (tl!("After"), &mut o.after, 10), (tl!("Frames apart"), &mut o.step, 60)] {
+        ui.horizontal(|ui| {
+            ui.label(label);
+            changed |= ui.add(egui::DragValue::new(v).range(if hi == 60 { 1 } else { 0 }..=hi).speed(0.1)).changed();
+        });
+    }
+    changed |= ui.checkbox(&mut o.tint, tl!("Tint: past blue, future green")).changed();
+    changed |= ui.checkbox(&mut o.fade, tl!("Fainter with distance")).changed();
+    if changed {
+        crate::menus::invoke(app, "timeline.onion", json!({"on": true, "before": o.before, "after": o.after, "step": o.step, "tint": o.tint, "fade": o.fade}));
+    }
+}
+
+/// `timeline.onion`: onion skin on or off, and its settings.
+fn onion_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let o = &mut app.timeline.onion;
+    let num = |k: &str, lo: u64, hi: u64| -> Result<Option<u32>, String> {
+        p.get(k).map(|v| v.as_u64().filter(|n| (lo..=hi).contains(n)).map(|n| n as u32).ok_or_else(|| format!("{k}: {lo}–{hi}"))).transpose()
+    };
+    if let Some(n) = num("before", 0, 10)? {
+        o.before = n;
+    }
+    if let Some(n) = num("after", 0, 10)? {
+        o.after = n;
+    }
+    if let Some(n) = num("step", 1, 60)? {
+        o.step = n;
+    }
+    for (k, slot) in [("tint", &mut o.tint), ("fade", &mut o.fade)] {
+        if let Some(b) = p.get(k).and_then(Value::as_bool) {
+            *slot = b;
+        }
+    }
+    let settings = ["before", "after", "step", "tint", "fade"].iter().any(|k| p.get(*k).is_some());
+    // settings alone leave it as it is; on/off toggles when omitted
+    app.timeline.onion_on = match p.get("on").and_then(Value::as_bool) {
+        Some(b) => b,
+        None if settings => app.timeline.onion_on,
+        None => !app.timeline.onion_on,
+    };
+    let o = app.timeline.onion;
+    Ok(json!({"on": app.timeline.onion_on, "before": o.before, "after": o.after, "step": o.step, "tint": o.tint, "fade": o.fade}))
+}
+
 /// The `timeline.*` commands.
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let flag = |cur: bool| p.get("on").and_then(Value::as_bool).unwrap_or(!cur);
@@ -942,6 +999,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.timeline.through_camera = flag(app.timeline.through_camera);
             Ok(json!(app.timeline.through_camera))
         }
+        "timeline.onion" => onion_command(app, p),
         "timeline.snap" => {
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
             Ok(json!(!app.timeline.no_snap))
@@ -2179,9 +2237,26 @@ fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis) {
     if sr.on_hover_text(tip).clicked() {
         app.timeline.no_snap = snap_on;
     }
+    // onion skin: click to turn on or off, right-click for how many ghosts and how far apart
+    let onion_on = app.timeline.onion_on;
+    let or_rect = sr_rect.translate(vec2(26.0, 0.0));
+    let or = ui.interact(or_rect, ui.id().with("timeline-onion"), Sense::click());
+    or.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, onion_on, tl!("Onion Skin")));
+    if onion_on || or.hovered() {
+        ui.painter().rect_filled(or_rect, CornerRadius::same(4), if onion_on { t.accent.gamma_multiply(0.14) } else { t.hover });
+    }
+    let col = if onion_on { t.accent } else { t.text_dim };
+    for (dx, a) in [(-4.0, 0.35), (0.0, 0.6), (4.0, 1.0)] {
+        ui.painter().circle_stroke(or_rect.center() + vec2(dx, 0.0), 3.6, Stroke::new(1.3, col.gamma_multiply(a)));
+    }
+    let or = or.on_hover_text(tl!("Onion skin: paused, ghosts of the moving objects before (blue) and after (green) the playhead; right-click for its settings"));
+    if or.clicked() {
+        crate::menus::invoke(app, "timeline.onion", json!({"on": !onion_on}));
+    }
+    or.context_menu(|ui| onion_menu(app, ui));
     if app.timeline.view.is_some() {
         let zoom = ax.duration / ax.span;
-        ui.painter().text(pos2(sr_rect.right() + 8.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
+        ui.painter().text(pos2(or_rect.right() + 8.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
         let fit = Rect::from_min_max(pos2(r.right() - 30.0, r.center().y - 9.0), pos2(r.right(), r.center().y + 9.0));
         let fr = ui.interact(fit, ui.id().with("timeline-fit"), Sense::click());
         fr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Fit")));
@@ -2271,6 +2346,32 @@ fn navigate(app: &mut SplinxApp, ui: &Ui, full: Rect, area: Rect, anim: &Animati
 type Action = Box<dyn FnOnce(&mut SplinxApp)>;
 
 /// The document as drawn (the rest pose), also while posed.
+/// Paused with onion skin on: the document as the canvas shows it, with ghosts of the animated objects before and
+/// after the playhead under them (a view only: the editable document is unchanged).
+pub fn onion(app: &mut SplinxApp) -> Option<Arc<Document>> {
+    let tl = &app.timeline;
+    if !tl.open || !tl.onion_on || tl.playing.is_some() {
+        return None;
+    }
+    let rest = rest_doc(app)?;
+    let anim = rest.animation.as_deref().filter(|a| a.moves())?;
+    let st = app.session.active()?;
+    let t = tl.t.clamp(0.0, anim.duration);
+    let o = tl.onion;
+    let settings = u64::from(o.before) | u64::from(o.after) << 8 | u64::from(o.step) << 16 | u64::from(o.tint) << 40 | u64::from(o.fade) << 41;
+    let key = (st.uid, st.revision, t.to_bits(), settings);
+    if let Some((k, d)) = &tl.onion_cache
+        && *k == key
+    {
+        return Some(d.clone());
+    }
+    let mut out = if tl.posed.is_some() { (*st.doc).clone() } else { anim.frame(&rest, t) };
+    anim.add_onion(&rest, &mut out, t, &o);
+    let out = Arc::new(out);
+    app.timeline.onion_cache = Some((key, out.clone()));
+    Some(out)
+}
+
 fn rest_doc(app: &SplinxApp) -> Option<Arc<Document>> {
     match &app.timeline.posed {
         Some(p) => Some(p.base.clone()),
@@ -2983,6 +3084,27 @@ mod tests {
         };
         let f = super::frame(&mut app, &doc, uid, rev).unwrap();
         assert_eq!(f.layers[0].children().unwrap().len(), 4, "the object and three copies");
+    }
+
+    /// Onion skin, paused: the canvas's picture has ghosts before and after the object, the document none.
+    #[test]
+    fn onion_skin_shows_ghosts_on_the_canvas_only() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 0, "y": 40, "width": 10, "height": 10})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 2, "value": 200})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        assert!(super::onion(&mut app).is_none(), "off by default");
+        let r = app.run("timeline.onion", json!({"before": 3, "after": 1})).unwrap();
+        assert_eq!(r["on"], false, "settings alone leave it off");
+        assert_eq!(app.run("timeline.onion", json!({})).unwrap()["on"], true);
+        super::pose(&mut app);
+        let shown = super::onion(&mut app).unwrap();
+        assert_eq!(shown.layers[0].children().unwrap().len(), 5, "three ghosts before, one after, the object");
+        assert_eq!(app.session.active().unwrap().doc.layers[0].children().unwrap().len(), 1, "the document has none");
+        assert!(app.run("timeline.onion", json!({"step": 0})).is_err());
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

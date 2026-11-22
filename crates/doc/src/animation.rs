@@ -689,6 +689,66 @@ fn node_in_mut(n: &mut crate::Node, id: NodeId) -> Option<&mut crate::Node> {
     None
 }
 
+/// Onion-skin ghosts' colours: before the playhead and after it.
+pub const ONION_PAST: [f32; 3] = [0.231, 0.357, 0.859];
+pub const ONION_FUTURE: [f32; 3] = [0.169, 0.541, 0.243];
+
+/// Onion skin: ghosts of the animated objects a few frames before and after the playhead
+/// ([`Animation::add_onion`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Onion {
+    /// How many ghosts before the playhead and after it (0–10 each).
+    pub before: u32,
+    pub after: u32,
+    /// Frames between ghosts (1 or more).
+    pub step: u32,
+    /// Ghosts in the past and future colours; off, in their own colours.
+    pub tint: bool,
+    /// Fainter with distance from the playhead; off, every ghost at the nearest's opacity.
+    pub fade: bool,
+}
+
+impl Default for Onion {
+    fn default() -> Self {
+        Self { before: 2, after: 2, step: 3, tint: true, fade: true }
+    }
+}
+
+impl Onion {
+    /// The nearest ghost's opacity, and the farthest's when fading.
+    pub const NEAR: f64 = 0.5;
+    pub const FAR: f64 = 0.15;
+
+    /// The opacity of ghost `k` (1 nearest) of `reach` on its side.
+    pub fn alpha(&self, k: u32, reach: u32) -> f64 {
+        if !self.fade || reach <= 1 {
+            return Self::NEAR;
+        }
+        let f = f64::from(k.saturating_sub(1)) / f64::from(reach - 1);
+        Self::NEAR + (Self::FAR - Self::NEAR) * f
+    }
+}
+
+/// Paint `n` and everything in it in `c` (its fills and strokes), when tinting.
+fn tint(n: &mut crate::Node, c: Color, on: bool) {
+    if !on {
+        return;
+    }
+    for item in &mut n.appearance.items {
+        match item {
+            crate::appearance::AppearanceItem::Fill(f) if f.paint != Paint::None => f.paint = Paint::solid(c),
+            crate::appearance::AppearanceItem::Stroke(s) if s.paint != Paint::None => s.paint = Paint::solid(c),
+            _ => {}
+        }
+    }
+    if let Some(ch) = n.children_mut() {
+        for c2 in ch.iter_mut() {
+            tint(std::sync::Arc::make_mut(c2), c, true);
+        }
+    }
+}
+
 /// A key with no handles: straight lines meet there (what a key saved before motion paths is).
 pub const CORNER: Option<[f64; 4]> = Some([0.0; 4]);
 
@@ -1231,6 +1291,51 @@ impl Animation {
                 let c = out.reid(&c);
                 // behind it, the nearest copy just under it
                 if out.insert(parent, at + placed, c).is_ok() {
+                    placed += 1;
+                }
+            }
+        }
+    }
+
+    /// `out` (a frame of `rest` at `t`) with onion-skin ghosts ([`Onion`]): each animated object (outside other
+    /// animated objects) as it is `step` frames, 2·`step`, … before `t` (up to `before` of them) and after it (up
+    /// to `after`), under it, tinted [`ONION_PAST`] or [`ONION_FUTURE`] and fainter with distance. Ghosts outside
+    /// the timeline or the object's span are left out. A view aid: frames and exports never have them.
+    pub fn add_onion(&self, rest: &Document, out: &mut Document, t: f64, o: &Onion) {
+        let ev = Evaluator::new(self, rest);
+        let animated = self.nodes();
+        let dt = f64::from(o.step.max(1)) / self.fps.max(1.0);
+        for &node in &animated {
+            // an animated part of an animated group is ghosted with the group
+            let inside = rest.ancestry(node).is_some_and(|a| a.iter().any(|p| *p != node && animated.contains(p)));
+            if inside || out.node(node).is_none_or(|n| !n.visible) {
+                continue;
+            }
+            let (Some(base), Some((parent, at, _))) = (rest.node(node), out.position(node)) else { continue };
+            let mut placed = 0;
+            // the farthest first, so the nearer ghosts lie over them
+            let mut offsets: Vec<(i64, u32)> = (1..=o.before).rev().map(|k| (-i64::from(k), o.before)).collect();
+            offsets.extend((1..=o.after).rev().map(|k| (i64::from(k), o.after)));
+            for (k, reach) in offsets {
+                let tk = t + dt * k as f64;
+                if tk < -1e-9 || tk > self.duration + 1e-9 || self.span(node).is_some_and(|sp| !sp.shows(tk)) {
+                    continue;
+                }
+                let mut g = base.clone();
+                self.pose_node(&ev, rest, node, &mut g, tk);
+                for part in &animated {
+                    if *part != node
+                        && let Some(p) = node_in_mut(&mut g, *part)
+                    {
+                        self.pose_node(&ev, rest, *part, p, tk);
+                    }
+                }
+                let [r, gr, b] = if k < 0 { ONION_PAST } else { ONION_FUTURE };
+                tint(&mut g, Color::rgb(r, gr, b), o.tint);
+                g.appearance.effects.retain(|e| e.id != ECHO);
+                g.opacity = (f64::from(g.opacity) * o.alpha(k.unsigned_abs() as u32, reach)).clamp(0.0, 1.0) as f32;
+                let g = out.reid(&g);
+                if out.insert(parent, at + placed, g).is_ok() {
                     placed += 1;
                 }
             }
@@ -2000,6 +2105,33 @@ mod tests {
         assert_eq!(x(id), x(id));
         assert_ne!(x(id), x(other));
         assert!(x(id).abs() <= 10.0);
+    }
+
+    #[test]
+    fn onion_ghosts_sit_under_the_object_before_and_after_in_their_colours() {
+        let (doc, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.track_mut(id, &Prop::X).set(0.0, AnimValue::Number(0.0), Some(Ease::Linear));
+        a.track_mut(id, &Prop::X).set(1.0, AnimValue::Number(30.0), None);
+        let o = Onion { before: 2, after: 1, step: 3, ..Onion::default() };
+        let mut out = a.frame(&doc, 0.5);
+        a.add_onion(&doc, &mut out, 0.5, &o);
+        let kids = out.layers[0].children().unwrap();
+        assert_eq!(kids.len(), 4, "two before, one after, the object last");
+        assert_eq!(kids[3].id, id, "on top");
+        // 3 frames at 30 fps = 0.1 s = 3 pt: the past ghosts 6 and 3 pt behind, the future one 3 pt ahead
+        let x = |n: &crate::Node| n.geometric_bounds().unwrap().x0;
+        let x0 = x(&kids[3]);
+        let d: Vec<f64> = kids[..3].iter().map(|n| ((x(n) - x0) * 1e6).round() / 1e6).collect();
+        assert_eq!(d, vec![-6.0, -3.0, 3.0]);
+        assert!((kids[0].opacity - 0.15).abs() < 1e-6 && (kids[1].opacity - 0.5).abs() < 1e-6, "fainter with distance");
+        let fill = |n: &crate::Node| n.appearance.fill_paint().color().map(|c| c.to_rgb_uncalibrated());
+        assert_eq!(fill(&kids[0]), Some(ONION_PAST), "past colour");
+        assert_eq!(fill(&kids[2]), Some(ONION_FUTURE), "future colour");
+        // none outside the timeline
+        let mut out = a.frame(&doc, 0.0);
+        a.add_onion(&doc, &mut out, 0.0, &o);
+        assert_eq!(out.layers[0].children().unwrap().len(), 2);
     }
 
     #[test]

@@ -450,6 +450,16 @@
    "id": 3
   }
  },
+ "anim.onion": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "ghosts": 6,
+   "height": 400,
+   "path": "/tmp/splinx-ref-onion.png",
+   "width": 640
+  }
+ },
  "anim.parent": {
   "ok": true,
   "picture": false,

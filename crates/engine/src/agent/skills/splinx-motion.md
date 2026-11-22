@@ -29,8 +29,8 @@ with p.Scene("intro", 640, 360) as sc:
 
    Or commands on an open document: `anim.setKey {ids, prop, t, value, ease}`, `anim.setExpression {ids, prop,
    expr}`, `anim.settings {duration, fps, loop, workArea}`.
-3. **Review** (required): `anim.renderFrames {dir, fps: 4}`, look at the frames; `anim.valueAt`/`anim.boundsAt
-   {id, t}` say where things are. Fix, review again.
+3. **Review** (required): `anim.renderFrames {dir, fps: 4}`, look at the frames; `anim.onion {path, t}` shows
+   spacing in one picture; `anim.valueAt`/`anim.boundsAt {id, t}` say where things are.
 4. **Export**: `anim.export {path}` (.mp4, .webm, .gif, .mov; the document's sound unless `audio: false`),
    `anim.exportLottie {path}`.
 
@@ -52,7 +52,7 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}`: an object exists only then; `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
-- `anim.echo {ids, copies, interval}`: a trail of fading copies.
+- `anim.echo {ids, copies, interval}`: fading trail.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.
@@ -64,5 +64,5 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 
 ## Craft
 
-Ease every move (`back`, `bounce`, `spring` for landings; `linear` only for constant flows); hold 0.6–1.5 s after
-each beat; one idea at a time; nothing overlaps at any moment; labels on moving things hold still (`sx.callout`).
+Ease every move (`back`, `bounce`, `spring` for landings); hold 0.6–1.5 s after each beat; one idea at a time;
+nothing overlaps; labels on moving things hold still (`sx.callout`).
