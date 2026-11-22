@@ -833,9 +833,14 @@ fn laid_maps(p: &Value, mesh: &Mesh) -> Arc<splinx_three::MapPieces> {
     laid
 }
 
-fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
+/// A built solid's faces as drawn, back to front.
+fn drawn_faces(b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<splinx_three::DrawnFace> {
     let laid = if b.water { Arc::new(splinx_three::map_pieces(&b.mesh, &[])) } else { laid_maps(&b.p, &b.mesh) };
-    let faces = splinx_three::draw_mapped_with(&b.mesh, camera, lighting, b.base, pivot, &b.material, &laid);
+    splinx_three::draw_mapped_with(&b.mesh, camera, lighting, b.base, pivot, &b.material, &laid)
+}
+
+fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
+    let faces = drawn_faces(b, camera, lighting, pivot);
     if b.water {
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
@@ -1233,6 +1238,45 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
     // the members drawn upright (labels), with the point in space they are pinned to and their half size on the page
     let mut billboards: Vec<(usize, [f64; 3], [f64; 2])> = vec![];
+    // each solid's box in space and its mean depth (melting ones and faded-out ones have none)
+    let solid_at: Vec<Option<SolidAt>> = members
+        .iter()
+        .map(|m| match m {
+            Member::Solid(c, b) if !b.water && c.opacity > 0.0 => {
+                let (mut lo, mut hi, mut sum, mut cnt) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3], 0.0, 0usize);
+                for q in b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()) {
+                    for k in 0..3 {
+                        lo[k] = lo[k].min(q[k]);
+                        hi[k] = hi[k].max(q[k]);
+                    }
+                    sum += pr.project(*q).1;
+                    cnt += 1;
+                }
+                (cnt > 0).then(|| (lo, hi, sum / cnt as f64))
+            }
+            _ => None,
+        })
+        .collect();
+    // the solids whose box lies inside solid `mi`'s box `lo`…`hi` (and isn't the same box)
+    let inside = |mi: usize, lo: [f64; 3], hi: [f64; 3]| -> Vec<usize> {
+        (0..solid_at.len())
+            .filter(|j| *j != mi)
+            .filter(|j| {
+                solid_at[*j].is_some_and(|(l, h, _)| {
+                    (0..3).all(|k| l[k] >= lo[k] - 0.5 && h[k] <= hi[k] + 0.5) && (0..3).any(|k| l[k] > lo[k] + 0.5 || h[k] < hi[k] - 0.5)
+                })
+            })
+            .collect()
+    };
+    // the solids each solid lies inside
+    let mut holders: Vec<Vec<usize>> = vec![vec![]; solid_at.len()];
+    for (i, s) in solid_at.iter().enumerate() {
+        if let Some((lo, hi, _)) = s {
+            for j in inside(i, *lo, *hi) {
+                holders[j].push(i);
+            }
+        }
+    }
     for (mi, m) in members.iter().enumerate() {
         match m {
             // melting solids are poured into one body of water below
@@ -1240,14 +1284,24 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             // faded out: nothing to draw
             Member::Solid(c, _) if c.opacity <= 0.0 => {}
             Member::Solid(c, b) => {
-                let pts = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
-                let (sum, cnt) = pts.fold((0.0, 0usize), |(s, k), q| (s + pr.project(*q).1, k + 1));
-                let depth = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
-                let faces = draw_built(c, b, &camera, &lighting, pivot);
+                let Some((lo, hi, depth)) = solid_at[mi] else { continue };
                 // a fading solid fades as one: its faces composited together at its opacity, so its hidden faces
                 // never show through
-                let faces = if c.opacity < 1.0 { vec![Arc::new(group_like(c, faces))] } else { faces };
-                layers.push((depth, faces, Some(mi)));
+                let fade = |faces: Vec<Arc<Node>>| if c.opacity < 1.0 { vec![Arc::new(group_like(c, faces))] } else { faces };
+                // solids inside this one's box (a ball in a glass case): its faces behind them are drawn before
+                // them and the rest after, so they show through its front, not over it
+                let inner: Vec<f64> = inside(mi, lo, hi).into_iter().filter_map(|j| solid_at[j]).map(|s| s.2).collect();
+                if inner.is_empty() {
+                    layers.push((depth, fade(draw_built(c, b, &camera, &lighting, pivot)), Some(mi)));
+                    continue;
+                }
+                let split = inner.iter().sum::<f64>() / inner.len() as f64;
+                let (near, far) = (inner.iter().copied().fold(f64::NEG_INFINITY, f64::max), inner.iter().copied().fold(f64::INFINITY, f64::min));
+                let faces = drawn_faces(b, &camera, &lighting, pivot);
+                let (back, front): (Vec<_>, Vec<_>) = faces.into_iter().partition(|f| f.depth < split);
+                let see = b.material.see_through();
+                layers.push((far - 1e-6, fade(face_nodes(c, back, see)), Some(mi)));
+                layers.push((near + 1e-6, fade(face_nodes(c, front, see)), Some(mi)));
             }
             Member::Flat(c) => {
                 let place = c.place3d.unwrap_or_default();
@@ -1317,7 +1371,9 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             let casters: Vec<usize> = solids
                 .iter()
                 .filter(|(i, b)| {
+                    // (a solid inside another, a ball in a glass case, stays between the case's back and front)
                     !receivers.contains(i)
+                        && holders[*i].is_empty()
                         && b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]).fold(f64::INFINITY, f64::min) >= plane - 0.5
                 })
                 .map(|(i, _)| *i)
@@ -1337,7 +1393,10 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 let darkness = num(p, "shadowDarkness", 45.0) / 100.0;
                 let v = ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness, softness: softness_of(p) };
                 let shade = shadow_nodes(n.id, &meshes, &splinx_three::ShadowPlane::wall(plane), &v, Some(clip));
-                let (front, rest): (Vec<_>, Vec<_>) = layers.into_iter().partition(|l| l.2.is_some_and(|i| casters.contains(&i)));
+                // (what lies inside a caster goes with it: a ball in a glass case stays between its back and front)
+                let (front, rest): (Vec<_>, Vec<_>) = layers.into_iter().partition(|l| {
+                    l.2.is_some_and(|i| casters.contains(&i) || holders.get(i).is_some_and(|h| h.iter().any(|c| casters.contains(c))))
+                });
                 let last_receiver = rest.iter().rposition(|l| l.2.is_some_and(|i| receivers.contains(&i)));
                 let mut ordered = rest;
                 ordered.insert(last_receiver.map_or(0, |k| k + 1), (0.0, shade, None));
@@ -1903,6 +1962,9 @@ fn path_bytes(n: &Node) -> usize {
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
 /// One layer of a scene's painter's order: its depth, its art, and the member it draws.
 type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
+
+/// A solid's box in space (low and high corners) and its mean view depth.
+type SolidAt = ([f64; 3], [f64; 3], f64);
 /// A solid's box: its member, its corners in space, and its extent on the page (x0, y0, x1, y1).
 type SolidBox = (usize, [f64; 3], [f64; 3], [f64; 4]);
 
@@ -1938,13 +2000,35 @@ fn order_planes(layers: &mut Vec<SceneLayer>, members: &[Member], pr: &splinx_th
     let n = layers.len();
     let planes: Vec<Option<f64>> = layers.iter().map(|l| l.2.and_then(plane_z)).collect();
     let spans: Vec<Option<(f64, f64)>> = layers.iter().map(|l| l.2.and_then(span)).collect();
+    // where each plane and solid is drawn on the page: only those overlapping there need an order
+    let page = |pts: &mut dyn Iterator<Item = [f64; 3]>| {
+        pts.map(|q| pr.project(q).0).fold(None, |b: Option<[f64; 4]>, a| {
+            Some(b.map_or([a[0], a[1], a[0], a[1]], |b| [b[0].min(a[0]), b[1].min(a[1]), b[2].max(a[0]), b[3].max(a[1])]))
+        })
+    };
+    let boxes: Vec<Option<[f64; 4]>> = layers
+        .iter()
+        .map(|l| match l.2.and_then(|mi| members.get(mi)) {
+            Some(Member::Solid(_, b)) => page(&mut b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten().copied())),
+            Some(Member::Flat(c)) => {
+                let z = c.place3d.unwrap_or_default().z;
+                let r = c.geometric_bounds()?;
+                page(&mut [[r.x0, r.y0, z], [r.x1, r.y0, z], [r.x0, r.y1, z], [r.x1, r.y1, z]].into_iter())
+            }
+            None => None,
+        })
+        .collect();
+    let overlap = |i: usize, j: usize| match (boxes[i], boxes[j]) {
+        (Some(a), Some(b)) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3],
+        _ => false,
+    };
     // after[i]: the layers drawn after layer i; need[j]: how many must be drawn before layer j
     let mut after: Vec<Vec<usize>> = vec![vec![]; n];
     let mut need = vec![0usize; n];
     for i in 0..n {
         let Some(zi) = planes[i] else { continue };
         for j in 0..n {
-            if i == j {
+            if i == j || !overlap(i, j) {
                 continue;
             }
             let first = if let Some(zj) = planes[j] {
@@ -2522,6 +2606,37 @@ mod tests {
         let g = &faded.children().unwrap()[pos[0]];
         assert!(matches!(g.kind, NodeKind::Group { .. }) && (g.opacity - 0.4).abs() < 1e-6);
         assert!(drawn_of(&at(None, 0.0), 2).0.is_empty(), "invisible at opacity 0");
+    }
+
+    /// A solid inside another's box (a ball in a glass case): the case's faces behind it come first, its front
+    /// faces after it, so the inner solid shows through the front pane instead of being drawn over it.
+    #[test]
+    fn a_solid_inside_a_glass_case_is_drawn_between_its_back_and_front() {
+        for (tilt, turn, shadows) in [(50.0, 0.0, false), (-30.0, 30.0, true), (60.0, 200.0, true), (-126.0, 30.0, true)] {
+            // with shadows the case stands on a plate, in front of it, so it casts a shadow on it
+            let up = if shadows { 80.0 } else { 0.0 };
+            let mut case = block(2, 0.0, 0.0, 100.0, 80.0);
+            case.appearance.effects[0].params = json!({"depth": 80, "material": "glass", "offsetZ": up});
+            let mut ball = block(3, 35.0, 35.0, 30.0, 30.0);
+            ball.appearance.effects[0].params = json!({"depth": 30, "offsetZ": up - 25.0});
+            let plate = block(4, -100.0, -100.0, 300.0, 20.0);
+            // and a small plane far off on the page, level between the ball's bottom and the case's: no reason to
+            // order the ball against it
+            let path = PathData::single(SubPath::polyline(
+                &[Point::new(600.0, 600.0), Point::new(640.0, 600.0), Point::new(640.0, 640.0), Point::new(600.0, 640.0)],
+                true,
+            ));
+            let mut far = Node::path(NodeId(5), path, Appearance::basic(Paint::solid(Color::rgb(0.5, 0.5, 0.5)), Paint::None, 0.0));
+            far.place3d = Some(splinx_doc::Place3d { z: up - 60.0, face: false });
+            let members = if shadows { vec![case, ball, plate, far] } else { vec![case, ball, far] };
+            let art = three_d_art(&scene_of(members, json!({"rotateX": tilt, "rotateY": 0, "rotateZ": turn, "shadows": shadows}))).unwrap();
+            let (glass, inner) = (drawn_of(&art, 2).0, drawn_of(&art, 3).0);
+            assert!(!inner.is_empty());
+            let (first, last) = (inner[0], *inner.last().unwrap());
+            assert!(glass.iter().any(|g| *g < first), "{tilt}/{turn}: the case's back first: {glass:?} {inner:?}");
+            assert!(glass.iter().any(|g| *g > last), "{tilt}/{turn}: the case's front last: {glass:?} {inner:?}");
+            assert!(!glass.iter().any(|g| first < *g && *g < last), "the inner solid's faces stay together");
+        }
     }
 
     /// A large flat floor under solids: drawn before every solid standing on it, also those behind its middle (by
