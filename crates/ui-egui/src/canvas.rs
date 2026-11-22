@@ -226,6 +226,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     let painter = ui.painter_at(rect);
     // the Timeline: the document at its playhead (the document is its rest pose)
     let animated = app.session.active().map(|s| (s.doc.clone(), s.uid, s.revision)).and_then(|(d, u, r)| crate::timeline::frame(app, &d, u, r));
+    // a plain frame of the Timeline: the frame cache may hold its picture
+    let plain_frame = animated.is_some() && !app.timeline.onion_on;
     // paused with onion skin on: the frame with its ghosts (a view only)
     let animated = animated.or_else(|| crate::timeline::onion(app));
     // objects soloed on the Timeline: only they show (a view only)
@@ -324,41 +326,53 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
     // Performance › Real-time Drawing and Editing off: while a tool drags, the art isn't drawn again
     // (the selection's outlines show the edit); it is when the drag ends.
     let frozen = !app.session.prefs.real_time_drawing && app.session.tool_busy() && app.canvas.key.as_ref().is_some_and(|k| same_view(k, &key));
-    if (app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none()) && !(frozen && app.canvas.texture.is_some()) {
-        // Pixel Preview: the page at one pixel per point, on its whole-point grid (enlarged after).
-        let (view, (w, h)) = match pixel {
-            Some([x0, y0, x1, y1]) => (Affine::translate((-x0 as f64, -y0 as f64)), ((x1 - x0) as u32, (y1 - y0) as u32)),
-            None => (
-                Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
-                    * Affine::rotate(v.rotation.to_radians())
-                    * Affine::scale(v.zoom * ppp as f64)
-                    * Affine::translate(-v.center.to_vec2()),
-                (w, h),
-            ),
-        };
-        let opts = splinx_render::RenderOptions {
-            outline: app.ui.view.outline,
-            background: None,
-            artboards: false,
-            progressive: true,
-            ..Default::default()
-        };
-        let (gpu, smooth_images) = canvas_render_flags(&app.session.prefs, pixel.is_some());
-        let opts = splinx_render::RenderOptions {
-            proof: splinx_render::proof::active_proof(),
-            overprint_preview: splinx_render::proof::overprint_preview_on(),
-            trim: app.ui.view.trim_view,
-            tile_edge: splinx_color::Color::from_hex(&app.session.prefs.pattern_tile_edge_color).map_or(opts.tile_edge, |c| {
-                let [r, g, b, _] = c.to_rgba8(1.0);
-                [r, g, b]
-            }),
-            mask_view,
-            highlight_substitutions: true,
-            anti_alias: canvas_anti_alias(&app.session.prefs),
-            progressive_gpu: gpu,
-            smooth_images,
-            ..opts
-        };
+    // Pixel Preview: the page at one pixel per point, on its whole-point grid (enlarged after).
+    let (view, (rw, rh)) = match pixel {
+        Some([x0, y0, x1, y1]) => (Affine::translate((-x0 as f64, -y0 as f64)), ((x1 - x0) as u32, (y1 - y0) as u32)),
+        None => (
+            Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
+                * Affine::rotate(v.rotation.to_radians())
+                * Affine::scale(v.zoom * ppp as f64)
+                * Affine::translate(-v.center.to_vec2()),
+            (w, h),
+        ),
+    };
+    let opts = splinx_render::RenderOptions {
+        outline: app.ui.view.outline,
+        background: None,
+        artboards: false,
+        progressive: true,
+        ..Default::default()
+    };
+    let (gpu, smooth_images) = canvas_render_flags(&app.session.prefs, pixel.is_some());
+    let opts = splinx_render::RenderOptions {
+        proof: splinx_render::proof::active_proof(),
+        overprint_preview: splinx_render::proof::overprint_preview_on(),
+        trim: app.ui.view.trim_view,
+        tile_edge: splinx_color::Color::from_hex(&app.session.prefs.pattern_tile_edge_color).map_or(opts.tile_edge, |c| {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            [r, g, b]
+        }),
+        mask_view,
+        highlight_substitutions: true,
+        anti_alias: canvas_anti_alias(&app.session.prefs),
+        progressive_gpu: gpu,
+        smooth_images,
+        ..opts
+    };
+    // the Timeline playing (or paused) on a frame the cache holds: its picture, drawn ahead
+    let cached = if plain_frame { crate::timeline::cached_frame(app, &key) } else { None };
+    if let Some(img) = &cached {
+        if app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none() {
+            if key.pixel.is_some() {
+                upload(app, ui.ctx(), &enlarged(splinx_render::Rendered { width: img.width, height: img.height, pixels: img.pixels.clone() }, &key));
+            } else {
+                upload(app, ui.ctx(), img);
+            }
+            app.canvas.key = Some(key.clone());
+        }
+    } else if (app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none()) && !(frozen && app.canvas.texture.is_some()) {
+        let (w, h, opts) = (rw, rh, opts.clone());
         // Light documents render synchronously (no lag vs overlays); heavy ones go to the worker.
         // A document switch renders synchronously so another document's frame is never shown.
         let same_doc = app.canvas.key.as_ref().is_some_and(|k| k.doc == key.doc);
@@ -378,6 +392,10 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
                 }
             }
         }
+    }
+    // keep drawing frames ahead of the playhead in the background
+    if app.timeline.open {
+        crate::timeline::fill_cache(app, ui.ctx(), &key, view, opts, (rw, rh));
     }
     if let (Some(tex), Some(k)) = (&app.canvas.texture, &app.canvas.key)
         && k.doc == key.doc

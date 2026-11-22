@@ -209,7 +209,7 @@ def ppm(path):
 
 with sx.doc("bg-switches", W, H):
     fw, fh = 176, 99
-    for name, label, y in (("all", "frames", 12), ("solo", "solo chart", 136)):
+    for name, label, y in (("all", "all", 12), ("solo", "solo chart", 136)):
         T.label(y + fh / 2, label)
 
         def draw(t, x, yy, w, h, name=name):
@@ -221,9 +221,11 @@ with sx.doc("bg-switches", W, H):
     for k, (o, col, prop, ks) in enumerate(OBJ):
         y = by + k * 26
         on = o == "chart"
-        T.label(y + 9, o, col=INK if on else FAINT)
+        if k == 1:
+            T.label(y + 9, "bars")
         x0, x1 = float(T.x(ks[0][0])), float(T.x(ks[-1][0]))
         sx.rect(x0, y + 2, x1 - x0, 14, radius=4, fill=TINT[col] if on else WHITE, stroke=col if on else FAINT, width=1.2)
+        sx.text(o, x1 + 12, y + 13, 10, INK if on else DIM, weight="bold" if on else "regular")
         for t, _ in ks:
             cx = float(T.x(t))
             sx.poly([(cx, y + 3), (cx + 6, y + 9), (cx, y + 15), (cx - 6, y + 9)], closed=True,

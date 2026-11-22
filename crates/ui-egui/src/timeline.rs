@@ -103,6 +103,8 @@ pub struct Timeline {
     pub search: Option<String>,
     /// The last solo preview: (the picture it was made from, its layers' identity) and it.
     solo_cache: Option<(u64, Arc<Document>)>,
+    /// Rendered frames over the work area, drawn ahead of the playhead ([`crate::frame_cache`]).
+    pub frames: crate::frame_cache::FrameCache,
 }
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
@@ -481,6 +483,74 @@ fn label_name(l: Label) -> &'static str {
 fn label_color(l: Label) -> Color32 {
     let [r, g, b] = l.rgb();
     Color32::from_rgb(r, g, b)
+}
+
+fn cache_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    if let Some(v) = p.get("on") {
+        app.timeline.frames.on = v.as_bool().ok_or("on must be true or false")?;
+        if !app.timeline.frames.on {
+            app.timeline.frames.clear();
+        }
+    }
+    if let Some(v) = p.get("budget") {
+        let mb = v.as_f64().filter(|m| (16.0..=16384.0).contains(m)).ok_or("budget: 16–16384 MB")?;
+        app.timeline.frames.budget = (mb * 1048576.0) as usize;
+    }
+    if p.get("clear").and_then(Value::as_bool) == Some(true) {
+        app.timeline.frames.clear();
+    }
+    Ok(cache_status(app))
+}
+
+/// The frame cache's state for `timeline.cache` and `timeline.status`: on, the frames held (as stretches of
+/// seconds), how many, the memory they take and the budget.
+fn cache_status(app: &SplinxApp) -> Value {
+    let fps = rest_doc(app).and_then(|d| d.animation.as_deref().map(|a| a.fps)).unwrap_or(30.0);
+    let (n, bytes) = app.timeline.frames.size();
+    let runs: Vec<[f64; 2]> = cached_runs(app.timeline.frames.cached()).into_iter().map(|(a, b)| [a as f64 / fps, b as f64 / fps]).collect();
+    json!({"on": app.timeline.frames.on, "frames": n, "ranges": runs, "mb": (bytes as f64 / 1048576.0 * 10.0).round() / 10.0, "budget": app.timeline.frames.budget / 1048576})
+}
+
+/// Consecutive frame numbers as (first, last) stretches.
+fn cached_runs(frames: impl Iterator<Item = i64>) -> Vec<(i64, i64)> {
+    let mut runs: Vec<(i64, i64)> = vec![];
+    for k in frames {
+        match runs.last_mut() {
+            Some(r) if r.1 + 1 == k => r.1 = k,
+            _ => runs.push((k, k)),
+        }
+    }
+    runs
+}
+
+/// What the frame cache draws for: the document at rest, the canvas's view and settings, the frame rate. `None`
+/// when the canvas doesn't show plain frames (closed, nothing moves, solo, through the camera).
+pub fn cache_source(app: &SplinxApp, key: &crate::CacheKey) -> Option<(crate::frame_cache::Source, Arc<Document>)> {
+    let tl = &app.timeline;
+    if !tl.open || !tl.frames.on || tl.through_camera || key.compare {
+        return None;
+    }
+    let rest = rest_doc(app)?;
+    let anim = rest.animation.as_deref().filter(|a| a.moves() && a.switches.iter().all(|s| !s.solo))?;
+    let view = crate::CacheKey { revision: 0, anim: 0, refine: 0, ..key.clone() };
+    Some((crate::frame_cache::Source { rest: Arc::as_ptr(&rest) as usize, view, fps_bits: anim.fps.to_bits() }, rest.clone()))
+}
+
+/// The cached picture of the frame at the playhead, if there is one (while the Timeline shows plain frames).
+pub fn cached_frame(app: &mut SplinxApp, key: &crate::CacheKey) -> Option<Arc<splinx_render::Rendered>> {
+    app.timeline.frames.poll();
+    let (src, rest) = cache_source(app, key)?;
+    let a = rest.animation.as_deref()?;
+    let k = (a.time(app.timeline.t) * a.fps).round() as i64;
+    app.timeline.frames.get(&src, k)
+}
+
+/// Keep the frame cache drawing ahead of the playhead over the work area, for the canvas's view.
+pub fn fill_cache(app: &mut SplinxApp, ctx: &egui::Context, key: &crate::CacheKey, view: splinx_geom::Affine, opts: splinx_render::RenderOptions, size: (u32, u32)) {
+    let Some((src, rest)) = cache_source(app, key) else { return };
+    let Some(a) = rest.animation.as_deref() else { return };
+    let (range, fps, now) = (a.range(), a.fps, a.time(app.timeline.t));
+    app.timeline.frames.fill(ctx, src, rest.clone(), fps, range, now, size, view, opts);
 }
 
 /// The rows the Timeline shows for objects `shown`: each object, then its tracks; shy objects left out while Hide
@@ -1137,6 +1207,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
             Ok(json!(!app.timeline.no_snap))
         }
+        "timeline.cache" => cache_command(app, p),
         "timeline.search" => match p.get("text") {
             Some(Value::String(q)) => {
                 app.timeline.open = true;
@@ -1166,6 +1237,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 "record": app.timeline.record,
                 "sound": sound,
                 "audioClock": app.narration.audio.keyframes && app.narration.audio.driving,
+                "cached": app.timeline.frames.size().0,
             }))
         }
         _ => return None,
@@ -1810,6 +1882,20 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             ui.close();
         }
         ui.separator();
+        let on = app.timeline.frames.on;
+        if ui
+            .add(egui::Button::new(tl!("Draw Frames Ahead")).selected(on))
+            .on_hover_text(tl!("Render the frames of the work area in the background so they play at full speed; the green line on the ruler shows those ready"))
+            .clicked()
+        {
+            crate::menus::invoke(app, "timeline.cache", json!({"on": !on}));
+            ui.close();
+        }
+        if ui.add_enabled(app.timeline.frames.size().0 > 0, egui::Button::new(tl!("Empty Frame Cache"))).clicked() {
+            crate::menus::invoke(app, "timeline.cache", json!({"clear": true}));
+            ui.close();
+        }
+        ui.separator();
         if ui.add_enabled(app.timeline.view.is_some(), egui::Button::new(tl!("Show the Whole Timeline"))).clicked() {
             app.timeline.view = None;
             ui.close();
@@ -1868,6 +1954,14 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             }
             let tip = if end == 0 { tl!("Work area start: drag it; B puts it at the playhead") } else { tl!("Work area end: drag it; N puts it at the playhead") };
             resp.on_hover_text(format!("{tip} · {at:.2} s"));
+        }
+    }
+    // the cached frames: a green line along the ruler's foot
+    if app.timeline.frames.on {
+        let green = Color32::from_rgb(0x2B, 0x8A, 0x3E);
+        for (a, b) in cached_runs(app.timeline.frames.cached()) {
+            let (x0, x1) = (x_of(a as f64 / fps), x_of((b + 1) as f64 / fps).min(x_of(duration)));
+            tp.line_segment([pos2(x0, ruler.bottom() - 1.5), pos2(x1.max(x0 + 1.0), ruler.bottom() - 1.5)], Stroke::new(3.0, green));
         }
     }
     // the narration's words: faint ticks along the ruler's foot
@@ -3261,6 +3355,45 @@ mod tests {
         h.state_mut().run("timeline.search", json!({"text": null})).unwrap();
         h.run_steps(3);
         assert!(h.query_by_label("solo Title").is_some() && h.query_by_label("solo Chart").is_some());
+    }
+
+    /// With the Timeline open the frame cache fills over the work area in the background, shows on timeline.status
+    /// and the ruler, and empties when turned off.
+    #[test]
+    fn the_frame_cache_fills_ahead_of_the_playhead() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        app.run("shape.rectangle", json!({"x": 10, "y": 40, "width": 20, "height": 20})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0, "ease": "linear"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 1, "value": 150})).unwrap();
+        app.run("anim.settings", json!({"duration": 1, "fps": 12})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 600.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        let t0 = std::time::Instant::now();
+        let mut cached = 0;
+        while t0.elapsed().as_secs() < 30 {
+            h.run_steps(1);
+            cached = h.state_mut().run("timeline.status", json!({})).unwrap()["cached"].as_u64().unwrap_or(0);
+            if cached >= 13 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(cached, 13, "frames 0..=12 of a one-second timeline at 12 fps");
+        let st = h.state_mut().run("timeline.cache", json!({})).unwrap();
+        assert_eq!(st["ranges"], json!([[0.0, 1.0]]), "{st}");
+        // an edit empties it
+        h.state_mut().run("anim.setKey", json!({"ids": [2], "prop": "y", "t": 0.5, "value": 10})).unwrap();
+        h.run_steps(1);
+        let st = h.state_mut().run("timeline.cache", json!({"on": false})).unwrap();
+        assert_eq!(st["frames"], 0, "{st}");
     }
 
     /// An object's bar: its out point dragged trims it, its middle dragged slides it with its keys.

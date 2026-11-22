@@ -252,6 +252,36 @@ it, and `anim.export`, `anim.renderFrames`, `anim.exportLottie` and `anim.soundt
 `{row: n}` scrolls to row n), `timeline.snap {on}` turns snapping on or off, and `timeline.status` reports the
 `view`, `snap` and `workArea`. In Python: `keys.settings(work_area=(1, 3))`.
 
+## Frames drawn ahead
+
+While the Timeline is open, Splinx draws the frames of the work area in the background, starting at the playhead,
+and keeps them as pictures. A green line along the foot of the ruler shows the frames that are ready; playing
+over it shows each frame on time even when a frame takes longer to draw than the frame rate allows, as with many
+blurred or glowing objects or a 3D scene.
+
+<Clip name="guide-animation-frame-cache" caption="72 blurred, glowing dots turned and scaled as one group. Drawing ahead is turned on: the green line grows along the ruler as frames are drawn. Then the animation plays twice at full speed from the drawn frames." />
+
+<Steps>
+<Step>
+Open the Timeline and wait a moment: the green line fills from the playhead to the end of the work area, then from
+its start.
+</Step>
+<Step>
+Click <Click><Ui kind="button">▶</Ui></Click>: the stretch under the green line plays at
+full speed.
+</Step>
+<Step>
+To turn it off or start it over, <Click><Ui kind="canvas">right-click the ruler</Ui><Ui kind="option">Draw Frames Ahead</Ui></Click>
+or **Empty Frame Cache**.
+</Step>
+</Steps>
+
+Any edit, zoom, pan or resize of the canvas empties the cache, and drawing starts again from the playhead. It holds
+up to 512 MB of frames (at 1600 × 1000 pixels about 80 frames, under three seconds at 30 fps); a work area keeps
+the frames on the stretch being tuned. While objects are soloed or the canvas shows the view through the document
+camera, frames are drawn as they play. From a script: `timeline.cache {on, budget, clear}` (budget in MB) reports
+`{on, frames, ranges, mb, budget}`, and `timeline.status` the number of frames `cached`.
+
 ## Dashes, gradients, effect colours and paths
 
 Beyond position, colour and size, the Timeline keys the details that make diagrams move: a dashed line's **dash
@@ -487,6 +517,21 @@ canvas draws, so nothing can select or record them.
 
 <Figure file="bg-onion" caption="A ball thrown along an arc (keys at 0, 0.8 and 1.6 s, Smooth eases), with onion skin of three ghosts each side, three frames apart at 30 fps. Top: what the canvas shows paused at three times. Below: the ball's height over time; for the playhead at 0.8 s (orange) the times the six ghosts show, blue before and green after, closer together near the top where the ball is slow." />
 
+### Drawing ahead
+
+Drawn live, a frame that takes $d$ ms holds the screen for $\lceil d/r \rceil$ refreshes of $r = 1000/f$ ms at
+$f$ frames per second, and the playhead, which follows the clock (and the sound), has moved on meanwhile: the next
+frame shown is the one at the new time, so every frame slower than $r$ skips the frames after it. The frame cache
+moves the drawing off the playback path. A background thread poses the document at each frame time $k/f$ (with
+the same pose cache as rendered frames) and draws it for the canvas's current view, in the order
+$k_0, k_0 + 1, \dots, b, a, \dots, k_0 - 1$ from the playhead's frame $k_0$ over the work area $[a, b]$, up to
+$\lfloor B / (4wh) \rfloor$ frames for a budget of $B$ bytes and a $w \times h$ canvas. A cached frame then costs one
+texture upload. The cache is keyed by the document at rest, the view (zoom, centre, size, pixel density and
+display settings) and the frame rate; when any of them changes, a generation counter tells the thread to drop
+its work and the cache starts again.
+
+<Figure file="bg-frame-cache" caption="72 blurred, glowing dots turned and scaled as one group, at 30 fps. Frames: engine frames at four times. Draw: the time the engine takes to draw each frame at 3 pixels per point, against one refresh at 30 fps (33 ms, orange). Live: the frames that reach the screen when each is drawn as it plays; a frame slower than a refresh skips the next. Cached: from drawn frames every frame shows." />
+
 ### Solo, shy and search
 
 The canvas draws an object when its eye is on and, if the set $S$ of soloed objects is not empty, when it is in $S$,
@@ -500,7 +545,7 @@ Hide Shy Objects on, shy objects drop out; with a search $q$, an object whose na
 keeps all its rows, and another object keeps only the property rows whose names contain $q$. Keys keep their
 places when rows hide, so a box selection still reaches the keys of every row it covers.
 
-<Figure file="bg-switches" caption="Three objects keyed on one timeline: a title sliding in, a chart growing and a caption fading up; frames rendered by the engine. Frames: what rendered frames and exports show at 0.5, 1.25 and 2 s. Solo chart: the canvas with the chart soloed, at the same times. Below, each object's keys as a bar, the soloed chart in its label colour and the hidden objects faint." />
+<Figure file="bg-switches" caption="Three objects keyed on one timeline: a title sliding in, a chart growing and a caption fading up; frames rendered by the engine. All: what rendered frames and exports show at 0.5, 1.25 and 2 s. Solo chart: the canvas with the chart soloed, at the same times. Bars: each object's keys from first to last, the soloed chart in its label colour and the hidden objects faint." />
 
 ### Interpolating colours
 

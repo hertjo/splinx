@@ -66,6 +66,7 @@ mod three_export;
 pub mod tikz;
 pub mod timeline;
 pub mod timeline_sound;
+pub mod frame_cache;
 pub mod graph_editor;
 pub mod titlebar;
 pub mod toolbar;

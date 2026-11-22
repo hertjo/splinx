@@ -12432,6 +12432,12 @@
       "params": "{on?: bool} arm Motion Sketch for the one selected object: a drag on the canvas plays the Timeline from the playhead and records the pointer; let go, the drag becomes position keys (anim.sketch, within 3 pt); Esc cancels; toggles when omitted → on"
     },
     {
+      "id": "timeline.cache",
+      "label": "Frame Cache",
+      "shortcut": "",
+      "params": "{on?: bool (true), budget?: MB (16–16384; 512), clear?: true} the Timeline's frame cache: rendered frames of the canvas's view over the work area, drawn ahead of the playhead in the background so playback shows each frame as a picture already drawn; edits, zoom or panning empty it; its frames show as a green line along the ruler; no params → {on, frames, ranges: [[from, to] s], mb, budget}"
+    },
+    {
       "id": "timeline.search",
       "label": "Search Timeline Rows",
       "shortcut": "",
