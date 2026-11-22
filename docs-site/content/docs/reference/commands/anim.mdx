@@ -818,7 +818,7 @@ Returns:
 `anim.export`
 
 ```text
-{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)}
+{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound mixed as anim.soundtrack writes it: recorded narration, effects, music; in the app, its whole narration mix, voices included) | false | a sound file's path (aligned with the animation's 0 s)}
 ```
 
 render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → \{path, frames, drawn, width, height, seconds, fps: frames written per second, audio: \{source: document|file, seconds\} or null\}
@@ -2376,10 +2376,10 @@ Returns:
 `anim.sound`
 
 ```text
-{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?}
+{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?, track?: sound|music (sound)}
 ```
 
-a sound effect on the Sound track tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → \{id, start, at, n, offset\}
+a sound effect on the Sound track (or a sound on the Music track) tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → \{id, start, at, n, offset\}
 
 <Example title="A soft impact as the ball lands, tied to the marker">
 
@@ -2416,7 +2416,7 @@ Returns:
 {path: file .wav, from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end)}
 ```
 
-the document's sound effects mixed as anim.export puts them under the video (each at its place, level, fades and envelope; the Sound track's level; the loudness target and true-peak ceiling), written as 48 kHz 32-bit float stereo → \{path, seconds, effects, loudness: integrated LUFS, peak: dBFS\}
+the document's sound mixed as the app mixes it and as anim.export puts it under the video: the narration's recorded lines (active takes, cleaned up, at their tempo, placed by the narration's layout, brought to the speech loudness), the sound effects, and the sounds on the Music track (looped as the bed, ducked under the voice, the Music lane's points); each at its level, fades and envelope; the tracks' levels; the loudness target and true-peak ceiling; written as 48 kHz 32-bit float stereo. Lines without a recording are spoken by the app's voices only → \{path, seconds, lines, unvoiced, effects, music, loudness: integrated LUFS, peak: dBFS\}
 
 <Example title="Write the sound under the animation as a WAV">
 

@@ -93,11 +93,21 @@ the fastest to write and read back; PNG keeps transparency.
 
 ### Sound under the video
 
-`anim.export` puts the document's sound under the picture. Without the app, that is every sound effect of the
-document's narration (whoosh, impact, chime, riser, click, tick, or a sound file), each at its place, level, fades
-and volume envelope, mixed on the Sound track as the Narration panel mixes it. From the app, it is the app's whole
-narration mix: spoken lines, effects and music, ducked and brought to the loudness target. `anim.soundtrack {path}`
-writes the engine's mix as a WAV file, to listen to or to use elsewhere.
+`anim.export` puts the document's sound under the picture, mixed as the Narration panel mixes it, with or without
+the app:
+
+- the narration's lines that have a recording (the active take, cleaned up as set, at the line's tempo), where the
+  narration's layout places them and brought to the speech loudness;
+- every sound effect (whoosh, impact, chime, riser, click, tick, or a sound file) on the Sound track;
+- sounds placed on the Music track (`track: "music"` on `anim.sound` or `narration.effect.add`), ducked under the
+  narration, shaped by the points on the Music lane and faded out at the video's end;
+
+each at its place, level, fades and volume envelope, at its track's level, the whole brought to the loudness target
+(−16 LUFS) under the true-peak ceiling (−1 dBTP). A line without a recording is spoken by the app's voices, so only
+the app can add it: an export from the app carries its whole narration mix. `anim.soundtrack {path}` writes the
+engine's mix as a WAV file, to listen to or to use elsewhere; it reports how many lines, effects and music sounds
+went in and how many lines had no recording (`unvoiced`). Recordings saved with a relative path are looked up next to
+the document.
 
 <Example title="A chime under an exported animation">
 
@@ -113,7 +123,7 @@ with sx.doc("chime", 320, 180):
     keys.settings(duration=2)
     session().ex("narration.effect.add", sound="builtin:chime", start=1.0)   # as the dot arrives
     print(frames.export("chime.mp4")["audio"])        # {'source': 'document', 'seconds': 2.033…}
-    print(frames.soundtrack("chime.wav"))             # {path, seconds, effects: 1, loudness, peak}
+    print(frames.soundtrack("chime.wav"))             # {path, seconds, lines: 0, effects: 1, music: 0, …}
 ```
 
 </Example>
@@ -483,10 +493,12 @@ unchanged.
 ### The soundtrack
 
 The engine mixes the sound at $f_s = 48\,000$ samples a second, so at $r$ frames a second one frame lasts $f_s / r$
-samples (1,600 at 30 fps). An effect placed at $t_k$ seconds starts on sample $\operatorname{round}(t_k f_s)$ of the
+samples (1,600 at 30 fps). A sound placed at $t_k$ seconds starts on sample $\operatorname{round}(t_k f_s)$ of the
 mix, with $t = 0$ at the animation's start; an export from $t_0$ takes the samples from $\operatorname{round}(t_0 f_s)$
-on, so the first frame and the first sample begin together. The effects are summed at their levels, with their fades
-and envelopes, then the whole mix gets one gain $G = L_\text{target} - L$ (in dB, $L$ its integrated loudness after
+on, so the first frame and the first sample begin together. Each recorded line first gets the gain
+$L_\text{speech} - L_k$ that brings its own loudness $L_k$ to the speech loudness (−18 LUFS), and the music track is
+multiplied by the ducking envelope computed from the lines' levels every 10 ms. The sounds are summed at their
+levels, with their fades and envelopes, then the whole mix gets one gain $G = L_\text{target} - L$ (in dB, $L$ its integrated loudness after
 ITU-R BS.1770) and a look-ahead limiter keeps its true peak under the ceiling, as the app's mix does. The video's
 length is its frames', $N / r$; the sound is padded with silence or cut to it.
 

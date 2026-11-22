@@ -72,7 +72,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Sound Effect",
             [],
             None,
-            "{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?} a sound effect on the Sound track → {id}",
+            "{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?, track?: sound|music (sound; music: ducked under the voice and looped as the bed when the video is longer)} a sound effect on the Sound track, or a sound on the Music track → {id}",
             has_doc,
             effect_add
         ),
@@ -81,7 +81,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Sound Effect",
             [],
             None,
-            "{id, start?, db?, label?, sound?} move an effect (one tied to a marker by anim.sound is let go of it), change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → {effect}",
+            "{id, start?, db?, label?, sound?, track?: sound|music} move an effect (one tied to a marker by anim.sound is let go of it), change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → {effect}",
             has_doc,
             effect_edit
         ),
@@ -91,7 +91,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sound on a Marker",
             [],
             None,
-            "{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?} a sound effect on the Sound track tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → {id, start, at, n, offset}",
+            "{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?, track?: sound|music (sound)} a sound effect on the Sound track (or a sound on the Music track) tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → {id, start, at, n, offset}",
             has_doc,
             sound_cue
         ),
@@ -180,7 +180,14 @@ pub(super) fn take_clean(c: &str, p: &Value) -> Result<Clean> {
 
 /// Keep `file` as a new take of line `id` (named `name`, else the next "Take N"), heard when `activate`: its id, from
 /// the script's own counter (as line ids are). `None`: no such line.
-pub(super) fn add_take(n: &mut splinx_doc::narration::Narration, id: u64, file: String, name: Option<String>, clean: Clean, activate: bool) -> Option<u64> {
+pub(super) fn add_take(
+    n: &mut splinx_doc::narration::Narration,
+    id: u64,
+    file: String,
+    name: Option<String>,
+    clean: Clean,
+    activate: bool,
+) -> Option<u64> {
     n.lines.iter().position(|l| l.id == id)?;
     let tid = n.next_id.max(1);
     n.next_id = tid + 1;
@@ -433,10 +440,11 @@ fn effect_add(s: &mut Session, p: &Value) -> Result<Value> {
     let start = start_param(C, p)?.ok_or_else(|| bad(C, "start: output seconds"))?;
     let db = level(C, p)?.unwrap_or(0.0);
     let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>()).unwrap_or_else(|| auto_label(&sound));
+    let track = track_param(C, p)?.unwrap_or_default();
     edit_narration(s, "Add Sound Effect", |n| {
         let id = n.next_id.max(1);
         n.next_id = id + 1;
-        n.effects.push(Effect { id, sound, label, start, db, ..Default::default() });
+        n.effects.push(Effect { id, sound, label, start, db, track, ..Default::default() });
         Ok(json!({"id": id}))
     })
 }
@@ -450,13 +458,25 @@ fn auto_label(sound: &str) -> String {
         .unwrap_or_else(|| std::path::Path::new(sound).file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
+/// `track`: `sound` or `music` (none: not given).
+fn track_param(c: &str, p: &Value) -> Result<Option<splinx_doc::mix::SoundTrack>> {
+    match p.get("track") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_str().and_then(splinx_doc::mix::SoundTrack::parse).map(Some).ok_or_else(|| bad(c, "track: sound or music")),
+    }
+}
+
 fn effect_edit(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "narration.effect.edit";
     let id = p.get("id").and_then(Value::as_u64).ok_or_else(|| bad(C, "id: an effect's id"))?;
     let (start, db, sound) = (start_param(C, p)?, level(C, p)?, sound_param(C, p)?);
     let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>());
+    let track = track_param(C, p)?;
     edit_narration(s, "Edit Sound Effect", |n| {
         let e = n.effects.iter_mut().find(|e| e.id == id).ok_or_else(|| bad(C, "no such effect"))?;
+        if let Some(v) = track {
+            e.track = v;
+        }
         if let Some(v) = start {
             // moved by hand: no longer tied to its marker
             e.start = v;
@@ -498,12 +518,16 @@ fn sound_cue(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "offset: seconds after the marker"));
     }
     let label = p.get("label").and_then(Value::as_str).map(|l| l.chars().take(80).collect::<String>()).unwrap_or_else(|| auto_label(&sound));
+    let track = track_param(C, p)?.unwrap_or_default();
     let anim = s.doc()?.doc.animation.clone();
     let (start, cue) = match (p.get("at").and_then(Value::as_str), p.get("t").and_then(Value::as_f64)) {
         (Some(name), _) => {
             let n = p.get("n").and_then(Value::as_u64).unwrap_or(1).clamp(1, 10_000) as u32;
             let m = anim.as_deref().and_then(|a| a.marker(name, n)).ok_or_else(|| {
-                bad(C, format!("no marker {name:?} (#{n}): add one (anim.marker.set) or make the narration's words markers (anim.marker.fromNarration)"))
+                bad(
+                    C,
+                    format!("no marker {name:?} (#{n}): add one (anim.marker.set) or make the narration's words markers (anim.marker.fromNarration)"),
+                )
             })?;
             ((m.t + offset).max(0.0), Some(Cue { marker: name.to_string(), n, offset }))
         }
@@ -513,7 +537,7 @@ fn sound_cue(s: &mut Session, p: &Value) -> Result<Value> {
     let r = edit_narration(s, "Sound on a Marker", |n| {
         let id = n.next_id.max(1);
         n.next_id = id + 1;
-        n.effects.push(Effect { id, sound, label, start, db, cue: cue.clone(), ..Default::default() });
+        n.effects.push(Effect { id, sound, label, start, db, cue: cue.clone(), track, ..Default::default() });
         Ok(id)
     })?;
     Ok(json!({"id": r, "start": start, "at": cue.as_ref().map(|c| c.marker.clone()), "n": cue.as_ref().map(|c| c.n), "offset": offset}))

@@ -40,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Animation",
             [],
             None,
-            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
+            "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound mixed as anim.soundtrack writes it: recorded narration, effects, music; in the app, its whole narration mix, voices included) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}",
             has_doc,
             export
         ),
@@ -535,7 +535,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     };
     // the sound: the document's effects mixed, or the file given, from the first frame's time to the last's
     let (from, to) = (job.times.first().copied().unwrap_or(0.0), job.times.last().copied().unwrap_or(0.0) + job.dt);
-    let sound = super::anim_sound::for_export(C, &doc, p, &ext, from, to)?;
+    let dir = s.doc()?.path.as_deref().and_then(|f| std::path::Path::new(f).parent()).map(std::path::Path::to_path_buf);
+    let sound = super::anim_sound::for_export(C, &doc, p, &ext, (from, to), dir.as_deref())?;
     let (sound_in, sound_out) = sound.as_ref().map(|st| super::anim_sound::ffmpeg_args(st, &ext)).unwrap_or_default();
     let mut child = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s"])

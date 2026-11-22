@@ -174,11 +174,12 @@ A sound effect tied to the marker `at` (or a narration word made a marker), `off
 (`anim.sound`): it starts wherever the marker is, so moving the marker or re-voicing the narration moves the
 sound too. `sound` is `"whoosh"`, `"impact"`, `"chime"`, `"riser"`, `"click"`, `"tick"` or a
 sound file; `n` picks the n-th marker of that name (a word said twice); `t` places it at a fixed time
-instead; `db` is its level. The sound plays on the Timeline and goes into `export`.
-Returns `{id, start, at, n, offset}`.
+instead; `db` is its level. `track="music"` puts it on the Music track: ducked under the narration and
+looped as the bed when the video is longer. The sound plays on the Timeline and goes into
+`export`. Returns `{id, start, at, n, offset}`.
 
 ```python
-splinx.anim.markers.sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None, db: float = 0.0, label: str | None = None) -> dict
+splinx.anim.markers.sound(sound: str, at: str | None = None, offset: float = 0.0, n: int = 1, t: float | None = None, db: float = 0.0, label: str | None = None, track: str | None = None) -> dict
 ```
 
 <Example title="sound">

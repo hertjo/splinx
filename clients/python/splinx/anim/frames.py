@@ -72,8 +72,8 @@ def export(path: str, start: float | None = None, end: float | None = None, fps:
     changed are sent again without being drawn. ``motion_blur``, ``blur_samples`` and ``threads`` as for
     :func:`render_frames` (capped threads also cap the encoder's).
 
-    The video carries the document's sound effects, mixed as :func:`soundtrack` writes them (in the app: its whole
-    narration mix, voices and music included). ``audio=False`` leaves the sound out; a file's path puts that sound
+    The video carries the document's sound, mixed as :func:`soundtrack` writes it: recorded narration, effects and
+    music (in the app: its whole narration mix, the app's voices included). ``audio=False`` leaves the sound out; a file's path puts that sound
     under the video instead, its 0 s at the animation's 0 s. The sound is padded with silence or cut to the video's
     length; a GIF has none. Returns ``{path, frames, drawn, width, height, seconds, fps, audio}``, ``audio`` being
     ``{source, seconds}`` or None."""
@@ -83,10 +83,13 @@ def export(path: str, start: float | None = None, end: float | None = None, fps:
 
 
 def soundtrack(path: str, start: float | None = None, end: float | None = None) -> dict:
-    """Write the document's sound effects as one mix to ``path`` (a 48 kHz 32-bit float stereo WAV,
-    ``anim.soundtrack``): each effect at its place with its level, fades and envelope, the Sound track's level, the
-    narration's loudness target and true-peak ceiling. It is the sound :func:`export` puts under the video. Returns
-    ``{path, seconds, effects, loudness, peak}`` (LUFS, dBFS)."""
+    """Write the document's sound as one mix to ``path`` (a 48 kHz 32-bit float stereo WAV, ``anim.soundtrack``),
+    mixed as the app mixes it: the narration's recorded lines (active takes, cleaned up, at their tempo, brought to
+    the speech loudness), the sound effects, and the sounds on the Music track (looped as the bed, ducked under the
+    voice); each at its place with its level, fades and envelope, the tracks' levels, the narration's loudness target
+    and true-peak ceiling. It is the sound :func:`export` puts under the video. Lines without a recording are spoken
+    by the app's voices only (counted in ``unvoiced``). Returns ``{path, seconds, lines, unvoiced, effects, music,
+    loudness, peak}`` (LUFS, dBFS)."""
     return _session().ex("anim.soundtrack", **_opts(path=path, **{"from": start}, to=end))
 
 

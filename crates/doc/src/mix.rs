@@ -89,6 +89,40 @@ pub struct Effect {
     /// wherever the marker is, so moving the marker or re-voicing the narration moves the sound too.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cue: Option<Cue>,
+    /// The track it plays on: the Sound track, or the Music track (ducked under the voice, looped as the bed).
+    #[serde(skip_serializing_if = "SoundTrack::is_sound")]
+    pub track: SoundTrack,
+}
+
+/// The track a placed sound plays on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SoundTrack {
+    #[default]
+    Sound,
+    Music,
+}
+
+impl SoundTrack {
+    pub fn is_sound(&self) -> bool {
+        *self == SoundTrack::Sound
+    }
+
+    /// `sound` or `music`.
+    pub fn parse(s: &str) -> Option<SoundTrack> {
+        match s {
+            "sound" => Some(SoundTrack::Sound),
+            "music" => Some(SoundTrack::Music),
+            _ => None,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            SoundTrack::Sound => "sound",
+            SoundTrack::Music => "music",
+        }
+    }
 }
 
 /// Where a sound effect is tied: the `n`-th marker called `marker` (1: the first), `offset` seconds after it.

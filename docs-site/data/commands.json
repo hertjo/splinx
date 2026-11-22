@@ -5468,7 +5468,7 @@
   "label": "Export Animation",
   "menu": [],
   "shortcut": null,
-  "params": "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound effects mixed as anim.soundtrack writes them; in the app, its whole narration mix) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}"
+  "params": "{path: file .mp4|.webm|.gif|.mov (or .json: Lottie, as anim.exportLottie), from?: s (the work area's start, else 0), to?: s (the work area's end, else the animation's end), fps?: (the animation's), scale?: px per pt (2), width?, height?: px (an exact frame size: the artboard fitted inside, the rest white or transparent; replaces scale), artboard?: index (0), crf?: quality, lower is better (mp4 18, webm 30), transparent?: false (webm and mov only), motionBlur?: 0–1, blurSamples?: (16), threads?: the most threads it renders on, the encoder kept to as many (RAYON_NUM_THREADS when not given, else about half the cores; 1–16), audio?: true (the document's sound mixed as anim.soundtrack writes it: recorded narration, effects, music; in the app, its whole narration mix, voices included) | false | a sound file's path (aligned with the animation's 0 s)} render the keyframe animation and encode it with ffmpeg (which must be installed), frames piped straight to the encoder, a frame in which nothing changed sent again without being drawn; the sound is cut or padded with silence to the video's length (GIFs have none) → {path, frames, drawn, width, height, seconds, fps: frames written per second, audio: {source: document|file, seconds} or null}"
  },
  {
   "id": "camera.frame",
@@ -7384,14 +7384,14 @@
   "label": "Add Sound Effect",
   "menu": [],
   "shortcut": null,
-  "params": "{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?} a sound effect on the Sound track → {id}"
+  "params": "{sound: builtin:whoosh|impact|chime|riser|click|tick (narration.effects lists them) | a sound file, start: output s (the app defaults to the playhead), db?: level (0), label?, track?: sound|music (sound; music: ducked under the voice and looped as the bed when the video is longer)} a sound effect on the Sound track, or a sound on the Music track → {id}"
  },
  {
   "id": "narration.effect.edit",
   "label": "Edit Sound Effect",
   "menu": [],
   "shortcut": null,
-  "params": "{id, start?, db?, label?, sound?} move an effect (one tied to a marker by anim.sound is let go of it), change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → {effect}"
+  "params": "{id, start?, db?, label?, sound?, track?: sound|music} move an effect (one tied to a marker by anim.sound is let go of it), change its level or swap its sound (an automatic label, the old sound's name, follows the new sound; a label of your own stays) → {effect}"
  },
  {
   "id": "narration.effect.remove",
@@ -7405,7 +7405,7 @@
   "label": "Sound on a Marker",
   "menu": [],
   "shortcut": null,
-  "params": "{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?} a sound effect on the Sound track tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → {id, start, at, n, offset}"
+  "params": "{sound: whoosh|impact|chime|riser|click|tick (or builtin:<name>, or a sound file), at?: a marker's name or a narration word made a marker (anim.marker.fromNarration), n?: which one of that name (1), offset?: s after it (0, may be negative), t?: s (instead of at: a fixed time), db?: level (0), label?, track?: sound|music (sound)} a sound effect on the Sound track (or a sound on the Music track) tied to a marker: it starts offset seconds after the marker wherever the marker is, so dragging the marker or re-voicing the narration moves it (narration.effect.edit with start lets it go) → {id, start, at, n, offset}"
  },
  {
   "id": "narration.chapter.add",
