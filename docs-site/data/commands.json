@@ -825,7 +825,7 @@
    "Object"
   ],
   "shortcut": "Cmd+G",
-  "params": "{} → {id}"
+  "params": "{ids?: [id] (the selection)} put the objects in a new group where the front-most one was; the group is selected → {id}"
  },
  {
   "id": "object.ungroup",
@@ -834,7 +834,7 @@
    "Object"
   ],
   "shortcut": "Cmd+Shift+G",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)} take the groups' contents out of them, in their place; the contents are selected"
  },
  {
   "id": "object.lock",

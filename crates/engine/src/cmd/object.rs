@@ -88,8 +88,8 @@ pub fn specs() -> Vec<CommandSpec> {
             Arrange::Back
         )),
         cmd!("object.arrange.sendToCurrentLayer", "Send to Current Layer", ["Object", "Arrange"], None, "{}", has_selection, send_to_current_layer),
-        cmd!("object.group", "Group", ["Object"], Some("Cmd+G"), "{} → {id}", has_selection, group),
-        cmd!("object.ungroup", "Ungroup", ["Object"], Some("Cmd+Shift+G"), "{}", has_selection, ungroup),
+        cmd!("object.group", "Group", ["Object"], Some("Cmd+G"), "{ids?: [id] (the selection)} put the objects in a new group where the front-most one was; the group is selected → {id}", has_selection, group),
+        cmd!("object.ungroup", "Ungroup", ["Object"], Some("Cmd+Shift+G"), "{ids?: [id] (the selection)} take the groups' contents out of them, in their place; the contents are selected", has_selection, ungroup),
         cmd!("object.lock", "Selection", ["Object", "Lock"], Some("Cmd+2"), "{}", has_selection, lock),
         cmd!("object.unlockAll", "Unlock All", ["Object"], Some("Cmd+Alt+2"), "{}", has_doc, unlock_all),
         cmd!("object.hide", "Selection", ["Object", "Hide"], Some("Cmd+3"), "{}", has_selection, hide),
@@ -405,8 +405,21 @@ fn send_to_current_layer(s: &mut Session, _: &Value) -> Result<Value> {
     ok()
 }
 
-fn group(s: &mut Session, _: &Value) -> Result<Value> {
-    let ids = selected_roots(s)?;
+/// The objects a command names with `ids` (top-level ones, in paint order), else the selection's.
+fn named_roots(s: &Session, c: &str, p: &Value) -> Result<Vec<NodeId>> {
+    let Some(list) = p.get("ids").and_then(Value::as_array) else { return selected_roots(s) };
+    let st = s.doc()?;
+    let ids: Vec<NodeId> = list.iter().filter_map(Value::as_u64).map(NodeId).collect();
+    if let Some(m) = ids.iter().find(|i| st.doc.node(**i).is_none()) {
+        return Err(bad(c, format!("no object {}", m.0)));
+    }
+    let mut sel = st.selection.clone();
+    sel.set(ids);
+    Ok(super::edit::roots_of(&st.doc, sel.in_paint_order(&st.doc)))
+}
+
+fn group(s: &mut Session, p: &Value) -> Result<Value> {
+    let ids = named_roots(s, "object.group", p)?;
     let gid = s.edit("Group", |d, sel| {
         let gid = group_nodes(d, &ids)?;
         sel.set([gid]);
@@ -427,8 +440,8 @@ pub(crate) fn group_nodes(d: &mut Document, ids: &[NodeId]) -> Result<NodeId> {
     Ok(gid)
 }
 
-fn ungroup(s: &mut Session, _: &Value) -> Result<Value> {
-    let ids = selected_roots(s)?;
+fn ungroup(s: &mut Session, p: &Value) -> Result<Value> {
+    let ids = named_roots(s, "object.ungroup", p)?;
     s.edit("Ungroup", |d, sel| {
         let mut new_sel = vec![];
         for id in &ids {
@@ -1003,4 +1016,31 @@ fn set_live_shape(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     ok()
+}
+
+#[cfg(test)]
+mod tests_group {
+    use serde_json::json;
+    use splinx_doc::NodeId;
+
+    use crate::Session;
+
+    /// `ids` name the objects to group (scripts pass the ids of objects they just made); without them, the selection.
+    #[test]
+    fn group_and_ungroup_take_the_ids_given() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
+        let a = s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let t = s.execute("text.create", &json!({"x": 100, "y": 100, "text": "Hi", "size": 20})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("shape.ellipse", &json!({"x": 200, "y": 40, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        let g = s.execute("object.group", &json!({"ids": [a, b]})).unwrap()["id"].as_u64().unwrap();
+        let d = s.doc().unwrap().doc.clone();
+        let kids: Vec<u64> = d.node(NodeId(g)).unwrap().children().unwrap().iter().map(|c| c.id.0).collect();
+        assert_eq!(kids, vec![a, b], "the two named, in paint order");
+        assert_eq!(d.parent_of(NodeId(t)), d.parent_of(NodeId(g)), "the text stays out");
+        s.execute("select.none", &json!({})).unwrap();
+        s.execute("object.ungroup", &json!({"ids": [g]})).unwrap();
+        assert!(s.doc().unwrap().doc.node(NodeId(g)).is_none());
+        assert!(s.execute("object.group", &json!({"ids": [999]})).is_err());
+    }
 }
