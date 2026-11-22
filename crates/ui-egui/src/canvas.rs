@@ -469,6 +469,8 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
             hidden_chars_overlay(app, &painter, &xf);
         }
     }
+    // Motion Sketch: a drag records the selected object's path while the Timeline plays
+    crate::timeline::sketch_overlay(app, ui, &painter, &xf);
     let view_info = app.view_info();
     // View → Hide Gradient Annotator hides the Gradient tool's annotator.
     if app.session.tool_id() != "gradient" || app.ui.view.gradient_annotator {

@@ -1115,6 +1115,52 @@ Prints:
 
 </Example>
 
+### sketch [#sketch]
+
+Motion sketch (`anim.sketch`): position keys for `obj` from `points`, `[(t, x, y), …]` in time order:
+where its centre should be on the page at each time, as a drag recorded while playing. The fewest auto-Bézier
+keys that keep its path within `tolerance` points (1). Returns `{keys, from, to}`.
+
+```python
+splinx.anim.keys.sketch(obj, points, tolerance: float | None = None) -> dict
+```
+
+<Example title="sketch">
+
+```python
+import math
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-sketch", 440, 170):
+    dot = sx.circle(-500, 0, 4, fill=None, stroke=None)     # off the page, centre (-500, 0): drawn below
+    pts = [(k / 30, -500 + 160 + 120 * math.cos(math.pi * k / 30), 85 + 60 * math.sin(2 * math.pi * k / 30))
+           for k in range(31)]                              # a recorded drag: 31 points in a second
+    print(keys.sketch(dot, pts, tolerance=1))                # {'keys': …, 'from': 0.0, 'to': 1.0}
+
+    # what it does: the drag (grey dots) and the path the keys make (blue), the keys as diamonds
+    sx.text("PAGE", 62, 89, 8, DIM, anchor="right", weight="bold", tracking=1)
+    P = lambda t: (keys.value_at(dot, "x", t) + 60, keys.value_at(dot, "y", t))   # its centre is at x = −500
+    for _, x, y in pts:
+        sx.circle(x + 500 + 60, y, 1.8, fill=FAINT, stroke=None)
+    sx.poly([P(k / 120) for k in range(121)], stroke=BLUE, width=1.8, fill=None)
+    for k in keys.listing(dot)["tracks"][0]["keys"]:
+        cx, cy = P(k["t"])
+        sx.poly([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], closed=True, fill=BLUE, stroke="#FFFFFF", width=1)
+```
+
+<Shot name="py/anim-keys-sketch" small alt="The figure the example draws with sketch" />
+
+Prints:
+
+```text
+{'keys': 6, 'from': 0.0, 'to': 1.0}
+```
+
+</Example>
+
 ### slide [#slide]
 
 Move `obj` in time by `by` seconds (`anim.slide`): its in and out points and all its keys together.
@@ -1157,6 +1203,57 @@ Prints:
 
 ```text
 {'moved': 1, 'spans': [{'id': 2, 'in': 1.2, 'out': 2.6}]}
+```
+
+</Example>
+
+### smooth [#smooth]
+
+The smoother (`anim.smooth`): replace the keys of `prop` (`"position"`: x and y) between `start`
+and `end` with as few auto-Bézier keys as keep the curve within `tolerance` (1, in the property's units) of
+what it was at every frame. Returns `[{id, before, after}]`: the keys there before and after.
+
+```python
+splinx.anim.keys.smooth(obj, prop: str, start: float | None = None, end: float | None = None, tolerance: float | None = None) -> list
+```
+
+<Example title="smooth">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-smooth", 440, 170):
+    box = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)  # off the page: only its values are drawn
+    rng = np.random.default_rng(2)
+    for k in range(31):                                     # a jittery recording: a key every frame for a second
+        u = k / 30
+        keys.key(box, "x", u, 200 * u * u * (3 - 2 * u) + rng.normal(0, 1.5), ease="linear")
+    ts = np.linspace(0, 1, 121)
+    before = [keys.value_at(box, "x", t) for t in ts]
+    print(keys.smooth(box, "x", tolerance=3))                # [{'id': …, 'before': 31, 'after': …}]
+
+    # what it does: the recorded x (grey) and the few keys left (blue, diamonds)
+    X, Y = (lambda t: 90 + 320 * t), (lambda v: 150 - 0.62 * v)
+    sx.text("X", 72, 90, 8, DIM, anchor="right", weight="bold", tracking=1)
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, before)], stroke=DIM, width=1, fill=None)
+    sx.poly([(X(t), Y(keys.value_at(box, "x", t))) for t in ts], stroke=BLUE, width=2, fill=None)
+    for k in keys.listing(box)["tracks"][0]["keys"]:
+        cx, cy = X(k["t"]), Y(k["value"])
+        sx.poly([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], closed=True, fill=BLUE, stroke="#FFFFFF", width=1)
+    for t in (0, 0.5, 1):
+        sx.text(f"{t:g} s", X(t), 166, 8, DIM, anchor="center")
+```
+
+<Shot name="py/anim-keys-smooth" small alt="The figure the example draws with smooth" />
+
+Prints:
+
+```text
+[{'id': 2, 'before': 31, 'after': 10}]
 ```
 
 </Example>
@@ -1357,6 +1454,54 @@ Prints:
 ```text
 [{'id': 2, 't': 1.0, 'in': {'speed': 0.0, 'influence': 33.3333}, 'out': {'speed': 0.0, 'influence': 33.3333}}]
 [{'id': 2, 't': 1.0, 'in': {'speed': 80.0, 'influence': 33.3333}, 'out': {'speed': 80.0, 'influence': 33.3333}}]
+```
+
+</Example>
+
+### wiggle [#wiggle]
+
+The wiggler (`anim.wiggle`): random keys on top of `prop` of `obj` (`"position"`: x and y together)
+between `start` and `end` (default its first and last key), `frequency` a second (5), each up to
+`amount` from the curve (10, in the property's units). The keys in between are replaced; the ends keep the
+curve's values. `seed` picks the wiggle (the same seed, the same wiggle); `smooth=False` gives linear keys,
+a jitter. Returns `[{id, added}]`.
+
+```python
+splinx.anim.keys.wiggle(obj, prop: str, start: float | None = None, end: float | None = None, frequency: float | None = None, amount: float | None = None, seed: int | None = None, smooth: bool = True) -> list
+```
+
+<Example title="wiggle">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-wiggle", 440, 150):
+    bee = sx.circle(-500, 0, 2, fill=None, stroke=None)     # off the page: drawn below from its values
+    keys.key(bee, "x", 0, 0, ease="linear")
+    keys.key(bee, "x", 2, 300)
+    print(keys.wiggle(bee, "position", frequency=6, amount=14, seed=4))   # [{'id': …, 'added': 11}]
+
+    # what it does: frames at 0.6, 1.2 and 2 s, the path so far (a dot every 0.05 s) wandering about the line
+    sx.text("FRAMES", 62, 78, 8, DIM, anchor="right", weight="bold", tracking=1)
+    for i, t in enumerate((0.6, 1.2, 2.0)):
+        x0 = 80 + 120 * i
+        sx.rect(x0, 30, 110, 90, radius=4, fill="#FFFFFF", stroke=FAINT, width=0.8)
+        sx.line(x0 + 6, 75, x0 + 104, 75, stroke=FAINT, width=0.8)
+        X = lambda tt: (x0 + 6 + 0.327 * keys.value_at(bee, "x", tt), 75 + keys.value_at(bee, "y", tt))
+        for k in range(int(t * 20) + 1):
+            sx.circle(*X(k / 20), 1.2, fill=BLUE, stroke=None)
+        sx.circle(*X(t), 4, fill=BLUE, stroke=None)
+        sx.text(f"{t:g} s", x0 + 55, 138, 8, DIM, anchor="center")
+```
+
+<Shot name="py/anim-keys-wiggle" small alt="The figure the example draws with wiggle" />
+
+Prints:
+
+```text
+[{'id': 2, 'added': 11}]
 ```
 
 </Example>

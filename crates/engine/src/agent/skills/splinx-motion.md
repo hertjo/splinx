@@ -5,9 +5,8 @@ description: Motion that stays editable in Splinx's app: keyframes, expressions,
 
 # Editable motion in Splinx
 
-Unlike a per-frame script (`splinx-animation`), objects are drawn once into a document and *tracks* change their
-properties: keys (time, value, ease) and, for numbers, expressions. Keys stay draggable on Window › Timeline.
-Prefer this for explainers and anything retimed.
+Unlike a per-frame script (`splinx-animation`), objects are drawn once and *tracks* change their properties: keys
+(time, value, ease) and, for numbers, expressions, draggable on Window › Timeline. Prefer this for explainers.
 
 ## Workflow
 
@@ -48,11 +47,12 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 ## More moves
 
 - Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `amp('music', 0.1)` (sound level 0–1; `anim.audioEnvelope` after sound edits, `anim.audioToKeys`); `anim.checkExpression` lists all.
-- `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object; turn about a pivot.
+- `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object.
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
 - `anim.span {ids, in, out}`: an object exists only then; `anim.slide {ids, by}`; `anim.sequence {ids, overlap}`.
-- `anim.echo {ids, copies, interval}`: fading trail.
+- `anim.echo {ids, copies, interval}`: fading trail. `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth
+  {ids, prop, tolerance}`, `anim.sketch {ids, points}`.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`, `anim.clip.clock`: reused motion, own clock.
 - 3D: `object.place3d {ids, z, face}` in a `threeD.scene`; `camera.frame {ids, t}` keys a camera move.
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth | attached}`.

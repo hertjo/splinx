@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -233,6 +233,49 @@ def echo(obj, copies: int | None = None, interval: float | None = None, opacity:
     s = _session()
     _flush(s)
     return s.ex("anim.echo", **p)["echoes"]
+
+
+def wiggle(obj, prop: str, start: float | None = None, end: float | None = None, frequency: float | None = None,
+           amount: float | None = None, seed: int | None = None, smooth: bool = True) -> list:
+    """The wiggler (``anim.wiggle``): random keys on top of ``prop`` of ``obj`` (``"position"``: x and y together)
+    between ``start`` and ``end`` (default its first and last key), ``frequency`` a second (5), each up to
+    ``amount`` from the curve (10, in the property's units). The keys in between are replaced; the ends keep the
+    curve's values. ``seed`` picks the wiggle (the same seed, the same wiggle); ``smooth=False`` gives linear keys,
+    a jitter. Returns ``[{id, added}]``."""
+    p = {"ids": _ids(obj), "prop": prop}
+    for k, v in (("from", start), ("to", end), ("frequency", frequency), ("amount", amount), ("seed", seed)):
+        if v is not None:
+            p[k] = v
+    if not smooth:
+        p["smooth"] = False
+    s = _session()
+    _flush(s)
+    return s.ex("anim.wiggle", **p)["keys"]
+
+
+def smooth(obj, prop: str, start: float | None = None, end: float | None = None, tolerance: float | None = None) -> list:
+    """The smoother (``anim.smooth``): replace the keys of ``prop`` (``"position"``: x and y) between ``start``
+    and ``end`` with as few auto-Bézier keys as keep the curve within ``tolerance`` (1, in the property's units) of
+    what it was at every frame. Returns ``[{id, before, after}]``: the keys there before and after."""
+    p = {"ids": _ids(obj), "prop": prop}
+    for k, v in (("from", start), ("to", end), ("tolerance", tolerance)):
+        if v is not None:
+            p[k] = v
+    s = _session()
+    _flush(s)
+    return s.ex("anim.smooth", **p)["keys"]
+
+
+def sketch(obj, points, tolerance: float | None = None) -> dict:
+    """Motion sketch (``anim.sketch``): position keys for ``obj`` from ``points``, ``[(t, x, y), …]`` in time order:
+    where its centre should be on the page at each time, as a drag recorded while playing. The fewest auto-Bézier
+    keys that keep its path within ``tolerance`` points (1). Returns ``{keys, from, to}``."""
+    p = {"ids": _ids(obj), "points": [list(q) for q in points]}
+    if tolerance is not None:
+        p["tolerance"] = tolerance
+    s = _session()
+    _flush(s)
+    return s.ex("anim.sketch", **p)
 
 
 def bake(obj=None, prop: str | None = None, start: float | None = None, end: float | None = None,

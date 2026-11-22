@@ -90,6 +90,8 @@ pub struct Timeline {
     pub no_snap: bool,
     /// An end of the work area being dragged on the ruler: (0 its start, 1 its end; the time it is dragged to).
     work_drag: Option<(usize, f64)>,
+    /// Motion Sketch armed for an object: a drag on the canvas records its path while the Timeline plays.
+    pub sketch: Option<Sketch>,
     /// Onion skin is on: paused, the canvas shows ghosts of the animated objects before and after the playhead.
     pub onion_on: bool,
     /// Its settings (kept while it is off).
@@ -100,6 +102,15 @@ pub struct Timeline {
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
 type OnionKey = (u64, u64, u64, u64);
+
+/// How closely Motion Sketch's keys follow a drag drawn by hand, in points: a hand shakes by about this much.
+const SKETCH_TOLERANCE: f64 = 3.0;
+
+/// Motion Sketch: the object, and the drag so far (time, page x, page y of where its centre should be).
+pub struct Sketch {
+    id: NodeId,
+    points: Vec<[f64; 3]>,
+}
 
 /// An expression open for editing: the objects it goes on, the property, the text, and what the last Apply said.
 struct ExprEdit {
@@ -1000,6 +1011,17 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Ok(json!(app.timeline.through_camera))
         }
         "timeline.onion" => onion_command(app, p),
+        "timeline.sketch" => {
+            let on = flag(app.timeline.sketch.is_some());
+            app.timeline.sketch = None;
+            if on {
+                let sel: Vec<NodeId> = app.session.active().map(|s| s.selection.objects.to_vec()).unwrap_or_default();
+                let [id] = sel.as_slice() else { return Some(Err("select one object to sketch its motion".into())) };
+                app.timeline.open = true;
+                app.timeline.sketch = Some(Sketch { id: *id, points: vec![] });
+            }
+            Ok(json!(on))
+        }
         "timeline.snap" => {
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
             Ok(json!(!app.timeline.no_snap))
@@ -1401,6 +1423,14 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
             let ids: Vec<NodeId> = selected.to_vec();
             ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &ids, now));
             ui.menu_button(tl!("Document Camera"), |ui| camera_menu(app, ui, &ids, now));
+            if ui
+                .add_enabled(ids.len() == 1, egui::Button::new(tl!("Motion Sketch")))
+                .on_hover_text(tl!("Drag on the canvas to draw the object's path while the Timeline plays; it becomes position keys"))
+                .clicked()
+            {
+                crate::menus::invoke(app, "timeline.sketch", json!({"on": true}));
+                ui.close();
+            }
             ui.separator();
             for (name, lab) in PROPS {
                 if ui.button(tl!(lab)).clicked() {
@@ -2557,6 +2587,62 @@ fn set_anchor(app: &mut SplinxApp, id: NodeId, at: splinx_geom::Point) {
     crate::menus::invoke(app, "object.anchor", json!({"ids": [id.0], "x": at.x, "y": at.y, "t": t}));
 }
 
+/// Motion Sketch on the canvas: armed, a drag anywhere plays the Timeline from the playhead and records where the
+/// pointer is at each moment; let go, the drag becomes position keys for the object (`anim.sketch`, the fewest that
+/// keep within [`SKETCH_TOLERANCE`] of it). Esc disarms.
+pub fn sketch_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf: &crate::canvas::Xf) {
+    let Some(sk) = app.timeline.sketch.as_ref() else { return };
+    let t = Tokens::get(ui.ctx());
+    let area = painter.clip_rect();
+    let resp = ui.interact(area, ui.id().with("motion-sketch"), Sense::drag());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Other, true, "motion sketch area"));
+    let recording = !sk.points.is_empty() || resp.dragged();
+    if !recording {
+        painter.text(
+            area.center_top() + vec2(0.0, 14.0),
+            Align2::CENTER_TOP,
+            tl!("Motion Sketch: drag to draw the path while the Timeline plays (Esc: cancel)"),
+            FontId::proportional(12.0),
+            t.text_strong,
+        );
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            app.timeline.sketch = None;
+            return;
+        }
+    }
+    if resp.drag_started() {
+        play(app, true);
+    }
+    if resp.dragged()
+        && let Some(pp) = resp.interact_pointer_pos()
+    {
+        let d = xf.to_doc(pp);
+        let now = app.timeline.t;
+        if let Some(sk) = app.timeline.sketch.as_mut() {
+            // one point per moment: the playhead moves once a frame, the pointer may be read more often
+            match sk.points.last_mut() {
+                Some(last) if now - last[0] < 1e-4 => *last = [now, d.x, d.y],
+                _ => sk.points.push([now, d.x, d.y]),
+            }
+        }
+        ui.ctx().request_repaint();
+    }
+    if let Some(sk) = app.timeline.sketch.as_ref()
+        && sk.points.len() > 1
+    {
+        let pts: Vec<Pos2> = sk.points.iter().map(|q| xf.to_screen(splinx_geom::Point::new(q[1], q[2]))).collect();
+        painter.add(egui::Shape::line(pts, Stroke::new(2.0, t.warning)));
+    }
+    if resp.drag_stopped()
+        && let Some(sk) = app.timeline.sketch.take()
+    {
+        play(app, false);
+        if sk.points.len() > 1 {
+            crate::menus::invoke(app, "anim.sketch", json!({"ids": [sk.id.0], "points": sk.points, "tolerance": SKETCH_TOLERANCE}));
+        }
+    }
+}
+
 /// Whether a motion path's key dot at `dot` (screen) gives way to the object whose centre is at `now`: under the
 /// object's own centre a press is meant for the object.
 fn key_dot_yields(dot: Pos2, now: Pos2) -> bool {
@@ -3105,6 +3191,44 @@ mod tests {
         assert_eq!(shown.layers[0].children().unwrap().len(), 5, "three ghosts before, one after, the object");
         assert_eq!(app.session.active().unwrap().doc.layers[0].children().unwrap().len(), 1, "the document has none");
         assert!(app.run("timeline.onion", json!({"step": 0})).is_err());
+    }
+
+    /// Motion Sketch: armed, a drag across the canvas while it plays becomes position keys for the object.
+    #[test]
+    fn a_motion_sketch_drag_becomes_position_keys() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let id = app.run("shape.ellipse", json!({"x": 40, "y": 140, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.settings", json!({"duration": 30})).unwrap();
+        assert!(app.run("timeline.sketch", json!({"on": true})).unwrap().as_bool().unwrap());
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        let r = h.get_by_label("motion sketch area").rect();
+        let (from, to) = (r.center() - egui::vec2(150.0, 0.0), r.center() + egui::vec2(150.0, -60.0));
+        h.event(egui::Event::PointerMoved(from));
+        h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        for k in 1..=12 {
+            h.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 12.0)));
+            std::thread::sleep(std::time::Duration::from_millis(8));
+            h.run_steps(1);
+        }
+        h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+        assert!(h.state().timeline.sketch.is_none(), "done");
+        assert!(!h.state().timeline.playing(), "stopped");
+        let d = h.state().session.active().unwrap().doc.clone();
+        let a = d.animation.as_deref().unwrap();
+        let (tx, ty) = (a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::X).unwrap(), a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Y).unwrap());
+        assert!(tx.keys.len() >= 2 && ty.keys.len() == tx.keys.len(), "{} {}", tx.keys.len(), ty.keys.len());
+        assert!(tx.keys.last().unwrap().value.number().unwrap() > tx.keys[0].value.number().unwrap() + 100.0, "it moved right");
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

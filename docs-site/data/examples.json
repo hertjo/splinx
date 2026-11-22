@@ -635,12 +635,34 @@
    ]
   }
  },
+ "anim.sketch": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "from": 0.0,
+   "keys": 5,
+   "to": 1.0
+  }
+ },
  "anim.slide": {
   "ok": true,
   "picture": false,
   "result": {
    "moved": 1,
    "spans": []
+  }
+ },
+ "anim.smooth": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    {
+     "after": 5,
+     "before": 21,
+     "id": 2
+    }
+   ]
   }
  },
  "anim.sound": {
@@ -709,6 +731,18 @@
     }
    ],
    "prop": "x"
+  }
+ },
+ "anim.wiggle": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    {
+     "added": 15,
+     "id": 2
+    }
+   ]
   }
  },
  "appearance.addEffect": {

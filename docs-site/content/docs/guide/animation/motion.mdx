@@ -116,6 +116,32 @@ from 0 to 5 for a trail that grows as the object speeds up. A copy is left out b
 outside its in and out points. From a script or the agent: `anim.echo {ids, copies, interval, opacity, decay}` (`remove:
 true` takes it off); in Python `keys.echo(obj, …)`.
 
+## Motion sketch, wiggler and smoother
+
+Three helpers write keys for you. **Motion Sketch** records a path drawn with the pointer while the Timeline plays,
+so a hand-drawn gesture becomes a move. The **wiggler** adds random keys on top of a property, for jitter, shake
+or a nervous hover. The **smoother** replaces many keys (recorded, sketched, baked) with as few as keep the motion
+within a tolerance.
+
+<Clip name="guide-animation-sketch" caption="Motion Sketch on a ball: a wave is drawn on the canvas while the Timeline plays, and on release it becomes position keys whose path follows the drawing. Played back, the ball retraces it at the speed it was drawn." />
+
+<Steps>
+<Step>
+Select one object, put the playhead where the move starts and choose
+<Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Motion Sketch</Ui></Click>.
+</Step>
+<Step>
+Drag on the canvas. The Timeline plays while the button is down and the drag is drawn in orange; let go to stop.
+The drag becomes position keys, the fewest that keep the path within 3 pt of it (a hand shakes by about that much), timed as it was drawn.
+<Kbd>Esc</Kbd> before dragging cancels.
+</Step>
+</Steps>
+
+The wiggler and the smoother are commands for scripts and the agent: `anim.wiggle {ids, prop, from, to, frequency,
+amount, seed, smooth}` and `anim.smooth {ids, prop, from, to, tolerance}`; `prop: "position"` works on x and y
+together, so a motion path stays one path. A sketch from recorded points: `anim.sketch {ids, points: [[t, x, y],
+…]}`. In Python: `keys.wiggle(…)`, `keys.smooth(…)` and `keys.sketch(…)`.
+
 ## Draw on and move along a path in Python
 
 `sx.Create` draws a shape along its outlines, as if a pen traced it, and fills it as it goes; `sx.MoveAlongPath`
@@ -337,6 +363,27 @@ farthest first, so nearer copies cover farther ones. They get fresh ids that are
 frame that repeats the one before still shares its nodes and is not drawn again.
 
 <Figure file="bg-echo" caption="A ball swung along an arc with Smooth eases and an echo of five copies 0.1 s apart (nearest 50 %, decay 70 %), rendered by the engine. Top: frames at five times. Below: the ball's height over time; at 0.9 s (orange) the copies are the ball as it was at the five earlier times marked, their dots shaded by opacity." />
+
+#### Fewer keys from a dense curve
+
+The smoother and Motion Sketch solve the same problem: given samples $(t_j, \mathbf v_j)$ (the curve at every frame,
+or the pointer's positions), find few keys whose curve passes within $\varepsilon$ of every sample. Keys are placed
+at sample times, greedily: start with the first and last sample, give every key the samples' own speed there
+(the slope between its neighbouring samples, on both sides, influence a third), and measure
+
+$$
+e_j = \lVert \mathbf c(t_j) - \mathbf v_j \rVert
+$$
+
+for every sample, with $\mathbf c$ the curve the keys make. The sample with the largest error becomes a key, and
+the curve is measured again, until the largest error is at most $\varepsilon$. Each stretch is then the cubic
+Hermite curve through its two keys with the samples' slopes, which follows a smooth gesture closely: far fewer keys
+are needed than straight pieces would, and the speed is continuous through every key. For position the error is the
+distance in the plane and the keys are points of one motion path. The wiggler goes the other way: keys every
+$1/f$ seconds at the curve's value plus a random offset of at most $a$ (from a seed, so the same seed always gives
+the same wiggle), the ends left on the curve.
+
+<Figure file="bg-sketch-fit" caption="A loop drawn with the pointer in two seconds: 61 samples (grey dots, one per frame) and the keys Motion Sketch places within 1 pt of them (blue diamonds). Top: frames of the object on the fitted path. Below: x and y over time, the samples and the fitted curves, with the key times marked." />
 
 #### Follow Path on the Timeline
 

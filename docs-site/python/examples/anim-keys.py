@@ -344,6 +344,80 @@ with sx.doc("keys-echo", 440, 120):
                 sx.circle(95 + keys.value_at(ball, "x", t - 0.08 * k), y, 7, fill=tint(0.5 * 0.7 ** (k - 1)), stroke=None)
         sx.circle(95 + keys.value_at(ball, "x", t), y, 7, fill=BLUE, stroke=None)
 
+# %% wiggle
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-wiggle", 440, 150):
+    bee = sx.circle(-500, 0, 2, fill=None, stroke=None)     # off the page: drawn below from its values
+    keys.key(bee, "x", 0, 0, ease="linear")
+    keys.key(bee, "x", 2, 300)
+    print(keys.wiggle(bee, "position", frequency=6, amount=14, seed=4))   # [{'id': …, 'added': 11}]
+
+    # what it does: frames at 0.6, 1.2 and 2 s, the path so far (a dot every 0.05 s) wandering about the line
+    sx.text("FRAMES", 62, 78, 8, DIM, anchor="right", weight="bold", tracking=1)
+    for i, t in enumerate((0.6, 1.2, 2.0)):
+        x0 = 80 + 120 * i
+        sx.rect(x0, 30, 110, 90, radius=4, fill="#FFFFFF", stroke=FAINT, width=0.8)
+        sx.line(x0 + 6, 75, x0 + 104, 75, stroke=FAINT, width=0.8)
+        X = lambda tt: (x0 + 6 + 0.327 * keys.value_at(bee, "x", tt), 75 + keys.value_at(bee, "y", tt))
+        for k in range(int(t * 20) + 1):
+            sx.circle(*X(k / 20), 1.2, fill=BLUE, stroke=None)
+        sx.circle(*X(t), 4, fill=BLUE, stroke=None)
+        sx.text(f"{t:g} s", x0 + 55, 138, 8, DIM, anchor="center")
+
+# %% smooth
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-smooth", 440, 170):
+    box = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)  # off the page: only its values are drawn
+    rng = np.random.default_rng(2)
+    for k in range(31):                                     # a jittery recording: a key every frame for a second
+        u = k / 30
+        keys.key(box, "x", u, 200 * u * u * (3 - 2 * u) + rng.normal(0, 1.5), ease="linear")
+    ts = np.linspace(0, 1, 121)
+    before = [keys.value_at(box, "x", t) for t in ts]
+    print(keys.smooth(box, "x", tolerance=3))                # [{'id': …, 'before': 31, 'after': …}]
+
+    # what it does: the recorded x (grey) and the few keys left (blue, diamonds)
+    X, Y = (lambda t: 90 + 320 * t), (lambda v: 150 - 0.62 * v)
+    sx.text("X", 72, 90, 8, DIM, anchor="right", weight="bold", tracking=1)
+    sx.poly([(X(t), Y(v)) for t, v in zip(ts, before)], stroke=DIM, width=1, fill=None)
+    sx.poly([(X(t), Y(keys.value_at(box, "x", t))) for t in ts], stroke=BLUE, width=2, fill=None)
+    for k in keys.listing(box)["tracks"][0]["keys"]:
+        cx, cy = X(k["t"]), Y(k["value"])
+        sx.poly([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], closed=True, fill=BLUE, stroke="#FFFFFF", width=1)
+    for t in (0, 0.5, 1):
+        sx.text(f"{t:g} s", X(t), 166, 8, DIM, anchor="center")
+
+# %% sketch
+import math
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-sketch", 440, 170):
+    dot = sx.circle(-500, 0, 4, fill=None, stroke=None)     # off the page, centre (-500, 0): drawn below
+    pts = [(k / 30, -500 + 160 + 120 * math.cos(math.pi * k / 30), 85 + 60 * math.sin(2 * math.pi * k / 30))
+           for k in range(31)]                              # a recorded drag: 31 points in a second
+    print(keys.sketch(dot, pts, tolerance=1))                # {'keys': …, 'from': 0.0, 'to': 1.0}
+
+    # what it does: the drag (grey dots) and the path the keys make (blue), the keys as diamonds
+    sx.text("PAGE", 62, 89, 8, DIM, anchor="right", weight="bold", tracking=1)
+    P = lambda t: (keys.value_at(dot, "x", t) + 60, keys.value_at(dot, "y", t))   # its centre is at x = −500
+    for _, x, y in pts:
+        sx.circle(x + 500 + 60, y, 1.8, fill=FAINT, stroke=None)
+    sx.poly([P(k / 120) for k in range(121)], stroke=BLUE, width=1.8, fill=None)
+    for k in keys.listing(dot)["tracks"][0]["keys"]:
+        cx, cy = P(k["t"])
+        sx.poly([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], closed=True, fill=BLUE, stroke="#FFFFFF", width=1)
+
 # %% bake
 import numpy as np
 

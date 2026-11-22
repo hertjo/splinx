@@ -12426,6 +12426,12 @@
       "params": "{on?: bool, before?: 0–10 ghosts (2), after?: 0–10 (2), step?: frames between ghosts (3), tint?: bool (past blue, future green; true), fade?: bool (fainter with distance; true)} paused, the canvas shows ghosts of the animated objects before and after the playhead under them, to judge spacing and arcs while keying (a view only: frames and exports never have them; anim.onion renders the same picture); toggles when omitted (settings alone leave it as it is) → {on, before, after, step, tint, fade}"
     },
     {
+      "id": "timeline.sketch",
+      "label": "Motion Sketch",
+      "shortcut": "",
+      "params": "{on?: bool} arm Motion Sketch for the one selected object: a drag on the canvas plays the Timeline from the playhead and records the pointer; let go, the drag becomes position keys (anim.sketch, within 3 pt); Esc cancels; toggles when omitted → on"
+    },
+    {
       "id": "timeline.snap",
       "label": "Snap in Timeline",
       "shortcut": "",
