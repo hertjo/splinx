@@ -4,6 +4,7 @@ CARD = {"x": 70, "y": 45, "width": 180, "height": 110, "radius": 14}
 SHADOW = {"x": 6, "y": 6, "blur": 6, "opacity": 55}
 
 FIXTURES = {
+    "appearance-wide": [(None, "file.new", {"width": 540, "height": 210})],
     "appearance-double": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("card", "shape.rectangle", {**CARD, "appearance": {"fill": "#DDEFFA", "stroke": "#3B5BDB", "width": 12}}),
@@ -11,7 +12,8 @@ FIXTURES = {
         (None, "appearance.setItem", {"index": 2, "weight": 3, "color": "#FFFFFF"}),
     ],
 }
-FIXTURE_NOTES = {"appearance-double": "a card with a pale fill and two strokes, a thick blue one under a thin white one"}
+FIXTURE_NOTES = {"appearance-double": "a card with a pale fill and two strokes, a thick blue one under a thin white one",
+                 "appearance-wide": "a new 540 × 210 pt document"}
 
 EXAMPLES = {
     "appearance.addFill": {"title": "A gradient fill over a solid one", "calls": [
@@ -60,9 +62,20 @@ EXAMPLES = {
     "appearance.setActiveItem": {"title": "Target the inner stroke, then recolour it", "fixture": "appearance-double", "calls": [
         ("appearance.setActiveItem", {"index": 2}),
         ("paint.setStroke", {"color": "#E64980"})]},
-    "appearance.showAllHidden": {"title": "Show a hidden stroke again", "fixture": "appearance-double", "calls": [
+    "appearance.showAllHidden": {"title": "Show a hidden stroke again", "fixture": "appearance-wide", "calls": [
+        # before: the card with its white stroke hidden (left); after Show All Hidden (right)
+        ("before", "shape.rectangle", {"x": 30, "y": 40, "width": 200, "height": 110, "radius": 14, "appearance": {"fill": "#DDEFFA", "stroke": "#3B5BDB", "width": 12}}),
+        ("appearance.addStroke", {}),
+        ("appearance.setItem", {"index": 2, "weight": 3, "color": "#FFFFFF"}),
         ("appearance.setItem", {"index": 2, "visible": False}),
-        ("appearance.showAllHidden", {})]},
+        ("after", "shape.rectangle", {"x": 310, "y": 40, "width": 200, "height": 110, "radius": 14, "appearance": {"fill": "#DDEFFA", "stroke": "#3B5BDB", "width": 12}}),
+        ("appearance.addStroke", {}),
+        ("appearance.setItem", {"index": 2, "weight": 3, "color": "#FFFFFF"}),
+        ("appearance.setItem", {"index": 2, "visible": False}),
+        ("appearance.showAllHidden", {}),
+        ("text.create", {"x": 70, "y": 192, "text": "white stroke hidden", "size": 12, "color": "#62667E"}),
+        ("text.create", {"x": 355, "y": 192, "text": "after Show All Hidden", "size": 12, "color": "#62667E"}),
+        ("select.none", {})]},
     "appearance.targetContents": {"title": "A shadow on each member of a group", "fixture": "shapes", "calls": [
         ("select.set", {"ids": ["$rect", "$circle"]}),
         ("object.group", {}),

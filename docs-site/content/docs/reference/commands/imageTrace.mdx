@@ -122,11 +122,11 @@ same as imageTrace.make, then expand → \{id, paths, anchors, colors\}
 from splinx import Session
 
 s = Session()
-# a document with a coarse 24 ppi image of a rectangle and a circle
-s.ex("file.new", width=320, height=200)
+# that image twice, side by side
+s.ex("file.new", width=600, height=220)
 rect = s.ex(
     "shape.rectangle",
-    x=60,
+    x=30,
     y=50,
     width=120,
     height=100,
@@ -134,17 +134,42 @@ rect = s.ex(
 )["id"]
 circle = s.ex(
     "shape.ellipse",
-    x=150,
+    x=120,
     y=40,
     width=110,
     height=110,
     appearance=dict(fill="#1EAAF3", stroke=None),
 )["id"]
 s.ex("select.set", ids=[rect, circle])
+live = s.ex("object.rasterize", ppi=24, background="white")["id"]
+rect2 = s.ex(
+    "shape.rectangle",
+    x=330,
+    y=50,
+    width=120,
+    height=100,
+    appearance=dict(fill="#3B5BDB", stroke=None),
+)["id"]
+circle2 = s.ex(
+    "shape.ellipse",
+    x=420,
+    y=40,
+    width=110,
+    height=110,
+    appearance=dict(fill="#1EAAF3", stroke=None),
+)["id"]
+s.ex("select.set", ids=[rect2, circle2])
 img = s.ex("object.rasterize", ppi=24, background="white")["id"]
 s.ex("select.set", ids=[])
 
-s.ex("imageTrace.makeAndExpand", id=img, params=dict(mode="color", colors=4))
+s.ex("imageTrace.make", id=live, params=dict(mode="color", colors=4))
+paths = s.ex("imageTrace.makeAndExpand", id=img, params=dict(mode="color", colors=4))["id"]
+s.ex("select.set", ids=[paths])
+s.ex("paint.setFill", none=True)
+s.ex("paint.setStroke", color="#16143C")
+s.ex("text.create", x=60, y=205, text="live trace (an image)", size=12, color="#62667E")
+s.ex("text.create", x=340, y=205, text="expanded: editable paths", size=12, color="#62667E")
+s.ex("select.none")
 ```
 
 <Shot name="ref/imageTrace-makeAndExpand" small alt="The result of imageTrace.makeAndExpand" />
@@ -152,7 +177,7 @@ s.ex("imageTrace.makeAndExpand", id=img, params=dict(mode="color", colors=4))
 Returns:
 
 ```json
-{"id": 10, "paths": 5, "anchors": 24, "colors": 3}
+{"id": 19, "paths": 5, "anchors": 24, "colors": 3}
 ```
 
 </Example>

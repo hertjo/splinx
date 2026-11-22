@@ -65,21 +65,32 @@ Returns:
 from splinx import Session
 
 s = Session()
-# a document with a frame of three paragraphs
-s.ex("file.new", width=320, height=200)
-story = s.ex(
+# two frames of the same two paragraphs, before (left) and after (right)
+s.ex("file.new", width=600, height=150)
+before = s.ex(
     "text.create",
-    x=30,
+    x=20,
     y=30,
     size=14,
-    area=dict(width=260, height=150),
-    text="Introduction\nEvery chapter starts with a short summary of what follows.\nThe summary is set in the same size as the body.",
+    area=dict(width=260, height=80),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.",
+)["id"]
+after = s.ex(
+    "text.create",
+    x=310,
+    y=30,
+    size=14,
+    area=dict(width=260, height=80),
+    text="Introduction\nEvery chapter starts with a short summary of what follows.",
 )["id"]
 s.ex("select.set", ids=[])
 
 s.ex("paraStyle.new", name="Centered", attrs=dict(justify="Center", space_after=8))
-s.ex("paraStyle.apply", name="Centered", ids=[story])
+s.ex("paraStyle.apply", name="Centered", ids=[before, after])
 s.ex("paraStyle.delete", name="Centered")
+s.ex("text.create", x=110, y=135, text="styled: Centered", size=12, color="#62667E")
+s.ex("text.create", x=380, y=135, text="style deleted, look kept", size=12, color="#62667E")
+s.ex("select.none")
 ```
 
 <Shot name="ref/paraStyle-delete" small alt="The result of paraStyle.delete" />

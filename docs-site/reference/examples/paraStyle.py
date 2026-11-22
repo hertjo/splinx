@@ -1,6 +1,14 @@
 """Examples for the paraStyle.* commands."""
 
 FIXTURES = {
+    "paraStyle-pair": [
+        (None, "file.new", {"width": 600, "height": 150}),
+        ("before", "text.create", {"x": 20, "y": 30, "size": 14, "area": {"width": 260, "height": 80},
+                                   "text": "Introduction\nEvery chapter starts with a short summary of what follows."}),
+        ("after", "text.create", {"x": 310, "y": 30, "size": 14, "area": {"width": 260, "height": 80},
+                                  "text": "Introduction\nEvery chapter starts with a short summary of what follows."}),
+        (None, "select.set", {"ids": []}),
+    ],
     "paraStyle-story": [
         (None, "file.new", {"width": 320, "height": 200}),
         ("story", "text.create", {"x": 30, "y": 30, "size": 14, "area": {"width": 260, "height": 150},
@@ -9,7 +17,8 @@ FIXTURES = {
         (None, "select.set", {"ids": []}),
     ],
 }
-FIXTURE_NOTES = {"paraStyle-story": "a document with a frame of three paragraphs"}
+FIXTURE_NOTES = {"paraStyle-story": "a document with a frame of three paragraphs",
+                 "paraStyle-pair": "two frames of the same two paragraphs, before (left) and after (right)"}
 
 CENTERED = ("paraStyle.new", {"name": "Centered", "attrs": {"justify": "Center", "space_after": 8}})
 APPLIED = [CENTERED, ("paraStyle.apply", {"name": "Centered", "ids": ["$story"]})]
@@ -36,7 +45,11 @@ EXAMPLES = {
     "paraStyle.rename": {"title": "Rename a style", "fixture": "paraStyle-story", "picture": False, "calls": [
         CENTERED,
         ("paraStyle.rename", {"name": "Centered", "to": "Body centred"})]},
-    "paraStyle.delete": {"title": "Delete a style, keeping the look", "fixture": "paraStyle-story", "calls": [
-        *APPLIED,
-        ("paraStyle.delete", {"name": "Centered"})]},
+    "paraStyle.delete": {"title": "Delete a style, keeping the look", "fixture": "paraStyle-pair", "calls": [
+        CENTERED,
+        ("paraStyle.apply", {"name": "Centered", "ids": ["$before", "$after"]}),
+        ("paraStyle.delete", {"name": "Centered"}),
+        ("text.create", {"x": 110, "y": 135, "text": "styled: Centered", "size": 12, "color": "#62667E"}),
+        ("text.create", {"x": 380, "y": 135, "text": "style deleted, look kept", "size": 12, "color": "#62667E"}),
+        ("select.none", {})]},
 }
