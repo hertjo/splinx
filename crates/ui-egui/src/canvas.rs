@@ -491,6 +491,10 @@ pub(crate) fn pane(app: &mut SplinxApp, ui: &mut Ui, full: egui::Rect) {
             hidden_chars_overlay(app, &painter, &xf);
         }
     }
+    // track mattes aren't drawn: their outlines, so they can be found and clicked
+    if !presenting && !app.timeline.playing() {
+        matte_outlines(app, &painter, &xf);
+    }
     // Motion Sketch: a drag records the selected object's path while the Timeline plays
     crate::timeline::sketch_overlay(app, ui, &painter, &xf);
     let view_info = app.view_info();
@@ -1319,6 +1323,25 @@ fn panel_drop(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
     };
     if let Err(e) = app.run(cmd, params) {
         app.status(e);
+    }
+}
+
+/// Track mattes, which the canvas doesn't draw, as dashed outlines in their layer's colour: all of them with the
+/// Timeline closed, the selected ones with it open. A view only; a matte is clicked on its outline.
+fn matte_outlines(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
+    let Some(st) = app.session.active() else { return };
+    let Some(anim) = st.doc.animation.as_deref().filter(|a| !a.mattes.is_empty()) else { return };
+    let mut seen = Vec::new();
+    for m in &anim.mattes {
+        if seen.contains(&m.matte) || (app.timeline.open && !st.selection.contains(m.matte)) {
+            continue;
+        }
+        seen.push(m.matte);
+        let Some(n) = st.doc.node(m.matte).filter(|n| n.visible) else { continue };
+        let s = Stroke::new(1.0, c32(st.doc.layer_color(m.matte)));
+        for line in to_screen_path(&node_outline(n), xf) {
+            p.extend(Shape::dashed_line(&line, s, 4.0, 3.0));
+        }
     }
 }
 
@@ -3349,6 +3372,51 @@ mod tests {
         assert!(outlined(&mut app), "on (the default)");
         app.run("prefs.set", json!({"key": "objectHighlighting", "value": false})).unwrap();
         assert!(!outlined(&mut app));
+    }
+
+    /// A track matte isn't drawn, so the canvas outlines it (dashed) with the Timeline closed, and a click on that
+    /// outline selects it; with the Timeline open only a selected matte is outlined.
+    #[test]
+    fn a_track_matte_shows_as_an_outline_and_is_clicked_on_it() {
+        let mut app = doc_app();
+        let disc = app.run("shape.ellipse", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
+        let title = app.run("shape.rectangle", json!({"x": 60, "y": 130, "width": 200, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.matte", json!({"ids": [title], "matte": disc})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        let dashes = |app: &mut SplinxApp| {
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show(app, ui));
+            out.textures_delta.clear();
+            fn walk(s: &Shape, n: &mut usize) {
+                match s {
+                    Shape::LineSegment { .. } => *n += 1,
+                    Shape::Vec(x) => x.iter().for_each(|s| walk(s, n)),
+                    _ => {}
+                }
+            }
+            let mut n = 0;
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut n));
+            n
+        };
+        let _ = dashes(&mut app);
+        let outlined = dashes(&mut app);
+        app.run("anim.matte", json!({"ids": [title], "remove": true})).unwrap();
+        let _ = dashes(&mut app);
+        assert!(outlined > dashes(&mut app) + 20, "the matte's dashed outline");
+        app.run("anim.matte", json!({"ids": [title], "matte": disc})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        // its outline (the disc's left edge) is clicked; inside, the title under it
+        let hit = |app: &SplinxApp, x: f64, y: f64| hit_at(app, splinx_geom::Point::new(x, y), 1.0).map(|h| h.leaf.0);
+        assert_eq!(hit(&app, 100.5, 150.0), Some(disc));
+        assert_eq!(hit(&app, 150.0, 150.0), Some(title));
+        assert_eq!(hit(&app, 150.0, 110.0), None);
+        // Timeline open: outlined only while selected
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        let none = dashes(&mut app);
+        app.run("select.set", json!({"ids": [disc]})).unwrap();
+        assert!(dashes(&mut app) > none + 20, "selected: outlined");
     }
 
     /// The stroked polylines (path outlines) one canvas frame painted with the pointer at `at`.

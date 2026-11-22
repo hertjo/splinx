@@ -102,11 +102,11 @@ pub struct Timeline {
     /// The rows' search: only objects (or properties) whose name holds this text show; `None`: the field is closed.
     pub search: Option<String>,
     /// The last solo preview: (the picture it was made from, its layers' identity) and it.
-    solo_cache: Option<(u64, Arc<Document>)>,
+    solo_cache: Option<(u64, Vec<Arc<splinx_doc::Node>>, Arc<Document>)>,
     /// Rendered frames over the work area, drawn ahead of the playhead ([`crate::frame_cache`]).
     pub frames: crate::frame_cache::FrameCache,
-    /// The last picture with track mattes applied: (the picture it came from, its layers) and it.
-    matte_cache: Option<(u64, Arc<Document>)>,
+    /// The last picture with track mattes applied: (the layers of the picture it came from) and it.
+    matte_cache: Option<(Vec<Arc<splinx_doc::Node>>, Arc<Document>)>,
 }
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
@@ -503,20 +503,23 @@ pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache:
     let Some(anim) = base.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned().or_else(|| rest_doc(app).and_then(|d| d.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned())) else {
         return shown;
     };
-    let mut key = Arc::as_ptr(&base) as usize as u64;
-    for l in &base.layers {
-        key = (key ^ Arc::as_ptr(l) as usize as u64).wrapping_mul(0x100_0000_01b3);
-    }
-    if let Some((k, d)) = &app.timeline.matte_cache
-        && *k == key
+    // the layers it was made from are kept with it (compared by address: kept, their addresses can't be taken by
+    // other layers)
+    if let Some((l, d)) = &app.timeline.matte_cache
+        && same_layers(l, &base.layers)
     {
         return Some(d.clone());
     }
     let mut out = (*base).clone();
     anim.apply_mattes(&mut out);
     let out = Arc::new(out);
-    app.timeline.matte_cache = Some((key, out.clone()));
+    app.timeline.matte_cache = Some((base.layers.clone(), out.clone()));
     Some(out)
+}
+
+/// Are `a` and `b` the same layers (the same nodes, not equal copies)?
+fn same_layers(a: &[Arc<splinx_doc::Node>], b: &[Arc<splinx_doc::Node>]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Arc::ptr_eq(x, y))
 }
 
 /// The label colours, a swatch each, and None.
@@ -661,20 +664,18 @@ pub fn solo(app: &mut SplinxApp, shown: Option<Arc<Document>>) -> Option<Arc<Doc
     let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
     let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned());
     let Some(anim) = anim.filter(|a| a.switches.iter().any(|s| s.solo)) else { return shown };
-    // the picture's layers and the solo set name it: a still frame keeps its preview
-    let mut key = anim.soloed().iter().fold(0xcbf2_9ce4_8422_2325u64, |h, n| (h ^ n.0).wrapping_mul(0x100_0000_01b3));
-    for l in &base.layers {
-        key = (key ^ Arc::as_ptr(l) as usize as u64).wrapping_mul(0x100_0000_01b3);
-    }
-    if let Some((k, d)) = &app.timeline.solo_cache
+    // the picture's layers (kept with it) and the solo set name it: a still frame keeps its preview
+    let key = anim.soloed().iter().fold(0xcbf2_9ce4_8422_2325u64, |h, n| (h ^ n.0).wrapping_mul(0x100_0000_01b3));
+    if let Some((k, l, d)) = &app.timeline.solo_cache
         && *k == key
+        && same_layers(l, &base.layers)
     {
         return Some(d.clone());
     }
     let mut out = (*base).clone();
     anim.solo_view(&mut out);
     let out = Arc::new(out);
-    app.timeline.solo_cache = Some((key, out.clone()));
+    app.timeline.solo_cache = Some((key, base.layers.clone(), out.clone()));
     Some(out)
 }
 
@@ -3481,6 +3482,16 @@ mod tests {
         assert!(!m.alpha && !m.invert);
         let doc = app.session.active().unwrap().doc.clone();
         assert!(doc.node(splinx_doc::NodeId(disc)).unwrap().visible && doc.node(splinx_doc::NodeId(title)).unwrap().mask.is_none());
+        // the matte moved step by step (as a drag does): every view masks with the matte where it is now
+        app.run("select.set", json!({"ids": [disc]})).unwrap();
+        for k in 0..24 {
+            app.run("object.move", json!({"dx": 3, "dy": 0})).unwrap();
+            let shown = super::mattes(&mut app, None, false).unwrap();
+            let doc = app.session.active().unwrap().doc.clone();
+            let at = doc.node(splinx_doc::NodeId(disc)).unwrap().geometric_bounds().unwrap();
+            let m = shown.node(splinx_doc::NodeId(title)).unwrap().mask.as_ref().unwrap().art.geometric_bounds().unwrap();
+            assert!((m.x0 - at.x0).abs() < 1e-9, "step {k}: the mask at {} but the matte at {}", m.x0, at.x0);
+        }
     }
 
     /// An object's bar: its out point dragged trims it, its middle dragged slides it with its keys.

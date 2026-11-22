@@ -69,6 +69,21 @@ pub fn hit_test(doc: &Document, p: Point, opt: HitOptions) -> Option<Hit> {
 /// Topmost editable object under `p` that isn't one of `skip` or inside one of them: the object
 /// behind them there (Command Click to Select Objects Behind skips the selection).
 pub fn hit_test_skipping(doc: &Document, p: Point, opt: HitOptions, skip: &[NodeId]) -> Option<Hit> {
+    // Track mattes aren't drawn; the canvas outlines them over the art. Their outlines are clicked first, and
+    // otherwise the click goes to what is drawn there.
+    let mattes: Vec<NodeId> = doc.animation.as_deref().map(|a| a.mattes.iter().map(|m| m.matte).collect()).unwrap_or_default();
+    if mattes.is_empty() {
+        return hit_layers(doc, p, opt, Skip { ids: skip, outlined: &[], only: false });
+    }
+    let outline = HitOptions { outline: true, ..opt };
+    if let Some(h) = hit_layers(doc, p, outline, Skip { ids: skip, outlined: &mattes, only: true }) {
+        return Some(h);
+    }
+    let passed: Vec<NodeId> = skip.iter().chain(&mattes).copied().collect();
+    hit_layers(doc, p, opt, Skip { ids: &passed, outlined: &[], only: false })
+}
+
+fn hit_layers(doc: &Document, p: Point, opt: HitOptions, skip: Skip) -> Option<Hit> {
     let mut chain = Vec::new();
     for layer in doc.layers.iter().rev() {
         if !layer.visible || layer.locked {
@@ -108,7 +123,16 @@ fn clip_contains(clip: &Node, p: Point) -> bool {
     clip.clip_shapes(Some(&frame)).iter().any(|(bp, rule)| fill_contains(bp, *rule, p))
 }
 
-fn hit_children(parent: &Node, p: Point, opt: HitOptions, chain: &mut Vec<NodeId>, skip: &[NodeId]) -> Option<Hit> {
+/// What a hit test passes over: `ids` (and what lies inside them) entirely; with `only`, everything but `outlined`
+/// (and what lies inside them).
+#[derive(Clone, Copy)]
+struct Skip<'a> {
+    ids: &'a [NodeId],
+    outlined: &'a [NodeId],
+    only: bool,
+}
+
+fn hit_children(parent: &Node, p: Point, opt: HitOptions, chain: &mut Vec<NodeId>, skip: Skip) -> Option<Hit> {
     let children = parent.children()?;
     // A clip group (or a layer with a clipping mask) only hits inside its clipping path.
     if parent.clips()
@@ -119,7 +143,12 @@ fn hit_children(parent: &Node, p: Point, opt: HitOptions, chain: &mut Vec<NodeId
     }
     for c in children.iter().rev() {
         // Hidden, locked and template sublayers block clicks like top-level layers do.
-        if !c.visible || c.locked || c.is_template() || skip.contains(&c.id) {
+        if !c.visible || c.locked || c.is_template() || skip.ids.contains(&c.id) {
+            continue;
+        }
+        // looking for the outlined ones only: inside one, everything counts; elsewhere only containers are entered
+        let skip = if skip.only && skip.outlined.contains(&c.id) { Skip { only: false, ..skip } } else { skip };
+        if skip.only && !matches!(c.kind, NodeKind::Layer { .. } | NodeKind::Group { .. }) {
             continue;
         }
         // (An envelope's content sits where it was, not where the envelope draws it.)
@@ -298,6 +327,24 @@ mod tests {
     use splinx_color::{Color, Paint};
     use splinx_geom::shapes;
     use std::sync::Arc;
+
+    /// A track matte isn't drawn: it is clicked on its outline (as the canvas shows it), and inside it the click
+    /// goes to what lies under it.
+    #[test]
+    fn a_matte_is_hit_on_its_outline_only() {
+        let mut d = Document::new(200.0, 200.0);
+        let l = d.layers[0].id;
+        let title = d.alloc_id();
+        d.insert(Some(l), 9, Node::path(title, shapes::rectangle(Rect::new(0.0, 40.0, 200.0, 80.0)), Appearance::default_art())).unwrap();
+        let wipe = d.alloc_id();
+        d.insert(Some(l), 9, Node::path(wipe, shapes::rectangle(Rect::new(20.0, 20.0, 120.0, 100.0)), Appearance::default_art())).unwrap();
+        assert_eq!(hit_test(&d, Point::new(60.0, 60.0), HitOptions::default()).unwrap().leaf, wipe, "a plain object on top");
+        d.animation.get_or_insert_with(Default::default).set_matte(title, Some((wipe, crate::animation::MatteMode::Alpha)));
+        assert_eq!(hit_test(&d, Point::new(60.0, 60.0), HitOptions::default()).unwrap().leaf, title, "inside: the object under it");
+        assert!(hit_test(&d, Point::new(60.0, 30.0), HitOptions::default()).is_none(), "inside, nothing under it");
+        let h = hit_test(&d, Point::new(20.5, 30.0), HitOptions::default()).unwrap();
+        assert_eq!((h.leaf, h.kind), (wipe, HitKind::Outline), "on its outline");
+    }
 
     #[test]
     fn hits_topmost() {
