@@ -96,3 +96,30 @@ with sx.doc("soundtrack", 640, 150):                         # the WAV as writte
         sx.text(f"{name} at {t} s", 24 + 200 * t, 14, 9, "#C4701F", valign="top")
     for s in range(4):
         sx.text(f"{s} s", 20 + 200 * s, 140, 8, "#6C6A8E", anchor="center")
+
+# %% onion
+import os
+import tempfile
+
+import numpy as np
+from PIL import Image
+from splinx import draw as sx
+from splinx.anim import frames, keys
+
+tmp = tempfile.mkdtemp()
+with sx.doc("throw", 300, 130, out=tmp):
+    ball = sx.circle(20, 110, 8, fill="#16143C", stroke=None)
+    for t, x, y in [(0, 0, 0), (0.8, 130, -85), (1.6, 260, 0)]:
+        keys.key(ball, "x", t, x, ease="smooth")
+        keys.key(ball, "y", t, y, ease="smooth")
+    keys.settings(duration=1.6)
+    for i, t in enumerate((0.3, 0.8)):
+        r = frames.onion(os.path.join(tmp, f"o{i}.png"), t=t, before=3, after=3, scale=2)
+        print(r["width"], r["height"], r["ghosts"])         # 600 260 6
+
+with sx.doc("onion", 640, 160):                             # the two pictures, as written
+    for i, t in enumerate((0.3, 0.8)):
+        img = np.asarray(Image.open(os.path.join(tmp, f"o{i}.png")).convert("RGB"))
+        sx.rect(10 + 320 * i, 10, 300, 130, radius=5, fill="#FFFFFF", stroke="#C9CCDA", width=0.8)
+        sx.image(img, 10 + 320 * i, 10, 300, 130, smooth=True)
+        sx.text(f"{t:g} s", 160 + 320 * i, 154, 9, "#62667E", anchor="center")

@@ -1206,6 +1206,40 @@ Returns:
 
 </Example>
 
+### Render Onion Skin [#anim-onion]
+
+`anim.onion`
+
+```text
+{path: file .png, t?: s (0), before?: 0–10 ghosts (2), after?: 0–10 (2), step?: frames between ghosts (3), tint?: true (past blue, future green), fade?: true (fainter with distance), scale?: px per pt (2), artboard?: index (0)}
+```
+
+the frame at t with ghosts of every moving object before and after it, under it: a still picture of how far things move from frame to frame, to check spacing and arcs (the app shows the same while paused, Timeline › Onion Skin) → \{path, width, height, ghosts\}
+
+<Example title="One picture of the ball with three ghosts each side">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.onion", path="/tmp/splinx-ref-onion.png", t=1, before=3, after=3)
+```
+
+Returns:
+
+```json
+{"path": "/tmp/splinx-ref-onion.png", "width": 640, "height": 400, "ghosts": 6}
+```
+
+</Example>
+
 ### Set Parent [#anim-parent]
 
 `anim.parent`

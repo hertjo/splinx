@@ -8114,6 +8114,19 @@
     {
       "path": [
         "Effect",
+        "Motion"
+      ],
+      "label": "Echo…",
+      "command": "effect.dialog",
+      "params": {
+        "effect": "motion.echo"
+      },
+      "enabled": true,
+      "shortcut": ""
+    },
+    {
+      "path": [
+        "Effect",
         "Path"
       ],
       "label": "Offset Path…",
@@ -12405,6 +12418,12 @@
       "label": "View Through Camera",
       "shortcut": "",
       "params": "{on?: bool} while the Timeline plays, the canvas shows the page through the document camera (anim.camera.*), as rendered frames do; paused, it shows the page and the camera's frame; toggles when omitted → on"
+    },
+    {
+      "id": "timeline.onion",
+      "label": "Onion Skin",
+      "shortcut": "",
+      "params": "{on?: bool, before?: 0–10 ghosts (2), after?: 0–10 (2), step?: frames between ghosts (3), tint?: bool (past blue, future green; true), fade?: bool (fainter with distance; true)} paused, the canvas shows ghosts of the animated objects before and after the playhead under them, to judge spacing and arcs while keying (a view only: frames and exports never have them; anim.onion renders the same picture); toggles when omitted (settings alone leave it as it is) → {on, before, after, step, tint, fade}"
     },
     {
       "id": "timeline.snap",
