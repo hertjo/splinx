@@ -12,6 +12,13 @@ use crate::{SplinxApp, dialogs, io, menus, theme};
 const DESATURATE: &[u8] = include_bytes!("../../plugins/tests/fixtures/desaturate.wasm");
 const DESATURATE_ID: &str = "org.splinx.example.desaturate";
 
+/// The plug-in registry is one per process: tests that install the same plug-in take turns (a parallel test
+/// installing it with other permissions would change the one another test is running).
+pub(crate) fn registry_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn app() -> SplinxApp {
     let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -43,9 +50,18 @@ fn entry<'a>(entries: &'a [menus::MenuEntry], path: &[&str], label: &str) -> Opt
 
 #[test]
 fn plugins_are_listed_in_the_object_and_effect_menus() {
+    let _turn = registry_lock();
     let mut app = app();
     let before = menus::plugin_revision();
+    // Opening a .wasm asks for its permissions first; with every one it asks for ticked, Install installs it
     io::open_bytes(&mut app, "desaturate.wasm", DESATURATE, None).unwrap();
+    let d = app.ui.dialog.as_mut().expect("the permission prompt");
+    assert_eq!(d.kind, dialogs::plugin_permissions::KIND);
+    for v in d.fields.iter_mut().filter(|(k, _)| k.starts_with("grant.")).map(|(_, v)| v) {
+        *v = json!(true);
+    }
+    dialogs::confirm(&mut app).unwrap();
+    assert!(app.ui.dialog.is_none());
     let effect = tpl::module(&tpl::manifest("test.ui.echo", "effect", r#"{"wiggle":{"type":"bool"}}"#), tpl::ECHO, "", 1);
     app.run("plugin.install", json!({"dataBase64": splinx_format::base64_encode(&wat::parse_str(effect).unwrap())})).unwrap();
     assert_ne!(menus::plugin_revision(), before, "the native menu is rebuilt");
@@ -62,6 +78,7 @@ fn plugins_are_listed_in_the_object_and_effect_menus() {
 
 #[test]
 fn filter_dialog_previews_and_commits_one_undo_step() {
+    let _turn = registry_lock();
     let mut app = app();
     app.run("plugin.install", json!({"dataBase64": splinx_format::base64_encode(DESATURATE)})).unwrap();
     let id = red_rect(&mut app);
@@ -96,6 +113,7 @@ fn filter_dialog_previews_and_commits_one_undo_step() {
 
 #[test]
 fn plugin_effects_open_the_effect_dialog_with_their_schema() {
+    let _turn = registry_lock();
     let mut app = app();
     let src =
         tpl::module(&tpl::manifest("test.ui.fx", "effect", r#"{"mode":{"type":"choice","options":["a","b"],"default":"b"}}"#), tpl::ECHO, "", 1);

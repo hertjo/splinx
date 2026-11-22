@@ -302,6 +302,7 @@ mod tests {
 
     #[test]
     fn plug_in_filters_are_listed() {
+        let _turn = crate::tests_plugins::registry_lock();
         let p = splinx_plugins::registry::install_bytes(include_bytes!("../../plugins/tests/fixtures/desaturate.wasm")).unwrap();
         let id = format!("{PLUGIN}{}", p.id());
         let found = items().into_iter().find(|(_, i, _)| *i == id);
