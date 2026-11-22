@@ -223,7 +223,12 @@ from, two planes are drawn in the order of $\sigma z$ (farther first; at the sam
 and a plane at $z_0$ is drawn before every solid whose points all have $\sigma(z - z_0) \ge 0$ (standing on it, or
 above it) and after every solid with $\sigma(z - z_0) \le 0$ throughout. Those constraints come first and the
 order by depth fills in the rest (a topological sort). A large floor is then drawn under every solid on it, also
-those standing behind its middle, whose mean depth is farther than the floor's anchor.
+those standing behind its middle, whose mean depth is farther than the floor's anchor. Only members that overlap on
+the page are ordered this way; the others need no order between them.
+
+A solid lying wholly inside another's box (a ball in a glass case) can't be ordered against it as a whole: the
+case's faces are split at the inner solid's mean depth, those behind it drawn before it and the rest after it, so
+it shows through the front pane.
 
 <Figure file="bg-place-layering" caption="(a) A scene drawn by the engine: three extruded blocks under a camera tilted 55° and turned 20°, each with a label just above its top (Face camera, upright). Two labels sit halfway down the middle block: A behind it, hidden and drawn under it; B in front of it, drawn after it. (b) The rule in side view: the ray from A towards the viewer enters the block's box (orange: where it is inside), so the block is drawn after A; the ray from B never enters it, so B is drawn last." />
 
