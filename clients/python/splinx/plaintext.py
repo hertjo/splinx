@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 
 import numpy as np
 
@@ -115,7 +116,10 @@ def _layout(s: str, font: str, style: str, tracking: float, features) -> dict:
     eng = _engine()
     doc = eng.ex("file.new", width=100, height=100)
     try:
-        t = eng.ex("text.create", x=0, y=0, text=s, font=font, style=style, size=_REF)["id"]
+        # a text's bounds end at its last glyph, so spaces at a line's end would measure 0: set them as no-break
+        # spaces (same advance) and they count, as they do when captions are set word by word
+        measured = "\n".join(re.sub(r" +$", lambda m: "\u00a0" * len(m.group()), ln) for ln in s.split("\n"))
+        t = eng.ex("text.create", x=0, y=0, text=measured, font=font, style=style, size=_REF)["id"]
         if tracking or features:
             extra = {"tracking": float(tracking)} if tracking else {}
             if features:

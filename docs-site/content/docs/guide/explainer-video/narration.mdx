@@ -85,7 +85,10 @@ in the [table below](#choose-a-voice).
 single `voiceover` override them for one line. A neural voice name such as `bm_george` picks the neural engine,
 any other name the system's (`say -v '?'` lists the macOS voices), and `engine="system"` or `engine="neural"`
 chooses one explicitly. The rate is in words per minute: 150 to 165 suits a calm explainer, and the voices speak
-at about 150 to 190 when it is left out. Pacing you fix with the computer's voice carries over: a beat that feels
+at about 150 to 190 when it is left out. The rate sets the voice's speed, but pauses at commas and full stops
+don't scale with it, so a line's measured pace can differ from it by several percent. `sx.narrator(wpm=160)` asks for
+the measured pace instead: a line of $w$ words, pauses included, lasts $w/160$ minutes, within 2 %
+(`speech.wpm(path)` measures a line). Pacing you fix with the computer's voice carries over: a beat that feels
 rushed here will feel rushed when you record it.
 
 ### Choose a voice

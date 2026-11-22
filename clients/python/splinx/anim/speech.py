@@ -38,13 +38,14 @@ import warnings
 
 from .. import storage
 
-__all__ = ["speak", "narrator", "engine", "engines", "voices", "words", "align", "lexicon"]
+__all__ = ["speak", "narrator", "engine", "engines", "voices", "words", "align", "lexicon", "pronounce", "wpm"]
 
 KIND = "voice"
 # the default engine, voice and rate (words a minute) of narration; sx.narrator sets them
 ENGINE: str | None = None
 VOICE: str | None = None
 RATE: float | None = None
+WPM: float | None = None  # a measured pace (sx.narrator(wpm=…)), instead of RATE
 
 SYSTEM = ("say", "sapi", "espeak-ng", "espeak")
 NEURAL = ("kokoro",)
@@ -67,7 +68,8 @@ _KOKORO_LOCK = threading.Lock()
 KOKORO_TAG = "kokoro-v1.0t"
 
 
-def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None):
+def narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None,
+             wpm: float | None = None):
     """Set the voice, speaking rate and engine of narration from now on.
 
     ``voice`` is a voice of the engine: for ``"kokoro"`` a name such as ``"af_heart"`` or ``"bm_george"`` (see
@@ -75,10 +77,13 @@ def narrator(voice: str | None = None, rate: float | None = None, engine: str | 
     the neural engine, any other name the system's. ``rate`` is in words a minute, about 150–190 by default; a calm
     explainer reads well at 150–165. ``engine`` is ``"kokoro"``, ``"neural"`` (the best neural engine installed),
     ``"system"``, one of ``"say"``, ``"sapi"``, ``"espeak-ng"``, ``"espeak"``, or None for the best installed.
-    None keeps each default."""
-    global ENGINE, VOICE, RATE
-    if rate is not None and not (40 <= rate <= 500):
-        raise ValueError(f"rate: words a minute from 40 to 500, not {rate!r}")
+    ``wpm``: a measured pace instead of ``rate`` (see :func:`speak`): a line of n words, pauses included, lasts
+    n / wpm minutes. None keeps each default."""
+    global ENGINE, VOICE, RATE, WPM
+    for name, v in (("rate", rate), ("wpm", wpm)):
+        if v is not None and not (40 <= v <= 500):
+            raise ValueError(f"{name}: words a minute from 40 to 500, not {v!r}")
+    WPM = wpm
     if engine is not None and engine not in ("neural", "system", *NEURAL, *SYSTEM):
         raise ValueError(f"engine: one of 'kokoro', 'neural', 'system', {', '.join(map(repr, SYSTEM))}, not {engine!r}")
     ENGINE, VOICE, RATE = engine, voice, rate
@@ -122,28 +127,101 @@ def engine(name: str | None = None, voice: str | None = None) -> str | None:
     return _neural() or _system()
 
 
+# the script's own pronunciations (sx.pronounce), after the app's
+_SCRIPT_LEXICON: list[dict] = []
+
+
 def lexicon() -> list[dict]:
     """The pronunciation list in force: ``$SPLINX_LEXICON`` (a JSON list the app passes with the document's and the
-    global entries), else none (the maths reading table still applies)."""
+    global entries), then the script's own (:func:`pronounce`), which win for the same written form; with neither,
+    none (the maths reading table still applies)."""
     raw = os.environ.get("SPLINX_LEXICON", "").strip()
-    if not raw:
-        return []
-    try:
-        v = json.loads(raw)
-    except ValueError:
-        return []
-    return [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+    app: list = []
+    if raw:
+        try:
+            v = json.loads(raw)
+        except ValueError:
+            v = []
+        app = [e for e in v if isinstance(e, dict)] if isinstance(v, list) else []
+    mine = {e["written"] for e in _SCRIPT_LEXICON}
+    return [e for e in app if e.get("written") not in mine] + [dict(e) for e in _SCRIPT_LEXICON]
+
+
+def pronounce(written: str, spoken: str | None = None, ipa: str | None = None, kind: str = "word",
+              case: bool = False) -> list[dict]:
+    """Say ``written`` as ``spoken`` (or the phoneme spelling ``ipa``, for the neural voice) in this script's
+    narration, as the Narration panel's pronunciation list does for a document. ``kind``: "word" (a word or phrase),
+    "regex" (a pattern matched against a whole word, ``spoken`` may use ``\\1``) or "latex" (a LaTeX command for
+    the maths reader); ``case``: match case. Captions keep the written text. ``spoken=None`` and ``ipa=None``
+    removes the entry. Returns the script's entries."""
+    if not isinstance(written, str) or not written.strip():
+        raise ValueError("pronounce() needs the written word or phrase")
+    if kind not in ("word", "regex", "latex"):
+        raise ValueError(f"kind: 'word', 'regex' or 'latex', not {kind!r}")
+    if kind == "regex":
+        re.compile(written)
+    _SCRIPT_LEXICON[:] = [e for e in _SCRIPT_LEXICON if e["written"] != written]
+    if spoken is not None or ipa is not None:
+        e: dict = {"written": written}
+        if spoken is not None:
+            e["spoken"] = str(spoken)
+        if ipa is not None:
+            e["ipa"] = str(ipa)
+        if kind != "word":
+            e["kind"] = kind
+        if case:
+            e["case"] = True
+        _SCRIPT_LEXICON.append(e)
+    return [dict(e) for e in _SCRIPT_LEXICON]
+
+
+def wpm(path: str) -> float:
+    """The words a minute of a spoken line: its written words over the file's length (pauses included)."""
+    from .timeline import audio_duration
+    n = len(words(path))
+    d = audio_duration(path)
+    return 60.0 * n / d if d > 0 and n else 0.0
+
+
+# (text, voice, engine, lexicon, wpm) → the rate that reads at that pace
+_WPM_RATES: dict = {}
+
+
+def _at_wpm(text: str, voice, target: float, engine, lexicon) -> str:
+    """The line spoken at ``target`` words a minute, measured: the voices' speed doesn't scale the pauses and isn't
+    linear, so the rate is corrected by the measured pace until it is within 2 % (each try is cached)."""
+    if not (40 <= target <= 500):
+        raise ValueError(f"wpm: words a minute from 40 to 500, not {target!r}")
+    key = (text, voice, engine, json.dumps(lexicon, sort_keys=True), round(float(target), 3))
+    rate = _WPM_RATES.get(key, float(target))
+    best = None
+    for _ in range(5):
+        path = speak(text, voice, rate, engine, lexicon)
+        got = wpm(path)
+        if got <= 0:
+            return path
+        if best is None or abs(got - target) < abs(best[1] - target):
+            best = (path, got, rate)
+        if abs(got - target) <= 0.02 * target:
+            break
+        rate = min(500.0, max(40.0, rate * target / got))
+    _WPM_RATES[key] = best[2]
+    return best[0]
 
 
 def speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None,
-          lexicon: list[dict] | None = None) -> str:
+          lexicon: list[dict] | None = None, wpm: float | None = None) -> str:
     """Return an audio file of ``text`` spoken aloud, made once and then taken from the cache.
 
     ``voice``, ``rate`` and ``engine`` default to those set with :func:`narrator`; ``lexicon`` (default
-    :func:`lexicon`) respells words before the voice reads them (see :mod:`splinx.anim.lexicon`). Next to the file,
-    ``<file>.words.json`` says when each written word is spoken (:func:`words`)."""
+    :func:`lexicon`) respells words before the voice reads them (see :mod:`splinx.anim.lexicon`). ``rate`` sets the
+    voice's speed (about that many words a minute); ``wpm`` (default :func:`narrator`'s) instead asks for a measured
+    pace: a line of n words, pauses included, lasts n / wpm minutes, within 2 % (a few tries, each cached). Next to the file, ``<file>.words.json`` says when each written word is spoken (:func:`words`)."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("speak() needs the text to say")
+    wpm = WPM if wpm is None and rate is None else wpm
+    if wpm is not None:
+        return _at_wpm(text, voice, float(wpm), engine, lexicon)
     from .lexicon import respell
     spoken, written = respell(text, globals()["lexicon"]() if lexicon is None else lexicon)
     ipa = [w.get("ipa") for w in written]

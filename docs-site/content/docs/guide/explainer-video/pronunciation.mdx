@@ -120,8 +120,16 @@ before single words. The maths table reads only words that no entry matched.
 - **All documents**: `pronunciation.json` in the Splinx support folder, shared by every document on the computer.
 
 A script run from the Script panel reads through both lists too: the app passes them in `SPLINX_LEXICON`, so
-`sx.voiceover` says what the panel's lines say. Outside the app, set `SPLINX_LEXICON` to a JSON list of entries, or
-pass them directly:
+`sx.voiceover` says what the panel's lines say. A script adds its own entries with `sx.pronounce`; they come after
+the app's and win for the same written form:
+
+```python
+sx.pronounce("DDPM", "D D P M")
+sx.pronounce("Kokoro", ipa="kˈOkəɹO")         # a phoneme spelling for the neural voice
+sx.pronounce(r"v(\d+)", r"version \1", kind="regex")
+```
+
+A single call can also take its list directly:
 
 ```python
 from splinx.anim import speech

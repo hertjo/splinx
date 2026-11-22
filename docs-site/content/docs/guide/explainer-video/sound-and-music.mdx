@@ -13,6 +13,8 @@ beat is lengthened, and the export mixes everything into the video's single audi
 `sx.sound(path, volume=1.0, offset=0.0)` starts an audio file at the current moment of the sequence. Unlike a
 voiceover it does not wait: the next animation starts at the same moment, so a sound can mark the start of a
 motion without changing the timing. `offset` skips into the file, and `volume` scales it (1 plays it as recorded).
+The panel's built-in effects work by name: `sx.sound("whoosh")`, or `"impact"`, `"chime"`, `"riser"`,
+`"click"`, `"tick"`; `sx.effect_sound(name)` returns the effect's WAV file.
 
 ## Add a music bed
 

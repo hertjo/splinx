@@ -585,6 +585,8 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True, motion_blur=0)  motion_blur=0.5: exports average 8 moments
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
   a.gif(scale=1, colors=128, workers=4)   a.webp(scale=2, quality=80, lossless=False)   (Pillow)
+  a.stills(times=[0.5, 2, 4.2] | frames="1,60-90:10", sheet=True|path, folder=None, scale=1) a contact sheet of those
+    moments (and/or PNGs) → {sheet, files, frames, times}
   with alpha: a.mov() ProRes 4444 (yuva444p10le)  a.webm(crf=30) VP9 (yuva420p)  a.pngs() RGBA frames; bg=None:
     transparent and sx.background left out (keep_background=True keeps it); bg="#rrggbb": opaque
   a.preview(n=None): live mode only, every frame kept for the panel's timeline (the exports call it first);
@@ -658,15 +660,17 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   with sx.voiceover("vo/01.m4a", "what it says") as d: sx.play(…)  narration: plays from now, the block's animations
     run while it speaks, then the sequence waits until it ends; d = its length in seconds
   sx.sound(path, volume=1, offset=0)  a sound from now (no change to the timing)   sx.audio_duration(path) → s
+  sx.sound("whoosh")  a built-in effect (whoosh, impact, chime, riser, click, tick)   sx.effect_sound(name) → its WAV
   sx.Anim(…, audio=path | [{"path", "start", "volume", "offset"}])  a soundtrack; seq.sounds / a.sounds list them;
     mp4 / mov / webm exports mix them all into the audio track (gif / webp have none)
   the app's timeline plays silently; time a block's animations by d (e.g. duration=d * 0.6)
   with sx.voiceover(text="…"): draft narration in the computer's voice (macOS say, Windows speech, espeak-ng), cached;
     record the line later and pass its file: the timing follows   sx.narrator(voice=None, rate=None)   sx.speak(text) → path
+  sx.narrator(wpm=160): a measured pace (n words, pauses included, last n / 160 minutes) instead of rate
   word cues: with sx.voiceover(text="… lambda …") as d: sx.at_word("lambda"); sx.play(curve)  (the sequence waits
     until that word is spoken; at_word(word, n=2) its 2nd time, end=True: when it ends); d.word("lambda") → s, d.words
   pronunciation: maths is read aloud (ᾱ "alpha bar", x² "x squared"); the app's Narration panel entries reach scripts
-    as $SPLINX_LEXICON; captions keep the written text
+    as $SPLINX_LEXICON; sx.pronounce("DDPM", "D D P M") (or ipa=…) adds the script's own; captions keep the written text
   captions: the voiceovers' text, cut at phrases, timed by the words (a.captions → [{start, end, text, words}],
     one or two lines of ≤ 42 characters a cue);
     mp4 / mov / webm carry them as a subtitle track; a.srt() / a.vtt() write them; sx.Anim(…, captions=True) draws

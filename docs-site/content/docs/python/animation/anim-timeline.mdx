@@ -1811,10 +1811,11 @@ sx.Anim("inset", 300, 170, fps=12).mp4()
 
 ### narrator [#narrator]
 
-Set the voice, rate and engine of `sx.voiceover(text=…)` narration from now on (see `splinx.anim.speech`).
+Set the voice, rate (or measured pace `wpm`) and engine of `sx.voiceover(text=…)` narration from now on
+(see `narrator`).
 
 ```python
-sx.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None)
+sx.narrator(voice: str | None = None, rate: float | None = None, engine: str | None = None, wpm: float | None = None)
 ```
 
 <Example title="narrator">
@@ -2009,10 +2010,10 @@ sx.Anim("sound", 300, 160, fps=12).mp4()
 
 ### speak [#speak]
 
-Return an audio file of `text` spoken by the computer, offline and cached (see `splinx.anim.speech`).
+Return an audio file of `text` spoken by the computer, offline and cached (see `speak`).
 
 ```python
-sx.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None) -> str
+sx.speak(text: str, voice: str | None = None, rate: float | None = None, engine: str | None = None, wpm: float | None = None) -> str
 ```
 
 <Example title="speak">

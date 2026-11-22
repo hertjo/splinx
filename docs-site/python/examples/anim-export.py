@@ -16,6 +16,7 @@ anim = sx.Anim("orbit", 300, 160, scene=scene, duration=2.0, fps=12)
 print(anim.n_frames(), "frames")
 anim.gif(scale=0.5)                                         # ... exported as GIF, WebP, PNG frames, a web player ...
 anim.mp4()                                                  # ... or an H.264 MP4 (2x the size in pt)
+anim.stills(times=[0, 0.5, 1.0, 1.5])                       # ... and a contact sheet of chosen moments
 
 # %% parse_frames
 from splinx.anim.export import parse_frames

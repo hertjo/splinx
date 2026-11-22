@@ -152,3 +152,20 @@ with sx.doc("speech-lexicon", 380, 40 + 26 * len(entries) + 50):
     y = 48 + 26 * len(entries) + 14
     sx.line(20, y - 18, 360, y - 18, stroke="#C9CCDA", width=0.6)
     sx.text(f"read as: {spoken}", 20, y, 10, "#16143C")
+
+# %% pronounce  [no picture]
+from splinx import draw as sx
+from splinx.anim import speech
+from splinx.anim.lexicon import respell
+
+sx.pronounce("DDPM", "D D P M")                            # this script's own entries, after the app's
+sx.pronounce("Kokoro", ipa="kˈOkəɹO")                      # a phoneme spelling for the neural voice
+print(respell("The DDPM paper, read by Kokoro.", speech.lexicon())[0])
+
+# %% wpm  [no picture]
+from splinx.anim import speech
+
+line = "A diffusion model learns to undo noise, one small step at a time, until a clear picture is left."
+for pace in (140, 180):
+    path = speech.speak(line, wpm=pace)                    # a measured pace, pauses included
+    print(pace, "asked,", round(speech.wpm(path)), "measured")
