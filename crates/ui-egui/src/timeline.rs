@@ -1288,7 +1288,8 @@ fn rename_window(app: &mut SplinxApp, ctx: &egui::Context) {
 
 /// Open the expression editor for `ids`' `prop`, with the expression the first of them has (else `value`).
 fn open_expression(app: &mut SplinxApp, anim: &Animation, ids: Vec<NodeId>, prop: Prop) {
-    let text = ids.first().and_then(|n| anim.track(*n, &prop)).and_then(|tr| tr.expr.clone()).unwrap_or_else(|| "value".into());
+    let start = if prop == Prop::Text { "{value}" } else { "value" };
+    let text = ids.first().and_then(|n| anim.track(*n, &prop)).and_then(|tr| tr.expr.clone()).unwrap_or_else(|| start.into());
     app.timeline.expr_edit = Some(ExprEdit { ids, prop, text, error: None, focus: true });
 }
 
@@ -1326,14 +1327,22 @@ fn expression_window(app: &mut SplinxApp, ctx: &egui::Context, strip: f32) {
                 out.state.cursor.set_char_range(Some(all));
                 out.state.store(ui.ctx(), out.response.id);
             }
-            match splinx_doc::expr::Program::compile(&ed.text) {
-                Ok(p) => {
-                    let reads: Vec<String> = p.refs.iter().map(|r| r.node.map_or(r.prop.clone(), |n| format!("{} of {n}", r.prop))).collect();
-                    let note = if reads.is_empty() { tl!("✓ valid").to_string() } else { format!("✓ {} {}", tl!("valid; reads"), reads.join(", ")) };
-                    ui.label(egui::RichText::new(note).size(11.0).color(t.text_dim));
-                }
-                Err(e) => {
-                    ui.label(egui::RichText::new(e.describe(&ed.text)).size(11.0).color(t.error));
+            if ed.prop == Prop::Text {
+                // a text template: numbers in braces
+                match splinx_doc::textexpr::Template::compile(&ed.text) {
+                    Ok(_) => ui.label(egui::RichText::new(tl!("✓ valid")).size(11.0).color(t.text_dim)),
+                    Err(e) => ui.label(egui::RichText::new(e).size(11.0).color(t.error)),
+                };
+            } else {
+                match splinx_doc::expr::Program::compile(&ed.text) {
+                    Ok(p) => {
+                        let reads: Vec<String> = p.refs.iter().map(|r| r.node.map_or(r.prop.clone(), |n| format!("{} of {n}", r.prop))).collect();
+                        let note = if reads.is_empty() { tl!("✓ valid").to_string() } else { format!("✓ {} {}", tl!("valid; reads"), reads.join(", ")) };
+                        ui.label(egui::RichText::new(note).size(11.0).color(t.text_dim));
+                    }
+                    Err(e) => {
+                        ui.label(egui::RichText::new(e.describe(&ed.text)).size(11.0).color(t.error));
+                    }
                 }
             }
             if let Some(e) = &ed.error {
@@ -1498,8 +1507,8 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     ui.close();
                 }
             }
-            // text takes keys only
-            let fx: Vec<(String, String)> = effect_props(doc, selected).into_iter().filter(|(n, _)| n != "text").collect();
+            // text: a template with numbers in braces (counters)
+            let fx: Vec<(String, String)> = effect_props(doc, selected);
             if !fx.is_empty() {
                 ui.separator();
                 for (name, lab) in fx {
@@ -3229,6 +3238,20 @@ mod tests {
         let (tx, ty) = (a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::X).unwrap(), a.track(splinx_doc::NodeId(id), &splinx_doc::animation::Prop::Y).unwrap());
         assert!(tx.keys.len() >= 2 && ty.keys.len() == tx.keys.len(), "{} {}", tx.keys.len(), ty.keys.len());
         assert!(tx.keys.last().unwrap().value.number().unwrap() > tx.keys[0].value.number().unwrap() + 100.0, "it moved right");
+    }
+
+    /// Expression ▾ › Text opens a text template, and applied, the label counts.
+    #[test]
+    fn a_text_expression_opens_as_a_template_and_counts() {
+        use splinx_doc::NodeId;
+        use splinx_doc::animation::{Animation, Prop};
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 100})).unwrap();
+        let id = app.run("text.create", json!({"x": 10, "y": 50, "text": "0", "size": 20})).unwrap()["id"].as_u64().unwrap();
+        super::open_expression(&mut app, &Animation::default(), vec![NodeId(id)], Prop::Text);
+        assert_eq!(app.timeline.expr_edit.as_ref().unwrap().text, "{value}");
+        app.run("anim.setExpression", json!({"ids": [id], "prop": "text", "expr": "{t * 10:.0f} %"})).unwrap();
+        assert_eq!(app.run("anim.valueAt", json!({"id": id, "prop": "text", "t": 1.5})).unwrap(), json!("15 %"));
     }
 
     /// Dragging an anchor ring while the Timeline is posed at a playhead sets the anchor on the rest pose.

@@ -7,7 +7,7 @@ use splinx_color::Color;
 use splinx_doc::animation::{AnimValue, Animation, Ease, Prop};
 use splinx_doc::expr::{self, Program};
 use splinx_doc::shapekeys;
-use splinx_doc::{Document, NodeId};
+use splinx_doc::{Document, NodeId, NodeKind};
 use splinx_geom::MorphOptions;
 
 use super::*;
@@ -82,7 +82,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Expression",
             [],
             None,
-            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn; one undo step → {set} or {removed}",
+            "{ids?: [id] (the selection), prop: a number property (x, y, rotation, scale, scaleX, scaleY, opacity (%), strokeWidth, z, along (% of a followed path), repeat:<name>, effect:<effect id>:<param path>) or text (a text object's words), expr: text | null or \"\" (remove it)} give the property an expression: a formula for its value at each moment, e.g. \"value + 8 * sin(tau * t)\" (bob around the keys), \"wiggle(3, 5)\", \"loop('cycle')\" (repeat the keys), \"prop(12, 'x') / 2\" (follow object 12); names t, value (the keyed value), frame, fps, duration; maths, linear/ease remaps, noise, random, wiggle, loop, valueAt, velocity, prop, propAt (anim.checkExpression lists them); a property with an expression and no keys starts from its value as drawn. On prop text the expression is a template, numbers in braces with an optional format: \"{linear(t, 0, 2, 0, 1250):,.0f} users\" counts up to \"1,250 users\" (`,` thousands, `.N` decimals; {{ }} for braces; value = the number the keyed text starts with); one undo step → {set} or {removed}",
             has_doc,
             set_expression
         ),
@@ -500,12 +500,41 @@ fn compile(c: &str, src: &str) -> Result<Program> {
     Program::compile(src).map_err(|e| bad(c, format!("expression, {}", e.describe(src))))
 }
 
+/// A text expression (a template with numbers in braces, [`splinx_doc::textexpr`]) on text objects.
+fn set_text_expression(s: &mut Session, ids: &[NodeId], src: &str) -> Result<Value> {
+    const C: &str = "anim.setExpression";
+    let template = splinx_doc::textexpr::Template::compile(src).map_err(|e| bad(C, e))?;
+    if !template.has_fields() {
+        return Err(bad(C, "a text expression computes numbers in braces, as \"{t:.1f} s\"; for fixed text, key it"));
+    }
+    {
+        let st = s.doc()?;
+        if let Some(id) = ids.iter().find(|id| !matches!(st.doc.node(**id).map(|n| &n.kind), Some(NodeKind::Text(_)))) {
+            return Err(bad(C, format!("object {} is not text: a text expression goes on text objects", id.0)));
+        }
+        for r in template.programs().flat_map(|p| p.refs.iter()) {
+            if let Some(n) = r.node.filter(|n| st.doc.node(NodeId(*n)).is_none()) {
+                return Err(bad(C, format!("the expression reads object {n}, which doesn't exist")));
+            }
+        }
+    }
+    let n = ids.len();
+    s.edit("Set Expression", |d, _| {
+        let a = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for id in ids {
+            a.track_mut(*id, &Prop::Text).expr = Some(src.to_string());
+        }
+        Ok(())
+    })?;
+    Ok(json!({"set": n}))
+}
+
 fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "anim.setExpression";
     let ids = targets(s, C, p)?;
     let prop = prop_of(C, p)?.ok_or_else(|| bad(C, "prop is required"))?;
-    if prop.is_color() || prop.is_shape() || prop == Prop::Text {
-        return Err(bad(C, "expressions compute numbers: colours, shapes and text take keys only"));
+    if prop.is_color() || prop.is_shape() {
+        return Err(bad(C, "expressions compute numbers (and text): colours and shapes take keys only"));
     }
     let src = match p.get("expr") {
         None => return Err(bad(C, "expr is required (null or \"\" removes the expression)")),
@@ -518,6 +547,9 @@ fn set_expression(s: &mut Session, p: &Value) -> Result<Value> {
         let n = s.edit("Remove Expression", |d, _| Ok(on_tracks(d, &ids, Some(&prop), |tr| usize::from(tr.expr.take().is_some()))))?;
         return Ok(json!({"removed": n}));
     };
+    if prop == Prop::Text {
+        return set_text_expression(s, &ids, &src);
+    }
     let program = compile(C, &src)?;
     has_effect(s, C, &ids, &prop)?;
     {
@@ -1122,6 +1154,25 @@ mod tests {
 
     use crate::Session;
 
+    /// A text expression counts: numbers in braces computed at every moment and formatted.
+    #[test]
+    fn a_text_expression_counts_up_with_thousands() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 300, "height": 100})).unwrap();
+        let id = s.execute("text.create", &json!({"x": 10, "y": 50, "text": "0 users", "size": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "{linear(t, 0, 2, 0, 1250):,.0f} users"})).unwrap();
+        let at = |s: &mut Session, t: f64| s.execute("anim.valueAt", &json!({"id": id, "prop": "text", "t": t})).unwrap();
+        assert_eq!(at(&mut s, 1.0), json!("625 users"));
+        assert_eq!(at(&mut s, 2.0), json!("1,250 users"));
+        // keyed text gives `value`: the number it starts with
+        s.execute("anim.setKey", &json!({"ids": [id], "prop": "text", "t": 0, "value": "40 kg"})).unwrap();
+        s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "{value * 2.2:.1f} lb"})).unwrap();
+        assert_eq!(at(&mut s, 0.5), json!("88.0 lb"));
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "{t"})).is_err());
+        let r = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap()["id"].as_u64().unwrap();
+        assert!(s.execute("anim.setExpression", &json!({"ids": [r], "prop": "text", "expr": "{t}"})).is_err(), "not text");
+    }
+
     fn square(s: &mut Session) -> u64 {
         s.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         s.execute("shape.rectangle", &json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap()
@@ -1146,7 +1197,7 @@ mod tests {
         let splinx_doc::NodeKind::Text(t) = &f.node(splinx_doc::NodeId(id)).unwrap().kind else { panic!() };
         assert_eq!(t.plain_text(), "1 step");
         assert!(s.execute("anim.setKey", &json!({"ids": [other], "prop": "text", "t": 0, "value": "x"})).is_err(), "not text");
-        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "t"})).is_err(), "keys only");
+        assert!(s.execute("anim.setExpression", &json!({"ids": [id], "prop": "text", "expr": "t"})).is_err(), "no field: keys only");
     }
 
     #[test]

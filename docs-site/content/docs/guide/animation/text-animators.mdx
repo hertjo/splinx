@@ -80,6 +80,18 @@ Text effects stack on one text: their moves compose in order and their fades mul
 text on while another makes the typed letters wiggle. Every number can be keyed or given an
 [expression](/docs/guide/animation/expressions) as `effect:type.animate:/<name>`.
 
+Three more changes work letter by letter:
+
+- **Fill** and **Stroke** (a colour each): the unit's colours mixed towards them, all the way at full selection.
+  A highlight that runs along a word is a fill and an offset keyed from −100 to 100 %. Key the colour itself as
+  `effectColor:type.animate:fill`.
+- **Tracking** (pt): space added after each selected letter, so the letters after it move along. Keyed from 0 to
+  a negative value with the range running, a word draws itself together.
+- **Z** (pt): a depth for each selected letter. Inside a 3D scene (Effect › 3D and Materials › Scene) each letter
+  is then placed at its own depth and turns with the camera; outside one it has no effect.
+
+From a script: `effect.apply {effect: "type.animate", params: {fill: "#E8590C", tracking: 6, z: 40, …}}`.
+
 ## Change the text itself
 
 <Clip name="guide-animation-text-keys" caption="A counter given text keys on the Timeline, 0, 10, 20 and 30 a second apart, then played: each text holds until the next key." />
@@ -101,6 +113,29 @@ becomes a key there.
 
 From Python: `keys.key(label, "text", 1.5, "42 steps")`; from a script or the agent: `anim.setKey {prop: "text",
 t, value}`. Text keys take the style of the text's first character.
+
+## Counters and live labels
+
+A **text expression** computes what a text says at every moment: a counter that runs smoothly to its total, a
+percentage that follows a bar, a clock. It is the text with numbers in braces, each an
+[expression](/docs/guide/animation/expressions) and an optional format after a colon.
+
+<Clip name="guide-animation-text-counter" caption="A label reading 0 users is given the text expression {linear(t, 0, 2, 0, 1250):,.0f} users from Expression ▾ › Text, then played: it counts up to 1,250 users in two seconds." />
+
+<Steps>
+<Step>
+Select the text object and choose <Click><Ui kind="button">Expression ▾</Ui><Ui kind="option">Text</Ui></Click>.
+</Step>
+<Step>
+Type the text with fields, for example `{linear(t, 0, 2, 0, 1250):,.0f} users`, and click
+<Click><Ui kind="button">Apply</Ui></Click>.
+</Step>
+</Steps>
+
+A format is an optional `,` (thousands separated by commas) and `.N` (N decimals): `{x:.1f}` shows one decimal,
+`{x:,.0f}` a whole number with commas, `{x}` the number as it is. `{{` and `}}` write braces. Inside a field,
+`prop(id, 'x')` reads another object's property, so `{prop(12, 'scaleY') * 100:.0f} %` labels a growing bar, and
+`value` is the number the text's keys start with. From Python: `keys.expression(label, "text", "{t:.1f} s")`.
 
 ## Background
 
@@ -146,6 +181,28 @@ $6t^5 - 15t^4 + 10t^3$, whose first and second derivatives vanish at the integer
 Each unit mixes a shared track (the same for every unit) with tracks of its own, weighted by the correlation; the
 result in $[-1, 1]$ is mapped to $[\text{min}, \text{max}]$. The seeds come from SplitMix64, so the same document
 wiggles the same way on every render, and each property (x, y, rotation, scale, opacity) has its own track.
+
+### Formatting numbers in text
+
+A field's expression gives a number $v$ at each moment; the format writes it with a fixed number of decimals
+$N$, rounding half away from zero, and, with `,`, groups the integer digits in threes from the right. A counter
+should end exactly on its total, so it is usually `linear` (which holds the end value after its last time) with
+`.0f`: between whole numbers the text changes only when the rounded value does, and at 30 frames a second a count to
+1,250 in two seconds shows about 21 numbers a frame, so the eye reads it as running rather than stepping. Keys on
+the text still work: `value` is the number its keyed text starts with, so a field can scale or convert it.
+
+<Figure file="bg-text-counter" caption="A label with the expression {linear(t, 0, 2, 0, 1250):,.0f} users and an animator on the same text whose range end is keyed from 0 to 100 %, so the letters turn orange as it counts. Top: the label rendered by the engine at five times. Below: the number the field computes over time; the dots are the frames above." />
+
+### Spacing and depth per letter
+
+Tracking moves glyph $i$ of a line along its baseline by $\tau \sum_{j<i} s_j$, the tracking $\tau$ times the
+selections of the glyphs before it (spaces included), so a selected letter pushes everything after it and the
+line keeps its start. Depth gives glyph $i$ its own $z_i = z_0 + s_i\,Z$ with $z_0$ the text's own depth. A 3D scene
+draws text that has depth as its glyphs, each a member placed at its $z_i$, projected through the scene's camera
+and painted back to front with the other members, so letters coming forward grow with perspective and cover the
+ones behind. Outside a scene, depth changes nothing.
+
+<Figure file="bg-letter-depth" caption="One animator each, its range a soft bump 30 % of the word wide sent along it by keying the offset from −30 to 100 % over two seconds, rendered by the engine. Tracking (14 pt): the chosen letters open gaps after them. Depth (35 pt) in a scene turned 30° with perspective: the chosen letters come forward, larger, and cover their neighbours." />
 
 ### Trade-offs
 
