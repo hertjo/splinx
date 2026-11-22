@@ -805,6 +805,27 @@ pub fn echo_params(p: &serde_json::Value) -> (u32, f64, f64, f64) {
     )
 }
 
+/// The puppet effect's id (`distort.puppet` in the effects crate).
+const PUPPET: &str = "distort.puppet";
+
+/// Scale the moves (`dx`, `dy`) of the puppet pins on `n` and everything in it by `k`.
+fn scale_pin_moves(n: &mut crate::Node, k: f64) {
+    for e in n.appearance.effects.iter_mut().filter(|e| e.id == PUPPET) {
+        for pin in e.params.get_mut("pins").and_then(serde_json::Value::as_array_mut).into_iter().flatten() {
+            for key in ["dx", "dy"] {
+                if let Some(v) = pin.get(key).and_then(serde_json::Value::as_f64).filter(|v| v.is_finite()) {
+                    pin[key] = serde_json::json!(v * k);
+                }
+            }
+        }
+    }
+    for c in n.children_mut().into_iter().flatten() {
+        if c.appearance.effects.iter().any(|e| e.id == PUPPET) || c.children().is_some() {
+            scale_pin_moves(std::sync::Arc::make_mut(c), k);
+        }
+    }
+}
+
 /// The node `id` inside `n` (itself or a descendant), to change.
 fn node_in_mut(n: &mut crate::Node, id: NodeId) -> Option<&mut crate::Node> {
     if n.id == id {
@@ -1490,6 +1511,11 @@ impl Animation {
             if let Some(e) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && e.id == *effect) {
                 set_pointer(&mut e.params, param, v);
             }
+        }
+        // a puppet pin's move is in points while its place is a share of the box: the frame's scale scales the move
+        // with the art (keyed moves included, set above in rest points)
+        if let Some(k) = crate::Scaling::factor(a) {
+            scale_pin_moves(n, k);
         }
     }
 
@@ -2420,6 +2446,28 @@ mod tests {
         let mut out = a.frame(&doc, 0.0);
         a.add_onion(&doc, &mut out, 0.0, &o);
         assert_eq!(out.layers[0].children().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn an_animated_scale_scales_puppet_pin_moves() {
+        let (mut doc, id) = doc_with_square();
+        let fx = crate::Effect {
+            id: PUPPET.into(),
+            params: serde_json::json!({"pins": [{"x": 0.5, "y": 0.0, "dx": 10.0, "dy": -4.0}, {"x": 0.5, "y": 1.0}]}),
+            visible: true,
+        };
+        doc.node_mut(id).unwrap().appearance.effects.push(fx);
+        let mut a = Animation::default();
+        a.track_mut(id, &Prop::Scale).set(0.0, AnimValue::Number(1.0), None);
+        a.track_mut(id, &Prop::Scale).set(1.0, AnimValue::Number(2.0), None);
+        let pins = |a: &Animation, t: f64| a.frame(&doc, t).node(id).unwrap().appearance.effects[0].params["pins"].clone();
+        assert_eq!(pins(&a, 0.0)[0]["dx"], 10.0);
+        let end = pins(&a, 1.0);
+        assert_eq!((end[0]["dx"].as_f64(), end[0]["dy"].as_f64()), (Some(20.0), Some(-8.0)), "twice the size, twice the move");
+        assert_eq!(end[0]["x"], 0.5, "the place on the box is a share of it: unchanged");
+        // a keyed move scales too
+        a.track_mut(id, &Prop::Effect { effect: PUPPET.into(), param: "/pins/1/dx".into() }).set(1.0, AnimValue::Number(6.0), None);
+        assert_eq!(pins(&a, 1.0)[1]["dx"].as_f64(), Some(12.0));
     }
 
     #[test]

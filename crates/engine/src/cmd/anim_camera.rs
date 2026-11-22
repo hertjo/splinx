@@ -84,17 +84,25 @@ fn ensure(s: &mut Session, artboard: usize) -> Result<CameraRig> {
     }
     const C: &str = "anim.camera.add";
     let rect = s.doc()?.doc.artboards.get(artboard).map(|a| a.rect).ok_or_else(|| bad(C, format!("no artboard {artboard}")))?;
-    let frame = splinx_geom::shapes::rectangle(rect);
-    let kind = NodeKind::Path { path: frame, rule: FillRule::NonZero, live: None, clipping: false, guide: true };
-    let r = super::create::add_node(s, "Add Document Camera", kind, Appearance::basic(Paint::None, Paint::None, 0.0), Some("Camera".into()))?;
-    let id = r["id"].as_u64().map(NodeId).ok_or_else(|| bad(C, "the camera wasn't made"))?;
-    let rig = CameraRig { node: id, rest: [rect.x0, rect.y0, rect.x1, rect.y1], depths: vec![], attached: vec![] };
-    let keep = rig.clone();
-    s.edit("Add Document Camera", |d, _| {
-        d.animation.get_or_insert_with(Default::default).camera = Some(keep);
-        Ok(())
-    })?;
-    Ok(rig)
+    // the frame and the rig: one undo step
+    let opened = s.begin_transaction("Add Document Camera");
+    let made = (|| -> Result<CameraRig> {
+        let frame = splinx_geom::shapes::rectangle(rect);
+        let kind = NodeKind::Path { path: frame, rule: FillRule::NonZero, live: None, clipping: false, guide: true };
+        let r = super::create::add_node(s, "Add Document Camera", kind, Appearance::basic(Paint::None, Paint::None, 0.0), Some("Camera".into()))?;
+        let id = r["id"].as_u64().map(NodeId).ok_or_else(|| bad(C, "the camera wasn't made"))?;
+        let rig = CameraRig { node: id, rest: [rect.x0, rect.y0, rect.x1, rect.y1], depths: vec![], attached: vec![] };
+        let keep = rig.clone();
+        s.edit("Add Document Camera", |d, _| {
+            d.animation.get_or_insert_with(Default::default).camera = Some(keep);
+            Ok(())
+        })?;
+        Ok(rig)
+    })();
+    if opened {
+        if made.is_ok() { s.end_transaction() } else { s.rollback_transaction() }
+    }
+    made
 }
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {

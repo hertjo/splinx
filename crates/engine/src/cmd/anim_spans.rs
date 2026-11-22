@@ -141,8 +141,9 @@ fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "select two or more objects"));
     }
     let overlap = p.get("overlap").and_then(Value::as_f64).unwrap_or(0.0);
-    if !overlap.is_finite() {
-        return Err(bad(C, "overlap: seconds"));
+    // (a timeline is at most 600 s long: a larger gap or overlap would push spans past any finite time)
+    if !overlap.is_finite() || overlap.abs() > 600.0 {
+        return Err(bad(C, "overlap: seconds, from -600 to 600"));
     }
     let cur = s.doc()?.doc.animation.as_deref().cloned().unwrap_or_default();
     let mut at = p.get("start").and_then(Value::as_f64).filter(|t| t.is_finite() && *t >= 0.0).unwrap_or_else(|| extent(&cur, ids[0]).0);

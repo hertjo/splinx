@@ -608,6 +608,9 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
         row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", default), "%", 2.0));
         // white light split into its colours (rainbow edges and caustics, ray traced)
         row(app, ui, index, "Dispersion", "dispersion", (num(p, "dispersion", 0.0), "%", 1.0));
+    } else {
+        // an opaque material faded: the drawn solid shows what is behind it, its far faces too
+        row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", 100.0), "%", 2.0));
     }
     // how rough the surface is: frosted glass, brushed metal, matt plastic (matte is rough already)
     if current != "matte" {

@@ -137,6 +137,13 @@ pub fn candidates(p: &Probe) -> Vec<Candidate> {
     out
 }
 
+/// The Python a run takes before the search has answered (no probe, nothing started): the active virtualenv's, else
+/// `~/.cache/splinx-venv`'s (the environment with numpy, Pillow and the voice), when it exists.
+pub fn likely(home: Option<&Path>, virtual_env: Option<&Path>) -> Option<PathBuf> {
+    let venvs = [virtual_env.map(Path::to_path_buf), home.map(|h| h.join(".cache").join("splinx-venv"))];
+    venvs.into_iter().flatten().map(|v| venv_python(&v)).find(|p| p.is_file())
+}
+
 /// uv: on the PATH, else where its installers put it.
 pub fn find_uv(p: &Probe) -> Option<PathBuf> {
     which(&exe("uv"), p.path.as_ref()).or_else(|| p.uv_fixed.iter().find(|f| f.is_file()).cloned())

@@ -138,6 +138,17 @@ impl Material {
     pub fn transparent(&self) -> bool {
         matches!(self.kind, MaterialKind::Glass | MaterialKind::Jelly | MaterialKind::Water)
     }
+
+    /// Does the drawn solid show what is behind it: a see-through material, or an opaque one faded below full
+    /// opacity (its far faces then show through the near ones, as on a see-through material)?
+    pub fn see_through(&self) -> bool {
+        self.transparent() || self.faded() < 1.0
+    }
+
+    /// The opacity an opaque kind (plastic, matte, metal) is drawn at: `opacity`, 1 when unset or not finite.
+    fn faded(&self) -> f64 {
+        if self.transparent() || !self.opacity.is_finite() { 1.0 } else { self.opacity.clamp(0.0, 1.0) }
+    }
 }
 
 fn clamp01(v: f64) -> f64 {
@@ -235,14 +246,14 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let w = material.translucent();
             let (d, s) = lit(0.6 * w, shin, strength * k);
             let deep = base.map(|b| b * b.sqrt());
-            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + w * 0.3 * deep[k] * (1.0 - d[k].min(1.0)) + s[k])), 1.0)
+            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + w * 0.3 * deep[k] * (1.0 - d[k].min(1.0)) + s[k])), material.faded())
         }
         MaterialKind::Metal => {
             let (shin, k) = shine(120.0);
             let (d, s) = lit(0.0, shin, 1.2 * k);
             let env = environment(r);
             let f = fresnel(0.6);
-            (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), 1.0)
+            (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), material.faded())
         }
         MaterialKind::Water => {
             let (shin, k) = shine(260.0);

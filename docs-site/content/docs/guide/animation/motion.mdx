@@ -298,7 +298,8 @@ where the shape is already bent holds it there. Alt-click a pin to remove it.
 
 The pins sit on the shape's own box and move along its own axes, so they turn and move with it: keying a rotation or turning the shape
 with <Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Rotate…</Ui></Click> carries the pins and their bends
-along.
+along. A keyed **Scale** scales the bends too: at twice the size each pin's move is twice as long, so the shape keeps
+its bend.
 
 With the Timeline closed, dragging a pin bends the shape without keys. Each pin's offsets are ordinary keyable numbers,
 `effect:distort.puppet:/pins/0/dx` and `/dy`, so they take eases, expressions (`wiggle(2, 8)` for a pin that

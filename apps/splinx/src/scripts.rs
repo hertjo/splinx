@@ -35,7 +35,11 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     // The run's scratch folder (export frames): removed when the run ends, however it ends.
     let scratch = dir.join("tmp");
     let cwd = working_dir(job.path.as_deref());
-    let interpreter = job.interpreter.clone().unwrap_or_else(|| python(&job.python, std::env::var("SPLINX_PYTHON").ok()));
+    let interpreter = job.interpreter.clone().unwrap_or_else(|| {
+        let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let likely = crate::python_finder::likely(env(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).as_deref(), env("VIRTUAL_ENV").as_deref());
+        unprobed(&job.python, std::env::var("SPLINX_PYTHON").ok(), likely)
+    });
     let package = package_dir(&job.python_path, std::env::current_exe().ok().as_deref());
     let script_dir = path.parent().map(Path::to_path_buf);
     let pythonpath = python_path(package.as_deref(), script_dir.as_deref(), std::env::var_os("PYTHONPATH"));
@@ -301,6 +305,17 @@ fn python(pref: &str, env: Option<String>) -> Interpreter {
     }
 }
 
+/// The Python a run takes when the search hasn't answered yet: [`python`], but with the Auto preference
+/// (`python3` or empty) a known environment (`likely`, [`crate::python_finder::likely`]) instead of whatever
+/// `python3` is on the PATH, which often lacks numpy.
+fn unprobed(pref: &str, env: Option<String>, likely: Option<PathBuf>) -> Interpreter {
+    let chosen = env.as_deref().is_some_and(|e| !e.trim().is_empty());
+    match (likely, chosen) {
+        (Some(l), false) if splinx_ui_egui::script::python_is_auto(pref) => Interpreter::Python(l.to_string_lossy().to_string()),
+        _ => python(pref, env),
+    }
+}
+
 /// The program and arguments that run `script` with `interpreter`.
 fn command_line(interpreter: &Interpreter, script: &Path) -> (String, Vec<OsString>) {
     match interpreter {
@@ -370,6 +385,26 @@ mod tests {
             quick: None,
             lexicon: None,
         }
+    }
+
+    #[test]
+    fn before_the_search_answers_auto_takes_a_known_environment() {
+        let py = |s: &str| Interpreter::Python(s.into());
+        let venv = Some(PathBuf::from("/home/me/.cache/splinx-venv/bin/python3"));
+        assert_eq!(unprobed("python3", None, venv.clone()), py("/home/me/.cache/splinx-venv/bin/python3"));
+        assert_eq!(unprobed("", None, venv.clone()), py("/home/me/.cache/splinx-venv/bin/python3"));
+        assert_eq!(unprobed("python3", None, None), py("python3"));
+        // a chosen Python, $SPLINX_PYTHON and uv stay as they are
+        assert_eq!(unprobed("/opt/py/bin/python", None, venv.clone()), py("/opt/py/bin/python"));
+        assert_eq!(unprobed("python3", Some("/venv/bin/python".into()), venv.clone()), py("/venv/bin/python"));
+        assert_eq!(unprobed("uv", None, venv), Interpreter::Uv("uv".into()));
+        let dir = std::env::temp_dir().join(format!("splinx-likely-{}", std::process::id()));
+        let bin = if cfg!(windows) { dir.join(".cache/splinx-venv/Scripts/python.exe") } else { dir.join(".cache/splinx-venv/bin/python3") };
+        std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
+        std::fs::write(&bin, "").unwrap();
+        assert_eq!(crate::python_finder::likely(Some(&dir), None), Some(bin.clone()));
+        assert_eq!(crate::python_finder::likely(Some(&dir.join("nobody")), None), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
