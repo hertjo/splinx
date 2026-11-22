@@ -33,6 +33,10 @@ pub struct GraphState {
     drag: Option<Drag>,
     /// The speed graph: how fast the value changes (along the motion path for position) instead of the value.
     pub speed: bool,
+    /// A curved motion path's x or y shown as values instead of its speed along the path (the speed graph is the
+    /// default there: the path's eases time the travel along the curve, so ease handles on x or y alone would not
+    /// match the drawn values).
+    pub path_values: bool,
     /// Velocity being typed for the selected key: its time and [speed in, influence in, speed out, influence out].
     vel: Option<(f64, [f64; 4])>,
 }
@@ -154,11 +158,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
         .collect();
     // the speed graph: the rate of change between samples (along the motion path for x and y moving together)
     let path_speed = matches!(prop, Prop::X | Prop::Y) && splinx_doc::motionpath::keys(anim, node).is_some() && anim.track(node, &Prop::X).is_some() && anim.track(node, &Prop::Y).is_some();
-    let speed = app.timeline.graph.speed;
+    let speed = if path_speed { !app.timeline.graph.path_values } else { app.timeline.graph.speed };
     let samples: Vec<(f64, f64)> = if speed { speeds(anim, rest, node, &prop, path_speed, duration) } else { samples };
     let mut handles: Vec<((f64, f64), (f64, f64))> = vec![];
     for (k, w) in keys.windows(2).enumerate() {
-        if speed {
+        if speed || path_speed {
             break;
         }
         let mut h = crate::graph_editor::ease_handles(track.keys[k].ease);
@@ -201,11 +205,20 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
     painter.line_segment([pos2(px, area.top()), pos2(px, area.bottom())], Stroke::new(1.0, t.accent.gamma_multiply(0.6)));
     let pts: Vec<Pos2> = samples.iter().map(|(tt, v)| pos2(ax.x(*tt), ax.y(*v))).collect();
     painter.add(egui::Shape::line(pts, Stroke::new(2.0, t.accent)));
+    if path_speed && !speed {
+        painter.text(
+            pos2(area.left() + 8.0, area.top() + 6.0),
+            Align2::LEFT_TOP,
+            "Eased along the curved path: change its timing on the speed graph",
+            FontId::proportional(10.0),
+            t.text_dim,
+        );
+    }
     // handles of each stretch, dragged to reshape its ease
     let mut action: Option<Action> = None;
     let pid = prop.name();
     for (k, w) in keys.windows(2).enumerate() {
-        if speed {
+        if speed || path_speed {
             break;
         }
         let Some(h0) = ease_handles(track.keys[k].ease) else { continue };
@@ -316,7 +329,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, rest: &Arc<Docum
     });
     col.horizontal(|row| {
         if row.selectable_label(speed, "Speed graph").on_hover_text("Show how fast the value changes instead of the value").clicked() {
-            app.timeline.graph.speed = !speed;
+            if path_speed {
+                app.timeline.graph.path_values = speed;
+            } else {
+                app.timeline.graph.speed = !speed;
+            }
         }
         if matches!(prop, Prop::X | Prop::Y)
             && row.button("Rove").on_hover_text("Re-time the move's keys for one constant speed along its path").clicked()
@@ -445,6 +462,51 @@ mod tests {
         app.run("anim.easyEase", json!({"ids": [id], "prop": "x"})).unwrap();
         let l = app.run("anim.list", json!({})).unwrap();
         assert_eq!(l["tracks"][0]["keys"][0]["ease"], "smooth");
+    }
+
+    /// A curved motion path's x opens on the speed graph, and its values never show ease handles that the drawn
+    /// curve doesn't follow; a plain property keeps its handles.
+    #[test]
+    fn a_curved_path_shows_its_speed_not_mismatched_handles() {
+        use egui_kittest::kittest::Queryable;
+        use splinx_engine::Session;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        for (t, x, y) in [(0.0, 30.0, 150.0), (1.0, 150.0, 30.0), (2.0, 270.0, 150.0)] {
+            app.run("anim.setKey", json!({"ids": [id], "prop": "x", "t": t, "value": x, "ease": "smooth"})).unwrap();
+            app.run("anim.setKey", json!({"ids": [id], "prop": "y", "t": t, "value": y, "ease": "smooth"})).unwrap();
+        }
+        app.run("anim.setKey", json!({"ids": [id], "prop": "rotation", "t": 0, "value": 0, "ease": "smooth"})).unwrap();
+        app.run("anim.setKey", json!({"ids": [id], "prop": "rotation", "t": 2, "value": 90})).unwrap();
+        assert!(app.run("anim.motionPath", json!({"ids": [id]})).unwrap().to_string().contains("auto"), "the move curves");
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        app.timeline.graph.on = true;
+        app.timeline.graph.focus = Some((NodeId(id), Prop::X));
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        let texts = |h: &egui_kittest::Harness<SplinxApp>| -> Vec<String> {
+            h.output()
+                .shapes
+                .iter()
+                .filter_map(|c| if let egui::Shape::Text(t) = &c.shape { Some(t.galley.text().to_string()) } else { None })
+                .collect()
+        };
+        h.run_steps(3);
+        assert!(h.query_by_label_contains("ease handle").is_none(), "no value handles on the speed graph");
+        assert!(texts(&h).iter().any(|s| s.ends_with("/s")), "the speed graph is the default for a path's x");
+        h.state_mut().timeline.graph.path_values = true;
+        h.run_steps(3);
+        assert!(h.query_by_label_contains("ease handle").is_none(), "x of a curved path: no handles that miss the curve");
+        assert!(texts(&h).iter().any(|s| s.starts_with("Eased along the curved path")));
+        h.state_mut().timeline.graph.focus = Some((NodeId(id), Prop::Rotation));
+        h.run_steps(3);
+        assert!(h.query_all_by_label_contains("ease handle").count() >= 2, "a plain property keeps its handles");
     }
 
     /// The selected key's speed typed in the graph editor (dragged here) becomes its velocity; the speed graph shows.
