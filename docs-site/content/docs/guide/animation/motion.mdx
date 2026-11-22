@@ -248,7 +248,7 @@ Draw the matte over the object (a shape, text or group) and animate it like any 
 <Step>
 Right-click the object's row on the Timeline and choose
 <Click><Ui kind="canvas">right-click an object row</Ui><Ui kind="option">Track Matte</Ui><Ui kind="option">Disc</Ui></Click>
-(the matte's name). The row shows *matte Disc* after its name and the matte disappears from the canvas.
+(the matte's name). The row shows *matte Disc* after its name and the matte is no longer drawn.
 </Step>
 <Step>
 In the same menu choose **Alpha Matte**, **Alpha Inverted Matte**, **Luma Matte** or **Luma Inverted Matte**, or
@@ -256,8 +256,14 @@ In the same menu choose **Alpha Matte**, **Alpha Inverted Matte**, **Luma Matte*
 </Step>
 </Steps>
 
-The matte is hidden wherever the matte is applied: on the canvas, in rendered frames and in exports; select it in
-the Layers panel to edit it. From a script or the agent: `anim.matte {ids, matte, mode}` (`mode`: alpha,
+The matte itself is not drawn in rendered frames and exports. On the canvas it shows as a dashed outline in its
+layer's colour: always with the Timeline closed, and while it is selected with the Timeline open. Click or drag that
+outline to select and move the matte (a click inside it reaches the object underneath), or select it in the Layers
+panel.
+
+<Clip name="guide-animation-matte-edit" caption="With the Timeline closed, the disc matte shows as a dashed outline; dragging the outline moves the matte, and the title is seen through it at its new place." />
+
+From a script or the agent: `anim.matte {ids, matte, mode}` (`mode`: alpha,
 alphaInverted, luma, lumaInverted; `remove: true` to undo it); Python `keys.matte(title, disc, mode="alpha")`.
 
 ## Morph one shape into another
