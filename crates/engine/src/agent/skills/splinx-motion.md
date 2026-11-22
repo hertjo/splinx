@@ -1,16 +1,16 @@
 ---
 name: splinx-motion
-description: Motion that stays editable in Splinx's app: keyframes, expressions, markers on narration words, camera moves, sound cues and native video export. Use when the user wants an animation they can retime or adjust on the Timeline, or edits an animated document.
+description: Motion that stays editable in Splinx's app: keyframes, expressions, markers on narration words, camera moves, sound cues and native video export. Use for animations to retime or adjust on the Timeline, or animated documents.
 ---
 
 # Editable motion in Splinx
 
-Objects are drawn once; keys and expressions change them, editable on Window › Timeline (unlike per-frame
+Objects are drawn once; keys and expressions change them on Window › Timeline (unlike per-frame
 `splinx-animation` scripts). Prefer this for explainers.
 
 ## Workflow
 
-1. **Storyboard** the beats (ask when style or length is open).
+1. **Storyboard** the beats (ask when the style is open).
 2. **Build** with a persistent scene: each `play` written as keys.
 
 ```python
@@ -41,7 +41,7 @@ x, y, rotation, scale, scaleX, scaleY, opacity (%), fill, stroke, strokeWidth, `
 
 ## Timing to narration
 
-`anim.marker.set {name, t}` names a beat; `anim.marker.fromNarration` marks every spoken word. Expressions read
+`anim.marker.set {name, t}`; `anim.marker.fromNarration` marks every spoken word. Expressions read
 them: `linear(since('agent'), 0, 0.6, 0, 120)`; `sc.at_word("agent")` ties the next beats to it. Sounds:
 `anim.sound {sound: "whoosh", at: "agent"}`.
 
@@ -50,23 +50,24 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`; `sc.at_word("agent")` ties the n
 - Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `amp('music', 0.1)` (sound 0–1; `anim.audioToKeys`). On
   text: `"{linear(t,0,2,0,1250):,.0f} users"` counts.
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another.
-- `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
+- `object.anchor {ids, at: "bottom"}`: turn and scale about it.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.
-- `anim.span {ids, in, out}` (exists only then); `anim.sequence {ids, overlap}`.
-- `anim.matte {ids, matte, mode: alpha|luma}`: seen through another object.
+- `anim.span {ids, in, out}`; `anim.sequence {ids, overlap}`.
+- `anim.matte {ids, matte, mode: alpha|luma}`: seen through another.
 - `anim.echo {ids, copies, interval}`: trail. `anim.wobble {ids, kind: roughen|zigZag, speed}`: drifting outline.
   `anim.wiggle {ids, prop, frequency, amount}`, `anim.smooth`, `anim.sketch {ids, points}`.
 - `anim.puppet {ids, pins: [[x, y]]}` then `{ids, pin, to: [x, y], t}`: keyed pins bend a shape.
+- `anim.particles {ids, rate, speed, spread, gravity, life, shape: dot|copy|symbol}`: emitter.
 - `anim.followPath {ids, path, orient}`; `anim.clip.make`: reused motion; `anim.clip.control {symbol, name, target, prop}`,
   `anim.clip.set {ids, values}`: per-instance values.
 - 3D: `object.place3d {ids, z}` in a `threeD.scene`; `camera.frame {ids, t}`, `camera.focus {ids, t}` (depth of field).
 - Page camera: `anim.camera.key {t, x, y, zoom}`, `anim.camera.fit {ids, t}`, `anim.camera.depth {ids, depth}`.
 - `anim.bake {ids, prop}`: expression → few keys. `anim.easyEase`, `anim.autoBezier`, `anim.velocity {ids, prop, t}`.
-- x/y keys curve; `anim.motionPath {ids, t, mode: corner}` straightens.
+- `anim.motionPath {ids, t, mode: corner}` straightens curved x/y keys.
 - Keys as `[{id, prop, t}]`: `anim.moveKeys`, `anim.copyKeys`/`pasteKeys`, `anim.timeReverse`,
   `anim.exponentialScale`.
 
 ## Craft
 
 Ease every move (`back`, `bounce`, `spring` for landings); hold 0.6–1.5 s after each beat; one idea at a time;
-nothing overlaps; labels on moving things hold still (`sx.callout`).
+nothing overlaps; labels on moving things hold still.

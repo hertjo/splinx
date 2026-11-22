@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wobble", "puppet", "wiggle", "smooth", "sketch",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "switches", "matte", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier", "echo", "wobble", "puppet", "particles", "wiggle", "smooth", "sketch",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -281,6 +281,32 @@ def puppet(obj, pins=None, add=None, pin: int | None = None, to=None, t: float |
     s = _session()
     _flush(s)
     return s.ex("anim.puppet", **p)["puppets"]
+
+
+def particles(obj, shape: str | None = None, symbol: str | None = None, t: float | None = None,
+              remove: bool = False, **numbers) -> list:
+    """Vector particles (``anim.particles``): ``obj`` becomes an emitter that sends out ``shape="dot"`` (round, its
+    fill), ``"copy"`` (copies of itself) or ``"symbol"`` (instances of ``symbol``; a clip plays from each particle's
+    birth). Numbers by keyword: ``rate`` (per s), ``speed`` (pt/s), ``speedVar`` (%), ``direction`` (deg, 90 up),
+    ``spread`` (deg), ``gravity`` (pt/s gained each second, downwards), ``life`` (s), ``lifeVar`` (%), ``spin`` (deg/s), ``size``, ``sizeEnd``
+    (pt), ``opacity``, ``opacityEnd`` (%), ``seed``; also ``from_="box"`` and ``emitter=True`` (keep the object shown).
+    Each is keyable as ``effect:motion.particles:/<name>``. Every frame is worked out from the time alone.
+    ``t`` counts the particles alive then; ``remove=True`` takes it off. Returns ``[{id, params, alive}]``."""
+    p = {"ids": _ids(obj)}
+    if shape is not None:
+        p["shape"] = shape
+    if symbol is not None:
+        p["symbol"] = symbol
+    if t is not None:
+        p["t"] = t
+    if "from_" in numbers:
+        p["from"] = numbers.pop("from_")
+    p.update(numbers)
+    if remove:
+        p["remove"] = True
+    s = _session()
+    _flush(s)
+    return s.ex("anim.particles", **p)["emitters"]
 
 
 def wiggle(obj, prop: str, start: float | None = None, end: float | None = None, frequency: float | None = None,

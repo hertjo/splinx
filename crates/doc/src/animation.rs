@@ -38,6 +38,9 @@ use crate::shapekeys;
 use crate::{Document, NodeId};
 use splinx_geom::{MorphOptions, PathData};
 
+mod particles;
+pub use particles::{MAX_PARTICLES, PARTICLES, Particle, particle_defaults};
+
 /// How many expressions may read each other in a chain before the innermost falls back to its keyed value.
 const MAX_EXPR_DEPTH: u32 = 16;
 
