@@ -25,6 +25,7 @@ use std::sync::Arc;
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use splinx_doc::animation::{Animation, Ease, Prop};
+use splinx_doc::animation::Label;
 use splinx_doc::{Document, NodeId};
 
 use crate::SplinxApp;
@@ -98,6 +99,10 @@ pub struct Timeline {
     pub onion: splinx_doc::animation::Onion,
     /// The last picture with ghosts: (document uid, revision, time, settings) and it.
     onion_cache: Option<(OnionKey, Arc<Document>)>,
+    /// The rows' search: only objects (or properties) whose name holds this text show; `None`: the field is closed.
+    pub search: Option<String>,
+    /// The last solo preview: (the picture it was made from, its layers' identity) and it.
+    solo_cache: Option<(u64, Arc<Document>)>,
 }
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
@@ -134,6 +139,10 @@ struct Posed {
 /// Row height, label column width, ruler height.
 const ROW: f32 = 20.0;
 const LABELS: f32 = 170.0;
+/// Where a row's name starts, after the eye, lock and solo switches.
+const NAME_X: f32 = 60.0;
+/// The shy switch's column at the label column's right end.
+const SHY_W: f32 = 18.0;
 const RULER: f32 = 20.0;
 /// At most this many rows show at once (the strip's height follows its rows); more scroll.
 const MAX_ROWS: usize = 12;
@@ -412,6 +421,17 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
         ui.close();
     }
     ui.separator();
+    let sw = anim.switches(node);
+    if ui.add(egui::Button::new(tl!("Solo")).selected(sw.solo)).on_hover_text(tl!("Show only the soloed objects on the canvas while the Timeline is open")).clicked() {
+        crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "solo": !sw.solo}));
+        ui.close();
+    }
+    if ui.add(egui::Button::new(tl!("Shy")).selected(sw.shy)).on_hover_text(tl!("Leave this row out of the Timeline while Hide Shy Objects is on")).clicked() {
+        crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "shy": !sw.shy}));
+        ui.close();
+    }
+    ui.menu_button(tl!("Label"), |ui| label_menu(app, ui, &ids, sw.label));
+    ui.separator();
     let targets: Vec<NodeId> = ids.iter().map(|i| NodeId(*i)).collect();
     ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &targets, now));
     ui.separator();
@@ -426,6 +446,97 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
             ui.close();
         }
     }
+}
+
+/// The label colours, a swatch each, and None.
+fn label_menu(app: &mut SplinxApp, ui: &mut Ui, ids: &[u64], now: Option<Label>) {
+    for l in Label::ALL {
+        let [r, g, b] = l.rgb();
+        let text = egui::RichText::new(format!("■  {}", label_name(l))).color(Color32::from_rgb(r, g, b));
+        if ui.add(egui::Button::new(text).selected(now == Some(l))).clicked() {
+            crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "label": l.name()}));
+            ui.close();
+        }
+    }
+    ui.separator();
+    if ui.add_enabled(now.is_some(), egui::Button::new(tl!("None"))).clicked() {
+        crate::menus::invoke(app, "anim.switches", json!({"ids": ids, "label": null}));
+        ui.close();
+    }
+}
+
+fn label_name(l: Label) -> &'static str {
+    match l {
+        Label::Red => tl!("Red"),
+        Label::Orange => tl!("Orange"),
+        Label::Yellow => tl!("Yellow"),
+        Label::Green => tl!("Green"),
+        Label::Teal => tl!("Teal"),
+        Label::Blue => tl!("Blue"),
+        Label::Purple => tl!("Purple"),
+        Label::Pink => tl!("Pink"),
+    }
+}
+
+fn label_color(l: Label) -> Color32 {
+    let [r, g, b] = l.rgb();
+    Color32::from_rgb(r, g, b)
+}
+
+/// The rows the Timeline shows for objects `shown`: each object, then its tracks; shy objects left out while Hide
+/// Shy Objects is on; with a search, the objects whose name holds it (all their rows) and the properties whose
+/// name does (under their object).
+fn rows_for(anim: &Animation, doc: &Document, shown: &[NodeId], search: Option<&str>) -> Vec<(NodeId, Option<Prop>)> {
+    let needle = search.map(str::trim).filter(|q| !q.is_empty()).map(str::to_lowercase);
+    let mut rows: Vec<(NodeId, Option<Prop>)> = vec![];
+    for n in shown {
+        if anim.hide_shy && anim.switches(*n).shy {
+            continue;
+        }
+        let props = anim.tracks.iter().filter(|tr| tr.node == *n).map(|tr| tr.prop.clone());
+        match &needle {
+            None => {
+                rows.push((*n, None));
+                rows.extend(props.map(|p| (*n, Some(p))));
+            }
+            Some(q) => {
+                let name = doc.node(*n).and_then(|nd| nd.name.clone()).unwrap_or_else(|| format!("Object {}", n.0));
+                let all = name.to_lowercase().contains(q.as_str());
+                let hits: Vec<Prop> = props.filter(|p| all || label(p).to_lowercase().contains(q.as_str())).collect();
+                if all || !hits.is_empty() {
+                    rows.push((*n, None));
+                    rows.extend(hits.into_iter().map(|p| (*n, Some(p))));
+                }
+            }
+        }
+    }
+    rows
+}
+
+/// The canvas picture with objects soloed (a view only): every object neither soloed nor holding one hidden.
+/// `None` when the Timeline is closed or nothing is soloed.
+pub fn solo(app: &mut SplinxApp, shown: Option<Arc<Document>>) -> Option<Arc<Document>> {
+    if !app.timeline.open {
+        return shown;
+    }
+    let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
+    let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned());
+    let Some(anim) = anim.filter(|a| a.switches.iter().any(|s| s.solo)) else { return shown };
+    // the picture's layers and the solo set name it: a still frame keeps its preview
+    let mut key = anim.soloed().iter().fold(0xcbf2_9ce4_8422_2325u64, |h, n| (h ^ n.0).wrapping_mul(0x100_0000_01b3));
+    for l in &base.layers {
+        key = (key ^ Arc::as_ptr(l) as usize as u64).wrapping_mul(0x100_0000_01b3);
+    }
+    if let Some((k, d)) = &app.timeline.solo_cache
+        && *k == key
+    {
+        return Some(d.clone());
+    }
+    let mut out = (*base).clone();
+    anim.solo_view(&mut out);
+    let out = Arc::new(out);
+    app.timeline.solo_cache = Some((key, out.clone()));
+    Some(out)
 }
 
 /// Remove the selected keys (one undo step).
@@ -1026,6 +1137,20 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.timeline.no_snap = !flag(!app.timeline.no_snap);
             Ok(json!(!app.timeline.no_snap))
         }
+        "timeline.search" => match p.get("text") {
+            Some(Value::String(q)) => {
+                app.timeline.open = true;
+                app.timeline.row_scroll = 0.0;
+                app.timeline.search = Some(q.clone());
+                Ok(json!({"text": q}))
+            }
+            Some(Value::Null) => {
+                app.timeline.search = None;
+                Ok(json!({"text": null}))
+            }
+            None => Ok(json!({"text": app.timeline.search})),
+            Some(_) => Err("text: the words to look for, or null to close the search".into()),
+        },
         "timeline.status" => {
             let sound: Vec<&str> = crate::timeline_sound::lanes(app).iter().map(|tr| tr.id()).collect();
             let anim = rest_doc(app).and_then(|d| d.animation.as_deref().cloned()).unwrap_or_default();
@@ -1218,13 +1343,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     // the rows: the selected objects (animated or about to be), else every animated one
     let animated = anim.nodes();
     let shown: Vec<NodeId> = if selected.is_empty() { animated } else { selected.clone() };
-    let mut rows: Vec<(NodeId, Option<Prop>)> = vec![];
-    for n in &shown {
-        rows.push((*n, None));
-        for tr in anim.tracks.iter().filter(|tr| tr.node == *n) {
-            rows.push((*n, Some(tr.prop.clone())));
-        }
-    }
+    let rows = rows_for(&anim, &doc, &shown, app.timeline.search.as_deref());
     // at most MAX_ROWS show; the rest scroll
     let visible = rows.len().clamp(1, MAX_ROWS);
     let max_scroll = ROW * rows.len().saturating_sub(MAX_ROWS) as f32;
@@ -1697,7 +1816,7 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
         }
     });
     painter.rect_filled(ruler, CornerRadius::ZERO, t.panel_darker);
-    view_controls(app, ui, Rect::from_min_max(pos2(full.left() + 6.0, ruler.top()), pos2(area.left() - 6.0, ruler.bottom())), &ax);
+    view_controls(app, ui, Rect::from_min_max(pos2(full.left() + 6.0, ruler.top()), pos2(area.left() - 6.0, ruler.bottom())), &ax, anim.hide_shy);
     // labels at least ~60 points apart, minor ticks between them (frames, when they are far enough apart)
     let pps = 1.0 / ax.per_point();
     let (major, minor) = ruler_step(pps, anim.fps);
@@ -1887,19 +2006,23 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
             Some(p) => format!("   {}", label(p)),
         };
         let color = if prop.is_none() { t.text_strong } else { t.text_dim };
-        let r = painter.text(pos2(full.left() + 10.0, row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
-        // an object's label: its in and out points, and sequencing the selection
+        let name_clip = Rect::from_min_max(pos2(full.left() + NAME_X, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
+        let r = painter.with_clip_rect(name_clip).text(pos2(name_clip.left(), row.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.5), color);
+        // an object's label: its in and out points, switches, label colour, and sequencing the selection
         if prop.is_none() {
             let lr = ui.interact(Rect::from_min_size(row.min, vec2(LABELS, ROW)), ui.id().with(("object-label", node.0)), Sense::click());
             let n = *node;
             lr.context_menu(|ui| span_menu(app, ui, n));
+            if let Some(a) = row_switches(ui, &painter, doc, anim, *node, row) {
+                action = Some(a);
+            }
         }
         // the object it follows, after its name
         if prop.is_none()
             && let Some(par) = anim.parent(*node)
         {
             let pname = doc.node(par).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", par.0));
-            let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - 4.0, row.bottom()));
+            let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
             painter.with_clip_rect(clip).text(
                 pos2(clip.left(), row.center().y),
                 Align2::LEFT_CENTER,
@@ -1978,9 +2101,10 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 None => (a0, b0),
             };
             let bar = Rect::from_min_max(pos2(x_of(a), row.center().y - 6.0), pos2(x_of(b), row.center().y + 6.0));
+            let tint = anim.switches(*node).label.map_or(t.accent, label_color);
             if full_span {
-                tp.rect_filled(bar, CornerRadius::same(3), t.accent.gamma_multiply(0.16));
-                tp.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, t.accent.gamma_multiply(0.55)), egui::StrokeKind::Inside);
+                tp.rect_filled(bar, CornerRadius::same(3), tint.gamma_multiply(0.16));
+                tp.rect_stroke(bar, CornerRadius::same(3), Stroke::new(1.0, tint.gamma_multiply(0.55)), egui::StrokeKind::Inside);
             }
             let name = doc.node(*node).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", node.0));
             // the middle: slide (an object with in and out points)
@@ -2258,8 +2382,105 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
 }
 
 /// Left of the ruler: snapping on or off, and when zoomed in, how far and Fit (the whole timeline again).
-fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis) {
+/// An object row's switches: its label colour (a stripe at the left edge), eye, lock and solo before the name, shy
+/// at the label column's end. Each is one click (anim.switches; the eye and lock are the object's own).
+fn row_switches(ui: &mut Ui, painter: &egui::Painter, doc: &Document, anim: &Animation, node: NodeId, row: Rect) -> Option<Action> {
     let t = Tokens::get(ui.ctx());
+    let n = doc.node(node)?;
+    let sw = anim.switches(node);
+    let name = n.name.clone().unwrap_or_else(|| format!("Object {}", node.0));
+    if let Some(l) = sw.label {
+        painter.rect_filled(Rect::from_min_size(row.min, vec2(3.0, row.height())), CornerRadius::ZERO, label_color(l));
+    }
+    let any_solo = anim.switches.iter().any(|s| s.solo);
+    let x0 = row.left() + 6.0;
+    let cells = [
+        ("eye", n.visible, Rect::from_min_size(pos2(x0, row.top()), vec2(16.0, ROW))),
+        ("lock", n.locked, Rect::from_min_size(pos2(x0 + 17.0, row.top()), vec2(16.0, ROW))),
+        ("solo", sw.solo, Rect::from_min_size(pos2(x0 + 34.0, row.top()), vec2(16.0, ROW))),
+        ("shy", sw.shy, Rect::from_min_size(pos2(row.left() + LABELS - SHY_W - 2.0, row.top()), vec2(SHY_W, ROW))),
+    ];
+    let mut action: Option<Action> = None;
+    for (what, on, cell) in cells {
+        let resp = ui.interact(cell, ui.id().with(("switch", what, node.0)), Sense::click());
+        let label = format!("{what} {name}");
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, label.clone()));
+        let hot = resp.hovered();
+        if hot {
+            painter.rect_filled(cell.shrink2(vec2(0.0, 2.0)), CornerRadius::same(3), t.hover);
+        }
+        let icon = Rect::from_center_size(cell.center(), vec2(12.0, 12.0));
+        let dim = if hot { t.text_dim } else { t.text_disabled };
+        match what {
+            "eye" => crate::icons::paint(ui, if on { "eye" } else { "eye-off" }, icon, if on { t.icon } else { dim }),
+            "lock" if on || hot => crate::icons::paint(ui, "lock", icon, if on { t.icon } else { dim }),
+            "solo" => {
+                // a filled dot when soloed; hollow when another object is (this one is hidden then)
+                if on {
+                    painter.circle_filled(cell.center(), 4.0, t.accent);
+                } else {
+                    painter.circle_stroke(cell.center(), 3.5, Stroke::new(1.2, if any_solo { t.text_dim } else { dim }));
+                }
+            }
+            "shy" => {
+                // a small face looking down: two eyes and a mouth, half hidden behind a line when shy
+                let c = cell.center();
+                let col = if on { t.accent } else { dim };
+                painter.circle_stroke(c, 5.0, Stroke::new(1.1, col));
+                painter.circle_filled(c + vec2(-1.8, 0.8), 0.9, col);
+                painter.circle_filled(c + vec2(1.8, 0.8), 0.9, col);
+                if on {
+                    painter.line_segment([c + vec2(-6.5, -1.0), c + vec2(6.5, -1.0)], Stroke::new(1.4, col));
+                }
+            }
+            _ => {}
+        }
+        let tip = match what {
+            "eye" => tl!("Show or hide the object"),
+            "lock" => tl!("Lock the object so it can't be selected or changed"),
+            "solo" => tl!("Solo: while any object is soloed the canvas shows only the soloed ones (a preview; exports show all)"),
+            _ => tl!("Shy: this row is left out while Hide Shy Objects is on (the switch above the rows)"),
+        };
+        if resp.on_hover_text(tip).clicked() {
+            let p = match what {
+                "eye" => json!({"ids": [node.0], "visible": !on}),
+                "lock" => json!({"ids": [node.0], "locked": !on}),
+                "solo" => json!({"ids": [node.0], "solo": !on}),
+                _ => json!({"ids": [node.0], "shy": !on}),
+            };
+            action = Some(Box::new(move |app: &mut SplinxApp| {
+                crate::menus::invoke(app, "anim.switches", p);
+            }));
+        }
+    }
+    action
+}
+
+fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis, hide_shy: bool) {
+    let t = Tokens::get(ui.ctx());
+    // the search, while open, takes the whole cell
+    if let Some(mut q) = app.timeline.search.clone() {
+        let field = Rect::from_min_max(pos2(r.left(), r.center().y - 9.0), pos2(r.right() - 20.0, r.center().y + 9.0));
+        let te = ui.put(field, egui::TextEdit::singleline(&mut q).hint_text(tl!("Search rows")).font(FontId::proportional(11.0)).desired_width(field.width()));
+        let opened = ui.memory(|m| m.data.get_temp::<bool>(ui.id().with("search-opened"))).unwrap_or(false);
+        if !opened {
+            te.request_focus();
+            ui.memory_mut(|m| m.data.insert_temp(ui.id().with("search-opened"), true));
+        }
+        let close = Rect::from_min_max(pos2(r.right() - 18.0, r.center().y - 9.0), pos2(r.right(), r.center().y + 9.0));
+        let cr = ui.interact(close, ui.id().with("timeline-search-close"), Sense::click());
+        cr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Close Search")));
+        crate::icons::paint(ui, "x", Rect::from_center_size(close.center(), vec2(11.0, 11.0)), if cr.hovered() { t.text } else { t.text_dim });
+        let esc = te.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if cr.on_hover_text(tl!("Close the search: every row again")).clicked() || esc {
+            app.timeline.search = None;
+            ui.memory_mut(|m| m.data.remove::<bool>(ui.id().with("search-opened")));
+        } else if te.changed() {
+            app.timeline.search = Some(q);
+            app.timeline.row_scroll = 0.0;
+        }
+        return;
+    }
     let snap_on = !app.timeline.no_snap;
     let sr_rect = Rect::from_min_size(pos2(r.left(), r.center().y - 9.0), vec2(22.0, 18.0));
     let sr = ui.interact(sr_rect, ui.id().with("timeline-snap"), Sense::click());
@@ -2293,9 +2514,36 @@ fn view_controls(app: &mut SplinxApp, ui: &mut Ui, r: Rect, ax: &Axis) {
         crate::menus::invoke(app, "timeline.onion", json!({"on": !onion_on}));
     }
     or.context_menu(|ui| onion_menu(app, ui));
+    // Hide Shy Objects
+    let hr_rect = or_rect.translate(vec2(26.0, 0.0));
+    let hr = ui.interact(hr_rect, ui.id().with("timeline-hide-shy"), Sense::click());
+    hr.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, hide_shy, tl!("Hide Shy Objects")));
+    if hide_shy || hr.hovered() {
+        ui.painter().rect_filled(hr_rect, CornerRadius::same(4), if hide_shy { t.accent.gamma_multiply(0.14) } else { t.hover });
+    }
+    let c = hr_rect.center();
+    let col = if hide_shy { t.accent } else { t.text_dim };
+    ui.painter().circle_stroke(c, 5.0, Stroke::new(1.1, col));
+    ui.painter().circle_filled(c + vec2(-1.8, 0.8), 0.9, col);
+    ui.painter().circle_filled(c + vec2(1.8, 0.8), 0.9, col);
+    ui.painter().line_segment([c + vec2(-6.5, -1.0), c + vec2(6.5, -1.0)], Stroke::new(1.4, col));
+    if hr.on_hover_text(tl!("Hide Shy Objects: leave the rows of objects marked shy out of the Timeline")).clicked() {
+        crate::menus::invoke(app, "anim.settings", json!({"hideShy": !hide_shy}));
+    }
+    // search the rows
+    let qr_rect = hr_rect.translate(vec2(26.0, 0.0));
+    let qr = ui.interact(qr_rect, ui.id().with("timeline-search"), Sense::click());
+    qr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Search Rows")));
+    if qr.hovered() {
+        ui.painter().rect_filled(qr_rect, CornerRadius::same(4), t.hover);
+    }
+    crate::icons::paint(ui, "search", Rect::from_center_size(qr_rect.center(), vec2(12.0, 12.0)), t.text_dim);
+    if qr.on_hover_text(tl!("Search the rows by object or property name")).clicked() {
+        app.timeline.search = Some(String::new());
+    }
     if app.timeline.view.is_some() {
         let zoom = ax.duration / ax.span;
-        ui.painter().text(pos2(or_rect.right() + 8.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
+        ui.painter().text(pos2(qr_rect.right() + 6.0, r.center().y), Align2::LEFT_CENTER, format!("{zoom:.1}×"), FontId::proportional(10.5), t.text_dim);
         let fit = Rect::from_min_max(pos2(r.right() - 30.0, r.center().y - 9.0), pos2(r.right(), r.center().y + 9.0));
         let fr = ui.interact(fit, ui.id().with("timeline-fit"), Sense::click());
         fr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Fit")));
@@ -2963,6 +3211,56 @@ mod tests {
         h.run_steps(2);
         let list = h.state_mut().run("anim.list", json!({"ids": [b]})).unwrap();
         assert!(list["tracks"].as_array().is_none_or(Vec::is_empty), "{list}");
+    }
+
+    /// A row's switches: a click on solo solos the object (the canvas then hides the other one), shy hides its row
+    /// once Hide Shy Objects is on, and the search keeps only matching rows.
+    #[test]
+    fn row_switches_solo_shy_and_search() {
+        use egui_kittest::kittest::Queryable;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
+        let a = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("object.setProps", json!({"name": "Title"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 0, "value": 0})).unwrap();
+        app.run("anim.setKey", json!({"prop": "x", "t": 1, "value": 50})).unwrap();
+        let b = app.run("shape.rectangle", json!({"x": 20, "y": 120, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        app.run("object.setProps", json!({"name": "Chart"})).unwrap();
+        app.run("anim.setKey", json!({"prop": "rotation", "t": 0, "value": 0})).unwrap();
+        app.run("anim.setKey", json!({"prop": "rotation", "t": 1, "value": 90})).unwrap();
+        app.run("select.none", json!({})).unwrap();
+        app.run("timeline.show", json!({"on": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SplinxApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(3);
+        h.get_by_label("solo Title").click();
+        h.run_steps(3);
+        let r = h.state_mut().run("anim.switches", json!({"ids": [a]})).unwrap();
+        assert_eq!(r["objects"][0]["solo"], true, "{r}");
+        let shown = super::solo(h.state_mut(), None).expect("a solo view");
+        assert!(shown.node(splinx_doc::NodeId(a)).unwrap().visible && !shown.node(splinx_doc::NodeId(b)).unwrap().visible);
+        // the document itself is untouched
+        assert!(h.state_mut().session.active().unwrap().doc.node(splinx_doc::NodeId(b)).unwrap().visible);
+        // shy + Hide Shy Objects: Chart's row goes
+        h.get_by_label("shy Chart").click();
+        h.run_steps(2);
+        h.get_by_label("Hide Shy Objects").click();
+        h.run_steps(3);
+        assert!(h.query_by_label("solo Chart").is_none(), "a shy row is hidden");
+        assert!(h.query_by_label("solo Title").is_some());
+        h.state_mut().run("anim.settings", json!({"hideShy": false})).unwrap();
+        // the search keeps the matching object
+        h.state_mut().run("timeline.search", json!({"text": "char"})).unwrap();
+        h.run_steps(3);
+        assert!(h.query_by_label("solo Title").is_none() && h.query_by_label("solo Chart").is_some());
+        h.state_mut().run("timeline.search", json!({"text": null})).unwrap();
+        h.run_steps(3);
+        assert!(h.query_by_label("solo Title").is_some() && h.query_by_label("solo Chart").is_some());
     }
 
     /// An object's bar: its out point dragged trims it, its middle dragged slides it with its keys.

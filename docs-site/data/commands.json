@@ -5391,7 +5391,7 @@
   "label": "Animation Settings",
   "menu": [],
   "shortcut": null,
-  "params": "{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline)} the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings"
+  "params": "{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline), hideShy?: bool (shy objects' rows left out of the Timeline, anim.switches)} the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings"
  },
  {
   "id": "anim.clear",
@@ -5608,6 +5608,13 @@
   "menu": [],
   "shortcut": null,
   "params": "{ids?: [id] (the selection, in the order selected), overlap?: s (0; negative leaves a gap), start?: s (the first object's in point as it is)} place the objects one after another: each starts as the one before ends, less the overlap, moving its keys with it; an object's length is its span, else the stretch from its first key to its last, else 1 s, and it gets a span of that length (one undo step) → {spans: [{id, in, out}]}"
+ },
+ {
+  "id": "anim.switches",
+  "label": "Timeline Switches",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection; with neither, every object that has a switch on), visible?: bool (the eye), locked?: bool, solo?: bool (the Timeline's canvas shows only soloed objects; frames and exports show all), shy?: bool (its row is hidden while anim.settings hideShy is on), label?: \"red\"|\"orange\"|\"yellow\"|\"green\"|\"teal\"|\"blue\"|\"purple\"|\"pink\"|null} set the objects' Timeline switches (one undo step); without values, read them → {objects: [{id, name, visible, locked, solo, shy, label}], hideShy}"
  },
  {
   "id": "anim.motionPath",

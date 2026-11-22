@@ -700,6 +700,24 @@
    ]
   }
  },
+ "anim.switches": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "hideShy": false,
+   "objects": [
+    {
+     "id": 2,
+     "label": "teal",
+     "locked": false,
+     "name": null,
+     "shy": false,
+     "solo": true,
+     "visible": true
+    }
+   ]
+  }
+ },
  "anim.timeReverse": {
   "ok": true,
   "picture": false,

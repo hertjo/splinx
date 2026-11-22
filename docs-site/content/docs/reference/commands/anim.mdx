@@ -1692,7 +1692,7 @@ Returns:
 `anim.settings`
 
 ```text
-{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline)}
+{duration?: s (0.1–600), fps?: 1–120, loop?: bool, workArea?: [from, to] (s) | null (the whole timeline), hideShy?: bool (shy objects' rows left out of the Timeline, anim.switches)}
 ```
 
 the timeline's length, frame rate and looping, and its work area: the stretch that plays and loops on the Timeline and that anim.export, anim.renderFrames, anim.exportLottie and anim.soundtrack take when given no from/to (one undo step); no params → the settings
@@ -1930,6 +1930,40 @@ Returns:
 
 ```json
 {"spans": [{"id": 2, "in": 0.5, "out": 1.5}]}
+```
+
+</Example>
+
+### Timeline Switches [#anim-switches]
+
+`anim.switches`
+
+```text
+{ids?: [id] (the selection; with neither, every object that has a switch on), visible?: bool (the eye), locked?: bool, solo?: bool (the Timeline's canvas shows only soloed objects; frames and exports show all), shy?: bool (its row is hidden while anim.settings hideShy is on), label?: "red"|"orange"|"yellow"|"green"|"teal"|"blue"|"purple"|"pink"|null}
+```
+
+set the objects' Timeline switches (one undo step); without values, read them → \{objects: [\{id, name, visible, locked, solo, shy, label\}], hideShy\}
+
+<Example title="Solo the ball and give its row a teal label">
+
+```python
+from splinx import Session
+
+s = Session()
+# a document with a ball keyed to move 200 pt right over two seconds
+s.ex("file.new", width=320, height=200)
+ball = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("paint.setFill", color="#1EAAF3")
+s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
+s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
+
+s.ex("anim.switches", ids=[ball], solo=True, label="teal")
+```
+
+Returns:
+
+```json
+{"objects": [{"id": 2, "name": null, "visible": true, "locked": false, "solo": true, "shy": false, "label": "teal"}], "hideShy": false}
 ```
 
 </Example>

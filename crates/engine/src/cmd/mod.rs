@@ -34,6 +34,7 @@ pub mod anim_paths;
 pub mod anim_tools;
 pub mod anim_velocity;
 pub mod anim_spans;
+pub mod anim_switches;
 pub mod anim_presets;
 pub mod anim_audio;
 pub mod anim_camera;
@@ -335,6 +336,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(anim_rig::specs());
         v.extend(anim_keys::specs());
         v.extend(anim_spans::specs());
+        v.extend(anim_switches::specs());
         v.extend(anim_paths::specs());
         v.extend(anim_tools::specs());
         v.extend(anim_onion::specs());

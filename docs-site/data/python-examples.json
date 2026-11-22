@@ -204,6 +204,11 @@
   "ok": true,
   "prints": "{'spans': [{'id': 2, 'in': 1.0, 'out': 2.5}]}"
  },
+ "splinx.anim.keys.switches": {
+  "media": null,
+  "ok": true,
+  "prints": "{'objects': [{'id': 2, 'name': None, 'visible': True, 'locked': False, 'solo': True, 'shy': False, 'label': 'orange'}], 'hideShy': False}"
+ },
  "splinx.anim.keys.time_reverse": {
   "media": "shot",
   "ok": true,

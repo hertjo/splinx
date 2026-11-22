@@ -41,6 +41,8 @@ EXAMPLES = {
         ("anim.exponentialScale", {"ids": ["$ball"]})]},
     "anim.span": {"title": "Let the ball appear at 0.5 s and go at 1.5 s", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.span", {"ids": ["$ball"], "in": 0.5, "out": 1.5})]},
+    "anim.switches": {"title": "Solo the ball and give its row a teal label", "fixture": "anim-ball", "picture": False, "calls": [
+        ("anim.switches", {"ids": ["$ball"], "solo": True, "label": "teal"})]},
     "anim.slide": {"title": "Start the ball's move a second later, keys and all", "fixture": "anim-ball", "picture": False, "calls": [
         ("anim.slide", {"ids": ["$ball"], "by": 1})]},
     "anim.sequence": {"title": "A second ball moves as the first arrives", "fixture": "anim-ball", "picture": False, "calls": [

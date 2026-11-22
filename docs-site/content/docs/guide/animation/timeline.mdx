@@ -162,6 +162,42 @@ Onion skin is a view: the ghosts cannot be selected, and frames and exported vid
 script or the agent: `timeline.onion {on, before, after, step, tint, fade}` in the app, and `anim.onion {path, t,
 before, after, step}` renders the same picture to a PNG file (Python `frames.onion(…)`).
 
+## Switches, labels and search
+
+Each object row starts with its switches: the eye shows or hides the object, the lock keeps it from being selected
+or changed, and the dot solos it. While any object is soloed the canvas shows only the soloed ones, so a busy scene
+can be keyed one part at a time; rendered frames and exported video still show everything. At the end of the label
+column, the shy switch marks rows to tuck away, and a label colour marks a row and its bar.
+
+<Clip name="guide-animation-switches" caption="The chart is soloed: the canvas shows it alone, then everything again. The title is hidden with its eye and shown again. The caption is marked shy and Hide Shy Objects leaves its rows out; then the search keeps only the chart's rows." />
+
+<Steps>
+<Step>
+To solo an object, click the dot after its eye: <Click><Ui kind="button">Solo</Ui></Click>. Click it again to show
+every object.
+</Step>
+<Step>
+To hide or lock an object, click its eye or the lock column beside it (the same switches as in the Layers panel).
+</Step>
+<Step>
+To tuck rows away, click the shy switch at the right end of an object's label, then the shy switch above the rows:
+<Click><Ui kind="button">Hide Shy Objects</Ui></Click>. Click it again to show them.
+</Step>
+<Step>
+To colour a row, right-click the object's name and choose
+<Click><Ui kind="canvas">right-click an object row</Ui><Ui kind="option">Label</Ui><Ui kind="option">Teal</Ui></Click>
+(or another colour; None removes it). The same menu has Solo and Shy, for every selected object at once.
+</Step>
+<Step>
+To find a row, click the magnifier above the rows (<Click><Ui kind="button">Search Rows</Ui></Click>) and type part of
+an object's or property's name. Esc or the cross closes the search.
+</Step>
+</Steps>
+
+Solo, shy and label colours are saved with the document. From a script or the agent: `anim.switches {ids, visible,
+locked, solo, shy, label}` sets or reads them, `anim.settings {hideShy}` hides the shy rows, and `timeline.search
+{text}` filters the rows in the app (Python `keys.switches(…)`, `keys.settings(hide_shy=…)`).
+
 ## Zoom, scroll and snap
 
 A long animation, or many objects, no longer has to fit the strip. The time axis zooms and pans, the rows scroll,
@@ -450,6 +486,21 @@ timeline or the object's in and out points are left out. They are added to a cop
 canvas draws, so nothing can select or record them.
 
 <Figure file="bg-onion" caption="A ball thrown along an arc (keys at 0, 0.8 and 1.6 s, Smooth eases), with onion skin of three ghosts each side, three frames apart at 30 fps. Top: what the canvas shows paused at three times. Below: the ball's height over time; for the playhead at 0.8 s (orange) the times the six ghosts show, blue before and green after, closer together near the top where the ball is slow." />
+
+### Solo, shy and search
+
+The canvas draws an object when its eye is on and, if the set $S$ of soloed objects is not empty, when it is in $S$,
+holds a member of $S$ (a group around a soloed object stays, its other contents hidden) or lies inside one. The
+rest are hidden in a copy of the frame that only the canvas draws, so nothing is changed in the document and
+rendered frames ignore solo. The copy is cached by the frame it came from and the solo set: a paused playhead or a
+stretch where nothing moves costs one copy.
+
+The rows follow two filters on the objects the Timeline shows (the selection, else every animated object): with
+Hide Shy Objects on, shy objects drop out; with a search $q$, an object whose name contains $q$ (ignoring case)
+keeps all its rows, and another object keeps only the property rows whose names contain $q$. Keys keep their
+places when rows hide, so a box selection still reaches the keys of every row it covers.
+
+<Figure file="bg-switches" caption="Three objects keyed on one timeline: a title sliding in, a chart growing and a caption fading up; frames rendered by the engine. Frames: what rendered frames and exports show at 0.5, 1.25 and 2 s. Solo chart: the canvas with the chart soloed, at the same times. Below, each object's keys as a bar, the soloed chart in its label colour and the hidden objects faint." />
 
 ### Interpolating colours
 
