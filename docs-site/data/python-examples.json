@@ -54,7 +54,7 @@
  "splinx.anim.frames.queue_add": {
   "media": null,
   "ok": true,
-  "prints": "1080p anim.export 6.0"
+  "prints": "1080p anim.export 1920 1080"
  },
  "splinx.anim.frames.queue_remove": {
   "media": null,

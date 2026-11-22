@@ -207,8 +207,9 @@ Prints:
 
 Queue one output of the animation (`anim.queue.add`) from a render preset (`render_presets`):
 `"1080p"`, `"4k"`, `"vertical"` (1080 × 1920), `"square"`, `"gif"`, `"lottie"`, `"pngAlpha"` (a
-PNG sequence, `path` a folder), `"webmAlpha"` or a saved one. The artboard is fitted into the preset's size;
-the file extension follows the preset when `path` has none. Returns `{id, preset, path, settings}`.
+PNG sequence, `path` a folder), `"webmAlpha"` or a saved one. A preset with a box (all but `"gif"` and
+`"lottie"`) renders exactly that size, the artboard fitted inside and the rest white (or transparent); the file
+extension follows the preset when `path` has none. Returns `{id, preset, path, settings}`.
 
 ```python
 splinx.anim.frames.queue_add(preset: str, path: str, start: float | None = None, end: float | None = None, artboard: int | None = None) -> dict
@@ -227,14 +228,15 @@ with sx.doc("queue-add", 320, 180):
     keys.key(card, "x", 0, -120)
     keys.key(card, "x", 1, 0)
     q = frames.queue_add("1080p", tempfile.mkdtemp() + "/card")
-    print(q["preset"], q["settings"]["command"], q["settings"]["params"]["scale"])   # 1080p anim.export 6.0
+    pr = q["settings"]["params"]
+    print(q["preset"], q["settings"]["command"], pr["width"], pr["height"])   # 1080p anim.export 1920 1080
     frames.queue_remove(all=True)
 ```
 
 Prints:
 
 ```text
-1080p anim.export 6.0
+1080p anim.export 1920 1080
 ```
 
 </Example>

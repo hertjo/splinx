@@ -114,8 +114,9 @@ def queue_add(preset: str, path: str, start: float | None = None, end: float | N
               artboard: int | None = None) -> dict:
     """Queue one output of the animation (``anim.queue.add``) from a render preset (:func:`render_presets`):
     ``"1080p"``, ``"4k"``, ``"vertical"`` (1080 × 1920), ``"square"``, ``"gif"``, ``"lottie"``, ``"pngAlpha"`` (a
-    PNG sequence, ``path`` a folder), ``"webmAlpha"`` or a saved one. The artboard is fitted into the preset's size;
-    the file extension follows the preset when ``path`` has none. Returns ``{id, preset, path, settings}``."""
+    PNG sequence, ``path`` a folder), ``"webmAlpha"`` or a saved one. A preset with a box (all but ``"gif"`` and
+    ``"lottie"``) renders exactly that size, the artboard fitted inside and the rest white (or transparent); the file
+    extension follows the preset when ``path`` has none. Returns ``{id, preset, path, settings}``."""
     return _session().ex("anim.queue.add", **_opts(preset=preset, path=path, **{"from": start}, to=end, artboard=artboard))
 
 

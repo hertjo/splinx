@@ -184,8 +184,10 @@ with sx.doc("orbit", 320, 180):
 
 One animation usually goes out in several forms: a 1080p video, a GIF for a web page, a Lottie file for an app, a
 PNG sequence with transparency for an editor. The render queue holds them all and renders them one after another,
-each from a **render preset**: a format, a size the artboard is fitted into (its aspect kept), and its frame rate,
-transparency and sound.
+each from a **render preset**: a format, an output size, and its frame rate, transparency and sound. A preset with a
+width and height renders exactly that size: the artboard is fitted inside, its aspect kept, and the rest is filled
+with white (or left transparent), so a 16:9 page in the vertical preset becomes a 1080 × 1920 video with the page
+across its middle.
 
 <Clip name="guide-animation-render-queue" caption="A card that slides in, queued four ways (1080p video, GIF, Lottie and a PNG sequence with alpha) in File › Render Queue; Render renders them one after another and each line shows its result." />
 
@@ -205,12 +207,12 @@ frame count, or *failed* with the reason on hover, and the others still render.
 
 | Preset | Output |
 | --- | --- |
-| 1080p, 4k, square | H.264 MP4 fitted into 1920 × 1080, 3840 × 2160 or 1080 × 1080, with sound |
-| vertical | H.264 MP4 fitted into 1080 × 1920, for phones (on a tall artboard) |
-| gif | animated GIF 640 px wide at 15 fps |
+| 1080p, 4k, square | H.264 MP4, exactly 1920 × 1080, 3840 × 2160 or 1080 × 1080, with sound |
+| vertical | H.264 MP4, exactly 1080 × 1920, for phones (a tall artboard fills it) |
+| gif | animated GIF 640 px wide at 15 fps (the artboard's own shape) |
 | lottie | Lottie JSON |
-| pngAlpha | PNG sequence with transparency in a folder, fitted into 1920 × 1080 |
-| webmAlpha | VP9 WebM with transparency, fitted into 1920 × 1080 |
+| pngAlpha | PNG sequence with transparency in a folder, exactly 1920 × 1080 |
+| webmAlpha | VP9 WebM with transparency, exactly 1920 × 1080 |
 
 Saved presets sit beside the built-ins. From a script or the agent: `anim.queue.add {preset, path, from, to}`,
 `anim.queue.list`, `anim.queue.remove {id | all | done}`, `anim.queue.run`, `anim.queue.presets` and
@@ -506,14 +508,17 @@ $$
 s = \min\left(\frac{B_w}{w}, \frac{B_h}{h}\right)
 $$
 
-pixels per point (one of the two when the preset gives only a width or a height, 2 when it gives neither), so the
-whole artboard fits and keeps its shape; for video each side is then rounded down to an even number of pixels,
-which H.264 and VP9 need. The box is an upper bound, not a canvas: a wide artboard in the vertical preset gives a
-wide 1080 × 608 video, so a phone cut wants a tall artboard of its own. Each queued output becomes one engine
+pixels per point, so the whole artboard fits and keeps its shape, and is placed in the middle of a frame of exactly
+$B_w \times B_h$ pixels; the remaining $B_w - s\,w$ columns or $B_h - s\,h$ rows are split between the two sides
+and filled with white, or left transparent for the presets with alpha. With the document camera the artboard is
+what the camera frames, so a camera move plays inside the box. A preset with only a width scales the artboard to it
+($s = B_w / w$) and keeps the artboard's shape; for video each side is then rounded down to an even number of
+pixels, which H.264 and VP9 need. `anim.export` and `anim.renderFrames` take the same exact size as `width` and
+`height`. Each queued output becomes one engine
 command (`anim.export`, `anim.renderFrames` or `anim.exportLottie`) with these settings, run in order; a failure
 is caught and recorded, so one bad path never stops the rest.
 
-<Figure file="bg-render-queue" caption="A card sliding in, on a wide 16:9 page and a tall 9:16 one. Each row is a preset: its box (dashed) and the output fitted into it, with its size in pixels. Queue: the wide page's four outputs rendered one after another, timed when this page was built." />
+<Figure file="bg-render-queue" caption="A card sliding in, on a wide 16:9 page and a tall 9:16 one. Each row is a preset and its output size in pixels: a box preset renders exactly its box, the artboard fitted inside and the rest padded (shaded here, white in the file); the GIF preset scales the artboard to 640 px wide. Queue: the wide page's four outputs rendered one after another, timed when this page was built." />
 
 ### Trade-offs
 

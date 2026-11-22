@@ -135,7 +135,8 @@ with sx.doc("queue-add", 320, 180):
     keys.key(card, "x", 0, -120)
     keys.key(card, "x", 1, 0)
     q = frames.queue_add("1080p", tempfile.mkdtemp() + "/card")
-    print(q["preset"], q["settings"]["command"], q["settings"]["params"]["scale"])   # 1080p anim.export 6.0
+    pr = q["settings"]["params"]
+    print(q["preset"], q["settings"]["command"], pr["width"], pr["height"])   # 1080p anim.export 1920 1080
     frames.queue_remove(all=True)
 
 # %% queue  [no picture]
