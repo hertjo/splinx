@@ -46,7 +46,8 @@ them: `linear(since('agent'), 0, 0.6, 0, 120)`. `sc.at_word("agent")` ties a sce
 
 ## More moves
 
-- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `amp('music', 0.1)` (sound level 0–1; `anim.audioEnvelope` after sound edits, `anim.audioToKeys`); `anim.checkExpression` lists all.
+- Expressions: `wiggle(3, 5)`, `loop('cycle')`, `prop(12, 'x')`, `amp('music', 0.1)` (sound 0–1; `anim.audioToKeys`). On
+  text: `"{linear(t,0,2,0,1250):,.0f} users"` counts.
 - `anim.parent {ids, parent}`, `anim.null {x, y}`: follow another object.
 - `object.anchor {ids, at: "bottom"}`: turn and scale about that point.
 - `anim.preset.apply {ids, name: popIn|fadeIn|slideIn|drawOn|wipeOn|typewriter|countUp, t}`; `anim.preset.save`.

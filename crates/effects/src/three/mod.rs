@@ -1174,7 +1174,44 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
         .collect()
 }
 
+/// Scene `n` with each text whose animators give its letters depth (`type.animate` `z`) drawn as its glyphs, each a
+/// member at its own depth; `None` when it has no such text.
+fn letters_in_depth(n: &Node) -> Option<Node> {
+    fn deep(n: &Node) -> bool {
+        n.children().into_iter().flatten().any(|c| {
+            c.visible
+                && (matches!(c.kind, NodeKind::Text(_))
+                    && crate::type_animate::animators(&c.appearance.effects).iter().any(|a| a.z != 0.0)
+                    || deep(c))
+        })
+    }
+    fn expand(n: &mut Node) {
+        let Some(children) = n.children_mut() else { return };
+        for c in children.iter_mut() {
+            if !c.visible {
+                continue;
+            }
+            if matches!(c.kind, NodeKind::Text(_)) && crate::type_animate::animators(&c.appearance.effects).iter().any(|a| a.z != 0.0) {
+                if let Some(mut glyphs) = crate::type_animate::animate(c) {
+                    glyphs.opacity = c.opacity;
+                    *c = Arc::new(glyphs);
+                }
+            } else if c.children().is_some() {
+                expand(Arc::make_mut(c));
+            }
+        }
+    }
+    if !deep(n) {
+        return None;
+    }
+    let mut out = n.clone();
+    expand(&mut out);
+    Some(out)
+}
+
 fn scene_art(n: &Node, p: &Value) -> Option<Node> {
+    let expanded = letters_in_depth(n);
+    let n = expanded.as_ref().unwrap_or(n);
     let members = scene_members(n, false);
     if members.is_empty() {
         return None;

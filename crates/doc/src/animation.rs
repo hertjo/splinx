@@ -1123,6 +1123,11 @@ impl Animation {
     /// `node`'s `prop` at `t` after its keys and its expression, in the document's units (opacity 0–1); what it is as
     /// drawn in `doc` when it has neither.
     pub fn value(&self, doc: &Document, node: NodeId, prop: &Prop, t: f64) -> Option<AnimValue> {
+        if *prop == Prop::Text
+            && let Some(s) = Evaluator::new(self, doc).text(node, t)
+        {
+            return Some(AnimValue::Text(s));
+        }
         if prop.is_color() || prop.is_shape() || *prop == Prop::Text {
             return self.track(node, prop).and_then(|tr| tr.at(t)).or_else(|| rest_value(doc, node, prop));
         }
@@ -1196,7 +1201,9 @@ impl Animation {
         let a = self.world_with(ev, doc, node, t);
         let shape = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Path(p) = v { Some(p) } else { None });
         let (outline, mask) = (shape(Prop::Path), shape(Prop::MaskPath));
-        let text = self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None });
+        let text = ev
+            .text(node, t)
+            .or_else(|| self.track(node, &Prop::Text).and_then(|tr| tr.at(t)).and_then(|v| if let AnimValue::Text(s) = v { Some(s) } else { None }));
         // the text a text key shows, in the style of the text's first character
         if let (Some(text), crate::NodeKind::Text(tx)) = (text, &mut n.kind)
             && tx.plain_text() != text
@@ -1704,6 +1711,27 @@ impl<'a> Evaluator<'a> {
         let src = self.anim.tracks[i].expr.as_deref()?;
         let mut cache = self.programs.borrow_mut();
         cache[i].get_or_insert_with(|| Program::compile(src).ok().map(Rc::new)).clone()
+    }
+
+    /// `node`'s text at `t` from its text expression ([`crate::textexpr`]), when it has one that compiles.
+    fn text(&self, node: NodeId, t: f64) -> Option<String> {
+        let i = self.anim.tracks.iter().position(|tr| tr.node == node && tr.prop == Prop::Text)?;
+        let track = &self.anim.tracks[i];
+        let template = crate::textexpr::Template::compile(track.expr.as_deref()?).ok()?;
+        let keyed = track.at(t).or_else(|| rest_value(self.doc, node, &Prop::Text));
+        let value = match keyed {
+            Some(AnimValue::Text(s)) => crate::textexpr::leading_number(&s),
+            _ => 0.0,
+        };
+        if self.depth.get() >= MAX_EXPR_DEPTH {
+            return None;
+        }
+        self.depth.set(self.depth.get() + 1);
+        let host = Reader { ev: self, node, prop: &Prop::Text, track: Some(track) };
+        let m = expr::Moment { t, value, fps: self.anim.fps, duration: self.anim.duration };
+        let out = template.render(&mut |p| p.eval(&m, &host));
+        self.depth.set(self.depth.get() - 1);
+        Some(out)
     }
 
     /// `node`'s `prop` at `t`, document units.
