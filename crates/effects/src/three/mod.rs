@@ -1214,8 +1214,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     // each member's art and its depth (the mean depth of its points: larger is nearer)
     // (depth, art, the member it draws)
     let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
-    // the members drawn upright (labels), with the point in space they are pinned to
-    let mut billboards: Vec<(usize, [f64; 3])> = vec![];
+    // the members drawn upright (labels), with the point in space they are pinned to and their half size on the page
+    let mut billboards: Vec<(usize, [f64; 3], [f64; 2])> = vec![];
     for (mi, m) in members.iter().enumerate() {
         match m {
             // melting solids are poured into one body of water below
@@ -1236,7 +1236,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                     let mut art = (**c).clone();
                     art.appearance.effects.retain(|e| !is_three_d(&e.id));
                     art.transform(kurbo::Affine::translate((at[0] - anchor[0], at[1] - anchor[1])), false);
-                    billboards.push((mi, anchor));
+                    billboards.push((mi, anchor, [r.width() / 2.0, r.height() / 2.0]));
                     layers.push((depth, vec![Arc::new(art)], Some(mi)));
                 } else if let Some(art) = rotated_art_at(c, p, pivot, place.z) {
                     layers.push((depth, vec![Arc::new(art)], Some(mi)));
@@ -1877,12 +1877,14 @@ type SceneLayer = (f64, Vec<Arc<Node>>, Option<usize>);
 type SolidBox = (usize, [f64; 3], [f64; 3], [f64; 4]);
 
 /// Put each upright member (a label pinned to a point in space) exactly among the solids, instead of by mean depth:
-/// after every solid it is in front of and overlaps on the page, before every solid that hides it. A solid hides
-/// the point when the ray from the point towards the viewer enters the solid's box, so a label behind a block is
-/// drawn under it and one in front of a tall block's foot is drawn over it, at any camera.
+/// after every solid it is in front of and overlaps on the page, before every solid that hides it. The label is a
+/// flat card facing the viewer at its point's depth; it is sampled over its whole extent (a grid of points on that
+/// card), and a solid whose page box overlaps the label's hides it when the ray towards the viewer from a sample that
+/// lies over the solid on the page enters the solid's box. So a label passing behind a block goes under it as soon
+/// as any part of it is covered, not only once its centre is, at any camera.
 fn order_billboards(
     layers: &mut Vec<SceneLayer>,
-    billboards: &[(usize, [f64; 3])],
+    billboards: &[(usize, [f64; 3], [f64; 2])],
     members: &[Member],
     pr: &splinx_three::Projector,
 ) {
@@ -1917,27 +1919,47 @@ fn order_billboards(
     if boxes.is_empty() {
         return;
     }
-    for (mi, p) in billboards {
-        // towards the viewer: the direction in which depth grows (larger is nearer), by differences
-        let d0 = pr.project(*p).1;
-        let mut dir = [0.0; 3];
-        for (k, d) in dir.iter_mut().enumerate() {
+    for (mi, p, half) in billboards {
+        // how the page position and the depth change with each coordinate (by differences)
+        let (at, d0) = pr.project(*p);
+        let mut jac = [[0.0; 3]; 3]; // rows: page x, page y, depth; columns: x, y, z
+        for k in 0..3 {
             let mut q = *p;
             q[k] += 1.0;
-            *d = pr.project(q).1 - d0;
+            let (r, d) = pr.project(q);
+            jac[0][k] = r[0] - at[0];
+            jac[1][k] = r[1] - at[1];
+            jac[2][k] = d - d0;
         }
-        let at = pr.project(*p).0;
+        // towards the viewer: the direction that keeps the page position and makes the point nearer (larger depth)
+        let dir = solve3(&jac, [0.0, 0.0, 1.0]).unwrap_or(jac[2]);
+        // the label as a card at its point's depth: a grid of samples over its page box, each with its point in space
+        let (nx, ny) = (5usize, 3usize);
+        let samples: Vec<([f64; 2], [f64; 3])> = (0..nx)
+            .flat_map(|i| (0..ny).map(move |j| (i, j)))
+            .filter_map(|(i, j)| {
+                let dx = half[0] * (2.0 * i as f64 / (nx - 1) as f64 - 1.0);
+                let dy = half[1] * (2.0 * j as f64 / (ny - 1) as f64 - 1.0);
+                let d = solve3(&jac, [dx, dy, 0.0])?;
+                Some(([at[0] + dx, at[1] + dy], [p[0] + d[0], p[1] + d[1], p[2] + d[2]]))
+            })
+            .collect();
+        let card = [at[0] - half[0], at[1] - half[1], at[0] + half[0], at[1] + half[1]];
         let Some(from) = layers.iter().position(|l| l.2 == Some(*mi)) else { continue };
         let item = layers.remove(from);
         let pos = |si: usize| layers.iter().position(|l| l.2 == Some(si));
-        // the solids over the point on the page: the first that hides it, and the last it is in front of
+        // the solids the label overlaps on the page: the first that hides it, and the last it is in front of
         let (mut behind, mut front): (Option<usize>, Option<usize>) = (None, None);
         for (si, lo, hi, page) in &boxes {
-            if !(page[0] <= at[0] && at[0] <= page[2] && page[1] <= at[1] && at[1] <= page[3]) {
+            if card[2] < page[0] || page[2] < card[0] || card[3] < page[1] || page[3] < card[1] {
                 continue;
             }
             let Some(k) = pos(*si) else { continue };
-            if ray_enters_box(*p, dir, *lo, *hi) {
+            let over = |a: &[f64; 2]| page[0] <= a[0] && a[0] <= page[2] && page[1] <= a[1] && a[1] <= page[3];
+            // a point of the card inside the solid (a label standing on a top, its lower edge sunk in) neither hides nor shows
+            let inside = |q: &[f64; 3]| (0..3).all(|k| lo[k] < q[k] && q[k] < hi[k]);
+            let hidden = samples.iter().any(|(a, q)| over(a) && !inside(q) && ray_enters_box(*q, dir, *lo, *hi)) || ray_enters_box(*p, dir, *lo, *hi);
+            if hidden {
                 behind = Some(behind.map_or(k, |b: usize| b.min(k)));
             } else {
                 front = Some(front.map_or(k, |f: usize| f.max(k)));
@@ -1951,6 +1973,27 @@ fn order_billboards(
         };
         layers.insert(to.min(layers.len()), item);
     }
+}
+
+/// `m` · x = `b` for a 3×3 matrix (Cramer's rule); None when it is singular.
+fn solve3(m: &[[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
+    let det = |a: &[[f64; 3]; 3]| {
+        a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+            + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+    };
+    let d = det(m);
+    if d.abs() < 1e-12 {
+        return None;
+    }
+    let mut out = [0.0; 3];
+    for (k, o) in out.iter_mut().enumerate() {
+        let mut a = *m;
+        for r in 0..3 {
+            a[r][k] = b[r];
+        }
+        *o = det(&a) / d;
+    }
+    Some(out)
 }
 
 /// Does the ray `p + s·dir` (s > 0) enter the box `lo`–`hi`?
@@ -2205,6 +2248,62 @@ mod tests {
         assert!(later.children().unwrap().iter().all(|c| c.appearance.fill().is_some_and(|f| f.opacity < 1.0)));
         // stepping back in time starts the simulation again (same result as fresh)
         assert_eq!(shapes(0.0).visual_bounds(), Some(b0));
+    }
+
+    /// A facing label orbiting a tall extruded block (80 × 80, 160 deep; the label at z −80, 80 pt from the axis;
+    /// tilt 60°, turn 25°): wherever the label overlaps the block on the page it is drawn before the block on the far
+    /// side and after it on the near side, also while only part of it overlaps (its centre still beside the block).
+    #[test]
+    fn a_label_orbiting_a_block_goes_behind_it_as_soon_as_it_overlaps() {
+        let (cx, cy, r, w, h) = (300.0, 300.0, 80.0, 52.0, 26.0);
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            PathData::single(SubPath::polyline(&[Point::new(x0, y0), Point::new(x1, y0), Point::new(x1, y1), Point::new(x0, y1)], true))
+        };
+        let blue = Color::rgb(0.2, 0.3, 0.9);
+        let orange = Color::rgb(0.9, 0.4, 0.1);
+        let params = json!({"rotateX": 60, "rotateY": 0, "rotateZ": 25});
+        let mut checked = (0, 0, 0);
+        for k in 0..72 {
+            let a = std::f64::consts::TAU * f64::from(k) / 72.0;
+            let mut tower = Node::path(NodeId(2), rect(cx - 40.0, cy - 40.0, cx + 40.0, cy + 40.0), Appearance::basic(Paint::solid(blue), Paint::None, 0.0));
+            tower.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 160}), visible: true });
+            let (lx, ly) = (cx + r * a.cos(), cy + r * a.sin());
+            let mut label = Node::path(NodeId(3), rect(lx - w / 2.0, ly - h / 2.0, lx + w / 2.0, ly + h / 2.0), Appearance::basic(Paint::solid(orange), Paint::None, 0.0));
+            label.place3d = Some(splinx_doc::Place3d { z: -80.0, face: true });
+            let mut g = Node::group(NodeId(1), vec![Arc::new(tower), Arc::new(label)]);
+            g.appearance.effects.push(Effect { id: SCENE.into(), params: params.clone(), visible: true });
+            // the camera the scene uses, to tell the near side from the far one
+            let p = crate::merged_params(SCENE, &params);
+            let members = scene_members(&g, false);
+            let (center, size) = scene_frame(&members).unwrap();
+            let lens = Lens::of(&p, center);
+            let pr = view(&p).0.projector(lens.target, size);
+            let (at, label_depth) = pr.project([lx, ly, -80.0]);
+            let axis_depth = pr.project([cx, cy, -80.0]).1;
+            let art = three_d_art(&g).unwrap();
+            let parts = art.children().unwrap();
+            let colour = |n: &Node| n.appearance.fill().and_then(|f| f.paint.color()).map(|c| c.to_rgb()[0]);
+            let label_at = parts.iter().position(|n| colour(n).is_some_and(|c| c > 0.8)).unwrap();
+            let block: Vec<usize> = parts.iter().enumerate().filter(|(_, n)| colour(n).is_some_and(|c| c < 0.5)).map(|(i, _)| i).collect();
+            // how much of the label the block's drawn faces cover on the page
+            let faces: Vec<kurbo::BezPath> = block.iter().filter_map(|i| parts[*i].path_data().map(|d| d.to_bezpath())).collect();
+            let covered = |q: Point| faces.iter().any(|f| kurbo::Shape::winding(f, q) != 0);
+            let grid: Vec<Point> = (0..15).flat_map(|i| (0..9).map(move |j| Point::new(at[0] - w / 2.0 + w * f64::from(i) / 14.0, at[1] - h / 2.0 + h * f64::from(j) / 8.0))).collect();
+            let share = grid.iter().filter(|q| covered(**q)).count() as f64 / grid.len() as f64;
+            if share < 0.1 {
+                continue;
+            }
+            let centre_outside = !covered(Point::new(at[0], at[1]));
+            if label_depth < axis_depth {
+                assert!(block.iter().all(|i| label_at < *i), "far side at {k}: the label goes under the block ({label_at} vs {block:?})");
+                checked.0 += 1;
+            } else {
+                assert!(block.iter().all(|i| label_at > *i), "near side at {k}: the label goes over the block ({label_at} vs {block:?})");
+                checked.1 += 1;
+            }
+            checked.2 += usize::from(centre_outside);
+        }
+        assert!(checked.0 > 3 && checked.1 > 3 && checked.2 > 0, "{checked:?}");
     }
 
     #[test]
