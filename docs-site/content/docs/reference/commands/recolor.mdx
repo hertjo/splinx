@@ -216,7 +216,7 @@ s.ex("select.all")
 
 shuffled = s.ex(
     "recolor.randomize",
-    map=[dict(from=["#3b5bdb"], to="#3b5bdb"), dict(from=["#1eaaf3"], to="#1eaaf3"), dict(from=["#4dabf7"], to="#4dabf7"), dict(from=["#fab005"], to="#fab005"), dict(from=["#e8590c"], to="#e8590c")],
+    map=[{"from": ["#3b5bdb"], "to": "#3b5bdb"}, {"from": ["#1eaaf3"], "to": "#1eaaf3"}, {"from": ["#4dabf7"], "to": "#4dabf7"}, {"from": ["#fab005"], "to": "#fab005"}, {"from": ["#e8590c"], "to": "#e8590c"}],
     seed=4,
 )["map"]
 s.ex("recolor.apply", map=shuffled)

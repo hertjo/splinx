@@ -31,7 +31,7 @@ circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
-s.ex("swatch.addUsedColors", global=True)
+s.ex("swatch.addUsedColors", **{"global": True})
 ```
 
 Returns:
@@ -60,7 +60,7 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
@@ -94,7 +94,7 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
@@ -130,7 +130,7 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
@@ -168,8 +168,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("shape.rectangle", x=40, y=50, width=100, height=70)
@@ -305,8 +305,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("swatch.library.save", path="/tmp/sx-docs/brand.gpl", names=["Brand"], name="Brand")
@@ -339,8 +339,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("swatch.library.save", path="/tmp/sx-docs/brand.gpl", names=["Brand"], name="Brand")
@@ -372,8 +372,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("swatch.list", group="Brand")
@@ -405,14 +405,14 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", swatch="Brand")
 s.ex("select.set", ids=[])
 
-s.ex("swatch.new", name="Accent", color="#5F3DC4", global=True)
+s.ex("swatch.new", name="Accent", color="#5F3DC4", **{"global": True})
 s.ex("select.set", ids=[circle])
 s.ex("paint.setFill", swatch="Accent")
 s.ex("swatch.merge", names=["Accent", "Brand"])
@@ -446,8 +446,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("swatch.new", name="Ink", color="#212529")
@@ -481,7 +481,7 @@ s = Session()
 # a new 320 × 200 pt document
 s.ex("file.new", width=320, height=200)
 
-s.ex("swatch.new", name="Deep teal", color="#0B7285", global=True)
+s.ex("swatch.new", name="Deep teal", color="#0B7285", **{"global": True})
 s.ex("shape.rectangle", x=60, y=50, width=200, height=100, radius=12)
 s.ex("paint.setFill", swatch="Deep teal")
 ```
@@ -575,7 +575,7 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
@@ -687,8 +687,8 @@ from splinx import Session
 s = Session()
 # a document with the colour group “Brand” of two global swatches, “Brand blue” and “Brand sky”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand blue", color="#3B5BDB", global=True)
-s.ex("swatch.new", name="Brand sky", color="#1EAAF3", global=True)
+s.ex("swatch.new", name="Brand blue", color="#3B5BDB", **{"global": True})
+s.ex("swatch.new", name="Brand sky", color="#1EAAF3", **{"global": True})
 s.ex("swatch.newGroup", name="Brand", swatches=["Brand blue", "Brand sky"])
 
 s.ex("swatch.ungroup", name="Brand")
@@ -720,7 +720,7 @@ from splinx import Session
 s = Session()
 # a rectangle and a circle filled with the global swatch “Brand”
 s.ex("file.new", width=320, height=200)
-s.ex("swatch.new", name="Brand", color="#3B5BDB", global=True)
+s.ex("swatch.new", name="Brand", color="#3B5BDB", **{"global": True})
 rect = s.ex("shape.rectangle", x=40, y=50, width=100, height=70)["id"]
 s.ex("paint.setFill", swatch="Brand")
 circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]

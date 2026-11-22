@@ -910,7 +910,7 @@ route = s.ex(
 )["id"]
 dot = s.ex("shape.ellipse", x=30, y=150, width=20, height=20)["id"]
 s.ex("paint.setFill", color="#E8590C")
-s.ex("anim.followPath", ids=[dot], path=route, from=0, to=2)
+s.ex("anim.followPath", ids=[dot], path=route, **{"from": 0}, to=2)
 s.ex("anim.boundsAt", id=dot, t=1)
 ```
 
@@ -1153,7 +1153,7 @@ s.ex("file.new", width=320, height=200)
 
 s.ex(
     "anim.morph",
-    from="M0 0 H40 V40 H0 Z",
+    **{"from": "M0 0 H40 V40 H0 Z"},
     to="M100 40 L120 0 L140 40 Z",
     spacing=0,
     at=[0.5],
@@ -1265,7 +1265,7 @@ s.ex("paint.setFill", color="#1EAAF3")
 s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
 s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
 
-s.ex("anim.moveKey", ids=[ball], prop="x", from=2, to=3)
+s.ex("anim.moveKey", ids=[ball], prop="x", **{"from": 2}, to=3)
 ```
 
 Returns:
@@ -2466,7 +2466,7 @@ s.ex("paint.setFill", color="#1EAAF3")
 s.ex("anim.setKey", ids=[ball], prop="x", t=0, value=0)
 s.ex("anim.setKey", ids=[ball], prop="x", t=2, value=200)
 
-s.ex("anim.span", ids=[ball], in=0.5, out=1.5)
+s.ex("anim.span", ids=[ball], **{"in": 0.5}, out=1.5)
 ```
 
 Returns:

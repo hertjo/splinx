@@ -499,7 +499,7 @@ s.ex("select.set", ids=[])
 s.ex(
     "perspective.move",
     ids=[rightWall],
-    from=[190, 100],
+    **{"from": [190, 100]},
     to=[240, 100],
     copy=True,
     snap=False,

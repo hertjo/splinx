@@ -31,7 +31,7 @@ circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
-s.ex("connector.create", from=rect, to=circle, label="next")
+s.ex("connector.create", **{"from": rect}, to=circle, label="next")
 ```
 
 <Shot name="ref/connector-create" small alt="The result of connector.create" />
@@ -68,7 +68,7 @@ circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
-s.ex("connector.create", from=rect, to=circle)
+s.ex("connector.create", **{"from": rect}, to=circle)
 s.ex("connector.list")
 ```
 
@@ -104,7 +104,7 @@ circle = s.ex("shape.ellipse", x=180, y=50, width=80, height=80)["id"]
 s.ex("paint.setFill", color="#1EAAF3")
 s.ex("select.set", ids=[])
 
-link = s.ex("connector.create", from=rect, to=circle)["id"]
+link = s.ex("connector.create", **{"from": rect}, to=circle)["id"]
 s.ex("connector.set", ids=[link], route="elbow", fromSide="bottom", toSide="bottom")
 ```
 

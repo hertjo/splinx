@@ -277,7 +277,7 @@ card = s.ex(
 s.ex("appearance.addStroke")
 s.ex("appearance.setItem", index=2, weight=3, color="#FFFFFF")
 
-s.ex("appearance.moveItem", from=0, to=2)
+s.ex("appearance.moveItem", **{"from": 0}, to=2)
 ```
 
 <Shot name="ref/appearance-moveItem" small alt="The result of appearance.moveItem" />

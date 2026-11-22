@@ -888,7 +888,7 @@ s.ex("select.set", ids=[])
 s.ex("text.setStyle", ids=[label], size=40)
 s.ex(
     "text.replaceFont",
-    from=dict(family="Source Sans 3"),
+    **{"from": dict(family="Source Sans 3")},
     to=dict(family="Source Serif 4"),
 )
 ```
