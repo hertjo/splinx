@@ -709,7 +709,7 @@
    "Transform"
   ],
   "shortcut": "Cmd+Shift+M",
-  "params": "{dx, dy, copy?}"
+  "params": "{dx, dy, copy?, ids?: [id] (the selection)}"
  },
  {
   "id": "object.rotate",
@@ -719,7 +719,7 @@
    "Transform"
   ],
   "shortcut": null,
-  "params": "{angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?} → {ids}"
+  "params": "{ids?: [id] (the selection), angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?} → {ids}"
  },
  {
   "id": "object.scale",
@@ -729,7 +729,7 @@
    "Transform"
   ],
   "shortcut": null,
-  "params": "{sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)} (strokes/corners default to the preferences)"
+  "params": "{ids?: [id] (the selection), sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)} (strokes/corners default to the preferences)"
  },
  {
   "id": "object.reflect",
@@ -739,7 +739,7 @@
    "Transform"
   ],
   "shortcut": null,
-  "params": "{axis: \"vertical\"|\"horizontal\"|deg, origin?, copy?}"
+  "params": "{ids?: [id] (the selection), axis: \"vertical\"|\"horizontal\"|deg, origin?, copy?}"
  },
  {
   "id": "object.shear",
@@ -749,7 +749,7 @@
    "Transform"
   ],
   "shortcut": null,
-  "params": "{angle: deg, axis?: \"horizontal\"|\"vertical\", origin?, copy?}"
+  "params": "{ids?: [id] (the selection), angle: deg, axis?: \"horizontal\"|\"vertical\", origin?, copy?}"
  },
  {
   "id": "object.transformAgain",
@@ -766,7 +766,7 @@
   "label": "Nudge",
   "menu": [],
   "shortcut": null,
-  "params": "{dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool} arrow-key nudge by the keyboard increment"
+  "params": "{ids?: [id] (the selection), dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool} arrow-key nudge by the keyboard increment"
  },
  {
   "id": "object.arrange.bringToFront",
@@ -776,7 +776,7 @@
    "Arrange"
   ],
   "shortcut": "Cmd+Shift+]",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.arrange.bringForward",
@@ -786,7 +786,7 @@
    "Arrange"
   ],
   "shortcut": "Cmd+]",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.arrange.sendBackward",
@@ -796,7 +796,7 @@
    "Arrange"
   ],
   "shortcut": "Cmd+[",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.arrange.sendToBack",
@@ -806,7 +806,7 @@
    "Arrange"
   ],
   "shortcut": "Cmd+Shift+[",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.arrange.sendToCurrentLayer",
@@ -816,7 +816,7 @@
    "Arrange"
   ],
   "shortcut": null,
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.group",
@@ -844,7 +844,7 @@
    "Lock"
   ],
   "shortcut": "Cmd+2",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.unlockAll",
@@ -863,7 +863,7 @@
    "Hide"
   ],
   "shortcut": "Cmd+3",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.showAll",
@@ -882,7 +882,7 @@
    "Compound Path"
   ],
   "shortcut": "Cmd+8",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.compoundPath.release",
@@ -892,7 +892,7 @@
    "Compound Path"
   ],
   "shortcut": "Cmd+Alt+Shift+8",
-  "params": "{}"
+  "params": "{ids?: [id] (the selection)}"
  },
  {
   "id": "object.clippingMask.make",
@@ -912,7 +912,7 @@
    "Clipping Mask"
   ],
   "shortcut": "Cmd+Alt+7",
-  "params": "{} the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)"
+  "params": "{ids?: [id] (the selection), } the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)"
  },
  {
   "id": "object.clippingMask.editContents",
@@ -922,7 +922,7 @@
    "Clipping Mask"
   ],
   "shortcut": null,
-  "params": "{} select the clipped art of the selected clip groups → {count}"
+  "params": "{ids?: [id] (the selection), } select the clipped art of the selected clip groups → {count}"
  },
  {
   "id": "object.clippingMask.editMask",
@@ -932,7 +932,7 @@
    "Clipping Mask"
   ],
   "shortcut": null,
-  "params": "{} select the clipping paths of the selected clip groups → {count}"
+  "params": "{ids?: [id] (the selection), } select the clipping paths of the selected clip groups → {count}"
  },
  {
   "id": "object.isolate",
@@ -963,7 +963,7 @@
    "Align"
   ],
   "shortcut": null,
-  "params": "{horizontal?: \"left\"|\"center\"|\"right\", vertical?: \"top\"|\"center\"|\"bottom\", to?: \"selection\"|\"artboard\"|\"key\", bounds?: \"preview\"|\"geometric\" (default: the Use Preview Bounds preference; preview bounds take in strokes)}"
+  "params": "{ids?: [id] (the selection), horizontal?: \"left\"|\"center\"|\"right\", vertical?: \"top\"|\"center\"|\"bottom\", to?: \"selection\"|\"artboard\"|\"key\", bounds?: \"preview\"|\"geometric\" (default: the Use Preview Bounds preference; preview bounds take in strokes)}"
  },
  {
   "id": "object.distribute",
@@ -990,7 +990,7 @@
   "label": "Set Bounds",
   "menu": [],
   "shortcut": null,
-  "params": "{x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?} (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)"
+  "params": "{ids?: [id] (the selection), x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?} (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)"
  },
  {
   "id": "object.expandShape",
@@ -1000,7 +1000,7 @@
    "Shape"
   ],
   "shortcut": null,
-  "params": "{} convert live shapes to plain paths"
+  "params": "{ids?: [id] (the selection)} convert live shapes to plain paths"
  },
  {
   "id": "object.setLiveShape",
@@ -2527,7 +2527,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.minusFront",
@@ -2537,7 +2537,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.intersect",
@@ -2547,7 +2547,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.exclude",
@@ -2557,7 +2557,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.divide",
@@ -2567,7 +2567,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.trim",
@@ -2577,7 +2577,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.merge",
@@ -2587,7 +2587,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.crop",
@@ -2607,7 +2607,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.pathfinder.minusBack",
@@ -2617,7 +2617,7 @@
    "Pathfinder"
   ],
   "shortcut": null,
-  "params": "{} operate on the selected objects (back → front) → {ids}"
+  "params": "{ids?: [id] (the selection), } operate on the selected objects (back → front) → {ids}"
  },
  {
   "id": "object.path.outlineStroke",
@@ -2627,7 +2627,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{} replace stroked paths with filled outlines → {ids}"
+  "params": "{ids?: [id] (the selection), } replace stroked paths with filled outlines → {ids}"
  },
  {
   "id": "object.path.offsetPath",
@@ -2637,7 +2637,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{offset: pt (negative insets), joins?: \"miter\"|\"round\"|\"bevel\", miterLimit?: 4} → {ids} (new objects above the originals)"
+  "params": "{ids?: [id] (the selection), offset: pt (negative insets), joins?: \"miter\"|\"round\"|\"bevel\", miterLimit?: 4} → {ids} (new objects above the originals)"
  },
  {
   "id": "object.path.simplify",
@@ -2647,7 +2647,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{tolerance?: pt (1), cornerAngle?: deg (30), straightLines?: bool} → {ids, before, after} anchor counts"
+  "params": "{ids?: [id] (the selection), tolerance?: pt (1), cornerAngle?: deg (30), straightLines?: bool} → {ids, before, after} anchor counts"
  },
  {
   "id": "object.path.addAnchorPoints",
@@ -2657,7 +2657,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{} → {ids}"
+  "params": "{ids?: [id] (the selection), } → {ids}"
  },
  {
   "id": "object.path.divideObjectsBelow",
@@ -2667,7 +2667,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{} cut the objects below with the selected path (which is removed) → {ids}"
+  "params": "{ids?: [id] (the selection), } cut the objects below with the selected path (which is removed) → {ids}"
  },
  {
   "id": "object.path.splitIntoGrid",
@@ -2677,7 +2677,7 @@
    "Path"
   ],
   "shortcut": null,
-  "params": "{rows?: 2, columns?: 2, gutter?: pt (12)} → {ids}"
+  "params": "{ids?: [id] (the selection), rows?: 2, columns?: 2, gutter?: pt (12)} → {ids}"
  },
  {
   "id": "object.path.cleanUp",
@@ -2765,7 +2765,7 @@
    "Lock"
   ],
   "shortcut": null,
-  "params": "{} lock objects in the same layer that are above and overlap the selection → {count}"
+  "params": "{ids?: [id] (the selection), } lock objects in the same layer that are above and overlap the selection → {count}"
  },
  {
   "id": "object.lock.otherLayers",
@@ -2775,7 +2775,7 @@
    "Lock"
   ],
   "shortcut": null,
-  "params": "{} lock every layer that holds no selected object → {count}"
+  "params": "{ids?: [id] (the selection), } lock every layer that holds no selected object → {count}"
  },
  {
   "id": "object.hide.above",
@@ -2785,7 +2785,7 @@
    "Hide"
   ],
   "shortcut": null,
-  "params": "{} hide objects in the same layer that are above and overlap the selection → {count}"
+  "params": "{ids?: [id] (the selection), } hide objects in the same layer that are above and overlap the selection → {count}"
  },
  {
   "id": "object.hide.otherLayers",
@@ -2795,7 +2795,7 @@
    "Hide"
   ],
   "shortcut": null,
-  "params": "{} hide every layer that holds no selected object → {count}"
+  "params": "{ids?: [id] (the selection), } hide every layer that holds no selected object → {count}"
  },
  {
   "id": "object.transformEach",
@@ -2805,7 +2805,7 @@
    "Transform"
   ],
   "shortcut": "Cmd+Alt+Shift+D",
-  "params": "{scaleH?: % (100), scaleV?: % (100), moveH?: pt, moveV?: pt (down = +), rotate?: deg (counter-clockwise), reflectX?: bool (flip vertically), reflectY?: bool (flip horizontally), random?: bool, seed?: n, reference?: 0..8 (9-point grid, 4 = centre), copy?: bool, strokes?: bool (Scale Strokes & Effects), corners?: bool (Scale Corners; both default to the preferences)} transform every selected object about its own reference point → {ids}"
+  "params": "{ids?: [id] (the selection), scaleH?: % (100), scaleV?: % (100), moveH?: pt, moveV?: pt (down = +), rotate?: deg (counter-clockwise), reflectX?: bool (flip vertically), reflectY?: bool (flip horizontally), random?: bool, seed?: n, reference?: 0..8 (9-point grid, 4 = centre), copy?: bool, strokes?: bool (Scale Strokes & Effects), corners?: bool (Scale Corners; both default to the preferences)} transform every selected object about its own reference point → {ids}"
  },
  {
   "id": "object.resetBoundingBox",
@@ -2815,7 +2815,7 @@
    "Transform"
   ],
   "shortcut": null,
-  "params": "{} square the bounding box of the selected objects to the page again after a rotation (their geometry stays; one undo step, none when no box is rotated) → {changed: objects reset}"
+  "params": "{ids?: [id] (the selection), } square the bounding box of the selected objects to the page again after a rotation (their geometry stays; one undo step, none when no box is rotated) → {changed: objects reset}"
  },
  {
   "id": "object.rasterize",
@@ -2824,7 +2824,7 @@
    "Object"
   ],
   "shortcut": null,
-  "params": "{ppi?, background?: transparent|white|black|\"#rrggbb\", antiAlias?: none|art|type (text snapped to pixels)|bool, padding?|addAround?: pt (0–1000), colorModel?: \"rgb\"|\"cmyk\"|\"grayscale\"|\"bitmap\", clippingMask?: bool (a clip group with the art's outline)} replace the selection with an embedded PNG image; each defaults to document.rasterEffectsSettings → {id (the image, or its clip group), width, height}"
+  "params": "{ids?: [id] (the selection), ppi?, background?: transparent|white|black|\"#rrggbb\", antiAlias?: none|art|type (text snapped to pixels)|bool, padding?|addAround?: pt (0–1000), colorModel?: \"rgb\"|\"cmyk\"|\"grayscale\"|\"bitmap\", clippingMask?: bool (a clip group with the art's outline)} replace the selection with an embedded PNG image; each defaults to document.rasterEffectsSettings → {id (the image, or its clip group), width, height}"
  },
  {
   "id": "object.createObjectMosaic",
@@ -2861,7 +2861,7 @@
    "Shape"
   ],
   "shortcut": null,
-  "params": "{} turn paths that are rectangles (any rotation) or axis-aligned ellipses into live shapes → {converted}"
+  "params": "{ids?: [id] (the selection), } turn paths that are rectangles (any rotation) or axis-aligned ellipses into live shapes → {converted}"
  },
  {
   "id": "artboard.convertToArtboards",
@@ -5260,7 +5260,7 @@
    "Object"
   ],
   "shortcut": null,
-  "params": "{object?: true (type → outlines, live shapes → paths, effects baked, blends → groups of their steps, envelopes → their distorted content), fill?: true (gradient fills → `gradient` art), stroke?: true (strokes → filled outlines), gradient?: \"objects\" (default: `steps` solid strips, concentric ellipses for radial gradients) | \"mesh\" (a gradient mesh), both in a clip group shaped like the object (freeform gradients always become a mesh shaped like it), steps?: 1..1000 (255)} one undo step → {ids}"
+  "params": "{ids?: [id] (the selection), object?: true (type → outlines, live shapes → paths, effects baked, blends → groups of their steps, envelopes → their distorted content), fill?: true (gradient fills → `gradient` art), stroke?: true (strokes → filled outlines), gradient?: \"objects\" (default: `steps` solid strips, concentric ellipses for radial gradients) | \"mesh\" (a gradient mesh), both in a clip group shaped like the object (freeform gradients always become a mesh shaped like it), steps?: 1..1000 (255)} one undo step → {ids}"
  },
  {
   "id": "object.expand.info",
@@ -6850,7 +6850,7 @@
    "Object"
   ],
   "shortcut": null,
-  "params": "{shape?: \"circle\"|\"ellipse\"|\"square\"|\"diamond\"|\"line\" (circle), frequency?: lines per inch 1–300 (20), angle?: deg (45; CMYK: the black screen's, cyan −30°, magenta +30°, yellow −45° from it), mode?: \"mono\"|\"cmyk\" (mono), color?: mono dot colour (\"#000000\"), invert?: bool (dots for light tones), clip?: true (clip the dots to the art's outline), keepOriginal?: false} the selection as vector halftone dots sized by its tone, a group of one path per screen (CMYK screens multiply), as one undo step → {id, dots}"
+  "params": "{ids?: [id] (the selection), shape?: \"circle\"|\"ellipse\"|\"square\"|\"diamond\"|\"line\" (circle), frequency?: lines per inch 1–300 (20), angle?: deg (45; CMYK: the black screen's, cyan −30°, magenta +30°, yellow −45° from it), mode?: \"mono\"|\"cmyk\" (mono), color?: mono dot colour (\"#000000\"), invert?: bool (dots for light tones), clip?: true (clip the dots to the art's outline), keepOriginal?: false} the selection as vector halftone dots sized by its tone, a group of one path per screen (CMYK screens multiply), as one undo step → {id, dots}"
  },
  {
   "id": "perspective.grid.get",

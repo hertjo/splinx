@@ -24,13 +24,13 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             transform
         ),
-        cmd!("object.move", "Move…", ["Object", "Transform"], Some("Cmd+Shift+M"), "{dx, dy, copy?}", has_selection, move_cmd),
+        cmd!("object.move", "Move…", ["Object", "Transform"], Some("Cmd+Shift+M"), "{dx, dy, copy?, ids?: [id] (the selection)}", has_selection, move_cmd),
         cmd!(
             "object.rotate",
             "Rotate…",
             ["Object", "Transform"],
             None,
-            "{angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?} → {ids}",
+            "{ids?: [id] (the selection), angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?} → {ids}",
             has_selection,
             rotate
         ),
@@ -39,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Scale…",
             ["Object", "Transform"],
             None,
-            "{sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)} (strokes/corners default to the preferences)",
+            "{ids?: [id] (the selection), sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)} (strokes/corners default to the preferences)",
             has_selection,
             scale
         ),
@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Reflect…",
             ["Object", "Transform"],
             None,
-            "{axis: \"vertical\"|\"horizontal\"|deg, origin?, copy?}",
+            "{ids?: [id] (the selection), axis: \"vertical\"|\"horizontal\"|deg, origin?, copy?}",
             has_selection,
             reflect
         ),
@@ -57,7 +57,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shear…",
             ["Object", "Transform"],
             None,
-            "{angle: deg, axis?: \"horizontal\"|\"vertical\", origin?, copy?}",
+            "{ids?: [id] (the selection), angle: deg, axis?: \"horizontal\"|\"vertical\", origin?, copy?}",
             has_selection,
             shear
         ),
@@ -67,35 +67,35 @@ pub fn specs() -> Vec<CommandSpec> {
             "Nudge",
             [],
             None,
-            "{dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool} arrow-key nudge by the keyboard increment",
+            "{ids?: [id] (the selection), dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool} arrow-key nudge by the keyboard increment",
             has_selection,
             nudge
         ),
-        cmd!("object.arrange.bringToFront", "Bring to Front", ["Object", "Arrange"], Some("Cmd+Shift+]"), "{}", has_selection, |s, _| arrange(
+        cmd!("object.arrange.bringToFront", "Bring to Front", ["Object", "Arrange"], Some("Cmd+Shift+]"), "{ids?: [id] (the selection)}", has_selection, |s, _| arrange(
             s,
             Arrange::Front
         )),
-        cmd!("object.arrange.bringForward", "Bring Forward", ["Object", "Arrange"], Some("Cmd+]"), "{}", has_selection, |s, _| arrange(
+        cmd!("object.arrange.bringForward", "Bring Forward", ["Object", "Arrange"], Some("Cmd+]"), "{ids?: [id] (the selection)}", has_selection, |s, _| arrange(
             s,
             Arrange::Forward
         )),
-        cmd!("object.arrange.sendBackward", "Send Backward", ["Object", "Arrange"], Some("Cmd+["), "{}", has_selection, |s, _| arrange(
+        cmd!("object.arrange.sendBackward", "Send Backward", ["Object", "Arrange"], Some("Cmd+["), "{ids?: [id] (the selection)}", has_selection, |s, _| arrange(
             s,
             Arrange::Backward
         )),
-        cmd!("object.arrange.sendToBack", "Send to Back", ["Object", "Arrange"], Some("Cmd+Shift+["), "{}", has_selection, |s, _| arrange(
+        cmd!("object.arrange.sendToBack", "Send to Back", ["Object", "Arrange"], Some("Cmd+Shift+["), "{ids?: [id] (the selection)}", has_selection, |s, _| arrange(
             s,
             Arrange::Back
         )),
-        cmd!("object.arrange.sendToCurrentLayer", "Send to Current Layer", ["Object", "Arrange"], None, "{}", has_selection, send_to_current_layer),
+        cmd!("object.arrange.sendToCurrentLayer", "Send to Current Layer", ["Object", "Arrange"], None, "{ids?: [id] (the selection)}", has_selection, send_to_current_layer),
         cmd!("object.group", "Group", ["Object"], Some("Cmd+G"), "{ids?: [id] (the selection)} put the objects in a new group where the front-most one was; the group is selected → {id}", has_selection, group),
         cmd!("object.ungroup", "Ungroup", ["Object"], Some("Cmd+Shift+G"), "{ids?: [id] (the selection)} take the groups' contents out of them, in their place; the contents are selected", has_selection, ungroup),
-        cmd!("object.lock", "Selection", ["Object", "Lock"], Some("Cmd+2"), "{}", has_selection, lock),
+        cmd!("object.lock", "Selection", ["Object", "Lock"], Some("Cmd+2"), "{ids?: [id] (the selection)}", has_selection, lock),
         cmd!("object.unlockAll", "Unlock All", ["Object"], Some("Cmd+Alt+2"), "{}", has_doc, unlock_all),
-        cmd!("object.hide", "Selection", ["Object", "Hide"], Some("Cmd+3"), "{}", has_selection, hide),
+        cmd!("object.hide", "Selection", ["Object", "Hide"], Some("Cmd+3"), "{ids?: [id] (the selection)}", has_selection, hide),
         cmd!("object.showAll", "Show All", ["Object"], Some("Cmd+Alt+3"), "{}", has_doc, show_all),
-        cmd!("object.compoundPath.make", "Make", ["Object", "Compound Path"], Some("Cmd+8"), "{}", has_selection, compound_make),
-        cmd!("object.compoundPath.release", "Release", ["Object", "Compound Path"], Some("Cmd+Alt+Shift+8"), "{}", has_selection, compound_release),
+        cmd!("object.compoundPath.make", "Make", ["Object", "Compound Path"], Some("Cmd+8"), "{ids?: [id] (the selection)}", has_selection, compound_make),
+        cmd!("object.compoundPath.release", "Release", ["Object", "Compound Path"], Some("Cmd+Alt+Shift+8"), "{ids?: [id] (the selection)}", has_selection, compound_release),
         cmd!(
             "object.clippingMask.make",
             "Make",
@@ -110,7 +110,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Release",
             ["Object", "Clipping Mask"],
             Some("Cmd+Alt+7"),
-            "{} the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)",
+            "{ids?: [id] (the selection), } the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)",
             has_selection,
             clip_release
         ),
@@ -119,7 +119,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Contents",
             ["Object", "Clipping Mask"],
             None,
-            "{} select the clipped art of the selected clip groups → {count}",
+            "{ids?: [id] (the selection), } select the clipped art of the selected clip groups → {count}",
             has_selection,
             |s, _| clip_edit(s, false)
         ),
@@ -128,7 +128,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Clipping Path",
             ["Object", "Clipping Mask"],
             None,
-            "{} select the clipping paths of the selected clip groups → {count}",
+            "{ids?: [id] (the selection), } select the clipping paths of the selected clip groups → {count}",
             has_selection,
             |s, _| clip_edit(s, true)
         ),
@@ -148,7 +148,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Align",
             ["Window", "Align"],
             None,
-            "{horizontal?: \"left\"|\"center\"|\"right\", vertical?: \"top\"|\"center\"|\"bottom\", to?: \"selection\"|\"artboard\"|\"key\", bounds?: \"preview\"|\"geometric\" (default: the Use Preview Bounds preference; preview bounds take in strokes)}",
+            "{ids?: [id] (the selection), horizontal?: \"left\"|\"center\"|\"right\", vertical?: \"top\"|\"center\"|\"bottom\", to?: \"selection\"|\"artboard\"|\"key\", bounds?: \"preview\"|\"geometric\" (default: the Use Preview Bounds preference; preview bounds take in strokes)}",
             has_selection,
             align
         ),
@@ -175,11 +175,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Bounds",
             [],
             None,
-            "{x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?} (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)",
+            "{ids?: [id] (the selection), x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?} (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)",
             has_selection,
             set_bounds
         ),
-        cmd!("object.expandShape", "Expand Shape", ["Object", "Shape"], None, "{} convert live shapes to plain paths", has_selection, expand_shape),
+        cmd!("object.expandShape", "Expand Shape", ["Object", "Shape"], None, "{ids?: [id] (the selection)} convert live shapes to plain paths", has_selection, expand_shape),
         cmd!("object.setLiveShape", "Live Shape Properties", [], None, "{id?, radius?: pt (all corners), sides?: n}", has_selection, set_live_shape),
     ]
 }
@@ -1042,5 +1042,59 @@ mod tests_group {
         s.execute("object.ungroup", &json!({"ids": [g]})).unwrap();
         assert!(s.doc().unwrap().doc.node(NodeId(g)).is_none());
         assert!(s.execute("object.group", &json!({"ids": [999]})).is_err());
+    }
+}
+
+#[cfg(test)]
+mod tests_ids {
+    use serde_json::json;
+    use splinx_doc::NodeId;
+
+    use crate::Session;
+
+    /// Every command that acts on the selection and takes `ids` acts on the objects named, not on what is selected:
+    /// run on a document with one rectangle selected and another named, the selected one is never changed, and the
+    /// selection is as it was afterwards unless the command made a new one.
+    #[test]
+    fn selection_commands_act_on_the_ids_given() {
+        let specs: Vec<&crate::cmd::CommandSpec> =
+            crate::cmd::command_specs().iter().filter(|c| std::ptr::fn_addr_eq(c.enabled, crate::cmd::has_selection as crate::cmd::Enabled)).collect();
+        let takes_ids = |c: &crate::cmd::CommandSpec| crate::cmd::names_its_targets(c, &json!({"ids": [1]}));
+        // the object commands that act on the selection all take ids
+        let missing: Vec<&str> = specs.iter().filter(|c| c.id.starts_with("object.") && !takes_ids(c)).map(|c| c.id).collect();
+        assert!(missing.iter().all(|id| ["object.transformAgain", "object.setLiveShape", "object.expand.info"].contains(id)), "without ids: {missing:?}");
+        let params = json!({"dx": 15, "dy": 5, "angle": 30, "sx": 150, "sy": 150, "axis": "vertical", "matrix": [1, 0, 0, 1, 5, 5], "color": "#ff0000", "opacity": 50, "weight": 4, "value": 1, "amount": 10});
+        let mut checked = 0;
+        for c in specs.iter().filter(|c| takes_ids(c)) {
+            let mut s = Session::new();
+            s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+            let a = s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
+            let b = s.execute("shape.rectangle", &json!({"x": 200, "y": 150, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
+            s.execute("select.set", &json!({"ids": [b]})).unwrap();
+            let before = s.doc().unwrap().doc.node(NodeId(b)).cloned();
+            let mut p = params.clone();
+            p["ids"] = json!([a]);
+            if s.execute(c.id, &p).is_err() {
+                continue; // needs more than the generic parameters
+            }
+            checked += 1;
+            let st = s.doc().unwrap();
+            assert_eq!(st.doc.node(NodeId(b)).cloned(), before, "{} changed the selected object instead of the one named", c.id);
+        }
+        assert!(checked > 10, "only {checked} commands ran");
+        // object.move with ids: the named object moves, the selection stays
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
+        let a = s.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("shape.rectangle", &json!({"x": 200, "y": 150, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.none", &json!({})).unwrap();
+        s.execute("object.move", &json!({"ids": [a], "dx": 24, "dy": 0})).unwrap();
+        let x0 = |s: &Session, id: u64| s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap().x0;
+        assert_eq!(x0(&s, a), 44.0);
+        assert!(s.doc().unwrap().selection.objects.is_empty(), "nothing selected before, nothing after");
+        s.execute("select.set", &json!({"ids": [b]})).unwrap();
+        s.execute("object.move", &json!({"ids": [a], "dx": 6, "dy": 0})).unwrap();
+        assert_eq!((x0(&s, a), x0(&s, b)), (50.0, 200.0));
+        assert_eq!(s.doc().unwrap().selection.objects, vec![NodeId(b)]);
     }
 }

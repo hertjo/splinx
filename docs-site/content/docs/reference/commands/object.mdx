@@ -12,7 +12,7 @@ Each entry below gives the command's id, where it is in the app, its parameters 
 `object.align` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Align</Ui><Ui>Horizontal Align Left</Ui></Click>
 
 ```text
-{horizontal?: "left"|"center"|"right", vertical?: "top"|"center"|"bottom", to?: "selection"|"artboard"|"key", bounds?: "preview"|"geometric" (default: the Use Preview Bounds preference; preview bounds take in strokes)}
+{ids?: [id] (the selection), horizontal?: "left"|"center"|"right", vertical?: "top"|"center"|"bottom", to?: "selection"|"artboard"|"key", bounds?: "preview"|"geometric" (default: the Use Preview Bounds preference; preview bounds take in strokes)}
 ```
 
 <Example title="Align three shapes along their tops">
@@ -97,7 +97,7 @@ Returns:
 `object.arrange.bringForward` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Bring Forward</Ui></Click> · <Kbd>{"⌘]"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Bring the red bar forward one step: over the yellow bar only">
@@ -163,7 +163,7 @@ s.ex("object.arrange.bringForward")
 `object.arrange.bringToFront` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Bring to Front</Ui></Click> · <Kbd>{"⌘⇧]"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Bring the red bar, at the back, to the front: over all three upright bars">
@@ -229,7 +229,7 @@ s.ex("object.arrange.bringToFront")
 `object.arrange.sendBackward` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Send Backward</Ui></Click> · <Kbd>{"⌘["}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Send the navy bar, in front, back one step: under the green bar only">
@@ -295,7 +295,7 @@ s.ex("object.arrange.sendBackward")
 `object.arrange.sendToBack` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Send to Back</Ui></Click> · <Kbd>{"⌘⇧["}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Send the navy bar, in front, to the back: under all three upright bars">
@@ -361,7 +361,7 @@ s.ex("object.arrange.sendToBack")
 `object.arrange.sendToCurrentLayer` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Arrange</Ui><Ui>Send to Current Layer</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Move the blue bar to a new top layer, over the navy bar">
@@ -952,7 +952,7 @@ s.ex("object.blend.spine.removeAnchor", anchor=1)
 `object.clippingMask.editContents` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Clipping Mask</Ui><Ui>Edit Contents</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 select the clipped art of the selected clip groups → \{count\}
@@ -1024,7 +1024,7 @@ Returns:
 `object.clippingMask.editMask` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Clipping Mask</Ui><Ui>Edit Clipping Path</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 select the clipping paths of the selected clip groups → \{count\}
@@ -1169,7 +1169,7 @@ Returns:
 `object.clippingMask.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Clipping Mask</Ui><Ui>Release</Ui></Click> · <Kbd>{"⌘⌥7"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 the selected clip groups become plain groups; their clipping path (path, compound path or text) stays, with the paint it has (none unless painted after Make)
@@ -1237,7 +1237,7 @@ s.ex("object.clippingMask.release")
 `object.compoundPath.make` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Compound Path</Ui><Ui>Make</Ui></Click> · <Kbd>{"⌘8"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Punch a hole with a compound path">
@@ -1285,7 +1285,7 @@ Returns:
 `object.compoundPath.release` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Compound Path</Ui><Ui>Release</Ui></Click> · <Kbd>{"⌘⌥⇧8"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Release a compound path">
@@ -2161,7 +2161,7 @@ s.ex("object.exitIsolation")
 `object.expand`
 
 ```text
-{object?: true (type → outlines, live shapes → paths, effects baked, blends → groups of their steps, envelopes → their distorted content), fill?: true (gradient fills → `gradient` art), stroke?: true (strokes → filled outlines), gradient?: "objects" (default: `steps` solid strips, concentric ellipses for radial gradients) | "mesh" (a gradient mesh), both in a clip group shaped like the object (freeform gradients always become a mesh shaped like it), steps?: 1..1000 (255)}
+{ids?: [id] (the selection), object?: true (type → outlines, live shapes → paths, effects baked, blends → groups of their steps, envelopes → their distorted content), fill?: true (gradient fills → `gradient` art), stroke?: true (strokes → filled outlines), gradient?: "objects" (default: `steps` solid strips, concentric ellipses for radial gradients) | "mesh" (a gradient mesh), both in a clip group shaped like the object (freeform gradients always become a mesh shaped like it), steps?: 1..1000 (255)}
 ```
 
 one undo step → \{ids\}
@@ -2274,7 +2274,7 @@ Returns:
 `object.expandShape` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Shape</Ui><Ui>Expand Shape</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 convert live shapes to plain paths
@@ -2401,7 +2401,7 @@ Returns:
 `object.hide` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Hide</Ui><Ui>Selection</Ui></Click> · <Kbd>{"⌘3"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Hide the circle">
@@ -2431,7 +2431,7 @@ s.ex("object.hide")
 `object.hide.above` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Hide</Ui><Ui>All Artwork Above</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 hide objects in the same layer that are above and overlap the selection → \{count\}
@@ -2489,7 +2489,7 @@ Returns:
 `object.hide.otherLayers` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Hide</Ui><Ui>Other Layers</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 hide every layer that holds no selected object → \{count\}
@@ -2606,7 +2606,7 @@ Returns:
 `object.lock` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Lock</Ui><Ui>Selection</Ui></Click> · <Kbd>{"⌘2"}</Kbd>
 
 ```text
-{}
+{ids?: [id] (the selection)}
 ```
 
 <Example title="Lock the rectangle, then move everything">
@@ -2638,7 +2638,7 @@ s.ex("object.move", dx=0, dy=50)
 `object.lock.above` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Lock</Ui><Ui>All Artwork Above</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 lock objects in the same layer that are above and overlap the selection → \{count\}
@@ -2694,7 +2694,7 @@ Returns:
 `object.lock.otherLayers` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Lock</Ui><Ui>Other Layers</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 lock every layer that holds no selected object → \{count\}
@@ -2990,7 +2990,7 @@ s.ex("object.mesh.setPointColor", id=rect, index=8, color="#FAB005")
 `object.move` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Move…</Ui></Click> · <Kbd>{"⌘⇧M"}</Kbd>
 
 ```text
-{dx, dy, copy?}
+{dx, dy, copy?, ids?: [id] (the selection)}
 ```
 
 <Example title="Move an arrow 50 pt right and 30 pt down">
@@ -3033,7 +3033,7 @@ Returns:
 `object.nudge`
 
 ```text
-{dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool}
+{ids?: [id] (the selection), dx: -1|0|1, dy: -1|0|1, big?: bool (×10), copy?: bool}
 ```
 
 arrow-key nudge by the keyboard increment
@@ -3550,7 +3550,7 @@ Returns:
 `object.path.addAnchorPoints` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Add Anchor Points</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 → \{ids\}
@@ -3630,7 +3630,7 @@ Returns:
 `object.path.divideObjectsBelow` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Divide Objects Below</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 cut the objects below with the selected path (which is removed) → \{ids\}
@@ -3673,7 +3673,7 @@ Returns:
 `object.path.offsetPath` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Offset Path…</Ui></Click>
 
 ```text
-{offset: pt (negative insets), joins?: "miter"|"round"|"bevel", miterLimit?: 4}
+{ids?: [id] (the selection), offset: pt (negative insets), joins?: "miter"|"round"|"bevel", miterLimit?: 4}
 ```
 
 → \{ids\} (new objects above the originals)
@@ -3714,7 +3714,7 @@ Returns:
 `object.path.outlineStroke` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Outline Stroke</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 replace stroked paths with filled outlines → \{ids\}
@@ -3758,7 +3758,7 @@ Returns:
 `object.path.simplify` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Simplify…</Ui></Click>
 
 ```text
-{tolerance?: pt (1), cornerAngle?: deg (30), straightLines?: bool}
+{ids?: [id] (the selection), tolerance?: pt (1), cornerAngle?: deg (30), straightLines?: bool}
 ```
 
 → \{ids, before, after\} anchor counts
@@ -3801,7 +3801,7 @@ Returns:
 `object.path.splitIntoGrid` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Path</Ui><Ui>Split Into Grid…</Ui></Click>
 
 ```text
-{rows?: 2, columns?: 2, gutter?: pt (12)}
+{ids?: [id] (the selection), rows?: 2, columns?: 2, gutter?: pt (12)}
 ```
 
 → \{ids\}
@@ -3891,7 +3891,7 @@ Returns:
 `object.pathfinder.divide`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -3942,7 +3942,7 @@ Returns:
 `object.pathfinder.exclude`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -3991,7 +3991,7 @@ Returns:
 `object.pathfinder.intersect`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4040,7 +4040,7 @@ Returns:
 `object.pathfinder.merge`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4089,7 +4089,7 @@ Returns:
 `object.pathfinder.minusBack`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4138,7 +4138,7 @@ Returns:
 `object.pathfinder.minusFront`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4187,7 +4187,7 @@ Returns:
 `object.pathfinder.outline`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4236,7 +4236,7 @@ Returns:
 `object.pathfinder.trim`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4287,7 +4287,7 @@ Returns:
 `object.pathfinder.unite`
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 operate on the selected objects (back → front) → \{ids\}
@@ -4705,7 +4705,7 @@ Returns:
 `object.rasterize` · <Click><Ui kind="menu">Object</Ui><Ui>Rasterize…</Ui></Click>
 
 ```text
-{ppi?, background?: transparent|white|black|"#rrggbb", antiAlias?: none|art|type (text snapped to pixels)|bool, padding?|addAround?: pt (0–1000), colorModel?: "rgb"|"cmyk"|"grayscale"|"bitmap", clippingMask?: bool (a clip group with the art's outline)}
+{ids?: [id] (the selection), ppi?, background?: transparent|white|black|"#rrggbb", antiAlias?: none|art|type (text snapped to pixels)|bool, padding?|addAround?: pt (0–1000), colorModel?: "rgb"|"cmyk"|"grayscale"|"bitmap", clippingMask?: bool (a clip group with the art's outline)}
 ```
 
 replace the selection with an embedded PNG image; each defaults to document.rasterEffectsSettings → \{id (the image, or its clip group), width, height\}
@@ -4743,7 +4743,7 @@ Returns:
 `object.reflect` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Reflect…</Ui></Click>
 
 ```text
-{axis: "vertical"|"horizontal"|deg, origin?, copy?}
+{ids?: [id] (the selection), axis: "vertical"|"horizontal"|deg, origin?, copy?}
 ```
 
 <Example title="Reflect an arrow across a vertical axis">
@@ -5073,7 +5073,7 @@ Returns:
 `object.resetBoundingBox` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Reset Bounding Box</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 square the bounding box of the selected objects to the page again after a rotation (their geometry stays; one undo step, none when no box is rotated) → \{changed: objects reset\}
@@ -5119,7 +5119,7 @@ Returns:
 `object.rotate` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Rotate…</Ui></Click>
 
 ```text
-{angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?}
+{ids?: [id] (the selection), angle: deg (counter-clockwise), absolute?: bool (angle is the bounding box's new angle, not an amount), origin?: [x,y] (default: the bounding box centre), copy?}
 ```
 
 → \{ids\}
@@ -5164,7 +5164,7 @@ Returns:
 `object.scale` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Scale…</Ui></Click>
 
 ```text
-{sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)}
+{ids?: [id] (the selection), sx: %, sy?: %, origin?: [x,y], copy?, strokes?: bool (Scale Strokes & Effects: stroke weights, dashes and effect distances scale; off keeps them, type strokes included), corners?: bool (Scale Corners: live corner radii scale)}
 ```
 
 (strokes/corners default to the preferences)
@@ -5209,7 +5209,7 @@ Returns:
 `object.setBounds`
 
 ```text
-{x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?}
+{ids?: [id] (the selection), x?, y?, width?, height?, reference?: 0..8 (9-point grid), proportional?, strokes?, corners?}
 ```
 
 (Transform panel; width/height and the reference point follow the bounding box, rotated with rotated objects; x, y are page coordinates; with Use Preview Bounds the values measure the visual bounds; strokes/corners as object.scale)
@@ -5369,7 +5369,7 @@ s.ex("object.setProps", ids=[b], name="Overlay", opacity=60, blend="Multiply")
 `object.shape.convertToShape` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Shape</Ui><Ui>Convert to Shape</Ui></Click>
 
 ```text
-{}
+{ids?: [id] (the selection), }
 ```
 
 turn paths that are rectangles (any rotation) or axis-aligned ellipses into live shapes → \{converted\}
@@ -5406,7 +5406,7 @@ Returns:
 `object.shear` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Shear…</Ui></Click>
 
 ```text
-{angle: deg, axis?: "horizontal"|"vertical", origin?, copy?}
+{ids?: [id] (the selection), angle: deg, axis?: "horizontal"|"vertical", origin?, copy?}
 ```
 
 <Example title="Shear an arrow by 25\u00b0">
@@ -6244,7 +6244,7 @@ Returns:
 `object.transformEach` · <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Transform</Ui><Ui>Transform Each…</Ui></Click> · <Kbd>{"⌘⌥⇧D"}</Kbd>
 
 ```text
-{scaleH?: % (100), scaleV?: % (100), moveH?: pt, moveV?: pt (down = +), rotate?: deg (counter-clockwise), reflectX?: bool (flip vertically), reflectY?: bool (flip horizontally), random?: bool, seed?: n, reference?: 0..8 (9-point grid, 4 = centre), copy?: bool, strokes?: bool (Scale Strokes & Effects), corners?: bool (Scale Corners; both default to the preferences)}
+{ids?: [id] (the selection), scaleH?: % (100), scaleV?: % (100), moveH?: pt, moveV?: pt (down = +), rotate?: deg (counter-clockwise), reflectX?: bool (flip vertically), reflectY?: bool (flip horizontally), random?: bool, seed?: n, reference?: 0..8 (9-point grid, 4 = centre), copy?: bool, strokes?: bool (Scale Strokes & Effects), corners?: bool (Scale Corners; both default to the preferences)}
 ```
 
 transform every selected object about its own reference point → \{ids\}
@@ -6371,7 +6371,7 @@ Returns:
 `object.vectorHalftone` · <Click><Ui kind="menu">Object</Ui><Ui>Vector Halftone…</Ui></Click>
 
 ```text
-{shape?: "circle"|"ellipse"|"square"|"diamond"|"line" (circle), frequency?: lines per inch 1–300 (20), angle?: deg (45; CMYK: the black screen's, cyan −30°, magenta +30°, yellow −45° from it), mode?: "mono"|"cmyk" (mono), color?: mono dot colour ("#000000"), invert?: bool (dots for light tones), clip?: true (clip the dots to the art's outline), keepOriginal?: false}
+{ids?: [id] (the selection), shape?: "circle"|"ellipse"|"square"|"diamond"|"line" (circle), frequency?: lines per inch 1–300 (20), angle?: deg (45; CMYK: the black screen's, cyan −30°, magenta +30°, yellow −45° from it), mode?: "mono"|"cmyk" (mono), color?: mono dot colour ("#000000"), invert?: bool (dots for light tones), clip?: true (clip the dots to the art's outline), keepOriginal?: false}
 ```
 
 the selection as vector halftone dots sized by its tone, a group of one path per screen (CMYK screens multiply), as one undo step → \{id, dots\}

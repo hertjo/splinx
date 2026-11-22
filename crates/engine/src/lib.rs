@@ -1344,7 +1344,18 @@ impl Session {
             check_style(style)?;
         }
         let undo_before = style.and_then(|_| self.active().map(|d| d.history.undo.len()));
+        // A command acting on the selection, told which objects (`ids`): it acts on those, whatever is selected. They
+        // are its selection while it runs; afterwards the selection is as it was, unless the command chose a new one.
+        let named = self.address_ids(spec, params);
         let r = if self.depth == 0 { self.run_guarded(id, |s| (spec.run)(s, params)) } else { self.run_nested(|s| (spec.run)(s, params)) };
+        if let Some((before, during)) = named
+            && let Some(st) = self.active_mut()
+            && st.selection == during
+        {
+            st.selection = before;
+            let doc = st.doc.clone();
+            st.selection.prune(&doc);
+        }
         let r = r?;
         if let Some(style) = style {
             // A styled object is the script's explicit choice: it doesn't become the paint
@@ -1367,6 +1378,22 @@ impl Session {
             self.after_command();
         }
         Ok(r)
+    }
+
+    /// For a command that acts on the selection and is given `ids` (objects of the active document): make them the
+    /// selection, and return the selection before and the one set.
+    fn address_ids(&mut self, spec: &CommandSpec, params: &Value) -> Option<(Selection, Selection)> {
+        if !std::ptr::fn_addr_eq(spec.enabled, cmd::has_selection as cmd::Enabled) || !cmd::names_its_targets(spec, params) {
+            return None;
+        }
+        let ids: Vec<NodeId> = params.get("ids")?.as_array()?.iter().map(|v| v.as_u64().map(NodeId)).collect::<Option<_>>()?;
+        let st = self.active_mut()?;
+        if ids.is_empty() || ids.iter().any(|i| st.doc.node(*i).is_none()) {
+            return None;
+        }
+        let before = st.selection.clone();
+        st.selection.set(ids);
+        Some((before, st.selection.clone()))
     }
 
     /// Give the object a create command just made the look in its `appearance` param, as one undo step
