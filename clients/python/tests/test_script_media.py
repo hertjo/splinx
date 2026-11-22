@@ -82,3 +82,39 @@ def test_a_measured_pace():
     for target in (140, 190):
         got = speech.wpm(speech.speak(text, "af_heart", wpm=target))
         assert got == pytest.approx(target, rel=0.025)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_a_script_export_ducks_the_music_and_levels_the_mix(engine):
+    import subprocess
+
+    import numpy as np
+
+    def tone(path, hz, seconds, amp):
+        t = np.arange(int(48000 * seconds)) / 48000
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
+            w.writeframes((amp * 32767 * np.sin(2 * np.pi * hz * t)).astype("<i2").tobytes())
+
+    voice, music = engine / "voice.wav", engine / "music.wav"
+    tone(voice, 2000, 1.0, 0.3)
+    tone(music, 110, 4.0, 0.3)
+    seq = sx.Sequence()
+    seq.wait(1.5)
+    with seq.voiceover(str(voice), "A line."):
+        seq.wait(0.1)
+    seq.wait(1.4)
+    out = sx.Anim("mix", 64, 36, seq, fps=10, audio={"path": str(music), "volume": 0.5}).mp4(str(engine / "mix.mp4"), scale=1)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", out, "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                         capture_output=True, check=True).stdout
+    y = np.frombuffer(raw, "<i2") / 32768
+
+    def level(a, b, hz):
+        seg = y[int(a * 48000):int(b * 48000)]
+        t = np.arange(len(seg)) / 48000
+        return abs(np.dot(seg, np.exp(-2j * np.pi * hz * t))) * 2 / len(seg)
+
+    before, under = level(0.3, 1.2, 110), level(1.8, 2.3, 110)
+    assert under < before * 10 ** (-6 / 20), f"music ducked under the voice: {before:.3f} → {under:.3f}"
+    assert level(1.8, 2.3, 2000) > 0.05, "the voice is there"
+    assert np.abs(y).max() < 10 ** (-0.9 / 20), "under the ceiling"

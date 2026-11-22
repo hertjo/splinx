@@ -178,8 +178,8 @@ with sx.doc("orbit", 320, 180):
 | Clips | precompositions, their time remapped by each instance's clock |
 | Type | glyph outlines |
 | Clip groups | masked layers |
-| The document camera | a null layer per depth, keyed with the camera's view at every frame; each top layer hangs from its depth's null, attached objects from none |
-| Echo trails | the object again in a precomposition, one layer per copy beneath it, its time remapped to run the copy's delay behind, at the copy's opacity |
+| The document camera | a null layer per depth, keyed with the camera's view at every frame; each top layer hangs from its depth's null, attached objects from none; an object with a depth of its own inside a moving group hangs from a copy of the group's motion null under its own depth's null |
+| Echo trails | the object again in a precomposition, one layer per copy beneath it, its time remapped to run the copy's delay behind, at the copy's opacity; keyed echo numbers are followed frame by frame (a copy past the keyed count at 0 %) |
 | Particles | sampled at every frame, a layer per frame; past 60,000 particle drawings in all they are left out and the result's `warnings` says so |
 | Other live effects, text animators, grid repeats, shape keys, text keys | drawn frame by frame: one layer per run of identical frames |
 

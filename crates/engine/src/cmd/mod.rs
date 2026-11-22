@@ -25,6 +25,7 @@ pub mod animation;
 pub mod anim_render;
 pub mod camera;
 pub mod anim_sound;
+pub mod anim_mix;
 pub mod anim_markers;
 pub mod anim_rig;
 pub mod anim_keys;
@@ -337,6 +338,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(anim_render::specs());
         v.extend(camera::specs());
         v.extend(anim_sound::specs());
+        v.extend(anim_mix::specs());
         v.extend(anim_markers::specs());
         v.extend(anim_rig::specs());
         v.extend(anim_keys::specs());
