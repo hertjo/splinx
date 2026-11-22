@@ -183,6 +183,52 @@ Prints:
 
 </Example>
 
+### auto_bezier [#auto_bezier]
+
+Auto-Bézier keys (`anim.autoBezier`): `obj` moves through each inner key without stopping, at the
+speed of the line from the key before to the key after (influence a third). `prop` (default: every number
+property; `"position"` along the motion path) and `t` (default: every inner key) narrow it. Returns
+`{changed}`.
+
+```python
+splinx.anim.keys.auto_bezier(obj, prop: str | None = None, t: float | None = None) -> dict
+```
+
+<Example title="auto_bezier">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-auto-bezier", 400, 170):
+    dot = sx.circle(-500, 0, 2, fill=None, stroke=None)     # off the page: only its speed is drawn
+    for t, x in [(0, 0), (1, 120), (2, 150), (3, 300)]:
+        keys.key(dot, "x", t, x, ease="smooth")
+    ts = np.linspace(0, 3, 301)
+    speed = lambda: np.gradient([keys.value_at(dot, "x", t) for t in ts], ts)
+    before = speed()
+    print(keys.auto_bezier(dot))                            # {'changed': 2}
+
+    # what it does: the speed (pt/s) no longer falls to zero at the inner keys
+    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 260))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 120, 240)], xl="$t$ (s)", yl="pt/s", size=9, grid=False)
+    P.line(ts, before, FAINT, 1.6)
+    P.line(ts, speed(), BLUE, 1.8)
+```
+
+<Shot name="py/anim-keys-auto_bezier" small alt="The figure the example draws with auto_bezier" />
+
+Prints:
+
+```text
+{'changed': 2}
+```
+
+</Example>
+
 ### bake [#bake]
 
 Sample a property over time and write it back as linear keys, as few as keep every sample within
@@ -1189,6 +1235,54 @@ Prints:
 
 ```text
 93.3
+```
+
+</Example>
+
+### velocity [#velocity]
+
+The speed at which `prop` of `obj` arrives at and leaves its key at `t` (`anim.velocity`), in units
+per second (`prop="position"`: pt/s along the motion path), with each side's *influence*: how far, in percent
+of the stretch's time, its handle reaches. Give speeds or influences to set them; `continuous=True` gives
+the side left out the same speed, so the motion goes through the key without a jolt. Returns
+`[{id, t, in: {speed, influence}, out: {…}}]` (`None` for a side without a stretch).
+
+```python
+splinx.anim.keys.velocity(obj, prop: str, t: float, speed_in: float | None = None, speed_out: float | None = None, influence_in: float | None = None, influence_out: float | None = None, continuous: bool = False) -> list
+```
+
+<Example title="velocity">
+
+```python
+import numpy as np
+
+from splinx import draw as sx
+from splinx.anim import keys
+
+DIM, FAINT, BLUE = "#62667E", "#C9CCDA", "#3B5BDB"
+with sx.doc("keys-velocity", 400, 170):
+    box = sx.rect(-500, 0, 10, 10, fill=BLUE, stroke=None)   # off the page: only its values are drawn
+    for t, v in [(0, 0), (1, 90), (3, 150)]:
+        keys.key(box, "rotation", t, v, ease="smooth")
+    ts = np.linspace(0, 3, 301)
+    before = [keys.value_at(box, "rotation", t) for t in ts]
+    print(keys.velocity(box, "rotation", 1))               # [{… 'in': {'speed': 0.0, …}, 'out': {'speed': 0.0, …}}]
+    print(keys.velocity(box, "rotation", 1, speed_out=80, continuous=True))   # in and out: 80 °/s
+
+    # what it does: the turn no longer stops at 1 s (blue) as Smooth did (grey)
+    P = sx.Plot(60, 25, 310, 115, (0, 3), (0, 160))
+    P.frame(xt=[(k, f"${k}$") for k in range(4)], yt=[(v, f"${v}$") for v in (0, 75, 150)], xl="$t$ (s)", yl="rotation ($^\\circ$)", size=9, grid=False)
+    P.line(ts, before, FAINT, 1.6)
+    P.line(ts, [keys.value_at(box, "rotation", t) for t in ts], BLUE, 1.8)
+```
+
+<Shot name="py/anim-keys-velocity" small alt="The figure the example draws with velocity" />
+
+Prints:
+
+```text
+[{'id': 2, 't': 1.0, 'in': {'speed': 0.0, 'influence': 33.3333}, 'out': {'speed': 0.0, 'influence': 33.3333}}]
+[{'id': 2, 't': 1.0, 'in': {'speed': 80.0, 'influence': 33.3333}, 'out': {'speed': 80.0, 'influence': 33.3333}}]
 ```
 
 </Example>

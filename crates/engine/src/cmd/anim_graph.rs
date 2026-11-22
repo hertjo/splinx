@@ -52,7 +52,7 @@ pub fn handles(e: Ease) -> Option<[f64; 4]> {
 }
 
 /// The ease the handles `h` describe, as its preset when they are one.
-fn ease_of_handles(h: [f64; 4]) -> Ease {
+pub fn ease_of_handles(h: [f64; 4]) -> Ease {
     let close = |a: [f64; 4]| a.iter().zip(&h).all(|(p, q)| (p - q).abs() < 1e-9);
     [Ease::Linear, Ease::Smooth, Ease::In, Ease::Out].into_iter().find(|e| handles(*e).is_some_and(close)).unwrap_or(Ease::Bezier(h))
 }
@@ -79,11 +79,21 @@ fn easy_ease(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "influence: 0.1–100 (% of a stretch's time)"));
     }
     let f = influence / 100.0;
+    // x or y of a motion path: both, so they keep moving together
+    let together = prop.as_ref().and_then(|p| super::animation::path_partner(s, &ids, p));
     let n = s.edit("Easy Ease", |d, _| {
         let Some(a) = d.animation.as_deref_mut() else { return Ok(0) };
         let mut changed = 0;
         for id in &ids {
-            for pr in number_props(a, *id, prop.as_ref()) {
+            let mut props = number_props(a, *id, prop.as_ref());
+            // the partner's changes follow and aren't counted
+            let counted = props.len();
+            if let Some((with, other)) = &together
+                && with.contains(id)
+            {
+                props.push(other.clone());
+            }
+            for (j, pr) in props.into_iter().enumerate() {
                 let tr = a.track_mut(*id, &pr);
                 let last = tr.keys.len().saturating_sub(1);
                 for k in 0..tr.keys.len() {
@@ -96,7 +106,7 @@ fn easy_ease(s: &mut Session, p: &Value) -> Result<Value> {
                         && let Some(h) = handles(tr.keys[k].ease)
                     {
                         tr.keys[k].ease = ease_of_handles([f, 0.0, h[2], h[3]]);
-                        changed += 1;
+                        changed += usize::from(j < counted);
                     }
                     // arriving at key k: the stretch before ends flat
                     if ease_in
@@ -104,7 +114,7 @@ fn easy_ease(s: &mut Session, p: &Value) -> Result<Value> {
                         && let Some(h) = handles(tr.keys[k - 1].ease)
                     {
                         tr.keys[k - 1].ease = ease_of_handles([h[0], h[1], 1.0 - f, 1.0]);
-                        changed += 1;
+                        changed += usize::from(j < counted);
                     }
                 }
             }

@@ -20,7 +20,7 @@ expression edited. The engine commands are ``anim.*``; the expression language i
 """
 from __future__ import annotations
 
-__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path",
+__all__ = ["key", "expression", "check", "language", "value_at", "settings", "listing", "clear", "easy_ease", "rove", "motion_path", "velocity", "auto_bezier",
            "bake", "move_keys", "copy_keys", "paste_keys", "time_reverse", "exponential_scale", "span", "slide", "sequence", "apply_preset", "save_preset", "presets", "remove_preset", "audio_envelope", "audio_to_keys"]
 
 
@@ -181,6 +181,40 @@ def motion_path(obj, t: float | None = None, mode: str | None = None, tangent_in
     s = _session()
     _flush(s)
     return s.ex("anim.motionPath", **p)["paths"]
+
+
+def velocity(obj, prop: str, t: float, speed_in: float | None = None, speed_out: float | None = None,
+             influence_in: float | None = None, influence_out: float | None = None, continuous: bool = False) -> list:
+    """The speed at which ``prop`` of ``obj`` arrives at and leaves its key at ``t`` (``anim.velocity``), in units
+    per second (``prop="position"``: pt/s along the motion path), with each side's *influence*: how far, in percent
+    of the stretch's time, its handle reaches. Give speeds or influences to set them; ``continuous=True`` gives
+    the side left out the same speed, so the motion goes through the key without a jolt. Returns
+    ``[{id, t, in: {speed, influence}, out: {…}}]`` (``None`` for a side without a stretch)."""
+    p = {"ids": _ids(obj), "prop": prop, "t": t}
+    for k, v in (("speedIn", speed_in), ("speedOut", speed_out), ("influenceIn", influence_in),
+                 ("influenceOut", influence_out)):
+        if v is not None:
+            p[k] = v
+    if continuous:
+        p["continuous"] = True
+    s = _session()
+    _flush(s)
+    return s.ex("anim.velocity", **p)["keys"]
+
+
+def auto_bezier(obj, prop: str | None = None, t: float | None = None) -> dict:
+    """Auto-Bézier keys (``anim.autoBezier``): ``obj`` moves through each inner key without stopping, at the
+    speed of the line from the key before to the key after (influence a third). ``prop`` (default: every number
+    property; ``"position"`` along the motion path) and ``t`` (default: every inner key) narrow it. Returns
+    ``{changed}``."""
+    p = {"ids": _ids(obj)}
+    if prop is not None:
+        p["prop"] = prop
+    if t is not None:
+        p["t"] = t
+    s = _session()
+    _flush(s)
+    return s.ex("anim.autoBezier", **p)
 
 
 def bake(obj=None, prop: str | None = None, start: float | None = None, end: float | None = None,

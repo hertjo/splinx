@@ -74,6 +74,11 @@
   "ok": true,
   "prints": "26 keys"
  },
+ "splinx.anim.keys.auto_bezier": {
+  "media": "shot",
+  "ok": true,
+  "prints": "{'changed': 2}"
+ },
  "splinx.anim.keys.bake": {
   "media": "shot",
   "ok": true,
@@ -188,6 +193,11 @@
   "media": "shot",
   "ok": true,
   "prints": "93.3"
+ },
+ "splinx.anim.keys.velocity": {
+  "media": "shot",
+  "ok": true,
+  "prints": "[{'id': 2, 't': 1.0, 'in': {'speed': 0.0, 'influence': 33.3333}, 'out': {'speed': 0.0, 'influence': 33.3333}}]\n[{'id': 2, 't': 1.0, 'in': {'speed': 80.0, 'influence': 33.3333}, 'out': {'speed': 80.0, 'influence': 33.3333}}]"
  },
  "splinx.anim.labels.LabelPlan": {
   "media": "shot",

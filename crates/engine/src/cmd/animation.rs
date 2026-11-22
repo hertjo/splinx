@@ -587,6 +587,20 @@ fn check_expression(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Run `f` on each matching track; drop tracks left empty, and the animation when it has none.
+/// For an edit of `prop` (x or y) on `ids`: the objects among them moving along a motion path (x and y keys
+/// together), and the other dimension, whose keys must follow the same edit.
+pub(super) fn path_partner(s: &Session, ids: &[NodeId], prop: &Prop) -> Option<(Vec<NodeId>, Prop)> {
+    let other = match prop {
+        Prop::X => Prop::Y,
+        Prop::Y => Prop::X,
+        _ => return None,
+    };
+    let a = s.doc().ok()?.doc.animation.as_deref()?;
+    let with: Vec<NodeId> =
+        ids.iter().copied().filter(|id| a.track(*id, &other).is_some() && splinx_doc::motionpath::keys(a, *id).is_some()).collect();
+    (!with.is_empty()).then_some((with, other))
+}
+
 fn on_tracks(d: &mut Document, ids: &[NodeId], prop: Option<&Prop>, mut f: impl FnMut(&mut splinx_doc::animation::Track) -> usize) -> usize {
     let Some(a) = d.animation.as_mut() else { return 0 };
     let mut n = 0;
@@ -643,8 +657,15 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = prop_of(C, p)?;
     let t = time(C, p, "t")?;
     let ease = ease_of(C, p)?.ok_or_else(|| bad(C, "ease is required"))?;
+    // x or y of an object moving along a motion path: the other gets the same ease, so they keep moving together
+    let together = prop.as_ref().and_then(|p| path_partner(s, &ids, p));
     let n = s.edit("Set Keyframe Ease", |d, _| {
-        Ok(on_tracks(d, &ids, prop.as_ref(), |tr| tr.keys.iter_mut().filter(|k| (k.t - t).abs() < NEAR).map(|k| k.ease = ease).count()))
+        let mut set = |tr: &mut splinx_doc::animation::Track| tr.keys.iter_mut().filter(|k| (k.t - t).abs() < NEAR).map(|k| k.ease = ease).count();
+        let n = on_tracks(d, &ids, prop.as_ref(), &mut set);
+        if let Some((with, other)) = &together {
+            on_tracks(d, with, Some(other), &mut set);
+        }
+        Ok(n)
     })?;
     Ok(json!({"changed": n}))
 }

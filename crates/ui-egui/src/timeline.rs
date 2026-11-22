@@ -459,6 +459,30 @@ fn key_menu(app: &mut SplinxApp, ui: &mut Ui) {
         crate::menus::invoke(app, "anim.exponentialScale", json!({"ids": [id.0], "prop": p.name(), "from": from, "to": to}));
         ui.close();
     }
+    // speed through the keys: auto-Bézier, or typed in the graph editor
+    let numeric = |p: &Prop| !(p.is_color() || p.is_shape() || *p == Prop::Text);
+    if ui
+        .add_enabled(sel.iter().any(|(_, p, _)| numeric(p)), egui::Button::new(tl!("Auto Bézier")))
+        .on_hover_text(tl!("The motion passes through the selected keys without stopping: each gets the speed from the key before to the key after"))
+        .clicked()
+    {
+        let steps: Vec<serde_json::Value> = sel
+            .iter()
+            .filter(|(_, p, _)| numeric(p))
+            .map(|(id, p, t)| json!({"command": "anim.autoBezier", "params": {"ids": [id.0], "prop": p.name(), "t": t}}))
+            .collect();
+        crate::menus::invoke(app, "command.batch", json!({"commands": steps}));
+        ui.close();
+    }
+    if let [(id, p, t)] = sel.as_slice()
+        && numeric(p)
+        && ui.button(tl!("Keyframe Velocity…")).on_hover_text(tl!("Type the speed and influence on each side of the key, in the graph editor")).clicked()
+    {
+        app.timeline.graph.on = true;
+        app.timeline.graph.focus = Some((*id, p.clone()));
+        app.timeline.graph.selected = Some(*t);
+        ui.close();
+    }
     ui.separator();
     let label = if n > 1 { format!("{} ({n})", tl!("Delete Keyframes")) } else { tl!("Delete Keyframe").to_string() };
     if ui.button(label).clicked() {

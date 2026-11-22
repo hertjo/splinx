@@ -85,6 +85,39 @@ keys between the first and the last so the object travels through them at one co
 
 From a script or the agent: `anim.easyEase {ids, prop?, t?, in?, out?, influence?}` and `anim.rove {ids, prop?}`.
 
+## Speed through a key
+
+A key with Smooth eases on both sides brings the motion to a stop there: fine for a landing, wrong for a ball
+passing through a point on its way. **Auto Bézier** keeps it moving: the key gets the speed of the line from the key
+before to the key after, on both sides, so the value passes through without slowing. **Keyframe velocity** types
+the speeds instead.
+
+<Clip name="guide-animation-velocity" caption="A ball keyed at three points with Smooth eases stops at the middle key; the graph editor's speed graph shows the speed falling to zero there. Auto Bézier on the middle key keeps the speed up through it, and the ball no longer stops." />
+
+<Steps>
+<Step>
+Select the keys on the Timeline, right-click one and choose
+<Click><Ui kind="canvas">right-click a key</Ui><Ui kind="option">Auto Bézier</Ui></Click>. In the graph editor,
+<Click><Ui kind="button">Auto Bézier</Ui></Click> does the same for the selected key (with none selected, for every
+inner key).
+</Step>
+<Step>
+To see the speed, click <Click><Ui kind="button">Graph</Ui><Ui kind="button">Speed graph</Ui></Click>: the curve is
+how fast the value changes, in units per second; for an object moving along a motion path, its speed along the path.
+</Step>
+<Step>
+To type a speed, click a key in the graph editor (or right-click it on the Timeline and choose
+<Click><Ui kind="option">Keyframe Velocity…</Ui></Click>), then drag or type its **in** and **out** fields: speed in
+units per second and influence in percent, how far into the stretch the handle reaches. A field is applied when it
+is let go.
+</Step>
+</Steps>
+
+From a script or the agent: `anim.velocity {ids, prop, t, speedIn?, speedOut?, influenceIn?, influenceOut?,
+continuous?}` (without speeds or influences it reads them) and `anim.autoBezier {ids, prop?, t?}`; `prop:
+"position"` works along the motion path and keeps x and y eased alike. In Python: `keys.velocity(…)` and
+`keys.auto_bezier(…)`.
+
 ## Eases in scripts
 
 Every `sx.play(…)` takes `ease=`, a name or a function of the progress $u \in [0, 1]$; the default is `"smooth"`.
@@ -185,9 +218,36 @@ t_i = t_0 + (t_n - t_0)\, \frac{s_i}{s_n},
 $$
 
 with every stretch linear: each piece then takes time in proportion to its length, which is one constant speed
-$s_n / (t_n - t_0)$ along the whole path.
+$s_n / (t_n - t_0)$ along the whole path. On a curved motion path the distances are the lengths of its curves, not the straight chords.
 
 <Figure file="bg-graph-rove" caption="A dot keyed at four points at one-second intervals, drawn from the engine at 24 frames a second: as keyed (left), the dots crowd on the short middle piece and spread on the long ones; after Rove (right), the keys are re-timed by distance and the frames fall evenly along the path." />
+
+### Speed at a key and auto-Bézier
+
+The same slopes give a key's **velocity**. With $r = \Delta v / \Delta t$ the stretch's mean rate, the speed
+leaving a key and arriving at the next are
+
+$$
+v_\text{out} = r\,\frac{y_1}{x_1}, \qquad v_\text{in} = r\,\frac{1 - y_2}{1 - x_2},
+$$
+
+and a side's **influence** is how far its handle reaches into the stretch's time, $x_1$ or $1 - x_2$. Typing a speed
+$v$ and an influence $w$ therefore sets the handle to $x_1 = w$, $y_1 = w\,v/r$ (and the mirror on the arriving
+side). A stretch whose value does not change has $r = 0$ and only one speed, zero.
+
+The motion is continuous through key $i$ when both sides carry the same speed. **Auto Bézier** chooses
+
+$$
+v_i = \frac{v_{i+1} - v_{i-1}}{t_{i+1} - t_{i-1}}, \qquad w = \tfrac13 ,
+$$
+
+the slope of the line from the key before to the key after. With influence a third, each stretch is then the cubic
+Hermite curve through its two keys with those slopes, the Catmull-Rom spline in time: the value passes through
+every key without stopping or turning sharply. The end keys keep their own sides. For position the change of a
+stretch is its length along the motion path and the speed is along the path, so the same formula keeps an object
+travelling a curved route at an even pace through its keys.
+
+<Figure file="bg-velocity" caption="A ball keyed at 0, 1 and 3 s, at 0, 120 and 160 pt, played by the engine. Top two rows: frames with a dot every 0.1 s. With Smooth eases the dots bunch up at the middle key, where the ball stops; with Auto Bézier on that key it moves through at 53 pt/s, the slope from the first key to the last. Bottom: the speed over time; Smooth falls to zero at 1 s, Auto Bézier is continuous there." />
 
 ### Physical eases
 

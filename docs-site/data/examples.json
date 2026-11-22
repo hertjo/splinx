@@ -32,6 +32,13 @@
    ]
   }
  },
+ "anim.autoBezier": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "changed": 1
+  }
+ },
  "anim.bake": {
   "ok": true,
   "picture": false,
@@ -657,6 +664,27 @@
   "ok": true,
   "picture": false,
   "result": 100.0
+ },
+ "anim.velocity": {
+  "ok": true,
+  "picture": false,
+  "result": {
+   "keys": [
+    {
+     "id": 2,
+     "in": {
+      "influence": 33.3333,
+      "speed": 120.0
+     },
+     "out": {
+      "influence": 33.3333,
+      "speed": 120.0
+     },
+     "t": 1.0
+    }
+   ],
+   "prop": "x"
+  }
  },
  "appearance.addEffect": {
   "ok": true,
