@@ -1204,6 +1204,12 @@ fn c32(rgb: [u8; 3]) -> Color32 {
 /// Outline of a node for highlighting (paths, compound children, area type frames, other
 /// text/image bounds).
 pub(crate) fn node_outline(n: &Node) -> BezPath {
+    node_outline_in(n, None)
+}
+
+/// [`node_outline`] with the document, so symbol instances show their symbol's art's box (an instance alone only
+/// knows a placeholder box: a clip's art keeps its own size).
+pub(crate) fn node_outline_in(n: &Node, doc: Option<&splinx_doc::Document>) -> BezPath {
     let mut bp = BezPath::new();
     walk_drawn(n, &mut |c| match &c.kind {
         NodeKind::Path { path, .. } => bp.extend(path.to_bezpath()),
@@ -1214,7 +1220,7 @@ pub(crate) fn node_outline(n: &Node) -> BezPath {
             }
         }
         NodeKind::Text(_) | NodeKind::Image(_) | NodeKind::SymbolInstance { .. } => {
-            if let Some(b) = c.geometric_bounds() {
+            if let Some(b) = doc.and_then(|d| d.instance_bounds(c, false)).or_else(|| c.geometric_bounds()) {
                 bp.extend(splinx_geom::shapes::rectangle(b).to_bezpath());
             }
         }
@@ -1368,7 +1374,7 @@ fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
     }
     if let Some(n) = st.doc.node(id) {
         let color = c32(st.doc.layer_color(id));
-        stroke_path(p, &node_outline(n), xf, Stroke::new(1.5, color));
+        stroke_path(p, &node_outline_in(n, Some(&st.doc)), xf, Stroke::new(1.5, color));
     }
 }
 
@@ -1643,7 +1649,7 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
             continue;
         }
         // Path outlines.
-        stroke_path(p, &node_outline(n), xf, Stroke::new(1.0, color));
+        stroke_path(p, &node_outline_in(n, Some(&st.doc)), xf, Stroke::new(1.0, color));
         // Anchors (and handles for selected anchors in direct mode); a mesh envelope's points.
         walk_drawn(n, &mut |c| {
             if let Some((_, Some(grid))) = splinx_doc::live::envelope_overlay(c) {

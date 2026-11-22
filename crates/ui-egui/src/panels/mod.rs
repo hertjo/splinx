@@ -111,17 +111,38 @@ impl ProxyArt {
                         }
                     }
                 };
+                // a clip's colour controls: this instance's own fill and stroke colours for their targets
+                let (mut own_fill, mut own_stroke) = (std::collections::HashMap::new(), std::collections::HashMap::new());
+                for c in doc.clip_of(n).map_or(&[][..], |k| &k.controls[..]) {
+                    let Some(color) = splinx_doc::clips::instance_value(doc, n, &c.name).and_then(|v| v.color()) else { continue };
+                    match c.prop {
+                        Some(splinx_doc::animation::Prop::Fill) => _ = own_fill.insert(c.target, color),
+                        Some(splinx_doc::animation::Prop::Stroke) => _ = own_stroke.insert(c.target, color),
+                        _ => {}
+                    }
+                }
                 art.walk(&mut |x: &Node| {
                     for it in &x.appearance.items {
                         match it {
-                            splinx_doc::AppearanceItem::Fill(f) if f.visible => add(&mut fills, &f.paint),
-                            splinx_doc::AppearanceItem::Stroke(s) if s.visible => add(&mut strokes, &s.paint),
+                            splinx_doc::AppearanceItem::Fill(f) if f.visible => match own_fill.get(&x.id) {
+                                Some(c) => add(&mut fills, &Paint::solid(*c)),
+                                None => add(&mut fills, &f.paint),
+                            },
+                            splinx_doc::AppearanceItem::Stroke(s) if s.visible => match own_stroke.get(&x.id) {
+                                Some(c) => add(&mut strokes, &Paint::solid(*c)),
+                                None => add(&mut strokes, &s.paint),
+                            },
                             _ => {}
                         }
                     }
                     if let splinx_doc::NodeKind::Text(t) = &x.kind {
+                        if let Some(c) = own_fill.get(&x.id) {
+                            add(&mut fills, &Paint::solid(*c));
+                        }
                         for run in &t.runs {
-                            add(&mut fills, &run.style.fill);
+                            if !own_fill.contains_key(&x.id) {
+                                add(&mut fills, &run.style.fill);
+                            }
                             add(&mut strokes, &run.style.stroke);
                         }
                     }
@@ -688,6 +709,20 @@ mod tests {
         // An ordinary path: its own fill, no caption.
         app.run("shape.rectangle", json!({"x": 200, "y": 20, "width": 40, "height": 40})).unwrap();
         assert!(proxy_art(&app, &egui::Context::default(), false).is_none());
+
+        // A clip instance with its own colour control value: the chip shows that colour, not the symbol's.
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let bar = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        app.run("object.setProps", json!({"name": "Bar"})).unwrap();
+        app.run("anim.setKey", json!({"ids": [bar], "prop": "opacity", "t": 0, "value": 100})).unwrap();
+        let inst = app.run("anim.clip.make", json!({"ids": [bar], "name": "Badge"})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.clip.control", json!({"symbol": "Badge", "name": "Colour", "target": "Bar", "prop": "fill"})).unwrap();
+        app.run("anim.clip.set", json!({"ids": [inst], "values": {"Colour": "#E8590C"}})).unwrap();
+        app.run("select.set", json!({"ids": [inst]})).unwrap();
+        match proxy_art(&app, &egui::Context::default(), false) {
+            Some(ProxyArt::Symbol { fills, .. }) => assert_eq!(fills, [egui::Color32::from_rgb(0xe8, 0x59, 0x0c)]),
+            other => panic!("{other:?}"),
+        }
     }
 }
 #[cfg(test)]

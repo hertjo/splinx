@@ -555,4 +555,31 @@ mod tests {
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(s.execute("anim.clip.controls", &json!({"symbol": "Lower Third"})).unwrap()["controls"].as_array().unwrap().len(), 3, "one undo step");
     }
+
+    /// A clip instance measures by its art (its selection box is the art's, not a placeholder), and still exports
+    /// draw it with its own control values.
+    #[test]
+    fn a_clip_instance_has_its_arts_bounds_and_exports_with_its_values() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 500, "height": 300})).unwrap();
+        let bar = s.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 40, "appearance": {"fill": "#3B5BDB", "stroke": null}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("object.setProps", &json!({"name": "Bar"})).unwrap();
+        s.execute("anim.setKey", &json!({"ids": [bar], "prop": "opacity", "t": 0, "value": 100})).unwrap();
+        let first = s.execute("anim.clip.make", &json!({"ids": [bar], "name": "Badge"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.clip.control", &json!({"symbol": "Badge", "name": "Colour", "target": "Bar", "prop": "fill"})).unwrap();
+        let second = s.execute("symbol.place", &json!({"name": "Badge", "x": 300, "y": 200})).unwrap()["id"].as_u64().unwrap();
+        s.execute("anim.clip.set", &json!({"ids": [second], "values": {"Colour": "#E8590C"}})).unwrap();
+        let b = s.transform_bounds(&[NodeId(first)]).unwrap();
+        assert!((b.width() - 100.0).abs() < 1e-6 && (b.height() - 40.0).abs() < 1e-6, "{b:?}");
+        assert!((b.x0 - 50.0).abs() < 1e-6 && (b.y0 - 50.0).abs() < 1e-6, "where it was drawn: {b:?}");
+        let b = s.transform_bounds(&[NodeId(second)]).unwrap();
+        assert!((b.center().x - 300.0).abs() < 1e-6 && (b.width() - 100.0).abs() < 1e-6, "{b:?}");
+        let svg = s.execute("document.serialize", &json!({"format": "svg"})).unwrap();
+        let text = svg["text"].as_str().or_else(|| svg["data"].as_str()).unwrap_or_default().to_lowercase();
+        assert!(text.contains("e8590c"), "the second instance's own colour in the SVG");
+        assert!(text.contains("3b5bdb"), "the first keeps the default");
+        // the document itself keeps its instances
+        let doc = s.doc().unwrap().doc.clone();
+        assert!(matches!(doc.node(NodeId(second)).unwrap().kind, NodeKind::SymbolInstance { .. }));
+    }
 }
