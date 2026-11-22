@@ -584,6 +584,17 @@ with sx.doc("keys-switches", 300, 90):
     keys.key(chart, "scale", 1, 1)
     print(keys.switches(chart, solo=True, label="orange"))   # {'objects': [{… 'solo': True, 'label': 'orange'}], …}
 
+# %% matte  [no picture]
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-matte", 300, 100):
+    title = sx.rect(0, 30, 300, 40, fill="#3B5BDB", stroke=None)
+    disc = sx.circle(150, 50, 40, fill="#000000", stroke=None)
+    keys.key(disc, "scale", 0, 0.1)
+    keys.key(disc, "scale", 1, 1)
+    print(keys.matte(title, disc, mode="alpha")["mattes"][0]["mode"])   # alpha
+
 # %% slide
 import numpy as np
 

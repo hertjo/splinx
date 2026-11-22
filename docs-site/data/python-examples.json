@@ -169,6 +169,11 @@
   "ok": true,
   "prints": "{'duration': 5.0, 'fps': 30.0, 'loop': False, 'tracks': [{'id': 2, 'prop': 'opacity', 'keys': [{'t': 0.0, 'value': 0.0, 'ease': 'smooth'}, {'t': 1.0, 'value': 100.0, 'ease': 'out'}]}, {'id': 2, 'prop': 'x', 'keys': [], 'expr': '40 * t'}]}"
  },
+ "splinx.anim.keys.matte": {
+  "media": null,
+  "ok": true,
+  "prints": "alpha"
+ },
  "splinx.anim.keys.motion_path": {
   "media": "shot",
   "ok": true,

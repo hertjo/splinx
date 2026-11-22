@@ -768,6 +768,10 @@ impl Renderer {
         mctx.flush();
         let mut pm = Pixmap::new(w, h);
         mctx.render(&mut pm, &mut self.resources);
+        if m.alpha {
+            // a matte by alpha: the art's coverage, inverted or not
+            return pm.data().iter().map(|p| if m.invert { 255 - p.a } else { p.a }).collect();
+        }
         pm.data().iter().map(|p| mask_value(p.r, p.g, p.b, p.a, m.clip, m.invert)).collect()
     }
 

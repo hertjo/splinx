@@ -105,6 +105,8 @@ pub struct Timeline {
     solo_cache: Option<(u64, Arc<Document>)>,
     /// Rendered frames over the work area, drawn ahead of the playhead ([`crate::frame_cache`]).
     pub frames: crate::frame_cache::FrameCache,
+    /// The last picture with track mattes applied: (the picture it came from, its layers) and it.
+    matte_cache: Option<(u64, Arc<Document>)>,
 }
 
 /// What a picture with onion-skin ghosts was made for: (document uid, revision, time bits, settings).
@@ -433,6 +435,7 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
         ui.close();
     }
     ui.menu_button(tl!("Label"), |ui| label_menu(app, ui, &ids, sw.label));
+    ui.menu_button(tl!("Track Matte"), |ui| matte_menu(app, ui, node, &ids, &anim));
     ui.separator();
     let targets: Vec<NodeId> = ids.iter().map(|i| NodeId(*i)).collect();
     ui.menu_button(tl!("Animation Preset"), |ui| preset_menu(app, ui, &targets, now));
@@ -448,6 +451,72 @@ fn span_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId) {
             ui.close();
         }
     }
+}
+
+/// Track Matte ▸: the mode, then the object to be shown through (any other top-level object), or None.
+fn matte_menu(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, ids: &[u64], anim: &Animation) {
+    use splinx_doc::animation::MatteMode;
+    let now = anim.matte(node).cloned();
+    let mode = now.as_ref().map_or(MatteMode::Alpha, |m| m.mode);
+    for (m, lab) in [
+        (MatteMode::Alpha, tl!("Alpha Matte")),
+        (MatteMode::AlphaInverted, tl!("Alpha Inverted Matte")),
+        (MatteMode::Luma, tl!("Luma Matte")),
+        (MatteMode::LumaInverted, tl!("Luma Inverted Matte")),
+    ] {
+        if ui.add_enabled(now.is_some(), egui::Button::new(lab).selected(now.is_some() && mode == m)).clicked()
+            && let Some(cur) = &now
+        {
+            crate::menus::invoke(app, "anim.matte", json!({"ids": ids, "matte": cur.matte.0, "mode": m.name()}));
+            ui.close();
+        }
+    }
+    ui.separator();
+    let Some(doc) = rest_doc(app) else { return };
+    let candidates: Vec<(NodeId, String)> = doc
+        .layers
+        .iter()
+        .flat_map(|l| l.children().into_iter().flatten())
+        .filter(|c| c.id != node && !ids.contains(&c.id.0))
+        .map(|c| (c.id, c.name.clone().unwrap_or_else(|| format!("Object {}", c.id.0))))
+        .collect();
+    for (id, name) in candidates {
+        if ui.add(egui::Button::new(name).selected(now.as_ref().is_some_and(|m| m.matte == id))).clicked() {
+            crate::menus::invoke(app, "anim.matte", json!({"ids": ids, "matte": id.0, "mode": mode.name()}));
+            ui.close();
+        }
+    }
+    ui.separator();
+    if ui.add_enabled(now.is_some(), egui::Button::new(tl!("None"))).clicked() {
+        crate::menus::invoke(app, "anim.matte", json!({"ids": ids, "remove": true}));
+        ui.close();
+    }
+}
+
+/// The canvas picture with track mattes applied, for a document not posed by the pose cache (at rest, or paused
+/// and editable): a view copy, never edited. `shown` itself when nothing is matted.
+pub fn mattes(app: &mut SplinxApp, shown: Option<Arc<Document>>, posed_by_cache: bool) -> Option<Arc<Document>> {
+    if posed_by_cache {
+        return shown;
+    }
+    let base = shown.clone().or_else(|| app.session.active().map(|s| s.doc.clone()))?;
+    let Some(anim) = base.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned().or_else(|| rest_doc(app).and_then(|d| d.animation.as_deref().filter(|a| !a.mattes.is_empty()).cloned())) else {
+        return shown;
+    };
+    let mut key = Arc::as_ptr(&base) as usize as u64;
+    for l in &base.layers {
+        key = (key ^ Arc::as_ptr(l) as usize as u64).wrapping_mul(0x100_0000_01b3);
+    }
+    if let Some((k, d)) = &app.timeline.matte_cache
+        && *k == key
+    {
+        return Some(d.clone());
+    }
+    let mut out = (*base).clone();
+    anim.apply_mattes(&mut out);
+    let out = Arc::new(out);
+    app.timeline.matte_cache = Some((key, out.clone()));
+    Some(out)
 }
 
 /// The label colours, a swatch each, and None.
@@ -2111,19 +2180,20 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
                 action = Some(a);
             }
         }
-        // the object it follows, after its name
-        if prop.is_none()
-            && let Some(par) = anim.parent(*node)
-        {
-            let pname = doc.node(par).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", par.0));
-            let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
-            painter.with_clip_rect(clip).text(
-                pos2(clip.left(), row.center().y),
-                Align2::LEFT_CENTER,
-                format!("↳ {pname}"),
-                FontId::proportional(10.5),
-                t.text_dim,
-            );
+        // the object it follows and the matte it is shown through, after its name
+        if prop.is_none() {
+            let name_of = |id: NodeId| doc.node(id).and_then(|n| n.name.clone()).unwrap_or_else(|| format!("Object {}", id.0));
+            let mut tags: Vec<String> = vec![];
+            if let Some(par) = anim.parent(*node) {
+                tags.push(format!("↳ {}", name_of(par)));
+            }
+            if let Some(m) = anim.matte(*node) {
+                tags.push(format!("matte {}", name_of(m.matte)));
+            }
+            if !tags.is_empty() {
+                let clip = Rect::from_min_max(pos2(r.right() + 6.0, row.top()), pos2(full.left() + LABELS - SHY_W - 4.0, row.bottom()));
+                painter.with_clip_rect(clip).text(pos2(clip.left(), row.center().y), Align2::LEFT_CENTER, tags.join("  "), FontId::proportional(10.5), t.text_dim);
+            }
         }
         // a number property's label: double-click or right-click for its expression, shown dimmed along its row
         if let Some(p) = prop.as_ref().filter(|p| !p.is_color()) {
@@ -3394,6 +3464,23 @@ mod tests {
         h.run_steps(1);
         let st = h.state_mut().run("timeline.cache", json!({"on": false})).unwrap();
         assert_eq!(st["frames"], 0, "{st}");
+    }
+
+    /// A track matte shows on the canvas at rest too, as a view copy: the matte hidden, the object masked by it,
+    /// the document itself untouched.
+    #[test]
+    fn mattes_show_at_rest_as_a_view() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+        let disc = app.run("shape.ellipse", json!({"x": 50, "y": 0, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
+        let title = app.run("shape.rectangle", json!({"x": 0, "y": 30, "width": 200, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        app.run("anim.matte", json!({"ids": [title], "matte": disc, "mode": "luma"})).unwrap();
+        let shown = super::mattes(&mut app, None, false).expect("a matted view");
+        assert!(!shown.node(splinx_doc::NodeId(disc)).unwrap().visible);
+        let m = shown.node(splinx_doc::NodeId(title)).unwrap().mask.as_ref().expect("masked");
+        assert!(!m.alpha && !m.invert);
+        let doc = app.session.active().unwrap().doc.clone();
+        assert!(doc.node(splinx_doc::NodeId(disc)).unwrap().visible && doc.node(splinx_doc::NodeId(title)).unwrap().mask.is_none());
     }
 
     /// An object's bar: its out point dragged trims it, its middle dragged slides it with its keys.

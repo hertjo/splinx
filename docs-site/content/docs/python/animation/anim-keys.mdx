@@ -760,6 +760,39 @@ Prints:
 
 </Example>
 
+### matte [#matte]
+
+Show `obj` (an object or a list) through another live object (`anim.matte`): by `"alpha"` the matte's
+coverage is their opacity, by `"luma"` its brightness; `"alphaInverted"` and `"lumaInverted"` reverse it.
+The matte keeps its own animation and is not drawn. `remove=True` shows them plainly again; with neither
+`matte` nor `remove`, read. Returns `{mattes: [{id, matte, mode}]}`.
+
+```python
+splinx.anim.keys.matte(obj, matte=None, mode: str = 'alpha', remove: bool = False) -> dict
+```
+
+<Example title="matte">
+
+```python
+from splinx import draw as sx
+from splinx.anim import keys
+
+with sx.doc("keys-matte", 300, 100):
+    title = sx.rect(0, 30, 300, 40, fill="#3B5BDB", stroke=None)
+    disc = sx.circle(150, 50, 40, fill="#000000", stroke=None)
+    keys.key(disc, "scale", 0, 0.1)
+    keys.key(disc, "scale", 1, 1)
+    print(keys.matte(title, disc, mode="alpha")["mattes"][0]["mode"])   # alpha
+```
+
+Prints:
+
+```text
+alpha
+```
+
+</Example>
+
 ### motion_path [#motion_path]
 
 The path `obj` travels between its position keys (`anim.motionPath`), when its x and y keys sit at the

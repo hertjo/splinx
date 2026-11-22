@@ -495,11 +495,14 @@ pub struct OpacityMask {
     /// Linked masks move with the object.
     #[serde(default = "yes")]
     pub linked: bool,
+    /// The mask art's coverage (alpha) is the opacity instead of its luminance (a track matte by alpha).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub alpha: bool,
 }
 
 impl OpacityMask {
     pub fn new(art: Node, clip: bool) -> Self {
-        Self { art: Arc::new(art), clip, invert: false, disabled: false, linked: true }
+        Self { art: Arc::new(art), clip, invert: false, disabled: false, linked: true, alpha: false }
     }
 }
 

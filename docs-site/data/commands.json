@@ -5652,6 +5652,13 @@
   "params": "{name, format: mp4|webm|mov|gif|lottie|png, width?: px, height?: px (the box the artboard is fitted into; neither: 2 px per pt), fps?: (the animation's), transparent?: false, audio?: true, crf?: quality, about?: text} save export settings as a preset in the support folder (a built-in name is refused, a saved one replaced) → {name, path}"
  },
  {
+  "id": "anim.matte",
+  "label": "Track Matte",
+  "menu": [],
+  "shortcut": null,
+  "params": "{ids?: [id] (the selection), matte?: id (the object they are shown through), mode?: \"alpha\"|\"alphaInverted\"|\"luma\"|\"lumaInverted\" (alpha), remove?: true} show the objects through another live object: by alpha its coverage is their opacity, by luma its brightness, inverted the reverse; the matte keeps its own animation and is not drawn (one undo step); with neither matte nor remove, read → {mattes: [{id, matte, mode}]}"
+ },
+ {
   "id": "anim.switches",
   "label": "Timeline Switches",
   "menu": [],
